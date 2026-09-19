@@ -3,12 +3,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use futures::{stream, StreamExt, TryStreamExt};
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
     actions::all_in_store,
-    core::AppContext,
+    core::{AppContext, CONCURRENCY},
     lockfile::{Artifact, LockedPackage, LockedTarget},
+    output::{format_bytes, Task, BUILT, SKIPPED},
     package::{
         build::tasks::{BuildTaskContext, BuildTaskRunner},
         source::PackageSource,
@@ -22,23 +24,32 @@ pub async fn build_packages(
     ctx: &AppContext,
     plan: &TargetPlan,
     target: &mut LockedTarget,
+    task: &Task,
 ) -> Result<()> {
-    let mut built = Vec::new();
+    let previous = std::mem::take(&mut target.packages);
+    let held = previous.as_slice();
 
-    for directory in &plan.directories {
-        let root = directory.path.clone().unwrap_or_default();
-
-        for package in &directory.packages {
-            let held = target
+    let planned: Vec<_> = plan
+        .directories
+        .iter()
+        .flat_map(|directory| {
+            let root = directory.path.clone().unwrap_or_default();
+            directory
                 .packages
                 .iter()
-                .find(|held| held.name == package.label);
+                .map(move |package| (package, root.clone()))
+        })
+        .collect();
 
-            built.push(build_package(ctx, &root, package, held).await?);
-        }
-    }
+    target.packages = stream::iter(planned)
+        .map(|(package, root)| async move {
+            let held = held.iter().find(|held| held.name == package.label);
 
-    target.packages = built;
+            build_package(ctx, &root, package, held, task).await
+        })
+        .buffered(CONCURRENCY)
+        .try_collect()
+        .await?;
 
     Ok(())
 }
@@ -48,13 +59,19 @@ async fn build_package(
     directory: &Path,
     package: &Package,
     held: Option<&LockedPackage>,
+    parent: &Task,
 ) -> Result<LockedPackage> {
+    let name = format!("package {}", package.label);
+    let task = parent.task(name.clone());
+
     let workspace = ctx.store.tmp()?;
-    let contents = fetch_sources(ctx, package, workspace.path()).await?;
+    let contents = fetch_sources(ctx, package, workspace.path(), &task).await?;
     let identity = identity_of(package, &contents);
 
     if let Some(held) = held {
         if held.identity == identity && all_in_store(ctx, &held.artifacts).await? {
+            task.finish(SKIPPED, name, String::new());
+
             return Ok(held.clone());
         }
     }
@@ -70,10 +87,14 @@ async fn build_package(
             .wrap_err_with(|| format!("building `{}`", package.label))?;
     }
 
+    let artifacts = collect(ctx, directory, package, workspace.path()).await?;
+    let size: u64 = artifacts.iter().map(|artifact| artifact.size).sum();
+    task.finish(BUILT, name, format_bytes(size));
+
     Ok(LockedPackage {
         name: package.label.clone(),
         identity,
-        artifacts: collect(ctx, directory, package, workspace.path()).await?,
+        artifacts,
     })
 }
 
@@ -81,13 +102,14 @@ async fn fetch_sources(
     ctx: &AppContext,
     package: &Package,
     workspace: &Path,
+    task: &Task,
 ) -> Result<Vec<String>> {
     let mut contents = Vec::new();
 
     for source in &package.sources {
         match source {
             PackageSource::Download(download) => {
-                let key = download.run(ctx).await?;
+                let key = download.run(ctx, task).await?;
                 let destination = workspace.join(download.destination());
 
                 if let Some(parent) = destination.parent() {

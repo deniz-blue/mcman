@@ -11,6 +11,7 @@ use crate::{
     },
     lockfile::{Locked, LockedTarget},
     modpack::mrpack::{MrpackFile, MrpackHeader, MrpackWriter},
+    output::Task,
     package::source::download::Download,
     store::ObjectKey,
 };
@@ -18,15 +19,20 @@ use crate::{
 // modrinth.index.json wants a sha1 and a sha512 for every file it lists.
 const INDEX_HASHES: [ChecksumAlgorithm; 2] = [ChecksumAlgorithm::Sha1, ChecksumAlgorithm::Sha512];
 
-pub async fn materialize(ctx: &AppContext, root: &Path, target: &LockedTarget) -> Result<()> {
+pub async fn materialize(
+    ctx: &AppContext,
+    root: &Path,
+    target: &LockedTarget,
+    task: &Task,
+) -> Result<()> {
     let mut writer = MrpackWriter::new(Cursor::new(Vec::new()));
 
     for addon in &target.addons {
-        add_entry(ctx, &mut writer, addon).await?;
+        add_entry(ctx, &mut writer, addon, task).await?;
     }
 
     for include in &target.includes {
-        add_entry(ctx, &mut writer, include).await?;
+        add_entry(ctx, &mut writer, include, task).await?;
     }
 
     for package in &target.packages {
@@ -59,12 +65,13 @@ async fn add_entry<D>(
     ctx: &AppContext,
     writer: &mut MrpackWriter<Cursor<Vec<u8>>>,
     entry: &Locked<D>,
+    task: &Task,
 ) -> Result<()> {
     let mut listed = Vec::new();
 
     for download in entry.package.downloads() {
         let destination = entry.directory.join(download.destination());
-        writer.add_download(listed_file(ctx, &destination, download).await?);
+        writer.add_download(listed_file(ctx, &destination, download, task).await?);
         listed.push(destination);
     }
 
@@ -95,8 +102,13 @@ async fn add_object(
     Ok(writer.add_override(path, None, &bytes)?)
 }
 
-async fn listed_file(ctx: &AppContext, path: &Path, download: &Download) -> Result<MrpackFile> {
-    let (hashes, file_size) = pinned(ctx, download).await?;
+async fn listed_file(
+    ctx: &AppContext,
+    path: &Path,
+    download: &Download,
+    task: &Task,
+) -> Result<MrpackFile> {
+    let (hashes, file_size) = pinned(ctx, download, task).await?;
 
     Ok(MrpackFile {
         path: path.to_owned(),
@@ -107,7 +119,7 @@ async fn listed_file(ctx: &AppContext, path: &Path, download: &Download) -> Resu
     })
 }
 
-async fn pinned(ctx: &AppContext, download: &Download) -> Result<(Checksums, u64)> {
+async fn pinned(ctx: &AppContext, download: &Download, task: &Task) -> Result<(Checksums, u64)> {
     let complete = INDEX_HASHES
         .iter()
         .all(|algorithm| download.checksums.get(*algorithm).is_some());
@@ -116,7 +128,7 @@ async fn pinned(ctx: &AppContext, download: &Download) -> Result<(Checksums, u64
         return Ok((download.checksums.clone(), size));
     }
 
-    let key = download.run(ctx).await?;
+    let key = download.run(ctx, task).await?;
     let path = ctx.store.object_path(&key);
     let bytes = tokio::fs::read(&path)
         .await

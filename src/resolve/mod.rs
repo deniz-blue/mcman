@@ -1,11 +1,14 @@
 use std::path::{Path, PathBuf};
 
+use futures::{stream, StreamExt, TryStreamExt};
+
 use crate::{
     addons::{Addon, Platform},
-    core::{kdl::Spanned, location::Location, AppContext},
+    core::{kdl::Spanned, location::Location, AppContext, CONCURRENCY},
     lockfile::{Locked, LockedPlatform, LockedTarget},
     manifest::Include,
     modpack::Side,
+    output::{format_bytes, Task, RESOLVED, SKIPPED},
     plan::TargetPlan,
     providers::{
         download::Downloads, modrinth::Modrinth, mrpack, packwiz, AddonResolver, ProviderError,
@@ -21,14 +24,15 @@ pub async fn resolve_addon(
     ctx: &AppContext,
     addon: &Spanned<Addon>,
     platforms: &[Platform],
+    task: &Task,
 ) -> Result<Resolved<Addon>, ResolveError> {
     let result = match &addon.value {
         Addon::Modrinth(inner) => Modrinth::new(ctx.cached_http.clone())
-            .resolve(inner, platforms)
+            .resolve(inner, platforms, task)
             .await
             .map(|resolved| resolved.map(Addon::Modrinth)),
         Addon::Download(inner) => Downloads
-            .resolve(inner, platforms)
+            .resolve(inner, platforms, task)
             .await
             .map(|resolved| resolved.map(Addon::Download)),
         other => Err(ProviderError::Unsupported {
@@ -44,12 +48,13 @@ pub async fn resolve_include(
     manifest: &Location,
     include: &Spanned<Include>,
     side: Option<Side>,
+    task: &Task,
 ) -> Result<Resolved<Include>, ResolveError> {
     let result = match &include.value {
         Include::Mrpack(inner) => mrpack::resolve(ctx, manifest, inner, side)
             .await
             .map(|resolved| resolved.map(Include::Mrpack)),
-        Include::Packwiz(inner) => packwiz::resolve(ctx, manifest, inner)
+        Include::Packwiz(inner) => packwiz::resolve(ctx, manifest, inner, task)
             .await
             .map(|resolved| resolved.map(Include::Packwiz)),
     };
@@ -62,6 +67,7 @@ pub async fn resolve_target(
     manifest: &Location,
     target: &TargetPlan,
     locked: Option<&LockedTarget>,
+    task: &Task,
 ) -> Result<LockedTarget, ResolveError> {
     let platforms: Vec<Platform> = target
         .platforms
@@ -72,48 +78,79 @@ pub async fn resolve_target(
 
     let root = PathBuf::new();
 
-    let mut runtimes = Vec::new();
-    for runtime in &target.runtimes {
-        let held = locked.and_then(|locked| find_locked(&locked.runtimes, &runtime.value, &root));
-        runtimes.push(match held {
-            Some(held) => held.clone(),
-            None => lock(
-                &runtime.value,
-                resolve_addon(ctx, runtime, &platforms).await?,
-                root.clone(),
-            ),
-        });
-    }
+    let runtimes = stream::iter(&target.runtimes)
+        .map(|runtime| async {
+            let name = format!("runtime {}", runtime.value);
+            let unit = task.task(name.clone());
+            let held =
+                locked.and_then(|locked| find_locked(&locked.runtimes, &runtime.value, &root));
 
-    let mut addons = Vec::new();
-    for directory in &target.directories {
-        let path = directory.path.clone().unwrap_or_default();
+            if let Some(held) = held {
+                unit.finish(SKIPPED, name, String::new());
+                return Ok(held.clone());
+            }
 
-        for addon in &directory.addons {
+            let resolved = resolve_addon(ctx, runtime, &platforms, &unit).await?;
+            unit.finish(RESOLVED, name, total_size(&resolved));
+
+            Ok(lock(&runtime.value, resolved, root.clone()))
+        })
+        .buffered(CONCURRENCY)
+        .try_collect()
+        .await?;
+
+    let placed: Vec<_> = target
+        .directories
+        .iter()
+        .flat_map(|directory| {
+            let path = directory.path.clone().unwrap_or_default();
+            directory
+                .addons
+                .iter()
+                .map(move |addon| (addon, path.clone()))
+        })
+        .collect();
+
+    let addons = stream::iter(placed)
+        .map(|(addon, path)| async {
+            let name = format!("use {}", addon.value);
+            let unit = task.task(name.clone());
             let held = locked.and_then(|locked| find_locked(&locked.addons, &addon.value, &path));
-            addons.push(match held {
-                Some(held) => held.clone(),
-                None => lock(
-                    &addon.value,
-                    resolve_addon(ctx, addon, &platforms).await?,
-                    path.clone(),
-                ),
-            });
-        }
-    }
 
-    let mut includes = Vec::new();
-    for include in &target.includes {
-        let held = locked.and_then(|locked| find_locked(&locked.includes, &include.value, &root));
-        includes.push(match held {
-            Some(held) => held.clone(),
-            None => lock(
-                &include.value,
-                resolve_include(ctx, manifest, include, side).await?,
-                root.clone(),
-            ),
-        });
-    }
+            if let Some(held) = held {
+                unit.finish(SKIPPED, name, String::new());
+                return Ok(held.clone());
+            }
+
+            let resolved = resolve_addon(ctx, addon, &platforms, &unit).await?;
+            unit.finish(RESOLVED, name, total_size(&resolved));
+
+            Ok(lock(&addon.value, resolved, path))
+        })
+        .buffered(CONCURRENCY)
+        .try_collect()
+        .await?;
+
+    let includes = stream::iter(&target.includes)
+        .map(|include| async {
+            let name = format!("include {}", include.value);
+            let unit = task.task(name.clone());
+            let held =
+                locked.and_then(|locked| find_locked(&locked.includes, &include.value, &root));
+
+            if let Some(held) = held {
+                unit.finish(SKIPPED, name, String::new());
+                return Ok(held.clone());
+            }
+
+            let resolved = resolve_include(ctx, manifest, include, side, &unit).await?;
+            unit.finish(RESOLVED, name, total_size(&resolved));
+
+            Ok(lock(&include.value, resolved, root.clone()))
+        })
+        .buffered(CONCURRENCY)
+        .try_collect()
+        .await?;
 
     let packages = locked
         .map(|locked| locked.packages.clone())
@@ -136,6 +173,24 @@ pub async fn resolve_target(
         packages,
         meta: target.meta.clone(),
     })
+}
+
+fn total_size<D>(resolved: &Resolved<D>) -> String {
+    let stored: u64 = resolved
+        .artifacts
+        .iter()
+        .map(|artifact| artifact.size)
+        .sum();
+    let declared: u64 = resolved
+        .package
+        .downloads()
+        .filter_map(|download| download.size)
+        .sum();
+
+    match stored + declared {
+        0 => String::new(),
+        total => format_bytes(total),
+    }
 }
 
 fn find_locked<'a, D: PartialEq>(

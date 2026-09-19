@@ -14,6 +14,7 @@ use crate::{
     core::{location::Location, AppContext},
     lockfile::{Lockfile, LockfileHeader},
     manifest::Manifest,
+    output::{Task, TaskReporter},
     plan::{self, Plan},
     resolve,
     store::Store,
@@ -117,6 +118,7 @@ async fn resolve_all(
     plan: &Plan,
     held: &Lockfile,
     reuse: impl Fn(&str) -> bool,
+    task: &Task,
 ) -> Result<Lockfile> {
     let location = Location::Path(manifest.to_owned());
     let mut targets = Vec::new();
@@ -129,7 +131,7 @@ async fn resolve_all(
             .find(|locked| locked.name == name)
             .filter(|_| reuse(name));
 
-        targets.push(resolve::resolve_target(ctx, &location, target, locked).await?);
+        targets.push(resolve::resolve_target(ctx, &location, target, locked, task).await?);
     }
 
     Ok(Lockfile {
@@ -185,13 +187,19 @@ impl BuildArgs {
         let store = Store::open(config.store_path(store)?).await?;
         let ctx = AppContext::new(Arc::new(store));
 
+        let reporter = TaskReporter::open();
+
         let mut lockfile = if changes.is_empty() {
             held
         } else {
-            resolve_all(&ctx, &loaded.path, &loaded.plan, &held, |_| true).await?
+            let task = reporter.task("Resolving");
+            resolve_all(&ctx, &loaded.path, &loaded.plan, &held, |_| true, &task).await?
         };
 
         let manifest_dir = loaded.path.parent().unwrap_or(Path::new("."));
+
+        let building = reporter.task("Building");
+        let placing = reporter.task("Placing");
 
         for planned in &loaded.plan.targets {
             let name = &planned.target.name;
@@ -204,11 +212,14 @@ impl BuildArgs {
                 bail!("`{name}` is missing from the lockfile");
             };
 
-            actions::build::build_packages(&ctx, planned, target).await?;
+            actions::build::build_packages(&ctx, planned, target, &building).await?;
 
             let root = manifest_dir.join(&target.path);
-            actions::materialize::materialize(&ctx, &root, target).await?;
+            actions::materialize::materialize(&ctx, &root, target, &placing).await?;
         }
+
+        drop(building);
+        drop(placing);
 
         write_lockfile(&loaded.path, &lockfile).await?;
 
@@ -234,7 +245,14 @@ impl UpdateArgs {
 
         let keep =
             |name: &str| !self.packages.is_empty() && !self.packages.contains(&name.to_owned());
-        let lockfile = resolve_all(&ctx, &loaded.path, &loaded.plan, &held, keep).await?;
+
+        let reporter = TaskReporter::open();
+        let lockfile = {
+            let task = reporter.task("Resolving");
+            resolve_all(&ctx, &loaded.path, &loaded.plan, &held, keep, &task).await?
+        };
+        drop(reporter);
+
         write_lockfile(&loaded.path, &lockfile).await?;
 
         for change in held.changes_needed_for(&loaded.plan) {

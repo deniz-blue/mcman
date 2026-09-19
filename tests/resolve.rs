@@ -8,6 +8,7 @@ use mcman::{
     },
     lockfile::LockedTarget,
     manifest::{Include, Manifest, MrpackInclude},
+    output::Task,
     package::source::PackageSource,
     plan,
     resolve::{self, ResolveError},
@@ -49,7 +50,14 @@ async fn resolve(checksum: Option<&str>) -> (TempDir, Result<LockedTarget, Resol
         .expect("the store opens");
     let ctx = AppContext::new(Arc::new(store));
 
-    let locked = resolve::resolve_target(&ctx, &Location::Path(path), &plan.targets[0], None).await;
+    let locked = resolve::resolve_target(
+        &ctx,
+        &Location::Path(path),
+        &plan.targets[0],
+        None,
+        &Task::silent(),
+    )
+    .await;
 
     (root, locked)
 }

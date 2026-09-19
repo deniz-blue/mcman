@@ -2,7 +2,13 @@ use std::path::Path;
 
 use miette::{IntoDiagnostic, Result, WrapErr};
 
-pub async fn link_or_copy(source: &Path, destination: &Path) -> Result<()> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Placement {
+    Linked,
+    Copied,
+}
+
+pub async fn link_or_copy(source: &Path, destination: &Path) -> Result<Placement> {
     create_parent(destination).await?;
 
     if tokio::fs::symlink_metadata(destination).await.is_ok() {
@@ -13,7 +19,7 @@ pub async fn link_or_copy(source: &Path, destination: &Path) -> Result<()> {
     }
 
     if tokio::fs::hard_link(source, destination).await.is_ok() {
-        return Ok(());
+        return Ok(Placement::Linked);
     }
 
     tokio::fs::copy(source, destination)
@@ -21,7 +27,7 @@ pub async fn link_or_copy(source: &Path, destination: &Path) -> Result<()> {
         .into_diagnostic()
         .wrap_err_with(|| format!("could not write `{}`", destination.display()))?;
 
-    Ok(())
+    Ok(Placement::Copied)
 }
 
 pub async fn create_parent(path: &Path) -> Result<()> {

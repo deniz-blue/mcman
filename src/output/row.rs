@@ -27,7 +27,6 @@ const WHITE: Color = Color::Rgb(0xEF, 0xE9, 0xE1);
 const GRAY: Color = Color::Rgb(0x75, 0x6D, 0x63);
 const DARK_GRAY: Color = Color::Rgb(0x4A, 0x44, 0x3D);
 const ORANGE: Color = Color::Rgb(0xD9, 0xA1, 0x4E);
-const RED: Color = Color::Rgb(0xD1, 0x68, 0x5F);
 
 pub fn draw_slots(slots: &[Slot], tick: usize, area: Rect, buf: &mut Buffer) {
     for (line, slot) in area.rows().zip(slots) {
@@ -64,14 +63,6 @@ pub fn outcome(tag: Tag, text: &str, detail: &str) -> Line<'static> {
     }
 
     Line::from(spans)
-}
-
-pub fn output(name: &str, text: &str) -> Line<'static> {
-    Line::from(vec![
-        Span::styled(gutter(&format::clip(name, GUTTER)), Style::new().fg(GRAY)),
-        Span::styled(format!(" {} ", line::VERTICAL), Style::new().fg(DARK_GRAY)),
-        Span::styled(text.to_owned(), Style::new().fg(GRAY)),
-    ])
 }
 
 pub fn draw_log(lines: &[Line], area: Rect, buf: &mut Buffer) {
@@ -215,6 +206,5 @@ fn color_of(emphasis: Emphasis) -> Color {
     match emphasis {
         Emphasis::Muted => GRAY,
         Emphasis::Accent => ORANGE,
-        Emphasis::Failure => RED,
     }
 }

@@ -7,6 +7,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use crate::{
     addons::{modrinth::ModrinthAddon, platform::minecraft::MinecraftPlatform, Platform},
     core::checksum::{ChecksumAlgorithm, Checksums},
+    output::{Task, FETCHED},
     package::{source::download::Download, Package},
     providers::{AddonResolver, ProviderError, Resolved},
 };
@@ -192,8 +193,12 @@ impl Modrinth {
         }
     }
 
-    pub async fn project(&self, project: &ModrinthProjectId) -> Result<ModrinthProject> {
-        self.get(&format!("v2/project/{project}"), &[]).await
+    pub async fn project(
+        &self,
+        project: &ModrinthProjectId,
+        task: &Task,
+    ) -> Result<ModrinthProject> {
+        self.get(&format!("v2/project/{project}"), &[], task).await
     }
 
     /// Modrinth returns these newest first.
@@ -201,26 +206,35 @@ impl Modrinth {
         &self,
         project: &ModrinthProjectId,
         query: &ModrinthVersionQuery,
+        task: &Task,
     ) -> Result<Vec<ModrinthVersion>> {
         self.get(
             &format!("v2/project/{project}/version"),
             &query.parameters(),
+            task,
         )
         .await
     }
 
-    pub async fn version(&self, version: &ModrinthVersionId) -> Result<ModrinthVersion> {
-        self.get(&format!("v2/version/{version}"), &[]).await
+    pub async fn version(
+        &self,
+        version: &ModrinthVersionId,
+        task: &Task,
+    ) -> Result<ModrinthVersion> {
+        self.get(&format!("v2/version/{version}"), &[], task).await
     }
 
     async fn get<T: DeserializeOwned>(
         &self,
         path: &str,
         parameters: &[(&str, String)],
+        task: &Task,
     ) -> Result<T> {
         let url = format!("{}/{path}", self.api);
+        let unit = task.task(path.to_owned());
 
-        self.http
+        let parsed = self
+            .http
             .get(&url)
             .query(parameters)
             .send()
@@ -231,7 +245,11 @@ impl Modrinth {
             .json()
             .await
             .into_diagnostic()
-            .wrap_err_with(|| format!("reading {url}"))
+            .wrap_err_with(|| format!("reading {url}"))?;
+
+        unit.finish(FETCHED, path.to_owned(), String::new());
+
+        Ok(parsed)
     }
 }
 
@@ -242,6 +260,7 @@ impl AddonResolver for Modrinth {
         &self,
         addon: &ModrinthAddon,
         platforms: &[Platform],
+        task: &Task,
     ) -> Result<Resolved<ModrinthAddon>, ProviderError> {
         if platforms.is_empty() {
             return Err(ProviderError::PlatformRequired);
@@ -257,7 +276,7 @@ impl AddonResolver for Modrinth {
         };
 
         let versions = self
-            .versions(&ModrinthProjectId(addon.id.clone()), &query)
+            .versions(&ModrinthProjectId(addon.id.clone()), &query, task)
             .await
             .map_err(|report| ProviderError::Request(report.into()))?;
 

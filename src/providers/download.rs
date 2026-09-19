@@ -1,5 +1,6 @@
 use crate::{
     addons::{download::DownloadAddon, Platform},
+    output::Task,
     package::Package,
     providers::{AddonResolver, ProviderError, Resolved},
 };
@@ -13,6 +14,7 @@ impl AddonResolver for Downloads {
         &self,
         addon: &DownloadAddon,
         _platforms: &[Platform],
+        _task: &Task,
     ) -> Result<Resolved<DownloadAddon>, ProviderError> {
         Ok(Resolved::new(
             addon.clone(),

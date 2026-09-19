@@ -9,19 +9,25 @@ use crate::{
     modpack::packwiz::{
         PackwizMetafile, PackwizMetafileDownload, PackwizPackHeader, PackwizPackWriter,
     },
+    output::Task,
     package::source::download::Download,
     store::ObjectKey,
 };
 
-pub async fn materialize(ctx: &AppContext, root: &Path, target: &LockedTarget) -> Result<()> {
+pub async fn materialize(
+    ctx: &AppContext,
+    root: &Path,
+    target: &LockedTarget,
+    task: &Task,
+) -> Result<()> {
     let mut writer = PackwizPackWriter::new(root);
 
     for addon in &target.addons {
-        add_entry(ctx, &mut writer, addon).await?;
+        add_entry(ctx, &mut writer, addon, task).await?;
     }
 
     for include in &target.includes {
-        add_entry(ctx, &mut writer, include).await?;
+        add_entry(ctx, &mut writer, include, task).await?;
     }
 
     for package in &target.packages {
@@ -45,6 +51,7 @@ async fn add_entry<D>(
     ctx: &AppContext,
     writer: &mut PackwizPackWriter<'_>,
     entry: &Locked<D>,
+    task: &Task,
 ) -> Result<()> {
     let mut linked = Vec::new();
 
@@ -52,7 +59,7 @@ async fn add_entry<D>(
         let destination = entry.directory.join(download.destination());
 
         writer
-            .write_metafile(&destination, &metafile(ctx, download).await?)
+            .write_metafile(&destination, &metafile(ctx, download, task).await?)
             .await?;
 
         linked.push(destination);
@@ -80,7 +87,7 @@ async fn add_object(
     writer.add_file(path, &ctx.store.object_path(&key)).await
 }
 
-async fn metafile(ctx: &AppContext, download: &Download) -> Result<PackwizMetafile> {
+async fn metafile(ctx: &AppContext, download: &Download, task: &Task) -> Result<PackwizMetafile> {
     let destination = download.destination();
     let name = |part: Option<&std::ffi::OsStr>| {
         part.expect("a download destination ends in a file name")
@@ -88,7 +95,7 @@ async fn metafile(ctx: &AppContext, download: &Download) -> Result<PackwizMetafi
             .into_owned()
     };
 
-    let (hash_format, hash) = pinned(ctx, download).await?;
+    let (hash_format, hash) = pinned(ctx, download, task).await?;
 
     Ok(PackwizMetafile {
         name: name(destination.file_stem()),
@@ -101,12 +108,16 @@ async fn metafile(ctx: &AppContext, download: &Download) -> Result<PackwizMetafi
     })
 }
 
-async fn pinned(ctx: &AppContext, download: &Download) -> Result<(ChecksumAlgorithm, String)> {
+async fn pinned(
+    ctx: &AppContext,
+    download: &Download,
+    task: &Task,
+) -> Result<(ChecksumAlgorithm, String)> {
     if let Some((algorithm, digest)) = download.checksums.strongest() {
         return Ok((algorithm, digest.to_owned()));
     }
 
-    let key = download.run(ctx).await?;
+    let key = download.run(ctx, task).await?;
     let path = ctx.store.object_path(&key);
     let bytes = tokio::fs::read(&path)
         .await

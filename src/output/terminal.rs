@@ -11,11 +11,7 @@ use ratatui::{
     Terminal, TerminalOptions, Viewport,
 };
 
-use crate::output::{
-    block, row,
-    task::{Emphasis, Event},
-    tree::Tree,
-};
+use crate::output::{block, row, task::Event, tree::Tree};
 
 const FRAME: Duration = Duration::from_millis(80);
 const DEFAULT_WIDTH: u16 = 72;
@@ -81,17 +77,12 @@ fn apply(
             text,
             detail,
         } => {
-            if let Some((name, output)) = tree.finish(id) {
-                if tag.emphasis == Emphasis::Failure {
-                    log.extend(output.iter().map(|text| row::output(&name, text)));
-                }
-            }
-
+            tree.finish(id);
             log.push(row::outcome(tag, &text, &detail));
         }
         Event::Progress { id, progress } => tree.set_progress(id, progress),
         Event::Line { id, text } => tree.line(id, text),
-        Event::Abandon { id } => tree.abandon(id),
+        Event::Abandon { id } => tree.finish(id),
         Event::Suspend => renderer.suspend(),
         Event::Resume => renderer.resume(),
         Event::Close => return ControlFlow::Break(()),

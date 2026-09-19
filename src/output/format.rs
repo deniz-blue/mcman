@@ -1,9 +1,8 @@
 use std::time::Duration;
 
-use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
+use unicode_width::UnicodeWidthStr;
 
 const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
-const ELLIPSIS: char = '…';
 
 pub fn columns(text: &str) -> u16 {
     text.width() as u16
@@ -37,31 +36,6 @@ pub fn duration(time: Duration) -> String {
     } else {
         format!("{}m {:02}s", time.as_secs() / 60, time.as_secs() % 60)
     }
-}
-
-pub fn clip(text: &str, width: u16) -> String {
-    if columns(text) <= width {
-        return text.to_owned();
-    }
-
-    let mut kept = 0;
-    let mut used = width_of(ELLIPSIS);
-
-    for character in text.chars().rev() {
-        used += width_of(character);
-
-        if used > width {
-            break;
-        }
-
-        kept += character.len_utf8();
-    }
-
-    format!("{ELLIPSIS}{}", &text[text.len() - kept..])
-}
-
-fn width_of(character: char) -> u16 {
-    character.width().unwrap_or(0) as u16
 }
 
 fn unit_of(size: u64) -> (f64, &'static str) {

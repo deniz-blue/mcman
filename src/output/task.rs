@@ -19,7 +19,6 @@ pub enum Progress {
 pub enum Emphasis {
     Muted,
     Accent,
-    Failure,
 }
 
 #[derive(Clone, Copy)]
@@ -125,43 +124,54 @@ impl Drop for Suspended<'_> {
 }
 
 pub struct Task {
-    channel: Arc<Channel>,
+    channel: Option<Arc<Channel>>,
     id: TaskId,
     finished: bool,
 }
 
 impl Task {
+    pub fn silent() -> Task {
+        Task {
+            channel: None,
+            id: TaskId(0),
+            finished: false,
+        }
+    }
+
     fn open(channel: &Arc<Channel>, parent: Option<TaskId>, name: String) -> Task {
         let id = TaskId(channel.next_id.fetch_add(1, Ordering::Relaxed));
         channel.send(Event::Create { id, parent, name });
 
         Task {
-            channel: Arc::clone(channel),
+            channel: Some(Arc::clone(channel)),
             id,
             finished: false,
         }
     }
 
     pub fn task(&self, name: impl Into<String>) -> Task {
-        Task::open(&self.channel, Some(self.id), name.into())
+        match &self.channel {
+            Some(channel) => Task::open(channel, Some(self.id), name.into()),
+            None => Task::silent(),
+        }
     }
 
     pub fn set_progress(&self, progress: Progress) {
-        self.channel.send(Event::Progress {
+        self.send(Event::Progress {
             id: self.id,
             progress,
         });
     }
 
     pub fn line(&self, text: impl Into<String>) {
-        self.channel.send(Event::Line {
+        self.send(Event::Line {
             id: self.id,
             text: text.into(),
         });
     }
 
     pub fn finish(mut self, tag: Tag, text: impl Into<String>, detail: impl Into<String>) {
-        self.channel.send(Event::Finish {
+        self.send(Event::Finish {
             id: self.id,
             tag,
             text: text.into(),
@@ -169,12 +179,18 @@ impl Task {
         });
         self.finished = true;
     }
+
+    fn send(&self, event: Event) {
+        if let Some(channel) = &self.channel {
+            channel.send(event);
+        }
+    }
 }
 
 impl Drop for Task {
     fn drop(&mut self) {
         if !self.finished {
-            self.channel.send(Event::Abandon { id: self.id });
+            self.send(Event::Abandon { id: self.id });
         }
     }
 }

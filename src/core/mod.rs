@@ -7,6 +7,8 @@ use crate::{
 
 use std::sync::Arc;
 
+pub const CONCURRENCY: usize = 8;
+
 pub mod checksum;
 pub mod fs;
 pub mod http;

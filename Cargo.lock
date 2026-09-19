@@ -1935,6 +1935,7 @@ dependencies = [
  "dialoguer",
  "digest",
  "dirs",
+ "futures",
  "glob",
  "hex",
  "http-cache-reqwest",

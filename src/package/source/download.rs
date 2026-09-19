@@ -11,6 +11,7 @@ use crate::{
         kdl::{KdlRead, KdlWrite, Reader},
         AppContext,
     },
+    output::{format_bytes, Progress, Task, DOWNLOADED},
     store::ObjectKey,
 };
 
@@ -81,7 +82,10 @@ impl Download {
         }
     }
 
-    pub async fn run(&self, ctx: &AppContext) -> Result<ObjectKey> {
+    pub async fn run(&self, ctx: &AppContext, parent: &Task) -> Result<ObjectKey> {
+        let name = self.destination().display().to_string();
+        let task = parent.task(name.clone());
+
         let response = ctx
             .http
             .get(&self.url)
@@ -103,6 +107,7 @@ impl Download {
             .and_then(|v| v.to_str().ok())
             .map(String::from);
 
+        let total = self.size.or_else(|| response.content_length());
         let mut stream = response.bytes_stream();
 
         let mut object = ctx.store.write_object().await?;
@@ -115,6 +120,10 @@ impl Download {
                 declared_hasher.update(&chunk);
             }
             downloaded += chunk.len() as u64;
+            task.set_progress(Progress::Bytes {
+                done: downloaded,
+                total,
+            });
             object.write(&chunk).await?;
         }
 
@@ -143,6 +152,8 @@ impl Download {
             last_modified,
             fetched_at: Some(epoch_now()),
         };
+
+        task.finish(DOWNLOADED, name, format_bytes(downloaded));
 
         Ok(key)
     }

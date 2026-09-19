@@ -1,4 +1,6 @@
-use crate::{addons::Platform, core::kdl::KdlVariant, lockfile::Artifact, package::Package};
+use crate::{
+    addons::Platform, core::kdl::KdlVariant, lockfile::Artifact, output::Task, package::Package,
+};
 
 pub mod download;
 mod error;
@@ -40,5 +42,6 @@ pub trait AddonResolver {
         &self,
         addon: &Self::Addon,
         platforms: &[Platform],
+        task: &Task,
     ) -> Result<Resolved<Self::Addon>, ProviderError>;
 }

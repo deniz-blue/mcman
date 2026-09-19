@@ -51,15 +51,7 @@ impl Tree {
         }
     }
 
-    pub fn finish(&mut self, id: TaskId) -> Option<(String, VecDeque<String>)> {
-        let entry = self.at(id)?;
-
-        entry.done = true;
-
-        Some((entry.name.clone(), std::mem::take(&mut entry.output)))
-    }
-
-    pub fn abandon(&mut self, id: TaskId) {
+    pub fn finish(&mut self, id: TaskId) {
         if let Some(entry) = self.at(id) {
             entry.done = true;
             entry.output.clear();
