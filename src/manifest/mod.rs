@@ -85,7 +85,9 @@ impl Group {
                 "include" => group.includes.extend(Include::read_spanned(node, errors)),
                 "meta" => group.meta.extend(read_meta(node, errors)),
                 "use" => target_root.addons.extend(Addon::read_spanned(node, errors)),
-                "package" => target_root.packages.push(Package::read(node, errors)),
+                "package" => target_root
+                    .packages
+                    .push(Package::read_spanned(node, errors)),
                 "fs:copy" => target_root
                     .copies
                     .push(CopyFile::read_spanned(node, errors)),
@@ -145,7 +147,9 @@ impl Directory {
         for child in children {
             match child.name().value() {
                 "use" => directory.addons.extend(Addon::read_spanned(child, errors)),
-                "package" => directory.packages.push(Package::read(child, errors)),
+                "package" => directory
+                    .packages
+                    .push(Package::read_spanned(child, errors)),
                 "fs:copy" => directory.copies.push(CopyFile::read_spanned(child, errors)),
                 "fs:symlink" => directory
                     .symlinks

@@ -1,9 +1,13 @@
 use std::path::{Path, PathBuf};
 
-use kdl::KdlNode;
 use miette::{bail, IntoDiagnostic, Result};
 
-use crate::core::kdl::{KdlRead, KdlWrite, Reader};
+use crate::{
+    core::kdl::{KdlRead, KdlWrite, Reader},
+    output::Task,
+    package::build::{log::BuildLog, tasks::execute::ExecuteTask},
+};
+use kdl::KdlNode;
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Git {
@@ -37,19 +41,22 @@ impl Git {
         }
     }
 
-    pub async fn run(&self, workspace: &Path) -> Result<String> {
+    pub async fn run(&self, workspace: &Path, log: &mut BuildLog, task: &Task) -> Result<String> {
         let checkout = workspace.join(self.destination());
 
-        let status = tokio::process::Command::new("git")
-            .args(["clone", "--depth", "1", &self.url])
-            .arg(&checkout)
-            .status()
-            .await
-            .into_diagnostic()?;
-
-        if !status.success() {
-            bail!("cloning `{}` exited with {status}", self.url);
-        }
+        ExecuteTask::new(
+            format!("clone {}", self.url),
+            "git",
+            vec![
+                "clone".to_owned(),
+                "--depth".to_owned(),
+                "1".to_owned(),
+                self.url.clone(),
+                checkout.display().to_string(),
+            ],
+        )
+        .run(workspace, log, task)
+        .await?;
 
         let output = tokio::process::Command::new("git")
             .arg("-C")

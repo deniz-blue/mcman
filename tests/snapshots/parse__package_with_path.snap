@@ -61,6 +61,7 @@ Manifest {
                                             directory: Some(
                                                 "src/mod",
                                             ),
+                                            name: None,
                                         },
                                     ),
                                 ],

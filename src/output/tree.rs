@@ -45,7 +45,7 @@ impl Tree {
     pub fn line(&mut self, id: TaskId, text: String) {
         let Some(entry) = self.at(id) else { return };
 
-        entry.output.push_back(text);
+        entry.output.push_back(printable(&text));
         while entry.output.len() > OUTPUT_KEEP {
             entry.output.pop_front();
         }
@@ -79,4 +79,16 @@ impl Tree {
     fn at(&mut self, id: TaskId) -> Option<&mut Entry> {
         self.entries.get_mut(&id)
     }
+}
+
+fn printable(text: &str) -> String {
+    text.chars()
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect()
 }

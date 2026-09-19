@@ -1,10 +1,16 @@
-use kdl::KdlNode;
+use std::path::Path;
 
 use crate::{
-    core::kdl::{reject_node, Errors, KdlWrite, Reader},
-    package::build::tasks::{BuildTask, BuildTaskRunner},
+    core::kdl::{reject_node, KdlRead, KdlWrite, Reader},
+    output::Task,
+    package::build::{
+        log::BuildLog,
+        tasks::{execute::ExecuteError, BuildTask},
+    },
 };
+use kdl::KdlNode;
 
+pub mod log;
 pub mod tasks;
 
 const BUILD_NODES: &str = "execute";
@@ -14,18 +20,14 @@ pub struct PackageBuild {
     pub tasks: Vec<BuildTask>,
 }
 
-impl PackageBuild {
-    pub(crate) fn read(node: &KdlNode, errors: &mut Errors) -> Self {
-        let mut reader = Reader::new(node, errors);
-        let children = reader.children();
-        reader.reject_unread();
-
+impl KdlRead for PackageBuild {
+    fn read(reader: &mut Reader) -> Self {
         let mut build = Self::default();
 
-        for child in children {
+        for child in reader.children() {
             match child.name().value() {
-                "execute" => build.tasks.push(BuildTask::read(child, errors)),
-                _ => reject_node(child, errors, BUILD_NODES),
+                "execute" => build.tasks.push(BuildTask::read(child, reader.errors())),
+                _ => reject_node(child, reader.errors(), BUILD_NODES),
             }
         }
 
@@ -43,18 +45,19 @@ impl KdlWrite for PackageBuild {
     }
 }
 
-impl BuildTaskRunner for PackageBuild {
-    async fn run(
+impl PackageBuild {
+    pub async fn run(
         &self,
-        context: &crate::package::build::tasks::BuildTaskContext,
-    ) -> miette::Result<()> {
-        for task in &self.tasks {
-            match task {
-                BuildTask::Execute(execute_task) => {
-                    execute_task.run(&context.path).await?;
-                }
+        workspace: &Path,
+        log: &mut BuildLog,
+        task: &Task,
+    ) -> Result<(), ExecuteError> {
+        for step in &self.tasks {
+            match step {
+                BuildTask::Execute(execute) => execute.run(workspace, log, task).await?,
             }
         }
+
         Ok(())
     }
 }

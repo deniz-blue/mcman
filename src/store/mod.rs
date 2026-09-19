@@ -52,6 +52,10 @@ impl Store {
         paths::http(&self.path)
     }
 
+    pub fn log_path(&self, name: &str) -> PathBuf {
+        paths::logs(&self.path).join(format!("{name}.log"))
+    }
+
     pub fn object_path(&self, key: &ObjectKey) -> PathBuf {
         paths::object(&self.path, key)
     }

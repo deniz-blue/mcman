@@ -63,6 +63,7 @@ tokio = { version = "1.35", features = [
 	"process",
 	"signal",
 	"io-std",
+	"io-util",
 ] }
 tokio-stream = "0.1"
 tokio-util = { version = "0.7", features = ["io"] }

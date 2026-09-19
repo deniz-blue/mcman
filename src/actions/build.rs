@@ -4,7 +4,8 @@ use std::{
 };
 
 use futures::{stream, StreamExt, TryStreamExt};
-use miette::{bail, IntoDiagnostic, Result, WrapErr};
+use miette::{bail, Diagnostic, IntoDiagnostic, Result, WrapErr};
+use thiserror::Error;
 
 use crate::{
     actions::all_in_store,
@@ -12,13 +13,22 @@ use crate::{
     lockfile::{Artifact, LockedPackage, LockedTarget},
     output::{format_bytes, Task, BUILT, SKIPPED},
     package::{
-        build::tasks::{BuildTaskContext, BuildTaskRunner},
+        build::{log::BuildLog, tasks::execute::ExecuteError},
         source::PackageSource,
         Package,
     },
     plan::TargetPlan,
     store::ObjectKey,
 };
+
+#[derive(Debug, Error, Diagnostic)]
+#[error("building `{package}`")]
+struct BuildError {
+    package: String,
+    #[source]
+    #[diagnostic_source]
+    source: ExecuteError,
+}
 
 pub async fn build_packages(
     ctx: &AppContext,
@@ -65,7 +75,8 @@ async fn build_package(
     let task = parent.task(name.clone());
 
     let workspace = ctx.store.tmp()?;
-    let contents = fetch_sources(ctx, package, workspace.path(), &task).await?;
+    let mut log = BuildLog::new(ctx.store.log_path(&package.label));
+    let contents = fetch_sources(ctx, package, workspace.path(), &mut log, &task).await?;
     let identity = identity_of(package, &contents);
 
     if let Some(held) = held {
@@ -77,14 +88,13 @@ async fn build_package(
     }
 
     if let Some(build) = &package.build {
-        let context = BuildTaskContext {
-            path: workspace.path().to_owned(),
-        };
-
         build
-            .run(&context)
+            .run(workspace.path(), &mut log, &task)
             .await
-            .wrap_err_with(|| format!("building `{}`", package.label))?;
+            .map_err(|source| BuildError {
+                package: package.label.clone(),
+                source,
+            })?;
     }
 
     let artifacts = collect(ctx, directory, package, workspace.path()).await?;
@@ -102,6 +112,7 @@ async fn fetch_sources(
     ctx: &AppContext,
     package: &Package,
     workspace: &Path,
+    log: &mut BuildLog,
     task: &Task,
 ) -> Result<Vec<String>> {
     let mut contents = Vec::new();
@@ -124,7 +135,7 @@ async fn fetch_sources(
                 make_writable(&destination).await?;
                 contents.push(key.to_hex());
             }
-            PackageSource::Git(git) => contents.push(git.run(workspace).await?),
+            PackageSource::Git(git) => contents.push(git.run(workspace, log, task).await?),
         }
     }
 

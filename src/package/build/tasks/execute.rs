@@ -1,16 +1,82 @@
-use std::path::{Path, PathBuf};
+use std::{
+    path::{Path, PathBuf},
+    process::{ExitStatus, Stdio},
+};
 
-use miette::{bail, IntoDiagnostic, Result};
+use futures::StreamExt;
+use miette::Diagnostic;
+use thiserror::Error;
+use tokio::io::{AsyncBufReadExt, BufReader};
+use tokio_stream::wrappers::LinesStream;
 
 use kdl::KdlNode;
 
-use crate::core::kdl::{KdlRead, KdlWrite, Reader};
+use crate::{
+    core::kdl::{KdlRead, KdlWrite, Reader},
+    output::{Progress, Task},
+    package::build::log::{BuildLog, Pipe},
+};
+
+#[derive(Debug, Error, Diagnostic)]
+pub enum ExecuteError {
+    #[error("could not start `{command}`")]
+    #[diagnostic(code(mcman::execute_start))]
+    Start {
+        command: String,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("could not read what `{command}` wrote")]
+    #[diagnostic(code(mcman::execute_output))]
+    Output {
+        command: String,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("could not write `{}`", .path.display())]
+    #[diagnostic(code(mcman::execute_log))]
+    Log {
+        path: PathBuf,
+        #[source]
+        source: std::io::Error,
+    },
+
+    #[error("`{command}` exited with {status}")]
+    #[diagnostic(code(mcman::execute_failed))]
+    Exited {
+        command: String,
+        status: ExitStatus,
+        #[help]
+        output: Option<String>,
+    },
+}
+
+fn help(log: &BuildLog) -> Option<String> {
+    let mut parts = Vec::new();
+
+    for pipe in [Pipe::Stderr, Pipe::Stdout] {
+        let tail = log.tail(pipe);
+
+        if !tail.is_empty() {
+            parts.push(tail);
+        }
+    }
+
+    if log.written() {
+        parts.push(format!("the full output is in `{}`", log.path().display()));
+    }
+
+    (!parts.is_empty()).then(|| parts.join("\n\n"))
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ExecuteTask {
     pub program: String,
     pub arguments: Vec<String>,
     pub directory: Option<PathBuf>,
+    pub name: Option<String>,
 }
 
 impl KdlRead for ExecuteTask {
@@ -38,14 +104,14 @@ impl KdlRead for ExecuteTask {
             program,
             arguments,
             directory,
+            name: None,
         }
     }
 }
 
 impl KdlWrite for ExecuteTask {
     fn write(&self, node: &mut KdlNode) {
-        let command = shell_words::join(std::iter::once(&self.program).chain(&self.arguments));
-        node.push(command);
+        node.push(self.command());
 
         if let Some(directory) = &self.directory {
             node.push(("cd", directory.display().to_string()));
@@ -54,23 +120,82 @@ impl KdlWrite for ExecuteTask {
 }
 
 impl ExecuteTask {
-    pub async fn run(&self, working_dir: &Path) -> Result<()> {
-        let current_dir = working_dir.join(self.directory.clone().unwrap_or_default());
+    pub fn new(
+        name: impl Into<String>,
+        program: impl Into<String>,
+        arguments: Vec<String>,
+    ) -> Self {
+        Self {
+            program: program.into(),
+            arguments,
+            directory: None,
+            name: Some(name.into()),
+        }
+    }
 
-        // TODO: global console outputting
+    pub fn command(&self) -> String {
+        shell_words::join(std::iter::once(&self.program).chain(&self.arguments))
+    }
 
-        let status = tokio::process::Command::new(&self.program)
+    pub async fn run(
+        &self,
+        workspace: &Path,
+        log: &mut BuildLog,
+        task: &Task,
+    ) -> Result<(), ExecuteError> {
+        let command = self.command();
+        let unit = task.task(self.name.clone().unwrap_or_else(|| command.clone()));
+        unit.set_progress(Progress::Note("running".to_owned()));
+
+        let start = |source| ExecuteError::Start {
+            command: command.clone(),
+            source,
+        };
+
+        let mut child = tokio::process::Command::new(&self.program)
             .args(&self.arguments)
-            .current_dir(&current_dir)
+            .current_dir(workspace.join(self.directory.clone().unwrap_or_default()))
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
             .spawn()
-            .into_diagnostic()?
-            .wait()
-            .await
-            .into_diagnostic()?;
+            .map_err(start)?;
+
+        let stdout = child.stdout.take().expect("stdout is piped");
+        let stderr = child.stderr.take().expect("stderr is piped");
+
+        let mut lines = futures::stream::select(
+            LinesStream::new(BufReader::new(stdout).lines()).map(|line| (Pipe::Stdout, line)),
+            LinesStream::new(BufReader::new(stderr).lines()).map(|line| (Pipe::Stderr, line)),
+        );
+
+        while let Some((pipe, line)) = lines.next().await {
+            let line = line.map_err(|source| ExecuteError::Output {
+                command: command.clone(),
+                source,
+            })?;
+
+            unit.line(line.clone());
+            log.line(pipe, &line)
+                .await
+                .map_err(|source| ExecuteError::Log {
+                    path: log.path().to_owned(),
+                    source,
+                })?;
+        }
+
+        let status = child.wait().await.map_err(start)?;
+
+        log.flush().await.map_err(|source| ExecuteError::Log {
+            path: log.path().to_owned(),
+            source,
+        })?;
 
         if !status.success() {
-            let command = shell_words::join(std::iter::once(&self.program).chain(&self.arguments));
-            bail!("`{command}` exited with {status}");
+            return Err(ExecuteError::Exited {
+                command,
+                status,
+                output: help(log),
+            });
         }
 
         Ok(())

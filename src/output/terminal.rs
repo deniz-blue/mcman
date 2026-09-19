@@ -23,7 +23,7 @@ pub fn run(incoming: Receiver<Event>) {
     let mut log = Vec::new();
     let started = Instant::now();
 
-    while pump(&mut renderer, &mut tree, &mut log, &incoming).is_continue() {
+    while pump(&mut tree, &mut log, &incoming).is_continue() {
         let tick = (started.elapsed().as_millis() / FRAME.as_millis()) as usize;
         let slots = block::slots(&tree);
 
@@ -45,30 +45,24 @@ fn flush(renderer: &mut ProgressRenderer, log: &mut Vec<Line<'static>>) {
 }
 
 fn pump(
-    renderer: &mut ProgressRenderer,
     tree: &mut Tree,
     log: &mut Vec<Line<'static>>,
     incoming: &Receiver<Event>,
 ) -> ControlFlow<()> {
     match incoming.recv_timeout(FRAME) {
-        Ok(event) => apply(renderer, tree, log, event)?,
+        Ok(event) => apply(tree, log, event)?,
         Err(RecvTimeoutError::Timeout) => return ControlFlow::Continue(()),
         Err(RecvTimeoutError::Disconnected) => return ControlFlow::Break(()),
     }
 
     while let Ok(event) = incoming.try_recv() {
-        apply(renderer, tree, log, event)?;
+        apply(tree, log, event)?;
     }
 
     ControlFlow::Continue(())
 }
 
-fn apply(
-    renderer: &mut ProgressRenderer,
-    tree: &mut Tree,
-    log: &mut Vec<Line<'static>>,
-    event: Event,
-) -> ControlFlow<()> {
+fn apply(tree: &mut Tree, log: &mut Vec<Line<'static>>, event: Event) -> ControlFlow<()> {
     match event {
         Event::Create { id, parent, name } => tree.create(id, parent, name),
         Event::Finish {
@@ -83,8 +77,6 @@ fn apply(
         Event::Progress { id, progress } => tree.set_progress(id, progress),
         Event::Line { id, text } => tree.line(id, text),
         Event::Abandon { id } => tree.finish(id),
-        Event::Suspend => renderer.suspend(),
-        Event::Resume => renderer.resume(),
         Event::Close => return ControlFlow::Break(()),
     }
 
@@ -95,7 +87,6 @@ struct ProgressRenderer {
     terminal: Option<Terminal<CrosstermBackend<Stderr>>>,
     requested: u16,
     live: bool,
-    suspended: bool,
 }
 
 impl ProgressRenderer {
@@ -104,12 +95,11 @@ impl ProgressRenderer {
             terminal: None,
             requested: 0,
             live: std::io::stderr().is_terminal(),
-            suspended: false,
         }
     }
 
     fn draw(&mut self, rows: u16, paint: impl FnOnce(Rect, &mut Buffer)) {
-        self.fit(if self.suspended { 0 } else { rows });
+        self.fit(rows);
 
         let width = self.width();
         let Some(terminal) = &mut self.terminal else {
@@ -140,15 +130,6 @@ impl ProgressRenderer {
         let _ = terminal.insert_before(rows, |buffer| {
             paint(narrow(buffer.area, width), buffer);
         });
-    }
-
-    fn suspend(&mut self) {
-        self.suspended = true;
-        self.teardown();
-    }
-
-    fn resume(&mut self) {
-        self.suspended = false;
     }
 
     fn fit(&mut self, height: u16) {

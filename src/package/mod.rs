@@ -1,7 +1,7 @@
 use kdl::{KdlDocument, KdlNode};
 
 use crate::{
-    core::kdl::{reject_node, Errors, KdlRead, KdlWrite, Reader, Spanned},
+    core::kdl::{reject_node, KdlRead, KdlWrite, Reader},
     package::{
         artifact::PackageArtifact,
         build::PackageBuild,
@@ -62,14 +62,12 @@ impl Package {
 
         document.to_string()
     }
+}
 
-    pub(crate) fn read(node: &KdlNode, errors: &mut Errors) -> Spanned<Self> {
-        let mut reader = Reader::new(node, errors);
-        let span = reader.span();
+impl KdlRead for Package {
+    fn read(reader: &mut Reader) -> Self {
         let label = reader.required_argument("package name");
         reader.required_children("package must have children");
-        let children = reader.children();
-        reader.reject_unread();
 
         let mut package = Self {
             label,
@@ -78,13 +76,15 @@ impl Package {
             artifacts: Vec::new(),
         };
 
-        for child in children {
+        for child in reader.children() {
             match child.name().value() {
-                "git" | "download" => package.sources.push(PackageSource::read(child, errors)),
+                "git" | "download" => package
+                    .sources
+                    .push(PackageSource::read(child, reader.errors())),
                 "artifact" => {
-                    let artifact = PackageArtifact::read_node(child, errors);
+                    let artifact = PackageArtifact::read_node(child, reader.errors());
                     if artifact.to.is_none() && artifact.from.file_name().is_none() {
-                        errors.push(
+                        reader.errors().push(
                             child.span(),
                             "`artifact` needs a destination when its source has no file name",
                         );
@@ -93,15 +93,17 @@ impl Package {
                 }
                 "build" => {
                     if package.build.is_some() {
-                        errors.push(child.span(), "a package may only have one `build`");
+                        reader
+                            .errors()
+                            .push(child.span(), "a package may only have one `build`");
                     }
-                    package.build = Some(PackageBuild::read(child, errors));
+                    package.build = Some(PackageBuild::read_node(child, reader.errors()));
                 }
-                _ => reject_node(child, errors, PACKAGE_NODES),
+                _ => reject_node(child, reader.errors(), PACKAGE_NODES),
             }
         }
 
-        Spanned::new(package, span)
+        package
     }
 }
 

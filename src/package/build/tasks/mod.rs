@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use kdl::KdlNode;
 
 use crate::{
@@ -10,6 +8,7 @@ use crate::{
 pub mod execute;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum BuildTask {
     Execute(ExecuteTask),
 }
@@ -32,12 +31,4 @@ impl KdlWrite for BuildTask {
             Self::Execute(execute) => execute.write(node),
         }
     }
-}
-
-pub struct BuildTaskContext {
-    pub path: PathBuf,
-}
-
-pub trait BuildTaskRunner {
-    async fn run(&self, context: &BuildTaskContext) -> miette::Result<()>;
 }

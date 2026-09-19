@@ -56,8 +56,6 @@ pub enum Event {
     Abandon {
         id: TaskId,
     },
-    Suspend,
-    Resume,
     Close,
 }
 
@@ -93,14 +91,6 @@ impl TaskReporter {
     pub fn task(&self, name: impl Into<String>) -> Task {
         Task::open(&self.channel, None, name.into())
     }
-
-    pub fn suspend(&self) -> Suspended<'_> {
-        self.channel.send(Event::Suspend);
-
-        Suspended {
-            channel: &self.channel,
-        }
-    }
 }
 
 impl Drop for TaskReporter {
@@ -110,16 +100,6 @@ impl Drop for TaskReporter {
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }
-    }
-}
-
-pub struct Suspended<'a> {
-    channel: &'a Channel,
-}
-
-impl Drop for Suspended<'_> {
-    fn drop(&mut self) {
-        self.channel.send(Event::Resume);
     }
 }
 
