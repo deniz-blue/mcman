@@ -38,7 +38,7 @@ impl BuildLog {
         &self.path
     }
 
-    pub fn written(&self) -> bool {
+    pub fn spilled(&self) -> bool {
         self.file.is_some()
     }
 
@@ -48,7 +48,10 @@ impl BuildLog {
             Pipe::Stderr => &self.stderr,
         };
 
-        Vec::from_iter(kept.iter().cloned()).join("\n")
+        kept.iter()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     pub async fn line(&mut self, pipe: Pipe, text: &str) -> io::Result<()> {

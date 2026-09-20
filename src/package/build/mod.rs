@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::{
     core::kdl::{reject_node, KdlRead, KdlWrite, Reader},
-    output::Task,
+    output::TaskHandle,
     package::build::{
         log::BuildLog,
         tasks::{execute::ExecuteError, BuildTask},
@@ -50,7 +50,7 @@ impl PackageBuild {
         &self,
         workspace: &Path,
         log: &mut BuildLog,
-        task: &Task,
+        task: &TaskHandle,
     ) -> Result<(), ExecuteError> {
         for step in &self.tasks {
             match step {

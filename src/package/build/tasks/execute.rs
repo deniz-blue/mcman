@@ -13,7 +13,7 @@ use kdl::KdlNode;
 
 use crate::{
     core::kdl::{KdlRead, KdlWrite, Reader},
-    output::{Progress, Task},
+    output::TaskHandle,
     package::build::log::{BuildLog, Pipe},
 };
 
@@ -35,6 +35,14 @@ pub enum ExecuteError {
         source: std::io::Error,
     },
 
+    #[error("could not read the exit status of `{command}`")]
+    #[diagnostic(code(mcman::execute_status))]
+    Status {
+        command: String,
+        #[source]
+        source: std::io::Error,
+    },
+
     #[error("could not write `{}`", .path.display())]
     #[diagnostic(code(mcman::execute_log))]
     Log {
@@ -49,11 +57,11 @@ pub enum ExecuteError {
         command: String,
         status: ExitStatus,
         #[help]
-        output: Option<String>,
+        detail: Option<String>,
     },
 }
 
-fn help(log: &BuildLog) -> Option<String> {
+fn detail(log: &BuildLog) -> Option<String> {
     let mut parts = Vec::new();
 
     for pipe in [Pipe::Stderr, Pipe::Stdout] {
@@ -64,7 +72,7 @@ fn help(log: &BuildLog) -> Option<String> {
         }
     }
 
-    if log.written() {
+    if log.spilled() {
         parts.push(format!("the full output is in `{}`", log.path().display()));
     }
 
@@ -120,17 +128,18 @@ impl KdlWrite for ExecuteTask {
 }
 
 impl ExecuteTask {
-    pub fn new(
-        name: impl Into<String>,
-        program: impl Into<String>,
-        arguments: Vec<String>,
-    ) -> Self {
+    pub fn new(program: impl Into<String>, arguments: Vec<String>) -> Self {
         Self {
             program: program.into(),
             arguments,
             directory: None,
-            name: Some(name.into()),
+            name: None,
         }
+    }
+
+    pub fn named(mut self, name: impl Into<String>) -> Self {
+        self.name = Some(name.into());
+        self
     }
 
     pub fn command(&self) -> String {
@@ -141,14 +150,14 @@ impl ExecuteTask {
         &self,
         workspace: &Path,
         log: &mut BuildLog,
-        task: &Task,
+        task: &TaskHandle,
     ) -> Result<(), ExecuteError> {
         let command = self.command();
         let unit = task.task(self.name.clone().unwrap_or_else(|| command.clone()));
-        unit.set_progress(Progress::Note("running".to_owned()));
 
-        let start = |source| ExecuteError::Start {
-            command: command.clone(),
+        let path = log.path().to_owned();
+        let logged = |source| ExecuteError::Log {
+            path: path.clone(),
             source,
         };
 
@@ -158,7 +167,10 @@ impl ExecuteTask {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .map_err(start)?;
+            .map_err(|source| ExecuteError::Start {
+                command: command.clone(),
+                source,
+            })?;
 
         let stdout = child.stdout.take().expect("stdout is piped");
         let stderr = child.stderr.take().expect("stderr is piped");
@@ -175,26 +187,21 @@ impl ExecuteTask {
             })?;
 
             unit.line(line.clone());
-            log.line(pipe, &line)
-                .await
-                .map_err(|source| ExecuteError::Log {
-                    path: log.path().to_owned(),
-                    source,
-                })?;
+            log.line(pipe, &line).await.map_err(logged)?;
         }
 
-        let status = child.wait().await.map_err(start)?;
-
-        log.flush().await.map_err(|source| ExecuteError::Log {
-            path: log.path().to_owned(),
+        let status = child.wait().await.map_err(|source| ExecuteError::Status {
+            command: command.clone(),
             source,
         })?;
+
+        log.flush().await.map_err(logged)?;
 
         if !status.success() {
             return Err(ExecuteError::Exited {
                 command,
                 status,
-                output: help(log),
+                detail: detail(log),
             });
         }
 

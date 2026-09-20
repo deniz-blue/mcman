@@ -9,7 +9,7 @@ use crate::{
     modpack::packwiz::{
         PackwizMetafile, PackwizMetafileDownload, PackwizPackHeader, PackwizPackWriter,
     },
-    output::Task,
+    output::TaskHandle,
     package::source::download::Download,
     store::ObjectKey,
 };
@@ -18,7 +18,7 @@ pub async fn materialize(
     ctx: &AppContext,
     root: &Path,
     target: &LockedTarget,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<()> {
     let mut writer = PackwizPackWriter::new(root);
 
@@ -51,7 +51,7 @@ async fn add_entry<D>(
     ctx: &AppContext,
     writer: &mut PackwizPackWriter<'_>,
     entry: &Locked<D>,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<()> {
     let mut linked = Vec::new();
 
@@ -87,7 +87,11 @@ async fn add_object(
     writer.add_file(path, &ctx.store.object_path(&key)).await
 }
 
-async fn metafile(ctx: &AppContext, download: &Download, task: &Task) -> Result<PackwizMetafile> {
+async fn metafile(
+    ctx: &AppContext,
+    download: &Download,
+    task: &TaskHandle,
+) -> Result<PackwizMetafile> {
     let destination = download.destination();
     let name = |part: Option<&std::ffi::OsStr>| {
         part.expect("a download destination ends in a file name")
@@ -111,7 +115,7 @@ async fn metafile(ctx: &AppContext, download: &Download, task: &Task) -> Result<
 async fn pinned(
     ctx: &AppContext,
     download: &Download,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<(ChecksumAlgorithm, String)> {
     if let Some((algorithm, digest)) = download.checksums.strongest() {
         return Ok((algorithm, digest.to_owned()));

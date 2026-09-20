@@ -8,7 +8,7 @@ use mcman::{
     },
     lockfile::LockedTarget,
     manifest::{Include, Manifest, MrpackInclude},
-    output::Task,
+    output::TaskHandle,
     package::source::PackageSource,
     plan,
     resolve::{self, ResolveError},
@@ -55,7 +55,7 @@ async fn resolve(checksum: Option<&str>) -> (TempDir, Result<LockedTarget, Resol
         &Location::Path(path),
         &plan.targets[0],
         None,
-        &Task::silent(),
+        &TaskHandle::silent(),
     )
     .await;
 

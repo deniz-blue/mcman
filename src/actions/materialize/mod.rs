@@ -2,7 +2,7 @@ use std::path::Path;
 
 use miette::{bail, Result};
 
-use crate::{core::AppContext, lockfile::LockedTarget, manifest::TargetType, output::Task};
+use crate::{core::AppContext, lockfile::LockedTarget, manifest::TargetType, output::TaskHandle};
 
 mod files;
 mod mrpack;
@@ -12,7 +12,7 @@ pub async fn materialize(
     ctx: &AppContext,
     root: &Path,
     target: &mut LockedTarget,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<()> {
     match target.kind {
         TargetType::Files | TargetType::Client | TargetType::Server => {

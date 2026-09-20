@@ -10,9 +10,10 @@ use crate::output::terminal;
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct TaskId(pub usize);
 
-pub enum Progress {
-    Note(String),
-    Bytes { done: u64, total: Option<u64> },
+#[derive(Clone, Copy)]
+pub struct Progress {
+    pub done: u64,
+    pub total: Option<u64>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -88,8 +89,8 @@ impl TaskReporter {
         }
     }
 
-    pub fn task(&self, name: impl Into<String>) -> Task {
-        Task::open(&self.channel, None, name.into())
+    pub fn task(&self, name: impl Into<String>) -> TaskHandle {
+        TaskHandle::open(&self.channel, None, name.into())
     }
 }
 
@@ -103,43 +104,43 @@ impl Drop for TaskReporter {
     }
 }
 
-pub struct Task {
+pub struct TaskHandle {
     channel: Option<Arc<Channel>>,
     id: TaskId,
     finished: bool,
 }
 
-impl Task {
-    pub fn silent() -> Task {
-        Task {
+impl TaskHandle {
+    pub fn silent() -> TaskHandle {
+        TaskHandle {
             channel: None,
             id: TaskId(0),
             finished: false,
         }
     }
 
-    fn open(channel: &Arc<Channel>, parent: Option<TaskId>, name: String) -> Task {
+    fn open(channel: &Arc<Channel>, parent: Option<TaskId>, name: String) -> TaskHandle {
         let id = TaskId(channel.next_id.fetch_add(1, Ordering::Relaxed));
         channel.send(Event::Create { id, parent, name });
 
-        Task {
+        TaskHandle {
             channel: Some(Arc::clone(channel)),
             id,
             finished: false,
         }
     }
 
-    pub fn task(&self, name: impl Into<String>) -> Task {
+    pub fn task(&self, name: impl Into<String>) -> TaskHandle {
         match &self.channel {
-            Some(channel) => Task::open(channel, Some(self.id), name.into()),
-            None => Task::silent(),
+            Some(channel) => TaskHandle::open(channel, Some(self.id), name.into()),
+            None => TaskHandle::silent(),
         }
     }
 
-    pub fn set_progress(&self, progress: Progress) {
+    pub fn set_progress(&self, done: u64, total: Option<u64>) {
         self.send(Event::Progress {
             id: self.id,
-            progress,
+            progress: Progress { done, total },
         });
     }
 
@@ -167,7 +168,7 @@ impl Task {
     }
 }
 
-impl Drop for Task {
+impl Drop for TaskHandle {
     fn drop(&mut self) {
         if !self.finished {
             self.send(Event::Abandon { id: self.id });

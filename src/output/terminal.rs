@@ -11,7 +11,7 @@ use ratatui::{
     Terminal, TerminalOptions, Viewport,
 };
 
-use crate::output::{block, row, task::Event, tree::Tree};
+use crate::output::{block, row, task::Event, tree::TaskTree};
 
 const FRAME: Duration = Duration::from_millis(80);
 const DEFAULT_WIDTH: u16 = 72;
@@ -19,17 +19,17 @@ const MAX_WIDTH: u16 = 100;
 
 pub fn run(incoming: Receiver<Event>) {
     let mut renderer = ProgressRenderer::open();
-    let mut tree = Tree::default();
+    let mut tree = TaskTree::default();
     let mut log = Vec::new();
     let started = Instant::now();
 
     while pump(&mut tree, &mut log, &incoming).is_continue() {
         let tick = (started.elapsed().as_millis() / FRAME.as_millis()) as usize;
-        let slots = block::slots(&tree);
+        let rows = block::rows(&tree);
 
         flush(&mut renderer, &mut log);
-        renderer.draw(slots.len() as u16, |area, buf| {
-            row::draw_slots(&slots, tick, area, buf)
+        renderer.draw(rows.len() as u16, |area, buf| {
+            row::draw_rows(&rows, tick, area, buf)
         });
     }
 
@@ -45,7 +45,7 @@ fn flush(renderer: &mut ProgressRenderer, log: &mut Vec<Line<'static>>) {
 }
 
 fn pump(
-    tree: &mut Tree,
+    tree: &mut TaskTree,
     log: &mut Vec<Line<'static>>,
     incoming: &Receiver<Event>,
 ) -> ControlFlow<()> {
@@ -62,7 +62,7 @@ fn pump(
     ControlFlow::Continue(())
 }
 
-fn apply(tree: &mut Tree, log: &mut Vec<Line<'static>>, event: Event) -> ControlFlow<()> {
+fn apply(tree: &mut TaskTree, log: &mut Vec<Line<'static>>, event: Event) -> ControlFlow<()> {
     match event {
         Event::Create { id, parent, name } => tree.create(id, parent, name),
         Event::Finish {

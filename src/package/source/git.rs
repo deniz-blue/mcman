@@ -1,11 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use miette::{bail, IntoDiagnostic, Result};
-
 use crate::{
     core::kdl::{KdlRead, KdlWrite, Reader},
-    output::Task,
-    package::build::{log::BuildLog, tasks::execute::ExecuteTask},
+    output::TaskHandle,
+    package::build::{
+        log::BuildLog,
+        tasks::execute::{ExecuteError, ExecuteTask},
+    },
 };
 use kdl::KdlNode;
 
@@ -41,11 +42,15 @@ impl Git {
         }
     }
 
-    pub async fn run(&self, workspace: &Path, log: &mut BuildLog, task: &Task) -> Result<String> {
+    pub async fn run(
+        &self,
+        workspace: &Path,
+        log: &mut BuildLog,
+        task: &TaskHandle,
+    ) -> Result<String, ExecuteError> {
         let checkout = workspace.join(self.destination());
 
         ExecuteTask::new(
-            format!("clone {}", self.url),
             "git",
             vec![
                 "clone".to_owned(),
@@ -55,8 +60,11 @@ impl Git {
                 checkout.display().to_string(),
             ],
         )
+        .named(format!("clone {}", self.url))
         .run(workspace, log, task)
         .await?;
+
+        let command = format!("git -C {} rev-parse HEAD", checkout.display());
 
         let output = tokio::process::Command::new("git")
             .arg("-C")
@@ -64,10 +72,19 @@ impl Git {
             .args(["rev-parse", "HEAD"])
             .output()
             .await
-            .into_diagnostic()?;
+            .map_err(|source| ExecuteError::Start {
+                command: command.clone(),
+                source,
+            })?;
 
         if !output.status.success() {
-            bail!("`{}` has no commit to read", self.url);
+            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+
+            return Err(ExecuteError::Exited {
+                command,
+                status: output.status,
+                detail: (!stderr.is_empty()).then_some(stderr),
+            });
         }
 
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())

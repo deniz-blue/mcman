@@ -7,7 +7,7 @@ mod terminal;
 mod tree;
 
 pub use format::bytes as format_bytes;
-pub use task::{Emphasis, Progress, Tag, Task, TaskReporter};
+pub use task::{Emphasis, Tag, TaskHandle, TaskReporter};
 
 pub const SKIPPED: Tag = Tag::new("Skipped", Emphasis::Muted);
 pub const RESOLVED: Tag = Tag::new("Resolved", Emphasis::Accent);

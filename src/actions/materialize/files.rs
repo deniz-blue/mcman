@@ -10,7 +10,7 @@ use crate::{
         AppContext, CONCURRENCY,
     },
     lockfile::{Artifact, Locked, LockedTarget},
-    output::{format_bytes, Task, COPIED, LINKED},
+    output::{format_bytes, TaskHandle, COPIED, LINKED},
     store::ObjectKey,
 };
 
@@ -18,7 +18,7 @@ pub async fn materialize(
     ctx: &AppContext,
     root: &Path,
     target: &mut LockedTarget,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<()> {
     fetch_missing(ctx, &mut target.addons, task).await?;
     fetch_missing(ctx, &mut target.includes, task).await?;
@@ -43,7 +43,7 @@ pub async fn materialize(
 async fn fetch_missing<D: Sync>(
     ctx: &AppContext,
     entries: &mut [Locked<D>],
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<()> {
     stream::iter(entries.iter_mut())
         .map(|entry| async move {
@@ -62,7 +62,7 @@ async fn fetch_missing<D: Sync>(
     Ok(())
 }
 
-async fn fetch<D>(ctx: &AppContext, entry: &Locked<D>, task: &Task) -> Result<Vec<Artifact>> {
+async fn fetch<D>(ctx: &AppContext, entry: &Locked<D>, task: &TaskHandle) -> Result<Vec<Artifact>> {
     let mut artifacts = Vec::new();
 
     for download in entry.package.downloads() {
@@ -84,7 +84,7 @@ async fn place<D: Display>(
     root: &Path,
     entry: &Locked<D>,
     keyword: &str,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<()> {
     let name = format!("{keyword} {}", entry.requested);
     let unit = task.task(name.clone());

@@ -14,7 +14,7 @@ use crate::{
     core::{location::Location, AppContext},
     lockfile::{Lockfile, LockfileHeader},
     manifest::Manifest,
-    output::{Task, TaskReporter},
+    output::{TaskHandle, TaskReporter},
     plan::{self, Plan},
     resolve,
     store::Store,
@@ -118,7 +118,7 @@ async fn resolve_all(
     plan: &Plan,
     held: &Lockfile,
     reuse: impl Fn(&str) -> bool,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<Lockfile> {
     let location = Location::Path(manifest.to_owned());
     let mut targets = Vec::new();

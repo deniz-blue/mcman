@@ -7,7 +7,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use crate::{
     addons::{modrinth::ModrinthAddon, platform::minecraft::MinecraftPlatform, Platform},
     core::checksum::{ChecksumAlgorithm, Checksums},
-    output::{Task, FETCHED},
+    output::{TaskHandle, FETCHED},
     package::{source::download::Download, Package},
     providers::{AddonResolver, ProviderError, Resolved},
 };
@@ -196,7 +196,7 @@ impl Modrinth {
     pub async fn project(
         &self,
         project: &ModrinthProjectId,
-        task: &Task,
+        task: &TaskHandle,
     ) -> Result<ModrinthProject> {
         self.get(&format!("v2/project/{project}"), &[], task).await
     }
@@ -206,7 +206,7 @@ impl Modrinth {
         &self,
         project: &ModrinthProjectId,
         query: &ModrinthVersionQuery,
-        task: &Task,
+        task: &TaskHandle,
     ) -> Result<Vec<ModrinthVersion>> {
         self.get(
             &format!("v2/project/{project}/version"),
@@ -219,7 +219,7 @@ impl Modrinth {
     pub async fn version(
         &self,
         version: &ModrinthVersionId,
-        task: &Task,
+        task: &TaskHandle,
     ) -> Result<ModrinthVersion> {
         self.get(&format!("v2/version/{version}"), &[], task).await
     }
@@ -228,7 +228,7 @@ impl Modrinth {
         &self,
         path: &str,
         parameters: &[(&str, String)],
-        task: &Task,
+        task: &TaskHandle,
     ) -> Result<T> {
         let url = format!("{}/{path}", self.api);
         let unit = task.task(path.to_owned());
@@ -260,7 +260,7 @@ impl AddonResolver for Modrinth {
         &self,
         addon: &ModrinthAddon,
         platforms: &[Platform],
-        task: &Task,
+        task: &TaskHandle,
     ) -> Result<Resolved<ModrinthAddon>, ProviderError> {
         if platforms.is_empty() {
             return Err(ProviderError::PlatformRequired);

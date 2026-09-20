@@ -11,7 +11,7 @@ use crate::{
     lockfile::Artifact,
     manifest::PackwizInclude,
     modpack::packwiz::{PackwizContent, PackwizPackReader},
-    output::{format_bytes, Task, FETCHED},
+    output::{format_bytes, TaskHandle, FETCHED},
     package::Package,
     providers::{ProviderError, Resolved},
 };
@@ -20,7 +20,7 @@ pub async fn resolve(
     ctx: &AppContext,
     manifest: &Location,
     include: &PackwizInclude,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<Resolved<PackwizInclude>, ProviderError> {
     let location = manifest.join(&include.location.to_string())?;
     let reader = PackwizPackReader::open(ctx, location).await?;

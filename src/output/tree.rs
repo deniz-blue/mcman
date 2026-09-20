@@ -7,7 +7,7 @@ use crate::output::task::{Progress, TaskId};
 
 const OUTPUT_KEEP: usize = 20;
 
-pub struct Entry {
+pub struct TaskEntry {
     pub parent: Option<TaskId>,
     pub name: String,
     pub progress: Option<Progress>,
@@ -17,15 +17,15 @@ pub struct Entry {
 }
 
 #[derive(Default)]
-pub struct Tree {
-    entries: IndexMap<TaskId, Entry>,
+pub struct TaskTree {
+    entries: IndexMap<TaskId, TaskEntry>,
 }
 
-impl Tree {
+impl TaskTree {
     pub fn create(&mut self, id: TaskId, parent: Option<TaskId>, name: String) {
         self.entries.insert(
             id,
-            Entry {
+            TaskEntry {
                 parent,
                 name,
                 progress: None,
@@ -58,7 +58,7 @@ impl Tree {
         }
     }
 
-    pub fn children(&self, parent: Option<TaskId>) -> impl Iterator<Item = (TaskId, &Entry)> {
+    pub fn children(&self, parent: Option<TaskId>) -> impl Iterator<Item = (TaskId, &TaskEntry)> {
         self.entries
             .iter()
             .filter_map(move |(&id, entry)| (entry.parent == parent).then_some((id, entry)))
@@ -76,7 +76,7 @@ impl Tree {
         (total > 0).then_some((done, total))
     }
 
-    fn at(&mut self, id: TaskId) -> Option<&mut Entry> {
+    fn at(&mut self, id: TaskId) -> Option<&mut TaskEntry> {
         self.entries.get_mut(&id)
     }
 }

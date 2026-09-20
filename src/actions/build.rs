@@ -11,7 +11,7 @@ use crate::{
     actions::all_in_store,
     core::{AppContext, CONCURRENCY},
     lockfile::{Artifact, LockedPackage, LockedTarget},
-    output::{format_bytes, Task, BUILT, SKIPPED},
+    output::{format_bytes, TaskHandle, BUILT, SKIPPED},
     package::{
         build::{log::BuildLog, tasks::execute::ExecuteError},
         source::PackageSource,
@@ -30,11 +30,20 @@ struct BuildError {
     source: ExecuteError,
 }
 
+impl BuildError {
+    fn of(package: &Package, source: ExecuteError) -> Self {
+        Self {
+            package: package.label.clone(),
+            source,
+        }
+    }
+}
+
 pub async fn build_packages(
     ctx: &AppContext,
     plan: &TargetPlan,
     target: &mut LockedTarget,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<()> {
     let previous = std::mem::take(&mut target.packages);
     let held = previous.as_slice();
@@ -69,7 +78,7 @@ async fn build_package(
     directory: &Path,
     package: &Package,
     held: Option<&LockedPackage>,
-    parent: &Task,
+    parent: &TaskHandle,
 ) -> Result<LockedPackage> {
     let name = format!("package {}", package.label);
     let task = parent.task(name.clone());
@@ -91,10 +100,7 @@ async fn build_package(
         build
             .run(workspace.path(), &mut log, &task)
             .await
-            .map_err(|source| BuildError {
-                package: package.label.clone(),
-                source,
-            })?;
+            .map_err(|source| BuildError::of(package, source))?;
     }
 
     let artifacts = collect(ctx, directory, package, workspace.path()).await?;
@@ -113,7 +119,7 @@ async fn fetch_sources(
     package: &Package,
     workspace: &Path,
     log: &mut BuildLog,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<Vec<String>> {
     let mut contents = Vec::new();
 
@@ -135,7 +141,11 @@ async fn fetch_sources(
                 make_writable(&destination).await?;
                 contents.push(key.to_hex());
             }
-            PackageSource::Git(git) => contents.push(git.run(workspace, log, task).await?),
+            PackageSource::Git(git) => contents.push(
+                git.run(workspace, log, task)
+                    .await
+                    .map_err(|source| BuildError::of(package, source))?,
+            ),
         }
     }
 

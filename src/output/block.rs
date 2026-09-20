@@ -1,15 +1,18 @@
+use std::time::Duration;
+
 use crate::output::{
     task::TaskId,
-    tree::{Entry, Tree},
+    tree::{TaskEntry, TaskTree},
 };
 
 const BLOCK_ROWS: usize = 13;
 const OUTPUT_SHOW: usize = 4;
+const SHOW_AFTER: Duration = Duration::from_millis(200);
 
-pub enum Slot<'a> {
+pub enum TaskRow<'a> {
     Blank,
     Entry {
-        entry: &'a Entry,
+        entry: &'a TaskEntry,
         depth: usize,
         counts: Option<(usize, usize)>,
     },
@@ -19,43 +22,50 @@ pub enum Slot<'a> {
     },
 }
 
-pub fn slots(tree: &Tree) -> Vec<Slot<'_>> {
-    let mut slots = Vec::new();
-    collect(tree, None, 1, &mut slots);
+pub fn rows(tree: &TaskTree) -> Vec<TaskRow<'_>> {
+    let mut rows = Vec::new();
+    collect(tree, None, 1, &mut rows);
 
-    if slots.is_empty() {
-        return slots;
+    if rows.is_empty() {
+        return rows;
     }
 
-    slots.insert(0, Slot::Blank);
-    slots.truncate(BLOCK_ROWS);
+    rows.insert(0, TaskRow::Blank);
+    rows.truncate(BLOCK_ROWS);
 
-    slots
+    rows
 }
 
-fn collect<'a>(tree: &'a Tree, parent: Option<TaskId>, depth: usize, slots: &mut Vec<Slot<'a>>) {
+fn collect<'a>(
+    tree: &'a TaskTree,
+    parent: Option<TaskId>,
+    depth: usize,
+    rows: &mut Vec<TaskRow<'a>>,
+) {
     for (id, entry) in tree.children(parent) {
         let counts = tree.counts(id);
 
-        if entry.done || (entry.progress.is_none() && entry.output.is_empty() && counts.is_none()) {
+        let idle = entry.progress.is_none() && entry.output.is_empty() && counts.is_none();
+
+        if entry.done || (idle && entry.started.elapsed() < SHOW_AFTER) {
             continue;
         }
 
-        slots.push(Slot::Entry {
+        rows.push(TaskRow::Entry {
             entry,
             depth,
             counts,
         });
 
         let tail = entry.output.len().saturating_sub(OUTPUT_SHOW);
-        slots.extend(
+        rows.extend(
             entry
                 .output
                 .iter()
                 .skip(tail)
-                .map(|text| Slot::Output { text, depth }),
+                .map(|text| TaskRow::Output { text, depth }),
         );
 
-        collect(tree, Some(id), depth + 1, slots);
+        collect(tree, Some(id), depth + 1, rows);
     }
 }

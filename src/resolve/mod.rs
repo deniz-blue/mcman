@@ -8,7 +8,7 @@ use crate::{
     lockfile::{Locked, LockedPlatform, LockedTarget},
     manifest::Include,
     modpack::Side,
-    output::{format_bytes, Task, RESOLVED, SKIPPED},
+    output::{format_bytes, TaskHandle, RESOLVED, SKIPPED},
     plan::TargetPlan,
     providers::{
         download::Downloads, modrinth::Modrinth, mrpack, packwiz, AddonResolver, ProviderError,
@@ -24,7 +24,7 @@ pub async fn resolve_addon(
     ctx: &AppContext,
     addon: &Spanned<Addon>,
     platforms: &[Platform],
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<Resolved<Addon>, ResolveError> {
     let result = match &addon.value {
         Addon::Modrinth(inner) => Modrinth::new(ctx.cached_http.clone())
@@ -48,7 +48,7 @@ pub async fn resolve_include(
     manifest: &Location,
     include: &Spanned<Include>,
     side: Option<Side>,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<Resolved<Include>, ResolveError> {
     let result = match &include.value {
         Include::Mrpack(inner) => mrpack::resolve(ctx, manifest, inner, side)
@@ -67,7 +67,7 @@ pub async fn resolve_target(
     manifest: &Location,
     target: &TargetPlan,
     locked: Option<&LockedTarget>,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<LockedTarget, ResolveError> {
     let platforms: Vec<Platform> = target
         .platforms

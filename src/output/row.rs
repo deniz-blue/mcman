@@ -8,11 +8,11 @@ use ratatui::{
 };
 
 use crate::output::{
-    block::Slot,
+    block::TaskRow,
     format::{self, columns},
     spinner::Spinner,
     task::{Emphasis, Progress, Tag},
-    tree::Entry,
+    tree::TaskEntry,
 };
 
 const GUTTER: u16 = 12;
@@ -28,11 +28,11 @@ const GRAY: Color = Color::Rgb(0x75, 0x6D, 0x63);
 const DARK_GRAY: Color = Color::Rgb(0x4A, 0x44, 0x3D);
 const ORANGE: Color = Color::Rgb(0xD9, 0xA1, 0x4E);
 
-pub fn draw_slots(slots: &[Slot], tick: usize, area: Rect, buf: &mut Buffer) {
-    for (line, slot) in area.rows().zip(slots) {
-        match slot {
-            Slot::Blank => {}
-            Slot::Entry {
+pub fn draw_rows(rows: &[TaskRow], tick: usize, area: Rect, buf: &mut Buffer) {
+    for (line, row) in area.rows().zip(rows) {
+        match row {
+            TaskRow::Blank => {}
+            TaskRow::Entry {
                 entry,
                 depth,
                 counts,
@@ -45,7 +45,7 @@ pub fn draw_slots(slots: &[Slot], tick: usize, area: Rect, buf: &mut Buffer) {
                     draw_entry(entry, *depth, &indicator, line, buf);
                 }
             }
-            Slot::Output { text, depth } => draw_output(text, *depth, line, buf),
+            TaskRow::Output { text, depth } => draw_output(text, *depth, line, buf),
         }
     }
 }
@@ -77,7 +77,7 @@ fn gutter(text: &str) -> String {
     format!("{:pad$}{text}", "")
 }
 
-fn draw_phase(entry: &Entry, indicator: &Indicator, area: Rect, buf: &mut Buffer) {
+fn draw_phase(entry: &TaskEntry, indicator: &Indicator, area: Rect, buf: &mut Buffer) {
     let elapsed = format::duration(entry.started.elapsed());
 
     let [gutter, _, track, fill, right] = area.layout(&Layout::horizontal([
@@ -95,7 +95,13 @@ fn draw_phase(entry: &Entry, indicator: &Indicator, area: Rect, buf: &mut Buffer
     styled(&elapsed, GRAY).right_aligned().render(right, buf);
 }
 
-fn draw_entry(entry: &Entry, depth: usize, indicator: &Indicator, area: Rect, buf: &mut Buffer) {
+fn draw_entry(
+    entry: &TaskEntry,
+    depth: usize,
+    indicator: &Indicator,
+    area: Rect,
+    buf: &mut Buffer,
+) {
     let [field, _, track, fill] = area.layout(&Layout::horizontal([
         Constraint::Length(NAME_COLUMN),
         Constraint::Length(1),
@@ -139,23 +145,22 @@ struct Indicator {
 }
 
 impl Indicator {
-    fn new(entry: &Entry, counts: Option<(usize, usize)>, tick: usize) -> Self {
-        let (ratio, text) = match (counts, &entry.progress) {
+    fn new(entry: &TaskEntry, counts: Option<(usize, usize)>, tick: usize) -> Self {
+        let (ratio, text) = match (counts, entry.progress) {
             (Some((done, total)), _) => {
                 (Some(done as f64 / total as f64), format!("{done}/{total}"))
             }
             (
                 None,
-                Some(Progress::Bytes {
+                Some(Progress {
                     done,
                     total: Some(total),
                 }),
             ) => (
-                Some(format::ratio(*done, *total)),
-                format::byte_fraction(*done, *total),
+                Some(format::ratio(done, total)),
+                format::byte_fraction(done, total),
             ),
-            (None, Some(Progress::Bytes { done, .. })) => (None, format::bytes(*done)),
-            (None, Some(Progress::Note(note))) => (None, note.clone()),
+            (None, Some(Progress { done, .. })) => (None, format::bytes(done)),
             (None, None) => (None, String::new()),
         };
 

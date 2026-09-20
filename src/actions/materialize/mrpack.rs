@@ -11,7 +11,7 @@ use crate::{
     },
     lockfile::{Locked, LockedTarget},
     modpack::mrpack::{MrpackFile, MrpackHeader, MrpackWriter},
-    output::Task,
+    output::TaskHandle,
     package::source::download::Download,
     store::ObjectKey,
 };
@@ -23,7 +23,7 @@ pub async fn materialize(
     ctx: &AppContext,
     root: &Path,
     target: &LockedTarget,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<()> {
     let mut writer = MrpackWriter::new(Cursor::new(Vec::new()));
 
@@ -65,7 +65,7 @@ async fn add_entry<D>(
     ctx: &AppContext,
     writer: &mut MrpackWriter<Cursor<Vec<u8>>>,
     entry: &Locked<D>,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<()> {
     let mut listed = Vec::new();
 
@@ -106,7 +106,7 @@ async fn listed_file(
     ctx: &AppContext,
     path: &Path,
     download: &Download,
-    task: &Task,
+    task: &TaskHandle,
 ) -> Result<MrpackFile> {
     let (hashes, file_size) = pinned(ctx, download, task).await?;
 
@@ -119,7 +119,11 @@ async fn listed_file(
     })
 }
 
-async fn pinned(ctx: &AppContext, download: &Download, task: &Task) -> Result<(Checksums, u64)> {
+async fn pinned(
+    ctx: &AppContext,
+    download: &Download,
+    task: &TaskHandle,
+) -> Result<(Checksums, u64)> {
     let complete = INDEX_HASHES
         .iter()
         .all(|algorithm| download.checksums.get(*algorithm).is_some());
