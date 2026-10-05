@@ -27,7 +27,7 @@ Manifest {
                 includes: [],
                 directories: [
                     Directory {
-                        path: Some(
+                        path: RelativePath(
                             "plugins",
                         ),
                         addons: [
@@ -55,7 +55,9 @@ Manifest {
                         symlinks: [],
                     },
                     Directory {
-                        path: None,
+                        path: RelativePath(
+                            "",
+                        ),
                         addons: [
                             PaperMc(
                                 PaperMcAddon {
@@ -76,7 +78,7 @@ Manifest {
                     Target {
                         name: "proxy",
                         path: Some(
-                            "./run/proxy",
+                            "run/proxy",
                         ),
                         kind: Server,
                     },
@@ -93,7 +95,7 @@ Manifest {
                 includes: [],
                 directories: [
                     Directory {
-                        path: Some(
+                        path: RelativePath(
                             "plugins",
                         ),
                         addons: [
@@ -145,7 +147,7 @@ Manifest {
                         includes: [],
                         directories: [
                             Directory {
-                                path: Some(
+                                path: RelativePath(
                                     "plugins",
                                 ),
                                 addons: [
@@ -160,27 +162,30 @@ Manifest {
                                     ),
                                 ],
                                 packages: [
-                                    Package {
-                                        label: "customplugin",
-                                        sources: [
+                                    PackageDeclaration {
+                                        name: "customplugin",
+                                        inputs: [
                                             Git(
-                                                Git {
+                                                GitRequest {
                                                     url: "https://github.com/example/customplugin.git",
-                                                    path: None,
+                                                    path: RelativePath(
+                                                        "",
+                                                    ),
+                                                    rev: None,
                                                 },
                                             ),
                                         ],
                                         build: Some(
                                             PackageBuild {
-                                                tasks: [
+                                                steps: [
                                                     Execute(
-                                                        ExecuteTask {
+                                                        ExecuteStep {
                                                             program: "gradlew",
                                                             arguments: [
                                                                 "build",
                                                             ],
-                                                            directory: Some(
-                                                                ".",
+                                                            directory: RelativePath(
+                                                                "",
                                                             ),
                                                             name: None,
                                                         },
@@ -190,7 +195,9 @@ Manifest {
                                         ),
                                         artifacts: [
                                             PackageArtifact {
-                                                from: "build/libs/customplugin.jar",
+                                                from: RelativePath(
+                                                    "build/libs/customplugin.jar",
+                                                ),
                                                 to: None,
                                             },
                                         ],
@@ -200,7 +207,9 @@ Manifest {
                                 symlinks: [],
                             },
                             Directory {
-                                path: None,
+                                path: RelativePath(
+                                    "",
+                                ),
                                 addons: [
                                     PaperMc(
                                         PaperMcAddon {
@@ -219,7 +228,7 @@ Manifest {
                             Target {
                                 name: "lobby",
                                 path: Some(
-                                    "./run/lobby",
+                                    "run/lobby",
                                 ),
                                 kind: Server,
                             },
@@ -251,7 +260,7 @@ Manifest {
                         includes: [],
                         directories: [
                             Directory {
-                                path: Some(
+                                path: RelativePath(
                                     "mods",
                                 ),
                                 addons: [
@@ -274,7 +283,7 @@ Manifest {
                             Target {
                                 name: "smp-pack",
                                 path: Some(
-                                    "./run/smp-packwiz",
+                                    "run/smp-packwiz",
                                 ),
                                 kind: Packwiz,
                             },
@@ -289,7 +298,9 @@ Manifest {
                                 includes: [],
                                 directories: [
                                     Directory {
-                                        path: None,
+                                        path: RelativePath(
+                                            "",
+                                        ),
                                         addons: [
                                             FabricLoader(
                                                 FabricLoaderAddon {
@@ -307,7 +318,7 @@ Manifest {
                                     Target {
                                         name: "smp-server",
                                         path: Some(
-                                            "./run/smp",
+                                            "run/smp",
                                         ),
                                         kind: Server,
                                     },

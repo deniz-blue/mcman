@@ -1,11 +1,11 @@
 use kdl::{KdlDocument, KdlNode};
 
 use crate::{
-    core::kdl::{reject_node, KdlRead, KdlWrite, Reader},
+    core::kdl::{push_child, push_children, reject_node, Errors, KdlRead, KdlWrite, Reader},
     package::{
         artifact::PackageArtifact,
         build::PackageBuild,
-        source::{download::Download, PackageSource},
+        source::{PackageFile, PackageSource},
     },
 };
 
@@ -13,116 +13,143 @@ pub mod artifact;
 pub mod build;
 pub mod source;
 
-const PACKAGE_NODES: &str = "git, download, build, artifact";
+const PACKAGE_NODES: &str = "git, download, object, build, artifact";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Package {
-    pub label: String,
+pub enum Package {
+    Files(Vec<PackageFile>),
+    Built(BuiltPackage),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct BuiltPackage {
     pub sources: Vec<PackageSource>,
     pub build: Option<PackageBuild>,
     pub artifacts: Vec<PackageArtifact>,
 }
 
+impl Default for Package {
+    fn default() -> Self {
+        Self::Files(Vec::new())
+    }
+}
+
 impl Package {
-    pub fn from_downloads(downloads: Vec<Download>) -> Self {
-        let artifacts = downloads
-            .iter()
-            .map(|download| PackageArtifact {
-                from: download.destination().to_owned(),
-                to: None,
-            })
-            .collect();
-
-        Self {
-            label: String::new(),
-            sources: downloads.into_iter().map(PackageSource::Download).collect(),
-            build: None,
-            artifacts,
-        }
-    }
-
-    pub fn downloads(&self) -> impl Iterator<Item = &Download> {
-        self.sources.iter().filter_map(|source| match source {
-            PackageSource::Download(download) => Some(download),
-            PackageSource::Git(_) => None,
-        })
-    }
-
-    pub fn write_sources(&self, node: &mut KdlNode) {
-        for source in &self.sources {
-            let child = source.to_kdl(source.node_name());
-            node.ensure_children().nodes_mut().push(child);
-        }
-    }
-
-    pub fn to_kdl_string(&self) -> String {
-        let mut document = KdlDocument::new();
-        document.nodes_mut().push(self.to_kdl("package"));
-        document.autoformat();
-
-        document.to_string()
+    pub fn identity(&self) -> String {
+        kdl_hash(self.to_kdl("package"))
     }
 }
 
 impl KdlRead for Package {
     fn read(reader: &mut Reader) -> Self {
-        let label = reader.required_argument("package name");
-        reader.required_children("package must have children");
+        let children = reader.children();
+        let errors = reader.errors();
+        let is_built = children
+            .iter()
+            .any(|child| matches!(child.name().value(), "build" | "artifact"));
 
-        let mut package = Self {
-            label,
-            sources: Vec::new(),
-            build: None,
-            artifacts: Vec::new(),
-        };
-
-        for child in reader.children() {
-            match child.name().value() {
-                "git" | "download" => package
-                    .sources
-                    .push(PackageSource::read(child, reader.errors())),
-                "artifact" => {
-                    let artifact = PackageArtifact::read_node(child, reader.errors());
-                    if artifact.to.is_none() && artifact.from.file_name().is_none() {
-                        reader.errors().push(
-                            child.span(),
-                            "`artifact` needs a destination when its source has no file name",
-                        );
-                    }
-                    package.artifacts.push(artifact);
-                }
-                "build" => {
-                    if package.build.is_some() {
-                        reader
-                            .errors()
-                            .push(child.span(), "a package may only have one `build`");
-                    }
-                    package.build = Some(PackageBuild::read_node(child, reader.errors()));
-                }
-                _ => reject_node(child, reader.errors(), PACKAGE_NODES),
-            }
+        if is_built {
+            Self::Built(read_built(children, errors))
+        } else {
+            Self::Files(read_files(children, errors))
         }
-
-        package
     }
 }
 
 impl KdlWrite for Package {
     fn write(&self, node: &mut KdlNode) {
-        node.push(self.label.as_str());
+        match self {
+            Self::Files(files) => {
+                for file in files {
+                    push_child(node, file.to_kdl(file.node_name()));
+                }
+            }
+            Self::Built(built) => {
+                for source in &built.sources {
+                    push_child(node, source.to_kdl(source.node_name()));
+                }
 
-        self.write_sources(node);
-
-        if let Some(build) = &self.build {
-            node.ensure_children()
-                .nodes_mut()
-                .push(build.to_kdl("build"));
-        }
-
-        for artifact in &self.artifacts {
-            node.ensure_children()
-                .nodes_mut()
-                .push(artifact.to_kdl("artifact"));
+                write_build_and_artifacts(node, built.build.as_ref(), &built.artifacts);
+            }
         }
     }
+}
+
+fn read_built(children: &[KdlNode], errors: &mut Errors) -> BuiltPackage {
+    let mut package = BuiltPackage::default();
+
+    for child in children {
+        match child.name().value() {
+            "build" => read_build(&mut package.build, child, errors),
+            "artifact" => package.artifacts.push(read_artifact(child, errors)),
+            _ => match PackageSource::read(child, errors) {
+                Some(source) => package.sources.push(source),
+                None => reject_node(child, errors, PACKAGE_NODES),
+            },
+        }
+    }
+
+    package
+}
+
+fn read_files(children: &[KdlNode], errors: &mut Errors) -> Vec<PackageFile> {
+    let mut files = Vec::new();
+
+    for child in children {
+        match child.name().value() {
+            "git" => errors.push(
+                child.span(),
+                "a `git` checkout needs an `artifact` to pick files from it",
+            ),
+            _ => match PackageFile::read(child, errors) {
+                Some(file) => files.push(file),
+                None => reject_node(child, errors, PACKAGE_NODES),
+            },
+        }
+    }
+
+    files
+}
+
+pub(crate) fn kdl_hash(node: KdlNode) -> String {
+    let mut document = KdlDocument::new();
+    document.nodes_mut().push(node);
+    document.autoformat();
+
+    blake3::hash(document.to_string().as_bytes())
+        .to_hex()
+        .to_string()
+}
+
+pub(crate) fn read_build(slot: &mut Option<PackageBuild>, node: &KdlNode, errors: &mut Errors) {
+    if slot.is_some() {
+        errors.push(node.span(), "a package may only have one `build`");
+    }
+
+    *slot = Some(PackageBuild::read_node(node, errors));
+}
+
+pub(crate) fn read_artifact(node: &KdlNode, errors: &mut Errors) -> PackageArtifact {
+    let artifact = PackageArtifact::read_node(node, errors);
+
+    if artifact.to.is_none() && artifact.from.file_name().is_none() {
+        errors.push(
+            node.span(),
+            "`artifact` needs a destination when its source has no file name",
+        );
+    }
+
+    artifact
+}
+
+pub(crate) fn write_build_and_artifacts(
+    node: &mut KdlNode,
+    build: Option<&PackageBuild>,
+    artifacts: &[PackageArtifact],
+) {
+    if let Some(build) = build {
+        push_child(node, build.to_kdl("build"));
+    }
+
+    push_children(node, "artifact", artifacts);
 }

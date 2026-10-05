@@ -67,12 +67,13 @@ fn apply(tree: &mut TaskTree, log: &mut Vec<Line<'static>>, event: Event) -> Con
         Event::Create { id, parent, name } => tree.create(id, parent, name),
         Event::Finish {
             id,
-            tag,
-            text,
-            detail,
+            outcome,
+            amount,
         } => {
+            if let Some(name) = tree.name(id) {
+                log.push(row::outcome(outcome, name, amount));
+            }
             tree.finish(id);
-            log.push(row::outcome(tag, &text, &detail));
         }
         Event::Progress { id, progress } => tree.set_progress(id, progress),
         Event::Line { id, text } => tree.line(id, text),

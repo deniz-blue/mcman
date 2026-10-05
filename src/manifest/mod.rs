@@ -1,37 +1,37 @@
-use std::{collections::BTreeMap, path::PathBuf};
+use std::collections::BTreeMap;
 
-use kdl::{KdlDocument, KdlNode};
-use miette::Result;
+use kdl::KdlNode;
 
 use crate::{
-    addons::{Addon, Platform},
-    core::kdl::{reject_node, Errors, KdlMaybeRead, KdlRead, Reader, Spanned},
-    package::Package,
+    addons::Addon,
+    core::{
+        kdl::{reject_node, Errors, KdlMaybeRead, KdlRead, Reader, Spanned},
+        relative_path::RelativePath,
+    },
+    platform::Platform,
 };
 
 mod fs;
 mod include;
+mod input;
+mod package;
 mod target;
 
 pub use fs::{CopyFile, SymlinkFile};
 pub use include::{Include, MrpackInclude, PackwizInclude};
-pub use target::{Target, TargetType};
+pub use input::{GitRequest, PackageInput};
+pub use package::PackageDeclaration;
+pub use target::{Target, TargetType, UnknownTargetType};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Manifest {
     pub root: Group,
 }
 
-impl Manifest {
-    pub fn parse(name: &str, text: &str) -> Result<Self> {
-        let document: KdlDocument = text.parse().map_err(miette::Report::new)?;
-
-        let mut errors = Errors::default();
-        let root = Group::read(document.nodes(), &mut errors);
-
-        match errors.into_report(name, text) {
-            Some(report) => Err(report.into()),
-            None => Ok(Self { root }),
+impl KdlRead for Manifest {
+    fn read(reader: &mut Reader) -> Self {
+        Self {
+            root: Group::read(reader),
         }
     }
 }
@@ -51,31 +51,19 @@ pub struct Group {
     pub meta: BTreeMap<String, String>,
 }
 
-impl Group {
-    fn read_node(node: &KdlNode, errors: &mut Errors) -> Self {
-        let mut reader = Reader::new(node, errors);
-        let label = reader.argument();
-        let has_children = reader.required_children("group must have children");
-        let children = reader.children();
-        reader.reject_unread();
-
-        if !has_children {
-            return Self {
-                label,
-                ..Self::default()
-            };
-        }
-
-        let mut group = Self::read(children, errors);
-        group.label = label;
-        group
-    }
-
-    fn read(nodes: &[KdlNode], errors: &mut Errors) -> Self {
-        let mut group = Group::default();
+impl KdlRead for Group {
+    fn read(reader: &mut Reader) -> Self {
+        let mut group = Self {
+            label: reader.argument(),
+            ..Self::default()
+        };
         let mut target_root = Directory::default();
 
-        for node in nodes {
+        reader.required_children("group must have children");
+
+        for node in reader.children() {
+            let errors = reader.errors();
+
             match node.name().value() {
                 "dir" => group.directories.push(Directory::read(node, errors)),
                 "target" => group.targets.push(Target::read_spanned(node, errors)),
@@ -84,17 +72,11 @@ impl Group {
                 "platform" => group.platforms.extend(Platform::read_spanned(node, errors)),
                 "include" => group.includes.extend(Include::read_spanned(node, errors)),
                 "meta" => group.meta.extend(read_meta(node, errors)),
-                "use" => target_root.addons.extend(Addon::read_spanned(node, errors)),
-                "package" => target_root
-                    .packages
-                    .push(Package::read_spanned(node, errors)),
-                "fs:copy" => target_root
-                    .copies
-                    .push(CopyFile::read_spanned(node, errors)),
-                "fs:symlink" => target_root
-                    .symlinks
-                    .push(SymlinkFile::read_spanned(node, errors)),
-                _ => reject_node(node, errors, GROUP_NODES),
+                _ => {
+                    if !target_root.read_entry(node, errors) {
+                        reject_node(node, errors, GROUP_NODES);
+                    }
+                }
             }
         }
 
@@ -114,13 +96,25 @@ fn read_meta(node: &KdlNode, errors: &mut Errors) -> BTreeMap<String, String> {
     meta
 }
 
+fn read_placed_addon(node: &KdlNode, errors: &mut Errors) -> Option<Spanned<Addon>> {
+    if Reader::new(node, errors).next_argument_is(GitRequest::TYPE_NAME) {
+        errors.push(
+            node.span(),
+            "`use git` only works inside a `package`, which picks files from the checkout with `artifact`",
+        );
+        return None;
+    }
+
+    Addon::read_spanned(node, errors)
+}
+
 const DIR_NODES: &str = "use, package, fs:copy, fs:symlink";
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Directory {
-    pub path: Option<PathBuf>,
+    pub path: RelativePath,
     pub addons: Vec<Spanned<Addon>>,
-    pub packages: Vec<Spanned<Package>>,
+    pub packages: Vec<Spanned<PackageDeclaration>>,
     pub copies: Vec<Spanned<CopyFile>>,
     pub symlinks: Vec<Spanned<SymlinkFile>>,
 }
@@ -135,7 +129,7 @@ impl Directory {
 
     fn read(node: &KdlNode, errors: &mut Errors) -> Self {
         let mut reader = Reader::new(node, errors);
-        let path = reader.path_argument();
+        let path = reader.parsed_argument().unwrap_or_default();
         let children = reader.children();
         reader.reject_unread();
 
@@ -145,19 +139,25 @@ impl Directory {
         };
 
         for child in children {
-            match child.name().value() {
-                "use" => directory.addons.extend(Addon::read_spanned(child, errors)),
-                "package" => directory
-                    .packages
-                    .push(Package::read_spanned(child, errors)),
-                "fs:copy" => directory.copies.push(CopyFile::read_spanned(child, errors)),
-                "fs:symlink" => directory
-                    .symlinks
-                    .push(SymlinkFile::read_spanned(child, errors)),
-                _ => reject_node(child, errors, DIR_NODES),
+            if !directory.read_entry(child, errors) {
+                reject_node(child, errors, DIR_NODES);
             }
         }
 
         directory
+    }
+
+    fn read_entry(&mut self, node: &KdlNode, errors: &mut Errors) -> bool {
+        match node.name().value() {
+            "use" => self.addons.extend(read_placed_addon(node, errors)),
+            "package" => self
+                .packages
+                .push(PackageDeclaration::read_spanned(node, errors)),
+            "fs:copy" => self.copies.push(CopyFile::read_spanned(node, errors)),
+            "fs:symlink" => self.symlinks.push(SymlinkFile::read_spanned(node, errors)),
+            _ => return false,
+        }
+
+        true
     }
 }

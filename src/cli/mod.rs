@@ -3,9 +3,16 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand};
 use miette::Result;
 
+mod build;
+mod explain;
+mod init;
 mod manifest;
+mod update;
 
-pub use manifest::{BuildArgs, ExplainArgs, InitArgs, UpdateArgs};
+pub use build::BuildArgs;
+pub use explain::ExplainArgs;
+pub use init::InitArgs;
+pub use update::UpdateArgs;
 
 #[derive(Debug, Parser)]
 #[command(name = "mcman", version)]

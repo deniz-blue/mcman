@@ -10,7 +10,7 @@ Manifest {
         includes: [],
         directories: [
             Directory {
-                path: Some(
+                path: RelativePath(
                     "mods",
                 ),
                 addons: [
@@ -38,7 +38,7 @@ Manifest {
                 symlinks: [],
             },
             Directory {
-                path: Some(
+                path: RelativePath(
                     "config",
                 ),
                 addons: [
@@ -57,7 +57,7 @@ Manifest {
                 symlinks: [],
             },
             Directory {
-                path: Some(
+                path: RelativePath(
                     "plugins",
                 ),
                 addons: [
@@ -80,7 +80,7 @@ Manifest {
             Target {
                 name: "modded",
                 path: Some(
-                    "./run/modded",
+                    "run/modded",
                 ),
                 kind: Server,
             },

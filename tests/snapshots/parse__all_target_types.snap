@@ -18,35 +18,35 @@ Manifest {
             Target {
                 name: "client-pack",
                 path: Some(
-                    "./out/client",
+                    "out/client",
                 ),
                 kind: Client,
             },
             Target {
                 name: "server-jar",
                 path: Some(
-                    "./out/server",
+                    "out/server",
                 ),
                 kind: Server,
             },
             Target {
                 name: "packwiz-pack",
                 path: Some(
-                    "./out/packwiz",
+                    "out/packwiz",
                 ),
                 kind: Packwiz,
             },
             Target {
                 name: "mrpack-export",
                 path: Some(
-                    "./out/mrpack",
+                    "out/mrpack",
                 ),
                 kind: Mrpack,
             },
             Target {
                 name: "unsup-type",
                 path: Some(
-                    "./out/unsup",
+                    "out/unsup",
                 ),
                 kind: Unsup,
             },

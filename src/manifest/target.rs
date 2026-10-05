@@ -1,11 +1,12 @@
 use std::{fmt::Display, path::PathBuf, str::FromStr};
 
 use kdl::KdlNode;
-use miette::{miette, Result};
+use miette::Diagnostic;
+use thiserror::Error;
 
 use crate::{
     core::kdl::{KdlRead, KdlWrite, Reader},
-    modpack::Side,
+    platform::Side,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -68,17 +69,7 @@ impl TargetType {
 
 impl KdlRead for TargetType {
     fn read(reader: &mut Reader) -> Self {
-        let Some(text) = reader.property("type") else {
-            return Self::Files;
-        };
-
-        match Self::from_str(&text) {
-            Ok(kind) => kind,
-            Err(error) => {
-                reader.reject(error.to_string());
-                Self::Files
-            }
-        }
+        reader.parsed_property("type").unwrap_or(Self::Files)
     }
 }
 
@@ -90,8 +81,15 @@ impl KdlWrite for TargetType {
     }
 }
 
+#[derive(Debug, Error, Diagnostic)]
+#[error("unknown target type `{name}`, expected one of: {}", type_names())]
+#[diagnostic(code(mcman::unknown_target_type))]
+pub struct UnknownTargetType {
+    pub name: String,
+}
+
 impl FromStr for TargetType {
-    type Err = miette::Report;
+    type Err = UnknownTargetType;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
         match s {
@@ -101,10 +99,7 @@ impl FromStr for TargetType {
             "packwiz" => Ok(TargetType::Packwiz),
             "mrpack" => Ok(TargetType::Mrpack),
             "unsup" => Ok(TargetType::Unsup),
-            _ => Err(miette!(
-                "unknown target type `{s}`, expected one of: {}",
-                type_names()
-            )),
+            _ => Err(UnknownTargetType { name: s.to_owned() }),
         }
     }
 }

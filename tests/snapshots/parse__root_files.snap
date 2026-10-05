@@ -10,7 +10,7 @@ Manifest {
         includes: [],
         directories: [
             Directory {
-                path: Some(
+                path: RelativePath(
                     "plugins",
                 ),
                 addons: [
@@ -29,25 +29,33 @@ Manifest {
                 symlinks: [],
             },
             Directory {
-                path: None,
+                path: RelativePath(
+                    "",
+                ),
                 addons: [],
                 packages: [],
                 copies: [
                     CopyFile {
                         from: "config/server.properties",
-                        to: "server.properties",
+                        to: RelativePath(
+                            "server.properties",
+                        ),
                         overwrite: true,
                     },
                     CopyFile {
                         from: "config/bukkit.yml",
-                        to: "bukkit.yml",
+                        to: RelativePath(
+                            "bukkit.yml",
+                        ),
                         overwrite: false,
                     },
                 ],
                 symlinks: [
                     SymlinkFile {
                         from: "config/permissions.yml",
-                        to: "plugins/LuckPerms/permissions.yml",
+                        to: RelativePath(
+                            "plugins/LuckPerms/permissions.yml",
+                        ),
                     },
                 ],
             },
@@ -56,7 +64,7 @@ Manifest {
             Target {
                 name: "smp",
                 path: Some(
-                    "./run/smp",
+                    "run/smp",
                 ),
                 kind: Server,
             },

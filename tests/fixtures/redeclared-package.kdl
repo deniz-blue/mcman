@@ -1,6 +1,6 @@
 group "servers" {
     package "customplugin" {
-        git "https://example.invalid/customplugin.git"
+        use git "https://example.invalid/customplugin.git"
         artifact "build/libs/customplugin.jar" "plugins/customplugin.jar"
     }
 
@@ -8,7 +8,7 @@ group "servers" {
         target "lobby" path="./run/lobby" type="server"
 
         package "customplugin" {
-            git "https://example.invalid/fork.git"
+            use git "https://example.invalid/fork.git"
             artifact "build/libs/customplugin.jar" "plugins/customplugin.jar"
         }
     }

@@ -10,55 +10,62 @@ Manifest {
         includes: [],
         directories: [
             Directory {
-                path: None,
+                path: RelativePath(
+                    "",
+                ),
                 addons: [],
                 packages: [
-                    Package {
-                        label: "webmap",
-                        sources: [
-                            Download(
-                                Download {
-                                    url: "https://example.com/bluemap-4.0.jar",
-                                    path: Some(
-                                        "downloads/bluemap.jar",
-                                    ),
-                                    checksums: Checksums(
-                                        {},
-                                    ),
-                                    size: None,
-                                },
+                    PackageDeclaration {
+                        name: "webmap",
+                        inputs: [
+                            Addon(
+                                Download(
+                                    DownloadAddon {
+                                        url: "https://example.com/bluemap-4.0.jar",
+                                        path: RelativePath(
+                                            "downloads/bluemap.jar",
+                                        ),
+                                        checksums: None,
+                                        size: None,
+                                    },
+                                ),
                             ),
                         ],
                         build: None,
                         artifacts: [
                             PackageArtifact {
-                                from: "downloads/bluemap.jar",
+                                from: RelativePath(
+                                    "downloads/bluemap.jar",
+                                ),
                                 to: Some(
-                                    "plugins/bluemap.jar",
+                                    RelativePath(
+                                        "plugins/bluemap.jar",
+                                    ),
                                 ),
                             },
                         ],
                     },
-                    Package {
-                        label: "custom-mod",
-                        sources: [
+                    PackageDeclaration {
+                        name: "custom-mod",
+                        inputs: [
                             Git(
-                                Git {
+                                GitRequest {
                                     url: "https://github.com/example/custom-mod.git",
-                                    path: Some(
+                                    path: RelativePath(
                                         "src/mod",
                                     ),
+                                    rev: None,
                                 },
                             ),
                         ],
                         build: Some(
                             PackageBuild {
-                                tasks: [
+                                steps: [
                                     Execute(
-                                        ExecuteTask {
+                                        ExecuteStep {
                                             program: "./gradlew",
                                             arguments: [],
-                                            directory: Some(
+                                            directory: RelativePath(
                                                 "src/mod",
                                             ),
                                             name: None,
@@ -69,9 +76,13 @@ Manifest {
                         ),
                         artifacts: [
                             PackageArtifact {
-                                from: "build/libs/custom-mod.jar",
+                                from: RelativePath(
+                                    "build/libs/custom-mod.jar",
+                                ),
                                 to: Some(
-                                    "mods/custom-mod.jar",
+                                    RelativePath(
+                                        "mods/custom-mod.jar",
+                                    ),
                                 ),
                             },
                         ],

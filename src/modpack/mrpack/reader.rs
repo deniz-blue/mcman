@@ -1,26 +1,23 @@
 use std::{
     collections::BTreeMap,
     io::{Read, Seek},
-    path::PathBuf,
 };
 
 use zip::{result::ZipError, ZipArchive};
 
 use crate::{
-    modpack::{
-        is_enclosed,
-        mrpack::{
-            error::MrpackError,
-            index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
-            override_path,
-        },
-        Side,
+    core::relative_path::RelativePath,
+    modpack::mrpack::{
+        error::MrpackError,
+        index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
+        override_path,
     },
     package::source::download::Download,
+    platform::Side,
 };
 
 pub struct MrpackOverride {
-    pub path: PathBuf,
+    pub path: RelativePath,
     pub bytes: Vec<u8>,
 }
 
@@ -50,12 +47,6 @@ impl<R: Read + Seek> MrpackReader<R> {
         }
 
         for file in &index.files {
-            if !is_enclosed(&file.path) {
-                return Err(MrpackError::EscapingPath {
-                    path: file.path.clone(),
-                });
-            }
-
             if file.downloads.is_empty() {
                 return Err(MrpackError::NoDownloads {
                     path: file.path.clone(),
@@ -78,7 +69,7 @@ impl<R: Read + Seek> MrpackReader<R> {
         &mut self,
         side: Option<Side>,
     ) -> Result<impl Iterator<Item = Result<MrpackOverride, MrpackError>> + '_, MrpackError> {
-        let mut chosen: BTreeMap<PathBuf, (bool, usize)> = BTreeMap::new();
+        let mut chosen: BTreeMap<RelativePath, (bool, usize)> = BTreeMap::new();
 
         for index in 0..self.archive.len() {
             let entry = self.archive.by_index(index)?;
@@ -86,15 +77,10 @@ impl<R: Read + Seek> MrpackReader<R> {
                 continue;
             }
 
-            let Some(name) = entry.enclosed_name() else {
-                return Err(MrpackError::EscapingPath {
-                    path: PathBuf::from(entry.name()),
-                });
-            };
-
-            let Some((path, side_specific)) = override_path(name, side) else {
+            let Some((path, side_specific)) = override_path(entry.name(), side) else {
                 continue;
             };
+            let path = RelativePath::parse(path)?;
 
             if chosen
                 .get(&path)

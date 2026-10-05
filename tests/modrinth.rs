@@ -1,15 +1,14 @@
 use mcman::{
-    addons::{
-        modrinth::ModrinthAddon,
-        platform::{fabric::FabricPlatform, minecraft::MinecraftPlatform, paper::PaperPlatform},
-        Platform,
+    addons::modrinth::ModrinthAddon,
+    api::modrinth::{
+        ModrinthDependencyType, ModrinthProject, ModrinthSideSupport, ModrinthVersion,
+        ModrinthVersionQuery, ModrinthVersionType,
     },
-    package::source::PackageSource,
-    providers::modrinth::{
-        loaders_for, select_files, select_version, to_resolved, ModrinthDependencyType,
-        ModrinthProject, ModrinthSideSupport, ModrinthVersion, ModrinthVersionQuery,
-        ModrinthVersionType,
+    package::{source::PackageFile, Package},
+    platform::{
+        fabric::FabricPlatform, minecraft::MinecraftPlatform, paper::PaperPlatform, Platform,
     },
+    resolve::addon::modrinth::{loaders_for, select_files, select_version, to_resolved},
 };
 
 fn fixture<T: serde::de::DeserializeOwned>(name: &str) -> T {
@@ -105,20 +104,19 @@ fn a_release_resolves_to_its_primary_file_and_checksums() {
 
     let version = select_version(&versions, None).expect("a release");
     let files = select_files(version, &addon.files).expect("the primary file");
-    let resolved = to_resolved(&addon, version, &files);
+    let resolved = to_resolved(&addon, version, &files).expect("a valid file name");
 
     assert_eq!(resolved.resolved.version.as_deref(), Some("v5.5.71-bukkit"));
     assert_eq!(resolved.resolved.files, ["LuckPerms-Bukkit-5.5.71.jar"]);
 
-    let PackageSource::Download(download) = &resolved.package.sources[0] else {
+    let Package::Files(files) = &resolved.packages[0] else {
+        panic!("a modrinth version resolves to files");
+    };
+    let PackageFile::Download(download) = &files[0] else {
         panic!("a modrinth file is a download");
     };
     assert_eq!(download.size, Some(1501521));
-    assert!(!download.checksums.is_empty());
-    assert_eq!(
-        resolved.package.artifacts[0].destination().to_str(),
-        Some("LuckPerms-Bukkit-5.5.71.jar")
-    );
+    assert_eq!(download.path.to_string(), "LuckPerms-Bukkit-5.5.71.jar");
 }
 
 #[test]

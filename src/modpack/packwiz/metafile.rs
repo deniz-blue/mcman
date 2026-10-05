@@ -1,9 +1,10 @@
-use std::path::Path;
-
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    core::checksum::{ChecksumAlgorithm, Checksums},
+    core::{
+        checksum::{ChecksumAlgorithm, Checksums},
+        relative_path::RelativePath,
+    },
     package::source::download::Download,
 };
 
@@ -11,7 +12,7 @@ use crate::{
 #[serde(rename_all = "kebab-case")]
 pub struct PackwizMetafile {
     pub name: String,
-    pub filename: String,
+    pub filename: RelativePath,
     pub download: PackwizMetafileDownload,
 }
 
@@ -24,16 +25,27 @@ pub struct PackwizMetafileDownload {
 }
 
 impl PackwizMetafile {
-    pub fn to_download(&self, path: &Path) -> Download {
-        let mut checksums = Checksums::default();
-        checksums.insert(self.download.hash_format, self.download.hash.clone());
+    pub fn from_download(download: &Download) -> Self {
+        let (hash_format, hash) = download.checksums.strongest();
 
-        let directory = path.parent().unwrap_or_else(|| Path::new(""));
+        Self {
+            name: download.path.file_stem().unwrap_or_default().to_owned(),
+            filename: download.path.without_parent(),
+            download: PackwizMetafileDownload {
+                url: download.url.clone(),
+                hash: hash.to_owned(),
+                hash_format,
+            },
+        }
+    }
+
+    pub fn to_download(&self, path: &RelativePath) -> Download {
+        let directory = path.parent().unwrap_or_default();
 
         Download {
             url: self.download.url.clone(),
-            path: Some(directory.join(&self.filename)),
-            checksums,
+            path: directory.join(&self.filename),
+            checksums: Checksums::new(self.download.hash_format, self.download.hash.clone()),
             size: None,
         }
     }

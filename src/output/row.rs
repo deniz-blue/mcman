@@ -11,7 +11,7 @@ use crate::output::{
     block::TaskRow,
     format::{self, columns},
     spinner::Spinner,
-    task::{Emphasis, Progress, Tag},
+    task::{Amount, Outcome, Progress},
     tree::TaskEntry,
 };
 
@@ -50,16 +50,19 @@ pub fn draw_rows(rows: &[TaskRow], tick: usize, area: Rect, buf: &mut Buffer) {
     }
 }
 
-pub fn outcome(tag: Tag, text: &str, detail: &str) -> Line<'static> {
+pub fn outcome(outcome: Outcome, text: &str, amount: Option<Amount>) -> Line<'static> {
     let mut spans = vec![
-        Span::styled(gutter(tag.text), Style::new().fg(color_of(tag.emphasis))),
+        Span::styled(
+            gutter(label_of(outcome)),
+            Style::new().fg(color_of(outcome)),
+        ),
         Span::raw(" "),
         Span::styled(text.to_owned(), Style::new().fg(WHITE)),
     ];
 
-    if !detail.is_empty() {
+    if let Some(amount) = amount {
         spans.push(Span::raw(" "));
-        spans.push(Span::styled(detail.to_owned(), Style::new().fg(GRAY)));
+        spans.push(Span::styled(format::amount(amount), Style::new().fg(GRAY)));
     }
 
     Line::from(spans)
@@ -207,9 +210,21 @@ fn gauge<'a>(ratio: f64, label: &'a str) -> Gauge<'a> {
         .gauge_style(Style::new().fg(ORANGE).bg(DARK_GRAY))
 }
 
-fn color_of(emphasis: Emphasis) -> Color {
-    match emphasis {
-        Emphasis::Muted => GRAY,
-        Emphasis::Accent => ORANGE,
+fn label_of(outcome: Outcome) -> &'static str {
+    match outcome {
+        Outcome::Skipped => "Skipped",
+        Outcome::Resolved => "Resolved",
+        Outcome::Fetched => "Fetched",
+        Outcome::Built => "Built",
+        Outcome::Downloaded => "Downloaded",
+        Outcome::Copied => "Copied",
+        Outcome::Removed => "Removed",
+    }
+}
+
+fn color_of(outcome: Outcome) -> Color {
+    match outcome {
+        Outcome::Skipped => GRAY,
+        _ => ORANGE,
     }
 }

@@ -30,7 +30,7 @@ group "game-servers" {
             use modrinth fastasyncworldedit version="latest"
 
             package "customplugin" {
-                git "https://github.com/example/customplugin.git"
+                use git "https://github.com/example/customplugin.git"
                 build {
                     execute "gradlew build" cd="."
                 }

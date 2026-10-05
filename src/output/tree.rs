@@ -51,6 +51,10 @@ impl TaskTree {
         }
     }
 
+    pub fn name(&self, id: TaskId) -> Option<&str> {
+        Some(self.entries.get(&id)?.name.as_str())
+    }
+
     pub fn finish(&mut self, id: TaskId) {
         if let Some(entry) = self.at(id) {
             entry.done = true;

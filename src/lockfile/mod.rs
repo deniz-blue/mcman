@@ -1,87 +1,132 @@
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
+use std::path::{Path, PathBuf};
+
+use kdl::KdlNode;
+use miette::Diagnostic;
+use thiserror::Error;
+
+use crate::core::{
+    fs::{read_text_if_exists, write_atomically, FsError},
+    kdl::{
+        push_child, push_children, reject_node, Errors, KdlParseError, KdlRead, KdlWrite, Reader,
+    },
+    relative_path::RelativePath,
 };
 
-use kdl::{KdlDocument, KdlNode};
-use miette::Result;
+mod entry;
+mod package;
+mod placed;
+mod platform;
+mod target;
 
-use crate::{
-    addons::{Addon, Platform},
-    core::kdl::{reject_node, Errors, KdlMaybeRead, KdlRead, KdlWrite, Reader},
-    manifest::{Include, TargetType},
-    package::{source::download::Download, Package},
-};
+pub use entry::{Locked, LockedAddon, LockedInclude};
+pub use package::DeclaredPackage;
+pub use placed::PlacedTarget;
+pub use platform::LockedPlatform;
+pub use target::{LockedTarget, PackageEntry};
 
-pub mod diff;
+pub const LOCKFILE_VERSION: u64 = 1;
 
-const LOCKFILE_NODES: &str = "lock, target";
-const TARGET_NODES: &str = "meta, platform, runtime, use, include, package";
-const PLATFORM_NODES: &str = "resolved";
-const LOCKED_NODES: &str = "resolved, dir, download, artifact";
-const PACKAGE_NODES: &str = "artifact";
+const LOCKFILE_NAME: &str = "mcman.lock";
+const LOCKFILE_NODES: &str = "lock, target, placed";
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Lockfile {
     pub header: LockfileHeader,
     pub targets: Vec<LockedTarget>,
+    pub placed: Vec<PlacedTarget>,
 }
 
 impl Lockfile {
-    pub fn parse(name: &str, text: &str) -> Result<Self> {
-        let document: KdlDocument = text.parse().map_err(miette::Report::new)?;
+    pub fn with_targets(self, targets: Vec<LockedTarget>) -> Lockfile {
+        let header = if targets == self.targets {
+            self.header
+        } else {
+            LockfileHeader {
+                version: LOCKFILE_VERSION,
+                generated: jiff::Timestamp::now().to_string(),
+            }
+        };
 
-        let mut errors = Errors::default();
+        Lockfile {
+            header,
+            targets,
+            placed: self.placed,
+        }
+    }
+
+    pub fn target(&self, name: &str) -> Option<&LockedTarget> {
+        self.targets.iter().find(|target| target.name == name)
+    }
+
+    pub fn placed(&self, target: &str) -> Option<&PlacedTarget> {
+        self.placed.iter().find(|placed| placed.name == target)
+    }
+
+    pub fn set_placed(&mut self, placed: PlacedTarget) {
+        match self.placed.iter_mut().find(|held| held.name == placed.name) {
+            Some(held) => *held = placed,
+            None => self.placed.push(placed),
+        }
+    }
+
+    pub fn remove_placed(&mut self, target: &str) {
+        self.placed.retain(|placed| placed.name != target);
+    }
+}
+
+impl KdlRead for Lockfile {
+    fn read(reader: &mut Reader) -> Self {
         let mut lockfile = Self::default();
 
-        for node in document.nodes() {
+        for node in reader.children() {
+            let errors = reader.errors();
+
             match node.name().value() {
-                "lock" => lockfile.header = LockfileHeader::read_node(node, &mut errors),
-                "target" => lockfile.targets.push(LockedTarget::read(node, &mut errors)),
-                _ => reject_node(node, &mut errors, LOCKFILE_NODES),
+                "lock" => lockfile.header = LockfileHeader::read_node(node, errors),
+                "target" => lockfile.targets.push(LockedTarget::read(node, errors)),
+                "placed" => lockfile.placed.push(PlacedTarget::read(node, errors)),
+                _ => reject_node(node, errors, LOCKFILE_NODES),
             }
         }
 
-        match errors.into_report(name, text) {
-            Some(report) => Err(report.into()),
-            None => Ok(lockfile),
-        }
-    }
-
-    pub fn to_kdl(&self) -> String {
-        let mut document = KdlDocument::new();
-
-        document.nodes_mut().push(self.header.to_kdl("lock"));
-
-        for target in &self.targets {
-            document.nodes_mut().push(target.to_kdl("target"));
-        }
-
-        document.autoformat();
-        document.to_string()
+        lockfile
     }
 }
 
-fn read_meta(node: &KdlNode, errors: &mut Errors) -> BTreeMap<String, String> {
-    let mut reader = Reader::new(node, errors);
-    let meta = reader.properties();
-    reader.reject_unread();
-
-    meta
-}
-
-fn push_child(node: &mut KdlNode, child: KdlNode) {
-    node.ensure_children().nodes_mut().push(child);
-}
-
-fn push_artifacts(node: &mut KdlNode, artifacts: &[Artifact]) {
-    for artifact in artifacts {
-        push_child(node, artifact.to_kdl("artifact"));
+impl KdlWrite for Lockfile {
+    fn write(&self, node: &mut KdlNode) {
+        push_child(node, self.header.to_kdl("lock"));
+        push_children(node, "target", &self.targets);
+        push_children(node, "placed", &self.placed);
     }
 }
 
-fn display(path: &Path) -> String {
-    path.display().to_string()
+fn lockfile_path(manifest: &Path) -> PathBuf {
+    manifest.with_file_name(LOCKFILE_NAME)
+}
+
+#[derive(Debug, Error, Diagnostic)]
+pub enum LockfileError {
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Read(#[from] FsError),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Parse(#[from] KdlParseError),
+}
+
+pub async fn load_lockfile(manifest: &Path) -> Result<Lockfile, LockfileError> {
+    let path = lockfile_path(manifest);
+
+    match read_text_if_exists(&path).await? {
+        Some(text) => Ok(Lockfile::parse_from_str(&path.to_string_lossy(), &text)?),
+        None => Ok(Lockfile::default()),
+    }
+}
+
+pub async fn write_lockfile(manifest: &Path, lockfile: &Lockfile) -> Result<(), FsError> {
+    write_atomically(&lockfile_path(manifest), lockfile.to_kdl_str().as_bytes()).await
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -106,271 +151,20 @@ impl KdlWrite for LockfileHeader {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct LockedTarget {
-    pub name: String,
-    pub path: PathBuf,
-    pub kind: TargetType,
-    pub platforms: Vec<LockedPlatform>,
-    pub runtimes: Vec<LockedAddon>,
-    pub addons: Vec<LockedAddon>,
-    pub includes: Vec<LockedInclude>,
-    pub packages: Vec<LockedPackage>,
-    pub meta: BTreeMap<String, String>,
-}
-
-impl LockedTarget {
-    fn read(node: &KdlNode, errors: &mut Errors) -> Self {
-        let mut reader = Reader::new(node, errors);
-        let name = reader.required_argument("target name");
-        let path = PathBuf::from(reader.required_property("path"));
-        let kind = TargetType::read(&mut reader);
-        let children = reader.children();
-        reader.reject_unread();
-
-        let mut target = Self {
-            name,
-            path,
-            kind,
-            ..Self::default()
-        };
-
-        for child in children {
-            match child.name().value() {
-                "platform" => target.platforms.extend(LockedPlatform::read(child, errors)),
-                "runtime" => target.runtimes.extend(LockedAddon::read(child, errors)),
-                "use" => target.addons.extend(LockedAddon::read(child, errors)),
-                "include" => target.includes.extend(LockedInclude::read(child, errors)),
-                "package" => target.packages.push(LockedPackage::read(child, errors)),
-                "meta" => target.meta.extend(read_meta(child, errors)),
-                _ => reject_node(child, errors, TARGET_NODES),
-            }
-        }
-
-        target
+fn push_directory(node: &mut KdlNode, directory: &RelativePath) {
+    if !directory.is_root() {
+        let mut child = KdlNode::new("dir");
+        child.push(directory.to_string());
+        push_child(node, child);
     }
 }
 
-impl KdlWrite for LockedTarget {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.name.as_str());
-        node.push(("path", display(&self.path)));
-        self.kind.write(node);
+fn read_directory(node: &KdlNode, errors: &mut Errors) -> RelativePath {
+    let mut reader = Reader::new(node, errors);
+    let directory = reader
+        .required_parsed_argument("directory path")
+        .unwrap_or_default();
+    reader.reject_unread();
 
-        if !self.meta.is_empty() {
-            let mut meta = KdlNode::new("meta");
-            for (key, value) in &self.meta {
-                meta.push((key.as_str(), value.as_str()));
-            }
-            push_child(node, meta);
-        }
-
-        for platform in &self.platforms {
-            push_child(node, platform.to_kdl("platform"));
-        }
-
-        for runtime in &self.runtimes {
-            push_child(node, runtime.to_kdl("runtime"));
-        }
-
-        for addon in &self.addons {
-            push_child(node, addon.to_kdl("use"));
-        }
-
-        for include in &self.includes {
-            push_child(node, include.to_kdl("include"));
-        }
-
-        for package in &self.packages {
-            push_child(node, package.to_kdl("package"));
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LockedPlatform {
-    pub requested: Platform,
-    pub resolved: Platform,
-}
-
-impl KdlMaybeRead for LockedPlatform {
-    fn read_with(reader: &mut Reader) -> Option<Self> {
-        let requested = Platform::read_with(reader)?;
-        let children = reader.children();
-        let span = reader.span();
-        let errors = reader.errors();
-        let mut resolved = None;
-
-        for child in children {
-            match child.name().value() {
-                "resolved" => {
-                    if resolved.is_some() {
-                        errors.push(child.span(), "a locked `platform` has one `resolved`");
-                    }
-                    resolved = Platform::read(child, errors);
-                }
-                _ => reject_node(child, errors, PLATFORM_NODES),
-            }
-        }
-
-        let Some(resolved) = resolved else {
-            errors.push(span, "a locked `platform` needs a `resolved` child");
-            return None;
-        };
-
-        Some(Self {
-            requested,
-            resolved,
-        })
-    }
-}
-
-impl KdlWrite for LockedPlatform {
-    fn write(&self, node: &mut KdlNode) {
-        self.requested.write(node);
-
-        push_child(node, self.resolved.to_kdl("resolved"));
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Locked<D> {
-    pub requested: D,
-    pub resolved: D,
-    pub directory: PathBuf,
-    pub package: Package,
-    pub artifacts: Vec<Artifact>,
-}
-
-pub type LockedAddon = Locked<Addon>;
-pub type LockedInclude = Locked<Include>;
-
-impl<D: KdlMaybeRead + KdlWrite> KdlMaybeRead for Locked<D> {
-    fn read_with(reader: &mut Reader) -> Option<Self> {
-        let requested = D::read_with(reader)?;
-        let children = reader.children();
-        let span = reader.span();
-        let errors = reader.errors();
-
-        let mut resolved = None;
-        let mut directory = PathBuf::new();
-        let mut downloads = Vec::new();
-        let mut artifacts = Vec::new();
-
-        for child in children {
-            match child.name().value() {
-                "resolved" => {
-                    if resolved.is_some() {
-                        errors.push(child.span(), "a locked entry has one `resolved`");
-                    }
-                    resolved = D::read(child, errors);
-                }
-                "dir" => {
-                    let mut reader = Reader::new(child, errors);
-                    directory = reader.required_path_argument("directory path");
-                    reader.reject_unread();
-                }
-                "download" => downloads.push(Download::read_node(child, errors)),
-                "artifact" => artifacts.push(Artifact::read_node(child, errors)),
-                _ => reject_node(child, errors, LOCKED_NODES),
-            }
-        }
-
-        let Some(resolved) = resolved else {
-            errors.push(span, "a locked entry needs a `resolved` child");
-            return None;
-        };
-
-        Some(Self {
-            requested,
-            resolved,
-            directory,
-            package: Package::from_downloads(downloads),
-            artifacts,
-        })
-    }
-}
-
-impl<D: KdlWrite> KdlWrite for Locked<D> {
-    fn write(&self, node: &mut KdlNode) {
-        self.requested.write(node);
-
-        push_child(node, self.resolved.to_kdl("resolved"));
-
-        if !self.directory.as_os_str().is_empty() {
-            push_child(node, self.directory.to_kdl("dir"));
-        }
-
-        self.package.write_sources(node);
-        push_artifacts(node, &self.artifacts);
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct LockedPackage {
-    pub name: String,
-    pub identity: String,
-    pub artifacts: Vec<Artifact>,
-}
-
-impl LockedPackage {
-    fn read(node: &KdlNode, errors: &mut Errors) -> Self {
-        let mut reader = Reader::new(node, errors);
-        let name = reader.required_argument("package name");
-        let identity = reader.required_property("identity");
-        let children = reader.children();
-        reader.reject_unread();
-
-        Self {
-            name,
-            identity,
-            artifacts: read_artifacts(children, errors),
-        }
-    }
-}
-
-impl KdlWrite for LockedPackage {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.name.as_str());
-        node.push(("identity", self.identity.as_str()));
-        push_artifacts(node, &self.artifacts);
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct Artifact {
-    pub path: PathBuf,
-    pub hash: String,
-    pub size: u64,
-}
-
-impl KdlRead for Artifact {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            path: reader.required_path_argument("artifact path"),
-            hash: reader.required_property("hash"),
-            size: reader.unsigned_property("size").unwrap_or_default(),
-        }
-    }
-}
-
-impl KdlWrite for Artifact {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(display(&self.path));
-        node.push(("hash", self.hash.as_str()));
-        node.push(("size", i128::from(self.size)));
-    }
-}
-
-fn read_artifacts(nodes: &[KdlNode], errors: &mut Errors) -> Vec<Artifact> {
-    let mut artifacts = Vec::new();
-
-    for child in nodes {
-        match child.name().value() {
-            "artifact" => artifacts.push(Artifact::read_node(child, errors)),
-            _ => reject_node(child, errors, PACKAGE_NODES),
-        }
-    }
-
-    artifacts
+    directory
 }

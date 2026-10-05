@@ -38,7 +38,7 @@ Manifest {
                 includes: [],
                 directories: [
                     Directory {
-                        path: Some(
+                        path: RelativePath(
                             "plugins",
                         ),
                         addons: [],

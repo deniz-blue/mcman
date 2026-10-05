@@ -1,16 +1,17 @@
-use mcman::manifest::Manifest;
-use std::{fs, path::Path};
+use mcman::{core::kdl::KdlRead, manifest::Manifest};
+use miette::Diagnostic;
+use std::fs;
 
 fn parse(fixture: &str) -> Manifest {
     let path = format!("tests/fixtures/{fixture}.kdl");
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
-    Manifest::parse(&path, &text).unwrap_or_else(|e| panic!("{path} should parse:\n{e:?}"))
+    Manifest::parse_from_str(&path, &text).unwrap_or_else(|e| panic!("{path} should parse:\n{e:?}"))
 }
 
 fn rejection(fixture: &str) -> String {
     let path = format!("tests/fixtures/invalid/{fixture}.kdl");
     let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
-    let report = match Manifest::parse(&path, &text) {
+    let report = match Manifest::parse_from_str(&path, &text) {
         Ok(manifest) => panic!("{path} should have been rejected, parsed as:\n{manifest:#?}"),
         Err(report) => report,
     };
@@ -55,16 +56,17 @@ fn a_one_argument_artifact_takes_the_source_file_name() {
     let directory = &manifest.root.directories[0];
 
     assert_eq!(
-        directory.packages[0].artifacts[0].destination(),
-        Path::new("custom-1.0.jar")
+        directory.packages[0].artifacts[0].destination().to_string(),
+        "custom-1.0.jar"
     );
 }
 
 #[test]
 fn the_same_declaration_at_two_offsets_is_equal() {
     let declaration = "use modrinth luckperms version=\"latest\"\n";
-    let one = Manifest::parse("one.kdl", declaration).expect("should parse");
-    let two = Manifest::parse("two.kdl", &format!("\n\n{declaration}")).expect("should parse");
+    let one = Manifest::parse_from_str("one.kdl", declaration).expect("should parse");
+    let two =
+        Manifest::parse_from_str("two.kdl", &format!("\n\n{declaration}")).expect("should parse");
 
     assert_eq!(one, two);
 }

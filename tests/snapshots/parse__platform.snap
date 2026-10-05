@@ -13,7 +13,7 @@ Manifest {
             Target {
                 name: "plain",
                 path: Some(
-                    "./run/plain",
+                    "run/plain",
                 ),
                 kind: Files,
             },
@@ -38,7 +38,7 @@ Manifest {
                     Target {
                         name: "proxy",
                         path: Some(
-                            "./run/proxy",
+                            "run/proxy",
                         ),
                         kind: Server,
                     },
@@ -73,7 +73,7 @@ Manifest {
                     Target {
                         name: "smp-pack",
                         path: Some(
-                            "./run/smp-packwiz",
+                            "run/smp-packwiz",
                         ),
                         kind: Packwiz,
                     },
@@ -91,7 +91,7 @@ Manifest {
                             Target {
                                 name: "smp",
                                 path: Some(
-                                    "./run/smp",
+                                    "run/smp",
                                 ),
                                 kind: Server,
                             },

@@ -3,7 +3,7 @@ target "main" type="server"
 
 dir "plugins" {
     package "custom" {
-        download "https://example.com/custom.jar"
+        use download "https://example.com/custom.jar"
         artifact "build/libs/custom-1.0.jar"
     }
 }

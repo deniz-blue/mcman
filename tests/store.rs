@@ -15,11 +15,12 @@ async fn bytes_written_in_chunks_land_under_their_own_hash() {
     let mut object = store.write_object().await.expect("a writer");
     object.write(b"hello ").await.expect("writes");
     object.write(b"world").await.expect("writes");
-    let key = object.finish().await.expect("finishes");
+    let stored = object.finish().await.expect("finishes");
 
-    assert_eq!(key, ObjectKey::from(blake3::hash(b"hello world")));
+    assert_eq!(stored.key, ObjectKey::from(blake3::hash(b"hello world")));
+    assert_eq!(stored.size, 11);
     assert_eq!(
-        fs::read(store.object_path(&key)).expect("the object is readable"),
+        fs::read(store.object_path(&stored.key)).expect("the object is readable"),
         b"hello world"
     );
 }
@@ -38,7 +39,8 @@ async fn the_same_bytes_put_twice_leave_one_object() {
     let second = store.put(&two).await.expect("puts the same bytes again");
 
     assert_eq!(first, second);
-    let object = store.object_path(&first);
+    assert!(one.exists(), "put should leave its source in place");
+    let object = store.object_path(&first.key);
     assert!(
         fs::metadata(&object)
             .expect("the object exists")

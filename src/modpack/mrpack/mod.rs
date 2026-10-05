@@ -1,6 +1,4 @@
-use std::path::{Path, PathBuf};
-
-use crate::modpack::Side;
+use crate::platform::Side;
 
 pub mod error;
 pub mod index;
@@ -9,7 +7,8 @@ pub mod writer;
 
 pub use error::MrpackError;
 pub use index::{
-    MrpackEnv, MrpackFile, MrpackIndex, MrpackSupport, FORMAT_VERSION, GAME, INDEX_NAME,
+    MrpackEnv, MrpackFile, MrpackIndex, MrpackSupport, FORMAT_VERSION, GAME, INDEX_CHECKSUMS,
+    INDEX_NAME,
 };
 pub use reader::{MrpackOverride, MrpackReader};
 pub use writer::{MrpackHeader, MrpackWriter};
@@ -26,12 +25,14 @@ pub fn override_directory(side: Option<Side>) -> &'static str {
     }
 }
 
-fn override_path(name: &Path, side: Option<Side>) -> Option<(PathBuf, bool)> {
-    if let Ok(path) = name.strip_prefix(SHARED_OVERRIDES) {
-        return Some((path.to_owned(), false));
+fn override_path(name: &str, side: Option<Side>) -> Option<(&str, bool)> {
+    if let Some(path) = inside(name, SHARED_OVERRIDES) {
+        return Some((path, false));
     }
 
-    name.strip_prefix(override_directory(Some(side?)))
-        .ok()
-        .map(|path| (path.to_owned(), true))
+    inside(name, override_directory(Some(side?))).map(|path| (path, true))
+}
+
+fn inside<'a>(name: &'a str, directory: &str) -> Option<&'a str> {
+    name.strip_prefix(directory)?.strip_prefix('/')
 }

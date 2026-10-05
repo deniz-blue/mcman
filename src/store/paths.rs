@@ -14,6 +14,10 @@ pub(super) fn logs(store: &Path) -> PathBuf {
     store.join("logs")
 }
 
+pub(super) fn packages(store: &Path) -> PathBuf {
+    store.join("packages")
+}
+
 pub(super) fn http(store: &Path) -> PathBuf {
     store.join("http")
 }

@@ -4,27 +4,36 @@ use kdl::KdlNode;
 
 use crate::core::{
     checksum::Checksums,
-    kdl::{write_entries, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader},
+    kdl::{kdl_variants, write_entries, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader},
     location::Location,
 };
 
-#[non_exhaustive]
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Include {
-    Mrpack(MrpackInclude),
-    Packwiz(PackwizInclude),
+kdl_variants! {
+    Include reads "pack format" writes "include" {
+        Mrpack => MrpackInclude,
+        Packwiz => PackwizInclude,
+    }
+}
+
+impl Include {
+    pub fn name(&self) -> String {
+        match self {
+            Self::Mrpack(include) => include.location.to_string(),
+            Self::Packwiz(include) => include.location.to_string(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MrpackInclude {
     pub location: Location,
-    pub checksums: Checksums,
+    pub checksums: Option<Checksums>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackwizInclude {
     pub location: Location,
-    pub checksums: Checksums,
+    pub checksums: Option<Checksums>,
 }
 
 impl KdlVariant for MrpackInclude {
@@ -35,7 +44,7 @@ impl KdlRead for MrpackInclude {
     fn read(reader: &mut Reader) -> Self {
         Self {
             location: Location::from(reader.required_argument("pack location")),
-            checksums: KdlRead::read(reader),
+            checksums: Checksums::read_with(reader),
         }
     }
 }
@@ -43,7 +52,9 @@ impl KdlRead for MrpackInclude {
 impl KdlWrite for MrpackInclude {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.location.to_string());
-        self.checksums.write(node);
+        if let Some(checksums) = &self.checksums {
+            checksums.write(node);
+        }
     }
 }
 
@@ -55,7 +66,7 @@ impl KdlRead for PackwizInclude {
     fn read(reader: &mut Reader) -> Self {
         Self {
             location: Location::from(reader.required_argument("pack location")),
-            checksums: KdlRead::read(reader),
+            checksums: Checksums::read_with(reader),
         }
     }
 }
@@ -63,56 +74,8 @@ impl KdlRead for PackwizInclude {
 impl KdlWrite for PackwizInclude {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.location.to_string());
-        self.checksums.write(node);
-    }
-}
-
-const TYPE_NAMES: &[&str] = &[MrpackInclude::TYPE_NAME, PackwizInclude::TYPE_NAME];
-
-impl Include {
-    pub fn type_name(&self) -> &'static str {
-        match self {
-            Self::Mrpack(_) => MrpackInclude::TYPE_NAME,
-            Self::Packwiz(_) => PackwizInclude::TYPE_NAME,
+        if let Some(checksums) = &self.checksums {
+            checksums.write(node);
         }
-    }
-
-    pub fn location(&self) -> &Location {
-        match self {
-            Self::Mrpack(include) => &include.location,
-            Self::Packwiz(include) => &include.location,
-        }
-    }
-}
-
-impl KdlMaybeRead for Include {
-    fn read_with(reader: &mut Reader) -> Option<Self> {
-        let type_name = reader.required_argument("pack format");
-
-        match type_name.as_str() {
-            MrpackInclude::TYPE_NAME => Some(Self::Mrpack(KdlRead::read(reader))),
-            PackwizInclude::TYPE_NAME => Some(Self::Packwiz(KdlRead::read(reader))),
-            _ => {
-                reader.unknown_type("pack format", &type_name, TYPE_NAMES);
-                None
-            }
-        }
-    }
-}
-
-impl KdlWrite for Include {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.type_name());
-
-        match self {
-            Self::Mrpack(include) => include.write(node),
-            Self::Packwiz(include) => include.write(node),
-        }
-    }
-}
-
-impl Display for Include {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write_entries(&self.to_kdl("include"), f)
     }
 }

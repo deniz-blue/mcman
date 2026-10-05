@@ -2,6 +2,6 @@
 target "smp"
 
 package {
-    download "https://example.com/plugin.jar"
+    use download "https://example.com/plugin.jar"
     artifact "plugin.jar"
 }

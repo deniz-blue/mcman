@@ -7,13 +7,12 @@ use std::{
 
 use miette::Diagnostic;
 use reqwest::Url;
+use reqwest_middleware::ClientWithMiddleware;
 use serde::de::DeserializeOwned;
 use thiserror::Error;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio_stream::StreamExt;
 use tokio_util::io::StreamReader;
-
-use crate::core::AppContext;
 
 #[derive(Clone, PartialEq, Eq)]
 pub enum Location {
@@ -54,7 +53,7 @@ impl Location {
 
     pub async fn read(
         &self,
-        ctx: &AppContext,
+        http: &ClientWithMiddleware,
     ) -> Result<Pin<Box<dyn AsyncRead + Send>>, LocationError> {
         match self {
             Self::Path(path) => {
@@ -64,8 +63,7 @@ impl Location {
                 Ok(Box::pin(file))
             }
             Self::Url(url) => {
-                let response = ctx
-                    .cached_http
+                let response = http
                     .get(url.clone())
                     .send()
                     .await
@@ -80,9 +78,9 @@ impl Location {
         }
     }
 
-    pub async fn read_bytes(&self, ctx: &AppContext) -> Result<Vec<u8>, LocationError> {
+    pub async fn read_bytes(&self, http: &ClientWithMiddleware) -> Result<Vec<u8>, LocationError> {
         let mut bytes = Vec::new();
-        self.read(ctx)
+        self.read(http)
             .await?
             .read_to_end(&mut bytes)
             .await
@@ -90,22 +88,11 @@ impl Location {
         Ok(bytes)
     }
 
-    pub async fn read_json<T: DeserializeOwned>(
-        &self,
-        ctx: &AppContext,
-    ) -> Result<T, LocationError> {
-        let bytes = self.read_bytes(ctx).await?;
-        serde_json::from_slice(&bytes).map_err(|source| LocationError::Json {
-            location: self.clone(),
-            source,
-        })
-    }
-
     pub async fn read_toml<T: DeserializeOwned>(
         &self,
-        ctx: &AppContext,
+        http: &ClientWithMiddleware,
     ) -> Result<T, LocationError> {
-        let bytes = self.read_bytes(ctx).await?;
+        let bytes = self.read_bytes(http).await?;
 
         self.parse_toml(&bytes)
     }
@@ -189,14 +176,6 @@ pub enum LocationError {
         location: Location,
         #[source]
         source: reqwest_middleware::Error,
-    },
-
-    #[error("`{location}` is not valid JSON")]
-    #[diagnostic(code(mcman::location_json))]
-    Json {
-        location: Location,
-        #[source]
-        source: serde_json::Error,
     },
 
     #[error("`{location}` is not valid TOML")]

@@ -1,19 +1,23 @@
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-};
+use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    core::checksum::Checksums,
-    modpack::{slashed, Side},
+    core::{
+        checksum::{ChecksumAlgorithm, Checksums},
+        relative_path::RelativePath,
+    },
     package::source::download::Download,
+    platform::Side,
 };
 
 pub const INDEX_NAME: &str = "modrinth.index.json";
 pub const FORMAT_VERSION: u32 = 1;
 pub const GAME: &str = "minecraft";
+
+// modrinth.index.json wants a sha1 and a sha512 for every file it lists.
+pub const INDEX_CHECKSUMS: [ChecksumAlgorithm; 2] =
+    [ChecksumAlgorithm::Sha1, ChecksumAlgorithm::Sha512];
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -33,8 +37,7 @@ pub struct MrpackIndex {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MrpackFile {
-    #[serde(serialize_with = "slashed_path")]
-    pub path: PathBuf,
+    pub path: RelativePath,
     pub hashes: Checksums,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub env: Option<MrpackEnv>,
@@ -59,6 +62,16 @@ pub enum MrpackSupport {
 }
 
 impl MrpackFile {
+    pub fn new(path: RelativePath, url: String, hashes: Checksums, file_size: u64) -> Self {
+        Self {
+            path,
+            hashes,
+            env: None,
+            downloads: vec![url],
+            file_size,
+        }
+    }
+
     pub fn supports(&self, side: Side) -> bool {
         let Some(env) = &self.env else {
             return true;
@@ -75,13 +88,9 @@ impl MrpackFile {
     pub fn to_download(&self) -> Download {
         Download {
             url: self.downloads.first().cloned().unwrap_or_default(),
-            path: Some(self.path.clone()),
+            path: self.path.clone(),
             checksums: self.hashes.clone(),
             size: Some(self.file_size),
         }
     }
-}
-
-fn slashed_path<S: Serializer>(path: &Path, serializer: S) -> Result<S::Ok, S::Error> {
-    serializer.serialize_str(&slashed(path))
 }

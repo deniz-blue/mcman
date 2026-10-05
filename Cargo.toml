@@ -25,11 +25,10 @@ inherits = "release"
 lto = "thin"
 
 [dependencies]
-cached = "0.47"
+bytes = "1"
 clap = { version = "4.4", features = ["derive", "env"] }
 clap_complete = { version = "4.5", optional = true }
 confique = { version = "0.2", default-features = false, features = ["toml"] }
-dialoguer = "0.11"
 digest = "0.10"
 dirs = "5.0"
 jiff = "0.2"
@@ -37,11 +36,6 @@ futures = "0.3"
 glob = "0.3"
 hex = "0.4"
 indexmap = { version = "2.1", features = ["serde"] }
-md-5 = "0.10"
-notify-debouncer-full = { version = "0.3" }
-opener = "0.8"
-pathdiff = { git = "https://github.com/Manishearth/pathdiff.git" }
-regex = "1.10"
 reqwest = { version = "0.12", features = [
 	"json",
 	"stream",
@@ -49,8 +43,7 @@ reqwest = { version = "0.12", features = [
 ], default-features = false }
 reqwest-middleware = "0.4"
 reqwest-retry = "0.7"
-roxmltree = "0.20"
-semver = "1.0"
+reflink-copy = "0.1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha1 = "0.10"
@@ -69,10 +62,8 @@ tokio-stream = "0.1"
 tokio-util = { version = "0.7", features = ["io"] }
 toml = "0.9"
 unicode-width = "0.2"
-walkdir = "2.4"
 url = "2"
 zip = "0.6"
-lazy_static = "1.5.0"
 thiserror = "2.0.17"
 blake3 = "1.8.5"
 kdl = "6.3.4"
@@ -84,6 +75,7 @@ ratatui = { version = "0.30.2", default-features = false, features = [
 	"layout-cache",
 	"underline-color",
 ] }
+roxmltree = "0.20"
 
 [dev-dependencies]
 assert_cmd = "2"

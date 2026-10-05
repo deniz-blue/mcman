@@ -32,26 +32,15 @@ fn a_digest_is_as_long_as_its_algorithm_claims() {
 
 #[test]
 fn the_strongest_checksum_wins_whatever_order_they_arrived_in() {
-    let mut checksums = Checksums::default();
-    checksums.insert(ChecksumAlgorithm::Sha512, "512".to_owned());
+    let mut checksums = Checksums::new(ChecksumAlgorithm::Sha512, "512".to_owned());
     checksums.insert(ChecksumAlgorithm::Sha1, "1".to_owned());
 
-    assert_eq!(
-        checksums.strongest(),
-        Some((ChecksumAlgorithm::Sha512, "512"))
-    );
+    assert_eq!(checksums.strongest(), (ChecksumAlgorithm::Sha512, "512"));
 }
 
 #[test]
 fn a_lone_weak_checksum_is_still_the_strongest_one() {
-    let mut checksums = Checksums::default();
-    checksums.insert(ChecksumAlgorithm::Sha1, "1".to_owned());
+    let checksums = Checksums::new(ChecksumAlgorithm::Sha1, "1".to_owned());
 
-    assert_eq!(checksums.strongest(), Some((ChecksumAlgorithm::Sha1, "1")));
-}
-
-#[test]
-fn no_checksums_means_nothing_to_verify() {
-    assert!(Checksums::default().is_empty());
-    assert_eq!(Checksums::default().strongest(), None);
+    assert_eq!(checksums.strongest(), (ChecksumAlgorithm::Sha1, "1"));
 }

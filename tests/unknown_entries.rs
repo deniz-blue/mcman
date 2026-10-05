@@ -1,5 +1,5 @@
 use kdl::{KdlDocument, KdlNode};
-use mcman::{lockfile::Lockfile, manifest::Manifest};
+use mcman::{core::kdl::KdlRead, lockfile::Lockfile, manifest::Manifest};
 use std::fs;
 
 #[derive(Clone, Copy)]
@@ -11,8 +11,8 @@ enum Parser {
 impl Parser {
     fn accepts(self, name: &str, text: &str) -> bool {
         match self {
-            Self::Manifest => Manifest::parse(name, text).is_ok(),
-            Self::Lockfile => Lockfile::parse(name, text).is_ok(),
+            Self::Manifest => Manifest::parse_from_str(name, text).is_ok(),
+            Self::Lockfile => Lockfile::parse_from_str(name, text).is_ok(),
         }
     }
 

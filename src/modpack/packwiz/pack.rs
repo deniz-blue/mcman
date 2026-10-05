@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
-use crate::core::checksum::ChecksumAlgorithm;
+use crate::core::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
 
 pub const PACK_TOML: &str = "pack.toml";
 pub const INDEX_TOML: &str = "index.toml";
@@ -20,8 +20,16 @@ pub struct PackwizPack {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     pub pack_format: String,
-    pub index: PackwizFile,
+    pub index: PackwizIndexReference,
     pub versions: BTreeMap<String, String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct PackwizIndexReference {
+    pub file: RelativePath,
+    pub hash_format: ChecksumAlgorithm,
+    pub hash: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -35,7 +43,7 @@ pub struct PackwizIndex {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct PackwizFile {
-    pub file: String,
+    pub file: RelativePath,
     pub hash: String,
     #[serde(default, skip_serializing_if = "is_false")]
     pub metafile: bool,

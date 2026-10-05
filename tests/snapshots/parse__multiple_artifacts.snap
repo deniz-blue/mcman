@@ -10,35 +10,47 @@ Manifest {
         includes: [],
         directories: [
             Directory {
-                path: None,
+                path: RelativePath(
+                    "",
+                ),
                 addons: [],
                 packages: [
-                    Package {
-                        label: "big-plugin",
-                        sources: [
-                            Download(
-                                Download {
-                                    url: "https://example.com/big-plugin-2.0.jar",
-                                    path: None,
-                                    checksums: Checksums(
-                                        {},
-                                    ),
-                                    size: None,
-                                },
+                    PackageDeclaration {
+                        name: "big-plugin",
+                        inputs: [
+                            Addon(
+                                Download(
+                                    DownloadAddon {
+                                        url: "https://example.com/big-plugin-2.0.jar",
+                                        path: RelativePath(
+                                            "big-plugin-2.0.jar",
+                                        ),
+                                        checksums: None,
+                                        size: None,
+                                    },
+                                ),
                             ),
                         ],
                         build: None,
                         artifacts: [
                             PackageArtifact {
-                                from: "big-plugin-2.0.jar",
+                                from: RelativePath(
+                                    "big-plugin-2.0.jar",
+                                ),
                                 to: Some(
-                                    "plugins/big-plugin.jar",
+                                    RelativePath(
+                                        "plugins/big-plugin.jar",
+                                    ),
                                 ),
                             },
                             PackageArtifact {
-                                from: "big-plugin-2.0.jar",
+                                from: RelativePath(
+                                    "big-plugin-2.0.jar",
+                                ),
                                 to: Some(
-                                    "plugins/backup/big-plugin.jar",
+                                    RelativePath(
+                                        "plugins/backup/big-plugin.jar",
+                                    ),
                                 ),
                             },
                         ],

@@ -16,22 +16,21 @@ pub struct Progress {
     pub total: Option<u64>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub enum Emphasis {
-    Muted,
-    Accent,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outcome {
+    Skipped,
+    Resolved,
+    Fetched,
+    Built,
+    Downloaded,
+    Copied,
+    Removed,
 }
 
-#[derive(Clone, Copy)]
-pub struct Tag {
-    pub text: &'static str,
-    pub emphasis: Emphasis,
-}
-
-impl Tag {
-    pub const fn new(text: &'static str, emphasis: Emphasis) -> Self {
-        Self { text, emphasis }
-    }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Amount {
+    Bytes(u64),
+    Files(usize),
 }
 
 pub enum Event {
@@ -42,9 +41,8 @@ pub enum Event {
     },
     Finish {
         id: TaskId,
-        tag: Tag,
-        text: String,
-        detail: String,
+        outcome: Outcome,
+        amount: Option<Amount>,
     },
     Progress {
         id: TaskId,
@@ -151,12 +149,11 @@ impl TaskHandle {
         });
     }
 
-    pub fn finish(mut self, tag: Tag, text: impl Into<String>, detail: impl Into<String>) {
+    pub fn finish(mut self, outcome: Outcome, amount: Option<Amount>) {
         self.send(Event::Finish {
             id: self.id,
-            tag,
-            text: text.into(),
-            detail: detail.into(),
+            outcome,
+            amount,
         });
         self.finished = true;
     }

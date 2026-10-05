@@ -1,9 +1,6 @@
-use std::{io::Cursor, path::Path};
+use std::io::Cursor;
 
-use mcman::{
-    core::checksum::ChecksumAlgorithm,
-    modpack::{mrpack::MrpackReader, Side},
-};
+use mcman::{core::checksum::ChecksumAlgorithm, modpack::mrpack::MrpackReader, platform::Side};
 use zip::ZipArchive;
 
 mod common;
@@ -20,13 +17,10 @@ fn a_server_target_drops_client_only_files() {
 
     let paths: Vec<_> = pack
         .downloads(Some(Side::Server))
-        .map(|download| download.destination().to_owned())
+        .map(|download| download.path.to_string())
         .collect();
 
-    assert_eq!(
-        paths,
-        [Path::new("mods/lithium.jar"), Path::new("mods/spark.jar")]
-    );
+    assert_eq!(paths, ["mods/lithium.jar", "mods/spark.jar"]);
     assert_eq!(pack.downloads(None).count(), 3);
     assert_eq!(pack.index.dependencies["minecraft"], "1.21.1");
 }
@@ -37,7 +31,7 @@ fn a_file_becomes_a_download_with_its_hashes_and_size() {
 
     let sodium = pack
         .downloads(Some(Side::Client))
-        .find(|download| download.destination() == Path::new("mods/sodium.jar"))
+        .find(|download| download.path.to_string() == "mods/sodium.jar")
         .expect("a client keeps sodium");
 
     assert_eq!(
@@ -67,14 +61,11 @@ fn side_overrides_win_over_shared_ones() {
         .map(|entry| entry.expect("the entry reads"))
         .collect();
 
-    let paths: Vec<_> = overrides.iter().map(|entry| &entry.path).collect();
-    assert_eq!(
-        paths,
-        [
-            Path::new("config/both.toml"),
-            Path::new("config/shared.toml")
-        ]
-    );
+    let paths: Vec<_> = overrides
+        .iter()
+        .map(|entry| entry.path.to_string())
+        .collect();
+    assert_eq!(paths, ["config/both.toml", "config/shared.toml"]);
 
     assert_eq!(overrides[0].bytes, b"for servers");
 }

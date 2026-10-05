@@ -3,26 +3,170 @@ use std::fmt::Display;
 use miette::{Diagnostic, SourceSpan};
 use thiserror::Error;
 
-use crate::providers::ProviderError;
+use crate::{
+    api::ApiError,
+    core::{
+        checksum::ChecksumMismatch, http::DownloadError, location::LocationError,
+        relative_path::RelativePathError,
+    },
+    modpack::{mrpack::MrpackError, packwiz::PackwizError},
+    resolve::git::GitError,
+    store::StoreError,
+};
 
 #[derive(Debug, Error, Diagnostic)]
-#[error("could not resolve `{declaration}`")]
-#[diagnostic(code(mcman::resolve))]
-pub struct ResolveError {
-    pub declaration: String,
-    #[label("declared here")]
-    pub at: SourceSpan,
-    #[source]
-    #[diagnostic_source]
-    pub source: ProviderError,
+pub enum ResolveError {
+    #[error("could not resolve `{declaration}`")]
+    #[diagnostic(code(mcman::resolve))]
+    Provider {
+        declaration: String,
+        #[label("declared here")]
+        at: SourceSpan,
+        #[source]
+        #[diagnostic_source]
+        source: ProviderError,
+    },
+
+    #[error("`{declaration}` does not match the lockfile, and `--locked` was given")]
+    #[diagnostic(
+        code(mcman::not_locked),
+        help("Run `mcman update` to lock it, or build without `--locked`.")
+    )]
+    NotLocked {
+        declaration: String,
+        #[label("declared here")]
+        at: SourceSpan,
+    },
 }
 
 impl ResolveError {
     pub fn of(declaration: &impl Display, at: SourceSpan, source: ProviderError) -> Self {
-        Self {
+        Self::Provider {
             declaration: declaration.to_string(),
             at,
             source,
         }
+    }
+
+    pub fn not_locked(declaration: &impl Display, at: SourceSpan) -> Self {
+        Self::NotLocked {
+            declaration: declaration.to_string(),
+            at,
+        }
+    }
+}
+
+#[derive(Debug, Error, Diagnostic)]
+pub enum ProviderError {
+    #[error("a platform is needed to pick a compatible version")]
+    #[diagnostic(
+        code(mcman::platform_required),
+        help("Declare `platform minecraft version=\"…\"` and the server's platform in this group or one above it.")
+    )]
+    PlatformRequired,
+
+    #[error("there is no {kind} `{name}`")]
+    #[diagnostic(code(mcman::not_found))]
+    NotFound { kind: &'static str, name: String },
+
+    #[error("no version matches `{requested}`")]
+    #[diagnostic(code(mcman::no_matching_version))]
+    NoMatchingVersion { requested: String },
+
+    #[error("there is no stable release for Minecraft {minecraft}")]
+    #[diagnostic(
+        code(mcman::no_stable_release),
+        help("Give the exact version to use a pre-release.")
+    )]
+    NoStableRelease { minecraft: String },
+
+    #[error("the chosen version has no file named `{file}`")]
+    #[diagnostic(code(mcman::no_such_file))]
+    NoSuchFile { file: String },
+
+    #[error("more than one file matches: {files}")]
+    #[diagnostic(
+        code(mcman::ambiguous_file),
+        help("Name the one you want with `artifact`.")
+    )]
+    AmbiguousFile { files: String },
+
+    #[error("`{type_name}` cannot be resolved yet")]
+    #[diagnostic(code(mcman::unsupported_provider))]
+    Unsupported { type_name: &'static str },
+
+    #[error("this is built from source, so it cannot be used inside a `package`")]
+    #[diagnostic(
+        code(mcman::nested_build),
+        help("Use it outside the package. A package cannot build on another package's files.")
+    )]
+    NestedBuild,
+
+    #[error("`{pattern}` is not a valid file pattern")]
+    #[diagnostic(code(mcman::invalid_pattern))]
+    InvalidPattern {
+        pattern: String,
+        #[source]
+        source: glob::PatternError,
+    },
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Git(#[from] GitError),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Download(#[from] DownloadError),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Api(#[from] ApiError),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Path(#[from] RelativePathError),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Location(#[from] Box<LocationError>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Mrpack(#[from] Box<MrpackError>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Packwiz(#[from] Box<PackwizError>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Checksum(#[from] Box<ChecksumMismatch>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Store(#[from] StoreError),
+}
+
+impl From<LocationError> for ProviderError {
+    fn from(error: LocationError) -> Self {
+        Self::Location(Box::new(error))
+    }
+}
+
+impl From<MrpackError> for ProviderError {
+    fn from(error: MrpackError) -> Self {
+        Self::Mrpack(Box::new(error))
+    }
+}
+
+impl From<PackwizError> for ProviderError {
+    fn from(error: PackwizError) -> Self {
+        Self::Packwiz(Box::new(error))
+    }
+}
+
+impl From<ChecksumMismatch> for ProviderError {
+    fn from(error: ChecksumMismatch) -> Self {
+        Self::Checksum(Box::new(error))
     }
 }

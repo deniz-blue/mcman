@@ -1,6 +1,6 @@
 target "main" type="server"
 package "custom" {
-    git "https://github.com/example/custom.git"
+    use git "https://github.com/example/custom.git"
     build {
         execute "gradlew build"
     }

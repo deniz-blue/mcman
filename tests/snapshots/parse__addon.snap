@@ -10,7 +10,7 @@ Manifest {
         includes: [],
         directories: [
             Directory {
-                path: Some(
+                path: RelativePath(
                     "plugins",
                 ),
                 addons: [
@@ -72,20 +72,22 @@ Manifest {
                         },
                     ),
                     Download(
-                        DownloadAddon(
-                            Download {
-                                url: "https://example.com/plugins/custom.jar",
-                                path: None,
-                                checksums: Checksums(
+                        DownloadAddon {
+                            url: "https://example.com/plugins/custom.jar",
+                            path: RelativePath(
+                                "custom.jar",
+                            ),
+                            checksums: Some(
+                                Checksums(
                                     {
                                         Sha1: "fc8bb9919fa77c670b7ed5c284bcb66770ea71fc",
                                     },
                                 ),
-                                size: Some(
-                                    1,
-                                ),
-                            },
-                        ),
+                            ),
+                            size: Some(
+                                1,
+                            ),
+                        },
                     ),
                 ],
                 packages: [],
@@ -93,7 +95,7 @@ Manifest {
                 symlinks: [],
             },
             Directory {
-                path: Some(
+                path: RelativePath(
                     "mods",
                 ),
                 addons: [
@@ -129,7 +131,9 @@ Manifest {
                 symlinks: [],
             },
             Directory {
-                path: None,
+                path: RelativePath(
+                    "",
+                ),
                 addons: [
                     PaperMc(
                         PaperMcAddon {
@@ -152,7 +156,7 @@ Manifest {
             Target {
                 name: "smp",
                 path: Some(
-                    "./run/smp",
+                    "run/smp",
                 ),
                 kind: Server,
             },

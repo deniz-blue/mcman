@@ -1,18 +1,18 @@
 use std::{
     collections::BTreeMap,
     io::{Seek, Write},
-    path::Path,
 };
 
-use zip::{write::FileOptions, ZipWriter};
+use zip::{write::FileOptions, DateTime, ZipWriter};
 
-use crate::modpack::{
-    mrpack::{
+use crate::{
+    core::relative_path::RelativePath,
+    modpack::mrpack::{
         error::MrpackError,
         index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
         override_directory,
     },
-    slashed, Side,
+    platform::Side,
 };
 
 pub struct MrpackHeader {
@@ -41,11 +41,11 @@ impl<W: Write + Seek> MrpackWriter<W> {
 
     pub fn add_override(
         &mut self,
-        path: &Path,
+        path: &RelativePath,
         side: Option<Side>,
         bytes: &[u8],
     ) -> Result<(), MrpackError> {
-        let name = format!("{}/{}", override_directory(side), slashed(path));
+        let name = format!("{}/{path}", override_directory(side));
 
         self.write_entry(&name, bytes)
     }
@@ -70,7 +70,8 @@ impl<W: Write + Seek> MrpackWriter<W> {
     }
 
     fn write_entry(&mut self, name: &str, bytes: &[u8]) -> Result<(), MrpackError> {
-        self.archive.start_file(name, FileOptions::default())?;
+        let options = FileOptions::default().last_modified_time(DateTime::default());
+        self.archive.start_file(name, options)?;
         self.archive
             .write_all(bytes)
             .map_err(|source| MrpackError::Write {

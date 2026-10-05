@@ -2,6 +2,8 @@ use std::time::Duration;
 
 use unicode_width::UnicodeWidthStr;
 
+use crate::output::task::Amount;
+
 const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
 
 pub fn columns(text: &str) -> u16 {
@@ -20,6 +22,14 @@ pub fn bytes(size: u64) -> String {
     let (scale, unit) = unit_of(size);
 
     format!("{} {unit}", scaled(size, scale))
+}
+
+pub fn amount(amount: Amount) -> String {
+    match amount {
+        Amount::Bytes(size) => bytes(size),
+        Amount::Files(1) => "1 file".to_owned(),
+        Amount::Files(count) => format!("{count} files"),
+    }
 }
 
 pub fn byte_fraction(done: u64, total: u64) -> String {

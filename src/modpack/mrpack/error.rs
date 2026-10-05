@@ -1,10 +1,13 @@
-use std::{io, path::PathBuf};
+use std::io;
 
 use miette::Diagnostic;
 use thiserror::Error;
 use zip::result::ZipError;
 
-use crate::modpack::mrpack::index::{FORMAT_VERSION, GAME, INDEX_NAME};
+use crate::{
+    core::relative_path::{RelativePath, RelativePathError},
+    modpack::mrpack::index::{FORMAT_VERSION, GAME, INDEX_NAME},
+};
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum MrpackError {
@@ -28,13 +31,9 @@ pub enum MrpackError {
     #[diagnostic(code(mcman::mrpack_game))]
     NotMinecraft { game: String },
 
-    #[error("`{}` escapes the instance directory", .path.display())]
-    #[diagnostic(code(mcman::mrpack_escaping_path))]
-    EscapingPath { path: PathBuf },
-
-    #[error("`{}` has no download url", .path.display())]
+    #[error("`{path}` has no download url")]
     #[diagnostic(code(mcman::mrpack_no_downloads))]
-    NoDownloads { path: PathBuf },
+    NoDownloads { path: RelativePath },
 
     #[error("could not read `{name}` from the pack")]
     #[diagnostic(code(mcman::mrpack_read))]
@@ -51,6 +50,10 @@ pub enum MrpackError {
         #[source]
         source: io::Error,
     },
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Path(#[from] RelativePathError),
 
     #[error(transparent)]
     #[diagnostic(code(mcman::mrpack_zip))]

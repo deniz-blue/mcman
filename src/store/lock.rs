@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use crate::store::{
-    error::{io, StoreError},
-    paths,
+use crate::{
+    core::fs::FsError,
+    store::{error::StoreError, paths},
 };
 
 #[derive(Debug)]
@@ -13,7 +13,8 @@ impl StoreLock {
         let path = paths::lock(store);
         tokio::task::spawn_blocking(move || {
             let file = open(&path)?;
-            file.lock_shared().map_err(io("could not lock", &path))?;
+            file.lock_shared()
+                .map_err(FsError::wrap("could not lock", &path))?;
             Ok(StoreLock(file))
         })
         .await
@@ -29,7 +30,9 @@ impl StoreLock {
             Err(std::fs::TryLockError::WouldBlock) => Err(StoreError::InUse {
                 path: store.to_owned(),
             }),
-            Err(std::fs::TryLockError::Error(source)) => Err(io("could not lock", &path)(source)),
+            Err(std::fs::TryLockError::Error(source)) => {
+                Err(FsError::wrap("could not lock", &path)(source).into())
+            }
         }
     }
 }
@@ -41,5 +44,7 @@ impl Drop for StoreLock {
 }
 
 fn open(path: &Path) -> Result<std::fs::File, StoreError> {
-    std::fs::File::create(path).map_err(io("could not create", path))
+    let file = std::fs::File::create(path).map_err(FsError::wrap("could not create", path))?;
+
+    Ok(file)
 }

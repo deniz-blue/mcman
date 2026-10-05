@@ -1,23 +1,16 @@
-use std::path::Path;
-
 use crate::{
-    core::kdl::{reject_node, KdlRead, KdlWrite, Reader},
-    output::TaskHandle,
-    package::build::{
-        log::BuildLog,
-        tasks::{execute::ExecuteError, BuildTask},
-    },
+    core::kdl::{push_child, reject_node, KdlRead, KdlWrite, Reader},
+    package::build::steps::BuildStep,
 };
 use kdl::KdlNode;
 
-pub mod log;
-pub mod tasks;
+pub mod steps;
 
 const BUILD_NODES: &str = "execute";
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct PackageBuild {
-    pub tasks: Vec<BuildTask>,
+    pub steps: Vec<BuildStep>,
 }
 
 impl KdlRead for PackageBuild {
@@ -25,9 +18,11 @@ impl KdlRead for PackageBuild {
         let mut build = Self::default();
 
         for child in reader.children() {
-            match child.name().value() {
-                "execute" => build.tasks.push(BuildTask::read(child, reader.errors())),
-                _ => reject_node(child, reader.errors(), BUILD_NODES),
+            let errors = reader.errors();
+
+            match BuildStep::read(child, errors) {
+                Some(step) => build.steps.push(step),
+                None => reject_node(child, errors, BUILD_NODES),
             }
         }
 
@@ -37,27 +32,8 @@ impl KdlRead for PackageBuild {
 
 impl KdlWrite for PackageBuild {
     fn write(&self, node: &mut KdlNode) {
-        for task in &self.tasks {
-            node.ensure_children()
-                .nodes_mut()
-                .push(task.to_kdl(task.node_name()));
+        for step in &self.steps {
+            push_child(node, step.to_kdl(step.node_name()));
         }
-    }
-}
-
-impl PackageBuild {
-    pub async fn run(
-        &self,
-        workspace: &Path,
-        log: &mut BuildLog,
-        task: &TaskHandle,
-    ) -> Result<(), ExecuteError> {
-        for step in &self.tasks {
-            match step {
-                BuildTask::Execute(execute) => execute.run(workspace, log, task).await?,
-            }
-        }
-
-        Ok(())
     }
 }

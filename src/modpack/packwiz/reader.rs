@@ -1,14 +1,11 @@
-use std::path::PathBuf;
+use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
-    core::{checksum::Checksums, location::Location, AppContext},
-    modpack::{
-        is_enclosed,
-        packwiz::{
-            error::PackwizError,
-            metafile::PackwizMetafile,
-            pack::{PackwizFile, PackwizIndex, PackwizPack},
-        },
+    core::{checksum::Checksums, location::Location, relative_path::RelativePath},
+    modpack::packwiz::{
+        error::PackwizError,
+        metafile::PackwizMetafile,
+        pack::{PackwizFile, PackwizIndex, PackwizPack},
     },
 };
 
@@ -35,8 +32,11 @@ pub enum PackwizContent {
 }
 
 impl PackwizPackReader {
-    pub async fn open(ctx: &AppContext, location: Location) -> Result<Self, PackwizError> {
-        let bytes = location.read_bytes(ctx).await?;
+    pub async fn open(
+        http: &ClientWithMiddleware,
+        location: Location,
+    ) -> Result<Self, PackwizError> {
+        let bytes = location.read_bytes(http).await?;
         let pack = location.parse_toml(&bytes)?;
 
         Ok(Self {
@@ -50,16 +50,16 @@ impl PackwizPackReader {
         &self.bytes
     }
 
-    pub async fn fetch_index(self, ctx: &AppContext) -> Result<PackwizIndexReader, PackwizError> {
-        let location = self.location.join(&self.pack.index.file)?;
-        let index: PackwizIndex = location.read_toml(ctx).await?;
+    pub async fn fetch_index(
+        self,
+        http: &ClientWithMiddleware,
+    ) -> Result<PackwizIndexReader, PackwizError> {
+        let reference = &self.pack.index;
+        let location = self.location.join(&reference.file.to_string())?;
+        let bytes = location.read_bytes(http).await?;
 
-        for file in &index.files {
-            let path = PathBuf::from(&file.file);
-            if !is_enclosed(&path) {
-                return Err(PackwizError::EscapingPath { path });
-            }
-        }
+        Checksums::new(reference.hash_format, reference.hash.clone()).verify(&location, &bytes)?;
+        let index: PackwizIndex = location.parse_toml(&bytes)?;
 
         Ok(PackwizIndexReader {
             location,
@@ -79,17 +79,16 @@ impl PackwizIndexReader {
 }
 
 impl PackwizEntry<'_> {
-    pub fn path(&self) -> PathBuf {
-        PathBuf::from(&self.file.file)
+    pub fn path(&self) -> &RelativePath {
+        &self.file.file
     }
 
-    pub async fn read(&self, ctx: &AppContext) -> Result<PackwizContent, PackwizError> {
-        let location = self.reader.location.join(&self.file.file)?;
-        let bytes = location.read_bytes(ctx).await?;
+    pub async fn read(&self, http: &ClientWithMiddleware) -> Result<PackwizContent, PackwizError> {
+        let location = self.reader.location.join(&self.file.file.to_string())?;
+        let bytes = location.read_bytes(http).await?;
 
-        let mut declared = Checksums::default();
-        declared.insert(self.reader.index.hash_format, self.file.hash.clone());
-        declared.verify(&bytes)?;
+        Checksums::new(self.reader.index.hash_format, self.file.hash.clone())
+            .verify(&location, &bytes)?;
 
         if self.file.metafile {
             return Ok(PackwizContent::Metafile(location.parse_toml(&bytes)?));
