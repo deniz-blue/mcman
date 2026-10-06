@@ -6,11 +6,10 @@ use std::{
 use zip::{write::FileOptions, DateTime, ZipWriter};
 
 use crate::{
-    core::relative_path::RelativePath,
     modpack::mrpack::{
         error::MrpackError,
         index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
-        override_directory,
+        override_directory, MrpackOverride,
     },
     platform::Side,
 };
@@ -41,13 +40,17 @@ impl<W: Write + Seek> MrpackWriter<W> {
 
     pub fn add_override(
         &mut self,
-        path: &RelativePath,
+        file: &MrpackOverride,
         side: Option<Side>,
-        bytes: &[u8],
     ) -> Result<(), MrpackError> {
-        let name = format!("{}/{path}", override_directory(side));
+        let name = format!("{}/{}", override_directory(side), file.path);
+        let options = if file.executable {
+            entry_options().unix_permissions(0o755)
+        } else {
+            entry_options()
+        };
 
-        self.write_entry(&name, bytes)
+        self.write_entry(&name, &file.bytes, options)
     }
 
     pub fn finish(mut self, header: MrpackHeader) -> Result<W, MrpackError> {
@@ -64,13 +67,17 @@ impl<W: Write + Seek> MrpackWriter<W> {
         };
 
         let json = serde_json::to_vec_pretty(&index).map_err(MrpackError::WriteIndex)?;
-        self.write_entry(INDEX_NAME, &json)?;
+        self.write_entry(INDEX_NAME, &json, entry_options())?;
 
         Ok(self.archive.finish()?)
     }
 
-    fn write_entry(&mut self, name: &str, bytes: &[u8]) -> Result<(), MrpackError> {
-        let options = FileOptions::default().last_modified_time(DateTime::default());
+    fn write_entry(
+        &mut self,
+        name: &str,
+        bytes: &[u8],
+        options: FileOptions,
+    ) -> Result<(), MrpackError> {
         self.archive.start_file(name, options)?;
         self.archive
             .write_all(bytes)
@@ -79,4 +86,8 @@ impl<W: Write + Seek> MrpackWriter<W> {
                 source,
             })
     }
+}
+
+fn entry_options() -> FileOptions {
+    FileOptions::default().last_modified_time(DateTime::default())
 }

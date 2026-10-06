@@ -1,25 +1,27 @@
-use std::collections::BTreeMap;
-
 use kdl::KdlNode;
 
 use crate::{
     addons::Addon,
     core::{
-        kdl::{reject_node, Errors, KdlMaybeRead, KdlRead, Reader, Spanned},
+        kdl::{reject_node, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, Reader, Spanned},
         relative_path::RelativePath,
     },
     platform::Platform,
 };
 
+mod entry;
 mod fs;
 mod include;
 mod input;
+mod meta;
 mod package;
 mod target;
 
+pub use entry::EntryKind;
 pub use fs::{CopyFile, SymlinkFile};
 pub use include::{Include, MrpackInclude, PackwizInclude};
 pub use input::{GitRequest, PackageInput};
+pub use meta::TargetMeta;
 pub use package::PackageDeclaration;
 pub use target::{Target, TargetType, UnknownTargetType};
 
@@ -36,8 +38,19 @@ impl KdlRead for Manifest {
     }
 }
 
-const GROUP_NODES: &str =
-    "group, dir, target, use, package, runtime, platform, include, meta, fs:copy, fs:symlink";
+const GROUP_NODES: &[&str] = &[
+    Group::NODE_NAME,
+    Directory::NODE_NAME,
+    Target::NODE_NAME,
+    EntryKind::Use.node_name(),
+    EntryKind::Package.node_name(),
+    EntryKind::Runtime.node_name(),
+    EntryKind::Platform.node_name(),
+    EntryKind::Include.node_name(),
+    TargetMeta::NODE_NAME,
+    CopyFile::NODE_NAME,
+    SymlinkFile::NODE_NAME,
+];
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Group {
@@ -48,7 +61,11 @@ pub struct Group {
     pub directories: Vec<Directory>,
     pub targets: Vec<Spanned<Target>>,
     pub subgroups: Vec<Group>,
-    pub meta: BTreeMap<String, String>,
+    pub meta: TargetMeta,
+}
+
+impl KdlNamedNode for Group {
+    const NODE_NAME: &'static str = "group";
 }
 
 impl KdlRead for Group {
@@ -65,18 +82,26 @@ impl KdlRead for Group {
             let errors = reader.errors();
 
             match node.name().value() {
-                "dir" => group.directories.push(Directory::read(node, errors)),
-                "target" => group.targets.push(Target::read_spanned(node, errors)),
-                "group" => group.subgroups.push(Group::read_node(node, errors)),
-                "runtime" => group.runtimes.extend(Addon::read_spanned(node, errors)),
-                "platform" => group.platforms.extend(Platform::read_spanned(node, errors)),
-                "include" => group.includes.extend(Include::read_spanned(node, errors)),
-                "meta" => group.meta.extend(read_meta(node, errors)),
-                _ => {
-                    if !target_root.read_entry(node, errors) {
-                        reject_node(node, errors, GROUP_NODES);
+                Directory::NODE_NAME => group.directories.push(Directory::read(node, errors)),
+                Target::NODE_NAME => group.targets.push(Target::read_spanned(node, errors)),
+                Group::NODE_NAME => group.subgroups.push(Group::read_node(node, errors)),
+                TargetMeta::NODE_NAME => group.meta.extend(&TargetMeta::read_node(node, errors)),
+                name => match EntryKind::from_node_name(name) {
+                    Some(EntryKind::Runtime) => {
+                        group.runtimes.extend(Addon::read_spanned(node, errors))
                     }
-                }
+                    Some(EntryKind::Platform) => {
+                        group.platforms.extend(Platform::read_spanned(node, errors))
+                    }
+                    Some(EntryKind::Include) => {
+                        group.includes.extend(Include::read_spanned(node, errors))
+                    }
+                    _ => {
+                        if !target_root.read_entry(node, errors) {
+                            reject_node(node, errors, GROUP_NODES);
+                        }
+                    }
+                },
             }
         }
 
@@ -88,15 +113,7 @@ impl KdlRead for Group {
     }
 }
 
-fn read_meta(node: &KdlNode, errors: &mut Errors) -> BTreeMap<String, String> {
-    let mut reader = Reader::new(node, errors);
-    let meta = reader.properties();
-    reader.reject_unread();
-
-    meta
-}
-
-fn read_placed_addon(node: &KdlNode, errors: &mut Errors) -> Option<Spanned<Addon>> {
+fn read_directory_addon(node: &KdlNode, errors: &mut Errors) -> Option<Spanned<Addon>> {
     if Reader::new(node, errors).next_argument_is(GitRequest::TYPE_NAME) {
         errors.push(
             node.span(),
@@ -108,7 +125,12 @@ fn read_placed_addon(node: &KdlNode, errors: &mut Errors) -> Option<Spanned<Addo
     Addon::read_spanned(node, errors)
 }
 
-const DIR_NODES: &str = "use, package, fs:copy, fs:symlink";
+const DIR_NODES: &[&str] = &[
+    EntryKind::Use.node_name(),
+    EntryKind::Package.node_name(),
+    CopyFile::NODE_NAME,
+    SymlinkFile::NODE_NAME,
+];
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Directory {
@@ -117,6 +139,10 @@ pub struct Directory {
     pub packages: Vec<Spanned<PackageDeclaration>>,
     pub copies: Vec<Spanned<CopyFile>>,
     pub symlinks: Vec<Spanned<SymlinkFile>>,
+}
+
+impl KdlNamedNode for Directory {
+    const NODE_NAME: &'static str = "dir";
 }
 
 impl Directory {
@@ -149,13 +175,15 @@ impl Directory {
 
     fn read_entry(&mut self, node: &KdlNode, errors: &mut Errors) -> bool {
         match node.name().value() {
-            "use" => self.addons.extend(read_placed_addon(node, errors)),
-            "package" => self
-                .packages
-                .push(PackageDeclaration::read_spanned(node, errors)),
-            "fs:copy" => self.copies.push(CopyFile::read_spanned(node, errors)),
-            "fs:symlink" => self.symlinks.push(SymlinkFile::read_spanned(node, errors)),
-            _ => return false,
+            CopyFile::NODE_NAME => self.copies.push(CopyFile::read_spanned(node, errors)),
+            SymlinkFile::NODE_NAME => self.symlinks.push(SymlinkFile::read_spanned(node, errors)),
+            name => match EntryKind::from_node_name(name) {
+                Some(EntryKind::Use) => self.addons.extend(read_directory_addon(node, errors)),
+                Some(EntryKind::Package) => self
+                    .packages
+                    .push(PackageDeclaration::read_spanned(node, errors)),
+                _ => return false,
+            },
         }
 
         true

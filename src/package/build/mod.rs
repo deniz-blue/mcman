@@ -1,16 +1,20 @@
 use crate::{
-    core::kdl::{push_child, reject_node, KdlRead, KdlWrite, Reader},
-    package::build::steps::BuildStep,
+    core::kdl::{push_child, reject_node, KdlNamedNode, KdlRead, KdlWrite, Reader},
+    package::build::steps::{execute::ExecuteStep, BuildStep},
 };
 use kdl::KdlNode;
 
 pub mod steps;
 
-const BUILD_NODES: &str = "execute";
+const BUILD_NODES: &[&str] = &[ExecuteStep::NODE_NAME];
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct PackageBuild {
     pub steps: Vec<BuildStep>,
+}
+
+impl KdlNamedNode for PackageBuild {
+    const NODE_NAME: &'static str = "build";
 }
 
 impl KdlRead for PackageBuild {

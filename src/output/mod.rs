@@ -1,8 +1,11 @@
-mod block;
+mod finished;
 mod format;
+mod renderer;
 mod row;
 mod spinner;
+mod style;
 mod task;
+mod task_rows;
 mod terminal;
 mod tree;
 

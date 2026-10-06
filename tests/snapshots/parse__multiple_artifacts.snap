@@ -31,29 +31,31 @@ Manifest {
                                 ),
                             ),
                         ],
-                        build: None,
-                        artifacts: [
-                            PackageArtifact {
-                                from: RelativePath(
-                                    "big-plugin-2.0.jar",
-                                ),
-                                to: Some(
-                                    RelativePath(
-                                        "plugins/big-plugin.jar",
+                        recipe: BuildRecipe {
+                            build: None,
+                            artifacts: [
+                                PackageArtifact {
+                                    from: RelativePath(
+                                        "big-plugin-2.0.jar",
                                     ),
-                                ),
-                            },
-                            PackageArtifact {
-                                from: RelativePath(
-                                    "big-plugin-2.0.jar",
-                                ),
-                                to: Some(
-                                    RelativePath(
-                                        "plugins/backup/big-plugin.jar",
+                                    to: Some(
+                                        RelativePath(
+                                            "plugins/big-plugin.jar",
+                                        ),
                                     ),
-                                ),
-                            },
-                        ],
+                                },
+                                PackageArtifact {
+                                    from: RelativePath(
+                                        "big-plugin-2.0.jar",
+                                    ),
+                                    to: Some(
+                                        RelativePath(
+                                            "plugins/backup/big-plugin.jar",
+                                        ),
+                                    ),
+                                },
+                            ],
+                        },
                     },
                 ],
                 copies: [],

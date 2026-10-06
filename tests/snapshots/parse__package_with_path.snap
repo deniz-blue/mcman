@@ -31,19 +31,21 @@ Manifest {
                                 ),
                             ),
                         ],
-                        build: None,
-                        artifacts: [
-                            PackageArtifact {
-                                from: RelativePath(
-                                    "downloads/bluemap.jar",
-                                ),
-                                to: Some(
-                                    RelativePath(
-                                        "plugins/bluemap.jar",
+                        recipe: BuildRecipe {
+                            build: None,
+                            artifacts: [
+                                PackageArtifact {
+                                    from: RelativePath(
+                                        "downloads/bluemap.jar",
                                     ),
-                                ),
-                            },
-                        ],
+                                    to: Some(
+                                        RelativePath(
+                                            "plugins/bluemap.jar",
+                                        ),
+                                    ),
+                                },
+                            ],
+                        },
                     },
                     PackageDeclaration {
                         name: "custom-mod",
@@ -58,34 +60,35 @@ Manifest {
                                 },
                             ),
                         ],
-                        build: Some(
-                            PackageBuild {
-                                steps: [
-                                    Execute(
-                                        ExecuteStep {
-                                            program: "./gradlew",
-                                            arguments: [],
-                                            directory: RelativePath(
-                                                "src/mod",
-                                            ),
-                                            name: None,
-                                        },
+                        recipe: BuildRecipe {
+                            build: Some(
+                                PackageBuild {
+                                    steps: [
+                                        Execute(
+                                            ExecuteStep {
+                                                program: "./gradlew",
+                                                arguments: [],
+                                                directory: RelativePath(
+                                                    "src/mod",
+                                                ),
+                                            },
+                                        ),
+                                    ],
+                                },
+                            ),
+                            artifacts: [
+                                PackageArtifact {
+                                    from: RelativePath(
+                                        "build/libs/custom-mod.jar",
                                     ),
-                                ],
-                            },
-                        ),
-                        artifacts: [
-                            PackageArtifact {
-                                from: RelativePath(
-                                    "build/libs/custom-mod.jar",
-                                ),
-                                to: Some(
-                                    RelativePath(
-                                        "mods/custom-mod.jar",
+                                    to: Some(
+                                        RelativePath(
+                                            "mods/custom-mod.jar",
+                                        ),
                                     ),
-                                ),
-                            },
-                        ],
+                                },
+                            ],
+                        },
                     },
                 ],
                 copies: [],

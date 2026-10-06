@@ -1,12 +1,12 @@
 use std::io::{Cursor, Write};
 
-use zip::{write::FileOptions, ZipWriter};
+use zip::{write::FileOptions, DateTime, ZipWriter};
 
 const INDEX: &str = include_str!("../fixtures/mrpack/index.json");
 
 pub fn mrpack(entries: &[(&str, &[u8])]) -> Vec<u8> {
     let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-    let options = FileOptions::default();
+    let options = FileOptions::default().last_modified_time(DateTime::default());
 
     writer
         .start_file("modrinth.index.json", options)

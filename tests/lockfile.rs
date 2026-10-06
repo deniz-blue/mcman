@@ -26,12 +26,8 @@ fn a_written_lockfile_reads_like_the_design_doc() {
 }
 
 #[test]
-fn a_numeric_hash_survives_the_round_trip() {
+fn a_numeric_target_name_survives_the_round_trip() {
     let mut lock = lockfile("lock-full");
-    lock.placed[0].files[0].object.key =
-        "1234567890123456789012345678901234567890123456789012345678901234"
-            .parse()
-            .unwrap();
     lock.targets[0].name = "12345".into();
 
     assert_eq!(

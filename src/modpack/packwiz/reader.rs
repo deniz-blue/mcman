@@ -11,13 +11,12 @@ use crate::{
 
 pub struct PackwizPackReader {
     location: Location,
-    bytes: Vec<u8>,
-    pub pack: PackwizPack,
+    pack: PackwizPack,
 }
 
 pub struct PackwizIndexReader {
     location: Location,
-    pub pack: PackwizPack,
+    directory_from_pack: RelativePath,
     index: PackwizIndex,
 }
 
@@ -26,28 +25,11 @@ pub struct PackwizEntry<'a> {
     file: &'a PackwizFile,
 }
 
-pub enum PackwizContent {
-    Metafile(PackwizMetafile),
-    File(Vec<u8>),
-}
-
 impl PackwizPackReader {
-    pub async fn open(
-        http: &ClientWithMiddleware,
-        location: Location,
-    ) -> Result<Self, PackwizError> {
-        let bytes = location.read_bytes(http).await?;
-        let pack = location.parse_toml(&bytes)?;
+    pub fn parse(location: Location, bytes: &[u8]) -> Result<Self, PackwizError> {
+        let pack = location.parse_toml(bytes)?;
 
-        Ok(Self {
-            location,
-            bytes,
-            pack,
-        })
-    }
-
-    pub fn bytes(&self) -> &[u8] {
-        &self.bytes
+        Ok(Self { location, pack })
     }
 
     pub async fn fetch_index(
@@ -58,12 +40,14 @@ impl PackwizPackReader {
         let location = self.location.join(&reference.file.to_string())?;
         let bytes = location.read_bytes(http).await?;
 
-        Checksums::new(reference.hash_format, reference.hash.clone()).verify(&location, &bytes)?;
+        Checksums::new(reference.hash_format, reference.hash.clone())
+            .map_err(PackwizError::invalid_checksums(&self.location))?
+            .verify(&location, &bytes)?;
         let index: PackwizIndex = location.parse_toml(&bytes)?;
 
         Ok(PackwizIndexReader {
             location,
-            pack: self.pack,
+            directory_from_pack: reference.file.parent().unwrap_or_default(),
             index,
         })
     }
@@ -83,17 +67,28 @@ impl PackwizEntry<'_> {
         &self.file.file
     }
 
-    pub async fn read(&self, http: &ClientWithMiddleware) -> Result<PackwizContent, PackwizError> {
+    pub fn path_from_pack(&self) -> RelativePath {
+        self.reader.directory_from_pack.join(&self.file.file)
+    }
+
+    pub fn is_metafile(&self) -> bool {
+        self.file.metafile
+    }
+
+    pub fn checksums(&self) -> Result<Checksums, PackwizError> {
+        Checksums::new(self.reader.index.hash_format, self.file.hash.clone())
+            .map_err(PackwizError::invalid_checksums(&self.reader.location))
+    }
+
+    pub async fn read_metafile(
+        &self,
+        http: &ClientWithMiddleware,
+    ) -> Result<PackwizMetafile, PackwizError> {
         let location = self.reader.location.join(&self.file.file.to_string())?;
         let bytes = location.read_bytes(http).await?;
 
-        Checksums::new(self.reader.index.hash_format, self.file.hash.clone())
-            .verify(&location, &bytes)?;
+        self.checksums()?.verify(&location, &bytes)?;
 
-        if self.file.metafile {
-            return Ok(PackwizContent::Metafile(location.parse_toml(&bytes)?));
-        }
-
-        Ok(PackwizContent::File(bytes))
+        Ok(location.parse_toml(&bytes)?)
     }
 }

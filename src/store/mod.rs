@@ -1,7 +1,6 @@
 use std::path::{Path, PathBuf};
 
 use tempfile::{NamedTempFile, TempDir};
-use tokio::io::AsyncReadExt;
 
 mod error;
 mod key;
@@ -12,14 +11,17 @@ mod record;
 mod writer;
 
 pub use error::StoreError;
-pub use key::ObjectKey;
+pub use key::{ObjectKey, PackageId};
 pub use object::{ObjectFile, StoredObject};
 pub use writer::ObjectWriter;
 
 use crate::{
-    core::fs::{
-        create_directory, make_read_only, metadata_if_exists, move_file, reflink_or_copy, FsError,
-        READ_CHUNK,
+    core::{
+        checksum::{ChecksumAlgorithm, ChecksumHasher, Checksums},
+        fs::{
+            create_directory, make_executable, make_read_only, metadata_if_exists, move_file,
+            read_file, reflink_or_copy, ChunkReader, FsError,
+        },
     },
     store::lock::StoreLock,
 };
@@ -63,8 +65,8 @@ impl Store {
         paths::http(&self.path)
     }
 
-    pub fn log_path(&self, name: &str) -> PathBuf {
-        paths::logs(&self.path).join(format!("{name}.log"))
+    pub fn log_path(&self, id: &PackageId) -> PathBuf {
+        paths::logs(&self.path).join(format!("{id}.log"))
     }
 
     pub fn object_path(&self, key: &ObjectKey) -> PathBuf {
@@ -81,21 +83,11 @@ impl Store {
     }
 
     pub async fn put(&self, file: &Path) -> Result<StoredObject, StoreError> {
-        let mut source = tokio::fs::File::open(file)
-            .await
-            .map_err(FsError::wrap("could not read", file))?;
+        let mut reader = ChunkReader::open(file).await?;
         let mut object = self.write_object().await?;
-        let mut chunk = vec![0; READ_CHUNK];
 
-        loop {
-            let read = source
-                .read(&mut chunk)
-                .await
-                .map_err(FsError::wrap("could not read", file))?;
-            if read == 0 {
-                break;
-            }
-            object.write(&chunk[..read]).await?;
+        while let Some(chunk) = reader.next_chunk().await? {
+            object.write(chunk).await?;
         }
 
         object.finish().await
@@ -107,8 +99,40 @@ impl Store {
         object.finish().await
     }
 
+    pub async fn read_object(&self, key: &ObjectKey) -> Result<Vec<u8>, StoreError> {
+        Ok(read_file(&self.object_path(key)).await?)
+    }
+
+    pub async fn digest_object(
+        &self,
+        key: &ObjectKey,
+        algorithm: ChecksumAlgorithm,
+    ) -> Result<String, StoreError> {
+        Ok(algorithm.digest_file(&self.object_path(key)).await?)
+    }
+
+    pub async fn checksum_object<const N: usize>(
+        &self,
+        key: &ObjectKey,
+        algorithms: [ChecksumAlgorithm; N],
+    ) -> Result<Checksums, StoreError> {
+        Ok(ChecksumHasher::new(algorithms)
+            .digest_file(&self.object_path(key))
+            .await?)
+    }
+
     pub async fn copy_object(&self, key: &ObjectKey, destination: &Path) -> Result<(), StoreError> {
         Ok(reflink_or_copy(&self.object_path(key), destination).await?)
+    }
+
+    pub async fn copy_file(&self, file: &ObjectFile, destination: &Path) -> Result<(), StoreError> {
+        self.copy_object(&file.object.key, destination).await?;
+
+        if file.executable {
+            make_executable(destination).await?;
+        }
+
+        Ok(())
     }
 
     pub fn tmp(&self) -> Result<TempDir, StoreError> {

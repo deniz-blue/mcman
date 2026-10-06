@@ -1,0 +1,131 @@
+use std::path::Path;
+
+use futures::{stream, StreamExt, TryStreamExt};
+use miette::{bail, miette, Result};
+
+use crate::{
+    context::AppContext,
+    core::{fs::normalize_path, location::Location},
+    flat::FlatTarget,
+    install::{load_installed, InstalledTarget},
+    lockfile::{LockedTarget, Lockfile},
+    output::TaskReporter,
+    package_cache::{cache_packages, CachedPackages},
+    pipeline::{
+        installer::TargetInstaller,
+        target_files::{needed_packages, target_files},
+        update_lockfile, Project, TargetSelection,
+    },
+    resolve::LockfileReuse,
+};
+
+type SelectedTarget<'f, 'l> = (&'f FlatTarget, &'l LockedTarget);
+
+pub async fn build(
+    ctx: &AppContext,
+    project: &Project,
+    selection: &TargetSelection,
+    reuse: &LockfileReuse,
+    reporter: &TaskReporter,
+) -> Result<()> {
+    let selected = selection.select(&project.flat)?;
+    reject_file_operations(&selected)?;
+    let lockfile = update_lockfile(ctx, project, reuse, reporter).await?;
+    let targets = locked_targets(&lockfile, selected)?;
+    let manifest = Location::Path(project.manifest_path.clone());
+    let cached = cache_needed_packages(ctx, &manifest, &targets, reporter).await?;
+    let exported = export_targets(ctx, &targets, &cached, reporter).await?;
+
+    let mut installer = TargetInstaller {
+        ctx,
+        project,
+        lockfile: &lockfile,
+        installed: load_installed(&project.manifest_path).await?,
+        task: reporter.task("Installing"),
+    };
+
+    if let TargetSelection::All = selection {
+        installer.uninstall_unlisted_targets().await?;
+    }
+
+    for target in exported {
+        installer.install(target).await?;
+    }
+
+    Ok(())
+}
+
+fn reject_file_operations(selected: &[&FlatTarget]) -> Result<()> {
+    for directory in selected.iter().flat_map(|target| &target.scope.directories) {
+        if let Some(copy) = directory.copies.first() {
+            bail!(
+                "`fs:copy` to `{}` cannot be built yet",
+                directory.path.join(&copy.to)
+            );
+        }
+
+        if let Some(symlink) = directory.symlinks.first() {
+            bail!(
+                "`fs:symlink` to `{}` cannot be built yet",
+                directory.path.join(&symlink.to)
+            );
+        }
+    }
+
+    Ok(())
+}
+
+fn locked_targets<'f, 'l>(
+    lockfile: &'l Lockfile,
+    selected: Vec<&'f FlatTarget>,
+) -> Result<Vec<SelectedTarget<'f, 'l>>> {
+    selected
+        .into_iter()
+        .map(|flat| {
+            let name = &flat.target.name;
+            let locked = lockfile
+                .target(name)
+                .ok_or_else(|| miette!("`{name}` is missing from the lockfile"))?;
+
+            Ok((flat, locked))
+        })
+        .collect()
+}
+
+async fn cache_needed_packages(
+    ctx: &AppContext,
+    manifest: &Location,
+    targets: &[SelectedTarget<'_, '_>],
+    reporter: &TaskReporter,
+) -> Result<CachedPackages> {
+    let needed = targets
+        .iter()
+        .map(|(_, locked)| needed_packages(locked))
+        .collect::<Result<Vec<_>>>()?;
+    let entries: Vec<_> = needed.into_iter().flatten().collect();
+
+    cache_packages(ctx, manifest, &entries, &reporter.task("Caching")).await
+}
+
+async fn export_targets(
+    ctx: &AppContext,
+    targets: &[SelectedTarget<'_, '_>],
+    cached: &CachedPackages,
+    reporter: &TaskReporter,
+) -> Result<Vec<InstalledTarget>> {
+    let task = reporter.task("Exporting");
+
+    stream::iter(targets)
+        .then(|(flat, locked)| {
+            let task = &task;
+            async move {
+                Ok::<_, miette::Report>(InstalledTarget {
+                    name: locked.name.clone(),
+                    root: normalize_path(flat.target.path.as_deref().unwrap_or(Path::new("."))),
+                    files: target_files(ctx, locked, cached, task).await?,
+                })
+            }
+        })
+        .try_collect()
+        .await
+}

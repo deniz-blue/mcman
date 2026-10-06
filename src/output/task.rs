@@ -21,8 +21,10 @@ pub enum Outcome {
     Skipped,
     Resolved,
     Fetched,
+    Extracted,
     Built,
     Downloaded,
+    Exported,
     Copied,
     Removed,
 }
@@ -48,7 +50,7 @@ pub enum Event {
         id: TaskId,
         progress: Progress,
     },
-    Line {
+    Output {
         id: TaskId,
         text: String,
     },
@@ -103,16 +105,19 @@ impl Drop for TaskReporter {
 }
 
 pub struct TaskHandle {
-    channel: Option<Arc<Channel>>,
-    id: TaskId,
+    reported: Option<ReportedTask>,
     finished: bool,
+}
+
+struct ReportedTask {
+    channel: Arc<Channel>,
+    id: TaskId,
 }
 
 impl TaskHandle {
     pub fn silent() -> TaskHandle {
         TaskHandle {
-            channel: None,
-            id: TaskId(0),
+            reported: None,
             finished: false,
         }
     }
@@ -122,45 +127,47 @@ impl TaskHandle {
         channel.send(Event::Create { id, parent, name });
 
         TaskHandle {
-            channel: Some(Arc::clone(channel)),
-            id,
+            reported: Some(ReportedTask {
+                channel: Arc::clone(channel),
+                id,
+            }),
             finished: false,
         }
     }
 
     pub fn task(&self, name: impl Into<String>) -> TaskHandle {
-        match &self.channel {
-            Some(channel) => TaskHandle::open(channel, Some(self.id), name.into()),
+        match &self.reported {
+            Some(task) => TaskHandle::open(&task.channel, Some(task.id), name.into()),
             None => TaskHandle::silent(),
         }
     }
 
     pub fn set_progress(&self, done: u64, total: Option<u64>) {
-        self.send(Event::Progress {
-            id: self.id,
+        self.send(|id| Event::Progress {
+            id,
             progress: Progress { done, total },
         });
     }
 
-    pub fn line(&self, text: impl Into<String>) {
-        self.send(Event::Line {
-            id: self.id,
+    pub fn append_output(&self, text: impl Into<String>) {
+        self.send(|id| Event::Output {
+            id,
             text: text.into(),
         });
     }
 
     pub fn finish(mut self, outcome: Outcome, amount: Option<Amount>) {
-        self.send(Event::Finish {
-            id: self.id,
+        self.send(|id| Event::Finish {
+            id,
             outcome,
             amount,
         });
         self.finished = true;
     }
 
-    fn send(&self, event: Event) {
-        if let Some(channel) = &self.channel {
-            channel.send(event);
+    fn send(&self, event: impl FnOnce(TaskId) -> Event) {
+        if let Some(task) = &self.reported {
+            task.channel.send(event(task.id));
         }
     }
 }
@@ -168,7 +175,7 @@ impl TaskHandle {
 impl Drop for TaskHandle {
     fn drop(&mut self) {
         if !self.finished {
-            self.send(Event::Abandon { id: self.id });
+            self.send(|id| Event::Abandon { id });
         }
     }
 }

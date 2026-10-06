@@ -35,6 +35,10 @@ pub enum MrpackError {
     #[diagnostic(code(mcman::mrpack_no_downloads))]
     NoDownloads { path: RelativePath },
 
+    #[error("`{name}` is not in the pack")]
+    #[diagnostic(code(mcman::mrpack_missing_entry))]
+    MissingEntry { name: String },
+
     #[error("could not read `{name}` from the pack")]
     #[diagnostic(code(mcman::mrpack_read))]
     Read {

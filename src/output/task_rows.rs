@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use crate::output::{
     task::TaskId,
-    tree::{TaskEntry, TaskTree},
+    tree::{ChildCounts, TaskEntry, TaskTree},
 };
 
 const BLOCK_ROWS: usize = 13;
@@ -14,7 +14,7 @@ pub enum TaskRow<'a> {
     Entry {
         entry: &'a TaskEntry,
         depth: usize,
-        counts: Option<(usize, usize)>,
+        counts: Option<ChildCounts>,
     },
     Output {
         text: &'a str,
@@ -22,7 +22,7 @@ pub enum TaskRow<'a> {
     },
 }
 
-pub fn rows(tree: &TaskTree) -> Vec<TaskRow<'_>> {
+pub fn visible_rows(tree: &TaskTree) -> Vec<TaskRow<'_>> {
     let mut rows = Vec::new();
     collect(tree, None, 1, &mut rows);
 
@@ -43,7 +43,7 @@ fn collect<'a>(
     rows: &mut Vec<TaskRow<'a>>,
 ) {
     for (id, entry) in tree.children(parent) {
-        let counts = tree.counts(id);
+        let counts = tree.child_counts(id);
 
         let idle = entry.progress.is_none() && entry.output.is_empty() && counts.is_none();
 

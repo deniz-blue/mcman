@@ -1,0 +1,35 @@
+use std::path::Path;
+
+use clap::Args;
+use miette::Result;
+
+use crate::{
+    cli::{manifest::load, open_context, ManifestArgs},
+    output::TaskReporter,
+    pipeline::update_lockfile,
+    resolve::LockfileReuse,
+};
+
+#[derive(Debug, Args)]
+pub struct UpdateArgs {
+    #[command(flatten)]
+    pub manifest: ManifestArgs,
+    /// Entry names to resolve again, e.g. sodium [default: all]
+    pub packages: Vec<String>,
+}
+
+impl UpdateArgs {
+    pub async fn run(self, store: Option<&Path>) -> Result<()> {
+        let project = load(&self.manifest).await?;
+        let ctx = open_context(store).await?;
+
+        let reuse = match self.packages.is_empty() {
+            true => LockfileReuse::Never,
+            false => LockfileReuse::Except(self.packages),
+        };
+
+        update_lockfile(&ctx, &project, &reuse, &TaskReporter::open()).await?;
+
+        Ok(())
+    }
+}

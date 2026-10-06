@@ -1,0 +1,131 @@
+use std::fmt::Display;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ModrinthProjectId(pub String);
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct ModrinthVersionId(pub String);
+
+impl ModrinthProjectId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl Display for ModrinthProjectId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl Display for ModrinthVersionId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ModrinthProject {
+    pub id: ModrinthProjectId,
+    pub slug: String,
+    pub title: String,
+    pub description: String,
+    pub client_side: ModrinthSideSupport,
+    pub server_side: ModrinthSideSupport,
+    pub game_versions: Vec<String>,
+    pub loaders: Vec<String>,
+    pub versions: Vec<ModrinthVersionId>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ModrinthVersion {
+    pub id: ModrinthVersionId,
+    pub project_id: ModrinthProjectId,
+    pub name: String,
+    pub version_number: String,
+    pub version_type: ModrinthVersionType,
+    pub date_published: String,
+    pub game_versions: Vec<String>,
+    pub loaders: Vec<String>,
+    pub files: Vec<ModrinthFile>,
+    pub dependencies: Vec<ModrinthDependency>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ModrinthFile {
+    pub url: String,
+    pub filename: String,
+    pub primary: bool,
+    pub size: u64,
+    pub hashes: ModrinthFileHashes,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ModrinthFileHashes {
+    pub sha1: String,
+    pub sha512: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ModrinthDependency {
+    pub project_id: Option<ModrinthProjectId>,
+    pub version_id: Option<ModrinthVersionId>,
+    pub file_name: Option<String>,
+    pub dependency_type: ModrinthDependencyType,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModrinthVersionType {
+    Release,
+    Beta,
+    Alpha,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModrinthDependencyType {
+    Required,
+    Optional,
+    Incompatible,
+    Embedded,
+    #[serde(other)]
+    Unknown,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModrinthSideSupport {
+    Required,
+    Optional,
+    Unsupported,
+    #[serde(other)]
+    Unknown,
+}
+
+impl ModrinthVersionType {
+    fn rank(self) -> u8 {
+        match self {
+            Self::Release => 2,
+            Self::Beta => 1,
+            Self::Alpha | Self::Unknown => 0,
+        }
+    }
+
+    pub fn is_at_least(self, floor: Self) -> bool {
+        self.rank() >= floor.rank()
+    }
+}
+
+impl ModrinthVersion {
+    pub fn primary_file(&self) -> Option<&ModrinthFile> {
+        self.files
+            .iter()
+            .find(|file| file.primary)
+            .or(self.files.first())
+    }
+}

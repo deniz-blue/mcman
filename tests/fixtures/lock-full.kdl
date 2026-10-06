@@ -1,20 +1,15 @@
 // Every lockfile node, including a target with nothing locked yet
-lock version=1 generated="2024-06-01T12:00:00Z"
+lock version=2 generated="2024-06-01T12:00:00Z"
 
 target "proxy" {
-    platform "velocity" {
-        resolved velocity version="3.4.0" build="463"
-    }
-    runtime github "adoptium/temurin21-binaries" asset="OpenJDK21U-jdk_x64_linux_hotspot_*.tar.gz" {
-        resolved github "adoptium/temurin21-binaries" tag="jdk-21.0.4+7" asset="OpenJDK21U-jdk_x64_linux_hotspot_21.0.4_7.tar.gz"
+    platform velocity version="3.4.0" build="463"
+    runtime github "adoptium/temurin21-binaries" tag="jdk-21.0.4+7" asset="OpenJDK21U-jdk_x64_linux_hotspot_21.0.4_7.tar.gz" {
         package
     }
-    use papermc velocity version="latest" {
-        resolved papermc velocity version="3.4.0" build="463"
+    use papermc velocity version="3.4.0" build="463" {
         package
     }
-    use modrinth luckperms version="latest" {
-        resolved modrinth luckperms version="5.4.102"
+    use modrinth luckperms version="5.4.102" {
         dir "plugins"
         package {
             download "https://cdn.modrinth.com/data/Vebnzrzj/versions/abc/LuckPerms-Velocity-5.4.102.jar" sha1="fc8bb9919fa77c670b7ed5c284bcb66770ea71fc" size=123456
@@ -22,13 +17,11 @@ target "proxy" {
     }
     package "customplugin" declared="abcdef" {
         dir "plugins"
-        resolved {
-            git "https://github.com/example/customplugin.git" commit="0123456789abcdef0123456789abcdef01234567"
-            build {
-                execute "./gradlew build"
-            }
-            artifact "build/libs/customplugin.jar"
+        git "https://github.com/example/customplugin.git" commit="0123456789abcdef0123456789abcdef01234567"
+        build {
+            execute "./gradlew build"
         }
+        artifact "build/libs/customplugin.jar"
     }
 }
 
@@ -36,23 +29,12 @@ target "empty"
 
 target "smp" type="server" {
     include mrpack "https://example.com/Pack-1.2.mrpack" {
-        resolved mrpack "https://example.com/Pack-1.2.mrpack" sha512="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         package {
             download "https://cdn.modrinth.com/data/gvQqBUqZ/versions/abc/lithium-0.12.jar" path="mods/lithium.jar" sha1="fc8bb9919fa77c670b7ed5c284bcb66770ea71fc" size=1024
         }
         package {
-            object "config/server.toml" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=12
+            extract "overrides/config/server.toml" path="config/server.toml" sha512="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+            extract "overrides/start.sh" path="start.sh" sha512="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" executable=#true
         }
     }
-}
-
-placed "proxy" path="run/proxy" {
-    file "velocity-3.4.0.jar" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=123456
-    file "plugins/LuckPerms-Velocity-5.4.102.jar" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=123456
-    file "plugins/customplugin.jar" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=654321
-}
-
-placed "smp" path="run/smp" {
-    file "mods/lithium.jar" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=1024
-    file "config/server.toml" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=12
 }

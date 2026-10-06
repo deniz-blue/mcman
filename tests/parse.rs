@@ -56,7 +56,9 @@ fn a_one_argument_artifact_takes_the_source_file_name() {
     let directory = &manifest.root.directories[0];
 
     assert_eq!(
-        directory.packages[0].artifacts[0].destination().to_string(),
+        directory.packages[0].recipe.artifacts[0]
+            .destination()
+            .to_string(),
         "custom-1.0.jar"
     );
 }
@@ -128,7 +130,7 @@ rejects! {
     addon_unknown_type: "addon-unknown-type" => "unknown addon type `modrnth`, expected one of: modrinth, papermc, fabric, hangar, curseforge, github, maven",
     addon_without_an_id: "addon-without-an-id" => "`id` is required",
     addon_id_given_twice: "addon-id-given-twice" => "`id` is given twice",
-    checksum_wrong_length: "checksum-wrong-length" => "`sha512` is 128 hex characters, found 6",
+    checksum_wrong_length: "checksum-wrong-length" => "a `sha512` digest is 128 hex characters, not `abc123`",
     negative_size: "negative-size" => "`size` cannot be negative",
     download_without_a_file_name: "download-without-a-file-name" => "`download` needs a `path` when its url has no file name",
     execute_unbalanced_quote: "execute-unbalanced-quote" => "has an unbalanced quote",

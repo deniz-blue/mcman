@@ -5,7 +5,7 @@ use miette::Diagnostic;
 use thiserror::Error;
 
 use crate::{
-    core::kdl::{KdlRead, KdlWrite, Reader},
+    core::kdl::{KdlNamedNode, KdlRead, KdlWrite, Reader},
     platform::Side,
 };
 
@@ -14,6 +14,10 @@ pub struct Target {
     pub name: String,
     pub path: Option<PathBuf>,
     pub kind: TargetType,
+}
+
+impl KdlNamedNode for Target {
+    const NODE_NAME: &'static str = "target";
 }
 
 impl KdlRead for Target {
@@ -92,15 +96,14 @@ impl FromStr for TargetType {
     type Err = UnknownTargetType;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "files" | "" => Ok(TargetType::Files),
-            "client" => Ok(TargetType::Client),
-            "server" => Ok(TargetType::Server),
-            "packwiz" => Ok(TargetType::Packwiz),
-            "mrpack" => Ok(TargetType::Mrpack),
-            "unsup" => Ok(TargetType::Unsup),
-            _ => Err(UnknownTargetType { name: s.to_owned() }),
+        if s.is_empty() {
+            return Ok(Self::Files);
         }
+
+        Self::ALL
+            .into_iter()
+            .find(|kind| kind.type_name() == s)
+            .ok_or_else(|| UnknownTargetType { name: s.to_owned() })
     }
 }
 

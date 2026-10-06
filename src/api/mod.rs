@@ -1,0 +1,103 @@
+use miette::Diagnostic;
+use reqwest::{Response, StatusCode};
+use reqwest_middleware::ClientWithMiddleware;
+use serde::{de::DeserializeOwned, Serialize};
+use thiserror::Error;
+
+pub mod fabric;
+pub mod forge;
+pub mod jenkins;
+pub mod maven;
+pub mod modrinth;
+pub mod mojang;
+pub mod neoforge;
+pub mod quilt;
+pub mod spigot;
+
+const NO_QUERY: &[(&str, &str)] = &[];
+
+#[derive(Debug, Error, Diagnostic)]
+pub enum ApiError {
+    #[error("could not fetch `{url}`")]
+    #[diagnostic(code(mcman::api_request))]
+    Request {
+        url: String,
+        #[source]
+        source: reqwest_middleware::Error,
+    },
+
+    #[error("`{url}` did not return the expected JSON")]
+    #[diagnostic(code(mcman::api_json))]
+    Json {
+        url: String,
+        #[source]
+        source: reqwest::Error,
+    },
+
+    #[error("`{url}` did not return the expected XML")]
+    #[diagnostic(code(mcman::api_xml))]
+    Xml {
+        url: String,
+        #[source]
+        source: roxmltree::Error,
+    },
+
+    #[error("`{url}` has no `{element}`")]
+    #[diagnostic(code(mcman::api_xml_element))]
+    MissingElement { url: String, element: &'static str },
+}
+
+async fn get_json<T: DeserializeOwned>(
+    http: &ClientWithMiddleware,
+    url: &str,
+    query: &(impl Serialize + ?Sized),
+) -> Result<T, ApiError> {
+    let response = get(http, url, query).await?;
+    read_json(response, url).await
+}
+
+async fn get_json_if_found<T: DeserializeOwned>(
+    http: &ClientWithMiddleware,
+    url: &str,
+    query: &(impl Serialize + ?Sized),
+) -> Result<Option<T>, ApiError> {
+    match get(http, url, query).await {
+        Ok(response) => Ok(Some(read_json(response, url).await?)),
+        Err(ApiError::Request { source, .. }) if source.status() == Some(StatusCode::NOT_FOUND) => {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
+async fn get_text(http: &ClientWithMiddleware, url: &str) -> Result<String, ApiError> {
+    let response = get(http, url, NO_QUERY).await?;
+
+    response.text().await.map_err(|source| ApiError::Request {
+        url: url.to_owned(),
+        source: source.into(),
+    })
+}
+
+async fn get(
+    http: &ClientWithMiddleware,
+    url: &str,
+    query: &(impl Serialize + ?Sized),
+) -> Result<Response, ApiError> {
+    http.get(url)
+        .query(query)
+        .send()
+        .await
+        .and_then(|response| Ok(response.error_for_status()?))
+        .map_err(|source| ApiError::Request {
+            url: url.to_owned(),
+            source,
+        })
+}
+
+async fn read_json<T: DeserializeOwned>(response: Response, url: &str) -> Result<T, ApiError> {
+    response.json().await.map_err(|source| ApiError::Json {
+        url: url.to_owned(),
+        source,
+    })
+}

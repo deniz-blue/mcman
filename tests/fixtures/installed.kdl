@@ -1,0 +1,11 @@
+// Files a build copied into each target root
+installed "proxy" path="run/proxy" {
+    file "velocity-3.4.0.jar" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=123456
+    file "plugins/LuckPerms-Velocity-5.4.102.jar" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=123456
+    file "plugins/customplugin.jar" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=654321
+}
+
+installed "smp" path="run/smp" {
+    file "mods/lithium.jar" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=1024
+    file "config/server.toml" key="abcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcdefabcd" size=12
+}

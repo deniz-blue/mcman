@@ -32,15 +32,31 @@ fn a_digest_is_as_long_as_its_algorithm_claims() {
 
 #[test]
 fn the_strongest_checksum_wins_whatever_order_they_arrived_in() {
-    let mut checksums = Checksums::new(ChecksumAlgorithm::Sha512, "512".to_owned());
-    checksums.insert(ChecksumAlgorithm::Sha1, "1".to_owned());
+    let sha512 = digest(ChecksumAlgorithm::Sha512, b"abc");
+    let mut checksums =
+        Checksums::new(ChecksumAlgorithm::Sha512, sha512.clone()).expect("a real digest is valid");
+    checksums
+        .insert(
+            ChecksumAlgorithm::Sha1,
+            digest(ChecksumAlgorithm::Sha1, b"abc"),
+        )
+        .expect("a real digest is valid");
 
-    assert_eq!(checksums.strongest(), (ChecksumAlgorithm::Sha512, "512"));
+    assert_eq!(
+        checksums.strongest(),
+        (ChecksumAlgorithm::Sha512, sha512.as_str())
+    );
 }
 
 #[test]
 fn a_lone_weak_checksum_is_still_the_strongest_one() {
-    let checksums = Checksums::new(ChecksumAlgorithm::Sha1, "1".to_owned());
+    let checksums = Checksums::of_bytes(ChecksumAlgorithm::Sha1, b"abc");
 
-    assert_eq!(checksums.strongest(), (ChecksumAlgorithm::Sha1, "1"));
+    assert_eq!(checksums.strongest().0, ChecksumAlgorithm::Sha1);
+}
+
+#[test]
+fn a_digest_of_the_wrong_length_or_alphabet_is_rejected() {
+    assert!(Checksums::new(ChecksumAlgorithm::Sha1, "x".to_owned()).is_err());
+    assert!(Checksums::new(ChecksumAlgorithm::Sha1, "z".repeat(40)).is_err());
 }

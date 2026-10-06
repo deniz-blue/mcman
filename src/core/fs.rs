@@ -3,6 +3,7 @@ use std::path::{Component, Path, PathBuf};
 use miette::Diagnostic;
 use tempfile::NamedTempFile;
 use thiserror::Error;
+use tokio::io::AsyncReadExt;
 
 #[derive(Debug, Error, Diagnostic)]
 #[error("{action} `{}`", .path.display())]
@@ -27,7 +28,37 @@ impl FsError {
     }
 }
 
-pub const READ_CHUNK: usize = 64 * 1024;
+const READ_CHUNK: usize = 64 * 1024;
+
+pub struct ChunkReader {
+    file: tokio::fs::File,
+    path: PathBuf,
+    chunk: Vec<u8>,
+}
+
+impl ChunkReader {
+    pub async fn open(path: &Path) -> Result<Self, FsError> {
+        let file = tokio::fs::File::open(path)
+            .await
+            .map_err(FsError::wrap("could not read", path))?;
+
+        Ok(Self {
+            file,
+            path: path.to_owned(),
+            chunk: vec![0; READ_CHUNK],
+        })
+    }
+
+    pub async fn next_chunk(&mut self) -> Result<Option<&[u8]>, FsError> {
+        let read = self
+            .file
+            .read(&mut self.chunk)
+            .await
+            .map_err(FsError::wrap("could not read", &self.path))?;
+
+        Ok((read > 0).then(|| &self.chunk[..read]))
+    }
+}
 
 pub fn normalize_path(path: impl AsRef<Path>) -> PathBuf {
     let normalized: PathBuf = path
@@ -183,4 +214,30 @@ pub async fn make_writable(path: &Path) -> Result<(), FsError> {
     tokio::fs::set_permissions(path, permissions)
         .await
         .map_err(FsError::wrap("could not set permissions on", path))
+}
+
+#[cfg(unix)]
+pub async fn make_executable(path: &Path) -> Result<(), FsError> {
+    use std::os::unix::fs::PermissionsExt;
+
+    tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
+        .await
+        .map_err(FsError::wrap("could not set permissions on", path))
+}
+
+#[cfg(not(unix))]
+pub async fn make_executable(_path: &Path) -> Result<(), FsError> {
+    Ok(())
+}
+
+#[cfg(unix)]
+pub fn is_executable(metadata: &std::fs::Metadata) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+
+    metadata.permissions().mode() & 0o111 != 0
+}
+
+#[cfg(not(unix))]
+pub fn is_executable(_metadata: &std::fs::Metadata) -> bool {
+    false
 }

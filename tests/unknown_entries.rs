@@ -1,11 +1,14 @@
 use kdl::{KdlDocument, KdlNode};
-use mcman::{core::kdl::KdlRead, lockfile::Lockfile, manifest::Manifest};
+use mcman::{
+    core::kdl::KdlRead, install::InstalledTargets, lockfile::Lockfile, manifest::Manifest,
+};
 use std::fs;
 
 #[derive(Clone, Copy)]
 enum Parser {
     Manifest,
     Lockfile,
+    Installed,
 }
 
 impl Parser {
@@ -13,18 +16,12 @@ impl Parser {
         match self {
             Self::Manifest => Manifest::parse_from_str(name, text).is_ok(),
             Self::Lockfile => Lockfile::parse_from_str(name, text).is_ok(),
-        }
-    }
-
-    fn wildcard_nodes(self) -> &'static [&'static str] {
-        match self {
-            Self::Manifest => &[],
-            Self::Lockfile => &["platform"],
+            Self::Installed => InstalledTargets::parse_from_str(name, text).is_ok(),
         }
     }
 
     fn accepting(name: &str, text: &str) -> Option<Self> {
-        [Self::Manifest, Self::Lockfile]
+        [Self::Manifest, Self::Lockfile, Self::Installed]
             .into_iter()
             .find(|parser| parser.accepts(name, text))
     }
@@ -79,7 +76,7 @@ fn every_node_rejects_a_property_it_does_not_know() {
         let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
 
         let Some(parser) = Parser::accepting(&name, &text) else {
-            panic!("{name} is not read by either parser, so injection proves nothing");
+            panic!("{name} is not read by any parser, so injection proves nothing");
         };
 
         let document: KdlDocument = text.parse().unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -88,10 +85,6 @@ fn every_node_rejects_a_property_it_does_not_know() {
             let mut injected: KdlDocument = text.parse().expect("the fixture parsed once already");
             let hit = inject_unknown_property(injected.nodes_mut(), target, &mut 0)
                 .expect("target is in range");
-
-            if parser.wildcard_nodes().contains(&hit.as_str()) {
-                continue;
-            }
 
             assert!(
                 !parser.accepts(&name, &injected.to_string()),

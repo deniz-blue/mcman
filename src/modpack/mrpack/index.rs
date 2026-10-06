@@ -7,6 +7,7 @@ use crate::{
         checksum::{ChecksumAlgorithm, Checksums},
         relative_path::RelativePath,
     },
+    modpack::mrpack::MrpackError,
     package::source::download::Download,
     platform::Side,
 };
@@ -85,12 +86,18 @@ impl MrpackFile {
         support != MrpackSupport::Unsupported
     }
 
-    pub fn to_download(&self) -> Download {
-        Download {
-            url: self.downloads.first().cloned().unwrap_or_default(),
+    pub fn to_download(&self) -> Result<Download, MrpackError> {
+        let Some(url) = self.downloads.first() else {
+            return Err(MrpackError::NoDownloads {
+                path: self.path.clone(),
+            });
+        };
+
+        Ok(Download {
+            url: url.clone(),
             path: self.path.clone(),
             checksums: self.hashes.clone(),
             size: Some(self.file_size),
-        }
+        })
     }
 }

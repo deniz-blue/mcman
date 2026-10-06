@@ -175,32 +175,33 @@ Manifest {
                                                 },
                                             ),
                                         ],
-                                        build: Some(
-                                            PackageBuild {
-                                                steps: [
-                                                    Execute(
-                                                        ExecuteStep {
-                                                            program: "gradlew",
-                                                            arguments: [
-                                                                "build",
-                                                            ],
-                                                            directory: RelativePath(
-                                                                "",
-                                                            ),
-                                                            name: None,
-                                                        },
+                                        recipe: BuildRecipe {
+                                            build: Some(
+                                                PackageBuild {
+                                                    steps: [
+                                                        Execute(
+                                                            ExecuteStep {
+                                                                program: "gradlew",
+                                                                arguments: [
+                                                                    "build",
+                                                                ],
+                                                                directory: RelativePath(
+                                                                    "",
+                                                                ),
+                                                            },
+                                                        ),
+                                                    ],
+                                                },
+                                            ),
+                                            artifacts: [
+                                                PackageArtifact {
+                                                    from: RelativePath(
+                                                        "build/libs/customplugin.jar",
                                                     ),
-                                                ],
-                                            },
-                                        ),
-                                        artifacts: [
-                                            PackageArtifact {
-                                                from: RelativePath(
-                                                    "build/libs/customplugin.jar",
-                                                ),
-                                                to: None,
-                                            },
-                                        ],
+                                                    to: None,
+                                                },
+                                            ],
+                                        },
                                     },
                                 ],
                                 copies: [],

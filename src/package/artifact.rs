@@ -1,7 +1,7 @@
 use kdl::KdlNode;
 
 use crate::core::{
-    kdl::{KdlRead, KdlWrite, Reader},
+    kdl::{KdlNamedNode, KdlRead, KdlWrite, Reader},
     relative_path::RelativePath,
 };
 
@@ -11,14 +11,26 @@ pub struct PackageArtifact {
     pub to: Option<RelativePath>,
 }
 
+impl KdlNamedNode for PackageArtifact {
+    const NODE_NAME: &'static str = "artifact";
+}
+
 impl KdlRead for PackageArtifact {
     fn read(reader: &mut Reader) -> Self {
-        Self {
+        let artifact = Self {
             from: reader
                 .required_parsed_argument("source path")
                 .unwrap_or_default(),
             to: reader.parsed_argument(),
+        };
+
+        if artifact.to.is_none() && artifact.from.file_name().is_none() {
+            reader.reject(
+                "`artifact` needs a destination when its source has no file name".to_owned(),
+            );
         }
+
+        artifact
     }
 }
 

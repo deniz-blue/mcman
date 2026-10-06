@@ -18,7 +18,7 @@ pub mod papermc;
 pub mod spigot;
 
 kdl_variants! {
-    Addon reads "addon type" writes "use" {
+    Addon reads "addon type" {
         Modrinth => modrinth::ModrinthAddon,
         PaperMc => papermc::PaperMcAddon,
         FabricLoader => fabric::FabricLoaderAddon,
@@ -29,21 +29,5 @@ kdl_variants! {
         Download => download::DownloadAddon,
         Jenkins => jenkins::JenkinsAddon,
         Spigot => spigot::SpigotAddon,
-    }
-}
-
-impl Addon {
-    pub fn name(&self) -> String {
-        match self {
-            Self::Modrinth(addon) => addon.id.clone(),
-            Self::PaperMc(addon) => addon.project.clone(),
-            Self::Hangar(addon) => addon.project.clone(),
-            Self::CurseForge(addon) => addon.project.clone(),
-            Self::GitHub(addon) => addon.repository.clone(),
-            Self::Maven(addon) => format!("{}:{}", addon.group, addon.artifact),
-            Self::Download(addon) => addon.path.file_name().unwrap_or(&addon.url).to_owned(),
-            Self::Jenkins(addon) => addon.job.clone(),
-            Self::FabricLoader(_) | Self::Spigot(_) => self.type_name().to_owned(),
-        }
     }
 }

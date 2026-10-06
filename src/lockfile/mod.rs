@@ -1,39 +1,34 @@
 use std::path::{Path, PathBuf};
 
 use kdl::KdlNode;
-use miette::Diagnostic;
-use thiserror::Error;
 
 use crate::core::{
-    fs::{read_text_if_exists, write_atomically, FsError},
+    fs::{write_atomically, FsError},
     kdl::{
-        push_child, push_children, reject_node, Errors, KdlParseError, KdlRead, KdlWrite, Reader,
+        push_child, push_children, read_kdl_file_or_default, reject_node, Errors, KdlFileError,
+        KdlNamedNode, KdlRead, KdlWrite, Reader,
     },
     relative_path::RelativePath,
 };
 
 mod entry;
 mod package;
-mod placed;
-mod platform;
 mod target;
 
 pub use entry::{Locked, LockedAddon, LockedInclude};
 pub use package::DeclaredPackage;
-pub use placed::PlacedTarget;
-pub use platform::LockedPlatform;
 pub use target::{LockedTarget, PackageEntry};
 
-pub const LOCKFILE_VERSION: u64 = 1;
+pub const LOCKFILE_VERSION: u64 = 2;
 
 const LOCKFILE_NAME: &str = "mcman.lock";
-const LOCKFILE_NODES: &str = "lock, target, placed";
+const LOCKFILE_NODES: &[&str] = &[LockfileHeader::NODE_NAME, LockedTarget::NODE_NAME];
+const DIRECTORY_NODE: &str = "dir";
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Lockfile {
     pub header: LockfileHeader,
     pub targets: Vec<LockedTarget>,
-    pub placed: Vec<PlacedTarget>,
 }
 
 impl Lockfile {
@@ -43,48 +38,48 @@ impl Lockfile {
         } else {
             LockfileHeader {
                 version: LOCKFILE_VERSION,
-                generated: jiff::Timestamp::now().to_string(),
+                generated: jiff::Timestamp::now(),
             }
         };
 
-        Lockfile {
-            header,
-            targets,
-            placed: self.placed,
-        }
+        Lockfile { header, targets }
     }
 
     pub fn target(&self, name: &str) -> Option<&LockedTarget> {
         self.targets.iter().find(|target| target.name == name)
     }
-
-    pub fn placed(&self, target: &str) -> Option<&PlacedTarget> {
-        self.placed.iter().find(|placed| placed.name == target)
-    }
-
-    pub fn set_placed(&mut self, placed: PlacedTarget) {
-        match self.placed.iter_mut().find(|held| held.name == placed.name) {
-            Some(held) => *held = placed,
-            None => self.placed.push(placed),
-        }
-    }
-
-    pub fn remove_placed(&mut self, target: &str) {
-        self.placed.retain(|placed| placed.name != target);
-    }
 }
 
 impl KdlRead for Lockfile {
     fn read(reader: &mut Reader) -> Self {
-        let mut lockfile = Self::default();
+        let children = reader.children();
+        let Some(header) = reader.required_child(LockfileHeader::NODE_NAME) else {
+            return Self::default();
+        };
+        let errors = reader.errors();
+        let header_span = header.span();
+        let header = LockfileHeader::read_node(header, errors);
 
-        for node in reader.children() {
-            let errors = reader.errors();
+        if header.version > LOCKFILE_VERSION {
+            errors.push(
+                header_span,
+                format!(
+                    "this lockfile is version {}, but this mcman reads up to version {LOCKFILE_VERSION}",
+                    header.version
+                ),
+            );
+            return Self::default();
+        }
 
+        let mut lockfile = Self {
+            header,
+            ..Self::default()
+        };
+
+        for node in children {
             match node.name().value() {
-                "lock" => lockfile.header = LockfileHeader::read_node(node, errors),
-                "target" => lockfile.targets.push(LockedTarget::read(node, errors)),
-                "placed" => lockfile.placed.push(PlacedTarget::read(node, errors)),
+                LockfileHeader::NODE_NAME => {}
+                LockedTarget::NODE_NAME => lockfile.targets.push(LockedTarget::read(node, errors)),
                 _ => reject_node(node, errors, LOCKFILE_NODES),
             }
         }
@@ -95,9 +90,8 @@ impl KdlRead for Lockfile {
 
 impl KdlWrite for Lockfile {
     fn write(&self, node: &mut KdlNode) {
-        push_child(node, self.header.to_kdl("lock"));
-        push_children(node, "target", &self.targets);
-        push_children(node, "placed", &self.placed);
+        push_child(node, self.header.to_named_kdl());
+        push_children(node, LockedTarget::NODE_NAME, &self.targets);
     }
 }
 
@@ -105,24 +99,8 @@ fn lockfile_path(manifest: &Path) -> PathBuf {
     manifest.with_file_name(LOCKFILE_NAME)
 }
 
-#[derive(Debug, Error, Diagnostic)]
-pub enum LockfileError {
-    #[error(transparent)]
-    #[diagnostic(transparent)]
-    Read(#[from] FsError),
-
-    #[error(transparent)]
-    #[diagnostic(transparent)]
-    Parse(#[from] KdlParseError),
-}
-
-pub async fn load_lockfile(manifest: &Path) -> Result<Lockfile, LockfileError> {
-    let path = lockfile_path(manifest);
-
-    match read_text_if_exists(&path).await? {
-        Some(text) => Ok(Lockfile::parse_from_str(&path.to_string_lossy(), &text)?),
-        None => Ok(Lockfile::default()),
-    }
+pub async fn load_lockfile(manifest: &Path) -> Result<Lockfile, KdlFileError> {
+    read_kdl_file_or_default(&lockfile_path(manifest)).await
 }
 
 pub async fn write_lockfile(manifest: &Path, lockfile: &Lockfile) -> Result<(), FsError> {
@@ -132,14 +110,20 @@ pub async fn write_lockfile(manifest: &Path, lockfile: &Lockfile) -> Result<(), 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct LockfileHeader {
     pub version: u64,
-    pub generated: String,
+    pub generated: jiff::Timestamp,
+}
+
+impl KdlNamedNode for LockfileHeader {
+    const NODE_NAME: &'static str = "lock";
 }
 
 impl KdlRead for LockfileHeader {
     fn read(reader: &mut Reader) -> Self {
         Self {
             version: reader.unsigned_property("version").unwrap_or_default(),
-            generated: reader.required_property("generated"),
+            generated: reader
+                .required_parsed_property("generated")
+                .unwrap_or_default(),
         }
     }
 }
@@ -147,13 +131,13 @@ impl KdlRead for LockfileHeader {
 impl KdlWrite for LockfileHeader {
     fn write(&self, node: &mut KdlNode) {
         node.push(("version", i128::from(self.version)));
-        node.push(("generated", self.generated.as_str()));
+        node.push(("generated", self.generated.to_string()));
     }
 }
 
 fn push_directory(node: &mut KdlNode, directory: &RelativePath) {
     if !directory.is_root() {
-        let mut child = KdlNode::new("dir");
+        let mut child = KdlNode::new(DIRECTORY_NODE);
         child.push(directory.to_string());
         push_child(node, child);
     }

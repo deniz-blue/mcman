@@ -17,11 +17,18 @@ fn a_server_target_drops_client_only_files() {
 
     let paths: Vec<_> = pack
         .downloads(Some(Side::Server))
+        .expect("every file has a download")
+        .into_iter()
         .map(|download| download.path.to_string())
         .collect();
 
     assert_eq!(paths, ["mods/lithium.jar", "mods/spark.jar"]);
-    assert_eq!(pack.downloads(None).count(), 3);
+    assert_eq!(
+        pack.downloads(None)
+            .expect("every file has a download")
+            .len(),
+        3
+    );
     assert_eq!(pack.index.dependencies["minecraft"], "1.21.1");
 }
 
@@ -31,6 +38,8 @@ fn a_file_becomes_a_download_with_its_hashes_and_size() {
 
     let sodium = pack
         .downloads(Some(Side::Client))
+        .expect("every file has a download")
+        .into_iter()
         .find(|download| download.path.to_string() == "mods/sodium.jar")
         .expect("a client keeps sodium");
 
@@ -55,11 +64,9 @@ fn side_overrides_win_over_shared_ones() {
         ("client-overrides/config/client.toml", b"for clients"),
     ]);
 
-    let overrides: Vec<_> = pack
-        .overrides(Some(Side::Server))
-        .expect("the overrides resolve")
-        .map(|entry| entry.expect("the entry reads"))
-        .collect();
+    let overrides = pack
+        .override_entries(Some(Side::Server))
+        .expect("the overrides resolve");
 
     let paths: Vec<_> = overrides
         .iter()
@@ -67,5 +74,13 @@ fn side_overrides_win_over_shared_ones() {
         .collect();
     assert_eq!(paths, ["config/both.toml", "config/shared.toml"]);
 
-    assert_eq!(overrides[0].bytes, b"for servers");
+    assert_eq!(
+        overrides[0].name.to_string(),
+        "server-overrides/config/both.toml"
+    );
+    assert_eq!(
+        pack.read_entry(&overrides[0].name)
+            .expect("the entry reads"),
+        b"for servers"
+    );
 }

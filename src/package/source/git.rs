@@ -1,5 +1,5 @@
 use crate::core::{
-    kdl::{KdlRead, KdlWrite, Reader},
+    kdl::{KdlNamedNode, KdlRead, KdlWrite, Reader},
     relative_path::RelativePath,
 };
 use kdl::KdlNode;
@@ -9,6 +9,10 @@ pub struct Git {
     pub url: String,
     pub path: RelativePath,
     pub commit: String,
+}
+
+impl KdlNamedNode for Git {
+    const NODE_NAME: &'static str = "git";
 }
 
 impl KdlRead for Git {

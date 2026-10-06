@@ -1,0 +1,160 @@
+use miette::{bail, Result, SourceSpan};
+
+use crate::{
+    addons::Addon,
+    core::kdl::Spanned,
+    flat::{FlatManifest, FlatTarget},
+    manifest::{Include, PackageDeclaration},
+    output::{Amount, Outcome, TaskHandle},
+    platform::Platform,
+    resolve::{ProviderError, ResolveError},
+};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LockfileReuse {
+    Only,
+    Prefer,
+    Except(Vec<String>),
+    Never,
+}
+
+impl LockfileReuse {
+    pub fn reuses(&self, name: &str) -> bool {
+        match self {
+            Self::Only | Self::Prefer => true,
+            Self::Except(names) => !names.iter().any(|excepted| excepted == name),
+            Self::Never => false,
+        }
+    }
+
+    pub fn resolves(&self) -> bool {
+        !matches!(self, Self::Only)
+    }
+
+    pub(super) async fn reuse_or_resolve<H: Clone, E: IntoResolveError>(
+        &self,
+        parent: &TaskHandle,
+        label: String,
+        requested: &Spanned<impl EntryName>,
+        held: Option<&H>,
+        resolve: impl AsyncFnOnce(&TaskHandle) -> Result<(H, Option<Amount>), E>,
+    ) -> Result<H, ResolveError> {
+        let task = parent.task(label.clone());
+        let held = held.filter(|_| self.reuses(&requested.value.entry_name()));
+
+        if let Some(held) = held {
+            task.finish(Outcome::Skipped, None);
+            return Ok(held.clone());
+        }
+
+        if !self.resolves() {
+            return Err(ResolveError::not_locked(&label, requested.span));
+        }
+
+        let (resolved, size) = resolve(&task)
+            .await
+            .map_err(|error| error.into_resolve_error(&label, requested.span))?;
+        task.finish(Outcome::Resolved, size);
+
+        Ok(resolved)
+    }
+
+    pub(super) fn check_names(&self, flat: &FlatManifest) -> Result<()> {
+        let Self::Except(names) = self else {
+            return Ok(());
+        };
+
+        for name in names {
+            if !flat
+                .targets
+                .iter()
+                .any(|target| has_entry_named(target, name))
+            {
+                bail!("nothing in the manifest is named `{name}`");
+            }
+        }
+
+        Ok(())
+    }
+}
+
+pub(super) trait IntoResolveError {
+    fn into_resolve_error(self, declaration: &str, at: SourceSpan) -> ResolveError;
+}
+
+impl IntoResolveError for ProviderError {
+    fn into_resolve_error(self, declaration: &str, at: SourceSpan) -> ResolveError {
+        ResolveError::provider(&declaration, at, self)
+    }
+}
+
+impl IntoResolveError for ResolveError {
+    fn into_resolve_error(self, _: &str, _: SourceSpan) -> ResolveError {
+        self
+    }
+}
+
+pub(super) trait EntryName {
+    fn entry_name(&self) -> String;
+}
+
+impl EntryName for Platform {
+    fn entry_name(&self) -> String {
+        self.type_name().to_owned()
+    }
+}
+
+impl EntryName for Addon {
+    fn entry_name(&self) -> String {
+        match self {
+            Self::Modrinth(addon) => addon.id.clone(),
+            Self::PaperMc(addon) => addon.project.clone(),
+            Self::Hangar(addon) => addon.project.clone(),
+            Self::CurseForge(addon) => addon.project.clone(),
+            Self::GitHub(addon) => addon.repository.clone(),
+            Self::Maven(addon) => format!("{}:{}", addon.group, addon.artifact),
+            Self::Download(addon) => addon.path.file_name().unwrap_or(&addon.url).to_owned(),
+            Self::Jenkins(addon) => addon.job.clone(),
+            Self::FabricLoader(_) | Self::Spigot(_) => self.type_name().to_owned(),
+        }
+    }
+}
+
+impl EntryName for Include {
+    fn entry_name(&self) -> String {
+        self.location().to_string()
+    }
+}
+
+impl EntryName for PackageDeclaration {
+    fn entry_name(&self) -> String {
+        self.name.clone()
+    }
+}
+
+fn has_entry_named(target: &FlatTarget, name: &str) -> bool {
+    let scope = &target.scope;
+    let platforms = scope
+        .platforms
+        .iter()
+        .map(|platform| platform.value.entry_name());
+    let runtimes = scope
+        .runtimes
+        .iter()
+        .map(|runtime| runtime.value.entry_name());
+    let includes = scope
+        .includes
+        .iter()
+        .map(|include| include.value.entry_name());
+    let addons = scope.addons().map(|(addon, _)| addon.value.entry_name());
+    let packages = scope
+        .packages()
+        .map(|(package, _)| package.value.entry_name());
+
+    platforms
+        .chain(runtimes)
+        .chain(includes)
+        .chain(addons)
+        .chain(packages)
+        .any(|entry| entry == name)
+}

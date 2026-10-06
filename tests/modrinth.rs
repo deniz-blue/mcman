@@ -4,7 +4,7 @@ use mcman::{
         ModrinthDependencyType, ModrinthProject, ModrinthSideSupport, ModrinthVersion,
         ModrinthVersionQuery, ModrinthVersionType,
     },
-    package::{source::PackageFile, Package},
+    package::Package,
     platform::{
         fabric::FabricPlatform, minecraft::MinecraftPlatform, paper::PaperPlatform, Platform,
     },
@@ -109,12 +109,10 @@ fn a_release_resolves_to_its_primary_file_and_checksums() {
     assert_eq!(resolved.resolved.version.as_deref(), Some("v5.5.71-bukkit"));
     assert_eq!(resolved.resolved.files, ["LuckPerms-Bukkit-5.5.71.jar"]);
 
-    let Package::Files(files) = &resolved.packages[0] else {
-        panic!("a modrinth version resolves to files");
+    let Package::Downloads(downloads) = &resolved.packages[0] else {
+        panic!("a modrinth version resolves to downloads");
     };
-    let PackageFile::Download(download) = &files[0] else {
-        panic!("a modrinth file is a download");
-    };
+    let download = &downloads[0];
     assert_eq!(download.size, Some(1501521));
     assert_eq!(download.path.to_string(), "LuckPerms-Bukkit-5.5.71.jar");
 }

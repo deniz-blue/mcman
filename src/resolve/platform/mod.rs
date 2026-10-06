@@ -1,0 +1,155 @@
+use std::future::Future;
+
+use futures::{stream, StreamExt, TryStreamExt};
+use reqwest_middleware::ClientWithMiddleware;
+
+use crate::{
+    context::{AppContext, CONCURRENCY},
+    core::kdl::Spanned,
+    manifest::EntryKind,
+    output::TaskHandle,
+    platform::{
+        fabric::FabricPlatform, forge::ForgePlatform, minecraft::MinecraftPlatform,
+        neoforge::NeoForgePlatform, quilt::QuiltPlatform, Platform,
+    },
+    resolve::{LockfileReuse, ProviderError, ResolveError, Satisfies, LATEST},
+};
+
+use latest::{
+    latest_fabric_loader, latest_forge, latest_minecraft_release, latest_neoforge,
+    latest_quilt_loader,
+};
+
+mod latest;
+
+pub async fn resolve_platforms(
+    ctx: &AppContext,
+    requested: &[Spanned<Platform>],
+    held: &[Platform],
+    reuse: &LockfileReuse,
+    parent: &TaskHandle,
+) -> Result<Vec<Platform>, ResolveError> {
+    let resolver = PlatformResolver { ctx, reuse, parent };
+    let declared_minecraft = requested
+        .iter()
+        .find(|platform| matches!(platform.value, Platform::Minecraft(_)));
+    let minecraft = match declared_minecraft {
+        Some(declared) => Some(resolver.lock(declared, held, None).await?),
+        None => None,
+    };
+    let held = match &minecraft {
+        Some(pinned) if !held.contains(pinned) => &[],
+        _ => held,
+    };
+    let minecraft_version = MinecraftPlatform::version_in(minecraft.as_slice());
+
+    stream::iter(requested)
+        .map(|platform| async {
+            match (&platform.value, &minecraft) {
+                (Platform::Minecraft(_), Some(pinned)) => Ok(pinned.clone()),
+                _ => resolver.lock(platform, held, minecraft_version).await,
+            }
+        })
+        .buffered(CONCURRENCY)
+        .try_collect()
+        .await
+}
+
+struct PlatformResolver<'a> {
+    ctx: &'a AppContext,
+    reuse: &'a LockfileReuse,
+    parent: &'a TaskHandle,
+}
+
+impl PlatformResolver<'_> {
+    async fn lock(
+        &self,
+        platform: &Spanned<Platform>,
+        held: &[Platform],
+        minecraft: Option<&str>,
+    ) -> Result<Platform, ResolveError> {
+        let held = held.iter().find(|pinned| pinned.satisfies(&platform.value));
+        let resolve = async |_: &TaskHandle| -> Result<_, ProviderError> {
+            let resolved = resolve_platform(&self.ctx.http, &platform.value, minecraft).await?;
+
+            Ok((resolved, None))
+        };
+
+        self.reuse
+            .reuse_or_resolve(
+                self.parent,
+                EntryKind::Platform.label(&platform.value),
+                platform,
+                held,
+                resolve,
+            )
+            .await
+    }
+}
+
+async fn resolve_platform(
+    http: &ClientWithMiddleware,
+    platform: &Platform,
+    minecraft: Option<&str>,
+) -> Result<Platform, ProviderError> {
+    let required_minecraft = || minecraft.ok_or(ProviderError::PlatformRequired);
+
+    Ok(match platform {
+        Platform::Minecraft(requested) => Platform::Minecraft(MinecraftPlatform {
+            version: Some(
+                pin_version(requested.version.as_deref(), || {
+                    latest_minecraft_release(http)
+                })
+                .await?,
+            ),
+        }),
+        Platform::Fabric(requested) => Platform::Fabric(FabricPlatform {
+            loader: Some(
+                pin_version(requested.loader.as_deref(), || latest_fabric_loader(http)).await?,
+            ),
+        }),
+        Platform::Quilt(requested) => Platform::Quilt(QuiltPlatform {
+            loader: Some(
+                pin_version(requested.loader.as_deref(), || latest_quilt_loader(http)).await?,
+            ),
+        }),
+        Platform::NeoForge(requested) => Platform::NeoForge(NeoForgePlatform {
+            loader: Some(
+                pin_version(requested.loader.as_deref(), || async {
+                    latest_neoforge(http, required_minecraft()?).await
+                })
+                .await?,
+            ),
+        }),
+        Platform::Forge(requested) => Platform::Forge(ForgePlatform {
+            loader: Some(
+                pin_version(requested.loader.as_deref(), || async {
+                    latest_forge(http, required_minecraft()?).await
+                })
+                .await?,
+            ),
+        }),
+        // TODO: resolve `latest` in the build, api and proxy version fields once something reads them.
+        Platform::Bukkit(_)
+        | Platform::Spigot(_)
+        | Platform::Paper(_)
+        | Platform::Purpur(_)
+        | Platform::Folia(_)
+        | Platform::Sponge(_)
+        | Platform::Velocity(_)
+        | Platform::BungeeCord(_) => platform.clone(),
+    })
+}
+
+async fn pin_version<F>(
+    requested: Option<&str>,
+    latest: impl FnOnce() -> F,
+) -> Result<String, ProviderError>
+where
+    F: Future<Output = Result<String, ProviderError>>,
+{
+    match requested {
+        None | Some(LATEST) => latest().await,
+        Some(version) => Ok(version.to_owned()),
+    }
+}

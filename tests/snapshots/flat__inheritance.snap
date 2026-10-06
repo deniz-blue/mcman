@@ -1,0 +1,114 @@
+---
+source: tests/flat.rs
+expression: "flatten(\"inheritance\")"
+---
+FlatManifest {
+    targets: [
+        FlatTarget {
+            target: Target {
+                name: "lobby",
+                path: Some(
+                    "run/lobby",
+                ),
+                kind: Server,
+            },
+            scope: Scope {
+                platforms: [],
+                runtimes: [],
+                includes: [],
+                directories: [
+                    Directory {
+                        path: RelativePath(
+                            "plugins",
+                        ),
+                        addons: [
+                            Modrinth(
+                                ModrinthAddon {
+                                    id: "luckperms",
+                                    version: Some(
+                                        "5.4.0",
+                                    ),
+                                    files: [],
+                                },
+                            ),
+                            Modrinth(
+                                ModrinthAddon {
+                                    id: "spark",
+                                    version: Some(
+                                        "1.10",
+                                    ),
+                                    files: [],
+                                },
+                            ),
+                            Modrinth(
+                                ModrinthAddon {
+                                    id: "fastasyncworldedit",
+                                    version: Some(
+                                        "latest",
+                                    ),
+                                    files: [],
+                                },
+                            ),
+                        ],
+                        packages: [],
+                        copies: [],
+                        symlinks: [],
+                    },
+                ],
+                meta: {},
+            },
+        },
+        FlatTarget {
+            target: Target {
+                name: "smp",
+                path: Some(
+                    "run/smp",
+                ),
+                kind: Server,
+            },
+            scope: Scope {
+                platforms: [],
+                runtimes: [],
+                includes: [],
+                directories: [
+                    Directory {
+                        path: RelativePath(
+                            "plugins",
+                        ),
+                        addons: [
+                            Modrinth(
+                                ModrinthAddon {
+                                    id: "luckperms",
+                                    version: Some(
+                                        "5.4.0",
+                                    ),
+                                    files: [],
+                                },
+                            ),
+                            Modrinth(
+                                ModrinthAddon {
+                                    id: "spark",
+                                    version: Some(
+                                        "1.10",
+                                    ),
+                                    files: [],
+                                },
+                            ),
+                        ],
+                        packages: [],
+                        copies: [],
+                        symlinks: [],
+                    },
+                ],
+                meta: {},
+            },
+        },
+    ],
+    warnings: [
+        GroupWithoutTarget {
+            label: Some(
+                "unreachable",
+            ),
+        },
+    ],
+}

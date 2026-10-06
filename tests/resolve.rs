@@ -2,12 +2,17 @@ use std::sync::Arc;
 
 use mcman::{
     context::AppContext,
-    core::{checksum::ChecksumAlgorithm, kdl::KdlRead, location::Location},
-    flat,
+    core::{
+        checksum::{ChecksumAlgorithm, Checksums},
+        kdl::KdlRead,
+        location::Location,
+    },
+    flat::{self, FlatManifest},
     lockfile::LockedTarget,
-    manifest::{Include, Manifest, MrpackInclude},
+    manifest::Manifest,
     output::TaskHandle,
-    package::{source::PackageFile, Package},
+    package::Package,
+    package_cache::cache_packages,
     resolve::{self, LockfileReuse, ResolveError},
     store::Store,
 };
@@ -21,115 +26,150 @@ const PACK_ENTRIES: [(&str, &[u8]); 3] = [
     ("server-overrides/config/both.toml", b"for servers"),
 ];
 
-async fn resolve(checksum: Option<&str>) -> (TempDir, Result<LockedTarget, ResolveError>) {
-    let root = TempDir::new().expect("a temp dir");
-    let bytes = common::mrpack(&PACK_ENTRIES);
-    std::fs::write(root.path().join("Pack-1.2.mrpack"), &bytes).expect("writes the pack");
+struct PackProject {
+    _root: TempDir,
+    ctx: AppContext,
+    manifest: Location,
+    flat: FlatManifest,
+}
 
-    let declared = match checksum {
-        Some(digest) => format!(" sha512=\"{digest}\""),
-        None => String::new(),
-    };
-    let text = format!(
-        "platform minecraft version=\"1.21.1\"\n\
-         include mrpack \"Pack-1.2.mrpack\"{declared}\n\
-         target \"smp\" path=\"./run/smp\" type=\"server\"\n"
-    );
+impl PackProject {
+    async fn new(checksum: Option<&str>) -> Self {
+        let root = TempDir::new().expect("a temp dir");
+        let bytes = common::mrpack(&PACK_ENTRIES);
+        std::fs::write(root.path().join("Pack-1.2.mrpack"), &bytes).expect("writes the pack");
 
-    let path = root.path().join("mcman.kdl");
-    std::fs::write(&path, &text).expect("writes the manifest");
+        let declared = match checksum {
+            Some(digest) => format!(" sha512=\"{digest}\""),
+            None => String::new(),
+        };
+        let text = format!(
+            "platform minecraft version=\"1.21.1\"\n\
+             include mrpack \"Pack-1.2.mrpack\"{declared}\n\
+             target \"smp\" path=\"./run/smp\" type=\"server\"\n"
+        );
 
-    let manifest =
-        Manifest::parse_from_str(&path.to_string_lossy(), &text).expect("the manifest parses");
-    let flat = flat::from_manifest(&manifest).expect("the manifest flattens");
+        let path = root.path().join("mcman.kdl");
+        std::fs::write(&path, &text).expect("writes the manifest");
 
-    let store = Store::open(root.path().join("store"))
+        let manifest =
+            Manifest::parse_from_str(&path.to_string_lossy(), &text).expect("the manifest parses");
+        let flat = flat::from_manifest(&manifest).expect("the manifest flattens");
+
+        let store = Store::open(root.path().join("store"))
+            .await
+            .expect("the store opens");
+
+        Self {
+            _root: root,
+            ctx: AppContext::new(Arc::new(store)),
+            manifest: Location::Path(path),
+            flat,
+        }
+    }
+
+    async fn resolve(&self) -> Result<LockedTarget, ResolveError> {
+        resolve::resolve_target(
+            &self.ctx,
+            &self.manifest,
+            &self.flat.targets[0],
+            None,
+            &LockfileReuse::Prefer,
+            &TaskHandle::silent(),
+        )
         .await
-        .expect("the store opens");
-    let ctx = AppContext::new(Arc::new(store));
-
-    let locked = resolve::resolve_target(
-        &ctx,
-        &Location::Path(path),
-        &flat.targets[0],
-        None,
-        &LockfileReuse::Prefer,
-        &TaskHandle::silent(),
-    )
-    .await;
-
-    (root, locked)
+    }
 }
 
 #[tokio::test]
 async fn a_pack_include_locks_the_files_its_side_keeps() {
-    let (_root, locked) = resolve(None).await;
-    let locked = locked.expect("the pack resolves");
-    let include = &locked.includes[0];
+    let project = PackProject::new(None).await;
+    let locked = project.resolve().await.expect("the pack resolves");
+    let packages = &locked.includes[0].packages;
 
-    let files: Vec<_> = include
-        .packages
+    let downloads: Vec<_> = packages
         .iter()
         .flat_map(|package| match package {
-            Package::Files(files) => files.as_slice(),
-            Package::Built(_) => &[],
+            Package::Downloads(downloads) => downloads.as_slice(),
+            _ => &[],
         })
+        .map(|download| download.path.to_string())
         .collect();
-
-    let downloads: Vec<_> = files
-        .iter()
-        .filter_map(|file| match file {
-            PackageFile::Download(download) => Some(download.path.to_string()),
-            _ => None,
-        })
-        .collect();
-
     assert_eq!(downloads, ["mods/lithium.jar", "mods/spark.jar"]);
 
-    let stored: Vec<_> = files
+    let [.., Package::Extracted(extracted)] = packages.as_slice() else {
+        panic!("the overrides are one extract package: {packages:?}");
+    };
+    let entries: Vec<_> = extracted
         .iter()
-        .filter_map(|file| match file {
-            PackageFile::Object(file) => Some(file),
-            _ => None,
-        })
+        .map(|file| (file.entry.to_string(), file.path.to_string()))
         .collect();
+    assert_eq!(
+        entries,
+        [
+            (
+                "server-overrides/config/both.toml".into(),
+                "config/both.toml".into()
+            ),
+            (
+                "overrides/config/shared.toml".into(),
+                "config/shared.toml".into()
+            ),
+        ] as [(String, String); 2]
+    );
+    assert_eq!(
+        extracted[0].checksums,
+        Checksums::of_bytes(ChecksumAlgorithm::Sha512, b"for servers")
+    );
 
-    let overrides: Vec<_> = stored.iter().map(|file| file.path.to_string()).collect();
-    assert_eq!(overrides, ["config/both.toml", "config/shared.toml"]);
-    assert_eq!(stored[0].object.key, blake3::hash(b"for servers").into());
+    let resolved_into_store = project
+        .ctx
+        .store
+        .object_exists(&blake3::hash(b"for servers").into())
+        .await
+        .expect("the store answers");
+    assert!(!resolved_into_store, "resolve leaves the store alone");
 }
 
 #[tokio::test]
-async fn a_resolved_pack_pins_the_archive_it_read() {
-    let (_root, locked) = resolve(None).await;
-    let locked = locked.expect("the pack resolves");
+async fn an_extracted_package_is_read_back_from_the_pack() {
+    let project = PackProject::new(None).await;
+    let locked = project.resolve().await.expect("the pack resolves");
+    let entries: Vec<_> = locked.package_entries().collect();
+    let extracted = entries
+        .iter()
+        .find(|entry| matches!(entry.package, Package::Extracted(_)))
+        .expect("the include has an extract package");
 
-    let Include::Mrpack(resolved) = &locked.includes[0].resolved else {
-        unreachable!("an mrpack include resolves to an mrpack include");
-    };
+    let cached = cache_packages(
+        &project.ctx,
+        &project.manifest,
+        std::slice::from_ref(extracted),
+        &TaskHandle::silent(),
+    )
+    .await
+    .expect("the overrides are extracted");
+    let files = cached.files_of(extracted).expect("the package is cached");
 
-    let expected = ChecksumAlgorithm::Sha512.digest(&common::mrpack(&PACK_ENTRIES));
+    assert_eq!(files[0].path.to_string(), "config/both.toml");
     assert_eq!(
-        resolved
-            .checksums
-            .as_ref()
-            .and_then(|checksums| checksums.get(ChecksumAlgorithm::Sha512)),
-        Some(expected.as_str())
-    );
-
-    assert_eq!(
-        locked.includes[0].requested,
-        Include::Mrpack(MrpackInclude {
-            location: Location::Path("Pack-1.2.mrpack".into()),
-            checksums: None,
-        })
+        project
+            .ctx
+            .store
+            .read_object(&files[0].object.key)
+            .await
+            .expect("the object reads"),
+        b"for servers"
     );
 }
 
 #[tokio::test]
 async fn a_pack_that_does_not_match_its_checksum_is_rejected() {
-    let (_root, locked) = resolve(Some(&"0".repeat(128))).await;
-    let error = locked.expect_err("the checksum does not match");
+    let project = PackProject::new(Some(&"0".repeat(128))).await;
+    let error = project
+        .resolve()
+        .await
+        .expect_err("the checksum does not match");
 
     let ResolveError::Provider { source, .. } = &error else {
         panic!("expected a provider error, got: {error}");

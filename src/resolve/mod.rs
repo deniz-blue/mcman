@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use futures::{stream, StreamExt, TryStreamExt};
 use miette::{bail, Result};
 
 use crate::{
@@ -19,13 +20,15 @@ mod package;
 mod pin;
 mod platform;
 mod reuse;
+mod satisfies;
 mod target;
 
 pub use error::{ProviderError, ResolveError};
-pub use git::GitError;
-pub use package::resolve_package;
 pub use reuse::LockfileReuse;
+pub use satisfies::Satisfies;
 pub use target::resolve_target;
+
+pub const LATEST: &str = "latest";
 
 pub async fn resolve_all(
     ctx: &AppContext,
@@ -38,18 +41,13 @@ pub async fn resolve_all(
     reuse.check_names(flat)?;
 
     let location = Location::Path(manifest.to_owned());
-    let mut targets = Vec::new();
-
-    for target in &flat.targets {
-        let name = target.target.name.as_str();
-        let locked = held
-            .targets
-            .iter()
-            .find(|locked| locked.name == name)
-            .filter(|_| *reuse != LockfileReuse::Never);
-
-        targets.push(resolve_target(ctx, &location, target, locked, reuse, parent).await?);
-    }
+    let targets: Vec<LockedTarget> = stream::iter(&flat.targets)
+        .then(|target| {
+            let locked = held.target(&target.target.name);
+            resolve_target(ctx, &location, target, locked, reuse, parent)
+        })
+        .try_collect()
+        .await?;
 
     if *reuse == LockfileReuse::Only && targets != held.targets {
         bail!("the lockfile does not match the manifest, and `--locked` was given");

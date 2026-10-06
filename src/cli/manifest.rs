@@ -8,17 +8,13 @@ use crate::{cli::ManifestArgs, pipeline::Project};
 pub const MANIFEST_NAME: &str = "mcman.kdl";
 
 #[derive(Debug, Error, Diagnostic)]
-pub enum ManifestLookupError {
-    #[error("no `{MANIFEST_NAME}` found in `{}` or any directory above it", .from.display())]
-    #[diagnostic(
-        code(mcman::no_manifest),
-        help("Run `mcman init` to create one, or name it with `-f`.")
-    )]
-    NotFound { from: PathBuf },
-
-    #[error("`{}` already exists", .path.display())]
-    #[diagnostic(code(mcman::manifest_exists))]
-    AlreadyExists { path: PathBuf },
+#[error("no `{MANIFEST_NAME}` found in `{}` or any directory above it", .from.display())]
+#[diagnostic(
+    code(mcman::no_manifest),
+    help("Run `mcman init` to create one, or name it with `-f`.")
+)]
+pub struct ManifestNotFound {
+    from: PathBuf,
 }
 
 pub fn find_manifest(explicit: Option<&Path>) -> Result<PathBuf> {
@@ -35,9 +31,15 @@ pub fn find_manifest(explicit: Option<&Path>) -> Result<PathBuf> {
         }
     }
 
-    Err(ManifestLookupError::NotFound { from }.into())
+    Err(ManifestNotFound { from }.into())
 }
 
 pub async fn load(args: &ManifestArgs) -> Result<Project> {
-    Project::load(find_manifest(args.manifest.as_deref())?).await
+    let project = Project::load(find_manifest(args.manifest.as_deref())?).await?;
+
+    for warning in &project.flat.warnings {
+        eprintln!("warning: {warning}");
+    }
+
+    Ok(project)
 }

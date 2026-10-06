@@ -14,6 +14,8 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio_stream::StreamExt;
 use tokio_util::io::StreamReader;
 
+use crate::core::fs::normalize_path;
+
 #[derive(Clone, PartialEq, Eq)]
 pub enum Location {
     Path(PathBuf),
@@ -29,7 +31,7 @@ impl Location {
         Ok(match self {
             Self::Path(path) => {
                 let base = path.parent().unwrap_or_else(|| Path::new(""));
-                Self::Path(base.join(reference))
+                Self::Path(normalize_path(base.join(reference)))
             }
             Self::Url(url) => {
                 let joined = url.join(reference).map_err(|source| LocationError::Join {
@@ -88,15 +90,6 @@ impl Location {
         Ok(bytes)
     }
 
-    pub async fn read_toml<T: DeserializeOwned>(
-        &self,
-        http: &ClientWithMiddleware,
-    ) -> Result<T, LocationError> {
-        let bytes = self.read_bytes(http).await?;
-
-        self.parse_toml(&bytes)
-    }
-
     pub fn parse_toml<T: DeserializeOwned>(&self, bytes: &[u8]) -> Result<T, LocationError> {
         let text = std::str::from_utf8(bytes).map_err(|source| LocationError::Utf8 {
             location: self.clone(),
@@ -126,10 +119,7 @@ impl Location {
 
 impl From<String> for Location {
     fn from(text: String) -> Self {
-        match Url::parse(&text) {
-            Ok(url) if url.has_host() => Self::Url(url),
-            _ => Self::Path(PathBuf::from(text)),
-        }
+        Self::absolute(&text).unwrap_or_else(|| Self::Path(PathBuf::from(text)))
     }
 }
 

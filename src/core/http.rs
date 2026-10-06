@@ -7,6 +7,8 @@ use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{policies::ExponentialBackoff, RetryTransientMiddleware};
 use thiserror::Error;
 
+use crate::core::checksum::{ChecksumAlgorithm, ChecksumHasher, Checksums};
+
 pub fn create_base_http_client() -> ClientWithMiddleware {
     ClientBuilder::new(inner_client())
         .with(RetryTransientMiddleware::new_with_policy(retry_policy()))
@@ -74,13 +76,15 @@ pub struct DownloadBody {
     expected_size: Option<u64>,
     total: Option<u64>,
     received: u64,
+    hasher: ChecksumHasher,
 }
 
 impl DownloadBody {
-    pub async fn open(
+    pub async fn open<const N: usize>(
         http: &ClientWithMiddleware,
         url: &str,
         expected_size: Option<u64>,
+        algorithms: [ChecksumAlgorithm; N],
     ) -> Result<Self, DownloadError> {
         let request = |source| DownloadError::Request {
             url: url.to_owned(),
@@ -100,6 +104,7 @@ impl DownloadBody {
             response,
             expected_size,
             received: 0,
+            hasher: ChecksumHasher::new(algorithms),
         })
     }
 
@@ -123,19 +128,20 @@ impl DownloadBody {
 
         if let Some(chunk) = &chunk {
             self.received += chunk.len() as u64;
+            self.hasher.update(chunk);
         }
 
         Ok(chunk)
     }
 
-    pub fn check_size(&self) -> Result<(), DownloadError> {
+    pub fn finish(self) -> Result<(Checksums, u64), DownloadError> {
         match self.expected_size {
             Some(expected) if expected != self.received => Err(DownloadError::Size {
-                url: self.url.clone(),
+                url: self.url,
                 expected,
                 received: self.received,
             }),
-            _ => Ok(()),
+            _ => Ok((self.hasher.finish(), self.received)),
         }
     }
 }

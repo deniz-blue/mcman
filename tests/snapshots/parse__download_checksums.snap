@@ -40,19 +40,21 @@ Manifest {
                                 ),
                             ),
                         ],
-                        build: None,
-                        artifacts: [
-                            PackageArtifact {
-                                from: RelativePath(
-                                    "viaversion.jar",
-                                ),
-                                to: Some(
-                                    RelativePath(
-                                        "plugins/viaversion.jar",
+                        recipe: BuildRecipe {
+                            build: None,
+                            artifacts: [
+                                PackageArtifact {
+                                    from: RelativePath(
+                                        "viaversion.jar",
                                     ),
-                                ),
-                            },
-                        ],
+                                    to: Some(
+                                        RelativePath(
+                                            "plugins/viaversion.jar",
+                                        ),
+                                    ),
+                                },
+                            ],
+                        },
                     },
                 ],
                 copies: [],

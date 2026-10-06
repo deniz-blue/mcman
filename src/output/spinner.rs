@@ -8,7 +8,6 @@ use ratatui::{
 
 const FRAMES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
-#[derive(Default)]
 pub struct Spinner<'a> {
     tick: usize,
     label: Option<Line<'a>>,

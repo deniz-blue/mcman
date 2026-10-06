@@ -1,4 +1,4 @@
-use std::{path::Path, str::FromStr};
+use std::{fmt, path::Path, str::FromStr};
 
 use crate::{core::fs::FsError, store::error::StoreError};
 
@@ -22,6 +22,15 @@ impl ObjectKey {
         .map_err(FsError::wrap("could not read", path))?;
 
         Ok(ObjectKey(hash))
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PackageId(pub blake3::Hash);
+
+impl fmt::Display for PackageId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0.to_hex())
     }
 }
 

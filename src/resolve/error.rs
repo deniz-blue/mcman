@@ -6,7 +6,9 @@ use thiserror::Error;
 use crate::{
     api::ApiError,
     core::{
-        checksum::ChecksumMismatch, http::DownloadError, location::LocationError,
+        checksum::{ChecksumMismatch, ChecksumsError},
+        http::DownloadError,
+        location::LocationError,
         relative_path::RelativePathError,
     },
     modpack::{mrpack::MrpackError, packwiz::PackwizError},
@@ -40,7 +42,7 @@ pub enum ResolveError {
 }
 
 impl ResolveError {
-    pub fn of(declaration: &impl Display, at: SourceSpan, source: ProviderError) -> Self {
+    pub fn provider(declaration: &impl Display, at: SourceSpan, source: ProviderError) -> Self {
         Self::Provider {
             declaration: declaration.to_string(),
             at,
@@ -141,6 +143,10 @@ pub enum ProviderError {
     #[error(transparent)]
     #[diagnostic(transparent)]
     Checksum(#[from] Box<ChecksumMismatch>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    InvalidChecksums(#[from] ChecksumsError),
 
     #[error(transparent)]
     #[diagnostic(transparent)]

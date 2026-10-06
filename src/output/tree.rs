@@ -16,6 +16,12 @@ pub struct TaskEntry {
     pub done: bool,
 }
 
+#[derive(Clone, Copy)]
+pub struct ChildCounts {
+    pub done: usize,
+    pub total: usize,
+}
+
 #[derive(Default)]
 pub struct TaskTree {
     entries: IndexMap<TaskId, TaskEntry>,
@@ -42,7 +48,7 @@ impl TaskTree {
         }
     }
 
-    pub fn line(&mut self, id: TaskId, text: String) {
+    pub fn append_output(&mut self, id: TaskId, text: String) {
         let Some(entry) = self.at(id) else { return };
 
         entry.output.push_back(printable(&text));
@@ -68,16 +74,15 @@ impl TaskTree {
             .filter_map(move |(&id, entry)| (entry.parent == parent).then_some((id, entry)))
     }
 
-    pub fn counts(&self, id: TaskId) -> Option<(usize, usize)> {
-        let mut total = 0;
-        let mut done = 0;
+    pub fn child_counts(&self, id: TaskId) -> Option<ChildCounts> {
+        let mut counts = ChildCounts { done: 0, total: 0 };
 
         for (_, entry) in self.children(Some(id)) {
-            total += 1;
-            done += usize::from(entry.done);
+            counts.total += 1;
+            counts.done += usize::from(entry.done);
         }
 
-        (total > 0).then_some((done, total))
+        (counts.total > 0).then_some(counts)
     }
 
     fn at(&mut self, id: TaskId) -> Option<&mut TaskEntry> {

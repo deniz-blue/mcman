@@ -8,25 +8,20 @@ use ratatui::{
 };
 
 use crate::output::{
-    block::TaskRow,
     format::{self, columns},
     spinner::Spinner,
-    task::{Amount, Outcome, Progress},
-    tree::TaskEntry,
+    style::{DARK_GRAY, GRAY, GUTTER, ORANGE, WHITE},
+    task::Progress,
+    task_rows::TaskRow,
+    tree::{ChildCounts, TaskEntry},
 };
 
-const GUTTER: u16 = 12;
 const INDENT: u16 = 2;
 
 const NAME_COLUMN: u16 = 34;
 const BAR: u16 = 28;
 const MIN_BAR: u16 = 8;
 const DIVIDER: u16 = 2;
-
-const WHITE: Color = Color::Rgb(0xEF, 0xE9, 0xE1);
-const GRAY: Color = Color::Rgb(0x75, 0x6D, 0x63);
-const DARK_GRAY: Color = Color::Rgb(0x4A, 0x44, 0x3D);
-const ORANGE: Color = Color::Rgb(0xD9, 0xA1, 0x4E);
 
 pub fn draw_rows(rows: &[TaskRow], tick: usize, area: Rect, buf: &mut Buffer) {
     for (line, row) in area.rows().zip(rows) {
@@ -48,36 +43,6 @@ pub fn draw_rows(rows: &[TaskRow], tick: usize, area: Rect, buf: &mut Buffer) {
             TaskRow::Output { text, depth } => draw_output(text, *depth, line, buf),
         }
     }
-}
-
-pub fn outcome(outcome: Outcome, text: &str, amount: Option<Amount>) -> Line<'static> {
-    let mut spans = vec![
-        Span::styled(
-            gutter(label_of(outcome)),
-            Style::new().fg(color_of(outcome)),
-        ),
-        Span::raw(" "),
-        Span::styled(text.to_owned(), Style::new().fg(WHITE)),
-    ];
-
-    if let Some(amount) = amount {
-        spans.push(Span::raw(" "));
-        spans.push(Span::styled(format::amount(amount), Style::new().fg(GRAY)));
-    }
-
-    Line::from(spans)
-}
-
-pub fn draw_log(lines: &[Line], area: Rect, buf: &mut Buffer) {
-    for (row, line) in area.rows().zip(lines) {
-        line.render(row, buf);
-    }
-}
-
-fn gutter(text: &str) -> String {
-    let pad = GUTTER.saturating_sub(columns(text)) as usize;
-
-    format!("{:pad$}{text}", "")
 }
 
 fn draw_phase(entry: &TaskEntry, indicator: &Indicator, area: Rect, buf: &mut Buffer) {
@@ -148,11 +113,12 @@ struct Indicator {
 }
 
 impl Indicator {
-    fn new(entry: &TaskEntry, counts: Option<(usize, usize)>, tick: usize) -> Self {
+    fn new(entry: &TaskEntry, counts: Option<ChildCounts>, tick: usize) -> Self {
         let (ratio, text) = match (counts, entry.progress) {
-            (Some((done, total)), _) => {
-                (Some(done as f64 / total as f64), format!("{done}/{total}"))
-            }
+            (Some(ChildCounts { done, total }), _) => (
+                Some(format::ratio(done as u64, total as u64)),
+                format!("{done}/{total}"),
+            ),
             (
                 None,
                 Some(Progress {
@@ -208,23 +174,4 @@ fn gauge<'a>(ratio: f64, label: &'a str) -> Gauge<'a> {
         .label(Span::styled(label, Style::new().fg(WHITE)))
         .use_unicode(true)
         .gauge_style(Style::new().fg(ORANGE).bg(DARK_GRAY))
-}
-
-fn label_of(outcome: Outcome) -> &'static str {
-    match outcome {
-        Outcome::Skipped => "Skipped",
-        Outcome::Resolved => "Resolved",
-        Outcome::Fetched => "Fetched",
-        Outcome::Built => "Built",
-        Outcome::Downloaded => "Downloaded",
-        Outcome::Copied => "Copied",
-        Outcome::Removed => "Removed",
-    }
-}
-
-fn color_of(outcome: Outcome) -> Color {
-    match outcome {
-        Outcome::Skipped => GRAY,
-        _ => ORANGE,
-    }
 }

@@ -1,0 +1,109 @@
+use std::path::Path;
+
+use miette::{bail, Diagnostic, Result};
+use thiserror::Error;
+
+use crate::{
+    context::AppContext,
+    core::fs::{is_executable, metadata_if_exists},
+    output::{Amount, Outcome, TaskHandle},
+    package::{source::PackageSource, BuiltPackage},
+    package_cache::{
+        build::{fetch_git, run_build, BuildLog, ExecuteError},
+        download::download_object,
+    },
+    store::{ObjectFile, PackageId},
+};
+
+#[derive(Debug, Error, Diagnostic)]
+#[error("building `{label}`")]
+struct BuildError {
+    label: String,
+    #[source]
+    #[diagnostic_source]
+    source: ExecuteError,
+}
+
+impl BuildError {
+    fn of(label: &str, source: ExecuteError) -> Self {
+        Self {
+            label: label.to_owned(),
+            source,
+        }
+    }
+}
+
+pub async fn build_in_workspace(
+    ctx: &AppContext,
+    label: &str,
+    id: &PackageId,
+    package: &BuiltPackage,
+    task: TaskHandle,
+) -> Result<Vec<ObjectFile>> {
+    let workspace = ctx.store.tmp()?;
+    let mut log = BuildLog::new(ctx.store.log_path(id));
+    fetch_sources(ctx, label, package, workspace.path(), &mut log, &task).await?;
+
+    if let Some(build) = &package.recipe.build {
+        run_build(build, workspace.path(), &mut log, &task)
+            .await
+            .map_err(|source| BuildError::of(label, source))?;
+    }
+
+    let files = store_artifacts(ctx, label, package, workspace.path()).await?;
+    let size: u64 = files.iter().map(|file| file.object.size).sum();
+    task.finish(Outcome::Built, Some(Amount::Bytes(size)));
+
+    Ok(files)
+}
+
+async fn fetch_sources(
+    ctx: &AppContext,
+    label: &str,
+    package: &BuiltPackage,
+    workspace: &Path,
+    log: &mut BuildLog,
+    parent: &TaskHandle,
+) -> Result<()> {
+    for source in &package.sources {
+        match source {
+            PackageSource::Download(download) => {
+                let object = download_object(ctx, download, parent).await?;
+                ctx.store
+                    .copy_object(&object.key, &workspace.join(&download.path))
+                    .await?;
+            }
+            PackageSource::Git(git) => {
+                fetch_git(git, workspace, log, parent)
+                    .await
+                    .map_err(|source| BuildError::of(label, source))?;
+            }
+        }
+    }
+
+    Ok(())
+}
+
+async fn store_artifacts(
+    ctx: &AppContext,
+    label: &str,
+    package: &BuiltPackage,
+    workspace: &Path,
+) -> Result<Vec<ObjectFile>> {
+    let mut files = Vec::new();
+
+    for artifact in &package.recipe.artifacts {
+        let source = workspace.join(&artifact.from);
+        let Some(metadata) = metadata_if_exists(&source).await? else {
+            bail!("`{label}` left no `{}` behind", artifact.from);
+        };
+
+        files.push(ObjectFile {
+            path: artifact.destination(),
+            object: ctx.store.put(&source).await?,
+            executable: is_executable(&metadata),
+        });
+    }
+
+    Ok(files)
+}

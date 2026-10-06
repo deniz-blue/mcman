@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use crate::core::{
-    kdl::{KdlRead, Reader},
+    kdl::{KdlNamedNode, KdlRead, Reader},
     relative_path::RelativePath,
 };
 
@@ -10,6 +10,10 @@ pub struct CopyFile {
     pub from: PathBuf,
     pub to: RelativePath,
     pub overwrite: bool,
+}
+
+impl KdlNamedNode for CopyFile {
+    const NODE_NAME: &'static str = "fs:copy";
 }
 
 impl KdlRead for CopyFile {
@@ -28,6 +32,10 @@ impl KdlRead for CopyFile {
 pub struct SymlinkFile {
     pub from: PathBuf,
     pub to: RelativePath,
+}
+
+impl KdlNamedNode for SymlinkFile {
+    const NODE_NAME: &'static str = "fs:symlink";
 }
 
 impl KdlRead for SymlinkFile {

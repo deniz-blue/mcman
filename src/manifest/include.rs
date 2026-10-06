@@ -9,17 +9,17 @@ use crate::core::{
 };
 
 kdl_variants! {
-    Include reads "pack format" writes "include" {
+    Include reads "pack format" {
         Mrpack => MrpackInclude,
         Packwiz => PackwizInclude,
     }
 }
 
 impl Include {
-    pub fn name(&self) -> String {
+    pub fn location(&self) -> &Location {
         match self {
-            Self::Mrpack(include) => include.location.to_string(),
-            Self::Packwiz(include) => include.location.to_string(),
+            Self::Mrpack(include) => &include.location,
+            Self::Packwiz(include) => &include.location,
         }
     }
 }

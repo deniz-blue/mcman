@@ -10,16 +10,11 @@ use crate::{
     modpack::mrpack::{
         error::MrpackError,
         index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
-        override_path,
+        override_path, MrpackOverrideEntry, OverrideFolder,
     },
     package::source::download::Download,
     platform::Side,
 };
-
-pub struct MrpackOverride {
-    pub path: RelativePath,
-    pub bytes: Vec<u8>,
-}
 
 pub struct MrpackReader<R: Read + Seek> {
     pub index: MrpackIndex,
@@ -46,30 +41,24 @@ impl<R: Read + Seek> MrpackReader<R> {
             return Err(MrpackError::NotMinecraft { game: index.game });
         }
 
-        for file in &index.files {
-            if file.downloads.is_empty() {
-                return Err(MrpackError::NoDownloads {
-                    path: file.path.clone(),
-                });
-            }
-        }
-
         Ok(Self { index, archive })
     }
 
-    pub fn downloads(&self, side: Option<Side>) -> impl Iterator<Item = Download> + '_ {
+    pub fn downloads(&self, side: Option<Side>) -> Result<Vec<Download>, MrpackError> {
         self.index
             .files
             .iter()
-            .filter(move |file| side.is_none_or(|side| file.supports(side)))
+            .filter(|file| side.is_none_or(|side| file.supports(side)))
             .map(MrpackFile::to_download)
+            .collect()
     }
 
-    pub fn overrides(
+    pub fn override_entries(
         &mut self,
         side: Option<Side>,
-    ) -> Result<impl Iterator<Item = Result<MrpackOverride, MrpackError>> + '_, MrpackError> {
-        let mut chosen: BTreeMap<RelativePath, (bool, usize)> = BTreeMap::new();
+    ) -> Result<Vec<MrpackOverrideEntry>, MrpackError> {
+        let mut chosen: BTreeMap<RelativePath, (OverrideFolder, MrpackOverrideEntry)> =
+            BTreeMap::new();
 
         for index in 0..self.archive.len() {
             let entry = self.archive.by_index(index)?;
@@ -77,34 +66,38 @@ impl<R: Read + Seek> MrpackReader<R> {
                 continue;
             }
 
-            let Some((path, side_specific)) = override_path(entry.name(), side) else {
+            let Some((folder, path)) = override_path(entry.name(), side) else {
                 continue;
             };
             let path = RelativePath::parse(path)?;
+            let shadowed = chosen.get(&path).is_some_and(|(chosen_folder, _)| {
+                *chosen_folder == OverrideFolder::Side && folder == OverrideFolder::Shared
+            });
 
-            if chosen
-                .get(&path)
-                .is_some_and(|(chosen_side_specific, _)| *chosen_side_specific && !side_specific)
-            {
-                continue;
+            if !shadowed {
+                let chosen_entry = MrpackOverrideEntry {
+                    name: RelativePath::parse(entry.name())?,
+                    path: path.clone(),
+                    executable: entry.unix_mode().is_some_and(|mode| mode & 0o111 != 0),
+                };
+                chosen.insert(path, (folder, chosen_entry));
             }
-
-            chosen.insert(path, (side_specific, index));
         }
 
-        let archive = &mut self.archive;
+        Ok(chosen.into_values().map(|(_, entry)| entry).collect())
+    }
 
-        Ok(chosen.into_iter().map(move |(path, (_, index))| {
-            let mut entry = archive.by_index(index)?;
-            let mut bytes = Vec::with_capacity(entry.size() as usize);
-            entry
-                .read_to_end(&mut bytes)
-                .map_err(|source| MrpackError::Read {
-                    name: entry.name().to_owned(),
-                    source,
-                })?;
+    pub fn read_entry(&mut self, name: &RelativePath) -> Result<Vec<u8>, MrpackError> {
+        let name = name.to_string();
+        let mut entry = self.archive.by_name(&name).map_err(|error| match error {
+            ZipError::FileNotFound => MrpackError::MissingEntry { name: name.clone() },
+            error => MrpackError::Zip(error),
+        })?;
+        let mut bytes = Vec::with_capacity(entry.size() as usize);
+        entry
+            .read_to_end(&mut bytes)
+            .map_err(|source| MrpackError::Read { name, source })?;
 
-            Ok(MrpackOverride { path, bytes })
-        }))
+        Ok(bytes)
     }
 }
