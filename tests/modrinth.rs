@@ -107,7 +107,7 @@ fn a_release_resolves_to_its_primary_file_and_checksums() {
     let resolved = to_resolved(&addon, version, &files).expect("a valid file name");
 
     assert_eq!(resolved.resolved.version.as_deref(), Some("v5.5.71-bukkit"));
-    assert_eq!(resolved.resolved.files, ["LuckPerms-Bukkit-5.5.71.jar"]);
+    assert!(resolved.resolved.files.is_empty());
 
     let Package::Downloads(downloads) = &resolved.packages[0] else {
         panic!("a modrinth version resolves to downloads");

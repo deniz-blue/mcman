@@ -8,7 +8,10 @@ use crate::{
     output::TaskHandle,
     package::Package,
     platform::Platform,
-    resolve::{addon::AddonResolver, pin::pin_download, ProviderError, Resolved},
+    resolve::{
+        addon::AddonResolver, pin::pin_download, satisfies::is_none_or_eq, ProviderError, Resolved,
+        Satisfies,
+    },
     store::Store,
 };
 
@@ -38,5 +41,14 @@ impl AddonResolver for Downloads {
         let download = pin_download(&self.http, &self.store, addon, parent).await?;
 
         Ok(Resolved::new(addon.clone(), Package::from(download)))
+    }
+}
+
+impl Satisfies for DownloadAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        self.url == request.url
+            && self.path == request.path
+            && is_none_or_eq(request.checksums.as_ref(), self.checksums.as_ref())
+            && is_none_or_eq(request.size.as_ref(), self.size.as_ref())
     }
 }

@@ -16,8 +16,7 @@ use crate::{
     package::{source::download::Download, Package},
     platform::{minecraft::MinecraftPlatform, Platform},
     resolve::{
-        addon::AddonResolver, satisfies::satisfies_as_written, ProviderError, Resolved, Satisfies,
-        LATEST,
+        addon::AddonResolver, satisfies::is_none_or_eq, ProviderError, Resolved, Satisfies, LATEST,
     },
 };
 
@@ -91,18 +90,14 @@ pub fn loaders_for(platforms: &[Platform]) -> Vec<String> {
 
 impl Satisfies for ModrinthAddon {
     fn satisfies(&self, request: &Self) -> bool {
-        let version = request
+        let exact_version = request
             .version
-            .clone()
+            .as_ref()
             .filter(|version| requested_version_type(Some(version)).is_none());
 
-        satisfies_as_written(
-            self,
-            &ModrinthAddon {
-                version,
-                ..request.clone()
-            },
-        )
+        self.id == request.id
+            && self.files == request.files
+            && is_none_or_eq(exact_version, self.version.as_ref())
     }
 }
 
@@ -157,7 +152,7 @@ pub fn to_resolved(
     let resolved = ModrinthAddon {
         id: addon.id.clone(),
         version: Some(version.version_number.clone()),
-        files: files.iter().map(|file| file.filename.clone()).collect(),
+        files: addon.files.clone(),
     };
 
     let downloads = files

@@ -12,8 +12,10 @@ use crate::{
     package::{source::download::Download, Package},
     platform::Platform,
     resolve::{
-        addon::AddonResolver, pin::pin_download, satisfies::satisfies_as_written, ProviderError,
-        Resolved, Satisfies, LATEST,
+        addon::AddonResolver,
+        pin::pin_download,
+        satisfies::{is_none_or_eq, unless_latest},
+        ProviderError, Resolved, Satisfies, LATEST,
     },
     store::Store,
 };
@@ -90,12 +92,11 @@ impl Satisfies for JenkinsAddon {
                 .as_deref()
                 .is_some_and(|name| Pattern::new(pattern).is_ok_and(|glob| glob.matches(name)))
         });
-        let any_artifact = JenkinsAddon {
-            artifact: None,
-            ..request.clone()
-        };
 
-        artifact_matches && satisfies_as_written(self, &any_artifact)
+        self.url == request.url
+            && self.job == request.job
+            && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
+            && artifact_matches
     }
 }
 

@@ -17,7 +17,8 @@ use crate::{
     platform::{minecraft::MinecraftPlatform, Platform},
     resolve::{
         addon::{jenkins::Jenkins, AddonResolver},
-        ProviderError, Resolved,
+        satisfies::{is_none_or_eq, unless_latest},
+        ProviderError, Resolved, Satisfies,
     },
 };
 
@@ -85,6 +86,13 @@ impl AddonResolver for Spigot {
         };
 
         Ok(Resolved::new(resolved, package))
+    }
+}
+
+impl Satisfies for SpigotAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+            && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
     }
 }
 

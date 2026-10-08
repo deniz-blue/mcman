@@ -75,6 +75,26 @@ fn a_pinned_addon_satisfies_the_requests_it_could_have_come_from() {
             "download \"https://example.com/b.jar\"",
             false,
         ),
+        (
+            "download \"https://example.com/a.jar\" path=\"b.jar\"",
+            "download \"https://example.com/a.jar\"",
+            false,
+        ),
+        (
+            "modrinth sodium version=\"0.6.0\" files=\"extra.jar\"",
+            "modrinth sodium",
+            false,
+        ),
+        (
+            "spigot version=\"1.21.1\" build=\"4300\"",
+            "spigot build=latest",
+            true,
+        ),
+        (
+            "spigot version=\"1.21.1\" build=\"4300\"",
+            "spigot version=\"1.21.4\"",
+            false,
+        ),
     ];
 
     for (pinned, request, expected) in cases {
@@ -92,4 +112,12 @@ fn a_pinned_platform_does_not_satisfy_another_platform_type() {
 
     assert!(fabric.satisfies(&read("platform fabric loader=latest")));
     assert!(!fabric.satisfies(&read("platform quilt")));
+}
+
+#[test]
+fn a_pinned_platform_satisfies_a_request_that_leaves_a_field_out() {
+    let velocity: Platform = read("platform velocity version=\"3.4.0\" build=\"463\"");
+
+    assert!(velocity.satisfies(&read("platform velocity version=\"3.4.0\"")));
+    assert!(!velocity.satisfies(&read("platform velocity build=\"464\"")));
 }

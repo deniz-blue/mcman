@@ -21,6 +21,7 @@ use latest::{
 };
 
 mod latest;
+mod satisfies;
 
 pub async fn resolve_platforms(
     ctx: &AppContext,
