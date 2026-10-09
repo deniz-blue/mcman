@@ -1,0 +1,17 @@
+[package]
+name = "mcman-output"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+indexmap = "2.1"
+ratatui = { version = "0.30.2", default-features = false, features = [
+	"crossterm",
+	"layout-cache",
+	"underline-color",
+] }
+unicode-width = "0.2"

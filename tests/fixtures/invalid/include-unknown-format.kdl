@@ -1,2 +1,0 @@
-include zip "./pack.zip"
-target "smp"

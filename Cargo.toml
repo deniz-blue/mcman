@@ -1,16 +1,38 @@
-[package]
-name = "mcman"
+[workspace]
+members = ["crates/*"]
+resolver = "2"
+
+[workspace.package]
 version = "0.6.0"
 edition = "2021"
 rust-version = "1.97"
 repository = "https://github.com/ParadigmMC/mcman"
-homepage = "https://paradigmmc.github.io/mcman/"
 authors = ["ParadigmMC"]
 license = "gpl-3"
-description = "Powerful Minecraft Server Manager CLI"
-documentation = "https://paradigmmc.github.io/mcman/"
-keywords = ["minecraft", "server"]
-categories = ["command-line-utilities", "config"]
+
+[workspace.dependencies]
+mcman-api = { path = "crates/mcman-api" }
+mcman-io = { path = "crates/mcman-io" }
+mcman-kdl = { path = "crates/mcman-kdl" }
+mcman-model = { path = "crates/mcman-model" }
+mcman-modpack = { path = "crates/mcman-modpack" }
+mcman-ops = { path = "crates/mcman-ops" }
+mcman-output = { path = "crates/mcman-output" }
+mcman-store = { path = "crates/mcman-store" }
+blake3 = "1.8.5"
+kdl = "6.3.4"
+miette = "7.6.0"
+reqwest = { version = "0.12", default-features = false }
+reqwest-middleware = "0.4"
+roxmltree = "0.20"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tempfile = "3.9"
+thiserror = "2.0.17"
+tokio = "1.35"
+tokio-stream = "0.1"
+toml = "0.9"
+zip = "0.6"
 
 [profile.release]
 opt-level = "s"
@@ -23,68 +45,3 @@ lto = true
 [profile.release-lto-thin]
 inherits = "release"
 lto = "thin"
-
-[dependencies]
-bytes = "1"
-clap = { version = "4.4", features = ["derive", "env"] }
-clap_complete = { version = "4.5", optional = true }
-confique = { version = "0.2", default-features = false, features = ["toml"] }
-digest = "0.10"
-dirs = "5.0"
-jiff = "0.2"
-futures = "0.3"
-glob = "0.3"
-hex = "0.4"
-indexmap = { version = "2.1", features = ["serde"] }
-reqwest = { version = "0.12", features = [
-	"json",
-	"stream",
-	"rustls-tls",
-], default-features = false }
-reqwest-middleware = "0.4"
-reqwest-retry = "0.7"
-reflink-copy = "0.1"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = { version = "1.0", features = ["preserve_order"] }
-sha1 = "0.10"
-sha2 = "0.10"
-tempfile = "3.9"
-tokio = { version = "1.35", features = [
-	"macros",
-	"rt",
-	"rt-multi-thread",
-	"process",
-	"signal",
-	"io-std",
-	"io-util",
-] }
-tokio-stream = "0.1"
-tokio-util = { version = "0.7", features = ["io"] }
-toml = "0.9"
-unicode-width = "0.2"
-url = "2"
-zip = "0.6"
-thiserror = "2.0.17"
-blake3 = "1.8.5"
-kdl = "6.3.4"
-miette = { version = "7.6.0", features = ["fancy"] }
-shell-words = "1.1"
-http-cache-reqwest = "0.16.0"
-ratatui = { version = "0.30.2", default-features = false, features = [
-	"crossterm",
-	"layout-cache",
-	"underline-color",
-] }
-roxmltree = "0.20"
-
-[dev-dependencies]
-assert_cmd = "2"
-assert_fs = "1"
-predicates = "3"
-insta = "1"
-miette = "7"
-kdl = "6.3.4"
-
-[features]
-autocomplete = ["clap_complete"]
-default = ["autocomplete"]

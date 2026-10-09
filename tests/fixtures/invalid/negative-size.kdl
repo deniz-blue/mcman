@@ -1,4 +1,0 @@
-package "viaversion" {
-    use download "https://example.com/viaversion.jar" size=-1
-    artifact "viaversion.jar" "plugins/viaversion.jar"
-}

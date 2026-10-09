@@ -1,4 +1,0 @@
-target "main" type="server"
-package "custom" "stray-argument" {
-    use download "https://example.com/custom.jar"
-}

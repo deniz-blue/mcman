@@ -1,0 +1,82 @@
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+
+use clap::{Args, Parser, Subcommand};
+use mcman_ops::context::AppContext;
+use mcman_store::Store;
+use miette::Result;
+
+use crate::config::Config;
+
+mod api;
+mod build;
+mod completions;
+mod explain;
+mod init;
+mod manifest;
+mod stdout;
+mod update;
+
+pub use api::ApiArgs;
+pub use build::BuildArgs;
+pub use completions::CompletionsArgs;
+pub use explain::ExplainArgs;
+pub use init::InitArgs;
+pub use update::UpdateArgs;
+
+/// Build Minecraft servers and modpacks from mcman.kdl
+#[derive(Debug, Parser)]
+#[command(name = "mcman", version)]
+pub struct Cli {
+    /// Where downloads, builds and the HTTP cache go
+    #[arg(long, env = "MCMAN_STORE", global = true)]
+    pub store: Option<PathBuf>,
+
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Resolve, download and install targets, reusing mcman.lock
+    Build(BuildArgs),
+    /// Resolve entries again and rewrite mcman.lock
+    Update(UpdateArgs),
+    /// Print each target's entries
+    Explain(ExplainArgs),
+    /// Write a starter mcman.kdl
+    Init(InitArgs),
+    /// Query a service's API and print its response
+    Api(ApiArgs),
+    /// Print a shell completion script
+    Completions(CompletionsArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ManifestArgs {
+    /// Path to mcman.kdl [default: the nearest one here or above]
+    #[arg(short = 'f', long)]
+    pub manifest: Option<PathBuf>,
+}
+
+async fn open_context(store: Option<&Path>) -> Result<AppContext> {
+    let config = Config::load()?;
+    let store = Store::open(config.store_path(store)?).await?;
+
+    Ok(AppContext::new(Arc::new(store)))
+}
+
+impl Cli {
+    pub async fn run(self) -> Result<()> {
+        match self.command {
+            Command::Build(args) => args.run(self.store.as_deref()).await,
+            Command::Update(args) => args.run(self.store.as_deref()).await,
+            Command::Explain(args) => args.run().await,
+            Command::Init(args) => args.run().await,
+            Command::Api(args) => args.run().await,
+            Command::Completions(args) => args.run(),
+        }
+    }
+}

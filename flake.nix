@@ -27,6 +27,7 @@
 
           common = {
             inherit src;
+            pname = "mcman";
             strictDeps = true;
             doCheck = false;
           };

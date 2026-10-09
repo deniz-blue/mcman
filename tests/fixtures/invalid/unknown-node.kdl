@@ -1,2 +1,0 @@
-target "main" type="server"
-plugins "modrinth:spark"

@@ -1,0 +1,70 @@
+use glob::Pattern;
+
+use crate::{
+    addons::{
+        download::DownloadAddon,
+        jenkins::JenkinsAddon,
+        modrinth::{ModrinthAddon, ModrinthVersionRequest},
+        spigot::SpigotAddon,
+        Addon,
+    },
+    satisfies::{is_none_or_eq, unless_latest, Satisfies},
+};
+
+impl Satisfies for Addon {
+    fn satisfies(&self, request: &Self) -> bool {
+        match (self, request) {
+            (Self::Modrinth(pinned), Self::Modrinth(request)) => pinned.satisfies(request),
+            (Self::Download(pinned), Self::Download(request)) => pinned.satisfies(request),
+            (Self::Jenkins(pinned), Self::Jenkins(request)) => pinned.satisfies(request),
+            (Self::Spigot(pinned), Self::Spigot(request)) => pinned.satisfies(request),
+            _ => false,
+        }
+    }
+}
+
+impl Satisfies for DownloadAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        self.url == request.url
+            && self.path == request.path
+            && is_none_or_eq(request.checksums.as_ref(), self.checksums.as_ref())
+            && is_none_or_eq(request.size.as_ref(), self.size.as_ref())
+    }
+}
+
+impl Satisfies for ModrinthAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        let exact_version = match request.version_request() {
+            ModrinthVersionRequest::Exact(version) => Some(version),
+            ModrinthVersionRequest::Release
+            | ModrinthVersionRequest::Beta
+            | ModrinthVersionRequest::Alpha => None,
+        };
+
+        self.id == request.id
+            && self.files == request.files
+            && is_none_or_eq(exact_version, self.version.as_deref())
+    }
+}
+
+impl Satisfies for JenkinsAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        let artifact_matches = request.artifact.as_deref().is_none_or(|pattern| {
+            self.artifact
+                .as_deref()
+                .is_some_and(|name| Pattern::new(pattern).is_ok_and(|glob| glob.matches(name)))
+        });
+
+        self.url == request.url
+            && self.job == request.job
+            && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
+            && artifact_matches
+    }
+}
+
+impl Satisfies for SpigotAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+            && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
+    }
+}

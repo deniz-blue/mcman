@@ -1,0 +1,27 @@
+[package]
+name = "mcman-ops"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+mcman-api.workspace = true
+mcman-io = { workspace = true, features = ["kdl"] }
+mcman-kdl.workspace = true
+mcman-model.workspace = true
+mcman-modpack.workspace = true
+mcman-output.workspace = true
+mcman-store.workspace = true
+futures = "0.3"
+glob = "0.3"
+kdl.workspace = true
+miette.workspace = true
+reqwest-middleware.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util"] }
+tokio-stream.workspace = true
+zip.workspace = true

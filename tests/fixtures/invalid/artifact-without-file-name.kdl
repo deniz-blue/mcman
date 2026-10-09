@@ -1,5 +1,0 @@
-target "main" type="server"
-package "custom" {
-    use download "https://example.com/custom.jar"
-    artifact ".."
-}

@@ -1,4 +1,0 @@
-package "viaversion" {
-    use download "https://example.com/viaversion.jar" sha512="abc123"
-    artifact "viaversion.jar" "plugins/viaversion.jar"
-}

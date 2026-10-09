@@ -1,0 +1,34 @@
+[package]
+name = "mcman-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+homepage = "https://paradigmmc.github.io/mcman/"
+authors.workspace = true
+license.workspace = true
+description = "Powerful Minecraft Server Manager CLI"
+documentation = "https://paradigmmc.github.io/mcman/"
+keywords = ["minecraft", "server"]
+categories = ["command-line-utilities", "config"]
+
+[[bin]]
+name = "mcman"
+path = "src/main.rs"
+
+[dependencies]
+mcman-api.workspace = true
+mcman-io.workspace = true
+mcman-model.workspace = true
+mcman-ops.workspace = true
+mcman-output.workspace = true
+mcman-store.workspace = true
+clap = { version = "4.4", features = ["derive", "env"] }
+clap_complete = "4.5"
+confique = { version = "0.2", default-features = false, features = ["toml"] }
+dirs = "5.0"
+reqwest-middleware.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+tokio = { workspace = true, features = ["fs", "macros", "rt-multi-thread"] }
+thiserror.workspace = true
+miette = { workspace = true, features = ["fancy"] }

@@ -1,0 +1,19 @@
+[package]
+name = "mcman-model"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+mcman-io = { workspace = true, features = ["kdl"] }
+mcman-kdl.workspace = true
+blake3.workspace = true
+glob = "0.3"
+jiff = "0.2"
+kdl.workspace = true
+miette.workspace = true
+shell-words = "1.1"
+thiserror.workspace = true
