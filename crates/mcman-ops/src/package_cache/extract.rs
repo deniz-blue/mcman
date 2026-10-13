@@ -16,7 +16,7 @@ use crate::{
     package_cache::{download::find_or_copy_into_store, ObjectFile},
 };
 
-pub(super) async fn extract_files(
+pub(crate) async fn extract_files(
     ctx: &AppContext,
     manifest: &Location,
     include: &Include,

@@ -1,0 +1,337 @@
+use std::collections::{BTreeMap, HashMap};
+
+use mcman_api::modrinth::{ModrinthClient, ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
+use mcman_io::{location::Location, relative_path::RelativePath};
+use mcman_kdl::{push_child, KdlNode, KdlWrite};
+use mcman_model::{
+    addons::{
+        download::DownloadAddon, file::FileAddon, folder::FolderAddon, modrinth::ModrinthAddon,
+        Addon, AddonMeta, AddonSource,
+    },
+    manifest::{Include, MrpackInclude, PackwizInclude},
+    package::{extracted::ExtractedFile, source::download::Download, PackageContents},
+    platform::{minecraft::MinecraftPlatform, Platform, Side},
+};
+use mcman_output::TaskHandle;
+use miette::Result;
+
+use crate::{
+    context::AppContext,
+    export::loaders::platforms_of_loader_versions,
+    package_cache::{extract::extract_files, ObjectFile},
+    resolve::{
+        include::{read_pack_header, resolve_include, PackHeader},
+        CopiedLocations,
+    },
+};
+
+pub const LOOSE_FILES_FOLDER: &str = "files";
+
+// Modrinth's limit on the length of a request url is not documented; 100 ids stay well under 8 kB.
+const IDS_PER_REQUEST: usize = 100;
+const MODRINTH_FILE_URL: &str = "https://cdn.modrinth.com/data/";
+
+pub struct ManifestFromPack {
+    pub manifest: String,
+    pub loose_files: Vec<ObjectFile>,
+}
+
+struct PackEntry {
+    directory: RelativePath,
+    side: Option<Side>,
+    source: AddonSource,
+}
+
+pub async fn manifest_from_pack(
+    ctx: &AppContext,
+    manifest: &Location,
+    pack: &Location,
+    parent: &TaskHandle,
+) -> Result<ManifestFromPack> {
+    let include = include_of(pack);
+    let header = read_pack_header(ctx, manifest, &include).await?;
+    let platforms = platforms_of_loader_versions(&header.loader_versions)?;
+    let copied = CopiedLocations::default();
+    let resolved = resolve_include(ctx, manifest, &include, None, &copied, parent).await?;
+
+    let mut downloads = Vec::new();
+    let mut extracted = Vec::new();
+    for package in resolved.packages {
+        match package.contents {
+            PackageContents::Downloads(files) => downloads.extend(
+                files
+                    .into_iter()
+                    .map(|download| (download, package.meta.side)),
+            ),
+            PackageContents::Extracted(files) => extracted.extend(files),
+            PackageContents::Built(_) | PackageContents::Local(_) => {}
+        }
+    }
+
+    let on_modrinth = ModrinthFiles::fetch(ctx, &downloads, &platforms).await?;
+    let entries: Vec<PackEntry> = downloads
+        .iter()
+        .map(|(download, side)| PackEntry {
+            directory: download.path.parent().unwrap_or_default(),
+            side: *side,
+            source: on_modrinth.source_of(download),
+        })
+        .collect();
+
+    let task = parent.task(LOOSE_FILES_FOLDER.to_owned());
+    let loose_files = extract_files(ctx, manifest, &resolved.resolved, &extracted, task).await?;
+
+    Ok(ManifestFromPack {
+        manifest: write_manifest(&header, &include, &platforms, &entries, &extracted),
+        loose_files,
+    })
+}
+
+fn include_of(pack: &Location) -> Include {
+    let location = pack.clone();
+
+    if pack.to_string().ends_with(".mrpack") {
+        Include::Mrpack(MrpackInclude {
+            location,
+            checksums: None,
+        })
+    } else {
+        Include::Packwiz(PackwizInclude {
+            location,
+            checksums: None,
+        })
+    }
+}
+
+struct ModrinthFiles {
+    versions: HashMap<ModrinthVersionId, ModrinthVersion>,
+    slugs: HashMap<ModrinthProjectId, String>,
+    loaders: Vec<&'static str>,
+    minecraft: Option<String>,
+}
+
+impl ModrinthFiles {
+    async fn fetch(
+        ctx: &AppContext,
+        downloads: &[(Download, Option<Side>)],
+        platforms: &[Platform],
+    ) -> Result<Self> {
+        let client = ModrinthClient::new(ctx.cached_http.clone());
+        let ids: Vec<ModrinthVersionId> = downloads
+            .iter()
+            .filter_map(|(download, _)| version_in_url(&download.url))
+            .collect();
+
+        let mut versions = HashMap::new();
+        for ids in ids.chunks(IDS_PER_REQUEST) {
+            for version in client.versions_by_id(ids).await? {
+                versions.insert(version.id.clone(), version);
+            }
+        }
+
+        let mut projects: Vec<ModrinthProjectId> = versions
+            .values()
+            .map(|version| version.project_id.clone())
+            .collect();
+        projects.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        projects.dedup();
+
+        let mut slugs = HashMap::new();
+        for projects in projects.chunks(IDS_PER_REQUEST) {
+            for project in client.projects_by_id(projects).await? {
+                slugs.insert(project.id, project.slug);
+            }
+        }
+
+        Ok(Self {
+            versions,
+            slugs,
+            loaders: platforms
+                .iter()
+                .filter(|platform| !matches!(platform, Platform::Minecraft(_)))
+                .map(Platform::type_name)
+                .collect(),
+            minecraft: MinecraftPlatform::version_in(platforms).map(str::to_owned),
+        })
+    }
+
+    fn source_of(&self, download: &Download) -> AddonSource {
+        let file_name = download.path.without_parent();
+
+        match self.addon_of(download, &file_name) {
+            Some(addon) => AddonSource::Modrinth(addon),
+            None => AddonSource::Download(DownloadAddon {
+                url: download.url.clone(),
+                path: file_name,
+                checksums: Some(download.checksums.clone()),
+                size: download.size,
+            }),
+        }
+    }
+
+    fn addon_of(&self, download: &Download, file_name: &RelativePath) -> Option<ModrinthAddon> {
+        let version = self.versions.get(&version_in_url(&download.url)?)?;
+        let slug = self.slugs.get(&version.project_id)?;
+        let is_primary_file = version.primary_file()?.filename == file_name.to_string();
+        let passes_platform_filter = version
+            .loaders
+            .iter()
+            .any(|loader| self.loaders.contains(&loader.as_str()))
+            && self
+                .minecraft
+                .as_ref()
+                .is_none_or(|minecraft| version.game_versions.contains(minecraft));
+
+        (is_primary_file && passes_platform_filter).then(|| ModrinthAddon {
+            id: slug.clone(),
+            version: Some(version.id.to_string()),
+            files: Vec::new(),
+        })
+    }
+}
+
+fn version_in_url(url: &str) -> Option<ModrinthVersionId> {
+    let mut parts = url.strip_prefix(MODRINTH_FILE_URL)?.split('/');
+    let (_project, versions, version) = (parts.next()?, parts.next()?, parts.next()?);
+
+    (versions == "versions").then(|| ModrinthVersionId(version.to_owned()))
+}
+
+fn write_manifest(
+    header: &PackHeader,
+    include: &Include,
+    platforms: &[Platform],
+    entries: &[PackEntry],
+    loose_files: &[ExtractedFile],
+) -> String {
+    let mut sections: Vec<Vec<KdlNode>> = Vec::new();
+
+    let mut meta = KdlNode::new("meta");
+    meta.push(("name", header.name.as_str()));
+    if let Some(version) = &header.version {
+        meta.push(("version", version.as_str()));
+    }
+    sections.push(vec![meta]);
+    sections.push(
+        platforms
+            .iter()
+            .map(|platform| platform.to_kdl("platform"))
+            .collect(),
+    );
+
+    let mut shared = directory_nodes(entries, None);
+    shared.extend(loose_file_nodes(loose_files));
+    sections.push(shared);
+
+    for side in [Side::Client, Side::Server] {
+        let inside = directory_nodes(entries, Some(side));
+        if inside.is_empty() {
+            continue;
+        }
+
+        let mut directory = KdlNode::new("dir");
+        directory.push(".");
+        AddonMeta {
+            side: Some(side),
+            ..AddonMeta::default()
+        }
+        .write(&mut directory);
+        for node in inside {
+            push_child(&mut directory, node);
+        }
+        sections.push(vec![directory]);
+    }
+
+    let mut target = KdlNode::new("target");
+    target.push("pack");
+    target.push(("path", "./out/pack"));
+    target.push(("type", include.type_name()));
+    sections.push(vec![target]);
+
+    sections
+        .into_iter()
+        .filter(|section| !section.is_empty())
+        .map(|section| ManifestSection(section).to_kdl_str())
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+struct ManifestSection(Vec<KdlNode>);
+
+impl KdlWrite for ManifestSection {
+    fn write(&self, node: &mut KdlNode) {
+        for child in &self.0 {
+            push_child(node, child.clone());
+        }
+    }
+}
+
+fn directory_nodes(entries: &[PackEntry], side: Option<Side>) -> Vec<KdlNode> {
+    let mut by_directory: BTreeMap<&RelativePath, Vec<KdlNode>> = BTreeMap::new();
+
+    for entry in entries.iter().filter(|entry| entry.side == side) {
+        let addon = Addon {
+            source: entry.source.clone(),
+            meta: AddonMeta::default(),
+        };
+        by_directory
+            .entry(&entry.directory)
+            .or_default()
+            .push(addon.to_kdl("use"));
+    }
+
+    by_directory
+        .into_iter()
+        .flat_map(|(directory, uses)| {
+            in_directory(&directory.to_string(), directory.is_root(), uses)
+        })
+        .collect()
+}
+
+fn loose_file_nodes(files: &[ExtractedFile]) -> Vec<KdlNode> {
+    let mut nodes = Vec::new();
+    let mut folders: Vec<String> = Vec::new();
+
+    for file in files {
+        let path = file.path.to_string();
+
+        match path.split_once('/') {
+            Some((folder, _)) if folders.iter().any(|seen| seen == folder) => {}
+            Some((folder, _)) => {
+                folders.push(folder.to_owned());
+                let source = AddonSource::Folder(FolderAddon {
+                    from: format!("./{LOOSE_FILES_FOLDER}/{folder}").into(),
+                });
+                nodes.extend(in_directory(folder, false, vec![use_of(source)]));
+            }
+            None => nodes.push(use_of(AddonSource::File(FileAddon {
+                from: format!("./{LOOSE_FILES_FOLDER}/{path}").into(),
+                path: file.path.clone(),
+            }))),
+        }
+    }
+
+    nodes
+}
+
+fn use_of(source: AddonSource) -> KdlNode {
+    Addon {
+        source,
+        meta: AddonMeta::default(),
+    }
+    .to_kdl("use")
+}
+
+fn in_directory(directory: &str, is_root: bool, uses: Vec<KdlNode>) -> Vec<KdlNode> {
+    if is_root {
+        return uses;
+    }
+
+    let mut node = KdlNode::new("dir");
+    node.push(directory);
+    for child in uses {
+        push_child(&mut node, child);
+    }
+
+    vec![node]
+}

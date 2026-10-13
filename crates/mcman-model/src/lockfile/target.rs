@@ -15,7 +15,6 @@ use crate::{
 const TARGET_NODES: &[&str] = &[
     TargetMeta::NODE_NAME,
     EntryKind::Platform.node_name(),
-    EntryKind::Runtime.node_name(),
     EntryKind::Use.node_name(),
     EntryKind::Include.node_name(),
     EntryKind::Package.node_name(),
@@ -34,7 +33,6 @@ pub struct LockedTarget {
     pub name: String,
     pub kind: TargetType,
     pub platforms: Vec<Platform>,
-    pub runtimes: Vec<LockedAddon>,
     pub addons: Vec<LockedAddon>,
     pub includes: Vec<LockedInclude>,
     pub packages: Vec<DeclaredPackage>,
@@ -88,9 +86,6 @@ impl LockedTarget {
 
             match EntryKind::from_node_name(name) {
                 Some(EntryKind::Platform) => target.platforms.extend(Platform::read(child, errors)),
-                Some(EntryKind::Runtime) => {
-                    target.runtimes.extend(LockedAddon::read(child, errors))
-                }
                 Some(EntryKind::Use) => target.addons.extend(LockedAddon::read(child, errors)),
                 Some(EntryKind::Include) => {
                     target.includes.extend(LockedInclude::read(child, errors))
@@ -123,7 +118,6 @@ impl KdlWrite for LockedTarget {
         }
 
         push_children(node, EntryKind::Platform.node_name(), &self.platforms);
-        push_children(node, EntryKind::Runtime.node_name(), &self.runtimes);
         push_children(node, EntryKind::Use.node_name(), &self.addons);
         push_children(node, EntryKind::Include.node_name(), &self.includes);
         push_children(node, EntryKind::Package.node_name(), &self.packages);

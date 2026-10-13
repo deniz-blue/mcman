@@ -31,6 +31,10 @@ impl PackwizPackReader {
         Ok(Self { location, pack })
     }
 
+    pub fn pack(&self) -> &PackwizPack {
+        &self.pack
+    }
+
     pub async fn fetch_index(
         self,
         http: &ClientWithMiddleware,

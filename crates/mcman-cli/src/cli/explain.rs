@@ -40,12 +40,6 @@ fn target_lines(target: &FlatTarget) -> Vec<String> {
         .map(|platform| EntryKind::Platform.label(&platform.value))
         .chain(
             scope
-                .runtimes
-                .iter()
-                .map(|runtime| EntryKind::Runtime.label(&runtime.value)),
-        )
-        .chain(
-            scope
                 .includes
                 .iter()
                 .map(|include| EntryKind::Include.label(&include.value)),

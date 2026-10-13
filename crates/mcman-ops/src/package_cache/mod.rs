@@ -13,7 +13,7 @@ use crate::context::{AppContext, CONCURRENCY};
 
 mod build;
 pub mod download;
-mod extract;
+pub(crate) mod extract;
 mod object_file;
 mod workspace;
 

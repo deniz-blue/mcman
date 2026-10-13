@@ -142,10 +142,6 @@ fn has_entry_named(target: &FlatTarget, name: &str) -> bool {
         .platforms
         .iter()
         .map(|platform| platform.value.entry_name());
-    let runtimes = scope
-        .runtimes
-        .iter()
-        .map(|runtime| runtime.value.entry_name());
     let includes = scope
         .includes
         .iter()
@@ -156,7 +152,6 @@ fn has_entry_named(target: &FlatTarget, name: &str) -> bool {
         .map(|(package, _)| package.value.entry_name());
 
     platforms
-        .chain(runtimes)
         .chain(includes)
         .chain(addons)
         .chain(packages)

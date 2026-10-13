@@ -1,3 +1,5 @@
+use std::{collections::BTreeMap, io::Cursor};
+
 use mcman_io::{checksum::Checksums, location::Location};
 use mcman_model::{
     addons::AddonMeta,
@@ -5,7 +7,12 @@ use mcman_model::{
     package::{extracted::ExtractedFile, source::download::Download, Package, PackageContents},
     platform::Side,
 };
+use mcman_modpack::{
+    mrpack::{MrpackError, MrpackReader},
+    packwiz::PackwizPackReader,
+};
 use mcman_output::TaskHandle;
+use zip::ZipArchive;
 
 use crate::{
     context::AppContext,
@@ -82,6 +89,44 @@ fn include_packages(files: impl IntoIterator<Item = IncludedFile>) -> Vec<Packag
     }
 
     packages
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackHeader {
+    pub name: String,
+    pub version: Option<String>,
+    pub loader_versions: BTreeMap<String, String>,
+}
+
+pub async fn read_pack_header(
+    ctx: &AppContext,
+    manifest: &Location,
+    include: &Include,
+) -> Result<PackHeader, ProviderError> {
+    let fetched = fetch_pack(ctx, manifest, include.location(), include.checksums()).await?;
+
+    Ok(match include {
+        Include::Packwiz(_) => {
+            let reader = PackwizPackReader::parse(fetched.location, &fetched.bytes)?;
+            let pack = reader.pack();
+
+            PackHeader {
+                name: pack.name.clone(),
+                version: pack.version.clone(),
+                loader_versions: pack.versions.clone(),
+            }
+        }
+        Include::Mrpack(_) => {
+            let archive = ZipArchive::new(Cursor::new(fetched.bytes)).map_err(MrpackError::Zip)?;
+            let index = MrpackReader::open(archive)?.index;
+
+            PackHeader {
+                name: index.name,
+                version: Some(index.version_id),
+                loader_versions: index.dependencies,
+            }
+        }
+    })
 }
 
 struct FetchedPack {

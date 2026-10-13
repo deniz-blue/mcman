@@ -1,7 +1,7 @@
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
-    get_json_if_found,
+    get_json, get_json_if_found,
     modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId},
     ApiError, NO_QUERY,
 };
@@ -105,6 +105,22 @@ impl ModrinthClient {
         get_json_if_found(&self.http, &url, NO_QUERY).await
     }
 
+    pub async fn projects_by_id(
+        &self,
+        projects: &[ModrinthProjectId],
+    ) -> Result<Vec<ModrinthProject>, ApiError> {
+        let url = format!("{}/v2/projects", self.base_url);
+        get_json(&self.http, &url, &[("ids", json_list(projects))]).await
+    }
+
+    pub async fn versions_by_id(
+        &self,
+        versions: &[ModrinthVersionId],
+    ) -> Result<Vec<ModrinthVersion>, ApiError> {
+        let url = format!("{}/v2/versions", self.base_url);
+        get_json(&self.http, &url, &[("ids", json_list(versions))]).await
+    }
+
     /// Modrinth looks files up by sha1 or sha512 only.
     pub async fn version_of_file(
         &self,
@@ -115,4 +131,8 @@ impl ModrinthClient {
         let query = [("algorithm", algorithm.name().to_owned())];
         get_json_if_found(&self.http, &url, &query).await
     }
+}
+
+fn json_list(ids: &[impl serde::Serialize]) -> String {
+    serde_json::to_string(ids).expect("ids are strings")
 }

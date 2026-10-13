@@ -1,6 +1,5 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::Spanned;
-use miette::SourceSpan;
 
 use crate::{
     addons::Addon,
@@ -12,7 +11,6 @@ use crate::{
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Scope {
     pub platforms: Vec<Spanned<Platform>>,
-    pub runtimes: Vec<Spanned<Addon>>,
     pub includes: Vec<Spanned<Include>>,
     pub directories: Vec<Directory>,
     pub meta: TargetMeta,
@@ -40,9 +38,6 @@ impl Scope {
     pub(super) fn installed_on(&self, target_side: Option<Side>) -> Scope {
         let mut scope = self.clone();
 
-        scope
-            .runtimes
-            .retain(|runtime| runtime.meta.installs_on(target_side));
         for directory in &mut scope.directories {
             directory.retain_installed_on(target_side);
         }
@@ -56,7 +51,6 @@ impl Scope {
             self.add_platform(platform, group)?;
         }
 
-        self.runtimes.extend(group.runtimes.iter().cloned());
         self.includes.extend(group.includes.iter().cloned());
         self.meta.extend(&group.meta);
 
@@ -116,18 +110,6 @@ impl Scope {
         directory: &Directory,
         group: &Group,
     ) -> Result<(), FlattenError> {
-        for copy in &directory.copies {
-            self.check_unwritten(directory.path.join(&copy.to), group, copy.span)?;
-            self.directory(&directory.path).copies.push(copy.clone());
-        }
-
-        for symlink in &directory.symlinks {
-            self.check_unwritten(directory.path.join(&symlink.to), group, symlink.span)?;
-            self.directory(&directory.path)
-                .symlinks
-                .push(symlink.clone());
-        }
-
         let merged = self.directory(&directory.path);
 
         for package in &directory.packages {
@@ -151,29 +133,6 @@ impl Scope {
         Ok(())
     }
 
-    fn check_unwritten(
-        &self,
-        destination: RelativePath,
-        group: &Group,
-        at: SourceSpan,
-    ) -> Result<(), FlattenError> {
-        let written = self
-            .directories
-            .iter()
-            .flat_map(copy_and_symlink_destinations)
-            .any(|path| path == destination);
-
-        if !written {
-            return Ok(());
-        }
-
-        Err(FlattenError::ConflictingFile {
-            destination,
-            group: group.label.clone(),
-            at,
-        })
-    }
-
     fn directory(&mut self, path: &RelativePath) -> &mut Directory {
         match self
             .directories
@@ -190,11 +149,4 @@ impl Scope {
             }
         }
     }
-}
-
-fn copy_and_symlink_destinations(directory: &Directory) -> impl Iterator<Item = RelativePath> + '_ {
-    let copies = directory.copies.iter().map(|copy| &copy.to);
-    let symlinks = directory.symlinks.iter().map(|symlink| &symlink.to);
-
-    copies.chain(symlinks).map(|to| directory.path.join(to))
 }

@@ -10,7 +10,6 @@ use crate::{
 };
 
 mod entry;
-mod fs;
 mod include;
 mod input;
 mod meta;
@@ -18,7 +17,6 @@ mod package;
 mod target;
 
 pub use entry::EntryKind;
-pub use fs::{CopyFile, SymlinkFile};
 pub use include::{Include, MrpackInclude, PackwizInclude};
 pub use input::{GitRequest, PackageInput};
 pub use meta::TargetMeta;
@@ -44,19 +42,15 @@ const GROUP_NODES: &[&str] = &[
     Target::NODE_NAME,
     EntryKind::Use.node_name(),
     EntryKind::Package.node_name(),
-    EntryKind::Runtime.node_name(),
     EntryKind::Platform.node_name(),
     EntryKind::Include.node_name(),
     TargetMeta::NODE_NAME,
-    CopyFile::NODE_NAME,
-    SymlinkFile::NODE_NAME,
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Group {
     pub label: Option<String>,
     pub platforms: Vec<Spanned<Platform>>,
-    pub runtimes: Vec<Spanned<Addon>>,
     pub includes: Vec<Spanned<Include>>,
     pub directories: Vec<Directory>,
     pub targets: Vec<Spanned<Target>>,
@@ -92,9 +86,6 @@ impl KdlRead for Group {
                 Group::NODE_NAME => group.subgroups.push(Group::read_node(node, errors)),
                 TargetMeta::NODE_NAME => group.meta.extend(&TargetMeta::read_node(node, errors)),
                 name => match EntryKind::from_node_name(name) {
-                    Some(EntryKind::Runtime) => {
-                        group.runtimes.extend(Addon::read_spanned(node, errors))
-                    }
                     Some(EntryKind::Platform) => {
                         group.platforms.extend(Platform::read_spanned(node, errors))
                     }
@@ -134,8 +125,6 @@ const DIR_NODES: &[&str] = &[
     Directory::NODE_NAME,
     EntryKind::Use.node_name(),
     EntryKind::Package.node_name(),
-    CopyFile::NODE_NAME,
-    SymlinkFile::NODE_NAME,
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -143,8 +132,6 @@ pub struct Directory {
     pub path: RelativePath,
     pub addons: Vec<Spanned<Addon>>,
     pub packages: Vec<Spanned<PackageDeclaration>>,
-    pub copies: Vec<Spanned<CopyFile>>,
-    pub symlinks: Vec<Spanned<SymlinkFile>>,
 }
 
 impl KdlNamedNode for Directory {
@@ -153,10 +140,7 @@ impl KdlNamedNode for Directory {
 
 impl Directory {
     pub fn is_empty(&self) -> bool {
-        self.addons.is_empty()
-            && self.packages.is_empty()
-            && self.copies.is_empty()
-            && self.symlinks.is_empty()
+        self.addons.is_empty() && self.packages.is_empty()
     }
 
     pub(crate) fn retain_installed_on(&mut self, target_side: Option<Side>) {
@@ -204,13 +188,6 @@ impl Directory {
                     &meta,
                     errors,
                 ));
-            } else if meta != AddonMeta::default()
-                && matches!(name, CopyFile::NODE_NAME | SymlinkFile::NODE_NAME)
-            {
-                errors.push(
-                    child.span(),
-                    format!("`{name}` takes no `meta:` property yet, so it cannot sit in a `dir` that sets one"),
-                );
             } else if !directory.read_entry(child, errors) {
                 reject_node(child, errors, DIR_NODES);
             }
@@ -225,16 +202,12 @@ impl Directory {
     }
 
     fn read_entry(&mut self, node: &KdlNode, errors: &mut Errors) -> bool {
-        match node.name().value() {
-            CopyFile::NODE_NAME => self.copies.push(CopyFile::read_spanned(node, errors)),
-            SymlinkFile::NODE_NAME => self.symlinks.push(SymlinkFile::read_spanned(node, errors)),
-            name => match EntryKind::from_node_name(name) {
-                Some(EntryKind::Use) => self.addons.extend(read_directory_addon(node, errors)),
-                Some(EntryKind::Package) => self
-                    .packages
-                    .push(PackageDeclaration::read_spanned(node, errors)),
-                _ => return false,
-            },
+        match EntryKind::from_node_name(node.name().value()) {
+            Some(EntryKind::Use) => self.addons.extend(read_directory_addon(node, errors)),
+            Some(EntryKind::Package) => self
+                .packages
+                .push(PackageDeclaration::read_spanned(node, errors)),
+            _ => return false,
         }
 
         true

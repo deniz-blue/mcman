@@ -10,11 +10,13 @@ use miette::{NamedSource, Report, Result};
 
 mod build;
 mod installer;
+mod manifest_from_pack;
 mod selection;
 mod target_files;
 mod update;
 
 pub use build::build;
+pub use manifest_from_pack::{manifest_from_pack, ManifestFromPack, LOOSE_FILES_FOLDER};
 pub use selection::TargetSelection;
 pub use update::update_lockfile;
 

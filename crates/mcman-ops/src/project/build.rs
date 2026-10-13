@@ -7,7 +7,7 @@ use mcman_model::{
     lockfile::{LockedTarget, Lockfile},
 };
 use mcman_output::TaskReporter;
-use miette::{bail, miette, Result};
+use miette::{miette, Result};
 
 use crate::{
     context::AppContext,
@@ -31,7 +31,6 @@ pub async fn build(
     reporter: &TaskReporter,
 ) -> Result<()> {
     let selected = selection.select(&project.flat)?;
-    reject_file_operations(&selected)?;
     let lockfile = update_lockfile(ctx, project, reuse, reporter).await?;
     let targets = locked_targets(&lockfile, selected)?;
     let manifest = Location::Path(project.manifest_path.clone());
@@ -53,26 +52,6 @@ pub async fn build(
 
     for (target, overwritten) in exported {
         installer.install(target, &overwritten).await?;
-    }
-
-    Ok(())
-}
-
-fn reject_file_operations(selected: &[&FlatTarget]) -> Result<()> {
-    for directory in selected.iter().flat_map(|target| &target.scope.directories) {
-        if let Some(copy) = directory.copies.first() {
-            bail!(
-                "`fs:copy` to `{}` cannot be built yet",
-                directory.path.join(&copy.to)
-            );
-        }
-
-        if let Some(symlink) = directory.symlinks.first() {
-            bail!(
-                "`fs:symlink` to `{}` cannot be built yet",
-                directory.path.join(&symlink.to)
-            );
-        }
     }
 
     Ok(())

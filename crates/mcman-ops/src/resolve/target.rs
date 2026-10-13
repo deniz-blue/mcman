@@ -49,16 +49,8 @@ pub async fn resolve_target(
         parent,
     };
 
-    let root = RelativePath::root();
-    let runtimes = resolver
-        .resolve_addons(
-            EntryKind::Runtime,
-            target.scope.runtimes.iter().map(|runtime| (runtime, &root)),
-            &locked.runtimes,
-        )
-        .await?;
     let addons = resolver
-        .resolve_addons(EntryKind::Use, target.scope.addons(), &locked.addons)
+        .resolve_addons(target.scope.addons(), &locked.addons)
         .await?;
     let includes = resolver
         .resolve_includes(&target.scope.includes, &locked.includes)
@@ -71,7 +63,6 @@ pub async fn resolve_target(
         name: target.target.name.clone(),
         kind: target.target.kind,
         platforms,
-        runtimes,
         addons,
         includes,
         packages,
@@ -92,7 +83,6 @@ struct TargetResolver<'a> {
 impl TargetResolver<'_> {
     async fn resolve_addons<'e>(
         &self,
-        kind: EntryKind,
         entries: impl IntoIterator<Item = (&'e Spanned<Addon>, &'e RelativePath)>,
         locked: &[LockedAddon],
     ) -> Result<Vec<LockedAddon>, ResolveError> {
@@ -110,7 +100,13 @@ impl TargetResolver<'_> {
                 };
 
                 self.reuse
-                    .reuse_or_resolve(self.parent, kind.label(&addon.source), addon, held, resolve)
+                    .reuse_or_resolve(
+                        self.parent,
+                        EntryKind::Use.label(&addon.source),
+                        addon,
+                        held,
+                        resolve,
+                    )
                     .map_ok(|locked| Locked {
                         packages: locked
                             .packages

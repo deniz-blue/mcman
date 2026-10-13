@@ -1,4 +1,3 @@
-use mcman_io::relative_path::RelativePath;
 use miette::{Diagnostic, SourceSpan};
 use thiserror::Error;
 
@@ -13,18 +12,6 @@ pub enum FlattenError {
         name: String,
         group: Option<String>,
         #[label("declared again here")]
-        at: SourceSpan,
-    },
-
-    #[error("`{destination}` is written by more than one `fs:copy` or `fs:symlink` in {}", describe(.group))]
-    #[diagnostic(
-        code(mcman::conflicting_file),
-        help("Two declarations on the same path would race to write the same file.")
-    )]
-    ConflictingFile {
-        destination: RelativePath,
-        group: Option<String>,
-        #[label("also written here")]
         at: SourceSpan,
     },
 

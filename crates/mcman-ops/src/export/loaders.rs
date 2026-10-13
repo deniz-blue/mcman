@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use mcman_model::platform::Platform;
+use mcman_model::platform::{
+    fabric::FabricPlatform, forge::ForgePlatform, minecraft::MinecraftPlatform,
+    neoforge::NeoForgePlatform, quilt::QuiltPlatform, Platform,
+};
 use mcman_modpack::PackFormat;
 use miette::{bail, Result};
 
@@ -46,4 +49,29 @@ pub(super) fn loader_versions(
     }
 
     Ok(versions)
+}
+
+pub(crate) fn platforms_of_loader_versions(
+    versions: &BTreeMap<String, String>,
+) -> Result<Vec<Platform>> {
+    let mut platforms = Vec::new();
+
+    for (name, version) in versions {
+        let version = Some(version.clone());
+        let platform = match name.as_str() {
+            "minecraft" => Platform::Minecraft(MinecraftPlatform { version }),
+            "fabric" | "fabric-loader" => Platform::Fabric(FabricPlatform { loader: version }),
+            "quilt" | "quilt-loader" => Platform::Quilt(QuiltPlatform { loader: version }),
+            "neoforge" => Platform::NeoForge(NeoForgePlatform { loader: version }),
+            "forge" => Platform::Forge(ForgePlatform { loader: version }),
+            _ => bail!("the pack needs `{name}`, which is not a platform mcman knows"),
+        };
+
+        match platform {
+            Platform::Minecraft(_) => platforms.insert(0, platform),
+            _ => platforms.push(platform),
+        }
+    }
+
+    Ok(platforms)
 }
