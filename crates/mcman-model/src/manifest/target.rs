@@ -1,7 +1,6 @@
 use std::{fmt::Display, path::PathBuf, str::FromStr};
 
 use kdl::KdlNode;
-use mcman_io::fs::normalize_path;
 use mcman_kdl::{KdlNamedNode, KdlRead, KdlWrite, Reader};
 use miette::Diagnostic;
 use thiserror::Error;
@@ -23,7 +22,7 @@ impl KdlRead for Target {
     fn read(reader: &mut Reader) -> Self {
         Self {
             name: reader.required_argument("target name"),
-            path: reader.property("path").map(normalize_path),
+            path: reader.property("path").map(path_clean::clean),
             kind: KdlRead::read(reader),
         }
     }
@@ -35,17 +34,22 @@ pub enum TargetType {
     Files,
     Client,
     Server,
-    Packwiz,
+    Packwiz {
+        side: Option<Side>,
+    },
     Mrpack,
     Unsup,
 }
+
+const TYPE_PROPERTY: &str = "type";
+const PACKWIZ_SIDE_PROPERTY: &str = "side";
 
 impl TargetType {
     pub const ALL: [Self; 6] = [
         Self::Files,
         Self::Client,
         Self::Server,
-        Self::Packwiz,
+        Self::Packwiz { side: None },
         Self::Mrpack,
         Self::Unsup,
     ];
@@ -55,7 +59,7 @@ impl TargetType {
             Self::Files => "files",
             Self::Client => "client",
             Self::Server => "server",
-            Self::Packwiz => "packwiz",
+            Self::Packwiz { .. } => "packwiz",
             Self::Mrpack => "mrpack",
             Self::Unsup => "unsup",
         }
@@ -65,21 +69,31 @@ impl TargetType {
         match self {
             Self::Server => Some(Side::Server),
             Self::Client => Some(Side::Client),
-            _ => None,
+            Self::Packwiz { side } => *side,
+            Self::Files | Self::Mrpack | Self::Unsup => None,
         }
     }
 }
 
 impl KdlRead for TargetType {
     fn read(reader: &mut Reader) -> Self {
-        reader.parsed_property("type").unwrap_or(Self::Files)
+        match reader.parsed_property(TYPE_PROPERTY).unwrap_or(Self::Files) {
+            Self::Packwiz { .. } => Self::Packwiz {
+                side: reader.parsed_property(PACKWIZ_SIDE_PROPERTY),
+            },
+            kind => kind,
+        }
     }
 }
 
 impl KdlWrite for TargetType {
     fn write(&self, node: &mut KdlNode) {
         if *self != Self::Files {
-            node.push(("type", self.type_name()));
+            node.push((TYPE_PROPERTY, self.type_name()));
+        }
+
+        if let Self::Packwiz { side: Some(side) } = self {
+            node.push((PACKWIZ_SIDE_PROPERTY, side.name()));
         }
     }
 }

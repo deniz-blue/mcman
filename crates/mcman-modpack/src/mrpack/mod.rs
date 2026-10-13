@@ -15,9 +15,9 @@ pub use index::{
 pub use reader::MrpackReader;
 pub use writer::{MrpackHeader, MrpackWriter};
 
-pub struct MrpackOverride {
+pub struct MrpackOverride<R> {
     pub path: RelativePath,
-    pub bytes: Vec<u8>,
+    pub contents: R,
     pub executable: bool,
 }
 

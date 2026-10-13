@@ -17,6 +17,7 @@ mod explain;
 mod init;
 mod manifest;
 mod stdout;
+mod store;
 mod update;
 
 pub use api::ApiArgs;
@@ -24,6 +25,7 @@ pub use build::BuildArgs;
 pub use completions::CompletionsArgs;
 pub use explain::ExplainArgs;
 pub use init::InitArgs;
+pub use store::StoreArgs;
 pub use update::UpdateArgs;
 
 /// Build Minecraft servers and modpacks from mcman.kdl
@@ -46,10 +48,12 @@ pub enum Command {
     Update(UpdateArgs),
     /// Print each target's entries
     Explain(ExplainArgs),
-    /// Write a starter mcman.kdl
+    /// Write a starter project or a launcher instance
     Init(InitArgs),
     /// Query a service's API and print its response
     Api(ApiArgs),
+    /// Manage the store
+    Store(StoreArgs),
     /// Print a shell completion script
     Completions(CompletionsArgs),
 }
@@ -76,6 +80,7 @@ impl Cli {
             Command::Explain(args) => args.run().await,
             Command::Init(args) => args.run().await,
             Command::Api(args) => args.run().await,
+            Command::Store(args) => args.run(self.store.as_deref()).await,
             Command::Completions(args) => args.run(),
         }
     }

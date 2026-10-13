@@ -74,6 +74,12 @@ pub enum DownloadError {
     Checksum(Box<ChecksumMismatch>),
 }
 
+#[derive(Clone, Debug)]
+pub struct DownloadedBody {
+    pub checksums: Checksums,
+    pub size: u64,
+}
+
 pub struct DownloadBody {
     url: String,
     response: reqwest::Response,
@@ -145,7 +151,7 @@ impl DownloadBody {
         Ok(chunk)
     }
 
-    pub fn finish(self) -> Result<(Checksums, u64), DownloadError> {
+    pub fn finish(self) -> Result<DownloadedBody, DownloadError> {
         if let Some(expected) = self.expected_size.filter(|size| *size != self.received) {
             return Err(DownloadError::Size {
                 url: self.url,
@@ -161,7 +167,10 @@ impl DownloadBody {
 
         match mismatch {
             Some(mismatch) => Err(DownloadError::Checksum(Box::new(mismatch))),
-            None => Ok((found, self.received)),
+            None => Ok(DownloadedBody {
+                checksums: found,
+                size: self.received,
+            }),
         }
     }
 }

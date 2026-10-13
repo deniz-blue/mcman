@@ -1,6 +1,8 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::Args;
+use mcman_io::fs::{read_text_if_exists, write_atomically, FsError};
+use mcman_ops::install::STATE_FILE_NAME;
 use miette::{Diagnostic, IntoDiagnostic, Result, WrapErr};
 use thiserror::Error;
 
@@ -24,12 +26,12 @@ struct ManifestExists {
 }
 
 #[derive(Debug, Args)]
-pub struct InitArgs {
+pub struct InitProjectArgs {
     /// File or directory to write it to [default: ./mcman.kdl]
     pub path: Option<PathBuf>,
 }
 
-impl InitArgs {
+impl InitProjectArgs {
     pub async fn run(self) -> Result<()> {
         let path = match self.path {
             Some(path) if path.is_dir() => path.join(MANIFEST_NAME),
@@ -47,6 +49,33 @@ impl InitArgs {
             .wrap_err_with(|| format!("writing {}", path.display()))?;
 
         println!("wrote {}", path.display());
+
+        let gitignore = path.with_file_name(".gitignore");
+        if ignore_state_file(&gitignore).await? {
+            println!("added {STATE_FILE_NAME} to {}", gitignore.display());
+        }
+
         Ok(())
     }
+}
+
+async fn ignore_state_file(gitignore: &Path) -> Result<bool, FsError> {
+    let existing = read_text_if_exists(gitignore).await?.unwrap_or_default();
+    let already_ignored = existing
+        .lines()
+        .any(|line| line.trim().trim_start_matches('/') == STATE_FILE_NAME);
+
+    if already_ignored {
+        return Ok(false);
+    }
+
+    let separator = if existing.is_empty() || existing.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    let contents = format!("{existing}{separator}{STATE_FILE_NAME}\n");
+    write_atomically(gitignore, contents.as_bytes()).await?;
+
+    Ok(true)
 }

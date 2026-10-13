@@ -46,6 +46,8 @@ pub struct PackwizFile {
     pub hash: String,
     #[serde(default, skip_serializing_if = "is_false")]
     pub metafile: bool,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub preserve: bool,
 }
 
 fn is_false(flag: &bool) -> bool {

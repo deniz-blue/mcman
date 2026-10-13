@@ -13,6 +13,7 @@ use miette::{bail, Result};
 use crate::context::AppContext;
 
 pub mod addon;
+mod copied_locations;
 mod error;
 mod git;
 pub mod include;
@@ -22,6 +23,7 @@ mod platform;
 mod reuse;
 mod target;
 
+pub use copied_locations::CopiedLocations;
 pub use error::{ProviderError, ResolveError};
 pub use reuse::LockfileReuse;
 pub use target::resolve_target;
@@ -37,10 +39,11 @@ pub async fn resolve_all(
     reuse.check_names(flat)?;
 
     let location = Location::Path(manifest.to_owned());
+    let copied = CopiedLocations::default();
     let targets: Vec<LockedTarget> = stream::iter(&flat.targets)
         .then(|target| {
             let locked = held.target(&target.target.name);
-            resolve_target(ctx, &location, target, locked, reuse, parent)
+            resolve_target(ctx, &location, target, locked, reuse, &copied, parent)
         })
         .try_collect()
         .await?;

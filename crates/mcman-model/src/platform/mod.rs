@@ -15,7 +15,7 @@ pub mod spigot;
 pub mod sponge;
 pub mod velocity;
 
-pub use side::Side;
+pub use side::{Side, UnknownSide};
 
 pub trait PlatformDependencies {
     const REQUIRES: &'static [&'static str];

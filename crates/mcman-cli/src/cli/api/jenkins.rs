@@ -2,9 +2,8 @@ use clap::Subcommand;
 use mcman_api::jenkins::{JenkinsClient, LAST_SUCCESSFUL_BUILD};
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
-use serde_json::Value;
 
-use crate::cli::api::NotFound;
+use crate::cli::api::{ApiResponse, NotFound};
 
 #[derive(Debug, Subcommand)]
 pub enum JenkinsCommand {
@@ -17,25 +16,17 @@ pub enum JenkinsCommand {
         /// Build number or permalink
         #[arg(default_value = LAST_SUCCESSFUL_BUILD)]
         build: String,
-        /// Jenkins' tree filter, e.g. number,url,artifacts[fileName]
-        #[arg(long)]
-        tree: Option<String>,
     },
 }
 
 impl JenkinsCommand {
-    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<Value> {
+    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<ApiResponse> {
         match self {
-            Self::Build {
-                url,
-                job,
-                build,
-                tree,
-            } => {
-                let found = JenkinsClient::new(http, url)
-                    .build(&job, &build, tree.as_deref())
-                    .await?;
-                Ok(found.ok_or_else(|| NotFound(format!("Jenkins build `{job}/{build}`")))?)
+            Self::Build { url, job, build } => {
+                let found = JenkinsClient::new(http, url).build(&job, &build).await?;
+                let found =
+                    found.ok_or_else(|| NotFound(format!("Jenkins build `{job}/{build}`")))?;
+                ApiResponse::json(&found)
             }
         }
     }

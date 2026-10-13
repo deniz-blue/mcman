@@ -2,7 +2,8 @@ use clap::Subcommand;
 use mcman_api::forge::ForgeClient;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
-use serde_json::Value;
+
+use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum ForgeCommand {
@@ -11,9 +12,9 @@ pub enum ForgeCommand {
 }
 
 impl ForgeCommand {
-    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<Value> {
+    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<ApiResponse> {
         match self {
-            Self::Promotions => Ok(ForgeClient::new(http).promotions().await?),
+            Self::Promotions => ApiResponse::json(&ForgeClient::new(http).promotions().await?),
         }
     }
 }

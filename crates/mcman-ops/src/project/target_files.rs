@@ -1,5 +1,6 @@
-use std::future::Future;
+use std::{collections::HashSet, future::Future};
 
+use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
     manifest::TargetType,
@@ -17,7 +18,7 @@ use crate::{
 pub fn needed_packages(target: &LockedTarget) -> Result<Vec<PackageEntry<'_>>> {
     let needs_files: fn(&Package) -> bool = match target.kind {
         TargetType::Files | TargetType::Client | TargetType::Server => |_| true,
-        TargetType::Packwiz => packwiz::needs_files,
+        TargetType::Packwiz { .. } => packwiz::needs_files,
         TargetType::Mrpack => mrpack::needs_files,
         TargetType::Unsup => return Err(cannot_build(target)),
     };
@@ -38,7 +39,7 @@ pub async fn target_files(
         TargetType::Files | TargetType::Client | TargetType::Server => {
             package_files(target, cached)
         }
-        TargetType::Packwiz => {
+        TargetType::Packwiz { .. } => {
             export_pack(target, parent, packwiz::export(ctx, target, cached)).await
         }
         TargetType::Mrpack => {
@@ -47,6 +48,29 @@ pub async fn target_files(
         }
         TargetType::Unsup => Err(cannot_build(target)),
     }
+}
+
+pub fn overwritten_paths(
+    target: &LockedTarget,
+    cached: &CachedPackages,
+) -> Result<HashSet<RelativePath>> {
+    if !matches!(
+        target.kind,
+        TargetType::Files | TargetType::Client | TargetType::Server
+    ) {
+        return Ok(HashSet::new());
+    }
+
+    let mut paths = HashSet::new();
+
+    for entry in target.package_entries() {
+        if entry.package.meta.overwrite == Some(true) {
+            let files = cached.files_of(&entry)?;
+            paths.extend(files.iter().map(|file| entry.directory.join(&file.path)));
+        }
+    }
+
+    Ok(paths)
 }
 
 fn package_files(target: &LockedTarget, cached: &CachedPackages) -> Result<Vec<ObjectFile>> {

@@ -34,11 +34,12 @@ pub struct PackwizPackBuilder {
 }
 
 impl PackwizPackBuilder {
-    pub fn add_file(&mut self, path: RelativePath, hash: String) {
+    pub fn add_file(&mut self, path: RelativePath, hash: String, preserve: bool) {
         self.indexed.push(PackwizFile {
             file: path,
             hash,
             metafile: false,
+            preserve,
         });
     }
 
@@ -53,6 +54,7 @@ impl PackwizPackBuilder {
             file: text.path.clone(),
             hash: HASH_FORMAT.digest(text.text.as_bytes()),
             metafile: true,
+            preserve: false,
         });
         self.texts.push(text);
 

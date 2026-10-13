@@ -1,7 +1,7 @@
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use futures::{stream, StreamExt, TryStreamExt};
-use mcman_io::{fs::normalize_path, location::Location};
+use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     flat::FlatTarget,
     lockfile::{LockedTarget, Lockfile},
@@ -15,7 +15,7 @@ use crate::{
     package_cache::{cache_packages, CachedPackages},
     project::{
         installer::TargetInstaller,
-        target_files::{needed_packages, target_files},
+        target_files::{needed_packages, overwritten_paths, target_files},
         update_lockfile, Project, TargetSelection,
     },
     resolve::LockfileReuse,
@@ -51,8 +51,8 @@ pub async fn build(
         installer.uninstall_unlisted_targets().await?;
     }
 
-    for target in exported {
-        installer.install(target).await?;
+    for (target, overwritten) in exported {
+        installer.install(target, &overwritten).await?;
     }
 
     Ok(())
@@ -115,18 +115,20 @@ async fn export_targets(
     targets: &[SelectedTarget<'_, '_>],
     cached: &CachedPackages,
     reporter: &TaskReporter,
-) -> Result<Vec<InstalledTarget>> {
+) -> Result<Vec<(InstalledTarget, HashSet<RelativePath>)>> {
     let task = reporter.task("Exporting");
 
     stream::iter(targets)
         .then(|(flat, locked)| {
             let task = &task;
             async move {
-                Ok::<_, miette::Report>(InstalledTarget {
+                let installed = InstalledTarget {
                     name: locked.name.clone(),
-                    root: normalize_path(flat.target.path.as_deref().unwrap_or(Path::new("."))),
+                    root: path_clean::clean(flat.target.path.as_deref().unwrap_or(Path::new("."))),
                     files: target_files(ctx, locked, cached, task).await?,
-                })
+                };
+
+                Ok::<_, miette::Report>((installed, overwritten_paths(locked, cached)?))
             }
         })
         .try_collect()

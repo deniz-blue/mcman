@@ -10,7 +10,7 @@ use mcman_model::{
         },
         recipe::BuildRecipe,
         source::{download::Download, PackageSource},
-        BuiltPackage, Package,
+        BuiltPackage, Package, PackageContents,
     },
     platform::{minecraft::MinecraftPlatform, Platform},
 };
@@ -107,7 +107,7 @@ fn build_tools_package(
         &server_jar,
     ];
 
-    Ok(Package::Built(BuiltPackage {
+    Ok(PackageContents::Built(BuiltPackage {
         sources: vec![PackageSource::Download(build_tools)],
         recipe: BuildRecipe {
             build: Some(PackageBuild {
@@ -121,5 +121,6 @@ fn build_tools_package(
                 to: None,
             }],
         },
-    }))
+    })
+    .into())
 }

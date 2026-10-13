@@ -8,15 +8,12 @@ use std::{
 use miette::Diagnostic;
 use reqwest::Url;
 use reqwest_middleware::ClientWithMiddleware;
-use serde::de::DeserializeOwned;
 use thiserror::Error;
-use tokio::io::{AsyncRead, AsyncReadExt};
+use tokio::io::{AsyncRead, AsyncWrite};
 use tokio_stream::StreamExt;
 use tokio_util::io::StreamReader;
 
-use crate::fs::normalize_path;
-
-#[derive(Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq, Hash)]
 pub enum Location {
     Path(PathBuf),
     Url(Url),
@@ -31,7 +28,7 @@ impl Location {
         Ok(match self {
             Self::Path(path) => {
                 let base = path.parent().unwrap_or_else(|| Path::new(""));
-                Self::Path(normalize_path(base.join(reference)))
+                Self::Path(path_clean::clean(base.join(reference)))
             }
             Self::Url(url) => {
                 let joined = url.join(reference).map_err(|source| LocationError::Join {
@@ -82,24 +79,19 @@ impl Location {
 
     pub async fn read_bytes(&self, http: &ClientWithMiddleware) -> Result<Vec<u8>, LocationError> {
         let mut bytes = Vec::new();
-        self.read(http)
-            .await?
-            .read_to_end(&mut bytes)
-            .await
-            .map_err(|source| self.io(source))?;
+        self.copy_to(http, &mut bytes).await?;
         Ok(bytes)
     }
 
-    pub fn parse_toml<T: DeserializeOwned>(&self, bytes: &[u8]) -> Result<T, LocationError> {
-        let text = std::str::from_utf8(bytes).map_err(|source| LocationError::Utf8 {
-            location: self.clone(),
-            source,
-        })?;
-
-        toml::from_str(text).map_err(|source| LocationError::Toml {
-            location: self.clone(),
-            source: Box::new(source),
-        })
+    pub async fn copy_to<W: AsyncWrite + Unpin + ?Sized>(
+        &self,
+        http: &ClientWithMiddleware,
+        writer: &mut W,
+    ) -> Result<u64, LocationError> {
+        let mut reader = self.read(http).await?;
+        tokio::io::copy(&mut reader, writer)
+            .await
+            .map_err(|source| self.io(source))
     }
 
     fn io(&self, source: io::Error) -> LocationError {
@@ -166,21 +158,5 @@ pub enum LocationError {
         location: Location,
         #[source]
         source: reqwest_middleware::Error,
-    },
-
-    #[error("`{location}` is not valid TOML")]
-    #[diagnostic(code(mcman::location_toml))]
-    Toml {
-        location: Location,
-        #[source]
-        source: Box<toml::de::Error>,
-    },
-
-    #[error("`{location}` is not valid UTF-8")]
-    #[diagnostic(code(mcman::location_utf8))]
-    Utf8 {
-        location: Location,
-        #[source]
-        source: std::str::Utf8Error,
     },
 }

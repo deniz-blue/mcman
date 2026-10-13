@@ -24,6 +24,15 @@ pub enum PackwizSide {
     Both,
 }
 
+impl From<Side> for PackwizSide {
+    fn from(side: Side) -> Self {
+        match side {
+            Side::Client => Self::Client,
+            Side::Server => Self::Server,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct PackwizMetafileDownload {
@@ -48,12 +57,16 @@ impl PackwizMetafile {
         }
     }
 
-    pub fn supports(&self, side: Side) -> bool {
-        match self.side {
-            Some(PackwizSide::Client) => side == Side::Client,
-            Some(PackwizSide::Server) => side == Side::Server,
-            Some(PackwizSide::Both) | None => true,
+    pub fn only_side(&self) -> Option<Side> {
+        match self.side? {
+            PackwizSide::Client => Some(Side::Client),
+            PackwizSide::Server => Some(Side::Server),
+            PackwizSide::Both => None,
         }
+    }
+
+    pub fn supports(&self, side: Side) -> bool {
+        self.only_side().is_none_or(|only| only == side)
     }
 
     pub fn file_path(&self, metafile_path: &RelativePath) -> RelativePath {

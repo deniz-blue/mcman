@@ -2,6 +2,8 @@ use kdl::KdlNode;
 use mcman_io::{checksum::Checksums, location::Location};
 use mcman_kdl::{kdl_variants, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader};
 
+use crate::manifest::EntryKind;
+
 kdl_variants! {
     Include reads "pack format" {
         Mrpack => MrpackInclude,
@@ -15,6 +17,29 @@ impl Include {
             Self::Mrpack(include) => &include.location,
             Self::Packwiz(include) => &include.location,
         }
+    }
+
+    pub fn checksums(&self) -> Option<&Checksums> {
+        match self {
+            Self::Mrpack(include) => include.checksums.as_ref(),
+            Self::Packwiz(include) => include.checksums.as_ref(),
+        }
+    }
+
+    pub fn label(&self) -> String {
+        let location = self.location().clone();
+        let unpinned = match self {
+            Self::Mrpack(_) => Self::Mrpack(MrpackInclude {
+                location,
+                checksums: None,
+            }),
+            Self::Packwiz(_) => Self::Packwiz(PackwizInclude {
+                location,
+                checksums: None,
+            }),
+        };
+
+        EntryKind::Include.label(&unpinned)
     }
 }
 

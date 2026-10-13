@@ -6,18 +6,20 @@ use crate::{
         jenkins::JenkinsAddon,
         modrinth::{ModrinthAddon, ModrinthVersionRequest},
         spigot::SpigotAddon,
-        Addon,
+        AddonSource,
     },
     satisfies::{is_none_or_eq, unless_latest, Satisfies},
 };
 
-impl Satisfies for Addon {
+impl Satisfies for AddonSource {
     fn satisfies(&self, request: &Self) -> bool {
         match (self, request) {
             (Self::Modrinth(pinned), Self::Modrinth(request)) => pinned.satisfies(request),
             (Self::Download(pinned), Self::Download(request)) => pinned.satisfies(request),
             (Self::Jenkins(pinned), Self::Jenkins(request)) => pinned.satisfies(request),
             (Self::Spigot(pinned), Self::Spigot(request)) => pinned.satisfies(request),
+            (Self::File(pinned), Self::File(request)) => pinned == request,
+            (Self::Folder(pinned), Self::Folder(request)) => pinned == request,
             _ => false,
         }
     }

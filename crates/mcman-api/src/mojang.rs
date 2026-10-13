@@ -1,23 +1,23 @@
 use reqwest_middleware::ClientWithMiddleware;
-use serde::{de::DeserializeOwned, Deserialize};
+use serde::{Deserialize, Serialize};
 
 use crate::{get_json, ApiError, NO_QUERY};
 
 pub const MOJANG_PISTON_META: &str = "https://piston-meta.mojang.com";
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MojangVersionManifest {
     pub latest: MojangLatestVersions,
     pub versions: Vec<MojangVersion>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MojangLatestVersions {
     pub release: String,
     pub snapshot: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct MojangVersion {
     pub id: String,
     #[serde(rename = "type")]
@@ -25,7 +25,7 @@ pub struct MojangVersion {
     pub url: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MojangVersionType {
     Release,
@@ -53,7 +53,7 @@ impl MojangClient {
         }
     }
 
-    pub async fn version_manifest<T: DeserializeOwned>(&self) -> Result<T, ApiError> {
+    pub async fn version_manifest(&self) -> Result<MojangVersionManifest, ApiError> {
         let url = format!("{}/mc/game/version_manifest_v2.json", self.base_url);
         get_json(&self.http, &url, NO_QUERY).await
     }

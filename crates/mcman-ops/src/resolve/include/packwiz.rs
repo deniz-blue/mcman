@@ -66,7 +66,10 @@ async fn resolve_entry(
         return Ok(None);
     }
 
-    Ok(Some(IncludedFile::Download(to_download(&metafile, path)?)))
+    Ok(Some(IncludedFile::Download {
+        download: to_download(&metafile, path)?,
+        only_side: metafile.only_side(),
+    }))
 }
 
 fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Download, PackwizError> {

@@ -48,6 +48,17 @@ pub struct MrpackEnv {
     pub server: MrpackSupport,
 }
 
+impl MrpackEnv {
+    pub fn only(side: Side) -> Self {
+        let (client, server) = match side {
+            Side::Client => (MrpackSupport::Required, MrpackSupport::Unsupported),
+            Side::Server => (MrpackSupport::Unsupported, MrpackSupport::Required),
+        };
+
+        Self { client, server }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MrpackSupport {
@@ -80,6 +91,14 @@ impl MrpackFile {
         };
 
         support != MrpackSupport::Unsupported
+    }
+
+    pub fn only_side(&self) -> Option<Side> {
+        match (self.supports(Side::Client), self.supports(Side::Server)) {
+            (true, false) => Some(Side::Client),
+            (false, true) => Some(Side::Server),
+            (true, true) | (false, false) => None,
+        }
     }
 
     pub fn url(&self) -> Result<&str, MrpackError> {

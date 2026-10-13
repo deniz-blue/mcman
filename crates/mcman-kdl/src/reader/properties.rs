@@ -82,18 +82,19 @@ impl<'a> Reader<'a, '_> {
     }
 
     pub fn flag_property(&mut self, name: &'static str) -> bool {
-        let Some(entry) = self.take_property(name) else {
-            return false;
-        };
+        self.bool_property(name).unwrap_or(false)
+    }
 
-        match entry.value().as_bool() {
-            Some(value) => value,
-            None => {
-                self.errors
-                    .push(entry.span(), format!("`{name}` must be #true or #false"));
-                false
-            }
+    pub fn bool_property(&mut self, name: &'static str) -> Option<bool> {
+        let entry = self.take_property(name)?;
+        let value = entry.value().as_bool();
+
+        if value.is_none() {
+            self.errors
+                .push(entry.span(), format!("`{name}` must be #true or #false"));
         }
+
+        value
     }
 
     fn required_entry(&mut self, name: &'static str) -> Option<&'a KdlEntry> {

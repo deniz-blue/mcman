@@ -1602,6 +1602,7 @@ dependencies = [
  "mcman-store",
  "miette 7.6.0",
  "reqwest-middleware",
+ "serde",
  "serde_json",
  "thiserror 2.0.17",
  "tokio",
@@ -1618,6 +1619,7 @@ dependencies = [
  "kdl",
  "mcman-kdl",
  "miette 7.6.0",
+ "path-clean",
  "reflink-copy",
  "reqwest",
  "reqwest-middleware",
@@ -1630,7 +1632,6 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tokio-util",
- "toml 0.9.5",
  "url",
 ]
 
@@ -1654,6 +1655,8 @@ dependencies = [
  "mcman-io",
  "mcman-kdl",
  "miette 7.6.0",
+ "path-clean",
+ "percent-encoding",
  "shell-words",
  "thiserror 2.0.17",
 ]
@@ -1678,7 +1681,6 @@ version = "0.6.0"
 dependencies = [
  "futures",
  "glob",
- "kdl",
  "mcman-api",
  "mcman-io",
  "mcman-kdl",
@@ -1687,11 +1689,14 @@ dependencies = [
  "mcman-output",
  "mcman-store",
  "miette 7.6.0",
+ "path-clean",
  "reqwest-middleware",
  "serde",
+ "serde_json",
  "thiserror 2.0.17",
  "tokio",
  "tokio-stream",
+ "tokio-util",
  "zip",
 ]
 
@@ -2019,6 +2024,12 @@ dependencies = [
  "rand_core 0.6.4",
  "subtle",
 ]
+
+[[package]]
+name = "path-clean"
+version = "1.0.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "17359afc20d7ab31fdb42bb844c8b3bb1dabd7dcf7e68428492da7f16966fcef"
 
 [[package]]
 name = "pbkdf2"

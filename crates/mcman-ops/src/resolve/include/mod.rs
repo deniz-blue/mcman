@@ -1,14 +1,15 @@
 use mcman_io::{checksum::Checksums, location::Location};
 use mcman_model::{
+    addons::AddonMeta,
     manifest::Include,
-    package::{extracted::ExtractedFile, source::download::Download, Package},
+    package::{extracted::ExtractedFile, source::download::Download, Package, PackageContents},
     platform::Side,
 };
 use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{ProviderError, Resolved},
+    resolve::{CopiedLocations, ProviderError, Resolved},
 };
 
 pub mod mrpack;
@@ -19,12 +20,13 @@ pub async fn resolve_include(
     manifest: &Location,
     include: &Include,
     side: Option<Side>,
+    copied: &CopiedLocations,
     parent: &TaskHandle,
 ) -> Result<Resolved<Include>, ProviderError> {
     let side = side.map(pack_side);
 
     Ok(match include {
-        Include::Mrpack(inner) => mrpack::resolve(ctx, manifest, inner, side)
+        Include::Mrpack(inner) => mrpack::resolve(ctx, manifest, inner, side, copied)
             .await?
             .map(Include::Mrpack),
         Include::Packwiz(inner) => packwiz::resolve(ctx, manifest, inner, side, parent)
@@ -33,15 +35,25 @@ pub async fn resolve_include(
     })
 }
 
-fn pack_side(side: Side) -> mcman_modpack::Side {
+pub(crate) fn pack_side(side: Side) -> mcman_modpack::Side {
     match side {
         Side::Client => mcman_modpack::Side::Client,
         Side::Server => mcman_modpack::Side::Server,
     }
 }
 
+fn model_side(side: mcman_modpack::Side) -> Side {
+    match side {
+        mcman_modpack::Side::Client => Side::Client,
+        mcman_modpack::Side::Server => Side::Server,
+    }
+}
+
 enum IncludedFile {
-    Download(Download),
+    Download {
+        download: Download,
+        only_side: Option<mcman_modpack::Side>,
+    },
     Extracted(ExtractedFile),
 }
 
@@ -51,13 +63,22 @@ fn include_packages(files: impl IntoIterator<Item = IncludedFile>) -> Vec<Packag
 
     for file in files {
         match file {
-            IncludedFile::Download(download) => packages.push(Package::from(download)),
+            IncludedFile::Download {
+                download,
+                only_side,
+            } => packages.push(Package {
+                contents: PackageContents::Downloads(vec![download]),
+                meta: AddonMeta {
+                    side: only_side.map(model_side),
+                    ..AddonMeta::default()
+                },
+            }),
             IncludedFile::Extracted(file) => extracted.push(file),
         }
     }
 
     if !extracted.is_empty() {
-        packages.push(Package::Extracted(extracted));
+        packages.push(PackageContents::Extracted(extracted).into());
     }
 
     packages

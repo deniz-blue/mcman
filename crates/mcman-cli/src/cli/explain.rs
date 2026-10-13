@@ -67,7 +67,7 @@ fn directory_lines(directory: &Directory) -> Vec<String> {
             directory
                 .packages
                 .iter()
-                .map(|package| EntryKind::Package.label(&package.name)),
+                .map(|package| EntryKind::Package.label(&package.value)),
         )
         .map(|line| format!("  {line}"));
 

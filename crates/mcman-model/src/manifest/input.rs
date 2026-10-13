@@ -4,18 +4,18 @@ use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{write_entries, KdlMaybeRead, KdlRead, KdlWrite, Reader};
 
-use crate::addons::Addon;
+use crate::addons::AddonSource;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PackageInput {
     Git(GitRequest),
-    Addon(Addon),
+    Addon(AddonSource),
 }
 
 impl KdlMaybeRead for PackageInput {
     fn read_with(reader: &mut Reader) -> Option<Self> {
         if !reader.next_argument_is(GitRequest::TYPE_NAME) {
-            return Addon::read_with(reader).map(Self::Addon);
+            return AddonSource::read_with(reader).map(Self::Addon);
         }
 
         reader.argument();

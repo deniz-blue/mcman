@@ -3,6 +3,7 @@ use std::fmt::Display;
 use mcman_api::ApiError;
 use mcman_io::{
     checksum::{ChecksumMismatch, ChecksumsError},
+    fs::FsError,
     http::DownloadError,
     location::LocationError,
     relative_path::RelativePathError,
@@ -101,6 +102,18 @@ pub enum ProviderError {
         help("Use it outside the package. A package cannot build on another package's files.")
     )]
     NestedBuild,
+
+    #[error("a local file cannot be used inside a `package` yet")]
+    #[diagnostic(code(mcman::local_file_in_package))]
+    LocalFileInPackage,
+
+    #[error("a manifest read from a url has no local files beside it")]
+    #[diagnostic(code(mcman::local_file_of_remote_manifest))]
+    LocalFileOfRemoteManifest,
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Fs(#[from] FsError),
 
     #[error("`{pattern}` is not a valid file pattern")]
     #[diagnostic(code(mcman::invalid_pattern))]

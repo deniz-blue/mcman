@@ -6,7 +6,9 @@ use std::{
 use crate::fs::FsError;
 
 #[derive(Debug)]
-pub struct FileLock(File);
+pub struct FileLock {
+    _file: File,
+}
 
 impl FileLock {
     pub async fn shared(path: &Path) -> Result<Self, FsError> {
@@ -15,7 +17,7 @@ impl FileLock {
             let file = create(&path)?;
             file.lock_shared()
                 .map_err(FsError::wrap("could not lock", &path))?;
-            Ok(Self(file))
+            Ok(Self { _file: file })
         })
         .await
         .expect("locking should not panic")
@@ -25,16 +27,10 @@ impl FileLock {
         let file = create(path)?;
 
         match file.try_lock() {
-            Ok(()) => Ok(Some(Self(file))),
+            Ok(()) => Ok(Some(Self { _file: file })),
             Err(TryLockError::WouldBlock) => Ok(None),
             Err(TryLockError::Error(source)) => Err(FsError::wrap("could not lock", path)(source)),
         }
-    }
-}
-
-impl Drop for FileLock {
-    fn drop(&mut self) {
-        self.0.unlock().ok();
     }
 }
 

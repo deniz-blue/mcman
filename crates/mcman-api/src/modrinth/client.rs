@@ -1,9 +1,8 @@
 use reqwest_middleware::ClientWithMiddleware;
-use serde::de::DeserializeOwned;
 
 use crate::{
     get_json_if_found,
-    modrinth::{ModrinthProjectId, ModrinthVersionId},
+    modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId},
     ApiError, NO_QUERY,
 };
 
@@ -40,6 +39,29 @@ fn json_array(values: &[String]) -> String {
     serde_json::to_string(values).expect("a list of strings is always valid JSON")
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ModrinthHashAlgorithm {
+    Sha1,
+    Sha512,
+}
+
+impl ModrinthHashAlgorithm {
+    pub fn of_hex_digest(hash: &str) -> Option<Self> {
+        match hash.len() {
+            40 => Some(Self::Sha1),
+            128 => Some(Self::Sha512),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Sha1 => "sha1",
+            Self::Sha512 => "sha512",
+        }
+    }
+}
+
 pub struct ModrinthClient {
     http: ClientWithMiddleware,
     base_url: String,
@@ -57,29 +79,40 @@ impl ModrinthClient {
         }
     }
 
-    pub async fn project<T: DeserializeOwned>(
+    pub async fn project(
         &self,
         project: &ModrinthProjectId,
-    ) -> Result<Option<T>, ApiError> {
+    ) -> Result<Option<ModrinthProject>, ApiError> {
         let url = format!("{}/v2/project/{project}", self.base_url);
         get_json_if_found(&self.http, &url, NO_QUERY).await
     }
 
     /// Modrinth returns these newest first.
-    pub async fn versions<T: DeserializeOwned>(
+    pub async fn versions(
         &self,
         project: &ModrinthProjectId,
         query: &ModrinthVersionQuery,
-    ) -> Result<Option<T>, ApiError> {
+    ) -> Result<Option<Vec<ModrinthVersion>>, ApiError> {
         let url = format!("{}/v2/project/{project}/version", self.base_url);
         get_json_if_found(&self.http, &url, &query.parameters()).await
     }
 
-    pub async fn version<T: DeserializeOwned>(
+    pub async fn version(
         &self,
         version: &ModrinthVersionId,
-    ) -> Result<Option<T>, ApiError> {
+    ) -> Result<Option<ModrinthVersion>, ApiError> {
         let url = format!("{}/v2/version/{version}", self.base_url);
         get_json_if_found(&self.http, &url, NO_QUERY).await
+    }
+
+    /// Modrinth looks files up by sha1 or sha512 only.
+    pub async fn version_of_file(
+        &self,
+        hash: &str,
+        algorithm: ModrinthHashAlgorithm,
+    ) -> Result<Option<ModrinthVersion>, ApiError> {
+        let url = format!("{}/v2/version_file/{hash}", self.base_url);
+        let query = [("algorithm", algorithm.name().to_owned())];
+        get_json_if_found(&self.http, &url, &query).await
     }
 }

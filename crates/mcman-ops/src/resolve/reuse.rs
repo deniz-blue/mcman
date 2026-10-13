@@ -1,6 +1,6 @@
 use mcman_kdl::Spanned;
 use mcman_model::{
-    addons::Addon,
+    addons::{Addon, AddonSource},
     flat::{FlatManifest, FlatTarget},
     manifest::{Include, PackageDeclaration},
     platform::Platform,
@@ -106,16 +106,20 @@ impl EntryName for Platform {
 
 impl EntryName for Addon {
     fn entry_name(&self) -> String {
-        match self {
-            Self::Modrinth(addon) => addon.id.clone(),
-            Self::PaperMc(addon) => addon.project.clone(),
-            Self::Hangar(addon) => addon.project.clone(),
-            Self::CurseForge(addon) => addon.project.clone(),
-            Self::GitHub(addon) => addon.repository.clone(),
-            Self::Maven(addon) => format!("{}:{}", addon.group, addon.artifact),
-            Self::Download(addon) => addon.path.file_name().unwrap_or(&addon.url).to_owned(),
-            Self::Jenkins(addon) => addon.job.clone(),
-            Self::FabricLoader(_) | Self::Spigot(_) => self.type_name().to_owned(),
+        match &self.source {
+            AddonSource::Modrinth(addon) => addon.id.clone(),
+            AddonSource::PaperMc(addon) => addon.project.clone(),
+            AddonSource::Hangar(addon) => addon.project.clone(),
+            AddonSource::CurseForge(addon) => addon.project.clone(),
+            AddonSource::GitHub(addon) => addon.repository.clone(),
+            AddonSource::Maven(addon) => format!("{}:{}", addon.group, addon.artifact),
+            AddonSource::Download(addon) => addon.path.file_name().unwrap_or(&addon.url).to_owned(),
+            AddonSource::Jenkins(addon) => addon.job.clone(),
+            AddonSource::File(addon) => addon.path.to_string(),
+            AddonSource::Folder(addon) => addon.from.to_string_lossy().into_owned(),
+            source @ (AddonSource::FabricLoader(_) | AddonSource::Spigot(_)) => {
+                source.type_name().to_owned()
+            }
         }
     }
 }

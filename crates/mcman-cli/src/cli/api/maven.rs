@@ -1,6 +1,6 @@
 use clap::Subcommand;
 use mcman_api::maven::MavenClient;
-use miette::{IntoDiagnostic, Result};
+use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::cli::api::ApiResponse;
@@ -38,10 +38,7 @@ impl MavenCommand {
                     ));
                 }
 
-                let metadata = client.metadata(&group, &artifact).await?;
-                Ok(ApiResponse::Json(
-                    serde_json::to_value(metadata).into_diagnostic()?,
-                ))
+                ApiResponse::json(&client.metadata(&group, &artifact).await?)
             }
         }
     }

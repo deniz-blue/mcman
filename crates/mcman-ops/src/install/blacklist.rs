@@ -3,20 +3,20 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use mcman_io::fs::{canonicalize_if_exists, normalize_path};
+use mcman_io::fs::canonicalize_if_exists;
 use mcman_model::lockfile::lockfile_path;
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 
-use crate::install::{installed::STATE_DIRECTORY, InstalledTarget};
+use crate::install::{installed::state_path, InstalledTarget};
 
-const BLACKLISTED_DIRECTORIES: &[&str] = &[".git", STATE_DIRECTORY];
+const BLACKLISTED_DIRECTORIES: &[&str] = &[".git"];
 
 #[derive(Debug, Error, Diagnostic)]
 #[error("target `{target}` lists `{}`, which mcman does not touch", .path.display())]
 #[diagnostic(
     code(mcman::blacklisted_path),
-    help("mcman never writes inside `.git` or `.mcman`, or over the manifest and the lockfile")
+    help("mcman never writes inside `.git`, or over the manifest, the lockfile or the state file")
 )]
 pub struct BlacklistedPath {
     pub target: String,
@@ -34,11 +34,15 @@ impl Blacklist {
             .await?
             .unwrap_or_else(|| project_directory.to_owned());
 
-        let project_files = [manifest_path.to_owned(), lockfile_path(manifest_path)]
-            .iter()
-            .filter_map(|path| path.file_name())
-            .map(|name| canonical_directory.join(name))
-            .collect();
+        let project_files = [
+            manifest_path.to_owned(),
+            lockfile_path(manifest_path),
+            state_path(manifest_path),
+        ]
+        .iter()
+        .filter_map(|path| path.file_name())
+        .map(|name| canonical_directory.join(name))
+        .collect();
 
         Ok(Self {
             project_directory: project_directory.to_owned(),
@@ -66,7 +70,7 @@ impl Blacklist {
         match blacklisted {
             Some(file) => Err(BlacklistedPath {
                 target: target.name.clone(),
-                path: normalize_path(target.root.join(&file.path)),
+                path: path_clean::clean(target.root.join(&file.path)),
             }
             .into()),
             None => Ok(()),

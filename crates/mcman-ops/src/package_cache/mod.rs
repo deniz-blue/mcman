@@ -4,7 +4,7 @@ use futures::{stream, StreamExt, TryStreamExt};
 use mcman_io::location::Location;
 use mcman_model::{
     lockfile::PackageEntry,
-    package::{source::download::Download, Package, PackageId},
+    package::{local::LocalFile, source::download::Download, PackageContents, PackageId},
 };
 use mcman_output::{Outcome, TaskHandle};
 use miette::{bail, miette, Result};
@@ -20,7 +20,9 @@ mod workspace;
 pub use object_file::ObjectFile;
 
 use crate::package_cache::{
-    download::download_object, extract::extract_files, workspace::build_in_workspace,
+    download::{download_object, find_or_copy_into_store},
+    extract::extract_files,
+    workspace::build_in_workspace,
 };
 
 pub struct CachedPackages(HashMap<PackageId, Vec<ObjectFile>>);
@@ -75,13 +77,13 @@ async fn cache_package(
         return Ok(files);
     }
 
-    let objects = match entry.package {
-        Package::Downloads(downloads) => download_files(ctx, downloads, parent).await?,
-        Package::Built(built) => {
+    let objects = match &entry.package.contents {
+        PackageContents::Downloads(downloads) => download_files(ctx, downloads, parent).await?,
+        PackageContents::Built(built) => {
             let task = parent.task(entry.label.clone());
             build_in_workspace(ctx, &entry.label, &entry.id, built, task).await?
         }
-        Package::Extracted(files) => {
+        PackageContents::Extracted(files) => {
             let Some(include) = entry.include else {
                 bail!(
                     "`{}` has an `extract` package, which only an include can have",
@@ -91,6 +93,7 @@ async fn cache_package(
             let task = parent.task(entry.label.clone());
             extract_files(ctx, manifest, include, files, task).await?
         }
+        PackageContents::Local(files) => store_local_files(ctx, manifest, files).await?,
     };
 
     ctx.store
@@ -130,6 +133,26 @@ async fn download_files(
             path: download.path.clone(),
             object: download_object(ctx, download, parent).await?,
             executable: false,
+        });
+    }
+
+    Ok(stored)
+}
+
+async fn store_local_files(
+    ctx: &AppContext,
+    manifest: &Location,
+    files: &[LocalFile],
+) -> Result<Vec<ObjectFile>> {
+    let mut stored = Vec::new();
+
+    for file in files {
+        let source = manifest.join(&file.from.to_string_lossy())?;
+
+        stored.push(ObjectFile {
+            path: file.path.clone(),
+            object: find_or_copy_into_store(ctx, &source, Some(&file.checksums)).await?,
+            executable: file.executable,
         });
     }
 

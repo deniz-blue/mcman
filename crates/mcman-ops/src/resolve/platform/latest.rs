@@ -1,7 +1,7 @@
 use mcman_api::{
-    fabric::{FabricLoaderVersion, FabricMetaClient},
-    forge::{ForgeClient, ForgePromotions},
-    mojang::{MojangClient, MojangVersionManifest},
+    fabric::FabricMetaClient,
+    forge::ForgeClient,
+    mojang::MojangClient,
     neoforge::{neoforge_version_prefix, NeoForgeClient},
     quilt::{QuiltLoaderVersion, QuiltMetaClient},
 };
@@ -13,15 +13,14 @@ use crate::resolve::ProviderError;
 pub async fn latest_minecraft_release(
     http: &ClientWithMiddleware,
 ) -> Result<String, ProviderError> {
-    let manifest: MojangVersionManifest =
-        MojangClient::new(http.clone()).version_manifest().await?;
+    let manifest = MojangClient::new(http.clone()).version_manifest().await?;
 
     Ok(manifest.latest.release)
 }
 
 pub async fn latest_fabric_loader(http: &ClientWithMiddleware) -> Result<String, ProviderError> {
     FabricMetaClient::new(http.clone())
-        .loader_versions::<Vec<FabricLoaderVersion>>()
+        .loader_versions()
         .await?
         .into_iter()
         .find(|loader| loader.stable)
@@ -31,7 +30,7 @@ pub async fn latest_fabric_loader(http: &ClientWithMiddleware) -> Result<String,
 
 pub async fn latest_quilt_loader(http: &ClientWithMiddleware) -> Result<String, ProviderError> {
     QuiltMetaClient::new(http.clone())
-        .loader_versions::<Vec<QuiltLoaderVersion>>()
+        .loader_versions()
         .await?
         .into_iter()
         .find(QuiltLoaderVersion::is_stable)
@@ -63,7 +62,7 @@ pub async fn latest_forge(
     minecraft: &str,
 ) -> Result<String, ProviderError> {
     ForgeClient::new(http.clone())
-        .promotions::<ForgePromotions>()
+        .promotions()
         .await?
         .latest_for(minecraft)
         .map(str::to_owned)

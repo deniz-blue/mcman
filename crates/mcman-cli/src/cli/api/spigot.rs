@@ -2,9 +2,8 @@ use clap::Subcommand;
 use mcman_api::spigot::SpigotClient;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
-use serde_json::Value;
 
-use crate::cli::api::NotFound;
+use crate::cli::api::{ApiResponse, NotFound};
 
 #[derive(Debug, Subcommand)]
 pub enum SpigotCommand {
@@ -16,11 +15,13 @@ pub enum SpigotCommand {
 }
 
 impl SpigotCommand {
-    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<Value> {
+    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<ApiResponse> {
         match self {
             Self::Version { minecraft } => {
                 let found = SpigotClient::new(http).version(&minecraft).await?;
-                Ok(found.ok_or_else(|| NotFound(format!("Spigot version `{minecraft}`")))?)
+                let found =
+                    found.ok_or_else(|| NotFound(format!("Spigot version `{minecraft}`")))?;
+                ApiResponse::json(&found)
             }
         }
     }

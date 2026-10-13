@@ -1,6 +1,6 @@
-use std::path::PathBuf;
+use std::{io, path::PathBuf};
 
-use mcman_io::fs::FsError;
+use mcman_io::{checksum::ChecksumMismatch, fs::FsError};
 use miette::Diagnostic;
 use thiserror::Error;
 
@@ -8,6 +8,10 @@ use thiserror::Error;
 pub enum StoreError {
     #[error("`{}` is not a directory", .path.display())]
     NotADirectory { path: PathBuf },
+
+    #[error("`{}` is not a store", .path.display())]
+    #[diagnostic(help("A store has a `lock` file, created the first time mcman uses it."))]
+    NotAStore { path: PathBuf },
 
     #[error("the store at `{}` is in use", .path.display())]
     #[diagnostic(help("Another mcman is building. Wait for it to finish, or run this later."))]
@@ -22,6 +26,13 @@ pub enum StoreError {
         #[source]
         source: serde_json::Error,
     },
+
+    #[error("could not write an object")]
+    Write(#[source] io::Error),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Checksum(Box<ChecksumMismatch>),
 
     #[error(transparent)]
     #[diagnostic(transparent)]

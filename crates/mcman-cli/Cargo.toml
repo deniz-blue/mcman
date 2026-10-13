@@ -28,6 +28,7 @@ clap_complete = "4.5"
 confique = { version = "0.2", default-features = false, features = ["toml"] }
 dirs = "5.0"
 reqwest-middleware.workspace = true
+serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { workspace = true, features = ["fs", "macros", "rt-multi-thread"] }
 thiserror.workspace = true

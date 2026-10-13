@@ -2,15 +2,20 @@ use std::path::{Path, PathBuf};
 
 use mcman_io::{
     checksum::{ChecksumAlgorithm, ChecksumHasher, Checksums},
-    fs::{make_read_only, move_file, read_file, reflink_or_copy, ChunkReader, FsError},
+    fs::{
+        make_read_only, make_writable, move_file, read_text_if_exists, reflink_or_copy,
+        write_atomically, FsError,
+    },
 };
 use tempfile::NamedTempFile;
+use tokio::io::AsyncWriteExt;
 
 use crate::{paths, ObjectKey, StoreError, StoredObject};
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct ObjectStore {
     objects: PathBuf,
+    checksums: PathBuf,
     tmp: PathBuf,
 }
 
@@ -18,24 +23,28 @@ impl ObjectStore {
     pub(crate) fn new(store: &Path) -> Self {
         Self {
             objects: paths::objects(store),
+            checksums: paths::checksums(store),
             tmp: paths::tmp(store),
         }
     }
 
     pub async fn put(&self, file: &Path) -> Result<StoredObject, StoreError> {
-        let mut reader = ChunkReader::open(file).await?;
-        let mut object = self.write().await?;
+        let staged = self.tmp_file()?.into_temp_path();
+        reflink_or_copy(file, &staged).await?;
 
-        while let Some(chunk) = reader.next_chunk().await? {
-            object.write(chunk).await?;
-        }
+        let key = ObjectKey::of_file(&staged).await?;
+        let size = tokio::fs::metadata(&staged)
+            .await
+            .map_err(FsError::wrap("could not read", &*staged))?
+            .len();
+        self.adopt(&staged, &key).await?;
 
-        object.finish().await
+        Ok(StoredObject { key, size })
     }
 
     pub async fn put_bytes(&self, bytes: &[u8]) -> Result<StoredObject, StoreError> {
-        let mut object = self.write().await?;
-        object.write(bytes).await?;
+        let mut object = self.write()?;
+        object.write_all(bytes).await.map_err(StoreError::Write)?;
         object.finish().await
     }
 
@@ -48,12 +57,46 @@ impl ObjectStore {
         Ok(exists)
     }
 
-    pub async fn read(&self, key: &ObjectKey) -> Result<Vec<u8>, StoreError> {
-        Ok(read_file(&self.path(key)).await?)
+    pub fn open(&self, key: &ObjectKey) -> Result<std::fs::File, StoreError> {
+        let path = self.path(key);
+        let file = std::fs::File::open(&path).map_err(FsError::wrap("could not read", path))?;
+
+        Ok(file)
     }
 
     pub async fn copy(&self, key: &ObjectKey, destination: &Path) -> Result<(), StoreError> {
-        Ok(reflink_or_copy(&self.path(key), destination).await?)
+        reflink_or_copy(&self.path(key), destination).await?;
+
+        Ok(make_writable(destination).await?)
+    }
+
+    pub async fn find(&self, checksums: &Checksums) -> Result<Option<StoredObject>, StoreError> {
+        let (algorithm, digest) = checksums.strongest();
+        let Some(text) = read_text_if_exists(&self.checksum_path(algorithm, digest)).await? else {
+            return Ok(None);
+        };
+
+        match serde_json::from_str::<StoredObject>(&text) {
+            Ok(object) if self.exists(&object.key).await? => Ok(Some(object)),
+            _ => Ok(None),
+        }
+    }
+
+    pub async fn record_checksums(
+        &self,
+        object: &StoredObject,
+        checksums: &Checksums,
+    ) -> Result<(), StoreError> {
+        for (algorithm, digest) in checksums.iter() {
+            let path = self.checksum_path(algorithm, digest);
+            let json = serde_json::to_vec(object).map_err(|source| StoreError::EncodeRecord {
+                path: path.clone(),
+                source,
+            })?;
+            write_atomically(&path, &json).await?;
+        }
+
+        Ok(())
     }
 
     pub async fn checksum<const N: usize>(
@@ -81,6 +124,12 @@ impl ObjectStore {
         make_read_only(file).await?;
 
         Ok(move_file(file, &self.path(key)).await?)
+    }
+
+    fn checksum_path(&self, algorithm: ChecksumAlgorithm, digest: &str) -> PathBuf {
+        self.checksums
+            .join(algorithm.name())
+            .join(format!("{}.json", digest.to_ascii_lowercase()))
     }
 
     fn path(&self, key: &ObjectKey) -> PathBuf {

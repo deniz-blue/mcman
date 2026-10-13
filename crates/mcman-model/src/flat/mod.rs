@@ -76,7 +76,7 @@ fn flatten_group(
     flat.targets
         .extend(group.targets.iter().map(|target| FlatTarget {
             target: target.clone(),
-            scope: scope.clone(),
+            scope: scope.installed_on(target.kind.side()),
         }));
 
     for subgroup in &group.subgroups {

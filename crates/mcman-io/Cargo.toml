@@ -18,6 +18,7 @@ http-cache-reqwest = "0.16.0"
 kdl = { workspace = true, optional = true }
 mcman-kdl = { workspace = true, optional = true }
 miette.workspace = true
+path-clean.workspace = true
 reflink-copy = "0.1"
 reqwest = { workspace = true, features = ["stream", "rustls-tls"] }
 reqwest-middleware.workspace = true
@@ -29,6 +30,5 @@ tempfile.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt"] }
 tokio-stream.workspace = true
-tokio-util = { version = "0.7", features = ["io"] }
-toml.workspace = true
+tokio-util = { workspace = true, features = ["io"] }
 url = "2"

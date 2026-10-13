@@ -11,8 +11,7 @@ mod kdl;
 
 pub use hasher::ChecksumHasher;
 
-#[non_exhaustive]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ChecksumAlgorithm {
     Sha1,
@@ -37,7 +36,7 @@ impl ChecksumAlgorithm {
         }
     }
 
-    pub fn digest_length(self) -> usize {
+    pub fn hex_length(self) -> usize {
         match self {
             Self::Sha1 => 40,
             Self::Sha256 => 64,
@@ -51,7 +50,7 @@ impl ChecksumAlgorithm {
         hex::encode(hasher.finalize())
     }
 
-    pub fn hasher(self) -> Box<dyn DynDigest + Send> {
+    pub(crate) fn hasher(self) -> Box<dyn DynDigest + Send> {
         match self {
             Self::Sha1 => Box::<sha1::Sha1>::default(),
             Self::Sha256 => Box::<sha2::Sha256>::default(),
@@ -60,7 +59,7 @@ impl ChecksumAlgorithm {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Deserialize)]
 #[serde(try_from = "BTreeMap<String, String>")]
 pub struct Checksums(BTreeMap<ChecksumAlgorithm, String>);
 
@@ -70,7 +69,7 @@ pub enum ChecksumsError {
     #[diagnostic(code(mcman::no_checksums))]
     Empty,
 
-    #[error("a `{}` digest is {} hex characters, not `{digest}`", .algorithm.name(), .algorithm.digest_length())]
+    #[error("a `{}` digest is {} hex characters, not `{digest}`", .algorithm.name(), .algorithm.hex_length())]
     #[diagnostic(code(mcman::invalid_digest))]
     InvalidDigest {
         algorithm: ChecksumAlgorithm,
@@ -108,8 +107,7 @@ impl TryFrom<BTreeMap<String, String>> for Checksums {
 }
 
 fn check_digest(algorithm: ChecksumAlgorithm, digest: &str) -> Result<(), ChecksumsError> {
-    if digest.len() == algorithm.digest_length()
-        && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+    if digest.len() == algorithm.hex_length() && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
     {
         return Ok(());
     }

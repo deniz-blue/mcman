@@ -1,6 +1,7 @@
 use clap::{Args, Subcommand};
 use mcman_io::http::create_base_http_client;
-use miette::{Diagnostic, Result};
+use miette::{Diagnostic, IntoDiagnostic, Result};
+use serde::Serialize;
 use serde_json::Value;
 use thiserror::Error;
 
@@ -68,6 +69,14 @@ pub enum ApiResponse {
     Xml(String),
 }
 
+impl ApiResponse {
+    fn json(response: &impl Serialize) -> Result<Self> {
+        Ok(Self::Json(
+            serde_json::to_value(response).into_diagnostic()?,
+        ))
+    }
+}
+
 #[derive(Debug, Error, Diagnostic)]
 #[error("{0} was not found")]
 #[diagnostic(code(mcman::api_not_found))]
@@ -77,15 +86,15 @@ impl ApiArgs {
     pub async fn run(self) -> Result<()> {
         let http = create_base_http_client();
         let response = match self.service {
-            ApiService::Modrinth(command) => ApiResponse::Json(command.fetch(http).await?),
-            ApiService::Mojang(command) => ApiResponse::Json(command.fetch(http).await?),
-            ApiService::Fabric(command) => ApiResponse::Json(command.fetch(http).await?),
-            ApiService::Quilt(command) => ApiResponse::Json(command.fetch(http).await?),
-            ApiService::Forge(command) => ApiResponse::Json(command.fetch(http).await?),
+            ApiService::Modrinth(command) => command.fetch(http).await?,
+            ApiService::Mojang(command) => command.fetch(http).await?,
+            ApiService::Fabric(command) => command.fetch(http).await?,
+            ApiService::Quilt(command) => command.fetch(http).await?,
+            ApiService::Forge(command) => command.fetch(http).await?,
             ApiService::NeoForge(command) => command.fetch(http).await?,
             ApiService::Maven(command) => command.fetch(http).await?,
-            ApiService::Jenkins(command) => ApiResponse::Json(command.fetch(http).await?),
-            ApiService::Spigot(command) => ApiResponse::Json(command.fetch(http).await?),
+            ApiService::Jenkins(command) => command.fetch(http).await?,
+            ApiService::Spigot(command) => command.fetch(http).await?,
         };
 
         match response {

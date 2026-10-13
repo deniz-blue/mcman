@@ -1,4 +1,4 @@
-use futures::{stream, StreamExt, TryStreamExt};
+use futures::{stream, StreamExt, TryFutureExt, TryStreamExt};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_kdl::Spanned;
 use mcman_model::{
@@ -6,7 +6,7 @@ use mcman_model::{
     flat::FlatTarget,
     lockfile::{DeclaredPackage, Locked, LockedAddon, LockedInclude, LockedTarget},
     manifest::{EntryKind, Include, PackageDeclaration, TargetType},
-    package::Package,
+    package::{Package, PackageContents},
     platform::Platform,
     satisfies::Satisfies,
 };
@@ -16,7 +16,8 @@ use crate::{
     context::{AppContext, CONCURRENCY},
     resolve::{
         addon::resolve_addon, include::resolve_include, package::resolve_package,
-        platform::resolve_platforms, LockfileReuse, ProviderError, ResolveError, Resolved,
+        platform::resolve_platforms, CopiedLocations, LockfileReuse, ProviderError, ResolveError,
+        Resolved,
     },
 };
 
@@ -26,6 +27,7 @@ pub async fn resolve_target(
     target: &FlatTarget,
     locked: Option<&LockedTarget>,
     reuse: &LockfileReuse,
+    copied: &CopiedLocations,
     parent: &TaskHandle,
 ) -> Result<LockedTarget, ResolveError> {
     let held = locked.filter(|locked| locked.kind == target.target.kind);
@@ -43,6 +45,7 @@ pub async fn resolve_target(
         platforms: &platforms,
         kind: target.target.kind,
         reuse,
+        copied,
         parent,
     };
 
@@ -82,6 +85,7 @@ struct TargetResolver<'a> {
     platforms: &'a [Platform],
     kind: TargetType,
     reuse: &'a LockfileReuse,
+    copied: &'a CopiedLocations,
     parent: &'a TaskHandle,
 }
 
@@ -94,22 +98,30 @@ impl TargetResolver<'_> {
     ) -> Result<Vec<LockedAddon>, ResolveError> {
         stream::iter(entries)
             .map(|(addon, path)| {
-                let held = find_locked(locked, &addon.value, path);
+                let held = find_locked(locked, &addon.source, path)
+                    .filter(|_| addon.source.is_pinned_by_lockfile() || !self.reuse.resolves());
                 let resolve = async move |task: &TaskHandle| -> Result<_, ProviderError> {
                     let resolved =
-                        resolve_addon(self.ctx, &addon.value, self.platforms, task).await?;
+                        resolve_addon(self.ctx, self.manifest, &addon.source, self.platforms, task)
+                            .await?;
                     let size = total_size(&resolved);
 
                     Ok((lock(resolved, path.clone()), size))
                 };
 
-                self.reuse.reuse_or_resolve(
-                    self.parent,
-                    kind.label(&addon.value),
-                    addon,
-                    held,
-                    resolve,
-                )
+                self.reuse
+                    .reuse_or_resolve(self.parent, kind.label(&addon.source), addon, held, resolve)
+                    .map_ok(|locked| Locked {
+                        packages: locked
+                            .packages
+                            .into_iter()
+                            .map(|package| Package {
+                                meta: addon.meta.clone(),
+                                ..package
+                            })
+                            .collect(),
+                        ..locked
+                    })
             })
             .buffered(CONCURRENCY)
             .try_collect()
@@ -124,13 +136,19 @@ impl TargetResolver<'_> {
         let root = RelativePath::root();
 
         stream::iter(includes)
-            .map(|include| {
+            .then(|include| {
                 let held = find_locked(locked, &include.value, &root);
                 let resolve = async |task: &TaskHandle| -> Result<_, ProviderError> {
                     let side = self.kind.side();
-                    let resolved =
-                        resolve_include(self.ctx, self.manifest, &include.value, side, task)
-                            .await?;
+                    let resolved = resolve_include(
+                        self.ctx,
+                        self.manifest,
+                        &include.value,
+                        side,
+                        self.copied,
+                        task,
+                    )
+                    .await?;
                     let size = total_size(&resolved);
 
                     Ok((lock(resolved, root.clone()), size))
@@ -138,13 +156,12 @@ impl TargetResolver<'_> {
 
                 self.reuse.reuse_or_resolve(
                     self.parent,
-                    EntryKind::Include.label(&include.value),
+                    include.value.label(),
                     include,
                     held,
                     resolve,
                 )
             })
-            .buffered(CONCURRENCY)
             .try_collect()
             .await
     }
@@ -164,7 +181,8 @@ impl TargetResolver<'_> {
                 });
                 let resolve = async move |task: &TaskHandle| -> Result<_, ResolveError> {
                     let package =
-                        resolve_package(self.ctx, declaration, self.platforms, task).await?;
+                        resolve_package(self.ctx, self.manifest, declaration, self.platforms, task)
+                            .await?;
                     let declared = DeclaredPackage {
                         name: declaration.name.clone(),
                         declaration_hash,
@@ -175,13 +193,21 @@ impl TargetResolver<'_> {
                     Ok((declared, None))
                 };
 
-                self.reuse.reuse_or_resolve(
-                    self.parent,
-                    EntryKind::Package.label(&declaration.name),
-                    declaration,
-                    held,
-                    resolve,
-                )
+                self.reuse
+                    .reuse_or_resolve(
+                        self.parent,
+                        EntryKind::Package.label(&declaration.name),
+                        declaration,
+                        held,
+                        resolve,
+                    )
+                    .map_ok(|declared| DeclaredPackage {
+                        package: Package {
+                            meta: declaration.meta.clone(),
+                            ..declared.package
+                        },
+                        ..declared
+                    })
             })
             .buffered(CONCURRENCY)
             .try_collect()
@@ -193,9 +219,11 @@ fn total_size<D>(resolved: &Resolved<D>) -> Option<Amount> {
     let total: u64 = resolved
         .packages
         .iter()
-        .flat_map(|package| match package {
-            Package::Downloads(downloads) => downloads.as_slice(),
-            Package::Built(_) | Package::Extracted(_) => &[],
+        .flat_map(|package| match &package.contents {
+            PackageContents::Downloads(downloads) => downloads.as_slice(),
+            PackageContents::Built(_)
+            | PackageContents::Extracted(_)
+            | PackageContents::Local(_) => &[],
         })
         .filter_map(|download| download.size)
         .sum();

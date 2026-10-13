@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mcman_io::{fs::normalize_path, relative_path::RelativePath};
+use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{KdlNamedNode, KdlRead, Reader};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -17,7 +17,7 @@ impl KdlNamedNode for CopyFile {
 impl KdlRead for CopyFile {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            from: normalize_path(reader.required_argument("source path")),
+            from: path_clean::clean(reader.required_argument("source path")),
             to: reader
                 .required_parsed_argument("destination path")
                 .unwrap_or_default(),
@@ -39,7 +39,7 @@ impl KdlNamedNode for SymlinkFile {
 impl KdlRead for SymlinkFile {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            from: normalize_path(reader.required_argument("source path")),
+            from: path_clean::clean(reader.required_argument("source path")),
             to: reader
                 .required_parsed_argument("destination path")
                 .unwrap_or_default(),

@@ -1,3 +1,7 @@
+use std::mem;
+
+use mcman_io::checksum::Checksums;
+
 use crate::manifest::Include;
 
 mod addon;
@@ -11,7 +15,21 @@ pub trait Satisfies {
 
 impl Satisfies for Include {
     fn satisfies(&self, request: &Self) -> bool {
-        self == request
+        mem::discriminant(self) == mem::discriminant(request)
+            && self.location() == request.location()
+            && request.checksums().is_none_or(|requested| {
+                self.checksums()
+                    .is_some_and(|pinned| pinned.satisfies(requested))
+            })
+    }
+}
+
+impl Satisfies for Checksums {
+    fn satisfies(&self, request: &Self) -> bool {
+        request.iter().all(|(algorithm, digest)| {
+            self.get(algorithm)
+                .is_some_and(|pinned| pinned.eq_ignore_ascii_case(digest))
+        })
     }
 }
 

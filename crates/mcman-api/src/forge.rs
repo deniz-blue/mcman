@@ -1,13 +1,13 @@
 use std::collections::BTreeMap;
 
 use reqwest_middleware::ClientWithMiddleware;
-use serde::{de::DeserializeOwned, Deserialize};
+use serde::{Deserialize, Serialize};
 
 use crate::{get_json, ApiError, NO_QUERY};
 
 pub const FORGE_FILES: &str = "https://files.minecraftforge.net";
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ForgePromotions {
     pub promos: BTreeMap<String, String>,
 }
@@ -37,7 +37,7 @@ impl ForgeClient {
         }
     }
 
-    pub async fn promotions<T: DeserializeOwned>(&self) -> Result<T, ApiError> {
+    pub async fn promotions(&self) -> Result<ForgePromotions, ApiError> {
         let url = format!(
             "{}/net/minecraftforge/forge/promotions_slim.json",
             self.base_url

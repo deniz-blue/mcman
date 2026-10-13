@@ -1,20 +1,47 @@
 use std::path::{Path, PathBuf};
 
-use kdl::KdlNode;
-use mcman_io::{
-    fs::{create_directory, write_atomically, FsError},
-    kdl_file::{read_kdl_file_or_default, KdlFileError},
-};
-use mcman_kdl::{push_children, reject_node, Errors, KdlNamedNode, KdlRead, KdlWrite, Reader};
-use mcman_store::StoredObject;
+use mcman_io::fs::{read_text_if_exists, write_atomically, FsError};
+use miette::Diagnostic;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
 use crate::package_cache::ObjectFile;
 
-pub(super) const STATE_DIRECTORY: &str = ".mcman";
-const INSTALLED_NAME: &str = "installed.kdl";
-const FILE_NODE: &str = "file";
-const INSTALLED_NODES: &[&str] = &[FILE_NODE];
-const INSTALLED_TARGETS_NODES: &[&str] = &[InstalledTarget::NODE_NAME];
+pub const STATE_FILE_NAME: &str = ".mcman.state.json";
+const STATE_VERSION: u32 = 1;
+
+#[derive(Debug, Error, Diagnostic)]
+pub enum StateFileError {
+    #[error("could not parse `{}`", .path.display())]
+    #[diagnostic(code(mcman::state_parse))]
+    Parse {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
+
+    #[error("`{}` is version {found}, but this mcman reads version {STATE_VERSION}", .path.display())]
+    #[diagnostic(code(mcman::state_version))]
+    Version { path: PathBuf, found: u32 },
+
+    #[error("could not encode `{}`", .path.display())]
+    #[diagnostic(code(mcman::state_encode))]
+    Encode {
+        path: PathBuf,
+        #[source]
+        source: serde_json::Error,
+    },
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Fs(#[from] FsError),
+}
+
+#[derive(Serialize, Deserialize)]
+struct StateFile<T> {
+    version: u32,
+    installed: T,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct InstalledTargets {
@@ -42,52 +69,50 @@ impl InstalledTargets {
     }
 }
 
-impl KdlRead for InstalledTargets {
-    fn read(reader: &mut Reader) -> Self {
-        let children = reader.children();
-        let errors = reader.errors();
-        let mut installed = Self::default();
+pub(super) fn state_path(manifest: &Path) -> PathBuf {
+    manifest.with_file_name(STATE_FILE_NAME)
+}
 
-        for node in children {
-            match node.name().value() {
-                InstalledTarget::NODE_NAME => {
-                    installed.targets.push(InstalledTarget::read(node, errors))
-                }
-                _ => reject_node(node, errors, INSTALLED_TARGETS_NODES),
-            }
-        }
+pub async fn load_installed(manifest: &Path) -> Result<InstalledTargets, StateFileError> {
+    let path = state_path(manifest);
+    let Some(text) = read_text_if_exists(&path).await? else {
+        return Ok(InstalledTargets::default());
+    };
 
-        installed
+    let state: StateFile<Vec<InstalledTarget>> = match serde_json::from_str(&text) {
+        Ok(state) => state,
+        Err(source) => return Err(StateFileError::Parse { path, source }),
+    };
+
+    if state.version != STATE_VERSION {
+        return Err(StateFileError::Version {
+            path,
+            found: state.version,
+        });
+    }
+
+    Ok(InstalledTargets {
+        targets: state.installed,
+    })
+}
+
+pub async fn write_installed(
+    manifest: &Path,
+    installed: &InstalledTargets,
+) -> Result<(), StateFileError> {
+    let path = state_path(manifest);
+    let state = StateFile {
+        version: STATE_VERSION,
+        installed: installed.targets.as_slice(),
+    };
+
+    match serde_json::to_vec_pretty(&state) {
+        Ok(json) => Ok(write_atomically(&path, &json).await?),
+        Err(source) => Err(StateFileError::Encode { path, source }),
     }
 }
 
-impl KdlWrite for InstalledTargets {
-    fn write(&self, node: &mut KdlNode) {
-        push_children(node, InstalledTarget::NODE_NAME, &self.targets);
-    }
-}
-
-fn installed_path(manifest: &Path) -> PathBuf {
-    manifest
-        .with_file_name(STATE_DIRECTORY)
-        .join(INSTALLED_NAME)
-}
-
-pub async fn load_installed(manifest: &Path) -> Result<InstalledTargets, KdlFileError> {
-    read_kdl_file_or_default(&installed_path(manifest)).await
-}
-
-pub async fn write_installed(manifest: &Path, installed: &InstalledTargets) -> Result<(), FsError> {
-    let path = installed_path(manifest);
-
-    if let Some(directory) = path.parent() {
-        create_directory(directory).await?;
-    }
-
-    write_atomically(&path, installed.to_kdl_str().as_bytes()).await
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct InstalledTarget {
     pub name: String,
     pub root: PathBuf,
@@ -101,67 +126,5 @@ impl InstalledTarget {
             .filter(|file| !other.files.iter().any(|kept| kept.path == file.path))
             .cloned()
             .collect()
-    }
-
-    fn read(node: &KdlNode, errors: &mut Errors) -> Self {
-        let mut reader = Reader::new(node, errors);
-        let name = reader.required_argument("target name");
-        let root = PathBuf::from(reader.required_property("path"));
-        let children = reader.children();
-        reader.reject_unread();
-
-        let mut installed = Self {
-            name,
-            root,
-            files: Vec::new(),
-        };
-
-        for child in children {
-            match child.name().value() {
-                FILE_NODE => installed.files.push(ObjectFile::read_node(child, errors)),
-                _ => reject_node(child, errors, INSTALLED_NODES),
-            }
-        }
-
-        installed
-    }
-}
-
-impl KdlNamedNode for InstalledTarget {
-    const NODE_NAME: &'static str = "installed";
-}
-
-impl KdlWrite for InstalledTarget {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.name.as_str());
-        node.push(("path", self.root.display().to_string()));
-        push_children(node, FILE_NODE, &self.files);
-    }
-}
-
-impl KdlRead for ObjectFile {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            path: reader
-                .required_parsed_argument("file path")
-                .unwrap_or_default(),
-            object: StoredObject {
-                key: reader.required_parsed_property("key").unwrap_or_default(),
-                size: reader.unsigned_property("size").unwrap_or_default(),
-            },
-            executable: reader.flag_property("executable"),
-        }
-    }
-}
-
-impl KdlWrite for ObjectFile {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.path.to_string());
-        node.push(("key", self.object.key.to_hex()));
-        node.push(("size", i128::from(self.object.size)));
-
-        if self.executable {
-            node.push(("executable", true));
-        }
     }
 }

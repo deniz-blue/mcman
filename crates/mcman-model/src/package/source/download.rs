@@ -4,6 +4,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_kdl::{KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader};
+use percent_encoding::percent_decode_str;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Download {
@@ -67,8 +68,10 @@ pub(crate) fn write_download_path(node: &mut KdlNode, url: &str, path: &Relative
 
 fn file_name_in_url(url: &str) -> Option<RelativePath> {
     let path = url.split(['?', '#']).next().unwrap_or(url);
-    let name = path.rsplit('/').next().unwrap_or_default();
-    RelativePath::parse(name)
-        .ok()
-        .filter(|name| !name.is_root())
+    let escaped_name = path.rsplit('/').next().unwrap_or_default();
+    let name = percent_decode_str(escaped_name).decode_utf8().ok()?;
+    let name = RelativePath::parse(&name).ok()?;
+    let is_file_name = !name.is_root() && name.without_parent() == name;
+
+    is_file_name.then_some(name)
 }

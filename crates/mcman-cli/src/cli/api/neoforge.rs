@@ -1,6 +1,6 @@
 use clap::Subcommand;
 use mcman_api::neoforge::NeoForgeClient;
-use miette::{IntoDiagnostic, Result};
+use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::cli::api::ApiResponse;
@@ -21,10 +21,7 @@ impl NeoForgeCommand {
 
         match self {
             Self::Versions { xml: true } => Ok(ApiResponse::Xml(client.metadata_xml().await?)),
-            Self::Versions { xml: false } => {
-                let metadata = serde_json::to_value(client.metadata().await?).into_diagnostic()?;
-                Ok(ApiResponse::Json(metadata))
-            }
+            Self::Versions { xml: false } => ApiResponse::json(&client.metadata().await?),
         }
     }
 }

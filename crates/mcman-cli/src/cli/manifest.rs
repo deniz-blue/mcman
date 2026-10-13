@@ -12,7 +12,7 @@ pub const MANIFEST_NAME: &str = "mcman.kdl";
 #[error("no `{MANIFEST_NAME}` found in `{}` or any directory above it", .from.display())]
 #[diagnostic(
     code(mcman::no_manifest),
-    help("Run `mcman init` to create one, or name it with `-f`.")
+    help("Run `mcman init project` to create one, or name it with `-f`.")
 )]
 pub struct ManifestNotFound {
     from: PathBuf,

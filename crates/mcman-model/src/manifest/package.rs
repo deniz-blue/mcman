@@ -1,9 +1,13 @@
+use std::fmt;
+
 use kdl::KdlNode;
 use mcman_kdl::{
-    push_child, reject_node, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader, Spanned,
+    push_child, reject_node, write_entries, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader,
+    Spanned,
 };
 
 use crate::{
+    addons::AddonMeta,
     manifest::{EntryKind, PackageInput},
     package::{artifact::PackageArtifact, build::PackageBuild, kdl_hash, recipe::BuildRecipe},
 };
@@ -19,11 +23,17 @@ pub struct PackageDeclaration {
     pub name: String,
     pub inputs: Vec<Spanned<PackageInput>>,
     pub recipe: BuildRecipe,
+    pub meta: AddonMeta,
 }
 
 impl PackageDeclaration {
     pub fn content_hash(&self) -> String {
-        kdl_hash(self.to_kdl(EntryKind::Package.node_name()))
+        let content = Self {
+            meta: AddonMeta::default(),
+            ..self.clone()
+        };
+
+        kdl_hash(content.to_kdl(EntryKind::Package.node_name()))
             .to_hex()
             .to_string()
     }
@@ -32,6 +42,7 @@ impl PackageDeclaration {
 impl KdlRead for PackageDeclaration {
     fn read(reader: &mut Reader) -> Self {
         let name = reader.required_argument("package name");
+        let meta = AddonMeta::read(reader);
         reader.required_children("package must have children");
         let children = reader.children();
         let span = reader.span();
@@ -41,6 +52,7 @@ impl KdlRead for PackageDeclaration {
             name,
             inputs: Vec::new(),
             recipe: BuildRecipe::default(),
+            meta,
         };
 
         for child in children {
@@ -64,9 +76,16 @@ impl KdlRead for PackageDeclaration {
     }
 }
 
+impl fmt::Display for PackageDeclaration {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write_entries(self, f)
+    }
+}
+
 impl KdlWrite for PackageDeclaration {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.name.as_str());
+        self.meta.write(node);
 
         for input in &self.inputs {
             push_child(node, input.value.to_kdl(EntryKind::Use.node_name()));

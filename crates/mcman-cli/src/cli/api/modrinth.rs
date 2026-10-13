@@ -1,12 +1,12 @@
 use clap::Subcommand;
 use mcman_api::modrinth::{
-    ModrinthClient, ModrinthProjectId, ModrinthVersionId, ModrinthVersionQuery,
+    ModrinthClient, ModrinthHashAlgorithm, ModrinthProjectId, ModrinthVersionId,
+    ModrinthVersionQuery,
 };
-use miette::Result;
+use miette::{miette, Result};
 use reqwest_middleware::ClientWithMiddleware;
-use serde_json::Value;
 
-use crate::cli::api::NotFound;
+use crate::cli::api::{ApiResponse, NotFound};
 
 #[derive(Debug, Subcommand)]
 pub enum ModrinthCommand {
@@ -34,16 +34,23 @@ pub enum ModrinthCommand {
         /// Version id
         version: String,
     },
+    /// The version a file belongs to
+    VersionOfFile {
+        /// The file's sha1 or sha512, in hex
+        hash: String,
+    },
 }
 
 impl ModrinthCommand {
-    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<Value> {
+    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<ApiResponse> {
         let client = ModrinthClient::new(http);
 
         match self {
             Self::Project { project } => {
                 let found = client.project(&ModrinthProjectId(project.clone())).await?;
-                Ok(found.ok_or_else(|| NotFound(format!("Modrinth project `{project}`")))?)
+                let found =
+                    found.ok_or_else(|| NotFound(format!("Modrinth project `{project}`")))?;
+                ApiResponse::json(&found)
             }
             Self::Versions {
                 project,
@@ -59,11 +66,24 @@ impl ModrinthCommand {
                 let found = client
                     .versions(&ModrinthProjectId(project.clone()), &query)
                     .await?;
-                Ok(found.ok_or_else(|| NotFound(format!("Modrinth project `{project}`")))?)
+                let found =
+                    found.ok_or_else(|| NotFound(format!("Modrinth project `{project}`")))?;
+                ApiResponse::json(&found)
             }
             Self::Version { version } => {
                 let found = client.version(&ModrinthVersionId(version.clone())).await?;
-                Ok(found.ok_or_else(|| NotFound(format!("Modrinth version `{version}`")))?)
+                let found =
+                    found.ok_or_else(|| NotFound(format!("Modrinth version `{version}`")))?;
+                ApiResponse::json(&found)
+            }
+            Self::VersionOfFile { hash } => {
+                let algorithm = ModrinthHashAlgorithm::of_hex_digest(&hash)
+                    .ok_or_else(|| miette!("`{hash}` is neither a sha1 nor a sha512"))?;
+                let found = client.version_of_file(&hash, algorithm).await?;
+                let found = found.ok_or_else(|| {
+                    NotFound(format!("Modrinth file with {} `{hash}`", algorithm.name()))
+                })?;
+                ApiResponse::json(&found)
             }
         }
     }

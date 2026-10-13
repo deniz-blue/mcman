@@ -26,7 +26,7 @@ impl Display for ModrinthVersionId {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModrinthProject {
     pub id: ModrinthProjectId,
     pub slug: String,
@@ -39,7 +39,7 @@ pub struct ModrinthProject {
     pub versions: Vec<ModrinthVersionId>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModrinthVersion {
     pub id: ModrinthVersionId,
     pub project_id: ModrinthProjectId,
@@ -53,7 +53,7 @@ pub struct ModrinthVersion {
     pub dependencies: Vec<ModrinthDependency>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModrinthFile {
     pub url: String,
     pub filename: String,
@@ -62,13 +62,13 @@ pub struct ModrinthFile {
     pub hashes: ModrinthFileHashes,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModrinthFileHashes {
     pub sha1: String,
     pub sha512: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModrinthDependency {
     pub project_id: Option<ModrinthProjectId>,
     pub version_id: Option<ModrinthVersionId>,
@@ -76,7 +76,7 @@ pub struct ModrinthDependency {
     pub dependency_type: ModrinthDependencyType,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ModrinthVersionType {
     Release,
@@ -86,7 +86,7 @@ pub enum ModrinthVersionType {
     Unknown,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ModrinthDependencyType {
     Required,
@@ -97,7 +97,7 @@ pub enum ModrinthDependencyType {
     Unknown,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ModrinthSideSupport {
     Required,

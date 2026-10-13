@@ -84,17 +84,11 @@ impl<R: Read + Seek> MrpackReader<R> {
         Ok(chosen.into_values().map(|(_, entry)| entry).collect())
     }
 
-    pub fn read_entry(&mut self, name: &RelativePath) -> Result<Vec<u8>, MrpackError> {
+    pub fn entry(&mut self, name: &RelativePath) -> Result<impl Read + '_, MrpackError> {
         let name = name.to_string();
-        let mut entry = self.archive.by_name(&name).map_err(|error| match error {
-            ZipError::FileNotFound => MrpackError::MissingEntry { name: name.clone() },
+        self.archive.by_name(&name).map_err(|error| match error {
+            ZipError::FileNotFound => MrpackError::MissingEntry { name },
             error => MrpackError::Zip(error),
-        })?;
-        let mut bytes = Vec::with_capacity(entry.size() as usize);
-        entry
-            .read_to_end(&mut bytes)
-            .map_err(|source| MrpackError::Read { name, source })?;
-
-        Ok(bytes)
+        })
     }
 }

@@ -16,8 +16,23 @@ pub(super) fn packages(store: &Path) -> PathBuf {
     store.join("packages")
 }
 
+pub(super) fn checksums(store: &Path) -> PathBuf {
+    store.join("checksums")
+}
+
 pub(super) fn http(store: &Path) -> PathBuf {
     store.join("http")
+}
+
+pub(super) fn directories(store: &Path) -> [PathBuf; 6] {
+    [
+        objects(store),
+        checksums(store),
+        packages(store),
+        logs(store),
+        http(store),
+        tmp(store),
+    ]
 }
 
 pub(super) fn lock(store: &Path) -> PathBuf {

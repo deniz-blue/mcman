@@ -1,5 +1,6 @@
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use reqwest_middleware::ClientWithMiddleware;
+use serde::de::DeserializeOwned;
 
 use crate::packwiz::{
     error::PackwizError,
@@ -25,7 +26,7 @@ pub struct PackwizEntry<'a> {
 
 impl PackwizPackReader {
     pub fn parse(location: Location, bytes: &[u8]) -> Result<Self, PackwizError> {
-        let pack = location.parse_toml(bytes)?;
+        let pack = parse_toml(&location, bytes)?;
 
         Ok(Self { location, pack })
     }
@@ -41,7 +42,7 @@ impl PackwizPackReader {
         Checksums::new(reference.hash_format, reference.hash.clone())
             .map_err(PackwizError::invalid_checksums(&self.location))?
             .verify(&location, &bytes)?;
-        let index: PackwizIndex = location.parse_toml(&bytes)?;
+        let index: PackwizIndex = parse_toml(&location, &bytes)?;
 
         Ok(PackwizIndexReader {
             location,
@@ -87,6 +88,18 @@ impl PackwizEntry<'_> {
 
         self.checksums()?.verify(&location, &bytes)?;
 
-        Ok(location.parse_toml(&bytes)?)
+        parse_toml(&location, &bytes)
     }
+}
+
+fn parse_toml<T: DeserializeOwned>(location: &Location, bytes: &[u8]) -> Result<T, PackwizError> {
+    let text = std::str::from_utf8(bytes).map_err(|source| PackwizError::Utf8 {
+        location: location.clone(),
+        source,
+    })?;
+
+    toml::from_str(text).map_err(|source| PackwizError::Toml {
+        location: location.clone(),
+        source: Box::new(source),
+    })
 }

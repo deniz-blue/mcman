@@ -2,7 +2,7 @@ use std::fmt::Display;
 
 use mcman_io::{
     checksum::{ChecksumMismatch, ChecksumsError},
-    location::LocationError,
+    location::{Location, LocationError},
     relative_path::{RelativePath, RelativePathError},
 };
 use miette::Diagnostic;
@@ -13,6 +13,22 @@ pub enum PackwizError {
     #[error(transparent)]
     #[diagnostic(transparent)]
     Location(#[from] Box<LocationError>),
+
+    #[error("`{location}` is not valid TOML")]
+    #[diagnostic(code(mcman::packwiz_toml))]
+    Toml {
+        location: Location,
+        #[source]
+        source: Box<toml::de::Error>,
+    },
+
+    #[error("`{location}` is not valid UTF-8")]
+    #[diagnostic(code(mcman::packwiz_utf8))]
+    Utf8 {
+        location: Location,
+        #[source]
+        source: std::str::Utf8Error,
+    },
 
     #[error(transparent)]
     #[diagnostic(transparent)]

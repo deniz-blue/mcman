@@ -6,7 +6,7 @@ use crate::{
     addons::Addon,
     flat::FlattenError,
     manifest::{Directory, Group, Include, PackageDeclaration, TargetMeta},
-    platform::Platform,
+    platform::{Platform, Side},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -35,6 +35,20 @@ impl Scope {
                 .iter()
                 .map(|package| (package, &directory.path))
         })
+    }
+
+    pub(super) fn installed_on(&self, target_side: Option<Side>) -> Scope {
+        let mut scope = self.clone();
+
+        scope
+            .runtimes
+            .retain(|runtime| runtime.meta.installs_on(target_side));
+        for directory in &mut scope.directories {
+            directory.retain_installed_on(target_side);
+        }
+        scope.directories.retain(|directory| !directory.is_empty());
+
+        scope
     }
 
     pub(super) fn extend(&mut self, group: &Group) -> Result<(), FlattenError> {

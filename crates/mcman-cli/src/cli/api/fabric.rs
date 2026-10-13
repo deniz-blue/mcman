@@ -2,7 +2,8 @@ use clap::Subcommand;
 use mcman_api::fabric::FabricMetaClient;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
-use serde_json::Value;
+
+use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum FabricCommand {
@@ -11,9 +12,11 @@ pub enum FabricCommand {
 }
 
 impl FabricCommand {
-    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<Value> {
+    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<ApiResponse> {
         match self {
-            Self::Loaders => Ok(FabricMetaClient::new(http).loader_versions().await?),
+            Self::Loaders => {
+                ApiResponse::json(&FabricMetaClient::new(http).loader_versions().await?)
+            }
         }
     }
 }

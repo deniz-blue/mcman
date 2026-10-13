@@ -1,21 +1,25 @@
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
-    package::Package,
+    package::{Package, PackageContents},
 };
 use mcman_modpack::{
-    packwiz::{PackwizMetafile, PackwizPackBuilder, PackwizPackHeader, HASH_FORMAT},
+    packwiz::{PackwizMetafile, PackwizPackBuilder, PackwizPackHeader, PackwizSide, HASH_FORMAT},
     PackFormat,
 };
-use miette::Result;
+use miette::{bail, Result};
 
 use crate::{
     context::AppContext,
     export::loaders::loader_versions,
     package_cache::{CachedPackages, ObjectFile},
+    resolve::include::pack_side,
 };
 
 pub fn needs_files(package: &Package) -> bool {
-    matches!(package, Package::Built(_) | Package::Extracted(_))
+    matches!(
+        package.contents,
+        PackageContents::Built(_) | PackageContents::Extracted(_) | PackageContents::Local(_)
+    )
 }
 
 pub async fn export(
@@ -28,6 +32,7 @@ pub async fn export(
         cached,
         builder: PackwizPackBuilder::default(),
         files: Vec::new(),
+        marks_loose_files: target.kind.side().is_some(),
     };
 
     for entry in target.package_entries() {
@@ -50,25 +55,45 @@ struct PackwizExport<'a> {
     cached: &'a CachedPackages,
     builder: PackwizPackBuilder,
     files: Vec<ObjectFile>,
+    marks_loose_files: bool,
 }
 
 impl PackwizExport<'_> {
     async fn add_package(&mut self, entry: &PackageEntry<'_>) -> Result<()> {
-        match entry.package {
-            Package::Built(_) | Package::Extracted(_) => {
+        match &entry.package.contents {
+            PackageContents::Built(_)
+            | PackageContents::Extracted(_)
+            | PackageContents::Local(_) => {
+                if let Some(side) = entry.package.meta.side.filter(|_| !self.marks_loose_files) {
+                    bail!(
+                        "{} is for the {side} only, but a packwiz pack can only mark a download that way, so give the target `side=\"{side}\"`",
+                        entry.label
+                    );
+                }
+
                 for file in self.cached.files_of(entry)? {
-                    self.add_file(file.in_directory(entry.directory)).await?;
+                    let preserve = entry.package.meta.overwrite == Some(false);
+                    self.add_file(file.in_directory(entry.directory), preserve)
+                        .await?;
                 }
             }
-            Package::Downloads(downloads) => {
+            PackageContents::Downloads(downloads) => {
                 for download in downloads {
                     self.builder.add_metafile(
                         &entry.directory.join(&download.path),
-                        &PackwizMetafile::new(
-                            &download.path,
-                            download.url.clone(),
-                            &download.checksums,
-                        ),
+                        &PackwizMetafile {
+                            side: entry
+                                .package
+                                .meta
+                                .side
+                                .map(pack_side)
+                                .map(PackwizSide::from),
+                            ..PackwizMetafile::new(
+                                &download.path,
+                                download.url.clone(),
+                                &download.checksums,
+                            )
+                        },
                     )?;
                 }
             }
@@ -77,7 +102,7 @@ impl PackwizExport<'_> {
         Ok(())
     }
 
-    async fn add_file(&mut self, file: ObjectFile) -> Result<()> {
+    async fn add_file(&mut self, file: ObjectFile, preserve: bool) -> Result<()> {
         let checksums = self
             .ctx
             .store
@@ -88,7 +113,8 @@ impl PackwizExport<'_> {
             .get(HASH_FORMAT)
             .expect("ObjectStore::checksum computes every algorithm it is given");
 
-        self.builder.add_file(file.path.clone(), hash.to_owned());
+        self.builder
+            .add_file(file.path.clone(), hash.to_owned(), preserve);
         self.files.push(file);
 
         Ok(())

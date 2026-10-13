@@ -1,11 +1,11 @@
 use reqwest_middleware::ClientWithMiddleware;
-use serde::{de::DeserializeOwned, Deserialize};
+use serde::{Deserialize, Serialize};
 
 use crate::{get_json, ApiError, NO_QUERY};
 
 pub const FABRIC_META: &str = "https://meta.fabricmc.net";
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FabricLoaderVersion {
     pub version: String,
     #[serde(default)]
@@ -30,7 +30,7 @@ impl FabricMetaClient {
     }
 
     /// Newest first.
-    pub async fn loader_versions<T: DeserializeOwned>(&self) -> Result<T, ApiError> {
+    pub async fn loader_versions(&self) -> Result<Vec<FabricLoaderVersion>, ApiError> {
         let url = format!("{}/v2/versions/loader", self.base_url);
         get_json(&self.http, &url, NO_QUERY).await
     }

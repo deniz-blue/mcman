@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    io::{Seek, Write},
+    io::{self, Read, Seek, Write},
 };
 
 use zip::{write::FileOptions, DateTime, ZipWriter};
@@ -40,7 +40,7 @@ impl<W: Write + Seek> MrpackWriter<W> {
 
     pub fn add_override(
         &mut self,
-        file: &MrpackOverride,
+        file: MrpackOverride<impl Read>,
         side: Option<Side>,
     ) -> Result<(), MrpackError> {
         let name = format!("{}/{}", override_directory(side), file.path);
@@ -50,7 +50,7 @@ impl<W: Write + Seek> MrpackWriter<W> {
             entry_options()
         };
 
-        self.write_entry(&name, &file.bytes, options)
+        self.write_entry(&name, file.contents, options)
     }
 
     pub fn finish(mut self, header: MrpackHeader) -> Result<W, MrpackError> {
@@ -67,7 +67,7 @@ impl<W: Write + Seek> MrpackWriter<W> {
         };
 
         let json = serde_json::to_vec_pretty(&index).map_err(MrpackError::WriteIndex)?;
-        self.write_entry(INDEX_NAME, &json, entry_options())?;
+        self.write_entry(INDEX_NAME, json.as_slice(), entry_options())?;
 
         Ok(self.archive.finish()?)
     }
@@ -75,16 +75,16 @@ impl<W: Write + Seek> MrpackWriter<W> {
     fn write_entry(
         &mut self,
         name: &str,
-        bytes: &[u8],
+        mut contents: impl Read,
         options: FileOptions,
     ) -> Result<(), MrpackError> {
         self.archive.start_file(name, options)?;
-        self.archive
-            .write_all(bytes)
-            .map_err(|source| MrpackError::Write {
-                name: name.to_owned(),
-                source,
-            })
+        io::copy(&mut contents, &mut self.archive).map_err(|source| MrpackError::Write {
+            name: name.to_owned(),
+            source,
+        })?;
+
+        Ok(())
     }
 }
 

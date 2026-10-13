@@ -1,6 +1,7 @@
 use mcman_io::{
-    checksum::Checksums,
+    checksum::{ChecksumAlgorithm, ChecksumHasher, Checksums},
     http::{DownloadBody, DownloadError},
+    location::{Location, LocationError},
 };
 use mcman_model::package::{source::download::Download, Package, PackageId};
 use mcman_output::{Amount, Outcome, TaskHandle};
@@ -8,6 +9,8 @@ use mcman_store::{Store, StoreError, StoredObject};
 use miette::{Diagnostic, Result};
 use reqwest_middleware::ClientWithMiddleware;
 use thiserror::Error;
+use tokio::io::AsyncWriteExt;
+use tokio_util::io::InspectWriter;
 
 use crate::{context::AppContext, package_cache::ObjectFile};
 
@@ -19,7 +22,17 @@ pub enum StoreDownloadError {
 
     #[error(transparent)]
     #[diagnostic(transparent)]
+    Location(#[from] Box<LocationError>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
     Store(#[from] StoreError),
+}
+
+impl From<LocationError> for StoreDownloadError {
+    fn from(error: LocationError) -> Self {
+        Self::Location(Box::new(error))
+    }
 }
 
 pub async fn download_object(
@@ -57,16 +70,54 @@ pub async fn download_into_store(
     task: TaskHandle,
 ) -> Result<(Checksums, StoredObject), StoreDownloadError> {
     let mut body = DownloadBody::open(http, url, size, expected).await?;
-    let mut object = store.objects().write().await?;
+    let mut object = store.objects().write()?;
 
     while let Some(chunk) = body.next_chunk().await? {
         task.set_progress(body.received(), body.total());
-        object.write(&chunk).await?;
+        object.write_all(&chunk).await.map_err(StoreError::Write)?;
     }
 
-    let (checksums, _) = body.finish()?;
+    let downloaded = body.finish()?;
     let stored = object.finish().await?;
     task.finish(Outcome::Downloaded, Some(Amount::Bytes(stored.size)));
+
+    Ok((downloaded.checksums, stored))
+}
+
+pub async fn find_or_copy_into_store(
+    ctx: &AppContext,
+    location: &Location,
+    expected: Option<&Checksums>,
+) -> Result<StoredObject, StoreDownloadError> {
+    if let Some(expected) = expected {
+        if let Some(stored) = ctx.store.objects().find(expected).await? {
+            return Ok(stored);
+        }
+    }
+
+    let (_, stored) = copy_into_store(ctx, location, expected).await?;
+    Ok(stored)
+}
+
+pub async fn copy_into_store(
+    ctx: &AppContext,
+    location: &Location,
+    expected: Option<&Checksums>,
+) -> Result<(Checksums, StoredObject), StoreDownloadError> {
+    let object = ctx.store.objects().write()?;
+    let mut object = match expected {
+        Some(expected) => object.expect(location, expected),
+        None => object,
+    };
+    let mut sha512 = ChecksumHasher::new([ChecksumAlgorithm::Sha512]);
+    let mut inspected = InspectWriter::new(&mut object, |bytes| sha512.update(bytes));
+    location.copy_to(&ctx.http, &mut inspected).await?;
+
+    let (checksums, stored) = (sha512.finish(), object.finish().await?);
+    ctx.store
+        .objects()
+        .record_checksums(&stored, &checksums)
+        .await?;
 
     Ok((checksums, stored))
 }

@@ -1,28 +1,36 @@
-use std::io::Cursor;
+use std::{
+    fs::File,
+    io::{BufWriter, Write},
+    path::Path,
+};
 
-use mcman_io::{checksum::Checksums, relative_path::RelativePath};
+use mcman_io::{checksum::Checksums, fs::FsError, relative_path::RelativePath};
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
-    package::{source::download::Download, Package},
+    package::{source::download::Download, Package, PackageContents},
 };
 use mcman_modpack::{
-    mrpack::{MrpackFile, MrpackHeader, MrpackOverride, MrpackWriter, INDEX_CHECKSUMS},
-    PackFormat,
+    mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackOverride, MrpackWriter, INDEX_CHECKSUMS},
+    PackFormat, Side,
 };
+use mcman_store::{ObjectStore, StoredObject};
 use miette::{bail, Result};
 
 use crate::{
     context::AppContext,
     export::loaders::loader_versions,
     package_cache::{CachedPackages, ObjectFile},
+    resolve::include::pack_side,
 };
 
 pub fn needs_files(package: &Package) -> bool {
-    match package {
-        Package::Downloads(downloads) => downloads
+    match &package.contents {
+        PackageContents::Downloads(downloads) => downloads
             .iter()
             .any(|download| index_fields(download).is_none()),
-        Package::Built(_) | Package::Extracted(_) => true,
+        PackageContents::Built(_) | PackageContents::Extracted(_) | PackageContents::Local(_) => {
+            true
+        }
     }
 }
 
@@ -35,54 +43,105 @@ pub async fn export(
         bail!("an mrpack needs a version, so declare `meta version=\"…\"`");
     };
 
+    let header = MrpackHeader {
+        name: target.meta.pack_name(&target.name).to_owned(),
+        version_id: version.clone(),
+        summary: target.meta.get("description").cloned(),
+        dependencies: loader_versions(&target.platforms, PackFormat::Mrpack)?,
+    };
     let mut export = MrpackExport {
         ctx,
         cached,
-        writer: MrpackWriter::new(Cursor::new(Vec::new())),
+        downloads: Vec::new(),
+        overrides: Vec::new(),
     };
 
     for entry in target.package_entries() {
         export.add_package(&entry).await?;
     }
 
-    let archive = export.writer.finish(MrpackHeader {
-        name: target.meta.pack_name(&target.name).to_owned(),
-        version_id: version.clone(),
-        summary: target.meta.get("description").cloned(),
-        dependencies: loader_versions(&target.platforms, PackFormat::Mrpack)?,
-    })?;
-
     Ok(ObjectFile {
         path: RelativePath::parse(&format!("{}.mrpack", target.name))?,
-        object: ctx.store.objects().put_bytes(&archive.into_inner()).await?,
+        object: export.store(header).await?,
         executable: false,
     })
+}
+
+fn write_archive(
+    objects: &ObjectStore,
+    path: &Path,
+    downloads: Vec<MrpackFile>,
+    overrides: Vec<(ObjectFile, Option<Side>)>,
+    header: MrpackHeader,
+) -> Result<()> {
+    let file = File::create(path).map_err(FsError::wrap("could not create", path))?;
+    let mut writer = MrpackWriter::new(BufWriter::new(file));
+
+    for (file, side) in overrides {
+        let entry = MrpackOverride {
+            path: file.path,
+            contents: objects.open(&file.object.key)?,
+            executable: file.executable,
+        };
+        writer.add_override(entry, side)?;
+    }
+
+    for download in downloads {
+        writer.add_download(download);
+    }
+
+    writer
+        .finish(header)?
+        .flush()
+        .map_err(FsError::wrap("could not write to", path))?;
+
+    Ok(())
 }
 
 struct MrpackExport<'a> {
     ctx: &'a AppContext,
     cached: &'a CachedPackages,
-    writer: MrpackWriter<Cursor<Vec<u8>>>,
+    downloads: Vec<MrpackFile>,
+    overrides: Vec<(ObjectFile, Option<Side>)>,
 }
 
 impl MrpackExport<'_> {
     async fn add_package(&mut self, entry: &PackageEntry<'_>) -> Result<()> {
-        match entry.package {
-            Package::Built(_) | Package::Extracted(_) => {
-                for file in self.cached.files_of(entry)? {
-                    self.add_override(&file.in_directory(entry.directory))
-                        .await?;
-                }
+        match &entry.package.contents {
+            PackageContents::Built(_)
+            | PackageContents::Extracted(_)
+            | PackageContents::Local(_) => {
+                let files = self.cached.files_of(entry)?;
+                let side = entry.package.meta.side.map(pack_side);
+                self.overrides.extend(
+                    files
+                        .iter()
+                        .map(|file| (file.in_directory(entry.directory), side)),
+                );
             }
-            Package::Downloads(downloads) => {
+            PackageContents::Downloads(downloads) => {
                 for download in downloads {
                     let index_entry = self.index_entry(entry, download).await?;
-                    self.writer.add_download(index_entry);
+                    self.downloads.push(index_entry);
                 }
             }
         }
 
         Ok(())
+    }
+
+    async fn store(self, header: MrpackHeader) -> Result<StoredObject> {
+        let directory = self.ctx.store.tmp()?;
+        let archive = directory.path().join("pack.mrpack");
+        let objects = self.ctx.store.objects().clone();
+        let (written, downloads, overrides) = (archive.clone(), self.downloads, self.overrides);
+        tokio::task::spawn_blocking(move || {
+            write_archive(&objects, &written, downloads, overrides, header)
+        })
+        .await
+        .expect("writing an mrpack should not panic")?;
+
+        Ok(self.ctx.store.objects().put(&archive).await?)
     }
 
     async fn index_entry(
@@ -95,12 +154,15 @@ impl MrpackExport<'_> {
             None => self.hash_cached(entry, download).await?,
         };
 
-        Ok(MrpackFile::new(
-            entry.directory.join(&download.path),
-            download.url.clone(),
-            hashes,
-            size,
-        ))
+        Ok(MrpackFile {
+            env: entry.package.meta.side.map(pack_side).map(MrpackEnv::only),
+            ..MrpackFile::new(
+                entry.directory.join(&download.path),
+                download.url.clone(),
+                hashes,
+                size,
+            )
+        })
     }
 
     async fn hash_cached(
@@ -123,17 +185,6 @@ impl MrpackExport<'_> {
             .checksum(&file.object.key, INDEX_CHECKSUMS)
             .await?;
         Ok((download.checksums.clone().merge(found), file.object.size))
-    }
-
-    async fn add_override(&mut self, file: &ObjectFile) -> Result<()> {
-        let bytes = self.ctx.store.objects().read(&file.object.key).await?;
-        let entry = MrpackOverride {
-            path: file.path.clone(),
-            bytes,
-            executable: file.executable,
-        };
-
-        Ok(self.writer.add_override(&entry, None)?)
     }
 }
 

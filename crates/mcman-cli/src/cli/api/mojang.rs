@@ -2,7 +2,8 @@ use clap::Subcommand;
 use mcman_api::mojang::MojangClient;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
-use serde_json::Value;
+
+use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum MojangCommand {
@@ -11,9 +12,9 @@ pub enum MojangCommand {
 }
 
 impl MojangCommand {
-    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<Value> {
+    pub async fn fetch(self, http: ClientWithMiddleware) -> Result<ApiResponse> {
         match self {
-            Self::Versions => Ok(MojangClient::new(http).version_manifest().await?),
+            Self::Versions => ApiResponse::json(&MojangClient::new(http).version_manifest().await?),
         }
     }
 }

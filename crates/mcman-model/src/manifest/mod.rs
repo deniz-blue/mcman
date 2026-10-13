@@ -1,8 +1,13 @@
+use std::iter::once;
+
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{reject_node, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, Reader, Spanned};
 
-use crate::{addons::Addon, platform::Platform};
+use crate::{
+    addons::{Addon, AddonMeta},
+    platform::{Platform, Side},
+};
 
 mod entry;
 mod fs;
@@ -77,7 +82,12 @@ impl KdlRead for Group {
             let errors = reader.errors();
 
             match node.name().value() {
-                Directory::NODE_NAME => group.directories.push(Directory::read(node, errors)),
+                Directory::NODE_NAME => group.directories.extend(Directory::read_with_nested(
+                    node,
+                    &RelativePath::root(),
+                    &AddonMeta::default(),
+                    errors,
+                )),
                 Target::NODE_NAME => group.targets.push(Target::read_spanned(node, errors)),
                 Group::NODE_NAME => group.subgroups.push(Group::read_node(node, errors)),
                 TargetMeta::NODE_NAME => group.meta.extend(&TargetMeta::read_node(node, errors)),
@@ -121,6 +131,7 @@ fn read_directory_addon(node: &KdlNode, errors: &mut Errors) -> Option<Spanned<A
 }
 
 const DIR_NODES: &[&str] = &[
+    Directory::NODE_NAME,
     EntryKind::Use.node_name(),
     EntryKind::Package.node_name(),
     CopyFile::NODE_NAME,
@@ -148,24 +159,69 @@ impl Directory {
             && self.symlinks.is_empty()
     }
 
-    fn read(node: &KdlNode, errors: &mut Errors) -> Self {
+    pub(crate) fn retain_installed_on(&mut self, target_side: Option<Side>) {
+        self.addons
+            .retain(|addon| addon.meta.installs_on(target_side));
+        self.packages
+            .retain(|package| package.meta.installs_on(target_side));
+    }
+
+    fn inherit(&mut self, enclosing: &AddonMeta) {
+        for addon in &mut self.addons {
+            addon.value.meta = addon.value.meta.or(enclosing);
+        }
+
+        for package in &mut self.packages {
+            package.value.meta = package.value.meta.or(enclosing);
+        }
+    }
+
+    fn read_with_nested(
+        node: &KdlNode,
+        parent: &RelativePath,
+        enclosing: &AddonMeta,
+        errors: &mut Errors,
+    ) -> Vec<Self> {
         let mut reader = Reader::new(node, errors);
-        let path = reader.parsed_argument().unwrap_or_default();
+        let path_in_parent: RelativePath = reader.parsed_argument().unwrap_or_default();
+        let meta = AddonMeta::read(&mut reader).or(enclosing);
         let children = reader.children();
         reader.reject_unread();
 
         let mut directory = Self {
-            path,
+            path: parent.join(&path_in_parent),
             ..Self::default()
         };
+        let mut nested = Vec::new();
 
         for child in children {
-            if !directory.read_entry(child, errors) {
+            let name = child.name().value();
+
+            if name == Self::NODE_NAME {
+                nested.extend(Self::read_with_nested(
+                    child,
+                    &directory.path,
+                    &meta,
+                    errors,
+                ));
+            } else if meta != AddonMeta::default()
+                && matches!(name, CopyFile::NODE_NAME | SymlinkFile::NODE_NAME)
+            {
+                errors.push(
+                    child.span(),
+                    format!("`{name}` takes no `meta:` property yet, so it cannot sit in a `dir` that sets one"),
+                );
+            } else if !directory.read_entry(child, errors) {
                 reject_node(child, errors, DIR_NODES);
             }
         }
 
-        directory
+        directory.inherit(&meta);
+
+        once(directory)
+            .filter(|directory| !directory.is_empty())
+            .chain(nested)
+            .collect()
     }
 
     fn read_entry(&mut self, node: &KdlNode, errors: &mut Errors) -> bool {

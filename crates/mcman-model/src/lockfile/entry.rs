@@ -5,7 +5,7 @@ use mcman_kdl::{
 };
 
 use crate::{
-    addons::Addon,
+    addons::AddonSource,
     lockfile::{push_directory, read_directory, DIRECTORY_NODE},
     manifest::Include,
     package::Package,
@@ -20,7 +20,7 @@ pub struct Locked<D> {
     pub packages: Vec<Package>,
 }
 
-pub type LockedAddon = Locked<Addon>;
+pub type LockedAddon = Locked<AddonSource>;
 pub type LockedInclude = Locked<Include>;
 
 impl<D: KdlMaybeRead> KdlMaybeRead for Locked<D> {

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use mcman_io::{
     file_lock::FileLock,
-    fs::{create_directory, metadata_if_exists, FsError},
+    fs::{create_directory, metadata_if_exists, remove_directory_tree_if_exists, FsError},
 };
 use tempfile::TempDir;
 
@@ -47,7 +47,22 @@ impl Store {
         })
     }
 
-    pub async fn open_exclusive(path: impl Into<PathBuf>) -> Result<Self, StoreError> {
+    pub async fn clear(path: impl Into<PathBuf>) -> Result<(), StoreError> {
+        let path = path.into();
+        if metadata_if_exists(&paths::lock(&path)).await?.is_none() {
+            return Err(StoreError::NotAStore { path });
+        }
+
+        let store = Self::open_exclusive(path).await?;
+
+        for directory in paths::directories(&store.path) {
+            remove_directory_tree_if_exists(&directory).await?;
+        }
+
+        create_store_layout(&store.path).await
+    }
+
+    async fn open_exclusive(path: impl Into<PathBuf>) -> Result<Self, StoreError> {
         let path = path.into();
         create_store_layout(&path).await?;
 
@@ -123,6 +138,7 @@ async fn create_store_layout(store: &Path) -> Result<(), StoreError> {
 
     for directory in [
         paths::objects(store),
+        paths::checksums(store),
         paths::tmp(store),
         paths::packages(store),
     ] {

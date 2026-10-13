@@ -1,6 +1,9 @@
-use std::path::{Path, PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
-use mcman_io::fs::remove_directory_if_empty;
+use mcman_io::{fs::remove_directory_if_empty, relative_path::RelativePath};
 use mcman_model::lockfile::Lockfile;
 use mcman_output::TaskHandle;
 use miette::Result;
@@ -22,7 +25,11 @@ pub struct TargetInstaller<'a> {
 }
 
 impl TargetInstaller<'_> {
-    pub async fn install(&mut self, target: InstalledTarget) -> Result<()> {
+    pub async fn install(
+        &mut self,
+        target: InstalledTarget,
+        overwritten: &HashSet<RelativePath>,
+    ) -> Result<()> {
         let previous = self.installed.get(&target.name);
         self.blacklist.check(&target).await?;
         if let Some(previous) = previous {
@@ -50,6 +57,7 @@ impl TargetInstaller<'_> {
             &root,
             &target.files,
             recorded,
+            overwritten,
             &self.task,
         )
         .await?;

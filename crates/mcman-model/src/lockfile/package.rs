@@ -1,10 +1,11 @@
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{Errors, KdlWrite, Reader};
+use mcman_kdl::{Errors, KdlRead, KdlWrite, Reader};
 
 use crate::{
+    addons::AddonMeta,
     lockfile::{push_directory, read_directory, DIRECTORY_NODE},
-    package::Package,
+    package::{Package, PackageContents},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +21,7 @@ impl DeclaredPackage {
         let mut reader = Reader::new(node, errors);
         let name = reader.required_argument("package name");
         let declaration_hash = reader.required_property("declared");
+        let meta = AddonMeta::read(&mut reader);
         let children = reader.children();
         reader.reject_unread();
 
@@ -36,7 +38,10 @@ impl DeclaredPackage {
             name,
             declaration_hash,
             directory,
-            package: Package::read_children(&body, errors),
+            package: Package {
+                contents: PackageContents::read_children(&body, errors),
+                meta,
+            },
         }
     }
 }

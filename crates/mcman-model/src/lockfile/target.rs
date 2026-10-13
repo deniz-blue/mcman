@@ -53,7 +53,7 @@ impl LockedTarget {
         });
         let includes = self.includes.iter().flat_map(|include| {
             package_entries(
-                EntryKind::Include.label(&include.resolved),
+                include.resolved.label(),
                 &include.directory,
                 &include.packages,
                 Some(&include.resolved),

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use glob::Pattern;
-use mcman_api::jenkins::{JenkinsArtifact, JenkinsBuild, JenkinsClient, LAST_SUCCESSFUL_BUILD};
+use mcman_api::jenkins::{JenkinsArtifact, JenkinsClient, LAST_SUCCESSFUL_BUILD};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, jenkins::JenkinsAddon},
@@ -42,7 +42,7 @@ impl Jenkins {
     ) -> Result<(JenkinsAddon, Download), ProviderError> {
         let selector = build_selector(addon.build.as_deref());
         let build = JenkinsClient::new(self.api_http.clone(), &addon.url)
-            .build::<JenkinsBuild>(&addon.job, selector, Some(JenkinsBuild::TREE_QUERY))
+            .build(&addon.job, selector)
             .await?
             .ok_or_else(|| ProviderError::NotFound {
                 kind: "Jenkins build",

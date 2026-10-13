@@ -10,7 +10,7 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::modrinth::{ModrinthAddon, ModrinthVersionRequest},
-    package::{source::download::Download, Package},
+    package::{source::download::Download, PackageContents},
     platform::{minecraft::MinecraftPlatform, Platform},
     satisfies::LATEST,
 };
@@ -57,7 +57,7 @@ impl AddonResolver for Modrinth {
 
         let versions = self
             .client
-            .versions::<Vec<ModrinthVersion>>(&ModrinthProjectId(addon.id.clone()), &query)
+            .versions(&ModrinthProjectId(addon.id.clone()), &query)
             .await?
             .ok_or_else(|| ProviderError::NotFound {
                 kind: "Modrinth project",
@@ -97,10 +97,10 @@ pub fn select_version<'a>(
         ModrinthVersionRequest::Release => ModrinthVersionType::Release,
         ModrinthVersionRequest::Beta => ModrinthVersionType::Beta,
         ModrinthVersionRequest::Alpha => ModrinthVersionType::Alpha,
-        ModrinthVersionRequest::Exact(number) => {
+        ModrinthVersionRequest::Exact(requested) => {
             return versions
                 .iter()
-                .find(|version| version.version_number == number);
+                .find(|version| version.version_number == requested || version.id.0 == requested);
         }
     };
 
@@ -134,9 +134,15 @@ pub fn to_resolved(
     version: &ModrinthVersion,
     files: &[&ModrinthFile],
 ) -> Result<Resolved<ModrinthAddon>, ProviderError> {
+    let locked_version = match addon.version_request() {
+        ModrinthVersionRequest::Exact(requested) => requested.to_owned(),
+        ModrinthVersionRequest::Release
+        | ModrinthVersionRequest::Beta
+        | ModrinthVersionRequest::Alpha => version.version_number.clone(),
+    };
     let resolved = ModrinthAddon {
         id: addon.id.clone(),
-        version: Some(version.version_number.clone()),
+        version: Some(locked_version),
         files: addon.files.clone(),
     };
 
@@ -157,5 +163,8 @@ pub fn to_resolved(
         })
         .collect::<Result<_, ProviderError>>()?;
 
-    Ok(Resolved::new(resolved, Package::Downloads(downloads)))
+    Ok(Resolved::new(
+        resolved,
+        PackageContents::Downloads(downloads).into(),
+    ))
 }

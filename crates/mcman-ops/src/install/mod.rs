@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::{collections::HashSet, path::Path};
 
 use mcman_io::{
     fs::{make_executable, remove_directory_if_empty, remove_file_if_exists},
@@ -14,7 +14,10 @@ mod installed;
 mod path_content;
 
 pub use blacklist::Blacklist;
-pub use installed::{load_installed, write_installed, InstalledTarget, InstalledTargets};
+pub use installed::{
+    load_installed, write_installed, InstalledTarget, InstalledTargets, StateFileError,
+    STATE_FILE_NAME,
+};
 
 pub async fn copy_files(
     ctx: &AppContext,
@@ -22,6 +25,7 @@ pub async fn copy_files(
     root: &Path,
     files: &[ObjectFile],
     recorded: &[ObjectFile],
+    overwritten: &HashSet<RelativePath>,
     parent: &TaskHandle,
 ) -> Result<()> {
     let task = parent.task(label.to_owned());
@@ -38,7 +42,8 @@ pub async fn copy_files(
         let previous = recorded.iter().find(|recorded| recorded.path == file.path);
         let replaceable = found == PathContent::Missing
             || found.holds(&file.object.key)
-            || previous.is_some_and(|previous| found.holds(&previous.object.key));
+            || previous.is_some_and(|previous| found.holds(&previous.object.key))
+            || (overwritten.contains(&file.path) && found != PathContent::NotAFile);
 
         if replaceable {
             ctx.store
