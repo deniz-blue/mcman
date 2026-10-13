@@ -231,3 +231,34 @@ pub fn is_executable(metadata: &std::fs::Metadata) -> bool {
 pub fn is_executable(_metadata: &std::fs::Metadata) -> bool {
     false
 }
+
+pub async fn files_under(folder: &Path) -> Result<Vec<PathBuf>, FsError> {
+    let mut files = Vec::new();
+    let mut pending = vec![folder.to_owned()];
+
+    while let Some(directory) = pending.pop() {
+        let mut entries = tokio::fs::read_dir(&directory)
+            .await
+            .map_err(FsError::wrap("read", &directory))?;
+
+        while let Some(entry) = entries
+            .next_entry()
+            .await
+            .map_err(FsError::wrap("read", &directory))?
+        {
+            let path = entry.path();
+            let found = tokio::fs::metadata(&path)
+                .await
+                .map_err(FsError::wrap("read", &path))?;
+
+            if found.is_dir() {
+                pending.push(path);
+            } else {
+                files.push(path);
+            }
+        }
+    }
+
+    files.sort();
+    Ok(files)
+}

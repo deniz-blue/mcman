@@ -5,7 +5,7 @@ use mcman_io::location::Location;
 use mcman_model::{
     flat::FlatManifest,
     lockfile::{LockedTarget, Lockfile},
-    package::Package,
+    package::ResolvedPackage,
 };
 use mcman_output::TaskHandle;
 use miette::{bail, Result};
@@ -58,11 +58,11 @@ pub async fn resolve_all(
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Resolved<A> {
     pub resolved: A,
-    pub packages: Vec<Package>,
+    pub packages: Vec<ResolvedPackage>,
 }
 
 impl<A> Resolved<A> {
-    pub fn new(resolved: A, package: Package) -> Self {
+    pub fn new(resolved: A, package: ResolvedPackage) -> Self {
         Self {
             resolved,
             packages: vec![package],

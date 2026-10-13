@@ -2,7 +2,7 @@ use mcman_kdl::Spanned;
 use mcman_model::{
     addons::{Addon, AddonSource},
     flat::{FlatManifest, FlatTarget},
-    manifest::{Include, PackageDeclaration},
+    manifest::{Include, Package},
     platform::Platform,
 };
 use mcman_output::{Amount, Outcome, TaskHandle};
@@ -117,6 +117,7 @@ impl EntryName for Addon {
             AddonSource::Jenkins(addon) => addon.job.clone(),
             AddonSource::File(addon) => addon.path.to_string(),
             AddonSource::Folder(addon) => addon.from.to_string_lossy().into_owned(),
+            AddonSource::Git(addon) => addon.url.clone(),
             source @ (AddonSource::FabricLoader(_) | AddonSource::Spigot(_)) => {
                 source.type_name().to_owned()
             }
@@ -130,7 +131,7 @@ impl EntryName for Include {
     }
 }
 
-impl EntryName for PackageDeclaration {
+impl EntryName for Package {
     fn entry_name(&self) -> String {
         self.name.clone()
     }

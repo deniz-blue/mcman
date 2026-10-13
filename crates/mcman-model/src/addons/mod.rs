@@ -8,6 +8,7 @@ pub mod download;
 pub mod fabric;
 pub mod file;
 pub mod folder;
+pub mod git;
 pub mod github;
 pub mod hangar;
 pub mod jenkins;
@@ -61,6 +62,7 @@ kdl_variants! {
         Spigot => spigot::SpigotAddon,
         File => file::FileAddon,
         Folder => folder::FolderAddon,
+        Git => git::GitAddon,
     }
 }
 

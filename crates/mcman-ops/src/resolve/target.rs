@@ -2,11 +2,11 @@ use futures::{stream, StreamExt, TryFutureExt, TryStreamExt};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_kdl::Spanned;
 use mcman_model::{
-    addons::Addon,
+    addons::{Addon, AddonMeta},
     flat::FlatTarget,
-    lockfile::{DeclaredPackage, Locked, LockedAddon, LockedInclude, LockedTarget},
-    manifest::{EntryKind, Include, PackageDeclaration, TargetType},
-    package::{Package, PackageContents},
+    lockfile::{DeclaredPackage, Locked, LockedAddon, LockedInclude, LockedPackage, LockedTarget},
+    manifest::{EntryKind, Include, Package, TargetType},
+    package::{FileSource, ResolvedPackage},
     platform::Platform,
     satisfies::Satisfies,
 };
@@ -107,17 +107,7 @@ impl TargetResolver<'_> {
                         held,
                         resolve,
                     )
-                    .map_ok(|locked| Locked {
-                        packages: locked
-                            .packages
-                            .into_iter()
-                            .map(|package| Package {
-                                meta: addon.meta.clone(),
-                                ..package
-                            })
-                            .collect(),
-                        ..locked
-                    })
+                    .map_ok(|locked| with_meta(locked, &addon.meta))
             })
             .buffered(CONCURRENCY)
             .try_collect()
@@ -164,29 +154,22 @@ impl TargetResolver<'_> {
 
     async fn resolve_packages<'e>(
         &self,
-        declared: impl IntoIterator<Item = (&'e Spanned<PackageDeclaration>, &'e RelativePath)>,
-        locked: &[DeclaredPackage],
-    ) -> Result<Vec<DeclaredPackage>, ResolveError> {
+        declared: impl IntoIterator<Item = (&'e Spanned<Package>, &'e RelativePath)>,
+        locked: &[LockedPackage],
+    ) -> Result<Vec<LockedPackage>, ResolveError> {
         stream::iter(declared)
             .map(|(declaration, path)| {
-                let declaration_hash = declaration.content_hash();
-                let held = locked.iter().find(|held| {
-                    held.name == declaration.name
-                        && held.directory == *path
-                        && held.declaration_hash == declaration_hash
-                });
+                let requested = DeclaredPackage {
+                    name: declaration.name.clone(),
+                    declaration_hash: declaration.content_hash(),
+                };
+                let held = find_locked(locked, &requested, path);
                 let resolve = async move |task: &TaskHandle| -> Result<_, ResolveError> {
                     let package =
                         resolve_package(self.ctx, self.manifest, declaration, self.platforms, task)
                             .await?;
-                    let declared = DeclaredPackage {
-                        name: declaration.name.clone(),
-                        declaration_hash,
-                        directory: path.clone(),
-                        package,
-                    };
 
-                    Ok((declared, None))
+                    Ok((lock(Resolved::new(requested, package), path.clone()), None))
                 };
 
                 self.reuse
@@ -197,13 +180,7 @@ impl TargetResolver<'_> {
                         held,
                         resolve,
                     )
-                    .map_ok(|declared| DeclaredPackage {
-                        package: Package {
-                            meta: declaration.meta.clone(),
-                            ..declared.package
-                        },
-                        ..declared
-                    })
+                    .map_ok(|locked| with_meta(locked, &declaration.meta))
             })
             .buffered(CONCURRENCY)
             .try_collect()
@@ -215,11 +192,9 @@ fn total_size<D>(resolved: &Resolved<D>) -> Option<Amount> {
     let total: u64 = resolved
         .packages
         .iter()
-        .flat_map(|package| match &package.contents {
-            PackageContents::Downloads(downloads) => downloads.as_slice(),
-            PackageContents::Built(_)
-            | PackageContents::Extracted(_)
-            | PackageContents::Local(_) => &[],
+        .flat_map(|package| match &package.source {
+            FileSource::Downloads(downloads) => downloads.as_slice(),
+            FileSource::Build(_) | FileSource::ArchiveEntries(_) | FileSource::LocalFiles(_) => &[],
         })
         .filter_map(|download| download.size)
         .sum();
@@ -235,6 +210,20 @@ fn find_locked<'a, D: Satisfies>(
     entries
         .iter()
         .find(|entry| entry.directory == *directory && entry.resolved.satisfies(requested))
+}
+
+fn with_meta<D>(locked: Locked<D>, meta: &AddonMeta) -> Locked<D> {
+    Locked {
+        packages: locked
+            .packages
+            .into_iter()
+            .map(|package| ResolvedPackage {
+                meta: meta.clone(),
+                ..package
+            })
+            .collect(),
+        ..locked
+    }
 }
 
 fn lock<D>(resolved: Resolved<D>, directory: RelativePath) -> Locked<D> {

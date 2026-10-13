@@ -1,7 +1,7 @@
 use std::io;
 
 use mcman_io::process::noninteractive_command;
-use mcman_model::{manifest::GitRequest, package::source::git::Git};
+use mcman_model::{addons::git::GitAddon, package::source::git::Git};
 use miette::Diagnostic;
 use thiserror::Error;
 
@@ -25,7 +25,7 @@ pub enum GitError {
     },
 }
 
-pub async fn pin_git(request: &GitRequest) -> Result<Git, ProviderError> {
+pub async fn pin_git(request: &GitAddon) -> Result<Git, ProviderError> {
     Ok(Git {
         url: request.url.clone(),
         path: request.path.clone(),
@@ -33,7 +33,7 @@ pub async fn pin_git(request: &GitRequest) -> Result<Git, ProviderError> {
     })
 }
 
-async fn commit_of(request: &GitRequest) -> Result<String, ProviderError> {
+async fn commit_of(request: &GitAddon) -> Result<String, ProviderError> {
     let rev = request.rev.as_deref().unwrap_or("HEAD");
 
     if is_commit(rev) {

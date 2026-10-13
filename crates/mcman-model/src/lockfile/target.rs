@@ -6,25 +6,19 @@ use mcman_kdl::{
 };
 
 use crate::{
-    lockfile::{DeclaredPackage, LockedAddon, LockedInclude},
-    manifest::{EntryKind, Include, TargetMeta, TargetType},
-    package::{Package, PackageId},
+    lockfile::{LockedAddon, LockedInclude, LockedPackage},
+    manifest::{EntryKind, Include, TargetMeta, TargetName, TargetType},
+    package::{ResolvedPackage, ResolvedPackageHash},
     platform::Platform,
 };
 
-const TARGET_NODES: &[&str] = &[
-    TargetMeta::NODE_NAME,
-    EntryKind::Platform.node_name(),
-    EntryKind::Use.node_name(),
-    EntryKind::Include.node_name(),
-    EntryKind::Package.node_name(),
-];
+const TARGET_NODES: &[&str] = &[TargetMeta::NODE_NAME, EntryKind::Platform.node_name()];
 
 pub struct PackageEntry<'a> {
-    pub id: PackageId,
+    pub id: ResolvedPackageHash,
     pub label: String,
     pub directory: &'a RelativePath,
-    pub package: &'a Package,
+    pub package: &'a ResolvedPackage,
     pub include: Option<&'a Include>,
 }
 
@@ -35,7 +29,7 @@ pub struct LockedTarget {
     pub platforms: Vec<Platform>,
     pub addons: Vec<LockedAddon>,
     pub includes: Vec<LockedInclude>,
-    pub packages: Vec<DeclaredPackage>,
+    pub packages: Vec<LockedPackage>,
     pub meta: TargetMeta,
 }
 
@@ -57,12 +51,13 @@ impl LockedTarget {
                 Some(&include.resolved),
             )
         });
-        let declared = self.packages.iter().map(|declared| PackageEntry {
-            id: declared.package.id(),
-            label: EntryKind::Package.label(&declared.name),
-            directory: &declared.directory,
-            package: &declared.package,
-            include: None,
+        let declared = self.packages.iter().flat_map(|declared| {
+            package_entries(
+                EntryKind::Package.label(&declared.resolved.name),
+                &declared.directory,
+                &declared.packages,
+                None,
+            )
         });
 
         addons.chain(includes).chain(declared)
@@ -70,7 +65,10 @@ impl LockedTarget {
 
     pub(super) fn read(node: &KdlNode, errors: &mut Errors) -> Self {
         let mut reader = Reader::new(node, errors);
-        let name = reader.required_argument("target name");
+        let name = reader
+            .required_parsed_argument::<TargetName>("target name")
+            .map(|name| name.0)
+            .unwrap_or_default();
         let kind = TargetType::read(&mut reader);
         let children = reader.children();
         reader.reject_unread();
@@ -86,17 +84,10 @@ impl LockedTarget {
 
             match EntryKind::from_node_name(name) {
                 Some(EntryKind::Platform) => target.platforms.extend(Platform::read(child, errors)),
-                Some(EntryKind::Use) => target.addons.extend(LockedAddon::read(child, errors)),
-                Some(EntryKind::Include) => {
-                    target.includes.extend(LockedInclude::read(child, errors))
-                }
-                Some(EntryKind::Package) => {
-                    target.packages.push(DeclaredPackage::read(child, errors))
-                }
-                None if name == TargetMeta::NODE_NAME => {
+                _ if name == TargetMeta::NODE_NAME => {
                     target.meta.extend(&TargetMeta::read_node(child, errors))
                 }
-                None => reject_node(child, errors, TARGET_NODES),
+                _ => reject_node(child, errors, TARGET_NODES),
             }
         }
 
@@ -118,16 +109,13 @@ impl KdlWrite for LockedTarget {
         }
 
         push_children(node, EntryKind::Platform.node_name(), &self.platforms);
-        push_children(node, EntryKind::Use.node_name(), &self.addons);
-        push_children(node, EntryKind::Include.node_name(), &self.includes);
-        push_children(node, EntryKind::Package.node_name(), &self.packages);
     }
 }
 
 fn package_entries<'a>(
     label: String,
     directory: &'a RelativePath,
-    packages: &'a [Package],
+    packages: &'a [ResolvedPackage],
     include: Option<&'a Include>,
 ) -> impl Iterator<Item = PackageEntry<'a>> {
     packages.iter().map(move |package| PackageEntry {

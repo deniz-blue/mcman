@@ -5,7 +5,7 @@ use mcman_api::jenkins::{JenkinsArtifact, JenkinsClient, LAST_SUCCESSFUL_BUILD};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, jenkins::JenkinsAddon},
-    package::{source::download::Download, Package},
+    package::{source::download::Download, ResolvedPackage},
     platform::Platform,
     satisfies::LATEST,
 };
@@ -79,7 +79,7 @@ impl AddonResolver for Jenkins {
     ) -> Result<Resolved<JenkinsAddon>, ProviderError> {
         let (resolved, download) = self.resolve_download(addon, parent).await?;
 
-        Ok(Resolved::new(resolved, Package::from(download)))
+        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
     }
 }
 

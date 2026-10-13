@@ -4,7 +4,7 @@ use mcman_io::{checksum::Checksums, location::Location};
 use mcman_model::{
     addons::AddonMeta,
     manifest::Include,
-    package::{extracted::ExtractedFile, source::download::Download, Package, PackageContents},
+    package::{extracted::ExtractedFile, source::download::Download, FileSource, ResolvedPackage},
     platform::Side,
 };
 use mcman_modpack::{
@@ -64,7 +64,7 @@ enum IncludedFile {
     Extracted(ExtractedFile),
 }
 
-fn include_packages(files: impl IntoIterator<Item = IncludedFile>) -> Vec<Package> {
+fn include_packages(files: impl IntoIterator<Item = IncludedFile>) -> Vec<ResolvedPackage> {
     let mut packages = Vec::new();
     let mut extracted = Vec::new();
 
@@ -73,8 +73,8 @@ fn include_packages(files: impl IntoIterator<Item = IncludedFile>) -> Vec<Packag
             IncludedFile::Download {
                 download,
                 only_side,
-            } => packages.push(Package {
-                contents: PackageContents::Downloads(vec![download]),
+            } => packages.push(ResolvedPackage {
+                source: FileSource::Downloads(vec![download]),
                 meta: AddonMeta {
                     side: only_side.map(model_side),
                     ..AddonMeta::default()
@@ -85,7 +85,7 @@ fn include_packages(files: impl IntoIterator<Item = IncludedFile>) -> Vec<Packag
     }
 
     if !extracted.is_empty() {
-        packages.push(PackageContents::Extracted(extracted).into());
+        packages.push(FileSource::ArchiveEntries(extracted).into());
     }
 
     packages

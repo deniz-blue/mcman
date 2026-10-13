@@ -7,12 +7,12 @@ pub mod download;
 pub mod git;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PackageSource {
+pub enum BuildInput {
     Download(Download),
     Git(Git),
 }
 
-impl PackageSource {
+impl BuildInput {
     pub(crate) fn read(node: &KdlNode, errors: &mut Errors) -> Option<Self> {
         match node.name().value() {
             Git::NODE_NAME => Some(Self::Git(Git::read_node(node, errors))),
@@ -29,7 +29,7 @@ impl PackageSource {
     }
 }
 
-impl KdlWrite for PackageSource {
+impl KdlWrite for BuildInput {
     fn write(&self, node: &mut KdlNode) {
         match self {
             Self::Download(download) => download.write(node),

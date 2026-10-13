@@ -1,7 +1,12 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use mcman_io::fs::{is_executable, metadata_if_exists};
-use mcman_model::package::{source::PackageSource, BuiltPackage, PackageId};
+use mcman_io::{
+    fs::{files_under, is_executable, metadata_if_exists},
+    relative_path::RelativePath,
+};
+use mcman_model::package::{
+    artifact::PackageArtifact, source::BuildInput, ResolvedPackageHash, WorkspaceBuild,
+};
 use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::{bail, Diagnostic, Result};
 use thiserror::Error;
@@ -36,13 +41,13 @@ impl BuildError {
 pub async fn build_in_workspace(
     ctx: &AppContext,
     label: &str,
-    id: &PackageId,
-    package: &BuiltPackage,
+    id: &ResolvedPackageHash,
+    package: &WorkspaceBuild,
     task: TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
     let workspace = ctx.store.tmp()?;
     let mut log = BuildLog::new(ctx.store.packages().log_path(&id.0));
-    fetch_sources(ctx, label, package, workspace.path(), &mut log, &task).await?;
+    fetch_inputs(ctx, label, package, workspace.path(), &mut log, &task).await?;
 
     if let Some(build) = &package.recipe.build {
         run_build(build, workspace.path(), &mut log, &task)
@@ -57,24 +62,24 @@ pub async fn build_in_workspace(
     Ok(files)
 }
 
-async fn fetch_sources(
+async fn fetch_inputs(
     ctx: &AppContext,
     label: &str,
-    package: &BuiltPackage,
+    package: &WorkspaceBuild,
     workspace: &Path,
     log: &mut BuildLog,
     parent: &TaskHandle,
 ) -> Result<()> {
-    for source in &package.sources {
-        match source {
-            PackageSource::Download(download) => {
+    for input in &package.inputs {
+        match input {
+            BuildInput::Download(download) => {
                 let object = download_object(ctx, download, parent).await?;
                 ctx.store
                     .objects()
                     .copy(&object.key, &workspace.join(&download.path))
                     .await?;
             }
-            PackageSource::Git(git) => {
+            BuildInput::Git(git) => {
                 fetch_git(git, workspace, log, parent)
                     .await
                     .map_err(|source| BuildError::of(label, source))?;
@@ -88,12 +93,19 @@ async fn fetch_sources(
 async fn store_artifacts(
     ctx: &AppContext,
     label: &str,
-    package: &BuiltPackage,
+    package: &WorkspaceBuild,
     workspace: &Path,
 ) -> Result<Vec<ObjectFile>> {
     let mut files = Vec::new();
+    let every_file;
+    let artifacts = if package.recipe.artifacts.is_empty() {
+        every_file = every_file_as_artifact(workspace).await?;
+        &every_file
+    } else {
+        &package.recipe.artifacts
+    };
 
-    for artifact in &package.recipe.artifacts {
+    for artifact in artifacts {
         let source = workspace.join(&artifact.from);
         let Some(metadata) = metadata_if_exists(&source).await? else {
             bail!("`{label}` left no `{}` behind", artifact.from);
@@ -107,4 +119,27 @@ async fn store_artifacts(
     }
 
     Ok(files)
+}
+
+async fn every_file_as_artifact(workspace: &Path) -> Result<Vec<PackageArtifact>> {
+    let mut artifacts = Vec::new();
+
+    for path in files_under(workspace).await? {
+        let inside: PathBuf = path
+            .strip_prefix(workspace)
+            .expect("files_under only lists paths under the folder")
+            .to_owned();
+
+        if inside.components().any(|part| part.as_os_str() == ".git") {
+            continue;
+        }
+
+        let from = RelativePath::parse(&inside.to_string_lossy())?;
+        artifacts.push(PackageArtifact {
+            to: Some(from.clone()),
+            from,
+        });
+    }
+
+    Ok(artifacts)
 }

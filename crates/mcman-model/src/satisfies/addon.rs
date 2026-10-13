@@ -20,6 +20,7 @@ impl Satisfies for AddonSource {
             (Self::Spigot(pinned), Self::Spigot(request)) => pinned.satisfies(request),
             (Self::File(pinned), Self::File(request)) => pinned == request,
             (Self::Folder(pinned), Self::Folder(request)) => pinned == request,
+            (Self::Git(pinned), Self::Git(request)) => pinned == request,
             _ => false,
         }
     }

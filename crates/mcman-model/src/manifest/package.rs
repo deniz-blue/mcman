@@ -7,8 +7,8 @@ use mcman_kdl::{
 };
 
 use crate::{
-    addons::AddonMeta,
-    manifest::{EntryKind, PackageInput},
+    addons::{AddonMeta, AddonSource},
+    manifest::EntryKind,
     package::{artifact::PackageArtifact, build::PackageBuild, kdl_hash, recipe::BuildRecipe},
 };
 
@@ -19,14 +19,14 @@ const DECLARATION_NODES: &[&str] = &[
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PackageDeclaration {
+pub struct Package {
     pub name: String,
-    pub inputs: Vec<Spanned<PackageInput>>,
+    pub inputs: Vec<Spanned<AddonSource>>,
     pub recipe: BuildRecipe,
     pub meta: AddonMeta,
 }
 
-impl PackageDeclaration {
+impl Package {
     pub fn content_hash(&self) -> String {
         let content = Self {
             meta: AddonMeta::default(),
@@ -39,7 +39,7 @@ impl PackageDeclaration {
     }
 }
 
-impl KdlRead for PackageDeclaration {
+impl KdlRead for Package {
     fn read(reader: &mut Reader) -> Self {
         let name = reader.required_argument("package name");
         let meta = AddonMeta::read(reader);
@@ -63,7 +63,7 @@ impl KdlRead for PackageDeclaration {
             match EntryKind::from_node_name(child.name().value()) {
                 Some(EntryKind::Use) => declaration
                     .inputs
-                    .extend(PackageInput::read_spanned(child, errors)),
+                    .extend(AddonSource::read_spanned(child, errors)),
                 _ => reject_node(child, errors, DECLARATION_NODES),
             }
         }
@@ -76,13 +76,13 @@ impl KdlRead for PackageDeclaration {
     }
 }
 
-impl fmt::Display for PackageDeclaration {
+impl fmt::Display for Package {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write_entries(self, f)
     }
 }
 
-impl KdlWrite for PackageDeclaration {
+impl KdlWrite for Package {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.name.as_str());
         self.meta.write(node);

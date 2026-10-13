@@ -21,9 +21,40 @@ impl KdlNamedNode for Target {
 impl KdlRead for Target {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            name: reader.required_argument("target name"),
+            name: reader
+                .required_parsed_argument::<TargetName>("target name")
+                .map(|name| name.0)
+                .unwrap_or_default(),
             path: reader.property("path").map(path_clean::clean),
             kind: KdlRead::read(reader),
+        }
+    }
+}
+
+pub struct TargetName(pub String);
+
+#[derive(Debug, Error, Diagnostic)]
+#[error(
+    "target name `{name}` must start with a letter or digit and hold only letters, digits, `-`, `_` and `.`"
+)]
+#[diagnostic(code(mcman::invalid_target_name))]
+pub struct InvalidTargetName {
+    pub name: String,
+}
+
+impl FromStr for TargetName {
+    type Err = InvalidTargetName;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let starts_plain = s.starts_with(|first: char| first.is_ascii_alphanumeric());
+        let plain = s
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || "-_.".contains(character));
+
+        if starts_plain && plain {
+            Ok(Self(s.to_owned()))
+        } else {
+            Err(InvalidTargetName { name: s.to_owned() })
         }
     }
 }

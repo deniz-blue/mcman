@@ -4,7 +4,7 @@ use futures::{stream, StreamExt, TryStreamExt};
 use mcman_io::location::Location;
 use mcman_model::{
     lockfile::PackageEntry,
-    package::{local::LocalFile, source::download::Download, PackageContents, PackageId},
+    package::{local::LocalFiles, source::download::Download, FileSource, ResolvedPackageHash},
 };
 use mcman_output::{Outcome, TaskHandle};
 use miette::{bail, miette, Result};
@@ -25,7 +25,7 @@ use crate::package_cache::{
     workspace::build_in_workspace,
 };
 
-pub struct CachedPackages(HashMap<PackageId, Vec<ObjectFile>>);
+pub struct CachedPackages(HashMap<ResolvedPackageHash, Vec<ObjectFile>>);
 
 impl CachedPackages {
     pub fn files_of(&self, entry: &PackageEntry<'_>) -> Result<&[ObjectFile]> {
@@ -77,13 +77,13 @@ async fn cache_package(
         return Ok(files);
     }
 
-    let objects = match &entry.package.contents {
-        PackageContents::Downloads(downloads) => download_files(ctx, downloads, parent).await?,
-        PackageContents::Built(built) => {
+    let objects = match &entry.package.source {
+        FileSource::Downloads(downloads) => download_files(ctx, downloads, parent).await?,
+        FileSource::Build(built) => {
             let task = parent.task(entry.label.clone());
             build_in_workspace(ctx, &entry.label, &entry.id, built, task).await?
         }
-        PackageContents::Extracted(files) => {
+        FileSource::ArchiveEntries(files) => {
             let Some(include) = entry.include else {
                 bail!(
                     "`{}` has an `extract` package, which only an include can have",
@@ -93,7 +93,7 @@ async fn cache_package(
             let task = parent.task(entry.label.clone());
             extract_files(ctx, manifest, include, files, task).await?
         }
-        PackageContents::Local(files) => store_local_files(ctx, manifest, files).await?,
+        FileSource::LocalFiles(local) => store_local_files(ctx, manifest, local).await?,
     };
 
     ctx.store
@@ -104,7 +104,10 @@ async fn cache_package(
     Ok(objects)
 }
 
-async fn cached_files(ctx: &AppContext, id: &PackageId) -> Result<Option<Vec<ObjectFile>>> {
+async fn cached_files(
+    ctx: &AppContext,
+    id: &ResolvedPackageHash,
+) -> Result<Option<Vec<ObjectFile>>> {
     let Some(objects) = ctx
         .store
         .packages()
@@ -142,12 +145,12 @@ async fn download_files(
 async fn store_local_files(
     ctx: &AppContext,
     manifest: &Location,
-    files: &[LocalFile],
+    local: &LocalFiles,
 ) -> Result<Vec<ObjectFile>> {
     let mut stored = Vec::new();
 
-    for file in files {
-        let source = manifest.join(&file.from.to_string_lossy())?;
+    for file in &local.files {
+        let source = manifest.join(&local.folder.join(&file.from).to_string_lossy())?;
 
         stored.push(ObjectFile {
             path: file.path.clone(),

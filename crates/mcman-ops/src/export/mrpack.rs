@@ -7,7 +7,7 @@ use std::{
 use mcman_io::{checksum::Checksums, fs::FsError, relative_path::RelativePath};
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
-    package::{source::download::Download, Package, PackageContents},
+    package::{source::download::Download, FileSource, ResolvedPackage},
 };
 use mcman_modpack::{
     mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackOverride, MrpackWriter, INDEX_CHECKSUMS},
@@ -23,14 +23,12 @@ use crate::{
     resolve::include::pack_side,
 };
 
-pub fn needs_files(package: &Package) -> bool {
-    match &package.contents {
-        PackageContents::Downloads(downloads) => downloads
+pub fn needs_files(package: &ResolvedPackage) -> bool {
+    match &package.source {
+        FileSource::Downloads(downloads) => downloads
             .iter()
             .any(|download| index_fields(download).is_none()),
-        PackageContents::Built(_) | PackageContents::Extracted(_) | PackageContents::Local(_) => {
-            true
-        }
+        FileSource::Build(_) | FileSource::ArchiveEntries(_) | FileSource::LocalFiles(_) => true,
     }
 }
 
@@ -107,10 +105,8 @@ struct MrpackExport<'a> {
 
 impl MrpackExport<'_> {
     async fn add_package(&mut self, entry: &PackageEntry<'_>) -> Result<()> {
-        match &entry.package.contents {
-            PackageContents::Built(_)
-            | PackageContents::Extracted(_)
-            | PackageContents::Local(_) => {
+        match &entry.package.source {
+            FileSource::Build(_) | FileSource::ArchiveEntries(_) | FileSource::LocalFiles(_) => {
                 let files = self.cached.files_of(entry)?;
                 let side = entry.package.meta.side.map(pack_side);
                 self.overrides.extend(
@@ -119,7 +115,7 @@ impl MrpackExport<'_> {
                         .map(|file| (file.in_directory(entry.directory), side)),
                 );
             }
-            PackageContents::Downloads(downloads) => {
+            FileSource::Downloads(downloads) => {
                 for download in downloads {
                     let index_entry = self.index_entry(entry, download).await?;
                     self.downloads.push(index_entry);

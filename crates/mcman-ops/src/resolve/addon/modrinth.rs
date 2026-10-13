@@ -10,7 +10,7 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::modrinth::{ModrinthAddon, ModrinthVersionRequest},
-    package::{source::download::Download, PackageContents},
+    package::{source::download::Download, FileSource},
     platform::{minecraft::MinecraftPlatform, Platform},
     satisfies::LATEST,
 };
@@ -165,6 +165,6 @@ pub fn to_resolved(
 
     Ok(Resolved::new(
         resolved,
-        PackageContents::Downloads(downloads).into(),
+        FileSource::Downloads(downloads).into(),
     ))
 }

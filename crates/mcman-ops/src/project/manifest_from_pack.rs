@@ -9,7 +9,7 @@ use mcman_model::{
         Addon, AddonMeta, AddonSource,
     },
     manifest::{Include, MrpackInclude, PackwizInclude},
-    package::{extracted::ExtractedFile, source::download::Download, PackageContents},
+    package::{extracted::ExtractedFile, source::download::Download, FileSource},
     platform::{minecraft::MinecraftPlatform, Platform, Side},
 };
 use mcman_output::TaskHandle;
@@ -57,14 +57,14 @@ pub async fn manifest_from_pack(
     let mut downloads = Vec::new();
     let mut extracted = Vec::new();
     for package in resolved.packages {
-        match package.contents {
-            PackageContents::Downloads(files) => downloads.extend(
+        match package.source {
+            FileSource::Downloads(files) => downloads.extend(
                 files
                     .into_iter()
                     .map(|download| (download, package.meta.side)),
             ),
-            PackageContents::Extracted(files) => extracted.extend(files),
-            PackageContents::Built(_) | PackageContents::Local(_) => {}
+            FileSource::ArchiveEntries(files) => extracted.extend(files),
+            FileSource::Build(_) | FileSource::LocalFiles(_) => {}
         }
     }
 

@@ -1,13 +1,16 @@
 use std::path::{Path, PathBuf};
 
 use mcman_io::{
-    fs::{is_executable, FsError},
+    fs::{files_under, is_executable, FsError},
     location::Location,
     relative_path::RelativePath,
 };
 use mcman_model::{
     addons::{file::FileAddon, folder::FolderAddon},
-    package::{local::LocalFile, PackageContents},
+    package::{
+        local::{LocalFile, LocalFiles},
+        FileSource,
+    },
 };
 
 use crate::{
@@ -21,11 +24,22 @@ pub async fn resolve_file(
     manifest: &Location,
     addon: &FileAddon,
 ) -> Result<Resolved<FileAddon>, ProviderError> {
-    let file = local_file(ctx, manifest, &addon.from, addon.path.clone()).await?;
+    let file = local_file(
+        ctx,
+        manifest,
+        Path::new(""),
+        &addon.from,
+        addon.path.clone(),
+    )
+    .await?;
+    let local = LocalFiles {
+        folder: PathBuf::new(),
+        files: vec![file],
+    };
 
     Ok(Resolved::new(
         addon.clone(),
-        PackageContents::Local(vec![file]).into(),
+        FileSource::LocalFiles(local).into(),
     ))
 }
 
@@ -42,22 +56,28 @@ pub async fn resolve_folder(
             .strip_prefix(&folder)
             .expect("files_under only lists paths under the folder");
         let destination = RelativePath::parse(&inside.to_string_lossy())?;
-        files.push(local_file(ctx, manifest, &addon.from.join(inside), destination).await?);
+        files.push(local_file(ctx, manifest, &addon.from, inside, destination).await?);
     }
+
+    let local = LocalFiles {
+        folder: addon.from.clone(),
+        files,
+    };
 
     Ok(Resolved::new(
         addon.clone(),
-        PackageContents::Local(files).into(),
+        FileSource::LocalFiles(local).into(),
     ))
 }
 
 async fn local_file(
     ctx: &AppContext,
     manifest: &Location,
+    folder: &Path,
     from: &Path,
     path: RelativePath,
 ) -> Result<LocalFile, ProviderError> {
-    let source = local_path(manifest, from)?;
+    let source = local_path(manifest, &folder.join(from))?;
     let found = tokio::fs::metadata(&source)
         .await
         .map_err(FsError::wrap("read", &source))?;
@@ -76,35 +96,4 @@ fn local_path(manifest: &Location, from: &Path) -> Result<PathBuf, ProviderError
         Location::Path(path) => Ok(path),
         Location::Url(_) => Err(ProviderError::LocalFileOfRemoteManifest),
     }
-}
-
-async fn files_under(folder: &Path) -> Result<Vec<PathBuf>, FsError> {
-    let mut files = Vec::new();
-    let mut pending = vec![folder.to_owned()];
-
-    while let Some(directory) = pending.pop() {
-        let mut entries = tokio::fs::read_dir(&directory)
-            .await
-            .map_err(FsError::wrap("read", &directory))?;
-
-        while let Some(entry) = entries
-            .next_entry()
-            .await
-            .map_err(FsError::wrap("read", &directory))?
-        {
-            let path = entry.path();
-            let found = tokio::fs::metadata(&path)
-                .await
-                .map_err(FsError::wrap("read", &path))?;
-
-            if found.is_dir() {
-                pending.push(path);
-            } else {
-                files.push(path);
-            }
-        }
-    }
-
-    files.sort();
-    Ok(files)
 }

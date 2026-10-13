@@ -4,7 +4,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
     manifest::TargetType,
-    package::Package,
+    package::ResolvedPackage,
 };
 use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::{miette, Report, Result};
@@ -16,7 +16,7 @@ use crate::{
 };
 
 pub fn needed_packages(target: &LockedTarget) -> Result<Vec<PackageEntry<'_>>> {
-    let needs_files: fn(&Package) -> bool = match target.kind {
+    let needs_files: fn(&ResolvedPackage) -> bool = match target.kind {
         TargetType::Files | TargetType::Client | TargetType::Server => |_| true,
         TargetType::Packwiz { .. } => packwiz::needs_files,
         TargetType::Mrpack => mrpack::needs_files,

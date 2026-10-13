@@ -2,10 +2,11 @@ use futures::{stream, StreamExt, TryStreamExt};
 use mcman_io::location::Location;
 use mcman_kdl::Spanned;
 use mcman_model::{
-    manifest::{EntryKind, PackageDeclaration, PackageInput},
+    addons::AddonSource,
+    manifest::{EntryKind, Package},
     package::{
-        source::{download::Download, PackageSource},
-        BuiltPackage, Package, PackageContents,
+        source::{download::Download, BuildInput},
+        FileSource, ResolvedPackage, WorkspaceBuild,
     },
     platform::Platform,
 };
@@ -19,11 +20,11 @@ use crate::{
 pub async fn resolve_package(
     ctx: &AppContext,
     manifest: &Location,
-    declaration: &Spanned<PackageDeclaration>,
+    declaration: &Spanned<Package>,
     platforms: &[Platform],
     parent: &TaskHandle,
-) -> Result<Package, ResolveError> {
-    let sources: Vec<Vec<PackageSource>> = stream::iter(&declaration.inputs)
+) -> Result<ResolvedPackage, ResolveError> {
+    let inputs: Vec<Vec<BuildInput>> = stream::iter(&declaration.inputs)
         .then(|input| async move {
             resolve_input(ctx, manifest, &input.value, platforms, parent)
                 .await
@@ -34,8 +35,8 @@ pub async fn resolve_package(
         .try_collect()
         .await?;
 
-    Ok(PackageContents::Built(BuiltPackage {
-        sources: sources.concat(),
+    Ok(FileSource::Build(WorkspaceBuild {
+        inputs: inputs.concat(),
         recipe: declaration.recipe.clone(),
     })
     .into())
@@ -44,31 +45,28 @@ pub async fn resolve_package(
 async fn resolve_input(
     ctx: &AppContext,
     manifest: &Location,
-    input: &PackageInput,
+    input: &AddonSource,
     platforms: &[Platform],
     parent: &TaskHandle,
-) -> Result<Vec<PackageSource>, ProviderError> {
-    let addon = match input {
-        PackageInput::Git(request) => return Ok(vec![PackageSource::Git(pin_git(request).await?)]),
-        PackageInput::Addon(addon) => addon,
-    };
+) -> Result<Vec<BuildInput>, ProviderError> {
+    if let AddonSource::Git(request) = input {
+        return Ok(vec![BuildInput::Git(pin_git(request).await?)]);
+    }
 
-    let downloads: Vec<Vec<Download>> = resolve_addon(ctx, manifest, addon, platforms, parent)
+    let downloads: Vec<Vec<Download>> = resolve_addon(ctx, manifest, input, platforms, parent)
         .await?
         .packages
         .into_iter()
-        .map(|package| match package.contents {
-            PackageContents::Downloads(downloads) => Ok(downloads),
-            PackageContents::Built(_) | PackageContents::Extracted(_) => {
-                Err(ProviderError::NestedBuild)
-            }
-            PackageContents::Local(_) => Err(ProviderError::LocalFileInPackage),
+        .map(|package| match package.source {
+            FileSource::Downloads(downloads) => Ok(downloads),
+            FileSource::Build(_) | FileSource::ArchiveEntries(_) => Err(ProviderError::NestedBuild),
+            FileSource::LocalFiles(_) => Err(ProviderError::LocalFileInPackage),
         })
         .collect::<Result<_, _>>()?;
 
     Ok(downloads
         .into_iter()
         .flatten()
-        .map(PackageSource::Download)
+        .map(BuildInput::Download)
         .collect())
 }

@@ -1,10 +1,14 @@
 use mcman_io::location::Location;
-use mcman_model::{addons::AddonSource, platform::Platform};
+use mcman_model::{
+    addons::AddonSource,
+    package::{source::BuildInput, FileSource, WorkspaceBuild},
+    platform::Platform,
+};
 use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{ProviderError, Resolved},
+    resolve::{git::pin_git, ProviderError, Resolved},
 };
 
 use download::Downloads;
@@ -55,6 +59,17 @@ pub async fn resolve_addon(
         AddonSource::Folder(inner) => Ok(local::resolve_folder(ctx, manifest, inner)
             .await?
             .map(Into::into)),
+        AddonSource::Git(inner) => {
+            let checkout = WorkspaceBuild {
+                inputs: vec![BuildInput::Git(pin_git(inner).await?)],
+                ..WorkspaceBuild::default()
+            };
+
+            Ok(Resolved::new(
+                addon.clone(),
+                FileSource::Build(checkout).into(),
+            ))
+        }
         AddonSource::PaperMc(_)
         | AddonSource::FabricLoader(_)
         | AddonSource::Hangar(_)

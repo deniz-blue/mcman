@@ -9,8 +9,8 @@ use mcman_model::{
             PackageBuild,
         },
         recipe::BuildRecipe,
-        source::{download::Download, PackageSource},
-        BuiltPackage, Package, PackageContents,
+        source::{download::Download, BuildInput},
+        FileSource, ResolvedPackage, WorkspaceBuild,
     },
     platform::{minecraft::MinecraftPlatform, Platform},
 };
@@ -95,7 +95,7 @@ fn build_tools_package(
     build_tools: Download,
     build: &str,
     version: &str,
-) -> Result<Package, ProviderError> {
+) -> Result<ResolvedPackage, ProviderError> {
     let server_jar = format!("spigot-{version}.jar");
     let arguments = [
         "-jar",
@@ -107,8 +107,8 @@ fn build_tools_package(
         &server_jar,
     ];
 
-    Ok(PackageContents::Built(BuiltPackage {
-        sources: vec![PackageSource::Download(build_tools)],
+    Ok(FileSource::Build(WorkspaceBuild {
+        inputs: vec![BuildInput::Download(build_tools)],
         recipe: BuildRecipe {
             build: Some(PackageBuild {
                 steps: vec![BuildStep::Execute(ExecuteStep::new(

@@ -9,9 +9,9 @@ use crate::{
         artifact::PackageArtifact,
         build::PackageBuild,
         extracted::ExtractedFile,
-        local::LocalFile,
+        local::{LocalFile, LocalFiles},
         recipe::BuildRecipe,
-        source::{download::Download, git::Git, PackageSource},
+        source::{download::Download, git::Git, BuildInput},
     },
 };
 
@@ -26,94 +26,95 @@ const PACKAGE_NODES: &[&str] = &[
     Git::NODE_NAME,
     Download::NODE_NAME,
     ExtractedFile::NODE_NAME,
+    LocalFiles::FOLDER_NODE,
     LocalFile::NODE_NAME,
     PackageBuild::NODE_NAME,
     PackageArtifact::NODE_NAME,
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct Package {
-    pub contents: PackageContents,
+pub struct ResolvedPackage {
+    pub source: FileSource,
     pub meta: AddonMeta,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PackageContents {
+pub enum FileSource {
     Downloads(Vec<Download>),
-    Built(BuiltPackage),
-    Extracted(Vec<ExtractedFile>),
-    Local(Vec<LocalFile>),
+    Build(WorkspaceBuild),
+    ArchiveEntries(Vec<ExtractedFile>),
+    LocalFiles(LocalFiles),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct BuiltPackage {
-    pub sources: Vec<PackageSource>,
+pub struct WorkspaceBuild {
+    pub inputs: Vec<BuildInput>,
     pub recipe: BuildRecipe,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct PackageId(pub blake3::Hash);
+pub struct ResolvedPackageHash(pub blake3::Hash);
 
-impl Default for PackageContents {
+impl Default for FileSource {
     fn default() -> Self {
         Self::Downloads(Vec::new())
     }
 }
 
-impl Package {
-    pub fn id(&self) -> PackageId {
-        PackageId(kdl_hash(self.contents.to_kdl(Self::NODE_NAME)))
+impl ResolvedPackage {
+    pub fn id(&self) -> ResolvedPackageHash {
+        ResolvedPackageHash(kdl_hash(self.source.to_kdl(Self::NODE_NAME)))
     }
 }
 
-impl KdlNamedNode for Package {
+impl KdlNamedNode for ResolvedPackage {
     const NODE_NAME: &'static str = "package";
 }
 
-impl From<PackageContents> for Package {
-    fn from(contents: PackageContents) -> Self {
+impl From<FileSource> for ResolvedPackage {
+    fn from(source: FileSource) -> Self {
         Self {
-            contents,
+            source,
             meta: AddonMeta::default(),
         }
     }
 }
 
-impl From<Download> for Package {
+impl From<Download> for ResolvedPackage {
     fn from(download: Download) -> Self {
-        PackageContents::Downloads(vec![download]).into()
+        FileSource::Downloads(vec![download]).into()
     }
 }
 
-impl KdlRead for Package {
+impl KdlRead for ResolvedPackage {
     fn read(reader: &mut Reader) -> Self {
         Self {
             meta: AddonMeta::read(reader),
-            contents: PackageContents::read(reader),
+            source: FileSource::read(reader),
         }
     }
 }
 
-impl KdlWrite for Package {
+impl KdlWrite for ResolvedPackage {
     fn write(&self, node: &mut KdlNode) {
         self.meta.write(node);
-        self.contents.write(node);
+        self.source.write(node);
     }
 }
 
-impl KdlRead for PackageContents {
+impl KdlRead for FileSource {
     fn read(reader: &mut Reader) -> Self {
         let children: Vec<&KdlNode> = reader.children().iter().collect();
         Self::read_children(&children, reader.errors())
     }
 }
 
-impl PackageContents {
+impl FileSource {
     pub(crate) fn read_children(children: &[&KdlNode], errors: &mut Errors) -> Self {
         let is_built = children.iter().any(|child| {
             matches!(
                 child.name().value(),
-                PackageBuild::NODE_NAME | PackageArtifact::NODE_NAME
+                PackageBuild::NODE_NAME | PackageArtifact::NODE_NAME | Git::NODE_NAME
             )
         });
 
@@ -121,49 +122,52 @@ impl PackageContents {
             .iter()
             .any(|child| child.name().value() == ExtractedFile::NODE_NAME);
 
-        let is_local = children
-            .iter()
-            .any(|child| child.name().value() == LocalFile::NODE_NAME);
+        let is_local = children.iter().any(|child| {
+            matches!(
+                child.name().value(),
+                LocalFile::NODE_NAME | LocalFiles::FOLDER_NODE
+            )
+        });
 
         if is_built {
-            Self::Built(read_built(children, errors))
+            Self::Build(read_built(children, errors))
         } else if is_extracted {
-            Self::Extracted(read_extracted(children, errors))
+            Self::ArchiveEntries(read_extracted(children, errors))
         } else if is_local {
-            Self::Local(read_local(children, errors))
+            Self::LocalFiles(LocalFiles::read_children(children, errors))
         } else {
             Self::Downloads(read_downloads(children, errors))
         }
     }
 }
 
-impl KdlWrite for PackageContents {
+impl KdlWrite for FileSource {
     fn write(&self, node: &mut KdlNode) {
         match self {
             Self::Downloads(downloads) => push_children(node, Download::NODE_NAME, downloads),
-            Self::Built(built) => {
-                for source in &built.sources {
-                    push_child(node, source.to_kdl(source.node_name()));
+            Self::Build(built) => {
+                for input in &built.inputs {
+                    push_child(node, input.to_kdl(input.node_name()));
                 }
 
                 built.recipe.write(node);
             }
-            Self::Extracted(files) => push_children(node, ExtractedFile::NODE_NAME, files),
-            Self::Local(files) => push_children(node, LocalFile::NODE_NAME, files),
+            Self::ArchiveEntries(files) => push_children(node, ExtractedFile::NODE_NAME, files),
+            Self::LocalFiles(local) => local.write(node),
         }
     }
 }
 
-fn read_built(children: &[&KdlNode], errors: &mut Errors) -> BuiltPackage {
-    let mut package = BuiltPackage::default();
+fn read_built(children: &[&KdlNode], errors: &mut Errors) -> WorkspaceBuild {
+    let mut package = WorkspaceBuild::default();
 
     for child in children {
         if package.recipe.read_child(child, errors) {
             continue;
         }
 
-        match PackageSource::read(child, errors) {
-            Some(source) => package.sources.push(source),
+        match BuildInput::read(child, errors) {
+            Some(input) => package.inputs.push(input),
             None => reject_node(child, errors, PACKAGE_NODES),
         }
     }
@@ -177,10 +181,6 @@ fn read_downloads(children: &[&KdlNode], errors: &mut Errors) -> Vec<Download> {
     for child in children {
         match child.name().value() {
             Download::NODE_NAME => downloads.push(Download::read_node(child, errors)),
-            Git::NODE_NAME => errors.push(
-                child.span(),
-                "a `git` checkout needs an `artifact` to pick files from it",
-            ),
             _ => reject_node(child, errors, PACKAGE_NODES),
         }
     }
@@ -197,22 +197,6 @@ fn read_extracted(children: &[&KdlNode], errors: &mut Errors) -> Vec<ExtractedFi
                 errors.push(
                     child.span(),
                     "a package with `extract` takes nothing but `extract`",
-                );
-                None
-            }
-        })
-        .collect()
-}
-
-fn read_local(children: &[&KdlNode], errors: &mut Errors) -> Vec<LocalFile> {
-    children
-        .iter()
-        .filter_map(|child| match child.name().value() {
-            LocalFile::NODE_NAME => Some(LocalFile::read_node(child, errors)),
-            _ => {
-                errors.push(
-                    child.span(),
-                    "a package with `file` takes nothing but `file`",
                 );
                 None
             }

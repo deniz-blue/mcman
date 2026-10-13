@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use mcman_model::{addons::download::DownloadAddon, package::Package, platform::Platform};
+use mcman_model::{addons::download::DownloadAddon, package::ResolvedPackage, platform::Platform};
 use mcman_output::TaskHandle;
 use mcman_store::Store;
 use reqwest_middleware::ClientWithMiddleware;
@@ -35,6 +35,9 @@ impl AddonResolver for Downloads {
     ) -> Result<Resolved<DownloadAddon>, ProviderError> {
         let download = pin_download(&self.http, &self.store, addon, parent).await?;
 
-        Ok(Resolved::new(addon.clone(), Package::from(download)))
+        Ok(Resolved::new(
+            addon.clone(),
+            ResolvedPackage::from(download),
+        ))
     }
 }

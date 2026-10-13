@@ -4,7 +4,7 @@ use mcman_kdl::Spanned;
 use crate::{
     addons::Addon,
     flat::FlattenError,
-    manifest::{Directory, Group, Include, PackageDeclaration, TargetMeta},
+    manifest::{Directory, Group, Include, Package, TargetMeta},
     platform::{Platform, Side},
 };
 
@@ -26,7 +26,7 @@ impl Scope {
         })
     }
 
-    pub fn packages(&self) -> impl Iterator<Item = (&Spanned<PackageDeclaration>, &RelativePath)> {
+    pub fn packages(&self) -> impl Iterator<Item = (&Spanned<Package>, &RelativePath)> {
         self.directories.iter().flat_map(|directory| {
             directory
                 .packages

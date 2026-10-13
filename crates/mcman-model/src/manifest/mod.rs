@@ -11,17 +11,15 @@ use crate::{
 
 mod entry;
 mod include;
-mod input;
 mod meta;
 mod package;
 mod target;
 
 pub use entry::EntryKind;
 pub use include::{Include, MrpackInclude, PackwizInclude};
-pub use input::{GitRequest, PackageInput};
 pub use meta::TargetMeta;
-pub use package::PackageDeclaration;
-pub use target::{Target, TargetType, UnknownTargetType};
+pub use package::Package;
+pub use target::{InvalidTargetName, Target, TargetName, TargetType, UnknownTargetType};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Manifest {
@@ -109,18 +107,6 @@ impl KdlRead for Group {
     }
 }
 
-fn read_directory_addon(node: &KdlNode, errors: &mut Errors) -> Option<Spanned<Addon>> {
-    if Reader::new(node, errors).next_argument_is(GitRequest::TYPE_NAME) {
-        errors.push(
-            node.span(),
-            "`use git` only works inside a `package`, which picks files from the checkout with `artifact`",
-        );
-        return None;
-    }
-
-    Addon::read_spanned(node, errors)
-}
-
 const DIR_NODES: &[&str] = &[
     Directory::NODE_NAME,
     EntryKind::Use.node_name(),
@@ -131,7 +117,7 @@ const DIR_NODES: &[&str] = &[
 pub struct Directory {
     pub path: RelativePath,
     pub addons: Vec<Spanned<Addon>>,
-    pub packages: Vec<Spanned<PackageDeclaration>>,
+    pub packages: Vec<Spanned<Package>>,
 }
 
 impl KdlNamedNode for Directory {
@@ -203,10 +189,8 @@ impl Directory {
 
     fn read_entry(&mut self, node: &KdlNode, errors: &mut Errors) -> bool {
         match EntryKind::from_node_name(node.name().value()) {
-            Some(EntryKind::Use) => self.addons.extend(read_directory_addon(node, errors)),
-            Some(EntryKind::Package) => self
-                .packages
-                .push(PackageDeclaration::read_spanned(node, errors)),
+            Some(EntryKind::Use) => self.addons.extend(Addon::read_spanned(node, errors)),
+            Some(EntryKind::Package) => self.packages.push(Package::read_spanned(node, errors)),
             _ => return false,
         }
 

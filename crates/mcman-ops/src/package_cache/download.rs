@@ -3,7 +3,7 @@ use mcman_io::{
     http::{DownloadBody, DownloadError},
     location::{Location, LocationError},
 };
-use mcman_model::package::{source::download::Download, Package, PackageId};
+use mcman_model::package::{source::download::Download, ResolvedPackage, ResolvedPackageHash};
 use mcman_output::{Amount, Outcome, TaskHandle};
 use mcman_store::{Store, StoreError, StoredObject};
 use miette::{Diagnostic, Result};
@@ -161,6 +161,6 @@ pub async fn record_stored_object(
         .await
 }
 
-fn package_id(download: &Download) -> PackageId {
-    Package::from(download.clone()).id()
+fn package_id(download: &Download) -> ResolvedPackageHash {
+    ResolvedPackage::from(download.clone()).id()
 }
