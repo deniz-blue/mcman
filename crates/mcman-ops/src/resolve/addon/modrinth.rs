@@ -33,15 +33,19 @@ pub async fn resolve(
     }
 
     let client = ModrinthClient::new(ctx.cached_http.clone());
+    let request = addon.version_request();
     let query = ModrinthVersionQuery {
         loaders: match &addon.loader {
             Some(loader) => vec![loader.clone()],
             None => loaders_for(platforms),
         },
-        game_versions: MinecraftPlatform::version_in(platforms)
-            .map(str::to_owned)
-            .into_iter()
-            .collect(),
+        game_versions: match request {
+            ModrinthVersionRequest::Exact(_) => Vec::new(),
+            _ => MinecraftPlatform::version_in(platforms)
+                .map(str::to_owned)
+                .into_iter()
+                .collect(),
+        },
         featured: None,
     };
 
@@ -53,11 +57,10 @@ pub async fn resolve(
             name: addon.id.clone(),
         })?;
 
-    let version = select_version(&versions, addon.version_request()).ok_or_else(|| {
-        ProviderError::NoMatchingVersion {
+    let version =
+        select_version(&versions, request).ok_or_else(|| ProviderError::NoMatchingVersion {
             requested: addon.version.as_deref().unwrap_or(LATEST).to_owned(),
-        }
-    })?;
+        })?;
     let files = select_files(version, &addon.files)?;
     let project = ctx
         .modrinth_projects
