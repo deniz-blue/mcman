@@ -1,5 +1,3 @@
-#![allow(async_fn_in_trait)]
-
 pub mod context;
 pub mod export;
 pub mod install;

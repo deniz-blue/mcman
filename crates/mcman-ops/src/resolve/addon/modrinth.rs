@@ -17,65 +17,46 @@ use mcman_model::{
     platform::{minecraft::MinecraftPlatform, Platform},
     satisfies::LATEST,
 };
-use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{addon::AddonResolver, ProviderError, Resolved},
+    resolve::{ProviderError, Resolved},
 };
 
-pub struct Modrinth {
-    client: ModrinthClient,
-}
-
-impl Modrinth {
-    pub fn new(ctx: &AppContext) -> Self {
-        Self {
-            client: ModrinthClient::new(ctx.cached_http.clone()),
-        }
+pub async fn resolve(
+    ctx: &AppContext,
+    addon: &ModrinthAddon,
+    platforms: &[Platform],
+) -> Result<Resolved<ModrinthAddon>, ProviderError> {
+    if platforms.is_empty() {
+        return Err(ProviderError::PlatformRequired);
     }
-}
 
-impl AddonResolver for Modrinth {
-    type Addon = ModrinthAddon;
+    let query = ModrinthVersionQuery {
+        loaders: loaders_for(platforms),
+        game_versions: MinecraftPlatform::version_in(platforms)
+            .map(str::to_owned)
+            .into_iter()
+            .collect(),
+        featured: None,
+    };
 
-    async fn resolve(
-        &self,
-        addon: &ModrinthAddon,
-        platforms: &[Platform],
-        _parent: &TaskHandle,
-    ) -> Result<Resolved<ModrinthAddon>, ProviderError> {
-        if platforms.is_empty() {
-            return Err(ProviderError::PlatformRequired);
-        }
-
-        let query = ModrinthVersionQuery {
-            loaders: loaders_for(platforms),
-            game_versions: MinecraftPlatform::version_in(platforms)
-                .map(str::to_owned)
-                .into_iter()
-                .collect(),
-            featured: None,
-        };
-
-        let versions = self
-            .client
-            .versions(&ModrinthProjectId(addon.id.clone()), &query)
-            .await?
-            .ok_or_else(|| ProviderError::NotFound {
-                kind: "Modrinth project",
-                name: addon.id.clone(),
-            })?;
-
-        let version = select_version(&versions, addon.version_request()).ok_or_else(|| {
-            ProviderError::NoMatchingVersion {
-                requested: addon.version.as_deref().unwrap_or(LATEST).to_owned(),
-            }
+    let versions = ModrinthClient::new(ctx.cached_http.clone())
+        .versions(&ModrinthProjectId(addon.id.clone()), &query)
+        .await?
+        .ok_or_else(|| ProviderError::NotFound {
+            kind: "Modrinth project",
+            name: addon.id.clone(),
         })?;
-        let files = select_files(version, &addon.files)?;
 
-        to_resolved(addon, version, &files)
-    }
+    let version = select_version(&versions, addon.version_request()).ok_or_else(|| {
+        ProviderError::NoMatchingVersion {
+            requested: addon.version.as_deref().unwrap_or(LATEST).to_owned(),
+        }
+    })?;
+    let files = select_files(version, &addon.files)?;
+
+    to_resolved(addon, version, &files)
 }
 
 pub fn loaders_for(platforms: &[Platform]) -> Vec<String> {

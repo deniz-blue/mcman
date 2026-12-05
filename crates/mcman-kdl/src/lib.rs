@@ -149,14 +149,6 @@ macro_rules! kdl_variants {
             }
         }
 
-        $(
-            impl From<$type> for $enum {
-                fn from(value: $type) -> Self {
-                    Self::$variant(value)
-                }
-            }
-        )*
-
         impl $crate::KdlWrite for $enum {
             fn write(&self, node: &mut $crate::KdlNode) {
                 node.push(self.type_name());

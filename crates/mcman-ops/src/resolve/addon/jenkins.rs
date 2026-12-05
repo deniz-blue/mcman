@@ -1,86 +1,58 @@
-use std::sync::Arc;
-
 use glob::Pattern;
 use mcman_api::jenkins::{JenkinsArtifact, JenkinsClient, LAST_SUCCESSFUL_BUILD};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, jenkins::JenkinsAddon},
     package::{source::download::Download, ResolvedPackage},
-    platform::Platform,
     satisfies::LATEST,
 };
 use mcman_output::TaskHandle;
-use mcman_store::Store;
-use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
     context::AppContext,
-    resolve::{addon::AddonResolver, pin::pin_download, ProviderError, Resolved},
+    resolve::{pin::pin_download, ProviderError, Resolved},
 };
 
-pub struct Jenkins {
-    api_http: ClientWithMiddleware,
-    download_http: ClientWithMiddleware,
-    store: Arc<Store>,
+pub async fn resolve_download(
+    ctx: &AppContext,
+    addon: &JenkinsAddon,
+    parent: &TaskHandle,
+) -> Result<(JenkinsAddon, Download), ProviderError> {
+    let selector = build_selector(addon.build.as_deref());
+    let build = JenkinsClient::new(ctx.cached_http.clone(), &addon.url)
+        .build(&addon.job, selector)
+        .await?
+        .ok_or_else(|| ProviderError::NotFound {
+            kind: "Jenkins build",
+            name: format!("{}/{selector}", addon.job),
+        })?;
+    let artifact = select_artifact(&build.artifacts, addon.artifact.as_deref())?;
+
+    let request = DownloadAddon {
+        url: build.artifact_url(artifact),
+        path: RelativePath::parse(&artifact.file_name)?,
+        checksums: None,
+        size: None,
+    };
+    let download = pin_download(&ctx.http, &ctx.store, &request, parent).await?;
+
+    let resolved = JenkinsAddon {
+        build: Some(build.number.to_string()),
+        artifact: Some(artifact.file_name.clone()),
+        ..addon.clone()
+    };
+
+    Ok((resolved, download))
 }
 
-impl Jenkins {
-    pub fn new(ctx: &AppContext) -> Self {
-        Self {
-            api_http: ctx.cached_http.clone(),
-            download_http: ctx.http.clone(),
-            store: ctx.store.clone(),
-        }
-    }
-}
+pub async fn resolve(
+    ctx: &AppContext,
+    addon: &JenkinsAddon,
+    parent: &TaskHandle,
+) -> Result<Resolved<JenkinsAddon>, ProviderError> {
+    let (resolved, download) = resolve_download(ctx, addon, parent).await?;
 
-impl Jenkins {
-    pub async fn resolve_download(
-        &self,
-        addon: &JenkinsAddon,
-        parent: &TaskHandle,
-    ) -> Result<(JenkinsAddon, Download), ProviderError> {
-        let selector = build_selector(addon.build.as_deref());
-        let build = JenkinsClient::new(self.api_http.clone(), &addon.url)
-            .build(&addon.job, selector)
-            .await?
-            .ok_or_else(|| ProviderError::NotFound {
-                kind: "Jenkins build",
-                name: format!("{}/{selector}", addon.job),
-            })?;
-        let artifact = select_artifact(&build.artifacts, addon.artifact.as_deref())?;
-
-        let request = DownloadAddon {
-            url: build.artifact_url(artifact),
-            path: RelativePath::parse(&artifact.file_name)?,
-            checksums: None,
-            size: None,
-        };
-        let download = pin_download(&self.download_http, &self.store, &request, parent).await?;
-
-        let resolved = JenkinsAddon {
-            build: Some(build.number.to_string()),
-            artifact: Some(artifact.file_name.clone()),
-            ..addon.clone()
-        };
-
-        Ok((resolved, download))
-    }
-}
-
-impl AddonResolver for Jenkins {
-    type Addon = JenkinsAddon;
-
-    async fn resolve(
-        &self,
-        addon: &JenkinsAddon,
-        _platforms: &[Platform],
-        parent: &TaskHandle,
-    ) -> Result<Resolved<JenkinsAddon>, ProviderError> {
-        let (resolved, download) = self.resolve_download(addon, parent).await?;
-
-        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
-    }
+    Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
 }
 
 fn build_selector(build: Option<&str>) -> &str {
