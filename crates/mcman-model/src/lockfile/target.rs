@@ -7,7 +7,7 @@ use mcman_kdl::{
 
 use crate::{
     lockfile::{LockedAddon, LockedInclude, LockedPackage},
-    manifest::{EntryKind, Include, TargetMeta, TargetName, TargetType},
+    manifest::{EntryKind, TargetMeta, TargetName, TargetType},
     package::{ResolvedPackage, ResolvedPackageHash},
     platform::Platform,
 };
@@ -19,7 +19,6 @@ pub struct PackageEntry<'a> {
     pub label: String,
     pub directory: &'a RelativePath,
     pub package: &'a ResolvedPackage,
-    pub include: Option<&'a Include>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -40,7 +39,6 @@ impl LockedTarget {
                 EntryKind::Use.label(&addon.resolved),
                 &addon.directory,
                 &addon.packages,
-                None,
             )
         });
         let includes = self.includes.iter().flat_map(|include| {
@@ -48,7 +46,6 @@ impl LockedTarget {
                 include.resolved.label(),
                 &include.directory,
                 &include.packages,
-                Some(&include.resolved),
             )
         });
         let declared = self.packages.iter().flat_map(|declared| {
@@ -56,7 +53,6 @@ impl LockedTarget {
                 EntryKind::Package.label(&declared.resolved.name),
                 &declared.directory,
                 &declared.packages,
-                None,
             )
         });
 
@@ -116,13 +112,11 @@ fn package_entries<'a>(
     label: String,
     directory: &'a RelativePath,
     packages: &'a [ResolvedPackage],
-    include: Option<&'a Include>,
 ) -> impl Iterator<Item = PackageEntry<'a>> {
     packages.iter().map(move |package| PackageEntry {
         id: package.id(),
         label: label.clone(),
         directory,
         package,
-        include,
     })
 }

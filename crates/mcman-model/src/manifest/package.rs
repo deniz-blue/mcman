@@ -1,29 +1,78 @@
 use std::fmt;
 
 use kdl::KdlNode;
+use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{
-    push_child, reject_node, write_entries, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader,
-    Spanned,
+    push_child, push_children, reject_node, write_entries, KdlMaybeRead, KdlNamedNode, KdlRead,
+    KdlWrite, Reader, Spanned,
 };
 
 use crate::{
     addons::{AddonMeta, AddonSource},
     manifest::EntryKind,
-    package::{artifact::PackageArtifact, build::PackageBuild, kdl_hash, recipe::BuildRecipe},
+    package::{build::PackageBuild, kdl_hash},
 };
 
 const DECLARATION_NODES: &[&str] = &[
     EntryKind::Use.node_name(),
     PackageBuild::NODE_NAME,
-    PackageArtifact::NODE_NAME,
+    PackageSelection::NODE_NAME,
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
     pub name: String,
     pub inputs: Vec<Spanned<AddonSource>>,
-    pub recipe: BuildRecipe,
+    pub build: Option<PackageBuild>,
+    pub selections: Vec<PackageSelection>,
     pub meta: AddonMeta,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackageSelection {
+    pub from: RelativePath,
+    pub to: Option<RelativePath>,
+}
+
+impl KdlNamedNode for PackageSelection {
+    const NODE_NAME: &'static str = "select";
+}
+
+impl KdlRead for PackageSelection {
+    fn read(reader: &mut Reader) -> Self {
+        let selection = Self {
+            from: reader
+                .required_parsed_argument("source path")
+                .unwrap_or_default(),
+            to: reader.parsed_argument(),
+        };
+
+        if selection.to.is_none() && selection.from.file_name().is_none() {
+            reader
+                .reject("`select` needs a destination when its source has no file name".to_owned());
+        }
+
+        selection
+    }
+}
+
+impl KdlWrite for PackageSelection {
+    fn write(&self, node: &mut KdlNode) {
+        node.push(self.from.to_string());
+
+        if let Some(to) = &self.to {
+            node.push(to.to_string());
+        }
+    }
+}
+
+impl PackageSelection {
+    pub fn destination(&self) -> RelativePath {
+        match &self.to {
+            Some(to) => to.clone(),
+            None => self.from.without_parent(),
+        }
+    }
 }
 
 impl Package {
@@ -51,25 +100,32 @@ impl KdlRead for Package {
         let mut declaration = Self {
             name,
             inputs: Vec::new(),
-            recipe: BuildRecipe::default(),
+            build: None,
+            selections: Vec::new(),
             meta,
         };
 
         for child in children {
-            if declaration.recipe.read_child(child, errors) {
-                continue;
-            }
+            match child.name().value() {
+                PackageBuild::NODE_NAME => {
+                    if declaration.build.is_some() {
+                        errors.push(child.span(), "a package may only have one `build`");
+                    }
 
-            match EntryKind::from_node_name(child.name().value()) {
-                Some(EntryKind::Use) => declaration
+                    declaration.build = Some(PackageBuild::read_node(child, errors));
+                }
+                PackageSelection::NODE_NAME => declaration
+                    .selections
+                    .push(PackageSelection::read_node(child, errors)),
+                name if EntryKind::from_node_name(name) == Some(EntryKind::Use) => declaration
                     .inputs
                     .extend(AddonSource::read_spanned(child, errors)),
                 _ => reject_node(child, errors, DECLARATION_NODES),
             }
         }
 
-        if declaration.recipe.build.is_some() && declaration.recipe.artifacts.is_empty() {
-            errors.push(span, "a package with a `build` needs an `artifact` to keep");
+        if declaration.build.is_some() && declaration.selections.is_empty() {
+            errors.push(span, "a package with a `build` needs a `select` to keep");
         }
 
         declaration
@@ -91,6 +147,10 @@ impl KdlWrite for Package {
             push_child(node, input.value.to_kdl(EntryKind::Use.node_name()));
         }
 
-        self.recipe.write(node);
+        if let Some(build) = &self.build {
+            push_child(node, build.to_named_kdl());
+        }
+
+        push_children(node, PackageSelection::NODE_NAME, &self.selections);
     }
 }

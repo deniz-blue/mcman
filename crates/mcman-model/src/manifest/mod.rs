@@ -18,7 +18,7 @@ mod target;
 pub use entry::EntryKind;
 pub use include::{Include, MrpackInclude, PackwizInclude};
 pub use meta::TargetMeta;
-pub use package::Package;
+pub use package::{Package, PackageSelection};
 pub use target::{InvalidTargetName, Target, TargetName, TargetType, UnknownTargetType};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]

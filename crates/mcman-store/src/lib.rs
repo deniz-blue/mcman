@@ -2,7 +2,10 @@ use std::path::{Path, PathBuf};
 
 use mcman_io::{
     file_lock::FileLock,
-    fs::{create_directory, metadata_if_exists, remove_directory_tree_if_exists, FsError},
+    fs::{
+        create_directory, metadata_if_exists, remove_directory_tree_if_exists,
+        remove_file_if_exists, FsError,
+    },
 };
 use tempfile::TempDir;
 
@@ -110,17 +113,17 @@ impl Store {
             .map_err(FsError::wrap("could not read", &root))?
         {
             let path = entry.path();
-            let removed = if entry
+            let is_directory = entry
                 .file_type()
                 .await
                 .map_err(FsError::wrap("could not read", &path))?
-                .is_dir()
-            {
-                tokio::fs::remove_dir_all(&path).await
+                .is_dir();
+
+            if is_directory {
+                remove_directory_tree_if_exists(&path).await?;
             } else {
-                tokio::fs::remove_file(&path).await
-            };
-            removed.map_err(FsError::wrap("could not remove", path))?;
+                remove_file_if_exists(&path).await?;
+            }
         }
 
         Ok(())

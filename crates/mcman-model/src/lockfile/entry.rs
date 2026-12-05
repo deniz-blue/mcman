@@ -6,7 +6,7 @@ use crate::{
     addons::{AddonMeta, AddonSource},
     lockfile::DIRECTORY_PROPERTY,
     manifest::Include,
-    package::{FileSource, ResolvedPackage},
+    package::ResolvedPackage,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,10 +65,11 @@ impl<D: KdlMaybeRead> KdlMaybeRead for Locked<D> {
         } else {
             let meta = AddonMeta::read(reader);
 
-            vec![ResolvedPackage {
-                source: FileSource::read_children(&children, reader.errors()),
+            vec![ResolvedPackage::read_children(
+                &children,
+                reader.errors(),
                 meta,
-            }]
+            )]
         };
 
         Some(Self {

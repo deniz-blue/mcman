@@ -1,12 +1,13 @@
-use std::io::{self, Read, Seek};
-
-use mcman_io::{
-    checksum::{ChecksumAlgorithm, ChecksumHasher},
-    location::Location,
-};
+use mcman_io::location::Location;
 use mcman_model::{
     manifest::MrpackInclude,
-    package::{extracted::ExtractedFile, source::download::Download},
+    package::{
+        archive::Archive,
+        artifact::PackageArtifact,
+        recipe::BuildRecipe,
+        source::{download::Download, PinnedInput},
+        ResolvedPackage,
+    },
 };
 use mcman_modpack::{
     mrpack::{MrpackError, MrpackFile, MrpackOverrideEntry, MrpackReader},
@@ -17,10 +18,7 @@ use zip::ZipArchive;
 
 use crate::{
     context::AppContext,
-    resolve::{
-        include::{include_packages, IncludedFile},
-        CopiedLocations, ProviderError, Resolved,
-    },
+    resolve::{include::IncludedDownload, CopiedLocations, ProviderError, Resolved},
 };
 
 pub async fn resolve(
@@ -35,20 +33,42 @@ pub async fn resolve(
         .copy_into_store(ctx, &location, include.checksums.as_ref())
         .await?;
     let objects = ctx.store.objects().clone();
-    let files = tokio::task::spawn_blocking(move || read_pack(&objects, &pack.key, side))
-        .await
-        .expect("reading a pack should not panic")?;
+    let (downloads, overrides) =
+        tokio::task::spawn_blocking(move || read_pack(&objects, &pack.key, side))
+            .await
+            .expect("reading a pack should not panic")?;
     let checksums = match include.checksums.clone() {
         Some(requested) => requested.merge(sha512),
         None => sha512,
     };
+
+    let mut packages: Vec<ResolvedPackage> = downloads.into_iter().map(Into::into).collect();
+    if !overrides.is_empty() {
+        packages.push(ResolvedPackage {
+            inputs: vec![PinnedInput::Archive(Archive {
+                location: include.location.clone(),
+                checksums: checksums.clone(),
+            })],
+            recipe: BuildRecipe {
+                build: None,
+                artifacts: overrides
+                    .into_iter()
+                    .map(|entry| PackageArtifact {
+                        from: entry.name,
+                        to: Some(entry.path),
+                    })
+                    .collect(),
+            },
+            ..ResolvedPackage::default()
+        });
+    }
 
     Ok(Resolved {
         resolved: MrpackInclude {
             location: include.location.clone(),
             checksums: Some(checksums),
         },
-        packages: include_packages(files),
+        packages,
     })
 }
 
@@ -56,28 +76,21 @@ fn read_pack(
     objects: &ObjectStore,
     key: &ObjectKey,
     side: Option<Side>,
-) -> Result<Vec<IncludedFile>, ProviderError> {
+) -> Result<(Vec<IncludedDownload>, Vec<MrpackOverrideEntry>), ProviderError> {
     let archive = ZipArchive::new(objects.open(key)?).map_err(MrpackError::Zip)?;
     let mut pack = MrpackReader::open(archive)?;
     let downloads = pack
         .files(side)
         .map(|file| {
-            Ok(IncludedFile::Download {
+            Ok(IncludedDownload {
                 download: to_download(file)?,
                 only_side: file.only_side(),
             })
         })
         .collect::<Result<Vec<_>, MrpackError>>()?;
-    let extracted = pack
-        .override_entries(side)?
-        .into_iter()
-        .map(|entry| to_extracted_file(&mut pack, entry))
-        .collect::<Result<Vec<_>, _>>()?;
+    let overrides = pack.override_entries(side)?;
 
-    Ok(downloads
-        .into_iter()
-        .chain(extracted.into_iter().map(IncludedFile::Extracted))
-        .collect())
+    Ok((downloads, overrides))
 }
 
 fn to_download(file: &MrpackFile) -> Result<Download, MrpackError> {
@@ -86,23 +99,5 @@ fn to_download(file: &MrpackFile) -> Result<Download, MrpackError> {
         path: file.path.clone(),
         checksums: file.hashes.clone(),
         size: Some(file.file_size),
-    })
-}
-
-fn to_extracted_file<R: Read + Seek>(
-    pack: &mut MrpackReader<R>,
-    entry: MrpackOverrideEntry,
-) -> Result<ExtractedFile, MrpackError> {
-    let mut hasher = ChecksumHasher::new([ChecksumAlgorithm::Sha512]);
-    io::copy(&mut pack.entry(&entry.name)?, &mut hasher).map_err(|source| MrpackError::Read {
-        name: entry.name.to_string(),
-        source,
-    })?;
-
-    Ok(ExtractedFile {
-        entry: entry.name,
-        path: entry.path,
-        checksums: hasher.finish(),
-        executable: entry.executable,
     })
 }

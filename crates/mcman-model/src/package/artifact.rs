@@ -35,7 +35,11 @@ impl KdlWrite for PackageArtifact {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.from.to_string());
 
-        if let Some(to) = &self.to {
+        if let Some(to) = self
+            .to
+            .as_ref()
+            .filter(|to| **to != self.from.without_parent())
+        {
             node.push(to.to_string());
         }
     }

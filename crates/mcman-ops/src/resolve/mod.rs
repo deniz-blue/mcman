@@ -13,6 +13,7 @@ use miette::{bail, Result};
 use crate::context::AppContext;
 
 pub mod addon;
+mod artifacts;
 mod copied_locations;
 mod error;
 mod git;

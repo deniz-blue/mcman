@@ -1,6 +1,6 @@
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
-    package::{FileSource, ResolvedPackage},
+    package::ResolvedPackage,
 };
 use mcman_modpack::{
     packwiz::{PackwizMetafile, PackwizPackBuilder, PackwizPackHeader, PackwizSide, HASH_FORMAT},
@@ -16,10 +16,7 @@ use crate::{
 };
 
 pub fn needs_files(package: &ResolvedPackage) -> bool {
-    matches!(
-        package.source,
-        FileSource::Build(_) | FileSource::ArchiveEntries(_) | FileSource::LocalFiles(_)
-    )
+    package.plain_downloads().is_none()
 }
 
 pub async fn export(
@@ -60,8 +57,8 @@ struct PackwizExport<'a> {
 
 impl PackwizExport<'_> {
     async fn add_package(&mut self, entry: &PackageEntry<'_>) -> Result<()> {
-        match &entry.package.source {
-            FileSource::Build(_) | FileSource::ArchiveEntries(_) | FileSource::LocalFiles(_) => {
+        match entry.package.plain_downloads() {
+            None => {
                 if let Some(side) = entry.package.meta.side.filter(|_| !self.marks_loose_files) {
                     bail!(
                         "{} is for the {side} only, but a packwiz pack can only mark a download that way, so give the target `side=\"{side}\"`",
@@ -75,7 +72,7 @@ impl PackwizExport<'_> {
                         .await?;
                 }
             }
-            FileSource::Downloads(downloads) => {
+            Some(downloads) => {
                 for download in downloads {
                     self.builder.add_metafile(
                         &entry.directory.join(&download.path),

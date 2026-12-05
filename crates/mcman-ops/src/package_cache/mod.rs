@@ -4,7 +4,9 @@ use futures::{stream, StreamExt, TryStreamExt};
 use mcman_io::location::Location;
 use mcman_model::{
     lockfile::PackageEntry,
-    package::{local::LocalFiles, source::download::Download, FileSource, ResolvedPackageHash},
+    package::{
+        artifact::PackageArtifact, folder::PinnedFolder, source::PinnedInput, ResolvedPackageHash,
+    },
 };
 use mcman_output::{Outcome, TaskHandle};
 use miette::{bail, miette, Result};
@@ -21,7 +23,7 @@ pub use object_file::ObjectFile;
 
 use crate::package_cache::{
     download::{download_object, find_or_copy_into_store},
-    extract::extract_files,
+    extract::extract_artifacts,
     workspace::build_in_workspace,
 };
 
@@ -63,7 +65,7 @@ fn unique_packages<'e>(entries: &'e [PackageEntry<'e>]) -> Vec<&'e PackageEntry<
         .collect()
 }
 
-async fn cache_package(
+pub(crate) async fn cache_package(
     ctx: &AppContext,
     manifest: &Location,
     entry: &PackageEntry<'_>,
@@ -77,23 +79,18 @@ async fn cache_package(
         return Ok(files);
     }
 
-    let objects = match &entry.package.source {
-        FileSource::Downloads(downloads) => download_files(ctx, downloads, parent).await?,
-        FileSource::Build(built) => {
-            let task = parent.task(entry.label.clone());
-            build_in_workspace(ctx, &entry.label, &entry.id, built, task).await?
-        }
-        FileSource::ArchiveEntries(files) => {
-            let Some(include) = entry.include else {
-                bail!(
-                    "`{}` has an `extract` package, which only an include can have",
-                    entry.label
-                );
-            };
-            let task = parent.task(entry.label.clone());
-            extract_files(ctx, manifest, include, files, task).await?
-        }
-        FileSource::LocalFiles(local) => store_local_files(ctx, manifest, local).await?,
+    let package = entry.package;
+    let needs_workspace = package.recipe.build.is_some()
+        || package
+            .inputs
+            .iter()
+            .any(|input| matches!(input, PinnedInput::Git(_)));
+
+    let objects = if needs_workspace {
+        let task = parent.task(entry.label.clone());
+        build_in_workspace(ctx, manifest, &entry.label, &entry.id, package, task).await?
+    } else {
+        store_without_workspace(ctx, manifest, entry, parent).await?
     };
 
     ctx.store
@@ -124,36 +121,74 @@ async fn cached_files(
     Ok(Some(objects))
 }
 
-async fn download_files(
-    ctx: &AppContext,
-    downloads: &[Download],
-    parent: &TaskHandle,
-) -> Result<Vec<ObjectFile>> {
-    let mut stored = Vec::new();
-
-    for download in downloads {
-        stored.push(ObjectFile {
-            path: download.path.clone(),
-            object: download_object(ctx, download, parent).await?,
-            executable: false,
-        });
-    }
-
-    Ok(stored)
-}
-
-async fn store_local_files(
+async fn store_without_workspace(
     ctx: &AppContext,
     manifest: &Location,
-    local: &LocalFiles,
+    entry: &PackageEntry<'_>,
+    parent: &TaskHandle,
+) -> Result<Vec<ObjectFile>> {
+    let mut input_files = Vec::new();
+    let mut archives = Vec::new();
+
+    for input in &entry.package.inputs {
+        match input {
+            PinnedInput::Download(download) => input_files.push(ObjectFile {
+                path: download.path.clone(),
+                object: download_object(ctx, download, parent).await?,
+                executable: false,
+            }),
+            PinnedInput::Folder(folder) => {
+                input_files.extend(store_folder_files(ctx, manifest, folder).await?)
+            }
+            PinnedInput::Archive(archive) => archives.push(archive),
+            PinnedInput::Git(_) => bail!(
+                "`{}` has a `git` input, which needs a workspace",
+                entry.label
+            ),
+        }
+    }
+
+    let artifacts = &entry.package.recipe.artifacts;
+    if artifacts.is_empty() {
+        return Ok(input_files);
+    }
+
+    let mut files = Vec::new();
+    let mut in_archive: Vec<PackageArtifact> = Vec::new();
+    for artifact in artifacts {
+        match input_files.iter().find(|file| file.path == artifact.from) {
+            Some(file) => files.push(ObjectFile {
+                path: artifact.destination(),
+                ..file.clone()
+            }),
+            None => in_archive.push(artifact.clone()),
+        }
+    }
+
+    match (archives.as_slice(), in_archive.first()) {
+        (_, None) => {}
+        ([archive], Some(_)) => {
+            let task = parent.task(entry.label.clone());
+            files.extend(extract_artifacts(ctx, manifest, archive, &in_archive, task).await?);
+        }
+        (_, Some(missing)) => bail!("`{}` has no input file `{}`", entry.label, missing.from),
+    }
+
+    Ok(files)
+}
+
+async fn store_folder_files(
+    ctx: &AppContext,
+    manifest: &Location,
+    folder: &PinnedFolder,
 ) -> Result<Vec<ObjectFile>> {
     let mut stored = Vec::new();
 
-    for file in &local.files {
-        let source = manifest.join(&local.folder.join(&file.from).to_string_lossy())?;
+    for file in &folder.files {
+        let source = manifest.join(&folder.location_of(file))?;
 
         stored.push(ObjectFile {
-            path: file.path.clone(),
+            path: file.destination.clone(),
             object: find_or_copy_into_store(ctx, &source, Some(&file.checksums)).await?,
             executable: file.executable,
         });

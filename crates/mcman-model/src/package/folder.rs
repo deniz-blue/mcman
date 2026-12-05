@@ -10,59 +10,63 @@ use mcman_kdl::{
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct LocalFiles {
-    pub folder: PathBuf,
-    pub files: Vec<LocalFile>,
+pub struct PinnedFolder {
+    pub location: String,
+    pub files: Vec<PinnedFile>,
 }
 
-impl LocalFiles {
+impl PinnedFolder {
     pub const FOLDER_NODE: &'static str = "folder";
 
-    pub(crate) fn read_children(children: &[&KdlNode], errors: &mut Errors) -> Self {
-        let mut local = Self::default();
+    pub(crate) fn read_folder(node: &KdlNode, errors: &mut Errors) -> Self {
+        let mut reader = Reader::new(node, errors);
+        let folder = reader.required_argument("folder path");
+        reader.reject_unread();
 
-        for child in children {
-            match child.name().value() {
-                Self::FOLDER_NODE => {
-                    let mut reader = Reader::new(child, errors);
-                    local.folder = PathBuf::from(reader.required_argument("folder path"));
-                    reader.reject_unread();
-                }
-                LocalFile::NODE_NAME => local.files.push(LocalFile::read_node(child, errors)),
-                _ => errors.push(
-                    child.span(),
-                    "a package with `file` takes nothing but `folder` and `file`",
-                ),
-            }
+        Self {
+            location: folder,
+            files: Vec::new(),
         }
-
-        local
     }
 
-    pub(crate) fn write(&self, node: &mut KdlNode) {
-        if !self.folder.as_os_str().is_empty() {
+    pub fn location_of(&self, file: &PinnedFile) -> String {
+        let from = file.path_in_folder.to_string_lossy();
+
+        if self.location.is_empty() {
+            from.into_owned()
+        } else {
+            format!("{}/{from}", self.location.trim_end_matches('/'))
+        }
+    }
+
+    pub(crate) fn write(&self, node: &mut KdlNode, follows_a_folder: bool) {
+        if !self.location.is_empty() || follows_a_folder {
             let mut folder = KdlNode::new(Self::FOLDER_NODE);
-            folder.push(self.folder.to_string_lossy().as_ref());
+            folder.push(if self.location.is_empty() {
+                "."
+            } else {
+                self.location.as_str()
+            });
             push_child(node, folder);
         }
 
-        push_children(node, LocalFile::NODE_NAME, &self.files);
+        push_children(node, PinnedFile::NODE_NAME, &self.files);
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LocalFile {
-    pub from: PathBuf,
-    pub path: RelativePath,
+pub struct PinnedFile {
+    pub path_in_folder: PathBuf,
+    pub destination: RelativePath,
     pub checksums: Checksums,
     pub executable: bool,
 }
 
-impl KdlNamedNode for LocalFile {
+impl KdlNamedNode for PinnedFile {
     const NODE_NAME: &'static str = "file";
 }
 
-impl KdlRead for LocalFile {
+impl KdlRead for PinnedFile {
     fn read(reader: &mut Reader) -> Self {
         let from: String = reader.required_argument("source path");
         let path = match reader.parsed_property("path") {
@@ -78,18 +82,18 @@ impl KdlRead for LocalFile {
         });
 
         Self {
-            from: PathBuf::from(from),
-            path,
+            path_in_folder: PathBuf::from(from),
+            destination: path,
             checksums,
             executable: reader.flag_property("executable"),
         }
     }
 }
 
-impl KdlWrite for LocalFile {
+impl KdlWrite for PinnedFile {
     fn write(&self, node: &mut KdlNode) {
-        let from = self.from.to_string_lossy();
-        let path = self.path.to_string();
+        let from = self.path_in_folder.to_string_lossy();
+        let path = self.destination.to_string();
 
         node.push(from.as_ref());
         if path != from {

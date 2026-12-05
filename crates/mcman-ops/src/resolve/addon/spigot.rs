@@ -9,8 +9,8 @@ use mcman_model::{
             PackageBuild,
         },
         recipe::BuildRecipe,
-        source::{download::Download, BuildInput},
-        FileSource, ResolvedPackage, WorkspaceBuild,
+        source::{download::Download, PinnedInput},
+        ResolvedPackage,
     },
     platform::{minecraft::MinecraftPlatform, Platform},
 };
@@ -107,8 +107,8 @@ fn build_tools_package(
         &server_jar,
     ];
 
-    Ok(FileSource::Build(WorkspaceBuild {
-        inputs: vec![BuildInput::Download(build_tools)],
+    Ok(ResolvedPackage {
+        inputs: vec![PinnedInput::Download(build_tools)],
         recipe: BuildRecipe {
             build: Some(PackageBuild {
                 steps: vec![BuildStep::Execute(ExecuteStep::new(
@@ -121,6 +121,6 @@ fn build_tools_package(
                 to: None,
             }],
         },
+        ..ResolvedPackage::default()
     })
-    .into())
 }

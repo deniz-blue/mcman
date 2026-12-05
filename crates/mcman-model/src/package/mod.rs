@@ -1,69 +1,131 @@
 use kdl::{KdlDocument, KdlNode};
-use mcman_kdl::{
-    push_child, push_children, reject_node, Errors, KdlNamedNode, KdlRead, KdlWrite, Reader,
-};
+use mcman_kdl::{push_child, reject_node, Errors, KdlNamedNode, KdlRead, KdlWrite, Reader};
 
 use crate::{
     addons::AddonMeta,
     package::{
+        archive::Archive,
         artifact::PackageArtifact,
         build::PackageBuild,
-        extracted::ExtractedFile,
-        local::{LocalFile, LocalFiles},
+        folder::{PinnedFile, PinnedFolder},
         recipe::BuildRecipe,
-        source::{download::Download, git::Git, BuildInput},
+        source::{download::Download, git::Git, PinnedInput},
     },
 };
 
+pub mod archive;
 pub mod artifact;
 pub mod build;
-pub mod extracted;
-pub mod local;
+pub mod folder;
 pub mod recipe;
 pub mod source;
 
 const PACKAGE_NODES: &[&str] = &[
-    Git::NODE_NAME,
     Download::NODE_NAME,
-    ExtractedFile::NODE_NAME,
-    LocalFiles::FOLDER_NODE,
-    LocalFile::NODE_NAME,
+    Git::NODE_NAME,
+    PinnedFolder::FOLDER_NODE,
+    PinnedFile::NODE_NAME,
+    Archive::NODE_NAME,
     PackageBuild::NODE_NAME,
     PackageArtifact::NODE_NAME,
 ];
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ResolvedPackage {
-    pub source: FileSource,
-    pub meta: AddonMeta,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FileSource {
-    Downloads(Vec<Download>),
-    Build(WorkspaceBuild),
-    ArchiveEntries(Vec<ExtractedFile>),
-    LocalFiles(LocalFiles),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct WorkspaceBuild {
-    pub inputs: Vec<BuildInput>,
+    pub inputs: Vec<PinnedInput>,
     pub recipe: BuildRecipe,
+    pub meta: AddonMeta,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct ResolvedPackageHash(pub blake3::Hash);
 
-impl Default for FileSource {
-    fn default() -> Self {
-        Self::Downloads(Vec::new())
-    }
-}
-
 impl ResolvedPackage {
+    pub fn of_inputs(inputs: Vec<PinnedInput>) -> Self {
+        Self {
+            inputs,
+            ..Self::default()
+        }
+    }
+
     pub fn id(&self) -> ResolvedPackageHash {
-        ResolvedPackageHash(kdl_hash(self.source.to_kdl(Self::NODE_NAME)))
+        let unmarked = Self {
+            meta: AddonMeta::default(),
+            ..self.clone()
+        };
+
+        ResolvedPackageHash(kdl_hash(unmarked.to_named_kdl()))
+    }
+
+    pub fn downloads(&self) -> impl Iterator<Item = &Download> {
+        self.inputs.iter().filter_map(|input| match input {
+            PinnedInput::Download(download) => Some(download),
+            PinnedInput::Git(_) | PinnedInput::Folder(_) | PinnedInput::Archive(_) => None,
+        })
+    }
+
+    pub fn plain_downloads(&self) -> Option<Vec<&Download>> {
+        let downloads: Vec<&Download> = self.downloads().collect();
+        let is_plain = self.recipe.build.is_none()
+            && self.recipe.artifacts.is_empty()
+            && downloads.len() == self.inputs.len();
+
+        is_plain.then_some(downloads)
+    }
+
+    pub(crate) fn read_children(
+        children: &[&KdlNode],
+        errors: &mut Errors,
+        meta: AddonMeta,
+    ) -> Self {
+        let mut package = Self {
+            meta,
+            ..Self::default()
+        };
+
+        for child in children {
+            if package.recipe.read_child(child, errors) {
+                continue;
+            }
+
+            match child.name().value() {
+                Download::NODE_NAME => package
+                    .inputs
+                    .push(PinnedInput::Download(Download::read_node(child, errors))),
+                Git::NODE_NAME => package
+                    .inputs
+                    .push(PinnedInput::Git(Git::read_node(child, errors))),
+                Archive::NODE_NAME => package
+                    .inputs
+                    .push(PinnedInput::Archive(Archive::read_node(child, errors))),
+                PinnedFolder::FOLDER_NODE => {
+                    package
+                        .inputs
+                        .push(PinnedInput::Folder(PinnedFolder::read_folder(
+                            child, errors,
+                        )))
+                }
+                PinnedFile::NODE_NAME => package
+                    .last_folder()
+                    .files
+                    .push(PinnedFile::read_node(child, errors)),
+                _ => reject_node(child, errors, PACKAGE_NODES),
+            }
+        }
+
+        package
+    }
+
+    fn last_folder(&mut self) -> &mut PinnedFolder {
+        if !matches!(self.inputs.last(), Some(PinnedInput::Folder(_))) {
+            self.inputs
+                .push(PinnedInput::Folder(PinnedFolder::default()));
+        }
+
+        match self.inputs.last_mut() {
+            Some(PinnedInput::Folder(folder)) => folder,
+            _ => unreachable!("a folder was just pushed"),
+        }
     }
 }
 
@@ -71,137 +133,40 @@ impl KdlNamedNode for ResolvedPackage {
     const NODE_NAME: &'static str = "package";
 }
 
-impl From<FileSource> for ResolvedPackage {
-    fn from(source: FileSource) -> Self {
-        Self {
-            source,
-            meta: AddonMeta::default(),
-        }
-    }
-}
-
 impl From<Download> for ResolvedPackage {
     fn from(download: Download) -> Self {
-        FileSource::Downloads(vec![download]).into()
+        Self::of_inputs(vec![PinnedInput::Download(download)])
     }
 }
 
 impl KdlRead for ResolvedPackage {
     fn read(reader: &mut Reader) -> Self {
-        Self {
-            meta: AddonMeta::read(reader),
-            source: FileSource::read(reader),
-        }
+        let meta = AddonMeta::read(reader);
+        let children: Vec<&KdlNode> = reader.children().iter().collect();
+
+        Self::read_children(&children, reader.errors(), meta)
     }
 }
 
 impl KdlWrite for ResolvedPackage {
     fn write(&self, node: &mut KdlNode) {
         self.meta.write(node);
-        self.source.write(node);
-    }
-}
+        let mut follows_a_folder = false;
 
-impl KdlRead for FileSource {
-    fn read(reader: &mut Reader) -> Self {
-        let children: Vec<&KdlNode> = reader.children().iter().collect();
-        Self::read_children(&children, reader.errors())
-    }
-}
-
-impl FileSource {
-    pub(crate) fn read_children(children: &[&KdlNode], errors: &mut Errors) -> Self {
-        let is_built = children.iter().any(|child| {
-            matches!(
-                child.name().value(),
-                PackageBuild::NODE_NAME | PackageArtifact::NODE_NAME | Git::NODE_NAME
-            )
-        });
-
-        let is_extracted = children
-            .iter()
-            .any(|child| child.name().value() == ExtractedFile::NODE_NAME);
-
-        let is_local = children.iter().any(|child| {
-            matches!(
-                child.name().value(),
-                LocalFile::NODE_NAME | LocalFiles::FOLDER_NODE
-            )
-        });
-
-        if is_built {
-            Self::Build(read_built(children, errors))
-        } else if is_extracted {
-            Self::ArchiveEntries(read_extracted(children, errors))
-        } else if is_local {
-            Self::LocalFiles(LocalFiles::read_children(children, errors))
-        } else {
-            Self::Downloads(read_downloads(children, errors))
-        }
-    }
-}
-
-impl KdlWrite for FileSource {
-    fn write(&self, node: &mut KdlNode) {
-        match self {
-            Self::Downloads(downloads) => push_children(node, Download::NODE_NAME, downloads),
-            Self::Build(built) => {
-                for input in &built.inputs {
-                    push_child(node, input.to_kdl(input.node_name()));
+        for input in &self.inputs {
+            match input {
+                PinnedInput::Download(download) => push_child(node, download.to_named_kdl()),
+                PinnedInput::Git(git) => push_child(node, git.to_named_kdl()),
+                PinnedInput::Archive(archive) => push_child(node, archive.to_named_kdl()),
+                PinnedInput::Folder(folder) => {
+                    folder.write(node, follows_a_folder);
+                    follows_a_folder = true;
                 }
-
-                built.recipe.write(node);
             }
-            Self::ArchiveEntries(files) => push_children(node, ExtractedFile::NODE_NAME, files),
-            Self::LocalFiles(local) => local.write(node),
         }
+
+        self.recipe.write(node);
     }
-}
-
-fn read_built(children: &[&KdlNode], errors: &mut Errors) -> WorkspaceBuild {
-    let mut package = WorkspaceBuild::default();
-
-    for child in children {
-        if package.recipe.read_child(child, errors) {
-            continue;
-        }
-
-        match BuildInput::read(child, errors) {
-            Some(input) => package.inputs.push(input),
-            None => reject_node(child, errors, PACKAGE_NODES),
-        }
-    }
-
-    package
-}
-
-fn read_downloads(children: &[&KdlNode], errors: &mut Errors) -> Vec<Download> {
-    let mut downloads = Vec::new();
-
-    for child in children {
-        match child.name().value() {
-            Download::NODE_NAME => downloads.push(Download::read_node(child, errors)),
-            _ => reject_node(child, errors, PACKAGE_NODES),
-        }
-    }
-
-    downloads
-}
-
-fn read_extracted(children: &[&KdlNode], errors: &mut Errors) -> Vec<ExtractedFile> {
-    children
-        .iter()
-        .filter_map(|child| match child.name().value() {
-            ExtractedFile::NODE_NAME => Some(ExtractedFile::read_node(child, errors)),
-            _ => {
-                errors.push(
-                    child.span(),
-                    "a package with `extract` takes nothing but `extract`",
-                );
-                None
-            }
-        })
-        .collect()
 }
 
 pub(crate) fn kdl_hash(node: KdlNode) -> blake3::Hash {

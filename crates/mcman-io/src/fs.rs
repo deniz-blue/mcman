@@ -133,6 +133,12 @@ pub async fn create_directory(path: &Path) -> Result<(), FsError> {
         .map_err(FsError::wrap("could not create", path))
 }
 
+pub async fn metadata(path: &Path) -> Result<std::fs::Metadata, FsError> {
+    tokio::fs::metadata(path)
+        .await
+        .map_err(FsError::wrap("could not read", path))
+}
+
 pub async fn metadata_if_exists(path: &Path) -> Result<Option<std::fs::Metadata>, FsError> {
     none_if_not_found(tokio::fs::metadata(path).await)
         .map_err(FsError::wrap("could not read", path))
@@ -144,13 +150,7 @@ pub async fn canonicalize_if_exists(path: &Path) -> Result<Option<PathBuf>, FsEr
 }
 
 pub async fn create_parent(path: &Path) -> Result<(), FsError> {
-    let Some(parent) = path.parent() else {
-        return Ok(());
-    };
-
-    tokio::fs::create_dir_all(parent)
-        .await
-        .map_err(FsError::wrap("could not create", parent))
+    create_directory(parent_or_current(path)).await
 }
 
 pub async fn read_text(path: &Path) -> Result<String, FsError> {
@@ -173,51 +173,46 @@ fn none_if_not_found<T>(result: io::Result<T>) -> io::Result<Option<T>> {
 }
 
 pub async fn make_read_only(path: &Path) -> Result<(), FsError> {
-    let mut permissions = tokio::fs::metadata(path)
-        .await
-        .map_err(FsError::wrap("could not read", path))?
-        .permissions();
-    permissions.set_readonly(true);
-
-    tokio::fs::set_permissions(path, permissions)
-        .await
-        .map_err(FsError::wrap("could not set permissions on", path))
+    set_read_only(path, true).await
 }
 
 #[cfg(unix)]
 pub async fn make_writable(path: &Path) -> Result<(), FsError> {
-    use std::os::unix::fs::PermissionsExt;
-
-    tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644))
-        .await
-        .map_err(FsError::wrap("could not set permissions on", path))
+    set_mode(path, 0o644).await
 }
 
 #[cfg(not(unix))]
 pub async fn make_writable(path: &Path) -> Result<(), FsError> {
-    let mut permissions = tokio::fs::metadata(path)
-        .await
-        .map_err(FsError::wrap("could not read", path))?
-        .permissions();
-    permissions.set_readonly(false);
-
-    tokio::fs::set_permissions(path, permissions)
-        .await
-        .map_err(FsError::wrap("could not set permissions on", path))
+    set_read_only(path, false).await
 }
 
 #[cfg(unix)]
 pub async fn make_executable(path: &Path) -> Result<(), FsError> {
-    use std::os::unix::fs::PermissionsExt;
-
-    tokio::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755))
-        .await
-        .map_err(FsError::wrap("could not set permissions on", path))
+    set_mode(path, 0o755).await
 }
 
 #[cfg(not(unix))]
 pub async fn make_executable(_path: &Path) -> Result<(), FsError> {
     Ok(())
+}
+
+async fn set_read_only(path: &Path, read_only: bool) -> Result<(), FsError> {
+    let mut permissions = metadata(path).await?.permissions();
+    permissions.set_readonly(read_only);
+    set_permissions(path, permissions).await
+}
+
+#[cfg(unix)]
+async fn set_mode(path: &Path, mode: u32) -> Result<(), FsError> {
+    use std::os::unix::fs::PermissionsExt;
+
+    set_permissions(path, std::fs::Permissions::from_mode(mode)).await
+}
+
+async fn set_permissions(path: &Path, permissions: std::fs::Permissions) -> Result<(), FsError> {
+    tokio::fs::set_permissions(path, permissions)
+        .await
+        .map_err(FsError::wrap("could not set permissions on", path))
 }
 
 #[cfg(unix)]
@@ -232,26 +227,28 @@ pub fn is_executable(_metadata: &std::fs::Metadata) -> bool {
     false
 }
 
-pub async fn files_under(folder: &Path) -> Result<Vec<PathBuf>, FsError> {
+pub const GIT_DIRECTORY: &str = ".git";
+
+pub async fn files_under(folder: &Path, skipped_names: &[&str]) -> Result<Vec<PathBuf>, FsError> {
     let mut files = Vec::new();
     let mut pending = vec![folder.to_owned()];
 
     while let Some(directory) = pending.pop() {
         let mut entries = tokio::fs::read_dir(&directory)
             .await
-            .map_err(FsError::wrap("read", &directory))?;
+            .map_err(FsError::wrap("could not read", &directory))?;
 
         while let Some(entry) = entries
             .next_entry()
             .await
-            .map_err(FsError::wrap("read", &directory))?
+            .map_err(FsError::wrap("could not read", &directory))?
         {
-            let path = entry.path();
-            let found = tokio::fs::metadata(&path)
-                .await
-                .map_err(FsError::wrap("read", &path))?;
+            if skipped_names.iter().any(|name| entry.file_name() == *name) {
+                continue;
+            }
 
-            if found.is_dir() {
+            let path = entry.path();
+            if metadata(&path).await?.is_dir() {
                 pending.push(path);
             } else {
                 files.push(path);

@@ -179,6 +179,12 @@ impl Checksums {
         self.0.get(&algorithm).map(String::as_str)
     }
 
+    pub fn has_every_algorithm(&self) -> bool {
+        ChecksumAlgorithm::ALL
+            .iter()
+            .all(|algorithm| self.0.contains_key(algorithm))
+    }
+
     pub fn strongest(&self) -> (ChecksumAlgorithm, &str) {
         self.0
             .last_key_value()

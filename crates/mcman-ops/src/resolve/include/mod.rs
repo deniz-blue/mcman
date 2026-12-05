@@ -4,7 +4,7 @@ use mcman_io::{checksum::Checksums, location::Location};
 use mcman_model::{
     addons::AddonMeta,
     manifest::Include,
-    package::{extracted::ExtractedFile, source::download::Download, FileSource, ResolvedPackage},
+    package::{source::download::Download, ResolvedPackage},
     platform::Side,
 };
 use mcman_modpack::{
@@ -56,39 +56,21 @@ fn model_side(side: mcman_modpack::Side) -> Side {
     }
 }
 
-enum IncludedFile {
-    Download {
-        download: Download,
-        only_side: Option<mcman_modpack::Side>,
-    },
-    Extracted(ExtractedFile),
+struct IncludedDownload {
+    download: Download,
+    only_side: Option<mcman_modpack::Side>,
 }
 
-fn include_packages(files: impl IntoIterator<Item = IncludedFile>) -> Vec<ResolvedPackage> {
-    let mut packages = Vec::new();
-    let mut extracted = Vec::new();
-
-    for file in files {
-        match file {
-            IncludedFile::Download {
-                download,
-                only_side,
-            } => packages.push(ResolvedPackage {
-                source: FileSource::Downloads(vec![download]),
-                meta: AddonMeta {
-                    side: only_side.map(model_side),
-                    ..AddonMeta::default()
-                },
-            }),
-            IncludedFile::Extracted(file) => extracted.push(file),
+impl From<IncludedDownload> for ResolvedPackage {
+    fn from(included: IncludedDownload) -> Self {
+        Self {
+            meta: AddonMeta {
+                side: included.only_side.map(model_side),
+                ..AddonMeta::default()
+            },
+            ..Self::from(included.download)
         }
     }
-
-    if !extracted.is_empty() {
-        packages.push(FileSource::ArchiveEntries(extracted).into());
-    }
-
-    packages
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

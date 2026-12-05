@@ -10,7 +10,7 @@ use mcman_ops::{
     project::{manifest_from_pack, LOOSE_FILES_FOLDER},
 };
 use mcman_output::TaskReporter;
-use miette::{Diagnostic, IntoDiagnostic, Result, WrapErr};
+use miette::{Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
 
 use crate::cli::{manifest::MANIFEST_NAME, open_context};
@@ -59,10 +59,7 @@ impl InitProjectArgs {
             None => INIT_TEMPLATE.to_owned(),
         };
 
-        tokio::fs::write(&path, contents)
-            .await
-            .into_diagnostic()
-            .wrap_err_with(|| format!("writing {}", path.display()))?;
+        write_atomically(&path, contents.as_bytes()).await?;
 
         println!("wrote {}", path.display());
 

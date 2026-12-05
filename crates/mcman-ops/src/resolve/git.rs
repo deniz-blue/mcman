@@ -1,6 +1,6 @@
-use std::io;
+use std::{io, path::Path};
 
-use mcman_io::process::noninteractive_command;
+use mcman_io::{process::noninteractive_command, relative_path::RelativePath};
 use mcman_model::{addons::git::GitAddon, package::source::git::Git};
 use miette::Diagnostic;
 use thiserror::Error;
@@ -16,9 +16,10 @@ pub enum GitError {
         source: io::Error,
     },
 
-    #[error("`git ls-remote {url}` failed")]
+    #[error("`git {command} {url}` failed")]
     #[diagnostic(code(mcman::git_failed))]
     Failed {
+        command: &'static str,
         url: String,
         #[help]
         stderr: String,
@@ -70,15 +71,63 @@ fn is_commit(rev: &str) -> bool {
 }
 
 async fn ls_remote(url: &str, patterns: &[&str]) -> Result<String, GitError> {
+    let mut arguments = vec!["ls-remote", "--", url];
+    arguments.extend(patterns);
+
+    run_git("ls-remote", url, &arguments).await
+}
+
+pub async fn files_in_commit(
+    git: &Git,
+    scratch_repository: &Path,
+) -> Result<Vec<RelativePath>, ProviderError> {
+    let at = scratch_repository.to_string_lossy();
+    let (url, commit) = (git.url.as_str(), git.commit.as_str());
+
+    run_git("init", url, &["init", "--quiet", &at]).await?;
+    // A server without uploadpack.allowFilter ignores --filter and sends the blobs too.
+    run_git(
+        "fetch",
+        url,
+        &[
+            "-C",
+            &at,
+            "fetch",
+            "--quiet",
+            "--depth",
+            "1",
+            "--filter=blob:none",
+            "--",
+            url,
+            commit,
+        ],
+    )
+    .await?;
+    let listing = run_git(
+        "ls-tree",
+        url,
+        &["-C", &at, "ls-tree", "-r", "-z", "FETCH_HEAD"],
+    )
+    .await?;
+
+    listing
+        .split('\0')
+        .filter_map(|line| line.split_once('\t'))
+        .filter(|(header, _)| header.split(' ').nth(1) == Some("blob"))
+        .map(|(_, path)| Ok(git.path.join(&RelativePath::parse(path)?)))
+        .collect()
+}
+
+async fn run_git(command: &'static str, url: &str, arguments: &[&str]) -> Result<String, GitError> {
     let output = noninteractive_command("git")
-        .args(["ls-remote", "--", url])
-        .args(patterns)
+        .args(arguments)
         .output()
         .await
         .map_err(|source| GitError::Start { source })?;
 
     if !output.status.success() {
         return Err(GitError::Failed {
+            command,
             url: url.to_owned(),
             stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
         });

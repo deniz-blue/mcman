@@ -8,8 +8,9 @@ use mcman_model::{
         download::DownloadAddon, file::FileAddon, folder::FolderAddon, modrinth::ModrinthAddon,
         Addon, AddonMeta, AddonSource,
     },
+    lockfile::PackageEntry,
     manifest::{Include, MrpackInclude, PackwizInclude},
-    package::{extracted::ExtractedFile, source::download::Download, FileSource},
+    package::source::download::Download,
     platform::{minecraft::MinecraftPlatform, Platform, Side},
 };
 use mcman_output::TaskHandle;
@@ -18,7 +19,7 @@ use miette::Result;
 use crate::{
     context::AppContext,
     export::loaders::platforms_of_loader_versions,
-    package_cache::{extract::extract_files, ObjectFile},
+    package_cache::{cache_package, ObjectFile},
     resolve::{
         include::{read_pack_header, resolve_include, PackHeader},
         CopiedLocations,
@@ -55,16 +56,24 @@ pub async fn manifest_from_pack(
     let resolved = resolve_include(ctx, manifest, &include, None, &copied, parent).await?;
 
     let mut downloads = Vec::new();
-    let mut extracted = Vec::new();
-    for package in resolved.packages {
-        match package.source {
-            FileSource::Downloads(files) => downloads.extend(
+    let mut loose_files = Vec::new();
+    let root = RelativePath::root();
+    for package in &resolved.packages {
+        match package.plain_downloads() {
+            Some(files) => downloads.extend(
                 files
                     .into_iter()
-                    .map(|download| (download, package.meta.side)),
+                    .map(|download| (download.clone(), package.meta.side)),
             ),
-            FileSource::ArchiveEntries(files) => extracted.extend(files),
-            FileSource::Build(_) | FileSource::LocalFiles(_) => {}
+            None => {
+                let entry = PackageEntry {
+                    id: package.id(),
+                    label: LOOSE_FILES_FOLDER.to_owned(),
+                    directory: &root,
+                    package,
+                };
+                loose_files.extend(cache_package(ctx, manifest, &entry, parent).await?);
+            }
         }
     }
 
@@ -78,11 +87,8 @@ pub async fn manifest_from_pack(
         })
         .collect();
 
-    let task = parent.task(LOOSE_FILES_FOLDER.to_owned());
-    let loose_files = extract_files(ctx, manifest, &resolved.resolved, &extracted, task).await?;
-
     Ok(ManifestFromPack {
-        manifest: write_manifest(&header, &include, &platforms, &entries, &extracted),
+        manifest: write_manifest(&header, &include, &platforms, &entries, &loose_files),
         loose_files,
     })
 }
@@ -202,7 +208,7 @@ fn write_manifest(
     include: &Include,
     platforms: &[Platform],
     entries: &[PackEntry],
-    loose_files: &[ExtractedFile],
+    loose_files: &[ObjectFile],
 ) -> String {
     let mut sections: Vec<Vec<KdlNode>> = Vec::new();
 
@@ -288,7 +294,7 @@ fn directory_nodes(entries: &[PackEntry], side: Option<Side>) -> Vec<KdlNode> {
         .collect()
 }
 
-fn loose_file_nodes(files: &[ExtractedFile]) -> Vec<KdlNode> {
+fn loose_file_nodes(files: &[ObjectFile]) -> Vec<KdlNode> {
     let mut nodes = Vec::new();
     let mut folders: Vec<String> = Vec::new();
 

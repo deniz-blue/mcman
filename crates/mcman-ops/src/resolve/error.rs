@@ -103,9 +103,13 @@ pub enum ProviderError {
     )]
     NestedBuild,
 
-    #[error("a local file cannot be used inside a `package` yet")]
-    #[diagnostic(code(mcman::local_file_in_package))]
-    LocalFileInPackage,
+    #[error("`select {path}` matches no file of the package's inputs")]
+    #[diagnostic(code(mcman::nothing_selected))]
+    NothingSelected { path: String },
+
+    #[error("two `select`s write `{path}`")]
+    #[diagnostic(code(mcman::selected_twice))]
+    SelectedTwice { path: String },
 
     #[error("a manifest read from a url has no local files beside it")]
     #[diagnostic(code(mcman::local_file_of_remote_manifest))]

@@ -1,14 +1,16 @@
 use mcman_io::location::Location;
 use mcman_model::{
     addons::AddonSource,
-    package::{source::BuildInput, FileSource, WorkspaceBuild},
+    package::{recipe::BuildRecipe, source::PinnedInput, ResolvedPackage},
     platform::Platform,
 };
 use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{git::pin_git, ProviderError, Resolved},
+    resolve::{
+        artifacts::artifacts_of_selections, git::pin_git, CopiedLocations, ProviderError, Resolved,
+    },
 };
 
 use download::Downloads;
@@ -38,6 +40,7 @@ pub async fn resolve_addon(
     manifest: &Location,
     addon: &AddonSource,
     platforms: &[Platform],
+    copied: &CopiedLocations,
     parent: &TaskHandle,
 ) -> Result<Resolved<AddonSource>, ProviderError> {
     match addon {
@@ -53,22 +56,25 @@ pub async fn resolve_addon(
         AddonSource::Spigot(inner) => {
             resolve_with(Spigot::new(ctx), inner, platforms, parent).await
         }
-        AddonSource::File(inner) => Ok(local::resolve_file(ctx, manifest, inner)
+        AddonSource::File(inner) => Ok(local::resolve_file(ctx, manifest, inner, copied)
             .await?
             .map(Into::into)),
-        AddonSource::Folder(inner) => Ok(local::resolve_folder(ctx, manifest, inner)
+        AddonSource::Folder(inner) => Ok(local::resolve_folder(ctx, manifest, inner, copied)
             .await?
             .map(Into::into)),
         AddonSource::Git(inner) => {
-            let checkout = WorkspaceBuild {
-                inputs: vec![BuildInput::Git(pin_git(inner).await?)],
-                ..WorkspaceBuild::default()
+            let inputs = vec![PinnedInput::Git(pin_git(inner).await?)];
+            let artifacts = artifacts_of_selections(ctx, &inputs, false, &[]).await?;
+            let checkout = ResolvedPackage {
+                inputs,
+                recipe: BuildRecipe {
+                    build: None,
+                    artifacts,
+                },
+                ..ResolvedPackage::default()
             };
 
-            Ok(Resolved::new(
-                addon.clone(),
-                FileSource::Build(checkout).into(),
-            ))
+            Ok(Resolved::new(addon.clone(), checkout))
         }
         AddonSource::PaperMc(_)
         | AddonSource::FabricLoader(_)

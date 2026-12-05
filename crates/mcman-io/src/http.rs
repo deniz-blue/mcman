@@ -109,11 +109,6 @@ impl DownloadBody {
             .error_for_status()
             .map_err(|source| request(source.into()))?;
 
-        let hasher = match expected_checksums {
-            Some(expected) => ChecksumHasher::new([expected.strongest().0]),
-            None => ChecksumHasher::new(ChecksumAlgorithm::ALL),
-        };
-
         Ok(Self {
             url: url.to_owned(),
             total: expected_size.or_else(|| response.content_length()),
@@ -121,7 +116,7 @@ impl DownloadBody {
             expected_size,
             expected_checksums: expected_checksums.cloned(),
             received: 0,
-            hasher,
+            hasher: ChecksumHasher::new(ChecksumAlgorithm::ALL),
         })
     }
 

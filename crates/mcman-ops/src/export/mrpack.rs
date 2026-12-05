@@ -7,7 +7,7 @@ use std::{
 use mcman_io::{checksum::Checksums, fs::FsError, relative_path::RelativePath};
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
-    package::{source::download::Download, FileSource, ResolvedPackage},
+    package::{source::download::Download, ResolvedPackage},
 };
 use mcman_modpack::{
     mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackOverride, MrpackWriter, INDEX_CHECKSUMS},
@@ -24,11 +24,11 @@ use crate::{
 };
 
 pub fn needs_files(package: &ResolvedPackage) -> bool {
-    match &package.source {
-        FileSource::Downloads(downloads) => downloads
-            .iter()
+    match package.plain_downloads() {
+        Some(downloads) => downloads
+            .into_iter()
             .any(|download| index_fields(download).is_none()),
-        FileSource::Build(_) | FileSource::ArchiveEntries(_) | FileSource::LocalFiles(_) => true,
+        None => true,
     }
 }
 
@@ -105,8 +105,8 @@ struct MrpackExport<'a> {
 
 impl MrpackExport<'_> {
     async fn add_package(&mut self, entry: &PackageEntry<'_>) -> Result<()> {
-        match &entry.package.source {
-            FileSource::Build(_) | FileSource::ArchiveEntries(_) | FileSource::LocalFiles(_) => {
+        match entry.package.plain_downloads() {
+            None => {
                 let files = self.cached.files_of(entry)?;
                 let side = entry.package.meta.side.map(pack_side);
                 self.overrides.extend(
@@ -115,7 +115,7 @@ impl MrpackExport<'_> {
                         .map(|file| (file.in_directory(entry.directory), side)),
                 );
             }
-            FileSource::Downloads(downloads) => {
+            Some(downloads) => {
                 for download in downloads {
                     let index_entry = self.index_entry(entry, download).await?;
                     self.downloads.push(index_entry);

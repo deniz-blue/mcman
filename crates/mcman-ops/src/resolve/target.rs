@@ -6,7 +6,7 @@ use mcman_model::{
     flat::FlatTarget,
     lockfile::{DeclaredPackage, Locked, LockedAddon, LockedInclude, LockedPackage, LockedTarget},
     manifest::{EntryKind, Include, Package, TargetType},
-    package::{FileSource, ResolvedPackage},
+    package::ResolvedPackage,
     platform::Platform,
     satisfies::Satisfies,
 };
@@ -91,9 +91,15 @@ impl TargetResolver<'_> {
                 let held = find_locked(locked, &addon.source, path)
                     .filter(|_| addon.source.is_pinned_by_lockfile() || !self.reuse.resolves());
                 let resolve = async move |task: &TaskHandle| -> Result<_, ProviderError> {
-                    let resolved =
-                        resolve_addon(self.ctx, self.manifest, &addon.source, self.platforms, task)
-                            .await?;
+                    let resolved = resolve_addon(
+                        self.ctx,
+                        self.manifest,
+                        &addon.source,
+                        self.platforms,
+                        self.copied,
+                        task,
+                    )
+                    .await?;
                     let size = total_size(&resolved);
 
                     Ok((lock(resolved, path.clone()), size))
@@ -165,9 +171,15 @@ impl TargetResolver<'_> {
                 };
                 let held = find_locked(locked, &requested, path);
                 let resolve = async move |task: &TaskHandle| -> Result<_, ResolveError> {
-                    let package =
-                        resolve_package(self.ctx, self.manifest, declaration, self.platforms, task)
-                            .await?;
+                    let package = resolve_package(
+                        self.ctx,
+                        self.manifest,
+                        declaration,
+                        self.platforms,
+                        self.copied,
+                        task,
+                    )
+                    .await?;
 
                     Ok((lock(Resolved::new(requested, package), path.clone()), None))
                 };
@@ -192,10 +204,7 @@ fn total_size<D>(resolved: &Resolved<D>) -> Option<Amount> {
     let total: u64 = resolved
         .packages
         .iter()
-        .flat_map(|package| match &package.source {
-            FileSource::Downloads(downloads) => downloads.as_slice(),
-            FileSource::Build(_) | FileSource::ArchiveEntries(_) | FileSource::LocalFiles(_) => &[],
-        })
+        .flat_map(ResolvedPackage::downloads)
         .filter_map(|download| download.size)
         .sum();
 

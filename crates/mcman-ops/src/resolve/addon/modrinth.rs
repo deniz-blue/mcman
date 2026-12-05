@@ -10,7 +10,10 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::modrinth::{ModrinthAddon, ModrinthVersionRequest},
-    package::{source::download::Download, FileSource},
+    package::{
+        source::{download::Download, PinnedInput},
+        ResolvedPackage,
+    },
     platform::{minecraft::MinecraftPlatform, Platform},
     satisfies::LATEST,
 };
@@ -154,17 +157,17 @@ pub fn to_resolved(
                 (ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()),
             ]))?;
 
-            Ok(Download {
+            Ok(PinnedInput::Download(Download {
                 url: file.url.clone(),
                 path: RelativePath::parse(&file.filename)?,
                 checksums,
                 size: Some(file.size),
-            })
+            }))
         })
         .collect::<Result<_, ProviderError>>()?;
 
     Ok(Resolved::new(
         resolved,
-        FileSource::Downloads(downloads).into(),
+        ResolvedPackage::of_inputs(downloads),
     ))
 }

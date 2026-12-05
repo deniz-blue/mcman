@@ -1,28 +1,29 @@
 use std::path::{Path, PathBuf};
 
 use mcman_io::{
-    fs::{files_under, is_executable, FsError},
+    fs::{files_under, is_executable, metadata, GIT_DIRECTORY},
     location::Location,
     relative_path::RelativePath,
 };
 use mcman_model::{
     addons::{file::FileAddon, folder::FolderAddon},
     package::{
-        local::{LocalFile, LocalFiles},
-        FileSource,
+        folder::{PinnedFile, PinnedFolder},
+        source::PinnedInput,
+        ResolvedPackage,
     },
 };
 
 use crate::{
     context::AppContext,
-    package_cache::download::copy_into_store,
-    resolve::{ProviderError, Resolved},
+    resolve::{CopiedLocations, ProviderError, Resolved},
 };
 
 pub async fn resolve_file(
     ctx: &AppContext,
     manifest: &Location,
     addon: &FileAddon,
+    copied: &CopiedLocations,
 ) -> Result<Resolved<FileAddon>, ProviderError> {
     let file = local_file(
         ctx,
@@ -30,16 +31,17 @@ pub async fn resolve_file(
         Path::new(""),
         &addon.from,
         addon.path.clone(),
+        copied,
     )
     .await?;
-    let local = LocalFiles {
-        folder: PathBuf::new(),
+    let local = PinnedFolder {
+        location: String::new(),
         files: vec![file],
     };
 
     Ok(Resolved::new(
         addon.clone(),
-        FileSource::LocalFiles(local).into(),
+        ResolvedPackage::of_inputs(vec![PinnedInput::Folder(local)]),
     ))
 }
 
@@ -47,26 +49,27 @@ pub async fn resolve_folder(
     ctx: &AppContext,
     manifest: &Location,
     addon: &FolderAddon,
+    copied: &CopiedLocations,
 ) -> Result<Resolved<FolderAddon>, ProviderError> {
     let folder = local_path(manifest, &addon.from)?;
     let mut files = Vec::new();
 
-    for path in files_under(&folder).await? {
+    for path in files_under(&folder, &[GIT_DIRECTORY]).await? {
         let inside = path
             .strip_prefix(&folder)
             .expect("files_under only lists paths under the folder");
         let destination = RelativePath::parse(&inside.to_string_lossy())?;
-        files.push(local_file(ctx, manifest, &addon.from, inside, destination).await?);
+        files.push(local_file(ctx, manifest, &addon.from, inside, destination, copied).await?);
     }
 
-    let local = LocalFiles {
-        folder: addon.from.clone(),
+    let local = PinnedFolder {
+        location: addon.from.to_string_lossy().into_owned(),
         files,
     };
 
     Ok(Resolved::new(
         addon.clone(),
-        FileSource::LocalFiles(local).into(),
+        ResolvedPackage::of_inputs(vec![PinnedInput::Folder(local)]),
     ))
 }
 
@@ -76,16 +79,17 @@ async fn local_file(
     folder: &Path,
     from: &Path,
     path: RelativePath,
-) -> Result<LocalFile, ProviderError> {
+    copied: &CopiedLocations,
+) -> Result<PinnedFile, ProviderError> {
     let source = local_path(manifest, &folder.join(from))?;
-    let found = tokio::fs::metadata(&source)
-        .await
-        .map_err(FsError::wrap("read", &source))?;
-    let (checksums, _) = copy_into_store(ctx, &Location::Path(source), None).await?;
+    let found = metadata(&source).await?;
+    let (checksums, _) = copied
+        .copy_into_store(ctx, &Location::Path(source), None)
+        .await?;
 
-    Ok(LocalFile {
-        from: from.to_owned(),
-        path,
+    Ok(PinnedFile {
+        path_in_folder: from.to_owned(),
+        destination: path,
         checksums,
         executable: is_executable(&found),
     })

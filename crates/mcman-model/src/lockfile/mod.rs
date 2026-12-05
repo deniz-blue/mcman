@@ -156,23 +156,27 @@ fn push_entries<D: KdlWrite + PartialEq>(
     entries_of: impl Fn(&LockedTarget) -> &Vec<Locked<D>>,
 ) {
     let mut merged: Vec<(&Locked<D>, Vec<&str>)> = Vec::new();
+    let mut written_before: Vec<(usize, usize)> = Vec::new();
 
     for target in targets {
-        let mut after_previous = 0;
+        let mut previous = None;
 
         for entry in entries_of(target) {
-            match merged.iter().position(|(written, _)| *written == entry) {
-                Some(index) => {
-                    merged[index].1.push(&target.name);
-                    after_previous = index + 1;
-                }
+            let index = match merged.iter().position(|(written, _)| *written == entry) {
+                Some(index) => index,
                 None => {
-                    merged.insert(after_previous, (entry, vec![&target.name]));
-                    after_previous += 1;
+                    merged.push((entry, Vec::new()));
+                    merged.len() - 1
                 }
-            }
+            };
+
+            merged[index].1.push(&target.name);
+            written_before.extend(previous.map(|previous| (previous, index)));
+            previous = Some(index);
         }
     }
+
+    let merged = in_every_targets_order(merged, &written_before);
 
     for (entry, names) in merged {
         let mut child = entry.to_kdl(kind.node_name());
@@ -183,6 +187,28 @@ fn push_entries<D: KdlWrite + PartialEq>(
 
         push_child(node, child);
     }
+}
+
+fn in_every_targets_order<T>(entries: Vec<T>, written_before: &[(usize, usize)]) -> Vec<T> {
+    let mut remaining: Vec<Option<T>> = entries.into_iter().map(Some).collect();
+    let mut ordered = Vec::with_capacity(remaining.len());
+
+    while ordered.len() < remaining.len() {
+        let waits_on_another = |index: usize| {
+            written_before
+                .iter()
+                .any(|(before, after)| *after == index && remaining[*before].is_some())
+        };
+        let left = || (0..remaining.len()).filter(|index| remaining[*index].is_some());
+        let next = left()
+            .find(|index| !waits_on_another(*index))
+            .or_else(|| left().next())
+            .expect("an entry is left while fewer are ordered than exist");
+
+        ordered.extend(remaining[next].take());
+    }
+
+    ordered
 }
 
 pub fn lockfile_path(manifest: &Path) -> PathBuf {

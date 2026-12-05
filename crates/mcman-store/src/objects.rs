@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, ChecksumHasher, Checksums},
     fs::{
-        make_read_only, make_writable, move_file, read_text_if_exists, reflink_or_copy,
-        write_atomically, FsError,
+        make_read_only, make_writable, metadata, metadata_if_exists, move_file,
+        read_text_if_exists, reflink_or_copy, write_atomically, FsError,
     },
 };
 use tempfile::NamedTempFile;
@@ -33,10 +33,7 @@ impl ObjectStore {
         reflink_or_copy(file, &staged).await?;
 
         let key = ObjectKey::of_file(&staged).await?;
-        let size = tokio::fs::metadata(&staged)
-            .await
-            .map_err(FsError::wrap("could not read", &*staged))?
-            .len();
+        let size = metadata(&staged).await?.len();
         self.adopt(&staged, &key).await?;
 
         Ok(StoredObject { key, size })
@@ -50,11 +47,7 @@ impl ObjectStore {
 
     pub async fn exists(&self, key: &ObjectKey) -> Result<bool, StoreError> {
         let path = self.path(key);
-        let exists = tokio::fs::try_exists(&path)
-            .await
-            .map_err(FsError::wrap("could not read", path))?;
-
-        Ok(exists)
+        Ok(metadata_if_exists(&path).await?.is_some())
     }
 
     pub fn open(&self, key: &ObjectKey) -> Result<std::fs::File, StoreError> {

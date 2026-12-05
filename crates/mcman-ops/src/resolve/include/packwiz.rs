@@ -2,7 +2,11 @@ use futures::{stream, StreamExt, TryStreamExt};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     manifest::PackwizInclude,
-    package::{extracted::ExtractedFile, source::download::Download},
+    package::{
+        folder::{PinnedFile, PinnedFolder},
+        source::{download::Download, PinnedInput},
+        ResolvedPackage,
+    },
 };
 use mcman_modpack::{
     packwiz::{PackwizEntry, PackwizError, PackwizMetafile, PackwizPackReader},
@@ -13,7 +17,7 @@ use mcman_output::{Outcome, TaskHandle};
 use crate::{
     context::{AppContext, CONCURRENCY},
     resolve::{
-        include::{fetch_pack, include_packages, IncludedFile},
+        include::{fetch_pack, IncludedDownload},
         ProviderError, Resolved,
     },
 };
@@ -35,10 +39,41 @@ pub async fn resolve(
         .try_collect()
         .await?;
 
+    let mut packages: Vec<ResolvedPackage> = Vec::new();
+    let mut beside_pack = PinnedFolder {
+        location: folder_of(&include.location.to_string()),
+        files: Vec::new(),
+    };
+
+    for file in files.into_iter().flatten() {
+        match file {
+            IncludedFile::Download(download) => packages.push(download.into()),
+            IncludedFile::BesidePack(file) => beside_pack.files.push(file),
+        }
+    }
+
+    if !beside_pack.files.is_empty() {
+        packages.push(ResolvedPackage::of_inputs(vec![PinnedInput::Folder(
+            beside_pack,
+        )]));
+    }
+
     Ok(Resolved {
         resolved: include.clone(),
-        packages: include_packages(files.into_iter().flatten()),
+        packages,
     })
+}
+
+enum IncludedFile {
+    Download(IncludedDownload),
+    BesidePack(PinnedFile),
+}
+
+fn folder_of(pack: &str) -> String {
+    match pack.rsplit_once('/') {
+        Some((folder, _)) => folder.to_owned(),
+        None => String::new(),
+    }
 }
 
 async fn resolve_entry(
@@ -50,9 +85,9 @@ async fn resolve_entry(
     let path = entry.path();
 
     if !entry.is_metafile() {
-        return Ok(Some(IncludedFile::Extracted(ExtractedFile {
-            entry: entry.path_from_pack(),
-            path: path.clone(),
+        return Ok(Some(IncludedFile::BesidePack(PinnedFile {
+            path_in_folder: entry.path_from_pack().as_path().to_owned(),
+            destination: path.clone(),
             checksums: entry.checksums()?,
             executable: false,
         })));
@@ -66,10 +101,10 @@ async fn resolve_entry(
         return Ok(None);
     }
 
-    Ok(Some(IncludedFile::Download {
+    Ok(Some(IncludedFile::Download(IncludedDownload {
         download: to_download(&metafile, path)?,
         only_side: metafile.only_side(),
-    }))
+    })))
 }
 
 fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Download, PackwizError> {

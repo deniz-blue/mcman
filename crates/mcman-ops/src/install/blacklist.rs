@@ -3,14 +3,14 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use mcman_io::fs::canonicalize_if_exists;
+use mcman_io::fs::{canonicalize_if_exists, GIT_DIRECTORY};
 use mcman_model::lockfile::lockfile_path;
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 
 use crate::install::{installed::state_path, InstalledTarget};
 
-const BLACKLISTED_DIRECTORIES: &[&str] = &[".git"];
+const BLACKLISTED_DIRECTORIES: &[&str] = &[GIT_DIRECTORY];
 
 #[derive(Debug, Error, Diagnostic)]
 #[error("target `{target}` lists `{}`, which mcman does not touch", .path.display())]

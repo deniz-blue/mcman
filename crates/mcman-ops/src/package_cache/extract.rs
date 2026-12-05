@@ -1,12 +1,10 @@
-use std::io::{self, Read, Seek};
+use std::io;
 
-use futures::{stream, StreamExt, TryStreamExt};
-use mcman_io::{checksum::Checksums, location::Location};
-use mcman_model::{manifest::Include, package::extracted::ExtractedFile};
-use mcman_modpack::mrpack::{MrpackError, MrpackReader};
+use mcman_io::location::Location;
+use mcman_model::package::{archive::Archive, artifact::PackageArtifact};
 use mcman_output::{Amount, Outcome, TaskHandle};
 use mcman_store::ObjectStore;
-use miette::Result;
+use miette::{miette, IntoDiagnostic, Result, WrapErr};
 use tokio::runtime::Handle;
 use tokio_util::io::SyncIoBridge;
 use zip::ZipArchive;
@@ -16,84 +14,57 @@ use crate::{
     package_cache::{download::find_or_copy_into_store, ObjectFile},
 };
 
-pub(crate) async fn extract_files(
+pub(crate) async fn extract_artifacts(
     ctx: &AppContext,
     manifest: &Location,
-    include: &Include,
-    files: &[ExtractedFile],
+    archive: &Archive,
+    artifacts: &[PackageArtifact],
     task: TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
-    let pack = manifest.join(&include.location().to_string())?;
-    let stored = match include {
-        Include::Mrpack(_) => store_from_archive(ctx, &pack, include.checksums(), files).await?,
-        Include::Packwiz(_) => store_beside_pack(ctx, &pack, files).await?,
-    };
-    let size = stored.iter().map(|file| file.object.size).sum();
-    task.finish(Outcome::Extracted, Some(Amount::Bytes(size)));
-
-    Ok(stored)
-}
-
-async fn store_from_archive(
-    ctx: &AppContext,
-    pack: &Location,
-    expected: Option<&Checksums>,
-    files: &[ExtractedFile],
-) -> Result<Vec<ObjectFile>> {
-    let archive = find_or_copy_into_store(ctx, pack, expected).await?;
+    let location = manifest.join(&archive.location.to_string())?;
+    let stored = find_or_copy_into_store(ctx, &location, Some(&archive.checksums)).await?;
     let objects = ctx.store.objects().clone();
-    let (pack, files) = (pack.clone(), files.to_vec());
+    let artifacts = artifacts.to_vec();
 
-    tokio::task::spawn_blocking(move || {
-        let archive = ZipArchive::new(objects.open(&archive.key)?).map_err(MrpackError::Zip)?;
-        let mut reader = MrpackReader::open(archive)?;
+    let files: Vec<ObjectFile> = tokio::task::spawn_blocking(move || {
+        let mut entries = ZipArchive::new(objects.open(&stored.key)?)
+            .into_diagnostic()
+            .wrap_err_with(|| format!("could not open {location}"))?;
 
-        files
+        artifacts
             .iter()
-            .map(|file| store_entry(&objects, &mut reader, &pack, file))
-            .collect()
+            .map(|artifact| store_entry(&objects, &mut entries, &location, artifact))
+            .collect::<Result<_>>()
     })
     .await
-    .expect("extracting should not panic")
+    .expect("extracting should not panic")?;
+
+    let size = files.iter().map(|file| file.object.size).sum();
+    task.finish(Outcome::Extracted, Some(Amount::Bytes(size)));
+
+    Ok(files)
 }
 
-fn store_entry<R: Read + Seek>(
+fn store_entry(
     objects: &ObjectStore,
-    reader: &mut MrpackReader<R>,
-    pack: &Location,
-    file: &ExtractedFile,
+    entries: &mut ZipArchive<std::fs::File>,
+    location: &Location,
+    artifact: &PackageArtifact,
 ) -> Result<ObjectFile> {
-    let object = objects
-        .write()?
-        .expect(format!("{pack}/{}", file.entry), &file.checksums);
-    let mut bridge = SyncIoBridge::new(object);
-    io::copy(&mut reader.entry(&file.entry)?, &mut bridge).map_err(|source| MrpackError::Read {
-        name: file.entry.to_string(),
-        source,
-    })?;
+    let name = artifact.from.to_string();
+    let mut entry = entries
+        .by_name(&name)
+        .map_err(|_| miette!("{location} has no entry `{name}`"))?;
+    let executable = entry.unix_mode().is_some_and(|mode| mode & 0o111 != 0);
+
+    let mut bridge = SyncIoBridge::new(objects.write()?);
+    io::copy(&mut entry, &mut bridge)
+        .into_diagnostic()
+        .wrap_err_with(|| format!("could not read `{name}` from {location}"))?;
 
     Ok(ObjectFile {
-        path: file.path.clone(),
+        path: artifact.destination(),
         object: Handle::current().block_on(bridge.into_inner().finish())?,
-        executable: file.executable,
+        executable,
     })
-}
-
-async fn store_beside_pack(
-    ctx: &AppContext,
-    pack: &Location,
-    files: &[ExtractedFile],
-) -> Result<Vec<ObjectFile>> {
-    stream::iter(files)
-        .then(|file| async move {
-            let location = pack.join(&file.entry.to_string())?;
-
-            Ok(ObjectFile {
-                path: file.path.clone(),
-                object: find_or_copy_into_store(ctx, &location, Some(&file.checksums)).await?,
-                executable: file.executable,
-            })
-        })
-        .try_collect()
-        .await
 }
