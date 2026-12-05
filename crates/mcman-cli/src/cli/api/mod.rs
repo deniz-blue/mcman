@@ -1,5 +1,6 @@
 use clap::{Args, Subcommand};
-use mcman_io::http::create_base_http_client;
+use mcman_io::{http::create_base_http_client, request_limit::RequestLimit};
+use mcman_ops::context::REQUESTS_IN_FLIGHT;
 use miette::{Diagnostic, IntoDiagnostic, Result};
 use serde::Serialize;
 use serde_json::Value;
@@ -84,7 +85,7 @@ struct NotFound(String);
 
 impl ApiArgs {
     pub async fn run(self) -> Result<()> {
-        let http = create_base_http_client();
+        let http = create_base_http_client(RequestLimit::new(REQUESTS_IN_FLIGHT));
         let response = match self.service {
             ApiService::Modrinth(command) => command.fetch(http).await?,
             ApiService::Mojang(command) => command.fetch(http).await?,

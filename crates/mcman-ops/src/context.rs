@@ -1,10 +1,14 @@
 use std::sync::Arc;
 
-use mcman_io::http::{create_base_http_client, create_cached_http_client};
+use mcman_io::{
+    http::{create_base_http_client, create_cached_http_client},
+    request_limit::RequestLimit,
+};
 use mcman_store::Store;
 use reqwest_middleware::ClientWithMiddleware;
 
 pub const CONCURRENCY: usize = 8;
+pub const REQUESTS_IN_FLIGHT: usize = 8;
 
 #[derive(Clone)]
 pub struct AppContext {
@@ -15,11 +19,12 @@ pub struct AppContext {
 
 impl AppContext {
     pub fn new(store: Arc<Store>) -> Self {
-        let cached_http = create_cached_http_client(store.http_cache_path());
+        let limit = RequestLimit::new(REQUESTS_IN_FLIGHT);
+        let cached_http = create_cached_http_client(store.http_cache_path(), limit.clone());
 
         Self {
             store,
-            http: create_base_http_client(),
+            http: create_base_http_client(limit),
             cached_http,
         }
     }

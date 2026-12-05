@@ -11,9 +11,12 @@ license.workspace = true
 kdl = ["dep:kdl", "dep:mcman-kdl"]
 
 [dependencies]
+async-trait = "0.1"
 bytes = "1"
 digest = "0.10"
 hex = "0.4"
+http = "1"
+http-body = "1"
 http-cache-reqwest = "0.16.0"
 kdl = { workspace = true, optional = true }
 mcman-kdl = { workspace = true, optional = true }
@@ -28,7 +31,7 @@ sha1 = "0.10"
 sha2 = "0.10"
 tempfile.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["fs", "io-util", "process", "rt"] }
+tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
 tokio-stream.workspace = true
 tokio-util = { workspace = true, features = ["io"] }
 url = "2"

@@ -1571,9 +1571,12 @@ dependencies = [
 name = "mcman-io"
 version = "0.6.0"
 dependencies = [
+ "async-trait",
  "bytes",
  "digest",
  "hex",
+ "http",
+ "http-body",
  "http-cache-reqwest",
  "kdl",
  "mcman-kdl",

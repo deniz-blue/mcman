@@ -7,15 +7,19 @@ use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
 use reqwest_retry::{policies::ExponentialBackoff, RetryTransientMiddleware};
 use thiserror::Error;
 
-use crate::checksum::{ChecksumAlgorithm, ChecksumHasher, ChecksumMismatch, Checksums};
+use crate::{
+    checksum::{ChecksumAlgorithm, ChecksumHasher, ChecksumMismatch, Checksums},
+    request_limit::RequestLimit,
+};
 
-pub fn create_base_http_client() -> ClientWithMiddleware {
+pub fn create_base_http_client(limit: RequestLimit) -> ClientWithMiddleware {
     ClientBuilder::new(inner_client())
         .with(RetryTransientMiddleware::new_with_policy(retry_policy()))
+        .with(limit)
         .build()
 }
 
-pub fn create_cached_http_client(cache: PathBuf) -> ClientWithMiddleware {
+pub fn create_cached_http_client(cache: PathBuf, limit: RequestLimit) -> ClientWithMiddleware {
     ClientBuilder::new(inner_client())
         .with(Cache(HttpCache {
             mode: CacheMode::Default,
@@ -23,6 +27,7 @@ pub fn create_cached_http_client(cache: PathBuf) -> ClientWithMiddleware {
             options: HttpCacheOptions::default(),
         }))
         .with(RetryTransientMiddleware::new_with_policy(retry_policy()))
+        .with(limit)
         .build()
 }
 
