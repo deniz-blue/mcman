@@ -4,7 +4,6 @@ use mcman_api::ApiError;
 use mcman_io::{
     checksum::{ChecksumMismatch, ChecksumsError},
     fs::FsError,
-    http::DownloadError,
     location::LocationError,
     relative_path::RelativePathError,
 };
@@ -130,10 +129,6 @@ pub enum ProviderError {
     #[error(transparent)]
     #[diagnostic(transparent)]
     Git(#[from] GitError),
-
-    #[error(transparent)]
-    #[diagnostic(transparent)]
-    Download(#[from] DownloadError),
 
     #[error(transparent)]
     #[diagnostic(transparent)]
