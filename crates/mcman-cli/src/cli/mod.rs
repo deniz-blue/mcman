@@ -44,7 +44,7 @@ pub struct Cli {
 pub enum Command {
     /// Resolve, download and install targets, reusing mcman.lock
     Build(BuildArgs),
-    /// Resolve entries again and rewrite mcman.lock
+    /// Resolve entries again and update mcman.lock
     Update(UpdateArgs),
     /// Print each target's entries
     Explain(ExplainArgs),

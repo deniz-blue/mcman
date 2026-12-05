@@ -35,6 +35,11 @@ pub async fn update_lockfile(
         .await
         .map_err(|report| report.with_source_code(project.source.clone()))?
     };
+
+    if targets == held.targets {
+        return Ok(held);
+    }
+
     let lockfile = held.with_targets(targets);
 
     write_lockfile(&project.manifest_path, &lockfile).await?;
