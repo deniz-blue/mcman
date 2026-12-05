@@ -3,10 +3,11 @@ use std::iter::once;
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{reject_node, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, Reader, Spanned};
+use mcman_types::Side;
 
 use crate::{
     addons::{Addon, AddonMeta},
-    platform::{Platform, Side},
+    platform::Platform,
 };
 
 mod entry;

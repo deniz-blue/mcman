@@ -3,15 +3,13 @@ use std::{
     io::{self, Read, Seek, Write},
 };
 
+use mcman_types::Side;
 use zip::{write::FileOptions, DateTime, ZipWriter};
 
-use crate::{
-    mrpack::{
-        error::MrpackError,
-        index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
-        override_directory, MrpackOverride,
-    },
-    Side,
+use crate::mrpack::{
+    error::MrpackError,
+    index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
+    override_directory, MrpackOverride,
 };
 
 pub struct MrpackHeader {

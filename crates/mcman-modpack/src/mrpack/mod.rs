@@ -1,6 +1,5 @@
 use mcman_io::relative_path::RelativePath;
-
-use crate::Side;
+use mcman_types::Side;
 
 pub mod error;
 pub mod index;

@@ -4,15 +4,13 @@ use std::{
 };
 
 use mcman_io::relative_path::RelativePath;
+use mcman_types::Side;
 use zip::{result::ZipError, ZipArchive};
 
-use crate::{
-    mrpack::{
-        error::MrpackError,
-        index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
-        override_path, MrpackOverrideEntry, OverrideFolder,
-    },
-    Side,
+use crate::mrpack::{
+    error::MrpackError,
+    index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
+    override_path, MrpackOverrideEntry, OverrideFolder,
 };
 
 pub struct MrpackReader<R: Read + Seek> {

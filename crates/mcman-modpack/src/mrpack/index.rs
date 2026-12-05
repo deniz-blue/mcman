@@ -4,9 +4,10 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
+use mcman_types::Side;
 use serde::{Deserialize, Serialize};
 
-use crate::{mrpack::MrpackError, Side};
+use crate::mrpack::MrpackError;
 
 pub const INDEX_NAME: &str = "modrinth.index.json";
 pub const FORMAT_VERSION: u32 = 1;

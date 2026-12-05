@@ -18,7 +18,6 @@ use crate::{
     context::AppContext,
     export::loaders::loader_versions,
     package_cache::{CachedPackages, ObjectFile},
-    resolve::include::pack_side,
 };
 
 pub fn needs_files(package: &ResolvedPackage) -> bool {
@@ -102,9 +101,8 @@ impl PackwizExport<'_> {
     }
 
     fn add_download(&mut self, entry: &PackageEntry<'_>, download: &Download) -> Result<()> {
-        let side = entry.package.meta.side.map(pack_side);
         let metafile = PackwizMetafile {
-            side: side.map(PackwizSide::from),
+            side: entry.package.meta.side.map(PackwizSide::from),
             ..PackwizMetafile::new(&download.path, download.url.clone(), &download.checksums)
         };
         let metafile = match &download.modrinth {

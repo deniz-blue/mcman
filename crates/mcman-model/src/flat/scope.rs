@@ -1,11 +1,12 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::Spanned;
+use mcman_types::Side;
 
 use crate::{
     addons::Addon,
     flat::FlattenError,
     manifest::{Directory, Group, Include, Package, TargetMeta},
-    platform::{Platform, Side},
+    platform::Platform,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]

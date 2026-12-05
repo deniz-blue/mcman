@@ -8,11 +8,9 @@ use mcman_model::{
         ResolvedPackage,
     },
 };
-use mcman_modpack::{
-    packwiz::{PackwizEntry, PackwizError, PackwizMetafile, PackwizPackReader},
-    Side,
-};
+use mcman_modpack::packwiz::{PackwizEntry, PackwizError, PackwizMetafile, PackwizPackReader};
 use mcman_output::{Outcome, TaskHandle};
+use mcman_types::Side;
 
 use crate::{
     context::{AppContext, CONCURRENCY},

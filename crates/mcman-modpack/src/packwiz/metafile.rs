@@ -2,9 +2,8 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums, ChecksumsError},
     relative_path::RelativePath,
 };
+use mcman_types::Side;
 use serde::{Deserialize, Serialize};
-
-use crate::Side;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

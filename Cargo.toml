@@ -19,6 +19,7 @@ mcman-modpack = { path = "crates/mcman-modpack" }
 mcman-ops = { path = "crates/mcman-ops" }
 mcman-output = { path = "crates/mcman-output" }
 mcman-store = { path = "crates/mcman-store" }
+mcman-types = { path = "crates/mcman-types" }
 blake3 = "1.8.5"
 kdl = "6.3.4"
 path-clean = "1.0.1"

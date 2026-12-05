@@ -2,8 +2,7 @@ use std::fmt;
 
 use kdl::KdlNode;
 use mcman_kdl::{write_entries, KdlRead, KdlWrite, Reader};
-
-use crate::platform::Side;
+use mcman_types::Side;
 
 const SIDE_PROPERTY: &str = "meta:side";
 const OVERWRITE_PROPERTY: &str = "meta:overwrite";

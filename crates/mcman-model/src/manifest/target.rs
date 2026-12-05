@@ -2,10 +2,9 @@ use std::{fmt::Display, path::PathBuf, str::FromStr};
 
 use kdl::KdlNode;
 use mcman_kdl::{KdlNamedNode, KdlRead, KdlWrite, Reader};
+use mcman_types::Side;
 use miette::Diagnostic;
 use thiserror::Error;
-
-use crate::platform::Side;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Target {

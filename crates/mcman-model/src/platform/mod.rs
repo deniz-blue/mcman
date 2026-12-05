@@ -10,12 +10,9 @@ pub mod neoforge;
 pub mod paper;
 pub mod purpur;
 pub mod quilt;
-mod side;
 pub mod spigot;
 pub mod sponge;
 pub mod velocity;
-
-pub use side::{Side, UnknownSide};
 
 pub trait PlatformDependencies {
     const REQUIRES: &'static [&'static str];

@@ -11,9 +11,10 @@ use mcman_model::{
     lockfile::PackageEntry,
     manifest::{Include, MrpackInclude, PackwizInclude},
     package::source::download::Download,
-    platform::{minecraft::MinecraftPlatform, Platform, Side},
+    platform::{minecraft::MinecraftPlatform, Platform},
 };
 use mcman_output::TaskHandle;
+use mcman_types::Side;
 use miette::Result;
 
 use crate::{

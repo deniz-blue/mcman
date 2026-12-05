@@ -1,0 +1,12 @@
+[package]
+name = "mcman-types"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+miette.workspace = true
+thiserror.workspace = true

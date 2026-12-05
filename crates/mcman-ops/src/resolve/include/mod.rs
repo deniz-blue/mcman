@@ -5,13 +5,13 @@ use mcman_model::{
     addons::AddonMeta,
     manifest::Include,
     package::{source::download::Download, ResolvedPackage},
-    platform::Side,
 };
 use mcman_modpack::{
     mrpack::{MrpackError, MrpackReader},
     packwiz::PackwizPackReader,
 };
 use mcman_output::TaskHandle;
+use mcman_types::Side;
 use zip::ZipArchive;
 
 use crate::{
@@ -30,8 +30,6 @@ pub async fn resolve_include(
     copied: &CopiedLocations,
     parent: &TaskHandle,
 ) -> Result<Resolved<Include>, ProviderError> {
-    let side = side.map(pack_side);
-
     Ok(match include {
         Include::Mrpack(inner) => mrpack::resolve(ctx, manifest, inner, side, copied)
             .await?
@@ -42,30 +40,16 @@ pub async fn resolve_include(
     })
 }
 
-pub(crate) fn pack_side(side: Side) -> mcman_modpack::Side {
-    match side {
-        Side::Client => mcman_modpack::Side::Client,
-        Side::Server => mcman_modpack::Side::Server,
-    }
-}
-
-fn model_side(side: mcman_modpack::Side) -> Side {
-    match side {
-        mcman_modpack::Side::Client => Side::Client,
-        mcman_modpack::Side::Server => Side::Server,
-    }
-}
-
 struct IncludedDownload {
     download: Download,
-    only_side: Option<mcman_modpack::Side>,
+    only_side: Option<Side>,
 }
 
 impl From<IncludedDownload> for ResolvedPackage {
     fn from(included: IncludedDownload) -> Self {
         Self {
             meta: AddonMeta {
-                side: included.only_side.map(model_side),
+                side: included.only_side,
                 ..AddonMeta::default()
             },
             ..Self::from(included.download)

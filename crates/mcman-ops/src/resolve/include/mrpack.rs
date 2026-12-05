@@ -9,11 +9,9 @@ use mcman_model::{
         ResolvedPackage,
     },
 };
-use mcman_modpack::{
-    mrpack::{MrpackError, MrpackFile, MrpackOverrideEntry, MrpackReader},
-    Side,
-};
+use mcman_modpack::mrpack::{MrpackError, MrpackFile, MrpackOverrideEntry, MrpackReader};
 use mcman_store::{ObjectKey, ObjectStore};
+use mcman_types::Side;
 use zip::ZipArchive;
 
 use crate::{

@@ -1615,6 +1615,7 @@ dependencies = [
  "kdl",
  "mcman-io",
  "mcman-kdl",
+ "mcman-types",
  "miette 7.6.0",
  "path-clean",
  "percent-encoding",
@@ -1627,6 +1628,7 @@ name = "mcman-modpack"
 version = "0.6.0"
 dependencies = [
  "mcman-io",
+ "mcman-types",
  "miette 7.6.0",
  "reqwest-middleware",
  "serde",
@@ -1649,6 +1651,7 @@ dependencies = [
  "mcman-modpack",
  "mcman-output",
  "mcman-store",
+ "mcman-types",
  "miette 7.6.0",
  "path-clean",
  "reqwest-middleware",
@@ -1682,6 +1685,14 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.17",
  "tokio",
+]
+
+[[package]]
+name = "mcman-types"
+version = "0.6.0"
+dependencies = [
+ "miette 7.6.0",
+ "thiserror 2.0.17",
 ]
 
 [[package]]

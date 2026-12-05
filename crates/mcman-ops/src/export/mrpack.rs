@@ -11,16 +11,16 @@ use mcman_model::{
 };
 use mcman_modpack::{
     mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackOverride, MrpackWriter, INDEX_CHECKSUMS},
-    PackFormat, Side,
+    PackFormat,
 };
 use mcman_store::{ObjectStore, StoredObject};
+use mcman_types::Side;
 use miette::{bail, Result};
 
 use crate::{
     context::AppContext,
     export::loaders::loader_versions,
     package_cache::{CachedPackages, ObjectFile},
-    resolve::include::pack_side,
 };
 
 pub fn needs_files(package: &ResolvedPackage) -> bool {
@@ -108,7 +108,7 @@ impl MrpackExport<'_> {
         match entry.package.plain_downloads() {
             None => {
                 let files = self.cached.files_of(entry)?;
-                let side = entry.package.meta.side.map(pack_side);
+                let side = entry.package.meta.side;
                 self.overrides.extend(
                     files
                         .iter()
@@ -151,7 +151,7 @@ impl MrpackExport<'_> {
         };
 
         Ok(MrpackFile {
-            env: entry.package.meta.side.map(pack_side).map(MrpackEnv::only),
+            env: entry.package.meta.side.map(MrpackEnv::only),
             ..MrpackFile::new(
                 entry.directory.join(&download.path),
                 download.url.clone(),
