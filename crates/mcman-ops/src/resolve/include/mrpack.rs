@@ -99,5 +99,6 @@ fn to_download(file: &MrpackFile) -> Result<Download, MrpackError> {
         path: file.path.clone(),
         checksums: file.hashes.clone(),
         size: Some(file.file_size),
+        modrinth: None,
     })
 }

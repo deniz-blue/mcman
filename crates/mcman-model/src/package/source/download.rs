@@ -6,12 +6,15 @@ use mcman_io::{
 use mcman_kdl::{KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader};
 use percent_encoding::percent_decode_str;
 
+use crate::package::source::modrinth::ModrinthOrigin;
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Download {
     pub url: String,
     pub path: RelativePath,
     pub checksums: Checksums,
     pub size: Option<u64>,
+    pub modrinth: Option<ModrinthOrigin>,
 }
 
 impl KdlNamedNode for Download {
@@ -27,12 +30,14 @@ impl KdlRead for Download {
             Checksums::of_bytes(ChecksumAlgorithm::Sha256, &[])
         });
         let size = reader.unsigned_property("size");
+        let modrinth = ModrinthOrigin::read_with(reader);
 
         Self {
             url,
             path,
             checksums,
             size,
+            modrinth,
         }
     }
 }
@@ -44,6 +49,9 @@ impl KdlWrite for Download {
         self.checksums.write(node);
         if let Some(size) = self.size {
             node.push(("size", i128::from(size)));
+        }
+        if let Some(modrinth) = &self.modrinth {
+            modrinth.write(node);
         }
     }
 }

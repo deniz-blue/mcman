@@ -14,6 +14,8 @@ pub struct PackwizMetafile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<PackwizSide>,
     pub download: PackwizMetafileDownload,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<PackwizMetafileUpdate>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +43,20 @@ pub struct PackwizMetafileDownload {
     pub hash_format: ChecksumAlgorithm,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct PackwizMetafileUpdate {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub modrinth: Option<PackwizModrinthUpdate>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct PackwizModrinthUpdate {
+    pub mod_id: String,
+    pub version: String,
+}
+
 impl PackwizMetafile {
     pub fn new(path: &RelativePath, url: String, checksums: &Checksums) -> Self {
         let (hash_format, hash) = checksums.strongest();
@@ -54,6 +70,7 @@ impl PackwizMetafile {
                 hash: hash.to_owned(),
                 hash_format,
             },
+            update: None,
         }
     }
 

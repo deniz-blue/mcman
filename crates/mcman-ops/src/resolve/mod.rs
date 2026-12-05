@@ -18,6 +18,7 @@ mod copied_locations;
 mod error;
 mod git;
 pub mod include;
+mod modrinth_projects;
 mod package;
 mod pin;
 mod platform;
@@ -26,6 +27,8 @@ mod target;
 
 pub use copied_locations::CopiedLocations;
 pub use error::{ProviderError, ResolveError};
+pub use modrinth_projects::ModrinthProjects;
+pub(crate) use modrinth_projects::{fetch_projects, IDS_PER_REQUEST};
 pub use reuse::LockfileReuse;
 pub use target::resolve_target;
 
@@ -38,6 +41,9 @@ pub async fn resolve_all(
     parent: &TaskHandle,
 ) -> Result<Vec<LockedTarget>> {
     reuse.check_names(flat)?;
+    ctx.modrinth_projects
+        .include_in_next_fetch(modrinth_projects::declared_in(flat))
+        .await;
 
     let location = Location::Path(manifest.to_owned());
     let copied = CopiedLocations::default();

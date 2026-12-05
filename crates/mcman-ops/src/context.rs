@@ -7,6 +7,8 @@ use mcman_io::{
 use mcman_store::Store;
 use reqwest_middleware::ClientWithMiddleware;
 
+use crate::resolve::ModrinthProjects;
+
 pub const CONCURRENCY: usize = 8;
 pub const REQUESTS_IN_FLIGHT: usize = 8;
 
@@ -15,6 +17,7 @@ pub struct AppContext {
     pub store: Arc<Store>,
     pub http: ClientWithMiddleware,
     pub cached_http: ClientWithMiddleware,
+    pub modrinth_projects: Arc<ModrinthProjects>,
 }
 
 impl AppContext {
@@ -26,6 +29,7 @@ impl AppContext {
             store,
             http: create_base_http_client(limit),
             cached_http,
+            modrinth_projects: Arc::default(),
         }
     }
 }

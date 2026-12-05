@@ -14,6 +14,8 @@ use crate::packwiz::{
 
 pub const HASH_FORMAT: ChecksumAlgorithm = ChecksumAlgorithm::Sha256;
 
+const METAFILE_EXTENSION: &str = "pw.toml";
+
 pub struct PackwizPackHeader {
     pub name: String,
     pub author: Option<String>,
@@ -31,6 +33,7 @@ pub struct PackwizTextFile {
 pub struct PackwizPackBuilder {
     indexed: Vec<PackwizFile>,
     texts: Vec<PackwizTextFile>,
+    metafile_destinations: BTreeMap<RelativePath, RelativePath>,
 }
 
 impl PackwizPackBuilder {
@@ -46,9 +49,13 @@ impl PackwizPackBuilder {
     pub fn add_metafile(
         &mut self,
         destination: &RelativePath,
+        preferred_name: Option<&str>,
         metafile: &PackwizMetafile,
     ) -> Result<(), PackwizError> {
-        let text = to_toml(destination.with_extension("pw.toml"), metafile)?;
+        let path = self.metafile_path(destination, preferred_name)?;
+        self.metafile_destinations
+            .insert(path.clone(), destination.clone());
+        let text = to_toml(path, metafile)?;
 
         self.indexed.push(PackwizFile {
             file: text.path.clone(),
@@ -59,6 +66,38 @@ impl PackwizPackBuilder {
         self.texts.push(text);
 
         Ok(())
+    }
+
+    fn metafile_path(
+        &self,
+        destination: &RelativePath,
+        preferred_name: Option<&str>,
+    ) -> Result<RelativePath, PackwizError> {
+        let directory = destination.parent().unwrap_or_default();
+        let preferred = preferred_name
+            .map(|name| RelativePath::parse(&format!("{name}.{METAFILE_EXTENSION}")))
+            .transpose()?
+            .map(|name| directory.join(&name));
+        let after_stem = destination.with_extension(METAFILE_EXTENSION);
+
+        if let Some(free) = preferred
+            .into_iter()
+            .chain([after_stem])
+            .find(|path| !self.names_another_file(path, destination))
+        {
+            return Ok(free);
+        }
+
+        let file_name = destination.file_name().unwrap_or_default();
+        let after_file_name = RelativePath::parse(&format!("{file_name}.{METAFILE_EXTENSION}"))?;
+
+        Ok(directory.join(&after_file_name))
+    }
+
+    fn names_another_file(&self, metafile_path: &RelativePath, destination: &RelativePath) -> bool {
+        self.metafile_destinations
+            .get(metafile_path)
+            .is_some_and(|named| named != destination)
     }
 
     pub fn finish(

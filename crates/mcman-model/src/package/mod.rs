@@ -49,10 +49,15 @@ impl ResolvedPackage {
     }
 
     pub fn id(&self) -> ResolvedPackageHash {
-        let unmarked = Self {
+        let mut unmarked = Self {
             meta: AddonMeta::default(),
             ..self.clone()
         };
+        for input in &mut unmarked.inputs {
+            if let PinnedInput::Download(download) = input {
+                download.modrinth = None;
+            }
+        }
 
         ResolvedPackageHash(kdl_hash(unmarked.to_named_kdl()))
     }

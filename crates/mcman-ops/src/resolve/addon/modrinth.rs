@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use mcman_api::modrinth::{
-    ModrinthClient, ModrinthFile, ModrinthProjectId, ModrinthVersion, ModrinthVersionQuery,
-    ModrinthVersionType,
+    ModrinthClient, ModrinthFile, ModrinthProject, ModrinthProjectId, ModrinthVersion,
+    ModrinthVersionQuery, ModrinthVersionType,
 };
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
@@ -11,7 +11,7 @@ use mcman_io::{
 use mcman_model::{
     addons::modrinth::{ModrinthAddon, ModrinthVersionRequest},
     package::{
-        source::{download::Download, PinnedInput},
+        source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
         ResolvedPackage,
     },
     platform::{minecraft::MinecraftPlatform, Platform},
@@ -32,6 +32,7 @@ pub async fn resolve(
         return Err(ProviderError::PlatformRequired);
     }
 
+    let client = ModrinthClient::new(ctx.cached_http.clone());
     let query = ModrinthVersionQuery {
         loaders: loaders_for(platforms),
         game_versions: MinecraftPlatform::version_in(platforms)
@@ -41,7 +42,7 @@ pub async fn resolve(
         featured: None,
     };
 
-    let versions = ModrinthClient::new(ctx.cached_http.clone())
+    let versions = client
         .versions(&ModrinthProjectId(addon.id.clone()), &query)
         .await?
         .ok_or_else(|| ProviderError::NotFound {
@@ -55,8 +56,16 @@ pub async fn resolve(
         }
     })?;
     let files = select_files(version, &addon.files)?;
+    let project = ctx
+        .modrinth_projects
+        .project(&client, &version.project_id)
+        .await?
+        .ok_or_else(|| ProviderError::NotFound {
+            kind: "Modrinth project",
+            name: version.project_id.to_string(),
+        })?;
 
-    to_resolved(addon, version, &files)
+    to_resolved(addon, &project, version, &files)
 }
 
 pub fn loaders_for(platforms: &[Platform]) -> Vec<String> {
@@ -115,6 +124,7 @@ pub fn select_files<'a>(
 
 pub fn to_resolved(
     addon: &ModrinthAddon,
+    project: &ModrinthProject,
     version: &ModrinthVersion,
     files: &[&ModrinthFile],
 ) -> Result<Resolved<ModrinthAddon>, ProviderError> {
@@ -130,9 +140,14 @@ pub fn to_resolved(
         files: addon.files.clone(),
     };
 
+    let main_file = files
+        .iter()
+        .position(|file| file.primary)
+        .unwrap_or_default();
     let downloads = files
         .iter()
-        .map(|file| {
+        .enumerate()
+        .map(|(index, file)| {
             let checksums = Checksums::try_from(BTreeMap::from([
                 (ChecksumAlgorithm::Sha1, file.hashes.sha1.clone()),
                 (ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()),
@@ -143,6 +158,7 @@ pub fn to_resolved(
                 path: RelativePath::parse(&file.filename)?,
                 checksums,
                 size: Some(file.size),
+                modrinth: (index == main_file).then(|| origin_of(project, version)),
             }))
         })
         .collect::<Result<_, ProviderError>>()?;
@@ -151,4 +167,13 @@ pub fn to_resolved(
         resolved,
         ResolvedPackage::of_inputs(downloads),
     ))
+}
+
+fn origin_of(project: &ModrinthProject, version: &ModrinthVersion) -> ModrinthOrigin {
+    ModrinthOrigin {
+        project_id: project.id.to_string(),
+        project_slug: project.slug.clone(),
+        project_title: project.title.clone(),
+        version_id: version.id.to_string(),
+    }
 }

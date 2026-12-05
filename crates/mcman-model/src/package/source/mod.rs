@@ -6,6 +6,7 @@ use crate::package::{
 
 pub mod download;
 pub mod git;
+pub mod modrinth;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PinnedInput {

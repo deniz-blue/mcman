@@ -21,15 +21,14 @@ use crate::{
     export::loaders::platforms_of_loader_versions,
     package_cache::{cache_package, ObjectFile},
     resolve::{
+        fetch_projects,
         include::{read_pack_header, resolve_include, PackHeader},
-        CopiedLocations,
+        CopiedLocations, IDS_PER_REQUEST,
     },
 };
 
 pub const LOOSE_FILES_FOLDER: &str = "files";
 
-// Modrinth's limit on the length of a request url is not documented; 100 ids stay well under 8 kB.
-const IDS_PER_REQUEST: usize = 100;
 const MODRINTH_FILE_URL: &str = "https://cdn.modrinth.com/data/";
 
 pub struct ManifestFromPack {
@@ -142,12 +141,11 @@ impl ModrinthFiles {
         projects.sort_by(|a, b| a.as_str().cmp(b.as_str()));
         projects.dedup();
 
-        let mut slugs = HashMap::new();
-        for projects in projects.chunks(IDS_PER_REQUEST) {
-            for project in client.projects_by_id(projects).await? {
-                slugs.insert(project.id, project.slug);
-            }
-        }
+        let slugs = fetch_projects(&client, &projects)
+            .await?
+            .into_iter()
+            .map(|project| (project.id, project.slug))
+            .collect();
 
         Ok(Self {
             versions,

@@ -1,9 +1,15 @@
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
-    package::ResolvedPackage,
+    package::{
+        source::{download::Download, modrinth::ModrinthOrigin},
+        ResolvedPackage,
+    },
 };
 use mcman_modpack::{
-    packwiz::{PackwizMetafile, PackwizPackBuilder, PackwizPackHeader, PackwizSide, HASH_FORMAT},
+    packwiz::{
+        PackwizMetafile, PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizPackBuilder,
+        PackwizPackHeader, PackwizSide, HASH_FORMAT,
+    },
     PackFormat,
 };
 use miette::{bail, Result};
@@ -47,6 +53,19 @@ pub async fn export(
         .await
 }
 
+fn as_modrinth_metafile(metafile: PackwizMetafile, origin: &ModrinthOrigin) -> PackwizMetafile {
+    PackwizMetafile {
+        name: origin.project_title.clone(),
+        update: Some(PackwizMetafileUpdate {
+            modrinth: Some(PackwizModrinthUpdate {
+                mod_id: origin.project_id.clone(),
+                version: origin.version_id.clone(),
+            }),
+        }),
+        ..metafile
+    }
+}
+
 struct PackwizExport<'a> {
     ctx: &'a AppContext,
     cached: &'a CachedPackages,
@@ -74,25 +93,31 @@ impl PackwizExport<'_> {
             }
             Some(downloads) => {
                 for download in downloads {
-                    self.builder.add_metafile(
-                        &entry.directory.join(&download.path),
-                        &PackwizMetafile {
-                            side: entry
-                                .package
-                                .meta
-                                .side
-                                .map(pack_side)
-                                .map(PackwizSide::from),
-                            ..PackwizMetafile::new(
-                                &download.path,
-                                download.url.clone(),
-                                &download.checksums,
-                            )
-                        },
-                    )?;
+                    self.add_download(entry, download)?;
                 }
             }
         }
+
+        Ok(())
+    }
+
+    fn add_download(&mut self, entry: &PackageEntry<'_>, download: &Download) -> Result<()> {
+        let side = entry.package.meta.side.map(pack_side);
+        let metafile = PackwizMetafile {
+            side: side.map(PackwizSide::from),
+            ..PackwizMetafile::new(&download.path, download.url.clone(), &download.checksums)
+        };
+        let metafile = match &download.modrinth {
+            Some(origin) => as_modrinth_metafile(metafile, origin),
+            None => metafile,
+        };
+        let slug = download
+            .modrinth
+            .as_ref()
+            .map(|origin| origin.project_slug.as_str());
+
+        self.builder
+            .add_metafile(&entry.directory.join(&download.path), slug, &metafile)?;
 
         Ok(())
     }

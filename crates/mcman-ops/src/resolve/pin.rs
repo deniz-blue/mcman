@@ -22,6 +22,7 @@ pub async fn pin_download(
             path: request.path.clone(),
             checksums: complete.clone(),
             size: request.size,
+            modrinth: None,
         });
     }
 
@@ -47,6 +48,7 @@ pub async fn pin_download(
         path: request.path.clone(),
         checksums,
         size: Some(object.size),
+        modrinth: None,
     };
     record_stored_object(store, &download, &object).await?;
 
