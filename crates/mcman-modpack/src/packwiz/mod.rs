@@ -8,7 +8,6 @@ pub use builder::{PackwizPackBuilder, PackwizPackHeader, PackwizTextFile, HASH_F
 pub use error::PackwizError;
 pub use metafile::{
     PackwizMetafile, PackwizMetafileDownload, PackwizMetafileUpdate, PackwizModrinthUpdate,
-    PackwizSide,
 };
 pub use pack::{
     PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACK_FORMAT,

@@ -24,7 +24,7 @@ pub async fn resolve(
     ctx: &AppContext,
     manifest: &Location,
     include: &PackwizInclude,
-    side: Option<Side>,
+    side: Side,
     parent: &TaskHandle,
 ) -> Result<Resolved<PackwizInclude>, ProviderError> {
     let fetched = fetch_pack(ctx, manifest, &include.location, include.checksums.as_ref()).await?;
@@ -77,7 +77,7 @@ fn folder_of(pack: &str) -> String {
 async fn resolve_entry(
     ctx: &AppContext,
     entry: PackwizEntry<'_>,
-    side: Option<Side>,
+    side: Side,
     parent: &TaskHandle,
 ) -> Result<Option<IncludedFile>, ProviderError> {
     let path = entry.path();
@@ -95,13 +95,13 @@ async fn resolve_entry(
     let metafile = entry.read_metafile(&ctx.cached_http).await?;
     task.finish(Outcome::Fetched, None);
 
-    if !side.is_none_or(|side| metafile.supports(side)) {
+    if !metafile.side.overlaps(side) {
         return Ok(None);
     }
 
     Ok(Some(IncludedFile::Download(IncludedDownload {
         download: to_download(&metafile, path)?,
-        only_side: metafile.only_side(),
+        side: metafile.side,
     })))
 }
 

@@ -65,7 +65,7 @@ pub enum TargetType {
     Client,
     Server,
     Packwiz {
-        side: Option<Side>,
+        side: Side,
     },
     Mrpack,
     Unsup,
@@ -79,7 +79,7 @@ impl TargetType {
         Self::Files,
         Self::Client,
         Self::Server,
-        Self::Packwiz { side: None },
+        Self::Packwiz { side: Side::Both },
         Self::Mrpack,
         Self::Unsup,
     ];
@@ -95,12 +95,12 @@ impl TargetType {
         }
     }
 
-    pub fn side(&self) -> Option<Side> {
+    pub fn side(&self) -> Side {
         match self {
-            Self::Server => Some(Side::Server),
-            Self::Client => Some(Side::Client),
+            Self::Server => Side::Server,
+            Self::Client => Side::Client,
             Self::Packwiz { side } => *side,
-            Self::Files | Self::Mrpack | Self::Unsup => None,
+            Self::Files | Self::Mrpack | Self::Unsup => Side::Both,
         }
     }
 }
@@ -109,7 +109,9 @@ impl KdlRead for TargetType {
     fn read(reader: &mut Reader) -> Self {
         match reader.parsed_property(TYPE_PROPERTY).unwrap_or(Self::Files) {
             Self::Packwiz { .. } => Self::Packwiz {
-                side: reader.parsed_property(PACKWIZ_SIDE_PROPERTY),
+                side: reader
+                    .parsed_property(PACKWIZ_SIDE_PROPERTY)
+                    .unwrap_or_default(),
             },
             kind => kind,
         }
@@ -122,7 +124,10 @@ impl KdlWrite for TargetType {
             node.push((TYPE_PROPERTY, self.type_name()));
         }
 
-        if let Self::Packwiz { side: Some(side) } = self {
+        if let Self::Packwiz {
+            side: side @ (Side::Client | Side::Server),
+        } = self
+        {
             node.push((PACKWIZ_SIDE_PROPERTY, side.name()));
         }
     }

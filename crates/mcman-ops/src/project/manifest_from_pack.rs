@@ -39,7 +39,7 @@ pub struct ManifestFromPack {
 
 struct PackEntry {
     directory: RelativePath,
-    side: Option<Side>,
+    side: Side,
     source: AddonSource,
 }
 
@@ -53,7 +53,7 @@ pub async fn manifest_from_pack(
     let header = read_pack_header(ctx, manifest, &include).await?;
     let platforms = platforms_of_loader_versions(&header.loader_versions)?;
     let copied = CopiedLocations::default();
-    let resolved = resolve_include(ctx, manifest, &include, None, &copied, parent).await?;
+    let resolved = resolve_include(ctx, manifest, &include, Side::Both, &copied, parent).await?;
 
     let mut downloads = Vec::new();
     let mut loose_files = Vec::new();
@@ -119,7 +119,7 @@ struct ModrinthFiles {
 impl ModrinthFiles {
     async fn fetch(
         ctx: &AppContext,
-        downloads: &[(Download, Option<Side>)],
+        downloads: &[(Download, Side)],
         platforms: &[Platform],
     ) -> Result<Self> {
         let client = ModrinthClient::new(ctx.cached_http.clone());
@@ -224,12 +224,12 @@ fn write_manifest(
             .collect(),
     );
 
-    let mut shared = directory_nodes(entries, None);
+    let mut shared = directory_nodes(entries, Side::Both);
     shared.extend(loose_file_nodes(loose_files));
     sections.push(shared);
 
     for side in [Side::Client, Side::Server] {
-        let inside = directory_nodes(entries, Some(side));
+        let inside = directory_nodes(entries, side);
         if inside.is_empty() {
             continue;
         }
@@ -271,7 +271,7 @@ impl KdlWrite for ManifestSection {
     }
 }
 
-fn directory_nodes(entries: &[PackEntry], side: Option<Side>) -> Vec<KdlNode> {
+fn directory_nodes(entries: &[PackEntry], side: Side) -> Vec<KdlNode> {
     let mut by_directory: BTreeMap<&RelativePath, Vec<KdlNode>> = BTreeMap::new();
 
     for entry in entries.iter().filter(|entry| entry.side == side) {

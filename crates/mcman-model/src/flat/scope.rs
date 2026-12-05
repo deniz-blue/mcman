@@ -36,7 +36,7 @@ impl Scope {
         })
     }
 
-    pub(super) fn installed_on(&self, target_side: Option<Side>) -> Scope {
+    pub(super) fn installed_on(&self, target_side: Side) -> Scope {
         let mut scope = self.clone();
 
         for directory in &mut scope.directories {

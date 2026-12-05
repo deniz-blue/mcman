@@ -39,7 +39,7 @@ impl<W: Write + Seek> MrpackWriter<W> {
     pub fn add_override(
         &mut self,
         file: MrpackOverride<impl Read>,
-        side: Option<Side>,
+        side: Side,
     ) -> Result<(), MrpackError> {
         let name = format!("{}/{}", override_directory(side), file.path);
         let options = if file.executable {

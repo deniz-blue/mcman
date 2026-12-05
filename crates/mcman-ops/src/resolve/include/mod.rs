@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, io::Cursor};
 
 use mcman_io::{checksum::Checksums, location::Location};
 use mcman_model::{
-    addons::AddonMeta,
+    addons::PackageMeta,
     manifest::Include,
     package::{source::download::Download, ResolvedPackage},
 };
@@ -26,7 +26,7 @@ pub async fn resolve_include(
     ctx: &AppContext,
     manifest: &Location,
     include: &Include,
-    side: Option<Side>,
+    side: Side,
     copied: &CopiedLocations,
     parent: &TaskHandle,
 ) -> Result<Resolved<Include>, ProviderError> {
@@ -42,15 +42,15 @@ pub async fn resolve_include(
 
 struct IncludedDownload {
     download: Download,
-    only_side: Option<Side>,
+    side: Side,
 }
 
 impl From<IncludedDownload> for ResolvedPackage {
     fn from(included: IncludedDownload) -> Self {
         Self {
-            meta: AddonMeta {
-                side: included.only_side,
-                ..AddonMeta::default()
+            meta: PackageMeta {
+                side: included.side,
+                ..PackageMeta::default()
             },
             ..Self::from(included.download)
         }

@@ -41,16 +41,16 @@ impl<R: Read + Seek> MrpackReader<R> {
         Ok(Self { index, archive })
     }
 
-    pub fn files(&self, side: Option<Side>) -> impl Iterator<Item = &MrpackFile> {
+    pub fn files(&self, side: Side) -> impl Iterator<Item = &MrpackFile> {
         self.index
             .files
             .iter()
-            .filter(move |file| side.is_none_or(|side| file.supports(side)))
+            .filter(move |file| file.supports(side))
     }
 
     pub fn override_entries(
         &mut self,
-        side: Option<Side>,
+        side: Side,
     ) -> Result<Vec<MrpackOverrideEntry>, MrpackError> {
         let mut chosen: BTreeMap<RelativePath, (OverrideFolder, MrpackOverrideEntry)> =
             BTreeMap::new();

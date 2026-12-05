@@ -2,7 +2,7 @@ use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{push_child, reject_node, Errors, KdlNamedNode, KdlRead, KdlWrite, Reader};
 
 use crate::{
-    addons::AddonMeta,
+    addons::PackageMeta,
     package::{
         archive::Archive,
         artifact::PackageArtifact,
@@ -34,7 +34,7 @@ const PACKAGE_NODES: &[&str] = &[
 pub struct ResolvedPackage {
     pub inputs: Vec<PinnedInput>,
     pub recipe: BuildRecipe,
-    pub meta: AddonMeta,
+    pub meta: PackageMeta,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -50,7 +50,7 @@ impl ResolvedPackage {
 
     pub fn id(&self) -> ResolvedPackageHash {
         let mut unmarked = Self {
-            meta: AddonMeta::default(),
+            meta: PackageMeta::default(),
             ..self.clone()
         };
         for input in &mut unmarked.inputs {
@@ -81,7 +81,7 @@ impl ResolvedPackage {
     pub(crate) fn read_children(
         children: &[&KdlNode],
         errors: &mut Errors,
-        meta: AddonMeta,
+        meta: PackageMeta,
     ) -> Self {
         let mut package = Self {
             meta,
@@ -146,7 +146,7 @@ impl From<Download> for ResolvedPackage {
 
 impl KdlRead for ResolvedPackage {
     fn read(reader: &mut Reader) -> Self {
-        let meta = AddonMeta::read(reader);
+        let meta = PackageMeta::read(reader);
         let children: Vec<&KdlNode> = reader.children().iter().collect();
 
         Self::read_children(&children, reader.errors(), meta)

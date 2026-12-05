@@ -8,10 +8,11 @@ use mcman_model::{
 use mcman_modpack::{
     packwiz::{
         PackwizMetafile, PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizPackBuilder,
-        PackwizPackHeader, PackwizSide, HASH_FORMAT,
+        PackwizPackHeader, HASH_FORMAT,
     },
     PackFormat,
 };
+use mcman_types::Side;
 use miette::{bail, Result};
 
 use crate::{
@@ -34,7 +35,7 @@ pub async fn export(
         cached,
         builder: PackwizPackBuilder::default(),
         files: Vec::new(),
-        marks_loose_files: target.kind.side().is_some(),
+        marks_loose_files: target.kind.side() != Side::Both,
     };
 
     for entry in target.package_entries() {
@@ -77,7 +78,8 @@ impl PackwizExport<'_> {
     async fn add_package(&mut self, entry: &PackageEntry<'_>) -> Result<()> {
         match entry.package.plain_downloads() {
             None => {
-                if let Some(side) = entry.package.meta.side.filter(|_| !self.marks_loose_files) {
+                let side = entry.package.meta.side;
+                if side != Side::Both && !self.marks_loose_files {
                     bail!(
                         "{} is for the {side} only, but a packwiz pack can only mark a download that way, so give the target `side=\"{side}\"`",
                         entry.label
@@ -102,7 +104,7 @@ impl PackwizExport<'_> {
 
     fn add_download(&mut self, entry: &PackageEntry<'_>, download: &Download) -> Result<()> {
         let metafile = PackwizMetafile {
-            side: entry.package.meta.side.map(PackwizSide::from),
+            side: entry.package.meta.side,
             ..PackwizMetafile::new(&download.path, download.url.clone(), &download.checksums)
         };
         let metafile = match &download.modrinth {

@@ -69,7 +69,7 @@ fn write_archive(
     objects: &ObjectStore,
     path: &Path,
     downloads: Vec<MrpackFile>,
-    overrides: Vec<(ObjectFile, Option<Side>)>,
+    overrides: Vec<(ObjectFile, Side)>,
     header: MrpackHeader,
 ) -> Result<()> {
     let file = File::create(path).map_err(FsError::wrap("could not create", path))?;
@@ -100,7 +100,7 @@ struct MrpackExport<'a> {
     ctx: &'a AppContext,
     cached: &'a CachedPackages,
     downloads: Vec<MrpackFile>,
-    overrides: Vec<(ObjectFile, Option<Side>)>,
+    overrides: Vec<(ObjectFile, Side)>,
 }
 
 impl MrpackExport<'_> {
@@ -151,7 +151,7 @@ impl MrpackExport<'_> {
         };
 
         Ok(MrpackFile {
-            env: entry.package.meta.side.map(MrpackEnv::only),
+            env: MrpackEnv::limited_to(entry.package.meta.side),
             ..MrpackFile::new(
                 entry.directory.join(&download.path),
                 download.url.clone(),

@@ -130,7 +130,7 @@ impl Directory {
         self.addons.is_empty() && self.packages.is_empty()
     }
 
-    pub(crate) fn retain_installed_on(&mut self, target_side: Option<Side>) {
+    pub(crate) fn retain_installed_on(&mut self, target_side: Side) {
         self.addons
             .retain(|addon| addon.meta.installs_on(target_side));
         self.packages

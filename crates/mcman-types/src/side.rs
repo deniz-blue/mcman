@@ -1,27 +1,36 @@
 use std::{fmt::Display, str::FromStr};
 
 use miette::Diagnostic;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Side {
     Client,
     Server,
+    #[default]
+    Both,
 }
 
 impl Side {
-    const ALL: [Self; 2] = [Self::Client, Self::Server];
+    const ALL: [Self; 3] = [Self::Client, Self::Server, Self::Both];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Client => "client",
             Self::Server => "server",
+            Self::Both => "both",
         }
+    }
+
+    pub fn overlaps(self, other: Side) -> bool {
+        self == other || self == Self::Both || other == Self::Both
     }
 }
 
 #[derive(Debug, Error, Diagnostic)]
-#[error("unknown side `{name}`, expected one of: client, server")]
+#[error("unknown side `{name}`, expected one of: client, server, both")]
 #[diagnostic(code(mcman::unknown_side))]
 pub struct UnknownSide {
     pub name: String,

@@ -30,11 +30,11 @@ const SHARED_OVERRIDES: &str = "overrides";
 const CLIENT_OVERRIDES: &str = "client-overrides";
 const SERVER_OVERRIDES: &str = "server-overrides";
 
-pub fn override_directory(side: Option<Side>) -> &'static str {
+pub fn override_directory(side: Side) -> &'static str {
     match side {
-        None => SHARED_OVERRIDES,
-        Some(Side::Client) => CLIENT_OVERRIDES,
-        Some(Side::Server) => SERVER_OVERRIDES,
+        Side::Both => SHARED_OVERRIDES,
+        Side::Client => CLIENT_OVERRIDES,
+        Side::Server => SERVER_OVERRIDES,
     }
 }
 
@@ -44,12 +44,12 @@ enum OverrideFolder {
     Side,
 }
 
-fn override_path(name: &str, side: Option<Side>) -> Option<(OverrideFolder, &str)> {
+fn override_path(name: &str, side: Side) -> Option<(OverrideFolder, &str)> {
     if let Some(path) = inside(name, SHARED_OVERRIDES) {
         return Some((OverrideFolder::Shared, path));
     }
 
-    inside(name, override_directory(Some(side?))).map(|path| (OverrideFolder::Side, path))
+    inside(name, override_directory(side)).map(|path| (OverrideFolder::Side, path))
 }
 
 fn inside<'a>(name: &'a str, directory: &str) -> Option<&'a str> {

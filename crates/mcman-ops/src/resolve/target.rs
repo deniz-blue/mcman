@@ -2,7 +2,7 @@ use futures::{stream, StreamExt, TryFutureExt, TryStreamExt};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_kdl::Spanned;
 use mcman_model::{
-    addons::{Addon, AddonMeta},
+    addons::{Addon, PackageMeta},
     flat::FlatTarget,
     lockfile::{DeclaredPackage, Locked, LockedAddon, LockedInclude, LockedPackage, LockedTarget},
     manifest::{EntryKind, Include, Package, TargetType},
@@ -113,7 +113,7 @@ impl TargetResolver<'_> {
                         held,
                         resolve,
                     )
-                    .map_ok(|locked| with_meta(locked, &addon.meta))
+                    .map_ok(|locked| with_meta(locked, &PackageMeta::from(&addon.meta)))
             })
             .buffered(CONCURRENCY)
             .try_collect()
@@ -192,7 +192,7 @@ impl TargetResolver<'_> {
                         held,
                         resolve,
                     )
-                    .map_ok(|locked| with_meta(locked, &declaration.meta))
+                    .map_ok(|locked| with_meta(locked, &PackageMeta::from(&declaration.meta)))
             })
             .buffered(CONCURRENCY)
             .try_collect()
@@ -221,7 +221,7 @@ fn find_locked<'a, D: Satisfies>(
         .find(|entry| entry.directory == *directory && entry.resolved.satisfies(requested))
 }
 
-fn with_meta<D>(locked: Locked<D>, meta: &AddonMeta) -> Locked<D> {
+fn with_meta<D>(locked: Locked<D>, meta: &PackageMeta) -> Locked<D> {
     Locked {
         packages: locked
             .packages

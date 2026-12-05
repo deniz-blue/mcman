@@ -18,7 +18,7 @@ pub mod modrinth;
 pub mod papermc;
 pub mod spigot;
 
-pub use meta::AddonMeta;
+pub use meta::{AddonMeta, PackageMeta};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Addon {

@@ -23,7 +23,7 @@ pub async fn resolve(
     ctx: &AppContext,
     manifest: &Location,
     include: &MrpackInclude,
-    side: Option<Side>,
+    side: Side,
     copied: &CopiedLocations,
 ) -> Result<Resolved<MrpackInclude>, ProviderError> {
     let location = manifest.join(&include.location.to_string())?;
@@ -73,7 +73,7 @@ pub async fn resolve(
 fn read_pack(
     objects: &ObjectStore,
     key: &ObjectKey,
-    side: Option<Side>,
+    side: Side,
 ) -> Result<(Vec<IncludedDownload>, Vec<MrpackOverrideEntry>), ProviderError> {
     let archive = ZipArchive::new(objects.open(key)?).map_err(MrpackError::Zip)?;
     let mut pack = MrpackReader::open(archive)?;
@@ -82,7 +82,7 @@ fn read_pack(
         .map(|file| {
             Ok(IncludedDownload {
                 download: to_download(file)?,
-                only_side: file.only_side(),
+                side: file.side(),
             })
         })
         .collect::<Result<Vec<_>, MrpackError>>()?;

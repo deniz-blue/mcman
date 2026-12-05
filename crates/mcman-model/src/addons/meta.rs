@@ -21,11 +21,41 @@ impl AddonMeta {
         }
     }
 
-    pub fn installs_on(&self, target_side: Option<Side>) -> bool {
-        match (self.side, target_side) {
-            (Some(side), Some(target_side)) => side == target_side,
-            (None, _) | (_, None) => true,
+    pub fn installs_on(&self, target_side: Side) -> bool {
+        self.side.unwrap_or_default().overlaps(target_side)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct PackageMeta {
+    pub side: Side,
+    pub overwrite: Option<bool>,
+}
+
+impl From<&AddonMeta> for PackageMeta {
+    fn from(declared: &AddonMeta) -> Self {
+        Self {
+            side: declared.side.unwrap_or_default(),
+            overwrite: declared.overwrite,
         }
+    }
+}
+
+impl KdlRead for PackageMeta {
+    fn read(reader: &mut Reader) -> Self {
+        Self::from(&AddonMeta::read(reader))
+    }
+}
+
+impl KdlWrite for PackageMeta {
+    fn write(&self, node: &mut KdlNode) {
+        let narrowed_side = Some(self.side).filter(|side| *side != Side::Both);
+
+        AddonMeta {
+            side: narrowed_side,
+            overwrite: self.overwrite,
+        }
+        .write(node);
     }
 }
 

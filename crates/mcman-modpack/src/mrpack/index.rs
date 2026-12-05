@@ -50,13 +50,14 @@ pub struct MrpackEnv {
 }
 
 impl MrpackEnv {
-    pub fn only(side: Side) -> Self {
+    pub fn limited_to(side: Side) -> Option<Self> {
         let (client, server) = match side {
             Side::Client => (MrpackSupport::Required, MrpackSupport::Unsupported),
             Side::Server => (MrpackSupport::Unsupported, MrpackSupport::Required),
+            Side::Both => return None,
         };
 
-        Self { client, server }
+        Some(Self { client, server })
     }
 }
 
@@ -89,16 +90,17 @@ impl MrpackFile {
         let support = match side {
             Side::Client => env.client,
             Side::Server => env.server,
+            Side::Both => return true,
         };
 
         support != MrpackSupport::Unsupported
     }
 
-    pub fn only_side(&self) -> Option<Side> {
+    pub fn side(&self) -> Side {
         match (self.supports(Side::Client), self.supports(Side::Server)) {
-            (true, false) => Some(Side::Client),
-            (false, true) => Some(Side::Server),
-            (true, true) | (false, false) => None,
+            (true, false) => Side::Client,
+            (false, true) => Side::Server,
+            (true, true) | (false, false) => Side::Both,
         }
     }
 
