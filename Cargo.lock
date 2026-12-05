@@ -1621,6 +1621,7 @@ dependencies = [
  "percent-encoding",
  "shell-words",
  "thiserror 2.0.17",
+ "url",
 ]
 
 [[package]]

@@ -19,3 +19,4 @@ path-clean.workspace = true
 percent-encoding = "2.3"
 shell-words = "1.1"
 thiserror.workspace = true
+url = "2"

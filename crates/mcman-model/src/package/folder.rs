@@ -8,6 +8,7 @@ use mcman_io::{
 use mcman_kdl::{
     push_child, push_children, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader,
 };
+use url::Url;
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct PinnedFolder {
@@ -60,6 +61,7 @@ pub struct PinnedFile {
     pub destination: RelativePath,
     pub checksums: Checksums,
     pub executable: bool,
+    pub url: Option<Url>,
 }
 
 impl KdlNamedNode for PinnedFile {
@@ -86,6 +88,7 @@ impl KdlRead for PinnedFile {
             destination: path,
             checksums,
             executable: reader.flag_property("executable"),
+            url: reader.parsed_property("url"),
         }
     }
 }
@@ -102,6 +105,9 @@ impl KdlWrite for PinnedFile {
         self.checksums.write(node);
         if self.executable {
             node.push(("executable", true));
+        }
+        if let Some(url) = &self.url {
+            node.push(("url", url.as_str()));
         }
     }
 }

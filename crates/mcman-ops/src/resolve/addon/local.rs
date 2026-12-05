@@ -36,7 +36,10 @@ pub async fn resolve_file(
     .await?;
     let local = PinnedFolder {
         location: String::new(),
-        files: vec![file],
+        files: vec![PinnedFile {
+            url: addon.url.clone(),
+            ..file
+        }],
     };
 
     Ok(Resolved::new(
@@ -92,6 +95,7 @@ async fn local_file(
         destination: path,
         checksums,
         executable: is_executable(&found),
+        url: None,
     })
 }
 

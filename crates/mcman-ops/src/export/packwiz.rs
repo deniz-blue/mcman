@@ -78,18 +78,11 @@ impl PackwizExport<'_> {
     async fn add_package(&mut self, entry: &PackageEntry<'_>) -> Result<()> {
         match entry.package.plain_downloads() {
             None => {
-                let side = entry.package.meta.side;
-                if side != Side::Both && !self.marks_loose_files {
-                    bail!(
-                        "{} is for the {side} only, but a packwiz pack can only mark a download that way, so give the target `side=\"{side}\"`",
-                        entry.label
-                    );
-                }
-
                 for file in self.cached.files_of(entry)? {
-                    let preserve = entry.package.meta.overwrite == Some(false);
-                    self.add_file(file.in_directory(entry.directory), preserve)
-                        .await?;
+                    match entry.package.download_of_local_file(&file.path) {
+                        Some(download) => self.add_download(entry, &download)?,
+                        None => self.add_loose_file(entry, file).await?,
+                    }
                 }
             }
             Some(downloads) => {
@@ -122,7 +115,16 @@ impl PackwizExport<'_> {
         Ok(())
     }
 
-    async fn add_file(&mut self, file: ObjectFile, preserve: bool) -> Result<()> {
+    async fn add_loose_file(&mut self, entry: &PackageEntry<'_>, file: &ObjectFile) -> Result<()> {
+        let side = entry.package.meta.side;
+        if side != Side::Both && !self.marks_loose_files {
+            bail!(
+                "{} is for the {side} only, but a packwiz pack can only mark a download that way, so add `url=` to the `use file` or give the target `side=\"{side}\"`",
+                entry.label
+            );
+        }
+
+        let file = file.in_directory(entry.directory);
         let checksums = self
             .ctx
             .store
@@ -133,6 +135,7 @@ impl PackwizExport<'_> {
             .get(HASH_FORMAT)
             .expect("ObjectStore::checksum computes every algorithm it is given");
 
+        let preserve = entry.package.meta.overwrite == Some(false);
         self.builder
             .add_file(file.path.clone(), hash.to_owned(), preserve);
         self.files.push(file);

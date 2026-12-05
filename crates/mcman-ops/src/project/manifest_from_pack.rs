@@ -313,6 +313,7 @@ fn loose_file_nodes(files: &[ObjectFile]) -> Vec<KdlNode> {
             None => nodes.push(use_of(AddonSource::File(FileAddon {
                 from: format!("./{LOOSE_FILES_FOLDER}/{path}").into(),
                 path: file.path.clone(),
+                url: None,
             }))),
         }
     }

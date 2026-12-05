@@ -88,6 +88,7 @@ async fn resolve_entry(
             destination: path.clone(),
             checksums: entry.checksums()?,
             executable: false,
+            url: None,
         })));
     }
 

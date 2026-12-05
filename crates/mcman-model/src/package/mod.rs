@@ -17,6 +17,7 @@ pub mod archive;
 pub mod artifact;
 pub mod build;
 pub mod folder;
+mod local_download;
 pub mod recipe;
 pub mod source;
 
@@ -54,8 +55,14 @@ impl ResolvedPackage {
             ..self.clone()
         };
         for input in &mut unmarked.inputs {
-            if let PinnedInput::Download(download) = input {
-                download.modrinth = None;
+            match input {
+                PinnedInput::Download(download) => download.modrinth = None,
+                PinnedInput::Folder(folder) => {
+                    for file in &mut folder.files {
+                        file.url = None;
+                    }
+                }
+                PinnedInput::Git(_) | PinnedInput::Archive(_) => {}
             }
         }
 
