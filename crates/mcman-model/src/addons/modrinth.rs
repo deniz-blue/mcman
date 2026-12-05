@@ -7,6 +7,7 @@ use crate::satisfies::LATEST;
 pub struct ModrinthAddon {
     pub id: String,
     pub version: Option<String>,
+    pub loader: Option<String>,
     pub files: Vec<String>,
 }
 
@@ -38,6 +39,7 @@ impl KdlRead for ModrinthAddon {
         Self {
             id: reader.required_argument_or_property("id"),
             version: reader.property("version"),
+            loader: reader.property("loader"),
             files: reader.list_property("files"),
         }
     }
@@ -48,6 +50,9 @@ impl KdlWrite for ModrinthAddon {
         node.push(self.id.as_str());
         if let Some(version) = &self.version {
             node.push(("version", version.as_str()));
+        }
+        if let Some(loader) = &self.loader {
+            node.push(("loader", loader.as_str()));
         }
         if !self.files.is_empty() {
             node.push(("files", self.files.join(" ")));

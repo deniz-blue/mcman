@@ -45,6 +45,7 @@ impl Satisfies for ModrinthAddon {
         };
 
         self.id == request.id
+            && self.loader == request.loader
             && self.files == request.files
             && is_none_or_eq(exact_version, self.version.as_deref())
     }

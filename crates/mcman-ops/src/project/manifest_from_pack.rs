@@ -190,6 +190,7 @@ impl ModrinthFiles {
         (is_primary_file && passes_platform_filter).then(|| ModrinthAddon {
             id: slug.clone(),
             version: Some(version.id.to_string()),
+            loader: None,
             files: Vec::new(),
         })
     }

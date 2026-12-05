@@ -34,7 +34,10 @@ pub async fn resolve(
 
     let client = ModrinthClient::new(ctx.cached_http.clone());
     let query = ModrinthVersionQuery {
-        loaders: loaders_for(platforms),
+        loaders: match &addon.loader {
+            Some(loader) => vec![loader.clone()],
+            None => loaders_for(platforms),
+        },
         game_versions: MinecraftPlatform::version_in(platforms)
             .map(str::to_owned)
             .into_iter()
@@ -137,6 +140,7 @@ pub fn to_resolved(
     let resolved = ModrinthAddon {
         id: addon.id.clone(),
         version: Some(locked_version),
+        loader: addon.loader.clone(),
         files: addon.files.clone(),
     };
 
