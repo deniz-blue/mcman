@@ -167,13 +167,13 @@ impl<'a> PackweaveExport<'a> {
 
         let sha1 = self.sha1_of(file).await?;
         let installed_at = entry.directory.join(&file.path);
-        let path = self
+        let added = self
             .builder
             .add_override(&installed_at, sha1, entry.package.meta.side)?;
-        self.files.push(ObjectFile {
+        self.files.extend(added.map(|path| ObjectFile {
             path,
             ..file.clone()
-        });
+        }));
 
         Ok(())
     }

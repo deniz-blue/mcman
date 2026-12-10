@@ -1,14 +1,18 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
+use mcman_types::Side;
 use serde::Serialize;
 
-use crate::packwiz::{
-    error::PackwizError,
-    metafile::PackwizMetafile,
-    pack::{
-        PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACK_FORMAT,
-        PACK_TOML,
+use crate::{
+    files_by_install_path::{FilesByInstallPath, Insertion, PackedFile},
+    packwiz::{
+        error::PackwizError,
+        metafile::PackwizMetafile,
+        pack::{
+            PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACK_FORMAT,
+            PACK_TOML,
+        },
     },
 };
 
@@ -33,17 +37,34 @@ pub struct PackwizTextFile {
 pub struct PackwizPackBuilder {
     indexed: Vec<PackwizFile>,
     texts: Vec<PackwizTextFile>,
-    metafile_destinations: BTreeMap<RelativePath, RelativePath>,
+    installed: FilesByInstallPath,
+    metafile_paths: BTreeSet<RelativePath>,
 }
 
 impl PackwizPackBuilder {
-    pub fn add_file(&mut self, path: RelativePath, hash: String, preserve: bool) {
-        self.indexed.push(PackwizFile {
-            file: path,
-            hash,
-            metafile: false,
-            preserve,
-        });
+    pub fn add_file(
+        &mut self,
+        path: RelativePath,
+        hash: String,
+        preserve: bool,
+    ) -> Result<Insertion, PackwizError> {
+        let file = PackedFile {
+            hash: hash.clone(),
+            side: Side::Both,
+            keeps_player_edits: preserve,
+        };
+        let insertion = self.installed.insert(&path, file)?;
+
+        if insertion == Insertion::Added {
+            self.indexed.push(PackwizFile {
+                file: path,
+                hash,
+                metafile: false,
+                preserve,
+            });
+        }
+
+        Ok(insertion)
     }
 
     pub fn add_metafile(
@@ -52,9 +73,17 @@ impl PackwizPackBuilder {
         preferred_name: Option<&str>,
         metafile: &PackwizMetafile,
     ) -> Result<(), PackwizError> {
+        let file = PackedFile {
+            hash: metafile.download.hash.clone(),
+            side: metafile.side,
+            keeps_player_edits: false,
+        };
+        if self.installed.insert(destination, file)? == Insertion::AlreadyThere {
+            return Ok(());
+        }
+
         let path = self.metafile_path(destination, preferred_name)?;
-        self.metafile_destinations
-            .insert(path.clone(), destination.clone());
+        self.metafile_paths.insert(path.clone());
         let text = to_toml(path, metafile)?;
 
         self.indexed.push(PackwizFile {
@@ -83,7 +112,7 @@ impl PackwizPackBuilder {
         if let Some(free) = preferred
             .into_iter()
             .chain([after_stem])
-            .find(|path| !self.names_another_file(path, destination))
+            .find(|path| !self.metafile_paths.contains(path))
         {
             return Ok(free);
         }
@@ -92,12 +121,6 @@ impl PackwizPackBuilder {
         let after_file_name = RelativePath::parse(&format!("{file_name}.{METAFILE_EXTENSION}"))?;
 
         Ok(directory.join(&after_file_name))
-    }
-
-    fn names_another_file(&self, metafile_path: &RelativePath, destination: &RelativePath) -> bool {
-        self.metafile_destinations
-            .get(metafile_path)
-            .is_some_and(|named| named != destination)
     }
 
     pub fn finish(

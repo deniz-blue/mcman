@@ -8,6 +8,8 @@ use mcman_io::{
 use miette::Diagnostic;
 use thiserror::Error;
 
+use crate::ConflictingFiles;
+
 #[derive(Debug, Error, Diagnostic)]
 pub enum PackwizError {
     #[error(transparent)]
@@ -46,6 +48,10 @@ pub enum PackwizError {
     #[error(transparent)]
     #[diagnostic(transparent)]
     Path(#[from] RelativePathError),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Conflict(#[from] ConflictingFiles),
 
     #[error("could not write `{path}`")]
     #[diagnostic(code(mcman::packwiz_write))]

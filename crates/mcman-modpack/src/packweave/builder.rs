@@ -4,12 +4,15 @@ use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
 use mcman_types::Side;
 use serde::Serialize;
 
-use crate::packweave::{
-    content::{PackweaveContent, PackweaveContentType, PackweaveSide},
-    error::PackweaveError,
-    pack::{
-        PackweaveIndex, PackweaveIndexFile, PackweaveManifest, CONTENT_FOLDER, DEFAULT_CHANNEL,
-        DEFAULT_VERSION, FORMAT_VERSION, INDEX_JSON, MODPACK_JSON, NO_LOADER, OVERRIDES_FOLDER,
+use crate::{
+    files_by_install_path::{FilesByInstallPath, Insertion, PackedFile},
+    packweave::{
+        content::{PackweaveContent, PackweaveContentType, PackweaveSide},
+        error::PackweaveError,
+        pack::{
+            PackweaveIndex, PackweaveIndexFile, PackweaveManifest, CONTENT_FOLDER, DEFAULT_CHANNEL,
+            DEFAULT_VERSION, FORMAT_VERSION, INDEX_JSON, MODPACK_JSON, NO_LOADER, OVERRIDES_FOLDER,
+        },
     },
 };
 
@@ -34,6 +37,7 @@ pub struct PackweavePackBuilder {
     indexed: Vec<PackweaveIndexFile>,
     override_sides: BTreeMap<String, PackweaveSide>,
     content_paths: BTreeSet<RelativePath>,
+    overrides: FilesByInstallPath,
     texts: Vec<PackweaveTextFile>,
 }
 
@@ -61,7 +65,16 @@ impl PackweavePackBuilder {
         installed_at: &RelativePath,
         sha1: String,
         side: Side,
-    ) -> Result<RelativePath, PackweaveError> {
+    ) -> Result<Option<RelativePath>, PackweaveError> {
+        let file = PackedFile {
+            hash: sha1.clone(),
+            side,
+            keeps_player_edits: false,
+        };
+        if self.overrides.insert(installed_at, file)? == Insertion::AlreadyThere {
+            return Ok(None);
+        }
+
         let path = RelativePath::parse(OVERRIDES_FOLDER)?.join(installed_at);
         let side = (side != Side::Both).then(|| PackweaveSide::from(side));
         if let Some(side) = side {
@@ -75,7 +88,7 @@ impl PackweavePackBuilder {
             });
         }
 
-        Ok(path)
+        Ok(Some(path))
     }
 
     fn unused_content_path(

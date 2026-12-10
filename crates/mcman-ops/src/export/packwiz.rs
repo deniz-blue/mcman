@@ -10,7 +10,7 @@ use mcman_modpack::{
         PackwizMetafile, PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizPackBuilder,
         PackwizPackHeader, HASH_FORMAT,
     },
-    PackFormat,
+    Insertion, PackFormat,
 };
 use mcman_types::Side;
 use miette::{bail, Result};
@@ -136,9 +136,12 @@ impl PackwizExport<'_> {
             .expect("ObjectStore::checksum computes every algorithm it is given");
 
         let preserve = entry.package.meta.overwrite == Some(false);
-        self.builder
-            .add_file(file.path.clone(), hash.to_owned(), preserve);
-        self.files.push(file);
+        let insertion = self
+            .builder
+            .add_file(file.path.clone(), hash.to_owned(), preserve)?;
+        if insertion == Insertion::Added {
+            self.files.push(file);
+        }
 
         Ok(())
     }
