@@ -1,0 +1,8 @@
+name = "Complementary Shaders - Reimagined"
+filename = "ComplementaryReimagined_r5.10.1.zip"
+side = "client"
+
+[download]
+url = "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/ComplementaryReimagined_r5.10.1.zip"
+hash = "0dd864b05e7682b7321111ffce667b7599bf61f8e99a53790a5fd6911cd16809e4b8f381b5d6b316e930e14eafafe1eb8b6e69a99c51459f931078edb224321e"
+hash-format = "sha512"

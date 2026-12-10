@@ -1,0 +1,16 @@
+hash-format = "sha256"
+
+[[files]]
+file = "mods/modmenu.pw.toml"
+hash = "03ef3fb65fd0d71052a18a27b00b6decd7fb346fe73c413b16d5d88366236266"
+metafile = true
+
+[[files]]
+file = "resourcepacks/better-leaves.pw.toml"
+hash = "9c463cea92ab31fcf50c555ce6f50b6abe310079d32a7dbee15fc44693c52f62"
+metafile = true
+
+[[files]]
+file = "shaderpacks/complementary-reimagined.pw.toml"
+hash = "71f4911370527ec730607c3ffe113010bfec3c9f7ee46da40579d9eed776e3e0"
+metafile = true

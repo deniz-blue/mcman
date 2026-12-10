@@ -47,3 +47,25 @@ fn a_curseforge_metafile_is_named_as_unsupported() {
     assert!(error.contains("Just Enough Items (JEI)"), "{error}");
     assert!(!project.path().join("mcman.kdl").exists());
 }
+
+#[test]
+fn modrinth_files_for_another_loader_stay_modrinth_entries() {
+    let project = TempDir::new().expect("a temp dir");
+
+    let output = init_from("modrinth-pack/pack.toml", project.path());
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let manifest =
+        std::fs::read_to_string(project.path().join("mcman.kdl")).expect("a manifest was written");
+    for entry in [
+        r#"use modrinth modmenu version="6lgOkclV" loader=fabric"#,
+        "use modrinth better-leaves version=w4ReEpuG loader=minecraft",
+        "use modrinth complementary-reimagined version=fokAwHpM loader=iris",
+    ] {
+        assert!(manifest.contains(entry), "{entry} is missing:\n{manifest}");
+    }
+}

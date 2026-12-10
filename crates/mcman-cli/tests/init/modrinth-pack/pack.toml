@@ -1,0 +1,12 @@
+name = "Modrinth"
+version = "1"
+pack-format = "packwiz:1.1.0"
+
+[index]
+file = "index.toml"
+hash-format = "sha256"
+hash = "6986ef04da54933a17ac63675010325f3268412d76e92e0a3ca13f800a9235b8"
+
+[versions]
+neoforge = "21.1.77"
+minecraft = "1.21.1"

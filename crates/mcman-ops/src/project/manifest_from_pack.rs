@@ -11,7 +11,7 @@ use mcman_model::{
     lockfile::PackageEntry,
     manifest::{Include, MrpackInclude, PackweaveInclude, PackwizInclude},
     package::source::download::Download,
-    platform::{minecraft::MinecraftPlatform, Platform},
+    platform::Platform,
 };
 use mcman_modpack::packweave::MODPACK_JSON;
 use mcman_output::TaskHandle;
@@ -23,6 +23,7 @@ use crate::{
     export::loaders::platforms_of_loader_versions,
     package_cache::{cache_package, ObjectFile},
     resolve::{
+        addon::modrinth::loaders_for,
         fetch_projects,
         include::{read_pack_header, resolve_include, PackHeader},
         CopiedLocations, IDS_PER_REQUEST,
@@ -118,8 +119,7 @@ fn include_of(pack: &Location) -> Include {
 struct ModrinthFiles {
     versions: HashMap<ModrinthVersionId, ModrinthVersion>,
     slugs: HashMap<ModrinthProjectId, String>,
-    loaders: Vec<&'static str>,
-    minecraft: Option<String>,
+    platform_loaders: Vec<String>,
 }
 
 impl ModrinthFiles {
@@ -157,12 +157,7 @@ impl ModrinthFiles {
         Ok(Self {
             versions,
             slugs,
-            loaders: platforms
-                .iter()
-                .filter(|platform| !matches!(platform, Platform::Minecraft(_)))
-                .map(Platform::type_name)
-                .collect(),
-            minecraft: MinecraftPlatform::version_in(platforms).map(str::to_owned),
+            platform_loaders: loaders_for(platforms),
         })
     }
 
@@ -184,19 +179,16 @@ impl ModrinthFiles {
         let version = self.versions.get(&version_in_url(&download.url)?)?;
         let slug = self.slugs.get(&version.project_id)?;
         let is_primary_file = version.primary_file()?.filename == file_name.to_string();
-        let passes_platform_filter = version
+        let first_loader = version.loaders.first()?;
+        let runs_on_platform = version
             .loaders
             .iter()
-            .any(|loader| self.loaders.contains(&loader.as_str()))
-            && self
-                .minecraft
-                .as_ref()
-                .is_none_or(|minecraft| version.game_versions.contains(minecraft));
+            .any(|loader| self.platform_loaders.contains(loader));
 
-        (is_primary_file && passes_platform_filter).then(|| ModrinthAddon {
+        is_primary_file.then(|| ModrinthAddon {
             id: slug.clone(),
             version: Some(version.id.to_string()),
-            loader: None,
+            loader: (!runs_on_platform).then(|| first_loader.clone()),
             files: Vec::new(),
         })
     }
