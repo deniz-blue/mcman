@@ -64,6 +64,14 @@ group paper {
 
 Both servers get `server.properties`. Only `fabric-server` gets Lithium.
 
+## Two files at one path
+
+- Your own `use` and `package` entries replace a file at the same path from an [`include`](../commands/import.md#include). A client-only or server-only entry replaces it for that side only.
+- Two of your entries that put different files at one path are an error. So are two includes that do, until a `use` says which file you want.
+- The same file listed twice is installed once.
+
+`packwiz` and `packweave` packs can't hold a different config file for each side. `mrpack` can.
+
 ## What a build does to a folder
 
 - A file you changed by hand is left alone, and the build prints `Kept`. So is a file that was there before mcman. `meta:overwrite=#true` on an entry makes mcman overwrite it.

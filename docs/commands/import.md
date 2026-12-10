@@ -19,6 +19,7 @@ target "server" path="./server" type="server"
 ```
 
 - The pack's platforms are not added to yours. Declare them in `mcman.kdl`.
+- To change one of the pack's files, add your own at the same path. [Yours wins](../concepts/targets.md#two-files-at-one-path).
 - Client-only files are left out of a `server` target, and server-only files out of a `client` target.
 - The lockfile pins what was found. `mcman update` reads the pack again.
 - A checksum such as `sha256="…"` makes mcman verify the file you pointed at.

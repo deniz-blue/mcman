@@ -98,6 +98,10 @@ impl TargetType {
         }
     }
 
+    pub fn is_pack(&self) -> bool {
+        matches!(self, Self::Packwiz { .. } | Self::Mrpack | Self::Packweave)
+    }
+
     pub fn side(&self) -> Side {
         match self {
             Self::Server => Side::Server,

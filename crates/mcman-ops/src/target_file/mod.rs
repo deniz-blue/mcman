@@ -11,6 +11,8 @@ use crate::package_cache::{CachedPackages, ObjectFile};
 
 mod merge;
 
+pub use merge::TwoFilesAtOnePath;
+
 #[derive(Debug)]
 pub struct TargetFile {
     pub path: RelativePath,
@@ -40,9 +42,10 @@ impl TargetFile {
             .map(|entry| Self::of_package(&entry, cached))
             .collect::<Result<Vec<_>>>()?;
 
-        Ok(merge::merge_same_files(
+        Ok(merge::one_file_per_path(
             per_entry.into_iter().flatten().collect(),
-        ))
+            target.kind.is_pack(),
+        )?)
     }
 
     pub fn cached_at_path(&self) -> Result<ObjectFile> {
