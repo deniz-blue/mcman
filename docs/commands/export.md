@@ -1,6 +1,6 @@
 # Export
 
-There is no `export` command. A pack is a target in `mcman.kdl`, and `mcman build` writes it:
+A pack is a [target](../concepts/targets.md) in `mcman.kdl`, and `mcman build` writes it:
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -22,7 +22,7 @@ target "packweave" path="./out/packweave" type="packweave"
 
 `mcman build` writes all three. `mcman build packwiz` writes only that one.
 
-Packs can hold the `minecraft`, `fabric`, `quilt`, `neoforge` and `forge` platforms, each with a version. Server platforms such as `paper` are an error.
+A pack can have the `minecraft`, `fabric`, `quilt`, `neoforge` and `forge` [platforms](../reference/platforms.md). Server platforms such as `paper` are an error. A `packwiz` or `mrpack` target without `platform minecraft` still builds, but warns that the pack names no Minecraft version.
 
 ## `mrpack` target {#mrpack}
 
@@ -67,7 +67,7 @@ target "packweave" path="./out/packweave" type="packweave"
 - Needs `platform minecraft`, and takes at most one loader.
 - The pack version is `meta version`, or `1.0.0`.
 - Client-only and server-only files in `overrides/` need a packweave updater newer than 2.0.1. Older ones install them on both sides.
-- A file listed twice with a different side or different contents is an error.
+- A file in `overrides/` listed twice with a different side or different contents is an error.
 - No `.packweaveunlock` is written, so the updater overwrites every file, `options.txt` included. `meta:overwrite=#false` on a file in `overrides/` is an error.
 
 To go the other way, see [Import](./import.md).

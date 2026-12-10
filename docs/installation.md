@@ -1,50 +1,21 @@
-[latest-win]: https://github.com/ParadigmMC/mcman/releases/latest/download/mcman.exe
-[latest-linux]: https://github.com/ParadigmMC/mcman/releases/latest/download/mcman
-
 # Installation
 
-Here are a few ways to install mcman. [Whats Next? ->](./concepts/getting-started.md)
-
-## Github Releases
-
-You can use the links below to get the mcman executable.
-
-[Windows][latest-win] [OSX/Linux][latest-linux]
-
-[Github Releases Page](https://github.com/ParadigmMC/mcman/releases) [Build Action (nightly)](https://github.com/ParadigmMC/mcman/actions/workflows/build.yml)
-
-## Windows: Scoop
-
-Add the [minecraft](https://github.com/The-Simples/scoop-minecraft) bucket and install mcman:
-
-```powershell
-scoop bucket add minecraft https://github.com/The-Simples/scoop-minecraft
-scoop install mcman
-```
-
-[Scoop](https://scoop.sh/) is a command-line installer for Windows. You can use 2 commands in powershell to install it. (4 commands in total to install mcman!)
-
-## AUR: mcman-bin
-
-`mcman` is [available](https://aur.archlinux.org/packages/mcman-bin) in AUR as `mcman-bin`
+mcman has no releases yet. Build it from source with [Rust](https://rustup.rs/):
 
 ```sh
-https://aur.archlinux.org/mcman-bin.git
+git clone --branch cardboard https://github.com/deniz-blue/mcman
+cd mcman
+cargo install --locked --path crates/mcman-cli
 ```
 
-## Linux: curl
+That puts `mcman` in `~/.cargo/bin`.
 
-Install to `/usr/bin` using `curl`:
+Two kinds of entry run other programs: [`use git`](./reference/package.md) needs `git`, and [`use spigot`](./reference/use.md#spigot) needs `java`.
 
-```sh
-sudo curl -L -o /usr/bin/mcman https://github.com/ParadigmMC/mcman/releases/latest/download/mcman
-sudo chmod +x /usr/bin/mcman
-```
+## Shell completions
 
-## Cargo/Rust
-
-If you have rust installed, you can compile mcman from source:
+`mcman completions <shell>` prints a script for `bash`, `elvish`, `fish`, `powershell` or `zsh`:
 
 ```sh
-cargo install --git https://github.com/ParadigmMC/mcman.git
+mcman completions fish > ~/.config/fish/completions/mcman.fish
 ```

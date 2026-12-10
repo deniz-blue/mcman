@@ -1,6 +1,6 @@
 # Import
 
-There is no `import` command. An existing mrpack, packwiz or packweave pack can be used in two ways:
+An existing mrpack, packwiz or packweave pack can be used in two ways:
 
 - [`include`](#include) it, to build on top of a pack that is maintained somewhere else.
 - [`mcman init project --from`](#init-from) it, to take it over and edit its contents yourself.
@@ -64,7 +64,7 @@ Writes a new `mcman.kdl` that lists everything in the pack:
 
 ```sh
 mcman init project --from ../my-pack/pack.toml
-mcman init project my-server/mcman.kdl --from https://example.com/pack.mrpack
+mcman init project my-server --from https://example.com/pack.mrpack
 ```
 
 A source ending in `.mrpack` is read as an mrpack, one ending in `modpack.json` as packweave, and anything else as packwiz.

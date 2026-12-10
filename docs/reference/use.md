@@ -1,0 +1,72 @@
+# `use`
+
+A `use` line adds one thing. Inside a [`dir`](./manifest.md#dir), it goes in that folder.
+
+## `modrinth` {#modrinth}
+
+```kdl
+use modrinth sodium
+use modrinth sodium version=beta
+use modrinth modmenu loader=fabric
+```
+
+The argument is the project's slug or id. This needs at least one [platform](./platforms.md).
+
+- Without `version` you get the newest release that fits your platforms. `version=beta` or `version=alpha` allow those too. A version id or version number picks exactly that one.
+- `loader=` asks for another loader's file, such as a Fabric mod on NeoForge, a resource pack (`loader=minecraft`) or a shader (`loader=iris`).
+- `files="a.jar b.jar"` picks files of a version by name. By default you get its main file.
+
+## `download` {#download}
+
+```kdl
+use download "https://example.com/plugin.jar"
+use download "https://example.com/latest" path="plugin.jar"
+```
+
+`path` is the file name to save as; without it, the end of the URL is used. Add `sha1`, `sha256` or `sha512` to have the download checked.
+
+## `file` and `folder` {#file}
+
+Your own files, relative to `mcman.kdl`. They are read on every build.
+
+```kdl
+use file "./server.properties"
+use file "./configs/paper-global.yml" path="paper-global.yml"
+use folder "./config"
+```
+
+`folder` copies what is inside the folder, not the folder itself.
+
+`url=` on a `file` says where the same file can be downloaded. A `packwiz` target then points at the URL and doesn't ship a copy.
+
+## `jenkins` {#jenkins}
+
+```kdl
+use jenkins "https://ci.example.com" job="MyPlugin" artifact="MyPlugin-*.jar"
+```
+
+Takes the last successful build, or `build=123`. `artifact` is a file name pattern, needed when a build has more than one file.
+
+## `spigot` {#spigot}
+
+```kdl
+use spigot
+```
+
+Runs Spigot's BuildTools with `java` and adds the resulting `spigot-<version>.jar`. The version comes from `platform minecraft`, or `version=`. `build=` picks a particular Spigot build.
+
+## `git` {#git}
+
+Fetches a repository as input for a [`package`](./package.md).
+
+## Any entry
+
+| Property | Meaning |
+| --- | --- |
+| `meta:side=client` / `server` | Only for that side |
+| `meta:overwrite=#true` | Overwrite the file even if it was changed by hand |
+| `meta:overwrite=#false` | In a `packwiz` pack, keep the player's own version of the file |
+
+## Not supported yet
+
+`papermc`, `fabric`, `hangar`, `curseforge`, `github` and `maven` are recognised, but building them fails.

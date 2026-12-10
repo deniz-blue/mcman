@@ -1,36 +1,31 @@
 # `mcman build`
 
-See the page for [Building](../concepts/building.md) for more info
-
-## `--force`
-
-The `--force` flag can be used to make mcman not skip already downloaded files, basically acting like the output directory is empty.
-
-## `--output <path>`
-
-You can alternatively set the output folder manually using `--output <path>` option. The default is `server`.
-
-## `--skip`/`-s`
-
-You can use the `--skip`/`-s` flag to skip stages.
-
-- Use the flag multiple times to skip many: `-s bootstrap -s worlds`
-- The stages are: `plugins`, `mods`, `worlds` and `bootstrap`
-
-## After building
-
-After building, you can start the server with the launch scripts if theyre not [disabled](../reference/server-launcher.md):
-
-::: code-group
-
-```bat [Windows]
-cd server
-call start.bat
+```sh
+mcman build               # every target
+mcman build server pack   # only these two
+mcman build --locked      # don't look anything up
 ```
 
-```sh [Linux]
-cd server
-./start.sh
+Looks up whatever [`mcman.lock`](../concepts/lockfile.md) doesn't have yet, downloads and builds it, and writes the [targets](../concepts/targets.md).
+
+## `mcman update` {#update}
+
+```sh
+mcman update                    # everything
+mcman update lithium luckperms  # only these entries
 ```
 
-:::
+Looks entries up again and rewrites `mcman.lock`. It doesn't touch any target, so run `mcman build` afterwards.
+
+## `mcman explain` {#explain}
+
+Prints what goes into each target, without downloading anything:
+
+```sh
+$ mcman explain server
+target server
+  platform minecraft version="1.21.1"
+  platform fabric
+  dir mods
+    use modrinth lithium
+```

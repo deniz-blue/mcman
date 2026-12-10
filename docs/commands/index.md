@@ -1,32 +1,16 @@
-# CLI Commands
+# Commands
 
-This section shows the commands of mcman. You can type `mcman`, `mcman help` or `mcman --help` for a basic list of it.
+| Command | What it does |
+| --- | --- |
+| [`mcman init project`](./init.md) | Write a new `mcman.kdl` |
+| [`mcman init mmc`](./init.md#mmc) | Write a MultiMC or Prism Launcher instance |
+| [`mcman build`](./build.md) | Build targets |
+| [`mcman update`](./build.md#update) | Move to newer versions |
+| [`mcman explain`](./build.md#explain) | Show what goes into each target |
+| [`mcman api`](./api.md) | Query Modrinth, Mojang and others |
+| [`mcman store clear`](../concepts/lockfile.md#the-store) | Delete cached downloads |
+| [`mcman completions`](../installation.md#shell-completions) | Print a shell completion script |
 
-## Cheatsheet
+`build`, `update` and `explain` use the nearest `mcman.kdl`, looking in the current folder and then upwards. `-f <file>` picks one.
 
-- Create
-    - `mcman init`: create new server
-    - `mcman init project --from <pack>`: start from an mrpack, packwiz or packweave pack ([Import](./import.md))
-- Build
-    - `mcman build`: build the server
-    - `mcman run`: build then run the server
-    - `mcman run --test`: build then run to test if it works
-    - `mcman dev`: start a dev session
-- Export/Import
-    - `mcman build <target>`: write a pack target ([Export](./export.md))
-    - `include mrpack|packwiz|packweave "<pack>"` in `mcman.kdl`: build on top of a pack ([Import](./import.md))
-- Info
-    - `mcman info`: show info about the server
-    - `mcman version`: show version
-- Cache
-    - `mcman cache path`: print cache path
-    - `mcman cache open`: open the cache folder
-    - `mcman cache list [-d]`: list caches, `-d` for detailed
-    - `mcman cache clear`: delete caches without confirm
-- Misc
-    - `mcman markdown`: render markdown templates
-    - `mcman download <dl>`: download a downloadable
-    - `mcman world unpack [world]`: unzip a world
-    - `mcman pull <file>`: pull files from `server/` to `config/`
-    - `mcman env gitignore`: edit git dotfiles
-    - `mcman env docker`: create default docker files
+Packs are handled in `mcman.kdl` itself: see [Import](./import.md) and [Export](./export.md).

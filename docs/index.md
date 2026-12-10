@@ -1,31 +1,22 @@
 # mcman
 
-Welcome to the `mcman` docs! Here, have some tea and make yourself comfortable. 🫖
+mcman builds Minecraft servers and modpacks from one file, `mcman.kdl`.
 
-![mcman banner](./mcman-3.png)
+```kdl
+platform minecraft version="1.21.1"
+platform fabric
 
-## Quick Start
+dir mods {
+	use modrinth lithium
+	use modrinth modmenu meta:side=client
+}
+
+target server path="./server" type=server
+target pack path="./pack" type=packwiz
+```
+
+`mcman build` puts the server's mods in `server/` and writes a packwiz pack to `pack/`. The versions it picked are recorded in `mcman.lock`.
 
 - [Installation](./installation.md)
-- [Getting Started](./concepts/getting-started.md)
-- [Building, Running and Developing](./concepts/building.md)
-- [Variables and Bootstrapping](./concepts/variables.md)
-- [Commands](./commands/)
-- [Reference](./reference/server.toml.md)
-
-## About
-
-`mcman` allows you to:
-
-- Have a single `server.toml` for auto-updating plugins/mods, the server jar, worlds, etc...
-- get rid of the hassle of downloading and dragging over jar files,
-- efficiently write config files using config and environment variables,
-- use `git` for your servers to be able to version control and collaborate,
-- render markdown about the server
-- test if the server works using CI
-- and more!
-
-`mcman` is not great for:
-
-- Creating clientside modpacks or modpacks to only publish them (use [packwiz](https://packwiz.infra.link/) for that)
-
+- [Getting started](./concepts/getting-started.md)
+- [`mcman.kdl` reference](./reference/manifest.md)
