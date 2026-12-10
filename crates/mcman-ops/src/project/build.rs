@@ -19,6 +19,7 @@ use crate::{
         update_lockfile, Project, TargetSelection,
     },
     resolve::LockfileReuse,
+    target_file::TargetFile,
 };
 
 type SelectedTarget<'f, 'l> = (&'f FlatTarget, &'l LockedTarget);
@@ -101,13 +102,14 @@ async fn export_targets(
         .then(|(flat, locked)| {
             let task = &task;
             async move {
+                let files = TargetFile::of_target(locked, cached)?;
                 let installed = InstalledTarget {
                     name: locked.name.clone(),
                     root: path_clean::clean(flat.target.path.as_deref().unwrap_or(Path::new("."))),
-                    files: target_files(ctx, locked, cached, task).await?,
+                    files: target_files(ctx, locked, &files, task).await?,
                 };
 
-                Ok::<_, miette::Report>((installed, overwritten_paths(locked, cached)?))
+                Ok::<_, miette::Report>((installed, overwritten_paths(locked, &files)))
             }
         })
         .try_collect()

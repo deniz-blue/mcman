@@ -12,7 +12,7 @@ use mcman_model::{
         Addon, AddonMeta, AddonSource,
     },
     lockfile::PackageEntry,
-    manifest::{Include, MrpackInclude, PackweaveInclude, PackwizInclude},
+    manifest::{EntryKind, Include, MrpackInclude, PackweaveInclude, PackwizInclude},
     package::source::download::Download,
     platform::Platform,
 };
@@ -73,6 +73,7 @@ pub async fn manifest_from_pack(
             None => {
                 let entry = PackageEntry {
                     id: package.id(),
+                    kind: EntryKind::Include,
                     label: loose_files_folder(package.meta.side).to_owned(),
                     directory: &root,
                     package,

@@ -6,7 +6,7 @@ use std::{
 
 use mcman_io::{checksum::Checksums, fs::FsError, relative_path::RelativePath};
 use mcman_model::{
-    lockfile::{LockedTarget, PackageEntry},
+    lockfile::LockedTarget,
     package::{source::download::Download, ResolvedPackage},
 };
 use mcman_modpack::{
@@ -20,7 +20,8 @@ use miette::{bail, Result};
 use crate::{
     context::AppContext,
     export::loaders::loader_versions,
-    package_cache::{CachedPackages, ObjectFile},
+    package_cache::ObjectFile,
+    target_file::{FileContents, TargetFile},
 };
 
 pub fn needs_files(package: &ResolvedPackage) -> bool {
@@ -35,7 +36,7 @@ pub fn needs_files(package: &ResolvedPackage) -> bool {
 pub async fn export(
     ctx: &AppContext,
     target: &LockedTarget,
-    cached: &CachedPackages,
+    files: &[TargetFile],
 ) -> Result<ObjectFile> {
     let Some(version) = target.meta.get("version") else {
         bail!("an mrpack needs a version, so declare `meta version=\"…\"`");
@@ -49,13 +50,12 @@ pub async fn export(
     };
     let mut export = MrpackExport {
         ctx,
-        cached,
         downloads: Vec::new(),
         overrides: Vec::new(),
     };
 
-    for entry in target.package_entries() {
-        export.add_package(&entry).await?;
+    for file in files {
+        export.add_file(file).await?;
     }
 
     Ok(ObjectFile {
@@ -98,28 +98,19 @@ fn write_archive(
 
 struct MrpackExport<'a> {
     ctx: &'a AppContext,
-    cached: &'a CachedPackages,
     downloads: Vec<MrpackFile>,
     overrides: Vec<(ObjectFile, Side)>,
 }
 
 impl MrpackExport<'_> {
-    async fn add_package(&mut self, entry: &PackageEntry<'_>) -> Result<()> {
-        match entry.package.plain_downloads() {
-            None => {
-                let files = self.cached.files_of(entry)?;
-                let side = entry.package.meta.side;
-                self.overrides.extend(
-                    files
-                        .iter()
-                        .map(|file| (file.in_directory(entry.directory), side)),
-                );
+    async fn add_file(&mut self, file: &TargetFile) -> Result<()> {
+        match &file.contents {
+            FileContents::Download { download, .. } => {
+                let index_entry = self.index_entry(file, download).await?;
+                self.downloads.push(index_entry);
             }
-            Some(downloads) => {
-                for download in downloads {
-                    let index_entry = self.index_entry(entry, download).await?;
-                    self.downloads.push(index_entry);
-                }
+            FileContents::Cached { .. } => {
+                self.overrides.push((file.cached_at_path()?, file.side));
             }
         }
 
@@ -140,47 +131,31 @@ impl MrpackExport<'_> {
         Ok(self.ctx.store.objects().put(&archive).await?)
     }
 
-    async fn index_entry(
-        &self,
-        entry: &PackageEntry<'_>,
-        download: &Download,
-    ) -> Result<MrpackFile> {
+    async fn index_entry(&self, file: &TargetFile, download: &Download) -> Result<MrpackFile> {
         let (hashes, size) = match index_fields(download) {
             Some(fields) => fields,
-            None => self.hash_cached(entry, download).await?,
+            None => self.hash_cached(file, download).await?,
         };
 
         Ok(MrpackFile {
-            env: MrpackEnv::limited_to(entry.package.meta.side),
-            ..MrpackFile::new(
-                entry.directory.join(&download.path),
-                download.url.clone(),
-                hashes,
-                size,
-            )
+            env: MrpackEnv::limited_to(file.side),
+            ..MrpackFile::new(file.path.clone(), download.url.clone(), hashes, size)
         })
     }
 
     async fn hash_cached(
         &self,
-        entry: &PackageEntry<'_>,
+        file: &TargetFile,
         download: &Download,
     ) -> Result<(Checksums, u64)> {
-        let cached = self.cached.files_of(entry)?;
-        let Some(file) = cached.iter().find(|file| file.path == download.path) else {
-            bail!(
-                "`{}` is not in the cache, so its mrpack hashes are unknown",
-                download.path
-            );
-        };
-
+        let cached = file.cached_at_path()?;
         let found = self
             .ctx
             .store
             .objects()
-            .checksum(&file.object.key, INDEX_CHECKSUMS)
+            .checksum(&cached.object.key, INDEX_CHECKSUMS)
             .await?;
-        Ok((download.checksums.clone().merge(found), file.object.size))
+        Ok((download.checksums.clone().merge(found), cached.object.size))
     }
 }
 

@@ -16,6 +16,7 @@ const TARGET_NODES: &[&str] = &[TargetMeta::NODE_NAME, EntryKind::Platform.node_
 
 pub struct PackageEntry<'a> {
     pub id: ResolvedPackageHash,
+    pub kind: EntryKind,
     pub label: String,
     pub directory: &'a RelativePath,
     pub package: &'a ResolvedPackage,
@@ -36,6 +37,7 @@ impl LockedTarget {
     pub fn package_entries(&self) -> impl Iterator<Item = PackageEntry<'_>> {
         let addons = self.addons.iter().flat_map(|addon| {
             package_entries(
+                EntryKind::Use,
                 EntryKind::Use.label(&addon.resolved),
                 &addon.directory,
                 &addon.packages,
@@ -43,6 +45,7 @@ impl LockedTarget {
         });
         let includes = self.includes.iter().flat_map(|include| {
             package_entries(
+                EntryKind::Include,
                 include.resolved.label(),
                 &include.directory,
                 &include.packages,
@@ -50,6 +53,7 @@ impl LockedTarget {
         });
         let declared = self.packages.iter().flat_map(|declared| {
             package_entries(
+                EntryKind::Package,
                 EntryKind::Package.label(&declared.resolved.name),
                 &declared.directory,
                 &declared.packages,
@@ -109,12 +113,14 @@ impl KdlWrite for LockedTarget {
 }
 
 fn package_entries<'a>(
+    kind: EntryKind,
     label: String,
     directory: &'a RelativePath,
     packages: &'a [ResolvedPackage],
 ) -> impl Iterator<Item = PackageEntry<'a>> {
     packages.iter().map(move |package| PackageEntry {
         id: package.id(),
+        kind,
         label: label.clone(),
         directory,
         package,

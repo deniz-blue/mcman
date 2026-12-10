@@ -1,0 +1,125 @@
+use mcman_io::relative_path::RelativePath;
+use mcman_model::{
+    lockfile::{LockedTarget, PackageEntry},
+    manifest::EntryKind,
+    package::source::download::Download,
+};
+use mcman_types::Side;
+use miette::{miette, Result};
+
+use crate::package_cache::{CachedPackages, ObjectFile};
+
+mod merge;
+
+#[derive(Debug)]
+pub struct TargetFile {
+    pub path: RelativePath,
+    pub side: Side,
+    pub overwrite: Option<bool>,
+    pub kind: EntryKind,
+    pub declared_by: String,
+    pub contents: FileContents,
+}
+
+#[derive(Debug)]
+pub enum FileContents {
+    Download {
+        download: Download,
+        cached: Option<ObjectFile>,
+    },
+    Cached {
+        file: ObjectFile,
+        download: Option<Download>,
+    },
+}
+
+impl TargetFile {
+    pub fn of_target(target: &LockedTarget, cached: &CachedPackages) -> Result<Vec<Self>> {
+        let per_entry = target
+            .package_entries()
+            .map(|entry| Self::of_package(&entry, cached))
+            .collect::<Result<Vec<_>>>()?;
+
+        Ok(merge::merge_same_files(
+            per_entry.into_iter().flatten().collect(),
+        ))
+    }
+
+    pub fn cached_at_path(&self) -> Result<ObjectFile> {
+        let cached = self.contents.cached().ok_or_else(|| {
+            miette!(
+                "`{}` of {} is not in the cache",
+                self.path,
+                self.declared_by
+            )
+        })?;
+
+        Ok(ObjectFile {
+            path: self.path.clone(),
+            ..cached.clone()
+        })
+    }
+
+    fn of_package(entry: &PackageEntry<'_>, cached: &CachedPackages) -> Result<Vec<Self>> {
+        let placed = |path: &RelativePath, contents| Self {
+            path: entry.directory.join(path),
+            side: entry.package.meta.side,
+            overwrite: entry.package.meta.overwrite,
+            kind: entry.kind,
+            declared_by: entry.label.clone(),
+            contents,
+        };
+
+        if let Some(downloads) = entry.package.plain_downloads() {
+            return Ok(downloads
+                .into_iter()
+                .map(|download| {
+                    let contents = FileContents::Download {
+                        download: download.clone(),
+                        cached: cached.find_file(entry, &download.path).cloned(),
+                    };
+                    placed(&download.path, contents)
+                })
+                .collect());
+        }
+
+        Ok(cached
+            .files_of(entry)?
+            .iter()
+            .map(|file| {
+                let contents = FileContents::Cached {
+                    file: file.clone(),
+                    download: entry.package.download_of_local_file(&file.path),
+                };
+                placed(&file.path, contents)
+            })
+            .collect())
+    }
+}
+
+impl FileContents {
+    pub fn download(&self) -> Option<&Download> {
+        match self {
+            Self::Download { download, .. } => Some(download),
+            Self::Cached { download, .. } => download.as_ref(),
+        }
+    }
+
+    pub fn cached(&self) -> Option<&ObjectFile> {
+        match self {
+            Self::Download { cached, .. } => cached.as_ref(),
+            Self::Cached { file, .. } => Some(file),
+        }
+    }
+
+    pub fn is_same_file_as(&self, other: &Self) -> bool {
+        if let (Some(ours), Some(theirs)) = (self.cached(), other.cached()) {
+            return ours.object.key == theirs.object.key;
+        }
+
+        match (self.download(), other.download()) {
+            (Some(ours), Some(theirs)) => ours.is_same_file_as(theirs),
+            _ => false,
+        }
+    }
+}

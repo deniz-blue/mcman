@@ -17,6 +17,23 @@ pub struct Download {
     pub modrinth: Option<ModrinthOrigin>,
 }
 
+impl Download {
+    pub fn is_same_file_as(&self, other: &Download) -> bool {
+        let mut shared = self
+            .checksums
+            .iter()
+            .filter_map(|(algorithm, digest)| {
+                Some(digest.eq_ignore_ascii_case(other.checksums.get(algorithm)?))
+            })
+            .peekable();
+
+        match shared.peek() {
+            Some(_) => shared.all(|matches| matches),
+            None => self.url == other.url,
+        }
+    }
+}
+
 impl KdlNamedNode for Download {
     const NODE_NAME: &'static str = "download";
 }

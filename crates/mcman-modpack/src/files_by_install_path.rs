@@ -43,7 +43,7 @@ pub enum ConflictingFiles {
     #[error("`{path}` is listed for side `{first}` and again for side `{second}`")]
     #[diagnostic(
         code(mcman::listed_for_two_sides),
-        help("A pack lists each file once. Declare it once, with `meta:side=\"both\"` if both sides need it.")
+        help("A pack lists each path once, so it can't hold one file for the client and another for the server.")
     )]
     Sides {
         path: RelativePath,

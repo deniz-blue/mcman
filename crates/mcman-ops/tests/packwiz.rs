@@ -21,19 +21,18 @@ target "pack" path="./out" type="packwiz"
 }
 
 #[tokio::test]
-async fn a_jar_listed_for_two_sides_is_refused() {
+async fn a_jar_listed_for_each_side_is_packed_once_for_both() {
     let project = pack_with_one_jar_listed_twice("client", "server");
 
-    let error = project
+    project
         .build(LockfileReuse::Prefer)
         .await
-        .expect_err("one metafile cannot have both sides");
+        .expect("the project builds");
 
-    assert_eq!(
-        error.to_string(),
-        "`mods/x.jar` is listed for side `client` and again for side `server`"
-    );
-    assert!(!project.path("out").exists());
+    let index = project.read("out/index.toml");
+    assert_eq!(index.matches("mods/x.pw.toml").count(), 1, "{index}");
+    let metafile = project.read("out/mods/x.pw.toml");
+    assert!(metafile.contains(r#"side = "both""#), "{metafile}");
 }
 
 #[tokio::test]

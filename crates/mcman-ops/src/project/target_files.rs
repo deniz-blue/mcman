@@ -11,7 +11,8 @@ use miette::{miette, Report, Result};
 use crate::{
     context::AppContext,
     export::{mrpack, packweave, packwiz},
-    package_cache::{CachedPackages, ObjectFile},
+    package_cache::ObjectFile,
+    target_file::TargetFile,
 };
 
 pub fn needed_packages(target: &LockedTarget) -> Result<Vec<PackageEntry<'_>>> {
@@ -32,63 +33,40 @@ pub fn needed_packages(target: &LockedTarget) -> Result<Vec<PackageEntry<'_>>> {
 pub async fn target_files(
     ctx: &AppContext,
     target: &LockedTarget,
-    cached: &CachedPackages,
+    files: &[TargetFile],
     parent: &TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
     match target.kind {
         TargetType::Files | TargetType::Client | TargetType::Server => {
-            package_files(target, cached)
+            files.iter().map(TargetFile::cached_at_path).collect()
         }
         TargetType::Packwiz { .. } => {
-            export_pack(target, parent, packwiz::export(ctx, target, cached)).await
+            export_pack(target, parent, packwiz::export(ctx, target, files)).await
         }
         TargetType::Mrpack => {
-            let export = async { Ok(vec![mrpack::export(ctx, target, cached).await?]) };
+            let export = async { Ok(vec![mrpack::export(ctx, target, files).await?]) };
             export_pack(target, parent, export).await
         }
         TargetType::Packweave => {
-            export_pack(target, parent, packweave::export(ctx, target, cached)).await
+            export_pack(target, parent, packweave::export(ctx, target, files)).await
         }
         TargetType::Unsup => Err(cannot_build(target)),
     }
 }
 
-pub fn overwritten_paths(
-    target: &LockedTarget,
-    cached: &CachedPackages,
-) -> Result<HashSet<RelativePath>> {
+pub fn overwritten_paths(target: &LockedTarget, files: &[TargetFile]) -> HashSet<RelativePath> {
     if !matches!(
         target.kind,
         TargetType::Files | TargetType::Client | TargetType::Server
     ) {
-        return Ok(HashSet::new());
+        return HashSet::new();
     }
 
-    let mut paths = HashSet::new();
-
-    for entry in target.package_entries() {
-        if entry.package.meta.overwrite == Some(true) {
-            let files = cached.files_of(&entry)?;
-            paths.extend(files.iter().map(|file| entry.directory.join(&file.path)));
-        }
-    }
-
-    Ok(paths)
-}
-
-fn package_files(target: &LockedTarget, cached: &CachedPackages) -> Result<Vec<ObjectFile>> {
-    let per_entry = target
-        .package_entries()
-        .map(|entry| {
-            let files = cached.files_of(&entry)?;
-            Ok(files
-                .iter()
-                .map(|file| file.in_directory(entry.directory))
-                .collect::<Vec<_>>())
-        })
-        .collect::<Result<Vec<_>>>()?;
-
-    Ok(per_entry.into_iter().flatten().collect())
+    files
+        .iter()
+        .filter(|file| file.overwrite == Some(true))
+        .map(|file| file.path.clone())
+        .collect()
 }
 
 async fn export_pack(

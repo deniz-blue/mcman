@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use futures::{stream, StreamExt, TryStreamExt};
-use mcman_io::location::Location;
+use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     lockfile::PackageEntry,
     package::{
@@ -35,6 +35,13 @@ impl CachedPackages {
             .get(&entry.id)
             .map(Vec::as_slice)
             .ok_or_else(|| miette!("`{}` is missing from the package cache", entry.label))
+    }
+
+    pub fn find_file(&self, entry: &PackageEntry<'_>, path: &RelativePath) -> Option<&ObjectFile> {
+        self.0
+            .get(&entry.id)?
+            .iter()
+            .find(|file| file.path == *path)
     }
 }
 

@@ -50,7 +50,7 @@ target "packwiz" path="./out/packwiz" type="packwiz"
 - Local and built files are copied in and indexed. `use file "./x.jar" url="…"` becomes a `.pw.toml` pointing at the URL.
 - `side="client"` or `side="server"` on the target writes a pack with only that side's files.
 - Only a `.pw.toml` can carry a side. A client-only or server-only local file is an error unless the target has `side=`.
-- A file listed twice with a different side or different contents is an error.
+- The same file listed once for the client and once for the server is packed once, for both.
 - `meta:overwrite=#false` on a local file sets `preserve` in the index.
 - `name`, `author`, `version` and `description` come from `meta`. Without a name, the target name is used.
 
@@ -67,7 +67,7 @@ target "packweave" path="./out/packweave" type="packweave"
 - Needs `platform minecraft`, and takes at most one loader.
 - The pack version is `meta version`, or `1.0.0`.
 - Client-only and server-only files in `overrides/` need a packweave updater newer than 2.0.1. Older ones install them on both sides.
-- A file in `overrides/` listed twice with a different side or different contents is an error.
+- The same file listed once for the client and once for the server is packed once, for both.
 - No `.packweaveunlock` is written, so the updater overwrites every file, `options.txt` included. `meta:overwrite=#false` on a file in `overrides/` is an error.
 
 To go the other way, see [Import](./import.md).

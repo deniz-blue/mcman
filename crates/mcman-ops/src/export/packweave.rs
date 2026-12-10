@@ -1,4 +1,4 @@
-use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
+use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
     package::source::download::Download,
@@ -10,12 +10,12 @@ use mcman_modpack::{
     },
     PackFormat,
 };
-use miette::{bail, miette, Result};
+use mcman_types::Side;
+use miette::{bail, Result};
 
 use crate::{
-    context::AppContext,
-    export::loaders::loader_versions,
-    package_cache::{CachedPackages, ObjectFile},
+    context::AppContext, export::loaders::loader_versions, package_cache::ObjectFile,
+    target_file::TargetFile,
 };
 
 pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
@@ -33,18 +33,20 @@ pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
 pub async fn export(
     ctx: &AppContext,
     target: &LockedTarget,
-    cached: &CachedPackages,
+    files: &[TargetFile],
 ) -> Result<Vec<ObjectFile>> {
     let header = pack_header(target)?;
     let mut export = PackweaveExport {
         ctx,
-        cached,
         builder: PackweavePackBuilder::default(),
         files: Vec::new(),
     };
 
-    for entry in target.package_entries() {
-        export.add_package(&entry).await?;
+    for file in files {
+        match file.contents.download() {
+            Some(download) => export.add_download(file, download).await?,
+            None => export.add_override(file).await?,
+        }
     }
 
     export.finish(header).await
@@ -68,7 +70,7 @@ fn pack_header(target: &LockedTarget) -> Result<PackweavePackHeader> {
 }
 
 fn content_of(
-    entry: &PackageEntry<'_>,
+    side: Side,
     download: &Download,
     sha1: String,
     size: Option<u64>,
@@ -105,85 +107,50 @@ fn content_of(
         ),
     };
 
-    PackweaveContent::added_by_author(name, entry.package.meta.side, provider, source)
+    PackweaveContent::added_by_author(name, side, provider, source)
 }
 
 struct PackweaveExport<'a> {
     ctx: &'a AppContext,
-    cached: &'a CachedPackages,
     builder: PackweavePackBuilder,
     files: Vec<ObjectFile>,
 }
 
-impl<'a> PackweaveExport<'a> {
-    async fn add_package(&mut self, entry: &PackageEntry<'_>) -> Result<()> {
-        match entry.package.plain_downloads() {
-            Some(downloads) => {
-                for download in downloads {
-                    self.add_download(entry, download).await?;
-                }
-            }
-            None => {
-                for file in self.cached.files_of(entry)? {
-                    match entry.package.download_of_local_file(&file.path) {
-                        Some(download) => self.add_download(entry, &download).await?,
-                        None => self.add_override(entry, file).await?,
-                    }
-                }
-            }
-        }
-
-        Ok(())
-    }
-
-    async fn add_download(&mut self, entry: &PackageEntry<'_>, download: &Download) -> Result<()> {
-        let installed_at = entry.directory.join(&download.path);
-        let Some(kind) = PackweaveContentType::of_installed_file(&installed_at) else {
-            let file = self.cached_file(entry, &download.path)?;
-            return self.add_override(entry, file).await;
+impl PackweaveExport<'_> {
+    async fn add_download(&mut self, file: &TargetFile, download: &Download) -> Result<()> {
+        let Some(kind) = PackweaveContentType::of_installed_file(&file.path) else {
+            return self.add_override(file).await;
         };
 
         let (sha1, size) = match download.checksums.get(ChecksumAlgorithm::Sha1) {
             Some(sha1) => (sha1.to_owned(), download.size),
             None => {
-                let file = self.cached_file(entry, &download.path)?;
-                (self.sha1_of(file).await?, Some(file.object.size))
+                let cached = file.cached_at_path()?;
+                (self.sha1_of(&cached).await?, Some(cached.object.size))
             }
         };
 
         self.builder
-            .add_content(kind, &content_of(entry, download, sha1, size))?;
+            .add_content(kind, &content_of(file.side, download, sha1, size))?;
 
         Ok(())
     }
 
-    async fn add_override(&mut self, entry: &PackageEntry<'_>, file: &ObjectFile) -> Result<()> {
-        if entry.package.meta.overwrite == Some(false) {
+    async fn add_override(&mut self, file: &TargetFile) -> Result<()> {
+        if file.overwrite == Some(false) {
             bail!(
                 "{} has `meta:overwrite=#false`, but mcman does not write packweave's `.packweaveunlock` yet",
-                entry.label
+                file.declared_by
             );
         }
 
-        let sha1 = self.sha1_of(file).await?;
-        let installed_at = entry.directory.join(&file.path);
-        let added = self
-            .builder
-            .add_override(&installed_at, sha1, entry.package.meta.side)?;
-        self.files.extend(added.map(|path| ObjectFile {
-            path,
-            ..file.clone()
-        }));
+        let cached = file.cached_at_path()?;
+        let sha1 = self.sha1_of(&cached).await?;
+        let added = self.builder.add_override(&file.path, sha1, file.side)?;
+        self.files
+            .extend(added.map(|path| ObjectFile { path, ..cached }));
 
         Ok(())
-    }
-
-    fn cached_file(&self, entry: &PackageEntry<'_>, path: &RelativePath) -> Result<&'a ObjectFile> {
-        self.cached
-            .files_of(entry)?
-            .iter()
-            .find(|file| file.path == *path)
-            .ok_or_else(|| miette!("`{path}` of {} is not in the cache", entry.label))
     }
 
     async fn sha1_of(&self, file: &ObjectFile) -> Result<String> {
