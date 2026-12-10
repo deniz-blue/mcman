@@ -39,6 +39,60 @@ pub struct PackwizModrinthUpdate {
     pub version: String,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PackwizListedMetafile {
+    ByUrl(PackwizMetafile),
+    OnCurseForge(PackwizCurseForgeMetafile),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct PackwizCurseForgeMetafile {
+    pub name: String,
+    pub filename: RelativePath,
+    #[serde(default)]
+    pub side: Side,
+    pub download: PackwizCurseForgeDownload,
+    pub update: PackwizCurseForgeUpdates,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct PackwizCurseForgeDownload {
+    pub hash: String,
+    pub hash_format: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct PackwizCurseForgeUpdates {
+    pub curseforge: PackwizCurseForgeUpdate,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub struct PackwizCurseForgeUpdate {
+    pub project_id: u64,
+    pub file_id: u64,
+}
+
+impl PackwizCurseForgeMetafile {
+    pub fn file_id(&self) -> u64 {
+        self.update.curseforge.file_id
+    }
+
+    pub fn file_path(&self, metafile_path: &RelativePath) -> RelativePath {
+        metafile_path
+            .parent()
+            .unwrap_or_default()
+            .join(&self.filename)
+    }
+
+    pub fn checksums(&self) -> Option<Checksums> {
+        let algorithm = ChecksumAlgorithm::named(&self.download.hash_format)?;
+
+        Checksums::new(algorithm, self.download.hash.clone()).ok()
+    }
+}
+
 #[derive(Deserialize)]
 pub(crate) struct PackwizDownloadMethod {
     pub name: String,
@@ -52,6 +106,10 @@ pub(crate) struct PackwizDownloadMode {
 }
 
 impl PackwizDownloadMode {
+    pub fn is_by_curseforge(&self) -> bool {
+        self.mode == "metadata:curseforge"
+    }
+
     pub fn is_by_url(&self) -> bool {
         // packwiz leaves `mode` out, or writes "url", when `download.url` is how to get the file.
         matches!(self.mode.as_str(), "" | "url")

@@ -4,6 +4,7 @@ use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Serialize};
 use thiserror::Error;
 
+pub mod curseforge;
 pub mod fabric;
 pub mod forge;
 pub mod jenkins;

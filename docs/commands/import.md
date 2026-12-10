@@ -44,7 +44,7 @@ include packwiz "../my-pack/pack.toml"
 ```
 
 - Each `.pw.toml` becomes a download with its side. Other indexed files are copied.
-- A `.pw.toml` that downloads through CurseForge (`mode = "metadata:curseforge"`) is an error.
+- A `.pw.toml` that downloads through CurseForge needs a [CurseForge API key](../reference/config.md#curseforge).
 - Not kept: the `name` and `[update]` of each `.pw.toml`, so a `packwiz` target built from the include won't have them.
 
 ### `include packweave` {#packweave}

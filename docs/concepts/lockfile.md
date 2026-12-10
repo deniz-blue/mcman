@@ -16,10 +16,6 @@ The list of files mcman has written, which is how it knows what it may overwrite
 
 ## The store
 
-Downloads, builds and cached API responses are shared between projects, in `~/.cache/mcman` on Linux. To put them somewhere else, use `--store <path>`, the `MCMAN_STORE` environment variable, or `~/.config/mcman/config.toml`:
-
-```toml
-store = "/mnt/big-disk/mcman"
-```
+Downloads, builds and cached API responses are shared between projects, in `~/.cache/mcman` on Linux. To put them somewhere else, use `--store <path>` or [set it for your machine](../reference/config.md).
 
 `mcman store clear` deletes it all.

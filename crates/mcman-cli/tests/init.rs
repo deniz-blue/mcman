@@ -21,6 +21,8 @@ fn mcman(directory: &Path, arguments: impl FnOnce(&mut Command)) -> Output {
     let mut command = Command::new(env!("CARGO_BIN_EXE_mcman"));
     command
         .current_dir(directory)
+        .env_remove("CURSEFORGE_API_KEY")
+        .env("XDG_CONFIG_HOME", store.path())
         .arg("--store")
         .arg(store.path());
     arguments(&mut command);
@@ -45,15 +47,16 @@ fn a_relative_pack_path_is_read_from_the_working_directory() {
 }
 
 #[test]
-fn a_curseforge_metafile_is_named_as_unsupported() {
+fn a_curseforge_pack_without_an_api_key_says_what_to_set() {
     let project = TempDir::new().expect("a temp dir");
 
     let output = init_from("curseforge-pack/pack.toml", project.path());
 
     let error = String::from_utf8_lossy(&output.stderr);
     assert!(!output.status.success());
-    assert!(error.contains("mcman::packwiz_download_mode"), "{error}");
+    assert!(error.contains("mcman::no_curseforge_key"), "{error}");
     assert!(error.contains("Just Enough Items (JEI)"), "{error}");
+    assert!(error.contains("CURSEFORGE_API_KEY"), "{error}");
     assert!(!project.path().join("mcman.kdl").exists());
 }
 

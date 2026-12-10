@@ -35,7 +35,7 @@ pub enum PackwizError {
     #[error("cannot read `{name}`: `{location}` has download mode `{mode}`")]
     #[diagnostic(
         code(mcman::packwiz_download_mode),
-        help("mcman only reads metafiles with a download `url`, so CurseForge ones are not supported yet. Replace it in the pack with one added from Modrinth or by url.")
+        help("mcman reads metafiles with a download `url`, and CurseForge ones.")
     )]
     UnsupportedDownloadMode {
         location: String,

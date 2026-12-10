@@ -69,7 +69,10 @@ async fn open_context(store: Option<&Path>) -> Result<AppContext> {
     let config = Config::load()?;
     let store = Store::open(config.store_path(store)?).await?;
 
-    Ok(AppContext::new(Arc::new(store)))
+    Ok(AppContext {
+        credentials: config.credentials(),
+        ..AppContext::new(Arc::new(store))
+    })
 }
 
 impl Cli {

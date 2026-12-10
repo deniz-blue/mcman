@@ -39,16 +39,27 @@ impl ScratchProject {
     }
 
     pub async fn build(&self, reuse: LockfileReuse) -> miette::Result<()> {
+        self.build_with(&self.context().await, reuse).await
+    }
+
+    pub async fn context(&self) -> AppContext {
         let store = Store::open(self.path("store"))
             .await
             .expect("the store opens");
-        let context = AppContext::new(Arc::new(store));
+        AppContext::new(Arc::new(store))
+    }
+
+    pub async fn build_with(
+        &self,
+        context: &AppContext,
+        reuse: LockfileReuse,
+    ) -> miette::Result<()> {
         let project = Project::load(self.path("mcman.kdl"))
             .await
             .expect("the manifest loads");
 
         build(
-            &context,
+            context,
             &project,
             &TargetSelection::All,
             &reuse,

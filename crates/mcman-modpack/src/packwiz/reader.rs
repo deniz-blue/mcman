@@ -4,7 +4,7 @@ use serde::de::DeserializeOwned;
 
 use crate::packwiz::{
     error::PackwizError,
-    metafile::{PackwizDownloadMethod, PackwizMetafile},
+    metafile::{PackwizDownloadMethod, PackwizListedMetafile},
     pack::{PackwizFile, PackwizIndex, PackwizPack},
 };
 
@@ -86,13 +86,16 @@ impl PackwizEntry<'_> {
     pub async fn read_metafile(
         &self,
         http: &ClientWithMiddleware,
-    ) -> Result<PackwizMetafile, PackwizError> {
+    ) -> Result<PackwizListedMetafile, PackwizError> {
         let location = self.reader.location.join(&self.file.file.to_string())?;
         let bytes = location.read_bytes(http).await?;
 
         self.checksums()?.verify(&location, &bytes)?;
 
         let method: PackwizDownloadMethod = parse_toml(&location, &bytes)?;
+        if method.download.is_by_curseforge() {
+            return parse_toml(&location, &bytes).map(PackwizListedMetafile::OnCurseForge);
+        }
         if !method.download.is_by_url() {
             return Err(PackwizError::UnsupportedDownloadMode {
                 location: location.to_string(),
@@ -101,7 +104,7 @@ impl PackwizEntry<'_> {
             });
         }
 
-        parse_toml(&location, &bytes)
+        parse_toml(&location, &bytes).map(PackwizListedMetafile::ByUrl)
     }
 }
 

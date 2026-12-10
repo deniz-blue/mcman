@@ -65,6 +65,24 @@ pub enum ProviderError {
     )]
     PlatformRequired,
 
+    #[error("`{name}` is on CurseForge, which needs an API key")]
+    #[diagnostic(
+        code(mcman::no_curseforge_key),
+        help("Set `CURSEFORGE_API_KEY`, or add `curseforge_api_key = \"…\"` to mcman's config.toml (~/.config/mcman/config.toml on Linux).")
+    )]
+    NoCurseForgeKey { name: String },
+
+    #[error("the author of `{name}` does not allow downloading it outside CurseForge")]
+    #[diagnostic(
+        code(mcman::curseforge_download_not_allowed),
+        help("Replace it in the pack with a copy from Modrinth or a direct url.")
+    )]
+    CurseForgeDownloadNotAllowed { name: String },
+
+    #[error("neither the pack nor CurseForge gives a sha1, sha256 or sha512 for `{name}`")]
+    #[diagnostic(code(mcman::no_usable_checksum))]
+    NoUsableChecksum { name: String },
+
     #[error("there is no {kind} `{name}`")]
     #[diagnostic(code(mcman::not_found))]
     NotFound { kind: &'static str, name: String },

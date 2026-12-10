@@ -1,11 +1,15 @@
 use std::path::{Path, PathBuf};
 
+use mcman_ops::context::Credentials;
 use miette::{Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
 
 #[derive(Debug, confique::Config)]
 pub struct Config {
     pub store: Option<PathBuf>,
+
+    #[config(env = "CURSEFORGE_API_KEY")]
+    pub curseforge_api_key: Option<String>,
 }
 
 #[derive(Debug, Error, Diagnostic)]
@@ -23,9 +27,16 @@ impl Config {
             .join("config.toml");
 
         confique::Config::builder()
+            .env()
             .file(path)
             .load()
             .into_diagnostic()
+    }
+
+    pub fn credentials(&self) -> Credentials {
+        Credentials {
+            curseforge_api_key: self.curseforge_api_key.clone(),
+        }
     }
 
     pub fn store_path(&self, flag: Option<&Path>) -> Result<PathBuf> {

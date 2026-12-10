@@ -54,6 +54,7 @@ export default defineConfig({
 					page("platform", "/reference/platforms"),
 					page("use", "/reference/use"),
 					page("package", "/reference/package"),
+					page("Settings and keys", "/reference/config"),
 				],
 			},
 		],

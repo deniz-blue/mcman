@@ -21,6 +21,7 @@ use crate::{
     resolve::{CopiedLocations, ProviderError, Resolved},
 };
 
+mod curseforge;
 pub mod mrpack;
 pub mod packweave;
 pub mod packwiz;
