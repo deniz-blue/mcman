@@ -2,8 +2,10 @@
 target/
 # developer testing
 test/
-# mkdocs output
-site/
+# docs
+docs/node_modules/
+docs/.vitepress/cache/
+docs/.vitepress/dist/
 
 # mcman: Exclude mcman build outputs
 **/server

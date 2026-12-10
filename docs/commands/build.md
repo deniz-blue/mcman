@@ -21,15 +21,16 @@ You can use the `--skip`/`-s` flag to skip stages.
 
 After building, you can start the server with the launch scripts if theyre not [disabled](../reference/server-launcher.md):
 
-=== "Windows"
-    ```bat
-    cd server
-    call start.bat
-    ```
+::: code-group
 
+```bat [Windows]
+cd server
+call start.bat
+```
 
-=== "Linux"
-    ```sh
-    cd server
-    ./start.sh
-    ```
+```sh [Linux]
+cd server
+./start.sh
+```
+
+:::

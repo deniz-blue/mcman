@@ -16,7 +16,9 @@ It watches:
 
 The `hotreload.toml` file allows you to create **actions** to execute when some files under `config/` change after they have been automatically [bootstrapped](./variables.md).
 
-``` toml title="hotreload.toml"
+::: code-group
+
+```toml [hotreload.toml]
 [[files]]
 path = "server.properties"
 action = "reload"
@@ -25,6 +27,8 @@ action = "reload"
 path = "plugins/Something/**"
 action = "/something reload"
 ```
+
+:::
 
 For every file entry, define `path` as a glob pattern to match files.
 

@@ -2,14 +2,15 @@
 
 Download from a direct download link.
 
-!!! example
-    ```toml
-    type = "url"
-    url = "https://example.com/download/Example.jar"
-    filename = "example-mod.jar" #(1)
-    ```
+::: info Example
+```toml
+type = "url"
+url = "https://example.com/download/Example.jar"
+filename = "example-mod.jar" #(1)
+```
 
-    1. Optionally define the filename, useful if it cannot be inferred from the url
+1. Optionally define the filename, useful if it cannot be inferred from the url
+:::
 
 **Fields:**
 

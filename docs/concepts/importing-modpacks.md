@@ -2,13 +2,14 @@
 
 `mcman` can import from the [mrpack](https://modrinth.com/modpacks) format (modrinth modpacks) or [packwiz](https://packwiz.infra.link/) packs.
 
-??? question "Can I import after initializing?"
-    Yes you can!
+::: details Can I import after initializing?
+Yes you can!
 
-    - For mrpacks: `mcman import mrpack <source>`
-    - For packwiz packs: `mcman import packwiz <source>`
+- For mrpacks: `mcman import mrpack <source>`
+- For packwiz packs: `mcman import packwiz <source>`
 
-    The source arguments are the same
+The source arguments are the same
+:::
 
 ## mrpack
 
@@ -40,4 +41,4 @@ The `source` argument can be
 
 ## Whats next?
 
-Tutorial -> Getting Started -> [Building](./getting-started.md#building)
+Tutorial -> Getting Started -> [Building](./building.md)

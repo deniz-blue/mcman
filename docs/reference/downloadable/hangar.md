@@ -2,14 +2,15 @@
 
 Downloads a plugin from [Hangar](https://hangar.papermc.io/)
 
-!!! example
-    ```toml
-    type = "hangar"
-    id = "kennytv/Maintenance" #(1)!
-    version = "latest"
-    ```
+::: info Example
+```toml
+type = "hangar"
+id = "kennytv/Maintenance" #(1)
+version = "latest"
+```
 
-    1. You can just use the project's slug here too
+1. You can just use the project's slug here too
+:::
 
 **Fields:**
 

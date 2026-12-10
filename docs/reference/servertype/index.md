@@ -2,8 +2,9 @@
 
 A server type is like a [Downloadable](../downloadable/index.md) but for server softwares.
 
-!!! success "Downloadable Support"
-    The Server Type 'inherits' [Downloadable](../downloadable/index.md) meaning any valid Downloadable can be used as a Server Type
+::: tip Downloadable Support
+The Server Type 'inherits' [Downloadable](../downloadable/index.md) meaning any valid Downloadable can be used as a Server Type
+:::
 
 ## Index
 

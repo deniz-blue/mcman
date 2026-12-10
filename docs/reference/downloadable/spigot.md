@@ -8,14 +8,20 @@ You can find the ID of the resource in the URL:
 
 In this case, luckperms has the id of `28140` - but you can paste it with the name too:
 
-!!! example
-    ```toml title="Download LuckPerms from spigot"
-    type = "spigot"
-    id = "luckperms.28140"
-    ```
+:::: info Example
+::: code-group
 
-!!! tip
-    mcman will ignore everything before the dot in the `id` field. This helps with identifying the plugins and should be easier to just copy-paste the id from the URL.
+```toml [Download LuckPerms from spigot]
+type = "spigot"
+id = "luckperms.28140"
+```
+
+:::
+::::
+
+::: tip Tip
+mcman will ignore everything before the dot in the `id` field. This helps with identifying the plugins and should be easier to just copy-paste the id from the URL.
+:::
 
 **Fields:**
 

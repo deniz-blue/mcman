@@ -55,8 +55,9 @@ So instead of using `${SOME}` to access it, `${NW_SOME}` can be used.
 
 Here are some more special variables.
 
-!!! note
-    You can use the `PORT_name` and `IP_name` environment variables to override server ip addresses and ports. The `name` must be the name of the server as defined in `server.toml`.
+::: info Note
+You can use the `PORT_name` and `IP_name` environment variables to override server ip addresses and ports. The `name` must be the name of the server as defined in `server.toml`.
+:::
 
 - `SERVER_IP`: the IP address of the server
 - `SERVER_PORT`: the port of the server
@@ -75,14 +76,16 @@ These generate a table of servers that can be used in proxy server configuration
 - `NETWORK_VELOCITY_SERVERS` for Velocity
 - `NETWORK_BUNGEECORD_SERVERS` for BungeeCord/Waterfall
 
-=== "Usage in Velocity"
-    ```toml
-    #${NETWORK_VELOCITY_SERVERS}
-    ```
+::: code-group
 
-=== "Usage in BungeeCord"
-    ```toml
-    #${NETWORK_BUNGEECORD_SERVERS}
-    ```
+```toml [Usage in Velocity]
+#${NETWORK_VELOCITY_SERVERS}
+```
+
+```toml [Usage in BungeeCord]
+#${NETWORK_BUNGEECORD_SERVERS}
+```
+
+:::
 
 You can comment the line because it will start with a comment/disclaimer.

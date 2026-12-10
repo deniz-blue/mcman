@@ -2,12 +2,17 @@
 
 Downloads a mod from [CurseRinth](https://curserinth.kuylar.dev/)'s API, which is basically [curseforge](https://www.curseforge.com/)
 
-!!! example
-    ```toml title="Downloads JustEnoughItems from Curseforge"
-    type = "curserinth"
-    id = "jei"
-    version = "4593548"
-    ```
+:::: info Example
+::: code-group
+
+```toml [Downloads JustEnoughItems from Curseforge]
+type = "curserinth"
+id = "jei"
+version = "4593548"
+```
+
+:::
+::::
 
 **Fields:**
 

@@ -51,14 +51,22 @@ Have a folder `servers` next to `network.toml` and create a folder for each `ser
 
 :   This field defines variables global to the network. They can be accessed by prefixing the variable name with `NW_`:
 
-    ``` toml title="network.toml"
+    ::: code-group
+
+    ```toml [network.toml]
     [variables]
     MOTD = "hello world"
     ```
 
-    ``` properties title="servers/game1/server.properties"
+    :::
+
+    ::: code-group
+
+    ```properties [servers/game1/server.properties]
     motd=${NW_MOTD}
     ```
+
+    :::
 
 `servers`: table of [ServerEntry](#serverentry)
 

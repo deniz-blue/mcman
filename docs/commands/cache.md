@@ -27,37 +27,38 @@ Folder: C:\Users\dennis\AppData\Local\mcman
 303 entries in 3 namespaces in total
 ```
 
-??? note "Detailed listing"
-    You can use the `-d` flag to get a more detailed list
+::: details Detailed listing
+You can use the `-d` flag to get a more detailed list
 
-    ```
-    $ mcman cache list -d
-    Listing cache...
-    Folder: C:\Users\dennis\AppData\Local\mcman
-    => github - 8 entries
-        └ emilyploszaj
-        └ EngineHub
-        └ LemmaEOF
-        └ MerchantPug
-        └ ModFest
-        └ NucleoidMC
-        └ Patbox
-        └ TheEpicBlock
-    => modrinth - 10 entries
-        └ 10DZYVis
-        └ 13RpG7dA
-        └ 14Z3YVAP
-        └ 1cjUVbYD
-        └ 1eAoo2KR
-        └ 1IjD5062
-        └ 1itdse3V
-        └ 1LrBk5C6
-        └ 1qeWG44Y
-        └ 2qcCxsBR
-    => papermc - 1 entries
-        └ paper
-    19 entries in 3 namespaces in total
-    ```
+```
+$ mcman cache list -d
+Listing cache...
+Folder: C:\Users\dennis\AppData\Local\mcman
+=> github - 8 entries
+    └ emilyploszaj
+    └ EngineHub
+    └ LemmaEOF
+    └ MerchantPug
+    └ ModFest
+    └ NucleoidMC
+    └ Patbox
+    └ TheEpicBlock
+=> modrinth - 10 entries
+    └ 10DZYVis
+    └ 13RpG7dA
+    └ 14Z3YVAP
+    └ 1cjUVbYD
+    └ 1eAoo2KR
+    └ 1IjD5062
+    └ 1itdse3V
+    └ 1LrBk5C6
+    └ 1qeWG44Y
+    └ 2qcCxsBR
+=> papermc - 1 entries
+    └ paper
+19 entries in 3 namespaces in total
+```
+:::
 
 ## `mcman cache clear`
 

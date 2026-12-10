@@ -1,0 +1,14 @@
+{
+	"name": "mcman-docs",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"docs:dev": "vitepress dev",
+		"docs:build": "vitepress build",
+		"docs:preview": "vitepress preview"
+	},
+	"devDependencies": {
+		"markdown-it-deflist": "^3.0.0",
+		"vitepress": "^1.6.4"
+	}
+}

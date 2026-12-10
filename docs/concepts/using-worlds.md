@@ -26,12 +26,13 @@ worlds
 
 When building, if the world does not exist in the output directory, mcman will unzip the world file located in the `worlds/` folder.
 
-!!! note
-    For your world to be unpacked, there needs to be a world entry in `server.toml` for it:
+::: info Note
+For your world to be unpacked, there needs to be a world entry in `server.toml` for it:
 
-    ```toml
-    [worlds.city]
-    # just the entry is enough
-    ```
+```toml
+[worlds.city]
+# just the entry is enough
+```
+:::
 
 You can also manually unpack a world using the [`mcman unpack <world>`](../commands/world.md) command.

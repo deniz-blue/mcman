@@ -10,7 +10,7 @@ Welcome to the `mcman` docs! Here, have some tea and make yourself comfortable. 
 - [Getting Started](./concepts/getting-started.md)
 - [Building, Running and Developing](./concepts/building.md)
 - [Variables and Bootstrapping](./concepts/variables.md)
-- [Commands](./commands)
+- [Commands](./commands/)
 - [Reference](./reference/server.toml.md)
 
 ## About

@@ -5,41 +5,46 @@
 
 Here are a few ways to install mcman. [Whats Next? ->](./concepts/getting-started.md)
 
-=== "Github Releases"
-    You can use the links below to get the mcman executable.
+## Github Releases
 
-    [:fontawesome-brands-windows: Windows][latest-win]{ .md-button } [:fontawesome-brands-linux: OSX/Linux][latest-linux]{ .md-button }
+You can use the links below to get the mcman executable.
 
-    [:simple-github: Github Releases Page](https://github.com/ParadigmMC/mcman/releases){ .md-button } [:simple-github: Build Action (nightly)](https://github.com/ParadigmMC/mcman/actions/workflows/build.yml){ .md-button }
+[Windows][latest-win] [OSX/Linux][latest-linux]
 
-=== "Windows: Scoop"
-    Add the [minecraft](https://github.com/The-Simples/scoop-minecraft) bucket and install mcman:
+[Github Releases Page](https://github.com/ParadigmMC/mcman/releases) [Build Action (nightly)](https://github.com/ParadigmMC/mcman/actions/workflows/build.yml)
 
-    ```powershell
-    scoop bucket add minecraft https://github.com/The-Simples/scoop-minecraft
-    scoop install mcman
-    ```
+## Windows: Scoop
 
-    [Scoop](https://scoop.sh/) is a command-line installer for Windows. You can use 2 commands in powershell to install it. (4 commands in total to install mcman!)
+Add the [minecraft](https://github.com/The-Simples/scoop-minecraft) bucket and install mcman:
 
-=== "AUR: mcman-bin"
-    `mcman` is [available](https://aur.archlinux.org/packages/mcman-bin) in AUR as `mcman-bin`
+```powershell
+scoop bucket add minecraft https://github.com/The-Simples/scoop-minecraft
+scoop install mcman
+```
 
-    ```sh
-    https://aur.archlinux.org/mcman-bin.git
-    ```
+[Scoop](https://scoop.sh/) is a command-line installer for Windows. You can use 2 commands in powershell to install it. (4 commands in total to install mcman!)
 
-=== "Linux: curl"
-    Install to `/usr/bin` using `curl`:
+## AUR: mcman-bin
 
-    ```sh
-    sudo curl -L -o /usr/bin/mcman https://github.com/ParadigmMC/mcman/releases/latest/download/mcman
-    sudo chmod +x /usr/bin/mcman
-    ```
+`mcman` is [available](https://aur.archlinux.org/packages/mcman-bin) in AUR as `mcman-bin`
 
-=== "Cargo/Rust"
-    If you have rust installed, you can compile mcman from source:
+```sh
+https://aur.archlinux.org/mcman-bin.git
+```
 
-    ```sh
-    cargo install --git https://github.com/ParadigmMC/mcman.git
-    ```
+## Linux: curl
+
+Install to `/usr/bin` using `curl`:
+
+```sh
+sudo curl -L -o /usr/bin/mcman https://github.com/ParadigmMC/mcman/releases/latest/download/mcman
+sudo chmod +x /usr/bin/mcman
+```
+
+## Cargo/Rust
+
+If you have rust installed, you can compile mcman from source:
+
+```sh
+cargo install --git https://github.com/ParadigmMC/mcman.git
+```

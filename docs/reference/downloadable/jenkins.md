@@ -2,23 +2,25 @@
 
 Download an artifact from a [Jenkins](https://www.jenkins.io/) server.
 
-!!! example
-    Example using [Scissors](https://github.com/AtlasMediaGroup/Scissors) 1.20.1:
+::: info Example
+Example using [Scissors](https://github.com/AtlasMediaGroup/Scissors) 1.20.1:
 
-    ```toml
-    type = "jenkins"
-    url = "https://ci.plex.us.org"
-    job = "Scissors/1.20.1"
+```toml
+type = "jenkins"
+url = "https://ci.plex.us.org"
+job = "Scissors/1.20.1"
 
-    # (1)
-    build = "latest"
-    artifact = "first"
-    ```
+# (1)
+build = "latest"
+artifact = "first"
+```
 
-    1. These are the default values and since they are optional, they can be removed.
+1. These are the default values and since they are optional, they can be removed.
+:::
 
-!!! info
-    Nested jobs can be written using slashes. For example, if the URL was something like `/job/A/job/B`, the job field would be `A/B`.
+::: info Info
+Nested jobs can be written using slashes. For example, if the URL was something like `/job/A/job/B`, the job field would be `A/B`.
+:::
 
 **Fields:**
 

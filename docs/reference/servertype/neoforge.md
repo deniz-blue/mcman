@@ -2,8 +2,9 @@
 
 Downloads the server jar from [NeoForge](https://neoforged.net/)
 
-!!! note
-    `mcman` will need to run `java` to install the server, ensure it exists in the environment before building
+::: info Note
+`mcman` will need to run `java` to install the server, ensure it exists in the environment before building
+:::
 
 **Fields:**
 

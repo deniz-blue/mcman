@@ -4,8 +4,9 @@ Each `server.toml` file defines a differient server.
 
 To generate one, you can use the [`mcman init`](../commands/init.md) command (see [Getting Started](../concepts/getting-started.md))
 
-!!! note
-    If you are in your server's sub-directories, mcman will be able to find the `server.toml` file recursively.
+::: info Note
+If you are in your server's sub-directories, mcman will be able to find the `server.toml` file recursively.
+:::
 
 ```toml
 name = "My SMP"
@@ -21,9 +22,9 @@ type = "purpur"
 
 :   The name field defines the name of the server. It's recommended to be alphanumeric because of the other features using this field.
 
-    For example, to [overwrite](../tutorials/options.md#overriding-server-ports-in-networks) the `SERVER_PORT` variable, you can use the `PORT_name` environment variable where `name` is the server's name.
+    For example, to [overwrite](../concepts/options.md#overriding-server-ports-in-networks) the `SERVER_PORT` variable, you can use the `PORT_name` environment variable where `name` is the server's name.
 
-    The [`SERVER_NAME` variable](../tutorials/variables.md#special-variables) can be used to access this field.
+    The [`SERVER_NAME` variable](../concepts/variables.md#special-variables) can be used to access this field.
 
 `mc_version`: string
 

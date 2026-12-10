@@ -4,14 +4,18 @@
 
 Represents a world in your server. Currently only exists for datapack support.
 
-This is a simple type - it only contains a list of [Downloadable](./downloadable)s.
+This is a simple type - it only contains a list of [Downloadable](./downloadable/)s.
 
 Worlds are indexed by their name in `server.toml`'s `worlds` table.
 
-```toml title="server.toml"
+::: code-group
+
+```toml [server.toml]
 [worlds.skyblock]
 datapacks = []
 ```
+
+:::
 
 **Fields:**
 

@@ -2,27 +2,38 @@
 
 Downloads a [PaperMC](https://papermc.io/) project.
 
-!!! example
-    ```toml title="PaperMC Downloadable"
-    type = "papermc"
-    project = "waterfall"
-    build = "17"
-    ```
+:::: info Example
+::: code-group
 
-??? tip "Shortcuts"
-    <a id="shortcuts"></a>
-    There are also 3 shortcut Downloadable types:
+```toml [PaperMC Downloadable]
+type = "papermc"
+project = "waterfall"
+build = "17"
+```
 
-    - `paper`
-    - `velocity`
-    - `waterfall`
+:::
+::::
 
-    ```toml title="Example shortcut"
-    type = "paper"
-    ```
+:::: details Shortcuts
+<a id="shortcuts"></a>
+There are also 3 shortcut Downloadable types:
 
-    !!! note
-        The shortcuts dont support the `build` property. They are implicitly the latest build.
+- `paper`
+- `velocity`
+- `waterfall`
+
+::: code-group
+
+```toml [Example shortcut]
+type = "paper"
+```
+
+:::
+
+::: info Note
+The shortcuts dont support the `build` property. They are implicitly the latest build.
+:::
+::::
 
 
 

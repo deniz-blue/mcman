@@ -14,20 +14,23 @@ Bootstrapping is essentially copying the file and doing a complex find-and-repla
 
 The syntax for variables are `${name}` where `name` is the name of the variable. A colon can be used to set a default value: `${MOTD:Hi, im a Minecraft Server!}`
 
-??? "Using environment variables"
-    If your variables are sensitive (such as discord bot tokens) you can use environment variables:
+:::: details Using environment variables
+If your variables are sensitive (such as discord bot tokens) you can use environment variables:
 
-    === "Linux"
-        ```bash
-        export TOKEN=asdf
-        ```
+::: code-group
 
-    === "Windows"
-        ```bat
-        set TOKEN=asdf
-        ```
+```bash [Linux]
+export TOKEN=asdf
+```
 
-    Environment variables can be accessed just like other variables.
+```bat [Windows]
+set TOKEN=asdf
+```
+
+:::
+
+Environment variables can be accessed just like other variables.
+::::
 
 ## Examples
 
@@ -47,41 +50,45 @@ Prefix = "[funnies]"
 
 `server.properties`
 
-=== "📜 config/server.properties"
-    ```properties
-    server-port=${PORT:25565}
-    gamemode=creative
-    motd=${MOTD}
-    online-mode=false
-    ```
+::: code-group
 
-=== "➡️ server/server.properties"
-    ```properties
-    server-port=25500
-    gamemode=creative
-    motd=welcome to funnies
-    online-mode=false
-    ```
+```properties [📜 config/server.properties]
+server-port=${PORT:25565}
+gamemode=creative
+motd=${MOTD}
+online-mode=false
+```
+
+```properties [➡️ server/server.properties]
+server-port=25500
+gamemode=creative
+motd=welcome to funnies
+online-mode=false
+```
+
+:::
 
 `plugins/someplugin/config.yml`
 
-=== "📜 config/..."
-    ```yaml
-    bossbar: "${SERVER_NAME} - ${WEBSITE}"
-    messages:
-        no_permissions: ${Prefix} You do not have the permissions.
+::: code-group
 
-    token: ${TOKEN}
-    ```
+```yaml [📜 config/...]
+bossbar: "${SERVER_NAME} - ${WEBSITE}"
+messages:
+    no_permissions: ${Prefix} You do not have the permissions.
 
-=== "➡️ server/..."
-    ```yaml
-    bossbar: "funnies - https://example.com/"
-    messages:
-        no_permissions: [funnies] You do not have the permissions.
+token: ${TOKEN}
+```
 
-    token: asdf
-    ```
+```yaml [➡️ server/...]
+bossbar: "funnies - https://example.com/"
+messages:
+    no_permissions: [funnies] You do not have the permissions.
+
+token: asdf
+```
+
+:::
 
 ## Network Variables
 

@@ -2,13 +2,14 @@
 
 Downloads the server jar from [PurpurMC](https://purpurmc.org/).
 
-!!! example
-    ```toml
-    type = "purpur"
-    build = "10" #(1)!
-    ```
+::: info Example
+```toml
+type = "purpur"
+build = "10" #(1)
+```
 
-    1. Defaults to `latest`
+1. Defaults to `latest`
+:::
 
 **Fields:**
 

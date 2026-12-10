@@ -10,41 +10,41 @@ The order of these arguments are:
 
 Where `startup` is either `-jar *.jar` or some library shenanigans (NeoForge/Forge require this).
 
-??? example "Example ServerLauncher"
+::: details Example ServerLauncher
+``` toml
+[launcher]
+disable = false # (1)
 
-    ``` toml
-    [launcher]
-    disable = false # (1)
+# (2)
+jvm_args = "-exampleidk"
+game_args = "--world abc"
 
-    # (2)
-    jvm_args = "-exampleidk"
-    game_args = "--world abc"
+aikars_flags = true # (3)
+proxy_flags = false # (4)
 
-    aikars_flags = true # (3)
-    proxy_flags = false # (4)
+eula_args = true # (5)
 
-    eula_args = true # (5)
+nogui = true # (6)
 
-    nogui = true # (6)
+memory = "2048M" # (7)
 
-    memory = "2048M" # (7)
+# (8)
+[launcher.properties]
+hello="thing"
+```
 
-    # (8)
-    [launcher.properties]
-    hello="thing"
-    ```
-
-    1. Disables generating launch scripts completely. `false` by default
-    2. If needed, you can add custom arguments here. The format is `java [jvm_args] -jar server.jar [game_args]`
-    3. Use aikar's flags - these do optimizations, see [flags.sh](https://flags.sh) for more info
-    4. Like aikar's, but for proxies (bungeecord, waterfall, velocity)
-    5. Adds `-Dcom.mojang.eula.agree=true` - this flag exists in spigot/paper to ignore `eula.txt`. Writes to `eula.txt` when on fabric or quilt
-    6. Adds `--nogui` to game args, disable if its a proxy server as they dont support it
-    7. Specify `-Xmx`/`-Xms` (memory) for the server.
-    8. A table of properties. This is the same as using
-       ``` toml
-       jvm_args = "-Dhello=thing"
-       ```
+1. Disables generating launch scripts completely. `false` by default
+2. If needed, you can add custom arguments here. The format is `java [jvm_args] -jar server.jar [game_args]`
+3. Use aikar's flags - these do optimizations, see [flags.sh](https://flags.sh) for more info
+4. Like aikar's, but for proxies (bungeecord, waterfall, velocity)
+5. Adds `-Dcom.mojang.eula.agree=true` - this flag exists in spigot/paper to ignore `eula.txt`. Writes to `eula.txt` when on fabric or quilt
+6. Adds `--nogui` to game args, disable if its a proxy server as they dont support it
+7. Specify `-Xmx`/`-Xms` (memory) for the server.
+8. A table of properties. This is the same as using
+   ``` toml
+   jvm_args = "-Dhello=thing"
+   ```
+:::
 
 ## Fields
 
@@ -69,7 +69,7 @@ Where `startup` is either `-jar *.jar` or some library shenanigans (NeoForge/For
     java_version = "17"
     ```
 
-    See [this section](../tutorials/options.md#setting-the-java-binary) for more information.
+    See [this section](../concepts/options.md#setting-the-java-binary) for more information.
 
 `nogui`: bool
 
