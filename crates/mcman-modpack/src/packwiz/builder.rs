@@ -127,8 +127,9 @@ impl PackwizPackBuilder {
         mut self,
         header: PackwizPackHeader,
     ) -> Result<Vec<PackwizTextFile>, PackwizError> {
+        // packwiz sorts the index by the whole path as one string: `a-b/x` comes before `a/x`.
         self.indexed
-            .sort_by(|left, right| left.file.cmp(&right.file));
+            .sort_by_cached_key(|file| file.file.to_string());
 
         let index = PackwizIndex {
             hash_format: HASH_FORMAT,
