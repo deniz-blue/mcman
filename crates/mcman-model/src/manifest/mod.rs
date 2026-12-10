@@ -17,7 +17,7 @@ mod package;
 mod target;
 
 pub use entry::EntryKind;
-pub use include::{Include, MrpackInclude, PackwizInclude};
+pub use include::{Include, MrpackInclude, PackweaveInclude, PackwizInclude};
 pub use meta::TargetMeta;
 pub use package::{Package, PackageSelection};
 pub use target::{InvalidTargetName, Target, TargetName, TargetType, UnknownTargetType};

@@ -5,9 +5,11 @@ use mcman_model::{
     addons::PackageMeta,
     manifest::Include,
     package::{source::download::Download, ResolvedPackage},
+    satisfies::LATEST,
 };
 use mcman_modpack::{
     mrpack::{MrpackError, MrpackReader},
+    packweave::{pack::NO_LOADER, PackweaveManifest, PackweavePackReader},
     packwiz::PackwizPackReader,
 };
 use mcman_output::TaskHandle;
@@ -20,6 +22,7 @@ use crate::{
 };
 
 pub mod mrpack;
+pub mod packweave;
 pub mod packwiz;
 
 pub async fn resolve_include(
@@ -37,6 +40,9 @@ pub async fn resolve_include(
         Include::Packwiz(inner) => packwiz::resolve(ctx, manifest, inner, side, parent)
             .await?
             .map(Include::Packwiz),
+        Include::Packweave(inner) => packweave::resolve(ctx, manifest, inner, side, parent)
+            .await?
+            .map(Include::Packweave),
     })
 }
 
@@ -82,6 +88,11 @@ pub async fn read_pack_header(
                 loader_versions: pack.versions.clone(),
             }
         }
+        Include::Packweave(_) => {
+            let reader = PackweavePackReader::parse(fetched.location, &fetched.bytes)?;
+
+            packweave_header(reader.manifest())
+        }
         Include::Mrpack(_) => {
             let archive = ZipArchive::new(Cursor::new(fetched.bytes)).map_err(MrpackError::Zip)?;
             let index = MrpackReader::open(archive)?.index;
@@ -93,6 +104,30 @@ pub async fn read_pack_header(
             }
         }
     })
+}
+
+fn packweave_header(pack: &PackweaveManifest) -> PackHeader {
+    let mut loader_versions = BTreeMap::from([("minecraft".to_owned(), pack.minecraft.clone())]);
+    if pack.loader != NO_LOADER {
+        let version = pack.loader_version.clone();
+        loader_versions.insert(
+            pack.loader.clone(),
+            version.unwrap_or_else(|| LATEST.to_owned()),
+        );
+    }
+
+    PackHeader {
+        name: pack.name.clone(),
+        version: Some(pack.version.clone()),
+        loader_versions,
+    }
+}
+
+fn folder_of(pack: &str) -> String {
+    match pack.rsplit_once('/') {
+        Some((folder, _)) => folder.to_owned(),
+        None => String::new(),
+    }
 }
 
 struct FetchedPack {

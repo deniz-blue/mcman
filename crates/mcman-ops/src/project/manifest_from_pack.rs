@@ -9,10 +9,11 @@ use mcman_model::{
         Addon, AddonMeta, AddonSource,
     },
     lockfile::PackageEntry,
-    manifest::{Include, MrpackInclude, PackwizInclude},
+    manifest::{Include, MrpackInclude, PackweaveInclude, PackwizInclude},
     package::source::download::Download,
     platform::{minecraft::MinecraftPlatform, Platform},
 };
+use mcman_modpack::packweave::MODPACK_JSON;
 use mcman_output::TaskHandle;
 use mcman_types::Side;
 use miette::Result;
@@ -98,6 +99,11 @@ fn include_of(pack: &Location) -> Include {
 
     if pack.to_string().ends_with(".mrpack") {
         Include::Mrpack(MrpackInclude {
+            location,
+            checksums: None,
+        })
+    } else if pack.to_string().ends_with(MODPACK_JSON) {
+        Include::Packweave(PackweaveInclude {
             location,
             checksums: None,
         })

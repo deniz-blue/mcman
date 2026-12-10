@@ -15,7 +15,7 @@ use mcman_types::Side;
 use crate::{
     context::{AppContext, CONCURRENCY},
     resolve::{
-        include::{fetch_pack, IncludedDownload},
+        include::{fetch_pack, folder_of, IncludedDownload},
         ProviderError, Resolved,
     },
 };
@@ -65,13 +65,6 @@ pub async fn resolve(
 enum IncludedFile {
     Download(IncludedDownload),
     BesidePack(PinnedFile),
-}
-
-fn folder_of(pack: &str) -> String {
-    match pack.rsplit_once('/') {
-        Some((folder, _)) => folder.to_owned(),
-        None => String::new(),
-    }
 }
 
 async fn resolve_entry(

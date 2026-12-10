@@ -8,6 +8,7 @@ kdl_variants! {
     Include reads "pack format" {
         Mrpack => MrpackInclude,
         Packwiz => PackwizInclude,
+        Packweave => PackweaveInclude,
     }
 }
 
@@ -16,6 +17,7 @@ impl Include {
         match self {
             Self::Mrpack(include) => &include.location,
             Self::Packwiz(include) => &include.location,
+            Self::Packweave(include) => &include.location,
         }
     }
 
@@ -23,6 +25,7 @@ impl Include {
         match self {
             Self::Mrpack(include) => include.checksums.as_ref(),
             Self::Packwiz(include) => include.checksums.as_ref(),
+            Self::Packweave(include) => include.checksums.as_ref(),
         }
     }
 
@@ -34,6 +37,10 @@ impl Include {
                 checksums: None,
             }),
             Self::Packwiz(_) => Self::Packwiz(PackwizInclude {
+                location,
+                checksums: None,
+            }),
+            Self::Packweave(_) => Self::Packweave(PackweaveInclude {
                 location,
                 checksums: None,
             }),
@@ -51,6 +58,12 @@ pub struct MrpackInclude {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackwizInclude {
+    pub location: Location,
+    pub checksums: Option<Checksums>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackweaveInclude {
     pub location: Location,
     pub checksums: Option<Checksums>,
 }
@@ -91,6 +104,28 @@ impl KdlRead for PackwizInclude {
 }
 
 impl KdlWrite for PackwizInclude {
+    fn write(&self, node: &mut KdlNode) {
+        node.push(self.location.to_string());
+        if let Some(checksums) = &self.checksums {
+            checksums.write(node);
+        }
+    }
+}
+
+impl KdlVariant for PackweaveInclude {
+    const TYPE_NAME: &'static str = "packweave";
+}
+
+impl KdlRead for PackweaveInclude {
+    fn read(reader: &mut Reader) -> Self {
+        Self {
+            location: Location::from(reader.required_argument("pack location")),
+            checksums: Checksums::read_with(reader),
+        }
+    }
+}
+
+impl KdlWrite for PackweaveInclude {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.location.to_string());
         if let Some(checksums) = &self.checksums {

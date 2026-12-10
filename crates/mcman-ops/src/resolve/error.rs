@@ -7,7 +7,7 @@ use mcman_io::{
     location::LocationError,
     relative_path::RelativePathError,
 };
-use mcman_modpack::{mrpack::MrpackError, packwiz::PackwizError};
+use mcman_modpack::{mrpack::MrpackError, packweave::PackweaveError, packwiz::PackwizError};
 use mcman_store::StoreError;
 use miette::{Diagnostic, SourceSpan};
 use thiserror::Error;
@@ -152,6 +152,10 @@ pub enum ProviderError {
 
     #[error(transparent)]
     #[diagnostic(transparent)]
+    Packweave(#[from] Box<PackweaveError>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
     Checksum(#[from] Box<ChecksumMismatch>),
 
     #[error(transparent)]
@@ -182,6 +186,12 @@ impl From<MrpackError> for ProviderError {
 impl From<PackwizError> for ProviderError {
     fn from(error: PackwizError) -> Self {
         Self::Packwiz(Box::new(error))
+    }
+}
+
+impl From<PackweaveError> for ProviderError {
+    fn from(error: PackweaveError) -> Self {
+        Self::Packweave(Box::new(error))
     }
 }
 

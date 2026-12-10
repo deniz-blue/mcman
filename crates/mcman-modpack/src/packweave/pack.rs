@@ -1,12 +1,15 @@
 use std::collections::BTreeMap;
 
-use mcman_io::relative_path::RelativePath;
+use mcman_io::relative_path::{RelativePath, RelativePathError};
+use mcman_types::Side;
 use serde::{Deserialize, Serialize};
 
-use crate::packweave::content::PackweaveSide;
+use crate::packweave::content::{PackweaveContentType, PackweaveSide};
 
 pub const MODPACK_JSON: &str = "modpack.json";
 pub const INDEX_JSON: &str = "index.json";
+pub const CONTENT_FOLDER: &str = "content";
+pub const OVERRIDES_FOLDER: &str = "overrides";
 pub const FORMAT_VERSION: u32 = 1;
 pub const NO_LOADER: &str = "vanilla";
 pub const DEFAULT_VERSION: &str = "1.0.0";
@@ -43,6 +46,52 @@ pub struct PackweaveIndexFile {
     pub sha1: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub side: Option<PackweaveSide>,
+}
+
+impl PackweaveManifest {
+    pub fn folder_in_game(
+        &self,
+        kind: PackweaveContentType,
+    ) -> Result<RelativePath, RelativePathError> {
+        let folder = match (kind, &self.datapacks) {
+            (PackweaveContentType::Datapack, Some(custom)) => custom,
+            _ => kind.folder_in_game(),
+        };
+
+        RelativePath::parse(folder)
+    }
+}
+
+impl PackweaveIndexFile {
+    pub fn content_type(&self) -> Option<PackweaveContentType> {
+        let inside = self.path.as_path().strip_prefix(CONTENT_FOLDER).ok()?;
+        if inside.extension()? != "json" {
+            return None;
+        }
+        let folder = inside.parent()?;
+
+        PackweaveContentType::ALL
+            .into_iter()
+            .find(|kind| folder.as_os_str() == kind.folder_in_pack())
+    }
+
+    pub fn copied_to(&self) -> Option<RelativePath> {
+        let path = self.path.to_string();
+        if let Some(inside) = path.strip_prefix(OVERRIDES_FOLDER) {
+            return RelativePath::parse(inside.strip_prefix('/')?).ok();
+        }
+        let is_document = !path.contains('/') && path.to_lowercase().ends_with(".md");
+
+        is_document.then(|| self.path.clone())
+    }
+
+    pub fn runs_on(&self) -> Side {
+        match self.side {
+            Some(PackweaveSide::Client) => Side::Client,
+            Some(PackweaveSide::Server) => Side::Server,
+            Some(PackweaveSide::Auto | PackweaveSide::Both) | None => Side::Both,
+        }
+    }
 }
 
 fn default_version() -> String {

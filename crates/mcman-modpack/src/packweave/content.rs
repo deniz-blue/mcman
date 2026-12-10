@@ -147,6 +147,24 @@ impl PackweaveContent {
         }
     }
 
+    pub fn runs_on(&self) -> Side {
+        match self.side {
+            PackweaveSide::Client => Side::Client,
+            PackweaveSide::Server => Side::Server,
+            PackweaveSide::Both => Side::Both,
+            PackweaveSide::Auto => {
+                match (
+                    self.client_side == UNSUPPORTED,
+                    self.server_side == UNSUPPORTED,
+                ) {
+                    (false, true) => Side::Client,
+                    (true, false) => Side::Server,
+                    _ => Side::Both,
+                }
+            }
+        }
+    }
+
     pub fn preferred_source(&self) -> Option<&PackweaveSource> {
         self.sources.get(&self.preferred)
     }

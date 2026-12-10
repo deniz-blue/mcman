@@ -1,0 +1,202 @@
+use std::collections::BTreeMap;
+
+use futures::{stream, StreamExt, TryStreamExt};
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    location::Location,
+    relative_path::RelativePath,
+};
+use mcman_model::{
+    addons::{download::DownloadAddon, PackageMeta},
+    manifest::PackweaveInclude,
+    package::{
+        folder::{PinnedFile, PinnedFolder},
+        source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
+        ResolvedPackage,
+    },
+};
+use mcman_modpack::packweave::{
+    PackweaveContent, PackweaveContentType, PackweaveError, PackweaveIndex, PackweaveIndexFile,
+    PackweavePackReader, PackweaveProvider, PackweaveSource,
+};
+use mcman_output::{Outcome, TaskHandle};
+use mcman_types::Side;
+
+use crate::{
+    context::{AppContext, CONCURRENCY},
+    resolve::{
+        include::{fetch_pack, folder_of, IncludedDownload},
+        pin::pin_download,
+        ProviderError, Resolved,
+    },
+};
+
+pub async fn resolve(
+    ctx: &AppContext,
+    manifest: &Location,
+    include: &PackweaveInclude,
+    side: Side,
+    parent: &TaskHandle,
+) -> Result<Resolved<PackweaveInclude>, ProviderError> {
+    let fetched = fetch_pack(ctx, manifest, &include.location, include.checksums.as_ref()).await?;
+    let reader = PackweavePackReader::parse(fetched.location, &fetched.bytes)?;
+    let index = reader.fetch_index(&ctx.cached_http).await?;
+    let content_files = index
+        .files
+        .iter()
+        .filter_map(|file| Some((file.content_type()?, file)));
+
+    let downloads: Vec<Option<ResolvedPackage>> = stream::iter(content_files)
+        .map(|(kind, file)| resolve_content(ctx, &reader, kind, file, side, parent))
+        .buffered(CONCURRENCY)
+        .try_collect()
+        .await?;
+    let copied = copied_files(&folder_of(&include.location.to_string()), &index, side)?;
+
+    Ok(Resolved {
+        resolved: include.clone(),
+        packages: downloads.into_iter().flatten().chain(copied).collect(),
+    })
+}
+
+async fn resolve_content(
+    ctx: &AppContext,
+    reader: &PackweavePackReader,
+    kind: PackweaveContentType,
+    file: &PackweaveIndexFile,
+    side: Side,
+    parent: &TaskHandle,
+) -> Result<Option<ResolvedPackage>, ProviderError> {
+    let task = parent.task(file.path.to_string());
+    let content = reader.read_content(&ctx.cached_http, file).await?;
+    task.finish(Outcome::Fetched, None);
+
+    if !content.runs_on().overlaps(side) {
+        return Ok(None);
+    }
+
+    let source = content
+        .preferred_source()
+        .filter(|source| !source.download_url.is_empty() && !source.filename.is_empty())
+        .ok_or_else(|| PackweaveError::NoDownload {
+            path: file.path.clone(),
+        })?;
+    let path = reader
+        .manifest()
+        .folder_in_game(kind)?
+        .join(&RelativePath::parse(&source.filename)?);
+    let download = to_download(ctx, &content, source, path, parent).await?;
+
+    Ok(Some(
+        IncludedDownload {
+            download,
+            side: content.runs_on(),
+        }
+        .into(),
+    ))
+}
+
+async fn to_download(
+    ctx: &AppContext,
+    content: &PackweaveContent,
+    source: &PackweaveSource,
+    path: RelativePath,
+    parent: &TaskHandle,
+) -> Result<Download, ProviderError> {
+    let hashes: BTreeMap<ChecksumAlgorithm, String> = [
+        (ChecksumAlgorithm::Sha1, &source.sha1),
+        (ChecksumAlgorithm::Sha512, &source.sha512),
+    ]
+    .into_iter()
+    .filter_map(|(algorithm, hash)| Some((algorithm, hash.clone()?)))
+    .collect();
+
+    let download = if hashes.is_empty() {
+        let unpinned = DownloadAddon {
+            url: source.download_url.clone(),
+            path,
+            checksums: None,
+            size: None,
+        };
+        pin_download(&ctx.http, &ctx.store, &unpinned, parent).await?
+    } else {
+        Download {
+            url: source.download_url.clone(),
+            path,
+            checksums: Checksums::try_from(hashes)?,
+            size: source.file_size,
+            modrinth: None,
+        }
+    };
+
+    Ok(Download {
+        modrinth: modrinth_origin(content, source),
+        ..download
+    })
+}
+
+fn modrinth_origin(content: &PackweaveContent, source: &PackweaveSource) -> Option<ModrinthOrigin> {
+    if content.preferred != PackweaveProvider::Modrinth {
+        return None;
+    }
+
+    Some(ModrinthOrigin {
+        project_id: source.id.clone()?,
+        project_slug: source.slug.clone(),
+        project_title: content.name.clone(),
+        version_id: source.version_id.clone()?,
+    })
+}
+
+fn copied_files(
+    pack_folder: &str,
+    index: &PackweaveIndex,
+    target_side: Side,
+) -> Result<Vec<ResolvedPackage>, ProviderError> {
+    let mut by_side = Vec::new();
+
+    for side in [Side::Both, Side::Client, Side::Server] {
+        if !side.overlaps(target_side) {
+            continue;
+        }
+
+        let files = index
+            .files
+            .iter()
+            .filter(|file| file.runs_on() == side)
+            .filter_map(|file| Some((file.copied_to()?, file)))
+            .map(|(destination, file)| pinned_file(destination, file))
+            .collect::<Result<Vec<_>, ProviderError>>()?;
+        if files.is_empty() {
+            continue;
+        }
+
+        let folder = PinnedFolder {
+            location: pack_folder.to_owned(),
+            files,
+        };
+        by_side.push(ResolvedPackage {
+            meta: PackageMeta {
+                side,
+                ..PackageMeta::default()
+            },
+            ..ResolvedPackage::of_inputs(vec![PinnedInput::Folder(folder)])
+        });
+    }
+
+    Ok(by_side)
+}
+
+fn pinned_file(
+    destination: RelativePath,
+    file: &PackweaveIndexFile,
+) -> Result<PinnedFile, ProviderError> {
+    Ok(PinnedFile {
+        path_in_folder: file.path.as_path().to_owned(),
+        destination,
+        checksums: Checksums::new(ChecksumAlgorithm::Sha1, file.sha1.clone())
+            .map_err(PackweaveError::invalid_checksums(&file.path))?,
+        executable: false,
+        url: None,
+    })
+}

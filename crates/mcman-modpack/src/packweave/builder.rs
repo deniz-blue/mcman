@@ -8,13 +8,11 @@ use crate::packweave::{
     content::{PackweaveContent, PackweaveContentType, PackweaveSide},
     error::PackweaveError,
     pack::{
-        PackweaveIndex, PackweaveIndexFile, PackweaveManifest, DEFAULT_CHANNEL, DEFAULT_VERSION,
-        FORMAT_VERSION, INDEX_JSON, MODPACK_JSON, NO_LOADER,
+        PackweaveIndex, PackweaveIndexFile, PackweaveManifest, CONTENT_FOLDER, DEFAULT_CHANNEL,
+        DEFAULT_VERSION, FORMAT_VERSION, INDEX_JSON, MODPACK_JSON, NO_LOADER, OVERRIDES_FOLDER,
     },
 };
 
-const CONTENT_FOLDER: &str = "content";
-const OVERRIDES_FOLDER: &str = "overrides";
 // packweave leaves this copy of its updater out of index.json: the updater keeps it in step with
 // `overrides/packweaver.jar` by itself.
 const UNINDEXED_OVERRIDE: &str = "mods/packweaver.jar";
