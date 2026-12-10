@@ -87,37 +87,46 @@ impl TargetResolver<'_> {
         locked: &[LockedAddon],
     ) -> Result<Vec<LockedAddon>, ResolveError> {
         stream::iter(entries)
-            .map(|(addon, path)| {
-                let held = find_locked(locked, &addon.source, path)
-                    .filter(|_| addon.source.is_pinned_by_lockfile() || !self.reuse.resolves());
-                let resolve = async move |task: &TaskHandle| -> Result<_, ProviderError> {
-                    let resolved = resolve_addon(
-                        self.ctx,
-                        self.manifest,
-                        &addon.source,
-                        self.platforms,
-                        self.copied,
-                        task,
-                    )
-                    .await?;
-                    let size = total_size(&resolved);
-
-                    Ok((lock(resolved, path.clone()), size))
-                };
-
-                self.reuse
-                    .reuse_or_resolve(
-                        self.parent,
-                        EntryKind::Use.label(&addon.source),
-                        addon,
-                        held,
-                        resolve,
-                    )
-                    .map_ok(|locked| with_meta(locked, &PackageMeta::from(&addon.meta)))
-            })
+            .map(|(addon, path)| self.resolve_addon_entry(addon, path, locked))
             .buffered(CONCURRENCY)
             .try_collect()
             .await
+    }
+
+    async fn resolve_addon_entry(
+        &self,
+        addon: &Spanned<Addon>,
+        path: &RelativePath,
+        locked: &[LockedAddon],
+    ) -> Result<LockedAddon, ResolveError> {
+        let meta = PackageMeta::from(&addon.meta);
+        let held =
+            find_locked(locked, &addon.source, path).map(|held| with_meta(held.clone(), &meta));
+        let label = EntryKind::Use.label(&addon.source);
+        let resolve = async |task: &TaskHandle| -> Result<_, ProviderError> {
+            let resolved = resolve_addon(
+                self.ctx,
+                self.manifest,
+                &addon.source,
+                self.platforms,
+                self.copied,
+                task,
+            )
+            .await?;
+            let size = total_size(&resolved);
+
+            Ok((with_meta(lock(resolved, path.clone()), &meta), size))
+        };
+
+        if addon.source.is_pinned_by_lockfile() {
+            self.reuse
+                .reuse_or_resolve(self.parent, label, addon, held.as_ref(), resolve)
+                .await
+        } else {
+            self.reuse
+                .resolve_local(self.parent, label, addon, held.as_ref(), resolve)
+                .await
+        }
     }
 
     async fn resolve_includes(

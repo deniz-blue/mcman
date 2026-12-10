@@ -59,6 +59,27 @@ impl LockfileReuse {
         Ok(resolved)
     }
 
+    pub(super) async fn resolve_local<H: PartialEq, E: IntoResolveError>(
+        &self,
+        parent: &TaskHandle,
+        label: String,
+        requested: &Spanned<impl EntryName>,
+        locked: Option<&H>,
+        resolve: impl AsyncFnOnce(&TaskHandle) -> Result<(H, Option<Amount>), E>,
+    ) -> Result<H, ResolveError> {
+        let task = parent.task(label.clone());
+        let (resolved, size) = resolve(&task)
+            .await
+            .map_err(|error| error.into_resolve_error(&label, requested.span))?;
+
+        if !self.resolves() && locked != Some(&resolved) {
+            return Err(ResolveError::not_locked(&label, requested.span));
+        }
+        task.finish(Outcome::Resolved, size);
+
+        Ok(resolved)
+    }
+
     pub(super) fn check_names(&self, flat: &FlatManifest) -> Result<()> {
         let Self::Except(names) = self else {
             return Ok(());

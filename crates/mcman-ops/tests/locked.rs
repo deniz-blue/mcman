@@ -1,0 +1,64 @@
+mod common;
+
+use common::ScratchProject;
+use mcman_ops::resolve::LockfileReuse;
+
+async fn built_with_a_local_folder() -> ScratchProject {
+    let project = ScratchProject::new(
+        r#"
+dir config {
+    use folder "./config" meta:overwrite=#true
+}
+target "files" path="./out"
+"#,
+    );
+    project.write("config/a.toml", "a = 1");
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the first build");
+    project
+}
+
+#[tokio::test]
+async fn a_locked_build_accepts_local_files_that_have_not_changed() {
+    let project = built_with_a_local_folder().await;
+
+    project
+        .build(LockfileReuse::Only)
+        .await
+        .expect("nothing changed");
+}
+
+#[tokio::test]
+async fn a_locked_build_refuses_an_edited_local_file() {
+    let project = built_with_a_local_folder().await;
+    project.write("config/a.toml", "a = 2");
+
+    let error = project
+        .build(LockfileReuse::Only)
+        .await
+        .expect_err("the lockfile pins the old contents");
+
+    assert!(
+        error.to_string().contains("does not match the lockfile"),
+        "{error}"
+    );
+    assert_eq!(project.read("out/config/a.toml"), "a = 1");
+}
+
+#[tokio::test]
+async fn a_locked_build_refuses_a_new_file_in_a_local_folder() {
+    let project = built_with_a_local_folder().await;
+    project.write("config/b.toml", "b = 1");
+
+    let error = project
+        .build(LockfileReuse::Only)
+        .await
+        .expect_err("the lockfile does not list the new file");
+
+    assert!(
+        error.to_string().contains("does not match the lockfile"),
+        "{error}"
+    );
+}
