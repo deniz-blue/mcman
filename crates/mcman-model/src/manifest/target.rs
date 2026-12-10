@@ -68,6 +68,7 @@ pub enum TargetType {
         side: Side,
     },
     Mrpack,
+    Packweave,
     Unsup,
 }
 
@@ -75,12 +76,13 @@ const TYPE_PROPERTY: &str = "type";
 const PACKWIZ_SIDE_PROPERTY: &str = "side";
 
 impl TargetType {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Files,
         Self::Client,
         Self::Server,
         Self::Packwiz { side: Side::Both },
         Self::Mrpack,
+        Self::Packweave,
         Self::Unsup,
     ];
 
@@ -91,6 +93,7 @@ impl TargetType {
             Self::Server => "server",
             Self::Packwiz { .. } => "packwiz",
             Self::Mrpack => "mrpack",
+            Self::Packweave => "packweave",
             Self::Unsup => "unsup",
         }
     }
@@ -100,7 +103,7 @@ impl TargetType {
             Self::Server => Side::Server,
             Self::Client => Side::Client,
             Self::Packwiz { side } => *side,
-            Self::Files | Self::Mrpack | Self::Unsup => Side::Both,
+            Self::Files | Self::Mrpack | Self::Packweave | Self::Unsup => Side::Both,
         }
     }
 }

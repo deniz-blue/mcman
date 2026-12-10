@@ -14,10 +14,11 @@ pub(super) fn loader_versions(
     let pack = match format {
         PackFormat::Mrpack => "an mrpack",
         PackFormat::Packwiz => "a packwiz pack",
+        PackFormat::Packweave => "a packweave pack",
     };
     let loader = |name: &str| match format {
         PackFormat::Mrpack => format!("{name}-loader"),
-        PackFormat::Packwiz => name.to_owned(),
+        PackFormat::Packwiz | PackFormat::Packweave => name.to_owned(),
     };
 
     let mut versions = BTreeMap::new();

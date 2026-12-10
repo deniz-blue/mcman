@@ -1,0 +1,54 @@
+use std::collections::BTreeMap;
+
+use mcman_io::relative_path::RelativePath;
+use serde::{Deserialize, Serialize};
+
+use crate::packweave::content::PackweaveSide;
+
+pub const MODPACK_JSON: &str = "modpack.json";
+pub const INDEX_JSON: &str = "index.json";
+pub const FORMAT_VERSION: u32 = 1;
+pub const NO_LOADER: &str = "vanilla";
+pub const DEFAULT_VERSION: &str = "1.0.0";
+pub const DEFAULT_CHANNEL: &str = "release";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackweaveManifest {
+    pub name: String,
+    #[serde(default = "default_version")]
+    pub version: String,
+    pub minecraft: String,
+    pub loader: String,
+    #[serde(default)]
+    pub loader_version: Option<String>,
+    #[serde(default = "default_channel")]
+    pub channel: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub datapacks: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub override_sides: BTreeMap<String, PackweaveSide>,
+    #[serde(default)]
+    pub format_version: u32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackweaveIndex {
+    pub files: Vec<PackweaveIndexFile>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackweaveIndexFile {
+    pub path: RelativePath,
+    pub sha1: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub side: Option<PackweaveSide>,
+}
+
+fn default_version() -> String {
+    DEFAULT_VERSION.to_owned()
+}
+
+fn default_channel() -> String {
+    DEFAULT_CHANNEL.to_owned()
+}

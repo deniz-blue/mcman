@@ -4,28 +4,28 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
     manifest::TargetType,
-    package::ResolvedPackage,
 };
 use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::{miette, Report, Result};
 
 use crate::{
     context::AppContext,
-    export::{mrpack, packwiz},
+    export::{mrpack, packweave, packwiz},
     package_cache::{CachedPackages, ObjectFile},
 };
 
 pub fn needed_packages(target: &LockedTarget) -> Result<Vec<PackageEntry<'_>>> {
-    let needs_files: fn(&ResolvedPackage) -> bool = match target.kind {
+    let needs_files: fn(&PackageEntry<'_>) -> bool = match target.kind {
         TargetType::Files | TargetType::Client | TargetType::Server => |_| true,
-        TargetType::Packwiz { .. } => packwiz::needs_files,
-        TargetType::Mrpack => mrpack::needs_files,
+        TargetType::Packwiz { .. } => |entry| packwiz::needs_files(entry.package),
+        TargetType::Mrpack => |entry| mrpack::needs_files(entry.package),
+        TargetType::Packweave => packweave::needs_files,
         TargetType::Unsup => return Err(cannot_build(target)),
     };
 
     Ok(target
         .package_entries()
-        .filter(|entry| needs_files(entry.package))
+        .filter(|entry| needs_files(entry))
         .collect())
 }
 
@@ -45,6 +45,9 @@ pub async fn target_files(
         TargetType::Mrpack => {
             let export = async { Ok(vec![mrpack::export(ctx, target, cached).await?]) };
             export_pack(target, parent, export).await
+        }
+        TargetType::Packweave => {
+            export_pack(target, parent, packweave::export(ctx, target, cached)).await
         }
         TargetType::Unsup => Err(cannot_build(target)),
     }
