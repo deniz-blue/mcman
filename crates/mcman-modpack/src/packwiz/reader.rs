@@ -4,7 +4,7 @@ use serde::de::DeserializeOwned;
 
 use crate::packwiz::{
     error::PackwizError,
-    metafile::PackwizMetafile,
+    metafile::{PackwizDownloadMethod, PackwizMetafile},
     pack::{PackwizFile, PackwizIndex, PackwizPack},
 };
 
@@ -91,6 +91,15 @@ impl PackwizEntry<'_> {
         let bytes = location.read_bytes(http).await?;
 
         self.checksums()?.verify(&location, &bytes)?;
+
+        let method: PackwizDownloadMethod = parse_toml(&location, &bytes)?;
+        if !method.download.is_by_url() {
+            return Err(PackwizError::UnsupportedDownloadMode {
+                location: location.to_string(),
+                name: method.name,
+                mode: method.download.mode,
+            });
+        }
 
         parse_toml(&location, &bytes)
     }

@@ -39,6 +39,25 @@ pub struct PackwizModrinthUpdate {
     pub version: String,
 }
 
+#[derive(Deserialize)]
+pub(crate) struct PackwizDownloadMethod {
+    pub name: String,
+    pub download: PackwizDownloadMode,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct PackwizDownloadMode {
+    #[serde(default)]
+    pub mode: String,
+}
+
+impl PackwizDownloadMode {
+    pub fn is_by_url(&self) -> bool {
+        // packwiz leaves `mode` out, or writes "url", when `download.url` is how to get the file.
+        matches!(self.mode.as_str(), "" | "url")
+    }
+}
+
 impl PackwizMetafile {
     pub fn new(path: &RelativePath, url: String, checksums: &Checksums) -> Self {
         let (hash_format, hash) = checksums.strongest();

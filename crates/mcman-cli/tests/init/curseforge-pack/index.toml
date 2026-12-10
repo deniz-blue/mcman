@@ -1,0 +1,6 @@
+hash-format = "sha256"
+
+[[files]]
+file = "mods/jei.pw.toml"
+hash = "f172e01ebea931a28ca00644cd4d0b907f56a7fdfcd4125ec334960b3f31eb43"
+metafile = true

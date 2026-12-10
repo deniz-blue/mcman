@@ -1,21 +1,29 @@
-use std::{path::Path, process::Command};
+use std::{
+    path::Path,
+    process::{Command, Output},
+};
 
 use tempfile::TempDir;
 
-#[test]
-fn a_relative_pack_path_is_read_from_the_working_directory() {
-    let project = TempDir::new().expect("a temp dir");
+fn init_from(pack: &str, project: &Path) -> Output {
     let store = TempDir::new().expect("a temp dir");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_mcman"))
+    Command::new(env!("CARGO_BIN_EXE_mcman"))
         .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/init"))
         .arg("--store")
         .arg(store.path())
         .args(["init", "project"])
-        .arg(project.path())
-        .args(["--from", "pack/pack.toml"])
+        .arg(project)
+        .args(["--from", pack])
         .output()
-        .expect("mcman runs");
+        .expect("mcman runs")
+}
+
+#[test]
+fn a_relative_pack_path_is_read_from_the_working_directory() {
+    let project = TempDir::new().expect("a temp dir");
+
+    let output = init_from("pack/pack.toml", project.path());
 
     assert!(
         output.status.success(),
@@ -25,4 +33,17 @@ fn a_relative_pack_path_is_read_from_the_working_directory() {
     let manifest =
         std::fs::read_to_string(project.path().join("mcman.kdl")).expect("a manifest was written");
     assert!(manifest.contains("./files/config"), "{manifest}");
+}
+
+#[test]
+fn a_curseforge_metafile_is_named_as_unsupported() {
+    let project = TempDir::new().expect("a temp dir");
+
+    let output = init_from("curseforge-pack/pack.toml", project.path());
+
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success());
+    assert!(error.contains("mcman::packwiz_download_mode"), "{error}");
+    assert!(error.contains("Just Enough Items (JEI)"), "{error}");
+    assert!(!project.path().join("mcman.kdl").exists());
 }

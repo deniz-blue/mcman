@@ -32,6 +32,17 @@ pub enum PackwizError {
         source: std::str::Utf8Error,
     },
 
+    #[error("cannot read `{name}`: `{location}` has download mode `{mode}`")]
+    #[diagnostic(
+        code(mcman::packwiz_download_mode),
+        help("mcman only reads metafiles with a download `url`, so CurseForge ones are not supported yet. Replace it in the pack with one added from Modrinth or by url.")
+    )]
+    UnsupportedDownloadMode {
+        location: String,
+        name: String,
+        mode: String,
+    },
+
     #[error(transparent)]
     #[diagnostic(transparent)]
     Checksum(#[from] ChecksumMismatch),
