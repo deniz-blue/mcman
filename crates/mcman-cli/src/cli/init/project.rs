@@ -80,7 +80,7 @@ async fn manifest_of_pack(store: Option<&Path>, manifest: &Path, pack: &str) -> 
 
     let ctx = open_context(store).await?;
     let manifest_location = Location::Path(std::path::absolute(manifest).into_diagnostic()?);
-    let pack = manifest_location.join(pack)?;
+    let pack = Location::relative_to_working_directory(pack)?;
     let reporter = TaskReporter::open();
     let converted =
         manifest_from_pack(&ctx, &manifest_location, &pack, &reporter.task("Reading")).await?;

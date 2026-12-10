@@ -41,6 +41,17 @@ impl Location {
         })
     }
 
+    pub fn relative_to_working_directory(text: &str) -> Result<Self, LocationError> {
+        if let Some(absolute) = Self::absolute(text) {
+            return Ok(absolute);
+        }
+
+        match std::path::absolute(text) {
+            Ok(path) => Ok(Self::Path(path)),
+            Err(source) => Err(Self::Path(PathBuf::from(text)).io(source)),
+        }
+    }
+
     fn absolute(text: &str) -> Option<Self> {
         match Url::parse(text) {
             Ok(url) if url.has_host() => Some(Self::Url(url)),

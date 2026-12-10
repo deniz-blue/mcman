@@ -1,0 +1,5 @@
+hash-format = "sha256"
+
+[[files]]
+file = "config/a.toml"
+hash = "fe3209d6d4f51935b391288a43df48d9ddece1a992597ae53387ca16611a9179"

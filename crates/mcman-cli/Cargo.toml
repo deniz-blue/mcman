@@ -33,3 +33,6 @@ serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { workspace = true, features = ["fs", "macros", "rt-multi-thread"] }
 thiserror.workspace = true
 miette = { workspace = true, features = ["fancy"] }
+
+[dev-dependencies]
+tempfile.workspace = true
