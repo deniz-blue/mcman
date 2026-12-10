@@ -1,0 +1,22 @@
+{
+  "name": "Complementary",
+  "side": "auto",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "modrinth",
+  "sources": {
+    "modrinth": {
+      "id": "HVnmMxH1",
+      "slug": "complementary",
+      "versionId": "fokAwHpM",
+      "filename": "Complementary.zip",
+      "downloadUrl": "https://cdn.modrinth.com/data/HVnmMxH1/versions/fokAwHpM/Complementary.zip",
+      "sha1": "7777777777777777777777777777777777777777",
+      "sha512": "77777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777",
+      "fileSize": 74
+    }
+  },
+  "dependents": [],
+  "clientSide": "required",
+  "serverSide": "required"
+}

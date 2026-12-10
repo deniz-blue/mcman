@@ -28,3 +28,18 @@ If you are in a git repo, mcman will give you the githack url to the generated `
     If its not used, `download.mode = "metadata:curseforge"` is used with `update.curseforge = { .. }` (default packwiz behavior)
 
 See also: [special variables](#special-variables) that contain export-related variables
+
+## `packweave` target
+
+A [packweave](https://github.com/packweavers/packweave) pack, written by `mcman build`:
+
+```kdl
+target "pack" path="./pack" type="packweave"
+```
+
+- Writes `modpack.json`, `content/`, `overrides/` and `index.json`. Host the folder and point `packweaver.jar` at it. mcman does not add the jar itself.
+- Downloads into `mods/`, `resourcepacks/`, `shaderpacks/` and `datapacks/` become `content/` files. Everything else goes in `overrides/`.
+- Needs `platform minecraft`, and takes at most one loader.
+- The pack version is `meta version`, or `1.0.0`.
+- Client-only and server-only files in `overrides/` need a packweave updater newer than 2.0.1. Older ones install them on both sides.
+- No `.packweaveunlock` is written, so the updater overwrites every file, `options.txt` included. `meta:overwrite=#false` on a file in `overrides/` is an error.

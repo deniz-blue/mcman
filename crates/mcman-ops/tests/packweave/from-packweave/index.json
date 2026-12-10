@@ -1,0 +1,42 @@
+{
+  "files": [
+    {
+      "path": "NOTES.md",
+      "sha1": "b9350f295d01cbab7589bc1c6850a621e86992ed"
+    },
+    {
+      "path": "content/mods/from-a-url.json",
+      "sha1": "de62f3d70a5e44343474034c5688092e711cf089"
+    },
+    {
+      "path": "content/mods/lithium.json",
+      "sha1": "6ba620209f0c9bbc590b5d70311be6f44367b55c"
+    },
+    {
+      "path": "content/mods/sodium.json",
+      "sha1": "9ea741d54351ad35b0b0972f74af61ecadc8b777"
+    },
+    {
+      "path": "content/resourcepacks/faithful-32x.json",
+      "sha1": "59ee7e936b5d5d31b5e2ac7685f70bceb94fbab8"
+    },
+    {
+      "path": "content/shaders/complementary.json",
+      "sha1": "f68325e2cac738c250913bf4c6028100063ffc20"
+    },
+    {
+      "path": "overrides/config/client.toml",
+      "sha1": "fe33962dc48a1c5a34b8c7c31d6684a9d3049592",
+      "side": "client"
+    },
+    {
+      "path": "overrides/config/server.toml",
+      "sha1": "0914cc429f918369550f01e48844c806ecc6fc2a",
+      "side": "server"
+    },
+    {
+      "path": "overrides/options.txt",
+      "sha1": "acf6a6dbe9dc59c0cda26f99332315517ecda8e6"
+    }
+  ]
+}

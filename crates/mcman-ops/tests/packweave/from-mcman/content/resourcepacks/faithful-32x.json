@@ -1,0 +1,22 @@
+{
+  "name": "Faithful 32x",
+  "side": "auto",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "modrinth",
+  "sources": {
+    "modrinth": {
+      "id": "w0TnApzs",
+      "slug": "faithful-32x",
+      "versionId": "ruZOIEZE",
+      "filename": "Faithful 32x.zip",
+      "downloadUrl": "https://cdn.modrinth.com/data/w0TnApzs/versions/ruZOIEZE/Faithful 32x.zip",
+      "sha1": "6666666666666666666666666666666666666666",
+      "sha512": "66666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666666",
+      "fileSize": 73
+    }
+  },
+  "dependents": [],
+  "clientSide": "required",
+  "serverSide": "required"
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Sodium",
+  "side": "client",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "modrinth",
+  "sources": {
+    "modrinth": {
+      "id": "AANobbMI",
+      "slug": "sodium",
+      "versionId": "P6SEPTir",
+      "filename": "sodium.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/AANobbMI/versions/P6SEPTir/sodium.jar",
+      "sha1": "0000000000000000000000000000000000000000",
+      "sha512": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "fileSize": 67
+    }
+  },
+  "dependents": [],
+  "clientSide": "required",
+  "serverSide": "unsupported"
+}

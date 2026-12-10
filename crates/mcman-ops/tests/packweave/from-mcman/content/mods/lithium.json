@@ -1,0 +1,22 @@
+{
+  "name": "Lithium",
+  "side": "server",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "modrinth",
+  "sources": {
+    "modrinth": {
+      "id": "gvQqBUqZ",
+      "slug": "lithium",
+      "versionId": "N08Z8wog",
+      "filename": "lithium.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/gvQqBUqZ/versions/N08Z8wog/lithium.jar",
+      "sha1": "1111111111111111111111111111111111111111",
+      "sha512": "11111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111",
+      "fileSize": 68
+    }
+  },
+  "dependents": [],
+  "clientSide": "unsupported",
+  "serverSide": "required"
+}

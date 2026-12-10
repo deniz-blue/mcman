@@ -1,0 +1,21 @@
+{
+  "name": "From A URL",
+  "side": "auto",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "url",
+  "sources": {
+    "url": {
+      "url": "https://example.com/files/from-a-url.jar",
+      "slug": "",
+      "filename": "from-a-url.jar",
+      "downloadUrl": "https://example.com/files/from-a-url.jar",
+      "sha1": "4444444444444444444444444444444444444444",
+      "sha512": "44444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444",
+      "fileSize": 57
+    }
+  },
+  "dependents": [],
+  "clientSide": "required",
+  "serverSide": "required"
+}

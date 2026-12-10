@@ -1,0 +1,22 @@
+{
+  "name": "Turned Off",
+  "side": "auto",
+  "explicit": true,
+  "disabled": true,
+  "preferred": "modrinth",
+  "sources": {
+    "modrinth": {
+      "id": "P7dR8mSH",
+      "slug": "turned-off",
+      "versionId": "xAFIszFy",
+      "filename": "turned-off.jar",
+      "downloadUrl": "https://cdn.modrinth.com/data/P7dR8mSH/versions/xAFIszFy/turned-off.jar",
+      "sha1": "4444444444444444444444444444444444444444",
+      "sha512": "44444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444444",
+      "fileSize": 71
+    }
+  },
+  "dependents": [],
+  "clientSide": "required",
+  "serverSide": "required"
+}

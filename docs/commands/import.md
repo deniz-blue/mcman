@@ -82,3 +82,16 @@ Example usages:
 mcman import packwiz https://raw.githack.com/ParadigmMC/mcman-example-quilt/main/pack/pack.toml
 mcman import packwiz ../pack.toml
 ```
+
+## `include packweave`
+
+Includes a [packweave](https://github.com/packweavers/packweave) pack in `mcman.kdl`, by URL or local path to its `modpack.json`:
+
+```kdl
+include packweave "../my-pack/modpack.json"
+```
+
+- Reads what `index.json` lists: `content/` files, `overrides/` and top-level `.md` files. Disabled content isn't listed, so it's skipped.
+- Each content file uses its preferred source. One with no download URL, such as a `local` source, is an error.
+- Not kept: `explicit` and `dependents`, `pinned`, `versionNumber`, other sources, `channel`, `.packweaveunlock`, the names of non-Modrinth content, and a custom `datapacks` folder (exporting again puts those datapacks in `overrides/`).
+- `mcman init project --from <modpack.json>` starts a project from one.

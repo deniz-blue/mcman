@@ -1,0 +1,13 @@
+{
+  "name": "Fixture",
+  "version": "1.2.3",
+  "minecraft": "1.21.1",
+  "loader": "fabric",
+  "loaderVersion": "0.16.10",
+  "channel": "beta",
+  "overrideSides": {
+    "config/client.toml": "client",
+    "config/server.toml": "server"
+  },
+  "formatVersion": 1
+}
