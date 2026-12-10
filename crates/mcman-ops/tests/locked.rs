@@ -62,3 +62,56 @@ async fn a_locked_build_refuses_a_new_file_in_a_local_folder() {
         "{error}"
     );
 }
+
+async fn built_with_local_files_in_a_package() -> ScratchProject {
+    let project = ScratchProject::new(
+        r#"
+package settings {
+    use folder "./config"
+    use file "./motd.txt"
+}
+target "files" path="./out"
+"#,
+    );
+    project.write("config/a.toml", "a = 1");
+    project.write("motd.txt", "hello");
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the first build");
+    project
+}
+
+#[tokio::test]
+async fn an_edited_file_inside_a_package_reaches_the_next_build() {
+    let project = built_with_local_files_in_a_package().await;
+    project.write("motd.txt", "changed");
+
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the second build");
+
+    assert_eq!(project.read("out/motd.txt"), "changed");
+    assert_eq!(project.read("out/a.toml"), "a = 1");
+}
+
+#[tokio::test]
+async fn a_locked_build_checks_the_files_inside_a_package() {
+    let project = built_with_local_files_in_a_package().await;
+    project
+        .build(LockfileReuse::Only)
+        .await
+        .expect("nothing changed");
+    project.write("config/b.toml", "b = 1");
+
+    let error = project
+        .build(LockfileReuse::Only)
+        .await
+        .expect_err("the lockfile does not list the new file");
+
+    assert!(
+        error.to_string().contains("does not match the lockfile"),
+        "{error}"
+    );
+}

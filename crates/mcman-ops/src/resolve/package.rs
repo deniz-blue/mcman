@@ -4,7 +4,7 @@ use mcman_kdl::Spanned;
 use mcman_model::{
     addons::AddonSource,
     manifest::{EntryKind, Package},
-    package::{recipe::BuildRecipe, source::PinnedInput, ResolvedPackage},
+    package::{folder::PinnedFolder, recipe::BuildRecipe, source::PinnedInput, ResolvedPackage},
     platform::Platform,
 };
 use mcman_output::TaskHandle;
@@ -25,7 +25,59 @@ pub async fn resolve_package(
     copied: &CopiedLocations,
     parent: &TaskHandle,
 ) -> Result<ResolvedPackage, ResolveError> {
-    let resolved: Vec<Vec<PinnedInput>> = stream::iter(&declaration.inputs)
+    let inputs = resolve_inputs(
+        ctx,
+        manifest,
+        &declaration.inputs,
+        platforms,
+        copied,
+        parent,
+    )
+    .await?;
+
+    Ok(ResolvedPackage {
+        recipe: recipe_of(ctx, declaration, &inputs).await?,
+        inputs,
+        ..ResolvedPackage::default()
+    })
+}
+
+pub async fn reread_local_files(
+    ctx: &AppContext,
+    manifest: &Location,
+    declaration: &Spanned<Package>,
+    locked: &ResolvedPackage,
+    platforms: &[Platform],
+    copied: &CopiedLocations,
+    parent: &TaskHandle,
+) -> Result<ResolvedPackage, ResolveError> {
+    let local = declaration
+        .inputs
+        .iter()
+        .filter(|input| !input.value.is_pinned_by_lockfile());
+    let read = resolve_inputs(ctx, manifest, local, platforms, copied, parent).await?;
+    let inputs = with_folder_files(&locked.inputs, read);
+
+    if inputs == locked.inputs {
+        return Ok(locked.clone());
+    }
+
+    Ok(ResolvedPackage {
+        recipe: recipe_of(ctx, declaration, &inputs).await?,
+        inputs,
+        meta: locked.meta.clone(),
+    })
+}
+
+async fn resolve_inputs<'d>(
+    ctx: &AppContext,
+    manifest: &Location,
+    declared: impl IntoIterator<Item = &'d Spanned<AddonSource>>,
+    platforms: &[Platform],
+    copied: &CopiedLocations,
+    parent: &TaskHandle,
+) -> Result<Vec<PinnedInput>, ResolveError> {
+    let resolved: Vec<Vec<PinnedInput>> = stream::iter(declared)
         .then(|input| async move {
             resolve_input(ctx, manifest, &input.value, platforms, copied, parent)
                 .await
@@ -41,9 +93,17 @@ pub async fn resolve_package(
         add_input(&mut inputs, input);
     }
 
+    Ok(inputs)
+}
+
+async fn recipe_of(
+    ctx: &AppContext,
+    declaration: &Spanned<Package>,
+    inputs: &[PinnedInput],
+) -> Result<BuildRecipe, ResolveError> {
     let artifacts = artifacts_of_selections(
         ctx,
-        &inputs,
+        inputs,
         declaration.build.is_some(),
         &declaration.selections,
     )
@@ -56,14 +116,28 @@ pub async fn resolve_package(
         )
     })?;
 
-    Ok(ResolvedPackage {
-        inputs,
-        recipe: BuildRecipe {
-            build: declaration.build.clone(),
-            artifacts,
-        },
-        ..ResolvedPackage::default()
+    Ok(BuildRecipe {
+        build: declaration.build.clone(),
+        artifacts,
     })
+}
+
+fn with_folder_files(locked: &[PinnedInput], read: Vec<PinnedInput>) -> Vec<PinnedInput> {
+    let mut folders = read.into_iter().filter_map(|input| match input {
+        PinnedInput::Folder(folder) => Some(folder),
+        _ => None,
+    });
+
+    locked
+        .iter()
+        .map(|input| match input {
+            PinnedInput::Folder(locked) => PinnedInput::Folder(PinnedFolder {
+                location: locked.location.clone(),
+                files: folders.next().map(|read| read.files).unwrap_or_default(),
+            }),
+            other => other.clone(),
+        })
+        .collect()
 }
 
 fn add_input(inputs: &mut Vec<PinnedInput>, input: PinnedInput) {

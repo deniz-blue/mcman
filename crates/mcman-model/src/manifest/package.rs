@@ -28,6 +28,14 @@ pub struct Package {
     pub meta: AddonMeta,
 }
 
+impl Package {
+    pub fn reads_local_files(&self) -> bool {
+        self.inputs
+            .iter()
+            .any(|input| !input.value.is_pinned_by_lockfile())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackageSelection {
     pub from: RelativePath,

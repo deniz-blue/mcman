@@ -15,9 +15,11 @@ use mcman_output::{Amount, TaskHandle};
 use crate::{
     context::{AppContext, CONCURRENCY},
     resolve::{
-        addon::resolve_addon, include::resolve_include, package::resolve_package,
-        platform::resolve_platforms, CopiedLocations, LockfileReuse, ProviderError, ResolveError,
-        Resolved,
+        addon::resolve_addon,
+        include::resolve_include,
+        package::{reread_local_files, resolve_package},
+        platform::resolve_platforms,
+        CopiedLocations, LockfileReuse, ProviderError, ResolveError, Resolved,
     },
 };
 
@@ -174,38 +176,87 @@ impl TargetResolver<'_> {
     ) -> Result<Vec<LockedPackage>, ResolveError> {
         stream::iter(declared)
             .map(|(declaration, path)| {
-                let requested = DeclaredPackage {
-                    name: declaration.name.clone(),
-                    declaration_hash: declaration.content_hash(),
-                };
-                let held = find_locked(locked, &requested, path);
-                let resolve = async move |task: &TaskHandle| -> Result<_, ResolveError> {
-                    let package = resolve_package(
-                        self.ctx,
-                        self.manifest,
-                        declaration,
-                        self.platforms,
-                        self.copied,
-                        task,
-                    )
-                    .await?;
-
-                    Ok((lock(Resolved::new(requested, package), path.clone()), None))
-                };
-
-                self.reuse
-                    .reuse_or_resolve(
-                        self.parent,
-                        EntryKind::Package.label(&declaration.name),
-                        declaration,
-                        held,
-                        resolve,
-                    )
+                self.resolve_package_entry(declaration, path, locked)
                     .map_ok(|locked| with_meta(locked, &PackageMeta::from(&declaration.meta)))
             })
             .buffered(CONCURRENCY)
             .try_collect()
             .await
+    }
+
+    async fn resolve_package_entry(
+        &self,
+        declaration: &Spanned<Package>,
+        path: &RelativePath,
+        locked: &[LockedPackage],
+    ) -> Result<LockedPackage, ResolveError> {
+        let requested = DeclaredPackage {
+            name: declaration.name.clone(),
+            declaration_hash: declaration.content_hash(),
+        };
+        let held = find_locked(locked, &requested, path);
+        let label = EntryKind::Package.label(&declaration.name);
+        let reread = held
+            .filter(|_| declaration.reads_local_files() && self.reuse.reuses(&declaration.name));
+
+        if let Some(held) = reread {
+            let resolve = async |task: &TaskHandle| -> Result<_, ResolveError> {
+                Ok((self.reread_package(declaration, held, task).await?, None))
+            };
+
+            return self
+                .reuse
+                .resolve_local(self.parent, label, declaration, Some(held), resolve)
+                .await;
+        }
+
+        let resolve = async |task: &TaskHandle| -> Result<_, ResolveError> {
+            let package = resolve_package(
+                self.ctx,
+                self.manifest,
+                declaration,
+                self.platforms,
+                self.copied,
+                task,
+            )
+            .await?;
+
+            Ok((lock(Resolved::new(requested, package), path.clone()), None))
+        };
+
+        self.reuse
+            .reuse_or_resolve(self.parent, label, declaration, held, resolve)
+            .await
+    }
+
+    async fn reread_package(
+        &self,
+        declaration: &Spanned<Package>,
+        held: &LockedPackage,
+        task: &TaskHandle,
+    ) -> Result<LockedPackage, ResolveError> {
+        let mut packages = Vec::with_capacity(held.packages.len());
+
+        for package in &held.packages {
+            packages.push(
+                reread_local_files(
+                    self.ctx,
+                    self.manifest,
+                    declaration,
+                    package,
+                    self.platforms,
+                    self.copied,
+                    task,
+                )
+                .await?,
+            );
+        }
+
+        Ok(Locked {
+            resolved: held.resolved.clone(),
+            directory: held.directory.clone(),
+            packages,
+        })
     }
 }
 

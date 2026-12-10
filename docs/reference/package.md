@@ -27,4 +27,4 @@ package datapack-extras {
 }
 ```
 
-A package is built again when its block changes or on `mcman update`. That includes edits to local files it uses.
+A package is built again when its block changes, when a `use file` or `use folder` inside it changes, or on `mcman update`.

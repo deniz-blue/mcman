@@ -8,7 +8,7 @@ The first build records what each entry turned into: versions, URLs and checksum
 - `mcman update` looks everything up again, or only the entries you name.
 - `mcman build --locked` fails where it would have to look something up. Use it in CI.
 
-Your own files work differently. `use file` and `use folder` are read on every build, and `--locked` fails if one has changed. Files inside a [`package`](../reference/package.md) are only read again by `mcman update`.
+Your own files work differently. `use file` and `use folder` are read on every build, inside a [`package`](../reference/package.md) too, and `--locked` fails if one has changed.
 
 ## `.mcman.state.json`
 
