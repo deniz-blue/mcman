@@ -4,7 +4,10 @@ use std::fmt::Display;
 
 use mcman_kdl::Spanned;
 
-use crate::manifest::{Group, Manifest, Target};
+use crate::{
+    manifest::{Group, Manifest, Target, TargetType},
+    platform::Platform,
+};
 
 mod error;
 mod scope;
@@ -27,6 +30,24 @@ pub struct FlatTarget {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FlattenWarning {
     GroupWithoutTarget { label: Option<String> },
+    PackWithoutMinecraft { target: String, kind: TargetType },
+}
+
+impl FlatTarget {
+    fn missing_minecraft_warning(&self) -> Option<FlattenWarning> {
+        let kind = self.target.value.kind;
+        let is_pack = matches!(kind, TargetType::Packwiz { .. } | TargetType::Mrpack);
+        let has_minecraft = self
+            .scope
+            .platforms
+            .iter()
+            .any(|platform| matches!(platform.value, Platform::Minecraft(_)));
+
+        (is_pack && !has_minecraft).then(|| FlattenWarning::PackWithoutMinecraft {
+            target: self.target.value.name.clone(),
+            kind,
+        })
+    }
 }
 
 impl Display for FlattenWarning {
@@ -38,6 +59,10 @@ impl Display for FlattenWarning {
             Self::GroupWithoutTarget { label: None } => {
                 f.write_str("the manifest declares no targets")
             }
+            Self::PackWithoutMinecraft { target, kind } => write!(
+                f,
+                "target `{target}` has no `platform minecraft`, so its {kind} pack names no Minecraft version"
+            ),
         }
     }
 }
@@ -55,6 +80,12 @@ pub fn from_manifest(manifest: &Manifest) -> Result<FlatManifest, FlattenError> 
             });
         }
     }
+
+    flat.warnings.extend(
+        flat.targets
+            .iter()
+            .filter_map(FlatTarget::missing_minecraft_warning),
+    );
 
     Ok(flat)
 }

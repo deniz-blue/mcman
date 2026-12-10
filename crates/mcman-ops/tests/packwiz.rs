@@ -1,7 +1,7 @@
 mod common;
 
 use common::ScratchProject;
-use mcman_ops::resolve::LockfileReuse;
+use mcman_ops::{project::Project, resolve::LockfileReuse};
 
 fn pack_with_one_jar_listed_twice(first_side: &str, second_side: &str) -> ScratchProject {
     let jar = r#"use file "./x.jar" url="https://example.com/x.jar""#;
@@ -82,4 +82,29 @@ target "pack" path="./out" type="packwiz"
         .map(|quoted| quoted.trim_matches('"'))
         .collect();
     assert_eq!(listed, as_packwiz_orders_them);
+}
+
+#[tokio::test]
+async fn a_pack_without_a_minecraft_version_is_warned_about() {
+    let project = ScratchProject::new(
+        r#"
+target "pack" path="./pack" type="packwiz"
+target "folder" path="./folder"
+"#,
+    );
+
+    let loaded = Project::load(project.path("mcman.kdl"))
+        .await
+        .expect("the manifest loads");
+
+    let warnings: Vec<String> = loaded
+        .flat
+        .warnings
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        warnings,
+        ["target `pack` has no `platform minecraft`, so its packwiz pack names no Minecraft version"]
+    );
 }
