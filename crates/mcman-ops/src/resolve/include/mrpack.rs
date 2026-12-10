@@ -1,5 +1,6 @@
 use mcman_io::location::Location;
 use mcman_model::{
+    addons::PackageMeta,
     manifest::MrpackInclude,
     package::{
         archive::Archive,
@@ -40,26 +41,15 @@ pub async fn resolve(
         None => sha512,
     };
 
-    let mut packages: Vec<ResolvedPackage> = downloads.into_iter().map(Into::into).collect();
-    if !overrides.is_empty() {
-        packages.push(ResolvedPackage {
-            inputs: vec![PinnedInput::Archive(Archive {
-                location: include.location.clone(),
-                checksums: checksums.clone(),
-            })],
-            recipe: BuildRecipe {
-                build: None,
-                artifacts: overrides
-                    .into_iter()
-                    .map(|entry| PackageArtifact {
-                        from: entry.name,
-                        to: Some(entry.path),
-                    })
-                    .collect(),
-            },
-            ..ResolvedPackage::default()
-        });
-    }
+    let archive = Archive {
+        location: include.location.clone(),
+        checksums: checksums.clone(),
+    };
+    let packages = downloads
+        .into_iter()
+        .map(Into::into)
+        .chain(extracted_packages(&archive, &overrides))
+        .collect();
 
     Ok(Resolved {
         resolved: MrpackInclude {
@@ -68,6 +58,37 @@ pub async fn resolve(
         },
         packages,
     })
+}
+
+fn extracted_packages(
+    archive: &Archive,
+    overrides: &[MrpackOverrideEntry],
+) -> Vec<ResolvedPackage> {
+    [Side::Both, Side::Server, Side::Client]
+        .into_iter()
+        .filter_map(|side| {
+            let artifacts: Vec<PackageArtifact> = overrides
+                .iter()
+                .filter(|entry| entry.side == side)
+                .map(|entry| PackageArtifact {
+                    from: entry.name.clone(),
+                    to: Some(entry.path.clone()),
+                })
+                .collect();
+
+            (!artifacts.is_empty()).then(|| ResolvedPackage {
+                inputs: vec![PinnedInput::Archive(archive.clone())],
+                recipe: BuildRecipe {
+                    build: None,
+                    artifacts,
+                },
+                meta: PackageMeta {
+                    side,
+                    ..PackageMeta::default()
+                },
+            })
+        })
+        .collect()
 }
 
 fn read_pack(

@@ -20,9 +20,11 @@ pub struct MrpackOverride<R> {
     pub executable: bool,
 }
 
+#[derive(Clone)]
 pub struct MrpackOverrideEntry {
     pub name: RelativePath,
     pub path: RelativePath,
+    pub side: Side,
     pub executable: bool,
 }
 
@@ -38,18 +40,50 @@ pub fn override_directory(side: Side) -> &'static str {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum OverrideFolder {
-    Shared,
-    Side,
+fn override_path(name: &str) -> Option<(Side, &str)> {
+    [Side::Both, Side::Client, Side::Server]
+        .into_iter()
+        .find_map(|side| Some((side, inside(name, override_directory(side))?)))
 }
 
-fn override_path(name: &str, side: Side) -> Option<(OverrideFolder, &str)> {
-    if let Some(path) = inside(name, SHARED_OVERRIDES) {
-        return Some((OverrideFolder::Shared, path));
+#[derive(Default)]
+struct OverridesOfPath {
+    shared: Option<MrpackOverrideEntry>,
+    client: Option<MrpackOverrideEntry>,
+    server: Option<MrpackOverrideEntry>,
+}
+
+impl OverridesOfPath {
+    fn insert(&mut self, entry: MrpackOverrideEntry) {
+        let slot = match entry.side {
+            Side::Both => &mut self.shared,
+            Side::Client => &mut self.client,
+            Side::Server => &mut self.server,
+        };
+        *slot = Some(entry);
     }
 
-    inside(name, override_directory(side)).map(|path| (OverrideFolder::Side, path))
+    fn installed_entries(self) -> Vec<MrpackOverrideEntry> {
+        let Self {
+            shared,
+            client,
+            server,
+        } = self;
+        if client.is_none() && server.is_none() {
+            return shared.into_iter().collect();
+        }
+
+        [(client, Side::Client), (server, Side::Server)]
+            .into_iter()
+            .filter_map(|(own, side)| {
+                own.or_else(|| {
+                    shared
+                        .clone()
+                        .map(|shared| MrpackOverrideEntry { side, ..shared })
+                })
+            })
+            .collect()
+    }
 }
 
 fn inside<'a>(name: &'a str, directory: &str) -> Option<&'a str> {

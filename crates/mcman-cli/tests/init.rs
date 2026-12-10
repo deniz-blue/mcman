@@ -6,17 +6,26 @@ use std::{
 use tempfile::TempDir;
 
 fn init_from(pack: &str, project: &Path) -> Output {
-    let store = TempDir::new().expect("a temp dir");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/init");
 
-    Command::new(env!("CARGO_BIN_EXE_mcman"))
-        .current_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/init"))
+    mcman(&fixtures, |command| {
+        command
+            .args(["init", "project"])
+            .arg(project)
+            .args(["--from", pack]);
+    })
+}
+
+fn mcman(directory: &Path, arguments: impl FnOnce(&mut Command)) -> Output {
+    let store = TempDir::new().expect("a temp dir");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mcman"));
+    command
+        .current_dir(directory)
         .arg("--store")
-        .arg(store.path())
-        .args(["init", "project"])
-        .arg(project)
-        .args(["--from", pack])
-        .output()
-        .expect("mcman runs")
+        .arg(store.path());
+    arguments(&mut command);
+
+    command.output().expect("mcman runs")
 }
 
 #[test]
@@ -68,4 +77,50 @@ fn modrinth_files_for_another_loader_stay_modrinth_entries() {
     ] {
         assert!(manifest.contains(entry), "{entry} is missing:\n{manifest}");
     }
+}
+
+#[test]
+fn configs_for_one_side_are_imported_for_that_side() {
+    let source = TempDir::new().expect("a temp dir");
+    let write = |path: &str, contents: &str| {
+        let path = source.path().join(path);
+        std::fs::create_dir_all(path.parent().expect("inside the project")).expect("a directory");
+        std::fs::write(path, contents).expect("writes the file");
+    };
+    write(
+        "mcman.kdl",
+        r#"
+meta version="1"
+platform minecraft version="1.21.1"
+dir config meta:side=client { use file "./client.toml" path="same.toml"; }
+dir config meta:side=server { use file "./server.toml" path="same.toml"; }
+target "pack" path="./out" type="mrpack"
+"#,
+    );
+    write("client.toml", "for = \"client\"");
+    write("server.toml", "for = \"server\"");
+    let built = mcman(source.path(), |command| {
+        command.arg("build");
+    });
+    assert!(
+        built.status.success(),
+        "{}",
+        String::from_utf8_lossy(&built.stderr)
+    );
+
+    let project = TempDir::new().expect("a temp dir");
+    let pack = source.path().join("out/pack.mrpack");
+    let output = init_from(pack.to_str().expect("a utf-8 path"), project.path());
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let read = |path: &str| std::fs::read_to_string(project.path().join(path)).expect(path);
+    assert_eq!(read("client-files/config/same.toml"), "for = \"client\"");
+    assert_eq!(read("server-files/config/same.toml"), "for = \"server\"");
+    let manifest = read("mcman.kdl");
+    assert!(manifest.contains("dir . meta:side=client"), "{manifest}");
+    assert!(manifest.contains("dir . meta:side=server"), "{manifest}");
 }

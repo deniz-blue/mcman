@@ -1,7 +1,10 @@
 use std::collections::{BTreeMap, HashMap};
 
 use mcman_api::modrinth::{ModrinthClient, ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
-use mcman_io::{location::Location, relative_path::RelativePath};
+use mcman_io::{
+    location::Location,
+    relative_path::{RelativePath, RelativePathError},
+};
 use mcman_kdl::{push_child, KdlNode, KdlWrite};
 use mcman_model::{
     addons::{
@@ -30,7 +33,7 @@ use crate::{
     },
 };
 
-pub const LOOSE_FILES_FOLDER: &str = "files";
+pub const LOOSE_FILES_FOLDERS: [&str; 3] = ["files", "client-files", "server-files"];
 
 const MODRINTH_FILE_URL: &str = "https://cdn.modrinth.com/data/";
 
@@ -70,11 +73,15 @@ pub async fn manifest_from_pack(
             None => {
                 let entry = PackageEntry {
                     id: package.id(),
-                    label: LOOSE_FILES_FOLDER.to_owned(),
+                    label: loose_files_folder(package.meta.side).to_owned(),
                     directory: &root,
                     package,
                 };
-                loose_files.extend(cache_package(ctx, manifest, &entry, parent).await?);
+                let files = cache_package(ctx, manifest, &entry, parent).await?;
+                loose_files.extend(files.into_iter().map(|file| LooseFile {
+                    side: package.meta.side,
+                    file,
+                }));
             }
         }
     }
@@ -91,8 +98,34 @@ pub async fn manifest_from_pack(
 
     Ok(ManifestFromPack {
         manifest: write_manifest(&header, &include, &platforms, &entries, &loose_files),
-        loose_files,
+        loose_files: loose_files
+            .iter()
+            .map(LooseFile::in_project)
+            .collect::<Result<_, _>>()?,
     })
+}
+
+struct LooseFile {
+    side: Side,
+    file: ObjectFile,
+}
+
+impl LooseFile {
+    fn in_project(&self) -> Result<ObjectFile, RelativePathError> {
+        let folder = RelativePath::parse(loose_files_folder(self.side))?;
+
+        Ok(self.file.in_directory(&folder))
+    }
+}
+
+fn loose_files_folder(side: Side) -> &'static str {
+    let [both, client, server] = LOOSE_FILES_FOLDERS;
+
+    match side {
+        Side::Both => both,
+        Side::Client => client,
+        Side::Server => server,
+    }
 }
 
 fn include_of(pack: &Location) -> Include {
@@ -206,7 +239,7 @@ fn write_manifest(
     include: &Include,
     platforms: &[Platform],
     entries: &[PackEntry],
-    loose_files: &[ObjectFile],
+    loose_files: &[LooseFile],
 ) -> String {
     let mut sections: Vec<Vec<KdlNode>> = Vec::new();
 
@@ -223,12 +256,15 @@ fn write_manifest(
             .collect(),
     );
 
-    let mut shared = directory_nodes(entries, Side::Both);
-    shared.extend(loose_file_nodes(loose_files));
-    sections.push(shared);
+    let nodes_for = |side| {
+        let mut nodes = directory_nodes(entries, side);
+        nodes.extend(loose_file_nodes(loose_files, side));
+        nodes
+    };
+    sections.push(nodes_for(Side::Both));
 
     for side in [Side::Client, Side::Server] {
-        let inside = directory_nodes(entries, side);
+        let inside = nodes_for(side);
         if inside.is_empty() {
             continue;
         }
@@ -292,11 +328,13 @@ fn directory_nodes(entries: &[PackEntry], side: Side) -> Vec<KdlNode> {
         .collect()
 }
 
-fn loose_file_nodes(files: &[ObjectFile]) -> Vec<KdlNode> {
+fn loose_file_nodes(files: &[LooseFile], side: Side) -> Vec<KdlNode> {
     let mut nodes = Vec::new();
     let mut folders: Vec<String> = Vec::new();
+    let in_project = loose_files_folder(side);
 
-    for file in files {
+    for loose in files.iter().filter(|loose| loose.side == side) {
+        let file = &loose.file;
         let path = file.path.to_string();
 
         match path.split_once('/') {
@@ -304,12 +342,12 @@ fn loose_file_nodes(files: &[ObjectFile]) -> Vec<KdlNode> {
             Some((folder, _)) => {
                 folders.push(folder.to_owned());
                 let source = AddonSource::Folder(FolderAddon {
-                    from: format!("./{LOOSE_FILES_FOLDER}/{folder}").into(),
+                    from: format!("./{in_project}/{folder}").into(),
                 });
                 nodes.extend(in_directory(folder, false, vec![use_of(source)]));
             }
             None => nodes.push(use_of(AddonSource::File(FileAddon {
-                from: format!("./{LOOSE_FILES_FOLDER}/{path}").into(),
+                from: format!("./{in_project}/{path}").into(),
                 path: file.path.clone(),
                 url: None,
             }))),

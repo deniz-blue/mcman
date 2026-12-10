@@ -10,7 +10,7 @@ use zip::{result::ZipError, ZipArchive};
 use crate::mrpack::{
     error::MrpackError,
     index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
-    override_path, MrpackOverrideEntry, OverrideFolder,
+    override_path, MrpackOverrideEntry, OverridesOfPath,
 };
 
 pub struct MrpackReader<R: Read + Seek> {
@@ -50,10 +50,9 @@ impl<R: Read + Seek> MrpackReader<R> {
 
     pub fn override_entries(
         &mut self,
-        side: Side,
+        target_side: Side,
     ) -> Result<Vec<MrpackOverrideEntry>, MrpackError> {
-        let mut chosen: BTreeMap<RelativePath, (OverrideFolder, MrpackOverrideEntry)> =
-            BTreeMap::new();
+        let mut by_path: BTreeMap<RelativePath, OverridesOfPath> = BTreeMap::new();
 
         for index in 0..self.archive.len() {
             let entry = self.archive.by_index(index)?;
@@ -61,25 +60,26 @@ impl<R: Read + Seek> MrpackReader<R> {
                 continue;
             }
 
-            let Some((folder, path)) = override_path(entry.name(), side) else {
+            let Some((side, path)) = override_path(entry.name()) else {
                 continue;
             };
             let path = RelativePath::parse(path)?;
-            let shadowed = chosen.get(&path).is_some_and(|(chosen_folder, _)| {
-                *chosen_folder == OverrideFolder::Side && folder == OverrideFolder::Shared
-            });
-
-            if !shadowed {
-                let chosen_entry = MrpackOverrideEntry {
+            by_path
+                .entry(path.clone())
+                .or_default()
+                .insert(MrpackOverrideEntry {
                     name: RelativePath::parse(entry.name())?,
-                    path: path.clone(),
+                    path,
+                    side,
                     executable: entry.unix_mode().is_some_and(|mode| mode & 0o111 != 0),
-                };
-                chosen.insert(path, (folder, chosen_entry));
-            }
+                });
         }
 
-        Ok(chosen.into_values().map(|(_, entry)| entry).collect())
+        Ok(by_path
+            .into_values()
+            .flat_map(OverridesOfPath::installed_entries)
+            .filter(|entry| entry.side.overlaps(target_side))
+            .collect())
     }
 
     pub fn entry(&mut self, name: &RelativePath) -> Result<impl Read + '_, MrpackError> {

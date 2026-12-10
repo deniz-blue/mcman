@@ -7,7 +7,7 @@ use mcman_io::{
 };
 use mcman_ops::{
     install::STATE_FILE_NAME,
-    project::{manifest_from_pack, LOOSE_FILES_FOLDER},
+    project::{manifest_from_pack, LOOSE_FILES_FOLDERS},
 };
 use mcman_output::TaskReporter;
 use miette::{Diagnostic, IntoDiagnostic, Result};
@@ -73,9 +73,11 @@ impl InitProjectArgs {
 }
 
 async fn manifest_of_pack(store: Option<&Path>, manifest: &Path, pack: &str) -> Result<String> {
-    let loose_files = manifest.with_file_name(LOOSE_FILES_FOLDER);
-    if loose_files.exists() {
-        return Err(ManifestExists { path: loose_files }.into());
+    for folder in LOOSE_FILES_FOLDERS {
+        let path = manifest.with_file_name(folder);
+        if path.exists() {
+            return Err(ManifestExists { path }.into());
+        }
     }
 
     let ctx = open_context(store).await?;
@@ -86,7 +88,7 @@ async fn manifest_of_pack(store: Option<&Path>, manifest: &Path, pack: &str) -> 
         manifest_from_pack(&ctx, &manifest_location, &pack, &reporter.task("Reading")).await?;
 
     for file in &converted.loose_files {
-        let destination = loose_files.join(file.path.as_path());
+        let destination = manifest.with_file_name(file.path.as_path());
         ctx.store
             .objects()
             .copy(&file.object.key, &destination)
