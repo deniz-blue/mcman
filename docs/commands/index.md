@@ -6,21 +6,15 @@ This section shows the commands of mcman. You can type `mcman`, `mcman help` or 
 
 - Create
     - `mcman init`: create new server
-    - `mcman init --mrpack <source>`: create server from mrpack
-    - `mcman init --packwiz <source>`: create server from packwiz
+    - `mcman init project --from <pack>`: start from an mrpack, packwiz or packweave pack ([Import](./import.md))
 - Build
     - `mcman build`: build the server
     - `mcman run`: build then run the server
     - `mcman run --test`: build then run to test if it works
     - `mcman dev`: start a dev session
-- Addons
-    - `mcman import url <url>`: import an addon from url
-    - `mcman import datapack <url>`: import datapacks
 - Export/Import
-    - `mcman import packwiz <source>`: import packwiz packs
-    - `mcman import mrpack <source>`: import mrpacks
-    - `mcman export packwiz [pack folder]`: export as packwiz pack
-    - `mcman export mrpack [filename.mrpack]`: export as mrpack
+    - `mcman build <target>`: write a pack target ([Export](./export.md))
+    - `include mrpack|packwiz|packweave "<pack>"` in `mcman.kdl`: build on top of a pack ([Import](./import.md))
 - Info
     - `mcman info`: show info about the server
     - `mcman version`: show version

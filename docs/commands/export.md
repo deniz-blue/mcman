@@ -1,40 +1,65 @@
-# `mcman export ...`
+# Export
 
-Exporting commands
-
-## `mcman export mrpack [filename]`
-
-Export the server as an `mrpack` (modrinth modpack) file
-
-If `[filename]` argument isn't given, it will be exported as `${SERVER_NAME}.mrpack`
-
-See also: [special variables](#special-variables) that contain export-related variables
-
-## `mcman export packwiz`
-
-> **Alias & Full Command:** `mcman export pw [-o --output <FOLDER>] [--cfcdn]`
-
-Export the server as a packwiz pack, by default to `pack/` folder.
-
-If you are in a git repo, mcman will give you the githack url to the generated `pack.toml` at the end of the export.
-
-??? "Extra options (output & cfcdn)"
-    You can use the `--output <folder>` option to set a custom destination to the pack.
-
-    Using `mcman export pw --output packwiz/pack` will create `pack.toml` to `./packwiz/pack/pack.toml`
-
-    If the `--cfcdn` flag is used, every `curserinth` downloadable will use `download.mode = "url"` with `download.url` being the url from curseforge's cdn.
-
-    If its not used, `download.mode = "metadata:curseforge"` is used with `update.curseforge = { .. }` (default packwiz behavior)
-
-See also: [special variables](#special-variables) that contain export-related variables
-
-## `packweave` target
-
-A [packweave](https://github.com/packweavers/packweave) pack, written by `mcman build`:
+There is no `export` command. A pack is a target in `mcman.kdl`, and `mcman build` writes it:
 
 ```kdl
-target "pack" path="./pack" type="packweave"
+platform minecraft version="1.21.1"
+platform fabric loader="0.16.10"
+
+meta name="My Pack" version="1.0.0"
+
+dir mods {
+	use modrinth sodium
+	use modrinth modmenu meta:side=client
+}
+
+use folder "./files"
+
+target "mrpack" path="./out/mrpack" type="mrpack"
+target "packwiz" path="./out/packwiz" type="packwiz"
+target "packweave" path="./out/packweave" type="packweave"
+```
+
+`mcman build` writes all three. `mcman build packwiz` writes only that one.
+
+Packs can hold the `minecraft`, `fabric`, `quilt`, `neoforge` and `forge` platforms, each with a version. Server platforms such as `paper` are an error.
+
+## `mrpack` target {#mrpack}
+
+A [Modrinth modpack](https://docs.modrinth.com/docs/modpacks/format_definition/):
+
+```kdl
+target "mrpack" path="./out/mrpack" type="mrpack"
+```
+
+- Writes one file, named after the target: `out/mrpack/mrpack.mrpack`.
+- Downloads are listed in `modrinth.index.json`, with their side.
+- Local and built files go in `overrides/`, `client-overrides/` or `server-overrides/`.
+- Needs `meta version`. The pack name is `meta name`, or the target name, and `meta description` becomes the summary.
+
+## `packwiz` target {#packwiz}
+
+A [packwiz](https://packwiz.infra.link/) pack:
+
+```kdl
+target "packwiz" path="./out/packwiz" type="packwiz"
+```
+
+- Writes `pack.toml`, `index.toml` and a `.pw.toml` for each download. Host the folder and point your updater at `pack.toml`.
+- Modrinth files get `<slug>.pw.toml`, with the project's title and an `[update.modrinth]` table, so `packwiz update` works on them. Other downloads are named after the file.
+- Local and built files are copied in and indexed. `use file "./x.jar" url="…"` becomes a `.pw.toml` pointing at the URL.
+- `side="client"` or `side="server"` on the target writes a pack with only that side's files.
+- Only a `.pw.toml` can carry a side. A client-only or server-only local file is an error unless the target has `side=`.
+- A file listed twice with a different side or different contents is an error.
+- `meta:overwrite=#false` on a local file sets `preserve` in the index.
+- `name`, `author`, `version` and `description` come from `meta`. Without a name, the target name is used.
+
+## `packweave` target {#packweave}
+
+A [packweave](https://github.com/packweavers/packweave) pack:
+
+```kdl
+target "packweave" path="./out/packweave" type="packweave"
 ```
 
 - Writes `modpack.json`, `content/`, `overrides/` and `index.json`. Host the folder and point `packweaver.jar` at it. mcman does not add the jar itself.
@@ -42,4 +67,7 @@ target "pack" path="./pack" type="packweave"
 - Needs `platform minecraft`, and takes at most one loader.
 - The pack version is `meta version`, or `1.0.0`.
 - Client-only and server-only files in `overrides/` need a packweave updater newer than 2.0.1. Older ones install them on both sides.
+- A file listed twice with a different side or different contents is an error.
 - No `.packweaveunlock` is written, so the updater overwrites every file, `options.txt` included. `meta:overwrite=#false` on a file in `overrides/` is an error.
+
+To go the other way, see [Import](./import.md).
