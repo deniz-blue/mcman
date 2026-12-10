@@ -34,7 +34,7 @@ struct ManifestExists {
 
 #[derive(Debug, Args)]
 pub struct InitProjectArgs {
-    /// File or directory to write it to [default: ./mcman.kdl]
+    /// Folder to write mcman.kdl in, or a file name ending in .kdl [default: .]
     pub path: Option<PathBuf>,
 
     /// A packwiz pack.toml, a packweave modpack.json or an mrpack, as a path or url, to list in the manifest
@@ -44,11 +44,7 @@ pub struct InitProjectArgs {
 
 impl InitProjectArgs {
     pub async fn run(self, store: Option<&Path>) -> Result<()> {
-        let path = match self.path {
-            Some(path) if path.is_dir() => path.join(MANIFEST_NAME),
-            Some(path) => path,
-            None => PathBuf::from(MANIFEST_NAME),
-        };
+        let path = manifest_path_for(self.path);
 
         if path.exists() {
             return Err(ManifestExists { path }.into());
@@ -69,6 +65,14 @@ impl InitProjectArgs {
         }
 
         Ok(())
+    }
+}
+
+fn manifest_path_for(argument: Option<PathBuf>) -> PathBuf {
+    match argument {
+        Some(file) if file.extension().is_some_and(|extension| extension == "kdl") => file,
+        Some(folder) => folder.join(MANIFEST_NAME),
+        None => PathBuf::from(MANIFEST_NAME),
     }
 }
 
