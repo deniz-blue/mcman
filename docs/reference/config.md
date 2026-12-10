@@ -24,13 +24,13 @@ An environment variable wins over the file. `--store` wins over both.
 
 A packwiz pack can list mods that are downloaded from CurseForge. To [include or import](../commands/import.md) one, mcman needs an API key from the [CurseForge console](https://console.curseforge.com/).
 
-Set it in the environment, which is what you'd do in CI:
+Set it in the environment, which is what you'd do in CI. Keep the single quotes, so the shell leaves any `$` in the key alone:
 
 ```sh
 export CURSEFORGE_API_KEY='…'
 ```
 
-Or save it in `config.toml`. Keys often contain `$`, so use single quotes both here and in the shell:
+Or save it in `config.toml`:
 
 ```toml
 curseforge_api_key = '…'
