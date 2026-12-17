@@ -19,6 +19,8 @@ serde.workspace = true
 serde_with = { version = "3", default-features = false, features = ["macros", "std"] }
 serde_json.workspace = true
 thiserror.workspace = true
+tokio = { workspace = true, features = ["rt"] }
+zip.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

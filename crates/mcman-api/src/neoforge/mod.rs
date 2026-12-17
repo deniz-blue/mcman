@@ -1,15 +1,25 @@
+use std::path::Path;
+
+use mcman_io::download::FileDownload;
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
-    maven::{MavenClient, MavenMetadata},
+    maven::{MavenClient, MavenCoordinate, MavenMetadata},
+    mojang::download_listed,
     ApiError,
 };
+
+mod archive;
+mod installer;
+
+pub use installer::*;
 
 pub const NEOFORGE_MAVEN: &str = "https://maven.neoforged.net/releases";
 const NEOFORGE_GROUP: &str = "net.neoforged";
 const NEOFORGE_ARTIFACT: &str = "neoforge";
 
 pub struct NeoForgeClient {
+    http: ClientWithMiddleware,
     maven: MavenClient,
 }
 
@@ -20,7 +30,8 @@ impl NeoForgeClient {
 
     pub fn with_base_url(http: ClientWithMiddleware, base_url: impl Into<String>) -> Self {
         Self {
-            maven: MavenClient::new(http, base_url),
+            maven: MavenClient::new(http.clone(), base_url),
+            http,
         }
     }
 
@@ -32,6 +43,39 @@ impl NeoForgeClient {
         self.maven
             .metadata_xml(NEOFORGE_GROUP, NEOFORGE_ARTIFACT)
             .await
+    }
+
+    pub fn installer_coordinate(version: &str) -> MavenCoordinate {
+        MavenCoordinate {
+            group: NEOFORGE_GROUP.to_owned(),
+            artifact: NEOFORGE_ARTIFACT.to_owned(),
+            version: version.to_owned(),
+            classifier: Some("installer".to_owned()),
+            extension: None,
+        }
+    }
+
+    pub async fn download_installer(
+        &self,
+        version: &str,
+        destination: &Path,
+    ) -> Result<FileDownload, ApiError> {
+        self.maven
+            .download(&Self::installer_coordinate(version), destination)
+            .await
+    }
+
+    pub async fn download_library(
+        &self,
+        library: &NeoForgeLibrary,
+        destination: &Path,
+    ) -> Result<FileDownload, ApiError> {
+        download_listed(
+            &self.http,
+            &library.downloads.artifact.download,
+            destination,
+        )
+        .await
     }
 
     pub async fn versions(&self) -> Result<Vec<String>, ApiError> {

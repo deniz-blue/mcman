@@ -4,6 +4,7 @@ use mcman_io::{
     download::FileDownloadError,
 };
 use miette::Diagnostic;
+use neoforge::NeoForgeInstallerError;
 use reqwest::{Response, StatusCode};
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Serialize};
@@ -76,6 +77,10 @@ pub enum ApiError {
     #[error(transparent)]
     #[diagnostic(transparent)]
     Download(#[from] FileDownloadError),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    NeoForgeInstaller(#[from] NeoForgeInstallerError),
 }
 
 async fn get_json<T: DeserializeOwned>(

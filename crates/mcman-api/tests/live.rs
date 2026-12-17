@@ -5,6 +5,7 @@ use mcman_api::{
     fabric::FabricMetaClient,
     maven::{MavenClient, MavenCoordinate},
     mojang::{MojangClient, MojangDownload},
+    neoforge::{NeoForgeClient, NeoForgeInstaller},
 };
 use mcman_io::download::FileDownload;
 
@@ -93,4 +94,33 @@ async fn maven_download_checked_against_the_sha1_sidecar() {
     assert!(matches!(downloaded, FileDownload::Downloaded(_)));
     assert!(matches!(again, FileDownload::AlreadyPresent));
     assert_eq!(std::fs::metadata(&destination).unwrap().len(), 126151);
+}
+
+#[tokio::test]
+#[ignore = "requests maven.neoforged.net"]
+async fn neoforge_installer_and_a_small_library_download() {
+    let client = NeoForgeClient::new(http());
+    let directory = tempfile::tempdir().unwrap();
+    let installer_path = directory.path().join("installer.jar");
+
+    let downloaded = client
+        .download_installer("21.1.265", &installer_path)
+        .await
+        .unwrap();
+    let installer = NeoForgeInstaller::read(&installer_path).await.unwrap();
+    let smallest = installer
+        .profile
+        .libraries
+        .iter()
+        .min_by_key(|library| library.downloads.artifact.download.size)
+        .unwrap();
+    let library_path = directory.path().join("library.jar");
+    let library = client.download_library(smallest, &library_path).await;
+
+    assert!(matches!(downloaded, FileDownload::Downloaded(_)));
+    assert_eq!(installer.profile.minecraft, "1.21.1");
+    assert_eq!(installer.profile.libraries.len(), 70);
+    assert_eq!(installer.profile.processors.len(), 10);
+    assert_eq!(installer.version.inherits_from, "1.21.1");
+    assert!(matches!(library.unwrap(), FileDownload::Downloaded(_)));
 }
