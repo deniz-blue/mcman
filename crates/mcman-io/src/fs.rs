@@ -4,9 +4,9 @@ use std::{
 };
 
 use miette::Diagnostic;
-use tempfile::NamedTempFile;
 use thiserror::Error;
-use tokio::io::AsyncWriteExt;
+
+use crate::staged_file::StagedFile;
 
 #[derive(Debug, Error, Diagnostic)]
 #[error("{action} `{}`", .path.display())]
@@ -81,50 +81,16 @@ pub async fn move_file(source: &Path, destination: &Path) -> Result<(), FsError>
 }
 
 pub async fn write_atomically(path: &Path, contents: &[u8]) -> Result<(), FsError> {
-    create_parent(path).await?;
-    let directory = parent_or_current(path);
-    let staged = create_staged_file(directory)
-        .map_err(FsError::wrap("could not create a file in", directory))?;
-    let staged_path = staged.path().to_owned();
-    let write_failed = |source| FsError::wrap("could not write to", &staged_path)(source);
-
-    let mut file = tokio::fs::File::from_std(staged.as_file().try_clone().map_err(write_failed)?);
-    file.write_all(contents).await.map_err(write_failed)?;
-    file.sync_all().await.map_err(write_failed)?;
-
-    if let Some(existing) = metadata_if_exists(path).await? {
-        file.set_permissions(existing.permissions())
-            .await
-            .map_err(FsError::wrap("could not set permissions on", &staged_path))?;
-    }
-
-    staged
-        .persist(path)
-        .map_err(|error| FsError::wrap("could not move into", path)(error.error))?;
-
-    Ok(())
+    let mut staged = StagedFile::create_beside(path).await?;
+    staged.write_all(contents).await?;
+    staged.persist(path).await
 }
 
-fn parent_or_current(path: &Path) -> &Path {
+pub(crate) fn parent_or_current(path: &Path) -> &Path {
     match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),
     }
-}
-
-// tempfile creates files 0600 unless given a mode, and open(2) applies the umask to the mode given here.
-#[cfg(unix)]
-fn create_staged_file(directory: &Path) -> io::Result<NamedTempFile> {
-    use std::os::unix::fs::PermissionsExt;
-
-    tempfile::Builder::new()
-        .permissions(std::fs::Permissions::from_mode(0o666))
-        .tempfile_in(directory)
-}
-
-#[cfg(not(unix))]
-fn create_staged_file(directory: &Path) -> io::Result<NamedTempFile> {
-    NamedTempFile::new_in(directory)
 }
 
 pub async fn create_directory(path: &Path) -> Result<(), FsError> {

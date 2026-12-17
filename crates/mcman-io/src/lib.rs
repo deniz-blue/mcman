@@ -1,4 +1,5 @@
 pub mod checksum;
+pub mod download;
 pub mod file_lock;
 pub mod fs;
 pub mod http;
@@ -8,3 +9,4 @@ pub mod location;
 pub mod process;
 pub mod relative_path;
 pub mod request_limit;
+pub mod staged_file;
