@@ -1,3 +1,4 @@
+use mcman_io::{checksum::ChecksumsError, download::FileDownloadError};
 use miette::Diagnostic;
 use reqwest::{Response, StatusCode};
 use reqwest_middleware::ClientWithMiddleware;
@@ -9,6 +10,7 @@ pub mod fabric;
 pub mod forge;
 pub mod jenkins;
 pub mod maven;
+mod maven_coordinate;
 pub mod modrinth;
 pub mod mojang;
 pub mod neoforge;
@@ -46,6 +48,18 @@ pub enum ApiError {
     #[error("`{url}` has no `{element}`")]
     #[diagnostic(code(mcman::api_xml_element))]
     MissingElement { url: String, element: &'static str },
+
+    #[error("`{url}` lists an invalid checksum")]
+    #[diagnostic(code(mcman::api_checksum))]
+    InvalidChecksum {
+        url: String,
+        #[source]
+        source: ChecksumsError,
+    },
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Download(#[from] FileDownloadError),
 }
 
 async fn get_json<T: DeserializeOwned>(

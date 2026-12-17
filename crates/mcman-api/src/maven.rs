@@ -1,8 +1,16 @@
+use std::path::Path;
+
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    download::{download_file, FileDownload},
+};
 use reqwest_middleware::ClientWithMiddleware;
 use roxmltree::{Document, Node};
 use serde::Serialize;
 
 use crate::{get_text, ApiError};
+
+pub use crate::maven_coordinate::{MavenCoordinate, MavenCoordinateError};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct MavenMetadata {
@@ -41,6 +49,51 @@ impl MavenClient {
             self.repository.trim_end_matches('/'),
             group.replace('.', "/"),
         )
+    }
+
+    pub fn artifact_url(&self, coordinate: &MavenCoordinate) -> String {
+        format!(
+            "{}/{}",
+            self.repository.trim_end_matches('/'),
+            coordinate.path()
+        )
+    }
+
+    pub async fn sha1_sidecar(&self, coordinate: &MavenCoordinate) -> Result<Checksums, ApiError> {
+        let url = format!("{}.sha1", self.artifact_url(coordinate));
+        let text = get_text(&self.http, &url).await?;
+        let digest = text.split_whitespace().next().unwrap_or_default();
+
+        Checksums::new(ChecksumAlgorithm::Sha1, digest.to_owned())
+            .map_err(|source| ApiError::InvalidChecksum { url, source })
+    }
+
+    pub async fn download(
+        &self,
+        coordinate: &MavenCoordinate,
+        destination: &Path,
+    ) -> Result<FileDownload, ApiError> {
+        let checksums = self.sha1_sidecar(coordinate).await?;
+
+        self.download_expecting(coordinate, destination, None, &checksums)
+            .await
+    }
+
+    pub async fn download_expecting(
+        &self,
+        coordinate: &MavenCoordinate,
+        destination: &Path,
+        size: Option<u64>,
+        checksums: &Checksums,
+    ) -> Result<FileDownload, ApiError> {
+        Ok(download_file(
+            &self.http,
+            &self.artifact_url(coordinate),
+            destination,
+            size,
+            Some(checksums),
+        )
+        .await?)
     }
 }
 

@@ -1,7 +1,20 @@
+use std::path::Path;
+
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums, ChecksumsError},
+    download::FileDownload,
+};
+use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_json, ApiError, NO_QUERY};
+use crate::{
+    get_json,
+    maven::{MavenClient, MavenCoordinate},
+    ApiError, NO_QUERY,
+};
+
+const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'.').remove(b'-').remove(b'_');
 
 pub const FABRIC_META: &str = "https://meta.fabricmc.net";
 
@@ -10,6 +23,61 @@ pub struct FabricLoaderVersion {
     pub version: String,
     #[serde(default)]
     pub stable: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FabricProfile {
+    pub id: String,
+    pub inherits_from: String,
+    pub main_class: String,
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub release_time: String,
+    pub time: String,
+    pub arguments: FabricArguments,
+    pub libraries: Vec<FabricLibrary>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct FabricArguments {
+    #[serde(default)]
+    pub game: Vec<String>,
+    #[serde(default)]
+    pub jvm: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FabricLibrary {
+    pub name: MavenCoordinate,
+    pub url: String,
+    pub size: Option<u64>,
+    pub md5: Option<String>,
+    pub sha1: Option<String>,
+    pub sha256: Option<String>,
+    pub sha512: Option<String>,
+}
+
+impl FabricLibrary {
+    pub fn checksums(&self) -> Result<Option<Checksums>, ChecksumsError> {
+        let listed = [
+            (ChecksumAlgorithm::Sha1, &self.sha1),
+            (ChecksumAlgorithm::Sha256, &self.sha256),
+            (ChecksumAlgorithm::Sha512, &self.sha512),
+        ];
+        let mut checksums: Option<Checksums> = None;
+
+        for (algorithm, digest) in listed {
+            let Some(digest) = digest else { continue };
+
+            match &mut checksums {
+                Some(checksums) => checksums.insert(algorithm, digest.clone())?,
+                None => checksums = Some(Checksums::new(algorithm, digest.clone())?),
+            }
+        }
+
+        Ok(checksums)
+    }
 }
 
 pub struct FabricMetaClient {
@@ -32,6 +100,60 @@ impl FabricMetaClient {
     /// Newest first.
     pub async fn loader_versions(&self) -> Result<Vec<FabricLoaderVersion>, ApiError> {
         let url = format!("{}/v2/versions/loader", self.base_url);
+        get_json(&self.http, &url, NO_QUERY).await
+    }
+
+    pub async fn client_profile(
+        &self,
+        game_version: &str,
+        loader_version: &str,
+    ) -> Result<FabricProfile, ApiError> {
+        self.profile(game_version, loader_version, "profile").await
+    }
+
+    pub async fn server_profile(
+        &self,
+        game_version: &str,
+        loader_version: &str,
+    ) -> Result<FabricProfile, ApiError> {
+        self.profile(game_version, loader_version, "server").await
+    }
+
+    pub async fn download_library(
+        &self,
+        library: &FabricLibrary,
+        destination: &Path,
+    ) -> Result<FileDownload, ApiError> {
+        let maven = MavenClient::new(self.http.clone(), &library.url);
+        let listed = library
+            .checksums()
+            .map_err(|source| ApiError::InvalidChecksum {
+                url: maven.artifact_url(&library.name),
+                source,
+            })?;
+
+        match listed {
+            Some(checksums) => {
+                maven
+                    .download_expecting(&library.name, destination, library.size, &checksums)
+                    .await
+            }
+            None => maven.download(&library.name, destination).await,
+        }
+    }
+
+    async fn profile(
+        &self,
+        game_version: &str,
+        loader_version: &str,
+        kind: &str,
+    ) -> Result<FabricProfile, ApiError> {
+        let url = format!(
+            "{}/v2/versions/loader/{}/{}/{kind}/json",
+            self.base_url,
+            utf8_percent_encode(game_version, PATH_SEGMENT),
+            utf8_percent_encode(loader_version, PATH_SEGMENT),
+        );
         get_json(&self.http, &url, NO_QUERY).await
     }
 }

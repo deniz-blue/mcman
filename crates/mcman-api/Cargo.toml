@@ -8,10 +8,18 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+mcman-io.workspace = true
 miette.workspace = true
+percent-encoding = "2.3"
 reqwest = { workspace = true, features = ["json"] }
 reqwest-middleware = { workspace = true, features = ["json"] }
 roxmltree.workspace = true
 serde.workspace = true
+serde_with = { version = "3", default-features = false, features = ["macros", "std"] }
 serde_json.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+tiny_http = "0.12"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
