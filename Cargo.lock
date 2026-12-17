@@ -1682,6 +1682,7 @@ dependencies = [
 name = "mcman-api"
 version = "0.6.0"
 dependencies = [
+ "bytes",
  "mcman-io",
  "miette 7.6.0",
  "percent-encoding",

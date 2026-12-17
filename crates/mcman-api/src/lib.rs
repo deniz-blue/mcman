@@ -1,4 +1,8 @@
-use mcman_io::{checksum::ChecksumsError, download::FileDownloadError};
+use bytes::Bytes;
+use mcman_io::{
+    checksum::{ChecksumMismatch, ChecksumsError},
+    download::FileDownloadError,
+};
 use miette::Diagnostic;
 use reqwest::{Response, StatusCode};
 use reqwest_middleware::ClientWithMiddleware;
@@ -36,6 +40,18 @@ pub enum ApiError {
         #[source]
         source: reqwest::Error,
     },
+
+    #[error("`{url}` is not the expected JSON")]
+    #[diagnostic(code(mcman::api_invalid_json))]
+    InvalidJson {
+        url: String,
+        #[source]
+        source: serde_json::Error,
+    },
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    ChecksumMismatch(Box<ChecksumMismatch>),
 
     #[error("`{url}` did not return the expected XML")]
     #[diagnostic(code(mcman::api_xml))]
@@ -89,6 +105,15 @@ async fn get_text(http: &ClientWithMiddleware, url: &str) -> Result<String, ApiE
     let response = get(http, url, NO_QUERY).await?;
 
     response.text().await.map_err(|source| ApiError::Request {
+        url: url.to_owned(),
+        source: source.into(),
+    })
+}
+
+async fn get_bytes(http: &ClientWithMiddleware, url: &str) -> Result<Bytes, ApiError> {
+    let response = get(http, url, NO_QUERY).await?;
+
+    response.bytes().await.map_err(|source| ApiError::Request {
         url: url.to_owned(),
         source: source.into(),
     })

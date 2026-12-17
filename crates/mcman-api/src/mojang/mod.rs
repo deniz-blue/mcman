@@ -1,10 +1,13 @@
 use std::path::Path;
 
-use mcman_io::download::{download_file, FileDownload};
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    download::{download_file, FileDownload},
+};
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_json, ApiError, NO_QUERY};
+use crate::{get_bytes, get_json, ApiError, NO_QUERY};
 
 mod rules;
 mod version;
@@ -78,7 +81,23 @@ impl MojangClient {
         &self,
         version: &MojangVersion,
     ) -> Result<MojangVersionDetails, ApiError> {
-        get_json(&self.http, &version.url, NO_QUERY).await
+        let checksums =
+            Checksums::new(ChecksumAlgorithm::Sha1, version.sha1.clone()).map_err(|source| {
+                ApiError::InvalidChecksum {
+                    url: version.url.clone(),
+                    source,
+                }
+            })?;
+        let bytes = get_bytes(&self.http, &version.url).await?;
+
+        checksums
+            .verify(&version.url, &bytes)
+            .map_err(|mismatch| ApiError::ChecksumMismatch(Box::new(mismatch)))?;
+
+        serde_json::from_slice(&bytes).map_err(|source| ApiError::InvalidJson {
+            url: version.url.clone(),
+            source,
+        })
     }
 
     pub async fn download(
@@ -86,20 +105,28 @@ impl MojangClient {
         download: &MojangDownload,
         destination: &Path,
     ) -> Result<FileDownload, ApiError> {
-        let checksums = download
-            .checksums()
-            .map_err(|source| ApiError::InvalidChecksum {
-                url: download.url.clone(),
-                source,
-            })?;
-
-        Ok(download_file(
-            &self.http,
-            &download.url,
-            destination,
-            Some(download.size),
-            Some(&checksums),
-        )
-        .await?)
+        download_listed(&self.http, download, destination).await
     }
+}
+
+pub(crate) async fn download_listed(
+    http: &ClientWithMiddleware,
+    download: &MojangDownload,
+    destination: &Path,
+) -> Result<FileDownload, ApiError> {
+    let checksums = download
+        .checksums()
+        .map_err(|source| ApiError::InvalidChecksum {
+            url: download.url.clone(),
+            source,
+        })?;
+
+    Ok(download_file(
+        http,
+        &download.url,
+        destination,
+        Some(download.size),
+        Some(&checksums),
+    )
+    .await?)
 }

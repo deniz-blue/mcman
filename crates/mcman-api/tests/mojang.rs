@@ -1,9 +1,12 @@
 mod common;
 
 use common::{fixture, http, TestServer};
-use mcman_api::mojang::{
-    rules_allow, MojangClient, MojangDownload, MojangEnvironment, MojangOs, MojangVersionDetails,
-    MojangVersionManifest,
+use mcman_api::{
+    mojang::{
+        rules_allow, MojangClient, MojangDownload, MojangEnvironment, MojangOs, MojangVersion,
+        MojangVersionDetails, MojangVersionManifest, MojangVersionType,
+    },
+    ApiError,
 };
 use mcman_io::{checksum::ChecksumAlgorithm, download::FileDownload};
 
@@ -175,4 +178,55 @@ async fn download_rejects_a_body_that_does_not_match() {
     assert!(result.is_err());
     assert!(!destination.exists());
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
+}
+
+fn listed_version(body: &[u8], server: &TestServer) -> MojangVersion {
+    MojangVersion {
+        id: "1.21.1".to_owned(),
+        kind: MojangVersionType::Release,
+        url: format!("{}/1.21.1.json", server.url),
+        sha1: ChecksumAlgorithm::Sha1.digest(body),
+    }
+}
+
+#[tokio::test]
+async fn version_details_are_read_when_the_manifest_sha1_matches() {
+    let json = fixture("1.21.1.json");
+    let server = TestServer::serving(&[("/1.21.1.json", json.as_bytes())]);
+    let version = listed_version(json.as_bytes(), &server);
+
+    let details = MojangClient::new(http())
+        .version_details(&version)
+        .await
+        .unwrap();
+
+    assert_eq!(details.id, "1.21.1");
+}
+
+#[tokio::test]
+async fn version_details_with_another_sha1_than_the_manifest_are_rejected() {
+    let json = fixture("1.21.1.json");
+    let server = TestServer::serving(&[("/1.21.1.json", json.as_bytes())]);
+    let version = listed_version(b"what the manifest listed", &server);
+
+    let error = MojangClient::new(http())
+        .version_details(&version)
+        .await
+        .unwrap_err();
+
+    assert!(matches!(error, ApiError::ChecksumMismatch(_)), "{error:?}");
+}
+
+#[tokio::test]
+async fn version_details_that_match_but_are_not_json_are_an_error() {
+    let body = b"not json".as_slice();
+    let server = TestServer::serving(&[("/1.21.1.json", body)]);
+    let version = listed_version(body, &server);
+
+    let error = MojangClient::new(http())
+        .version_details(&version)
+        .await
+        .unwrap_err();
+
+    assert!(matches!(error, ApiError::InvalidJson { .. }), "{error:?}");
 }
