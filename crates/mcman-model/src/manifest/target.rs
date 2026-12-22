@@ -69,6 +69,8 @@ pub enum TargetType {
     },
     Mrpack,
     Packweave,
+    // unsup's own manifest format (`NativeHandler` in unsup), not a packwiz pack with
+    // `unsup.ini` beside it.
     Unsup,
 }
 
@@ -99,7 +101,10 @@ impl TargetType {
     }
 
     pub fn is_pack(&self) -> bool {
-        matches!(self, Self::Packwiz { .. } | Self::Mrpack | Self::Packweave)
+        matches!(
+            self,
+            Self::Packwiz { .. } | Self::Mrpack | Self::Packweave | Self::Unsup
+        )
     }
 
     pub fn side(&self) -> Side {

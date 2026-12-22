@@ -1,4 +1,4 @@
-use std::{collections::HashSet, future::Future};
+use std::{collections::HashSet, future::Future, path::Path};
 
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
@@ -6,34 +6,34 @@ use mcman_model::{
     manifest::TargetType,
 };
 use mcman_output::{Amount, Outcome, TaskHandle};
-use miette::{miette, Report, Result};
+use miette::Result;
 
 use crate::{
     context::AppContext,
-    export::{mrpack, packweave, packwiz},
+    export::{mrpack, packweave, packwiz, unsup},
     package_cache::ObjectFile,
     target_file::TargetFile,
 };
 
-pub fn needed_packages(target: &LockedTarget) -> Result<Vec<PackageEntry<'_>>> {
+pub fn needed_packages(target: &LockedTarget) -> Vec<PackageEntry<'_>> {
     let needs_files: fn(&PackageEntry<'_>) -> bool = match target.kind {
-        TargetType::Files | TargetType::Client | TargetType::Server => |_| true,
+        TargetType::Files | TargetType::Client | TargetType::Server | TargetType::Unsup => |_| true,
         TargetType::Packwiz { .. } => |entry| packwiz::needs_files(entry.package),
         TargetType::Mrpack => |entry| mrpack::needs_files(entry.package),
         TargetType::Packweave => packweave::needs_files,
-        TargetType::Unsup => return Err(cannot_build(target)),
     };
 
-    Ok(target
+    target
         .package_entries()
         .filter(|entry| needs_files(entry))
-        .collect())
+        .collect()
 }
 
 pub async fn target_files(
     ctx: &AppContext,
     target: &LockedTarget,
     files: &[TargetFile],
+    folder: &Path,
     parent: &TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
     match target.kind {
@@ -50,7 +50,13 @@ pub async fn target_files(
         TargetType::Packweave => {
             export_pack(target, parent, packweave::export(ctx, target, files)).await
         }
-        TargetType::Unsup => Err(cannot_build(target)),
+        TargetType::Unsup => {
+            let (version, files) = unsup::export(ctx, target, files, folder).await?;
+            let label = format!("{} version {}", target.name, version.code);
+            report_exported(parent, label, &files);
+
+            Ok(files)
+        }
     }
 }
 
@@ -76,12 +82,17 @@ async fn export_pack(
 ) -> Result<Vec<ObjectFile>> {
     let task = parent.task(target.name.clone());
     let files = export.await?;
-    let size = files.iter().map(|file| file.object.size).sum();
-    task.finish(Outcome::Exported, Some(Amount::Bytes(size)));
+    task.finish(Outcome::Exported, Some(total_size(&files)));
 
     Ok(files)
 }
 
-fn cannot_build(target: &LockedTarget) -> Report {
-    miette!("a `{}` target cannot be built yet", target.kind)
+fn report_exported(parent: &TaskHandle, label: String, files: &[ObjectFile]) {
+    parent
+        .task(label)
+        .finish(Outcome::Exported, Some(total_size(files)));
+}
+
+fn total_size(files: &[ObjectFile]) -> Amount {
+    Amount::Bytes(files.iter().map(|file| file.object.size).sum())
 }

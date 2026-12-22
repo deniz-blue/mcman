@@ -36,7 +36,7 @@ pub async fn build(
     let targets = locked_targets(&lockfile, selected)?;
     let manifest = Location::Path(project.manifest_path.clone());
     let cached = cache_needed_packages(ctx, &manifest, &targets, reporter).await?;
-    let exported = export_targets(ctx, &targets, &cached, reporter).await?;
+    let exported = export_targets(ctx, project, &targets, &cached, reporter).await?;
 
     let mut installer = TargetInstaller {
         ctx,
@@ -81,17 +81,17 @@ async fn cache_needed_packages(
     targets: &[SelectedTarget<'_, '_>],
     reporter: &TaskReporter,
 ) -> Result<CachedPackages> {
-    let needed = targets
+    let entries: Vec<_> = targets
         .iter()
-        .map(|(_, locked)| needed_packages(locked))
-        .collect::<Result<Vec<_>>>()?;
-    let entries: Vec<_> = needed.into_iter().flatten().collect();
+        .flat_map(|(_, locked)| needed_packages(locked))
+        .collect();
 
     cache_packages(ctx, manifest, &entries, &reporter.task("Caching")).await
 }
 
 async fn export_targets(
     ctx: &AppContext,
+    project: &Project,
     targets: &[SelectedTarget<'_, '_>],
     cached: &CachedPackages,
     reporter: &TaskReporter,
@@ -103,10 +103,12 @@ async fn export_targets(
             let task = &task;
             async move {
                 let files = TargetFile::of_target(locked, cached)?;
+                let root = path_clean::clean(flat.target.path.as_deref().unwrap_or(Path::new(".")));
+                let folder = project.directory().join(&root);
                 let installed = InstalledTarget {
                     name: locked.name.clone(),
-                    root: path_clean::clean(flat.target.path.as_deref().unwrap_or(Path::new("."))),
-                    files: target_files(ctx, locked, &files, task).await?,
+                    files: target_files(ctx, locked, &files, &folder, task).await?,
+                    root,
                 };
 
                 Ok::<_, miette::Report>((installed, overwritten_paths(locked, &files)))

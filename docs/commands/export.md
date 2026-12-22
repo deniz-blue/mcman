@@ -70,4 +70,28 @@ target "packweave" path="./out/packweave" type="packweave"
 - The same file listed once for the client and once for the server is packed once, for both.
 - No `.packweaveunlock` is written, so the updater overwrites every file, `options.txt` included. `meta:overwrite=#false` on a file in `overrides/` is an error.
 
+## `unsup` target {#unsup}
+
+[unsup](https://git.sleeping.town/unascribed/unsup)'s own manifest format, without packwiz:
+
+```kdl
+target "unsup" path="./out/unsup" type="unsup"
+```
+
+Host the folder and give players an `unsup.ini` like this:
+
+```ini
+version=1
+preset=minecraft
+source_format=unsup
+source=https://example.com/pack/manifest.json
+```
+
+- Writes `manifest.json`, `bootstrap.json`, `versions/` and `blobs/`. mcman does not add `unsup.jar` or `unsup.ini`.
+- Downloads are listed by URL. Local and built files are copied into `blobs/`.
+- Each file says which side it is for, which unsup reads when `use_envs` is on. `preset=minecraft` turns it on.
+- A build that changes a file raises the version code by one and writes `versions/<code>.json`, which is how players who already have the pack update. The version name is `meta version`, or the code.
+- The output folder is the pack's history. Keep it, and `.mcman.state.json`, from one build to the next. A build into an empty folder starts again at version 1, and players on a later version are never updated.
+- `meta:overwrite=#false` is an error, as unsup has no way to say it.
+
 To go the other way, see [Import](./import.md).

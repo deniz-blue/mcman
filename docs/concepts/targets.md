@@ -16,8 +16,7 @@ target server path="./server" type=server
 | `packwiz` | A [packwiz pack](../commands/export.md#packwiz) |
 | `mrpack` | A [Modrinth modpack](../commands/export.md#mrpack) |
 | `packweave` | A [packweave pack](../commands/export.md#packweave) |
-
-`unsup` is also accepted, but can't be built yet.
+| `unsup` | An [unsup manifest](../commands/export.md#unsup) |
 
 ## Sides
 
@@ -70,7 +69,7 @@ Both servers get `server.properties`. Only `fabric-server` gets Lithium.
 - Two of your entries that put different files at one path are an error. So are two includes that do, until a `use` says which file you want.
 - The same file listed twice is installed once.
 
-`packwiz` and `packweave` packs can't hold a different config file for each side. `mrpack` can.
+`packwiz` and `packweave` packs can't hold a different config file for each side. `mrpack` and `unsup` can.
 
 ## What a build does to a folder
 
