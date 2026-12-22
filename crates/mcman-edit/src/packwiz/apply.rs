@@ -48,7 +48,7 @@ fn take(files: &mut Files, id: &EntryId) -> Result<PackwizContents, EditError> {
 }
 
 fn folder_of(place: &Place) -> &str {
-    let parent = |path: &'_ str| path.rfind('/').map_or(0, |slash| slash);
+    let parent = |path: &'_ str| path.rfind('/').unwrap_or(0);
 
     match place {
         Place::Into(EntryId(folder)) => folder.trim_end_matches('/'),
@@ -76,7 +76,9 @@ fn put(
         return Err(EditError::AlreadyExists(path));
     }
     if pack.ignore.excludes(&path) {
-        return Err(EditError::Invalid(format!("`{path}` is ignored by .packwizignore")));
+        return Err(EditError::Invalid(format!(
+            "`{path}` is ignored by .packwizignore"
+        )));
     }
     files.insert(path.clone(), contents);
 

@@ -108,7 +108,10 @@ fn moving_and_adding() {
         id: id("mods/create.pw.toml"),
         place: Place::Into(id("config/")),
     });
-    assert_eq!(after(&moved, "config/create.pw.toml").as_deref(), Some(CREATE));
+    assert_eq!(
+        after(&moved, "config/create.pw.toml").as_deref(),
+        Some(CREATE)
+    );
 
     let added = apply(Edit::Add {
         place: Place::After(id("mods/create.pw.toml")),
@@ -154,7 +157,13 @@ fn a_copy_from_before_an_edit_changes_nothing() {
 fn packwizignore_and_the_defaults() {
     let ignore = PackwizIgnore::new("tools/\n*.mmc.zip\n!.gitattributes\n");
 
-    for ignored in [".git/HEAD", "tools/x.py", "a.mmc.zip", "old.zip", "x/y.mrpack"] {
+    for ignored in [
+        ".git/HEAD",
+        "tools/x.py",
+        "a.mmc.zip",
+        "old.zip",
+        "x/y.mrpack",
+    ] {
         assert!(ignore.excludes(ignored), "{ignored}");
     }
     for kept in ["mods/a.pw.toml", "config/b.zip", ".gitattributes"] {

@@ -1766,6 +1766,7 @@ dependencies = [
  "mcman-ops",
  "mcman-output",
  "mcman-store",
+ "mcman-tui",
  "miette 7.6.0",
  "reqwest-middleware",
  "serde",
@@ -1871,6 +1872,7 @@ dependencies = [
  "futures",
  "glob",
  "mcman-api",
+ "mcman-edit",
  "mcman-io",
  "mcman-kdl",
  "mcman-model",
@@ -1897,7 +1899,7 @@ version = "0.6.0"
 dependencies = [
  "indexmap 2.15.0",
  "ratatui",
- "unicode-width 0.2.1",
+ "unicode-width 0.2.3",
 ]
 
 [[package]]
@@ -1912,6 +1914,22 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.17",
  "tokio",
+]
+
+[[package]]
+name = "mcman-tui"
+version = "0.6.0"
+dependencies = [
+ "mcman-api",
+ "mcman-edit",
+ "mcman-ops",
+ "mcman-types",
+ "miette 7.6.0",
+ "ratatui",
+ "similar",
+ "tokio",
+ "tui-input",
+ "unicode-width 0.2.3",
 ]
 
 [[package]]
@@ -2553,6 +2571,7 @@ dependencies = [
  "instability",
  "ratatui-core",
  "ratatui-crossterm",
+ "ratatui-macros",
  "ratatui-termina",
  "ratatui-termwiz",
  "ratatui-widgets",
@@ -2578,7 +2597,7 @@ dependencies = [
  "thiserror 2.0.17",
  "unicode-segmentation",
  "unicode-truncate",
- "unicode-width 0.2.1",
+ "unicode-width 0.2.3",
 ]
 
 [[package]]
@@ -2591,6 +2610,16 @@ dependencies = [
  "crossterm",
  "instability",
  "ratatui-core",
+]
+
+[[package]]
+name = "ratatui-macros"
+version = "0.7.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ed7dc68daa7498a43e4d68e0eb078427e10c38fbcfbb1e42d955f1fa2140d814"
+dependencies = [
+ "ratatui-core",
+ "ratatui-widgets",
 ]
 
 [[package]]
@@ -2631,7 +2660,7 @@ dependencies = [
  "strum",
  "time",
  "unicode-segmentation",
- "unicode-width 0.2.1",
+ "unicode-width 0.2.3",
 ]
 
 [[package]]
@@ -3141,6 +3170,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "similar"
+version = "2.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bbbb5d9659141646ae647b42fe094daf6c6192d1620870b449d9557f748b2daa"
+
+[[package]]
 name = "siphasher"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3410,7 +3445,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c13547615a44dc9c452a8a534638acdf07120d4b6847c8178705da06306a3057"
 dependencies = [
  "unicode-linebreak",
- "unicode-width 0.2.1",
+ "unicode-width 0.2.3",
 ]
 
 [[package]]
@@ -3762,6 +3797,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e421abadd41a4225275504ea4d6566923418b7f05506fbc9c0fe86ba7396114b"
 
 [[package]]
+name = "tui-input"
+version = "0.15.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "932708e36347b2a0c4784b405c85b7a3d2f937f16660f37e2776b040fe680632"
+dependencies = [
+ "ratatui",
+ "unicode-width 0.2.3",
+]
+
+[[package]]
 name = "typenum"
 version = "1.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3799,7 +3844,7 @@ checksum = "16b380a1238663e5f8a691f9039c73e1cdae598a30e9855f541d29b08b53e9a5"
 dependencies = [
  "itertools",
  "unicode-segmentation",
- "unicode-width 0.2.1",
+ "unicode-width 0.2.3",
 ]
 
 [[package]]
@@ -3810,9 +3855,9 @@ checksum = "7dd6e30e90baa6f72411720665d41d89b9a3d039dc45b8faea1ddd07f617f6af"
 
 [[package]]
 name = "unicode-width"
-version = "0.2.1"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a1a07cc7db3810833284e8d372ccdc6da29741639ecc70c9ec107df0fa6154c"
+checksum = "ca718471876992059f251e33aafc334346ada08042b7661dd1fe313a9bced557"
 
 [[package]]
 name = "untrusted"

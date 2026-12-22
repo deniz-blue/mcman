@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 mcman-api.workspace = true
+mcman-edit.workspace = true
 mcman-io = { workspace = true, features = ["kdl"] }
 mcman-kdl.workspace = true
 mcman-model.workspace = true

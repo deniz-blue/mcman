@@ -5,7 +5,12 @@ use crate::{
     EditError, EntryId, Place,
 };
 
-pub fn insert(text: &str, place: &Place, block: &str, from: &str) -> Result<(String, EntryId), EditError> {
+pub fn insert(
+    text: &str,
+    place: &Place,
+    block: &str,
+    from: &str,
+) -> Result<(String, EntryId), EditError> {
     let document = nodes::document(text)?;
 
     match place {
@@ -62,7 +67,10 @@ fn into(
     from: &str,
 ) -> Result<(String, EntryId), EditError> {
     let parent = nodes::node(document, id)?;
-    let children = parent.children().map(KdlDocument::nodes).unwrap_or_default();
+    let children = parent
+        .children()
+        .map(KdlDocument::nodes)
+        .unwrap_or_default();
     let indent = blocks::indent_of(text, nodes::start(parent));
     let inner = match children.last() {
         Some(last) => blocks::indent_of(text, nodes::start(last)).to_owned(),
@@ -116,5 +124,9 @@ fn open_and_fill(
         return Err(EditError::SharedLine);
     }
 
-    Ok(format!("{}{{\n{lines}{indent}{}", &text[..open], &text[brace..]))
+    Ok(format!(
+        "{}{{\n{lines}{indent}{}",
+        &text[..open],
+        &text[brace..]
+    ))
 }

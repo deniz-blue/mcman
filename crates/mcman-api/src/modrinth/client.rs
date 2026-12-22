@@ -1,9 +1,14 @@
+use std::collections::HashMap;
+
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
     get_json, get_json_if_found,
-    modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId},
-    ApiError, NO_QUERY,
+    modrinth::{
+        ModrinthFileUpdates, ModrinthProject, ModrinthProjectId, ModrinthSearch, ModrinthSearchHit,
+        ModrinthSearchResults, ModrinthVersion, ModrinthVersionId,
+    },
+    post_json, ApiError, NO_QUERY,
 };
 
 pub const MODRINTH_API: &str = "https://api.modrinth.com";
@@ -130,6 +135,25 @@ impl ModrinthClient {
         let url = format!("{}/v2/version_file/{hash}", self.base_url);
         let query = [("algorithm", algorithm.name().to_owned())];
         get_json_if_found(&self.http, &url, &query).await
+    }
+
+    pub async fn search(
+        &self,
+        search: &ModrinthSearch,
+    ) -> Result<Vec<ModrinthSearchHit>, ApiError> {
+        let url = format!("{}/v2/search", self.base_url);
+        let found: ModrinthSearchResults = get_json(&self.http, &url, &search.parameters()).await?;
+
+        Ok(found.hits)
+    }
+
+    /// The answer maps each sha512 Modrinth knows to the newest version that passes the filters.
+    pub async fn newest_versions_of_files(
+        &self,
+        files: &ModrinthFileUpdates,
+    ) -> Result<HashMap<String, ModrinthVersion>, ApiError> {
+        let url = format!("{}/v2/version_files/update", self.base_url);
+        post_json(&self.http, &url, files).await
     }
 }
 

@@ -65,7 +65,10 @@ pub fn with_release(text: &str, release: &Release) -> Result<String, EditError> 
     replace(&mut metafile["download"]["url"], &release.url);
     replace(&mut metafile["download"]["hash-format"], "sha512");
     replace(&mut metafile["download"]["hash"], &release.sha512);
-    replace(&mut metafile["update"]["modrinth"]["version"], &release.version_id);
+    replace(
+        &mut metafile["update"]["modrinth"]["version"],
+        &release.version_id,
+    );
 
     Ok(metafile.to_string())
 }

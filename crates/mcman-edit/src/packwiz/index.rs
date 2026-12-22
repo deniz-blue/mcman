@@ -13,7 +13,10 @@ pub fn invalid(error: impl std::fmt::Display) -> EditError {
     EditError::Invalid(error.to_string())
 }
 
-fn text<'a>(files: &'a BTreeMap<String, PackwizContents>, path: &str) -> Result<&'a str, EditError> {
+fn text<'a>(
+    files: &'a BTreeMap<String, PackwizContents>,
+    path: &str,
+) -> Result<&'a str, EditError> {
     match files.get(path) {
         Some(PackwizContents::Text(text)) => Ok(text),
         _ => Err(EditError::Invalid(format!("no `{path}`"))),
@@ -52,7 +55,10 @@ pub fn refresh(files: &mut BTreeMap<String, PackwizContents>) -> Result<(), Edit
     pack["index"]["hash"] = value(format.digest(index.as_bytes()));
 
     files.insert(INDEX_TOML.to_owned(), PackwizContents::Text(index));
-    files.insert(PACK_TOML.to_owned(), PackwizContents::Text(pack.to_string()));
+    files.insert(
+        PACK_TOML.to_owned(),
+        PackwizContents::Text(pack.to_string()),
+    );
 
     Ok(())
 }

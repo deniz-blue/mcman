@@ -30,4 +30,8 @@ impl PackwizIgnore {
     pub fn excludes(&self, path: &str) -> bool {
         self.0.matched_path_or_any_parents(path, false).is_ignore()
     }
+
+    pub fn excludes_folder(&self, path: &str) -> bool {
+        self.0.matched_path_or_any_parents(path, true).is_ignore()
+    }
 }

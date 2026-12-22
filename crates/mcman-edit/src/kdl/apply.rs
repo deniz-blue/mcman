@@ -16,8 +16,7 @@ const SIDE: &str = "meta:side";
 const VERSION: &str = "version";
 
 pub fn check(text: &str) -> Result<(), String> {
-    let manifest = Manifest::parse_from_str("mcman.kdl", text)
-        .map_err(|error| problems(&error))?;
+    let manifest = Manifest::parse_from_str("mcman.kdl", text).map_err(|error| problems(&error))?;
 
     flat::from_manifest(&manifest)
         .map(|_| ())
@@ -70,11 +69,7 @@ fn without(text: &str, id: &EntryId) -> Result<String, EditError> {
     Ok(format!("{}{}", &text[..lines.start], &text[lines.end..]))
 }
 
-fn moved(
-    text: &str,
-    id: &EntryId,
-    place: &Place,
-) -> Result<(String, Option<EntryId>), EditError> {
+fn moved(text: &str, id: &EntryId, place: &Place) -> Result<(String, Option<EntryId>), EditError> {
     let document = nodes::document(text)?;
     let node = nodes::node(&document, id)?;
     let lines = blocks::block(text, node)?;

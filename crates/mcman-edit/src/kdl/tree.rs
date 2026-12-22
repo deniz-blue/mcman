@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use kdl::{KdlDocument, KdlNode};
+use mcman_kdl::{Errors, KdlMaybeRead};
+use mcman_model::platform::Platform;
 
 use crate::{
     kdl::{apply::exact_pin, nodes},
@@ -51,10 +53,15 @@ fn add_platform(node: &KdlNode, header: &mut PackHeader) {
                 .take()
                 .or_else(|| nodes::property(node, "version").map(str::to_owned));
         }
-        Some(loader) if !header.loaders.iter().any(|known| known == loader) => {
-            header.loaders.push(loader.to_owned());
+        Some(_) => {
+            let platform = <Platform as KdlMaybeRead>::read(node, &mut Errors::default());
+            for loader in platform.iter().flat_map(Platform::accepts) {
+                if !header.loaders.iter().any(|known| known == loader) {
+                    header.loaders.push((*loader).to_owned());
+                }
+            }
         }
-        _ => {}
+        None => {}
     }
 }
 

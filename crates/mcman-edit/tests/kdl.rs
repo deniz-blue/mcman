@@ -76,7 +76,10 @@ fn ids_follow_the_document() {
     assert_eq!(entries[0].id, id("2"));
     assert_eq!(entries[0].children[0].name, "create");
     assert_eq!(entries[1].children[0].id, id("3/1"));
-    assert_eq!(entries[1].children[0].children[0].children[0].name, "./luckperms.conf");
+    assert_eq!(
+        entries[1].children[0].children[0].children[0].name,
+        "./luckperms.conf"
+    );
 }
 
 #[test]
@@ -91,7 +94,10 @@ fn removing_takes_the_comment_of_a_lone_entry_only() {
     );
 
     let without_lithium = edited(PACK, Edit::Remove { id: id("2/1") });
-    assert_eq!(without_lithium, PACK.replace("\tuse modrinth lithium\n", ""));
+    assert_eq!(
+        without_lithium,
+        PACK.replace("\tuse modrinth lithium\n", "")
+    );
 }
 
 #[test]
@@ -103,7 +109,10 @@ fn adding_into_and_after() {
     );
 
     let after = add(PACK, Place::After(id("2/0")));
-    assert_eq!(after, PACK.replace("// beside\n", "// beside\n\tuse modrinth iris\n"));
+    assert_eq!(
+        after,
+        PACK.replace("// beside\n", "// beside\n\tuse modrinth iris\n")
+    );
 
     let deep = add(PACK, Place::Into(id("3/1/0")));
     assert_eq!(
@@ -140,7 +149,10 @@ fn a_loader_is_written() {
         },
     );
 
-    assert_eq!(text, "dir resourcepacks {\n\tuse modrinth fresh loader=minecraft\n}\n");
+    assert_eq!(
+        text,
+        "dir resourcepacks {\n\tuse modrinth fresh loader=minecraft\n}\n"
+    );
 }
 
 #[test]
@@ -152,7 +164,8 @@ fn a_moved_entry_takes_the_new_depth_and_its_comment() {
             place: Place::Into(id("3/1/0")),
         },
     );
-    let block = "\t// the factory\n\tuse modrinth create version=\"6.0.0\" meta:side=client // beside\n";
+    let block =
+        "\t// the factory\n\tuse modrinth create version=\"6.0.0\" meta:side=client // beside\n";
     let deeper = "\t\t\t// the factory\n\t\t\tuse modrinth create version=\"6.0.0\" meta:side=client // beside\n";
 
     assert_eq!(
@@ -172,7 +185,9 @@ fn a_block_moves_whole() {
         },
     );
 
-    assert!(moved.contains("}\ndir config {\n\tdir luckperms {\n\t\tuse file \"./luckperms.conf\"\n\t}\n}\n"));
+    assert!(moved.contains(
+        "}\ndir config {\n\tdir luckperms {\n\t\tuse file \"./luckperms.conf\"\n\t}\n}\n"
+    ));
 }
 
 #[test]
@@ -187,13 +202,19 @@ fn nothing_moves_into_itself() {
 
 #[test]
 fn sides_change_in_place() {
-    let set = |entry: &str, side| Edit::SetSide { id: id(entry), side };
+    let set = |entry: &str, side| Edit::SetSide {
+        id: id(entry),
+        side,
+    };
 
     assert_eq!(
         edited(PACK, set("2/0", Some(Side::Server))),
         PACK.replace("meta:side=client", "meta:side=server")
     );
-    assert_eq!(edited(PACK, set("2/0", None)), PACK.replace(" meta:side=client", ""));
+    assert_eq!(
+        edited(PACK, set("2/0", None)),
+        PACK.replace(" meta:side=client", "")
+    );
     assert_eq!(
         edited(PACK, set("2/1", Some(Side::Client))),
         PACK.replace("lithium\n", "lithium meta:side=client\n")
@@ -214,7 +235,10 @@ fn a_pin_changes_and_an_unpinned_entry_is_only_resolved_again() {
     assert_eq!(edited(PACK, set("2/0")), PACK.replace("6.0.0", "6.0.10"));
 
     let by_id = "use modrinth a version=\"ZzZz9999\"\n";
-    assert_eq!(edited(by_id, set("0")), "use modrinth a version=\"AbCd1234\"\n");
+    assert_eq!(
+        edited(by_id, set("0")),
+        "use modrinth a version=\"AbCd1234\"\n"
+    );
 
     let mut unpinned = pack(PACK);
     unpinned.apply(&set("2/1")).unwrap();

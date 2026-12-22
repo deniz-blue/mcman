@@ -32,7 +32,12 @@ pub fn set_property(text: &str, node: &KdlNode, name: &str, value: Option<&str>)
         Some(value) => {
             let quoted = text[start..end].ends_with('"');
 
-            format!("{}{}{}", &text[..start], written(name, value, quoted), &text[end..])
+            format!(
+                "{}{}{}",
+                &text[..start],
+                written(name, value, quoted),
+                &text[end..]
+            )
         }
         None => {
             let kept = text[..start].trim_end_matches([' ', '\t']).len();

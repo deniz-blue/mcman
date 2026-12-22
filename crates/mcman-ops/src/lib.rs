@@ -1,4 +1,5 @@
 pub mod context;
+pub mod editing;
 pub mod export;
 pub mod install;
 pub mod package_cache;

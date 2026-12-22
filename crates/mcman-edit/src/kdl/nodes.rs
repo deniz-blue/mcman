@@ -33,9 +33,7 @@ pub fn chain<'a>(document: &'a KdlDocument, id: &EntryId) -> Result<Vec<&'a KdlN
 }
 
 pub fn node<'a>(document: &'a KdlDocument, id: &EntryId) -> Result<&'a KdlNode, EditError> {
-    chain(document, id)?
-        .pop()
-        .ok_or(EditError::NoSuchEntry)
+    chain(document, id)?.pop().ok_or(EditError::NoSuchEntry)
 }
 
 pub fn argument(node: &KdlNode, index: usize) -> Option<&str> {

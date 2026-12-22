@@ -92,6 +92,25 @@ async fn get_json<T: DeserializeOwned>(
     read_json(response, url).await
 }
 
+async fn post_json<T: DeserializeOwned>(
+    http: &ClientWithMiddleware,
+    url: &str,
+    body: &(impl Serialize + ?Sized),
+) -> Result<T, ApiError> {
+    let response = http
+        .post(url)
+        .json(body)
+        .send()
+        .await
+        .and_then(|response| Ok(response.error_for_status()?))
+        .map_err(|source| ApiError::Request {
+            url: url.to_owned(),
+            source,
+        })?;
+
+    read_json(response, url).await
+}
+
 async fn get_json_if_found<T: DeserializeOwned>(
     http: &ClientWithMiddleware,
     url: &str,

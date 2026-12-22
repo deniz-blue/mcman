@@ -49,7 +49,12 @@ impl PackDocument for KdlPack {
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {
-        &[None, Some(Side::Client), Some(Side::Server), Some(Side::Both)]
+        &[
+            None,
+            Some(Side::Client),
+            Some(Side::Server),
+            Some(Side::Both),
+        ]
     }
 
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError> {

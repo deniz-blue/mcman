@@ -1,0 +1,65 @@
+use serde::{Deserialize, Serialize};
+
+use crate::modrinth::{ModrinthProjectId, ModrinthVersionType};
+
+#[derive(Clone, Debug, Default)]
+pub struct ModrinthSearch {
+    pub text: String,
+    pub project_type: String,
+    pub loaders: Vec<String>,
+    pub game_versions: Vec<String>,
+    pub limit: u32,
+}
+
+impl ModrinthSearch {
+    pub fn parameters(&self) -> Vec<(&'static str, String)> {
+        let any_of = |facet: &str, values: &[String]| -> Vec<String> {
+            values
+                .iter()
+                .map(|value| format!("{facet}:{value}"))
+                .collect()
+        };
+        let facets: Vec<Vec<String>> = [
+            vec![format!("project_type:{}", self.project_type)],
+            any_of("categories", &self.loaders),
+            any_of("versions", &self.game_versions),
+        ]
+        .into_iter()
+        .filter(|facet| !facet.is_empty())
+        .collect();
+
+        vec![
+            ("query", self.text.clone()),
+            ("limit", self.limit.to_string()),
+            (
+                "facets",
+                serde_json::to_string(&facets).expect("lists of strings are valid JSON"),
+            ),
+        ]
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ModrinthSearchHit {
+    pub project_id: ModrinthProjectId,
+    pub slug: String,
+    pub title: String,
+    pub description: String,
+    pub downloads: u64,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct ModrinthSearchResults {
+    pub hits: Vec<ModrinthSearchHit>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ModrinthFileUpdates {
+    pub hashes: Vec<String>,
+    pub algorithm: &'static str,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub loaders: Vec<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub game_versions: Vec<String>,
+    pub version_types: Vec<ModrinthVersionType>,
+}

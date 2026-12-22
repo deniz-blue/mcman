@@ -30,7 +30,11 @@ fn walk<'a>(entries: &'a [Entry], groups: &[EntryId], found: &mut Vec<Found<'a>>
     for entry in entries {
         let reach = Reach {
             groups: groups.to_vec(),
-            side: entry.sides.own.or(entry.sides.inherited).unwrap_or_default(),
+            side: entry
+                .sides
+                .own
+                .or(entry.sides.inherited)
+                .unwrap_or_default(),
         };
         found.push(Found { entry, reach });
 
@@ -76,5 +80,6 @@ fn reach_of(found: &[Found], place: &Place) -> Reach {
 }
 
 fn covers(existing: &Reach, new: &Reach) -> bool {
-    new.groups.starts_with(&existing.groups) && (existing.side == Side::Both || existing.side == new.side)
+    new.groups.starts_with(&existing.groups)
+        && (existing.side == Side::Both || existing.side == new.side)
 }

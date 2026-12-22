@@ -22,7 +22,10 @@ pub fn header(pack: &PackwizFolderPack) -> PackHeader {
             .versions
             .keys()
             .filter(|key| *key != "minecraft")
-            .cloned()
+            .flat_map(|key| match key.as_str() {
+                "quilt" => vec!["quilt".to_owned(), "fabric".to_owned()],
+                _ => vec![key.clone()],
+            })
             .collect(),
     }
 }
@@ -63,7 +66,10 @@ fn place(entries: &mut Vec<Entry>, pack: &PackwizFolderPack, path: &str, from: u
 
 fn sort(entries: &mut [Entry]) {
     entries.sort_by_cached_key(|entry| {
-        (entry.kind != EntryKind::Directory, entry.name.to_lowercase())
+        (
+            entry.kind != EntryKind::Directory,
+            entry.name.to_lowercase(),
+        )
     });
 
     for entry in entries {
@@ -73,7 +79,9 @@ fn sort(entries: &mut [Entry]) {
 
 fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
     let mut entry = Entry::new(EntryId(path.to_owned()), EntryKind::File, name);
-    entry.folder = path[..path.len() - name.len()].trim_end_matches('/').to_owned();
+    entry.folder = path[..path.len() - name.len()]
+        .trim_end_matches('/')
+        .to_owned();
     entry.source = "file".to_owned();
 
     let metafile = path
@@ -111,7 +119,9 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
         Some(ModrinthRef {
             project: string(modrinth.get("mod-id"))?,
             version_id: string(modrinth.get("version")),
-            sha512: hash.clone().filter(|_| hash_format.as_deref() == Some("sha512")),
+            sha512: hash
+                .clone()
+                .filter(|_| hash_format.as_deref() == Some("sha512")),
             loader: None,
         })
     });
@@ -124,7 +134,10 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
     let listed = [
         ("file", string(metafile.get("filename"))),
         ("url", string(download.and_then(|d| d.get("url")))),
-        ("hash", hash.map(|hash| format!("{} {hash}", hash_format.unwrap_or_default()))),
+        (
+            "hash",
+            hash.map(|hash| format!("{} {hash}", hash_format.unwrap_or_default())),
+        ),
     ];
     entry.details = listed
         .into_iter()
