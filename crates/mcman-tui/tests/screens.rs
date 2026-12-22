@@ -531,6 +531,17 @@ fn a_long_message_wraps() {
 }
 
 #[test]
+fn an_endless_message_leaves_the_keys_on_screen() {
+    let mut app = manifest_app();
+    let message = format!("https://example.com/{}", "%22".repeat(2_000));
+    app.on_reply(Reply::LookedUp(Err(message)));
+
+    let screen = render(&mut app, (80, 24));
+    assert!(screen.contains("q quit"), "{screen}");
+    assert!(screen.contains("group server"), "{screen}");
+}
+
+#[test]
 fn a_long_search_shows_what_is_being_typed() {
     let mut app = manifest_app();
     keys(&mut app, "a");

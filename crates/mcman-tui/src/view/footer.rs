@@ -63,7 +63,7 @@ fn hints(app: &App) -> Vec<Hint> {
     }
 }
 
-fn status(app: &App) -> Option<Line<'static>> {
+pub fn status(app: &App) -> Option<Line<'static>> {
     if matches!(app.mode, Mode::ConfirmQuit) {
         return Some(Line::styled(" quit without saving?", bold()));
     }
@@ -79,7 +79,7 @@ fn status(app: &App) -> Option<Line<'static>> {
         .map(|status| Line::styled(format!(" {status}"), Style::new().fg(ACCENT)))
 }
 
-fn wrapped(hints: Vec<Hint>, width: u16) -> Vec<Line<'static>> {
+fn in_rows(hints: Vec<Hint>, width: u16) -> Vec<Line<'static>> {
     let mut lines = vec![Vec::new()];
     let mut used = 0;
 
@@ -101,9 +101,6 @@ fn wrapped(hints: Vec<Hint>, width: u16) -> Vec<Line<'static>> {
     lines.into_iter().map(Line::from).collect()
 }
 
-pub fn lines(app: &App, width: u16) -> Vec<Line<'static>> {
-    let mut lines: Vec<Line> = status(app).into_iter().collect();
-    lines.extend(wrapped(hints(app), width));
-
-    lines
+pub fn key_hints(app: &App, width: u16) -> Vec<Line<'static>> {
+    in_rows(hints(app), width)
 }

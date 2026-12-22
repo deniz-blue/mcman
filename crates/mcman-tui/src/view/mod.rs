@@ -14,6 +14,7 @@ mod search;
 mod tree;
 
 pub const ACCENT: Color = Color::Magenta;
+const STATUS_ROWS: usize = 4;
 
 pub fn dim() -> Style {
     Style::new().fg(Color::DarkGray)
@@ -28,15 +29,18 @@ pub fn selected() -> Style {
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
-    let footer = Paragraph::new(footer::lines(app, frame.area().width)).wrap(Wrap { trim: false });
-    let footer_height = footer
-        .line_count(frame.area().width)
-        .min(usize::from(frame.area().height / 2).max(1));
-    let [header, rule, body, bottom] = Layout::vertical([
+    let width = frame.area().width;
+    let status = footer::status(app).map(|line| Paragraph::new(line).wrap(Wrap { trim: false }));
+    let status_height = status
+        .as_ref()
+        .map_or(0, |status| status.line_count(width).min(STATUS_ROWS));
+    let hints = footer::key_hints(app, width);
+    let [header, rule, body, message, keys] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Fill(1),
-        Constraint::Length(footer_height as u16),
+        Constraint::Length(status_height as u16),
+        Constraint::Length(hints.len() as u16),
     ])
     .areas(frame.area());
 
@@ -54,7 +58,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Mode::Help => overlays::help(frame, body, app),
         _ => tree::draw(frame, body, app),
     }
-    frame.render_widget(footer, bottom);
+    if let Some(status) = status {
+        frame.render_widget(status, message);
+    }
+    frame.render_widget(Paragraph::new(hints), keys);
 
     if let Mode::Side { selected, .. } = app.mode {
         overlays::side(frame, body, app, selected);
