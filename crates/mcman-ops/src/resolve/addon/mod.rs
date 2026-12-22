@@ -20,6 +20,7 @@ pub mod github;
 pub mod hangar;
 pub mod jenkins;
 pub mod local;
+pub mod maven;
 pub mod modrinth;
 pub mod papermc;
 mod select;
@@ -62,6 +63,9 @@ pub async fn resolve_addon(
         AddonSource::GitHub(inner) => Ok(github::resolve(ctx, inner, this_run, parent)
             .await?
             .map(AddonSource::GitHub)),
+        AddonSource::Maven(inner) => Ok(maven::resolve(ctx, inner, this_run, parent)
+            .await?
+            .map(AddonSource::Maven)),
         AddonSource::File(inner) => Ok(local::resolve_file(ctx, manifest, inner, this_run)
             .await?
             .map(AddonSource::File)),
@@ -82,7 +86,7 @@ pub async fn resolve_addon(
 
             Ok(Resolved::new(addon.clone(), checkout))
         }
-        AddonSource::CurseForge(_) | AddonSource::Maven(_) => Err(ProviderError::Unsupported {
+        AddonSource::CurseForge(_) => Err(ProviderError::Unsupported {
             type_name: addon.type_name(),
         }),
     }

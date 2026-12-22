@@ -308,3 +308,65 @@ target "out" path="./out"
 
     assert_eq!(code, "mcman::ambiguous_file");
 }
+
+const JAR_SHA1: &str = "01c56e3ae46c962debe4976038d5ba38d1e61ef7";
+
+#[tokio::test]
+async fn maven_takes_the_newest_release_of_the_repository() {
+    let server = FakeServer::start([
+        (
+            "/org/xerial/sqlite-jdbc/maven-metadata.xml",
+            include_str!("fixtures/maven-metadata.xml"),
+        ),
+        (
+            "/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0.jar.sha1",
+            JAR_SHA1,
+        ),
+        (
+            "/org/xerial/sqlite-jdbc/3.55.0.0/sqlite-jdbc-3.55.0.0.jar",
+            JAR,
+        ),
+    ]);
+
+    let project = built(
+        &format!(
+            r#"
+use maven org.xerial sqlite-jdbc repository="{}"
+target "out" path="./out"
+"#,
+            server.url
+        ),
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/sqlite-jdbc-3.55.0.0.jar"), JAR);
+}
+
+#[tokio::test]
+async fn maven_fetches_the_newest_upload_of_a_snapshot() {
+    let server = FakeServer::start([
+        (
+            "/io/papermc/paper/paper-api/1.21.1-R0.1-SNAPSHOT/maven-metadata.xml",
+            include_str!("fixtures/maven-snapshot-metadata.xml"),
+        ),
+        (
+            "/io/papermc/paper/paper-api/1.21.1-R0.1-SNAPSHOT/paper-api-1.21.1-R0.1-20250328.161643-128.jar",
+            JAR,
+        ),
+    ]);
+
+    let project = built(
+        &format!(
+            r#"
+use maven io.papermc.paper paper-api repository="{}" version="1.21.1-R0.1-SNAPSHOT"
+target "out" path="./out"
+"#,
+            server.url
+        ),
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/paper-api-1.21.1-R0.1-SNAPSHOT.jar"), JAR);
+}

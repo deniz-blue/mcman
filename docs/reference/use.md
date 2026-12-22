@@ -102,6 +102,15 @@ A file from a release of a public GitHub repository. Without `tag` you get the l
 
 GitHub only allows a few lookups an hour without a [token](./config.md).
 
+## `maven` {#maven}
+
+```kdl
+use maven org.xerial sqlite-jdbc
+use maven io.papermc.paper paper-api repository="https://repo.papermc.io/repository/maven-public" version="1.21.1-R0.1-SNAPSHOT"
+```
+
+A file from a Maven repository: the group, then the artifact. Without `repository=` it's Maven Central, and without `version` you get the newest release there. `classifier=` picks a variant such as `all`, and `extension=` something other than a `jar`. A `-SNAPSHOT` version gets its newest upload, and keeps it until `mcman update`.
+
 ## `git` {#git}
 
 Fetches a repository as input for a [`package`](./package.md).
@@ -116,4 +125,4 @@ Fetches a repository as input for a [`package`](./package.md).
 
 ## Not supported yet
 
-`curseforge` and `maven` are recognised, but building them fails.
+`curseforge` is recognised, but building it fails.

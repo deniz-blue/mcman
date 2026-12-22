@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>org.xerial</groupId>
+  <artifactId>sqlite-jdbc</artifactId>
+  <versioning>
+    <latest>3.55.0.0</latest>
+    <release>3.55.0.0</release>
+    <versions>
+      <version>3.53.4.0</version>
+      <version>3.54.1.0</version>
+      <version>3.55.0.0</version>
+    </versions>
+    <lastUpdated>20261209061745</lastUpdated>
+  </versioning>
+</metadata>

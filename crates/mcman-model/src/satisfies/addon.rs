@@ -7,6 +7,7 @@ use crate::{
         github::GitHubAddon,
         hangar::HangarAddon,
         jenkins::JenkinsAddon,
+        maven::MavenAddon,
         modrinth::{ModrinthAddon, ModrinthVersionRequest},
         papermc::PaperMcAddon,
         spigot::SpigotAddon,
@@ -26,6 +27,7 @@ impl Satisfies for AddonSource {
             (Self::FabricLoader(pinned), Self::FabricLoader(request)) => pinned.satisfies(request),
             (Self::Hangar(pinned), Self::Hangar(request)) => pinned.satisfies(request),
             (Self::GitHub(pinned), Self::GitHub(request)) => pinned.satisfies(request),
+            (Self::Maven(pinned), Self::Maven(request)) => pinned.satisfies(request),
             (Self::File(pinned), Self::File(request)) => pinned == request,
             (Self::Folder(pinned), Self::Folder(request)) => pinned == request,
             (Self::Git(pinned), Self::Git(request)) => pinned == request,
@@ -109,4 +111,15 @@ fn is_none_or_match(pattern: Option<&str>, name: Option<&str>) -> bool {
     pattern.is_none_or(|pattern| {
         name.is_some_and(|name| Pattern::new(pattern).is_ok_and(|glob| glob.matches(name)))
     })
+}
+
+impl Satisfies for MavenAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        self.group == request.group
+            && self.artifact == request.artifact
+            && self.repository == request.repository
+            && self.classifier == request.classifier
+            && self.extension == request.extension
+            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+    }
 }
