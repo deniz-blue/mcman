@@ -1,0 +1,20 @@
+[
+	{
+		"url": "https://maven.fabricmc.net/net/fabricmc/fabric-installer/2.0.1/fabric-installer-2.0.1.jar",
+		"maven": "net.fabricmc:fabric-installer:2.0.1",
+		"version": "2.0.1",
+		"stable": true
+	},
+	{
+		"url": "https://maven.fabricmc.net/net/fabricmc/fabric-installer/2.0.0/fabric-installer-2.0.0.jar",
+		"maven": "net.fabricmc:fabric-installer:2.0.0",
+		"version": "2.0.0",
+		"stable": false
+	},
+	{
+		"url": "https://maven.fabricmc.net/net/fabricmc/fabric-installer/1.1.2/fabric-installer-1.1.2.jar",
+		"maven": "net.fabricmc:fabric-installer:1.1.2",
+		"version": "1.1.2",
+		"stable": false
+	}
+]

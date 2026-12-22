@@ -69,6 +69,17 @@ A server or proxy jar from PaperMC: `paper`, `folia`, `velocity` or `waterfall`.
 - `build=` picks a build by number. Without it you get the newest stable one. A new Minecraft version often has only alpha builds for a while, and those need `build=`.
 - `build=` on `platform paper`, `folia` or `velocity` counts too.
 
+## `fabric` {#fabric}
+
+```kdl
+use fabric
+use fabric loader="0.16.10" installer="1.0.1"
+```
+
+Fabric's server launcher jar. It needs `platform minecraft`. The loader is `loader=`, else the one on `platform fabric`, else the newest stable one. The installer is `installer=`, else the newest stable one.
+
+It goes into every target that has the entry, so add `meta:side=server` if a pack is built from the same list.
+
 ## `git` {#git}
 
 Fetches a repository as input for a [`package`](./package.md).
@@ -83,4 +94,4 @@ Fetches a repository as input for a [`package`](./package.md).
 
 ## Not supported yet
 
-`fabric`, `hangar`, `curseforge`, `github` and `maven` are recognised, but building them fails.
+`hangar`, `curseforge`, `github` and `maven` are recognised, but building them fails.

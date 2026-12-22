@@ -15,6 +15,7 @@ use crate::{
 };
 
 pub mod download;
+pub mod fabric;
 pub mod jenkins;
 pub mod local;
 pub mod modrinth;
@@ -47,6 +48,11 @@ pub async fn resolve_addon(
                 .await?
                 .map(AddonSource::PaperMc))
         }
+        AddonSource::FabricLoader(inner) => {
+            Ok(fabric::resolve(ctx, inner, platforms, this_run, parent)
+                .await?
+                .map(AddonSource::FabricLoader))
+        }
         AddonSource::File(inner) => Ok(local::resolve_file(ctx, manifest, inner, this_run)
             .await?
             .map(AddonSource::File)),
@@ -67,8 +73,7 @@ pub async fn resolve_addon(
 
             Ok(Resolved::new(addon.clone(), checkout))
         }
-        AddonSource::FabricLoader(_)
-        | AddonSource::Hangar(_)
+        AddonSource::Hangar(_)
         | AddonSource::CurseForge(_)
         | AddonSource::GitHub(_)
         | AddonSource::Maven(_) => Err(ProviderError::Unsupported {

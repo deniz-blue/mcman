@@ -10,6 +10,7 @@ async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::
     let project = ScratchProject::new(manifest);
     let mut context = project.context().await;
     context.api_urls.papermc = server.url.clone();
+    context.api_urls.fabric_meta = server.url.clone();
 
     let built = project.build_with(&context, LockfileReuse::Prefer).await;
     (project, built)
@@ -136,5 +137,66 @@ target "out" path="./out"
     assert!(
         lockfile.contains(r#"use papermc velocity version="4.4.1""#),
         "{lockfile}"
+    );
+}
+
+fn fabric_service() -> FakeServer {
+    FakeServer::start([
+        (
+            "/v2/versions/loader",
+            include_str!("fixtures/fabric-loader.json"),
+        ),
+        (
+            "/v2/versions/installer",
+            include_str!("fixtures/fabric-installer.json"),
+        ),
+        ("/v2/versions/loader/1.21.1/0.16.10/2.0.1/server/jar", JAR),
+        ("/v2/versions/loader/1.21.1/0.20.1/2.0.1/server/jar", JAR),
+    ])
+}
+
+#[tokio::test]
+async fn fabric_takes_the_loader_of_the_platform() {
+    let server = fabric_service();
+
+    let project = built(
+        r#"
+platform minecraft version="1.21.1"
+platform fabric loader="0.16.10"
+use fabric
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(
+        project.read("out/fabric-server-mc.1.21.1-loader.0.16.10-launcher.2.0.1.jar"),
+        JAR
+    );
+    let lockfile = project.read("mcman.lock");
+    assert!(
+        lockfile.contains(r#"use fabric loader="0.16.10" installer="2.0.1""#),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn fabric_without_a_loader_takes_the_newest_stable_one() {
+    let server = fabric_service();
+
+    let project = built(
+        r#"
+platform minecraft version="1.21.1"
+use fabric
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(
+        project.read("out/fabric-server-mc.1.21.1-loader.0.20.1-launcher.2.0.1.jar"),
+        JAR
     );
 }
