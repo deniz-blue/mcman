@@ -56,7 +56,6 @@ impl App {
         self.step(1);
     }
 
-    /// Into the folder or group under the cursor, else right after what is there.
     pub(crate) fn place_at_cursor(&self) -> Place {
         match self.current() {
             None => Place::End,
@@ -147,7 +146,6 @@ impl App {
         };
     }
 
-    /// Who requires the project this entry is.
     pub(crate) fn needed_by(&self, entry: &Entry) -> Vec<String> {
         let mut names = Vec::new();
 

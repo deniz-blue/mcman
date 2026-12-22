@@ -101,7 +101,6 @@ fn wrapped(hints: Vec<Hint>, width: u16) -> Vec<Line<'static>> {
     lines.into_iter().map(Line::from).collect()
 }
 
-/// The status, when there is one, then the keys that do something here.
 pub fn lines(app: &App, width: u16) -> Vec<Line<'static>> {
     let mut lines: Vec<Line> = status(app).into_iter().collect();
     lines.extend(wrapped(hints(app), width));

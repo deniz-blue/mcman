@@ -14,6 +14,7 @@ use crate::{
 };
 
 const NARROW: u16 = 60;
+const GAPS: u16 = 4;
 
 struct Cells {
     name: Line<'static>,
@@ -73,7 +74,6 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
     Line::raw(number)
 }
 
-/// Own settings plain, inherited ones dimmed.
 fn settings(entry: &Entry) -> Line<'static> {
     let mut spans = Vec::new();
     let side = |own: Option<mcman_types::Side>| own.map(|side| side.name().to_owned());
@@ -133,13 +133,15 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .collect();
     let widest = |width: fn(&Cells) -> usize| shown.iter().map(width).max().unwrap_or(0) as u16;
     let narrow = area.width < NARROW;
-    let version = widest(|cells| cells.version.width()).min((area.width / 4).max(10));
     let settings = widest(|cells| cells.settings.width());
     let source = if narrow {
         0
     } else {
         widest(|cells| cells.source.width())
     };
+    let others = widest(|cells| cells.name.width()) + 1 + settings + source + GAPS;
+    let spare = area.width.saturating_sub(others);
+    let version = widest(|cells| cells.version.width()).min(spare.max(area.width / 4));
     let cursor = app.cursor - app.scroll;
     let table = shown.into_iter().enumerate().map(|(index, cells)| {
         let row = Row::new([

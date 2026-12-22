@@ -105,7 +105,6 @@ async fn lock_change(
     }))
 }
 
-/// Writes every file, or nothing when one of them is no longer what it was read as.
 pub async fn write_changes(changes: &[FileChange]) -> Result<()> {
     for change in changes {
         if read_text_if_exists(&change.path).await? != change.before {

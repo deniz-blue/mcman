@@ -79,7 +79,6 @@ fn wanted<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<Wanted<
     }
 }
 
-/// Titles, the numbers of the versions in use, and what is newer for this pack.
 pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -> Result<Projects> {
     let client = ModrinthClient::new(ctx.cached_http.clone());
     let mut found = Vec::new();
@@ -180,7 +179,6 @@ fn channels_from(current: Option<&ModrinthVersion>) -> Vec<ModrinthVersionType> 
 
 type Filters = (Vec<String>, usize);
 
-/// One request for every file with the same loaders and channel.
 async fn newest_by_hash(
     client: &ModrinthClient,
     header: &PackHeader,

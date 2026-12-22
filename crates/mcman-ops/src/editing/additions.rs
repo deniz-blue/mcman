@@ -19,7 +19,6 @@ use crate::{
 
 const RESULTS: u32 = 20;
 
-/// The projects already active wherever the new entry would be, for each side it may have.
 #[derive(Clone, Debug, Default)]
 pub struct Present {
     pub client: Vec<String>,
@@ -37,7 +36,6 @@ impl Present {
     }
 }
 
-/// What adding one project brings: the project first, then the dependencies it lacks.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Addition {
     pub addons: Vec<NewAddon>,

@@ -28,7 +28,6 @@ pub struct OpenPack {
     pub locked: LockedVersions,
 }
 
-/// The pack a path names: a pack file itself, or a folder that holds one.
 pub fn pack_at(path: &Path) -> Option<PackFile> {
     if path.is_dir() {
         let manifest = path.join(MANIFEST_NAME);

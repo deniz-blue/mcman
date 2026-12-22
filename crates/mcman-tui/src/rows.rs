@@ -55,7 +55,6 @@ fn walk<'a>(
     }
 }
 
-/// Folders that only hold plain files start closed.
 pub fn folded_at_first(entries: &[Entry], folded: &mut HashSet<EntryId>) {
     for entry in entries {
         if entry.kind.holds_entries() && !entry.children.is_empty() && only_files(entry) {

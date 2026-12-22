@@ -20,7 +20,6 @@ impl PackwizIgnore {
         let mut builder = GitignoreBuilder::new("");
 
         for line in DEFAULTS.iter().copied().chain(packwizignore.lines()) {
-            // A line that is not a pattern is skipped, as packwiz does.
             let _ = builder.add_line(None, line);
         }
 

@@ -122,7 +122,7 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
         })
         .collect();
 
-    frame.render_widget(Paragraph::new(text), area);
+    frame.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), area);
 }
 
 pub fn side(frame: &mut Frame, area: Rect, app: &App, chosen: usize) {

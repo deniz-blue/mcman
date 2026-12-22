@@ -54,7 +54,6 @@ pub fn block(text: &str, node: &KdlNode) -> Result<Range<usize>, EditError> {
     let lines = own_lines(text, node)?;
     let mut start = lines.start;
 
-    // A comment over a run of entries is a heading for all of them and stays put.
     if ends_a_run(&text[lines.end..]) {
         while start > 0 && is_comment(&text[line_start(text, start - 1)..start]) {
             start = line_start(text, start - 1);

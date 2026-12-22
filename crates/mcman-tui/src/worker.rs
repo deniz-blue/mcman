@@ -61,7 +61,6 @@ fn message(report: miette::Report) -> String {
         .join(": ")
 }
 
-/// Where the pack's version of the project is looked up, after the document's own edits.
 pub fn serve(ctx: AppContext, mut commands: UnboundedReceiver<Command>, replies: Sender<Reply>) {
     let runtime = runtime::Builder::new_current_thread().enable_all().build();
     let Ok(runtime) = runtime else {
@@ -74,7 +73,6 @@ pub fn serve(ctx: AppContext, mut commands: UnboundedReceiver<Command>, replies:
             let (ctx, replies) = (ctx.clone(), replies.clone());
             let task = tokio::task::spawn_local(async move { answer(&ctx, command).await });
             tokio::task::spawn_local(async move {
-                // The panic hook has given the terminal back by now, so the editor has to stop.
                 let _ = replies.send(task.await.unwrap_or(Reply::Crashed));
             });
         }

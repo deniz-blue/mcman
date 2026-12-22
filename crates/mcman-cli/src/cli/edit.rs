@@ -5,7 +5,7 @@ use std::{
 
 use clap::{Args, CommandFactory};
 use mcman_ops::editing::{pack_at, PackFile};
-use miette::{bail, IntoDiagnostic, Result};
+use miette::{bail, Result};
 
 use crate::cli::{open_context, Cli};
 
@@ -42,9 +42,12 @@ pub async fn without_command(store: Option<&Path>) -> Result<()> {
     match pack_at(Path::new(".")).filter(|_| interactive) {
         Some(file) => edit(file, store).await,
         None => {
-            eprint!("{}", Cli::command().render_help().ansi());
-            std::io::Write::flush(&mut std::io::stderr()).into_diagnostic()?;
-            std::process::exit(2);
+            let mut required = Cli::command()
+                .subcommand_required(true)
+                .arg_required_else_help(true);
+            required.get_matches_mut();
+
+            Ok(())
         }
     }
 }

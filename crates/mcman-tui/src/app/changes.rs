@@ -1,4 +1,4 @@
-use mcman_edit::{Edit, EditError, Entry, EntryId, Release};
+use mcman_edit::{Edit, EditError, Entry, EntryId, PackDocument, Release};
 use mcman_ops::editing::EntryKey;
 
 use crate::{
@@ -14,13 +14,12 @@ impl App {
         });
     }
 
-    /// Applies one edit that `ctrl+z` can take back.
     pub(crate) fn edit(&mut self, edit: Edit) -> Option<EntryId> {
         let before = self.document.duplicate();
 
         match self.document.apply(&edit) {
             Ok(id) => {
-                self.history.push(before);
+                self.remember(before);
                 self.reread();
                 id
             }
@@ -29,6 +28,10 @@ impl App {
                 None
             }
         }
+    }
+
+    pub(crate) fn remember(&mut self, before: Box<dyn PackDocument>) {
+        self.history.push((before, self.cursor));
     }
 
     fn read_entries(&self) -> Vec<Entry> {
@@ -63,8 +66,9 @@ impl App {
 
     pub(crate) fn undo(&mut self) {
         match self.history.pop() {
-            Some(document) => {
+            Some((document, cursor)) => {
                 self.document = document;
+                self.cursor = cursor;
                 self.marks.clear();
                 self.held = None;
                 self.reread();
@@ -114,7 +118,7 @@ impl App {
                 self.complain(&error);
             }
         }
-        self.history.push(before);
+        self.remember(before);
         self.marks.clear();
         self.reread();
         self.status = Some(format!("{count} updated"));
@@ -122,7 +126,6 @@ impl App {
 
     pub(crate) fn remove(&mut self) {
         let mut ids = self.chosen();
-        // Later places first, so removing one does not move the ones still to go.
         ids.sort_by_key(|id| std::cmp::Reverse(sort_key(id)));
         let before = self.document.duplicate();
         let mut removed = 0;
@@ -134,7 +137,7 @@ impl App {
             }
         }
         if removed > 0 {
-            self.history.push(before);
+            self.remember(before);
             self.marks.clear();
             self.reread();
         }

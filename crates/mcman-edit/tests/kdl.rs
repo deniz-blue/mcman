@@ -303,3 +303,20 @@ fn an_added_entry_is_resolved_until_it_is_removed_again() {
     assert!(pack.entries_to_resolve_again().is_empty());
     assert_eq!(pack.text(), PACK);
 }
+
+#[test]
+fn spaces_and_comments_survive_a_move_to_another_depth() {
+    let text = "dir mods {\n    // why\n    use modrinth a // beside\n\n    dir extra {\n        use modrinth b\n    }\n}\n";
+    let moved = edited(
+        text,
+        Edit::Move {
+            id: id("0/0"),
+            place: Place::Into(id("0/1")),
+        },
+    );
+
+    assert_eq!(
+        moved,
+        "dir mods {\n\n    dir extra {\n        use modrinth b\n        // why\n        use modrinth a // beside\n    }\n}\n"
+    );
+}

@@ -4,12 +4,13 @@ use mcman_api::modrinth::{ModrinthProjectId, ModrinthSearchHit};
 use mcman_edit::{
     kdl::KdlPack,
     packwiz::{PackwizContents, PackwizFolderPack, PackwizIgnore},
-    Entry, FileChange, PackDocument, Release,
+    Entry, FileChange, NewAddon, PackDocument, Release,
 };
 use mcman_ops::editing::{
-    EntryKey, LockedVersions, OpenPack, PackFile, ProjectInfo, Projects, SavePlan,
+    Addition, EntryKey, LockedVersions, OpenPack, PackFile, ProjectInfo, Projects, SavePlan,
 };
 use mcman_tui::{draw, App, Command, Mode, Reply};
+use mcman_types::Side;
 use ratatui::{
     backend::TestBackend,
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
@@ -306,4 +307,97 @@ fn a_tiny_terminal_does_not_panic() {
             press(&mut app, &[KeyCode::Esc]);
         }
     }
+}
+
+fn undo(app: &mut App) {
+    app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
+}
+
+fn changed_then_undone(app: &mut App, edit: impl FnOnce(&mut App)) {
+    let before = app.document().entries();
+    edit(app);
+    let document = app.document();
+    assert!(!document.changes().is_empty() || !document.entries_to_resolve_again().is_empty());
+
+    undo(app);
+    assert!(app.document().changes().is_empty());
+    assert!(app.document().entries_to_resolve_again().is_empty());
+    assert_eq!(app.document().entries(), before);
+}
+
+fn addition() -> Addition {
+    Addition {
+        addons: vec![NewAddon {
+            project_id: "P".into(),
+            slug: "appleskin".into(),
+            title: "AppleSkin".into(),
+            side: Side::Both,
+            loader: None,
+            channel: None,
+            release: newer("3.0"),
+        }],
+        unavailable: Vec::new(),
+    }
+}
+
+fn add_from_search(app: &mut App) {
+    app.take_commands(Instant::now());
+    keys(app, "ax");
+    let later = Instant::now() + std::time::Duration::from_secs(1);
+    let sent = app.take_commands(later);
+    let Some(Command::Search { generation, .. }) = sent.last() else {
+        panic!("a search")
+    };
+    let hit = ModrinthSearchHit {
+        project_id: ModrinthProjectId("P".into()),
+        slug: "appleskin".into(),
+        title: "AppleSkin".into(),
+        description: String::new(),
+        downloads: 1,
+    };
+    app.on_reply(Reply::Found(*generation, Ok(vec![hit])));
+    press(app, &[KeyCode::Enter]);
+    app.on_reply(Reply::Planned(Ok(addition())));
+}
+
+#[test]
+fn every_edit_on_a_manifest_can_be_undone() {
+    let mut app = manifest_app();
+    looked_up(&mut app);
+
+    changed_then_undone(&mut app, add_from_search);
+    keys(&mut app, "j");
+    changed_then_undone(&mut app, |app| keys(app, "d"));
+    changed_then_undone(&mut app, |app| {
+        keys(app, "mjjjjjj");
+        press(app, &[KeyCode::Enter]);
+    });
+    press(&mut app, &[KeyCode::Home]);
+    keys(&mut app, "j");
+    changed_then_undone(&mut app, |app| {
+        keys(app, "sj");
+        press(app, &[KeyCode::Enter]);
+    });
+    keys(&mut app, "j");
+    changed_then_undone(&mut app, |app| keys(app, "u"));
+}
+
+#[test]
+fn every_edit_on_a_packwiz_pack_can_be_undone() {
+    let mut app = packwiz_app();
+    changed_then_undone(&mut app, add_from_search);
+
+    let mut app = packwiz_app();
+    keys(&mut app, "jj");
+    changed_then_undone(&mut app, |app| keys(app, "d"));
+    changed_then_undone(&mut app, |app| {
+        keys(app, "mkk");
+        press(app, &[KeyCode::Enter]);
+    });
+    let mut app = packwiz_app();
+    keys(&mut app, "jj");
+    changed_then_undone(&mut app, |app| {
+        keys(app, "sk");
+        press(app, &[KeyCode::Enter]);
+    });
 }

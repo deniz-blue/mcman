@@ -16,14 +16,12 @@ use crate::{app::App, view::draw, worker};
 
 const TICK: Duration = Duration::from_millis(50);
 
-/// Runs until the user quits. Blocks the calling thread.
 pub fn run(ctx: AppContext, file: PackFile) -> Result<()> {
     let mut app = App::new(open_pack(file)?);
     let (commands, incoming) = unbounded_channel();
     let (replies, answers) = mpsc::channel();
     thread::spawn(move || worker::serve(ctx, incoming, replies));
 
-    // `init` also installs a panic hook that gives the terminal back.
     let mut terminal = ratatui::try_init().into_diagnostic()?;
     let outcome = (|| -> std::io::Result<()> {
         loop {

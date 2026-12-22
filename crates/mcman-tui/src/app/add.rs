@@ -86,7 +86,6 @@ impl App {
         self.mode = Mode::Tree;
     }
 
-    /// Adds the project and what it lacks as one step to undo.
     pub(crate) fn add(&mut self, addition: Addition) {
         let Some(mut place) = self.adding.take() else {
             return;
@@ -117,7 +116,7 @@ impl App {
             }
         }
         if !added.is_empty() {
-            self.history.push(before);
+            self.remember(before);
         }
         self.reread();
         if let Some(id) = first {

@@ -57,7 +57,7 @@ pub struct App {
     pub(crate) file: PackFile,
     pub(crate) document: Box<dyn PackDocument>,
     pub(crate) locked: LockedVersions,
-    pub(crate) history: Vec<Box<dyn PackDocument>>,
+    pub(crate) history: Vec<(Box<dyn PackDocument>, usize)>,
     pub(crate) entries: Vec<Entry>,
     pub(crate) header: PackHeader,
     pub(crate) projects: Projects,
@@ -123,7 +123,6 @@ impl App {
         &self.mode
     }
 
-    /// The pack as it would be saved now.
     pub fn document(&self) -> &dyn PackDocument {
         self.document.as_ref()
     }

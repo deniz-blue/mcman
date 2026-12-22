@@ -16,7 +16,6 @@ pub struct LockedVersion {
     number: Option<String>,
     version_id: String,
     sha512: Option<String>,
-    project_title: String,
     file_name: String,
 }
 
@@ -72,7 +71,6 @@ fn locked(addon: &LockedAddon) -> Option<(Key, LockedVersion)> {
             .checksums
             .get(ChecksumAlgorithm::Sha512)
             .map(str::to_owned),
-        project_title: origin.project_title.clone(),
         file_name: download.path.to_string(),
     };
 
@@ -96,7 +94,6 @@ impl LockedVersions {
                 apply(locked, modrinth);
                 entry.version = entry.version.take().or_else(|| locked.number.clone());
                 entry.details.push(("file", locked.file_name.clone()));
-                entry.details.push(("title", locked.project_title.clone()));
                 if let Some(hash) = &locked.sha512 {
                     entry.details.push(("hash", format!("sha512 {hash}")));
                 }

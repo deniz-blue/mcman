@@ -46,7 +46,6 @@ impl ProjectKind {
         fixed.iter().map(|loader| (*loader).to_owned()).collect()
     }
 
-    /// The `loader=` a `use modrinth` line needs for the pack's platforms not to filter it out.
     pub fn declared_loader(self) -> Option<&'static str> {
         match self {
             Self::Mod | Self::Plugin => None,

@@ -30,7 +30,6 @@ pub fn header(pack: &PackwizFolderPack) -> PackHeader {
     }
 }
 
-/// Folder ids end in `/`, so they never collide with a file's.
 pub fn entries(pack: &PackwizFolderPack) -> Vec<Entry> {
     let mut roots = Vec::new();
 
