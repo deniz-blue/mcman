@@ -12,7 +12,7 @@ pub struct UpdateArgs {
     #[command(flatten)]
     pub manifest: ManifestArgs,
     /// Entry names to resolve again, e.g. sodium [default: all]
-    pub packages: Vec<String>,
+    pub entries: Vec<String>,
 }
 
 impl UpdateArgs {
@@ -20,9 +20,9 @@ impl UpdateArgs {
         let project = load(&self.manifest).await?;
         let ctx = open_context(store).await?;
 
-        let reuse = match self.packages.is_empty() {
+        let reuse = match self.entries.is_empty() {
             true => LockfileReuse::Never,
-            false => LockfileReuse::Except(self.packages),
+            false => LockfileReuse::Except(self.entries),
         };
 
         update_lockfile(&ctx, &project, &reuse, &TaskReporter::open()).await?;
