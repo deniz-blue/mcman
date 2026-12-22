@@ -17,7 +17,7 @@ use zip::ZipArchive;
 
 use crate::{
     context::AppContext,
-    resolve::{include::IncludedDownload, CopiedLocations, ProviderError, Resolved},
+    resolve::{include::IncludedDownload, FetchedThisRun, ProviderError, Resolved},
 };
 
 pub async fn resolve(
@@ -25,10 +25,10 @@ pub async fn resolve(
     manifest: &Location,
     include: &MrpackInclude,
     side: Side,
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
 ) -> Result<Resolved<MrpackInclude>, ProviderError> {
     let location = manifest.join(&include.location.to_string())?;
-    let (sha512, pack) = copied
+    let (sha512, pack) = this_run
         .copy_into_store(ctx, &location, include.checksums.as_ref())
         .await?;
     let objects = ctx.store.objects().clone();

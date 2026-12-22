@@ -16,14 +16,14 @@ use mcman_model::{
 
 use crate::{
     context::AppContext,
-    resolve::{CopiedLocations, ProviderError, Resolved},
+    resolve::{FetchedThisRun, ProviderError, Resolved},
 };
 
 pub async fn resolve_file(
     ctx: &AppContext,
     manifest: &Location,
     addon: &FileAddon,
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
 ) -> Result<Resolved<FileAddon>, ProviderError> {
     let file = local_file(
         ctx,
@@ -31,7 +31,7 @@ pub async fn resolve_file(
         Path::new(""),
         &addon.from,
         addon.path.clone(),
-        copied,
+        this_run,
     )
     .await?;
     let local = PinnedFolder {
@@ -52,7 +52,7 @@ pub async fn resolve_folder(
     ctx: &AppContext,
     manifest: &Location,
     addon: &FolderAddon,
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
 ) -> Result<Resolved<FolderAddon>, ProviderError> {
     let folder = local_path(manifest, &addon.from)?;
     let mut files = Vec::new();
@@ -62,7 +62,7 @@ pub async fn resolve_folder(
             .strip_prefix(&folder)
             .expect("files_under only lists paths under the folder");
         let destination = RelativePath::parse(&inside.to_string_lossy())?;
-        files.push(local_file(ctx, manifest, &addon.from, inside, destination, copied).await?);
+        files.push(local_file(ctx, manifest, &addon.from, inside, destination, this_run).await?);
     }
 
     let local = PinnedFolder {
@@ -82,11 +82,11 @@ async fn local_file(
     folder: &Path,
     from: &Path,
     path: RelativePath,
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
 ) -> Result<PinnedFile, ProviderError> {
     let source = local_path(manifest, &folder.join(from))?;
     let found = metadata(&source).await?;
-    let (checksums, _) = copied
+    let (checksums, _) = this_run
         .copy_into_store(ctx, &Location::Path(source), None)
         .await?;
 

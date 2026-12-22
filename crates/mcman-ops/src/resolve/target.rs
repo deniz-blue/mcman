@@ -19,7 +19,7 @@ use crate::{
         include::resolve_include,
         package::{reread_local_files, resolve_package},
         platform::resolve_platforms,
-        CopiedLocations, LockfileReuse, ProviderError, ResolveError, Resolved,
+        FetchedThisRun, LockfileReuse, ProviderError, ResolveError, Resolved,
     },
 };
 
@@ -29,7 +29,7 @@ pub async fn resolve_target(
     target: &FlatTarget,
     locked: Option<&LockedTarget>,
     reuse: &LockfileReuse,
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<LockedTarget, ResolveError> {
     let held = locked.filter(|locked| locked.kind == target.target.kind);
@@ -47,7 +47,7 @@ pub async fn resolve_target(
         platforms: &platforms,
         kind: target.target.kind,
         reuse,
-        copied,
+        this_run,
         parent,
     };
 
@@ -78,7 +78,7 @@ struct TargetResolver<'a> {
     platforms: &'a [Platform],
     kind: TargetType,
     reuse: &'a LockfileReuse,
-    copied: &'a CopiedLocations,
+    this_run: &'a FetchedThisRun,
     parent: &'a TaskHandle,
 }
 
@@ -111,7 +111,7 @@ impl TargetResolver<'_> {
                 self.manifest,
                 &addon.source,
                 self.platforms,
-                self.copied,
+                self.this_run,
                 task,
             )
             .await?;
@@ -148,7 +148,7 @@ impl TargetResolver<'_> {
                         self.manifest,
                         &include.value,
                         side,
-                        self.copied,
+                        self.this_run,
                         task,
                     )
                     .await?;
@@ -216,7 +216,7 @@ impl TargetResolver<'_> {
                 self.manifest,
                 declaration,
                 self.platforms,
-                self.copied,
+                self.this_run,
                 task,
             )
             .await?;
@@ -245,7 +245,7 @@ impl TargetResolver<'_> {
                     declaration,
                     package,
                     self.platforms,
-                    self.copied,
+                    self.this_run,
                     task,
                 )
                 .await?,

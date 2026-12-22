@@ -18,7 +18,7 @@ use zip::ZipArchive;
 
 use crate::{
     context::AppContext,
-    resolve::{CopiedLocations, ProviderError, Resolved},
+    resolve::{FetchedThisRun, ProviderError, Resolved},
 };
 
 mod curseforge;
@@ -31,19 +31,21 @@ pub async fn resolve_include(
     manifest: &Location,
     include: &Include,
     side: Side,
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<Include>, ProviderError> {
     Ok(match include {
-        Include::Mrpack(inner) => mrpack::resolve(ctx, manifest, inner, side, copied)
+        Include::Mrpack(inner) => mrpack::resolve(ctx, manifest, inner, side, this_run)
             .await?
             .map(Include::Mrpack),
         Include::Packwiz(inner) => packwiz::resolve(ctx, manifest, inner, side, parent)
             .await?
             .map(Include::Packwiz),
-        Include::Packweave(inner) => packweave::resolve(ctx, manifest, inner, side, parent)
-            .await?
-            .map(Include::Packweave),
+        Include::Packweave(inner) => {
+            packweave::resolve(ctx, manifest, inner, side, this_run, parent)
+                .await?
+                .map(Include::Packweave)
+        }
     })
 }
 

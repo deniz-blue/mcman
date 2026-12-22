@@ -12,7 +12,7 @@ use mcman_output::TaskHandle;
 use crate::{
     context::AppContext,
     resolve::{
-        addon::resolve_addon, artifacts::artifacts_of_selections, git::pin_git, CopiedLocations,
+        addon::resolve_addon, artifacts::artifacts_of_selections, git::pin_git, FetchedThisRun,
         ProviderError, ResolveError,
     },
 };
@@ -22,7 +22,7 @@ pub async fn resolve_package(
     manifest: &Location,
     declaration: &Spanned<Package>,
     platforms: &[Platform],
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<ResolvedPackage, ResolveError> {
     let inputs = resolve_inputs(
@@ -30,7 +30,7 @@ pub async fn resolve_package(
         manifest,
         &declaration.inputs,
         platforms,
-        copied,
+        this_run,
         parent,
     )
     .await?;
@@ -48,14 +48,14 @@ pub async fn reread_local_files(
     declaration: &Spanned<Package>,
     locked: &ResolvedPackage,
     platforms: &[Platform],
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<ResolvedPackage, ResolveError> {
     let local = declaration
         .inputs
         .iter()
         .filter(|input| !input.value.is_pinned_by_lockfile());
-    let read = resolve_inputs(ctx, manifest, local, platforms, copied, parent).await?;
+    let read = resolve_inputs(ctx, manifest, local, platforms, this_run, parent).await?;
     let inputs = with_folder_files(&locked.inputs, read);
 
     if inputs == locked.inputs {
@@ -74,12 +74,12 @@ async fn resolve_inputs<'d>(
     manifest: &Location,
     declared: impl IntoIterator<Item = &'d Spanned<AddonSource>>,
     platforms: &[Platform],
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Vec<PinnedInput>, ResolveError> {
     let resolved: Vec<Vec<PinnedInput>> = stream::iter(declared)
         .then(|input| async move {
-            resolve_input(ctx, manifest, &input.value, platforms, copied, parent)
+            resolve_input(ctx, manifest, &input.value, platforms, this_run, parent)
                 .await
                 .map_err(|source| {
                     ResolveError::provider(&EntryKind::Use.label(&input.value), input.span, source)
@@ -161,14 +161,14 @@ async fn resolve_input(
     manifest: &Location,
     input: &AddonSource,
     platforms: &[Platform],
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Vec<PinnedInput>, ProviderError> {
     if let AddonSource::Git(request) = input {
         return Ok(vec![PinnedInput::Git(pin_git(request).await?)]);
     }
 
-    let packages = resolve_addon(ctx, manifest, input, platforms, copied, parent)
+    let packages = resolve_addon(ctx, manifest, input, platforms, this_run, parent)
         .await?
         .packages;
 

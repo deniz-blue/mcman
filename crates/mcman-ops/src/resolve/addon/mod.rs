@@ -9,7 +9,7 @@ use mcman_output::TaskHandle;
 use crate::{
     context::AppContext,
     resolve::{
-        artifacts::artifacts_of_selections, git::pin_git, CopiedLocations, ProviderError, Resolved,
+        artifacts::artifacts_of_selections, git::pin_git, FetchedThisRun, ProviderError, Resolved,
     },
 };
 
@@ -24,26 +24,26 @@ pub async fn resolve_addon(
     manifest: &Location,
     addon: &AddonSource,
     platforms: &[Platform],
-    copied: &CopiedLocations,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<AddonSource>, ProviderError> {
     match addon {
         AddonSource::Modrinth(inner) => Ok(modrinth::resolve(ctx, inner, platforms)
             .await?
             .map(AddonSource::Modrinth)),
-        AddonSource::Download(inner) => Ok(download::resolve(ctx, inner, parent)
+        AddonSource::Download(inner) => Ok(download::resolve(ctx, inner, this_run, parent)
             .await?
             .map(AddonSource::Download)),
-        AddonSource::Jenkins(inner) => Ok(jenkins::resolve(ctx, inner, parent)
+        AddonSource::Jenkins(inner) => Ok(jenkins::resolve(ctx, inner, this_run, parent)
             .await?
             .map(AddonSource::Jenkins)),
-        AddonSource::Spigot(inner) => Ok(spigot::resolve(ctx, inner, platforms, parent)
+        AddonSource::Spigot(inner) => Ok(spigot::resolve(ctx, inner, platforms, this_run, parent)
             .await?
             .map(AddonSource::Spigot)),
-        AddonSource::File(inner) => Ok(local::resolve_file(ctx, manifest, inner, copied)
+        AddonSource::File(inner) => Ok(local::resolve_file(ctx, manifest, inner, this_run)
             .await?
             .map(AddonSource::File)),
-        AddonSource::Folder(inner) => Ok(local::resolve_folder(ctx, manifest, inner, copied)
+        AddonSource::Folder(inner) => Ok(local::resolve_folder(ctx, manifest, inner, this_run)
             .await?
             .map(AddonSource::Folder)),
         AddonSource::Git(inner) => {

@@ -26,8 +26,7 @@ use crate::{
     context::{AppContext, CONCURRENCY},
     resolve::{
         include::{fetch_pack, folder_of, IncludedDownload},
-        pin::pin_download,
-        ProviderError, Resolved,
+        FetchedThisRun, ProviderError, Resolved,
     },
 };
 
@@ -36,6 +35,7 @@ pub async fn resolve(
     manifest: &Location,
     include: &PackweaveInclude,
     side: Side,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<PackweaveInclude>, ProviderError> {
     let fetched = fetch_pack(ctx, manifest, &include.location, include.checksums.as_ref()).await?;
@@ -47,7 +47,7 @@ pub async fn resolve(
         .filter_map(|file| Some((file.content_type()?, file)));
 
     let downloads: Vec<Option<ResolvedPackage>> = stream::iter(content_files)
-        .map(|(kind, file)| resolve_content(ctx, &reader, kind, file, side, parent))
+        .map(|(kind, file)| resolve_content(ctx, &reader, kind, file, side, this_run, parent))
         .buffered(CONCURRENCY)
         .try_collect()
         .await?;
@@ -65,6 +65,7 @@ async fn resolve_content(
     kind: PackweaveContentType,
     file: &PackweaveIndexFile,
     side: Side,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Option<ResolvedPackage>, ProviderError> {
     let task = parent.task(file.path.to_string());
@@ -85,7 +86,7 @@ async fn resolve_content(
         .manifest()
         .folder_in_game(kind)?
         .join(&RelativePath::parse(&source.filename)?);
-    let download = to_download(ctx, &content, source, path, parent).await?;
+    let download = to_download(ctx, &content, source, path, this_run, parent).await?;
 
     Ok(Some(
         IncludedDownload {
@@ -101,6 +102,7 @@ async fn to_download(
     content: &PackweaveContent,
     source: &PackweaveSource,
     path: RelativePath,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Download, ProviderError> {
     let hashes: BTreeMap<ChecksumAlgorithm, String> = [
@@ -118,7 +120,7 @@ async fn to_download(
             checksums: None,
             size: None,
         };
-        pin_download(&ctx.http, &ctx.store, &unpinned, parent).await?
+        this_run.pin_download(ctx, &unpinned, parent).await?
     } else {
         Download {
             url: source.download_url.clone(),

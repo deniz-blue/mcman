@@ -29,7 +29,7 @@ use crate::{
         addon::modrinth::loaders_for,
         fetch_projects,
         include::{read_pack_header, resolve_include, PackHeader},
-        CopiedLocations, IDS_PER_REQUEST,
+        FetchedThisRun, IDS_PER_REQUEST,
     },
 };
 
@@ -57,8 +57,8 @@ pub async fn manifest_from_pack(
     let include = include_of(pack);
     let header = read_pack_header(ctx, manifest, &include).await?;
     let platforms = platforms_of_loader_versions(&header.loader_versions)?;
-    let copied = CopiedLocations::default();
-    let resolved = resolve_include(ctx, manifest, &include, Side::Both, &copied, parent).await?;
+    let this_run = FetchedThisRun::default();
+    let resolved = resolve_include(ctx, manifest, &include, Side::Both, &this_run, parent).await?;
 
     let mut downloads = Vec::new();
     let mut loose_files = Vec::new();

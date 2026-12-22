@@ -10,12 +10,13 @@ use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{pin::pin_download, ProviderError, Resolved},
+    resolve::{FetchedThisRun, ProviderError, Resolved},
 };
 
 pub async fn resolve_download(
     ctx: &AppContext,
     addon: &JenkinsAddon,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<(JenkinsAddon, Download), ProviderError> {
     let selector = build_selector(addon.build.as_deref());
@@ -34,7 +35,7 @@ pub async fn resolve_download(
         checksums: None,
         size: None,
     };
-    let download = pin_download(&ctx.http, &ctx.store, &request, parent).await?;
+    let download = this_run.pin_download(ctx, &request, parent).await?;
 
     let resolved = JenkinsAddon {
         build: Some(build.number.to_string()),
@@ -48,9 +49,10 @@ pub async fn resolve_download(
 pub async fn resolve(
     ctx: &AppContext,
     addon: &JenkinsAddon,
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<JenkinsAddon>, ProviderError> {
-    let (resolved, download) = resolve_download(ctx, addon, parent).await?;
+    let (resolved, download) = resolve_download(ctx, addon, this_run, parent).await?;
 
     Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
 }

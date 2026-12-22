@@ -18,13 +18,14 @@ use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{addon::jenkins, ProviderError, Resolved},
+    resolve::{addon::jenkins, FetchedThisRun, ProviderError, Resolved},
 };
 
 pub async fn resolve(
     ctx: &AppContext,
     addon: &SpigotAddon,
     platforms: &[Platform],
+    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<SpigotAddon>, ProviderError> {
     let client = SpigotClient::new(ctx.cached_http.clone());
@@ -40,7 +41,7 @@ pub async fn resolve(
     };
 
     let (_, build_tools) =
-        jenkins::resolve_download(ctx, &build_tools_job(&client), parent).await?;
+        jenkins::resolve_download(ctx, &build_tools_job(&client), this_run, parent).await?;
     let package = build_tools_package(build_tools, &build, &version)?;
 
     let resolved = SpigotAddon {

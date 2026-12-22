@@ -14,19 +14,18 @@ use crate::context::AppContext;
 
 pub mod addon;
 mod artifacts;
-mod copied_locations;
 mod error;
+mod fetched_this_run;
 mod git;
 pub mod include;
 mod modrinth_projects;
 mod package;
-mod pin;
 mod platform;
 mod reuse;
 mod target;
 
-pub use copied_locations::CopiedLocations;
 pub use error::{ProviderError, ResolveError};
+pub use fetched_this_run::FetchedThisRun;
 pub use modrinth_projects::ModrinthProjects;
 pub(crate) use modrinth_projects::{fetch_projects, IDS_PER_REQUEST};
 pub(crate) use reuse::has_entry_named;
@@ -47,11 +46,11 @@ pub async fn resolve_all(
         .await;
 
     let location = Location::Path(manifest.to_owned());
-    let copied = CopiedLocations::default();
+    let this_run = FetchedThisRun::default();
     let targets: Vec<LockedTarget> = stream::iter(&flat.targets)
         .then(|target| {
             let locked = held.target(&target.target.name);
-            resolve_target(ctx, &location, target, locked, reuse, &copied, parent)
+            resolve_target(ctx, &location, target, locked, reuse, &this_run, parent)
         })
         .try_collect()
         .await?;

@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod fake_server;
+
 use std::{path::Path, sync::Arc};
 
 use mcman_ops::{
