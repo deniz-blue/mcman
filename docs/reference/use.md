@@ -111,6 +111,18 @@ use maven io.papermc.paper paper-api repository="https://repo.papermc.io/reposit
 
 A file from a Maven repository: the group, then the artifact. Without `repository=` it's Maven Central, and without `version` you get the newest release there. `classifier=` picks a variant such as `all`, and `extension=` something other than a `jar`. A `-SNAPSHOT` version gets its newest upload, and keeps it until `mcman update`.
 
+## `curseforge` {#curseforge}
+
+```kdl
+use curseforge jei
+use curseforge jei version=beta
+use curseforge "238222" version="5846880"
+```
+
+The argument is the project's slug or id. It needs an [API key](./config.md#curseforge), which goes in your own settings and never in the project.
+
+Without `version` you get the newest release for your `platform minecraft`, and for mods, your loader. `version=beta` or `version=alpha` allow those too, and a file id picks exactly that file. Some authors don't allow downloads outside CurseForge, and mcman can't fetch those.
+
 ## `git` {#git}
 
 Fetches a repository as input for a [`package`](./package.md).
@@ -122,7 +134,3 @@ Fetches a repository as input for a [`package`](./package.md).
 | `meta:side=client` / `server` | Only for that side |
 | `meta:overwrite=#true` | Overwrite the file even if it was changed by hand |
 | `meta:overwrite=#false` | In a `packwiz` pack, keep the player's own version of the file |
-
-## Not supported yet
-
-`curseforge` is recognised, but building it fails.

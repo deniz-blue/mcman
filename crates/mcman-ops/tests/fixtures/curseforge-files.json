@@ -1,0 +1,61 @@
+{
+	"data": [
+		{
+			"id": 1003,
+			"gameId": 432,
+			"modId": 238222,
+			"fileName": "jei-neoforge-3.jar",
+			"releaseType": 2,
+			"hashes": [
+				{
+					"value": "01c56e3ae46c962debe4976038d5ba38d1e61ef7",
+					"algo": 1
+				}
+			],
+			"fileLength": 9,
+			"downloadUrl": "{server}/jar",
+			"gameVersions": [
+				"NeoForge",
+				"1.21.1"
+			]
+		},
+		{
+			"id": 1002,
+			"gameId": 432,
+			"modId": 238222,
+			"fileName": "jei-fabric-2.jar",
+			"releaseType": 1,
+			"hashes": [
+				{
+					"value": "01c56e3ae46c962debe4976038d5ba38d1e61ef7",
+					"algo": 1
+				}
+			],
+			"fileLength": 9,
+			"downloadUrl": "{server}/jar",
+			"gameVersions": [
+				"Fabric",
+				"1.21.1"
+			]
+		},
+		{
+			"id": 1001,
+			"gameId": 432,
+			"modId": 238222,
+			"fileName": "jei-neoforge-1.jar",
+			"releaseType": 1,
+			"hashes": [
+				{
+					"value": "01c56e3ae46c962debe4976038d5ba38d1e61ef7",
+					"algo": 1
+				}
+			],
+			"fileLength": 9,
+			"downloadUrl": "{server}/jar",
+			"gameVersions": [
+				"NeoForge",
+				"1.21.1"
+			]
+		}
+	]
+}

@@ -17,7 +17,8 @@ target pack path="./pack" type=packwiz
 
 `mcman build` puts the server's mods in `server/` and writes a packwiz pack to `pack/`. The versions it picked are recorded in `mcman.lock`.
 
-- Mods and plugins from Modrinth, Jenkins, plain URLs, your own files, or built from source
+- Mods and plugins from Modrinth, CurseForge, Hangar, GitHub releases, Maven, Jenkins, plain URLs, your own files, or built from source
+- Server and proxy jars from PaperMC, Fabric and Spigot
 - packwiz, mrpack and packweave packs, both ways
 
 ## Install

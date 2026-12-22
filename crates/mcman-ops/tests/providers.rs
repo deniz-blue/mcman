@@ -13,6 +13,8 @@ async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::
     context.api_urls.fabric_meta = server.url.clone();
     context.api_urls.hangar = server.url.clone();
     context.api_urls.github = server.url.clone();
+    context.api_urls.curseforge = server.url.clone();
+    context.credentials.curseforge_api_key = Some("test-key".to_owned());
 
     let built = project.build_with(&context, LockfileReuse::Prefer).await;
     (project, built)
@@ -369,4 +371,77 @@ target "out" path="./out"
     .await;
 
     assert_eq!(project.read("out/paper-api-1.21.1-R0.1-SNAPSHOT.jar"), JAR);
+}
+
+fn curseforge_service() -> FakeServer {
+    FakeServer::start([
+        (
+            "/mods/search",
+            include_str!("fixtures/curseforge-search.json"),
+        ),
+        (
+            "/mods/238222/files",
+            include_str!("fixtures/curseforge-files.json"),
+        ),
+        ("/jar", JAR),
+    ])
+}
+
+#[tokio::test]
+async fn curseforge_takes_the_newest_release_for_the_loader() {
+    let server = curseforge_service();
+
+    let project = built(
+        r#"
+platform minecraft version="1.21.1"
+platform neoforge loader="21.1.200"
+use curseforge jei
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/jei-neoforge-1.jar"), JAR);
+    let lockfile = project.read("mcman.lock");
+    assert!(
+        lockfile.contains(r#"use curseforge jei version="1001""#),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn curseforge_allows_a_beta_when_asked() {
+    let server = curseforge_service();
+
+    let project = built(
+        r#"
+platform minecraft version="1.21.1"
+platform neoforge loader="21.1.200"
+use curseforge jei version=beta
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/jei-neoforge-3.jar"), JAR);
+}
+
+#[tokio::test]
+async fn curseforge_needs_a_key() {
+    let project = ScratchProject::new(
+        r#"
+platform minecraft version="1.21.1"
+use curseforge jei
+target "out" path="./out"
+"#,
+    );
+
+    let report = project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect_err("there is no key");
+
+    assert_eq!(error_code(&report), "mcman::no_curseforge_key");
 }

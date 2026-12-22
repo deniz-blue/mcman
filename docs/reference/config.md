@@ -23,7 +23,7 @@ An environment variable wins over the file. `--store` wins over both.
 
 ## CurseForge
 
-A packwiz pack can list mods that are downloaded from CurseForge. To [include or import](../commands/import.md) one, mcman needs an API key from the [CurseForge console](https://console.curseforge.com/).
+A packwiz pack can list mods that are downloaded from CurseForge. To [include or import](../commands/import.md) one, or to [`use curseforge`](./use.md#curseforge), mcman needs an API key from the [CurseForge console](https://console.curseforge.com/).
 
 Set it in the environment, which is what you'd do in CI. Keep the single quotes, so the shell leaves any `$` in the key alone:
 

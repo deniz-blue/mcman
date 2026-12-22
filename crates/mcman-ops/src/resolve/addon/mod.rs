@@ -14,6 +14,7 @@ use crate::{
     },
 };
 
+pub mod curseforge;
 pub mod download;
 pub mod fabric;
 pub mod github;
@@ -86,9 +87,11 @@ pub async fn resolve_addon(
 
             Ok(Resolved::new(addon.clone(), checkout))
         }
-        AddonSource::CurseForge(_) => Err(ProviderError::Unsupported {
-            type_name: addon.type_name(),
-        }),
+        AddonSource::CurseForge(inner) => {
+            Ok(curseforge::resolve(ctx, inner, platforms, this_run, parent)
+                .await?
+                .map(AddonSource::CurseForge))
+        }
     }
 }
 

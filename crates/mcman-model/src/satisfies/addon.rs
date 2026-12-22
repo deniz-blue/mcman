@@ -2,16 +2,10 @@ use glob::Pattern;
 
 use crate::{
     addons::{
-        download::DownloadAddon,
-        fabric::FabricLoaderAddon,
-        github::GitHubAddon,
-        hangar::HangarAddon,
-        jenkins::JenkinsAddon,
-        maven::MavenAddon,
-        modrinth::{ModrinthAddon, ModrinthVersionRequest},
-        papermc::PaperMcAddon,
-        spigot::SpigotAddon,
-        AddonSource,
+        curseforge::CurseForgeAddon, download::DownloadAddon, fabric::FabricLoaderAddon,
+        github::GitHubAddon, hangar::HangarAddon, jenkins::JenkinsAddon, maven::MavenAddon,
+        modrinth::ModrinthAddon, papermc::PaperMcAddon, spigot::SpigotAddon,
+        version_request::VersionRequest, AddonSource,
     },
     satisfies::{is_none_or_eq, unless_latest, Satisfies},
 };
@@ -28,6 +22,7 @@ impl Satisfies for AddonSource {
             (Self::Hangar(pinned), Self::Hangar(request)) => pinned.satisfies(request),
             (Self::GitHub(pinned), Self::GitHub(request)) => pinned.satisfies(request),
             (Self::Maven(pinned), Self::Maven(request)) => pinned.satisfies(request),
+            (Self::CurseForge(pinned), Self::CurseForge(request)) => pinned.satisfies(request),
             (Self::File(pinned), Self::File(request)) => pinned == request,
             (Self::Folder(pinned), Self::Folder(request)) => pinned == request,
             (Self::Git(pinned), Self::Git(request)) => pinned == request,
@@ -47,17 +42,10 @@ impl Satisfies for DownloadAddon {
 
 impl Satisfies for ModrinthAddon {
     fn satisfies(&self, request: &Self) -> bool {
-        let exact_version = match request.version_request() {
-            ModrinthVersionRequest::Exact(version) => Some(version),
-            ModrinthVersionRequest::Release
-            | ModrinthVersionRequest::Beta
-            | ModrinthVersionRequest::Alpha => None,
-        };
-
         self.id == request.id
             && self.loader == request.loader
             && self.files == request.files
-            && is_none_or_eq(exact_version, self.version.as_deref())
+            && is_none_or_eq(request.version_request().exact(), self.version.as_deref())
     }
 }
 
@@ -121,5 +109,13 @@ impl Satisfies for MavenAddon {
             && self.classifier == request.classifier
             && self.extension == request.extension
             && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+    }
+}
+
+impl Satisfies for CurseForgeAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        let requested = VersionRequest::of(request.version.as_deref()).exact();
+
+        self.project == request.project && is_none_or_eq(requested, self.version.as_deref())
     }
 }

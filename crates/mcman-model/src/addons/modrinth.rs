@@ -1,7 +1,7 @@
 use kdl::KdlNode;
 use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
 
-use crate::satisfies::LATEST;
+use crate::addons::version_request::VersionRequest;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModrinthAddon {
@@ -11,22 +11,9 @@ pub struct ModrinthAddon {
     pub files: Vec<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ModrinthVersionRequest<'a> {
-    Release,
-    Beta,
-    Alpha,
-    Exact(&'a str),
-}
-
 impl ModrinthAddon {
-    pub fn version_request(&self) -> ModrinthVersionRequest<'_> {
-        match self.version.as_deref() {
-            None | Some(LATEST) => ModrinthVersionRequest::Release,
-            Some("beta") => ModrinthVersionRequest::Beta,
-            Some("alpha") => ModrinthVersionRequest::Alpha,
-            Some(version) => ModrinthVersionRequest::Exact(version),
-        }
+    pub fn version_request(&self) -> VersionRequest<'_> {
+        VersionRequest::of(self.version.as_deref())
     }
 }
 

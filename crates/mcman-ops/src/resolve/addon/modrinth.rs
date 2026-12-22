@@ -9,7 +9,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::modrinth::{ModrinthAddon, ModrinthVersionRequest},
+    addons::{modrinth::ModrinthAddon, version_request::VersionRequest},
     package::{
         source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
         ResolvedPackage,
@@ -40,7 +40,7 @@ pub async fn resolve(
             None => loaders_for(platforms),
         },
         game_versions: match request {
-            ModrinthVersionRequest::Exact(_) => Vec::new(),
+            VersionRequest::Exact(_) => Vec::new(),
             _ => MinecraftPlatform::version_in(platforms)
                 .map(str::to_owned)
                 .into_iter()
@@ -90,13 +90,13 @@ pub fn loaders_for(platforms: &[Platform]) -> Vec<String> {
 
 pub fn select_version<'a>(
     versions: &'a [ModrinthVersion],
-    request: ModrinthVersionRequest<'_>,
+    request: VersionRequest<'_>,
 ) -> Option<&'a ModrinthVersion> {
     let floor = match request {
-        ModrinthVersionRequest::Release => ModrinthVersionType::Release,
-        ModrinthVersionRequest::Beta => ModrinthVersionType::Beta,
-        ModrinthVersionRequest::Alpha => ModrinthVersionType::Alpha,
-        ModrinthVersionRequest::Exact(requested) => {
+        VersionRequest::Release => ModrinthVersionType::Release,
+        VersionRequest::Beta => ModrinthVersionType::Beta,
+        VersionRequest::Alpha => ModrinthVersionType::Alpha,
+        VersionRequest::Exact(requested) => {
             return versions
                 .iter()
                 .find(|version| version.version_number == requested || version.id.0 == requested);
@@ -135,10 +135,10 @@ pub fn to_resolved(
     files: &[&ModrinthFile],
 ) -> Result<Resolved<ModrinthAddon>, ProviderError> {
     let locked_version = match addon.version_request() {
-        ModrinthVersionRequest::Exact(requested) => requested.to_owned(),
-        ModrinthVersionRequest::Release
-        | ModrinthVersionRequest::Beta
-        | ModrinthVersionRequest::Alpha => version.version_number.clone(),
+        VersionRequest::Exact(requested) => requested.to_owned(),
+        VersionRequest::Release | VersionRequest::Beta | VersionRequest::Alpha => {
+            version.version_number.clone()
+        }
     };
     let resolved = ModrinthAddon {
         id: addon.id.clone(),

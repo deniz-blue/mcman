@@ -141,10 +141,6 @@ pub enum ProviderError {
     #[diagnostic(code(mcman::not_a_repository))]
     NotARepository { text: String },
 
-    #[error("`{type_name}` cannot be resolved yet")]
-    #[diagnostic(code(mcman::unsupported_provider))]
-    Unsupported { type_name: &'static str },
-
     #[error("this is built from source, so it cannot be used inside a `package`")]
     #[diagnostic(
         code(mcman::nested_build),

@@ -17,6 +17,7 @@ mod meta;
 pub mod modrinth;
 pub mod papermc;
 pub mod spigot;
+pub mod version_request;
 
 pub use meta::{AddonMeta, PackageMeta};
 
