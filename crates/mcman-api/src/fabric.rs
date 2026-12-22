@@ -4,22 +4,27 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums, ChecksumsError},
     download::FileDownload,
 };
-use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
+use percent_encoding::utf8_percent_encode;
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
 use crate::{
     get_json,
     maven::{MavenClient, MavenCoordinate},
-    ApiError, NO_QUERY,
+    ApiError, NO_QUERY, PATH_SEGMENT,
 };
-
-const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'.').remove(b'-').remove(b'_');
 
 pub const FABRIC_META: &str = "https://meta.fabricmc.net";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct FabricLoaderVersion {
+    pub version: String,
+    #[serde(default)]
+    pub stable: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct FabricInstallerVersion {
     pub version: String,
     #[serde(default)]
     pub stable: bool,
@@ -101,6 +106,27 @@ impl FabricMetaClient {
     pub async fn loader_versions(&self) -> Result<Vec<FabricLoaderVersion>, ApiError> {
         let url = format!("{}/v2/versions/loader", self.base_url);
         get_json(&self.http, &url, NO_QUERY).await
+    }
+
+    /// Newest first.
+    pub async fn installer_versions(&self) -> Result<Vec<FabricInstallerVersion>, ApiError> {
+        let url = format!("{}/v2/versions/installer", self.base_url);
+        get_json(&self.http, &url, NO_QUERY).await
+    }
+
+    pub fn server_launcher_url(
+        &self,
+        game_version: &str,
+        loader_version: &str,
+        installer_version: &str,
+    ) -> String {
+        format!(
+            "{}/v2/versions/loader/{}/{}/{}/server/jar",
+            self.base_url,
+            utf8_percent_encode(game_version, PATH_SEGMENT),
+            utf8_percent_encode(loader_version, PATH_SEGMENT),
+            utf8_percent_encode(installer_version, PATH_SEGMENT),
+        )
     }
 
     pub async fn client_profile(

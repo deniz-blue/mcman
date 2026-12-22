@@ -31,7 +31,7 @@ pub(super) async fn downloads_from_curseforge(
         }
     })?;
     let client =
-        CurseForgeClient::with_base_url(ctx.http.clone(), &ctx.curseforge_api_url, api_key);
+        CurseForgeClient::with_base_url(ctx.http.clone(), &ctx.api_urls.curseforge, api_key);
 
     let ids: Vec<u64> = entries
         .iter()

@@ -8,7 +8,7 @@ use reqwest_middleware::ClientWithMiddleware;
 use roxmltree::{Document, Node};
 use serde::Serialize;
 
-use crate::{get_text, ApiError};
+use crate::{get_text, get_text_if_found, ApiError};
 
 pub use crate::maven_coordinate::{MavenCoordinate, MavenCoordinateError};
 
@@ -59,13 +59,44 @@ impl MavenClient {
         )
     }
 
+    /// The files of a `-SNAPSHOT` version carry a timestamp in their name where the version
+    /// says `SNAPSHOT`.
+    pub async fn snapshot_artifact_url(
+        &self,
+        coordinate: &MavenCoordinate,
+    ) -> Result<String, ApiError> {
+        let directory = format!(
+            "{}/{}",
+            self.repository.trim_end_matches('/'),
+            coordinate.directory()
+        );
+        let url = format!("{directory}/maven-metadata.xml");
+        let version = match get_text_if_found(&self.http, &url).await? {
+            Some(xml) => snapshot_file_version(&xml, &url, coordinate)?,
+            None => None,
+        };
+        let file = MavenCoordinate {
+            version: version.unwrap_or_else(|| coordinate.version.clone()),
+            ..coordinate.clone()
+        };
+
+        Ok(format!("{directory}/{}", file.file_name()))
+    }
+
     pub async fn sha1_sidecar(&self, coordinate: &MavenCoordinate) -> Result<Checksums, ApiError> {
         let url = format!("{}.sha1", self.artifact_url(coordinate));
         let text = get_text(&self.http, &url).await?;
-        let digest = text.split_whitespace().next().unwrap_or_default();
 
-        Checksums::new(ChecksumAlgorithm::Sha1, digest.to_owned())
-            .map_err(|source| ApiError::InvalidChecksum { url, source })
+        parse_sha1(&text, url)
+    }
+
+    pub async fn sha1_of_file(&self, file_url: &str) -> Result<Option<Checksums>, ApiError> {
+        let url = format!("{file_url}.sha1");
+
+        get_text_if_found(&self.http, &url)
+            .await?
+            .map(|text| parse_sha1(&text, url))
+            .transpose()
     }
 
     pub async fn download(
@@ -95,6 +126,47 @@ impl MavenClient {
         )
         .await?)
     }
+}
+
+fn parse_sha1(text: &str, url: String) -> Result<Checksums, ApiError> {
+    let digest = text.split_whitespace().next().unwrap_or_default();
+
+    Checksums::new(ChecksumAlgorithm::Sha1, digest.to_owned())
+        .map_err(|source| ApiError::InvalidChecksum { url, source })
+}
+
+fn snapshot_file_version(
+    xml: &str,
+    url: &str,
+    coordinate: &MavenCoordinate,
+) -> Result<Option<String>, ApiError> {
+    let document = Document::parse(xml).map_err(|source| ApiError::Xml {
+        url: url.to_owned(),
+        source,
+    })?;
+    let Some(versioning) = child(document.root_element(), "versioning") else {
+        return Ok(None);
+    };
+    let listed = child(versioning, "snapshotVersions")
+        .into_iter()
+        .flat_map(|versions| versions.children())
+        .find(|node| {
+            child_text(*node, "extension").as_deref() == Some(coordinate.extension())
+                && child_text(*node, "classifier") == coordinate.classifier
+        })
+        .and_then(|node| child_text(node, "value"));
+    let timestamped = || {
+        let snapshot = child(versioning, "snapshot")?;
+        let base = coordinate.version.strip_suffix("SNAPSHOT")?;
+
+        Some(format!(
+            "{base}{}-{}",
+            child_text(snapshot, "timestamp")?,
+            child_text(snapshot, "buildNumber")?,
+        ))
+    };
+
+    Ok(listed.or_else(timestamped))
 }
 
 fn parse_metadata(xml: &str, url: &str) -> Result<MavenMetadata, ApiError> {

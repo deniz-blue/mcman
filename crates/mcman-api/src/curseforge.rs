@@ -1,5 +1,6 @@
+use reqwest::StatusCode;
 use reqwest_middleware::ClientWithMiddleware;
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::{read_json, ApiError};
 
@@ -7,6 +8,11 @@ pub const CURSEFORGE_API: &str = "https://api.curseforge.com/v1";
 
 const API_KEY_HEADER: &str = "x-api-key";
 const FILES_PER_REQUEST: usize = 50;
+const MINECRAFT_GAME_ID: &str = "432";
+
+/// The `classId` of a project in the Mods section, as opposed to Resource Packs, Bukkit
+/// Plugins and so on.
+pub const MODS_CLASS: u64 = 6;
 
 // CurseForge names hash algorithms by number: 1 is sha1, 2 is md5.
 const SHA1_ALGORITHM: u8 = 1;
@@ -21,6 +27,20 @@ pub struct CurseForgeFile {
     pub download_url: Option<String>,
     #[serde(default)]
     pub hashes: Vec<CurseForgeHash>,
+    /// 1 is a release, 2 a beta and 3 an alpha.
+    #[serde(default)]
+    pub release_type: u8,
+    /// Minecraft versions and, for mods, loader names such as `NeoForge`.
+    #[serde(default)]
+    pub game_versions: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeProject {
+    pub id: u64,
+    pub slug: String,
+    pub class_id: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -45,8 +65,8 @@ struct FilesRequest<'a> {
 }
 
 #[derive(Deserialize)]
-struct FilesResponse {
-    data: Vec<CurseForgeFile>,
+struct Data<T> {
+    data: T,
 }
 
 pub struct CurseForgeClient {
@@ -90,10 +110,75 @@ impl CurseForgeClient {
                     url: url.clone(),
                     source,
                 })?;
-            let found: FilesResponse = read_json(response, &url).await?;
+            let found: Data<Vec<CurseForgeFile>> = read_json(response, &url).await?;
             files.extend(found.data);
         }
 
         Ok(files)
+    }
+
+    pub async fn projects_with_slug(&self, slug: &str) -> Result<Vec<CurseForgeProject>, ApiError> {
+        let url = format!("{}/mods/search", self.base_url);
+        let found = self
+            .get(&url, &[("gameId", MINECRAFT_GAME_ID), ("slug", slug)])
+            .await?;
+
+        Ok(found.unwrap_or_default())
+    }
+
+    pub async fn project(&self, id: u64) -> Result<Option<CurseForgeProject>, ApiError> {
+        let url = format!("{}/mods/{id}", self.base_url);
+
+        self.get(&url, &[]).await
+    }
+
+    pub async fn file(&self, project: u64, file: u64) -> Result<Option<CurseForgeFile>, ApiError> {
+        let url = format!("{}/mods/{project}/files/{file}", self.base_url);
+
+        self.get(&url, &[]).await
+    }
+
+    /// One page, which is 50 files at most.
+    pub async fn files(
+        &self,
+        project: u64,
+        game_version: &str,
+    ) -> Result<Vec<CurseForgeFile>, ApiError> {
+        let url = format!("{}/mods/{project}/files", self.base_url);
+        let found = self
+            .get(&url, &[("gameVersion", game_version), ("pageSize", "50")])
+            .await?;
+
+        Ok(found.unwrap_or_default())
+    }
+
+    async fn get<T: DeserializeOwned>(
+        &self,
+        url: &str,
+        query: &[(&str, &str)],
+    ) -> Result<Option<T>, ApiError> {
+        let failed = |source| ApiError::Request {
+            url: url.to_owned(),
+            source,
+        };
+        let response = self
+            .http
+            .get(url)
+            .query(query)
+            .header(API_KEY_HEADER, &self.api_key)
+            .send()
+            .await
+            .map_err(failed)?;
+
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+
+        let response = response
+            .error_for_status()
+            .map_err(|source| failed(source.into()))?;
+        let found: Data<T> = read_json(response, url).await?;
+
+        Ok(Some(found.data))
     }
 }

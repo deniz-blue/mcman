@@ -10,6 +10,9 @@ pub struct Config {
 
     #[config(env = "CURSEFORGE_API_KEY")]
     pub curseforge_api_key: Option<String>,
+
+    #[config(env = "GITHUB_TOKEN")]
+    pub github_token: Option<String>,
 }
 
 #[derive(Debug, Error, Diagnostic)]
@@ -36,6 +39,7 @@ impl Config {
     pub fn credentials(&self) -> Credentials {
         Credentials {
             curseforge_api_key: self.curseforge_api_key.clone(),
+            github_token: self.github_token.clone(),
         }
     }
 

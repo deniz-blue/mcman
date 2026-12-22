@@ -127,7 +127,7 @@ minecraft = "1.21.1"
 
 async fn context_for(project: &ScratchProject, api: &str, key: Option<&str>) -> AppContext {
     let mut context = project.context().await;
-    context.curseforge_api_url = api.to_owned();
+    context.api_urls.curseforge = api.to_owned();
     context.credentials.curseforge_api_key = key.map(str::to_owned);
     context
 }

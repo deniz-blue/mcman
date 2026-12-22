@@ -1,6 +1,9 @@
 use std::sync::Arc;
 
-use mcman_api::curseforge::CURSEFORGE_API;
+use mcman_api::{
+    curseforge::CURSEFORGE_API, fabric::FABRIC_META, github::GITHUB_API, hangar::HANGAR_API,
+    papermc::FILL_API,
+};
 use mcman_io::{
     http::{create_base_http_client, create_cached_http_client},
     request_limit::RequestLimit,
@@ -13,9 +16,35 @@ use crate::resolve::ModrinthProjects;
 pub const CONCURRENCY: usize = 8;
 pub const REQUESTS_IN_FLIGHT: usize = 8;
 
+const MAVEN_CENTRAL: &str = "https://repo.maven.apache.org/maven2";
+
 #[derive(Clone, Default)]
 pub struct Credentials {
     pub curseforge_api_key: Option<String>,
+    pub github_token: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct ApiUrls {
+    pub curseforge: String,
+    pub fabric_meta: String,
+    pub github: String,
+    pub hangar: String,
+    pub maven_central: String,
+    pub papermc: String,
+}
+
+impl Default for ApiUrls {
+    fn default() -> Self {
+        Self {
+            curseforge: CURSEFORGE_API.to_owned(),
+            fabric_meta: FABRIC_META.to_owned(),
+            github: GITHUB_API.to_owned(),
+            hangar: HANGAR_API.to_owned(),
+            maven_central: MAVEN_CENTRAL.to_owned(),
+            papermc: FILL_API.to_owned(),
+        }
+    }
 }
 
 #[derive(Clone)]
@@ -25,7 +54,7 @@ pub struct AppContext {
     pub cached_http: ClientWithMiddleware,
     pub modrinth_projects: Arc<ModrinthProjects>,
     pub credentials: Credentials,
-    pub curseforge_api_url: String,
+    pub api_urls: ApiUrls,
 }
 
 impl AppContext {
@@ -39,7 +68,7 @@ impl AppContext {
             cached_http,
             modrinth_projects: Arc::default(),
             credentials: Credentials::default(),
-            curseforge_api_url: CURSEFORGE_API.to_owned(),
+            api_urls: ApiUrls::default(),
         }
     }
 }
