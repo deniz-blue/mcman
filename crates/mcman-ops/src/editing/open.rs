@@ -9,6 +9,8 @@ use mcman_edit::{
     PackDocument,
 };
 use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_kdl::KdlRead;
+use mcman_model::manifest::Manifest;
 use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use miette::{bail, Context, IntoDiagnostic, Result};
 
@@ -51,13 +53,11 @@ pub fn pack_at(path: &Path) -> Option<PackFile> {
 }
 
 pub fn open_pack(file: PackFile) -> Result<OpenPack> {
-    let document: Box<dyn PackDocument> = match &file {
-        PackFile::Manifest(path) => Box::new(open_manifest(path)?),
-        PackFile::Packwiz(path) => Box::new(open_packwiz(path)?),
-    };
+    let document = open_document(&file)?;
 
     let locked = match &file {
-        PackFile::Manifest(path) => locked_versions(path)?,
+        PackFile::Manifest(path) => locked_versions(path)
+            .wrap_err_with(|| format!("could not read the lockfile of `{}`", path.display()))?,
         PackFile::Packwiz(_) => LockedVersions::default(),
     };
 
@@ -65,6 +65,13 @@ pub fn open_pack(file: PackFile) -> Result<OpenPack> {
         file,
         document,
         locked,
+    })
+}
+
+pub(super) fn open_document(file: &PackFile) -> Result<Box<dyn PackDocument>> {
+    Ok(match file {
+        PackFile::Manifest(path) => Box::new(open_manifest(path)?),
+        PackFile::Packwiz(path) => Box::new(open_packwiz(path)?),
     })
 }
 
@@ -88,7 +95,10 @@ fn open_manifest(path: &Path) -> Result<KdlPack> {
         .map(|name| name.to_string_lossy().into_owned())
         .unwrap_or_default();
 
-    KdlPack::parse(path.to_owned(), name, read(path)?).into_diagnostic()
+    let text = read(path)?;
+    Manifest::parse_from_str(&path.to_string_lossy(), &text)?;
+
+    KdlPack::parse(path.to_owned(), name, text).into_diagnostic()
 }
 
 fn open_packwiz(pack_toml: &Path) -> Result<PackwizFolderPack> {

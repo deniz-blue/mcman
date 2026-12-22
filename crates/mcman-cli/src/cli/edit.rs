@@ -35,7 +35,6 @@ async fn edit(file: PackFile, store: Option<&Path>) -> Result<()> {
     tokio::task::block_in_place(|| mcman_tui::run(ctx, file))
 }
 
-/// `mcman` alone: the editor on a terminal in a pack's folder, else the help.
 pub async fn without_command(store: Option<&Path>) -> Result<()> {
     let interactive = stdin().is_terminal() && stdout().is_terminal();
 

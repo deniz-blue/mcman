@@ -28,7 +28,7 @@ fn detail_lines(app: &App, entry: &Entry, details: &Details) -> Vec<Line<'static
         let page = format!("https://modrinth.com/project/{}", info.slug);
         lines.push(field("page", &page));
     }
-    let side = entry.sides.own.or(entry.sides.inherited);
+    let side = entry.side.own.or(entry.side.inherited);
     lines.push(field("side", side.map_or("both", |side| side.name())));
     for (label, value) in &entry.details {
         lines.push(field(label, value));
@@ -72,18 +72,25 @@ fn release_lines(entry: &Entry, held: Option<&str>, details: &Details) -> Vec<Li
         .collect()
 }
 
-pub fn details(frame: &mut Frame, area: Rect, app: &App) {
+fn last_scroll(text: &Paragraph, area: Rect) -> usize {
+    text.line_count(area.width)
+        .saturating_sub(usize::from(area.height))
+}
+
+pub fn details(frame: &mut Frame, area: Rect, app: &mut App) {
     let Mode::Details(details) = &app.mode else {
         return;
     };
     let Some(entry) = Entry::find(&app.entries, &details.id) else {
         return;
     };
-    let text = Paragraph::new(detail_lines(app, &entry, details))
-        .wrap(Wrap { trim: false })
-        .scroll((details.scroll, 0));
+    let text = Paragraph::new(detail_lines(app, &entry, details)).wrap(Wrap { trim: false });
+    let last = u16::try_from(last_scroll(&text, area)).unwrap_or(u16::MAX);
 
-    frame.render_widget(text, area);
+    if let Mode::Details(details) = &mut app.mode {
+        details.scroll = details.scroll.min(last);
+        frame.render_widget(text.scroll((details.scroll, 0)), area);
+    }
 }
 
 pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
@@ -102,13 +109,8 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
         })
         .collect();
     lines.extend(diff::lines(&plan.changes, &root));
-    *scroll = (*scroll).min(lines.len().saturating_sub(usize::from(area.height)));
-
-    let shown = lines
+    let text: Vec<Line> = lines
         .into_iter()
-        .skip(*scroll)
-        .take(usize::from(area.height));
-    let text: Vec<Line> = shown
         .map(|(kind, line)| {
             let style = match kind {
                 LineKind::File => bold(),
@@ -122,7 +124,11 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
         })
         .collect();
 
-    frame.render_widget(Paragraph::new(text).wrap(Wrap { trim: false }), area);
+    let text = Paragraph::new(text).wrap(Wrap { trim: false });
+    *scroll = (*scroll).min(last_scroll(&text, area));
+    let from = u16::try_from(*scroll).unwrap_or(u16::MAX);
+
+    frame.render_widget(text.scroll((from, 0)), area);
 }
 
 pub fn side(frame: &mut Frame, area: Rect, app: &App, chosen: usize) {

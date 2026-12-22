@@ -9,7 +9,11 @@ use mcman_ops::{
         DatedRelease, OpenPack, PackFile, Present, ProjectKind, Projects, SavePlan,
     },
 };
-use tokio::{runtime, sync::mpsc::UnboundedReceiver, task::LocalSet};
+use tokio::{
+    runtime,
+    sync::mpsc::UnboundedReceiver,
+    task::{JoinError, LocalSet},
+};
 
 pub enum Command {
     LookUp {
@@ -50,7 +54,7 @@ pub enum Reply {
     Releases(String, Result<Vec<DatedRelease>, String>),
     SavePlanned(Result<SavePlan, String>),
     Saved(Result<OpenPack, String>),
-    Crashed,
+    Crashed(String),
 }
 
 fn message(report: miette::Report) -> String {
@@ -59,6 +63,22 @@ fn message(report: miette::Report) -> String {
         .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(": ")
+}
+
+fn crashed(error: JoinError) -> Reply {
+    let message = match error.try_into_panic() {
+        Ok(panic) => match panic.downcast::<String>() {
+            Ok(message) => *message,
+            Err(panic) => panic
+                .downcast_ref::<&str>()
+                .copied()
+                .unwrap_or_default()
+                .to_owned(),
+        },
+        Err(error) => error.to_string(),
+    };
+
+    Reply::Crashed(message)
 }
 
 pub fn serve(ctx: AppContext, mut commands: UnboundedReceiver<Command>, replies: Sender<Reply>) {
@@ -73,7 +93,7 @@ pub fn serve(ctx: AppContext, mut commands: UnboundedReceiver<Command>, replies:
             let (ctx, replies) = (ctx.clone(), replies.clone());
             let task = tokio::task::spawn_local(async move { answer(&ctx, command).await });
             tokio::task::spawn_local(async move {
-                let _ = replies.send(task.await.unwrap_or(Reply::Crashed));
+                let _ = replies.send(task.await.unwrap_or_else(crashed));
             });
         }
     });

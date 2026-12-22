@@ -4,7 +4,7 @@ use toml_edit::{DocumentMut, Item};
 
 use crate::{
     packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
-    Actions, Entry, EntryId, EntryKind, ModrinthRef, PackHeader, Sides,
+    Actions, Entry, EntryId, EntryKind, ModrinthRef, PackHeader, Setting,
 };
 
 pub fn header(pack: &PackwizFolderPack) -> PackHeader {
@@ -110,7 +110,7 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
     entry.kind = EntryKind::Addon;
     entry.name = string(metafile.get("name")).unwrap_or_else(|| entry.name.clone());
     entry.pinned = pinned;
-    entry.sides = Sides {
+    entry.side = Setting {
         own: string(metafile.get("side")).and_then(|side| side.parse().ok()),
         inherited: None,
     };
@@ -150,7 +150,7 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
     };
 }
 
-pub fn present_wherever(pack: &PackwizFolderPack, side: Side) -> Vec<String> {
+pub fn projects_present(pack: &PackwizFolderPack, side: Side) -> Vec<String> {
     let mut present = Vec::new();
     collect(&entries(pack), side, &mut present);
 
@@ -159,7 +159,7 @@ pub fn present_wherever(pack: &PackwizFolderPack, side: Side) -> Vec<String> {
 
 fn collect(entries: &[Entry], side: Side, present: &mut Vec<String>) {
     for entry in entries {
-        let own = entry.sides.own.unwrap_or_default();
+        let own = entry.side.own.unwrap_or_default();
 
         if let Some(modrinth) = &entry.modrinth {
             if own == Side::Both || own == side {

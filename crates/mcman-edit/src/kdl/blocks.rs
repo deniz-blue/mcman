@@ -44,6 +44,18 @@ fn is_comment(line: &str) -> bool {
     line.trim_start().starts_with("//")
 }
 
+fn is_note(line: &str) -> bool {
+    is_comment(line) && !is_disabled_entry(line)
+}
+
+fn is_disabled_entry(line: &str) -> bool {
+    let commented = line.trim_start().trim_start_matches('/').trim_start();
+
+    ["use ", "include ", "package ", "dir ", "group ", "target "]
+        .iter()
+        .any(|node| commented.starts_with(node))
+}
+
 fn ends_a_run(rest: &str) -> bool {
     let next = rest.lines().next().unwrap_or_default().trim_start();
 
@@ -55,7 +67,7 @@ pub fn block(text: &str, node: &KdlNode) -> Result<Range<usize>, EditError> {
     let mut start = lines.start;
 
     if ends_a_run(&text[lines.end..]) {
-        while start > 0 && is_comment(&text[line_start(text, start - 1)..start]) {
+        while start > 0 && is_note(&text[line_start(text, start - 1)..start]) {
             start = line_start(text, start - 1);
         }
     }

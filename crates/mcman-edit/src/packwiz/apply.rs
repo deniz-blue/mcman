@@ -91,6 +91,12 @@ fn add(
     place: &Place,
     addon: &NewAddon,
 ) -> Result<EntryId, EditError> {
+    if addon.slug.contains(['/', '\\']) {
+        return Err(EditError::Invalid(format!(
+            "`{}` is not a file name",
+            addon.slug
+        )));
+    }
     let name = format!("{}{METAFILE_SUFFIX}", addon.slug);
     let contents = PackwizContents::Text(metafile::written(addon)?);
 

@@ -38,13 +38,18 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &App) {
         ]),
         title,
     );
-    let prompt = Line::from(vec![
-        Span::styled(" ❯ ", Style::new().fg(ACCENT)),
-        Span::raw(search.input.value()),
-    ]);
-    frame.render_widget(Paragraph::new(prompt), input);
-    let cursor = 3 + search.input.visual_cursor() as u16;
-    frame.set_cursor_position((input.x + cursor.min(input.width - 1), input.y));
+    let [prompt, typed] =
+        Layout::horizontal([Constraint::Length(3), Constraint::Fill(1)]).areas(input);
+    let scroll = search
+        .input
+        .visual_scroll(usize::from(typed.width).saturating_sub(1));
+    frame.render_widget(Span::styled(" ❯ ", Style::new().fg(ACCENT)), prompt);
+    frame.render_widget(
+        Paragraph::new(search.input.value()).scroll((0, scroll as u16)),
+        typed,
+    );
+    let cursor = search.input.visual_cursor().saturating_sub(scroll) as u16;
+    frame.set_cursor_position((typed.x + cursor, typed.y));
 
     let items = search.hits.iter().map(|hit| {
         ListItem::new(vec![

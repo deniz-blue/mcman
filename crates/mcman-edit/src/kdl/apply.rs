@@ -6,9 +6,11 @@ use mcman_model::{
     manifest::Manifest,
     satisfies::LATEST,
 };
+use miette::Diagnostic;
 
 use crate::{
     kdl::{blocks, insert::insert, nodes, properties::set_property, KdlPack},
+    line_endings::with_line_endings_of,
     Edit, EditError, EntryId, NewAddon, Place, Release,
 };
 
@@ -24,7 +26,17 @@ pub fn check(text: &str) -> Result<(), String> {
 }
 
 fn problems(error: &mcman_kdl::KdlParseError) -> String {
-    format!("{error}: {error:?}")
+    let found: Vec<String> = error
+        .related()
+        .into_iter()
+        .flatten()
+        .map(ToString::to_string)
+        .collect();
+
+    match found.is_empty() {
+        true => error.to_string(),
+        false => format!("{error}: {}", found.join("; ")),
+    }
 }
 
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
@@ -43,6 +55,7 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
         Edit::SetVersion { id, release } => return set_version(pack, id, release),
     };
 
+    let text = with_line_endings_of(&pack.text, text);
     check(&text).map_err(EditError::Invalid)?;
     pack.text = text;
 

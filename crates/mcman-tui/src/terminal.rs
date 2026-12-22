@@ -1,4 +1,5 @@
 use std::{
+    panic,
     sync::mpsc,
     thread,
     time::{Duration, Instant},
@@ -16,6 +17,17 @@ use crate::{app::App, view::draw, worker};
 
 const TICK: Duration = Duration::from_millis(50);
 
+fn only_panics_here_leave_the_screen() {
+    let screen = thread::current().id();
+    let leave_and_report = panic::take_hook();
+
+    panic::set_hook(Box::new(move |info| {
+        if thread::current().id() == screen {
+            leave_and_report(info);
+        }
+    }));
+}
+
 pub fn run(ctx: AppContext, file: PackFile) -> Result<()> {
     let mut app = App::new(open_pack(file)?);
     let (commands, incoming) = unbounded_channel();
@@ -23,6 +35,7 @@ pub fn run(ctx: AppContext, file: PackFile) -> Result<()> {
     thread::spawn(move || worker::serve(ctx, incoming, replies));
 
     let mut terminal = ratatui::try_init().into_diagnostic()?;
+    only_panics_here_leave_the_screen();
     let outcome = (|| -> std::io::Result<()> {
         loop {
             while let Ok(reply) = answers.try_recv() {

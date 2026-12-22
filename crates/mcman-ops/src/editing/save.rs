@@ -2,8 +2,9 @@ use std::path::{Path, PathBuf};
 
 use mcman_edit::{FileChange, PackDocument};
 use mcman_io::{
-    fs::{create_parent, read_text_if_exists, remove_file_if_exists, write_atomically},
+    fs::{canonicalize_if_exists, read_text_if_exists, remove_file_if_exists},
     kdl_file::read_kdl_file_or_default,
+    staged_file::StagedFile,
 };
 use mcman_kdl::{KdlRead, KdlWrite};
 use mcman_model::{
@@ -17,7 +18,7 @@ use thiserror::Error;
 
 use crate::{
     context::AppContext,
-    editing::PackFile,
+    editing::{open::open_document, PackFile},
     resolve::{resolve_all, LockfileReuse},
 };
 
@@ -37,7 +38,9 @@ pub async fn plan_save(
     file: &PackFile,
     document: &dyn PackDocument,
 ) -> Result<SavePlan> {
-    let mut changes = document.changes();
+    let mut on_disk = open_document(file)?;
+    on_disk.replay(&document.changes()).into_diagnostic()?;
+    let mut changes = on_disk.changes();
     let mut lock_problem = None;
 
     if let PackFile::Manifest(path) = file {
@@ -112,14 +115,24 @@ pub async fn write_changes(changes: &[FileChange]) -> Result<()> {
         }
     }
 
+    let mut staged = Vec::new();
     for change in changes {
-        match &change.after {
-            Some(text) => {
-                create_parent(&change.path).await?;
-                write_atomically(&change.path, text.as_bytes()).await?;
-            }
-            None => remove_file_if_exists(&change.path).await?,
-        }
+        let Some(text) = &change.after else {
+            continue;
+        };
+        let destination = canonicalize_if_exists(&change.path)
+            .await?
+            .unwrap_or_else(|| change.path.clone());
+        let mut file = StagedFile::create_beside(&destination).await?;
+        file.write_all(text.as_bytes()).await?;
+        staged.push((file, destination));
+    }
+
+    for (file, destination) in staged {
+        file.persist(&destination).await?;
+    }
+    for change in changes.iter().filter(|change| change.after.is_none()) {
+        remove_file_if_exists(&change.path).await?;
     }
 
     Ok(())

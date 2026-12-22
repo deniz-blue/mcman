@@ -23,6 +23,7 @@ mod replies;
 mod tree;
 
 const DEBOUNCE: Duration = Duration::from_millis(300);
+const SAVING: &str = "saving";
 
 pub struct Search {
     pub input: Input,

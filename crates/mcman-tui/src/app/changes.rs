@@ -1,8 +1,10 @@
+use std::collections::{HashMap, HashSet};
+
 use mcman_edit::{Edit, EditError, Entry, EntryId, PackDocument, Release};
 use mcman_ops::editing::EntryKey;
 
 use crate::{
-    app::{App, Mode},
+    app::{App, Mode, SAVING},
     worker::Command,
 };
 
@@ -19,7 +21,9 @@ impl App {
 
         match self.document.apply(&edit) {
             Ok(id) => {
-                self.remember(before);
+                if self.differs_from(before.as_ref()) {
+                    self.remember(before);
+                }
                 self.reread();
                 id
             }
@@ -30,8 +34,13 @@ impl App {
         }
     }
 
+    fn differs_from(&self, before: &dyn PackDocument) -> bool {
+        self.document.entries() != before.entries() || self.document.changes() != before.changes()
+    }
+
     pub(crate) fn remember(&mut self, before: Box<dyn PackDocument>) {
         self.history.push((before, self.cursor));
+        self.marks.clear();
     }
 
     fn read_entries(&self) -> Vec<Entry> {
@@ -46,7 +55,9 @@ impl App {
     }
 
     pub(crate) fn reread(&mut self) {
-        self.entries = self.read_entries();
+        let entries = self.read_entries();
+        self.folded = same_folders(&self.entries, &entries, &self.folded);
+        self.entries = entries;
         self.header = self.document.header();
         let rows = self.rows().len();
         self.cursor = self.cursor.min(rows.saturating_sub(1));
@@ -111,17 +122,20 @@ impl App {
             return;
         }
         let before = self.document.duplicate();
-        let count = updates.len();
+        let mut updated = 0;
+        let mut problem = None;
 
         for (id, release) in updates {
-            if let Err(error) = self.document.apply(&Edit::SetVersion { id, release }) {
-                self.complain(&error);
+            match self.document.apply(&Edit::SetVersion { id, release }) {
+                Ok(_) => updated += 1,
+                Err(error) => problem = Some(error.to_string()),
             }
         }
-        self.remember(before);
-        self.marks.clear();
-        self.reread();
-        self.status = Some(format!("{count} updated"));
+        if updated > 0 {
+            self.remember(before);
+            self.reread();
+        }
+        self.status = problem.or_else(|| Some(format!("{updated} updated")));
     }
 
     pub(crate) fn remove(&mut self) {
@@ -138,12 +152,14 @@ impl App {
         }
         if removed > 0 {
             self.remember(before);
-            self.marks.clear();
             self.reread();
         }
     }
 
     pub(crate) fn save(&mut self) {
+        if self.busy.is_some() {
+            return;
+        }
         if !self.is_unsaved() {
             self.status = Some("nothing to save".to_owned());
             return;
@@ -157,12 +173,42 @@ impl App {
 
     pub(crate) fn confirm_save(&mut self) {
         if let Mode::Diff { plan, .. } = std::mem::replace(&mut self.mode, Mode::Tree) {
-            self.busy = Some("saving");
+            self.busy = Some(SAVING);
             self.commands.push(Command::Save {
                 file: self.file.clone(),
                 plan,
             });
         }
+    }
+}
+
+fn same_folders(old: &[Entry], new: &[Entry], ids: &HashSet<EntryId>) -> HashSet<EntryId> {
+    let mut names = Vec::new();
+    name_paths(old, &[], &mut names);
+    let wanted: Vec<&Vec<String>> = names
+        .iter()
+        .filter(|(id, _)| ids.contains(id))
+        .map(|(_, path)| path)
+        .collect();
+    let mut now = Vec::new();
+    name_paths(new, &[], &mut now);
+
+    now.into_iter()
+        .filter(|(_, path)| wanted.contains(&path))
+        .map(|(id, _)| id)
+        .collect()
+}
+
+fn name_paths(entries: &[Entry], parent: &[String], found: &mut Vec<(EntryId, Vec<String>)>) {
+    let mut seen = HashMap::new();
+
+    for entry in entries.iter().filter(|entry| entry.kind.holds_entries()) {
+        let nth = seen.entry(&entry.name).or_insert(0);
+        let mut path = parent.to_vec();
+        path.push(format!("{}#{nth}", entry.name));
+        *nth += 1;
+        name_paths(&entry.children, &path, found);
+        found.push((entry.id.clone(), path));
     }
 }
 

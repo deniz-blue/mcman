@@ -221,3 +221,176 @@ fn the_first_file_of_an_index_is_listed_as_packwiz_writes_it() {
         "{index}"
     );
 }
+
+fn text_of(pack: &PackwizFolderPack, path: &str) -> String {
+    after(pack, path).unwrap()
+}
+
+fn built(files: &[(&str, &str)]) -> PackwizFolderPack {
+    let files = files
+        .iter()
+        .map(|(path, text)| (path.to_string(), PackwizContents::Text(text.to_string())))
+        .collect();
+
+    PackwizFolderPack::new("/pack".into(), PackwizIgnore::new(""), files).unwrap()
+}
+
+fn set_side(path: &str, side: Side) -> Edit {
+    Edit::SetSide {
+        id: id(path),
+        side: Some(side),
+    }
+}
+
+#[test]
+fn an_index_keeps_its_comments_and_loses_a_stale_hash_format() {
+    let index = "hash-format = \"sha256\"\n\n# pinned by hand\n[[files]]\nfile = \"mods/create.pw.toml\"\nhash = \"bb\" # old\nhash-format = \"sha1\"\nmetafile = true\n";
+    let toml = PACK.replace("hash = \"old\"", "hash = \"old\" # of the index");
+    let mut pack = built(&[
+        ("pack.toml", &toml),
+        ("index.toml", index),
+        ("mods/create.pw.toml", CREATE),
+    ]);
+
+    pack.apply(&set_side("mods/create.pw.toml", Side::Client))
+        .unwrap();
+
+    let index = text_of(&pack, "index.toml");
+    assert!(index.contains("# pinned by hand\n[[files]]"), "{index}");
+    assert!(!index.contains("sha1"), "{index}");
+    assert!(index.contains(" # old\n"), "{index}");
+    assert!(text_of(&pack, "pack.toml").contains("# of the index"));
+}
+
+#[test]
+fn a_new_side_goes_after_the_filename() {
+    let metafile = CREATE.replace("side = \"both\" # both\n", "").replace(
+        "name = \"Create\"\nfilename = \"create-6.0.0.jar\"\n",
+        "x-first = 1\nfilename = \"create-6.0.0.jar\"\nname = \"Create\"\n",
+    );
+    let index = "hash-format = \"sha256\"\n";
+    let mut pack = built(&[
+        ("pack.toml", PACK),
+        ("index.toml", index),
+        ("mods/create.pw.toml", &metafile),
+    ]);
+
+    pack.apply(&set_side("mods/create.pw.toml", Side::Server))
+        .unwrap();
+
+    assert_eq!(
+        text_of(&pack, "mods/create.pw.toml"),
+        metafile.replace(".jar\"\nname", ".jar\"\nside = \"server\"\nname")
+    );
+}
+
+#[test]
+fn a_slug_with_a_slash_is_refused() {
+    let mut addon = appleskin();
+    addon.slug = "../../escaped".into();
+    let edit = Edit::Add {
+        place: Place::End,
+        addon,
+    };
+
+    assert!(matches!(pack().apply(&edit), Err(EditError::Invalid(_))));
+}
+
+fn appleskin() -> NewAddon {
+    NewAddon {
+        project_id: "P".into(),
+        slug: "appleskin".into(),
+        title: "AppleSkin".into(),
+        side: Side::Both,
+        loader: None,
+        channel: None,
+        release: release(),
+    }
+}
+
+#[test]
+fn index_and_pack_are_written_after_the_metafiles() {
+    let mut pack = pack();
+    pack.apply(&Edit::Add {
+        place: Place::Into(id("resourcepacks/")),
+        addon: appleskin(),
+    })
+    .unwrap();
+    let written: Vec<_> = pack
+        .changes()
+        .into_iter()
+        .map(|change| change.path)
+        .collect();
+
+    assert_eq!(
+        written,
+        [
+            "/pack/resourcepacks/appleskin.pw.toml",
+            "/pack/index.toml",
+            "/pack/pack.toml"
+        ]
+        .map(std::path::PathBuf::from)
+    );
+}
+
+#[test]
+fn edits_replayed_on_a_changed_folder_keep_what_changed_there() {
+    let mut edited = pack();
+    edited
+        .apply(&set_side("mods/create.pw.toml", Side::Client))
+        .unwrap();
+    let renamed = CREATE.replace("name = \"Create\"", "name = \"Create!\"");
+    let mut disk = built(&[
+        ("pack.toml", PACK),
+        ("index.toml", INDEX),
+        ("mods/create.pw.toml", &renamed),
+        ("config/new.toml", "a = 1\n"),
+    ]);
+
+    disk.replay(&edited.changes()).unwrap();
+
+    let metafile = text_of(&disk, "mods/create.pw.toml");
+    assert!(metafile.contains("Create!") && metafile.contains("\"client\""));
+    assert!(text_of(&disk, "index.toml").contains("config/new.toml"));
+}
+
+#[test]
+fn the_same_line_changed_on_disk_is_not_overwritten() {
+    let mut edited = pack();
+    edited
+        .apply(&set_side("mods/create.pw.toml", Side::Client))
+        .unwrap();
+    let server = CREATE.replace("\"both\"", "\"server\"");
+    let mut disk = built(&[
+        ("pack.toml", PACK),
+        ("index.toml", INDEX),
+        ("mods/create.pw.toml", &server),
+    ]);
+
+    assert!(matches!(
+        disk.replay(&edited.changes()),
+        Err(EditError::ChangedOnDisk(_))
+    ));
+}
+
+#[test]
+fn windows_line_endings_stay_in_every_file_written() {
+    let crlf = |text: &str| text.replace('\n', "\r\n");
+    let mut pack = built(&[
+        ("pack.toml", &crlf(PACK)),
+        ("index.toml", &crlf(INDEX)),
+        ("mods/create.pw.toml", &crlf(CREATE)),
+    ]);
+
+    pack.apply(&set_side("mods/create.pw.toml", Side::Client))
+        .unwrap();
+
+    for change in pack.changes() {
+        let text = change.after.unwrap();
+        assert_eq!(
+            text.matches('\n').count(),
+            text.matches("\r\n").count(),
+            "{text:?}"
+        );
+    }
+}

@@ -2,7 +2,7 @@ use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Color, Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph},
+    widgets::{Block, Clear, Paragraph, Wrap},
     Frame,
 };
 
@@ -28,12 +28,15 @@ pub fn selected() -> Style {
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
-    let footer = footer::lines(app, frame.area().width);
+    let footer = Paragraph::new(footer::lines(app, frame.area().width)).wrap(Wrap { trim: false });
+    let footer_height = footer
+        .line_count(frame.area().width)
+        .min(usize::from(frame.area().height / 2).max(1));
     let [header, rule, body, bottom] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Fill(1),
-        Constraint::Length(footer.len() as u16),
+        Constraint::Length(footer_height as u16),
     ])
     .areas(frame.area());
 
@@ -51,7 +54,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Mode::Help => overlays::help(frame, body, app),
         _ => tree::draw(frame, body, app),
     }
-    frame.render_widget(Paragraph::new(footer), bottom);
+    frame.render_widget(footer, bottom);
 
     if let Mode::Side { selected, .. } = app.mode {
         overlays::side(frame, body, app, selected);

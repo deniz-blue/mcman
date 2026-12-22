@@ -3,6 +3,7 @@ use mcman_edit::{Edit, Entry, EntryKind, Place};
 use crate::app::{App, Details, Mode};
 use crate::worker::Command;
 use mcman_ops::editing::ProjectKind;
+use mcman_types::Side;
 
 impl App {
     pub(crate) fn step(&mut self, by: isize) {
@@ -133,11 +134,10 @@ impl App {
         let Some(entry) = self.current().filter(|entry| entry.actions.set_side) else {
             return;
         };
-        let selected = self
-            .document
-            .side_choices()
-            .iter()
-            .position(|side| *side == entry.sides.own)
+        let choices = self.document.side_choices();
+        let position = |wanted| choices.iter().position(|side| *side == wanted);
+        let selected = position(entry.side.own)
+            .or_else(|| position(Some(Side::Both)))
             .unwrap_or_default();
 
         self.mode = Mode::Side {

@@ -12,7 +12,7 @@ struct Found<'a> {
     reach: Reach,
 }
 
-pub fn present_wherever(text: &str, place: &Place) -> Vec<String> {
+pub fn projects_present(text: &str, place: &Place) -> Vec<String> {
     let entries = tree::entries(text, &Default::default());
     let mut found = Vec::new();
     walk(&entries, &[], &mut found);
@@ -30,11 +30,7 @@ fn walk<'a>(entries: &'a [Entry], groups: &[EntryId], found: &mut Vec<Found<'a>>
     for entry in entries {
         let reach = Reach {
             groups: groups.to_vec(),
-            side: entry
-                .sides
-                .own
-                .or(entry.sides.inherited)
-                .unwrap_or_default(),
+            side: entry.side.own.or(entry.side.inherited).unwrap_or_default(),
         };
         found.push(Found { entry, reach });
 
@@ -73,7 +69,7 @@ fn reach_of(found: &[Found], place: &Place) -> Reach {
     }
     let side = match into {
         true => anchor.reach.side,
-        false => anchor.entry.sides.inherited.unwrap_or_default(),
+        false => anchor.entry.side.inherited.unwrap_or_default(),
     };
 
     Reach { groups, side }

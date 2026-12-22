@@ -69,7 +69,7 @@ impl App {
         let Some(hit) = search.hits.get(search.selected) else {
             return;
         };
-        let present = |side| self.document.present_wherever(&search.place, side);
+        let present = |side| self.document.projects_present(&search.place, side);
 
         self.commands.push(Command::Plan {
             header: self.header.clone(),
@@ -131,6 +131,7 @@ fn inner_folder(entry: &mcman_edit::Entry) -> String {
 
     match (entry.kind, entry.folder.as_str()) {
         (mcman_edit::EntryKind::Group, folder) => folder.to_owned(),
+        (_, folder) if name == "." => folder.to_owned(),
         (_, "") => name.to_owned(),
         (_, folder) => format!("{folder}/{name}"),
     }

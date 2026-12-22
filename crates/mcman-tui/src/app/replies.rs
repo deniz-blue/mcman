@@ -8,7 +8,12 @@ use crate::{
 impl App {
     pub fn on_reply(&mut self, reply: Reply) {
         match reply {
-            Reply::Crashed => self.quit(),
+            Reply::Crashed(message) => {
+                self.busy = None;
+                self.status = Some(format!(
+                    "that failed unexpectedly, your changes are still here: {message}"
+                ));
+            }
             Reply::LookedUp(Ok(projects)) => self.projects.extend(projects),
             Reply::LookedUp(Err(error)) => self.status = Some(error),
             Reply::Found(generation, found) => {
@@ -41,7 +46,10 @@ impl App {
                     Ok(plan) if plan.changes.is_empty() => {
                         self.status = plan.lock_problem.or(Some("nothing to save".to_owned()));
                     }
-                    Ok(plan) => self.mode = Mode::Diff { plan, scroll: 0 },
+                    Ok(plan) if matches!(self.mode, Mode::Tree) => {
+                        self.mode = Mode::Diff { plan, scroll: 0 };
+                    }
+                    Ok(_) => {}
                     Err(error) => self.status = Some(error),
                 }
             }

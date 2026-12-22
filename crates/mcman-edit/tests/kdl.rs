@@ -271,7 +271,7 @@ fn an_edit_that_breaks_the_manifest_is_refused() {
 fn present_means_wherever_the_new_entry_would_be() {
     let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrinth common\n\tuse modrinth shader meta:side=client\n}\ngroup server {\n\tdir mods {\n\t\tuse modrinth backup\n\t}\n}\n";
     let pack = pack(text);
-    let at = |place: &str| pack.present_wherever(&Place::Into(id(place)), Side::Both);
+    let at = |place: &str| pack.projects_present(&Place::Into(id(place)), Side::Both);
 
     assert_eq!(at("1"), ["common"]);
     assert_eq!(at("2/0"), ["common", "backup"]);
@@ -319,4 +319,52 @@ fn spaces_and_comments_survive_a_move_to_another_depth() {
         moved,
         "dir mods {\n\n    dir extra {\n        use modrinth b\n        // why\n        use modrinth a // beside\n    }\n}\n"
     );
+}
+
+#[test]
+fn a_disabled_entry_stays_when_its_neighbour_goes() {
+    let text = "dir mods {\n\tuse modrinth a\n\t// use modrinth off\n\t// why c is here\n\tuse modrinth c\n}\n";
+
+    assert_eq!(
+        edited(text, Edit::Remove { id: id("0/1") }),
+        "dir mods {\n\tuse modrinth a\n\t// use modrinth off\n}\n"
+    );
+}
+
+#[test]
+fn windows_line_endings_stay() {
+    let text = "dir mods {\r\n\tuse modrinth a\r\n}\r\n";
+
+    assert_eq!(
+        add(text, Place::Into(id("0"))),
+        "dir mods {\r\n\tuse modrinth a\r\n\tuse modrinth iris\r\n}\r\n"
+    );
+}
+
+#[test]
+fn edits_replayed_on_a_changed_manifest_keep_what_changed_there() {
+    let mut edited_here = pack(PACK);
+    edited_here.apply(&Edit::Remove { id: id("2/1") }).unwrap();
+    let there = PACK.replace("// a pack", "// their pack");
+
+    let mut disk = pack(&there);
+    disk.replay(&edited_here.changes()).unwrap();
+    assert_eq!(disk.text(), there.replace("\tuse modrinth lithium\n", ""));
+
+    let mut clash = pack(&PACK.replace("modrinth lithium", "modrinth phosphor"));
+    assert!(matches!(
+        clash.replay(&edited_here.changes()),
+        Err(EditError::ChangedOnDisk(_))
+    ));
+}
+
+#[test]
+fn a_refused_edit_says_why_without_dumping_the_parser() {
+    let edit = Edit::Move {
+        id: id("1"),
+        place: Place::Into(id("2")),
+    };
+    let message = pack(PACK).apply(&edit).unwrap_err().to_string();
+
+    assert!(!message.contains('{'), "{message}");
 }

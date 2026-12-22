@@ -1,8 +1,11 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
+use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 
-use crate::{Edit, EditError, Entry, EntryId, FileChange, PackDocument, PackHeader, Place};
+use crate::{
+    replay::replayed, Edit, EditError, Entry, EntryId, FileChange, PackDocument, PackHeader, Place,
+};
 
 mod apply;
 mod ignore;
@@ -77,6 +80,9 @@ impl PackDocument for PackwizFolderPack {
             _ => None,
         };
 
+        let mut paths: Vec<&String> = paths.into_iter().collect();
+        paths.sort_by_key(|path| (*path == PACK_TOML, *path == INDEX_TOML));
+
         paths
             .into_iter()
             .filter(|path| self.original.get(*path) != self.files.get(*path))
@@ -88,8 +94,34 @@ impl PackDocument for PackwizFolderPack {
             .collect()
     }
 
-    fn present_wherever(&self, _place: &Place, side: Side) -> Vec<String> {
-        tree::present_wherever(self, side)
+    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
+        let mut files = self.files.clone();
+
+        for change in changes {
+            let path = change
+                .path
+                .strip_prefix(&self.root)
+                .map_err(index::invalid)?;
+            let path = path.to_string_lossy().into_owned();
+            if path == PACK_TOML || path == INDEX_TOML {
+                continue;
+            }
+            let merged = replayed(change, self.text(&path), files.contains_key(&path))?;
+            match merged {
+                Some(text) => files.insert(path, PackwizContents::Text(text)),
+                None => files.remove(&path),
+            };
+        }
+        if !changes.is_empty() {
+            index::refresh(&mut files)?;
+        }
+        self.files = files;
+
+        Ok(())
+    }
+
+    fn projects_present(&self, _place: &Place, side: Side) -> Vec<String> {
+        tree::projects_present(self, side)
     }
 
     fn duplicate(&self) -> Box<dyn PackDocument> {

@@ -21,4 +21,4 @@ mcman edit ~/packs/neko/pack.toml
 | `w` | Save, after showing what changes |
 | `?` | All keys |
 
-Nothing is written before `w`. In `mcman.kdl`, updating an entry that pins a `version=` changes the pin; for the others only `mcman.lock` changes. In a packwiz pack the metafile, `index.toml` and `pack.toml` change.
+Nothing is written before `w`. Files changed on disk since they were opened keep those changes, and yours go on top; a change to the same lines is refused. In `mcman.kdl`, updating an entry that pins a `version=` changes the pin; for the others only `mcman.lock` changes. In a packwiz pack the metafile, `index.toml` and `pack.toml` change.

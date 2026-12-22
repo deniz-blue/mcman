@@ -6,7 +6,7 @@ use mcman_model::platform::Platform;
 
 use crate::{
     kdl::{apply::exact_pin, nodes},
-    Actions, Entry, EntryKind, ModrinthRef, PackHeader, Sides,
+    Actions, Entry, EntryKind, ModrinthRef, PackHeader, Setting,
 };
 
 #[derive(Clone, Default)]
@@ -131,14 +131,14 @@ fn entry(
 fn dress(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
     let is_group = entry.kind == EntryKind::Group;
 
-    entry.sides = Sides {
+    entry.side = Setting {
         own: nodes::property(node, "meta:side").and_then(|side| side.parse().ok()),
         inherited: inherited.side,
     };
-    entry.overwrite = (
-        node.get("meta:overwrite").and_then(|value| value.as_bool()),
-        inherited.overwrite,
-    );
+    entry.overwrite = Setting {
+        own: node.get("meta:overwrite").and_then(|value| value.as_bool()),
+        inherited: inherited.overwrite,
+    };
     entry.folder = inherited.folder.clone();
     entry.actions = Actions {
         remove: true,
@@ -150,8 +150,8 @@ fn dress(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
 
 fn inside(entry: &Entry, inherited: &Inherited) -> Inherited {
     let mut inner = inherited.clone();
-    inner.side = entry.sides.own.or(inherited.side);
-    inner.overwrite = entry.overwrite.0.or(inherited.overwrite);
+    inner.side = entry.side.own.or(inherited.side);
+    inner.overwrite = entry.overwrite.own.or(inherited.overwrite);
     inner.in_package |= entry.kind == EntryKind::Package;
 
     if entry.kind == EntryKind::Directory {

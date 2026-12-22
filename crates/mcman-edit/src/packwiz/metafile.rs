@@ -5,7 +5,9 @@ use mcman_modpack::packwiz::{
 use mcman_types::Side;
 use toml_edit::{value, DocumentMut, Item};
 
-use crate::{packwiz::index::invalid, EditError, NewAddon, Release};
+use crate::{
+    line_endings::with_line_endings_of, packwiz::index::invalid, EditError, NewAddon, Release,
+};
 
 pub fn written(addon: &NewAddon) -> Result<String, EditError> {
     let metafile = PackwizMetafile {
@@ -28,7 +30,7 @@ pub fn written(addon: &NewAddon) -> Result<String, EditError> {
     toml::to_string_pretty(&metafile).map_err(invalid)
 }
 
-fn replace(item: &mut Item, new: &str) {
+pub fn replace(item: &mut Item, new: &str) {
     match item.as_value_mut() {
         Some(old) => {
             let decor = old.decor().clone();
@@ -41,21 +43,25 @@ fn replace(item: &mut Item, new: &str) {
 
 pub fn with_side(text: &str, side: Side) -> Result<String, EditError> {
     let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
-    let was_missing = !metafile.contains_key("side");
-    replace(&mut metafile["side"], side.name());
 
-    if was_missing {
-        metafile.sort_values_by(|left, _, right, _| rank(left.get()).cmp(&rank(right.get())));
+    match metafile.contains_key("side") {
+        true => replace(&mut metafile["side"], side.name()),
+        false => insert_after_filename(&mut metafile, "side", side.name()),
     }
 
-    Ok(metafile.to_string())
+    Ok(with_line_endings_of(text, metafile.to_string()))
 }
 
-fn rank(key: &str) -> usize {
-    ["name", "filename", "side"]
-        .iter()
-        .position(|known| *known == key)
-        .unwrap_or(3)
+fn insert_after_filename(metafile: &mut DocumentMut, key: &str, new: &str) {
+    let keys: Vec<String> = metafile.iter().map(|(key, _)| key.to_owned()).collect();
+    let after = keys.iter().position(|key| key == "filename");
+    let rank = |name: &str| match keys.iter().position(|key| key == name) {
+        Some(index) => 2 * index + 2,
+        None => after.map_or(1, |index| 2 * index + 3),
+    };
+
+    metafile[key] = value(new);
+    metafile.sort_values_by(|left, _, right, _| rank(left.get()).cmp(&rank(right.get())));
 }
 
 pub fn with_release(text: &str, release: &Release) -> Result<String, EditError> {
@@ -70,5 +76,5 @@ pub fn with_release(text: &str, release: &Release) -> Result<String, EditError> 
         &release.version_id,
     );
 
-    Ok(metafile.to_string())
+    Ok(with_line_endings_of(text, metafile.to_string()))
 }

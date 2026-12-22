@@ -115,7 +115,6 @@ fn newer(number: &str) -> Release {
     }
 }
 
-/// What a lookup would answer for every mod in the manifest.
 fn looked_up(app: &mut App) {
     fn collect(entries: &[Entry], projects: &mut Projects) {
         for entry in entries {
@@ -400,4 +399,154 @@ fn every_edit_on_a_packwiz_pack_can_be_undone() {
         keys(app, "sk");
         press(app, &[KeyCode::Enter]);
     });
+}
+
+fn text(app: &App) -> String {
+    app.document().changes()[0].after.clone().unwrap()
+}
+
+fn plan(before: &str, after: &str) -> Reply {
+    Reply::SavePlanned(Ok(SavePlan {
+        changes: vec![FileChange {
+            path: "mcman.kdl".into(),
+            before: Some(before.into()),
+            after: Some(after.into()),
+        }],
+        lock_problem: None,
+    }))
+}
+
+#[test]
+fn a_mark_never_lands_on_another_entry() {
+    let mut app = manifest_app();
+    keys(&mut app, "jj kk");
+    add_from_search(&mut app);
+    press(&mut app, &[KeyCode::Home]);
+    keys(&mut app, "jd");
+
+    let text = text(&app);
+    assert!(text.contains("appleskin") && text.contains("create-aeronautics"));
+    assert!(!text.contains("modrinth create version"), "{text}");
+}
+
+#[test]
+fn a_folded_folder_stays_folded_when_the_lines_above_go() {
+    let mut app = manifest_app();
+    keys(&mut app, "jjj");
+    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Home]);
+    keys(&mut app, "jd");
+
+    let screen = render(&mut app, (80, 24));
+    assert!(screen.contains("▸ ."), "{screen}");
+}
+
+#[test]
+fn nothing_interrupts_a_save() {
+    let mut app = manifest_app();
+    keys(&mut app, "jdw");
+    app.on_reply(plan("a\n", "b\n"));
+    keys(&mut app, "yq");
+    app.on_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+
+    assert!(!app.has_quit());
+    assert!(matches!(app.mode(), Mode::Tree));
+}
+
+#[test]
+fn the_quit_question_is_not_replaced_by_the_preview() {
+    let mut app = manifest_app();
+    keys(&mut app, "jdwq");
+    app.on_reply(plan("a\n", "b\n"));
+
+    assert!(matches!(app.mode(), Mode::ConfirmQuit));
+}
+
+#[test]
+fn a_failed_task_leaves_the_edits_open() {
+    let mut app = manifest_app();
+    keys(&mut app, "jd");
+    app.on_reply(Reply::Crashed("boom".into()));
+
+    assert!(!app.has_quit());
+    assert!(!app.document().changes().is_empty());
+    assert!(render(&mut app, (80, 24)).contains("boom"));
+}
+
+#[test]
+fn a_metafile_without_a_side_starts_on_both() {
+    let mut app = packwiz_app();
+    keys(&mut app, "jjs");
+    press(&mut app, &[KeyCode::Enter]);
+
+    let changed = app.document().changes();
+    let metafile = changed[0].after.clone().unwrap();
+    assert!(metafile.contains("side = \"both\""), "{metafile}");
+}
+
+#[test]
+fn choosing_what_is_already_set_is_not_an_edit() {
+    let mut app = manifest_app();
+    keys(&mut app, "js");
+    press(&mut app, &[KeyCode::Enter]);
+
+    let screen = render(&mut app, (80, 24));
+    assert!(!screen.contains("^z undo"), "{screen}");
+}
+
+#[test]
+fn escape_without_a_filter_keeps_the_cursor() {
+    let mut app = manifest_app();
+    keys(&mut app, "jj");
+    press(&mut app, &[KeyCode::Esc]);
+    keys(&mut app, "d");
+
+    let text = text(&app);
+    assert!(text.contains("modrinth create version"), "{text}");
+    assert!(!text.contains("create-aeronautics"), "{text}");
+}
+
+#[test]
+fn the_preview_scrolls_to_the_end_of_wrapped_lines() {
+    let mut app = manifest_app();
+    let long = format!("{}\n", "word ".repeat(40)).repeat(20);
+    app.on_reply(plan("", &format!("{long}the-last-line\n")));
+    for _ in 0..30 {
+        press(&mut app, &[KeyCode::PageDown]);
+        render(&mut app, (50, 20));
+    }
+
+    let screen = render(&mut app, (50, 20));
+    assert!(screen.contains("the-last-line"), "{screen}");
+}
+
+#[test]
+fn a_long_message_wraps() {
+    let mut app = manifest_app();
+    let message = format!("{} the-end", "word ".repeat(30));
+    app.on_reply(Reply::LookedUp(Err(message)));
+
+    let screen = render(&mut app, (50, 20));
+    assert!(screen.contains("the-end"), "{screen}");
+}
+
+#[test]
+fn a_long_search_shows_what_is_being_typed() {
+    let mut app = manifest_app();
+    keys(&mut app, "a");
+    keys(&mut app, &format!("{}typed-last", "x".repeat(80)));
+
+    let screen = render(&mut app, (50, 20));
+    assert!(screen.contains("typed-last"), "{screen}");
+}
+
+#[test]
+fn a_dot_folder_searches_what_its_parent_holds() {
+    let manifest = "dir resourcepacks {\n\tdir \".\" meta:side=client {\n\t}\n}\n";
+    let document = KdlPack::parse("mcman.kdl".into(), "test".into(), manifest.into()).unwrap();
+    let mut app = app(PackFile::Manifest("mcman.kdl".into()), Box::new(document));
+    keys(&mut app, "lja");
+
+    let screen = render(&mut app, (80, 24));
+    assert!(screen.contains("Modrinth resourcepacks"), "{screen}");
 }

@@ -2,7 +2,9 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use mcman_types::Side;
 
-use crate::{Edit, EditError, Entry, EntryId, FileChange, PackDocument, PackHeader, Place};
+use crate::{
+    replay::replayed, Edit, EditError, Entry, EntryId, FileChange, PackDocument, PackHeader, Place,
+};
 
 mod apply;
 mod blocks;
@@ -73,8 +75,18 @@ impl PackDocument for KdlPack {
         }]
     }
 
-    fn present_wherever(&self, place: &Place, _side: Side) -> Vec<String> {
-        presence::present_wherever(&self.text, place)
+    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
+        for change in changes.iter().filter(|change| change.path == self.path) {
+            let text = replayed(change, Some(&self.text), true)?.unwrap_or_default();
+            apply::check(&text).map_err(EditError::Invalid)?;
+            self.text = text;
+        }
+
+        Ok(())
+    }
+
+    fn projects_present(&self, place: &Place, _side: Side) -> Vec<String> {
+        presence::projects_present(&self.text, place)
     }
 
     fn entries_to_resolve_again(&self) -> Vec<String> {

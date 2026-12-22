@@ -20,9 +20,9 @@ impl EntryKind {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Sides {
-    pub own: Option<Side>,
-    pub inherited: Option<Side>,
+pub struct Setting<T> {
+    pub own: Option<T>,
+    pub inherited: Option<T>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -58,8 +58,8 @@ pub struct Entry {
     pub version: Option<String>,
     pub pinned: bool,
     pub source: String,
-    pub sides: Sides,
-    pub overwrite: (Option<bool>, Option<bool>),
+    pub side: Setting<Side>,
+    pub overwrite: Setting<bool>,
     pub modrinth: Option<ModrinthRef>,
     pub folder: String,
     pub details: Vec<(&'static str, String)>,
@@ -76,8 +76,8 @@ impl Entry {
             version: None,
             pinned: false,
             source: String::new(),
-            sides: Sides::default(),
-            overwrite: (None, None),
+            side: Setting::default(),
+            overwrite: Setting::default(),
             modrinth: None,
             folder: String::new(),
             details: Vec::new(),

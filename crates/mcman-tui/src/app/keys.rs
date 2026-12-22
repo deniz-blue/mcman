@@ -2,7 +2,7 @@ use mcman_edit::Edit;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use tui_input::backend::crossterm::EventHandler;
 
-use crate::app::{App, Mode};
+use crate::app::{App, Mode, SAVING};
 
 impl App {
     pub fn on_key(&mut self, key: KeyEvent) {
@@ -24,6 +24,9 @@ impl App {
     }
 
     fn ask_to_quit(&mut self) {
+        if self.busy == Some(SAVING) {
+            return;
+        }
         match self.is_unsaved() && !matches!(self.mode, Mode::ConfirmQuit) {
             true => self.mode = Mode::ConfirmQuit,
             false => self.quit(),
@@ -65,7 +68,7 @@ impl App {
     }
 
     fn cancel(&mut self) {
-        if self.held.take().is_none() && self.marks.is_empty() {
+        if self.held.take().is_none() && self.marks.is_empty() && !self.filter.value().is_empty() {
             self.filter.reset();
             self.cursor = 0;
         }

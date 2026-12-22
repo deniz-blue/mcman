@@ -29,7 +29,9 @@ pub trait PackDocument: Send + Sync {
 
     fn changes(&self) -> Vec<FileChange>;
 
-    fn present_wherever(&self, place: &Place, side: Side) -> Vec<String>;
+    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError>;
+
+    fn projects_present(&self, place: &Place, side: Side) -> Vec<String>;
 
     fn entries_to_resolve_again(&self) -> Vec<String> {
         Vec::new()

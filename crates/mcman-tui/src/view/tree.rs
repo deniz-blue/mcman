@@ -80,8 +80,11 @@ fn settings(entry: &Entry) -> Line<'static> {
     let overwrite =
         |own: Option<bool>| own.map(|yes| if yes { "overwrite" } else { "keep" }.to_owned());
     let pairs = [
-        (side(entry.sides.own), side(entry.sides.inherited)),
-        (overwrite(entry.overwrite.0), overwrite(entry.overwrite.1)),
+        (side(entry.side.own), side(entry.side.inherited)),
+        (
+            overwrite(entry.overwrite.own),
+            overwrite(entry.overwrite.inherited),
+        ),
     ];
 
     for (own, inherited) in pairs {
