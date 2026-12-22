@@ -19,6 +19,7 @@ use crate::{
         include::resolve_include,
         package::{reread_local_files, resolve_package},
         platform::resolve_platforms,
+        reuse::TargetRows,
         FetchedThisRun, LockfileReuse, ProviderError, ResolveError, Resolved,
     },
 };
@@ -32,10 +33,14 @@ pub async fn resolve_target(
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<LockedTarget, ResolveError> {
+    let rows = TargetRows {
+        phase: parent,
+        target: &target.target.name,
+    };
     let held = locked.filter(|locked| locked.kind == target.target.kind);
     let held_platforms = held.map_or(&[][..], |held| held.platforms.as_slice());
     let platforms =
-        resolve_platforms(ctx, &target.scope.platforms, held_platforms, reuse, parent).await?;
+        resolve_platforms(ctx, &target.scope.platforms, held_platforms, reuse, &rows).await?;
     let empty = LockedTarget::default();
     let locked = held
         .filter(|held| held.platforms == platforms)
@@ -48,7 +53,7 @@ pub async fn resolve_target(
         kind: target.target.kind,
         reuse,
         this_run,
-        parent,
+        rows,
     };
 
     let addons = resolver
@@ -79,7 +84,7 @@ struct TargetResolver<'a> {
     kind: TargetType,
     reuse: &'a LockfileReuse,
     this_run: &'a FetchedThisRun,
-    parent: &'a TaskHandle,
+    rows: TargetRows<'a>,
 }
 
 impl TargetResolver<'_> {
@@ -122,11 +127,11 @@ impl TargetResolver<'_> {
 
         if addon.source.is_pinned_by_lockfile() {
             self.reuse
-                .reuse_or_resolve(self.parent, label, addon, held.as_ref(), resolve)
+                .reuse_or_resolve(&self.rows, label, addon, held.as_ref(), resolve)
                 .await
         } else {
             self.reuse
-                .resolve_local(self.parent, label, addon, held.as_ref(), resolve)
+                .resolve_local(&self.rows, label, addon, held.as_ref(), resolve)
                 .await
         }
     }
@@ -158,7 +163,7 @@ impl TargetResolver<'_> {
                 };
 
                 self.reuse.reuse_or_resolve(
-                    self.parent,
+                    &self.rows,
                     include.value.label(),
                     include,
                     held,
@@ -206,7 +211,7 @@ impl TargetResolver<'_> {
 
             return self
                 .reuse
-                .resolve_local(self.parent, label, declaration, Some(held), resolve)
+                .resolve_local(&self.rows, label, declaration, Some(held), resolve)
                 .await;
         }
 
@@ -225,7 +230,7 @@ impl TargetResolver<'_> {
         };
 
         self.reuse
-            .reuse_or_resolve(self.parent, label, declaration, held, resolve)
+            .reuse_or_resolve(&self.rows, label, declaration, held, resolve)
             .await
     }
 

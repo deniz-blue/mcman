@@ -15,7 +15,7 @@ use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
     context::{AppContext, CONCURRENCY},
-    resolve::{LockfileReuse, ProviderError, ResolveError},
+    resolve::{reuse::TargetRows, LockfileReuse, ProviderError, ResolveError},
 };
 
 use latest::{
@@ -25,14 +25,14 @@ use latest::{
 
 mod latest;
 
-pub async fn resolve_platforms(
+pub(super) async fn resolve_platforms(
     ctx: &AppContext,
     requested: &[Spanned<Platform>],
     held: &[Platform],
     reuse: &LockfileReuse,
-    parent: &TaskHandle,
+    rows: &TargetRows<'_>,
 ) -> Result<Vec<Platform>, ResolveError> {
-    let resolver = PlatformResolver { ctx, reuse, parent };
+    let resolver = PlatformResolver { ctx, reuse, rows };
     let declared_minecraft = requested
         .iter()
         .find(|platform| matches!(platform.value, Platform::Minecraft(_)));
@@ -61,7 +61,7 @@ pub async fn resolve_platforms(
 struct PlatformResolver<'a> {
     ctx: &'a AppContext,
     reuse: &'a LockfileReuse,
-    parent: &'a TaskHandle,
+    rows: &'a TargetRows<'a>,
 }
 
 impl PlatformResolver<'_> {
@@ -80,7 +80,7 @@ impl PlatformResolver<'_> {
 
         self.reuse
             .reuse_or_resolve(
-                self.parent,
+                self.rows,
                 EntryKind::Platform.label(&platform.value),
                 platform,
                 held,

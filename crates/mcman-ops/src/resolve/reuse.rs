@@ -10,6 +10,17 @@ use miette::{bail, Result, SourceSpan};
 
 use crate::resolve::{ProviderError, ResolveError};
 
+pub(super) struct TargetRows<'a> {
+    pub phase: &'a TaskHandle,
+    pub target: &'a str,
+}
+
+impl TargetRows<'_> {
+    pub fn row(&self, label: &str) -> TaskHandle {
+        self.phase.task(format!("{}: {label}", self.target))
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LockfileReuse {
     Only,
@@ -33,13 +44,13 @@ impl LockfileReuse {
 
     pub(super) async fn reuse_or_resolve<H: Clone, E: IntoResolveError>(
         &self,
-        parent: &TaskHandle,
+        rows: &TargetRows<'_>,
         label: String,
         requested: &Spanned<impl EntryName>,
         held: Option<&H>,
         resolve: impl AsyncFnOnce(&TaskHandle) -> Result<(H, Option<Amount>), E>,
     ) -> Result<H, ResolveError> {
-        let task = parent.task(label.clone());
+        let task = rows.row(&label);
         let held = held.filter(|_| self.reuses(&requested.value.entry_name()));
 
         if let Some(held) = held {
@@ -61,13 +72,13 @@ impl LockfileReuse {
 
     pub(super) async fn resolve_local<H: PartialEq, E: IntoResolveError>(
         &self,
-        parent: &TaskHandle,
+        rows: &TargetRows<'_>,
         label: String,
         requested: &Spanned<impl EntryName>,
         locked: Option<&H>,
         resolve: impl AsyncFnOnce(&TaskHandle) -> Result<(H, Option<Amount>), E>,
     ) -> Result<H, ResolveError> {
-        let task = parent.task(label.clone());
+        let task = rows.row(&label);
         let (resolved, size) = resolve(&task)
             .await
             .map_err(|error| error.into_resolve_error(&label, requested.span))?;
