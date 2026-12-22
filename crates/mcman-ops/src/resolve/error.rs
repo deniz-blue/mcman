@@ -130,9 +130,16 @@ pub enum ProviderError {
     #[error("more than one file matches: {files}")]
     #[diagnostic(
         code(mcman::ambiguous_file),
-        help("Name the one you want with `artifact`.")
+        help("Name the one you want with `{property}`.")
     )]
-    AmbiguousFile { files: String },
+    AmbiguousFile {
+        files: String,
+        property: &'static str,
+    },
+
+    #[error("`{text}` is not `owner/name`")]
+    #[diagnostic(code(mcman::not_a_repository))]
+    NotARepository { text: String },
 
     #[error("`{type_name}` cannot be resolved yet")]
     #[diagnostic(code(mcman::unsupported_provider))]

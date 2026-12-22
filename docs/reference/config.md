@@ -16,6 +16,7 @@ curseforge_api_key = '…'
 | Setting | Environment variable | What it's for |
 | --- | --- | --- |
 | `curseforge_api_key` | `CURSEFORGE_API_KEY` | [CurseForge](#curseforge) mods |
+| `github_token` | `GITHUB_TOKEN` | More [GitHub](./use.md#github) lookups an hour |
 | `store` | `MCMAN_STORE` | Where the [store](../concepts/lockfile.md#the-store) goes |
 
 An environment variable wins over the file. `--store` wins over both.

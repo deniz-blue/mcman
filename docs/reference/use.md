@@ -91,6 +91,17 @@ A plugin from Hangar, by its name. This needs a platform: Paper, Purpur, Folia, 
 
 Without `version` you get the newest one on the Release channel that fits, checked against `platform minecraft` on Paper. Anything on another channel needs `version=`. A version that Hangar only links to, without hosting the file, can't be fetched.
 
+## `github` {#github}
+
+```kdl
+use github "ViaVersion/ViaVersion"
+use github "EssentialsX/Essentials" tag="2.22.1" asset="EssentialsX-*.jar"
+```
+
+A file from a release of a public GitHub repository. Without `tag` you get the latest release, which is never a draft or a pre-release. `asset` is a file name pattern, needed when a release has more than one file.
+
+GitHub only allows a few lookups an hour without a [token](./config.md).
+
 ## `git` {#git}
 
 Fetches a repository as input for a [`package`](./package.md).
@@ -105,4 +116,4 @@ Fetches a repository as input for a [`package`](./package.md).
 
 ## Not supported yet
 
-`curseforge`, `github` and `maven` are recognised, but building them fails.
+`curseforge` and `maven` are recognised, but building them fails.

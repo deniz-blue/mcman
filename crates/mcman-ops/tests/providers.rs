@@ -12,6 +12,7 @@ async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::
     context.api_urls.papermc = server.url.clone();
     context.api_urls.fabric_meta = server.url.clone();
     context.api_urls.hangar = server.url.clone();
+    context.api_urls.github = server.url.clone();
 
     let built = project.build_with(&context, LockfileReuse::Prefer).await;
     (project, built)
@@ -258,4 +259,52 @@ target "out" path="./out"
     .await;
 
     assert_eq!(project.read("out/ViaVersion-5.13.2.jar"), JAR);
+}
+
+fn github_service() -> FakeServer {
+    FakeServer::start([
+        (
+            "/repos/EssentialsX/Essentials/releases/latest",
+            include_str!("fixtures/github-release.json"),
+        ),
+        (
+            "/repos/EssentialsX/Essentials/releases/tags/2.22.1",
+            include_str!("fixtures/github-release.json"),
+        ),
+        ("/jar", JAR),
+    ])
+}
+
+#[tokio::test]
+async fn github_picks_the_asset_that_matches() {
+    let server = github_service();
+
+    let project = built(
+        r#"
+use github "EssentialsX/Essentials" asset="EssentialsX-*.jar"
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/EssentialsX-2.22.1.jar"), JAR);
+    let lockfile = project.read("mcman.lock");
+    assert!(lockfile.contains("EssentialsX-2.22.1.jar"), "{lockfile}");
+}
+
+#[tokio::test]
+async fn github_refuses_to_guess_between_assets() {
+    let server = github_service();
+
+    let code = refused(
+        r#"
+use github "EssentialsX/Essentials" tag="2.22.1"
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(code, "mcman::ambiguous_file");
 }

@@ -4,6 +4,7 @@ use crate::{
     addons::{
         download::DownloadAddon,
         fabric::FabricLoaderAddon,
+        github::GitHubAddon,
         hangar::HangarAddon,
         jenkins::JenkinsAddon,
         modrinth::{ModrinthAddon, ModrinthVersionRequest},
@@ -24,6 +25,7 @@ impl Satisfies for AddonSource {
             (Self::PaperMc(pinned), Self::PaperMc(request)) => pinned.satisfies(request),
             (Self::FabricLoader(pinned), Self::FabricLoader(request)) => pinned.satisfies(request),
             (Self::Hangar(pinned), Self::Hangar(request)) => pinned.satisfies(request),
+            (Self::GitHub(pinned), Self::GitHub(request)) => pinned.satisfies(request),
             (Self::File(pinned), Self::File(request)) => pinned == request,
             (Self::Folder(pinned), Self::Folder(request)) => pinned == request,
             (Self::Git(pinned), Self::Git(request)) => pinned == request,
@@ -59,16 +61,10 @@ impl Satisfies for ModrinthAddon {
 
 impl Satisfies for JenkinsAddon {
     fn satisfies(&self, request: &Self) -> bool {
-        let artifact_matches = request.artifact.as_deref().is_none_or(|pattern| {
-            self.artifact
-                .as_deref()
-                .is_some_and(|name| Pattern::new(pattern).is_ok_and(|glob| glob.matches(name)))
-        });
-
         self.url == request.url
             && self.job == request.job
             && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
-            && artifact_matches
+            && is_none_or_match(request.artifact.as_deref(), self.artifact.as_deref())
     }
 }
 
@@ -99,4 +95,18 @@ impl Satisfies for HangarAddon {
         self.project == request.project
             && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
     }
+}
+
+impl Satisfies for GitHubAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        self.repository == request.repository
+            && is_none_or_eq(unless_latest(&request.tag), self.tag.as_ref())
+            && is_none_or_match(request.asset.as_deref(), self.asset.as_deref())
+    }
+}
+
+fn is_none_or_match(pattern: Option<&str>, name: Option<&str>) -> bool {
+    pattern.is_none_or(|pattern| {
+        name.is_some_and(|name| Pattern::new(pattern).is_ok_and(|glob| glob.matches(name)))
+    })
 }

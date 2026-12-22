@@ -1,5 +1,4 @@
-use glob::Pattern;
-use mcman_api::jenkins::{JenkinsArtifact, JenkinsClient, LAST_SUCCESSFUL_BUILD};
+use mcman_api::jenkins::{JenkinsClient, LAST_SUCCESSFUL_BUILD};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, jenkins::JenkinsAddon},
@@ -10,7 +9,7 @@ use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{FetchedThisRun, ProviderError, Resolved},
+    resolve::{addon::select::select_by_name, FetchedThisRun, ProviderError, Resolved},
 };
 
 pub async fn resolve_download(
@@ -27,7 +26,12 @@ pub async fn resolve_download(
             kind: "Jenkins build",
             name: format!("{}/{selector}", addon.job),
         })?;
-    let artifact = select_artifact(&build.artifacts, addon.artifact.as_deref())?;
+    let artifact = select_by_name(
+        &build.artifacts,
+        |artifact| &artifact.file_name,
+        addon.artifact.as_deref(),
+        "artifact",
+    )?;
 
     let request = DownloadAddon {
         url: build.artifact_url(artifact),
@@ -61,42 +65,5 @@ fn build_selector(build: Option<&str>) -> &str {
     match build {
         None | Some(LATEST) => LAST_SUCCESSFUL_BUILD,
         Some(number) => number,
-    }
-}
-
-pub fn select_artifact<'a>(
-    artifacts: &'a [JenkinsArtifact],
-    requested: Option<&str>,
-) -> Result<&'a JenkinsArtifact, ProviderError> {
-    let pattern = requested
-        .map(|requested| {
-            Pattern::new(requested).map_err(|source| ProviderError::InvalidPattern {
-                pattern: requested.to_owned(),
-                source,
-            })
-        })
-        .transpose()?;
-
-    let matching: Vec<&JenkinsArtifact> = artifacts
-        .iter()
-        .filter(|artifact| {
-            pattern
-                .as_ref()
-                .is_none_or(|pattern| pattern.matches(&artifact.file_name))
-        })
-        .collect();
-
-    match matching.as_slice() {
-        [artifact] => Ok(artifact),
-        [] => Err(ProviderError::NoSuchFile {
-            file: requested.unwrap_or("*").to_owned(),
-        }),
-        several => Err(ProviderError::AmbiguousFile {
-            files: several
-                .iter()
-                .map(|artifact| artifact.file_name.as_str())
-                .collect::<Vec<_>>()
-                .join(", "),
-        }),
     }
 }
