@@ -5,6 +5,7 @@ use crate::{
         download::DownloadAddon,
         jenkins::JenkinsAddon,
         modrinth::{ModrinthAddon, ModrinthVersionRequest},
+        papermc::PaperMcAddon,
         spigot::SpigotAddon,
         AddonSource,
     },
@@ -18,6 +19,7 @@ impl Satisfies for AddonSource {
             (Self::Download(pinned), Self::Download(request)) => pinned.satisfies(request),
             (Self::Jenkins(pinned), Self::Jenkins(request)) => pinned.satisfies(request),
             (Self::Spigot(pinned), Self::Spigot(request)) => pinned.satisfies(request),
+            (Self::PaperMc(pinned), Self::PaperMc(request)) => pinned.satisfies(request),
             (Self::File(pinned), Self::File(request)) => pinned == request,
             (Self::Folder(pinned), Self::Folder(request)) => pinned == request,
             (Self::Git(pinned), Self::Git(request)) => pinned == request,
@@ -69,6 +71,14 @@ impl Satisfies for JenkinsAddon {
 impl Satisfies for SpigotAddon {
     fn satisfies(&self, request: &Self) -> bool {
         is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+            && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
+    }
+}
+
+impl Satisfies for PaperMcAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        self.project == request.project
+            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
             && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
     }
 }

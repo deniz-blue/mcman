@@ -3,6 +3,7 @@ use mcman_model::{
     addons::AddonSource,
     package::{recipe::BuildRecipe, source::PinnedInput, ResolvedPackage},
     platform::Platform,
+    satisfies::LATEST,
 };
 use mcman_output::TaskHandle;
 
@@ -17,6 +18,7 @@ pub mod download;
 pub mod jenkins;
 pub mod local;
 pub mod modrinth;
+pub mod papermc;
 pub mod spigot;
 
 pub async fn resolve_addon(
@@ -40,6 +42,11 @@ pub async fn resolve_addon(
         AddonSource::Spigot(inner) => Ok(spigot::resolve(ctx, inner, platforms, this_run, parent)
             .await?
             .map(AddonSource::Spigot)),
+        AddonSource::PaperMc(inner) => {
+            Ok(papermc::resolve(ctx, inner, platforms, this_run, parent)
+                .await?
+                .map(AddonSource::PaperMc))
+        }
         AddonSource::File(inner) => Ok(local::resolve_file(ctx, manifest, inner, this_run)
             .await?
             .map(AddonSource::File)),
@@ -60,8 +67,7 @@ pub async fn resolve_addon(
 
             Ok(Resolved::new(addon.clone(), checkout))
         }
-        AddonSource::PaperMc(_)
-        | AddonSource::FabricLoader(_)
+        AddonSource::FabricLoader(_)
         | AddonSource::Hangar(_)
         | AddonSource::CurseForge(_)
         | AddonSource::GitHub(_)
@@ -69,4 +75,10 @@ pub async fn resolve_addon(
             type_name: addon.type_name(),
         }),
     }
+}
+
+fn exact(requested: &Option<String>) -> Option<&str> {
+    requested
+        .as_deref()
+        .filter(|requested| *requested != LATEST)
 }

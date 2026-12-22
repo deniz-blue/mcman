@@ -1,0 +1,24 @@
+[
+	{
+		"id": 1,
+		"time": "2026-12-15T17:32:34Z",
+		"channel": "STABLE",
+		"commits": [
+			{
+				"sha": "5138b837334144ed45e0584ac96f87c174b7883d",
+				"time": "2026-12-15T17:27:56Z",
+				"message": "Release 4.4.1\n"
+			}
+		],
+		"downloads": {
+			"server:default": {
+				"name": "velocity-4.4.1-1.jar",
+				"checksums": {
+					"sha256": "fba6a4ac61e440c7309ae013e5c5c7ac0a9000c8a3bab7def760b499d587b1d0"
+				},
+				"size": 9,
+				"url": "{server}/jar"
+			}
+		}
+	}
+]

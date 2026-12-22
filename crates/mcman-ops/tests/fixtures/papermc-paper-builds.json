@@ -1,0 +1,46 @@
+[
+	{
+		"id": 133,
+		"time": "2025-03-28T16:16:41.212Z",
+		"channel": "STABLE",
+		"commits": [
+			{
+				"sha": "3cb8529bdbeeec9ff51df2c94e93dbe7e41bb811",
+				"time": "2025-03-28T15:50:48Z",
+				"message": "Add flag to simplify remote item matching logic\n"
+			}
+		],
+		"downloads": {
+			"server:default": {
+				"name": "paper-1.21.1-133.jar",
+				"checksums": {
+					"sha256": "fba6a4ac61e440c7309ae013e5c5c7ac0a9000c8a3bab7def760b499d587b1d0"
+				},
+				"size": 9,
+				"url": "{server}/jar"
+			}
+		}
+	},
+	{
+		"id": 132,
+		"time": "2024-11-21T10:16:32.029Z",
+		"channel": "STABLE",
+		"commits": [
+			{
+				"sha": "b48403bd69f534ffd43fe2afb4e8e1f1ffa95fe1",
+				"time": "2024-11-21T10:03:37Z",
+				"message": "Update spark\n"
+			}
+		],
+		"downloads": {
+			"server:default": {
+				"name": "paper-1.21.1-132.jar",
+				"checksums": {
+					"sha256": "fba6a4ac61e440c7309ae013e5c5c7ac0a9000c8a3bab7def760b499d587b1d0"
+				},
+				"size": 9,
+				"url": "{server}/jar"
+			}
+		}
+	}
+]

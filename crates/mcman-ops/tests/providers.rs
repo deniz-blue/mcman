@@ -1,0 +1,140 @@
+mod common;
+
+use common::{fake_server::FakeServer, ScratchProject};
+use mcman_ops::resolve::LockfileReuse;
+use miette::{Diagnostic, Report};
+
+const JAR: &str = "jar bytes";
+
+async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::Result<()>) {
+    let project = ScratchProject::new(manifest);
+    let mut context = project.context().await;
+    context.api_urls.papermc = server.url.clone();
+
+    let built = project.build_with(&context, LockfileReuse::Prefer).await;
+    (project, built)
+}
+
+async fn built(manifest: &str, server: &FakeServer) -> ScratchProject {
+    let (project, built) = build(manifest, server).await;
+    built.expect("the build");
+    project
+}
+
+async fn refused(manifest: &str, server: &FakeServer) -> String {
+    let (_, built) = build(manifest, server).await;
+    error_code(&built.expect_err("the build is refused"))
+}
+
+fn error_code(report: &Report) -> String {
+    let mut diagnostic: Option<&dyn Diagnostic> = Some(report.as_ref());
+    let mut code = String::new();
+
+    while let Some(current) = diagnostic {
+        code = current
+            .code()
+            .map_or(code, |current_code| current_code.to_string());
+        diagnostic = current.diagnostic_source();
+    }
+
+    code
+}
+
+fn paper_service() -> FakeServer {
+    FakeServer::start([
+        (
+            "/projects/paper/versions/1.21.1/builds",
+            include_str!("fixtures/papermc-paper-builds.json"),
+        ),
+        (
+            "/projects/paper/versions/26.4.1/builds",
+            include_str!("fixtures/papermc-paper-alpha-builds.json"),
+        ),
+        (
+            "/projects/paper/versions/26.4.1/builds/82",
+            include_str!("fixtures/papermc-paper-alpha-build.json"),
+        ),
+        (
+            "/projects/velocity/versions",
+            include_str!("fixtures/papermc-velocity-versions.json"),
+        ),
+        (
+            "/projects/velocity/versions/4.4.2-SNAPSHOT/builds",
+            include_str!("fixtures/papermc-velocity-beta-builds.json"),
+        ),
+        (
+            "/projects/velocity/versions/4.4.1/builds",
+            include_str!("fixtures/papermc-velocity-stable-builds.json"),
+        ),
+        ("/jar", JAR),
+    ])
+}
+
+#[tokio::test]
+async fn paper_takes_the_newest_stable_build_for_the_minecraft_version() {
+    let server = paper_service();
+
+    let project = built(
+        r#"
+platform minecraft version="1.21.1"
+use papermc paper
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/paper-1.21.1-133.jar"), JAR);
+    let lockfile = project.read("mcman.lock");
+    assert!(
+        lockfile.contains(r#"use papermc paper version="1.21.1" build="133""#),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn paper_takes_an_alpha_build_only_when_it_is_named() {
+    let server = paper_service();
+
+    let code = refused(
+        r#"
+platform minecraft version="26.4.1"
+use papermc paper
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+    assert_eq!(code, "mcman::no_stable_build");
+
+    let project = built(
+        r#"
+platform minecraft version="26.4.1"
+use papermc paper build="82"
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+    assert_eq!(project.read("out/paper-26.4.1-82.jar"), JAR);
+}
+
+#[tokio::test]
+async fn velocity_takes_its_newest_version_that_has_a_stable_build() {
+    let server = paper_service();
+
+    let project = built(
+        r#"
+use papermc velocity
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    let lockfile = project.read("mcman.lock");
+    assert!(
+        lockfile.contains(r#"use papermc velocity version="4.4.1""#),
+        "{lockfile}"
+    );
+}

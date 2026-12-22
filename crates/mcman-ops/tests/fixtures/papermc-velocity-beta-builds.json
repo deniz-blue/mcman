@@ -1,0 +1,46 @@
+[
+	{
+		"id": 2,
+		"time": "2026-12-19T22:34:31Z",
+		"channel": "BETA",
+		"commits": [
+			{
+				"sha": "32671574c384672593f4a94d509f3dc048777238",
+				"time": "2026-12-19T22:34:17Z",
+				"message": "Use PaperMC/crumple for native encryption & compression \ud83d\ude80 (#1941)\n\n* Remove the [velocity-]native module\n\n* Use Crumple\n\n* Use Crumple in tests\n\n* Crumple 1.0.0\n\n* Test session keys against plain JCE AES/CFB8 instead of crumple's Java cipher, which is internal in 1.0.0\n\n* Move CrumpleTestSupport\n\n* Claude's nits"
+			}
+		],
+		"downloads": {
+			"server:default": {
+				"name": "velocity-4.4.2-SNAPSHOT-2.jar",
+				"checksums": {
+					"sha256": "fba6a4ac61e440c7309ae013e5c5c7ac0a9000c8a3bab7def760b499d587b1d0"
+				},
+				"size": 9,
+				"url": "{server}/jar"
+			}
+		}
+	},
+	{
+		"id": 1,
+		"time": "2026-12-19T22:09:33Z",
+		"channel": "BETA",
+		"commits": [
+			{
+				"sha": "d05dcf98029fb0d70f430d2ce71b3cf9fc5749d9",
+				"time": "2026-12-19T22:09:19Z",
+				"message": "Consolidate PLAY flushes per event loop iteration (#1944)\n\n* Consolidate PLAY flushes per event loop iteration\n\n* Apply suggested changes"
+			}
+		],
+		"downloads": {
+			"server:default": {
+				"name": "velocity-4.4.2-SNAPSHOT-1.jar",
+				"checksums": {
+					"sha256": "fba6a4ac61e440c7309ae013e5c5c7ac0a9000c8a3bab7def760b499d587b1d0"
+				},
+				"size": 9,
+				"url": "{server}/jar"
+			}
+		}
+	}
+]

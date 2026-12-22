@@ -1,0 +1,43 @@
+{
+	"versions": [
+		{
+			"version": {
+				"id": "4.4.2-SNAPSHOT",
+				"support": {
+					"status": "SUPPORTED"
+				},
+				"java": {
+					"version": {
+						"minimum": 25
+					},
+					"flags": {
+						"recommended": []
+					}
+				}
+			},
+			"builds": [
+				1,
+				2
+			]
+		},
+		{
+			"version": {
+				"id": "4.4.1",
+				"support": {
+					"status": "SUPPORTED"
+				},
+				"java": {
+					"version": {
+						"minimum": 25
+					},
+					"flags": {
+						"recommended": []
+					}
+				}
+			},
+			"builds": [
+				1
+			]
+		}
+	]
+}

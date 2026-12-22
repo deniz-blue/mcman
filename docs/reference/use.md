@@ -55,6 +55,20 @@ use spigot
 
 Runs Spigot's BuildTools with `java` and adds the resulting `spigot-<version>.jar`. The version comes from `platform minecraft`, or `version=`. `build=` picks a particular Spigot build.
 
+## `papermc` {#papermc}
+
+```kdl
+use papermc paper
+use papermc velocity
+use papermc paper version="1.21.1" build=132
+```
+
+A server or proxy jar from PaperMC: `paper`, `folia`, `velocity` or `waterfall`.
+
+- `version=` is a version of the project. Without it, Paper, Folia and Waterfall take the `platform minecraft` version, and Velocity takes its newest version with a stable build.
+- `build=` picks a build by number. Without it you get the newest stable one. A new Minecraft version often has only alpha builds for a while, and those need `build=`.
+- `build=` on `platform paper`, `folia` or `velocity` counts too.
+
 ## `git` {#git}
 
 Fetches a repository as input for a [`package`](./package.md).
@@ -69,4 +83,4 @@ Fetches a repository as input for a [`package`](./package.md).
 
 ## Not supported yet
 
-`papermc`, `fabric`, `hangar`, `curseforge`, `github` and `maven` are recognised, but building them fails.
+`fabric`, `hangar`, `curseforge`, `github` and `maven` are recognised, but building them fails.

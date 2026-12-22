@@ -98,6 +98,17 @@ pub enum ProviderError {
     )]
     NoStableRelease { minecraft: String },
 
+    #[error("{project} {version} has no stable build")]
+    #[diagnostic(
+        code(mcman::no_stable_build),
+        help("Set `build=` to use an alpha or beta one.")
+    )]
+    NoStableBuild { project: String, version: String },
+
+    #[error("`build=` needs `version=`, since every {project} version numbers its own builds")]
+    #[diagnostic(code(mcman::build_without_version))]
+    BuildWithoutVersion { project: String },
+
     #[error("the chosen version has no file named `{file}`")]
     #[diagnostic(code(mcman::no_such_file))]
     NoSuchFile { file: String },

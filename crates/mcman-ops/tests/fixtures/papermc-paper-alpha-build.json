@@ -1,0 +1,22 @@
+{
+	"id": 82,
+	"time": "2026-12-22T12:53:10Z",
+	"channel": "ALPHA",
+	"commits": [
+		{
+			"sha": "65b51ad96f4cc9c8b97481c2536b81c59bf4e50f",
+			"time": "2026-12-22T12:52:56Z",
+			"message": "Do not disconnect on out-of-order keepalive responses (#14602)"
+		}
+	],
+	"downloads": {
+		"server:default": {
+			"name": "paper-26.4.1-82.jar",
+			"checksums": {
+				"sha256": "fba6a4ac61e440c7309ae013e5c5c7ac0a9000c8a3bab7def760b499d587b1d0"
+			},
+			"size": 9,
+			"url": "{server}/jar"
+		}
+	}
+}
