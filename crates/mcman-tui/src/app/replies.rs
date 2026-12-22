@@ -1,0 +1,88 @@
+use mcman_ops::editing::OpenPack;
+
+use crate::{
+    app::{App, Mode},
+    worker::Reply,
+};
+
+impl App {
+    pub fn on_reply(&mut self, reply: Reply) {
+        match reply {
+            Reply::LookedUp(Ok(projects)) => self.projects.extend(projects),
+            Reply::LookedUp(Err(error)) => self.status = Some(error),
+            Reply::Found(generation, found) => {
+                let Mode::Search(search) = &mut self.mode else {
+                    return;
+                };
+                if search.generation != generation {
+                    return;
+                }
+                search.searching = false;
+                match found {
+                    Ok(hits) => {
+                        search.hits = hits;
+                        search.selected = 0;
+                    }
+                    Err(error) => self.status = Some(error),
+                }
+            }
+            Reply::Planned(planned) => {
+                self.busy = None;
+                match planned {
+                    Ok(addition) => self.add(addition),
+                    Err(error) => self.status = Some(error),
+                }
+            }
+            Reply::Releases(project, found) => self.on_releases(&project, found),
+            Reply::SavePlanned(planned) => {
+                self.busy = None;
+                match planned {
+                    Ok(plan) if plan.changes.is_empty() => {
+                        self.status = plan.lock_problem.or(Some("nothing to save".to_owned()));
+                    }
+                    Ok(plan) => self.mode = Mode::Diff { plan, scroll: 0 },
+                    Err(error) => self.status = Some(error),
+                }
+            }
+            Reply::Saved(saved) => {
+                self.busy = None;
+                match saved {
+                    Ok(pack) => self.reopened(pack),
+                    Err(error) => self.status = Some(error),
+                }
+            }
+        }
+    }
+
+    fn on_releases(
+        &mut self,
+        project: &str,
+        found: Result<Vec<mcman_ops::editing::DatedRelease>, String>,
+    ) {
+        let Mode::Details(details) = &mut self.mode else {
+            return;
+        };
+        let shown = mcman_edit::Entry::find(&self.entries, &details.id)
+            .and_then(|entry| entry.modrinth)
+            .is_some_and(|modrinth| modrinth.project == project);
+        if !shown {
+            return;
+        }
+        match found {
+            Ok(releases) => details.releases = Some(releases),
+            Err(error) => {
+                details.releases = Some(Vec::new());
+                self.status = Some(error);
+            }
+        }
+    }
+
+    fn reopened(&mut self, pack: OpenPack) {
+        self.document = pack.document;
+        self.history.clear();
+        self.marks.clear();
+        self.held = None;
+        self.reread();
+        self.status = Some("saved".to_owned());
+    }
+}

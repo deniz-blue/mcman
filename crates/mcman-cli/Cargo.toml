@@ -23,6 +23,7 @@ mcman-model.workspace = true
 mcman-ops.workspace = true
 mcman-output.workspace = true
 mcman-store.workspace = true
+mcman-tui.workspace = true
 clap = { version = "4.4", features = ["derive", "env"] }
 clap_complete = "4.5"
 confique = { version = "0.2", default-features = false, features = ["toml"] }

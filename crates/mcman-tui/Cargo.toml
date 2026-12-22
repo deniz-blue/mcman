@@ -1,0 +1,24 @@
+[package]
+name = "mcman-tui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+mcman-edit.workspace = true
+mcman-ops.workspace = true
+mcman-api.workspace = true
+mcman-types.workspace = true
+miette.workspace = true
+ratatui = { version = "0.30.2", default-features = false, features = [
+	"crossterm",
+	"layout-cache",
+	"underline-color",
+] }
+similar = "2"
+tokio = { workspace = true, features = ["rt", "sync"] }
+tui-input = "0.15"
+unicode-width = "0.2"

@@ -13,6 +13,7 @@ use crate::config::Config;
 mod api;
 mod build;
 mod completions;
+mod edit;
 mod explain;
 mod init;
 mod manifest;
@@ -23,6 +24,7 @@ mod update;
 pub use api::ApiArgs;
 pub use build::BuildArgs;
 pub use completions::CompletionsArgs;
+pub use edit::EditArgs;
 pub use explain::ExplainArgs;
 pub use init::InitArgs;
 pub use store::StoreArgs;
@@ -37,7 +39,7 @@ pub struct Cli {
     pub store: Option<PathBuf>,
 
     #[command(subcommand)]
-    pub command: Command,
+    pub command: Option<Command>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -46,6 +48,8 @@ pub enum Command {
     Build(BuildArgs),
     /// Resolve entries again and update mcman.lock
     Update(UpdateArgs),
+    /// Change a pack's entries in the terminal
+    Edit(EditArgs),
     /// Print each target's entries
     Explain(ExplainArgs),
     /// Write a starter project or a launcher instance
@@ -77,9 +81,14 @@ async fn open_context(store: Option<&Path>) -> Result<AppContext> {
 
 impl Cli {
     pub async fn run(self) -> Result<()> {
-        match self.command {
+        let Some(command) = self.command else {
+            return edit::without_command(self.store.as_deref()).await;
+        };
+
+        match command {
             Command::Build(args) => args.run(self.store.as_deref()).await,
             Command::Update(args) => args.run(self.store.as_deref()).await,
+            Command::Edit(args) => args.run(self.store.as_deref()).await,
             Command::Explain(args) => args.run().await,
             Command::Init(args) => args.run(self.store.as_deref()).await,
             Command::Api(args) => args.run().await,
