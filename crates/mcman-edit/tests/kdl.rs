@@ -1,0 +1,263 @@
+use mcman_edit::{kdl::KdlPack, Edit, EditError, EntryId, NewAddon, PackDocument, Place, Release};
+use mcman_types::Side;
+
+const PACK: &str = r#"// a pack
+platform minecraft version="1.21.1"
+platform neoforge
+
+dir mods {
+	// the factory
+	use modrinth create version="6.0.0" meta:side=client // beside
+
+	// performance
+	use modrinth lithium
+	use modrinth   sodium   /* odd   spacing */
+}
+
+group server {
+	target server path="./server" type=server
+	dir config {
+		dir luckperms {
+			use file "./luckperms.conf"
+		}
+	}
+}
+"#;
+
+fn pack(text: &str) -> KdlPack {
+    KdlPack::parse("mcman.kdl".into(), "test".into(), text.into()).unwrap()
+}
+
+fn id(id: &str) -> EntryId {
+    EntryId(id.to_owned())
+}
+
+fn release(number: &str) -> Release {
+    Release {
+        version_id: "AbCd1234".into(),
+        version_number: number.into(),
+        file_name: "x.jar".into(),
+        url: "https://example.com/x.jar".into(),
+        sha512: "0".repeat(128),
+    }
+}
+
+fn addon(slug: &str, loader: Option<&str>) -> NewAddon {
+    NewAddon {
+        project_id: "p".into(),
+        slug: slug.into(),
+        title: slug.into(),
+        side: Side::Both,
+        loader: loader.map(str::to_owned),
+        release: release("1"),
+    }
+}
+
+fn edited(text: &str, edit: Edit) -> String {
+    let mut pack = pack(text);
+    pack.apply(&edit).unwrap();
+    pack.text().to_owned()
+}
+
+fn add(text: &str, place: Place) -> String {
+    edited(
+        text,
+        Edit::Add {
+            place,
+            addon: addon("iris", None),
+        },
+    )
+}
+
+#[test]
+fn ids_follow_the_document() {
+    let entries = pack(PACK).entries();
+
+    assert_eq!(entries[0].id, id("2"));
+    assert_eq!(entries[0].children[0].name, "create");
+    assert_eq!(entries[1].children[0].id, id("3/1"));
+    assert_eq!(entries[1].children[0].children[0].children[0].name, "./luckperms.conf");
+}
+
+#[test]
+fn removing_takes_the_comment_of_a_lone_entry_only() {
+    let without_create = edited(PACK, Edit::Remove { id: id("2/0") });
+    assert_eq!(
+        without_create,
+        PACK.replace(
+            "\t// the factory\n\tuse modrinth create version=\"6.0.0\" meta:side=client // beside\n",
+            ""
+        )
+    );
+
+    let without_lithium = edited(PACK, Edit::Remove { id: id("2/1") });
+    assert_eq!(without_lithium, PACK.replace("\tuse modrinth lithium\n", ""));
+}
+
+#[test]
+fn adding_into_and_after() {
+    let into = add(PACK, Place::Into(id("2")));
+    assert_eq!(
+        into,
+        PACK.replace("spacing */\n", "spacing */\n\tuse modrinth iris\n")
+    );
+
+    let after = add(PACK, Place::After(id("2/0")));
+    assert_eq!(after, PACK.replace("// beside\n", "// beside\n\tuse modrinth iris\n"));
+
+    let deep = add(PACK, Place::Into(id("3/1/0")));
+    assert_eq!(
+        deep,
+        PACK.replace(".conf\"\n", ".conf\"\n\t\t\tuse modrinth iris\n")
+    );
+
+    assert_eq!(add(PACK, Place::End), format!("{PACK}use modrinth iris\n"));
+}
+
+#[test]
+fn adding_keeps_spaces_and_fills_empty_blocks() {
+    assert_eq!(
+        add("dir mods {\n    use modrinth a\n}\n", Place::Into(id("0"))),
+        "dir mods {\n    use modrinth a\n    use modrinth iris\n}\n"
+    );
+    assert_eq!(
+        add("dir mods {}\n", Place::Into(id("0"))),
+        "dir mods {\n\tuse modrinth iris\n}\n"
+    );
+    assert_eq!(
+        add("dir mods // c\n", Place::Into(id("0"))),
+        "dir mods {\n\tuse modrinth iris\n} // c\n"
+    );
+}
+
+#[test]
+fn a_loader_is_written() {
+    let text = edited(
+        "dir resourcepacks {\n}\n",
+        Edit::Add {
+            place: Place::Into(id("0")),
+            addon: addon("fresh", Some("minecraft")),
+        },
+    );
+
+    assert_eq!(text, "dir resourcepacks {\n\tuse modrinth fresh loader=minecraft\n}\n");
+}
+
+#[test]
+fn a_moved_entry_takes_the_new_depth_and_its_comment() {
+    let moved = edited(
+        PACK,
+        Edit::Move {
+            id: id("2/0"),
+            place: Place::Into(id("3/1/0")),
+        },
+    );
+    let block = "\t// the factory\n\tuse modrinth create version=\"6.0.0\" meta:side=client // beside\n";
+    let deeper = "\t\t\t// the factory\n\t\t\tuse modrinth create version=\"6.0.0\" meta:side=client // beside\n";
+
+    assert_eq!(
+        moved,
+        PACK.replace(block, "")
+            .replace(".conf\"\n", &format!(".conf\"\n{deeper}"))
+    );
+}
+
+#[test]
+fn a_block_moves_whole() {
+    let moved = edited(
+        PACK,
+        Edit::Move {
+            id: id("3/1"),
+            place: Place::After(id("2")),
+        },
+    );
+
+    assert!(moved.contains("}\ndir config {\n\tdir luckperms {\n\t\tuse file \"./luckperms.conf\"\n\t}\n}\n"));
+}
+
+#[test]
+fn nothing_moves_into_itself() {
+    let edit = Edit::Move {
+        id: id("3"),
+        place: Place::Into(id("3/1")),
+    };
+
+    assert_eq!(pack(PACK).apply(&edit), Err(EditError::IntoItself));
+}
+
+#[test]
+fn sides_change_in_place() {
+    let set = |entry: &str, side| Edit::SetSide { id: id(entry), side };
+
+    assert_eq!(
+        edited(PACK, set("2/0", Some(Side::Server))),
+        PACK.replace("meta:side=client", "meta:side=server")
+    );
+    assert_eq!(edited(PACK, set("2/0", None)), PACK.replace(" meta:side=client", ""));
+    assert_eq!(
+        edited(PACK, set("2/1", Some(Side::Client))),
+        PACK.replace("lithium\n", "lithium meta:side=client\n")
+    );
+    assert_eq!(
+        edited(PACK, set("2", Some(Side::Both))),
+        PACK.replace("dir mods {", "dir mods meta:side=both {")
+    );
+}
+
+#[test]
+fn a_pin_changes_and_an_unpinned_entry_is_only_resolved_again() {
+    let set = |entry: &str| Edit::SetVersion {
+        id: id(entry),
+        release: release("6.0.10"),
+    };
+
+    assert_eq!(edited(PACK, set("2/0")), PACK.replace("6.0.0", "6.0.10"));
+
+    let by_id = "use modrinth a version=\"ZzZz9999\"\n";
+    assert_eq!(edited(by_id, set("0")), "use modrinth a version=\"AbCd1234\"\n");
+
+    let mut unpinned = pack(PACK);
+    unpinned.apply(&set("2/1")).unwrap();
+    assert!(unpinned.changes().is_empty());
+    assert_eq!(unpinned.entries_to_resolve_again(), ["lithium"]);
+}
+
+#[test]
+fn a_shared_line_is_left_alone() {
+    let edit = Edit::Remove { id: id("0/0") };
+    let mut pack = pack("dir mods { use modrinth a; use modrinth b; }\n");
+
+    assert_eq!(pack.apply(&edit), Err(EditError::SharedLine));
+}
+
+#[test]
+fn an_edit_that_breaks_the_manifest_is_refused() {
+    let edit = Edit::Move {
+        id: id("1"),
+        place: Place::Into(id("2")),
+    };
+    let mut pack = pack(PACK);
+
+    assert!(matches!(pack.apply(&edit), Err(EditError::Invalid(_))));
+    assert_eq!(pack.text(), PACK);
+}
+
+#[test]
+fn present_means_wherever_the_new_entry_would_be() {
+    let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrinth common\n\tuse modrinth shader meta:side=client\n}\ngroup server {\n\tdir mods {\n\t\tuse modrinth backup\n\t}\n}\n";
+    let pack = pack(text);
+    let at = |place: &str| pack.present_wherever(&Place::Into(id(place)), Side::Both);
+
+    assert_eq!(at("1"), ["common"]);
+    assert_eq!(at("2/0"), ["common", "backup"]);
+}
+
+#[test]
+fn a_copy_from_before_an_edit_is_the_original_file() {
+    let mut pack: Box<dyn PackDocument> = Box::new(pack(PACK));
+    let before = pack.duplicate();
+    pack.apply(&Edit::Remove { id: id("2/0") }).unwrap();
+
+    assert_eq!(pack.changes()[0].before.as_deref(), Some(PACK));
+    assert!(before.changes().is_empty());
+}

@@ -1,0 +1,82 @@
+use std::{collections::BTreeMap, path::PathBuf};
+
+use mcman_types::Side;
+
+use crate::{Edit, EditError, Entry, EntryId, FileChange, PackDocument, PackHeader, Place};
+
+mod apply;
+mod blocks;
+mod insert;
+mod nodes;
+mod presence;
+mod properties;
+mod tree;
+
+#[derive(Clone)]
+pub struct KdlPack {
+    path: PathBuf,
+    name: String,
+    original: String,
+    text: String,
+    updated: BTreeMap<String, String>,
+}
+
+impl KdlPack {
+    pub fn parse(path: PathBuf, name: String, text: String) -> Result<Self, EditError> {
+        apply::check(&text).map_err(EditError::Invalid)?;
+
+        Ok(Self {
+            path,
+            name,
+            original: text.clone(),
+            text,
+            updated: BTreeMap::new(),
+        })
+    }
+
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+}
+
+impl PackDocument for KdlPack {
+    fn header(&self) -> PackHeader {
+        tree::header(&self.text, &self.name)
+    }
+
+    fn entries(&self) -> Vec<Entry> {
+        tree::entries(&self.text, &self.updated)
+    }
+
+    fn side_choices(&self) -> &'static [Option<Side>] {
+        &[None, Some(Side::Client), Some(Side::Server), Some(Side::Both)]
+    }
+
+    fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError> {
+        apply::apply(self, edit)
+    }
+
+    fn changes(&self) -> Vec<FileChange> {
+        if self.text == self.original {
+            return Vec::new();
+        }
+
+        vec![FileChange {
+            path: self.path.clone(),
+            before: Some(self.original.clone()),
+            after: Some(self.text.clone()),
+        }]
+    }
+
+    fn present_wherever(&self, place: &Place, _side: Side) -> Vec<String> {
+        presence::present_wherever(&self.text, place)
+    }
+
+    fn entries_to_resolve_again(&self) -> Vec<String> {
+        self.updated.keys().cloned().collect()
+    }
+
+    fn duplicate(&self) -> Box<dyn PackDocument> {
+        Box::new(self.clone())
+    }
+}

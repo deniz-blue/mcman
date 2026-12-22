@@ -1,0 +1,159 @@
+use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
+use mcman_types::Side;
+use toml_edit::{DocumentMut, Item};
+
+use crate::{
+    packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
+    Actions, Entry, EntryId, EntryKind, ModrinthRef, PackHeader, Sides,
+};
+
+pub fn header(pack: &PackwizFolderPack) -> PackHeader {
+    let parsed = pack
+        .text(PACK_TOML)
+        .and_then(|text| toml::from_str::<PackwizPack>(text).ok());
+    let Some(parsed) = parsed else {
+        return PackHeader::default();
+    };
+
+    PackHeader {
+        name: parsed.name,
+        minecraft: parsed.versions.get("minecraft").cloned(),
+        loaders: parsed
+            .versions
+            .keys()
+            .filter(|key| *key != "minecraft")
+            .cloned()
+            .collect(),
+    }
+}
+
+/// Folder ids end in `/`, so they never collide with a file's.
+pub fn entries(pack: &PackwizFolderPack) -> Vec<Entry> {
+    let mut roots = Vec::new();
+
+    for path in pack.files.keys() {
+        if path == PACK_TOML || path == INDEX_TOML {
+            continue;
+        }
+        place(&mut roots, pack, path, 0);
+    }
+    sort(&mut roots);
+
+    roots
+}
+
+fn place(entries: &mut Vec<Entry>, pack: &PackwizFolderPack, path: &str, from: usize) {
+    let Some(slash) = path[from..].find('/').map(|slash| from + slash) else {
+        entries.push(file(pack, path, &path[from..]));
+        return;
+    };
+    let id = EntryId(path[..=slash].to_owned());
+    let index = match entries.iter().position(|entry| entry.id == id) {
+        Some(index) => index,
+        None => {
+            let mut folder = Entry::new(id, EntryKind::Directory, &path[from..slash]);
+            folder.folder = path[..from.saturating_sub(1)].to_owned();
+            entries.push(folder);
+            entries.len() - 1
+        }
+    };
+
+    place(&mut entries[index].children, pack, path, slash + 1);
+}
+
+fn sort(entries: &mut [Entry]) {
+    entries.sort_by_cached_key(|entry| {
+        (entry.kind != EntryKind::Directory, entry.name.to_lowercase())
+    });
+
+    for entry in entries {
+        sort(&mut entry.children);
+    }
+}
+
+fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
+    let mut entry = Entry::new(EntryId(path.to_owned()), EntryKind::File, name);
+    entry.folder = path[..path.len() - name.len()].trim_end_matches('/').to_owned();
+    entry.source = "file".to_owned();
+
+    let metafile = path
+        .ends_with(METAFILE_SUFFIX)
+        .then(|| pack.text(path))
+        .flatten()
+        .and_then(|text| text.parse::<DocumentMut>().ok());
+    if let Some(metafile) = metafile {
+        describe(&mut entry, &metafile);
+    }
+
+    entry
+}
+
+fn string(item: Option<&Item>) -> Option<String> {
+    item.and_then(Item::as_str).map(str::to_owned)
+}
+
+fn describe(entry: &mut Entry, metafile: &DocumentMut) {
+    let download = metafile.get("download");
+    let update = metafile.get("update");
+    let modrinth = update.and_then(|update| update.get("modrinth"));
+    let pinned = metafile.get("pin").and_then(Item::as_bool) == Some(true);
+    let hash_format = string(download.and_then(|d| d.get("hash-format")));
+    let hash = string(download.and_then(|d| d.get("hash")));
+
+    entry.kind = EntryKind::Addon;
+    entry.name = string(metafile.get("name")).unwrap_or_else(|| entry.name.clone());
+    entry.pinned = pinned;
+    entry.sides = Sides {
+        own: string(metafile.get("side")).and_then(|side| side.parse().ok()),
+        inherited: None,
+    };
+    entry.modrinth = modrinth.and_then(|modrinth| {
+        Some(ModrinthRef {
+            project: string(modrinth.get("mod-id"))?,
+            version_id: string(modrinth.get("version")),
+            sha512: hash.clone().filter(|_| hash_format.as_deref() == Some("sha512")),
+            loader: None,
+        })
+    });
+    entry.source = match (&entry.modrinth, update.and_then(|u| u.get("curseforge"))) {
+        (Some(_), _) => "modrinth",
+        (None, Some(_)) => "curseforge",
+        (None, None) => "url",
+    }
+    .to_owned();
+    let listed = [
+        ("file", string(metafile.get("filename"))),
+        ("url", string(download.and_then(|d| d.get("url")))),
+        ("hash", hash.map(|hash| format!("{} {hash}", hash_format.unwrap_or_default()))),
+    ];
+    entry.details = listed
+        .into_iter()
+        .filter_map(|(label, value)| Some((label, value?)))
+        .collect();
+    entry.actions = Actions {
+        remove: true,
+        relocate: true,
+        set_side: true,
+        update: entry.modrinth.is_some() && !pinned,
+    };
+}
+
+pub fn present_wherever(pack: &PackwizFolderPack, side: Side) -> Vec<String> {
+    let mut present = Vec::new();
+    collect(&entries(pack), side, &mut present);
+
+    present
+}
+
+fn collect(entries: &[Entry], side: Side, present: &mut Vec<String>) {
+    for entry in entries {
+        let own = entry.sides.own.unwrap_or_default();
+
+        if let Some(modrinth) = &entry.modrinth {
+            if own == Side::Both || own == side {
+                present.push(modrinth.project.clone());
+            }
+        }
+        collect(&entry.children, side, present);
+    }
+}

@@ -1,0 +1,39 @@
+use std::path::PathBuf;
+
+use mcman_types::Side;
+
+use crate::{Edit, EditError, Entry, EntryId, Place};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PackHeader {
+    pub name: String,
+    pub minecraft: Option<String>,
+    pub loaders: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileChange {
+    pub path: PathBuf,
+    pub before: Option<String>,
+    pub after: Option<String>,
+}
+
+pub trait PackDocument: Send + Sync {
+    fn header(&self) -> PackHeader;
+
+    fn entries(&self) -> Vec<Entry>;
+
+    fn side_choices(&self) -> &'static [Option<Side>];
+
+    fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError>;
+
+    fn changes(&self) -> Vec<FileChange>;
+
+    fn present_wherever(&self, place: &Place, side: Side) -> Vec<String>;
+
+    fn entries_to_resolve_again(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn duplicate(&self) -> Box<dyn PackDocument>;
+}

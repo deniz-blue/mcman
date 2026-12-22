@@ -1,0 +1,94 @@
+use std::ops::Range;
+
+use kdl::KdlNode;
+
+use crate::{kdl::nodes, EditError};
+
+pub fn line_start(text: &str, at: usize) -> usize {
+    text[..at].rfind('\n').map_or(0, |newline| newline + 1)
+}
+
+pub fn line_end(text: &str, at: usize) -> usize {
+    text[at..]
+        .find('\n')
+        .map_or(text.len(), |newline| at + newline + 1)
+}
+
+pub fn indent_of(text: &str, at: usize) -> &str {
+    let line = &text[line_start(text, at)..];
+    let width = line.len() - line.trim_start_matches([' ', '\t']).len();
+
+    &line[..width]
+}
+
+fn is_only_a_tail(rest: &str) -> bool {
+    let rest = rest.trim().trim_start_matches(';').trim_start();
+
+    rest.is_empty() || rest.starts_with("//") || (rest.starts_with("/*") && rest.ends_with("*/"))
+}
+
+pub fn own_lines(text: &str, node: &KdlNode) -> Result<Range<usize>, EditError> {
+    let start = line_start(text, nodes::start(node));
+    let last = nodes::end(node).saturating_sub(1).max(nodes::start(node));
+    let end = line_end(text, last);
+    let before = &text[start..nodes::start(node)];
+    let after = &text[nodes::end(node).min(end)..end];
+
+    match before.trim().is_empty() && is_only_a_tail(after) {
+        true => Ok(start..end),
+        false => Err(EditError::SharedLine),
+    }
+}
+
+fn is_comment(line: &str) -> bool {
+    line.trim_start().starts_with("//")
+}
+
+fn ends_a_run(rest: &str) -> bool {
+    let next = rest.lines().next().unwrap_or_default().trim_start();
+
+    next.is_empty() || next.starts_with('}') || next.starts_with("//")
+}
+
+pub fn block(text: &str, node: &KdlNode) -> Result<Range<usize>, EditError> {
+    let lines = own_lines(text, node)?;
+    let mut start = lines.start;
+
+    // A comment over a run of entries is a heading for all of them and stays put.
+    if ends_a_run(&text[lines.end..]) {
+        while start > 0 && is_comment(&text[line_start(text, start - 1)..start]) {
+            start = line_start(text, start - 1);
+        }
+    }
+
+    Ok(start..lines.end)
+}
+
+pub fn indent_unit(text: &str) -> &str {
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .map(|line| &line[..line.len() - line.trim_start_matches([' ', '\t']).len()])
+        .filter(|indent| !indent.is_empty())
+        .min_by_key(|indent| indent.len())
+        .unwrap_or("\t")
+}
+
+pub fn reindent(block: &str, from: &str, to: &str) -> String {
+    let mut lines = String::new();
+
+    for line in block.split_inclusive('\n') {
+        match line.strip_prefix(from) {
+            Some(rest) if !line.trim().is_empty() => {
+                lines.push_str(to);
+                lines.push_str(rest);
+            }
+            _ => lines.push_str(line),
+        }
+    }
+
+    if !lines.ends_with('\n') {
+        lines.push('\n');
+    }
+
+    lines
+}

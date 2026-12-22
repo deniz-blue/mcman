@@ -12,6 +12,7 @@ license = "gpl-3"
 
 [workspace.dependencies]
 mcman-api = { path = "crates/mcman-api" }
+mcman-edit = { path = "crates/mcman-edit" }
 mcman-io = { path = "crates/mcman-io" }
 mcman-kdl = { path = "crates/mcman-kdl" }
 mcman-model = { path = "crates/mcman-model" }
