@@ -109,6 +109,20 @@ pub enum ProviderError {
     #[diagnostic(code(mcman::build_without_version))]
     BuildWithoutVersion { project: String },
 
+    #[error("`{name}` has no {platform} download")]
+    #[diagnostic(code(mcman::no_platform_download))]
+    NoPlatformDownload {
+        name: String,
+        platform: &'static str,
+    },
+
+    #[error("`{name}` is only linked to, at {url}")]
+    #[diagnostic(
+        code(mcman::hosted_elsewhere),
+        help("Add the file itself with `use download`.")
+    )]
+    HostedElsewhere { name: String, url: String },
+
     #[error("the chosen version has no file named `{file}`")]
     #[diagnostic(code(mcman::no_such_file))]
     NoSuchFile { file: String },

@@ -16,6 +16,7 @@ use crate::{
 
 pub mod download;
 pub mod fabric;
+pub mod hangar;
 pub mod jenkins;
 pub mod local;
 pub mod modrinth;
@@ -53,6 +54,9 @@ pub async fn resolve_addon(
                 .await?
                 .map(AddonSource::FabricLoader))
         }
+        AddonSource::Hangar(inner) => Ok(hangar::resolve(ctx, inner, platforms, this_run, parent)
+            .await?
+            .map(AddonSource::Hangar)),
         AddonSource::File(inner) => Ok(local::resolve_file(ctx, manifest, inner, this_run)
             .await?
             .map(AddonSource::File)),
@@ -73,12 +77,11 @@ pub async fn resolve_addon(
 
             Ok(Resolved::new(addon.clone(), checkout))
         }
-        AddonSource::Hangar(_)
-        | AddonSource::CurseForge(_)
-        | AddonSource::GitHub(_)
-        | AddonSource::Maven(_) => Err(ProviderError::Unsupported {
-            type_name: addon.type_name(),
-        }),
+        AddonSource::CurseForge(_) | AddonSource::GitHub(_) | AddonSource::Maven(_) => {
+            Err(ProviderError::Unsupported {
+                type_name: addon.type_name(),
+            })
+        }
     }
 }
 

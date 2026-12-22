@@ -4,6 +4,7 @@ use crate::{
     addons::{
         download::DownloadAddon,
         fabric::FabricLoaderAddon,
+        hangar::HangarAddon,
         jenkins::JenkinsAddon,
         modrinth::{ModrinthAddon, ModrinthVersionRequest},
         papermc::PaperMcAddon,
@@ -22,6 +23,7 @@ impl Satisfies for AddonSource {
             (Self::Spigot(pinned), Self::Spigot(request)) => pinned.satisfies(request),
             (Self::PaperMc(pinned), Self::PaperMc(request)) => pinned.satisfies(request),
             (Self::FabricLoader(pinned), Self::FabricLoader(request)) => pinned.satisfies(request),
+            (Self::Hangar(pinned), Self::Hangar(request)) => pinned.satisfies(request),
             (Self::File(pinned), Self::File(request)) => pinned == request,
             (Self::Folder(pinned), Self::Folder(request)) => pinned == request,
             (Self::Git(pinned), Self::Git(request)) => pinned == request,
@@ -89,5 +91,12 @@ impl Satisfies for FabricLoaderAddon {
     fn satisfies(&self, request: &Self) -> bool {
         is_none_or_eq(unless_latest(&request.loader), self.loader.as_ref())
             && is_none_or_eq(unless_latest(&request.installer), self.installer.as_ref())
+    }
+}
+
+impl Satisfies for HangarAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        self.project == request.project
+            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
     }
 }

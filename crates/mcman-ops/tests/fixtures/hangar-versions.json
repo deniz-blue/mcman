@@ -1,0 +1,185 @@
+{
+	"pagination": {
+		"count": 32,
+		"limit": 1,
+		"offset": 0
+	},
+	"result": [
+		{
+			"createdAt": "2026-12-16T17:45:55.271829Z",
+			"id": 36441,
+			"projectId": 31,
+			"name": "5.13.2",
+			"visibility": "public",
+			"description": "",
+			"stats": {
+				"totalDownloads": 0,
+				"platformDownloads": {}
+			},
+			"author": "kennytv",
+			"reviewState": "unreviewed",
+			"channel": {
+				"createdAt": "2022-12-31T20:04:25.916259Z",
+				"name": "Release",
+				"description": null,
+				"color": "#14b8a6",
+				"flags": [
+					"SENDS_NOTIFICATIONS",
+					"PINNED",
+					"FROZEN"
+				]
+			},
+			"pinnedStatus": "CHANNEL",
+			"downloads": {
+				"PAPER": {
+					"fileInfo": {
+						"name": "ViaVersion-5.13.2.jar",
+						"sizeBytes": 9,
+						"sha256Hash": "fba6a4ac61e440c7309ae013e5c5c7ac0a9000c8a3bab7def760b499d587b1d0"
+					},
+					"externalUrl": null,
+					"downloadUrl": "{server}/jar"
+				},
+				"VELOCITY": {
+					"fileInfo": {
+						"name": "ViaVersion-5.13.2.jar",
+						"sizeBytes": 9,
+						"sha256Hash": "fba6a4ac61e440c7309ae013e5c5c7ac0a9000c8a3bab7def760b499d587b1d0"
+					},
+					"externalUrl": null,
+					"downloadUrl": "{server}/jar"
+				}
+			},
+			"pluginDependencies": {
+				"PAPER": [
+					{
+						"name": "ViaRewind",
+						"projectId": 112,
+						"required": false,
+						"externalUrl": null,
+						"platform": "PAPER"
+					},
+					{
+						"name": "ViaBackwards",
+						"projectId": 12,
+						"required": false,
+						"externalUrl": null,
+						"platform": "PAPER"
+					}
+				],
+				"VELOCITY": [
+					{
+						"name": "ViaBackwards",
+						"projectId": 12,
+						"required": false,
+						"externalUrl": null,
+						"platform": "VELOCITY"
+					},
+					{
+						"name": "ViaRewind",
+						"projectId": 112,
+						"required": false,
+						"externalUrl": null,
+						"platform": "VELOCITY"
+					}
+				]
+			},
+			"platformDependencies": {
+				"PAPER": [
+					"1.10",
+					"1.10.1",
+					"1.10.2",
+					"1.11",
+					"1.11.1",
+					"1.11.2",
+					"1.12",
+					"1.12.1",
+					"1.12.2",
+					"1.13",
+					"1.13.1",
+					"1.13.2",
+					"1.14",
+					"1.14.1",
+					"1.14.2",
+					"1.14.3",
+					"1.14.4",
+					"1.15",
+					"1.15.1",
+					"1.15.2",
+					"1.16",
+					"1.16.1",
+					"1.16.2",
+					"1.16.3",
+					"1.16.4",
+					"1.16.5",
+					"1.17",
+					"1.17.1",
+					"1.18",
+					"1.18.1",
+					"1.18.2",
+					"1.19",
+					"1.19.1",
+					"1.19.2",
+					"1.19.3",
+					"1.19.4",
+					"1.20",
+					"1.20.1",
+					"1.20.2",
+					"1.20.3",
+					"1.20.4",
+					"1.20.5",
+					"1.20.6",
+					"1.21",
+					"1.21.1",
+					"1.21.10",
+					"1.21.11",
+					"1.21.2",
+					"1.21.3",
+					"1.21.4",
+					"1.21.5",
+					"1.21.6",
+					"1.21.7",
+					"1.21.8",
+					"1.21.9",
+					"1.8",
+					"1.8.8",
+					"1.9",
+					"1.9.1",
+					"1.9.2",
+					"1.9.3",
+					"1.9.4",
+					"26.1",
+					"26.1.1",
+					"26.1.2",
+					"26.2",
+					"26.3",
+					"26.4"
+				],
+				"VELOCITY": [
+					"3.4",
+					"3.4.0",
+					"3.5",
+					"3.5.0",
+					"3.5.1",
+					"4.0.0",
+					"4.1.0",
+					"4.1.1",
+					"4.2.0",
+					"4.2.1",
+					"4.3.0",
+					"4.3.1",
+					"4.4.0",
+					"4.4.1"
+				]
+			},
+			"platformDependenciesFormatted": {
+				"PAPER": [
+					"1.8-26.4"
+				],
+				"VELOCITY": [
+					"3.4-4.4.1"
+				]
+			}
+		}
+	]
+}

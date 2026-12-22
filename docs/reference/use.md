@@ -80,6 +80,17 @@ Fabric's server launcher jar. It needs `platform minecraft`. The loader is `load
 
 It goes into every target that has the entry, so add `meta:side=server` if a pack is built from the same list.
 
+## `hangar` {#hangar}
+
+```kdl
+use hangar ViaVersion
+use hangar ViaVersion version="5.13.2"
+```
+
+A plugin from Hangar, by its name. This needs a platform: Paper, Purpur, Folia, Spigot or Bukkit take the Paper file, Velocity its own, and BungeeCord the Waterfall one.
+
+Without `version` you get the newest one on the Release channel that fits, checked against `platform minecraft` on Paper. Anything on another channel needs `version=`. A version that Hangar only links to, without hosting the file, can't be fetched.
+
 ## `git` {#git}
 
 Fetches a repository as input for a [`package`](./package.md).
@@ -94,4 +105,4 @@ Fetches a repository as input for a [`package`](./package.md).
 
 ## Not supported yet
 
-`hangar`, `curseforge`, `github` and `maven` are recognised, but building them fails.
+`curseforge`, `github` and `maven` are recognised, but building them fails.

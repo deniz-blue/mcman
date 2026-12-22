@@ -11,6 +11,7 @@ async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::
     let mut context = project.context().await;
     context.api_urls.papermc = server.url.clone();
     context.api_urls.fabric_meta = server.url.clone();
+    context.api_urls.hangar = server.url.clone();
 
     let built = project.build_with(&context, LockfileReuse::Prefer).await;
     (project, built)
@@ -199,4 +200,62 @@ target "out" path="./out"
         project.read("out/fabric-server-mc.1.21.1-loader.0.20.1-launcher.2.0.1.jar"),
         JAR
     );
+}
+
+fn hangar_service() -> FakeServer {
+    FakeServer::start([
+        (
+            "/projects/ViaVersion/versions",
+            include_str!("fixtures/hangar-versions.json"),
+        ),
+        (
+            "/projects/ViaVersion/versions/5.13.2",
+            include_str!("fixtures/hangar-version.json"),
+        ),
+        ("/jar", JAR),
+    ])
+}
+
+#[tokio::test]
+async fn hangar_asks_for_the_newest_release_that_fits_the_platform() {
+    let server = hangar_service();
+
+    let project = built(
+        r#"
+platform minecraft version="1.21.1"
+platform paper
+use hangar ViaVersion
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/ViaVersion-5.13.2.jar"), JAR);
+    assert_eq!(
+        server.requests()[0],
+        "/projects/ViaVersion/versions?channel=Release&platform=PAPER&limit=1&platformVersion=1.21.1"
+    );
+    let lockfile = project.read("mcman.lock");
+    assert!(
+        lockfile.contains(r#"use hangar ViaVersion version="5.13.2""#),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn hangar_fetches_a_named_version() {
+    let server = hangar_service();
+
+    let project = built(
+        r#"
+platform velocity
+use hangar ViaVersion version="5.13.2"
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/ViaVersion-5.13.2.jar"), JAR);
 }
