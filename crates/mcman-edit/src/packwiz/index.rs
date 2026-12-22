@@ -48,7 +48,9 @@ pub fn refresh(files: &mut BTreeMap<String, PackwizContents>) -> Result<(), Edit
         true => {
             index.remove("files");
         }
-        false => index["files"] = Item::ArrayOfTables(listed),
+        false => {
+            index.insert("files", Item::ArrayOfTables(listed));
+        }
     }
     let index = index.to_string();
     let mut pack: DocumentMut = text(files, PACK_TOML)?.parse().map_err(invalid)?;

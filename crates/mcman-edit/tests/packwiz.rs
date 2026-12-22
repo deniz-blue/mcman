@@ -171,3 +171,53 @@ fn packwizignore_and_the_defaults() {
         assert!(!ignore.excludes(kept), "{kept}");
     }
 }
+
+#[test]
+fn with_nothing_to_point_at_packwiz_folders_apply() {
+    let added = apply(Edit::Add {
+        place: Place::End,
+        addon: NewAddon {
+            project_id: "P".into(),
+            slug: "fresh".into(),
+            title: "Fresh".into(),
+            side: Side::Client,
+            loader: Some("minecraft".into()),
+            channel: None,
+            release: release(),
+        },
+    });
+
+    assert!(after(&added, "resourcepacks/fresh.pw.toml").is_some());
+}
+
+#[test]
+fn the_first_file_of_an_index_is_listed_as_packwiz_writes_it() {
+    let files = [
+        ("pack.toml", PackwizContents::Text(PACK.into())),
+        (
+            "index.toml",
+            PackwizContents::Text("hash-format = \"sha256\"\n".into()),
+        ),
+    ];
+    let files = BTreeMap::from(files.map(|(path, contents)| (path.to_owned(), contents)));
+    let mut pack = PackwizFolderPack::new("/pack".into(), PackwizIgnore::new(""), files).unwrap();
+    pack.apply(&Edit::Add {
+        place: Place::End,
+        addon: NewAddon {
+            project_id: "P".into(),
+            slug: "first".into(),
+            title: "First".into(),
+            side: Side::Both,
+            loader: None,
+            channel: None,
+            release: release(),
+        },
+    })
+    .unwrap();
+
+    let index = after(&pack, "index.toml").unwrap();
+    assert!(
+        index.starts_with("hash-format = \"sha256\"\n\n[[files]]\nfile = \"mods/first.pw.toml\"\n"),
+        "{index}"
+    );
+}

@@ -94,7 +94,20 @@ fn add(
     let name = format!("{}{METAFILE_SUFFIX}", addon.slug);
     let contents = PackwizContents::Text(metafile::written(addon)?);
 
-    put(pack, files, place, &name, contents)
+    let place = match place {
+        Place::End => Place::Into(EntryId(category_folder(addon).to_owned())),
+        place => place.clone(),
+    };
+
+    put(pack, files, &place, &name, contents)
+}
+
+fn category_folder(addon: &NewAddon) -> &'static str {
+    match addon.loader.as_deref() {
+        Some("minecraft") => "resourcepacks",
+        Some("iris") => "shaderpacks",
+        _ => "mods",
+    }
 }
 
 fn relocate(
