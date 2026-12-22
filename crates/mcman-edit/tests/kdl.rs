@@ -47,7 +47,8 @@ fn addon(slug: &str, loader: Option<&str>) -> NewAddon {
         project_id: "p".into(),
         slug: slug.into(),
         title: slug.into(),
-        side: Side::Both,
+        side: Some(Side::Both),
+        folder: "mods",
         loader: loader.map(str::to_owned),
         channel: None,
         release: release("1"),
@@ -121,7 +122,7 @@ fn adding_into_and_after() {
         PACK.replace(".conf\"\n", ".conf\"\n\t\t\tuse modrinth iris\n")
     );
 
-    assert_eq!(add(PACK, Place::End), format!("{PACK}use modrinth iris\n"));
+    assert_eq!(add(PACK, Place::End), into);
 }
 
 #[test]
@@ -367,4 +368,82 @@ fn a_refused_edit_says_why_without_dumping_the_parser() {
     let message = pack(PACK).apply(&edit).unwrap_err().to_string();
 
     assert!(!message.contains('{'), "{message}");
+}
+
+fn add_with(text: &str, side: impl Into<Option<Side>>, place: Place) -> String {
+    let addon = NewAddon {
+        side: side.into(),
+        ..addon("iris", None)
+    };
+
+    edited(text, Edit::Add { place, addon })
+}
+
+#[test]
+fn a_side_is_written_when_it_differs_from_the_inherited_one() {
+    let unsided = "dir mods {\n}\n";
+    let client = "dir mods meta:side=client {\n}\n";
+
+    for (text, side, written) in [
+        (unsided, Some(Side::Client), " meta:side=client"),
+        (unsided, Some(Side::Server), " meta:side=server"),
+        (unsided, Some(Side::Both), ""),
+        (unsided, None, ""),
+        (client, Some(Side::Client), ""),
+        (client, Some(Side::Server), " meta:side=server"),
+        (client, Some(Side::Both), " meta:side=both"),
+        (client, None, ""),
+    ] {
+        assert_eq!(
+            add_with(text, side, Place::Into(id("0"))),
+            text.replace("{\n", &format!("{{\n\tuse modrinth iris{written}\n"))
+        );
+    }
+}
+
+#[test]
+fn a_side_is_inherited_through_nested_directories() {
+    let text = "dir . meta:side=server {\n\tdir mods {\n\t\tuse modrinth a\n\t}\n}\n";
+
+    assert_eq!(
+        add_with(text, Side::Server, Place::After(id("0/0/0"))),
+        text.replace(
+            "use modrinth a\n",
+            "use modrinth a\n\t\tuse modrinth iris\n"
+        )
+    );
+}
+
+#[test]
+fn a_folder_is_made_when_the_pack_has_none_that_fits() {
+    let text = "dir config {\n}\ndir . meta:side=server {\n\tdir mods {\n\t}\n}\ngroup extra {\n\tdir mods {\n\t}\n}\n";
+
+    assert_eq!(
+        add_with(text, Side::Both, Place::End),
+        format!("{text}dir mods {{\n\tuse modrinth iris\n}}\n")
+    );
+    assert_eq!(
+        add_with(text, Side::Server, Place::End),
+        text.replacen("\tdir mods {\n", "\tdir mods {\n\t\tuse modrinth iris\n", 1)
+    );
+}
+
+#[test]
+fn a_side_already_there_counts_for_a_one_sided_addition() {
+    let text =
+        "dir mods {\n}\ndir . meta:side=client {\n\tdir mods {\n\t\tuse modrinth sodium\n\t}\n}\n";
+    let pack = pack(text);
+
+    assert_eq!(pack.projects_present(&Place::End, Side::Client), ["sodium"]);
+    assert!(pack.projects_present(&Place::End, Side::Both).is_empty());
+}
+
+#[test]
+fn an_entry_of_the_section_counts_as_there_for_a_mod_of_both_sides() {
+    let pack = pack("dir mods meta:side=client {\n\tuse modrinth minimap\n}\n");
+
+    assert_eq!(
+        pack.projects_present(&Place::Into(id("0")), Side::Both),
+        ["minimap"]
+    );
 }

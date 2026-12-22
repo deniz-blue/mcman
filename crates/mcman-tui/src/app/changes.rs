@@ -121,39 +121,46 @@ impl App {
             self.status = Some("nothing newer".to_owned());
             return;
         }
-        let before = self.document.duplicate();
-        let mut updated = 0;
-        let mut problem = None;
+        let edits = updates
+            .into_iter()
+            .map(|(id, release)| Edit::SetVersion { id, release });
+        let updated = self.edit_all(edits);
+        if self.status.is_none() {
+            self.status = Some(format!("{updated} updated"));
+        }
+    }
 
-        for (id, release) in updates {
-            match self.document.apply(&Edit::SetVersion { id, release }) {
-                Ok(_) => updated += 1,
-                Err(error) => problem = Some(error.to_string()),
+    pub(crate) fn edit_all(&mut self, edits: impl IntoIterator<Item = Edit>) -> usize {
+        let before = self.document.duplicate();
+        let mut applied = 0;
+
+        for edit in edits {
+            match self.document.apply(&edit) {
+                Ok(_) => applied += 1,
+                Err(error) => self.complain(&error),
             }
         }
-        if updated > 0 {
+        if self.differs_from(before.as_ref()) {
             self.remember(before);
             self.reread();
         }
-        self.status = problem.or_else(|| Some(format!("{updated} updated")));
+
+        applied
+    }
+
+    pub(crate) fn chosen_with_a_side(&self) -> Vec<Entry> {
+        self.chosen()
+            .iter()
+            .filter_map(|id| Entry::find(&self.entries, id))
+            .filter(|entry| entry.actions.set_side)
+            .collect()
     }
 
     pub(crate) fn remove(&mut self) {
         let mut ids = self.chosen();
         ids.sort_by_key(|id| std::cmp::Reverse(sort_key(id)));
-        let before = self.document.duplicate();
-        let mut removed = 0;
 
-        for id in ids {
-            match self.document.apply(&Edit::Remove { id }) {
-                Ok(_) => removed += 1,
-                Err(error) => self.complain(&error),
-            }
-        }
-        if removed > 0 {
-            self.remember(before);
-            self.reread();
-        }
+        self.edit_all(ids.into_iter().map(|id| Edit::Remove { id }));
     }
 
     pub(crate) fn save(&mut self) {
@@ -174,6 +181,7 @@ impl App {
     pub(crate) fn confirm_save(&mut self) {
         if let Mode::Diff { plan, .. } = std::mem::replace(&mut self.mode, Mode::Tree) {
             self.busy = Some(SAVING);
+            self.lock_problem = plan.lock_problem.clone();
             self.commands.push(Command::Save {
                 file: self.file.clone(),
                 plan,

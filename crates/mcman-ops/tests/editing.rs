@@ -1,11 +1,12 @@
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Arc};
 
-use mcman_edit::{Edit, EntryId, FileChange};
+use mcman_edit::{Edit, EntryId, FileChange, NewAddon, Place, Release};
 use mcman_ops::{
     context::AppContext,
     editing::{open_pack, pack_at, plan_save, write_changes, PackFile},
 };
 use mcman_store::Store;
+use mcman_types::Side;
 use tempfile::TempDir;
 
 const PACK: &str = "name = \"t\"\npack-format = \"packwiz:1.1.0\"\n\n[index]\nfile = \"index.toml\"\nhash-format = \"sha256\"\nhash = \"0\"\n\n[versions]\nminecraft = \"1.21.1\"\n";
@@ -136,4 +137,47 @@ async fn a_save_lists_files_changed_while_the_pack_was_open() {
 
 fn digest(text: &str) -> String {
     mcman_io::checksum::ChecksumAlgorithm::Sha256.digest(text.as_bytes())
+}
+
+#[tokio::test]
+async fn an_entry_no_target_installs_does_not_fail_the_lock() {
+    let root = TempDir::new().unwrap();
+    write(
+        root.path(),
+        "mcman.kdl",
+        "platform minecraft version=\"1.21.1\"\nplatform neoforge loader=\"21.1.249\"\ndir mods {\n}\ntarget server path=\"./server\" type=server\n",
+    );
+    let file = pack_at(root.path()).unwrap();
+    let mut open = open_pack(file.clone()).unwrap();
+    let release = Release {
+        version_id: "v".into(),
+        version_number: "1".into(),
+        file_name: "a.jar".into(),
+        url: "u".into(),
+        sha512: "s".into(),
+    };
+    let addon = NewAddon {
+        project_id: "P".into(),
+        slug: "sodium".into(),
+        title: "Sodium".into(),
+        side: Some(Side::Client),
+        folder: "mods",
+        loader: None,
+        channel: None,
+        release,
+    };
+    open.document
+        .apply(&Edit::Add {
+            place: Place::End,
+            addon,
+        })
+        .unwrap();
+    let store = TempDir::new().unwrap();
+    let context = AppContext::new(Arc::new(Store::open(store.path()).await.unwrap()));
+
+    let plan = plan_save(&context, &file, open.document.as_ref())
+        .await
+        .unwrap();
+
+    assert_eq!(plan.lock_problem, None);
 }

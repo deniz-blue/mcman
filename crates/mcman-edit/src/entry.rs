@@ -86,6 +86,34 @@ impl Entry {
         }
     }
 
+    pub fn inner_folder(&self) -> String {
+        let name = self.name.trim_start_matches("./").trim_matches('/');
+
+        match (self.kind, self.folder.as_str(), name) {
+            (EntryKind::Directory, "", name) if name != "." => name.to_owned(),
+            (EntryKind::Directory, folder, name) if !["", "."].contains(&name) => {
+                format!("{folder}/{name}")
+            }
+            (_, folder, _) => folder.to_owned(),
+        }
+    }
+
+    pub fn directories_installing_to<'a>(entries: &'a [Entry], folder: &str) -> Vec<&'a Entry> {
+        let mut found = Vec::new();
+
+        for entry in entries
+            .iter()
+            .filter(|entry| entry.kind == EntryKind::Directory)
+        {
+            if entry.inner_folder() == folder {
+                found.push(entry);
+            }
+            found.extend(Entry::directories_installing_to(&entry.children, folder));
+        }
+
+        found
+    }
+
     pub fn find(entries: &[Entry], id: &EntryId) -> Option<Entry> {
         entries.iter().find_map(|entry| match entry.id == *id {
             true => Some(entry.clone()),

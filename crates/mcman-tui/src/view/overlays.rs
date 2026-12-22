@@ -8,7 +8,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{App, Details, Mode},
+    app::{replies::not_locked, App, Details, Mode},
     diff::{self, LineKind},
     view::{bold, dim, popup, selected, ACCENT},
 };
@@ -101,12 +101,7 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
     let mut lines: Vec<(LineKind, String)> = plan
         .lock_problem
         .iter()
-        .map(|problem| {
-            (
-                LineKind::Removed,
-                format!("mcman.lock not updated: {problem}"),
-            )
-        })
+        .map(|problem| (LineKind::Removed, not_locked(problem)))
         .collect();
     lines.extend(diff::lines(&plan.changes, &root));
     let text: Vec<Line> = lines

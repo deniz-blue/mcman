@@ -44,7 +44,8 @@ impl App {
                 self.busy = None;
                 match planned {
                     Ok(plan) if plan.changes.is_empty() => {
-                        self.status = plan.lock_problem.or(Some("nothing to save".to_owned()));
+                        let unlocked = plan.lock_problem.map(|problem| not_locked(&problem));
+                        self.status = unlocked.or(Some("nothing to save".to_owned()));
                     }
                     Ok(plan) if matches!(self.mode, Mode::Tree) => {
                         self.mode = Mode::Diff { plan, scroll: 0 };
@@ -93,6 +94,13 @@ impl App {
         self.marks.clear();
         self.held = None;
         self.reread();
-        self.status = Some("saved".to_owned());
+        self.status = Some(match self.lock_problem.take() {
+            Some(problem) => format!("saved, but {}", not_locked(&problem)),
+            None => "saved".to_owned(),
+        });
     }
+}
+
+pub(crate) fn not_locked(problem: &str) -> String {
+    format!("mcman.lock not updated: {problem}")
 }

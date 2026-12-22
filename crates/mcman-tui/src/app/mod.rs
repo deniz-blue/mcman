@@ -19,7 +19,7 @@ use crate::{
 mod add;
 mod changes;
 mod keys;
-mod replies;
+pub(crate) mod replies;
 mod tree;
 
 const DEBOUNCE: Duration = Duration::from_millis(300);
@@ -47,7 +47,7 @@ pub enum Mode {
     Tree,
     Filter,
     Search(Box<Search>),
-    Side { id: EntryId, selected: usize },
+    Side { ids: Vec<EntryId>, selected: usize },
     Details(Details),
     Diff { plan: SavePlan, scroll: usize },
     Help,
@@ -75,6 +75,7 @@ pub struct App {
     pub(crate) commands: Vec<Command>,
     pub(crate) searches: u64,
     pub(crate) adding: Option<mcman_edit::Place>,
+    pub(crate) lock_problem: Option<String>,
     quit: bool,
 }
 
@@ -105,6 +106,7 @@ impl App {
             commands: Vec::new(),
             searches: 0,
             adding: None,
+            lock_problem: None,
             quit: false,
         };
         app.look_up();

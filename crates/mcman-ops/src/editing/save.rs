@@ -19,7 +19,7 @@ use thiserror::Error;
 use crate::{
     context::AppContext,
     editing::{open::open_document, PackFile},
-    resolve::{resolve_all, LockfileReuse},
+    resolve::{has_entry_named, resolve_all, LockfileReuse},
 };
 
 #[derive(Debug, Error, Diagnostic)]
@@ -79,6 +79,14 @@ async fn lock_change(
     };
     let manifest = Manifest::parse_from_str(&manifest_path.to_string_lossy(), &text)?;
     let flat = flat::from_manifest(&manifest).into_diagnostic()?;
+    let again: Vec<String> = again
+        .into_iter()
+        .filter(|name| {
+            flat.targets
+                .iter()
+                .any(|target| has_entry_named(target, name))
+        })
+        .collect();
     let path = lockfile_path(manifest_path);
     let before = read_text_if_exists(&path).await?;
     let held: Lockfile = read_kdl_file_or_default(&path).await?;

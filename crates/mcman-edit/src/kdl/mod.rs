@@ -85,8 +85,8 @@ impl PackDocument for KdlPack {
         Ok(())
     }
 
-    fn projects_present(&self, place: &Place, _side: Side) -> Vec<String> {
-        presence::projects_present(&self.text, place)
+    fn projects_present(&self, place: &Place, side: Side) -> Vec<String> {
+        presence::projects_present(&self.text, place, side)
     }
 
     fn entries_to_resolve_again(&self) -> Vec<String> {

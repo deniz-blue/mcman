@@ -9,19 +9,34 @@ pub enum ProjectKind {
 
 impl ProjectKind {
     pub fn in_folder(folder: &str, loaders: &[String]) -> Self {
-        match folder.rsplit('/').next().unwrap_or_default() {
-            "resourcepacks" => Self::ResourcePack,
-            "shaderpacks" => Self::Shader,
-            "datapacks" => Self::DataPack,
-            "plugins" => Self::Plugin,
-            "mods" => Self::Mod,
-            _ if loaders
-                .iter()
-                .any(|loader| loader == "paper" || loader == "spigot") =>
-            {
-                Self::Plugin
-            }
-            _ => Self::Mod,
+        let named = folder.rsplit('/').find_map(|segment| {
+            [
+                Self::Mod,
+                Self::Plugin,
+                Self::ResourcePack,
+                Self::Shader,
+                Self::DataPack,
+            ]
+            .into_iter()
+            .find(|kind| kind.folder() == segment)
+        });
+        let serves_plugins = loaders
+            .iter()
+            .any(|loader| loader == "paper" || loader == "spigot");
+
+        named.unwrap_or(match serves_plugins {
+            true => Self::Plugin,
+            false => Self::Mod,
+        })
+    }
+
+    pub fn folder(self) -> &'static str {
+        match self {
+            Self::Mod => "mods",
+            Self::Plugin => "plugins",
+            Self::ResourcePack => "resourcepacks",
+            Self::Shader => "shaderpacks",
+            Self::DataPack => "datapacks",
         }
     }
 

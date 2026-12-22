@@ -158,7 +158,7 @@ impl EntryName for Package {
     }
 }
 
-fn has_entry_named(target: &FlatTarget, name: &str) -> bool {
+pub(crate) fn has_entry_named(target: &FlatTarget, name: &str) -> bool {
     let scope = &target.scope;
     let platforms = scope
         .platforms

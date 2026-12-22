@@ -330,7 +330,8 @@ fn addition() -> Addition {
             project_id: "P".into(),
             slug: "appleskin".into(),
             title: "AppleSkin".into(),
-            side: Side::Both,
+            side: Some(Side::Both),
+            folder: "mods",
             loader: None,
             channel: None,
             release: newer("3.0"),
@@ -342,6 +343,10 @@ fn addition() -> Addition {
 fn add_from_search(app: &mut App) {
     app.take_commands(Instant::now());
     keys(app, "ax");
+    choose_first_hit(app, addition());
+}
+
+fn choose_first_hit(app: &mut App, found: Addition) {
     let later = Instant::now() + std::time::Duration::from_secs(1);
     let sent = app.take_commands(later);
     let Some(Command::Search { generation, .. }) = sent.last() else {
@@ -356,7 +361,7 @@ fn add_from_search(app: &mut App) {
     };
     app.on_reply(Reply::Found(*generation, Ok(vec![hit])));
     press(app, &[KeyCode::Enter]);
-    app.on_reply(Reply::Planned(Ok(addition())));
+    app.on_reply(Reply::Planned(Ok(found)));
 }
 
 #[test]
@@ -560,4 +565,104 @@ fn a_dot_folder_searches_what_its_parent_holds() {
 
     let screen = render(&mut app, (80, 24));
     assert!(screen.contains("Modrinth resourcepacks"), "{screen}");
+}
+
+fn added_paths(app: &App) -> Vec<String> {
+    app.document()
+        .changes()
+        .into_iter()
+        .filter(|change| change.before.is_none())
+        .map(|change| change.path.display().to_string())
+        .collect()
+}
+
+#[test]
+fn adding_from_config_goes_to_mods() {
+    let mut app = packwiz_app();
+    add_from_search(&mut app);
+
+    assert_eq!(added_paths(&app), ["/p/mods/appleskin.pw.toml"]);
+}
+
+#[test]
+fn a_dependency_of_a_resource_pack_goes_to_mods() {
+    let mut app = packwiz_app();
+    keys(&mut app, "a");
+    let mut found = addition();
+    found.addons[0].folder = "resourcepacks";
+    found.addons.push(NewAddon {
+        slug: "library".into(),
+        folder: "mods",
+        ..found.addons[0].clone()
+    });
+    keys(&mut app, "x");
+    choose_first_hit(&mut app, found);
+
+    assert_eq!(
+        added_paths(&app),
+        [
+            "/p/mods/library.pw.toml",
+            "/p/resourcepacks/appleskin.pw.toml"
+        ]
+    );
+}
+
+#[test]
+fn adding_on_a_group_goes_to_its_mods() {
+    let mut app = manifest_app();
+    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Up]);
+    assert!(render(&mut app, (80, 24)).contains("group server"));
+    add_from_search(&mut app);
+
+    let text = text(&app);
+    assert!(
+        text.contains("use modrinth spark\n\t\tuse modrinth appleskin"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_side_goes_to_everything_marked() {
+    let mut app = manifest_app();
+    keys(&mut app, "j  s");
+    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+
+    let changed = text(&app);
+    assert!(
+        changed.contains("create version=\"6.0.10\" meta:side=server"),
+        "{changed}"
+    );
+    assert!(
+        changed.contains("create-aeronautics meta:side=server"),
+        "{changed}"
+    );
+
+    undo(&mut app);
+    assert!(app.document().changes().is_empty());
+}
+
+#[test]
+fn saving_without_the_lockfile_says_so() {
+    let mut app = manifest_app();
+    keys(&mut app, "jdw");
+    app.on_reply(Reply::SavePlanned(Ok(SavePlan {
+        changes: vec![FileChange {
+            path: "mcman.kdl".into(),
+            before: Some("a\n".into()),
+            after: Some("b\n".into()),
+        }],
+        lock_problem: Some("no network".into()),
+    })));
+    keys(&mut app, "y");
+    app.on_reply(Reply::Saved(Ok(OpenPack {
+        file: PackFile::Manifest("mcman.kdl".into()),
+        document: app.document().duplicate(),
+        locked: LockedVersions::default(),
+    })));
+
+    let screen = render(&mut app, (80, 24));
+    assert!(
+        screen.contains("saved, but mcman.lock not updated: no network"),
+        "{screen}"
+    );
 }

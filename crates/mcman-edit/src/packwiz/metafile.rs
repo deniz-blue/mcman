@@ -13,7 +13,7 @@ pub fn written(addon: &NewAddon) -> Result<String, EditError> {
     let metafile = PackwizMetafile {
         name: addon.title.clone(),
         filename: RelativePath::parse(&addon.release.file_name).map_err(invalid)?,
-        side: addon.side,
+        side: addon.side.unwrap_or_default(),
         download: PackwizMetafileDownload {
             url: addon.release.url.clone(),
             hash: addon.release.sha512.clone(),

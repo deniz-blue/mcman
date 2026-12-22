@@ -29,6 +29,7 @@ pub use copied_locations::CopiedLocations;
 pub use error::{ProviderError, ResolveError};
 pub use modrinth_projects::ModrinthProjects;
 pub(crate) use modrinth_projects::{fetch_projects, IDS_PER_REQUEST};
+pub(crate) use reuse::has_entry_named;
 pub use reuse::LockfileReuse;
 pub use target::resolve_target;
 

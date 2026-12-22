@@ -79,7 +79,8 @@ pub async fn plan_addition(
     present: &Present,
 ) -> Result<Addition> {
     let client = ModrinthClient::new(ctx.cached_http.clone());
-    let side = side_of(&project_of(ctx, &client, project).await?);
+    let wanted = project_of(ctx, &client, project).await?;
+    let side = side_of(wanted.client_side, wanted.server_side).unwrap_or_default();
     let mut present = present_ids(&client, present.on(side)).await?;
     if present.contains(project) {
         bail!("it is already there");
@@ -91,8 +92,8 @@ pub async fn plan_addition(
     while let Some(id) = waiting.get(asked).cloned() {
         asked += 1;
         let project = project_of(ctx, &client, &id).await?;
-        let kind = match asked {
-            1 => kind,
+        let kind = match (asked, kind) {
+            (1, _) | (_, ProjectKind::Plugin) => kind,
             _ => ProjectKind::Mod,
         };
         let versions = compatible_versions(
@@ -167,13 +168,20 @@ pub(super) fn required_by(version: &ModrinthVersion) -> impl Iterator<Item = Str
         .filter_map(|dependency| Some(dependency.project_id.as_ref()?.0.clone()))
 }
 
-fn side_of(project: &ModrinthProject) -> Side {
+fn side_of(client: ModrinthSideSupport, server: ModrinthSideSupport) -> Option<Side> {
     let unsupported = ModrinthSideSupport::Unsupported;
+    let supported = |support| {
+        matches!(
+            support,
+            ModrinthSideSupport::Required | ModrinthSideSupport::Optional
+        )
+    };
 
-    match (project.client_side, project.server_side) {
-        (client, server) if server == unsupported && client != unsupported => Side::Client,
-        (client, server) if client == unsupported && server != unsupported => Side::Server,
-        _ => Side::Both,
+    match (client, server) {
+        (client, server) if server == unsupported && client != unsupported => Some(Side::Client),
+        (client, server) if client == unsupported && server != unsupported => Some(Side::Server),
+        (client, server) if supported(client) && supported(server) => Some(Side::Both),
+        _ => None,
     }
 }
 
@@ -186,7 +194,8 @@ fn new_addon(
         project_id: project.id.to_string(),
         slug: project.slug.clone(),
         title: project.title.clone(),
-        side: side_of(project),
+        side: side_of(project.client_side, project.server_side),
+        folder: kind.folder(),
         loader: kind.declared_loader().map(str::to_owned),
         channel: match version.version_type {
             ModrinthVersionType::Release => None,
@@ -195,4 +204,20 @@ fn new_addon(
         },
         release: release_of(version)?,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_side_modrinth_does_not_state_is_no_side() {
+        use ModrinthSideSupport::{Optional, Required, Unknown, Unsupported};
+
+        assert_eq!(side_of(Required, Unsupported), Some(Side::Client));
+        assert_eq!(side_of(Unsupported, Optional), Some(Side::Server));
+        assert_eq!(side_of(Required, Optional), Some(Side::Both));
+        assert_eq!(side_of(Unknown, Unknown), None);
+        assert_eq!(side_of(Required, Unknown), None);
+    }
 }

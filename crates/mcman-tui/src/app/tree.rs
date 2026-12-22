@@ -131,17 +131,23 @@ impl App {
     }
 
     pub(crate) fn pick_side(&mut self) {
-        let Some(entry) = self.current().filter(|entry| entry.actions.set_side) else {
+        let targets = self.chosen_with_a_side();
+        let Some(first) = targets.first() else {
             return;
         };
         let choices = self.document.side_choices();
         let position = |wanted| choices.iter().position(|side| *side == wanted);
-        let selected = position(entry.side.own)
+        let shared = targets
+            .iter()
+            .all(|target| target.side.own == first.side.own);
+        let selected = shared
+            .then(|| position(first.side.own))
+            .flatten()
             .or_else(|| position(Some(Side::Both)))
             .unwrap_or_default();
 
         self.mode = Mode::Side {
-            id: entry.id.clone(),
+            ids: targets.into_iter().map(|target| target.id).collect(),
             selected,
         };
     }

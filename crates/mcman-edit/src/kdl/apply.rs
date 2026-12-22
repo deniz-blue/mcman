@@ -1,4 +1,4 @@
-use kdl::KdlNode;
+use kdl::{KdlEntry, KdlNode};
 use mcman_kdl::{KdlRead, KdlWrite};
 use mcman_model::{
     addons::{modrinth::ModrinthAddon, AddonSource},
@@ -6,12 +6,16 @@ use mcman_model::{
     manifest::Manifest,
     satisfies::LATEST,
 };
+use mcman_types::Side;
 use miette::Diagnostic;
 
 use crate::{
-    kdl::{blocks, insert::insert, nodes, properties::set_property, KdlPack},
+    kdl::{
+        blocks, insert::insert, nodes, presence::inherited_side, properties::set_property, tree,
+        KdlPack,
+    },
     line_endings::with_line_endings_of,
-    Edit, EditError, EntryId, NewAddon, Place, Release,
+    Edit, EditError, Entry, EntryId, NewAddon, Place, Release,
 };
 
 const SIDE: &str = "meta:side";
@@ -73,10 +77,52 @@ fn with_added(
         loader: addon.loader.clone(),
         files: Vec::new(),
     });
-    let line = source.to_kdl("use").to_string();
-    let (text, id) = insert(text, place, line.trim(), "")?;
+    let (place, is_new_directory) = match place {
+        Place::End => match directory_for(text, addon) {
+            Some(directory) => (Place::Into(directory), false),
+            None => (Place::End, true),
+        },
+        place => (place.clone(), false),
+    };
+    let mut node = source.to_kdl("use");
+    if let Some(side) = addon
+        .side
+        .filter(|side| *side != inherited_side(text, &place))
+    {
+        node.push(KdlEntry::new_prop(SIDE, side.name()));
+    }
+    let line = node.to_string();
+    let line = line.trim();
+    let block = match is_new_directory {
+        true => {
+            let (folder, indent) = (addon.folder, blocks::indent_unit(text));
+            format!("dir {folder} {{\n{indent}{line}\n}}")
+        }
+        false => line.to_owned(),
+    };
+    let (text, mut id) = insert(text, &place, &block, "")?;
+
+    if is_new_directory {
+        let mut indices = nodes::indices(&id)?;
+        indices.push(0);
+        id = nodes::id_of(&indices);
+    }
 
     Ok((text, Some(id)))
+}
+
+fn directory_for(text: &str, addon: &NewAddon) -> Option<EntryId> {
+    let entries = tree::entries(text, &Default::default());
+    let directories = Entry::directories_installing_to(&entries, addon.folder);
+    let side_of = |directory: &Entry| directory.side.own.or(directory.side.inherited);
+    let reaches_both = |directory: &&&Entry| matches!(side_of(directory), None | Some(Side::Both));
+    let matches_side = |directory: &&&Entry| side_of(directory) == addon.side;
+
+    directories
+        .iter()
+        .find(reaches_both)
+        .or_else(|| directories.iter().find(matches_side))
+        .map(|directory| directory.id.clone())
 }
 
 fn without(text: &str, id: &EntryId) -> Result<String, EditError> {

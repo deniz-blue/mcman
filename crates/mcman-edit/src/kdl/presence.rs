@@ -12,18 +12,33 @@ struct Found<'a> {
     reach: Reach,
 }
 
-pub fn projects_present(text: &str, place: &Place) -> Vec<String> {
+pub fn projects_present(text: &str, place: &Place, side: Side) -> Vec<String> {
     let entries = tree::entries(text, &Default::default());
     let mut found = Vec::new();
     walk(&entries, &[], &mut found);
-    let new = reach_of(&found, place);
+    let inherited = reach_of(&found, place);
+    let own = Reach {
+        groups: inherited.groups.clone(),
+        side: match side {
+            Side::Both => inherited.side,
+            one_sided => one_sided,
+        },
+    };
 
     found
         .iter()
-        .filter(|existing| covers(&existing.reach, &new))
+        .filter(|existing| covers(&existing.reach, &inherited) || covers(&existing.reach, &own))
         .filter_map(|existing| existing.entry.modrinth.as_ref())
         .map(|modrinth| modrinth.project.clone())
         .collect()
+}
+
+pub fn inherited_side(text: &str, place: &Place) -> Side {
+    let entries = tree::entries(text, &Default::default());
+    let mut found = Vec::new();
+    walk(&entries, &[], &mut found);
+
+    reach_of(&found, place).side
 }
 
 fn walk<'a>(entries: &'a [Entry], groups: &[EntryId], found: &mut Vec<Found<'a>>) {
@@ -46,17 +61,12 @@ fn walk<'a>(entries: &'a [Entry], groups: &[EntryId], found: &mut Vec<Found<'a>>
 }
 
 fn reach_of(found: &[Found], place: &Place) -> Reach {
-    let (id, into) = match place {
-        Place::Into(id) => (id, true),
-        Place::After(id) => (id, false),
-        Place::End => {
-            return Reach {
-                groups: Vec::new(),
-                side: Side::Both,
-            }
-        }
+    let (anchor, into) = match place {
+        Place::Into(id) => (found.iter().find(|found| found.entry.id == *id), true),
+        Place::After(id) => (found.iter().find(|found| found.entry.id == *id), false),
+        Place::End => (None, false),
     };
-    let Some(anchor) = found.iter().find(|found| found.entry.id == *id) else {
+    let Some(anchor) = anchor else {
         return Reach {
             groups: Vec::new(),
             side: Side::Both,

@@ -31,7 +31,7 @@ fn tree_hints(app: &App) -> Vec<Hint> {
     if actions.relocate && !marked {
         hints.push(("m", "move"));
     }
-    if actions.set_side {
+    if !app.chosen_with_a_side().is_empty() {
         hints.push(("s", "side"));
     }
     if app

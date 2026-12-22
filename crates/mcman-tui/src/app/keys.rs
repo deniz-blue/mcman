@@ -114,7 +114,7 @@ impl App {
 
     fn on_side_key(&mut self, code: KeyCode) {
         let choices = self.document.side_choices();
-        let Mode::Side { id, selected } = &mut self.mode else {
+        let Mode::Side { ids, selected } = &mut self.mode else {
             return;
         };
         match code {
@@ -123,12 +123,13 @@ impl App {
                 *selected = (*selected + 1).min(choices.len() - 1);
             }
             KeyCode::Enter => {
-                let edit = Edit::SetSide {
-                    id: id.clone(),
-                    side: choices[*selected],
-                };
+                let side = choices[*selected];
+                let edits: Vec<Edit> = std::mem::take(ids)
+                    .into_iter()
+                    .map(|id| Edit::SetSide { id, side })
+                    .collect();
                 self.mode = Mode::Tree;
-                self.edit(edit);
+                self.edit_all(edits);
             }
             KeyCode::Esc | KeyCode::Char('q') => self.mode = Mode::Tree,
             _ => {}

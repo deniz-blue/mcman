@@ -154,14 +154,7 @@ fn inside(entry: &Entry, inherited: &Inherited) -> Inherited {
     inner.overwrite = entry.overwrite.own.or(inherited.overwrite);
     inner.in_package |= entry.kind == EntryKind::Package;
 
-    if entry.kind == EntryKind::Directory {
-        let path = entry.name.trim_start_matches("./").trim_matches('/');
-        inner.folder = match (inherited.folder.as_str(), path) {
-            (folder, "." | "") => folder.to_owned(),
-            ("", path) => path.to_owned(),
-            (folder, path) => format!("{folder}/{path}"),
-        };
-    }
+    inner.folder = entry.inner_folder();
 
     inner
 }

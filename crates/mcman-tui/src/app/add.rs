@@ -1,6 +1,6 @@
-use std::time::Instant;
+use std::{collections::HashMap, time::Instant};
 
-use mcman_edit::{Edit, EditError, NewAddon, Place};
+use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, NewAddon, Place};
 use mcman_ops::editing::{Addition, Present, ProjectKind};
 use mcman_types::Side;
 use tui_input::Input;
@@ -12,21 +12,40 @@ use crate::{
 
 impl App {
     pub(crate) fn start_adding(&mut self) {
-        let place = self.place_at_cursor();
-        let folder = match self.current() {
-            Some(entry) if matches!(place, Place::Into(_)) => inner_folder(entry),
-            Some(entry) => entry.folder.clone(),
-            None => String::new(),
-        };
-        let target = match (self.current(), &place) {
-            (Some(entry), Place::Into(_)) => format!("into {}", entry.name),
-            (Some(entry), _) => format!("after {}", self.title(entry)),
-            (None, _) => "at the end".to_owned(),
+        let current = self.current();
+        let lineage = current
+            .and_then(|entry| lineage(&self.entries, &entry.id))
+            .unwrap_or_default();
+        let folder = current.map(Entry::inner_folder).unwrap_or_default();
+        let kind = ProjectKind::in_folder(&folder, &self.header.loaders);
+        let in_package = lineage
+            .iter()
+            .rev()
+            .skip(1)
+            .any(|entry| entry.kind == EntryKind::Package);
+        let holds_kind = folder.split('/').any(|segment| segment == kind.folder());
+
+        let (place, target) = match current {
+            Some(entry) if holds_kind && !in_package => {
+                let place = self.place_at_cursor();
+                let target = match place {
+                    Place::Into(_) => format!("into {}", entry.name),
+                    _ => format!("after {}", self.title(entry)),
+                };
+                (place, target)
+            }
+            _ => {
+                let place = match directory_nearby(&lineage, kind.folder()) {
+                    Some(id) => Place::Into(id),
+                    None => Place::End,
+                };
+                (place, format!("into {}", kind.folder()))
+            }
         };
 
         self.mode = Mode::Search(Box::new(Search {
             input: Input::default(),
-            kind: ProjectKind::in_folder(&folder, &self.header.loaders),
+            kind,
             place,
             target,
             hits: Vec::new(),
@@ -87,17 +106,22 @@ impl App {
     }
 
     pub(crate) fn add(&mut self, addition: Addition) {
-        let Some(mut place) = self.adding.take() else {
+        let Some(chosen_place) = self.adding.take() else {
             return;
         };
         let before = self.document.duplicate();
+        let mut places: HashMap<&str, Place> = HashMap::new();
+        if let Some(primary) = addition.addons.first() {
+            places.insert(primary.folder, chosen_place);
+        }
         let mut added: Vec<NewAddon> = Vec::new();
         let mut first = None;
         let mut problems = Vec::new();
 
         for addon in addition.addons {
+            let place = places.get(addon.folder).cloned().unwrap_or(Place::End);
             let edit = Edit::Add {
-                place: place.clone(),
+                place,
                 addon: addon.clone(),
             };
 
@@ -105,7 +129,7 @@ impl App {
                 Ok(id) => {
                     if let Some(id) = id {
                         first.get_or_insert_with(|| id.clone());
-                        place = Place::After(id);
+                        places.insert(addon.folder, Place::After(id));
                     }
                     added.push(addon);
                 }
@@ -126,15 +150,30 @@ impl App {
     }
 }
 
-fn inner_folder(entry: &mcman_edit::Entry) -> String {
-    let name = entry.name.trim_start_matches("./").trim_matches('/');
+fn lineage<'a>(entries: &'a [Entry], id: &EntryId) -> Option<Vec<&'a Entry>> {
+    entries.iter().find_map(|entry| {
+        if entry.id == *id {
+            return Some(vec![entry]);
+        }
+        let mut below = lineage(&entry.children, id)?;
+        below.insert(0, entry);
 
-    match (entry.kind, entry.folder.as_str()) {
-        (mcman_edit::EntryKind::Group, folder) => folder.to_owned(),
-        (_, folder) if name == "." => folder.to_owned(),
-        (_, "") => name.to_owned(),
-        (_, folder) => format!("{folder}/{name}"),
-    }
+        Some(below)
+    })
+}
+
+fn directory_nearby(lineage: &[&Entry], folder: &str) -> Option<EntryId> {
+    let is_section = |entry: &&&Entry| match entry.kind {
+        EntryKind::Group => true,
+        EntryKind::Directory => entry.inner_folder() == entry.folder,
+        _ => false,
+    };
+
+    lineage.iter().rev().filter(is_section).find_map(|section| {
+        let directories = Entry::directories_installing_to(&section.children, folder);
+
+        directories.first().map(|directory| directory.id.clone())
+    })
 }
 
 fn summary(added: &[NewAddon], unavailable: Vec<String>, problems: Vec<String>) -> String {
