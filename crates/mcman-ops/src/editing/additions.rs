@@ -190,6 +190,11 @@ fn new_addon(
         title: project.title.clone(),
         side: side_of(project),
         loader: kind.declared_loader().map(str::to_owned),
+        channel: match version.version_type {
+            ModrinthVersionType::Release => None,
+            ModrinthVersionType::Beta => Some("beta".to_owned()),
+            _ => Some("alpha".to_owned()),
+        },
         release: release_of(version)?,
     })
 }

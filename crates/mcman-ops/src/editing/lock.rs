@@ -1,13 +1,14 @@
 use std::{collections::HashMap, path::Path};
 
 use mcman_edit::{Entry, ModrinthRef};
-use mcman_io::{checksum::ChecksumAlgorithm, kdl_file::read_kdl_file_or_default};
+use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_kdl::KdlRead;
 use mcman_model::{
     addons::AddonSource,
     lockfile::{lockfile_path, LockedAddon, Lockfile},
     package::source::PinnedInput,
 };
-use miette::Result;
+use miette::{IntoDiagnostic, Result};
 
 type Key = (String, String, Option<String>);
 
@@ -19,10 +20,16 @@ pub struct LockedVersion {
     file_name: String,
 }
 
+#[derive(Default)]
 pub struct LockedVersions(HashMap<Key, LockedVersion>);
 
-pub async fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
-    let lockfile: Lockfile = read_kdl_file_or_default(&lockfile_path(manifest)).await?;
+pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
+    let path = lockfile_path(manifest);
+    if !path.is_file() {
+        return Ok(LockedVersions::default());
+    }
+    let text = std::fs::read_to_string(&path).into_diagnostic()?;
+    let lockfile = Lockfile::parse_from_str(&path.to_string_lossy(), &text)?;
     let found = lockfile
         .targets
         .iter()

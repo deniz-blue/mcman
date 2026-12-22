@@ -12,6 +12,8 @@ use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use miette::{bail, Context, IntoDiagnostic, Result};
 
+use crate::editing::lock::{locked_versions, LockedVersions};
+
 const MANIFEST_NAME: &str = "mcman.kdl";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,6 +25,7 @@ pub enum PackFile {
 pub struct OpenPack {
     pub file: PackFile,
     pub document: Box<dyn PackDocument>,
+    pub locked: LockedVersions,
 }
 
 /// The pack a path names: a pack file itself, or a folder that holds one.
@@ -54,7 +57,16 @@ pub fn open_pack(file: PackFile) -> Result<OpenPack> {
         PackFile::Packwiz(path) => Box::new(open_packwiz(path)?),
     };
 
-    Ok(OpenPack { file, document })
+    let locked = match &file {
+        PackFile::Manifest(path) => locked_versions(path)?,
+        PackFile::Packwiz(_) => LockedVersions::default(),
+    };
+
+    Ok(OpenPack {
+        file,
+        document,
+        locked,
+    })
 }
 
 fn folder_of(path: &Path) -> &Path {

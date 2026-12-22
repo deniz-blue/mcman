@@ -7,7 +7,7 @@ mod releases;
 mod save;
 
 pub use additions::{plan_addition, search, Addition, Present};
-pub use lock::locked_versions;
+pub use lock::LockedVersions;
 pub use lookup::{look_up, EntryKey, ProjectInfo, Projects};
 pub use open::{open_pack, pack_at, OpenPack, PackFile};
 pub use project_kind::ProjectKind;

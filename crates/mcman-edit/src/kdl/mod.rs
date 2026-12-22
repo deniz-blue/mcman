@@ -78,7 +78,13 @@ impl PackDocument for KdlPack {
     }
 
     fn entries_to_resolve_again(&self) -> Vec<String> {
-        self.updated.keys().cloned().collect()
+        let entries = self.entries();
+
+        self.updated
+            .keys()
+            .filter(|name| tree::has_project(&entries, name))
+            .cloned()
+            .collect()
     }
 
     fn duplicate(&self) -> Box<dyn PackDocument> {

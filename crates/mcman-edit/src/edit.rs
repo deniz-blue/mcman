@@ -26,6 +26,8 @@ pub struct NewAddon {
     pub title: String,
     pub side: Side,
     pub loader: Option<String>,
+    /// `beta` or `alpha`, when the project has nothing more stable for the pack.
+    pub channel: Option<String>,
     pub release: Release,
 }
 

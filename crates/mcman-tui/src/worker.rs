@@ -1,7 +1,7 @@
 use std::sync::mpsc::Sender;
 
 use mcman_api::modrinth::ModrinthSearchHit;
-use mcman_edit::{PackDocument, PackHeader};
+use mcman_edit::{Entry, PackDocument, PackHeader};
 use mcman_ops::{
     context::AppContext,
     editing::{
@@ -14,7 +14,7 @@ use tokio::{runtime, sync::mpsc::UnboundedReceiver, task::LocalSet};
 pub enum Command {
     LookUp {
         header: PackHeader,
-        document: Box<dyn PackDocument>,
+        entries: Vec<Entry>,
     },
     Search {
         generation: u64,
@@ -50,6 +50,7 @@ pub enum Reply {
     Releases(String, Result<Vec<DatedRelease>, String>),
     SavePlanned(Result<SavePlan, String>),
     Saved(Result<OpenPack, String>),
+    Crashed,
 }
 
 fn message(report: miette::Report) -> String {
@@ -71,8 +72,10 @@ pub fn serve(ctx: AppContext, mut commands: UnboundedReceiver<Command>, replies:
     tasks.block_on(&runtime, async {
         while let Some(command) = commands.recv().await {
             let (ctx, replies) = (ctx.clone(), replies.clone());
+            let task = tokio::task::spawn_local(async move { answer(&ctx, command).await });
             tokio::task::spawn_local(async move {
-                let _ = replies.send(answer(&ctx, command).await);
+                // The panic hook has given the terminal back by now, so the editor has to stop.
+                let _ = replies.send(task.await.unwrap_or(Reply::Crashed));
             });
         }
     });
@@ -80,8 +83,7 @@ pub fn serve(ctx: AppContext, mut commands: UnboundedReceiver<Command>, replies:
 
 async fn answer(ctx: &AppContext, command: Command) -> Reply {
     match command {
-        Command::LookUp { header, document } => {
-            let entries = document.entries();
+        Command::LookUp { header, entries } => {
             Reply::LookedUp(look_up(ctx, &header, &entries).await.map_err(message))
         }
         Command::Search {

@@ -6,7 +6,8 @@ use std::{
 
 use mcman_edit::{Entry, EntryId, PackDocument, PackHeader};
 use mcman_ops::editing::{
-    DatedRelease, EntryKey, OpenPack, PackFile, ProjectInfo, ProjectKind, Projects, SavePlan,
+    DatedRelease, EntryKey, LockedVersions, OpenPack, PackFile, ProjectInfo, ProjectKind, Projects,
+    SavePlan,
 };
 use tui_input::Input;
 
@@ -55,6 +56,7 @@ pub enum Mode {
 pub struct App {
     pub(crate) file: PackFile,
     pub(crate) document: Box<dyn PackDocument>,
+    pub(crate) locked: LockedVersions,
     pub(crate) history: Vec<Box<dyn PackDocument>>,
     pub(crate) entries: Vec<Entry>,
     pub(crate) header: PackHeader,
@@ -77,7 +79,8 @@ pub struct App {
 
 impl App {
     pub fn new(pack: OpenPack) -> Self {
-        let entries = pack.document.entries();
+        let mut entries = pack.document.entries();
+        pack.locked.fill(&mut entries);
         let mut folded = HashSet::new();
         folded_at_first(&entries, &mut folded);
         let mut app = Self {
@@ -85,6 +88,7 @@ impl App {
             entries,
             file: pack.file,
             document: pack.document,
+            locked: pack.locked,
             history: Vec::new(),
             projects: Projects::new(),
             folded,

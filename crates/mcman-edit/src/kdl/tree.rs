@@ -76,6 +76,12 @@ pub fn entries(text: &str, updated: &BTreeMap<String, String>) -> Vec<Entry> {
     }
 }
 
+pub fn has_project(entries: &[Entry], name: &str) -> bool {
+    entries.iter().any(|entry| {
+        entry.name == name && entry.modrinth.is_some() || has_project(&entry.children, name)
+    })
+}
+
 fn list(
     found: &[KdlNode],
     parent: &[usize],

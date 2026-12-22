@@ -10,7 +10,7 @@ impl App {
     pub(crate) fn look_up(&mut self) {
         self.commands.push(Command::LookUp {
             header: self.header.clone(),
-            document: self.document.duplicate(),
+            entries: self.entries.clone(),
         });
     }
 
@@ -31,12 +31,19 @@ impl App {
         }
     }
 
+    fn read_entries(&self) -> Vec<Entry> {
+        let mut entries = self.document.entries();
+        self.locked.fill(&mut entries);
+
+        entries
+    }
+
     pub(crate) fn complain(&mut self, error: &EditError) {
         self.status = Some(error.to_string());
     }
 
     pub(crate) fn reread(&mut self) {
-        self.entries = self.document.entries();
+        self.entries = self.read_entries();
         self.header = self.document.header();
         let rows = self.rows().len();
         self.cursor = self.cursor.min(rows.saturating_sub(1));

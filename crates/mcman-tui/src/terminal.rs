@@ -26,7 +26,13 @@ pub fn run(ctx: AppContext, file: PackFile) -> Result<()> {
     // `init` also installs a panic hook that gives the terminal back.
     let mut terminal = ratatui::try_init().into_diagnostic()?;
     let outcome = (|| -> std::io::Result<()> {
-        while !app.has_quit() {
+        loop {
+            while let Ok(reply) = answers.try_recv() {
+                app.on_reply(reply);
+            }
+            if app.has_quit() {
+                return Ok(());
+            }
             for command in app.take_commands(Instant::now()) {
                 let _ = commands.send(command);
             }
@@ -38,12 +44,7 @@ pub fn run(ctx: AppContext, file: PackFile) -> Result<()> {
                     _ => {}
                 }
             }
-            while let Ok(reply) = answers.try_recv() {
-                app.on_reply(reply);
-            }
         }
-
-        Ok(())
     })();
     ratatui::restore();
 

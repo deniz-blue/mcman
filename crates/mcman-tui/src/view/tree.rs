@@ -14,7 +14,6 @@ use crate::{
 };
 
 const NARROW: u16 = 60;
-const WIDEST_VERSION: usize = 16;
 
 struct Cells {
     name: Line<'static>,
@@ -134,8 +133,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .collect();
     let widest = |width: fn(&Cells) -> usize| shown.iter().map(width).max().unwrap_or(0) as u16;
     let narrow = area.width < NARROW;
-    let version = widest(|cells| cells.version.width()).min(WIDEST_VERSION as u16);
-    let version = if narrow { version.min(9) } else { version };
+    let version = widest(|cells| cells.version.width()).min((area.width / 4).max(10));
     let settings = widest(|cells| cells.settings.width());
     let source = if narrow {
         0

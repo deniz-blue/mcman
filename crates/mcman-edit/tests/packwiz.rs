@@ -121,6 +121,7 @@ fn moving_and_adding() {
             title: "AppleSkin".into(),
             side: Side::Both,
             loader: None,
+            channel: None,
             release: release(),
         },
     });

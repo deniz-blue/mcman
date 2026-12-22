@@ -29,7 +29,11 @@ fn problems(error: &mcman_kdl::KdlParseError) -> String {
 
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
     let (text, id) = match edit {
-        Edit::Add { place, addon } => with_added(&pack.text, place, addon)?,
+        Edit::Add { place, addon } => {
+            pack.updated
+                .insert(addon.slug.clone(), addon.release.version_number.clone());
+            with_added(&pack.text, place, addon)?
+        }
         Edit::Remove { id } => (without(&pack.text, id)?, None),
         Edit::Move { id, place } => moved(&pack.text, id, place)?,
         Edit::SetSide { id, side } => {
@@ -52,7 +56,7 @@ fn with_added(
 ) -> Result<(String, Option<EntryId>), EditError> {
     let source = AddonSource::Modrinth(ModrinthAddon {
         id: addon.slug.clone(),
-        version: None,
+        version: addon.channel.clone(),
         loader: addon.loader.clone(),
         files: Vec::new(),
     });

@@ -49,6 +49,7 @@ fn addon(slug: &str, loader: Option<&str>) -> NewAddon {
         title: slug.into(),
         side: Side::Both,
         loader: loader.map(str::to_owned),
+        channel: None,
         release: release("1"),
     }
 }
@@ -284,4 +285,21 @@ fn a_copy_from_before_an_edit_is_the_original_file() {
 
     assert_eq!(pack.changes()[0].before.as_deref(), Some(PACK));
     assert!(before.changes().is_empty());
+}
+
+#[test]
+fn an_added_entry_is_resolved_until_it_is_removed_again() {
+    let mut pack = pack(PACK);
+    let added = pack
+        .apply(&Edit::Add {
+            place: Place::Into(id("2")),
+            addon: addon("iris", None),
+        })
+        .unwrap()
+        .unwrap();
+    assert_eq!(pack.entries_to_resolve_again(), ["iris"]);
+
+    pack.apply(&Edit::Remove { id: added }).unwrap();
+    assert!(pack.entries_to_resolve_again().is_empty());
+    assert_eq!(pack.text(), PACK);
 }

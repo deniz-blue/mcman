@@ -1,0 +1,309 @@
+use std::{collections::BTreeMap, time::Instant};
+
+use mcman_api::modrinth::{ModrinthProjectId, ModrinthSearchHit};
+use mcman_edit::{
+    kdl::KdlPack,
+    packwiz::{PackwizContents, PackwizFolderPack, PackwizIgnore},
+    Entry, FileChange, PackDocument, Release,
+};
+use mcman_ops::editing::{
+    EntryKey, LockedVersions, OpenPack, PackFile, ProjectInfo, Projects, SavePlan,
+};
+use mcman_tui::{draw, App, Command, Mode, Reply};
+use ratatui::{
+    backend::TestBackend,
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+    Terminal,
+};
+
+const SIZES: [(u16, u16); 3] = [(80, 24), (120, 40), (50, 20)];
+
+const MANIFEST: &str = r#"platform minecraft version="1.21.1"
+platform neoforge
+meta name="neko-pack"
+
+dir mods {
+	use modrinth create version="6.0.10"
+	use modrinth create-aeronautics
+	dir "." meta:side=client {
+		use modrinth sodium
+		use modrinth iris
+	}
+}
+
+dir config {
+	use file "./luckperms.conf"
+}
+
+group server {
+	target server path="./server" type=server
+	dir mods {
+		use modrinth spark
+	}
+}
+"#;
+
+fn manifest_app() -> App {
+    let document = KdlPack::parse("mcman.kdl".into(), "test".into(), MANIFEST.into()).unwrap();
+
+    app(PackFile::Manifest("mcman.kdl".into()), Box::new(document))
+}
+
+fn packwiz_app() -> App {
+    let pack = "name = \"denizsmp\"\npack-format = \"packwiz:1.1.0\"\n[index]\nfile = \"index.toml\"\nhash-format = \"sha256\"\nhash = \"0\"\n[versions]\nminecraft = \"1.21.1\"\nneoforge = \"21.1.249\"\n";
+    let create = "name = \"Create\"\nfilename = \"create.jar\"\n[download]\nurl = \"u\"\nhash-format = \"sha512\"\nhash = \"h\"\n";
+    let files = [
+        ("pack.toml", PackwizContents::Text(pack.into())),
+        (
+            "index.toml",
+            PackwizContents::Text("hash-format = \"sha256\"\n".into()),
+        ),
+        ("mods/create.pw.toml", PackwizContents::Text(create.into())),
+        ("config/a.toml", PackwizContents::Sha256("aa".into())),
+    ];
+    let files = BTreeMap::from(files.map(|(path, contents)| (path.to_owned(), contents)));
+    let document = PackwizFolderPack::new("/p".into(), PackwizIgnore::new(""), files).unwrap();
+
+    app(PackFile::Packwiz("/p/pack.toml".into()), Box::new(document))
+}
+
+fn app(file: PackFile, document: Box<dyn PackDocument>) -> App {
+    App::new(OpenPack {
+        file,
+        document,
+        locked: LockedVersions::default(),
+    })
+}
+
+fn press(app: &mut App, codes: &[KeyCode]) {
+    for code in codes {
+        app.on_key(KeyEvent::from(*code));
+    }
+}
+
+fn keys(app: &mut App, text: &str) {
+    let codes: Vec<KeyCode> = text.chars().map(KeyCode::Char).collect();
+    press(app, &codes);
+}
+
+fn render(app: &mut App, (width, height): (u16, u16)) -> String {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal.draw(|frame| draw(frame, app)).unwrap();
+    let buffer = terminal.backend().buffer();
+    let text: String = (0..height)
+        .map(|y| {
+            let line: String = (0..width).map(|x| buffer[(x, y)].symbol()).collect();
+            format!("{}\n", line.trim_end())
+        })
+        .collect();
+
+    if std::env::var_os("SHOW_SCREENS").is_some() {
+        println!("--- {width}x{height}\n{text}");
+    }
+
+    text
+}
+
+fn newer(number: &str) -> Release {
+    Release {
+        version_id: "new".into(),
+        version_number: number.into(),
+        file_name: "f.jar".into(),
+        url: "u".into(),
+        sha512: "s".into(),
+    }
+}
+
+/// What a lookup would answer for every mod in the manifest.
+fn looked_up(app: &mut App) {
+    fn collect(entries: &[Entry], projects: &mut Projects) {
+        for entry in entries {
+            if let Some(key) = EntryKey::of(entry) {
+                let (title, version, update) = match entry.name.as_str() {
+                    "create" => ("Create", "6.0.10", None),
+                    "create-aeronautics" => ("Create: Aeronautics", "1.2.0", Some("1.3.0")),
+                    name => (name, "1.0.0", None),
+                };
+                projects.insert(
+                    key,
+                    ProjectInfo {
+                        title: title.into(),
+                        slug: entry.name.clone(),
+                        project_id: entry.name.clone(),
+                        version_number: Some(version.into()),
+                        newer: update.map(newer),
+                        requires: match title {
+                            "Create: Aeronautics" => vec!["create".into()],
+                            _ => Vec::new(),
+                        },
+                    },
+                );
+            }
+            collect(&entry.children, projects);
+        }
+    }
+    let mut projects = Projects::new();
+    collect(&app.document().entries(), &mut projects);
+    app.on_reply(Reply::LookedUp(Ok(projects)));
+}
+
+#[test]
+fn the_tree_at_every_size() {
+    for size in SIZES {
+        let mut app = manifest_app();
+        looked_up(&mut app);
+        let screen = render(&mut app, size);
+
+        for part in [
+            "neko-pack",
+            "1.21.1 · neoforge",
+            "▾ mods",
+            "Create: Aeronautics",
+            "↑",
+            "client",
+            "group server",
+            "a add",
+            "q quit",
+        ] {
+            assert!(screen.contains(part), "{size:?} lacks {part}:\n{screen}");
+        }
+    }
+}
+
+#[test]
+fn only_keys_that_work_are_offered() {
+    let mut app = packwiz_app();
+    let folder = render(&mut app, (80, 24));
+    assert!(folder.contains("▸ config"), "{folder}");
+    assert!(!folder.contains("d remove"), "{folder}");
+
+    keys(&mut app, "ljj");
+    let file = render(&mut app, (80, 24));
+    assert!(
+        !file.contains("d remove") && !file.contains("s side"),
+        "{file}"
+    );
+}
+
+#[test]
+fn an_edit_is_marked_and_undone() {
+    let mut app = manifest_app();
+    keys(&mut app, "jd");
+    assert!(!app.document().changes().is_empty());
+    assert!(render(&mut app, (80, 24)).contains("●"));
+
+    app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
+    assert!(app.document().changes().is_empty());
+}
+
+#[test]
+fn moving_puts_the_entry_into_the_folder_under_the_cursor() {
+    let mut app = manifest_app();
+    keys(&mut app, "jm");
+    assert!(render(&mut app, (80, 24)).contains("put down"));
+
+    keys(&mut app, "jjjjj");
+    press(&mut app, &[KeyCode::Enter]);
+    let text = app.document().changes()[0].after.clone().unwrap();
+    assert!(
+        text.contains("./luckperms.conf\"\n\tuse modrinth create version=\"6.0.10\"\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn quitting_with_changes_asks() {
+    let mut app = manifest_app();
+    keys(&mut app, "jdq");
+    assert!(!app.has_quit());
+    assert!(render(&mut app, (50, 20)).contains("quit without saving?"));
+
+    keys(&mut app, "y");
+    assert!(app.has_quit());
+}
+
+#[test]
+fn search_waits_for_a_pause_and_shows_results() {
+    let mut app = manifest_app();
+    app.take_commands(Instant::now());
+    keys(&mut app, "aio");
+    assert!(app.take_commands(Instant::now()).is_empty());
+
+    let later = Instant::now() + std::time::Duration::from_secs(1);
+    let sent = app.take_commands(later);
+    let [Command::Search {
+        generation, text, ..
+    }] = sent.as_slice()
+    else {
+        panic!("one search")
+    };
+    assert_eq!(text, "io");
+    let hit = ModrinthSearchHit {
+        project_id: ModrinthProjectId("x".into()),
+        slug: "iris".into(),
+        title: "Iris Shaders".into(),
+        description: "shaders".into(),
+        downloads: 1_200_000,
+    };
+    app.on_reply(Reply::Found(*generation, Ok(vec![hit])));
+
+    for size in SIZES {
+        let screen = render(&mut app, size);
+        assert!(
+            screen.contains("into mods") && screen.contains("Iris Shaders  1.2M"),
+            "{screen}"
+        );
+    }
+}
+
+#[test]
+fn details_diff_side_and_help_at_every_size() {
+    let mut app = manifest_app();
+    looked_up(&mut app);
+    keys(&mut app, "j");
+    press(&mut app, &[KeyCode::Enter]);
+    let details = render(&mut app, (80, 24));
+    assert!(
+        details.contains("https://modrinth.com/project/create"),
+        "{details}"
+    );
+    assert!(
+        details.contains("needed by") && details.contains("Create: Aeronautics"),
+        "{details}"
+    );
+
+    press(&mut app, &[KeyCode::Esc]);
+    keys(&mut app, "s");
+    assert!(render(&mut app, (50, 20)).contains("inherit"));
+
+    press(&mut app, &[KeyCode::Esc]);
+    app.on_reply(Reply::SavePlanned(Ok(SavePlan {
+        changes: vec![FileChange {
+            path: "mcman.kdl".into(),
+            before: Some("a\n".into()),
+            after: Some("b\n".into()),
+        }],
+        lock_problem: None,
+    })));
+    let diff = render(&mut app, (50, 20));
+    assert!(
+        diff.contains("-a") && diff.contains("+b") && diff.contains("y save"),
+        "{diff}"
+    );
+    assert!(matches!(app.mode(), Mode::Diff { .. }));
+
+    keys(&mut app, "n?");
+    assert!(render(&mut app, (50, 20)).contains("ctrl+z"));
+}
+
+#[test]
+fn a_tiny_terminal_does_not_panic() {
+    for size in [(1, 1), (10, 3), (20, 5)] {
+        let mut app = manifest_app();
+        for key in ["", "s", "a", "?", "/", "jdq"] {
+            keys(&mut app, key);
+            render(&mut app, size);
+            press(&mut app, &[KeyCode::Esc]);
+        }
+    }
+}
