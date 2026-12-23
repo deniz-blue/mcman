@@ -1,0 +1,150 @@
+use std::ops::Range;
+
+use futures::{stream, StreamExt};
+use kdl_language_server::{nodes, Document, Finding, NodeAt, Severity};
+use mcman_model::{
+    addons::version_request::VersionRequest, flat::from_manifest_collecting, manifest::Manifest,
+};
+use mcman_ops::{
+    context::AppContext,
+    editing::{release_taken, releases_of},
+};
+use miette::Diagnostic;
+
+use crate::{lookups, pack::Surroundings};
+
+const AT_ONCE: usize = 4;
+
+pub fn in_text(text: &str) -> Vec<Finding> {
+    let read = Manifest::read_text(text);
+    let (flat, errors) = from_manifest_collecting(&read.manifest);
+    let finding = |range: Range<usize>, severity, message: String| Finding {
+        range: without_padding(text, range),
+        severity,
+        message,
+    };
+    let unreadable = read.errors.iter().map(|error| {
+        let range = error.at.offset()..error.at.offset() + error.at.len();
+
+        finding(range, Severity::Error, error.message.clone())
+    });
+    let conflicting = errors.iter().map(|error| {
+        let range = error
+            .labels()
+            .and_then(|mut labels| labels.next())
+            .map_or(0..0, |label| label.offset()..label.offset() + label.len());
+        let message = match error.help() {
+            Some(help) => format!("{error}\n{help}"),
+            None => error.to_string(),
+        };
+
+        finding(range, Severity::Error, message)
+    });
+    let doubtful = flat.warnings.iter().map(|warning| {
+        let span = warning.span();
+        let range = span.offset()..span.offset() + span.len();
+
+        finding(range, Severity::Warning, warning.to_string())
+    });
+
+    unreadable.chain(conflicting).chain(doubtful).collect()
+}
+
+fn without_padding(text: &str, range: Range<usize>) -> Range<usize> {
+    let end = range.end.min(text.len());
+    let start = range.start.min(end);
+    let Some(written) = text.get(start..end) else {
+        return start..end;
+    };
+    let lead = written.len() - written.trim_start().len();
+
+    start + lead..start + lead + written.trim().len()
+}
+
+pub async fn from_services(context: &AppContext, document: &Document) -> Vec<Finding> {
+    let manifest = Manifest::read_text(&document.text).manifest;
+    let entries = nodes(&Manifest::describe(), &document.text);
+
+    stream::iter(entries)
+        .map(|node| check(context, &manifest, node))
+        .buffered(AT_ONCE)
+        .filter_map(|finding| async move { finding })
+        .collect()
+        .await
+}
+
+async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Option<Finding> {
+    let project = lookups::modrinth_project(&node)?;
+    let surroundings = Surroundings::of(manifest, node.range.start);
+    let finding = |range: &Range<usize>, severity, message| {
+        Some(Finding {
+            range: range.clone(),
+            severity,
+            message,
+        })
+    };
+
+    if lookups::project(context, &project.text)
+        .await
+        .ok()?
+        .is_none()
+    {
+        let message = format!("Modrinth has no project `{}`", project.text);
+        return finding(&project.range, Severity::Error, message);
+    }
+
+    let fitting = lookups::releases(context, &surroundings, &node, &project.text)
+        .await
+        .ok()?;
+    let minecraft = surroundings.minecraft().unwrap_or("any version");
+    let place = format!(
+        "Minecraft {minecraft} on {}",
+        surroundings.loaders(None).join(" or ")
+    );
+    let pinned = lookups::modrinth_version(&node)
+        .filter(|version| VersionRequest::of(Some(&version.text)).exact().is_some());
+
+    let Some(pinned) = pinned else {
+        let written = lookups::modrinth_version(&node).map(|version| version.text.as_str());
+        let taken = release_taken(
+            context,
+            &project.text,
+            surroundings.loaders(None),
+            surroundings.minecraft(),
+            written,
+        )
+        .await
+        .ok()?;
+        let message = match fitting.is_empty() {
+            true => format!("no version of `{}` is for {place}", project.text),
+            false => format!(
+                "`{}` has only early versions for {place}; write version=\"beta\" or \"alpha\"",
+                project.text
+            ),
+        };
+
+        return finding(&project.range, Severity::Warning, message).filter(|_| taken.is_none());
+    };
+    let is_named = |release: &mcman_edit::Release| {
+        release.version_id == pinned.text || release.version_number == pinned.text
+    };
+
+    if fitting.iter().any(|found| is_named(&found.release)) {
+        return None;
+    }
+
+    let every = releases_of(context, &project.text, Vec::new(), None)
+        .await
+        .ok()?;
+
+    match every.iter().any(|found| is_named(&found.release)) {
+        true => {
+            let message = format!("version `{}` is not for {place}", pinned.text);
+            finding(&pinned.range, Severity::Warning, message)
+        }
+        false => {
+            let message = format!("`{}` has no version `{}`", project.text, pinned.text);
+            finding(&pinned.range, Severity::Error, message)
+        }
+    }
+}

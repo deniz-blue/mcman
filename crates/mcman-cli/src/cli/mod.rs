@@ -16,6 +16,7 @@ mod completions;
 mod edit;
 mod explain;
 mod init;
+mod lsp;
 mod manifest;
 mod stdout;
 mod store;
@@ -27,6 +28,7 @@ pub use completions::CompletionsArgs;
 pub use edit::EditArgs;
 pub use explain::ExplainArgs;
 pub use init::InitArgs;
+pub use lsp::LspArgs;
 pub use store::StoreArgs;
 pub use update::UpdateArgs;
 
@@ -54,6 +56,8 @@ pub enum Command {
     Explain(ExplainArgs),
     /// Write a starter project or a launcher instance
     Init(InitArgs),
+    /// Check and complete mcman.kdl for an editor, over stdio
+    Lsp(LspArgs),
     /// Query a service's API and print its response
     Api(ApiArgs),
     /// Manage the store
@@ -91,6 +95,7 @@ impl Cli {
             Command::Edit(args) => args.run(self.store.as_deref()).await,
             Command::Explain(args) => args.run().await,
             Command::Init(args) => args.run(self.store.as_deref()).await,
+            Command::Lsp(args) => args.run(self.store.as_deref()).await,
             Command::Api(args) => args.run().await,
             Command::Store(args) => args.run(self.store.as_deref()).await,
             Command::Completions(args) => args.run(),
