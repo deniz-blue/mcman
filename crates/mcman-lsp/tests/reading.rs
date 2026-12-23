@@ -12,7 +12,10 @@ fn hovering_a_property_says_what_it_means() {
     let found = editor.at_cursor("textDocument/hover", "dir mods meta:si|de=client {\n}\n");
 
     let text = found["contents"]["value"].as_str().expect("markdown");
-    assert!(text.contains("where it is installed"), "{text}");
+    assert!(
+        text.contains("put it on the `client` or the `server` only"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -22,7 +25,7 @@ fn hovering_an_addon_type_describes_it() {
     let found = editor.at_cursor("textDocument/hover", "use |file a.jar\n");
 
     let text = found["contents"]["value"].as_str().expect("markdown");
-    assert!(text.contains("a file of your own"), "{text}");
+    assert!(text.contains("adds one of your files"), "{text}");
 }
 
 #[test]
@@ -49,4 +52,30 @@ fn a_local_file_can_be_opened_from_its_entry() {
     assert!(found["uri"]
         .as_str()
         .is_some_and(|uri| uri.ends_with("mine.jar")));
+}
+
+#[test]
+fn a_mod_and_its_pinned_version_link_to_their_pages() {
+    let mut editor = Editor::start();
+    editor.open("use modrinth sodium version=NewSod15\nuse github \"kdl-org/kdl-rs\"\n");
+
+    let found = editor.request(
+        "textDocument/documentLink",
+        json!({ "textDocument": { "uri": editor.uri() } }),
+    );
+
+    let pages: Vec<&str> = found
+        .as_array()
+        .expect("links")
+        .iter()
+        .filter_map(|link| link["target"].as_str())
+        .collect();
+    assert_eq!(
+        pages,
+        [
+            "https://modrinth.com/project/sodium",
+            "https://modrinth.com/project/sodium/version/NewSod15",
+            "https://github.com/kdl-org/kdl-rs",
+        ]
+    );
 }
