@@ -73,7 +73,9 @@ fn with_alt_texts(html: &str) -> String {
 }
 
 fn youtube_video(address: &str) -> Option<&str> {
-    let (site, path) = address.split_once("/embed/")?;
+    let (site, path) = address
+        .split_once("/embed/")
+        .or_else(|| address.split_once("/watch?v="))?;
     let id = path.split(['?', '/', '&']).next()?;
 
     (site.contains("youtube") && !id.is_empty()).then_some(id)
@@ -94,19 +96,28 @@ fn video(address: &str) -> String {
     }
 }
 
-fn with_videos_shown(html: &str) -> String {
+fn with_each_replaced(html: &str, name: &str, instead: fn(&str) -> Option<String>) -> String {
     let mut rewritten = String::with_capacity(html.len());
     let mut copied = 0;
 
-    for (at, tag) in tags(html, "iframe") {
-        let Some(address) = attribute(tag, "src") else {
+    for (at, tag) in tags(html, name) {
+        let Some(replacement) = attribute(tag, "src").and_then(|address| instead(&address)) else {
             continue;
         };
         rewritten.push_str(&html[copied..at]);
-        rewritten.push_str(&video(&address));
+        rewritten.push_str(&replacement);
         copied = at + tag.len();
     }
     rewritten.push_str(&html[copied..]);
 
     rewritten
+}
+
+// Hangar embeds a video by writing its watch page as a picture.
+fn with_videos_shown(html: &str) -> String {
+    let framed = with_each_replaced(html, "iframe", |address| Some(video(address)));
+
+    with_each_replaced(&framed, "img", |address| {
+        youtube_video(address).map(|_| video(address))
+    })
 }

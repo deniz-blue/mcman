@@ -229,6 +229,16 @@ mod tests {
     }
 
     #[test]
+    fn a_video_written_as_a_picture_shows_its_still() {
+        let found = pictures_in(
+            "![YouTube](https://www.youtube.com/watch?v=x)",
+            &Bases::default(),
+        );
+
+        assert_eq!(found[0].url, "https://img.youtube.com/vi/x/mqdefault.jpg");
+    }
+
+    #[test]
     fn links_and_pictures_beside_a_readme_are_completed() {
         let at = |address| Some(url::Url::parse(address).unwrap());
         let bases = Bases {
