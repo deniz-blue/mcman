@@ -4,6 +4,8 @@ import ConfigPicture from "../.vitepress/how-it-works/ConfigPicture.vue";
 
 # How mcman works
 
+`mcman` is basically a build tool for Minecraft servers. Like any other build tool, you write a config file, which we will call a Manifest, in a folder of your choice.
+
 <ConfigPicture picture="target" />
 
 A `target` in `mcman.kdl` is a folder mcman writes.
