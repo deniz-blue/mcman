@@ -193,7 +193,10 @@ impl App {
     }
 
     pub(crate) fn pick_side(&mut self) {
-        let targets = self.chosen_with_a_side();
+        self.pick_side_of(self.chosen_with_a_side());
+    }
+
+    pub(crate) fn pick_side_of(&mut self, targets: Vec<Entry>) {
         let Some(first) = targets.first() else {
             return;
         };

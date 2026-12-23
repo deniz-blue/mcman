@@ -129,6 +129,23 @@ fn screens(app: impl Fn() -> App) -> Vec<(String, App)> {
     press(&mut details, &[KeyCode::Enter]);
     all.push(("details".to_owned(), details));
 
+    for (name, typed) in [
+        ("project about", ""),
+        ("project versions", "v"),
+        ("project links", "\t\t\t"),
+    ] {
+        let mut project = after("j");
+        press(&mut project, &[KeyCode::Enter]);
+        answer_project(&mut project, project_page());
+        for key in typed.chars() {
+            match key {
+                '\t' => press(&mut project, &[KeyCode::Tab]),
+                key => keys(&mut project, &key.to_string()),
+            }
+        }
+        all.push((name.to_owned(), project));
+    }
+
     let mut add = after("ax");
     answer_search(&mut add, vec![hit("first"), hit("second")]);
     all.push(("add".to_owned(), add));

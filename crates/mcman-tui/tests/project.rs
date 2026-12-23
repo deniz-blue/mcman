@@ -18,8 +18,12 @@ fn on_create() -> App {
     app
 }
 
+fn bar_of(screen: &str) -> &str {
+    screen.trim_end().lines().last().unwrap().trim()
+}
+
 fn has_add_button(screen: &str) -> bool {
-    screen.lines().skip(1).any(|line| line.contains("➕ add"))
+    bar_of(screen).contains("a Add")
 }
 
 fn on_a_result() -> App {
@@ -65,7 +69,7 @@ fn a_result_is_read_and_then_added() {
     assert!(changed_text(&app).contains("modrinth appleskin"));
     let screen = render(&mut app, SIZE);
     assert!(!has_add_button(&screen), "{screen}");
-    assert!(screen.contains("d remove"), "{screen}");
+    assert!(bar_of(&screen).contains("d Remove"), "{screen}");
 }
 
 #[test]
@@ -89,7 +93,8 @@ fn removing_from_the_page_keeps_the_page() {
 
     assert!(matches!(app.page(), Page::Project(_)));
     assert!(!changed_text(&app).contains("modrinth create\n"));
-    assert!(render(&mut app, SIZE).contains("➕ add"));
+    let screen = render(&mut app, SIZE);
+    assert!(has_add_button(&screen), "{screen}");
 }
 
 #[test]
@@ -122,8 +127,80 @@ fn a_link_and_the_o_key_ask_for_the_browser() {
     );
 
     render(&mut app, SIZE);
-    click(&mut app, SIZE, "page");
+    click(&mut app, SIZE, "Links 1");
+    let screen = render(&mut app, SIZE);
+    assert!(screen.contains("page  modrinth.com/mod/create"), "{screen}");
+    assert!(bar_of(&screen).contains("enter Open"), "{screen}");
+    press(&mut app, &[KeyCode::Enter]);
     assert!(app.take_url_request().is_some());
+
+    click(&mut app, SIZE, "modrinth.com/mod/create");
+    assert!(app.take_url_request().is_some());
+}
+
+#[test]
+fn what_the_page_says_is_above_and_what_it_does_is_in_the_bar() {
+    let mut app = on_create();
+    let screen = render(&mut app, SIZE);
+
+    let bar = bar_of(&screen);
+    for button in ["d Remove", "v Change version", "s Side", "esc back"] {
+        assert!(bar.contains(button), "lacks {button}:\n{screen}");
+    }
+    let above = screen.trim_end().rsplit_once('\n').unwrap().0;
+    assert!(!above.contains("Remove"), "{screen}");
+    assert!(above.contains("✅ 6.0.10"), "{screen}");
+
+    click(&mut app, SIZE, "Change version");
+    let screen = render(&mut app, SIZE);
+    assert!(bar_of(&screen).contains("enter Use"), "{screen}");
+}
+
+#[test]
+fn the_bar_acts_on_the_highlighted_version() {
+    let mut app = on_create();
+    keys(&mut app, "v");
+    let screen = render(&mut app, SIZE);
+    assert!(bar_of(&screen).contains("enter Use 6.0.11"), "{screen}");
+    assert!(screen.contains("● 6.0.10"), "{screen}");
+
+    press(&mut app, &[KeyCode::Down]);
+    let screen = render(&mut app, SIZE);
+    assert!(!bar_of(&screen).contains("enter"), "{screen}");
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(app.document().changes().is_empty());
+
+    press(&mut app, &[KeyCode::Up, KeyCode::Enter]);
+    assert!(changed_text(&app).contains("create version=\"6.0.11\""));
+}
+
+#[test]
+fn a_mod_not_in_the_pack_is_only_added() {
+    let mut app = on_a_result();
+    let screen = render(&mut app, SIZE);
+    assert_eq!(
+        bar_of(&screen).split("  ").next(),
+        Some("a Add"),
+        "{screen}"
+    );
+    assert!(!bar_of(&screen).contains("Side"), "{screen}");
+
+    keys(&mut app, "v");
+    let screen = render(&mut app, SIZE);
+    assert!(bar_of(&screen).starts_with("enter Add 6.0.11"), "{screen}");
+}
+
+#[test]
+fn the_side_and_the_keys_open_from_the_page() {
+    let mut app = on_create();
+    keys(&mut app, "s");
+    assert!(matches!(app.page(), Page::Side(_)));
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
+    assert!(matches!(app.page(), Page::Project(_)));
+    assert!(changed_text(&app).contains("meta:side="));
+
+    keys(&mut app, "?");
+    assert!(matches!(app.page(), Page::Help { .. }));
 }
 
 #[test]

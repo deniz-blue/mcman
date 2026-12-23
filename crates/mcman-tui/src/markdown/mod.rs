@@ -60,13 +60,17 @@ fn is_space(text: &str) -> bool {
 }
 
 fn style_of(part: &Marked, colors: &Colors) -> Style {
+    let is_link = link_in(part).is_some();
+
     part.tag
         .iter()
         .fold(Style::new(), |style, mark| match mark {
             Mark::Plain => style,
-            Mark::Link(_) | Mark::Picture(_) => style
+            Mark::Link(_) => style
                 .patch(colors.accent)
                 .add_modifier(Modifier::UNDERLINED),
+            Mark::Picture(_) if is_link => style,
+            Mark::Picture(_) => style.patch(colors.dim),
             Mark::Emphasis => style.add_modifier(Modifier::ITALIC),
             Mark::Strong => style.add_modifier(Modifier::BOLD),
             Mark::Strike => style.add_modifier(Modifier::CROSSED_OUT),
@@ -84,7 +88,7 @@ fn text_line(parts: &[Marked], colors: &Colors) -> Line<'static> {
     let line = Line::from(spans.collect::<Vec<_>>());
 
     match is_heading {
-        true => line.style(colors.accent.add_modifier(Modifier::BOLD)),
+        true => line.style(Style::new().add_modifier(Modifier::BOLD)),
         false => line,
     }
 }

@@ -1,4 +1,4 @@
-use ratatui::{layout::Rect, style::Style, text::Line, Frame};
+use ratatui::{layout::Rect, text::Line, Frame};
 use ratatui_image::sliced::{SignedPosition, SlicedImage};
 
 use crate::{
@@ -25,7 +25,7 @@ pub fn draw(
             frame.render_widget(waiting, place);
         }
         Some(Held::Failed) | None => {
-            let words = Line::styled(alt.to_owned(), Style::new().patch(app.colors.accent));
+            let words = Line::styled(alt.to_owned(), app.colors.dim);
             frame.render_widget(words, place);
         }
     }

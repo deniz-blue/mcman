@@ -116,7 +116,7 @@ struct Name {
     icon_at: u16,
 }
 
-fn side_letter(app: &App, entry: &Entry) -> Option<Span<'static>> {
+pub(super) fn side_letter(app: &App, entry: &Entry) -> Option<Span<'static>> {
     let letter = match entry.side.own? {
         Side::Client => " C",
         Side::Server => " S",

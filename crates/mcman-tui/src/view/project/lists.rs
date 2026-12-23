@@ -6,6 +6,7 @@ use ratatui::{
     widgets::{Paragraph, Wrap},
     Frame,
 };
+use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{bases_of, App, Needed},
@@ -42,7 +43,12 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Line<'stati
     }
 }
 
-fn release_row(app: &App, release: &PageRelease, held: Option<&str>) -> Line<'static> {
+fn release_row(
+    app: &App,
+    release: &PageRelease,
+    held: Option<&str>,
+    number_width: usize,
+) -> Line<'static> {
     let number = &release.dated.release.version_number;
     let is_held =
         held.is_some_and(|held| held == number || held == release.dated.release.version_id);
@@ -57,8 +63,11 @@ fn release_row(app: &App, release: &PageRelease, held: Option<&str>) -> Line<'st
     };
 
     Line::from(vec![
-        Span::styled(format!(" {marker} "), app.colors.accent),
-        Span::raw(format!("{number}  ")),
+        Span::styled(format!(" {marker} "), app.colors.good),
+        Span::raw(format!(
+            "{number}{}  ",
+            " ".repeat(number_width - number.width())
+        )),
         Span::styled(format!("{}{channel}", release.dated.date), app.colors.dim),
     ])
 }
@@ -87,10 +96,16 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
     let held = app
         .entry_shown(view)
         .and_then(|entry| app.version_held(&entry));
+    let number_width = page
+        .releases
+        .iter()
+        .map(|release| release.dated.release.version_number.width())
+        .max()
+        .unwrap_or(0);
     let rows: Vec<Line<'static>> = page
         .releases
         .iter()
-        .map(|release| release_row(app, release, held.as_deref()))
+        .map(|release| release_row(app, release, held.as_deref(), number_width))
         .collect();
     let widest = rows.iter().map(Line::width).max().unwrap_or(0) as u16 + 1;
     let (list, log) = if area.width >= SIDE_BY_SIDE_FROM {

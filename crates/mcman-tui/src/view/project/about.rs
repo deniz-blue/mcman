@@ -1,10 +1,17 @@
 use std::rc::Rc;
 
-use ratatui::{layout::Rect, text::Line, Frame};
+use mcman_ops::editing::{ProjectPage, Support};
+use ratatui::{
+    layout::Rect,
+    style::Modifier,
+    text::Line,
+    widgets::{Paragraph, Wrap},
+    Frame,
+};
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{bases_of, App, ROWS_KEPT_FOR_A_LATE_PICTURE},
+    app::{bases_of, App, ProjectView, ROWS_KEPT_FOR_A_LATE_PICTURE},
     hits::Target,
     markdown::{self, Block, BodyPicture},
     pictures::{Held, PictureKey},
@@ -109,10 +116,43 @@ fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: Placed, scr
     if matches!(app.pictures.get(&placed.key), Some(Held::Loading)) {
         app.pictures.mark_shown_empty(&placed.picture.url);
     }
+    picture::draw(frame, place, skipped, app, &placed.key, &placed.picture.alt);
     if let Some(link) = &placed.picture.link {
         app.hits.add(place, Target::Link(link.clone()));
+        if !matches!(app.pictures.get(&placed.key), Some(Held::Ready(_))) {
+            let style = app.colors.accent.add_modifier(Modifier::UNDERLINED);
+            frame.buffer_mut().set_style(place, style);
+        }
     }
-    picture::draw(frame, place, skipped, app, &placed.key, &placed.picture.alt);
+}
+
+fn support_word(support: Support) -> &'static str {
+    match support {
+        Support::Required => "required",
+        Support::Optional => "optional",
+        Support::Unsupported => "unsupported",
+    }
+}
+
+fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
+    let side = |name: &str, support: Option<Support>| {
+        let word = support_word(support?);
+
+        Some(format!("{name} {word}"))
+    };
+    let licence = page.licence.as_ref().map(|licence| licence.name.clone());
+    let terms = [
+        side("client", page.client),
+        side("server", page.server),
+        licence,
+    ];
+    let terms: Vec<String> = terms.into_iter().flatten().collect();
+
+    [page.categories.join(", "), terms.join("   ")]
+        .into_iter()
+        .filter(|words| !words.is_empty())
+        .map(Line::from)
+        .collect()
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
@@ -122,12 +162,26 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(blocks) = laid_out(app, area.width) else {
         return;
     };
-    let (items, total) = flow(app, &blocks, area.width);
+    let (items, body_rows) = flow(app, &blocks, area.width);
+    let facts = app.project().and_then(ProjectView::loaded).map(facts);
+    let facts = Paragraph::new(facts.unwrap_or_default())
+        .style(app.colors.dim)
+        .wrap(Wrap { trim: true });
+    let facts_at = body_rows + u16::from(body_rows > 0);
+    let facts_rows = facts.line_count(area.width.max(1)) as u16;
+    let total = facts_at + facts_rows;
     let Some(view) = app.project_mut() else {
         return;
     };
     view.scroll = view.scroll.min(total.saturating_sub(area.height));
     let scroll = view.scroll;
+    let top = facts_at.saturating_sub(scroll);
+    let place = Rect {
+        y: area.y + top.min(area.height),
+        height: area.height.saturating_sub(top),
+        ..area
+    };
+    frame.render_widget(facts.scroll((scroll.saturating_sub(facts_at), 0)), place);
 
     for item in items {
         match item {

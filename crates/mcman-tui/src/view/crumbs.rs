@@ -53,7 +53,7 @@ fn right_side(app: &App, with_platform: bool) -> Line<'static> {
     if app.is_unsaved() {
         let gap = if spans.is_empty() { "" } else { "  " };
         let unsaved = icons.icon(Icon::Unsaved);
-        spans.push(Span::styled(format!("{gap}{unsaved}"), app.colors.accent));
+        spans.push(Span::styled(format!("{gap}{unsaved}"), bold()));
     }
     if !spans.is_empty() {
         spans.push(Span::raw(" "));

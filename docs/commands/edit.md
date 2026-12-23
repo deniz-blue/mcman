@@ -54,18 +54,29 @@ The first line shows which folder it goes into. Change that with `ctrl+t` or by 
 
 ## Project pages
 
-`enter` on a mod from Modrinth, CurseForge, Hangar or GitHub opens its page, with the icon, authors, downloads, links and description. For GitHub the description is the README. `tab` moves between these:
+`enter` on a mod from Modrinth, CurseForge, Hangar or GitHub opens its page. The top shows its icon, authors, downloads and likes, and the version you have. For GitHub the description is the README. `tab` moves between these:
 
-| Section | What's in it |
+| Tab | What's in it |
 | --- | --- |
-| About | The description |
-| Gallery | Screenshots. `←` `→` turns them, `enter` enlarges |
-| Versions | The ones that fit your pack, with changelogs. `enter` takes one |
-| Needs | What it needs and what in your pack needs it. `enter` opens that page |
+| About | The description, then categories, client or server support and license |
+| Gallery | Screenshots. `←` `→` turns them |
+| Versions | The ones that fit your pack, with changelogs. A dot marks yours |
+| Needs | What it needs and what in your pack needs it |
+| Links | Its web page, source, wiki and so on |
 
-Sections with nothing in them are hidden, and what a page has depends on the site. GitHub lists every release, whatever Minecraft version it's for.
+Tabs with nothing in them are hidden, and what a page has depends on the site. GitHub lists every release, whatever Minecraft version it's for.
 
-`a` adds, `d` removes, `o` opens the page in your browser. `u` updates a Modrinth mod. For the other sites, pick the version you want under Versions.
+The buttons at the bottom change your pack. Click one or press the key on it:
+
+| Button | Does |
+| --- | --- |
+| `a` Add | Adds a mod you don't have yet |
+| `d` Remove | Takes it out of the pack |
+| `u` Update | Moves a Modrinth mod to the newest version |
+| `v` Change version | Opens Versions, where `enter` uses the highlighted one |
+| `s` Side | Client only, server only or both |
+
+On Gallery, Needs and Links, `enter` enlarges the picture or opens the highlighted row. `o` opens the mod's web page from anywhere on the page.
 
 Pictures are sharp in kitty and other terminals that can show images, and blocky elsewhere. Downloaded ones are kept, up to 150 MB.
 

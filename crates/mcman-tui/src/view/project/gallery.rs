@@ -55,9 +55,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let under = area.y + rows.min(room);
     let counter = format!("{number}/{count}");
     let mut spans = vec![
-        Span::styled("‹ ", app.colors.accent),
+        Span::styled("‹ ", bold()),
         Span::styled(counter.clone(), app.colors.dim),
-        Span::styled(" › ", app.colors.accent),
+        Span::styled(" › ", bold()),
         Span::styled(format!(" {}", shown.title), bold()),
     ];
     if count < 2 {

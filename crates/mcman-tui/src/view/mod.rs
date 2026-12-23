@@ -71,7 +71,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Constraint::Length(1),
         Constraint::Fill(1),
         Constraint::Length(status_height as u16),
-        Constraint::Length(hints.len() as u16),
+        Constraint::Length(footer::height(app, &hints) as u16),
     ])
     .areas(frame.area());
 

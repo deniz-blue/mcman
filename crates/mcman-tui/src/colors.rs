@@ -15,6 +15,9 @@ pub struct Colors {
     pub bad: Style,
     pub selected: Style,
     pub hover: Style,
+    pub button: Style,
+    pub add_button: Style,
+    pub remove_button: Style,
 }
 
 impl Default for Colors {
@@ -36,6 +39,9 @@ impl Colors {
             bad: bold,
             selected: plain.add_modifier(Modifier::REVERSED),
             hover: plain.add_modifier(Modifier::UNDERLINED),
+            button: plain.add_modifier(Modifier::REVERSED),
+            add_button: plain.add_modifier(Modifier::REVERSED),
+            remove_button: plain.add_modifier(Modifier::REVERSED),
         }
     }
 
@@ -57,23 +63,28 @@ impl Colors {
             lit
         };
         let readable = |wanted: Rgb| {
-            let color = (0..=20)
+            (0..=20)
                 .map(|step| mix(wanted, strongest, f64::from(step) / 20.0))
                 .find(|color| is_readable(*color))
-                .unwrap_or(strongest);
-
-            Style::new().fg(rgb(color))
+                .unwrap_or(strongest)
         };
         let either = |on_dark, on_light| readable(if dark { on_dark } else { on_light });
+        let written = |color| Style::new().fg(rgb(color));
+        let filled = |color| Style::new().bg(rgb(color)).fg(rgb(background));
+        let good = either((135, 222, 150), (20, 112, 45));
+        let bad = either((255, 135, 150), (176, 24, 45));
 
         Self {
-            dim: readable(mix(background, foreground, 0.55)),
-            accent: either((196, 167, 255), (104, 60, 180)),
-            from_disk: either((125, 196, 214), (20, 96, 122)),
-            good: either((135, 222, 150), (20, 112, 45)),
-            bad: either((255, 135, 150), (176, 24, 45)),
+            dim: written(readable(mix(background, foreground, 0.55))),
+            accent: written(either((196, 167, 255), (104, 60, 180))),
+            from_disk: written(either((125, 196, 214), (20, 96, 122))),
+            good: written(good),
+            bad: written(bad),
             selected: Style::new().bg(rgb(selected)),
             hover: Style::new().bg(rgb(hover)),
+            button: written(strongest).bg(rgb(selected)),
+            add_button: filled(good),
+            remove_button: filled(bad),
         }
     }
 }
