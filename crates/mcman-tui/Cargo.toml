@@ -43,6 +43,7 @@ tokio = { workspace = true, features = ["rt", "sync"] }
 toml.workspace = true
 tui-input = "0.15"
 unicode-width = "0.2"
+url = "2"
 
 [dev-dependencies]
 tempfile.workspace = true

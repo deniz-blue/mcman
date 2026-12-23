@@ -1,5 +1,5 @@
 use percent_encoding::utf8_percent_encode;
-use reqwest::StatusCode;
+use reqwest::{Response, StatusCode};
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
@@ -18,6 +18,8 @@ pub struct GitHubRelease {
     #[serde(default)]
     pub draft: bool,
     pub published_at: Option<String>,
+    /// The release notes, in Markdown.
+    pub body: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -25,6 +27,25 @@ pub struct GitHubRepository {
     pub full_name: String,
     pub description: Option<String>,
     pub stargazers_count: u64,
+    #[serde(default)]
+    pub topics: Vec<String>,
+    pub license: Option<GitHubLicense>,
+    pub owner: Option<GitHubOwner>,
+    pub homepage: Option<String>,
+    #[serde(default)]
+    pub has_issues: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GitHubLicense {
+    pub spdx_id: Option<String>,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GitHubOwner {
+    pub login: String,
+    pub avatar_url: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -39,6 +60,8 @@ pub struct GitHubAsset {
     pub browser_download_url: String,
     /// `sha256:<hex>`, absent on uploads from before GitHub recorded it.
     pub digest: Option<String>,
+    #[serde(default)]
+    pub download_count: u64,
 }
 
 impl GitHubAsset {
@@ -109,6 +132,36 @@ impl GitHubClient {
         self.get(url, &[("per_page", "30")]).await
     }
 
+    pub async fn repository(
+        &self,
+        owner: &str,
+        repository: &str,
+    ) -> Result<Option<GitHubRepository>, ApiError> {
+        let url = format!("{}/repos/{owner}/{repository}", self.base_url);
+
+        self.get(url, &[]).await
+    }
+
+    /// As it is written in the repository.
+    pub async fn readme(&self, owner: &str, repository: &str) -> Result<Option<String>, ApiError> {
+        let url = format!("{}/repos/{owner}/{repository}/readme", self.base_url);
+        let Some(response) = self
+            .answer(&url, &[], "application/vnd.github.raw+json")
+            .await?
+        else {
+            return Ok(None);
+        };
+
+        response
+            .text()
+            .await
+            .map(Some)
+            .map_err(|source| ApiError::Request {
+                url,
+                source: source.into(),
+            })
+    }
+
     pub async fn search_repositories(
         &self,
         text: &str,
@@ -131,18 +184,33 @@ impl GitHubClient {
         url: String,
         query: &[(&str, &str)],
     ) -> Result<Option<T>, ApiError> {
+        match self
+            .answer(&url, query, "application/vnd.github+json")
+            .await?
+        {
+            Some(response) => read_json(response, &url).await.map(Some),
+            None => Ok(None),
+        }
+    }
+
+    async fn answer(
+        &self,
+        url: &str,
+        query: &[(&str, &str)],
+        accept: &str,
+    ) -> Result<Option<Response>, ApiError> {
         let mut request = self
             .http
-            .get(&url)
+            .get(url)
             .query(query)
-            .header("accept", "application/vnd.github+json")
+            .header("accept", accept)
             .header("x-github-api-version", API_VERSION);
         if let Some(token) = &self.token {
             request = request.header("authorization", format!("Bearer {token}"));
         }
 
         let response = request.send().await.map_err(|source| ApiError::Request {
-            url: url.clone(),
+            url: url.to_owned(),
             source,
         })?;
         let status = response.status();
@@ -163,16 +231,18 @@ impl GitHubClient {
                 .is_none()
                 .then(|| "Set `GITHUB_TOKEN` to be allowed more requests an hour.".to_owned());
 
-            return Err(ApiError::RateLimited { url, help });
+            return Err(ApiError::RateLimited {
+                url: url.to_owned(),
+                help,
+            });
         }
 
-        let response = response
+        response
             .error_for_status()
+            .map(Some)
             .map_err(|source| ApiError::Request {
-                url: url.clone(),
+                url: url.to_owned(),
                 source: source.into(),
-            })?;
-
-        read_json(response, &url).await.map(Some)
+            })
     }
 }

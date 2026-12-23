@@ -9,7 +9,7 @@ use crate::{
     },
 };
 
-fn platform_of(loaders: &[String]) -> HangarPlatform {
+pub(in crate::editing) fn platform_of(loaders: &[String]) -> HangarPlatform {
     let has = |name: &str| loaders.iter().any(|loader| loader == name);
 
     match () {

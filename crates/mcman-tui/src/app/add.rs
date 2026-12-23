@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use mcman_edit::Entry;
-use mcman_ops::editing::{FindRequest, Link, ProjectKind, SourceKind, Then};
+use mcman_ops::editing::{Drill, FindRequest, Link, ProjectKind, SourceKind, Then};
 use tui_input::Input;
 
 use crate::{
@@ -123,6 +123,19 @@ impl App {
         });
     }
 
+    pub(crate) fn drill_into(&mut self, title: String, drill: Drill) {
+        let generation = self.next_generation();
+        self.commands.push(Command::Open { generation, drill });
+        self.open_page(Page::Choose(Box::new(ChoosePage {
+            title,
+            results: Results {
+                generation,
+                searching: true,
+                ..Results::default()
+            },
+        })));
+    }
+
     pub(crate) fn open_result(&mut self, is_without_asking: bool) {
         let Some(found) = self
             .results_mut()
@@ -137,16 +150,9 @@ impl App {
                 false => self.ask_to_add(found, candidate),
             },
             Then::Open(drill) => {
-                let generation = self.next_generation();
-                self.commands.push(Command::Open { generation, drill });
-                self.open_page(Page::Choose(Box::new(ChoosePage {
-                    title: found.title,
-                    results: Results {
-                        generation,
-                        searching: true,
-                        ..Results::default()
-                    },
-                })));
+                if is_without_asking || !self.open_project_of_result(&found) {
+                    self.drill_into(found.title, drill);
+                }
             }
             Then::Type(text) => {
                 if let Some(Page::Add(add)) = self.page_mut() {

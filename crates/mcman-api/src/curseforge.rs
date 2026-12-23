@@ -33,6 +33,69 @@ pub struct CurseForgeFile {
     /// Minecraft versions and, for mods, loader names such as `NeoForge`.
     #[serde(default)]
     pub game_versions: Vec<String>,
+    #[serde(default)]
+    pub display_name: String,
+    #[serde(default)]
+    pub file_date: String,
+    #[serde(default)]
+    pub dependencies: Vec<CurseForgeDependency>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeDependency {
+    pub mod_id: u64,
+    /// 1 and 6 are included, 2 optional, 3 required, 4 a tool and 5 incompatible.
+    pub relation_type: u8,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeMod {
+    pub id: u64,
+    pub slug: String,
+    pub name: String,
+    pub class_id: Option<u64>,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub download_count: f64,
+    #[serde(default)]
+    pub authors: Vec<CurseForgeAuthor>,
+    pub logo: Option<CurseForgeImage>,
+    #[serde(default)]
+    pub screenshots: Vec<CurseForgeImage>,
+    #[serde(default)]
+    pub categories: Vec<CurseForgeCategory>,
+    pub links: Option<CurseForgeLinks>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CurseForgeAuthor {
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct CurseForgeCategory {
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeImage {
+    pub url: String,
+    pub thumbnail_url: Option<String>,
+    pub title: Option<String>,
+    pub description: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeLinks {
+    pub website_url: Option<String>,
+    pub wiki_url: Option<String>,
+    pub issues_url: Option<String>,
+    pub source_url: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -85,6 +148,12 @@ struct FilesRequest<'a> {
     file_ids: &'a [u64],
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ModsRequest<'a> {
+    mod_ids: &'a [u64],
+}
+
 #[derive(Deserialize)]
 struct Data<T> {
     data: T,
@@ -119,23 +188,63 @@ impl CurseForgeClient {
         let mut files = Vec::with_capacity(ids.len());
 
         for file_ids in ids.chunks(FILES_PER_REQUEST) {
-            let response = self
-                .http
-                .post(&url)
-                .header(API_KEY_HEADER, &self.api_key)
-                .json(&FilesRequest { file_ids })
-                .send()
-                .await
-                .and_then(|response| Ok(response.error_for_status()?))
-                .map_err(|source| ApiError::Request {
-                    url: url.clone(),
-                    source,
-                })?;
-            let found: Data<Vec<CurseForgeFile>> = read_json(response, &url).await?;
-            files.extend(found.data);
+            let found: Vec<CurseForgeFile> = self.post(&url, &FilesRequest { file_ids }).await?;
+            files.extend(found);
         }
 
         Ok(files)
+    }
+
+    pub async fn mods(&self, mod_ids: &[u64]) -> Result<Vec<CurseForgeMod>, ApiError> {
+        let url = format!("{}/mods", self.base_url);
+
+        self.post(&url, &ModsRequest { mod_ids }).await
+    }
+
+    pub async fn mod_by_id(&self, id: u64) -> Result<Option<CurseForgeMod>, ApiError> {
+        let url = format!("{}/mods/{id}", self.base_url);
+
+        self.get(&url, &[]).await
+    }
+
+    pub async fn mods_with_slug(&self, slug: &str) -> Result<Vec<CurseForgeMod>, ApiError> {
+        let url = format!("{}/mods/search", self.base_url);
+        let found = self
+            .get(&url, &[("gameId", MINECRAFT_GAME_ID), ("slug", slug)])
+            .await?;
+
+        Ok(found.unwrap_or_default())
+    }
+
+    /// HTML.
+    pub async fn description(&self, project: u64) -> Result<Option<String>, ApiError> {
+        let url = format!("{}/mods/{project}/description", self.base_url);
+
+        self.get(&url, &[]).await
+    }
+
+    /// HTML.
+    pub async fn changelog(&self, project: u64, file: u64) -> Result<Option<String>, ApiError> {
+        let url = format!("{}/mods/{project}/files/{file}/changelog", self.base_url);
+
+        self.get(&url, &[]).await
+    }
+
+    /// One page of 50, the newest first.
+    pub async fn newest_files(
+        &self,
+        project: u64,
+        game_version: Option<&str>,
+        mod_loader_type: Option<u8>,
+    ) -> Result<Vec<CurseForgeFile>, ApiError> {
+        let url = format!("{}/mods/{project}/files", self.base_url);
+        let loader = mod_loader_type.map(|loader| loader.to_string());
+        let mut query = vec![("pageSize", "50")];
+        query.extend(game_version.map(|version| ("gameVersion", version)));
+        query.extend(loader.as_deref().map(|loader| ("modLoaderType", loader)));
+        let found = self.get(&url, &query).await?;
+
+        Ok(found.unwrap_or_default())
     }
 
     pub async fn projects_with_slug(&self, slug: &str) -> Result<Vec<CurseForgeProject>, ApiError> {
@@ -199,6 +308,28 @@ impl CurseForgeClient {
             .await?;
 
         Ok(found.unwrap_or_default())
+    }
+
+    async fn post<T: DeserializeOwned>(
+        &self,
+        url: &str,
+        body: &impl Serialize,
+    ) -> Result<T, ApiError> {
+        let response = self
+            .http
+            .post(url)
+            .header(API_KEY_HEADER, &self.api_key)
+            .json(body)
+            .send()
+            .await
+            .and_then(|response| Ok(response.error_for_status()?))
+            .map_err(|source| ApiError::Request {
+                url: url.to_owned(),
+                source,
+            })?;
+        let found: Data<T> = read_json(response, url).await?;
+
+        Ok(found.data)
     }
 
     async fn get<T: DeserializeOwned>(

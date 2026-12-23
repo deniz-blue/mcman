@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{Errors, KdlRead};
-use mcman_model::{addons::AddonMeta, manifest::Manifest};
+use mcman_model::{addons::AddonKind, addons::AddonMeta, manifest::Manifest};
 
 use crate::{
     kdl::{
@@ -112,6 +112,11 @@ fn dress(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
         relocate: true,
         set_side: !is_group && entry.kind != EntryKind::Include && !inherited.in_package,
         update: entry.modrinth.is_some() && !inherited.in_package,
+        pin: !inherited.in_package
+            && matches!(
+                entry.addon_kind(),
+                Some(AddonKind::CurseForge | AddonKind::Hangar | AddonKind::GitHub)
+            ),
     };
 }
 

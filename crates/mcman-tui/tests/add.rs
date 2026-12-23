@@ -137,14 +137,16 @@ fn a_drilled_list_goes_back_to_the_results_before_it() {
     );
     answer_search(&mut app, vec![repository]);
     press(&mut app, &[KeyCode::Enter]);
+    assert!(matches!(app.page(), Page::Project(_)));
+    app.take_commands(later());
+    keys(&mut app, "a");
     answer_search(&mut app, vec![hit("v1.0")]);
 
     let screen = render(&mut app, (80, 24));
-    assert!(
-        screen.contains("add › owner/repo") && screen.contains("v1.0"),
-        "{screen}"
-    );
+    assert!(screen.contains("v1.0"), "{screen}");
 
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(matches!(app.page(), Page::Project(_)));
     press(&mut app, &[KeyCode::Esc]);
     let screen = render(&mut app, (80, 24));
     assert!(

@@ -3,19 +3,21 @@ use std::{
     time::{Duration, Instant},
 };
 
-use mcman_edit::{Edit, Entry, EntryId};
+use mcman_edit::{Edit, Entry, EntryId, Release};
+use mcman_model::addons::AddonKind;
 use mcman_ops::editing::{
-    Candidate, Dependency, Found, PageRelease, PageRequest, ProjectKind, ProjectPage, SourceKind,
-    Then,
+    Candidate, Dependency, Drill, Found, PageRelease, PageRequest, ProjectKind, ProjectPage,
+    SourceKind, Then,
 };
 use ratatui::crossterm::event::KeyCode;
+use url::Url;
 
 use crate::{
     app::{
         keys::{moved, scrolled},
         App, Page,
     },
-    markdown::{self, Block},
+    markdown::{self, Bases, Block},
     pictures::{Fill, PictureKey},
     view::columns_of_the_body,
     worker::Command,
@@ -52,6 +54,46 @@ pub struct ProjectView {
 pub enum Needed {
     Dependency(Dependency),
     NeededBy(EntryId, String),
+}
+
+pub(crate) fn bases_of(page: &ProjectPage) -> Bases {
+    let address = |written: &Option<String>| Url::parse(written.as_deref()?).ok();
+
+    Bases {
+        links: address(&page.relative_links_from),
+        pictures: address(&page.relative_pictures_from),
+    }
+}
+
+fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
+    if let Some(modrinth) = &entry.modrinth {
+        return Some((SourceKind::Modrinth, modrinth.project.clone()));
+    }
+    let source = match entry.addon_kind()? {
+        AddonKind::CurseForge => SourceKind::CurseForge,
+        AddonKind::Hangar => SourceKind::Hangar,
+        AddonKind::GitHub => SourceKind::GitHub,
+        _ => return None,
+    };
+    let numbered = entry
+        .details
+        .iter()
+        .find(|(label, _)| *label == "curseforge");
+    let name = numbered.map_or(&entry.name, |(_, id)| id);
+
+    Some((source, name.clone()))
+}
+
+fn project_of_result(found: &Found) -> Option<(SourceKind, String)> {
+    Some(match &found.then {
+        Then::Add(Candidate::Modrinth { project, .. }) => (SourceKind::Modrinth, project.clone()),
+        Then::Add(Candidate::CurseForge { project_id, .. }) => {
+            (SourceKind::CurseForge, project_id.to_string())
+        }
+        Then::Add(Candidate::Hangar { project, .. }) => (SourceKind::Hangar, project.clone()),
+        Then::Open(Drill::Releases { repository }) => (SourceKind::GitHub, repository.clone()),
+        _ => return None,
+    })
 }
 
 impl ProjectView {
@@ -99,9 +141,14 @@ impl App {
         self.open_page(Page::Project(Box::new(view)));
     }
 
-    fn request_for(&self, project: String, loaders: Vec<String>) -> PageRequest {
+    fn request_for(
+        &self,
+        source: SourceKind,
+        project: String,
+        loaders: Vec<String>,
+    ) -> PageRequest {
         PageRequest {
-            source: SourceKind::Modrinth,
+            source,
             project,
             loaders,
             minecraft: self.header.minecraft.clone(),
@@ -109,14 +156,18 @@ impl App {
     }
 
     pub(crate) fn open_project_of_entry(&mut self, entry: &Entry) -> bool {
-        let Some(modrinth) = &entry.modrinth else {
+        let Some((source, project)) = project_of(entry) else {
             return false;
         };
-        let loaders = match &modrinth.loader {
-            Some(loader) => vec![loader.clone()],
+        let loader = entry
+            .modrinth
+            .as_ref()
+            .and_then(|modrinth| modrinth.loader.clone());
+        let loaders = match loader {
+            Some(loader) => vec![loader],
             None => self.kind_of(entry).loaders(&self.header.loaders),
         };
-        let request = self.request_for(modrinth.project.clone(), loaders);
+        let request = self.request_for(source, project, loaders);
         let mut view = ProjectView::new(request, self.title(entry).to_owned());
         view.opened_from = Some(entry.id.clone());
         self.open_project(view);
@@ -125,11 +176,11 @@ impl App {
     }
 
     pub(crate) fn open_project_of_result(&mut self, found: &Found) -> bool {
-        let Then::Add(Candidate::Modrinth { project, .. }) = &found.then else {
+        let Some((source, project)) = project_of_result(found) else {
             return false;
         };
         let loaders = self.kind_being_added().loaders(&self.header.loaders);
-        let request = self.request_for(project.clone(), loaders);
+        let request = self.request_for(source, project, loaders);
         let mut view = ProjectView::new(request, found.title.clone());
         view.found = Some(found.clone());
         self.open_project(view);
@@ -164,25 +215,41 @@ impl App {
             return Some(entry);
         }
         let page = view.loaded()?;
+        let names = [page.id.as_str(), page.slug.as_str()];
 
-        self.entry_of(&self.entries, &[&page.id, &page.slug])
+        self.entry_of(&self.entries, view.request.source, &names)
             .cloned()
     }
 
-    fn entry_of<'a>(&self, entries: &'a [Entry], names: &[&str]) -> Option<&'a Entry> {
-        entries.iter().find_map(|entry| {
-            let written = entry.modrinth.as_ref().map(|modrinth| &modrinth.project);
-            let looked_up = self.info(entry).map(|info| &info.project_id);
-            let is_it = written
-                .into_iter()
-                .chain(looked_up)
-                .any(|name| names.contains(&name.as_str()));
+    fn is_project(&self, entry: &Entry, source: SourceKind, names: &[&str]) -> bool {
+        let written = project_of(entry)
+            .filter(|(own, _)| *own == source)
+            .map(|(_, project)| project);
+        let looked_up = self
+            .info(entry)
+            .filter(|_| source == SourceKind::Modrinth)
+            .map(|info| info.project_id.clone());
 
-            match is_it {
-                true => Some(entry),
-                false => self.entry_of(&entry.children, names),
-            }
+        written.into_iter().chain(looked_up).any(|own| {
+            names.iter().any(|name| match source {
+                SourceKind::Modrinth => own == *name,
+                _ => own.eq_ignore_ascii_case(name),
+            })
         })
+    }
+
+    fn entry_of<'a>(
+        &self,
+        entries: &'a [Entry],
+        source: SourceKind,
+        names: &[&str],
+    ) -> Option<&'a Entry> {
+        entries
+            .iter()
+            .find_map(|entry| match self.is_project(entry, source, names) {
+                true => Some(entry),
+                false => self.entry_of(&entry.children, source, names),
+            })
     }
 
     pub(crate) fn version_held(&self, entry: &Entry) -> Option<String> {
@@ -233,8 +300,8 @@ impl App {
         dependencies.chain(needing).collect()
     }
 
-    pub(crate) fn has_project_of(&self, project: &str) -> bool {
-        self.entry_of(&self.entries, &[project]).is_some()
+    pub(crate) fn has_project_of(&self, source: SourceKind, project: &str) -> bool {
+        self.entry_of(&self.entries, source, &[project]).is_some()
     }
 
     pub(crate) fn tabs(&self, view: &ProjectView) -> Vec<Tab> {
@@ -295,37 +362,63 @@ impl App {
     fn candidate_of(
         &self,
         view: &ProjectView,
-        picked: Option<String>,
+        picked: Option<Release>,
     ) -> Option<(Found, Candidate)> {
+        let number = picked
+            .as_ref()
+            .map(|release| release.version_number.clone());
+        let file_id = picked.map(|release| release.version_id);
         if let Some(found) = &view.found {
             let Then::Add(mut candidate) = found.then.clone() else {
                 return None;
             };
-            if let Candidate::Modrinth { version, .. } = &mut candidate {
-                *version = picked.or(version.take());
+            match &mut candidate {
+                Candidate::Modrinth { version, .. } | Candidate::Hangar { version, .. } => {
+                    *version = number.or(version.take());
+                }
+                Candidate::CurseForge { file, .. } => *file = file_id.or(file.take()),
+                _ => {}
             }
 
             return Some((found.clone(), candidate));
         }
         let page = view.loaded()?;
-        let candidate = Candidate::Modrinth {
-            project: page.id.clone(),
-            slug: page.slug.clone(),
-            version: picked,
+        let candidate = match view.request.source {
+            SourceKind::Modrinth => Candidate::Modrinth {
+                project: page.id.clone(),
+                slug: page.slug.clone(),
+                version: number,
+            },
+            SourceKind::CurseForge => Candidate::CurseForge {
+                project_id: page.id.parse().ok()?,
+                slug: page.slug.clone(),
+                title: page.title.clone(),
+                file: file_id,
+            },
+            SourceKind::Hangar => Candidate::Hangar {
+                project: page.slug.clone(),
+                version: number,
+            },
+            _ => return None,
         };
         let found = Found::new(page.title.clone(), Then::Add(candidate.clone()));
 
         Some((found, candidate))
     }
 
-    fn add_project(&mut self, version: Option<String>) {
+    fn add_project(&mut self, picked: Option<Release>) {
         let Some(view) = self.project() else {
             return;
         };
         if self.entry_shown(view).is_some() {
             return;
         }
-        let Some((found, candidate)) = self.candidate_of(view, version) else {
+        if let Some(found) = view.found.clone() {
+            if let Then::Open(drill) = found.then {
+                return self.drill_into(found.title, drill);
+            }
+        }
+        let Some((found, candidate)) = self.candidate_of(view, picked) else {
             return;
         };
         if self.add_page().is_some() {
@@ -381,8 +474,14 @@ impl App {
                     release,
                 });
             }
+            Some(entry) if entry.actions.pin => {
+                self.edit(Edit::Pin {
+                    id: entry.id,
+                    release,
+                });
+            }
             Some(_) => {}
-            None => self.add_project(Some(release.version_number)),
+            None => self.add_project(Some(release)),
         }
     }
 
@@ -392,7 +491,11 @@ impl App {
         };
         match self.needed(view).into_iter().nth(view.selected) {
             Some(Needed::Dependency(dependency)) => {
-                let request = self.request_for(dependency.project, view.request.loaders.clone());
+                let request = self.request_for(
+                    view.request.source,
+                    dependency.project,
+                    view.request.loaders.clone(),
+                );
                 self.open_project(ProjectView::new(request, dependency.title));
             }
             Some(Needed::NeededBy(id, _)) => {
@@ -422,7 +525,13 @@ impl App {
     }
 
     pub(crate) fn open_link(&mut self, url: String) {
-        self.wants_url = Some(url);
+        let is_web = ["https://", "http://"]
+            .iter()
+            .any(|start| url.starts_with(start));
+        match is_web {
+            true => self.wants_url = Some(url),
+            false => self.complain(format!("only web links open from here, not {url}")),
+        }
     }
 
     pub fn take_url_request(&mut self) -> Option<String> {
@@ -503,7 +612,7 @@ impl App {
             return;
         };
         let wanted: Vec<PictureKey> = match self.pictures.are_shown() {
-            true => markdown::pictures_in(&page.body)
+            true => markdown::pictures_in(&page.body, &bases_of(page))
                 .into_iter()
                 .map(|picture| self.body_picture_key(&picture.url, picture.width))
                 .collect(),

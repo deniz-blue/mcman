@@ -1,3 +1,6 @@
+mod curseforge;
+mod github;
+mod hangar;
 mod modrinth;
 
 use miette::{miette, Result};
@@ -31,6 +34,8 @@ pub struct ProjectPage {
     pub licence: Option<Licence>,
     pub links: Vec<PageLink>,
     pub body: String,
+    pub relative_links_from: Option<String>,
+    pub relative_pictures_from: Option<String>,
     pub gallery: Vec<Picture>,
     pub releases: Vec<PageRelease>,
 }
@@ -97,7 +102,10 @@ pub enum Need {
 pub async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     match request.source {
         SourceKind::Modrinth => modrinth::project_page(ctx, request).await,
-        source => Err(miette!("there is no page for {} yet", source.name())),
+        SourceKind::CurseForge => curseforge::project_page(ctx, request).await,
+        SourceKind::Hangar => hangar::project_page(ctx, request).await,
+        SourceKind::GitHub => github::project_page(ctx, request).await,
+        source => Err(miette!("there is no page for {}", source.name())),
     }
 }
 
@@ -108,10 +116,16 @@ pub async fn project_summary(
 ) -> Result<ProjectSummary> {
     match source {
         SourceKind::Modrinth => modrinth::project_summary(ctx, project).await,
-        source => Err(miette!("there is no page for {} yet", source.name())),
+        SourceKind::CurseForge => curseforge::project_summary(ctx, project).await,
+        SourceKind::Hangar => hangar::project_summary(ctx, project).await,
+        SourceKind::GitHub => github::project_summary(ctx, project).await,
+        source => Err(miette!("there is no page for {}", source.name())),
     }
 }
 
 pub fn has_project_page(source: SourceKind) -> bool {
-    source == SourceKind::Modrinth
+    matches!(
+        source,
+        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar | SourceKind::GitHub
+    )
 }

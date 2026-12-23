@@ -1,4 +1,7 @@
+use std::sync::Arc;
+
 use html2text::render::{TaggedLine, TextDecorator};
+use url::Url;
 
 pub const HEADING: char = '\u{E000}';
 
@@ -14,14 +17,28 @@ pub enum Mark {
     Picture(String),
 }
 
+#[derive(Clone, Default)]
+pub struct Bases {
+    pub links: Option<Url>,
+    pub pictures: Option<Url>,
+}
+
+pub fn from_base(base: Option<&Url>, address: &str) -> String {
+    let joined = base.and_then(|base| base.join(address).ok());
+
+    joined.map_or_else(|| address.to_owned(), String::from)
+}
+
 #[derive(Clone)]
-pub struct Marking;
+pub struct Marking(pub Arc<Bases>);
 
 impl TextDecorator for Marking {
     type Annotation = Mark;
 
     fn decorate_link_start(&mut self, url: &str) -> (String, Mark) {
-        (String::new(), Mark::Link(url.to_owned()))
+        let url = from_base(self.0.links.as_ref(), url);
+
+        (String::new(), Mark::Link(url))
     }
 
     fn decorate_link_end(&mut self) -> String {
@@ -69,7 +86,9 @@ impl TextDecorator for Marking {
     }
 
     fn decorate_image(&mut self, src: &str, title: &str) -> (String, Mark) {
-        (title.trim().to_owned(), Mark::Picture(src.to_owned()))
+        let src = from_base(self.0.pictures.as_ref(), src);
+
+        (title.trim().to_owned(), Mark::Picture(src))
     }
 
     fn header_prefix(&self, _level: usize) -> String {
@@ -89,7 +108,7 @@ impl TextDecorator for Marking {
     }
 
     fn make_subblock_decorator(&self) -> Self {
-        Marking
+        self.clone()
     }
 
     fn finalise(&mut self, _urls: Vec<String>) -> Vec<TaggedLine<Mark>> {

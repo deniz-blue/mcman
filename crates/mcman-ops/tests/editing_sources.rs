@@ -8,8 +8,9 @@ use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     context::AppContext,
     editing::{
-        find, open, open_pack, pack_at, plan_addition, plan_save, project_summary, write_changes,
-        AdditionRequest, Candidate, FindRequest, Found, Present, ProjectKind, SourceKind, Then,
+        find, open, open_pack, pack_at, plan_addition, plan_save, project_page, project_summary,
+        write_changes, AdditionRequest, Candidate, FindRequest, Found, Need, PageRequest, Present,
+        ProjectKind, SourceKind, Then,
     },
     resolve::LockfileReuse,
 };
@@ -353,5 +354,68 @@ async fn curseforge_against_a_stand_in() {
         pack.add(&context, ProjectKind::Mod, candidate(&found, "X Mod"))
             .await;
         pack.builds_to(&context, "mods", "x.jar").await;
+    }
+}
+
+fn page_of(source: SourceKind, project: &str, loader: &str) -> PageRequest {
+    PageRequest {
+        source,
+        project: project.to_owned(),
+        loaders: vec![loader.to_owned()],
+        minecraft: Some("1.21.1".to_owned()),
+    }
+}
+
+#[tokio::test]
+async fn a_curseforge_page_against_a_stand_in() {
+    let files = r#"{"data":[{"id":123,"fileName":"x.jar","fileLength":9,"displayName":"X 1.0","releaseType":2,"fileDate":"2026-01-01T00:00:00Z","dependencies":[{"modId":789,"relationType":3}]}]}"#;
+    let server = FakeServer::start([
+        ("/mods/search", SEARCH),
+        ("/mods/456/description", r#"{"data":"<p>About X</p>"}"#),
+        ("/mods/456/files", files),
+        (
+            "/mods/456/files/123/changelog",
+            r#"{"data":"<p>fixed</p>"}"#,
+        ),
+        (
+            "/mods",
+            r#"{"data":[{"id":789,"name":"Lib","slug":"lib"}]}"#,
+        ),
+    ]);
+    let mut context = Pack::new(Format::Kdl, NEOFORGE).project.context().await;
+    context.api_urls.curseforge = server.url.clone();
+    context.credentials.curseforge_api_key = Some("stand-in".to_owned());
+
+    let request = page_of(SourceKind::CurseForge, "x-mod", "neoforge");
+    let page = project_page(&context, &request).await.unwrap();
+    let release = &page.releases[0];
+
+    assert_eq!((page.id.as_str(), page.title.as_str()), ("456", "X Mod"));
+    assert_eq!(page.body, "<p>About X</p>");
+    assert_eq!(release.dated.release.version_id, "123");
+    assert_eq!(release.dated.release.version_number, "X 1.0");
+    assert_eq!(release.dated.channel, "beta");
+    assert_eq!(release.changelog, "<p>fixed</p>");
+    assert_eq!(release.dependencies[0].title, "Lib");
+    assert_eq!(release.dependencies[0].need, Need::Required);
+}
+
+#[tokio::test]
+#[ignore = "talks to the real services"]
+async fn hangar_and_github_pages() {
+    let context = Pack::new(Format::Kdl, "platform paper")
+        .project
+        .context()
+        .await;
+
+    for (source, project) in [
+        (SourceKind::Hangar, "ViaVersion"),
+        (SourceKind::GitHub, "EssentialsX/Essentials"),
+    ] {
+        let request = page_of(source, project, "paper");
+        let page = project_page(&context, &request).await.unwrap();
+
+        assert!(!page.body.is_empty() && !page.releases.is_empty());
+        assert!(page.icon.is_some() && page.downloads.is_some());
     }
 }

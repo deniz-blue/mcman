@@ -1,4 +1,4 @@
-use mcman_ops::editing::{Need, PageRelease};
+use mcman_ops::editing::{Need, PageRelease, SourceKind};
 use ratatui::{
     layout::Rect,
     style::Modifier,
@@ -8,10 +8,10 @@ use ratatui::{
 };
 
 use crate::{
-    app::{App, Needed},
+    app::{bases_of, App, Needed},
     hits::Target,
     icons::{Icon, IconSet},
-    markdown::{self, Block},
+    markdown::{self, Bases, Block},
 };
 
 const SIDE_BY_SIDE_FROM: u16 = 76;
@@ -63,8 +63,8 @@ fn release_row(app: &App, release: &PageRelease, held: Option<&str>) -> Line<'st
     ])
 }
 
-fn changelog(app: &App, text: &str, width: u16) -> Vec<Line<'static>> {
-    markdown::blocks(text, width, &app.colors)
+fn changelog(app: &App, text: &str, bases: &Bases, width: u16) -> Vec<Line<'static>> {
+    markdown::blocks(text, bases, width, &app.colors)
         .into_iter()
         .map(|block| match block {
             Block::Text(line) => line,
@@ -125,14 +125,15 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
         .get(view.selected)
         .map(|release| release.changelog.clone())
         .unwrap_or_default();
-    let lines = changelog(app, &text, log.width);
+    let bases = bases_of(page);
+    let lines = changelog(app, &text, &bases, log.width);
     draw_rows(frame, list, app, rows);
     if !log.is_empty() {
         frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), log);
     }
 }
 
-fn needed_row(app: &App, needed: &Needed) -> Line<'static> {
+fn needed_row(app: &App, source: SourceKind, needed: &Needed) -> Line<'static> {
     let icons = app.icons();
     let (name, note, is_there) = match needed {
         Needed::Dependency(dependency) => {
@@ -142,7 +143,7 @@ fn needed_row(app: &App, needed: &Needed) -> Line<'static> {
                 Need::Incompatible => "does not work with it",
                 Need::Included => "included",
             };
-            let is_there = app.has_project_of(&dependency.project);
+            let is_there = app.has_project_of(source, &dependency.project);
 
             (dependency.title.clone(), note, is_there)
         }
@@ -168,10 +169,11 @@ pub fn needs(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(view) = app.project() else {
         return;
     };
+    let source = view.request.source;
     let rows = app
         .needed(view)
         .iter()
-        .map(|needed| needed_row(app, needed))
+        .map(|needed| needed_row(app, source, needed))
         .collect();
     draw_rows(frame, area, app, rows);
 }

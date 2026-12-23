@@ -4,7 +4,7 @@ use percent_encoding::utf8_percent_encode;
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_json, get_json_if_found, ApiError, NO_QUERY, PATH_SEGMENT};
+use crate::{get_json, get_json_if_found, get_text_if_found, ApiError, NO_QUERY, PATH_SEGMENT};
 
 pub const HANGAR_API: &str = "https://hangar.papermc.io/api/v1";
 pub const RELEASE_CHANNEL: &str = "Release";
@@ -36,9 +36,32 @@ pub struct HangarVersionPage {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HangarVersion {
     pub name: String,
     pub downloads: HashMap<HangarPlatform, HangarDownload>,
+    #[serde(default)]
+    pub created_at: String,
+    /// The changelog, in Markdown.
+    pub description: Option<String>,
+    pub channel: Option<HangarChannel>,
+    #[serde(default)]
+    pub plugin_dependencies: HashMap<HangarPlatform, Vec<HangarDependency>>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HangarChannel {
+    pub name: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HangarDependency {
+    pub name: String,
+    /// Absent for a plugin that is not on Hangar, which has an `external_url`.
+    pub project_id: Option<u64>,
+    #[serde(default)]
+    pub required: bool,
 }
 
 /// Hangar either hosts the file, with `fileInfo` and `downloadUrl`, or only links to
@@ -65,11 +88,41 @@ pub struct HangarProjectPage {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct HangarProject {
     pub name: String,
     pub namespace: HangarNamespace,
     pub description: String,
     pub stats: HangarStats,
+    pub id: Option<u64>,
+    pub avatar_url: Option<String>,
+    pub category: Option<String>,
+    pub settings: Option<HangarSettings>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HangarSettings {
+    #[serde(default)]
+    pub links: Vec<HangarLinkGroup>,
+    pub license: Option<HangarLicense>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HangarLinkGroup {
+    #[serde(default)]
+    pub links: Vec<HangarLink>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HangarLink {
+    pub name: String,
+    pub url: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HangarLicense {
+    pub name: Option<String>,
+    pub url: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -81,6 +134,8 @@ pub struct HangarNamespace {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct HangarStats {
     pub downloads: u64,
+    #[serde(default)]
+    pub stars: u64,
 }
 
 pub struct HangarClient {
@@ -129,6 +184,35 @@ impl HangarClient {
         );
 
         get_json_if_found(&self.http, &url, NO_QUERY).await
+    }
+
+    /// The front page of a project, in Markdown.
+    pub async fn main_page(&self, project: &str) -> Result<Option<String>, ApiError> {
+        let url = format!(
+            "{}/pages/main/{}",
+            self.base_url,
+            utf8_percent_encode(project, PATH_SEGMENT)
+        );
+
+        get_text_if_found(&self.http, &url).await
+    }
+
+    /// The newest first.
+    pub async fn versions(
+        &self,
+        project: &str,
+        platform: HangarPlatform,
+        platform_version: Option<&str>,
+    ) -> Result<Option<HangarVersionPage>, ApiError> {
+        let url = format!(
+            "{}/projects/{}/versions",
+            self.base_url,
+            utf8_percent_encode(project, PATH_SEGMENT)
+        );
+        let mut query = vec![("platform", platform.name()), ("limit", "25")];
+        query.extend(platform_version.map(|version| ("platformVersion", version)));
+
+        get_json_if_found(&self.http, &url, &query).await
     }
 
     pub async fn newest_release(

@@ -152,7 +152,12 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
         (None, None) => AddonKind::Download,
     };
     entry.source = Some(EntrySource::Addon(kind));
+    let curseforge = update
+        .and_then(|update| update.get("curseforge"))
+        .and_then(|curseforge| curseforge.get("project-id"))
+        .and_then(Item::as_integer);
     let listed = [
+        ("curseforge", curseforge.map(|id| id.to_string())),
         ("file", string(metafile.get("filename"))),
         ("url", string(download.and_then(|d| d.get("url")))),
         (
@@ -169,6 +174,7 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
         relocate: true,
         set_side: true,
         update: entry.modrinth.is_some() && !pinned,
+        pin: false,
     };
 }
 

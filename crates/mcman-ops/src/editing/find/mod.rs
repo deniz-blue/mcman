@@ -8,9 +8,9 @@ use crate::{
     editing::{Candidate, Link, ProjectKind, SourceKind},
 };
 
-mod curseforge;
-mod github;
-mod hangar;
+pub(super) mod curseforge;
+pub(super) mod github;
+pub(super) mod hangar;
 mod local;
 mod maven;
 mod modrinth;

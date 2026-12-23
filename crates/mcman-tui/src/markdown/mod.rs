@@ -1,6 +1,8 @@
 mod decorator;
 mod html;
 
+use std::sync::Arc;
+
 use html2text::{config, render::TaggedLine};
 use ratatui::{
     style::{Modifier, Style},
@@ -9,8 +11,10 @@ use ratatui::{
 
 use crate::{
     colors::Colors,
-    markdown::decorator::{Mark, Marking, HEADING},
+    markdown::decorator::{from_base, Mark, Marking, HEADING},
 };
+
+pub use crate::markdown::decorator::Bases;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BodyPicture {
@@ -85,7 +89,25 @@ fn text_line(parts: &[Marked], colors: &Colors) -> Line<'static> {
     }
 }
 
-fn pictures_alone(parts: &[Marked], html: &html::Html) -> Option<Vec<BodyPicture>> {
+struct Source {
+    html: html::Html,
+    bases: Arc<Bases>,
+}
+
+impl Source {
+    fn width_of(&self, url: &str) -> Option<u32> {
+        let base = self.bases.pictures.as_ref();
+        let written = self
+            .html
+            .image_widths
+            .iter()
+            .find(|(address, _)| from_base(base, address) == url);
+
+        written.map(|(_, width)| *width)
+    }
+}
+
+fn pictures_alone(parts: &[Marked], source: &Source) -> Option<Vec<BodyPicture>> {
     let mut pictures: Vec<BodyPicture> = Vec::new();
 
     for part in parts.iter().filter(|part| !is_space(part.s)) {
@@ -94,7 +116,7 @@ fn pictures_alone(parts: &[Marked], html: &html::Html) -> Option<Vec<BodyPicture
             pictures.push(BodyPicture {
                 url: url.to_owned(),
                 alt: part.s.to_owned(),
-                width: html.image_widths.get(url).copied(),
+                width: source.width_of(url),
                 link: link_in(part).map(str::to_owned),
             });
         }
@@ -103,7 +125,7 @@ fn pictures_alone(parts: &[Marked], html: &html::Html) -> Option<Vec<BodyPicture
     (!pictures.is_empty()).then_some(pictures)
 }
 
-fn block_of(line: &TaggedLine<Vec<Mark>>, html: &html::Html, colors: &Colors) -> Block {
+fn block_of(line: &TaggedLine<Vec<Mark>>, source: &Source, colors: &Colors) -> Block {
     let parts: Vec<Marked> = line
         .tagged_strings()
         .map(|part| Marked {
@@ -112,7 +134,7 @@ fn block_of(line: &TaggedLine<Vec<Mark>>, html: &html::Html, colors: &Colors) ->
         })
         .collect();
 
-    match pictures_alone(&parts, html) {
+    match pictures_alone(&parts, source) {
         Some(pictures) => Block::Pictures(pictures),
         None => Block::Text(text_line(&parts, colors)),
     }
@@ -137,15 +159,18 @@ fn without_doubled_gaps(blocks: Vec<Block>) -> Vec<Block> {
     kept
 }
 
-pub fn blocks(markdown: &str, width: u16, colors: &Colors) -> Vec<Block> {
-    let html = html::from_markdown(markdown);
-    let rendered = config::with_decorator(Marking)
+pub fn blocks(markdown: &str, bases: &Bases, width: u16, colors: &Colors) -> Vec<Block> {
+    let source = Source {
+        html: html::from_markdown(markdown),
+        bases: Arc::new(bases.clone()),
+    };
+    let rendered = config::with_decorator(Marking(Arc::clone(&source.bases)))
         .allow_width_overflow()
-        .lines_from_read(html.text.as_bytes(), usize::from(width.max(10)));
+        .lines_from_read(source.html.text.as_bytes(), usize::from(width.max(10)));
 
     match rendered {
         Ok(lines) => {
-            let blocks = lines.iter().map(|line| block_of(line, &html, colors));
+            let blocks = lines.iter().map(|line| block_of(line, &source, colors));
             without_doubled_gaps(blocks.collect())
         }
         Err(_) => markdown
@@ -155,8 +180,8 @@ pub fn blocks(markdown: &str, width: u16, colors: &Colors) -> Vec<Block> {
     }
 }
 
-pub fn pictures_in(markdown: &str) -> Vec<BodyPicture> {
-    blocks(markdown, 100, &Colors::default())
+pub fn pictures_in(markdown: &str, bases: &Bases) -> Vec<BodyPicture> {
+    blocks(markdown, bases, 100, &Colors::default())
         .into_iter()
         .flat_map(|block| match block {
             Block::Pictures(pictures) => pictures,
@@ -170,7 +195,7 @@ mod tests {
     use super::*;
 
     fn read(markdown: &str) -> Vec<String> {
-        blocks(markdown, 60, &Colors::default())
+        blocks(markdown, &Bases::default(), 60, &Colors::default())
             .into_iter()
             .map(|block| match block {
                 Block::Text(line) => line.to_string(),
@@ -195,12 +220,29 @@ mod tests {
     #[test]
     fn pictures_on_a_line_of_their_own_become_a_block() {
         let body = "<p><a href=\"https://a.example\"><img src=\"https://i.example/a.png\" width=\"160\" /></a> <img src=\"https://i.example/b.png\"></p>\n\nsee ![here](https://i.example/c.png) too";
-        let found = pictures_in(body);
+        let found = pictures_in(body, &Bases::default());
 
         assert_eq!(found.len(), 2);
         assert_eq!(found[0].width, Some(160));
         assert_eq!(found[0].link.as_deref(), Some("https://a.example"));
         assert_eq!(read(body)[2], "see here too");
+    }
+
+    #[test]
+    fn links_and_pictures_beside_a_readme_are_completed() {
+        let at = |address| Some(url::Url::parse(address).unwrap());
+        let bases = Bases {
+            links: at("https://github.com/o/r/blob/HEAD/"),
+            pictures: at("https://raw.githubusercontent.com/o/r/HEAD/"),
+        };
+        let body = "<img src=\"art/a.png\" width=\"90\">\n\n[guide](docs/guide.md) and [site](https://example.org)";
+        let found = pictures_in(body, &bases);
+
+        assert_eq!(
+            found[0].url,
+            "https://raw.githubusercontent.com/o/r/HEAD/art/a.png"
+        );
+        assert_eq!(found[0].width, Some(90));
     }
 
     #[test]

@@ -72,6 +72,7 @@ pub struct Actions {
     pub relocate: bool,
     pub set_side: bool,
     pub update: bool,
+    pub pin: bool,
 }
 
 impl Actions {
@@ -80,6 +81,7 @@ impl Actions {
         relocate: false,
         set_side: false,
         update: false,
+        pin: false,
     };
 }
 

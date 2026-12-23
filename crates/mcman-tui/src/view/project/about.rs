@@ -4,7 +4,7 @@ use ratatui::{layout::Rect, text::Line, Frame};
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{App, ROWS_KEPT_FOR_A_LATE_PICTURE},
+    app::{bases_of, App, ROWS_KEPT_FOR_A_LATE_PICTURE},
     hits::Target,
     markdown::{self, Block, BodyPicture},
     pictures::{Held, PictureKey},
@@ -82,7 +82,9 @@ fn laid_out(app: &mut App, width: u16) -> Option<Rc<[Block]>> {
             return Some(Rc::clone(blocks));
         }
     }
-    let blocks: Rc<[Block]> = markdown::blocks(&view.loaded()?.body, width, &app.colors).into();
+    let page = view.loaded()?;
+    let blocks: Rc<[Block]> =
+        markdown::blocks(&page.body, &bases_of(page), width, &app.colors).into();
     app.project_mut()?.laid_out = Some((width, Rc::clone(&blocks)));
 
     Some(blocks)

@@ -2310,6 +2310,7 @@ dependencies = [
  "toml 0.9.5",
  "tui-input",
  "unicode-width 0.2.3",
+ "url",
 ]
 
 [[package]]

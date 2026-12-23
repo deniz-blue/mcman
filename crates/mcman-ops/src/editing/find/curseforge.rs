@@ -19,7 +19,7 @@ fn class_of(kind: ProjectKind) -> u64 {
     }
 }
 
-fn loader_type(loaders: &[String]) -> Option<u8> {
+pub(in crate::editing) fn loader_type(loaders: &[String]) -> Option<u8> {
     loaders.iter().find_map(|loader| match loader.as_str() {
         "forge" => Some(1),
         "quilt" => Some(5),
@@ -29,17 +29,26 @@ fn loader_type(loaders: &[String]) -> Option<u8> {
     })
 }
 
-pub async fn find(
-    ctx: &AppContext,
-    request: &FindRequest,
-    link: Option<Link>,
-) -> Result<Vec<Found>> {
+pub(in crate::editing) fn client(ctx: &AppContext) -> Result<CurseForgeClient> {
     let key = ctx.credentials.curseforge_api_key.as_ref().ok_or_else(|| {
         miette!(
             "CurseForge needs an API key: set curseforge_api_key in mcman's config.toml, or CURSEFORGE_API_KEY"
         )
     })?;
-    let client = CurseForgeClient::with_base_url(ctx.http.clone(), &ctx.api_urls.curseforge, key);
+
+    Ok(CurseForgeClient::with_base_url(
+        ctx.http.clone(),
+        &ctx.api_urls.curseforge,
+        key,
+    ))
+}
+
+pub async fn find(
+    ctx: &AppContext,
+    request: &FindRequest,
+    link: Option<Link>,
+) -> Result<Vec<Found>> {
+    let client = client(ctx)?;
     let (slug, file) = match &link {
         Some(Link::CurseForge { slug, file }) => (Some(slug.as_str()), file.clone()),
         _ => (None, None),

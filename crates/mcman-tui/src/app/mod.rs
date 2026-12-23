@@ -41,7 +41,7 @@ pub use disk::Disk;
 pub use pages::{
     AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
 };
-pub(crate) use project::{Needed, ROWS_KEPT_FOR_A_LATE_PICTURE};
+pub(crate) use project::{bases_of, Needed, ROWS_KEPT_FOR_A_LATE_PICTURE};
 pub use project::{ProjectView, Tab};
 pub(crate) use settings::groups as settings_groups;
 

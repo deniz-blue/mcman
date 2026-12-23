@@ -12,7 +12,7 @@ use crate::{
 
 const CHECKSUM_FILES: [&str; 5] = [".asc", ".md5", ".sha1", ".sha256", ".sha512"];
 
-fn client(ctx: &AppContext) -> GitHubClient {
+pub(in crate::editing) fn client(ctx: &AppContext) -> GitHubClient {
     let token = ctx.credentials.github_token.clone();
     let http = match token {
         Some(_) => ctx.http.clone(),
@@ -79,7 +79,7 @@ pub async fn find(
         .collect())
 }
 
-fn split(repository: &str) -> Result<(&str, &str)> {
+pub(in crate::editing) fn split(repository: &str) -> Result<(&str, &str)> {
     repository
         .split_once('/')
         .ok_or_else(|| miette!("`{repository}` is not owner/repository"))
@@ -107,7 +107,7 @@ async fn tagged(
     })
 }
 
-fn installable(release: &GitHubRelease) -> Vec<String> {
+pub(in crate::editing) fn installable(release: &GitHubRelease) -> Vec<String> {
     release
         .assets
         .iter()
