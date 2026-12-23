@@ -10,7 +10,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{disk_path, App, ConfirmRow, Page},
+    app::{disk_path, App, ConfirmRow, Page, ProjectView, Tab},
     hits::Target,
     icons::{Icon, IconSet},
     view::bold,
@@ -105,6 +105,44 @@ fn result_hints(app: &App, hints: &mut Hints) {
     }
 }
 
+fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
+    let entry = app.entry_shown(view);
+    let is_loaded = view.loaded().is_some();
+
+    match view.tab {
+        Tab::About => hints.word("↓", "scroll", KeyCode::Down),
+        Tab::Gallery => {
+            hints.word("←→", "picture", KeyCode::Right);
+            let label = if view.is_enlarged {
+                "shrink"
+            } else {
+                "enlarge"
+            };
+            hints.word("enter", label, KeyCode::Enter);
+        }
+        Tab::Versions => hints.word("enter", "take", KeyCode::Enter),
+        Tab::Needs => hints.word("enter", "open", KeyCode::Enter),
+    }
+    if app.tabs(view).len() > 1 {
+        hints.word("tab", "next", KeyCode::Tab);
+    }
+    match entry {
+        None if is_loaded => hints.icon("a", Icon::Add, KeyCode::Char('a')),
+        None => {}
+        Some(entry) => {
+            if app.newer(&entry).is_some() && entry.actions.update {
+                hints.icon("u", Icon::Update, KeyCode::Char('u'));
+            }
+            if entry.actions.remove {
+                hints.icon("d", Icon::Remove, KeyCode::Char('d'));
+            }
+        }
+    }
+    if view.loaded().is_some_and(|page| !page.links.is_empty()) {
+        hints.icon("o", Icon::Url, KeyCode::Char('o'));
+    }
+}
+
 fn page_hints(app: &App, hints: &mut Hints) {
     match app.page() {
         Page::Tree if app.held.is_some() => {
@@ -135,6 +173,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
         Page::Pack { .. } | Page::Details(_) | Page::Help { .. } => {
             hints.word("↓", "scroll", KeyCode::Down);
         }
+        Page::Project(view) => project_hints(app, view, hints),
         Page::Preview(_) => {
             hints.word("↓", "scroll", KeyCode::Down);
             hints.word("e", "edit", KeyCode::Char('e'));

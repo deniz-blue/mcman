@@ -1,5 +1,5 @@
 use mcman_api::modrinth::{
-    ModrinthClient, ModrinthProjectId, ModrinthVersion, ModrinthVersionQuery,
+    ModrinthClient, ModrinthProjectId, ModrinthVersion, ModrinthVersionQuery, ModrinthVersionType,
 };
 use mcman_edit::Release;
 use miette::{IntoDiagnostic, Result};
@@ -53,18 +53,17 @@ pub async fn releases_of(
 ) -> Result<Vec<DatedRelease>> {
     let versions = compatible_versions(ctx, project, loaders, minecraft).await?;
 
-    Ok(versions
-        .iter()
-        .filter_map(|version| {
-            Some(DatedRelease {
-                release: release_of(version)?,
-                date: version.date_published.chars().take(10).collect(),
-                channel: match version.version_type {
-                    mcman_api::modrinth::ModrinthVersionType::Release => "release",
-                    mcman_api::modrinth::ModrinthVersionType::Beta => "beta",
-                    _ => "alpha",
-                },
-            })
-        })
-        .collect())
+    Ok(versions.iter().filter_map(dated_release).collect())
+}
+
+pub(super) fn dated_release(version: &ModrinthVersion) -> Option<DatedRelease> {
+    Some(DatedRelease {
+        release: release_of(version)?,
+        date: version.date_published.chars().take(10).collect(),
+        channel: match version.version_type {
+            ModrinthVersionType::Release => "release",
+            ModrinthVersionType::Beta => "beta",
+            _ => "alpha",
+        },
+    })
 }

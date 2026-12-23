@@ -8,6 +8,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+cacache = { version = "13", default-features = false }
 mcman-api.workspace = true
 mcman-edit.workspace = true
 mcman-io = { workspace = true, features = ["kdl"] }

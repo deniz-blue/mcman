@@ -68,8 +68,8 @@ impl ModrinthHashAlgorithm {
 }
 
 pub struct ModrinthClient {
-    http: ClientWithMiddleware,
-    base_url: String,
+    pub(crate) http: ClientWithMiddleware,
+    pub(crate) base_url: String,
 }
 
 impl ModrinthClient {

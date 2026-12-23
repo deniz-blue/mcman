@@ -3,6 +3,8 @@ mod colors;
 mod diff;
 mod hits;
 mod icons;
+mod markdown;
+mod pictures;
 mod rows;
 mod settings;
 mod terminal;
@@ -14,6 +16,7 @@ pub use app::{
 };
 pub use colors::{Colors, Rgb};
 pub use icons::{Icon, IconSet};
+pub use pictures::{Painter, PictureKey};
 pub use settings::{Settings, SortOrder, VersionStyle};
 pub use terminal::run;
 pub use view::draw;

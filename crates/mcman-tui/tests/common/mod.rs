@@ -14,8 +14,9 @@ use mcman_edit::{
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::editing::{
-    Addition, AdditionRequest, Candidate, EntryKey, Found, LockedVersions, OpenPack, PackFile,
-    ProjectInfo, Projects, SavePlan, Then,
+    Addition, AdditionRequest, Candidate, DatedRelease, Dependency, EntryKey, Found, Licence,
+    LockedVersions, Need, OpenPack, PackFile, PageLink, PageRelease, PageRequest, ProjectInfo,
+    ProjectPage, Projects, SavePlan, Support, Then,
 };
 use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
 use mcman_types::Side;
@@ -317,9 +318,9 @@ pub fn answer_plan(app: &mut App, planned: Result<Addition, String>) -> Addition
 
 pub fn choose_first_hit(app: &mut App, planned: Addition) {
     answer_search(app, vec![hit("appleskin")]);
-    press(app, &[KeyCode::Enter]);
+    press(app, &[KeyCode::Enter, KeyCode::Char('a')]);
     answer_plan(app, Ok(planned));
-    press(app, &[KeyCode::Enter, KeyCode::Esc]);
+    press(app, &[KeyCode::Enter, KeyCode::Esc, KeyCode::Esc]);
 }
 
 pub fn add_from_search(app: &mut App) {
@@ -341,4 +342,59 @@ pub fn plan(before: &str, after: &str) -> Reply {
 
 pub fn changed_text(app: &App) -> String {
     app.document().changes()[0].after.clone().unwrap()
+}
+
+pub fn project_page() -> ProjectPage {
+    let release = |number: &str, changelog: &str| PageRelease {
+        dated: DatedRelease {
+            release: newer(number),
+            date: "2026-04-21".into(),
+            channel: "release",
+        },
+        changelog: changelog.into(),
+        dependencies: vec![Dependency {
+            project: "flywheel".into(),
+            title: "Flywheel".into(),
+            need: Need::Required,
+        }],
+    };
+
+    ProjectPage {
+        id: "create".into(),
+        slug: "create".into(),
+        title: "Create".into(),
+        summary: "Aesthetic technology".into(),
+        authors: vec!["simibubi".into()],
+        downloads: Some(29_268_790),
+        follows: Some(7667),
+        categories: vec!["technology".into()],
+        client: Some(Support::Optional),
+        server: Some(Support::Required),
+        licence: Some(Licence {
+            name: "Create Mod License".into(),
+            url: None,
+        }),
+        links: vec![PageLink {
+            label: "page".into(),
+            url: "https://modrinth.com/mod/create".into(),
+        }],
+        body: "## About\n\n<p>Welcome to <strong>Create</strong>.</p>\n\n![a picture](https://i.example/a.png)".into(),
+        releases: vec![release("6.0.11", "- fixed a thing"), release("6.0.10", "older")],
+        ..ProjectPage::default()
+    }
+}
+
+pub fn answer_project(app: &mut App, page: ProjectPage) -> PageRequest {
+    let request = app
+        .take_commands(later())
+        .into_iter()
+        .find_map(|command| match command {
+            Command::ProjectPage(request) => Some(request),
+            _ => None,
+        })
+        .expect("a project page");
+    app.on_reply(Reply::ProjectPage(request.clone(), Ok(Box::new(page))));
+    app.take_commands(later());
+
+    request
 }

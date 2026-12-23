@@ -15,6 +15,7 @@ use crate::{
     colors::Colors,
     hits::{Hits, Target},
     icons::{Icon, IconSet},
+    pictures::{Painter, Pictures},
     rows::{below, folded_at_first, Row},
     settings::{Settings, SortOrder},
     worker::Command,
@@ -28,6 +29,7 @@ mod disk;
 mod keys;
 mod mouse;
 mod pages;
+mod project;
 pub(crate) mod replies;
 mod settings;
 mod tree;
@@ -38,6 +40,8 @@ pub use disk::Disk;
 pub use pages::{
     AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
 };
+pub(crate) use project::{Needed, ROWS_KEPT_FOR_A_LATE_PICTURE};
+pub use project::{ProjectView, Tab};
 pub(crate) use settings::groups as settings_groups;
 
 pub(crate) const SAVING: &str = "saving";
@@ -88,6 +92,10 @@ pub struct App {
     pub(crate) pointer: Option<Position>,
     pub(crate) last_click: Option<(Instant, Target)>,
     pub(crate) wants_editor: Option<PathBuf>,
+    pub(crate) wants_url: Option<String>,
+    pub(crate) pictures: Pictures,
+    painter: Option<Painter>,
+    pub(crate) frame_columns: u16,
     quit: bool,
 }
 
@@ -137,6 +145,10 @@ impl App {
             pointer: None,
             last_click: None,
             wants_editor: None,
+            wants_url: None,
+            pictures: Pictures::default(),
+            painter: None,
+            frame_columns: 80,
             quit: false,
         };
         let entries = app.read_entries();
@@ -152,6 +164,7 @@ impl App {
         self.settings = settings;
         self.settings_file = file;
         self.reread();
+        self.apply_picture_setting();
 
         self
     }
@@ -160,6 +173,20 @@ impl App {
         self.colors = colors;
 
         self
+    }
+
+    pub fn with_painter(mut self, painter: Option<Painter>) -> Self {
+        self.painter = painter;
+        self.apply_picture_setting();
+
+        self
+    }
+
+    pub(crate) fn apply_picture_setting(&mut self) {
+        let painter = self.painter.clone().filter(|_| self.settings.images);
+        if painter.is_some() != self.pictures.are_shown() {
+            self.pictures.paint_with(painter);
+        }
     }
 
     pub fn has_quit(&self) -> bool {
@@ -184,7 +211,28 @@ impl App {
 
     pub fn take_commands(&mut self, now: Instant) -> Vec<Command> {
         self.search_when_due(now);
+        self.show_body_when_ready(now);
+        self.ask_for_pictures();
         std::mem::take(&mut self.commands)
+    }
+
+    pub(crate) fn fit_to(&mut self, columns: u16) {
+        if self.frame_columns != columns {
+            self.frame_columns = columns;
+            self.pictures.forget_which_were_shown_empty();
+        }
+    }
+
+    fn ask_for_pictures(&mut self) {
+        let Some(painter) = self.pictures.painter().cloned() else {
+            return;
+        };
+        let asked = self.pictures.take_asked();
+        self.commands
+            .extend(asked.into_iter().map(|key| Command::Picture {
+                key,
+                painter: painter.clone(),
+            }));
     }
 
     pub fn take_editor_request(&mut self) -> Option<PathBuf> {

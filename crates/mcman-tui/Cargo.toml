@@ -13,12 +13,26 @@ mcman-io.workspace = true
 mcman-ops.workspace = true
 mcman-api.workspace = true
 mcman-types.workspace = true
+html2text = "0.17"
+open = "5"
+image = { version = "0.25", default-features = false, features = [
+	"gif",
+	"jpeg",
+	"png",
+	"webp",
+] }
 miette.workspace = true
+pulldown-cmark = { version = "0.13", default-features = false, features = [
+	"html",
+] }
 ratatui = { version = "0.30.2", default-features = false, features = [
 	"crossterm",
 	"layout-cache",
 	"unstable-rendered-line-info",
 	"underline-color",
+] }
+ratatui-image = { version = "12", default-features = false, features = [
+	"crossterm",
 ] }
 serde.workspace = true
 similar = "2"

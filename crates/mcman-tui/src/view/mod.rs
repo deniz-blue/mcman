@@ -16,10 +16,13 @@ mod crumbs;
 mod footer;
 mod list;
 mod pages;
+mod project;
 mod results;
 mod settings;
 mod tree;
 mod tree_layout;
+
+pub(crate) use project::columns_of_the_body;
 
 const STATUS_ROWS: usize = 4;
 
@@ -41,6 +44,7 @@ pub(crate) fn rule(frame: &mut Frame, area: Rect, app: &App) {
 pub fn draw(frame: &mut Frame, app: &mut App) {
     app.hits.clear();
     let width = frame.area().width;
+    app.fit_to(width);
     let status = footer::status(app).map(|line| Paragraph::new(line).wrap(Wrap { trim: false }));
     let status_height = status
         .as_ref()
@@ -70,6 +74,7 @@ fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Page::Tree => tree_layout::draw(frame, body, app),
         Page::Pack { .. } => pages::pack(frame, body, app),
         Page::Details(_) => pages::details(frame, body, app),
+        Page::Project(_) => project::draw(frame, body, app),
         Page::Preview(_) => pages::preview(frame, body, app),
         Page::Add(_) => results::add(frame, body, app),
         Page::Choose(_) => results::choose(frame, body, app),

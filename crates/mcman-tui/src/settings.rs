@@ -30,6 +30,7 @@ pub struct Settings {
     pub add_from: SourceKind,
     pub preview_before_saving: bool,
     pub mouse: bool,
+    pub images: bool,
 }
 
 impl Default for Settings {
@@ -41,6 +42,7 @@ impl Default for Settings {
             add_from: SourceKind::default(),
             preview_before_saving: true,
             mouse: true,
+            images: true,
         }
     }
 }
@@ -86,6 +88,7 @@ pub enum Setting {
     AddFrom,
     Saving,
     Mouse,
+    Images,
 }
 
 impl Setting {
@@ -97,6 +100,7 @@ impl Setting {
             Self::AddFrom => "add from",
             Self::Saving => "show changes before saving",
             Self::Mouse => "mouse",
+            Self::Images => "images",
         }
     }
 
@@ -112,6 +116,7 @@ impl Setting {
             Self::AddFrom => SourceKind::ALL.map(SourceKind::name).to_vec(),
             Self::Saving => vec!["on", "off"],
             Self::Mouse => vec!["on", "off"],
+            Self::Images => vec!["on", "off"],
         }
     }
 
@@ -123,6 +128,7 @@ impl Setting {
             Self::AddFrom => settings.add_from as usize,
             Self::Saving => usize::from(!settings.preview_before_saving),
             Self::Mouse => usize::from(!settings.mouse),
+            Self::Images => usize::from(!settings.images),
         }
     }
 
@@ -136,6 +142,7 @@ impl Setting {
             Self::AddFrom => settings.add_from = SourceKind::ALL[choice],
             Self::Saving => settings.preview_before_saving = choice == 0,
             Self::Mouse => settings.mouse = choice == 0,
+            Self::Images => settings.images = choice == 0,
         }
     }
 }

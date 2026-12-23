@@ -45,6 +45,12 @@ impl App {
             Page::Pack { .. } => crumbs.push(crumb(None, "info", here)),
             Page::Details(details) => self.add_crumbs_down_to(&details.id, here, crumbs),
             Page::Preview(preview) => self.add_crumbs_down_to(&preview.id, here, crumbs),
+            Page::Project(view) => match &view.opened_from {
+                Some(id) if Entry::find(&self.entries, id).is_some() => {
+                    self.add_crumbs_down_to(id, here, crumbs);
+                }
+                _ => crumbs.push(crumb(None, view.title.clone(), here)),
+            },
             Page::Add(_) => {
                 self.add_destination_crumbs(crumbs);
                 crumbs.push(crumb(Icon::Add, "add", here));

@@ -4,16 +4,20 @@ use mcman_edit::{Entry, PackDocument, PackHeader};
 use mcman_ops::{
     context::AppContext,
     editing::{
-        count_files, find, list_folder, look_up, open, open_pack, plan_addition, plan_save,
-        preview_file, releases_of, write_changes, Addition, AdditionRequest, DatedRelease,
-        DiskItem, Drill, FilePreview, FindRequest, Found, OpenPack, PackFile, Projects, SavePlan,
+        count_files, find, list_folder, look_up, open, open_pack, picture_bytes, plan_addition,
+        plan_save, preview_file, project_page, releases_of, write_changes, Addition,
+        AdditionRequest, DatedRelease, DiskItem, Drill, FilePreview, FindRequest, Found, OpenPack,
+        PackFile, PageRequest, ProjectPage, Projects, SavePlan,
     },
 };
+use ratatui_image::sliced::SlicedProtocol;
 use tokio::{
     runtime,
     sync::mpsc::UnboundedReceiver,
-    task::{JoinError, LocalSet},
+    task::{spawn_blocking, JoinError, LocalSet},
 };
+
+use crate::pictures::{Painter, PictureKey};
 
 pub enum Command {
     LookUp {
@@ -31,6 +35,11 @@ pub enum Command {
     Plan {
         generation: u64,
         request: Box<AdditionRequest>,
+    },
+    ProjectPage(PageRequest),
+    Picture {
+        key: PictureKey,
+        painter: Painter,
     },
     Releases {
         project: String,
@@ -55,6 +64,8 @@ pub enum Reply {
     Found(u64, Result<Vec<Found>, String>),
     Planned(u64, Result<Addition, String>),
     Releases(String, Result<Vec<DatedRelease>, String>),
+    ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
+    Picture(PictureKey, Result<Box<SlicedProtocol>, String>),
     Listed(PathBuf, Result<Vec<DiskItem>, String>),
     Counted(PathBuf, Result<usize, String>),
     Previewed(PathBuf, Result<FilePreview, String>),
@@ -123,6 +134,14 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
             generation,
             plan_addition(ctx, &request).await.map_err(message),
         ),
+        Command::ProjectPage(request) => {
+            let page = project_page(ctx, &request).await.map(Box::new);
+            Reply::ProjectPage(request, page.map_err(message))
+        }
+        Command::Picture { key, painter } => {
+            let painted = paint(ctx, &key, painter).await.map(Box::new);
+            Reply::Picture(key, painted)
+        }
         Command::Releases {
             project,
             loaders,
@@ -149,6 +168,18 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
         }
         Command::Save { file, plan } => Reply::Saved(save(file, plan).await.map_err(message)),
     }
+}
+
+async fn paint(
+    ctx: &AppContext,
+    key: &PictureKey,
+    painter: Painter,
+) -> Result<SlicedProtocol, String> {
+    let bytes = picture_bytes(ctx, &key.url).await.map_err(message)?;
+    let key = key.clone();
+    let painted = spawn_blocking(move || painter.paint(&bytes, &key));
+
+    painted.await.map_err(|error| error.to_string())?
 }
 
 async fn save(file: PackFile, plan: SavePlan) -> miette::Result<OpenPack> {

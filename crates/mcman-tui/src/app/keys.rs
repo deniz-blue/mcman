@@ -22,7 +22,7 @@ pub(crate) fn moved(selected: usize, code: KeyCode, count: usize, page: usize) -
     }
 }
 
-fn scrolled(scroll: u16, code: KeyCode, page: usize) -> u16 {
+pub(crate) fn scrolled(scroll: u16, code: KeyCode, page: usize) -> u16 {
     let page = u16::try_from(page).unwrap_or(u16::MAX);
 
     match code {
@@ -68,6 +68,10 @@ impl App {
                 self.on_text_key(key.code);
             }
             Page::Diff { .. } => self.on_diff_key(key.code),
+            Page::Project(_) => {
+                self.notice = None;
+                self.on_project_key(key.code);
+            }
         }
     }
 

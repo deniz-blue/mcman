@@ -24,20 +24,39 @@ use ratatui::{
     },
     DefaultTerminal,
 };
+use ratatui_image::picker::Picker;
 use terminal_colorsaurus::{color_palette, QueryOptions};
 use tokio::sync::mpsc::unbounded_channel;
 
-use crate::{app::App, colors::Colors, settings::Settings, view::draw, worker};
+use crate::{
+    app::App,
+    colors::{Colors, Rgb},
+    pictures::Painter,
+    settings::Settings,
+    view::draw,
+    worker,
+};
 
 const TICK: Duration = Duration::from_millis(50);
 
-fn colors_of_the_terminal() -> Colors {
+fn colors_of_the_terminal() -> (Colors, Rgb) {
     match color_palette(QueryOptions::default()) {
-        Ok(palette) => Colors::on(
-            palette.foreground.scale_to_8bit(),
-            palette.background.scale_to_8bit(),
-        ),
-        Err(_) => Colors::of_an_unknown_terminal(),
+        Ok(palette) => {
+            let background = palette.background.scale_to_8bit();
+
+            (
+                Colors::on(palette.foreground.scale_to_8bit(), background),
+                background,
+            )
+        }
+        Err(_) => (Colors::of_an_unknown_terminal(), (0, 0, 0)),
+    }
+}
+
+fn painter_for_the_terminal(background: Rgb) -> Painter {
+    match Picker::from_query_stdio() {
+        Ok(picker) => Painter::new(picker, background),
+        Err(_) => Painter::half_blocks(background),
     }
 }
 
@@ -135,8 +154,10 @@ pub fn run(ctx: AppContext, file: PackFile, settings_file: Option<PathBuf>) -> R
         .map(Settings::load)
         .unwrap_or_default();
     let pack = open_pack(file)?;
+    let (colors, background) = colors_of_the_terminal();
     let mut app = App::new(pack)
-        .with_colors(colors_of_the_terminal())
+        .with_colors(colors)
+        .with_painter(Some(painter_for_the_terminal(background)))
         .with_settings(settings, settings_file);
     if let Some(problem) = problem {
         app.complain(problem);
@@ -170,6 +191,11 @@ pub fn run(ctx: AppContext, file: PackFile, settings_file: Option<PathBuf>) -> R
 
             if let Some(file) = app.take_editor_request() {
                 step_aside_for_editor(&mut terminal, &mut app, file)?;
+            }
+            if let Some(url) = app.take_url_request() {
+                if let Err(error) = open::that_detached(&url) {
+                    app.complain(format!("could not open {url}: {error}"));
+                }
             }
         }
     })();

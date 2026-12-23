@@ -6,7 +6,9 @@ mod link;
 mod lock;
 mod lookup;
 mod open;
+mod picture;
 mod project_kind;
+mod project_page;
 mod releases;
 mod save;
 mod source_kind;
@@ -19,7 +21,12 @@ pub use link::Link;
 pub use lock::LockedVersions;
 pub use lookup::{look_up, EntryKey, ProjectInfo, Projects};
 pub use open::{open_pack, pack_at, OpenPack, PackFile};
+pub use picture::picture_bytes;
 pub use project_kind::ProjectKind;
+pub use project_page::{
+    has_project_page, project_page, Dependency, Licence, Need, PageLink, PageRelease, PageRequest,
+    Picture, ProjectPage, Support,
+};
 pub use releases::{releases_of, DatedRelease};
 pub use save::{plan_save, write_changes, SaveError, SavePlan};
 pub use source_kind::SourceKind;

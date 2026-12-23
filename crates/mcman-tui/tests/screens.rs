@@ -78,15 +78,18 @@ fn details_diff_side_and_help_at_every_size() {
     looked_up(&mut app);
     keys(&mut app, "j");
     press(&mut app, &[KeyCode::Enter]);
-    let details = render(&mut app, (80, 24));
-    assert!(
-        details.contains("https://modrinth.com/project/create"),
-        "{details}"
-    );
-    assert!(
-        details.contains("needed by") && details.contains("Create: Aeronautics"),
-        "{details}"
-    );
+    answer_project(&mut app, project_page());
+    let page = render(&mut app, (80, 24));
+    for part in [
+        "Create",
+        "client optional",
+        "6.0.10",
+        "Welcome to Create.",
+        "Dependencies",
+    ] {
+        assert!(page.contains(part), "lacks {part}:\n{page}");
+    }
+    assert!(!page.contains('<'), "{page}");
 
     press(&mut app, &[KeyCode::Esc]);
     keys(&mut app, "s");

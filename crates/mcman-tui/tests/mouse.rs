@@ -42,7 +42,7 @@ fn a_double_click_opens_details_and_two_slow_ones_do_not() {
     assert!(matches!(app.page(), Page::Tree));
 
     click_at(&mut app, place, start + Duration::from_millis(1100));
-    assert!(matches!(app.page(), Page::Details(_)));
+    assert!(matches!(app.page(), Page::Project(_)));
 }
 
 #[test]
@@ -81,6 +81,8 @@ fn source_tabs_and_search_results_are_clickable() {
 
     answer_search(&mut app, vec![hit("first"), hit("second")]);
     click(&mut app, SIZE, "second");
+    assert!(matches!(app.page(), Page::Project(_)));
+    keys(&mut app, "a");
     let request = answer_plan(&mut app, Ok(addition()));
     assert_eq!(request.candidate.entry_name(), "second");
     assert!(matches!(app.page(), Page::Confirm(_)));

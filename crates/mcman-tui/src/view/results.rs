@@ -8,6 +8,7 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
+use crate::view::project::count_of;
 use crate::{
     app::{AddPage, App, Page, Results},
     hits::Target,
@@ -173,14 +174,6 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App, add: &AddPage) {
     }
     let cursor = add.input.visual_cursor().saturating_sub(scroll) as u16;
     frame.set_cursor_position((typed.x + cursor, typed.y));
-}
-
-fn count_of(downloads: u64) -> String {
-    match downloads {
-        0..1_000 => downloads.to_string(),
-        1_000..1_000_000 => format!("{}k", downloads / 1_000),
-        _ => format!("{:.1}M", downloads as f64 / 1_000_000.0),
-    }
 }
 
 pub(super) fn downloads(app: &App, found: &Found) -> Option<String> {

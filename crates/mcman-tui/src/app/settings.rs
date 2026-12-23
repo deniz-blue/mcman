@@ -3,15 +3,20 @@ use crate::{
     settings::Setting,
 };
 
-pub(crate) fn groups() -> [(&'static str, [Setting; 3]); 2] {
+pub(crate) fn groups() -> [(&'static str, &'static [Setting]); 2] {
     [
         (
             "Display",
-            [Setting::Icons, Setting::Versions, Setting::Sort],
+            &[
+                Setting::Icons,
+                Setting::Images,
+                Setting::Versions,
+                Setting::Sort,
+            ],
         ),
         (
             "Behaviour",
-            [Setting::AddFrom, Setting::Saving, Setting::Mouse],
+            &[Setting::AddFrom, Setting::Saving, Setting::Mouse],
         ),
     ]
 }
@@ -20,7 +25,7 @@ impl App {
     pub(crate) fn setting_rows(&self) -> Vec<Setting> {
         groups()
             .into_iter()
-            .flat_map(|(_, settings)| settings)
+            .flat_map(|(_, settings)| settings.iter().copied())
             .collect()
     }
 
@@ -66,5 +71,6 @@ impl App {
         setting.choose(&mut self.settings, choice);
         self.save_settings();
         self.reread();
+        self.apply_picture_setting();
     }
 }

@@ -135,7 +135,7 @@ fn screens(app: impl Fn() -> App) -> Vec<(String, App)> {
 
     let mut confirm = after("ax");
     answer_search(&mut confirm, vec![hit("first")]);
-    press(&mut confirm, &[KeyCode::Enter]);
+    press(&mut confirm, &[KeyCode::Enter, KeyCode::Char('a')]);
     answer_plan(&mut confirm, Ok(addition()));
     all.push(("confirm".to_owned(), confirm));
 

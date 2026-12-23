@@ -71,6 +71,7 @@ icons! {
     Marked: "✅" "\u{f046}\u{2002}" "*",
     Held: "✋" "\u{f047}\u{2002}" "~",
     Downloads: "🔽" "\u{f019}\u{2002}" "dl",
+    Follows: "💗" "\u{f004}\u{2002}" "follows",
     Add: "➕" "\u{f067}\u{2002}" "add",
     Update: "🆙" "\u{f0aa}\u{2002}" "update",
     Remove: "remove" "\u{f1f8}\u{2002}" "remove",

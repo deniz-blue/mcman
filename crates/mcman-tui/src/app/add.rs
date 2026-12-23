@@ -133,6 +133,7 @@ impl App {
         match found.then.clone() {
             Then::Add(candidate) => match is_without_asking {
                 true => self.add_straight_away(candidate),
+                false if self.open_project_of_result(&found) => {}
                 false => self.ask_to_add(found, candidate),
             },
             Then::Open(drill) => {

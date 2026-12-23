@@ -61,6 +61,9 @@ fn example(app: &App, setting: Setting) -> String {
         (Setting::Saving, _) => format!("w {then} {}", icons.icon(Icon::Save)),
         (Setting::Mouse, 0) => "click, wheel".to_owned(),
         (Setting::Mouse, _) => "keys only".to_owned(),
+        (Setting::Images, 0) if app.pictures.are_shown() => "icons, galleries".to_owned(),
+        (Setting::Images, 0) => String::new(),
+        (Setting::Images, _) => "names only".to_owned(),
     }
 }
 
@@ -76,7 +79,7 @@ pub fn draw(frame: &mut Frame, body: Rect, app: &mut App) {
             items.push(blank());
         }
         items.push(Item::text(Span::styled(heading, bold())));
-        for setting in settings {
+        for &setting in settings {
             let value = setting.choices()[setting.chosen(&app.settings)];
             let value = match setting.opens_a_page() {
                 true => format!("{value} {}", app.icons().icon(Icon::Next)),

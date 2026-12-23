@@ -154,8 +154,12 @@ impl App {
             }));
             return;
         }
+        let entry = entry.clone();
+        if self.open_project_of_entry(&entry) {
+            return;
+        }
         let request = entry.modrinth.as_ref().map(|modrinth| {
-            let kind = self.kind_of(entry);
+            let kind = self.kind_of(&entry);
             let loaders = match &modrinth.loader {
                 Some(loader) => vec![loader.clone()],
                 None => kind.loaders(&self.header.loaders),
@@ -238,24 +242,36 @@ impl App {
     }
 
     pub(crate) fn needed_by(&self, entry: &Entry) -> Vec<String> {
-        let mut names = Vec::new();
-
-        if let Some(info) = self.info(entry) {
-            self.collect_needing(&self.entries, &info.project_id, &mut names);
-        }
-
-        names
+        self.entries_needing(entry)
+            .into_iter()
+            .map(|(_, name)| name)
+            .collect()
     }
 
-    fn collect_needing(&self, entries: &[Entry], project: &str, names: &mut Vec<String>) {
+    pub(crate) fn entries_needing(&self, entry: &Entry) -> Vec<(EntryId, String)> {
+        let mut needing = Vec::new();
+
+        if let Some(info) = self.info(entry) {
+            self.collect_needing(&self.entries, &info.project_id, &mut needing);
+        }
+
+        needing
+    }
+
+    fn collect_needing(
+        &self,
+        entries: &[Entry],
+        project: &str,
+        needing: &mut Vec<(EntryId, String)>,
+    ) {
         for entry in entries {
             let needs = self
                 .info(entry)
                 .is_some_and(|info| info.requires.iter().any(|id| id == project));
-            if needs && !names.iter().any(|name| name == self.title(entry)) {
-                names.push(self.title(entry).to_owned());
+            if needs && !needing.iter().any(|(_, name)| name == self.title(entry)) {
+                needing.push((entry.id.clone(), self.title(entry).to_owned()));
             }
-            self.collect_needing(&entry.children, project, names);
+            self.collect_needing(&entry.children, project, needing);
         }
     }
 }

@@ -1,12 +1,12 @@
 use std::time::{Duration, Instant};
 
 use ratatui::{
-    crossterm::event::{MouseButton, MouseEvent, MouseEventKind},
+    crossterm::event::{KeyCode, MouseButton, MouseEvent, MouseEventKind},
     layout::Position,
 };
 
 use crate::{
-    app::{keys::moved, App, Page},
+    app::{keys::moved, App, Page, Tab},
     hits::Target,
 };
 
@@ -46,7 +46,15 @@ impl App {
             Target::Key(key) => self.on_key(key),
             Target::Crumb(go) => self.go(go),
             Target::Source(source) => self.switch_source(source),
+            Target::Item(index) if self.project().is_some() => {
+                self.select(index);
+                if is_second {
+                    self.on_project_key(KeyCode::Enter);
+                }
+            }
             Target::Item(index) => self.click_item(index),
+            Target::Tab(tab) => self.show_tab(tab),
+            Target::Link(url) => self.open_link(url),
             Target::QuickAdd(index) => {
                 self.select(index);
                 self.open_result(true);
@@ -96,10 +104,20 @@ impl App {
             Some(Page::Preview(preview)) => preview.scroll = shifted(preview.scroll),
             Some(Page::Pack { scroll } | Page::Help { scroll }) => *scroll = shifted(*scroll),
             Some(Page::Diff { scroll, .. }) => *scroll = scroll.saturating_add_signed(by),
+            Some(Page::Project(view)) if view.tab == Tab::About => {
+                view.scroll = shifted(view.scroll);
+            }
+            Some(Page::Project(_)) => {
+                let code = match by < 0 {
+                    true => KeyCode::Up,
+                    false => KeyCode::Down,
+                };
+                self.on_project_key(code);
+            }
             _ => {
                 let code = match by < 0 {
-                    true => ratatui::crossterm::event::KeyCode::Up,
-                    false => ratatui::crossterm::event::KeyCode::Down,
+                    true => KeyCode::Up,
+                    false => KeyCode::Down,
                 };
                 if let Some(selected) = self.selected_mut() {
                     *selected = moved(*selected, code, count, 1);

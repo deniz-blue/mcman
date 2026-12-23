@@ -25,6 +25,8 @@ impl App {
             Reply::Found(generation, found) => self.on_found(generation, found),
             Reply::Planned(generation, planned) => self.planned(generation, planned),
             Reply::Releases(project, found) => self.on_releases(&project, found),
+            Reply::ProjectPage(request, page) => self.project_arrived(&request, page),
+            Reply::Picture(key, painted) => self.pictures.arrived(key, painted),
             Reply::Listed(folder, items) => self.listed(folder, items),
             Reply::Counted(folder, count) => self.counted(folder, count),
             Reply::Previewed(path, content) => self.on_previewed(&path, content),

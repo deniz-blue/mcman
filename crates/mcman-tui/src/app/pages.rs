@@ -7,12 +7,16 @@ use mcman_ops::editing::{
 use mcman_types::Side;
 use tui_input::Input;
 
-use crate::{app::App, settings::Setting};
+use crate::{
+    app::{App, ProjectView},
+    settings::Setting,
+};
 
 pub enum Page {
     Tree,
     Pack { scroll: u16 },
     Details(Details),
+    Project(Box<ProjectView>),
     Preview(Preview),
     Add(Box<AddPage>),
     Choose(Box<ChoosePage>),
