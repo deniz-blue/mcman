@@ -11,6 +11,7 @@ use miette::Result;
 use crate::config::Config;
 
 mod api;
+mod browse;
 mod build;
 mod completions;
 mod edit;
@@ -23,6 +24,7 @@ mod store;
 mod update;
 
 pub use api::ApiArgs;
+pub use browse::BrowseArgs;
 pub use build::BuildArgs;
 pub use completions::CompletionsArgs;
 pub use edit::EditArgs;
@@ -52,6 +54,8 @@ pub enum Command {
     Update(UpdateArgs),
     /// Add and change mods in the terminal
     Edit(EditArgs),
+    /// Search for mods and download them, without a pack
+    Browse(BrowseArgs),
     /// Show what goes into each target
     Explain(ExplainArgs),
     /// Start a new project or launcher instance
@@ -71,6 +75,10 @@ pub struct ManifestArgs {
     /// Use this mcman.kdl [default: the nearest one here or above]
     #[arg(short = 'f', long)]
     pub manifest: Option<PathBuf>,
+}
+
+fn settings_file() -> Option<PathBuf> {
+    dirs::config_dir().map(|folder| folder.join("mcman").join("tui.toml"))
 }
 
 async fn open_context(store: Option<&Path>) -> Result<AppContext> {
@@ -93,6 +101,7 @@ impl Cli {
             Command::Build(args) => args.run(self.store.as_deref()).await,
             Command::Update(args) => args.run(self.store.as_deref()).await,
             Command::Edit(args) => args.run(self.store.as_deref()).await,
+            Command::Browse(args) => args.run(self.store.as_deref()).await,
             Command::Explain(args) => args.run().await,
             Command::Init(args) => args.run(self.store.as_deref()).await,
             Command::Lsp(args) => args.run(self.store.as_deref()).await,

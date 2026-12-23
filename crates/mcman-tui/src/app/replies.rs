@@ -28,6 +28,7 @@ impl App {
             Reply::Listed(folder, items) => self.listed(folder, items),
             Reply::Counted(folder, count) => self.counted(folder, count),
             Reply::Previewed(path, content) => self.on_previewed(&path, content),
+            Reply::Downloaded(saved) => self.downloaded(saved),
             Reply::SavePlanned(planned) => self.on_save_planned(planned),
             Reply::Saved(saved) => {
                 self.busy = None;

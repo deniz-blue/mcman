@@ -11,6 +11,7 @@ impl App {
             return;
         };
         let section = view.section;
+        let is_browsing = self.is_browsing();
 
         match code {
             KeyCode::Left | KeyCode::Char('h') if section == Section::Gallery => {
@@ -21,9 +22,12 @@ impl App {
             }
             KeyCode::Esc | KeyCode::Backspace | KeyCode::Left | KeyCode::Char('h') => self.back(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => self.act_on_project_row(),
-            KeyCode::Char('a') if section == Section::Overview => self.add_project(None),
+            KeyCode::Char('a') if section == Section::Overview && !is_browsing => {
+                self.add_project(None);
+            }
+            KeyCode::Char('q') if is_browsing => self.quit(),
             KeyCode::Char('o') => self.open_first_link(),
-            KeyCode::Char('?') => self.open_page(Page::Help { scroll: 0 }),
+            KeyCode::Char('?') if !is_browsing => self.open_page(Page::Help { scroll: 0 }),
             code if section == Section::Overview => self.move_in_overview(code),
             code => self.move_in_list(code),
         }

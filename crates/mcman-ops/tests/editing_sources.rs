@@ -75,7 +75,7 @@ impl Pack {
         let file = pack_at(&self.root()).unwrap();
         let request = FindRequest {
             header: open_pack(file).unwrap().document.header(),
-            kind,
+            kind: Some(kind),
             source,
             text: text.to_owned(),
             root: self.root(),

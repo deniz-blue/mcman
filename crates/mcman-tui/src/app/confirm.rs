@@ -287,7 +287,8 @@ impl App {
     }
 
     pub(crate) fn choose_destination(&mut self) {
-        if self.add_page().is_none() || matches!(self.page(), Page::Destination { .. }) {
+        let is_shown = matches!(self.page(), Page::Destination { .. });
+        if self.add_page().is_none() || self.is_browsing() || is_shown {
             return;
         }
         let shown = self.destination_shown();

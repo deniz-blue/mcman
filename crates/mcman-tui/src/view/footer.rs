@@ -11,7 +11,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{disk_path, App, ConfirmRow, Page, Section},
+    app::{disk_path, App, ConfirmRow, Page, ProjectView, Section},
     hits::Target,
     icons::{Icon, IconSet},
     view::bold,
@@ -91,19 +91,33 @@ fn tree_hints(app: &App, hints: &mut Hints) {
 }
 
 fn result_hints(app: &App, hints: &mut Hints) {
-    hints.word("enter", "open", KeyCode::Enter);
     let adds = match app.page() {
         Page::Add(add) => add.results.current(),
         Page::Choose(choose) => choose.results.current(),
         _ => None,
     };
-    if adds.is_some_and(|found| matches!(found.then, Then::Add(_))) {
+    let opens = match adds.map(|found| &found.then) {
+        Some(Then::Download(_)) => "download",
+        _ => "open",
+    };
+    hints.word("enter", opens, KeyCode::Enter);
+    if adds.is_some_and(|found| matches!(found.then, Then::Add(_))) && !app.is_browsing() {
         hints.1.push(Hint {
             key: "alt+enter",
             label: hints.0.icon(Icon::Add).to_owned(),
             press: KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT),
         });
     }
+}
+
+fn browse_hints(view: &ProjectView, hints: &mut Hints) {
+    let listed = view.section == Section::Versions;
+    let release = view.loaded().filter(|_| listed);
+    if let Some(release) = release.and_then(|page| page.releases.get(view.selected)) {
+        let label = format!("download {}", release.dated.release.version_number);
+        hints.word("enter", &label, KeyCode::Enter);
+    }
+    hints.icon("q", Icon::Quit, KeyCode::Char('q'));
 }
 
 fn page_hints(app: &App, hints: &mut Hints) {
@@ -117,6 +131,9 @@ fn page_hints(app: &App, hints: &mut Hints) {
         Page::Add(_) => {
             hints.word("tab", "source", KeyCode::Tab);
             result_hints(app, hints);
+            if app.is_browsing() {
+                return hints.word("esc", "quit", KeyCode::Esc);
+            }
             hints.1.push(Hint {
                 key: "^t",
                 label: "into".to_owned(),
@@ -136,6 +153,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
         Page::Pack { .. } | Page::Details(_) | Page::Help { .. } => {
             hints.word("↓", "scroll", KeyCode::Down);
         }
+        Page::Project(view) if app.is_browsing() => browse_hints(view, hints),
         Page::Project(view) => {
             let listed = view.section == Section::Versions;
             if let Some(release) = app.release_to_use(view).filter(|_| listed) {

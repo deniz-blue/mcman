@@ -47,6 +47,8 @@ pub struct HangarVersion {
     pub channel: Option<HangarChannel>,
     #[serde(default)]
     pub plugin_dependencies: HashMap<HangarPlatform, Vec<HangarDependency>>,
+    #[serde(default)]
+    pub platform_dependencies: HashMap<HangarPlatform, Vec<String>>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

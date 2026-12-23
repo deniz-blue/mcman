@@ -2,6 +2,8 @@ use mcman_edit::PackHeader;
 use mcman_model::addons::AddonKind;
 use serde::{Deserialize, Serialize};
 
+use crate::editing::has_project_page;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum SourceKind {
@@ -42,6 +44,12 @@ impl SourceKind {
         Self::PaperMc,
         Self::Fabric,
     ];
+
+    pub fn with_project_pages() -> impl Iterator<Item = SourceKind> {
+        Self::ALL
+            .into_iter()
+            .filter(|source| has_project_page(*source))
+    }
 
     pub fn addon_kind(self) -> AddonKind {
         match self {

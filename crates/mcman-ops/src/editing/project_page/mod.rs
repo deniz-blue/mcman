@@ -3,6 +3,7 @@ mod github;
 mod hangar;
 mod modrinth;
 
+use mcman_edit::Release;
 use miette::{miette, Result};
 
 use crate::{
@@ -82,6 +83,9 @@ pub struct PageRelease {
     pub dated: DatedRelease,
     pub changelog: String,
     pub dependencies: Vec<Dependency>,
+    pub minecraft: Vec<String>,
+    pub loaders: Vec<String>,
+    pub other_files: Vec<Release>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

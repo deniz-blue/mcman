@@ -121,18 +121,22 @@ fn listed(release: &GitHubRelease) -> Option<PageRelease> {
     if release.draft {
         return None;
     }
-    let file = installable(release).into_iter().next()?;
-    let asset = release.assets.iter().find(|asset| asset.name == file)?;
+    let mut files = installable(release).into_iter().filter_map(|file| {
+        let asset = release.assets.iter().find(|asset| asset.name == file)?;
+
+        Some(Release {
+            version_id: release.tag_name.clone(),
+            version_number: release.tag_name.clone(),
+            url: asset.browser_download_url.clone(),
+            file_name: file,
+            sha512: String::new(),
+        })
+    });
+    let first = files.next()?;
 
     Some(PageRelease {
         dated: DatedRelease {
-            release: Release {
-                version_id: release.tag_name.clone(),
-                version_number: release.tag_name.clone(),
-                url: asset.browser_download_url.clone(),
-                file_name: file,
-                sha512: String::new(),
-            },
+            release: first,
             date: release
                 .published_at
                 .iter()
@@ -145,5 +149,8 @@ fn listed(release: &GitHubRelease) -> Option<PageRelease> {
         },
         changelog: release.body.clone().unwrap_or_default(),
         dependencies: Vec::new(),
+        minecraft: Vec::new(),
+        loaders: Vec::new(),
+        other_files: files.collect(),
     })
 }

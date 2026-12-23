@@ -6,20 +6,28 @@ use crate::app::{App, ProjectView, Section};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum OverviewRow {
     Add,
+    Download,
     Open(Section, usize),
 }
 
 impl App {
     pub(crate) fn overview_rows(&self, view: &ProjectView) -> Vec<OverviewRow> {
-        let add = self.can_add(view).then_some(OverviewRow::Add);
+        let action = match self.is_browsing() {
+            true => self
+                .release_to_download(view)
+                .map(|_| OverviewRow::Download),
+            false => self.can_add(view).then_some(OverviewRow::Add),
+        };
         let sections = self.sections(view).into_iter();
         let sections = sections.map(|(section, count)| OverviewRow::Open(section, count));
 
-        add.into_iter().chain(sections).collect()
+        action.into_iter().chain(sections).collect()
     }
 
     pub(crate) fn can_add(&self, view: &ProjectView) -> bool {
-        view.found.is_some() && view.loaded().is_some() && self.entry_shown(view).is_none()
+        let is_to_add = !self.is_browsing() && view.found.is_some();
+
+        is_to_add && view.loaded().is_some() && self.entry_shown(view).is_none()
     }
 
     pub(crate) fn release_to_use<'a>(&self, view: &'a ProjectView) -> Option<&'a Release> {
@@ -107,6 +115,26 @@ impl App {
         }
     }
 
+    fn download_listed_release(&mut self) {
+        let release = self.project().and_then(|view| {
+            let release = view.loaded()?.releases.get(view.selected)?;
+
+            Some(release.clone())
+        });
+        if let Some(release) = release {
+            self.download(&release);
+        }
+    }
+
+    fn download_offered_release(&mut self) {
+        let release = self
+            .project()
+            .and_then(|view| self.release_to_download(view).cloned());
+        if let Some(release) = release {
+            self.download(&release);
+        }
+    }
+
     fn open_listed_link(&mut self) {
         let url = self.project().and_then(|view| {
             let link = view.loaded()?.links.get(view.selected)?;
@@ -125,9 +153,11 @@ impl App {
         match view.section {
             Section::Overview => match self.overview_rows(view).get(view.selected) {
                 Some(OverviewRow::Add) => self.add_project(None),
+                Some(OverviewRow::Download) => self.download_offered_release(),
                 Some(OverviewRow::Open(section, _)) => self.open_section(*section),
                 None => {}
             },
+            Section::Versions if self.is_browsing() => self.download_listed_release(),
             Section::Versions => self.take_release(),
             Section::Links => self.open_listed_link(),
             Section::Gallery => {}

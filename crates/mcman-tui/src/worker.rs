@@ -1,13 +1,13 @@
 use std::{path::PathBuf, sync::mpsc::Sender};
 
-use mcman_edit::{Entry, PackDocument, PackHeader};
+use mcman_edit::{Entry, PackDocument, PackHeader, Release};
 use mcman_ops::{
     context::AppContext,
     editing::{
-        count_files, find, list_folder, look_up, open, open_pack, picture_bytes, plan_addition,
-        plan_save, preview_file, project_page, write_changes, Addition, AdditionRequest, DiskItem,
-        Drill, FilePreview, FindRequest, Found, OpenPack, PackFile, PageRequest, ProjectPage,
-        Projects, SavePlan,
+        count_files, download_release, find, list_folder, look_up, open, open_pack, picture_bytes,
+        plan_addition, plan_save, preview_file, project_page, write_changes, Addition,
+        AdditionRequest, DiskItem, Drill, FilePreview, FindRequest, Found, OpenPack, PackFile,
+        PageRequest, ProjectPage, Projects, SavePlan,
     },
 };
 use ratatui_image::sliced::SlicedProtocol;
@@ -52,6 +52,10 @@ pub enum Command {
         file: PackFile,
         plan: SavePlan,
     },
+    Download {
+        release: Release,
+        folder: PathBuf,
+    },
 }
 
 pub enum Reply {
@@ -65,6 +69,7 @@ pub enum Reply {
     Previewed(PathBuf, Result<FilePreview, String>),
     SavePlanned(Result<SavePlan, String>),
     Saved(Result<OpenPack, String>),
+    Downloaded(Result<PathBuf, String>),
     Crashed(String),
 }
 
@@ -153,6 +158,10 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
             Reply::SavePlanned(planned.map_err(message))
         }
         Command::Save { file, plan } => Reply::Saved(save(file, plan).await.map_err(message)),
+        Command::Download { release, folder } => {
+            let saved = download_release(ctx, &release, &folder).await;
+            Reply::Downloaded(saved.map_err(message))
+        }
     }
 }
 

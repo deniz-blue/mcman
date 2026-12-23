@@ -5,7 +5,7 @@ use crate::modrinth::{ModrinthProjectId, ModrinthVersionType};
 #[derive(Clone, Debug, Default)]
 pub struct ModrinthSearch {
     pub text: String,
-    pub project_type: String,
+    pub project_type: Option<String>,
     pub loaders: Vec<String>,
     pub game_versions: Vec<String>,
     pub limit: u32,
@@ -20,7 +20,7 @@ impl ModrinthSearch {
                 .collect()
         };
         let facets: Vec<Vec<String>> = [
-            vec![format!("project_type:{}", self.project_type)],
+            any_of("project_type", self.project_type.as_slice()),
             any_of("categories", &self.loaders),
             any_of("versions", &self.game_versions),
         ]

@@ -32,7 +32,10 @@ impl App {
     pub(crate) fn start_adding(&mut self) {
         let folder = self.anchor().map(Entry::inner_folder).unwrap_or_default();
         let kind = ProjectKind::in_folder(&folder, &self.header.loaders);
-        let sources = SourceKind::offered(&self.header, self.document.holds_only_downloads());
+        let sources = match self.is_browsing() {
+            true => SourceKind::with_project_pages().collect(),
+            false => SourceKind::offered(&self.header, self.document.holds_only_downloads()),
+        };
         let source = sources
             .iter()
             .position(|source| *source == self.settings.add_from)
@@ -71,6 +74,7 @@ impl App {
 
     pub(crate) fn typed_into_add(&mut self, was_pasted: bool) {
         let root = self.root().to_owned();
+        let is_browsing = self.is_browsing();
         let Some(Page::Add(add)) = self.page_mut() else {
             return;
         };
@@ -86,8 +90,11 @@ impl App {
                 }
                 None => {
                     add.due = None;
-                    add.results.problem =
-                        Some(format!("this pack cannot hold a {}", wanted.name()));
+                    let problem = match is_browsing {
+                        true => format!("there's nothing to browse at a {} link", wanted.name()),
+                        false => format!("this pack cannot hold a {}", wanted.name()),
+                    };
+                    add.results.problem = Some(problem);
                     return;
                 }
             }
@@ -105,6 +112,7 @@ impl App {
         let generation = self.next_generation();
         let header = self.header.clone();
         let root = self.root().to_owned();
+        let is_browsing = self.is_browsing();
         let Some(add) = self.add_page_mut() else {
             return;
         };
@@ -112,7 +120,7 @@ impl App {
         add.results.generation = generation;
         let request = FindRequest {
             header,
-            kind: add.kind,
+            kind: (!is_browsing).then_some(add.kind),
             source: add.source(),
             text: add.input.value().to_owned(),
             root,
@@ -143,7 +151,9 @@ impl App {
         else {
             return;
         };
+        let is_without_asking = is_without_asking && !self.is_browsing();
         match found.then.clone() {
+            Then::Download(release) => self.save_file(release),
             Then::Add(candidate) => match is_without_asking {
                 true => self.add_straight_away(candidate),
                 false if self.open_project_of_result(&found) => {}

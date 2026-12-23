@@ -146,7 +146,17 @@ fn release(version: HangarVersion, platform: HangarPlatform) -> Option<PageRelea
         })
         .collect();
 
+    let minecraft = version
+        .platform_dependencies
+        .get(&platform)
+        .filter(|_| platform == HangarPlatform::Paper)
+        .cloned()
+        .unwrap_or_default();
+
     Some(PageRelease {
+        minecraft,
+        loaders: vec![platform.name().to_lowercase()],
+        other_files: Vec::new(),
         dated: DatedRelease {
             release: Release {
                 version_id: version.name.clone(),

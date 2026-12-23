@@ -29,7 +29,7 @@ use terminal_colorsaurus::{color_palette, QueryOptions};
 use tokio::sync::mpsc::unbounded_channel;
 
 use crate::{
-    app::App,
+    app::{App, Browsing},
     colors::{Colors, Rgb},
     pictures::Painter,
     settings::Settings,
@@ -149,16 +149,42 @@ fn take_input(app: &mut App) -> io::Result<()> {
 }
 
 pub fn run(ctx: AppContext, file: PackFile, settings_file: Option<PathBuf>) -> Result<()> {
+    let pack = open_pack(file)?;
+    show(ctx, || App::new(pack), settings_file, |_| {}).map(drop)
+}
+
+pub fn browse(
+    ctx: AppContext,
+    browsing: Browsing,
+    text: &str,
+    settings_file: Option<PathBuf>,
+) -> Result<Vec<PathBuf>> {
+    let app = show(
+        ctx,
+        || App::browsing(browsing),
+        settings_file,
+        |app| app.search_or_open(text),
+    )?;
+
+    Ok(app.saved_files().to_vec())
+}
+
+fn show(
+    ctx: AppContext,
+    opened: impl FnOnce() -> App,
+    settings_file: Option<PathBuf>,
+    start: impl FnOnce(&mut App),
+) -> Result<App> {
     let (settings, problem) = settings_file
         .as_deref()
         .map(Settings::load)
         .unwrap_or_default();
-    let pack = open_pack(file)?;
     let (colors, background) = colors_of_the_terminal();
-    let mut app = App::new(pack)
+    let mut app = opened()
         .with_colors(colors)
         .with_painter(Some(painter_for_the_terminal(background)))
         .with_settings(settings, settings_file);
+    start(&mut app);
     if let Some(problem) = problem {
         app.complain(problem);
     }
@@ -202,5 +228,5 @@ pub fn run(ctx: AppContext, file: PackFile, settings_file: Option<PathBuf>) -> R
     release_input();
     ratatui::restore();
 
-    outcome.into_diagnostic()
+    outcome.into_diagnostic().map(|()| app)
 }

@@ -4,6 +4,7 @@ use std::{
 };
 
 use miette::Diagnostic;
+use tempfile::NamedTempFile;
 use thiserror::Error;
 
 use crate::staged_file::StagedFile;
@@ -29,6 +30,27 @@ impl FsError {
 }
 
 pub async fn reflink_or_copy(source: &Path, destination: &Path) -> Result<(), FsError> {
+    copy_beside(source, destination, |staged, to| {
+        staged.persist(to).map(drop).map_err(|error| error.error)
+    })
+    .await
+}
+
+/// Fails when something is already at `destination`.
+pub async fn reflink_or_copy_new(source: &Path, destination: &Path) -> Result<(), FsError> {
+    copy_beside(source, destination, |staged, to| {
+        let persisted = staged.persist_noclobber(to);
+
+        persisted.map(drop).map_err(|error| error.error)
+    })
+    .await
+}
+
+async fn copy_beside(
+    source: &Path,
+    destination: &Path,
+    put: fn(NamedTempFile<Option<u64>>, &Path) -> io::Result<()>,
+) -> Result<(), FsError> {
     create_parent(destination).await?;
 
     let (from, to) = (source.to_owned(), destination.to_owned());
@@ -43,7 +65,7 @@ pub async fn reflink_or_copy(source: &Path, destination: &Path) -> Result<(), Fs
             })
         })?;
 
-        staged.persist(&to).map(drop).map_err(|error| error.error)
+        put(staged, &to)
     })
     .await
     .expect("copying should not panic")

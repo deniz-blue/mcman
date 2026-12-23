@@ -7,7 +7,7 @@ use clap::{Args, CommandFactory};
 use mcman_ops::editing::{pack_at, PackFile};
 use miette::{bail, Result};
 
-use crate::cli::{open_context, Cli};
+use crate::cli::{open_context, settings_file, Cli};
 
 #[derive(Debug, Args)]
 pub struct EditArgs {
@@ -32,9 +32,7 @@ async fn edit(file: PackFile, store: Option<&Path>) -> Result<()> {
     }
     let ctx = open_context(store).await?;
 
-    let settings = dirs::config_dir().map(|folder| folder.join("mcman").join("tui.toml"));
-
-    tokio::task::block_in_place(|| mcman_tui::run(ctx, file, settings))
+    tokio::task::block_in_place(|| mcman_tui::run(ctx, file, settings_file()))
 }
 
 pub async fn without_command(store: Option<&Path>) -> Result<()> {

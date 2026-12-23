@@ -57,21 +57,20 @@ pub async fn find(
 }
 
 fn search_of(request: &FindRequest) -> ModrinthSearch {
-    let (kind, header) = (request.kind, &request.header);
-    let project_type = match kind {
+    let header = &request.header;
+    let project_type = request.kind.map(|kind| match kind {
         ProjectKind::DataPack => ProjectKind::Mod.name(),
         kind => kind.name(),
-    };
-    let loaders = match kind {
-        ProjectKind::Mod | ProjectKind::Plugin | ProjectKind::DataPack => {
-            kind.loaders(&header.loaders)
-        }
-        ProjectKind::ResourcePack | ProjectKind::Shader => Vec::new(),
+    });
+    let loaders = match request.kind {
+        Some(ProjectKind::ResourcePack | ProjectKind::Shader) => Vec::new(),
+        Some(kind) => kind.loaders(&header.loaders),
+        None => header.loaders.clone(),
     };
 
     ModrinthSearch {
         text: request.text.trim().to_owned(),
-        project_type: project_type.to_owned(),
+        project_type: project_type.map(str::to_owned),
         loaders,
         game_versions: header.minecraft.clone().into_iter().collect(),
         limit: RESULTS,

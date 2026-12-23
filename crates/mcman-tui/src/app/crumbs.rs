@@ -29,7 +29,11 @@ fn crumb(icon: impl Into<Option<Icon>>, label: impl Into<String>, go: Go) -> Cru
 
 impl App {
     pub(crate) fn crumbs(&self) -> Vec<Crumb> {
-        let mut crumbs = vec![crumb(Icon::Pack, self.header.name.clone(), Go::Depth(0))];
+        let root = match self.is_browsing() {
+            true => crumb(Icon::Details, "browse", Go::Depth(1)),
+            false => crumb(Icon::Pack, self.header.name.clone(), Go::Depth(0)),
+        };
+        let mut crumbs = vec![root];
 
         for (index, page) in self.pages.iter().enumerate() {
             self.add_crumbs_of(page, index + 1, &mut crumbs);
@@ -55,13 +59,17 @@ impl App {
                     Section::Overview if view.opened_from.is_some() => {
                         view.request.source.name().to_owned()
                     }
-                    Section::Overview => view.title.clone(),
+                    Section::Overview => view
+                        .loaded()
+                        .map_or(&view.title, |page| &page.title)
+                        .clone(),
                     Section::Versions => "Versions".to_owned(),
                     Section::Gallery => "Gallery".to_owned(),
                     Section::Links => "Links".to_owned(),
                 };
                 crumbs.push(crumb(None, name, here));
             }
+            Page::Add(_) if self.is_browsing() => {}
             Page::Add(_) => {
                 self.add_destination_crumbs(crumbs);
                 crumbs.push(crumb(Icon::Add, "add", here));

@@ -1,6 +1,6 @@
 use ratatui::{
     layout::Rect,
-    text::Line,
+    text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
 };
@@ -13,7 +13,7 @@ use crate::{
         menu::{MenuColumns, MenuRow},
         project::{
             about::{self, Item},
-            header, picture,
+            header, picture, runs_on,
         },
     },
 };
@@ -54,8 +54,25 @@ impl Scrolled {
     }
 }
 
+fn download_row(app: &App) -> MenuRow {
+    let release = app.project().and_then(|view| app.release_to_download(view));
+    let value = release.map(|release| {
+        let number = Span::raw(release.dated.release.version_number.clone());
+        let words = Span::styled(format!("  {}", runs_on(release)), app.colors.dim);
+
+        Line::from(vec![number, words])
+    });
+
+    MenuRow {
+        label: Line::styled("Download", app.colors.good),
+        value,
+        opens: false,
+    }
+}
+
 fn menu_row(app: &App, row: OverviewRow) -> MenuRow {
     match row {
+        OverviewRow::Download => download_row(app),
         OverviewRow::Add => MenuRow {
             label: Line::styled("Add", app.colors.good),
             value: None,
@@ -193,8 +210,10 @@ pub fn draw(frame: &mut Frame, full: Rect, body: Rect, app: &mut App) {
         .into_iter()
         .map(|row| menu_row(app, row))
         .collect();
+    let columns = MenuColumns::fitting(&rows, body.width);
+    let heights: Vec<u16> = rows.iter().map(|row| columns.rows_taken(row)).collect();
     let rows_at = header.rows + 1;
-    let row_count = u16::try_from(rows.len()).unwrap_or(u16::MAX);
+    let row_count: u16 = heights.iter().sum();
     let text_at = rows_at + row_count + u16::from(row_count > 0);
     let blocks = about::laid_out(app, body.width);
     let Some(text) = Text::of(app, body.width, blocks.as_deref()) else {
@@ -211,12 +230,12 @@ pub fn draw(frame: &mut Frame, full: Rect, body: Rect, app: &mut App) {
     };
 
     header.draw(frame, &page, app, full);
-    let columns = MenuColumns::fitting(&rows, body.width);
-    for (index, row) in rows.into_iter().enumerate() {
-        let at = rows_at + u16::try_from(index).unwrap_or(u16::MAX);
-        if let Some((place, _)) = page.part(at, 1) {
+    let mut at = rows_at;
+    for (index, (row, height)) in rows.into_iter().zip(heights).enumerate() {
+        if let Some((place, _)) = page.part(at, height) {
             columns.draw(frame, place, app, row, Some(index), index == selected);
         }
+        at += height;
     }
     text.draw(frame, &page, app, text_at);
 }

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mcman_edit::PackHeader;
+use mcman_edit::{PackHeader, Release};
 use miette::Result;
 
 use crate::{
@@ -21,7 +21,7 @@ const RESULTS: u32 = 20;
 #[derive(Clone, Debug)]
 pub struct FindRequest {
     pub header: PackHeader,
-    pub kind: ProjectKind,
+    pub kind: Option<ProjectKind>,
     pub source: SourceKind,
     pub text: String,
     pub root: PathBuf,
@@ -70,6 +70,7 @@ pub enum Then {
     Add(Candidate),
     Open(Drill),
     Type(String),
+    Download(Release),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

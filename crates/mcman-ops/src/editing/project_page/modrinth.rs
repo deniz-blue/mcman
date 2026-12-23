@@ -118,6 +118,9 @@ fn releases(
                 dated: dated_release(&details.version)?,
                 changelog: details.changelog.clone().unwrap_or_default(),
                 dependencies: dependencies.collect(),
+                minecraft: details.version.game_versions.clone(),
+                loaders: details.version.loaders.clone(),
+                other_files: Vec::new(),
             })
         })
         .collect()

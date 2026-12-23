@@ -24,6 +24,7 @@ use crate::{
 
 mod add;
 mod addon;
+mod browse;
 mod changes;
 mod confirm;
 pub(crate) mod crumbs;
@@ -38,6 +39,7 @@ mod tree;
 
 pub use addon::AddonPage;
 pub(crate) use addon::AddonRow;
+pub use browse::Browsing;
 pub(crate) use confirm::ConfirmRow;
 pub(crate) use disk::path_of as disk_path;
 pub use disk::Disk;
@@ -88,6 +90,7 @@ pub struct App {
     pub(crate) commands: Vec<Command>,
     pub(crate) generations: u64,
     pub(crate) quick_add: Option<QuickAdd>,
+    pub(crate) browsing: Option<Browsing>,
     pub(crate) added: Vec<Candidate>,
     pub(crate) lock_problem: Option<String>,
     pub(crate) settings: Settings,
@@ -143,6 +146,7 @@ impl App {
             commands: Vec::new(),
             generations: 0,
             quick_add: None,
+            browsing: None,
             added: Vec::new(),
             lock_problem: None,
             settings: Settings::default(),
@@ -167,6 +171,14 @@ impl App {
         app.look_up();
 
         app
+    }
+
+    pub(crate) fn read_header(&mut self) {
+        self.header = self.document.header();
+        if let Some(browsing) = &self.browsing {
+            self.header.minecraft.clone_from(&browsing.minecraft);
+            self.header.loaders = browsing.loader.iter().cloned().collect();
+        }
     }
 
     pub fn with_settings(mut self, settings: Settings, file: Option<PathBuf>) -> Self {

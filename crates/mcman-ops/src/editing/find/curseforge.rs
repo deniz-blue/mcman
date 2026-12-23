@@ -53,19 +53,22 @@ pub async fn find(
         Some(Link::CurseForge { slug, file }) => (Some(slug.as_str()), file.clone()),
         _ => (None, None),
     };
+    let kind = request
+        .kind
+        .unwrap_or_else(|| ProjectKind::in_folder("", &request.header.loaders));
     let search = CurseForgeSearch {
         text: match slug {
             Some(_) => "",
             None => request.text.trim(),
         },
         slug,
-        class_id: class_of(request.kind),
+        class_id: class_of(kind),
         game_version: request
             .header
             .minecraft
             .as_deref()
             .filter(|_| slug.is_none()),
-        mod_loader_type: match request.kind {
+        mod_loader_type: match kind {
             ProjectKind::Mod if slug.is_none() => loader_type(&request.header.loaders),
             _ => None,
         },

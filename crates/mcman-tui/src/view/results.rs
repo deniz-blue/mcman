@@ -182,7 +182,10 @@ fn item(app: &App, index: usize, found: &Found) -> Item {
         None => item,
     };
     let item = match &found.then {
-        Then::Add(candidate) => {
+        Then::Download(_) => {
+            item.with_value(Span::styled(icons.icon(Icon::Downloads), app.colors.accent))
+        }
+        Then::Add(candidate) if !app.is_browsing() => {
             let was_just_added = app.added.contains(candidate);
             let (icon, style) = match (was_just_added, app.is_in_the_pack(candidate)) {
                 (true, _) => (Icon::Done, app.colors.good),

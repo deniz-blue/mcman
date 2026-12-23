@@ -12,10 +12,12 @@ use crate::{
     hits::Target,
     icons::IconSet,
     markdown::{self, Bases, Block},
+    view::project::runs_on,
 };
 
 const SIDE_BY_SIDE_FROM: u16 = 76;
 const LIST_COLUMNS: u16 = 40;
+const LIST_COLUMNS_WITH_LOADERS: u16 = 52;
 const MOST_ROWS_ABOVE_THE_CHANGELOG: u16 = 8;
 
 fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Line<'static>>) {
@@ -60,6 +62,10 @@ fn release_row(
         "release" => String::new(),
         channel => format!(" {channel}"),
     };
+    let loaders = match app.is_browsing() {
+        true => format!("  {}", release.loaders.join(", ")),
+        false => String::new(),
+    };
 
     Line::from(vec![
         Span::styled(format!(" {marker} "), app.colors.good),
@@ -67,7 +73,10 @@ fn release_row(
             "{number}{}  ",
             " ".repeat(number_width - number.width())
         )),
-        Span::styled(format!("{}{channel}", release.dated.date), app.colors.dim),
+        Span::styled(
+            format!("{}{channel}{loaders}", release.dated.date),
+            app.colors.dim,
+        ),
     ])
 }
 
@@ -108,7 +117,10 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
         .collect();
     let widest = rows.iter().map(Line::width).max().unwrap_or(0) as u16 + 1;
     let (list, log) = if area.width >= SIDE_BY_SIDE_FROM {
-        let columns = widest.min(LIST_COLUMNS);
+        let columns = widest.min(match app.is_browsing() {
+            true => LIST_COLUMNS_WITH_LOADERS,
+            false => LIST_COLUMNS,
+        });
         let log = Rect {
             x: area.x + columns + 2,
             width: area.width - columns - 2,
@@ -134,13 +146,19 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
 
         (Rect { height, ..area }, log)
     };
-    let text = page
-        .releases
-        .get(view.selected)
+    let release = page.releases.get(view.selected);
+    let text = release
         .map(|release| release.changelog.clone())
         .unwrap_or_default();
     let bases = bases_of(page);
-    let lines = changelog(app, &text, &bases, log.width);
+    let mut lines = changelog(app, &text, &bases, log.width);
+    let runs_on = release.filter(|_| app.is_browsing()).map(runs_on);
+    if let Some(runs_on) = runs_on.filter(|words| !words.is_empty()) {
+        lines.splice(
+            0..0,
+            [Line::styled(runs_on, app.colors.accent), Line::default()],
+        );
+    }
     draw_rows(frame, list, app, rows);
     if !log.is_empty() {
         frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), log);

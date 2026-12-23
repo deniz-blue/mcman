@@ -94,12 +94,14 @@ impl App {
         let Some(Page::Add(add)) = self.page_mut() else {
             return;
         };
-        let is_a_web_link = text.starts_with("http") && Link::read(text).is_some();
+        let is_a_web_link = Link::read(text).is_some_and(|link| !matches!(link, Link::Path(_)));
         if is_a_web_link {
             add.input = Input::default();
         }
         typed(&mut add.input, text);
-        self.typed_into_add(is_a_web_link);
+        if !(is_a_web_link && self.open_typed_address()) {
+            self.typed_into_add(is_a_web_link);
+        }
     }
 
     pub(crate) fn ask_to_quit(&mut self) {
@@ -186,6 +188,10 @@ impl App {
         let page = self.page_rows / 2;
         let is_control = key.modifiers.contains(KeyModifiers::CONTROL);
         let is_alt = key.modifiers.contains(KeyModifiers::ALT);
+        let is_browsing = self.is_browsing();
+        if key.code == KeyCode::Enter && self.open_typed_address() {
+            return;
+        }
         let Some(Page::Add(add)) = self.page_mut() else {
             return;
         };
@@ -193,7 +199,7 @@ impl App {
 
         match key.code {
             KeyCode::Esc => self.back(),
-            KeyCode::Backspace if add.input.value().is_empty() => self.back(),
+            KeyCode::Backspace if add.input.value().is_empty() && !is_browsing => self.back(),
             KeyCode::Enter => self.open_result(is_alt),
             KeyCode::Tab => self.switch_source(current + 1),
             KeyCode::BackTab => self.switch_source(current + count - 1),

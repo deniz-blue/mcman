@@ -83,7 +83,7 @@ impl App {
             self.folded.insert(self.top.id.clone());
         }
         self.regraft(entries);
-        self.header = self.document.header();
+        self.read_header();
         self.top.name.clone_from(&self.header.name);
         self.reread_problems();
         let rows = self.rows().len();

@@ -130,6 +130,9 @@ impl App {
 
     pub(crate) fn back(&mut self) {
         self.notice = None;
+        if self.is_browsing() && self.pages.len() <= 1 {
+            return self.quit();
+        }
         self.pages.pop();
     }
 

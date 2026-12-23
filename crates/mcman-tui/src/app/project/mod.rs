@@ -7,7 +7,8 @@ use std::{rc::Rc, time::Instant};
 use mcman_edit::{Entry, EntryId};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::{
-    Candidate, Drill, Found, PageRequest, ProjectKind, ProjectPage, SourceKind, Then,
+    Candidate, Drill, Found, PageRequest, ProjectAddress, ProjectKind, ProjectPage, SourceKind,
+    Then,
 };
 use url::Url;
 
@@ -34,6 +35,7 @@ pub struct ProjectView {
     pub title: String,
     pub opened_from: Option<EntryId>,
     pub found: Option<Found>,
+    pub wanted_version: Option<String>,
     pub page: Option<Result<Box<ProjectPage>, String>>,
     pub section: Section,
     pub scroll: u16,
@@ -91,6 +93,7 @@ impl ProjectView {
             title,
             opened_from: None,
             found: None,
+            wanted_version: None,
             page: None,
             section: Section::Overview,
             scroll: 0,
@@ -186,6 +189,14 @@ impl App {
         self.open_project(view);
 
         true
+    }
+
+    pub(crate) fn open_address(&mut self, address: ProjectAddress) {
+        let loaders = self.header.loaders.clone();
+        let request = self.request_for(address.source, address.project.clone(), loaders);
+        let mut view = ProjectView::new(request, address.project);
+        view.wanted_version = address.version;
+        self.open_project(view);
     }
 
     fn kind_being_added(&self) -> ProjectKind {

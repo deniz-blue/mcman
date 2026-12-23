@@ -1,6 +1,8 @@
 mod additions;
+mod address;
 mod candidate;
 mod disk;
+mod download;
 mod find;
 mod link;
 mod lock;
@@ -14,8 +16,10 @@ mod save;
 mod source_kind;
 
 pub use additions::{plan_addition, Addition, AdditionRequest, Present};
+pub use address::ProjectAddress;
 pub use candidate::Candidate;
 pub use disk::{count_files, list_folder, preview_file, DiskItem, FilePreview};
+pub use download::download_release;
 pub use find::{find, open, Drill, FindRequest, Found, Then};
 pub use link::Link;
 pub use lock::{locked_versions, LockedVersions};

@@ -77,7 +77,7 @@ async fn projects(
         .unwrap_or_default();
     let request = FindRequest {
         header,
-        kind: surroundings.project_kind(),
+        kind: Some(surroundings.project_kind()),
         source,
         text: place.typed.clone(),
         root,
@@ -96,7 +96,7 @@ fn project(found: Found, typed: &str) -> Option<Suggestion> {
     let value = match &found.then {
         Then::Add(candidate) => candidate.entry_name(),
         Then::Open(Drill::Releases { repository }) => repository.clone(),
-        Then::Open(Drill::Assets { .. }) => return None,
+        Then::Open(Drill::Assets { .. }) | Then::Download(_) => return None,
         Then::Type(text) => text.clone(),
     };
     let detail = match found.downloads {

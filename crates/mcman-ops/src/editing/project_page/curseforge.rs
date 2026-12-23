@@ -18,6 +18,7 @@ use crate::{
 };
 
 const CHANGELOGS_FETCHED: usize = 10;
+const LOADERS: [&str; 4] = ["forge", "neoforge", "fabric", "quilt"];
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     let client = client(ctx)?;
@@ -223,8 +224,30 @@ fn releases(
                 },
                 changelog: changelogs.next().unwrap_or_default(),
                 dependencies: dependencies.collect(),
+                minecraft: minecraft_versions_of(file),
+                loaders: loaders_of(file),
+                other_files: Vec::new(),
             }
         })
+        .collect()
+}
+
+fn minecraft_versions_of(file: &CurseForgeFile) -> Vec<String> {
+    let starts_with_a_digit =
+        |word: &&String| word.starts_with(|first: char| first.is_ascii_digit());
+
+    file.game_versions
+        .iter()
+        .filter(starts_with_a_digit)
+        .cloned()
+        .collect()
+}
+
+fn loaders_of(file: &CurseForgeFile) -> Vec<String> {
+    file.game_versions
+        .iter()
+        .map(|word| word.to_lowercase())
+        .filter(|word| LOADERS.contains(&word.as_str()))
         .collect()
 }
 

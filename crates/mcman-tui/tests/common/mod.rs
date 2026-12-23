@@ -363,6 +363,9 @@ pub fn project_page() -> ProjectPage {
             title: "Flywheel".into(),
             need: Need::Required,
         }],
+        minecraft: vec!["1.21.1".into()],
+        loaders: vec!["neoforge".into()],
+        other_files: Vec::new(),
     };
 
     ProjectPage {

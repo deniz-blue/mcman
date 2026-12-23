@@ -30,6 +30,21 @@ pub enum Link {
     Path(String),
 }
 
+const SITES_WRITTEN_WITHOUT_A_SCHEME: [&str; 4] = [
+    "modrinth.com/",
+    "curseforge.com/",
+    "github.com/",
+    "hangar.papermc.io/",
+];
+
+fn is_a_known_site(text: &str) -> bool {
+    let bare = text.strip_prefix("www.").unwrap_or(text);
+
+    SITES_WRITTEN_WITHOUT_A_SCHEME
+        .iter()
+        .any(|site| bare.starts_with(site))
+}
+
 const MAVEN_CENTRAL_HOSTS: [&str; 2] = ["repo1.maven.org", "repo.maven.apache.org"];
 
 impl Link {
@@ -42,9 +57,11 @@ impl Link {
         {
             return Some(Link::Path(text.to_owned()));
         }
-        let rest = text
+        let after_scheme = text
             .strip_prefix("https://")
-            .or_else(|| text.strip_prefix("http://"))?;
+            .or_else(|| text.strip_prefix("http://"));
+        let has_scheme = after_scheme.is_some();
+        let rest = after_scheme.or_else(|| is_a_known_site(text).then_some(text))?;
         if text.contains(char::is_whitespace) {
             return None;
         }
@@ -57,7 +74,7 @@ impl Link {
         of_site(host, &path).or_else(|| {
             let has_path = host.contains('.') || host.contains(':');
 
-            (has_path && !path.is_empty()).then(|| Link::Url(text.to_owned()))
+            (has_scheme && has_path && !path.is_empty()).then(|| Link::Url(text.to_owned()))
         })
     }
 
@@ -242,6 +259,20 @@ mod tests {
         for link in [sodium, repository] {
             assert_eq!(link.address().as_deref().and_then(Link::read), Some(link));
         }
+    }
+
+    #[test]
+    fn a_project_site_is_known_without_its_scheme() {
+        assert_eq!(
+            Link::read("modrinth.com/mod/create"),
+            Link::read("https://modrinth.com/mod/create")
+        );
+        assert_eq!(
+            Link::read("www.github.com/a/b"),
+            Link::read("https://github.com/a/b")
+        );
+        assert_eq!(Link::read("example.com/a.jar"), None);
+        assert_eq!(Link::read("github.com/a/b/issues"), None);
     }
 
     #[test]

@@ -6,6 +6,7 @@ mod lists;
 mod overview;
 mod picture;
 
+use mcman_ops::editing::PageRelease;
 use ratatui::{
     layout::Rect,
     text::Line,
@@ -36,6 +37,17 @@ fn column(area: Rect) -> Rect {
 }
 
 pub(super) use header::count_of;
+
+fn runs_on(release: &PageRelease) -> String {
+    let minecraft = match release.minecraft.is_empty() {
+        true => String::new(),
+        false => format!("Minecraft {}", release.minecraft.join(", ")),
+    };
+    let words = [minecraft, release.loaders.join(", ")];
+    let words: Vec<String> = words.into_iter().filter(|word| !word.is_empty()).collect();
+
+    words.join("   ")
+}
 
 pub(crate) fn columns_of_the_body(frame_width: u16) -> u16 {
     column(Rect::new(0, 0, frame_width, 1)).width

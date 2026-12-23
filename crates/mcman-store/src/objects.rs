@@ -4,7 +4,7 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, ChecksumHasher, Checksums},
     fs::{
         make_read_only, make_writable, metadata, metadata_if_exists, move_file,
-        read_text_if_exists, reflink_or_copy, write_atomically, FsError,
+        read_text_if_exists, reflink_or_copy, reflink_or_copy_new, write_atomically, FsError,
     },
 };
 use tempfile::NamedTempFile;
@@ -59,6 +59,13 @@ impl ObjectStore {
 
     pub async fn copy(&self, key: &ObjectKey, destination: &Path) -> Result<(), StoreError> {
         reflink_or_copy(&self.path(key), destination).await?;
+
+        Ok(make_writable(destination).await?)
+    }
+
+    /// Fails when something is already at `destination`.
+    pub async fn copy_new(&self, key: &ObjectKey, destination: &Path) -> Result<(), StoreError> {
+        reflink_or_copy_new(&self.path(key), destination).await?;
 
         Ok(make_writable(destination).await?)
     }
