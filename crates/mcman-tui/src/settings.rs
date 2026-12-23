@@ -24,7 +24,8 @@ pub enum SortOrder {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "kebab-case")]
 pub struct Settings {
-    pub icons: IconSet,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icons: Option<IconSet>,
     pub versions: VersionStyle,
     pub sort: SortOrder,
     pub add_from: SourceKind,
@@ -36,7 +37,7 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         Self {
-            icons: IconSet::default(),
+            icons: None,
             versions: VersionStyle::default(),
             sort: SortOrder::default(),
             add_from: SourceKind::default(),
@@ -120,9 +121,9 @@ impl Setting {
         }
     }
 
-    pub fn chosen(self, settings: &Settings) -> usize {
+    pub fn chosen(self, settings: &Settings, icons_in_use: IconSet) -> usize {
         match self {
-            Self::Icons => settings.icons as usize,
+            Self::Icons => icons_in_use as usize,
             Self::Versions => settings.versions as usize,
             Self::Sort => settings.sort as usize,
             Self::AddFrom => settings.add_from as usize,
@@ -134,7 +135,7 @@ impl Setting {
 
     pub fn choose(self, settings: &mut Settings, choice: usize) {
         match self {
-            Self::Icons => settings.icons = IconSet::ALL[choice],
+            Self::Icons => settings.icons = Some(IconSet::ALL[choice]),
             Self::Versions => {
                 settings.versions = [VersionStyle::Numbers, VersionStyle::AsWritten][choice];
             }

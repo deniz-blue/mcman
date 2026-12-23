@@ -188,19 +188,20 @@ impl App {
         self
     }
 
-    pub(crate) fn icon_painter(&self) -> Option<Painter> {
-        let wanted = self.settings.icons == IconSet::Images;
+    fn can_draw_image_icons(&self) -> bool {
+        self.painter.as_ref().is_some_and(Painter::draws_row_icons)
+    }
 
-        self.painter
-            .clone()
-            .filter(|painter| wanted && painter.draws_row_icons())
+    pub(crate) fn icon_painter(&self) -> Option<Painter> {
+        let wanted = self.icons() == IconSet::Images && self.can_draw_image_icons();
+
+        self.painter.clone().filter(|_| wanted)
     }
 
     pub(crate) fn offered_choices(&self, setting: Setting) -> Vec<&'static str> {
         let mut choices = setting.choices();
-        let draws_icons = self.painter.as_ref().is_some_and(Painter::draws_row_icons);
 
-        if setting == Setting::Icons && !draws_icons {
+        if setting == Setting::Icons && !self.can_draw_image_icons() {
             choices.truncate(IconSet::Images as usize);
         }
 
@@ -271,7 +272,12 @@ impl App {
     }
 
     pub(crate) fn icons(&self) -> IconSet {
-        self.settings.icons
+        let images_by_default = self.settings.images && self.can_draw_image_icons();
+
+        self.settings.icons.unwrap_or(match images_by_default {
+            true => IconSet::Images,
+            false => IconSet::Emoji,
+        })
     }
 
     pub(crate) fn say(&mut self, icon: Icon, text: &str) {

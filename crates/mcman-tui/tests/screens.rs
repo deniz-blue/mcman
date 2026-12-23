@@ -183,3 +183,26 @@ fn a_failed_task_leaves_the_edits_open() {
     app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
     assert!(app.document().changes().is_empty());
 }
+
+#[test]
+fn a_side_is_a_letter_after_the_name() {
+    let manifest = "dir mods {\n\tuse modrinth sodium meta:side=client\n\tuse modrinth spark meta:side=server\n\tuse modrinth create meta:side=both\n}\n";
+    for icons in IconSet::ALL {
+        let folder = tempfile::tempdir().unwrap();
+        let app = app_of(manifest, &folder.path().join("mcman.kdl"));
+        let mut app = with_icons(app, icons);
+        let screen = render(&mut app, (90, 20));
+        let row = |name: &str| {
+            let found = screen.lines().find(|line| line.contains(name));
+
+            found
+                .unwrap_or_else(|| panic!("{screen}"))
+                .trim_end()
+                .to_owned()
+        };
+
+        assert!(row("sodium").contains("sodium C"), "{screen}");
+        assert!(row("spark").contains("spark S"), "{screen}");
+        assert!(row("create").contains("create    "), "{screen}");
+    }
+}

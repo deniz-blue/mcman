@@ -64,8 +64,6 @@ icons! {
     Url: "🔗" "\u{f0c1}\u{2002}" "url",
     PaperMc: "📰" "\u{f1d8}\u{2002}" "papermc",
     Fabric: "🧵" "\u{f0c4}\u{2002}" "fabric",
-    Client: "🎮" "\u{f11b}\u{2002}" "client",
-    Server: "📡" "\u{f233}\u{2002}" "server",
     Overwrite: "🔄" "\u{f021}\u{2002}" "overwrite",
     Keep: "🔒" "\u{f023}\u{2002}" "keep",
     Newer: "🆙" "\u{f0aa}\u{2002}" "new",

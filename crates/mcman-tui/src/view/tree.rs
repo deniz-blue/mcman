@@ -27,30 +27,37 @@ pub(super) struct Cells {
     pub art: Option<(u16, RowArt)>,
 }
 
+const ROOM_AFTER_A_NAME: &str = "   ";
+
 pub(super) enum RowArt {
     OfTheMod(PictureKey),
     OfTheFile(Drawing),
 }
 
-fn art(app: &App, entry: &Entry) -> Option<RowArt> {
-    app.icon_painter()?;
-    let is_file = match entry.kind {
+fn is_file(entry: &Entry) -> bool {
+    match entry.kind {
         EntryKind::File | EntryKind::OnDiskFile => true,
         EntryKind::Addon => entry.addon_kind() == Some(AddonKind::File),
         _ => false,
-    };
-
-    if is_file {
-        return Some(RowArt::OfTheFile(Drawing::of_file(&entry.name)));
     }
-    let url = app.info(entry)?.icon.clone()?;
+}
 
-    Some(RowArt::OfTheMod(PictureKey {
+fn drawn_for_the_file(app: &App, entry: &Entry) -> Option<RowArt> {
+    let is_drawn = app.icon_painter().is_some() && is_file(entry);
+
+    is_drawn.then(|| RowArt::OfTheFile(Drawing::of_file(&entry.name)))
+}
+
+fn icon_of_the_mod(app: &App, entry: &Entry) -> Option<PictureKey> {
+    let is_shown = app.icon_painter().is_some() && app.pictures.are_shown() && !is_file(entry);
+    let url = app.info(entry).filter(|_| is_shown)?.icon.clone()?;
+
+    Some(PictureKey {
         url,
         columns: 2,
         rows: 1,
         fill: Fill::Grow,
-    }))
+    })
 }
 
 pub(super) fn file_icon(name: &str) -> Icon {
@@ -133,6 +140,16 @@ struct Name {
     line: Line<'static>,
     fold: Option<(u16, u16)>,
     icon_at: u16,
+}
+
+fn side_letter(app: &App, entry: &Entry) -> Option<Span<'static>> {
+    let letter = match entry.side.own? {
+        Side::Client => " C",
+        Side::Server => " S",
+        Side::Both => return None,
+    };
+
+    Some(Span::styled(letter, app.colors.dim))
 }
 
 fn name(app: &App, row: &rows::Row, filtering: bool) -> Name {
@@ -308,52 +325,14 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
     }
 }
 
-pub fn side_label(icons: IconSet, side: Side) -> String {
-    let (client, server) = (icons.icon(Icon::Client), icons.icon(Icon::Server));
-
-    match (side, icons) {
-        (Side::Client, _) => client.to_owned(),
-        (Side::Server, _) => server.to_owned(),
-        (Side::Both, IconSet::Plain) => "both".to_owned(),
-        (Side::Both, _) => format!("{client}{server}"),
-    }
-}
-
 fn settings(app: &App, entry: &Entry) -> Line<'static> {
-    let icons = app.icons();
-    let side = |own: Option<Side>| own.map(|side| side_label(icons, side));
-    let overwrite = |own: Option<bool>| {
-        own.map(|yes| {
-            let icon = if yes { Icon::Overwrite } else { Icon::Keep };
+    let overwrite = entry.overwrite.own.map(|yes| {
+        let icon = if yes { Icon::Overwrite } else { Icon::Keep };
 
-            icons.icon(icon).to_owned()
-        })
-    };
-    let pairs = [
-        (side(entry.side.own), side(entry.side.inherited)),
-        (
-            overwrite(entry.overwrite.own),
-            overwrite(entry.overwrite.inherited),
-        ),
-    ];
-    let mut spans = Vec::new();
+        Span::raw(app.icons().icon(icon))
+    });
 
-    for (own, inherited) in pairs {
-        let span = match (own, inherited) {
-            (Some(own), _) => Span::raw(own),
-            (None, Some(inherited)) if icons == IconSet::Plain => {
-                Span::styled(format!("({inherited})"), app.colors.dim)
-            }
-            (None, Some(_)) => continue,
-            (None, None) => continue,
-        };
-        if !spans.is_empty() {
-            spans.push(Span::raw(" "));
-        }
-        spans.push(span);
-    }
-
-    Line::from(spans)
+    Line::from(overwrite.into_iter().collect::<Vec<_>>())
 }
 
 fn source(app: &App, entry: &Entry) -> String {
@@ -387,11 +366,18 @@ fn source(app: &App, entry: &Entry) -> String {
 }
 
 pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool) -> Cells {
-    let name = name(app, row, filtering);
+    let mut name = name(app, row, filtering);
     let entry = row.entry;
+    let mut art = drawn_for_the_file(app, entry).map(|art| (name.icon_at, art));
+
+    if let Some(icon) = icon_of_the_mod(app, entry) {
+        art = Some((name.line.width() as u16 + 1, RowArt::OfTheMod(icon)));
+        name.line.push_span(Span::raw(ROOM_AFTER_A_NAME));
+    }
+    name.line.spans.extend(side_letter(app, entry));
 
     Cells {
-        art: art(app, entry).map(|art| (name.icon_at, art)),
+        art,
         name: name.line,
         fold: name.fold,
         is_copied: row.copied_at_depth.is_some(),

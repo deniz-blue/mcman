@@ -177,7 +177,7 @@ fn the_side_picked_before_adding_is_the_side_added() {
     answer_plan(&mut app, Ok(addition()));
     press(&mut app, &[KeyCode::Up, KeyCode::Enter]);
     assert!(matches!(app.page(), Page::Side(_)));
-    click(&mut app, SIZE, "📡 server");
+    click(&mut app, SIZE, "server");
     press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
 
     let text = changed_text(&app);

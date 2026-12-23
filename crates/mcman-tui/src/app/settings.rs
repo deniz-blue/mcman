@@ -43,7 +43,7 @@ impl App {
         };
         match setting.opens_a_page() {
             true => {
-                let selected = setting.chosen(&self.settings);
+                let selected = setting.chosen(&self.settings, self.icons());
                 self.open_page(Page::Choice { setting, selected });
             }
             false => self.cycle_setting(1),
@@ -61,7 +61,7 @@ impl App {
             return;
         }
         let count = setting.choices().len();
-        let chosen = setting.chosen(&self.settings);
+        let chosen = setting.chosen(&self.settings, self.icons());
         let next = (chosen as isize + by).rem_euclid(count as isize);
 
         self.choose(setting, next as usize);

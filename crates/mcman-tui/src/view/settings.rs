@@ -1,5 +1,4 @@
 use mcman_ops::editing::SourceKind;
-use mcman_types::Side;
 use ratatui::{layout::Rect, text::Span, Frame};
 
 use crate::{
@@ -10,7 +9,6 @@ use crate::{
         bold,
         list::{self, blank, Item},
         results::source_icon,
-        tree::side_label,
     },
 };
 
@@ -28,7 +26,6 @@ fn icons_in(icons: IconSet) -> String {
         icons.before(Icon::FolderOpen, "mods/"),
         icons.icon(Icon::Jar).to_owned(),
         icons.icon(Icon::ResourcePack).to_owned(),
-        side_label(icons, Side::Both),
         icons.icon(Icon::Newer).to_owned(),
         icons.icon(Icon::Unpinned).to_owned(),
     ];
@@ -39,7 +36,7 @@ fn icons_in(icons: IconSet) -> String {
 
 fn example(app: &App, setting: Setting) -> String {
     let icons = app.icons();
-    let chosen = setting.chosen(&app.settings);
+    let chosen = setting.chosen(&app.settings, app.icons());
     let then = icons.icon(Icon::Next);
 
     match (setting, chosen) {
@@ -80,7 +77,7 @@ pub fn draw(frame: &mut Frame, body: Rect, app: &mut App) {
         }
         items.push(Item::text(Span::styled(heading, bold())));
         for &setting in settings {
-            let value = setting.choices()[setting.chosen(&app.settings)];
+            let value = setting.choices()[setting.chosen(&app.settings, app.icons())];
             let value = match setting.opens_a_page() {
                 true => format!("{value} {}", app.icons().icon(Icon::Next)),
                 false => value.to_owned(),
@@ -101,7 +98,7 @@ pub fn choice(frame: &mut Frame, body: Rect, app: &mut App) {
         return;
     };
     let icons = app.icons();
-    let chosen = setting.chosen(&app.settings);
+    let chosen = setting.chosen(&app.settings, app.icons());
     let items = app
         .offered_choices(setting)
         .into_iter()

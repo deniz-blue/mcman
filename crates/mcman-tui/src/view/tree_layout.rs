@@ -208,7 +208,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
         let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
         if let Some((offset, art)) = &arts[index] {
-            shown_art.push((place.x + offset, place.y, art));
+            if offset + 2 <= place.width {
+                shown_art.push((place.x + offset, place.y, art));
+            }
         }
 
         table.push(match (index == app.cursor, hovered) {

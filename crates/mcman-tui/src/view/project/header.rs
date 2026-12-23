@@ -74,20 +74,16 @@ fn stats(app: &App, page: &ProjectPage) -> Line<'static> {
     )
 }
 
-fn sides_and_categories(app: &App, page: &ProjectPage) -> Line<'static> {
-    let icons = app.icons();
-    let side = |icon, name: &str, support: Option<Support>| {
+fn sides_and_categories(page: &ProjectPage) -> Line<'static> {
+    let side = |name: &str, support: Option<Support>| {
         let word = support_word(support?);
 
-        Some(icons.before(icon, &format!("{name} {word}")))
+        Some(format!("{name} {word}"))
     };
-    let mut parts: Vec<String> = [
-        side(Icon::Client, "client", page.client),
-        side(Icon::Server, "server", page.server),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
+    let mut parts: Vec<String> = [side("client", page.client), side("server", page.server)]
+        .into_iter()
+        .flatten()
+        .collect();
     if !page.categories.is_empty() {
         parts.push(page.categories.join(", "));
     }
@@ -113,7 +109,7 @@ fn about_lines(app: &App, view: &ProjectView) -> Vec<Line<'static>> {
         ),
         Line::from(page.summary.clone()),
         stats(app, page),
-        sides_and_categories(app, page),
+        sides_and_categories(page),
     ]
 }
 

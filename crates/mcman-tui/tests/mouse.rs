@@ -93,7 +93,7 @@ fn side_choices_and_settings_values_are_clickable() {
     let mut app = manifest_app();
     click(&mut app, SIZE, "create-aeronautics");
     keys(&mut app, "s");
-    click(&mut app, SIZE, "📡 server");
+    click(&mut app, SIZE, "server");
     let text = changed_text(&app);
     assert!(
         text.contains("create-aeronautics meta:side=server"),

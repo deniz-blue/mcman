@@ -16,7 +16,7 @@ use crate::{
     view::{
         bold,
         list::{self, Item},
-        tree::{pin_worth_marking, side_label},
+        tree::pin_worth_marking,
     },
 };
 
@@ -25,15 +25,6 @@ fn field(app: &App, label: &str, value: &str) -> Line<'static> {
         Span::styled(format!("{label:<11}"), app.colors.dim),
         Span::raw(value.to_owned()),
     ])
-}
-
-pub(super) fn side_name(app: &App, side: Side) -> String {
-    let icons = app.icons();
-
-    match icons {
-        IconSet::Plain => side.name().to_owned(),
-        _ => format!("{} {}", side_label(icons, side), side.name()),
-    }
 }
 
 fn last_scroll(text: &Paragraph, area: Rect) -> usize {
@@ -131,8 +122,7 @@ fn detail_lines(app: &App, entry: &Entry, details: &Details) -> Vec<Line<'static
     }
     if entry.problem.is_none() {
         let side = entry.side.own.or(entry.side.inherited);
-        let named = side_name(app, side.unwrap_or(Side::Both));
-        lines.push(field(app, "side", &named));
+        lines.push(field(app, "side", side.unwrap_or(Side::Both).name()));
     }
     for (label, value) in &entry.details {
         lines.push(field(app, label, value));
@@ -296,7 +286,7 @@ pub fn side(frame: &mut Frame, area: Rect, app: &mut App) {
         .iter()
         .enumerate()
         .map(|(index, side)| {
-            let name = side.map_or("inherit".to_owned(), |side| side_name(app, side));
+            let name = side.map_or("inherit", |side| side.name()).to_owned();
 
             Item::choice(index, name)
         })
@@ -329,7 +319,7 @@ const KEYS: [(&str, &str); 21] = [
     ("mouse", "click, double to open"),
 ];
 
-const LEGEND: [(Icon, &str); 21] = [
+const LEGEND: [(Icon, &str); 19] = [
     (Icon::Pack, "the pack"),
     (Icon::FolderClosed, "dir"),
     (Icon::CopiedFolder, "use folder"),
@@ -341,8 +331,6 @@ const LEGEND: [(Icon, &str); 21] = [
     (Icon::ResourcePack, "resource pack"),
     (Icon::Shader, "shader"),
     (Icon::Config, "config file"),
-    (Icon::Client, "client"),
-    (Icon::Server, "server"),
     (Icon::Overwrite, "overwrites on update"),
     (Icon::Keep, "keeps the player's file"),
     (Icon::Newer, "newer version"),
@@ -360,15 +348,22 @@ fn help_lines(app: &App, two_columns: bool) -> Vec<Line<'static>> {
         .filter(|(key, _)| *key != "s" || !app.document.side_choices().is_empty());
     let keys: Vec<Line> = keys.map(|(key, what)| field(app, key, what)).collect();
     let marked = pin_worth_marking(app.header.new_entries_are_pinned);
-    let legend: Vec<Vec<Span>> = LEGEND
+    let letters = [
+        (Span::styled("C", app.colors.dim), "client only"),
+        (Span::styled("S", app.colors.dim), "server only"),
+    ];
+    let drawn = LEGEND
         .into_iter()
         .filter(|(icon, _)| !matches!(icon, Icon::Pinned | Icon::Unpinned) || *icon == marked)
         .map(|(icon, what)| (icons.icon(icon), what))
         .filter(|(icon, what)| !icon.is_empty() && icon != what)
-        .map(|(icon, what)| {
-            let gap = " ".repeat(6usize.saturating_sub(Span::raw(icon).width()));
+        .map(|(icon, what)| (Span::raw(icon), what));
+    let legend: Vec<Vec<Span>> = drawn
+        .chain(letters)
+        .map(|(mark, what)| {
+            let gap = " ".repeat(6usize.saturating_sub(mark.width()));
 
-            vec![Span::raw(format!("{icon}{gap}")), Span::raw(what)]
+            vec![mark, Span::raw(gap), Span::raw(what)]
         })
         .collect();
 

@@ -12,7 +12,6 @@ use crate::{
     view::{
         bold,
         list::{self, blank, Item},
-        pages::side_name,
         results::{downloads, icon_of, kind_icon},
     },
 };
@@ -31,7 +30,7 @@ fn folder_name(app: &App, entry: &Entry) -> String {
     };
 
     match entry.side.own {
-        Some(side) => format!("{label} {}", side_name(app, side)),
+        Some(side) => format!("{label} ({})", side.name()),
         None => label,
     }
 }
@@ -148,7 +147,8 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
             ConfirmRow::Side => {
                 let side = app
                     .side_to_add()
-                    .map_or("inherit".to_owned(), |side| side_name(app, side));
+                    .map_or("inherit", |side| side.name())
+                    .to_owned();
 
                 Item::choice(index, labelled(app, "side", opens(side)))
             }

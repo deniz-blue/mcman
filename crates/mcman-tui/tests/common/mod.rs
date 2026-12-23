@@ -95,7 +95,7 @@ pub fn app(file: PackFile, document: Box<dyn PackDocument>) -> App {
 
 pub fn with_icons(app: App, icons: IconSet) -> App {
     let settings = Settings {
-        icons,
+        icons: Some(icons),
         ..Settings::default()
     };
 
