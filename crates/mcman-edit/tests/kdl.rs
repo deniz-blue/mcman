@@ -80,8 +80,66 @@ fn ids_follow_the_document() {
     assert_eq!(entries[1].children[0].id, id("3/1"));
     assert_eq!(
         entries[1].children[0].children[0].children[0].name,
-        "./luckperms.conf"
+        "luckperms.conf"
     );
+}
+
+#[test]
+fn a_line_the_model_cannot_read_still_shows() {
+    let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrint sodium\n\tusee modrinth iris\n\tuse modrinth create meta:side=sideways\n}\n";
+    let pack = pack(text);
+    let lines = pack.entries().remove(0).children;
+    let shown: Vec<(&str, bool)> = lines
+        .iter()
+        .map(|line| (line.name.as_str(), line.problem.is_some()))
+        .collect();
+
+    assert_eq!(
+        shown,
+        [
+            ("use modrint sodium", true),
+            ("usee modrinth iris", true),
+            ("create", true)
+        ]
+    );
+    assert_eq!(pack.problems().len(), 3, "{:?}", pack.problems());
+}
+
+#[test]
+fn a_broken_file_can_be_mended_but_not_broken_further() {
+    let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrint sodium\n\tuse modrinth create\n}\n";
+    let mut pack = pack(text);
+
+    pack.apply(&Edit::SetSide {
+        id: id("1/1"),
+        side: Some(Side::Client),
+    })
+    .unwrap();
+    let again = pack.apply(&Edit::Move {
+        id: id("1/1"),
+        place: Place::Into(id("0")),
+    });
+    assert!(matches!(again, Err(EditError::Invalid(_))), "{again:?}");
+
+    pack.apply(&Edit::Remove { id: id("1/0") }).unwrap();
+    assert!(pack.problems().is_empty());
+}
+
+#[test]
+fn an_offset_names_the_innermost_entry_around_it() {
+    let pack = pack(PACK);
+    let at = |needle: &str| pack.entry_at(PACK.find(needle).unwrap());
+
+    assert_eq!(at("create version"), Some(id("2/0")));
+    assert_eq!(at("dir mods"), Some(id("2")));
+    assert_eq!(at("platform minecraft"), None);
+}
+
+#[test]
+fn clearing_a_version_leaves_the_rest_of_the_line() {
+    let cleared = edited(PACK, Edit::ClearVersion { id: id("2/0") });
+
+    assert_eq!(cleared, PACK.replace(" version=\"6.0.0\"", ""));
 }
 
 #[test]

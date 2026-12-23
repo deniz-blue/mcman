@@ -1,4 +1,5 @@
-use mcman_edit::{Entry, EntryKind};
+use mcman_edit::{Entry, EntryKind, EntrySource};
+use mcman_model::addons::AddonKind;
 use mcman_types::Side;
 use ratatui::{
     style::Style,
@@ -89,9 +90,11 @@ fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         EntryKind::OnDiskFolder => (folder_icon(app, entry), as_folder(&title)),
         EntryKind::OnDiskFile => (file_icon(&entry.name), title),
         EntryKind::File => (file_icon(&entry.name), title),
-        EntryKind::Addon => match entry.source.as_str() {
-            "file" => (file_icon(&entry.name), as_written_path(&title)),
-            "papermc" | "fabric" | "spigot" => (Icon::ServerJar, title),
+        EntryKind::Addon => match entry.addon_kind() {
+            Some(AddonKind::File) => (file_icon(&entry.name), as_written_path(&title)),
+            Some(AddonKind::PaperMc | AddonKind::FabricLoader | AddonKind::Spigot) => {
+                (Icon::ServerJar, title)
+            }
             _ => (kind_icon(app, entry), title),
         },
     }
@@ -236,6 +239,7 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
     };
 
     match entry.kind {
+        _ if entry.problem.is_some() => Line::styled(app.icons().icon(Icon::Error), app.colors.bad),
         EntryKind::CopiedFolder => copied_count(app, entry),
         EntryKind::OnDiskFile => size(),
         EntryKind::OnDiskFolder => {
@@ -255,10 +259,12 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
             }
             false => Line::default(),
         },
-        EntryKind::Addon if entry.source == "file" => match detail(entry, "problem") {
-            Some(_) => missing(app, disk_path(entry)),
-            None => size(),
-        },
+        EntryKind::Addon if entry.addon_kind() == Some(AddonKind::File) => {
+            match detail(entry, "problem") {
+                Some(_) => missing(app, disk_path(entry)),
+                None => size(),
+            }
+        }
         _ => version_number(app, entry),
     }
 }
@@ -314,19 +320,19 @@ fn settings(app: &App, entry: &Entry) -> Line<'static> {
 fn source(app: &App, entry: &Entry) -> String {
     let icons = app.icons();
     let drawn = |icon| icons.icon(icon).to_owned();
+    let written = || entry.source.map(EntrySource::type_name).unwrap_or_default();
 
     match entry.kind {
-        EntryKind::Include => entry.source.trim_start_matches("include ").to_owned(),
         EntryKind::CopiedFolder => "use folder".to_owned(),
-        EntryKind::Addon => match entry.source.as_str() {
-            "github" => drawn(Icon::GitHub),
-            "download" | "url" => drawn(Icon::Url),
-            "file" => "use file".to_owned(),
-            word => word.to_owned(),
+        EntryKind::Addon => match entry.addon_kind() {
+            Some(AddonKind::GitHub) => drawn(Icon::GitHub),
+            Some(AddonKind::Download) => drawn(Icon::Url),
+            Some(AddonKind::File) => "use file".to_owned(),
+            _ => written().to_owned(),
         },
         EntryKind::File if icons.has_pictures() => String::new(),
         EntryKind::File => "file".to_owned(),
-        _ => String::new(),
+        _ => written().to_owned(),
     }
 }
 

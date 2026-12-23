@@ -4,6 +4,7 @@ use std::{
 };
 
 use mcman_edit::{Entry, EntryId, EntryKind};
+use mcman_model::addons::AddonKind;
 use mcman_ops::editing::DiskItem;
 
 use crate::{app::App, worker::Command};
@@ -98,9 +99,9 @@ impl App {
 
     fn graft(&mut self, entries: &mut [Entry], seen: &mut HashMap<PathBuf, usize>) {
         for entry in entries {
-            match (entry.kind, entry.source.as_str()) {
+            match (entry.kind, entry.addon_kind()) {
                 (EntryKind::CopiedFolder, _) => self.graft_copied_folder(entry, seen),
-                (EntryKind::Addon, "file") => self.describe_file(entry),
+                (EntryKind::Addon, Some(AddonKind::File)) => self.describe_file(entry),
                 (EntryKind::File, _) => {
                     let path = self.root().join(&entry.id.0);
                     entry.details.push(("on disk", path.display().to_string()));

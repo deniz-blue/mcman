@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, NewAddon, Place};
+use mcman_model::addons::AddonKind;
 use mcman_ops::editing::{
     Addition, AdditionRequest, Candidate, Found, PackFile, Present, ProjectKind, SourceKind,
 };
@@ -27,21 +28,6 @@ pub(crate) fn folder_for(source: SourceKind, kind: ProjectKind) -> &'static str 
     }
 }
 
-fn written_as(source: SourceKind) -> Option<&'static str> {
-    Some(match source {
-        SourceKind::Modrinth => return None,
-        SourceKind::CurseForge => "curseforge",
-        SourceKind::Hangar => "hangar",
-        SourceKind::GitHub => "github",
-        SourceKind::Maven => "maven",
-        SourceKind::Url => "download",
-        SourceKind::File => "file",
-        SourceKind::Folder => "folder",
-        SourceKind::PaperMc => "papermc",
-        SourceKind::Fabric => "fabric",
-    })
-}
-
 impl App {
     pub(crate) fn confirm_rows(&self) -> Vec<ConfirmRow> {
         let Page::Confirm(confirm) = self.page() else {
@@ -63,8 +49,11 @@ impl App {
             Candidate::Modrinth { project, slug, .. } => {
                 holds_modrinth(&self.entries, [project.as_str(), slug.as_str()])
             }
-            _ => written_as(candidate.source_kind())
-                .is_some_and(|word| holds(&self.entries, word, &candidate.entry_name())),
+            _ => holds(
+                &self.entries,
+                candidate.source_kind().addon_kind(),
+                &candidate.entry_name(),
+            ),
         }
     }
 
@@ -104,8 +93,12 @@ impl App {
             .add_page()
             .map(|add| add.kind)
             .ok_or_else(|| "nothing is being added".to_owned())?;
-        let is_there = written_as(candidate.source_kind())
-            .is_some_and(|word| holds(&self.entries, word, &candidate.entry_name()));
+        let is_there = candidate.source_kind() != SourceKind::Modrinth
+            && holds(
+                &self.entries,
+                candidate.source_kind().addon_kind(),
+                &candidate.entry_name(),
+            );
         if is_there {
             return Err(format!("{} is already there", candidate.title()));
         }
@@ -481,10 +474,10 @@ fn holds_modrinth(entries: &[Entry], names: [&str; 2]) -> bool {
     })
 }
 
-fn holds(entries: &[Entry], source: &str, name: &str) -> bool {
+fn holds(entries: &[Entry], kind: AddonKind, name: &str) -> bool {
     entries.iter().any(|entry| {
-        !entry.kind.is_on_disk() && entry.source == source && entry.name == name
-            || holds(&entry.children, source, name)
+        !entry.kind.is_on_disk() && entry.addon_kind() == Some(kind) && entry.name == name
+            || holds(&entry.children, kind, name)
     })
 }
 

@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 mcman-edit.workspace = true
 mcman-io.workspace = true
+mcman-model.workspace = true
 mcman-ops.workspace = true
 mcman-api.workspace = true
 mcman-types.workspace = true
@@ -43,5 +44,4 @@ tui-input = "0.15"
 unicode-width = "0.2"
 
 [dev-dependencies]
-mcman-model.workspace = true
 tempfile.workspace = true

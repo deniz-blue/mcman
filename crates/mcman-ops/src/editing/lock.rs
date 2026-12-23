@@ -1,6 +1,6 @@
 use std::{collections::HashMap, path::Path};
 
-use mcman_edit::{Entry, ModrinthRef};
+use mcman_edit::{entry_name, Entry, EntrySource, ModrinthRef};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlRead;
 use mcman_model::{
@@ -45,15 +45,9 @@ pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
 }
 
 fn locked_by_name(addon: &LockedAddon) -> Option<(Named, String)> {
-    let (source, name) = match &addon.resolved {
-        AddonSource::Hangar(addon) => ("hangar", addon.project.clone()),
-        AddonSource::GitHub(addon) => ("github", addon.repository.clone()),
-        AddonSource::Maven(addon) => ("maven", format!("{}:{}", addon.group, addon.artifact)),
-        AddonSource::PaperMc(addon) => ("papermc", addon.project.clone()),
-        AddonSource::FabricLoader(_) => ("fabric", "fabric".to_owned()),
-        _ => return None,
-    };
     let folder = folder_name(&addon.directory.to_string());
+    let source = addon.resolved.kind().type_name();
+    let name = entry_name(&addon.resolved);
 
     Some(((folder, source, name), version_of(&addon.resolved)?))
 }
@@ -124,8 +118,9 @@ impl LockedVersions {
 
 impl LockedVersions {
     fn fill_by_name(&self, entry: &mut Entry) {
-        let found = self.others.iter().find(|((folder, source, name), _)| {
-            *folder == entry.folder && *source == entry.source && *name == entry.name
+        let source = entry.source.map(EntrySource::type_name);
+        let found = self.others.iter().find(|((folder, kind, name), _)| {
+            *folder == entry.folder && Some(*kind) == source && *name == entry.name
         });
 
         if let Some((_, version)) = found {

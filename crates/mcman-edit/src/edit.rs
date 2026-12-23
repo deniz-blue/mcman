@@ -55,6 +55,7 @@ pub enum Edit {
     Move { id: EntryId, place: Place },
     SetSide { id: EntryId, side: Option<Side> },
     SetVersion { id: EntryId, release: Release },
+    ClearVersion { id: EntryId },
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]

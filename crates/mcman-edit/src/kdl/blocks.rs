@@ -1,6 +1,7 @@
-use std::ops::Range;
+use std::{ops::Range, sync::LazyLock};
 
 use kdl::KdlNode;
+use mcman_model::manifest::Manifest;
 
 use crate::{kdl::nodes, EditError};
 
@@ -83,12 +84,20 @@ fn note_above(text: &str, at: usize) -> Option<usize> {
     is_note(line).then_some(start)
 }
 
+static LINE_NAMES: LazyLock<Vec<&str>> = LazyLock::new(|| {
+    let manifest = Manifest::describe();
+
+    manifest.children.iter().map(|child| child.name).collect()
+});
+
 fn is_disabled_entry(line: &str) -> bool {
     let commented = line.trim_start_matches([' ', '\t', '/', '*', '-']);
 
-    ["use ", "include ", "package ", "dir ", "group ", "target "]
-        .iter()
-        .any(|node| commented.starts_with(node))
+    LINE_NAMES.iter().any(|name| {
+        commented
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.starts_with(' '))
+    })
 }
 
 fn ends_a_run(rest: &str) -> bool {

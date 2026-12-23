@@ -29,6 +29,8 @@ The mouse works too: click to select, double click to open, click the arrow to f
 
 Nothing is written before `w`. Files changed on disk since they were opened keep those changes, and yours go on top; a change to the same lines is refused.
 
+A `mcman.kdl` with mistakes still opens. The rows mcman cannot read are marked ❌, their details and the pack's say why, and a change is refused only if it would add a mistake. With a syntax error, such as a brace left open, nothing can be changed until it is fixed.
+
 ## Adding
 
 `a` opens a search field. An empty one lists the most downloaded mods for the pack's version and loader. `tab` switches where to add from:

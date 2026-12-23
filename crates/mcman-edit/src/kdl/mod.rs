@@ -1,5 +1,7 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
+use kdl::KdlDocument;
+use mcman_model::manifest::Manifest;
 use mcman_types::Side;
 
 use crate::{
@@ -8,13 +10,14 @@ use crate::{
 
 mod apply;
 mod blocks;
+mod header;
 mod insert;
+mod line;
 mod nodes;
 mod presence;
+mod problems;
 mod properties;
 mod tree;
-
-pub use self::tree::entry_name;
 
 #[derive(Clone)]
 pub struct KdlPack {
@@ -27,8 +30,6 @@ pub struct KdlPack {
 
 impl KdlPack {
     pub fn parse(path: PathBuf, name: String, text: String) -> Result<Self, EditError> {
-        apply::check(&text).map_err(EditError::Invalid)?;
-
         Ok(Self {
             path,
             name,
@@ -41,11 +42,25 @@ impl KdlPack {
     pub fn text(&self) -> &str {
         &self.text
     }
+
+    pub fn entry_at(&self, byte_offset: usize) -> Option<EntryId> {
+        let document = Manifest::read_text(&self.text).document;
+
+        innermost(&self.entries(), &document, byte_offset)
+    }
+}
+
+fn innermost(entries: &[Entry], document: &KdlDocument, at: usize) -> Option<EntryId> {
+    let holding = entries.iter().find(|entry| {
+        nodes::node(document, &entry.id).is_ok_and(|node| nodes::contains(node, at))
+    })?;
+
+    Some(innermost(&holding.children, document, at).unwrap_or_else(|| holding.id.clone()))
 }
 
 impl PackDocument for KdlPack {
     fn header(&self) -> PackHeader {
-        tree::header(&self.text, &self.name)
+        header::header(&self.text, &self.name)
     }
 
     fn entries(&self) -> Vec<Entry> {
@@ -80,7 +95,7 @@ impl PackDocument for KdlPack {
     fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
         for change in changes.iter().filter(|change| change.path == self.path) {
             let text = replayed(change, Some(&self.text), true)?.unwrap_or_default();
-            apply::check(&text).map_err(EditError::Invalid)?;
+            apply::check(&self.text, &text).map_err(EditError::Invalid)?;
             self.text = text;
         }
 
@@ -89,6 +104,17 @@ impl PackDocument for KdlPack {
 
     fn projects_present(&self, place: &Place, side: Side) -> Vec<String> {
         presence::projects_present(&self.text, place, side)
+    }
+
+    fn problems(&self) -> Vec<String> {
+        problems::of(&Manifest::read_text(&self.text))
+            .into_iter()
+            .map(|problem| {
+                let line = self.text[..problem.at.min(self.text.len())].lines().count();
+
+                format!("line {}: {}", line.max(1), problem.message)
+            })
+            .collect()
     }
 
     fn entries_to_resolve_again(&self) -> Vec<String> {

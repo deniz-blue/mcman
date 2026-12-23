@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mcman_edit::kdl::entry_name;
+use mcman_edit::entry_name;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{
     curseforge::CurseForgeAddon, download::DownloadAddon, fabric::FabricLoaderAddon,
@@ -90,15 +90,17 @@ impl Candidate {
 
     pub fn entry_name(&self) -> String {
         match self {
-            Self::Modrinth { slug, .. } | Self::CurseForge { slug, .. } => slug.clone(),
-            Self::Hangar { project, .. } | Self::PaperMc { project } => project.clone(),
-            Self::GitHub { repository, .. } => repository.clone(),
-            Self::Maven {
-                group, artifact, ..
-            } => entry_name("maven", Some(group), Some(artifact)),
-            Self::Url { url } => entry_name("download", Some(url), None),
-            Self::File { path } | Self::Folder { path } => path.clone(),
-            Self::FabricLoader => "fabric".to_owned(),
+            Self::Modrinth { slug, .. } => slug.clone(),
+            _ => self
+                .addon_source()
+                .map_or_else(|_| self.typed(), |source| entry_name(&source)),
+        }
+    }
+
+    fn typed(&self) -> String {
+        match self {
+            Self::Url { url: typed } | Self::File { path: typed } => typed.clone(),
+            _ => String::new(),
         }
     }
 

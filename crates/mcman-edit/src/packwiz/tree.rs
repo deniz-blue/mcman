@@ -1,13 +1,13 @@
 use kdl::KdlNode;
 use mcman_kdl::{Errors, KdlMaybeRead};
-use mcman_model::platform::Platform;
+use mcman_model::{addons::AddonKind, platform::Platform};
 use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 use toml_edit::{DocumentMut, Item};
 
 use crate::{
     packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
-    Actions, Entry, EntryId, EntryKind, ModrinthRef, PackHeader, Setting,
+    Actions, Entry, EntryId, EntryKind, EntrySource, ModrinthRef, PackHeader, Setting,
 };
 
 pub fn header(pack: &PackwizFolderPack) -> PackHeader {
@@ -103,7 +103,7 @@ fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
     entry.folder = path[..path.len() - name.len()]
         .trim_end_matches('/')
         .to_owned();
-    entry.source = "file".to_owned();
+    entry.source = Some(EntrySource::Addon(AddonKind::File));
 
     let metafile = path
         .ends_with(METAFILE_SUFFIX)
@@ -146,12 +146,12 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
             loader: None,
         })
     });
-    entry.source = match (&entry.modrinth, update.and_then(|u| u.get("curseforge"))) {
-        (Some(_), _) => "modrinth",
-        (None, Some(_)) => "curseforge",
-        (None, None) => "url",
-    }
-    .to_owned();
+    let kind = match (&entry.modrinth, update.and_then(|u| u.get("curseforge"))) {
+        (Some(_), _) => AddonKind::Modrinth,
+        (None, Some(_)) => AddonKind::CurseForge,
+        (None, None) => AddonKind::Download,
+    };
+    entry.source = Some(EntrySource::Addon(kind));
     let listed = [
         ("file", string(metafile.get("filename"))),
         ("url", string(download.and_then(|d| d.get("url")))),

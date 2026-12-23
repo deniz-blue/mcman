@@ -1,4 +1,5 @@
 use mcman_edit::PackHeader;
+use mcman_model::addons::AddonKind;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -41,6 +42,21 @@ impl SourceKind {
         Self::PaperMc,
         Self::Fabric,
     ];
+
+    pub fn addon_kind(self) -> AddonKind {
+        match self {
+            Self::Modrinth => AddonKind::Modrinth,
+            Self::CurseForge => AddonKind::CurseForge,
+            Self::Hangar => AddonKind::Hangar,
+            Self::GitHub => AddonKind::GitHub,
+            Self::Maven => AddonKind::Maven,
+            Self::Url => AddonKind::Download,
+            Self::File => AddonKind::File,
+            Self::Folder => AddonKind::Folder,
+            Self::PaperMc => AddonKind::PaperMc,
+            Self::Fabric => AddonKind::FabricLoader,
+        }
+    }
 
     pub fn name(self) -> &'static str {
         match self {

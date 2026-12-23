@@ -57,11 +57,22 @@ fn count_of(entries: &[Entry], wanted: &dyn Fn(&Entry) -> bool) -> usize {
         .sum()
 }
 
+fn problem_line(app: &App, problem: &str) -> Line<'static> {
+    let marked = app.icons().before(Icon::Error, problem);
+
+    Line::styled(format!(" {marked}"), app.colors.bad)
+}
+
 fn pack_lines(app: &App) -> Vec<Line<'static>> {
     let header = &app.header;
     let icons = app.icons();
     let title = icons.before(Icon::Pack, &header.name);
     let mut lines = vec![Line::styled(format!(" {title}"), bold()), Line::default()];
+    lines.extend(
+        app.problems
+            .iter()
+            .map(|problem| problem_line(app, problem)),
+    );
 
     if let Some(minecraft) = &header.minecraft {
         lines.push(field(app, "minecraft", minecraft));
@@ -72,7 +83,8 @@ fn pack_lines(app: &App) -> Vec<Line<'static>> {
     let mut label = "targets";
     for target in &header.targets {
         let name = icons.before(Icon::Target, &target.name);
-        lines.push(field(app, label, &format!("{name}  {}", target.kind)));
+        let kind = target.kind.type_name();
+        lines.push(field(app, label, &format!("{name}  {kind}")));
         label = "";
     }
     let file = app.file_path().display().to_string();
@@ -104,6 +116,12 @@ pub fn pack(frame: &mut Frame, area: Rect, app: &mut App) {
 
 fn detail_lines(app: &App, entry: &Entry, details: &Details) -> Vec<Line<'static>> {
     let mut lines = vec![Line::styled(format!(" {}", app.title(entry)), bold())];
+    lines.extend(
+        entry
+            .problem
+            .iter()
+            .map(|problem| problem_line(app, problem)),
+    );
     let info = app.info(entry);
 
     if let Some(info) = info {

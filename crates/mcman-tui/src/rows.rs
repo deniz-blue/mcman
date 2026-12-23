@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 
 use mcman_edit::{Entry, EntryId, EntryKind};
+use mcman_model::addons::AddonKind;
 
 pub struct Row<'a> {
     pub entry: &'a Entry,
@@ -89,7 +90,7 @@ fn only_files(entry: &Entry) -> bool {
     entry.children.iter().all(|child| {
         child.kind == EntryKind::File
             || child.kind == EntryKind::CopiedFolder
-            || child.source == "file"
+            || child.addon_kind() == Some(AddonKind::File)
             || (child.kind.holds_entries() && only_files(child))
     })
 }

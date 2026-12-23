@@ -1,3 +1,8 @@
+use mcman_io::relative_path::RelativePath;
+use mcman_model::{
+    addons::{download::DownloadAddon, AddonKind, AddonSource},
+    manifest::IncludeKind,
+};
 use mcman_types::Side;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -26,6 +31,32 @@ impl EntryKind {
 
     pub fn is_on_disk(self) -> bool {
         matches!(self, Self::OnDiskFolder | Self::OnDiskFile)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntrySource {
+    Addon(AddonKind),
+    Include(IncludeKind),
+}
+
+impl EntrySource {
+    pub fn type_name(self) -> &'static str {
+        match self {
+            Self::Addon(kind) => kind.type_name(),
+            Self::Include(kind) => kind.type_name(),
+        }
+    }
+}
+
+pub fn entry_name(source: &AddonSource) -> String {
+    match source {
+        AddonSource::Download(download) => DownloadAddon::file_name_of(&download.url)
+            .map_or_else(|| download.url.clone(), |name| name.to_string()),
+        _ => source.local_path().map_or_else(
+            || source.name(),
+            |path| path_clean::clean(path).display().to_string(),
+        ),
     }
 }
 
@@ -68,7 +99,8 @@ pub struct Entry {
     pub version: Option<String>,
     pub pinned: bool,
     pub follows_newest: bool,
-    pub source: String,
+    pub source: Option<EntrySource>,
+    pub problem: Option<String>,
     pub side: Setting<Side>,
     pub overwrite: Setting<bool>,
     pub modrinth: Option<ModrinthRef>,
@@ -87,7 +119,8 @@ impl Entry {
             version: None,
             pinned: false,
             follows_newest: false,
-            source: String::new(),
+            source: None,
+            problem: None,
             side: Setting::default(),
             overwrite: Setting::default(),
             modrinth: None,
@@ -98,15 +131,23 @@ impl Entry {
         }
     }
 
-    pub fn inner_folder(&self) -> String {
-        let name = self.name.trim_start_matches("./").trim_matches('/');
+    pub fn addon_kind(&self) -> Option<AddonKind> {
+        match self.source {
+            Some(EntrySource::Addon(kind)) => Some(kind),
+            _ => None,
+        }
+    }
 
-        match (self.kind, self.folder.as_str(), name) {
-            (EntryKind::Directory, "", name) if name != "." => name.to_owned(),
-            (EntryKind::Directory, folder, name) if !["", "."].contains(&name) => {
-                format!("{folder}/{name}")
-            }
-            (_, folder, _) => folder.to_owned(),
+    pub fn inner_folder(&self) -> String {
+        if self.kind != EntryKind::Directory {
+            return self.folder.clone();
+        }
+        let parsed = |folder: &str| RelativePath::parse(folder).unwrap_or_default();
+        let joined = parsed(&self.folder).join(&parsed(&self.name));
+
+        match joined.is_root() {
+            true => String::new(),
+            false => joined.to_string(),
         }
     }
 

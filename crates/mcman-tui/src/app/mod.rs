@@ -64,6 +64,7 @@ pub struct App {
     pub(crate) history: Vec<(Box<dyn PackDocument>, usize)>,
     pub(crate) entries: Vec<Entry>,
     pub(crate) header: PackHeader,
+    pub(crate) problems: Vec<String>,
     pub(crate) top: Entry,
     pub(crate) projects: Projects,
     pub(crate) folded: HashSet<EntryId>,
@@ -113,6 +114,7 @@ impl App {
         let mut app = Self {
             top: row_of_the_pack(&header),
             header,
+            problems: Vec::new(),
             entries: Vec::new(),
             file: pack.file,
             document: pack.document,
@@ -154,6 +156,7 @@ impl App {
         let entries = app.read_entries();
         folded_at_first(&entries, &mut app.folded);
         app.regraft(entries);
+        app.reread_problems();
         app.cursor = app.first_entry_row();
         app.look_up();
 

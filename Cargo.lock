@@ -1968,6 +1968,7 @@ dependencies = [
  "mcman-modpack",
  "mcman-types",
  "miette 7.6.0",
+ "path-clean",
  "serde",
  "thiserror 2.0.17",
  "toml 0.9.5",

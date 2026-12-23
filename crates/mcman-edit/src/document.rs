@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mcman_model::platform::Platform;
+use mcman_model::{manifest::TargetType, platform::Platform};
 use mcman_types::Side;
 
 use crate::{Edit, EditError, Entry, EntryId, Place};
@@ -18,7 +18,7 @@ pub struct PackHeader {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TargetName {
     pub name: String,
-    pub kind: String,
+    pub kind: TargetType,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,6 +46,10 @@ pub trait PackDocument: Send + Sync {
     fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError>;
 
     fn projects_present(&self, place: &Place, side: Side) -> Vec<String>;
+
+    fn problems(&self) -> Vec<String> {
+        Vec::new()
+    }
 
     fn entries_to_resolve_again(&self) -> Vec<String> {
         Vec::new()

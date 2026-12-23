@@ -127,3 +127,10 @@ pub fn with_release(text: &str, release: &Release) -> Result<String, EditError> 
 
     Ok(with_line_endings_of(text, metafile.to_string()))
 }
+
+pub fn without_pin(text: &str) -> Result<String, EditError> {
+    let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
+    metafile.remove("pin");
+
+    Ok(with_line_endings_of(text, metafile.to_string()))
+}

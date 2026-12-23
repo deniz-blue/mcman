@@ -44,14 +44,14 @@ pub fn argument(node: &KdlNode, index: usize) -> Option<&str> {
         .and_then(|entry| entry.value().as_string())
 }
 
-pub fn property<'a>(node: &'a KdlNode, name: &str) -> Option<&'a str> {
-    node.get(name).and_then(|value| value.as_string())
-}
-
 pub fn start(node: &KdlNode) -> usize {
     node.span().offset()
 }
 
 pub fn end(node: &KdlNode) -> usize {
     node.span().offset() + node.span().len()
+}
+
+pub fn contains(node: &KdlNode, at: usize) -> bool {
+    (start(node)..end(node)).contains(&at)
 }

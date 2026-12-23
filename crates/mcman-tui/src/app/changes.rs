@@ -85,6 +85,7 @@ impl App {
         self.regraft(entries);
         self.header = self.document.header();
         self.top.name.clone_from(&self.header.name);
+        self.reread_problems();
         let rows = self.rows().len();
         self.cursor = self.cursor.min(rows.saturating_sub(1));
 
@@ -92,6 +93,11 @@ impl App {
         if unknown {
             self.look_up();
         }
+    }
+
+    pub(crate) fn reread_problems(&mut self) {
+        self.problems = self.document.problems();
+        self.top.problem = self.problems.first().cloned();
     }
 
     fn any_unknown(&self, entries: &[Entry]) -> bool {

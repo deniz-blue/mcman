@@ -1,4 +1,5 @@
 use mcman_edit::{Actions, EntryKind};
+use mcman_model::addons::AddonKind;
 use mcman_ops::editing::Then;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
@@ -71,7 +72,7 @@ fn tree_hints(app: &App, hints: &mut Hints) {
         hints.icon("enter", Icon::Details, KeyCode::Enter);
         let is_file = entry.kind == EntryKind::OnDiskFile
             || entry.kind == EntryKind::File
-            || entry.source == "file";
+            || entry.addon_kind() == Some(AddonKind::File);
         if is_file && disk_path(entry).is_some() {
             hints.word("e", "edit", KeyCode::Char('e'));
         }

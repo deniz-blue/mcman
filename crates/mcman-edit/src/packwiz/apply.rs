@@ -24,6 +24,11 @@ pub fn apply(pack: &mut PackwizFolderPack, edit: &Edit) -> Result<Option<EntryId
             files.insert(id.0.clone(), PackwizContents::Text(text));
             Some(id.clone())
         }
+        Edit::ClearVersion { id } => {
+            let text = metafile::without_pin(pack_text(pack, id)?)?;
+            files.insert(id.0.clone(), PackwizContents::Text(text));
+            Some(id.clone())
+        }
     };
 
     if files != pack.files {

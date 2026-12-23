@@ -1,40 +1,43 @@
-use kdl::{KdlEntry, KdlNode};
-use mcman_kdl::{KdlRead, KdlWrite};
-use mcman_model::{flat, manifest::Manifest, satisfies::LATEST};
+use kdl::KdlNode;
+use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite};
+use mcman_model::{
+    addons::{version_request::VersionRequest, Addon, AddonMeta, AddonSource},
+    manifest::{Directory, Manifest},
+};
 use mcman_types::Side;
-use miette::Diagnostic;
 
 use crate::{
+    entry_name,
     kdl::{
-        blocks, insert::insert, nodes, presence::inherited_side, properties::set_property, tree,
-        KdlPack,
+        blocks, insert::insert, line::looks_like_version_id, nodes, presence::inherited_side,
+        problems, properties::set_property, tree, KdlPack,
     },
     line_endings::with_line_endings_of,
     Edit, EditError, Entry, EntryId, NewAddon, Place, Release,
 };
 
-const SIDE: &str = "meta:side";
-const VERSION: &str = "version";
+pub fn check(before: &str, after: &str) -> Result<(), String> {
+    let messages = |text: &str| -> Vec<String> {
+        problems::of(&Manifest::read_text(text))
+            .into_iter()
+            .map(|problem| problem.message)
+            .collect()
+    };
+    let mut known = messages(before);
+    let mut introduced = messages(after);
+    introduced.retain(
+        |message| match known.iter().position(|old| old == message) {
+            Some(position) => {
+                known.swap_remove(position);
+                false
+            }
+            None => true,
+        },
+    );
 
-pub fn check(text: &str) -> Result<(), String> {
-    let manifest = Manifest::parse_from_str("mcman.kdl", text).map_err(|error| problems(&error))?;
-
-    flat::from_manifest(&manifest)
-        .map(|_| ())
-        .map_err(|error| error.to_string())
-}
-
-fn problems(error: &mcman_kdl::KdlParseError) -> String {
-    let found: Vec<String> = error
-        .related()
-        .into_iter()
-        .flatten()
-        .map(ToString::to_string)
-        .collect();
-
-    match found.is_empty() {
-        true => error.to_string(),
-        false => format!("{error}: {}", found.join("; ")),
+    match introduced.is_empty() {
+        true => Ok(()),
+        false => Err(introduced.join("; ")),
     }
 }
 
@@ -50,13 +53,17 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
         Edit::Move { id, place } => moved(&pack.text, id, place)?,
         Edit::SetSide { id, side } => {
             let side = side.map(|side| side.name());
-            (with_property(&pack.text, id, SIDE, side)?, Some(id.clone()))
+            (
+                with_property(&pack.text, id, AddonMeta::SIDE_PROPERTY, side)?,
+                Some(id.clone()),
+            )
         }
         Edit::SetVersion { id, release } => return set_version(pack, id, release),
+        Edit::ClearVersion { id } => (without_version(pack, id)?, Some(id.clone())),
     };
 
     let text = with_line_endings_of(&pack.text, text);
-    check(&text).map_err(EditError::Invalid)?;
+    check(&pack.text, &text).map_err(EditError::Invalid)?;
     pack.text = text;
 
     Ok(id)
@@ -74,19 +81,23 @@ fn with_added(
         },
         place => (place.clone(), false),
     };
-    let mut node = addon.source.to_kdl("use");
-    if let Some(side) = addon
+    let mut node = addon.source.to_kdl(Addon::NODE_NAME);
+    let side = addon
         .side
-        .filter(|side| *side != inherited_side(text, &place))
-    {
-        node.push(KdlEntry::new_prop(SIDE, side.name()));
+        .filter(|side| *side != inherited_side(text, &place));
+    AddonMeta {
+        side,
+        overwrite: None,
     }
+    .write(&mut node);
     let line = node.to_string();
     let line = line.trim();
     let block = match is_new_directory {
         true => {
             let (folder, indent) = (addon.folder, blocks::indent_unit(text));
-            format!("dir {folder} {{\n{indent}{line}\n}}")
+            let dir = Directory::NODE_NAME;
+
+            format!("{dir} {folder} {{\n{indent}{line}\n}}")
         }
         false => line.to_owned(),
     };
@@ -172,6 +183,22 @@ fn with_property(
     Ok(set_property(text, nodes::node(&document, id)?, name, value))
 }
 
+fn written_source(node: &KdlNode) -> Result<AddonSource, EditError> {
+    <Addon as KdlMaybeRead>::read(node, &mut Errors::default())
+        .map(|addon| addon.source)
+        .ok_or(EditError::Unsupported)
+}
+
+fn without_version(pack: &mut KdlPack, id: &EntryId) -> Result<String, EditError> {
+    let document = nodes::document(&pack.text)?;
+    let node = nodes::node(&document, id)?;
+    let source = written_source(node)?;
+    let property = source.version_entry().ok_or(EditError::Unsupported)?.name;
+    pack.updated.remove(&entry_name(&source));
+
+    Ok(set_property(&pack.text, node, property, None))
+}
+
 fn set_version(
     pack: &mut KdlPack,
     id: &EntryId,
@@ -179,35 +206,24 @@ fn set_version(
 ) -> Result<Option<EntryId>, EditError> {
     let document = nodes::document(&pack.text)?;
     let node: &KdlNode = nodes::node(&document, id)?;
-    let project = nodes::argument(node, 1)
-        .or_else(|| nodes::property(node, "id"))
-        .ok_or(EditError::Unsupported)?;
+    let source = written_source(node)?;
+    let property = source.version_entry().ok_or(EditError::Unsupported)?.name;
 
-    match exact_pin(node) {
+    match VersionRequest::of(source.version()).exact() {
         Some(pin) => {
             let value = match looks_like_version_id(pin) {
                 true => &release.version_id,
                 false => &release.version_number,
             };
-            let text = set_property(&pack.text, node, VERSION, Some(value));
-            check(&text).map_err(EditError::Invalid)?;
+            let text = set_property(&pack.text, node, property, Some(value));
+            check(&pack.text, &text).map_err(EditError::Invalid)?;
             pack.text = text;
         }
         None => {
             pack.updated
-                .insert(project.to_owned(), release.version_number.clone());
+                .insert(entry_name(&source), release.version_number.clone());
         }
     }
 
     Ok(Some(id.clone()))
-}
-
-pub fn exact_pin(node: &KdlNode) -> Option<&str> {
-    nodes::property(node, VERSION).filter(|pin| ![LATEST, "beta", "alpha"].contains(pin))
-}
-
-pub fn looks_like_version_id(pin: &str) -> bool {
-    pin.len() == 8
-        && pin.chars().all(|c| c.is_ascii_alphanumeric())
-        && pin.chars().any(|c| c.is_ascii_alphabetic())
 }
