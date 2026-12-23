@@ -169,11 +169,15 @@ pub fn draw(frame: &mut Frame, body: Rect, app: &mut App) {
 }
 
 pub fn destinations(frame: &mut Frame, body: Rect, app: &mut App) {
-    let Page::Destination { selected } = *app.page() else {
+    let Page::Destination { selected, moving } = app.page() else {
         return;
     };
+    let selected = *selected;
     let icons = app.icons();
-    let shown = app.destination_shown();
+    let shown = match moving {
+        Some(id) => app.folder_holding(id),
+        None => app.destination_shown(),
+    };
     let items = app
         .destinations()
         .into_iter()

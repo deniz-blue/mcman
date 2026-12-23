@@ -1,7 +1,6 @@
-use mcman_ops::editing::{Need, PageRelease, SourceKind};
+use mcman_ops::editing::PageRelease;
 use ratatui::{
     layout::Rect,
-    style::Modifier,
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
@@ -9,9 +8,9 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{bases_of, App, Needed},
+    app::{bases_of, App},
     hits::Target,
-    icons::{Icon, IconSet},
+    icons::IconSet,
     markdown::{self, Bases, Block},
 };
 
@@ -146,49 +145,4 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
     if !log.is_empty() {
         frame.render_widget(Paragraph::new(lines).wrap(Wrap { trim: false }), log);
     }
-}
-
-fn needed_row(app: &App, source: SourceKind, needed: &Needed) -> Line<'static> {
-    let icons = app.icons();
-    let (name, note, is_there) = match needed {
-        Needed::Dependency(dependency) => {
-            let note = match dependency.need {
-                Need::Required => "required",
-                Need::Optional => "optional",
-                Need::Incompatible => "does not work with it",
-                Need::Included => "included",
-            };
-            let is_there = app.has_project_of(source, &dependency.project);
-
-            (dependency.title.clone(), note, is_there)
-        }
-        Needed::NeededBy(_, name) => (name.clone(), "needs this", true),
-    };
-    let marker = match is_there {
-        true => icons.icon(Icon::Done),
-        false => "  ",
-    };
-    let name_style = match is_there {
-        true => ratatui::style::Style::new(),
-        false => ratatui::style::Style::new().add_modifier(Modifier::BOLD),
-    };
-
-    Line::from(vec![
-        Span::raw(format!(" {marker} ")),
-        Span::styled(name, name_style),
-        Span::styled(format!("  {note}"), app.colors.dim),
-    ])
-}
-
-pub fn needs(frame: &mut Frame, area: Rect, app: &mut App) {
-    let Some(view) = app.project() else {
-        return;
-    };
-    let source = view.request.source;
-    let rows = app
-        .needed(view)
-        .iter()
-        .map(|needed| needed_row(app, source, needed))
-        .collect();
-    draw_rows(frame, area, app, rows);
 }

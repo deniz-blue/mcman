@@ -198,6 +198,11 @@ pub fn later() -> Instant {
     Instant::now() + Duration::from_secs(2)
 }
 
+pub fn open_mod_page(app: &mut App) {
+    press(app, &[KeyCode::Enter]);
+    press(app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
+}
+
 pub fn newer(number: &str) -> Release {
     Release {
         version_id: "new".into(),

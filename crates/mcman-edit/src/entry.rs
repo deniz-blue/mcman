@@ -96,6 +96,7 @@ pub enum FieldKind {
 pub struct Field {
     pub name: &'static str,
     pub value: Option<String>,
+    pub default: Option<String>,
     pub kind: FieldKind,
 }
 

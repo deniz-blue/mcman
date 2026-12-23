@@ -1,0 +1,276 @@
+mod common;
+
+use common::*;
+use mcman_tui::{App, Command, Page};
+use ratatui::crossterm::event::KeyCode;
+
+const SIZE: (u16, u16) = (80, 24);
+
+fn on_create() -> App {
+    let mut app = manifest_app();
+    looked_up(&mut app);
+    keys(&mut app, "j");
+    press(&mut app, &[KeyCode::Enter]);
+
+    app
+}
+
+fn on_line(line: &str) -> App {
+    let manifest = format!("platform minecraft version=\"1.21.1\"\ndir mods {{\n\t{line}\n}}\n");
+    let folder = tempfile::tempdir().unwrap();
+    let mut app = app_of(&manifest, &folder.path().join("mcman.kdl"));
+    press(&mut app, &[KeyCode::Right, KeyCode::Down, KeyCode::Enter]);
+
+    app
+}
+
+fn is_on_an_addon_page(app: &App) -> bool {
+    matches!(app.page(), Page::Addon(_))
+}
+
+fn menu_of(screen: &str) -> Vec<String> {
+    screen
+        .lines()
+        .skip(2)
+        .map(|line| {
+            let words: Vec<&str> = line.split_whitespace().collect();
+
+            words.join(" ")
+        })
+        .take_while(|line| !line.starts_with("? keys"))
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+#[test]
+fn a_mod_has_a_row_for_each_thing_that_is_yours() {
+    let mut app = on_create();
+    for size in SIZES {
+        let screen = render(&mut app, size);
+
+        assert_eq!(
+            menu_of(&screen),
+            [
+                "version 6.0.10 ›",
+                "side both ›",
+                "folder mods/ ›",
+                "needed by Create: Aeronautics",
+                "Modrinth page ›",
+                "Remove",
+            ],
+            "{screen}"
+        );
+    }
+}
+
+#[test]
+fn the_side_changes_in_place() {
+    let mut app = on_create();
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
+    assert!(is_on_an_addon_page(&app));
+    assert!(changed_text(&app).contains("create version=\"6.0.10\" meta:side=client"));
+    assert!(render(&mut app, SIZE).contains("client"));
+
+    keys(&mut app, "s");
+    assert!(changed_text(&app).contains("meta:side=server"));
+    keys(&mut app, "s");
+    assert!(
+        app.document().changes().is_empty(),
+        "both is left unwritten"
+    );
+}
+
+#[test]
+fn a_click_on_a_row_acts_on_it() {
+    let mut app = on_create();
+    render(&mut app, SIZE);
+    click(&mut app, SIZE, "side");
+
+    assert!(changed_text(&app).contains("meta:side=client"));
+}
+
+#[test]
+fn the_folder_row_moves_the_mod_and_stays_on_its_page() {
+    let mut app = on_create();
+    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    assert!(matches!(app.page(), Page::Destination { .. }));
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
+
+    assert!(is_on_an_addon_page(&app));
+    let text = changed_text(&app);
+    let (before, after) = text.split_once("meta:side=client {").unwrap();
+    assert!(!before.contains("create version"), "{text}");
+    assert!(after.contains("create version"), "{text}");
+    assert!(render(&mut app, SIZE).contains("client"));
+}
+
+#[test]
+fn needed_by_opens_that_mod() {
+    let mut app = on_create();
+    press(&mut app, &[KeyCode::Down; 3]);
+    press(&mut app, &[KeyCode::Enter]);
+    let screen = render(&mut app, SIZE);
+    assert!(screen.contains("› Create: Aeronautics"), "{screen}");
+    assert!(!screen.contains("needed by"), "{screen}");
+
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(render(&mut app, SIZE).contains("needed by"));
+}
+
+#[test]
+fn removing_goes_back_to_the_tree() {
+    for typed in [&[KeyCode::Char('d')][..], &[KeyCode::End, KeyCode::Enter]] {
+        let mut app = on_create();
+        press(&mut app, typed);
+
+        assert!(matches!(app.page(), Page::Tree));
+        assert!(!changed_text(&app).contains("modrinth create version"));
+    }
+}
+
+#[test]
+fn a_version_is_taken_from_its_list() {
+    let mut app = on_create();
+    press(&mut app, &[KeyCode::Enter]);
+    answer_project(&mut app, project_page());
+    let screen = render(&mut app, SIZE);
+    assert!(screen.contains("enter use 6.0.11"), "{screen}");
+    assert!(screen.contains("● 6.0.10"), "{screen}");
+
+    press(&mut app, &[KeyCode::Down]);
+    assert!(!render(&mut app, SIZE).contains("enter use"));
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(app.document().changes().is_empty());
+
+    press(&mut app, &[KeyCode::Up, KeyCode::Enter]);
+    assert!(changed_text(&app).contains("create version=\"6.0.11\""));
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(is_on_an_addon_page(&app));
+    assert!(render(&mut app, SIZE).contains("6.0.11"));
+}
+
+#[test]
+fn a_newer_version_is_marked_and_u_takes_it() {
+    let mut app = manifest_app();
+    looked_up(&mut app);
+    keys(&mut app, "jj");
+    press(&mut app, &[KeyCode::Enter]);
+    let screen = render(&mut app, SIZE);
+    assert!(screen.contains("🆙 1.3.0"), "{screen}");
+
+    keys(&mut app, "u");
+    assert_eq!(app.document().entries_to_resolve_again().len(), 1);
+    let screen = render(&mut app, SIZE);
+    assert!(menu_of(&screen)[0].starts_with("version 1.3.0"), "{screen}");
+    assert!(screen.contains("🆙 1"), "and says so:\n{screen}");
+}
+
+#[test]
+fn a_file_of_your_own_has_no_site() {
+    let mut app = on_line("use file \"./a.txt\"");
+    let screen = render(&mut app, SIZE);
+    assert_eq!(
+        menu_of(&screen),
+        [
+            "from a.txt ›",
+            "side both ›",
+            "folder mods/ ›",
+            "path a.txt ›",
+            "url not set ›",
+            "overwrite yes ›",
+            "Remove",
+        ],
+        "{screen}"
+    );
+
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(matches!(app.page(), Page::Preview(_)));
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(is_on_an_addon_page(&app));
+}
+
+#[test]
+fn overwrite_is_only_written_when_it_is_no() {
+    let mut app = on_line("use file \"./a.txt\"");
+    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
+    assert!(changed_text(&app).contains("meta:overwrite=#false"));
+
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(app.document().changes().is_empty());
+}
+
+#[test]
+fn the_rows_are_the_fields_of_that_kind_of_line() {
+    for (line, parts) in [
+        (
+            "use github \"a/b\" tag=\"v1\"",
+            &["tag v1", "asset not set", "GitHub page"][..],
+        ),
+        (
+            "use jenkins \"https://ci.example.com\" job=\"Vault\" build=\"129\"",
+            &["build 129", "job Vault", "artifact not set"],
+        ),
+        (
+            "use download \"https://example.com/a.jar\"",
+            &["path a.jar"],
+        ),
+        ("use hangar ViaVersion version=\"5\"", &["Hangar page"]),
+    ] {
+        let mut app = on_line(line);
+        let screen = render(&mut app, SIZE);
+        let menu = menu_of(&screen);
+        for part in parts {
+            assert!(menu.iter().any(|row| row.starts_with(part)), "{screen}");
+        }
+    }
+}
+
+#[test]
+fn a_line_without_a_version_says_it_takes_the_newest() {
+    let mut app = on_line("use github \"a/b\"");
+    let screen = render(&mut app, SIZE);
+
+    assert!(menu_of(&screen)[0].starts_with("tag newest 🎈"), "{screen}");
+}
+
+#[test]
+fn a_value_is_typed_into_its_row() {
+    let mut app = on_line("use github \"a/b\" tag=\"v1\"");
+    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Down]);
+    press(&mut app, &[KeyCode::Enter]);
+    keys(&mut app, "x.jar");
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(app.document().changes().is_empty());
+
+    press(&mut app, &[KeyCode::Enter]);
+    keys(&mut app, "a.jar");
+    assert!(render(&mut app, SIZE).contains("enter save"));
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(changed_text(&app).contains("asset=a.jar"));
+}
+
+#[test]
+fn a_broken_line_says_what_is_wrong_and_can_be_removed() {
+    let mut app = on_line("use nonsense thing");
+    let screen = render(&mut app, SIZE);
+    assert!(screen.contains("unknown source `nonsense`"), "{screen}");
+    assert!(screen.contains("Remove"), "{screen}");
+    assert!(!screen.contains("side"), "{screen}");
+
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(!changed_text(&app).contains("nonsense"));
+}
+
+#[test]
+fn the_site_row_opens_the_page_of_the_mod() {
+    let mut app = manifest_app();
+    keys(&mut app, "j");
+    open_mod_page(&mut app);
+
+    assert!(matches!(app.page(), Page::Project(_)));
+    assert!(app.take_commands(later()).iter().any(
+        |command| matches!(command, Command::ProjectPage(request) if request.project == "create")
+    ));
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(is_on_an_addon_page(&app));
+}

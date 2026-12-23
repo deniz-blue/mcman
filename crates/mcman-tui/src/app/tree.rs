@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, path::PathBuf};
 
 use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
 use mcman_types::Side;
@@ -140,49 +140,34 @@ impl App {
         if self.is_the_pack(&entry.id) {
             return self.open_page(Page::Pack { scroll: 0 });
         }
-        if entry.kind.holds_entries() {
+        let is_use_line = entry.addon_kind().is_some() || entry.kind == EntryKind::Addon;
+        if entry.kind.holds_entries() && !is_use_line {
             return self.toggle_fold();
         }
-        if let Some(path) = path_of(entry) {
-            let id = entry.id.clone();
-            self.commands.push(Command::Preview(path.clone()));
-            self.open_page(Page::Preview(Preview {
-                id,
-                path,
-                content: None,
-                scroll: 0,
-            }));
-            return;
-        }
-        let entry = entry.clone();
-        if self.open_project_of_entry(&entry) {
-            return;
-        }
-        let request = entry.modrinth.as_ref().map(|modrinth| {
-            let kind = self.kind_of(&entry);
-            let loaders = match &modrinth.loader {
-                Some(loader) => vec![loader.clone()],
-                None => kind.loaders(&self.header.loaders),
-            };
-
-            Command::Releases {
-                project: modrinth.project.clone(),
-                loaders,
-                minecraft: self.header.minecraft.clone(),
-            }
-        });
         let id = entry.id.clone();
-        self.open_page(Page::Details(Details {
+        if is_use_line {
+            return self.open_addon(id);
+        }
+        if let Some(path) = path_of(entry) {
+            return self.preview(id, path);
+        }
+        self.open_page(Page::Details(Details { id, scroll: 0 }));
+    }
+
+    pub(crate) fn preview(&mut self, id: EntryId, path: PathBuf) {
+        self.commands.push(Command::Preview(path.clone()));
+        self.open_page(Page::Preview(Preview {
             id,
-            releases: None,
+            path,
+            content: None,
             scroll: 0,
         }));
-        self.commands.extend(request);
     }
 
     pub(crate) fn edit_file(&mut self) {
         let path = match self.page() {
             Page::Preview(preview) => Some(preview.path.clone()),
+            Page::Addon(_) => self.addon_shown().as_ref().and_then(path_of),
             _ => self
                 .current()
                 .filter(|entry| !entry.kind.holds_entries())

@@ -2,36 +2,51 @@ use std::{path::PathBuf, time::Instant};
 
 use mcman_edit::EntryId;
 use mcman_ops::editing::{
-    Addition, Candidate, DatedRelease, FilePreview, Found, ProjectKind, SavePlan, SourceKind,
+    Addition, Candidate, FilePreview, Found, ProjectKind, SavePlan, SourceKind,
 };
 use mcman_types::Side;
 use tui_input::Input;
 
 use crate::{
-    app::{App, ProjectView},
+    app::{AddonPage, App, ProjectView},
     settings::Setting,
 };
 
 pub enum Page {
     Tree,
-    Pack { scroll: u16 },
+    Pack {
+        scroll: u16,
+    },
     Details(Details),
+    Addon(AddonPage),
     Project(Box<ProjectView>),
     Preview(Preview),
     Add(Box<AddPage>),
     Choose(Box<ChoosePage>),
     Confirm(Box<ConfirmPage>),
-    Destination { selected: usize },
+    Destination {
+        selected: usize,
+        moving: Option<EntryId>,
+    },
     Side(SidePage),
-    Diff { plan: SavePlan, scroll: usize },
-    Help { scroll: u16 },
-    Settings { selected: usize },
-    Choice { setting: Setting, selected: usize },
+    Diff {
+        plan: SavePlan,
+        scroll: usize,
+    },
+    Help {
+        scroll: u16,
+    },
+    Settings {
+        selected: usize,
+    },
+    Choice {
+        setting: Setting,
+        selected: usize,
+    },
 }
 
 pub struct Details {
     pub id: EntryId,
-    pub releases: Option<Vec<DatedRelease>>,
     pub scroll: u16,
 }
 

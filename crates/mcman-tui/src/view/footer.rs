@@ -4,66 +4,28 @@ use mcman_ops::editing::Then;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     layout::Rect,
-    style::{Modifier, Style},
+    style::Style,
     text::{Line, Span},
     Frame,
 };
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{disk_path, App, ConfirmRow, Page},
+    app::{disk_path, App, ConfirmRow, Page, Section},
     hits::Target,
     icons::{Icon, IconSet},
-    view::{bold, project, rule},
+    view::bold,
 };
-
-#[derive(Clone, Copy)]
-pub(super) enum Look {
-    Words,
-    Button,
-    AddButton,
-    RemoveButton,
-    FarRight,
-}
 
 pub struct Hint {
     key: &'static str,
     label: String,
     press: KeyEvent,
-    look: Look,
 }
 
 impl Hint {
-    pub(super) fn new(key: &'static str, label: &str, code: KeyCode, look: Look) -> Self {
-        Self {
-            key,
-            label: label.to_owned(),
-            press: KeyEvent::from(code),
-            look,
-        }
-    }
-
     fn width(&self) -> usize {
         self.key.width() + self.label.width() + 4
-    }
-
-    fn line(&self, app: &App) -> Line<'static> {
-        let fill = match self.look {
-            Look::Words | Look::FarRight => {
-                return Line::from(vec![
-                    Span::styled(format!(" {}", self.key), bold()),
-                    Span::styled(format!(" {}  ", self.label), app.colors.dim),
-                ]);
-            }
-            Look::Button => app.colors.button,
-            Look::AddButton => app.colors.add_button,
-            Look::RemoveButton => app.colors.remove_button,
-        };
-
-        Line::from(vec![
-            Span::styled(format!(" {}", self.key), fill.add_modifier(Modifier::BOLD)),
-            Span::styled(format!(" {} ", self.label), fill),
-        ])
     }
 }
 
@@ -71,7 +33,11 @@ struct Hints(IconSet, Vec<Hint>);
 
 impl Hints {
     fn word(&mut self, key: &'static str, label: &str, code: KeyCode) {
-        self.1.push(Hint::new(key, label, code, Look::Words));
+        self.1.push(Hint {
+            key,
+            label: label.to_owned(),
+            press: KeyEvent::from(code),
+        });
     }
 
     fn icon(&mut self, key: &'static str, icon: Icon, code: KeyCode) {
@@ -117,7 +83,6 @@ fn tree_hints(app: &App, hints: &mut Hints) {
             key: "^z",
             label: hints.0.icon(Icon::Undo).to_owned(),
             press: KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL),
-            look: Look::Words,
         });
     }
     hints.word("?", "keys", KeyCode::Char('?'));
@@ -137,7 +102,6 @@ fn result_hints(app: &App, hints: &mut Hints) {
             key: "alt+enter",
             label: hints.0.icon(Icon::Add).to_owned(),
             press: KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT),
-            look: Look::Words,
         });
     }
 }
@@ -157,7 +121,6 @@ fn page_hints(app: &App, hints: &mut Hints) {
                 key: "^t",
                 label: "into".to_owned(),
                 press: KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL),
-                look: Look::Words,
             });
         }
         Page::Choose(_) => result_hints(app, hints),
@@ -174,15 +137,26 @@ fn page_hints(app: &App, hints: &mut Hints) {
             hints.word("↓", "scroll", KeyCode::Down);
         }
         Page::Project(view) => {
-            hints.1.extend(project::actions(app, view));
-            hints
-                .1
-                .push(Hint::new("esc", "back", KeyCode::Esc, Look::FarRight));
+            let listed = view.section == Section::Versions;
+            if let Some(release) = app.release_to_use(view).filter(|_| listed) {
+                let verb = match app.entry_shown(view) {
+                    Some(_) => "use",
+                    None => "add",
+                };
+                let label = format!("{verb} {}", release.version_number);
+                hints.word("enter", &label, KeyCode::Enter);
+            }
+            hints.word("?", "keys", KeyCode::Char('?'));
+        }
+        Page::Addon(page) if page.typing.is_some() => {
+            hints.word("enter", "save", KeyCode::Enter);
+            hints.word("esc", "cancel", KeyCode::Esc);
             return;
         }
+        Page::Addon(_) => hints.word("?", "keys", KeyCode::Char('?')),
         Page::Preview(_) => {
-            hints.word("↓", "scroll", KeyCode::Down);
             hints.word("e", "edit", KeyCode::Char('e'));
+            hints.word("?", "keys", KeyCode::Char('?'));
         }
         Page::Diff { .. } => {
             hints.icon("y", Icon::Save, KeyCode::Char('y'));
@@ -266,17 +240,7 @@ pub fn rows(app: &App, width: u16) -> Vec<Vec<Hint>> {
     rows
 }
 
-pub fn height(app: &App, rows: &[Vec<Hint>]) -> usize {
-    rows.len() + usize::from(app.project().is_some())
-}
-
-pub fn draw(frame: &mut Frame, mut area: Rect, app: &mut App, rows: Vec<Vec<Hint>>) {
-    if app.project().is_some() && area.height > 0 {
-        rule(frame, Rect { height: 1, ..area }, app);
-        area.y += 1;
-        area.height -= 1;
-    }
-
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<Hint>>) {
     for (line, row) in rows.into_iter().enumerate() {
         let y = area.y + line as u16;
         if y >= area.bottom() {
@@ -286,20 +250,21 @@ pub fn draw(frame: &mut Frame, mut area: Rect, app: &mut App, rows: Vec<Vec<Hint
 
         for hint in row {
             let width = hint.width() as u16;
-            let (left, taken) = match hint.look {
-                Look::Words => (x, width),
-                Look::Button | Look::AddButton | Look::RemoveButton => (x + 1, width - 1),
-                Look::FarRight => ((area.right() + 1).saturating_sub(width).max(x), width),
-            };
-            let place = Rect::new(left, y, taken, 1).intersection(area);
+            let place = Rect::new(x, y, width, 1).intersection(area);
             let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
-            let under = match (hovered, hint.look) {
-                (false, _) => Style::new(),
-                (true, Look::Words | Look::FarRight) => app.colors.hover,
-                (true, _) => Style::new().add_modifier(Modifier::UNDERLINED),
+            let under = match hovered {
+                true => app.colors.hover,
+                false => Style::new(),
             };
             app.hits.add(place, Target::Key(hint.press));
-            frame.render_widget(hint.line(app).style(under), place);
+            frame.render_widget(
+                Line::from(vec![
+                    Span::styled(format!(" {}", hint.key), bold()),
+                    Span::styled(format!(" {}  ", hint.label), app.colors.dim),
+                ])
+                .style(under),
+                place,
+            );
             x += width;
         }
     }

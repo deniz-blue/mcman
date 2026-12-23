@@ -19,6 +19,14 @@ fn text_of(value: &KdlValue) -> Option<String> {
     }
 }
 
+fn default_of(source: &AddonSource, field: &str) -> Option<String> {
+    match source {
+        AddonSource::File(file) if field == "path" => Some(file.path.to_string()),
+        AddonSource::Download(download) if field == "path" => Some(download.path.to_string()),
+        _ => None,
+    }
+}
+
 pub fn of(source: &AddonSource, node: &KdlNode) -> Vec<Field> {
     let version = source.version_entry().map(|version| version.name);
     let described = SOURCES
@@ -33,6 +41,7 @@ pub fn of(source: &AddonSource, node: &KdlNode) -> Vec<Field> {
         .map(|field| Field {
             name: field.entry.name,
             value: node.get(field.entry.name).and_then(text_of),
+            default: default_of(source, field.entry.name),
             kind: match field.entry.values {
                 ValueKind::Number => FieldKind::Number,
                 ValueKind::Boolean => FieldKind::YesOrNo,

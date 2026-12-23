@@ -125,24 +125,19 @@ fn screens(app: impl Fn() -> App) -> Vec<(String, App)> {
         all.push((name.to_owned(), after(typed)));
     }
 
-    let mut details = after("j");
-    press(&mut details, &[KeyCode::Enter]);
-    all.push(("details".to_owned(), details));
+    let mut addon = after("j");
+    press(&mut addon, &[KeyCode::Enter]);
+    all.push(("addon".to_owned(), addon));
 
     for (name, typed) in [
-        ("project about", ""),
-        ("project versions", "v"),
-        ("project links", "\t\t\t"),
+        ("project", &[][..]),
+        ("project versions", &[KeyCode::Enter]),
+        ("project links", &[KeyCode::Down, KeyCode::Enter]),
     ] {
         let mut project = after("j");
-        press(&mut project, &[KeyCode::Enter]);
+        open_mod_page(&mut project);
         answer_project(&mut project, project_page());
-        for key in typed.chars() {
-            match key {
-                '\t' => press(&mut project, &[KeyCode::Tab]),
-                key => keys(&mut project, &key.to_string()),
-            }
-        }
+        press(&mut project, typed);
         all.push((name.to_owned(), project));
     }
 
@@ -210,6 +205,8 @@ fn a_preview_reads_too() {
     std::fs::write(folder.path().join("a.txt"), "a = 1\n").unwrap();
     let mut app = app_of(manifest, &folder.path().join("mcman.kdl")).with_colors(colors);
     press(&mut app, &[KeyCode::Right, KeyCode::Down, KeyCode::Enter]);
+    check(&drawn(&mut app, (80, 24)), theme, "a file of your own");
+    press(&mut app, &[KeyCode::Enter]);
     let Page::Preview(preview) = app.page() else {
         panic!("no preview")
     };

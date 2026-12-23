@@ -5,9 +5,9 @@ use mcman_ops::{
     context::AppContext,
     editing::{
         count_files, find, list_folder, look_up, open, open_pack, picture_bytes, plan_addition,
-        plan_save, preview_file, project_page, releases_of, write_changes, Addition,
-        AdditionRequest, DatedRelease, DiskItem, Drill, FilePreview, FindRequest, Found, OpenPack,
-        PackFile, PageRequest, ProjectPage, Projects, SavePlan,
+        plan_save, preview_file, project_page, write_changes, Addition, AdditionRequest, DiskItem,
+        Drill, FilePreview, FindRequest, Found, OpenPack, PackFile, PageRequest, ProjectPage,
+        Projects, SavePlan,
     },
 };
 use ratatui_image::sliced::SlicedProtocol;
@@ -41,11 +41,6 @@ pub enum Command {
         key: PictureKey,
         painter: Painter,
     },
-    Releases {
-        project: String,
-        loaders: Vec<String>,
-        minecraft: Option<String>,
-    },
     List(PathBuf),
     Count(PathBuf),
     Preview(PathBuf),
@@ -63,7 +58,6 @@ pub enum Reply {
     LookedUp(Result<Projects, String>),
     Found(u64, Result<Vec<Found>, String>),
     Planned(u64, Result<Addition, String>),
-    Releases(String, Result<Vec<DatedRelease>, String>),
     ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
     Picture(PictureKey, Result<Box<SlicedProtocol>, String>),
     Listed(PathBuf, Result<Vec<DiskItem>, String>),
@@ -141,14 +135,6 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
         Command::Picture { key, painter } => {
             let painted = paint(ctx, &key, painter).await.map(Box::new);
             Reply::Picture(key, painted)
-        }
-        Command::Releases {
-            project,
-            loaders,
-            minecraft,
-        } => {
-            let found = releases_of(ctx, &project, loaders, minecraft.as_deref()).await;
-            Reply::Releases(project, found.map_err(message))
         }
         Command::List(folder) => {
             let listed = list_folder(&folder).await.map_err(message);

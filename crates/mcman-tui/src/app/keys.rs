@@ -72,6 +72,10 @@ impl App {
                 self.notice = None;
                 self.on_project_key(key.code);
             }
+            Page::Addon(_) => {
+                self.notice = None;
+                self.on_addon_key(key);
+            }
         }
     }
 
@@ -83,6 +87,9 @@ impl App {
             typed(&mut self.filter, text);
             self.cursor = self.first_entry_row();
             return;
+        }
+        if let Some(typing) = self.addon_page_mut().and_then(|page| page.typing.as_mut()) {
+            return typed(&mut typing.input, text);
         }
         let Some(Page::Add(add)) = self.page_mut() else {
             return;
@@ -235,13 +242,15 @@ impl App {
 
     pub(crate) fn selected_mut(&mut self) -> Option<&mut usize> {
         match self.page_mut()? {
-            Page::Destination { selected }
+            Page::Destination { selected, .. }
             | Page::Settings { selected }
             | Page::Choice { selected, .. } => Some(selected),
             Page::Side(side) => Some(&mut side.selected),
             Page::Confirm(confirm) => Some(&mut confirm.selected),
             Page::Add(add) => Some(&mut add.results.selected),
             Page::Choose(choose) => Some(&mut choose.results.selected),
+            Page::Project(view) => Some(&mut view.selected),
+            Page::Addon(page) => Some(&mut page.selected),
             _ => None,
         }
     }
@@ -280,6 +289,9 @@ impl App {
         match code {
             code if goes_back(code) => self.back(),
             KeyCode::Char('e') if matches!(self.page(), Page::Preview(_)) => self.edit_file(),
+            KeyCode::Char('?') if matches!(self.page(), Page::Preview(_)) => {
+                self.open_page(Page::Help { scroll: 0 });
+            }
             code => match self.page_mut() {
                 Some(Page::Pack { scroll } | Page::Help { scroll }) => {
                     *scroll = scrolled(*scroll, code, page);

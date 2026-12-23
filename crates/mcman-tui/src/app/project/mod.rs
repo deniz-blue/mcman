@@ -7,8 +7,7 @@ use std::{rc::Rc, time::Instant};
 use mcman_edit::{Entry, EntryId};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::{
-    Candidate, Dependency, Drill, Found, PageRelease, PageRequest, ProjectKind, ProjectPage,
-    SourceKind, Then,
+    Candidate, Drill, Found, PageRequest, ProjectKind, ProjectPage, SourceKind, Then,
 };
 use url::Url;
 
@@ -18,36 +17,31 @@ use crate::{
     worker::Command,
 };
 
+pub(crate) use actions::OverviewRow;
 pub(crate) use body::ROWS_KEPT_FOR_A_LATE_PICTURE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Tab {
-    About,
-    Gallery,
+pub enum Section {
+    Overview,
     Versions,
-    Needs,
+    Gallery,
     Links,
 }
 
+#[derive(Clone)]
 pub struct ProjectView {
     pub request: PageRequest,
     pub title: String,
     pub opened_from: Option<EntryId>,
     pub found: Option<Found>,
     pub page: Option<Result<Box<ProjectPage>, String>>,
-    pub tab: Tab,
+    pub section: Section,
     pub scroll: u16,
     pub selected: usize,
     pub picture: usize,
-    pub is_enlarged: bool,
     pub waiting_since: Option<Instant>,
     pub is_body_shown: bool,
     pub laid_out: Option<(u16, Rc<[Block]>)>,
-}
-
-pub enum Needed {
-    Dependency(Dependency),
-    NeededBy(EntryId, String),
 }
 
 pub(crate) fn bases_of(page: &ProjectPage) -> Bases {
@@ -59,7 +53,7 @@ pub(crate) fn bases_of(page: &ProjectPage) -> Bases {
     }
 }
 
-fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
+pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
     if let Some(modrinth) = &entry.modrinth {
         return Some((SourceKind::Modrinth, modrinth.project.clone()));
     }
@@ -98,11 +92,10 @@ impl ProjectView {
             opened_from: None,
             found: None,
             page: None,
-            tab: Tab::About,
+            section: Section::Overview,
             scroll: 0,
             selected: 0,
             picture: 0,
-            is_enlarged: false,
             waiting_since: None,
             is_body_shown: false,
             laid_out: None,
@@ -149,10 +142,8 @@ impl App {
         }
     }
 
-    pub(crate) fn open_project_of_entry(&mut self, entry: &Entry) -> bool {
-        let Some((source, project)) = project_of(entry) else {
-            return false;
-        };
+    fn view_of_entry(&self, entry: &Entry) -> Option<ProjectView> {
+        let (source, project) = project_of(entry)?;
         let loader = entry
             .modrinth
             .as_ref()
@@ -164,9 +155,24 @@ impl App {
         let request = self.request_for(source, project, loaders);
         let mut view = ProjectView::new(request, self.title(entry).to_owned());
         view.opened_from = Some(entry.id.clone());
+
+        Some(view)
+    }
+
+    pub(crate) fn open_project_of_entry(&mut self, entry: &Entry) -> bool {
+        let Some(view) = self.view_of_entry(entry) else {
+            return false;
+        };
         self.open_project(view);
 
         true
+    }
+
+    pub(crate) fn open_versions_of_entry(&mut self, entry: &Entry) {
+        if let Some(mut view) = self.view_of_entry(entry) {
+            view.section = Section::Versions;
+            self.open_project(view);
+        }
     }
 
     pub(crate) fn open_project_of_result(&mut self, found: &Found) -> bool {
@@ -252,98 +258,43 @@ impl App {
         entry.version.clone().or_else(locked)
     }
 
-    pub(crate) fn number_held(&self, view: &ProjectView, entry: &Entry) -> String {
-        let held = self.version_held(entry).unwrap_or_default();
-        let releases = view.loaded().map(|page| page.releases.iter());
-        let named = releases
-            .into_iter()
-            .flatten()
-            .map(|release| &release.dated.release)
-            .find(|release| release.version_id == held);
-
-        named.map_or(held, |release| release.version_number.clone())
-    }
-
-    pub(crate) fn release_shown<'a>(&self, view: &'a ProjectView) -> Option<&'a PageRelease> {
-        let releases = &view.loaded()?.releases;
-        let held = self
-            .entry_shown(view)
-            .and_then(|entry| self.version_held(&entry));
-        let is_held = |release: &&PageRelease| {
-            let release = &release.dated.release;
-            held.as_deref()
-                .is_some_and(|held| held == release.version_number || held == release.version_id)
-        };
-
-        releases.iter().find(is_held).or_else(|| releases.first())
-    }
-
-    pub(crate) fn needed(&self, view: &ProjectView) -> Vec<Needed> {
-        let dependencies = self
-            .release_shown(view)
-            .into_iter()
-            .flat_map(|release| release.dependencies.iter().cloned())
-            .map(Needed::Dependency);
-        let needing = self
-            .entry_shown(view)
-            .map(|entry| self.entries_needing(&entry))
-            .unwrap_or_default()
-            .into_iter()
-            .map(|(id, name)| Needed::NeededBy(id, name));
-
-        dependencies.chain(needing).collect()
-    }
-
-    pub(crate) fn has_project_of(&self, source: SourceKind, project: &str) -> bool {
-        self.entry_of(&self.entries, source, &[project]).is_some()
-    }
-
-    pub(crate) fn tabs(&self, view: &ProjectView) -> Vec<Tab> {
+    pub(crate) fn sections(&self, view: &ProjectView) -> Vec<(Section, usize)> {
         let Some(page) = view.loaded() else {
-            return vec![Tab::About];
+            return Vec::new();
         };
-        let mut tabs = vec![Tab::About];
-        if !page.gallery.is_empty() {
-            tabs.push(Tab::Gallery);
-        }
-        if !page.releases.is_empty() {
-            tabs.push(Tab::Versions);
-        }
-        if !self.needed(view).is_empty() {
-            tabs.push(Tab::Needs);
-        }
-        if !page.links.is_empty() {
-            tabs.push(Tab::Links);
-        }
+        let counted = [
+            (Section::Versions, page.releases.len()),
+            (Section::Gallery, page.gallery.len()),
+            (Section::Links, page.links.len()),
+        ];
 
-        tabs
+        counted
+            .into_iter()
+            .filter(|(_, count)| *count > 0)
+            .collect()
     }
 
-    pub(crate) fn show_tab(&mut self, tab: Tab) {
-        if let Some(view) = self.project_mut() {
-            view.tab = tab;
-            view.scroll = 0;
-            view.selected = 0;
-            view.is_enlarged = false;
+    pub(crate) fn open_section(&mut self, section: Section) {
+        if let Some(view) = self.project() {
+            let view = ProjectView {
+                section,
+                scroll: 0,
+                selected: 0,
+                ..view.clone()
+            };
+            self.open_page(Page::Project(Box::new(view)));
         }
     }
 
-    pub(super) fn switch_tab(&mut self, by: isize) {
-        let Some(view) = self.project() else {
-            return;
+    pub(crate) fn rows_in_section(&self, view: &ProjectView) -> usize {
+        let Some(page) = view.loaded() else {
+            return 0;
         };
-        let tabs = self.tabs(view);
-        let at = tabs.iter().position(|tab| *tab == view.tab).unwrap_or(0);
-        let next = (at as isize + by).rem_euclid(tabs.len() as isize);
-        self.show_tab(tabs[next as usize]);
-    }
-
-    pub(crate) fn rows_in_tab(&self, view: &ProjectView) -> usize {
-        match view.tab {
-            Tab::Versions => view.loaded().map_or(0, |page| page.releases.len()),
-            Tab::Needs => self.needed(view).len(),
-            Tab::Links => view.loaded().map_or(0, |page| page.links.len()),
-            Tab::About | Tab::Gallery => 0,
+        match view.section {
+            Section::Overview => self.overview_rows(view).len(),
+            Section::Versions => page.releases.len(),
+            Section::Links => page.links.len(),
+            Section::Gallery => 0,
         }
     }
 }

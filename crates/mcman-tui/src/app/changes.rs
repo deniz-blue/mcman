@@ -139,8 +139,12 @@ impl App {
     }
 
     pub(crate) fn update(&mut self) {
-        let updates: Vec<(EntryId, Release)> = self
-            .chosen()
+        let chosen = self.chosen();
+        self.update_entries(chosen);
+    }
+
+    pub(crate) fn update_entries(&mut self, ids: Vec<EntryId>) {
+        let updates: Vec<(EntryId, Release)> = ids
             .into_iter()
             .filter_map(|id| {
                 let entry = Entry::find(&self.entries, &id)?;

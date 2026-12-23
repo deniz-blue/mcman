@@ -78,19 +78,25 @@ fn details_diff_side_and_help_at_every_size() {
     looked_up(&mut app);
     keys(&mut app, "j");
     press(&mut app, &[KeyCode::Enter]);
+    let addon = render(&mut app, (50, 20));
+    for part in ["6.0.10", "mods/", "Modrinth page", "Remove"] {
+        assert!(addon.contains(part), "lacks {part}:\n{addon}");
+    }
+
+    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
     answer_project(&mut app, project_page());
     let page = render(&mut app, (80, 24));
     for part in [
         "Create",
-        "client optional",
-        "6.0.10",
+        "Versions",
         "Welcome to Create.",
-        "Dependencies",
+        "client optional",
     ] {
         assert!(page.contains(part), "lacks {part}:\n{page}");
     }
     assert!(!page.contains('<'), "{page}");
 
+    press(&mut app, &[KeyCode::Esc]);
     press(&mut app, &[KeyCode::Esc]);
     keys(&mut app, "s");
     assert!(render(&mut app, (50, 20)).contains("inherit"));

@@ -1,5 +1,4 @@
-use mcman_edit::Entry;
-use mcman_ops::editing::{DatedRelease, FilePreview, Found, OpenPack, SavePlan};
+use mcman_ops::editing::{FilePreview, Found, OpenPack, SavePlan};
 
 use crate::{
     app::{App, Page},
@@ -24,7 +23,6 @@ impl App {
             Reply::LookedUp(Err(error)) => self.complain(error),
             Reply::Found(generation, found) => self.on_found(generation, found),
             Reply::Planned(generation, planned) => self.planned(generation, planned),
-            Reply::Releases(project, found) => self.on_releases(&project, found),
             Reply::ProjectPage(request, page) => self.project_arrived(&request, page),
             Reply::Picture(key, painted) => self.pictures.arrived(key, painted),
             Reply::Listed(folder, items) => self.listed(folder, items),
@@ -103,30 +101,6 @@ impl App {
             }
             Ok(_) => {}
             Err(error) => self.complain(error),
-        }
-    }
-
-    fn on_releases(&mut self, project: &str, found: Result<Vec<DatedRelease>, String>) {
-        let entries = &self.entries;
-        let waiting = self.pages.iter_mut().find_map(|page| {
-            let Page::Details(details) = page else {
-                return None;
-            };
-            let is_shown = Entry::find(entries, &details.id)
-                .and_then(|entry| entry.modrinth)
-                .is_some_and(|modrinth| modrinth.project == project);
-
-            is_shown.then_some(details)
-        });
-        let Some(details) = waiting else {
-            return;
-        };
-        match found {
-            Ok(releases) => details.releases = Some(releases),
-            Err(error) => {
-                details.releases = Some(Vec::new());
-                self.complain(error);
-            }
         }
     }
 

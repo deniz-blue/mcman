@@ -10,9 +10,9 @@ use ratatui::{
 };
 
 use crate::{
-    app::{replies::not_locked, App, Details, Page},
+    app::{replies::not_locked, App, Page},
     diff::{self, LineKind},
-    icons::{Icon, IconSet},
+    icons::Icon,
     view::{
         bold,
         list::{self, Item},
@@ -106,7 +106,7 @@ pub fn pack(frame: &mut Frame, area: Rect, app: &mut App) {
     *scroll = scrolled(frame, area, lines, *scroll);
 }
 
-fn detail_lines(app: &App, entry: &Entry, details: &Details) -> Vec<Line<'static>> {
+fn detail_lines(app: &App, entry: &Entry) -> Vec<Line<'static>> {
     let mut lines = vec![Line::styled(app.title(entry).to_owned(), bold())];
     lines.extend(
         entry
@@ -131,52 +131,8 @@ fn detail_lines(app: &App, entry: &Entry, details: &Details) -> Vec<Line<'static
     if !needed.is_empty() {
         lines.push(field(app, "needed by", &needed.join(", ")));
     }
-    if entry.modrinth.is_some() {
-        lines.push(Line::default());
-        lines.extend(release_lines(
-            app,
-            entry,
-            info.and_then(|i| i.version_number.as_deref()),
-            details,
-        ));
-    }
 
     lines
-}
-
-fn release_lines(
-    app: &App,
-    entry: &Entry,
-    held: Option<&str>,
-    details: &Details,
-) -> Vec<Line<'static>> {
-    let Some(releases) = &details.releases else {
-        return vec![Line::styled(app.icons().icon(Icon::Busy), app.colors.dim)];
-    };
-    let current = entry.version.as_deref().or(held);
-
-    releases
-        .iter()
-        .map(|release| {
-            let number = &release.release.version_number;
-            let is_current = current == Some(number.as_str())
-                || current == Some(release.release.version_id.as_str());
-            let marker = match (is_current, app.icons()) {
-                (true, IconSet::Plain) => "*",
-                (true, _) => "●",
-                (false, _) => " ",
-            };
-
-            Line::from(vec![
-                Span::styled(format!("{marker} "), app.colors.accent),
-                Span::raw(format!("{number}  ")),
-                Span::styled(
-                    format!("{}  {}", release.date, release.channel),
-                    app.colors.dim,
-                ),
-            ])
-        })
-        .collect()
 }
 
 pub fn details(frame: &mut Frame, area: Rect, app: &mut App) {
@@ -186,7 +142,7 @@ pub fn details(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(entry) = Entry::find(&app.entries, &details.id) else {
         return;
     };
-    let lines = detail_lines(app, &entry, details);
+    let lines = detail_lines(app, &entry);
     if let Some(Page::Details(details)) = app.page_mut() {
         details.scroll = scrolled(frame, area, lines, details.scroll);
     }
@@ -295,9 +251,9 @@ pub fn side(frame: &mut Frame, area: Rect, app: &mut App) {
     list::draw(frame, area, app, items, selected);
 }
 
-const KEYS: [(&str, &str); 22] = [
+const KEYS: [(&str, &str); 21] = [
     ("j k", "move, scroll"),
-    ("h l", "fold, open, next tab"),
+    ("h l", "fold, open, back"),
     ("enter", "open"),
     ("esc", "back, as backspace"),
     ("a", "add"),
@@ -310,9 +266,8 @@ const KEYS: [(&str, &str); 22] = [
     ("space", "mark"),
     ("/", "filter"),
     ("e", "edit a file in $EDITOR"),
-    ("tab", "next source or tab"),
-    ("v", "a mod's versions"),
-    ("o", "open a mod's page in the browser"),
+    ("tab", "next source"),
+    ("o", "open a mod's web page"),
     ("alt+enter", "add without opening"),
     ("ctrl+t", "where to add"),
     (",", "settings"),

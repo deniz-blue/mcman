@@ -297,17 +297,63 @@ impl App {
             .position(|lineage| lineage.last().map(|entry| entry.id.clone()) == shown)
             .unwrap_or_default();
 
-        self.open_page(Page::Destination { selected });
+        self.open_page(Page::Destination {
+            selected,
+            moving: None,
+        });
+    }
+
+    pub(crate) fn choose_new_folder(&mut self) {
+        let Some(entry) = self.addon_shown().filter(|entry| entry.actions.relocate) else {
+            return;
+        };
+        let held_by = self.folder_holding(&entry.id);
+        let selected = self
+            .destinations()
+            .iter()
+            .position(|lineage| lineage.last().map(|folder| folder.id.clone()) == held_by)
+            .unwrap_or_default();
+
+        self.open_page(Page::Destination {
+            selected,
+            moving: Some(entry.id),
+        });
+    }
+
+    pub(crate) fn folder_holding(&self, id: &EntryId) -> Option<EntryId> {
+        let above = lineage(&self.entries, id).unwrap_or_default();
+
+        above.iter().rev().nth(1).map(|folder| folder.id.clone())
+    }
+
+    fn move_to_folder(&mut self, id: EntryId, folder: Option<EntryId>) {
+        if folder == self.folder_holding(&id) {
+            return;
+        }
+        let place = folder.map_or(Place::End, Place::Into);
+        if let Some(moved) = self.edit(Edit::Move { id, place }) {
+            self.reveal(&moved);
+            if let Some(page) = self.addon_page_mut() {
+                page.id = moved;
+            }
+        }
     }
 
     pub(crate) fn set_destination(&mut self) {
-        let Page::Destination { selected } = *self.page() else {
+        let Page::Destination { selected, moving } = self.page() else {
             return;
         };
+        let (selected, moving) = (*selected, moving.clone());
         let destinations = self.destinations();
         let Some(folder) = destinations.get(selected).map(|lineage| lineage.last()) else {
             return;
         };
+        if let Some(id) = moving {
+            let folder = folder.map(|entry| entry.id.clone());
+            self.back();
+
+            return self.move_to_folder(id, folder);
+        }
         let (path, inner_folder) = match folder {
             Some(entry) => {
                 let mut paths = Vec::new();

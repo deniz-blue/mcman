@@ -17,7 +17,7 @@ The pack is the top row, with its folders and mods under it. A small `C` or `S` 
 | `m` | Pick up, then put down with `m` or `enter` |
 | `s` | Choose a side, for the marked rows if there are any |
 | `space` | Mark several |
-| `enter` | Opens a mod's page, a file, or the details of anything else |
+| `enter` | Opens [a mod's page](#a-mod-s-page), a file, or the details of anything else |
 | `e` | Edit a file in `$EDITOR` |
 | `/` | Filter |
 | `ctrl+z` | Undo |
@@ -46,43 +46,46 @@ A `mcman.kdl` with mistakes still opens. Lines that can't be read are marked ❌
 
 You only see the sources your pack can use. packwiz packs can't take files or folders, Hangar and PaperMC show up for plugin servers, and CurseForge needs [a key](../guides/curseforge.md). Paste a link and it switches to the right source.
 
-`enter` on a result from Modrinth, CurseForge, Hangar or GitHub opens [its page](#project-pages), and `a` there carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
+`enter` on a result from Modrinth, CurseForge, Hangar or GitHub opens [what the site says about it](#project-pages). **Add** at the top of that page, or `a`, carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
 
 `alt+enter` adds straight from the list, so you can add several in a row. On a GitHub repository it opens the releases.
 
 The first line shows which folder it goes into. Change that with `ctrl+t` or by clicking it.
 
+## A mod's page
+
+`enter` on a `use` line opens a page with what your pack says about it, one row each. `enter` on a row changes it or opens it.
+
+| Row | `enter` |
+| --- | --- |
+| version | Lists the versions that fit your pack, with changelogs. A dot marks yours, and `enter` uses the highlighted one |
+| side | Goes from client to server to both |
+| folder | Moves it |
+| needed by | Opens the mod that needs this one |
+| Modrinth page, GitHub page and so on | Opens [what the site says](#project-pages) |
+| Remove | Takes it out of the pack |
+
+The other rows depend on where the line gets its file: `asset` for GitHub, `job` and `artifact` for Jenkins, `from`, `path`, `url` and `overwrite` for a file of your own. `enter`, type, `enter` again. Leave it empty to take it off the line. A dim value is what you get without writing one.
+
+`s` side, `m` move, `d` remove, `u` update and `e` edit work from any row. A line with a mistake shows what's wrong, and Remove.
+
 ## Project pages
 
-`enter` on a mod from Modrinth, CurseForge, Hangar or GitHub opens its page. The top shows its icon, authors, downloads and likes, and the version you have. For GitHub the description is the README. `tab` moves between these:
+What the site says about a mod: its icon, name, authors, downloads and likes, then the description (the README on GitHub), categories, client or server support and license. It's for reading. The only things here that change your pack are **Add**, for a mod you're still adding, and `enter` on a version.
 
-| Tab | What's in it |
+| Row | Opens |
 | --- | --- |
-| About | The description, then categories, client or server support and license |
+| Versions | The versions that fit your pack. `enter` uses one. GitHub lists every release, whatever Minecraft version it's for |
 | Gallery | Screenshots. `←` `→` turns them |
-| Versions | The ones that fit your pack, with changelogs. A dot marks yours |
-| Needs | What it needs and what in your pack needs it |
-| Links | Its web page, source, wiki and so on |
+| Links | Its web page, source, wiki and so on. `enter` opens one in your browser |
 
-Tabs with nothing in them are hidden, and what a page has depends on the site. GitHub lists every release, whatever Minecraft version it's for.
-
-The buttons at the bottom change your pack. Click one or press the key on it:
-
-| Button | Does |
-| --- | --- |
-| `a` Add | Adds a mod you don't have yet |
-| `d` Remove | Takes it out of the pack |
-| `u` Update | Moves a Modrinth mod to the newest version |
-| `v` Change version | Opens Versions, where `enter` uses the highlighted one |
-| `s` Side | Client only, server only or both |
-
-On Gallery, Needs and Links, `enter` enlarges the picture or opens the highlighted row. `o` opens the mod's web page from anywhere on the page.
+Rows with nothing behind them are left out. `o` opens the mod's web page.
 
 Pictures are sharp in kitty and other terminals that can show images, and blocky elsewhere. Downloaded ones are kept, up to 150 MB.
 
 ## Folders on disk
 
-A `use folder "files"` row reads `./files/*`, because the things inside `files` are copied without the folder around them. Open the row to see them. They aren't lines in `mcman.kdl`, so you can't move or remove them here.
+A `use folder "files"` row reads `./files/*`, because the things inside `files` are copied without the folder around them. Unfold the row with `l` or `→` to see them. They aren't lines in `mcman.kdl`, so you can't move or remove them here.
 
 ## Comments
 

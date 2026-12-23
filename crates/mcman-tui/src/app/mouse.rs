@@ -6,7 +6,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{keys::moved, App, Page, Tab},
+    app::{keys::moved, App, Page, Section},
     hits::Target,
 };
 
@@ -46,14 +46,20 @@ impl App {
             Target::Key(key) => self.on_key(key),
             Target::Crumb(go) => self.go(go),
             Target::Source(source) => self.switch_source(source),
-            Target::Item(index) if self.project().is_some() => {
+            Target::Item(index) if self.addon_page().is_some() => {
                 self.select(index);
-                if is_second {
-                    self.on_project_key(KeyCode::Enter);
+                self.act_on_addon_row();
+            }
+            Target::Item(index) if self.project().is_some() => {
+                let is_a_page_row = self
+                    .project()
+                    .is_some_and(|view| view.section == Section::Overview);
+                self.select(index);
+                if is_a_page_row || is_second {
+                    self.act_on_project_row();
                 }
             }
             Target::Item(index) => self.click_item(index),
-            Target::Tab(tab) => self.show_tab(tab),
             Target::Link(url) => self.open_link(url),
             Target::QuickAdd(index) => {
                 self.select(index);
@@ -93,7 +99,10 @@ impl App {
         let shifted = |scroll: u16| {
             u16::try_from(usize::from(scroll).saturating_add_signed(by)).unwrap_or(u16::MAX)
         };
-        let count = self.list_length();
+        let count = match self.addon_page() {
+            Some(_) => self.selectable_addon_rows().len(),
+            None => self.list_length(),
+        };
 
         match self.page_mut() {
             None | Some(Page::Tree) => {
@@ -104,7 +113,7 @@ impl App {
             Some(Page::Preview(preview)) => preview.scroll = shifted(preview.scroll),
             Some(Page::Pack { scroll } | Page::Help { scroll }) => *scroll = shifted(*scroll),
             Some(Page::Diff { scroll, .. }) => *scroll = scroll.saturating_add_signed(by),
-            Some(Page::Project(view)) if view.tab == Tab::About => {
+            Some(Page::Project(view)) if view.section == Section::Overview => {
                 view.scroll = shifted(view.scroll);
             }
             Some(Page::Project(_)) => {

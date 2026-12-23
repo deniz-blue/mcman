@@ -1,7 +1,7 @@
 use mcman_edit::{Entry, EntryId, EntryKind};
 
 use crate::{
-    app::{confirm::lineage, App, Page},
+    app::{confirm::lineage, AddonPage, App, Page, Section},
     icons::Icon,
     view::contents_of,
 };
@@ -45,13 +45,23 @@ impl App {
             Page::Tree => {}
             Page::Pack { .. } => crumbs.push(crumb(None, "info", here)),
             Page::Details(details) => self.add_crumbs_down_to(&details.id, here, crumbs),
-            Page::Preview(preview) => self.add_crumbs_down_to(&preview.id, here, crumbs),
-            Page::Project(view) => match &view.opened_from {
-                Some(id) if Entry::find(&self.entries, id).is_some() => {
-                    self.add_crumbs_down_to(id, here, crumbs);
-                }
-                _ => crumbs.push(crumb(None, view.title.clone(), here)),
+            Page::Preview(preview) => match self.addon_page_under(depth) {
+                Some(_) => crumbs.push(crumb(None, "file", here)),
+                None => self.add_crumbs_down_to(&preview.id, here, crumbs),
             },
+            Page::Addon(page) => self.add_crumbs_down_to(&page.id, here, crumbs),
+            Page::Project(view) => {
+                let name = match view.section {
+                    Section::Overview if view.opened_from.is_some() => {
+                        view.request.source.name().to_owned()
+                    }
+                    Section::Overview => view.title.clone(),
+                    Section::Versions => "Versions".to_owned(),
+                    Section::Gallery => "Gallery".to_owned(),
+                    Section::Links => "Links".to_owned(),
+                };
+                crumbs.push(crumb(None, name, here));
+            }
             Page::Add(_) => {
                 self.add_destination_crumbs(crumbs);
                 crumbs.push(crumb(Icon::Add, "add", here));
@@ -66,6 +76,13 @@ impl App {
             Page::Help { .. } => crumbs.push(crumb(None, "keys", here)),
             Page::Settings { .. } => crumbs.push(crumb(Icon::Settings, "settings", here)),
             Page::Choice { setting, .. } => crumbs.push(crumb(None, setting.label(), here)),
+        }
+    }
+
+    fn addon_page_under(&self, depth: usize) -> Option<&AddonPage> {
+        match self.pages.get(depth.checked_sub(2)?)? {
+            Page::Addon(page) => Some(page),
+            _ => None,
         }
     }
 

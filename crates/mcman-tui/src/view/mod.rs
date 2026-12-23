@@ -13,10 +13,12 @@ use crate::{
     pictures::{Held, PictureKey},
 };
 
+mod addon;
 mod confirm;
 mod crumbs;
 mod footer;
 mod list;
+mod menu;
 mod pages;
 mod project;
 mod results;
@@ -71,7 +73,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         Constraint::Length(1),
         Constraint::Fill(1),
         Constraint::Length(status_height as u16),
-        Constraint::Length(footer::height(app, &hints) as u16),
+        Constraint::Length(hints.len() as u16),
     ])
     .areas(frame.area());
 
@@ -91,6 +93,7 @@ fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Page::Tree => tree_layout::draw(frame, body, app),
         Page::Pack { .. } => pages::pack(frame, body, app),
         Page::Details(_) => pages::details(frame, body, app),
+        Page::Addon(_) => addon::draw(frame, body, app),
         Page::Project(_) => project::draw(frame, body, app),
         Page::Preview(_) => pages::preview(frame, body, app),
         Page::Add(_) => results::add(frame, body, app),

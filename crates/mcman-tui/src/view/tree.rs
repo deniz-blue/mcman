@@ -235,7 +235,7 @@ fn pin_mark(app: &App, entry: &Entry) -> Option<Icon> {
     applies.then_some(mark)
 }
 
-fn version_number(app: &App, entry: &Entry) -> Line<'static> {
+pub(super) fn known_version(app: &App, entry: &Entry) -> Option<Span<'static>> {
     let info = app.info(entry);
     let looked_up = info.and_then(|info| info.version_number.clone());
     let written = entry.version.clone();
@@ -243,14 +243,19 @@ fn version_number(app: &App, entry: &Entry) -> Line<'static> {
         VersionStyle::Numbers => looked_up.or(written),
         VersionStyle::AsWritten => written.or(looked_up),
     };
-    let mut spans = match number {
-        Some(number) => vec![Span::raw(number)],
-        None => info
-            .and_then(|info| info.newest_matching.clone())
-            .map(|newest| Span::styled(newest, app.colors.dim))
-            .into_iter()
-            .collect(),
-    };
+    let newest_matching = || info.and_then(|info| info.newest_matching.clone());
+
+    number
+        .map(Span::raw)
+        .or_else(|| newest_matching().map(|newest| Span::styled(newest, app.colors.dim)))
+}
+
+pub(super) fn with_pin_mark(
+    app: &App,
+    entry: &Entry,
+    number: Option<Span<'static>>,
+) -> Line<'static> {
+    let mut spans: Vec<Span> = number.into_iter().collect();
 
     if let Some(mark) = pin_mark(app, entry) {
         let gap = if spans.is_empty() { "" } else { " " };
@@ -295,7 +300,7 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
                 None => size(),
             }
         }
-        _ => version_number(app, entry),
+        _ => with_pin_mark(app, entry, known_version(app, entry)),
     }
 }
 

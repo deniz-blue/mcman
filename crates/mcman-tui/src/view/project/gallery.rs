@@ -48,8 +48,6 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         rows,
     )
     .intersection(area);
-    app.hits
-        .add(place, Target::Key(KeyEvent::from(KeyCode::Enter)));
     picture::draw(frame, place, 0, app, &key, &shown.title);
 
     let under = area.y + rows.min(room);

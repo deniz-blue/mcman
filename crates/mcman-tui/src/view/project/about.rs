@@ -1,17 +1,11 @@
 use std::rc::Rc;
 
 use mcman_ops::editing::{ProjectPage, Support};
-use ratatui::{
-    layout::Rect,
-    style::Modifier,
-    text::Line,
-    widgets::{Paragraph, Wrap},
-    Frame,
-};
+use ratatui::{layout::Rect, style::Modifier, text::Line, Frame};
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{bases_of, App, ProjectView, ROWS_KEPT_FOR_A_LATE_PICTURE},
+    app::{bases_of, App, ROWS_KEPT_FOR_A_LATE_PICTURE},
     hits::Target,
     markdown::{self, Block, BodyPicture},
     pictures::{Held, PictureKey},
@@ -20,7 +14,7 @@ use crate::{
 
 const GAP: u16 = 1;
 
-struct Placed {
+pub struct Placed {
     x: u16,
     y: u16,
     columns: u16,
@@ -29,7 +23,7 @@ struct Placed {
     picture: BodyPicture,
 }
 
-enum Item<'a> {
+pub enum Item<'a> {
     Line(u16, &'a Line<'static>),
     Picture(Placed),
 }
@@ -40,7 +34,7 @@ fn words_of(app: &App, picture: &BodyPicture, key: &PictureKey) -> Option<u16> {
     is_words.then(|| picture.alt.width() as u16)
 }
 
-fn flow<'a>(app: &mut App, blocks: &'a [Block], width: u16) -> (Vec<Item<'a>>, u16) {
+pub fn flow<'a>(app: &mut App, blocks: &'a [Block], width: u16) -> (Vec<Item<'a>>, u16) {
     let mut items = Vec::new();
     let mut y = 0;
 
@@ -82,7 +76,7 @@ fn flow<'a>(app: &mut App, blocks: &'a [Block], width: u16) -> (Vec<Item<'a>>, u
     (items, y)
 }
 
-fn laid_out(app: &mut App, width: u16) -> Option<Rc<[Block]>> {
+pub fn laid_out(app: &mut App, width: u16) -> Option<Rc<[Block]>> {
     let view = app.project()?;
     if let Some((for_width, blocks)) = &view.laid_out {
         if *for_width == width {
@@ -134,7 +128,7 @@ fn support_word(support: Support) -> &'static str {
     }
 }
 
-fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
+pub fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
     let side = |name: &str, support: Option<Support>| {
         let word = support_word(support?);
 
@@ -155,44 +149,22 @@ fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
         .collect()
 }
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
-    if app.project().is_some_and(|view| !view.is_body_shown) {
-        return frame.render_widget(Line::styled("⏳", app.colors.dim), area);
-    }
-    let Some(blocks) = laid_out(app, area.width) else {
-        return;
-    };
-    let (items, body_rows) = flow(app, &blocks, area.width);
-    let facts = app.project().and_then(ProjectView::loaded).map(facts);
-    let facts = Paragraph::new(facts.unwrap_or_default())
-        .style(app.colors.dim)
-        .wrap(Wrap { trim: true });
-    let facts_at = body_rows + u16::from(body_rows > 0);
-    let facts_rows = facts.line_count(area.width.max(1)) as u16;
-    let total = facts_at + facts_rows;
-    let Some(view) = app.project_mut() else {
-        return;
-    };
-    view.scroll = view.scroll.min(total.saturating_sub(area.height));
-    let scroll = view.scroll;
-    let top = facts_at.saturating_sub(scroll);
-    let place = Rect {
-        y: area.y + top.min(area.height),
-        height: area.height.saturating_sub(top),
-        ..area
-    };
-    frame.render_widget(facts.scroll((scroll.saturating_sub(facts_at), 0)), place);
-
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, top: u16, scroll: u16) {
     for item in items {
         match item {
-            Item::Line(y, line) if y >= scroll && y - scroll < area.height => {
-                let place = Rect::new(area.x, area.y + y - scroll, area.width, 1);
-                frame.render_widget(line, place);
+            Item::Line(y, line) => {
+                let y = top + y;
+                if y >= scroll && y - scroll < area.height {
+                    let place = Rect::new(area.x, area.y + y - scroll, area.width, 1);
+                    frame.render_widget(line, place);
+                }
             }
-            Item::Picture(placed) if placed.y < scroll.saturating_add(area.height) => {
-                draw_placed(frame, area, app, placed, scroll);
+            Item::Picture(mut placed) => {
+                placed.y += top;
+                if placed.y < scroll.saturating_add(area.height) {
+                    draw_placed(frame, area, app, placed, scroll);
+                }
             }
-            _ => {}
         }
     }
 }

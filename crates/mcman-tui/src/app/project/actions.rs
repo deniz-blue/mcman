@@ -1,23 +1,25 @@
-use mcman_edit::{Edit, Entry, Release};
-use mcman_ops::editing::{Candidate, Found, SourceKind, Then};
+use mcman_edit::{Edit, Release};
+use mcman_ops::editing::{Candidate, Found, Then};
 
-use crate::app::{App, Needed, ProjectView, Tab};
+use crate::app::{App, ProjectView, Section};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OverviewRow {
+    Add,
+    Open(Section, usize),
+}
 
 impl App {
-    pub(crate) fn can_add(&self, view: &ProjectView) -> bool {
-        let can_be_named = view.found.is_some()
-            || matches!(
-                view.request.source,
-                SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar
-            );
+    pub(crate) fn overview_rows(&self, view: &ProjectView) -> Vec<OverviewRow> {
+        let add = self.can_add(view).then_some(OverviewRow::Add);
+        let sections = self.sections(view).into_iter();
+        let sections = sections.map(|(section, count)| OverviewRow::Open(section, count));
 
-        can_be_named && view.loaded().is_some() && self.entry_shown(view).is_none()
+        add.into_iter().chain(sections).collect()
     }
 
-    pub(crate) fn can_change_version(&self, view: &ProjectView, entry: &Entry) -> bool {
-        let others = view.loaded().is_some_and(|page| page.releases.len() > 1);
-
-        others && (entry.actions.update || entry.actions.pin)
+    pub(crate) fn can_add(&self, view: &ProjectView) -> bool {
+        view.found.is_some() && view.loaded().is_some() && self.entry_shown(view).is_none()
     }
 
     pub(crate) fn release_to_use<'a>(&self, view: &'a ProjectView) -> Option<&'a Release> {
@@ -36,51 +38,24 @@ impl App {
         can_take_it.then_some(release)
     }
 
-    fn candidate_of(
-        &self,
-        view: &ProjectView,
-        picked: Option<Release>,
-    ) -> Option<(Found, Candidate)> {
+    fn candidate_of(view: &ProjectView, picked: Option<Release>) -> Option<(Found, Candidate)> {
+        let found = view.found.as_ref()?;
+        let Then::Add(mut candidate) = found.then.clone() else {
+            return None;
+        };
         let number = picked
             .as_ref()
             .map(|release| release.version_number.clone());
         let file_id = picked.map(|release| release.version_id);
-        if let Some(found) = &view.found {
-            let Then::Add(mut candidate) = found.then.clone() else {
-                return None;
-            };
-            match &mut candidate {
-                Candidate::Modrinth { version, .. } | Candidate::Hangar { version, .. } => {
-                    *version = number.or(version.take());
-                }
-                Candidate::CurseForge { file, .. } => *file = file_id.or(file.take()),
-                _ => {}
+        match &mut candidate {
+            Candidate::Modrinth { version, .. } | Candidate::Hangar { version, .. } => {
+                *version = number.or(version.take());
             }
-
-            return Some((found.clone(), candidate));
+            Candidate::CurseForge { file, .. } => *file = file_id.or(file.take()),
+            _ => {}
         }
-        let page = view.loaded()?;
-        let candidate = match view.request.source {
-            SourceKind::Modrinth => Candidate::Modrinth {
-                project: page.id.clone(),
-                slug: page.slug.clone(),
-                version: number,
-            },
-            SourceKind::CurseForge => Candidate::CurseForge {
-                project_id: page.id.parse().ok()?,
-                slug: page.slug.clone(),
-                title: page.title.clone(),
-                file: file_id,
-            },
-            SourceKind::Hangar => Candidate::Hangar {
-                project: page.slug.clone(),
-                version: number,
-            },
-            _ => return None,
-        };
-        let found = Found::new(page.title.clone(), Then::Add(candidate.clone()));
 
-        Some((found, candidate))
+        Some((found.clone(), candidate))
     }
 
     pub(super) fn add_project(&mut self, picked: Option<Release>) {
@@ -95,7 +70,7 @@ impl App {
                 return self.drill_into(found.title, drill);
             }
         }
-        let Some((found, candidate)) = self.candidate_of(view, picked) else {
+        let Some((found, candidate)) = Self::candidate_of(view, picked) else {
             return;
         };
         if self.add_page().is_some() {
@@ -106,31 +81,6 @@ impl App {
             add.due = None;
         }
         self.ask_to_add(found, candidate);
-    }
-
-    pub(super) fn update_project(&mut self) {
-        let Some(entry) = self.project().and_then(|view| self.entry_shown(view)) else {
-            return;
-        };
-        if let Some(release) = self.newer(&entry).filter(|_| entry.actions.update) {
-            self.edit(Edit::SetVersion {
-                id: entry.id,
-                release,
-            });
-        }
-    }
-
-    pub(super) fn remove_project(&mut self) {
-        let Some(entry) = self.project().and_then(|view| self.entry_shown(view)) else {
-            return;
-        };
-        if !entry.actions.remove {
-            return;
-        }
-        if let Some(view) = self.project_mut() {
-            view.opened_from = None;
-        }
-        self.edit(Edit::Remove { id: entry.id });
     }
 
     fn take_release(&mut self) {
@@ -157,28 +107,6 @@ impl App {
         }
     }
 
-    fn open_needed(&mut self) {
-        let Some(view) = self.project() else {
-            return;
-        };
-        match self.needed(view).into_iter().nth(view.selected) {
-            Some(Needed::Dependency(dependency)) => {
-                let request = self.request_for(
-                    view.request.source,
-                    dependency.project,
-                    view.request.loaders.clone(),
-                );
-                self.open_project(ProjectView::new(request, dependency.title));
-            }
-            Some(Needed::NeededBy(id, _)) => {
-                if let Some(entry) = Entry::find(&self.entries, &id) {
-                    self.open_project_of_entry(&entry);
-                }
-            }
-            None => {}
-        }
-    }
-
     fn open_listed_link(&mut self) {
         let url = self.project().and_then(|view| {
             let link = view.loaded()?.links.get(view.selected)?;
@@ -190,21 +118,19 @@ impl App {
         }
     }
 
-    pub(super) fn act_on_tab(&mut self) {
+    pub(crate) fn act_on_project_row(&mut self) {
         let Some(view) = self.project() else {
             return;
         };
-        match view.tab {
-            Tab::About if self.entry_shown(view).is_some() => self.update_project(),
-            Tab::About => self.add_project(None),
-            Tab::Gallery => {
-                if let Some(view) = self.project_mut() {
-                    view.is_enlarged = !view.is_enlarged;
-                }
-            }
-            Tab::Versions => self.take_release(),
-            Tab::Needs => self.open_needed(),
-            Tab::Links => self.open_listed_link(),
+        match view.section {
+            Section::Overview => match self.overview_rows(view).get(view.selected) {
+                Some(OverviewRow::Add) => self.add_project(None),
+                Some(OverviewRow::Open(section, _)) => self.open_section(*section),
+                None => {}
+            },
+            Section::Versions => self.take_release(),
+            Section::Links => self.open_listed_link(),
+            Section::Gallery => {}
         }
     }
 

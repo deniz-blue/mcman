@@ -633,6 +633,21 @@ fn a_line_lists_the_fields_its_source_has() {
 }
 
 #[test]
+fn a_path_left_out_has_the_name_of_the_file() {
+    let defaults = |line: &str| {
+        let pack = pack(&format!("platform minecraft version=\"1.21.1\"\n{line}\n"));
+        let fields = pack.entries()[0].fields.clone();
+
+        fields.into_iter().find(|field| field.name == "path")
+    };
+    let download = defaults("use download \"https://example.com/a.jar\"").unwrap();
+    assert_eq!(download.default.as_deref(), Some("a.jar"));
+
+    let file = defaults("use file \"./configs/a.toml\"").unwrap();
+    assert_eq!(file.default.as_deref(), Some("a.toml"));
+}
+
+#[test]
 fn a_field_is_set_and_cleared_on_its_line() {
     let line = "platform minecraft version=\"1.21.1\"\nuse github \"a/b\" tag=\"v1\"\n";
     let set = |text: &str, name, value| {
