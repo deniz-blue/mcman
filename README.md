@@ -44,7 +44,7 @@ pnpm install
 pnpm docs:dev
 ```
 
-Questions go to the [discord](https://discord.gg/YFuxNmKvSr).
+Questions go to the [discord](https://discord.gg/2sbSsjZBeH).
 
 ## Reviews
 

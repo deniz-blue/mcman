@@ -61,6 +61,6 @@ export default defineConfig({
 		],
 
 		outline: [2, 3],
-		socialLinks: [{ icon: "github", link: "https://github.com/deniz-blue/mcman" }],
+		socialLinks: [{ icon: "github", link: "https://github.com/deniz-blue/mcman" }, { icon: "discord", link: "https://discord.gg/2sbSsjZBeH" }],
 	},
 });
