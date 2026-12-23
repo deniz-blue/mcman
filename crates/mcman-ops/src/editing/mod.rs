@@ -24,8 +24,8 @@ pub use open::{open_pack, pack_at, OpenPack, PackFile};
 pub use picture::picture_bytes;
 pub use project_kind::ProjectKind;
 pub use project_page::{
-    has_project_page, project_page, Dependency, Licence, Need, PageLink, PageRelease, PageRequest,
-    Picture, ProjectPage, Support,
+    has_project_page, project_page, project_summary, Dependency, Licence, Need, PageLink,
+    PageRelease, PageRequest, Picture, ProjectPage, ProjectSummary, Support,
 };
 pub use releases::{releases_of, DatedRelease};
 pub use save::{plan_save, write_changes, SaveError, SavePlan};

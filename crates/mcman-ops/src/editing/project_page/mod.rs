@@ -35,6 +35,16 @@ pub struct ProjectPage {
     pub releases: Vec<PageRelease>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ProjectSummary {
+    pub title: String,
+    pub summary: String,
+    pub icon: Option<String>,
+    pub client: Option<Support>,
+    pub server: Option<Support>,
+    pub url: String,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Support {
     Required,
@@ -87,6 +97,17 @@ pub enum Need {
 pub async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     match request.source {
         SourceKind::Modrinth => modrinth::project_page(ctx, request).await,
+        source => Err(miette!("there is no page for {} yet", source.name())),
+    }
+}
+
+pub async fn project_summary(
+    ctx: &AppContext,
+    source: SourceKind,
+    project: &str,
+) -> Result<ProjectSummary> {
+    match source {
+        SourceKind::Modrinth => modrinth::project_summary(ctx, project).await,
         source => Err(miette!("there is no page for {} yet", source.name())),
     }
 }

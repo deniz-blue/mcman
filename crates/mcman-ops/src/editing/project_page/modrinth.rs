@@ -11,7 +11,7 @@ use crate::{
     editing::{
         project_page::{
             Dependency, Licence, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
-            Support,
+            ProjectSummary, Support,
         },
         releases::dated_release,
     },
@@ -27,13 +27,11 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
         featured: None,
     };
     let (project, members, versions) = futures::join!(
-        client.project_details(&id),
+        details(&client, &request.project),
         client.members(&id),
         client.version_details(&id, &query),
     );
-    let project = project
-        .into_diagnostic()?
-        .ok_or_else(|| miette!("Modrinth has no project `{}`", request.project))?;
+    let project = project?;
     let versions = versions.into_diagnostic()?;
     let titles = dependency_titles(&client, &versions).await?;
     let mut members = members.unwrap_or_default();
@@ -47,6 +45,35 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
         releases: releases(&versions, &titles),
         ..described(project)
     })
+}
+
+pub(super) async fn project_summary(ctx: &AppContext, project: &str) -> Result<ProjectSummary> {
+    let client = ModrinthClient::new(ctx.cached_http.clone());
+    let found = details(&client, project).await?;
+
+    Ok(ProjectSummary {
+        url: page_url(&found),
+        title: found.title,
+        summary: found.description,
+        icon: found.icon_url,
+        client: support(found.client_side),
+        server: support(found.server_side),
+    })
+}
+
+async fn details(client: &ModrinthClient, project: &str) -> Result<ModrinthProjectDetails> {
+    client
+        .project_details(&ModrinthProjectId(project.to_owned()))
+        .await
+        .into_diagnostic()?
+        .ok_or_else(|| miette!("Modrinth has no project `{project}`"))
+}
+
+fn page_url(project: &ModrinthProjectDetails) -> String {
+    format!(
+        "https://modrinth.com/{}/{}",
+        project.project_type, project.slug
+    )
 }
 
 async fn dependency_titles(
@@ -116,12 +143,8 @@ fn support(side: ModrinthSideSupport) -> Option<Support> {
 }
 
 fn links(project: &ModrinthProjectDetails) -> Vec<PageLink> {
-    let page = format!(
-        "https://modrinth.com/{}/{}",
-        project.project_type, project.slug
-    );
     let fixed = [
-        ("page", Some(page)),
+        ("page", Some(page_url(project))),
         ("source", project.source_url.clone()),
         ("issues", project.issues_url.clone()),
         ("wiki", project.wiki_url.clone()),
