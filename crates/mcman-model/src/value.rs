@@ -3,6 +3,7 @@ use mcman_types::Side;
 
 use crate::addons::AddonKind;
 use crate::platform::PlatformKind;
+use crate::satisfies::LATEST;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModelValue {
@@ -23,6 +24,7 @@ impl ModelValue {
             Self::ModLoader => MOD_LOADERS,
             Self::InstallFolder => INSTALL_FOLDERS,
             Self::AddonProject(AddonKind::PaperMc) => PAPERMC_PROJECTS,
+            Self::AddonVersion(AddonKind::Modrinth | AddonKind::CurseForge) => CHANNELS,
             _ => &[],
         }
     }
@@ -75,6 +77,12 @@ const INSTALL_FOLDERS: &[Choice] = &[
     Choice::new("resourcepacks", "resource packs"),
     Choice::new("shaderpacks", "shader packs"),
     Choice::new("datapacks", "data packs"),
+];
+
+const CHANNELS: &[Choice] = &[
+    Choice::new(LATEST, "follow the newest release"),
+    Choice::new("beta", "follow the newest beta or release"),
+    Choice::new("alpha", "follow the newest of anything"),
 ];
 
 const PAPERMC_PROJECTS: &[Choice] = &[
