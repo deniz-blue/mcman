@@ -2,7 +2,7 @@ use mcman_edit::{Entry, EntryKind};
 use mcman_ops::editing::{FilePreview, PackFile};
 use mcman_types::Side;
 use ratatui::{
-    layout::Rect,
+    layout::{Margin, Rect},
     style::Style,
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
@@ -22,7 +22,7 @@ use crate::{
 
 fn field(app: &App, label: &str, value: &str) -> Line<'static> {
     Line::from(vec![
-        Span::styled(format!(" {label:<11}"), app.colors.dim),
+        Span::styled(format!("{label:<11}"), app.colors.dim),
         Span::raw(value.to_owned()),
     ])
 }
@@ -42,6 +42,7 @@ fn last_scroll(text: &Paragraph, area: Rect) -> usize {
 }
 
 fn scrolled(frame: &mut Frame, area: Rect, lines: Vec<Line<'static>>, scroll: u16) -> u16 {
+    let area = area.inner(Margin::new(1, 0));
     let text = Paragraph::new(lines).wrap(Wrap { trim: false });
     let last = u16::try_from(last_scroll(&text, area)).unwrap_or(u16::MAX);
     let scroll = scroll.min(last);
@@ -60,14 +61,14 @@ fn count_of(entries: &[Entry], wanted: &dyn Fn(&Entry) -> bool) -> usize {
 fn problem_line(app: &App, problem: &str) -> Line<'static> {
     let marked = app.icons().before(Icon::Error, problem);
 
-    Line::styled(format!(" {marked}"), app.colors.bad)
+    Line::styled(marked, app.colors.bad)
 }
 
 fn pack_lines(app: &App) -> Vec<Line<'static>> {
     let header = &app.header;
     let icons = app.icons();
     let title = icons.before(Icon::Pack, &header.name);
-    let mut lines = vec![Line::styled(format!(" {title}"), bold()), Line::default()];
+    let mut lines = vec![Line::styled(title, bold()), Line::default()];
     lines.extend(
         app.problems
             .iter()
@@ -115,7 +116,7 @@ pub fn pack(frame: &mut Frame, area: Rect, app: &mut App) {
 }
 
 fn detail_lines(app: &App, entry: &Entry, details: &Details) -> Vec<Line<'static>> {
-    let mut lines = vec![Line::styled(format!(" {}", app.title(entry)), bold())];
+    let mut lines = vec![Line::styled(app.title(entry).to_owned(), bold())];
     lines.extend(
         entry
             .problem
@@ -128,12 +129,11 @@ fn detail_lines(app: &App, entry: &Entry, details: &Details) -> Vec<Line<'static
         let page = format!("https://modrinth.com/project/{}", info.slug);
         lines.push(field(app, "page", &page));
     }
-    let side = entry.side.own.or(entry.side.inherited);
-    lines.push(field(
-        app,
-        "side",
-        &side_name(app, side.unwrap_or(Side::Both)),
-    ));
+    if entry.problem.is_none() {
+        let side = entry.side.own.or(entry.side.inherited);
+        let named = side_name(app, side.unwrap_or(Side::Both));
+        lines.push(field(app, "side", &named));
+    }
     for (label, value) in &entry.details {
         lines.push(field(app, label, value));
     }
@@ -161,10 +161,7 @@ fn release_lines(
     details: &Details,
 ) -> Vec<Line<'static>> {
     let Some(releases) = &details.releases else {
-        return vec![Line::styled(
-            format!(" {}", app.icons().icon(Icon::Busy)),
-            app.colors.dim,
-        )];
+        return vec![Line::styled(app.icons().icon(Icon::Busy), app.colors.dim)];
     };
     let current = entry.version.as_deref().or(held);
 
@@ -181,7 +178,7 @@ fn release_lines(
             };
 
             Line::from(vec![
-                Span::styled(format!(" {marker} "), app.colors.accent),
+                Span::styled(format!("{marker} "), app.colors.accent),
                 Span::raw(format!("{number}  ")),
                 Span::styled(
                     format!("{}  {}", release.date, release.channel),
@@ -214,17 +211,14 @@ fn preview_lines(app: &App) -> Vec<Line<'static>> {
         .strip_prefix(app.root())
         .unwrap_or(&preview.path);
     let mut lines = vec![
-        Line::styled(format!(" {}", shown.display()), bold()),
+        Line::styled(shown.display().to_string(), bold()),
         Line::default(),
     ];
 
     match &preview.content {
-        None => lines.push(Line::styled(
-            format!(" {}", app.icons().icon(Icon::Busy)),
-            app.colors.dim,
-        )),
+        None => lines.push(Line::styled(app.icons().icon(Icon::Busy), app.colors.dim)),
         Some(Err(error)) => lines.push(Line::styled(
-            format!(" {}", app.icons().before(Icon::Error, error)),
+            app.icons().before(Icon::Error, error),
             app.colors.bad,
         )),
         Some(Ok(FilePreview::Jar(fields))) => {
@@ -232,17 +226,17 @@ fn preview_lines(app: &App) -> Vec<Line<'static>> {
         }
         Some(Ok(FilePreview::Binary { size })) => {
             lines.push(Line::styled(
-                format!(" not text, {size} bytes"),
+                format!("not text, {size} bytes"),
                 app.colors.dim,
             ));
         }
         Some(Ok(FilePreview::Text { text, is_cut })) => {
             lines.extend(
                 text.lines()
-                    .map(|line| Line::raw(format!(" {}", line.replace('\t', "    ")))),
+                    .map(|line| Line::raw(line.replace('\t', "    "))),
             );
             if *is_cut {
-                lines.push(Line::styled(" only the first 64 kB", app.colors.dim));
+                lines.push(Line::styled("only the first 64 kB", app.colors.dim));
             }
         }
     }
@@ -374,7 +368,7 @@ fn help_lines(app: &App, two_columns: bool) -> Vec<Line<'static>> {
         .map(|(icon, what)| {
             let gap = " ".repeat(6usize.saturating_sub(Span::raw(icon).width()));
 
-            vec![Span::raw(format!(" {icon}{gap}")), Span::raw(what)]
+            vec![Span::raw(format!("{icon}{gap}")), Span::raw(what)]
         })
         .collect();
 
