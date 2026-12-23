@@ -11,12 +11,14 @@ const SOURCE: EntryDescription = EntryDescription::new(
     "pick your file, next to mcman.kdl",
 );
 const PATH: EntryDescription =
-    EntryDescription::new("path", ValueKind::Text, "save it under another name").with_default("the same name");
+    EntryDescription::new("path", ValueKind::Text, "save it under another name")
+        .with_default("the same name");
 const WEB_URL: EntryDescription = EntryDescription::new(
     "url",
     ValueKind::Url,
     "have packwiz, packweave and unsup packs link to this address instead of carrying the file",
-).with_default("the file goes in the pack");
+)
+.with_default("the file goes in the pack");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileAddon {

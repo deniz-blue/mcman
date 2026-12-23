@@ -10,7 +10,8 @@ const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Minecraft)),
     "stay on one Minecraft version",
-).with_default("the newest release");
+)
+.with_default("the newest release");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MinecraftPlatform {

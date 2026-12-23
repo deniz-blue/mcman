@@ -10,7 +10,8 @@ const LOADER: EntryDescription = EntryDescription::new(
     "loader",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Fabric)),
     "stay on one loader version",
-).with_default("the newest");
+)
+.with_default("the newest");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FabricPlatform {

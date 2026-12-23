@@ -79,21 +79,21 @@ pub enum TargetType {
 
 pub(crate) const TARGET_NAME: EntryDescription =
     EntryDescription::new("target name", ValueKind::Text, "name the target");
-const OUTPUT: EntryDescription = EntryDescription::new(
-    "path",
-    ValueKind::Text,
-    "write into this folder",
-).with_default("the folder of mcman.kdl");
+const OUTPUT: EntryDescription =
+    EntryDescription::new("path", ValueKind::Text, "write into this folder")
+        .with_default("the folder of mcman.kdl");
 const TYPE: EntryDescription = EntryDescription::new(
     "type",
     ValueKind::OneOf(TARGET_TYPES),
     "choose what to write",
-).with_default("files");
+)
+.with_default("files");
 const PACKWIZ_SIDE: EntryDescription = EntryDescription::new(
     "side",
     ValueKind::OneOf(SIDES),
     "pack only the `client` or the `server` files",
-).with_default("both");
+)
+.with_default("both");
 
 const TARGET_TYPES: &[Choice] = &{
     let mut choices = [Choice::new("", ""); TargetType::ALL.len()];

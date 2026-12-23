@@ -9,12 +9,14 @@ const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Minecraft)),
     "build another Minecraft version",
-).with_default("your Minecraft version");
+)
+.with_default("your Minecraft version");
 pub(super) const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Spigot)),
     "use one BuildTools build",
-).with_default("the one for that version");
+)
+.with_default("the one for that version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpigotAddon {

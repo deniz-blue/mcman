@@ -3,15 +3,12 @@ use std::{collections::BTreeMap, fmt};
 use kdl::KdlNode;
 use mcman_kdl::{EntryDescription, KdlNamedNode, KdlRead, KdlWrite, Reader, ValueKind};
 
-const NAME: EntryDescription = EntryDescription::new(
-    "name",
-    ValueKind::Text,
-    "set the pack's name",
-).with_default("the target's name");
+const NAME: EntryDescription =
+    EntryDescription::new("name", ValueKind::Text, "set the pack's name")
+        .with_default("the target's name");
 const VERSION: EntryDescription =
     EntryDescription::new("version", ValueKind::Text, "set the pack's version");
-const AUTHOR: EntryDescription =
-    EntryDescription::new("author", ValueKind::Text, "set the author");
+const AUTHOR: EntryDescription = EntryDescription::new("author", ValueKind::Text, "set the author");
 const DESCRIPTION: EntryDescription =
     EntryDescription::new("description", ValueKind::Text, "set the description");
 

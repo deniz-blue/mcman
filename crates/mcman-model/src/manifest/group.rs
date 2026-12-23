@@ -12,8 +12,7 @@ use crate::{
     platform::Platform,
 };
 
-const LABEL: EntryDescription =
-    EntryDescription::new("label", ValueKind::Text, "name the group");
+const LABEL: EntryDescription = EntryDescription::new("label", ValueKind::Text, "name the group");
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Group {

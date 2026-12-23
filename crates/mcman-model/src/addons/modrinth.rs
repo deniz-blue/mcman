@@ -25,7 +25,8 @@ const FILES: EntryDescription = EntryDescription::new(
     "files",
     ValueKind::Domain(&ModelValue::AddonFile(AddonKind::Modrinth)),
     "pick files by name, when a version has several",
-).with_default("the main file");
+)
+.with_default("the main file");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModrinthAddon {

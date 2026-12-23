@@ -10,12 +10,14 @@ const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Velocity)),
     "pick the version `use papermc velocity` gets",
-).with_default("the newest");
+)
+.with_default("the newest");
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Velocity)),
     "pick the build `use papermc velocity` gets",
-).with_default("the newest stable");
+)
+.with_default("the newest stable");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VelocityPlatform {

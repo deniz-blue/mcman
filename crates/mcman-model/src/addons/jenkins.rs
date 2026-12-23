@@ -15,12 +15,14 @@ pub(super) const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Jenkins)),
     "use one build number",
-).with_default("the last successful build");
+)
+.with_default("the last successful build");
 const ARTIFACT: EntryDescription = EntryDescription::new(
     "artifact",
     ValueKind::Domain(&ModelValue::AddonFile(AddonKind::Jenkins)),
     "pick the file by name, `*` works. Needed when a build has more than one",
-).with_default("the build's only file");
+)
+.with_default("the build's only file");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JenkinsAddon {

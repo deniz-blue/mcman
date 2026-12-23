@@ -13,11 +13,9 @@ use crate::package::source::modrinth::ModrinthOrigin;
 const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "where the file is");
 const SIZE: EntryDescription =
     EntryDescription::new("size", ValueKind::Number, "its size in bytes");
-pub(crate) const PATH: EntryDescription = EntryDescription::new(
-    "path",
-    ValueKind::Text,
-    "save it under another name",
-).with_default("the end of the URL");
+pub(crate) const PATH: EntryDescription =
+    EntryDescription::new("path", ValueKind::Text, "save it under another name")
+        .with_default("the end of the URL");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Download {

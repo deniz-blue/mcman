@@ -13,18 +13,16 @@ use crate::{
     package::{build::PackageBuild, kdl_hash},
 };
 
-const NAME: EntryDescription = EntryDescription::new(
-    "package name",
+const NAME: EntryDescription =
+    EntryDescription::new("package name", ValueKind::Text, "name the package");
+const SELECTED: EntryDescription = EntryDescription::new(
+    "source path",
     ValueKind::Text,
-    "name the package",
+    "pick the file or folder to keep",
 );
-const SELECTED: EntryDescription =
-    EntryDescription::new("source path", ValueKind::Text, "pick the file or folder to keep");
-const DESTINATION: EntryDescription = EntryDescription::new(
-    "destination",
-    ValueKind::Text,
-    "save it under another name",
-).with_default("the same name");
+const DESTINATION: EntryDescription =
+    EntryDescription::new("destination", ValueKind::Text, "save it under another name")
+        .with_default("the same name");
 
 const PACKAGE_CHILDREN: &[ChildNode<Package>] = &[
     ChildNode::maybe::<AddonSource>(|package, node, errors| {

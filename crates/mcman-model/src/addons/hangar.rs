@@ -13,7 +13,8 @@ pub(super) const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Hangar)),
     "stay on one version",
-).with_default("the newest on the Release channel");
+)
+.with_default("the newest on the Release channel");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HangarAddon {

@@ -13,12 +13,14 @@ pub(super) const TAG: EntryDescription = EntryDescription::new(
     "tag",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::GitHub)),
     "pick a release by its tag",
-).with_default("the latest release");
+)
+.with_default("the latest release");
 const ASSET: EntryDescription = EntryDescription::new(
     "asset",
     ValueKind::Domain(&ModelValue::AddonFile(AddonKind::GitHub)),
     "pick the file by name, such as `EssentialsX-*.jar`. Needed when a release has more than one",
-).with_default("the release's only file");
+)
+.with_default("the release's only file");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GitHubAddon {

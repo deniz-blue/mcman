@@ -4,8 +4,11 @@ use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKi
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
 
-const GROUP: EntryDescription =
-    EntryDescription::new("group", ValueKind::Text, "give the group ID, such as `org.xerial`");
+const GROUP: EntryDescription = EntryDescription::new(
+    "group",
+    ValueKind::Text,
+    "give the group ID, such as `org.xerial`",
+);
 const ARTIFACT: EntryDescription = EntryDescription::new(
     "artifact",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::Maven)),
@@ -15,12 +18,14 @@ const REPOSITORY: EntryDescription = EntryDescription::new(
     "repository",
     ValueKind::Url,
     "get it from another repository",
-).with_default("Maven Central");
+)
+.with_default("Maven Central");
 pub(super) const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Maven)),
     "stay on one version",
-).with_default("the newest release");
+)
+.with_default("the newest release");
 const CLASSIFIER: EntryDescription = EntryDescription::new(
     "classifier",
     ValueKind::Text,
@@ -30,7 +35,8 @@ const EXTENSION: EntryDescription = EntryDescription::new(
     "extension",
     ValueKind::Text,
     "get something other than a jar",
-).with_default("jar");
+)
+.with_default("jar");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MavenAddon {

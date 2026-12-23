@@ -8,12 +8,14 @@ pub(super) const LOADER: EntryDescription = EntryDescription::new(
     "loader",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Fabric)),
     "stay on one loader version",
-).with_default("the one on `platform fabric`, or the newest stable");
+)
+.with_default("the one on `platform fabric`, or the newest stable");
 const INSTALLER: EntryDescription = EntryDescription::new(
     "installer",
     ValueKind::Domain(&ModelValue::FabricInstallerVersion),
     "stay on one installer version",
-).with_default("the newest stable");
+)
+.with_default("the newest stable");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FabricLoaderAddon {

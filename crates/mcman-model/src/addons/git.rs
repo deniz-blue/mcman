@@ -2,15 +2,17 @@ use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
-const URL: EntryDescription =
-    EntryDescription::new("repository url", ValueKind::Url, "give the repository's address");
+const URL: EntryDescription = EntryDescription::new(
+    "repository url",
+    ValueKind::Url,
+    "give the repository's address",
+);
 const PATH: EntryDescription =
-    EntryDescription::new("path", ValueKind::Text, "put it in a subfolder").with_default("the top folder");
-pub(super) const REV: EntryDescription = EntryDescription::new(
-    "rev",
-    ValueKind::Text,
-    "pick a branch, tag or commit",
-).with_default("the default branch");
+    EntryDescription::new("path", ValueKind::Text, "put it in a subfolder")
+        .with_default("the top folder");
+pub(super) const REV: EntryDescription =
+    EntryDescription::new("rev", ValueKind::Text, "pick a branch, tag or commit")
+        .with_default("the default branch");
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct GitAddon {

@@ -23,8 +23,7 @@ pub struct CurseForgeAddon {
 
 impl KdlVariant for CurseForgeAddon {
     const TYPE_NAME: &'static str = "curseforge";
-    const MEANING: &'static str =
-        "adds a project from CurseForge";
+    const MEANING: &'static str = "adds a project from CurseForge";
 }
 
 impl KdlRead for CurseForgeAddon {

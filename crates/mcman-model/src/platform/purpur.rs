@@ -19,8 +19,7 @@ pub struct PurpurPlatform {
 
 impl KdlVariant for PurpurPlatform {
     const TYPE_NAME: &'static str = "purpur";
-    const MEANING: &'static str =
-        "picks plugins made for Purpur, Paper, Spigot and Bukkit";
+    const MEANING: &'static str = "picks plugins made for Purpur, Paper, Spigot and Bukkit";
 }
 
 impl PlatformDependencies for PurpurPlatform {

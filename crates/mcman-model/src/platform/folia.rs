@@ -10,7 +10,8 @@ const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Folia)),
     "pick the build `use papermc folia` gets",
-).with_default("the newest stable");
+)
+.with_default("the newest stable");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FoliaPlatform {

@@ -10,7 +10,8 @@ const SIDE: EntryDescription = EntryDescription::new(
     "meta:side",
     ValueKind::OneOf(SIDES),
     "put it on the `client` or the `server` only",
-).with_default("both");
+)
+.with_default("both");
 const OVERWRITE: EntryDescription = EntryDescription::new(
     "meta:overwrite",
     ValueKind::Boolean,

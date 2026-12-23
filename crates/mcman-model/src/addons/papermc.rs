@@ -13,12 +13,14 @@ const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::PaperMc)),
     "pick the version of Paper, Folia, Velocity or Waterfall",
-).with_default("your Minecraft version, or the newest Velocity");
+)
+.with_default("your Minecraft version, or the newest Velocity");
 pub(super) const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::AddonBuild(AddonKind::PaperMc)),
     "stay on one build",
-).with_default("the newest stable build");
+)
+.with_default("the newest stable build");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PaperMcAddon {
