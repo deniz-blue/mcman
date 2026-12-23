@@ -9,8 +9,12 @@ use crate::{
     },
 };
 
-fn candidate(project: String, version: Option<String>) -> Then {
-    Then::Add(Candidate::Modrinth { project, version })
+fn candidate(project: String, slug: String, version: Option<String>) -> Then {
+    Then::Add(Candidate::Modrinth {
+        project,
+        slug,
+        version,
+    })
 }
 
 pub async fn find(
@@ -32,7 +36,7 @@ pub async fn find(
 
         return Ok(vec![Found::new(
             found.title,
-            candidate(found.id.to_string(), version),
+            candidate(found.id.to_string(), found.slug, version),
         )
         .described(found.description)
         .noted(note)]);
@@ -44,7 +48,8 @@ pub async fn find(
         .into_iter()
         .map(|hit| Found {
             downloads: Some(hit.downloads),
-            ..Found::new(hit.title, candidate(hit.project_id.0, None)).described(hit.description)
+            ..Found::new(hit.title, candidate(hit.project_id.0, hit.slug, None))
+                .described(hit.description)
         })
         .collect())
 }

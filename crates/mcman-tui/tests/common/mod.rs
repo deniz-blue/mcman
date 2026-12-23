@@ -276,6 +276,7 @@ pub fn hit(name: &str) -> Found {
         name,
         Then::Add(Candidate::Modrinth {
             project: name.into(),
+            slug: name.into(),
             version: None,
         }),
     );

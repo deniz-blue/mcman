@@ -57,9 +57,9 @@ pub struct Addition {
 
 pub async fn plan_addition(ctx: &AppContext, request: &AdditionRequest) -> Result<Addition> {
     match &request.candidate {
-        Candidate::Modrinth { project, version } => {
-            plan_modrinth(ctx, request, project, version.as_deref()).await
-        }
+        Candidate::Modrinth {
+            project, version, ..
+        } => plan_modrinth(ctx, request, project, version.as_deref()).await,
         _ => Ok(Addition {
             addons: vec![resolved_once(ctx, request).await?],
             unavailable: Vec::new(),

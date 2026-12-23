@@ -16,6 +16,7 @@ use crate::editing::{ProjectKind, SourceKind};
 pub enum Candidate {
     Modrinth {
         project: String,
+        slug: String,
         version: Option<String>,
     },
     CurseForge {
@@ -89,8 +90,7 @@ impl Candidate {
 
     pub fn entry_name(&self) -> String {
         match self {
-            Self::Modrinth { project, .. } => project.clone(),
-            Self::CurseForge { slug, .. } => slug.clone(),
+            Self::Modrinth { slug, .. } | Self::CurseForge { slug, .. } => slug.clone(),
             Self::Hangar { project, .. } | Self::PaperMc { project } => project.clone(),
             Self::GitHub { repository, .. } => repository.clone(),
             Self::Maven {
@@ -119,7 +119,9 @@ impl Candidate {
 
     pub fn addon_source(&self) -> Result<AddonSource> {
         Ok(match self.clone() {
-            Self::Modrinth { project, version } => AddonSource::Modrinth(ModrinthAddon {
+            Self::Modrinth {
+                project, version, ..
+            } => AddonSource::Modrinth(ModrinthAddon {
                 id: project,
                 version,
                 loader: None,
