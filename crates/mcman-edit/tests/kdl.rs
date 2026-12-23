@@ -143,6 +143,32 @@ fn clearing_a_version_leaves_the_rest_of_the_line() {
 }
 
 #[test]
+fn pinning_writes_the_release_onto_the_line() {
+    let release = Release {
+        version_id: "AANobbMI".to_owned(),
+        version_number: "0.6.0".to_owned(),
+        file_name: String::new(),
+        url: String::new(),
+        sha512: String::new(),
+    };
+    let pinned = edited(
+        PACK,
+        Edit::Pin {
+            id: id("2/1"),
+            release,
+        },
+    );
+
+    assert_eq!(
+        pinned,
+        PACK.replace(
+            "use modrinth lithium",
+            "use modrinth lithium version=AANobbMI"
+        )
+    );
+}
+
+#[test]
 fn removing_takes_the_comment_of_a_lone_entry_only() {
     let without_create = edited(PACK, Edit::Remove { id: id("2/0") });
     assert_eq!(

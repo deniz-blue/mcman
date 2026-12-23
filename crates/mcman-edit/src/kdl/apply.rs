@@ -59,7 +59,12 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
             )
         }
         Edit::SetVersion { id, release } => return set_version(pack, id, release),
-        Edit::ClearVersion { id } => (without_version(pack, id)?, Some(id.clone())),
+        Edit::ClearVersion { id } => (with_version(pack, id, None)?, Some(id.clone())),
+        Edit::Pin { id, release } => {
+            let text = with_version(pack, id, Some(&release.version_id))?;
+
+            (text, Some(id.clone()))
+        }
     };
 
     let text = with_line_endings_of(&pack.text, text);
@@ -189,14 +194,18 @@ fn written_source(node: &KdlNode) -> Result<AddonSource, EditError> {
         .ok_or(EditError::Unsupported)
 }
 
-fn without_version(pack: &mut KdlPack, id: &EntryId) -> Result<String, EditError> {
+fn with_version(
+    pack: &mut KdlPack,
+    id: &EntryId,
+    version: Option<&str>,
+) -> Result<String, EditError> {
     let document = nodes::document(&pack.text)?;
     let node = nodes::node(&document, id)?;
     let source = written_source(node)?;
     let property = source.version_entry().ok_or(EditError::Unsupported)?.name;
     pack.updated.remove(&entry_name(&source));
 
-    Ok(set_property(&pack.text, node, property, None))
+    Ok(set_property(&pack.text, node, property, version))
 }
 
 fn set_version(

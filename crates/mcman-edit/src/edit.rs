@@ -56,6 +56,7 @@ pub enum Edit {
     SetSide { id: EntryId, side: Option<Side> },
     SetVersion { id: EntryId, release: Release },
     ClearVersion { id: EntryId },
+    Pin { id: EntryId, release: Release },
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]

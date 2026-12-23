@@ -5,7 +5,7 @@ use mcman_modpack::packwiz::{
     PackwizModrinthUpdate, CURSEFORGE_DOWNLOAD_MODE,
 };
 use mcman_types::Side;
-use toml_edit::{value, DocumentMut, Item};
+use toml_edit::{value, DocumentMut, Item, Value};
 
 use crate::{
     line_endings::with_line_endings_of, packwiz::index::invalid, EditError, Listing, NewAddon,
@@ -101,7 +101,7 @@ pub fn with_side(text: &str, side: Side) -> Result<String, EditError> {
     Ok(with_line_endings_of(text, metafile.to_string()))
 }
 
-fn insert_after_filename(metafile: &mut DocumentMut, key: &str, new: &str) {
+fn insert_after_filename(metafile: &mut DocumentMut, key: &str, new: impl Into<Value>) {
     let keys: Vec<String> = metafile.iter().map(|(key, _)| key.to_owned()).collect();
     let after = keys.iter().position(|key| key == "filename");
     let rank = |name: &str| match keys.iter().position(|key| key == name) {
@@ -124,6 +124,16 @@ pub fn with_release(text: &str, release: &Release) -> Result<String, EditError> 
         &mut metafile["update"]["modrinth"]["version"],
         &release.version_id,
     );
+
+    Ok(with_line_endings_of(text, metafile.to_string()))
+}
+
+pub fn with_pin(text: &str) -> Result<String, EditError> {
+    let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
+
+    if !metafile.contains_key("pin") {
+        insert_after_filename(&mut metafile, "pin", true);
+    }
 
     Ok(with_line_endings_of(text, metafile.to_string()))
 }
