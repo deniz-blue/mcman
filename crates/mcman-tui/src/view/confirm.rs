@@ -45,7 +45,7 @@ fn path_text(app: &App, lineage: &[&Entry], folder: &str) -> String {
 
     match (parts.is_empty(), folder) {
         (false, _) => parts.join(&format!(" {} ", icons.icon(Icon::Next))),
-        (true, "") => icons.before(Icon::GameFolder, "game folder"),
+        (true, "") => icons.before(Icon::FolderOpen, "./"),
         (true, folder) => icons.before(Icon::FolderOpen, &format!("{folder}/")),
     }
 }

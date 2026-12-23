@@ -88,7 +88,7 @@ fn pack_lines(app: &App) -> Vec<Line<'static>> {
     lines.push(field(app, "entries", &entries.to_string()));
     let folders = count_of(&app.entries, &|entry| entry.kind == EntryKind::CopiedFolder);
     if folders > 0 {
-        lines.push(field(app, "copied", &folders.to_string()));
+        lines.push(field(app, "use folder", &folders.to_string()));
     }
 
     lines
@@ -319,9 +319,9 @@ const KEYS: [(&str, &str); 21] = [
 
 const LEGEND: [(Icon, &str); 21] = [
     (Icon::Pack, "the pack"),
-    (Icon::FolderClosed, "folder in the pack"),
-    (Icon::CopiedFolder, "copies a folder from disk"),
-    (Icon::Guide, "on disk, copied as it is"),
+    (Icon::FolderClosed, "dir"),
+    (Icon::CopiedFolder, "use folder"),
+    (Icon::Guide, "on disk, inside use folder"),
     (Icon::Group, "group"),
     (Icon::Package, "package"),
     (Icon::Jar, "mod, plugin, jar"),
@@ -337,8 +337,8 @@ const LEGEND: [(Icon, &str); 21] = [
     (Icon::Pinned, "pinned"),
     (Icon::Unpinned, "not pinned"),
     (Icon::Unsaved, "unsaved"),
-    (Icon::GitHub, "from GitHub"),
-    (Icon::Url, "from a link"),
+    (Icon::GitHub, "use github"),
+    (Icon::Url, "use download"),
 ];
 
 fn help_lines(app: &App, two_columns: bool) -> Vec<Line<'static>> {

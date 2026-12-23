@@ -49,11 +49,11 @@ impl SourceKind {
             Self::Hangar => "Hangar",
             Self::GitHub => "GitHub",
             Self::Maven => "Maven",
-            Self::Url => "URL",
-            Self::File => "file",
-            Self::Folder => "folder",
+            Self::Url => "download",
+            Self::File => "use file",
+            Self::Folder => "use folder",
             Self::PaperMc => "PaperMC",
-            Self::Fabric => "Fabric server",
+            Self::Fabric => "Fabric",
         }
     }
 

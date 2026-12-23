@@ -32,7 +32,6 @@ macro_rules! icons {
 icons! {
     FolderOpen: "📂" "\u{f07c}\u{2002}" "",
     FolderClosed: "📁" "\u{f07b}\u{2002}" "",
-    GameFolder: "🏠" "\u{f015}\u{2002}" "",
     CopiedFolder: "📥" "\u{f090}\u{2002}" "<-",
     Group: "📚" "\u{f24d}\u{2002}" "group",
     Pack: "🎒" "\u{f0b1}\u{2002}" "pack",

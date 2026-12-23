@@ -40,7 +40,7 @@ pub(crate) fn path_of(entry: &Entry) -> Option<PathBuf> {
     entry
         .details
         .iter()
-        .find(|(label, _)| *label == "path")
+        .find(|(label, _)| *label == "on disk")
         .map(|(_, path)| PathBuf::from(path))
 }
 
@@ -103,7 +103,7 @@ impl App {
                 (EntryKind::Addon, "file") => self.describe_file(entry),
                 (EntryKind::File, _) => {
                     let path = self.root().join(&entry.id.0);
-                    entry.details.push(("path", path.display().to_string()));
+                    entry.details.push(("on disk", path.display().to_string()));
                 }
                 _ => self.graft(&mut entry.children, seen),
             }
@@ -113,7 +113,7 @@ impl App {
     fn describe_file(&self, entry: &mut Entry) {
         let path = self.root().join(&entry.name);
         let found = std::fs::metadata(&path);
-        entry.details.push(("path", path.display().to_string()));
+        entry.details.push(("on disk", path.display().to_string()));
         match found {
             Ok(found) => entry.details.push(("size", readable_size(found.len()))),
             Err(error) => entry.details.push(("problem", error.to_string())),
@@ -122,7 +122,9 @@ impl App {
 
     fn graft_copied_folder(&mut self, entry: &mut Entry, seen: &mut HashMap<PathBuf, usize>) {
         let folder = self.root().join(&entry.name);
-        entry.details.push(("path", folder.display().to_string()));
+        entry
+            .details
+            .push(("on disk", folder.display().to_string()));
 
         if !self.disk.counts.contains_key(&folder) {
             self.disk.counts.insert(folder.clone(), None);
@@ -162,7 +164,7 @@ impl App {
                 entry.folder = installs_into.to_owned();
                 entry
                     .details
-                    .push(("path", item.path.display().to_string()));
+                    .push(("on disk", item.path.display().to_string()));
 
                 if !item.is_folder {
                     entry.details.push(("size", readable_size(item.size)));

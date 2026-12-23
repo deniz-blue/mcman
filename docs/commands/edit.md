@@ -38,9 +38,9 @@ Nothing is written before `w`. Files changed on disk since they were opened keep
 | Modrinth, CurseForge, Hangar | A name |
 | GitHub | `owner/repository` or words, then pick a release and a file |
 | Maven | `group:artifact`, and a repository address if it is not Maven Central |
-| URL | A link to a file |
-| file, folder | A path from the pack's folder |
-| PaperMC, Fabric server | Nothing, pick the server jar |
+| download | A link to a file |
+| use file, use folder | A path from the pack's folder |
+| PaperMC, Fabric | Nothing, pick the server jar |
 
 Only the sources the pack can hold are offered. A packwiz pack takes what a metafile can say, so no files or folders. Hangar and PaperMC show up for plugin servers. CurseForge needs [a key](../reference/config.md#curseforge). A pasted link picks its source and opens what it points at.
 
@@ -67,7 +67,7 @@ Pictures are drawn with the kitty graphics protocol, Sixel or iTerm2's, whicheve
 
 ## Folders on disk
 
-A `use folder` row unfolds to the files it copies, read when you open it. Those rows are not lines in `mcman.kdl`, so they can't be moved or removed.
+A `use folder "files"` row reads `./files/*`, because what is inside `files` lands where the line is, without the folder around it. It unfolds to those files, read when you open it. Those rows are not lines in `mcman.kdl`, so they can't be moved or removed.
 
 ## Comments
 

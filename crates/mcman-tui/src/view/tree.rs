@@ -70,6 +70,10 @@ fn as_written_path(name: &str) -> String {
     }
 }
 
+pub(crate) fn contents_of(folder: &str) -> String {
+    format!("{}/*", as_written_path(folder).trim_end_matches('/'))
+}
+
 fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     let title = app.title(entry).to_owned();
     if app.is_the_pack(&entry.id) {
@@ -77,14 +81,11 @@ fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     }
 
     match entry.kind {
-        EntryKind::Directory => match entry.inner_folder().is_empty() {
-            true => (Icon::GameFolder, "game folder/".to_owned()),
-            false => (folder_icon(app, entry), as_folder(&entry.name)),
-        },
+        EntryKind::Directory => (folder_icon(app, entry), as_folder(&entry.name)),
         EntryKind::Group => (Icon::Group, title),
         EntryKind::Package => (Icon::Package, title),
         EntryKind::Include => (Icon::Include, title),
-        EntryKind::CopiedFolder => (Icon::CopiedFolder, as_folder(&as_written_path(&entry.name))),
+        EntryKind::CopiedFolder => (Icon::CopiedFolder, contents_of(&entry.name)),
         EntryKind::OnDiskFolder => (folder_icon(app, entry), as_folder(&title)),
         EntryKind::OnDiskFile => (file_icon(&entry.name), title),
         EntryKind::File => (file_icon(&entry.name), title),
@@ -316,10 +317,11 @@ fn source(app: &App, entry: &Entry) -> String {
 
     match entry.kind {
         EntryKind::Include => entry.source.trim_start_matches("include ").to_owned(),
-        EntryKind::CopiedFolder => "folder".to_owned(),
+        EntryKind::CopiedFolder => "use folder".to_owned(),
         EntryKind::Addon => match entry.source.as_str() {
             "github" => drawn(Icon::GitHub),
             "download" | "url" => drawn(Icon::Url),
+            "file" => "use file".to_owned(),
             word => word.to_owned(),
         },
         EntryKind::File if icons.has_pictures() => String::new(),

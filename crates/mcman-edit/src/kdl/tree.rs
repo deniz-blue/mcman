@@ -220,7 +220,7 @@ fn addon(mut entry: Entry, node: &KdlNode, updated: &BTreeMap<String, String>) -
     entry.name = entry_name(source, target, nodes::argument(node, 2));
     if source == "file" {
         entry.details = nodes::property(node, "path")
-            .map(|path| ("as", path.to_owned()))
+            .map(|path| ("path=", path.to_owned()))
             .into_iter()
             .collect();
     }

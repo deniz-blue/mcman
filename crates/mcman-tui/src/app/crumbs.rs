@@ -3,6 +3,7 @@ use mcman_edit::{Entry, EntryId, EntryKind};
 use crate::{
     app::{confirm::lineage, App, Page},
     icons::Icon,
+    view::contents_of,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -86,12 +87,13 @@ impl App {
             EntryKind::CopiedFolder => Icon::CopiedFolder,
             _ => Icon::FolderOpen,
         };
-        let name = match entry.name.as_str() {
-            "." => "./",
-            _ => self.title(entry),
+        let name = match entry.kind {
+            EntryKind::CopiedFolder => contents_of(&entry.name),
+            _ if entry.name == "." => "./".to_owned(),
+            _ => self.title(entry).trim_start_matches("./").to_owned(),
         };
 
-        crumb(icon, name.trim_start_matches("./"), go)
+        crumb(icon, name, go)
     }
 
     fn add_destination_crumbs(&self, crumbs: &mut Vec<Crumb>) {
@@ -108,7 +110,7 @@ impl App {
                 Some(folder) if !folder.is_empty() => {
                     crumb(Icon::FolderOpen, folder, Go::Destination)
                 }
-                _ => crumb(Icon::GameFolder, "game folder", Go::Destination),
+                _ => crumb(Icon::FolderOpen, "./", Go::Destination),
             };
             crumbs.push(crumb);
         }

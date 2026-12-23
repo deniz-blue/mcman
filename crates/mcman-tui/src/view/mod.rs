@@ -23,6 +23,7 @@ mod tree;
 mod tree_layout;
 
 pub(crate) use project::columns_of_the_body;
+pub(crate) use tree::contents_of;
 
 const STATUS_ROWS: usize = 4;
 
