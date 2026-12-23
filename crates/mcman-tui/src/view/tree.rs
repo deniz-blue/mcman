@@ -34,22 +34,15 @@ pub(super) enum RowArt {
     OfTheFile(Drawing),
 }
 
-fn is_file(entry: &Entry) -> bool {
-    match entry.kind {
-        EntryKind::File | EntryKind::OnDiskFile => true,
-        EntryKind::Addon => entry.addon_kind() == Some(AddonKind::File),
-        _ => false,
-    }
-}
-
 fn drawn_for_the_file(app: &App, entry: &Entry) -> Option<RowArt> {
-    let is_drawn = app.icon_painter().is_some() && is_file(entry);
+    let is_file = matches!(entry.kind, EntryKind::File | EntryKind::OnDiskFile);
+    let is_drawn = app.icon_painter().is_some() && is_file;
 
     is_drawn.then(|| RowArt::OfTheFile(Drawing::of_file(&entry.name)))
 }
 
 fn icon_of_the_mod(app: &App, entry: &Entry) -> Option<PictureKey> {
-    let is_shown = app.icon_painter().is_some() && app.pictures.are_shown() && !is_file(entry);
+    let is_shown = app.icon_painter().is_some() && app.pictures.are_shown();
     let url = app.info(entry).filter(|_| is_shown)?.icon.clone()?;
 
     Some(PictureKey::beside_a_name(url))
@@ -59,24 +52,13 @@ pub(super) fn file_icon(name: &str) -> Icon {
     let extension = name.rsplit_once('.').map(|(_, extension)| extension);
 
     match extension.unwrap_or_default().to_ascii_lowercase().as_str() {
-        "jar" => Icon::Jar,
+        "jar" => Icon::Box,
         "toml" | "json" | "json5" | "cfg" | "conf" | "ini" | "properties" | "yaml" | "yml"
         | "snbt" | "txt" | "mcmeta" => Icon::Config,
         "png" | "jpg" | "jpeg" | "gif" | "webp" => Icon::Image,
         "js" | "zs" | "lua" | "sh" | "py" | "groovy" | "mcfunction" => Icon::Script,
         "zip" | "mrpack" | "gz" | "tar" | "7z" => Icon::Archive,
         _ => Icon::PlainFile,
-    }
-}
-
-fn kind_icon(app: &App, entry: &Entry) -> Icon {
-    use mcman_ops::editing::ProjectKind;
-
-    match app.kind_of(entry) {
-        ProjectKind::Mod | ProjectKind::Plugin => Icon::Jar,
-        ProjectKind::ResourcePack => Icon::ResourcePack,
-        ProjectKind::Shader => Icon::Shader,
-        ProjectKind::DataPack => Icon::DataPack,
     }
 }
 
@@ -117,17 +99,14 @@ fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         EntryKind::Group => (Icon::Group, title),
         EntryKind::Package => (Icon::Package, title),
         EntryKind::Include => (Icon::Include, title),
-        EntryKind::CopiedFolder => (Icon::CopiedFolder, contents_of(&entry.name)),
+        EntryKind::CopiedFolder => (Icon::Box, contents_of(&entry.name)),
         EntryKind::OnDiskFolder => (folder_icon(app, entry), as_folder(&title)),
         EntryKind::OnDiskFile => (file_icon(&entry.name), title),
         EntryKind::File => (file_icon(&entry.name), title),
-        EntryKind::Addon => match entry.addon_kind() {
-            Some(AddonKind::File) => (file_icon(&entry.name), as_written_path(&title)),
-            Some(AddonKind::PaperMc | AddonKind::FabricLoader | AddonKind::Spigot) => {
-                (Icon::ServerJar, title)
-            }
-            _ => (kind_icon(app, entry), title),
-        },
+        EntryKind::Addon if entry.addon_kind() == Some(AddonKind::File) => {
+            (Icon::Box, as_written_path(&title))
+        }
+        EntryKind::Addon => (Icon::Box, title),
     }
 }
 

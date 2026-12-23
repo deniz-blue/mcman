@@ -66,7 +66,7 @@ mod tests {
     fn every_drawing_rasterizes_to_something_visible() {
         let of_icons = Icon::ALL.iter().filter_map(|icon| Drawing::of_icon(*icon));
         let of_files = [
-            "a.toml", "a.json", "a.yml", "a.md", "a.js", "a.lua", "a.log",
+            "a.jar", "a.toml", "a.json", "a.yml", "a.md", "a.js", "a.lua", "a.log",
         ]
         .map(Drawing::of_file);
 

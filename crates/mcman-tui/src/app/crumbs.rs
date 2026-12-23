@@ -84,7 +84,7 @@ impl App {
         let icon = match entry.kind {
             EntryKind::Group => Icon::Group,
             EntryKind::Package => Icon::Package,
-            EntryKind::CopiedFolder => Icon::CopiedFolder,
+            EntryKind::CopiedFolder => Icon::Box,
             _ => Icon::FolderOpen,
         };
         let name = match entry.kind {

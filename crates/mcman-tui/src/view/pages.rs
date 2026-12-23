@@ -319,17 +319,13 @@ const KEYS: [(&str, &str); 21] = [
     ("mouse", "click, double to open"),
 ];
 
-const LEGEND: [(Icon, &str); 19] = [
+const LEGEND: [(Icon, &str); 15] = [
     (Icon::Pack, "the pack"),
     (Icon::FolderClosed, "dir"),
-    (Icon::CopiedFolder, "use folder"),
     (Icon::Guide, "on disk, inside use folder"),
     (Icon::Group, "group"),
     (Icon::Package, "package"),
-    (Icon::Jar, "mod, plugin, jar"),
-    (Icon::ServerJar, "server jar"),
-    (Icon::ResourcePack, "resource pack"),
-    (Icon::Shader, "shader"),
+    (Icon::Box, "use, jar"),
     (Icon::Config, "config file"),
     (Icon::Overwrite, "overwrites on update"),
     (Icon::Keep, "keeps the player's file"),

@@ -198,10 +198,10 @@ fn several_can_be_added_without_opening_them() {
     assert!(matches!(app.page(), Page::Add(_)));
     let screen = render(&mut app, SIZE);
     let line = |name: &str| screen.lines().find(|line| line.contains(name)).unwrap();
-    assert!(line("📦 appleskin ").ends_with('✅'), "{screen}");
-    assert!(line("📦 jade").ends_with('➕'), "{screen}");
+    assert!(line(" appleskin ").ends_with('✅'), "{screen}");
+    assert!(line(" jade").ends_with('➕'), "{screen}");
 
-    click(&mut app, SIZE, "📦 jade");
+    click(&mut app, SIZE, "jade");
     assert!(matches!(app.page(), Page::Project(_)));
 }
 

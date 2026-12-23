@@ -12,7 +12,7 @@ use crate::{
     view::{
         bold,
         list::{self, blank, Item},
-        results::{downloads, icon_of, kind_icon},
+        results::downloads,
     },
 };
 
@@ -60,7 +60,7 @@ fn field(app: &App, label: &str, value: impl Into<Span<'static>>) -> Item {
     Item::text(labelled(app, label, value))
 }
 
-fn planned_items(app: &App, kind: ProjectKind, addition: &Addition) -> Vec<Item> {
+fn planned_items(app: &App, addition: &Addition) -> Vec<Item> {
     let icons = app.icons();
     let version = addition
         .addons
@@ -71,14 +71,7 @@ fn planned_items(app: &App, kind: ProjectKind, addition: &Addition) -> Vec<Item>
     let mut label = "with";
 
     for addon in addition.addons.iter().skip(1) {
-        let icon = match addon.folder {
-            folder if folder == kind.folder() => kind_icon(kind),
-            _ => Icon::Jar,
-        };
-        let name = match icons.has_pictures() {
-            true => icons.before(icon, &addon.title),
-            false => addon.title.clone(),
-        };
+        let name = icons.before(Icon::Box, &addon.title);
         items.push(field(app, label, name));
         label = "";
     }
@@ -93,12 +86,8 @@ fn planned_items(app: &App, kind: ProjectKind, addition: &Addition) -> Vec<Item>
 
 fn items(app: &App, page: &ConfirmPage) -> Vec<Item> {
     let icons = app.icons();
-    let kind = app.add_page().map_or(ProjectKind::Mod, |add| add.kind);
     let found = &page.found;
-    let title = match icons.has_pictures() {
-        true => icons.before(icon_of(kind, found), &found.title),
-        false => found.title.clone(),
-    };
+    let title = icons.before(Icon::Box, &found.title);
     let mut items = vec![Item::text(Span::styled(title, bold()))];
     if !found.description.is_empty() {
         let description = found.description.replace(['\r', '\n'], " ");
@@ -110,7 +99,7 @@ fn items(app: &App, page: &ConfirmPage) -> Vec<Item> {
     items.push(blank());
     match &page.plan {
         None => items.push(field(app, "version", icons.icon(Icon::Busy))),
-        Some(Ok(addition)) => items.extend(planned_items(app, kind, addition)),
+        Some(Ok(addition)) => items.extend(planned_items(app, addition)),
         Some(Err(error)) => {
             let error = icons.before(Icon::Error, error);
             items.push(Item::text(Span::styled(error, app.colors.bad)));

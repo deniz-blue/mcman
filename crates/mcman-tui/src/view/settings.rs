@@ -24,8 +24,7 @@ fn narrowed(area: Rect) -> Rect {
 fn icons_in(icons: IconSet) -> String {
     let parts = [
         icons.before(Icon::FolderOpen, "mods/"),
-        icons.icon(Icon::Jar).to_owned(),
-        icons.icon(Icon::ResourcePack).to_owned(),
+        icons.icon(Icon::Box).to_owned(),
         icons.icon(Icon::Newer).to_owned(),
         icons.icon(Icon::Unpinned).to_owned(),
     ];

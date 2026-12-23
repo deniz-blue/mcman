@@ -1,4 +1,4 @@
-use mcman_ops::editing::{Candidate, Found, ProjectKind, SourceKind, Then};
+use mcman_ops::editing::{Found, SourceKind, Then};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::Style,
@@ -18,7 +18,6 @@ use crate::{
         bold,
         list::{self, Item},
         rule,
-        tree::file_icon,
     },
 };
 
@@ -55,29 +54,6 @@ fn lists_popular_ones(source: SourceKind) -> bool {
         source,
         SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar
     )
-}
-
-pub(super) fn kind_icon(kind: ProjectKind) -> Icon {
-    match kind {
-        ProjectKind::Mod | ProjectKind::Plugin => Icon::Jar,
-        ProjectKind::ResourcePack => Icon::ResourcePack,
-        ProjectKind::Shader => Icon::Shader,
-        ProjectKind::DataPack => Icon::DataPack,
-    }
-}
-
-pub(super) fn icon_of(kind: ProjectKind, found: &Found) -> Icon {
-    match &found.then {
-        Then::Type(_) => Icon::FolderClosed,
-        Then::Add(Candidate::File { path }) => file_icon(path),
-        Then::Add(Candidate::Folder { .. }) => Icon::FolderClosed,
-        Then::Add(Candidate::Url { url }) => file_icon(url),
-        Then::Add(Candidate::Hangar { .. }) => Icon::Jar,
-        Then::Add(Candidate::PaperMc { .. } | Candidate::FabricLoader) => Icon::ServerJar,
-        Then::Add(Candidate::Modrinth { .. } | Candidate::CurseForge { .. }) => kind_icon(kind),
-        Then::Add(Candidate::GitHub { .. } | Candidate::Maven { .. }) => Icon::Jar,
-        Then::Open(_) => Icon::GitHub,
-    }
 }
 
 fn source_label(icons: IconSet, source: SourceKind, is_short: bool) -> String {
@@ -183,13 +159,9 @@ pub(super) fn downloads(app: &App, found: &Found) -> Option<String> {
     Some(app.icons().before(Icon::Downloads, &count_of(downloads)))
 }
 
-fn item(app: &App, kind: ProjectKind, index: usize, found: &Found) -> Item {
+fn item(app: &App, index: usize, found: &Found) -> Item {
     let icons = app.icons();
-    let title = match icons.has_pictures() {
-        true => icons.before(icon_of(kind, found), &found.title),
-        false => found.title.clone(),
-    };
-    let mut spans = vec![Span::raw(title)];
+    let mut spans = vec![Span::raw(found.title.clone())];
     let is_shown = app.icon_painter().is_some() && app.pictures.are_shown();
     let picture = found.icon.clone().filter(|_| is_shown).map(|url| {
         let column = spans[0].width() as u16 + 1;
@@ -245,13 +217,7 @@ fn message(app: &App, results: &Results, has_typed: bool) -> Option<Line<'static
     is_nothing.then(|| Line::styled("nothing found", app.colors.dim))
 }
 
-fn draw_found(
-    frame: &mut Frame,
-    area: Rect,
-    app: &mut App,
-    (kind, has_typed): (ProjectKind, bool),
-    results: &Results,
-) {
+fn draw_found(frame: &mut Frame, area: Rect, app: &mut App, has_typed: bool, results: &Results) {
     if let Some(message) = message(app, results, has_typed) {
         let message = Paragraph::new(message).wrap(Wrap { trim: false });
         let inset = Rect {
@@ -266,7 +232,7 @@ fn draw_found(
         .found
         .iter()
         .enumerate()
-        .map(|(index, found)| item(app, kind, index, found))
+        .map(|(index, found)| item(app, index, found))
         .collect();
 
     list::draw(frame, area, app, items, results.selected);
@@ -293,16 +259,11 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     draw_sources(frame, sources, app, labels, add.source);
     rule(frame, under, app);
     frame.render_widget(Line::styled(" popular", app.colors.dim), heading);
-    let kind = match add.source() {
-        SourceKind::Hangar => ProjectKind::Plugin,
-        _ => add.kind,
-    };
-    draw_found(frame, found, app, (kind, has_typed), &add.results);
+    draw_found(frame, found, app, has_typed, &add.results);
     app.pages.push(Page::Add(add));
 }
 
 pub fn choose(frame: &mut Frame, body: Rect, app: &mut App) {
-    let kind = app.add_page().map_or(ProjectKind::Mod, |add| add.kind);
     let Some(Page::Choose(choose)) = app.pages.pop() else {
         return;
     };
@@ -312,6 +273,6 @@ pub fn choose(frame: &mut Frame, body: Rect, app: &mut App) {
             body,
         );
     }
-    draw_found(frame, body, app, (kind, true), &choose.results);
+    draw_found(frame, body, app, true, &choose.results);
     app.pages.push(Page::Choose(choose));
 }
