@@ -1,13 +1,13 @@
 # `mcman edit`
 
-Opens a pack in the terminal. It takes `mcman.kdl`, a packwiz `pack.toml`, or a folder holding one. `mcman` alone does the same in such a folder.
+Add and change mods in the terminal. It opens `mcman.kdl`, a packwiz `pack.toml`, or a folder holding one. `mcman` alone does the same in such a folder.
 
 ```sh
-mcman edit
-mcman edit ~/packs/neko/pack.toml
+mcman edit                          # this folder
+mcman edit ~/packs/neko/pack.toml   # another pack
 ```
 
-The pack is the top row of the tree, with its folders and entries under it. The first line says where you are; click any part of it to go there. `esc` and `backspace` go back one screen.
+The pack is the top row, with its folders and mods under it. A small `C` or `S` after a name means client only or server only. The first line says where you are, and you can click any part of it to go there. `esc` and `backspace` go back one screen.
 
 | Key | Does |
 | --- | --- |
@@ -15,9 +15,9 @@ The pack is the top row of the tree, with its folders and entries under it. The 
 | `u` | Update |
 | `d` | Remove |
 | `m` | Pick up, then put down with `m` or `enter` |
-| `s` | Side, of the marked entries if there are any |
+| `s` | Choose a side, for the marked rows if there are any |
 | `space` | Mark several |
-| `enter` | A mod's page, details of another entry, preview of a file |
+| `enter` | Opens a mod's page, a file, or the details of anything else |
 | `e` | Edit a file in `$EDITOR` |
 | `/` | Filter |
 | `ctrl+z` | Undo |
@@ -25,66 +25,70 @@ The pack is the top row of the tree, with its folders and entries under it. The 
 | `,` | Settings |
 | `?` | All keys |
 
-The mouse works too: click to select, double click to open, click the arrow to fold, scroll with the wheel.
+The mouse works too: click to select, double click to open, click an arrow to fold, scroll with the wheel.
 
-Nothing is written before `w`. Files changed on disk since they were opened keep those changes, and yours go on top; a change to the same lines is refused.
+Nothing is written before `w`. If the file changed on disk while you had it open, those changes stay and yours go on top. If both changed the same line, it won't save.
 
-A `mcman.kdl` with mistakes still opens. The rows mcman cannot read are marked ❌, their details and the pack's say why, and a change is refused only if it would add a mistake. With a syntax error, such as a brace left open, nothing can be changed until it is fixed.
+A `mcman.kdl` with mistakes still opens. Lines that can't be read are marked ❌, and opening one of them, or the pack, says why. You can't make a change that adds another mistake. With a syntax error, such as a brace left open, you have to fix that before changing anything.
 
 ## Adding
 
-`a` opens a search field. An empty one lists the most downloaded mods for the pack's version and loader. `tab` switches where to add from:
+`a` opens a search field. While it's empty you get the most downloaded mods for your Minecraft version and loader. `tab` switches where to add from:
 
 | Source | What you type |
 | --- | --- |
 | Modrinth, CurseForge, Hangar | A name |
-| GitHub | `owner/repository` or words, then pick a release and a file |
-| Maven | `group:artifact`, and a repository address if it is not Maven Central |
+| GitHub | `owner/repository` or some words, then pick a release and a file |
+| Maven | `group:artifact`, and a repository address if it isn't Maven Central |
 | download | A link to a file |
 | use file, use folder | A path from the pack's folder |
 | PaperMC, Fabric | Nothing, pick the server jar |
 
-Only the sources the pack can hold are offered. A packwiz pack takes what a metafile can say, so no files or folders. Hangar and PaperMC show up for plugin servers. CurseForge needs [a key](../guides/curseforge.md). A pasted link picks its source and opens what it points at.
+You only see the sources your pack can use. packwiz packs can't take files or folders, Hangar and PaperMC show up for plugin servers, and CurseForge needs [a key](../guides/curseforge.md). Paste a link and it switches to the right source.
 
-`enter` on a Modrinth result opens [the mod's page](#project-pages), where `a` leads on to what would be added. On results from other sources `enter` goes there straight away: the version, what comes with it, the folder and the side. `enter` again adds it. `alt+enter` adds from the list without opening anything, so you can add several.
+`enter` on a result from Modrinth, CurseForge, Hangar or GitHub opens [its page](#project-pages), and `a` there carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
 
-The folder is in the first line. Change it with `ctrl+t` or by clicking it.
+`alt+enter` adds straight from the list, so you can add several in a row. On a GitHub repository it opens the releases.
 
-In `mcman.kdl`, an added mod gets `meta:side` when its side differs from the one its `dir` passes down. Updating an entry that pins a `version=` changes the pin; for the others only `mcman.lock` changes. In a packwiz pack the metafile, `index.toml` and `pack.toml` change.
+The first line shows which folder it goes into. Change that with `ctrl+t` or by clicking it.
 
 ## Project pages
 
-`enter` on a Modrinth entry or search result opens its page: icon, authors, downloads, licence, sides, links and the description with its pictures. `tab` moves between these:
+`enter` on a mod from Modrinth, CurseForge, Hangar or GitHub opens its page, with the icon, authors, downloads, links and description. For GitHub the description is the README. `tab` moves between these:
 
-| Section | What it holds |
+| Section | What's in it |
 | --- | --- |
 | About | The description |
-| Gallery | The pictures, `←` `→` to turn them, `enter` to enlarge |
-| Versions | Those for the pack's Minecraft version and loader, with changelogs. `enter` takes one |
-| Needs | What it depends on and what in the pack depends on it. `enter` opens that page |
+| Gallery | Screenshots. `←` `→` turns them, `enter` enlarges |
+| Versions | The ones that fit your pack, with changelogs. `enter` takes one |
+| Needs | What it needs and what in your pack needs it. `enter` opens that page |
 
-A section with nothing in it is not listed. `a` adds, `u` updates, `d` removes, `o` opens the project in your browser. Taking a version for a mod that is not in the pack adds it with that `version=`.
+Sections with nothing in them are hidden, and what a page has depends on the site. GitHub lists every release, whatever Minecraft version it's for.
 
-Pictures are drawn with the kitty graphics protocol, Sixel or iTerm2's, whichever the terminal answers to, and with half blocks otherwise. They are kept in mcman's HTTP cache, at most 150 MB of them.
+`a` adds, `d` removes, `o` opens the page in your browser. `u` updates a Modrinth mod. For the other sites, pick the version you want under Versions.
+
+Pictures are sharp in kitty and other terminals that can show images, and blocky elsewhere. Downloaded ones are kept, up to 150 MB.
 
 ## Folders on disk
 
-A `use folder "files"` row reads `./files/*`, because what is inside `files` lands where the line is, without the folder around it. It unfolds to those files, read when you open it. Those rows are not lines in `mcman.kdl`, so they can't be moved or removed.
+A `use folder "files"` row reads `./files/*`, because the things inside `files` are copied without the folder around them. Open the row to see them. They aren't lines in `mcman.kdl`, so you can't move or remove them here.
 
 ## Comments
 
-Removing or moving an entry takes the comment above it if the entry stands alone. A comment above a run of entries is a heading and stays where it is. So does an entry you commented out.
+Removing or moving a line takes the comment above it, if that line stands alone. A comment above several lines is a heading and stays put. So does a line you've commented out.
 
 ## Settings
 
-`,` lists them. They are saved in `tui.toml`, next to mcman's [`config.toml`](../reference/config.md).
+`,` lists them. They're saved in `tui.toml`, next to mcman's [`config.toml`](../reference/config.md).
 
 | Setting | Choices |
 | --- | --- |
-| icons | Emoji, Nerd Font, Plain (ASCII and words) |
+| icons | Images, Emoji, Nerd Font, Plain (letters and words only) |
 | images | on, off |
-| versions | The number, or what `mcman.kdl` says |
-| sort | File order, or by name (the file is not reordered) |
+| versions | The version number, or what `mcman.kdl` says |
+| sort | In file order, or by name (the file stays as it is) |
 | add from | The source `a` starts on |
 | show changes before saving | on, off |
 | mouse | on, off |
+
+With Images icons, each mod has its own icon after its name. That's the default in kitty and other terminals that can draw them; everywhere else it's Emoji.
