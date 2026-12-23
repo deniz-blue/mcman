@@ -2,7 +2,7 @@ use mcman_ops::editing::Link;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
-use crate::app::{App, Page, SAVING};
+use crate::app::{AddFocus, App, Page, SAVING};
 
 fn goes_back(code: KeyCode) -> bool {
     matches!(code, KeyCode::Esc | KeyCode::Backspace)
@@ -94,6 +94,7 @@ impl App {
         let Some(Page::Add(add)) = self.page_mut() else {
             return;
         };
+        add.focus = AddFocus::Input;
         let is_a_web_link = Link::read(text).is_some_and(|link| !matches!(link, Link::Path(_)));
         if is_a_web_link {
             add.input = Input::default();
@@ -184,39 +185,6 @@ impl App {
         }
     }
 
-    fn on_add_key(&mut self, key: KeyEvent) {
-        let page = self.page_rows / 2;
-        let is_control = key.modifiers.contains(KeyModifiers::CONTROL);
-        let is_alt = key.modifiers.contains(KeyModifiers::ALT);
-        let is_browsing = self.is_browsing();
-        if key.code == KeyCode::Enter && self.open_typed_address() {
-            return;
-        }
-        let Some(Page::Add(add)) = self.page_mut() else {
-            return;
-        };
-        let (current, count) = (add.source, add.sources.len());
-
-        match key.code {
-            KeyCode::Esc => self.back(),
-            KeyCode::Backspace if add.input.value().is_empty() && !is_browsing => self.back(),
-            KeyCode::Enter => self.open_result(is_alt),
-            KeyCode::Tab => self.switch_source(current + 1),
-            KeyCode::BackTab => self.switch_source(current + count - 1),
-            KeyCode::Char('t') if is_control => self.choose_destination(),
-            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
-                let results = &mut add.results;
-                results.selected = moved(results.selected, key.code, results.found.len(), page);
-            }
-            _ => {
-                let changed = add.input.handle_event(&Event::Key(key));
-                if changed.is_some_and(|changed| changed.value) {
-                    self.typed_into_add(false);
-                }
-            }
-        }
-    }
-
     fn on_choose_key(&mut self, key: KeyEvent) {
         let page = self.page_rows / 2;
         let is_alt = key.modifiers.contains(KeyModifiers::ALT);
@@ -255,7 +223,7 @@ impl App {
             Page::Confirm(confirm) => Some(&mut confirm.selected),
             Page::Add(add) => Some(&mut add.results.selected),
             Page::Choose(choose) => Some(&mut choose.results.selected),
-            Page::Project(view) => Some(&mut view.selected),
+            Page::Project(view) => view.highlighted_mut(),
             Page::Addon(page) => Some(&mut page.selected),
             _ => None,
         }

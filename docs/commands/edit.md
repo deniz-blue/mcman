@@ -33,7 +33,7 @@ A `mcman.kdl` with mistakes still opens. Lines that can't be read are marked ❌
 
 ## Adding
 
-`a` opens a search field. While it's empty you get the most downloaded mods for your Minecraft version and loader. `tab` switches where to add from:
+`a` opens a page with the places to add from across the top, a search field under them and the results below. `↑` `↓` move between the three, and `←` `→` choose the place. Start typing wherever you are and it goes into the search field. While that's empty you get the most downloaded mods for your Minecraft version and loader.
 
 | Source | What you type |
 | --- | --- |
@@ -46,7 +46,7 @@ A `mcman.kdl` with mistakes still opens. Lines that can't be read are marked ❌
 
 You only see the sources your pack can use. packwiz packs can't take files or folders, Hangar and PaperMC show up for plugin servers, and CurseForge needs [a key](../guides/curseforge.md). Paste a link and it switches to the right source.
 
-`enter` on a result from Modrinth, CurseForge, Hangar or GitHub opens [what the site says about it](#project-pages). **Add** at the top of that page, or `a`, carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
+`enter` on a result from Modrinth, CurseForge, Hangar or GitHub opens [what the site says about it](#project-pages). **Add** on that page, or `a`, carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
 
 `alt+enter` adds straight from the list, so you can add several in a row. On a GitHub repository it opens the releases.
 
@@ -73,13 +73,14 @@ The other rows depend on where the line gets its file: `asset` for GitHub, `job`
 
 What the site says about a mod: its icon, name, authors, downloads and likes, then the description (the README on GitHub), categories, client or server support and license. It's for reading. The only things here that change your pack are **Add**, for a mod you're still adding, and `enter` on a version.
 
-| Row | Opens |
+| Tab | Shows |
 | --- | --- |
+| About | The description |
 | Versions | The versions that fit your pack. `enter` uses one. GitHub lists every release, whatever Minecraft version it's for |
 | Gallery | Screenshots. `←` `→` turns them |
 | Links | Its web page, source, wiki and so on. `enter` opens one in your browser |
 
-Rows with nothing behind them are left out. `o` opens the mod's web page.
+`←` `→` switch tabs. `↓` goes into the tab you're on, and `↑` from its top brings you back. **Add** is one `↑` above the tabs. Tabs with nothing in them are left out. `o` opens the mod's web page.
 
 Pictures are sharp in kitty and other terminals that can show images, and blocky elsewhere. Downloaded ones are kept, up to 150 MB.
 

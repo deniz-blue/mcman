@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Position, Rect},
 };
 
-use crate::app::crumbs::Go;
+use crate::app::{crumbs::Go, Tab};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Target {
@@ -15,6 +15,10 @@ pub(crate) enum Target {
     Item(usize),
     QuickAdd(usize),
     Link(String),
+    Input,
+    Tab(Tab),
+    PageAction,
+    TurnPicture(isize),
 }
 
 #[derive(Default)]

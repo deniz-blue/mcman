@@ -118,6 +118,27 @@ fn first_shown(items: &[Measured], selected: usize, height: u16) -> usize {
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, selected: usize) {
+    draw_rows(frame, area, app, items, selected, true);
+}
+
+pub fn draw_unmarked(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut App,
+    items: Vec<Item>,
+    scrolled_to: usize,
+) {
+    draw_rows(frame, area, app, items, scrolled_to, false);
+}
+
+fn draw_rows(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut App,
+    items: Vec<Item>,
+    selected: usize,
+    is_marked: bool,
+) {
     let area = Rect {
         width: area.width.min(WIDEST),
         ..area
@@ -140,14 +161,15 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, sele
             break;
         }
         y += row.height;
-        draw_one(frame, row, app, sized, selected);
+        let marked = is_marked.then_some(selected);
+        draw_one(frame, row, app, sized, marked);
     }
 }
 
-fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, selected: usize) {
+fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, marked: Option<usize>) {
     if let Some(index) = sized.item.index {
         let hovered = app.pointer.is_some_and(|pointer| row.contains(pointer));
-        let style = match (index == selected, hovered) {
+        let style = match (marked == Some(index), hovered) {
             (true, _) => Some(app.colors.selected),
             (_, true) => Some(app.colors.hover),
             _ => None,

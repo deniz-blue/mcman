@@ -1,7 +1,7 @@
 use mcman_edit::{Entry, EntryId, EntryKind};
 
 use crate::{
-    app::{confirm::lineage, AddonPage, App, Page, Section},
+    app::{confirm::lineage, AddonPage, App, Page},
     icons::Icon,
     view::contents_of,
 };
@@ -55,17 +55,12 @@ impl App {
             },
             Page::Addon(page) => self.add_crumbs_down_to(&page.id, here, crumbs),
             Page::Project(view) => {
-                let name = match view.section {
-                    Section::Overview if view.opened_from.is_some() => {
-                        view.request.source.name().to_owned()
-                    }
-                    Section::Overview => view
+                let name = match view.opened_from {
+                    Some(_) => view.request.source.name().to_owned(),
+                    None => view
                         .loaded()
                         .map_or(&view.title, |page| &page.title)
                         .clone(),
-                    Section::Versions => "Versions".to_owned(),
-                    Section::Gallery => "Gallery".to_owned(),
-                    Section::Links => "Links".to_owned(),
                 };
                 crumbs.push(crumb(None, name, here));
             }

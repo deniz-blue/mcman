@@ -72,6 +72,13 @@ impl Results {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AddFocus {
+    Types,
+    Input,
+    Results,
+}
+
 pub struct AddPage {
     pub input: Input,
     pub sources: Vec<SourceKind>,
@@ -81,11 +88,19 @@ pub struct AddPage {
     pub results: Results,
     pub due: Option<Instant>,
     pub opens_the_only_result: bool,
+    pub focus: AddFocus,
 }
 
 impl AddPage {
     pub fn source(&self) -> SourceKind {
         self.sources[self.source]
+    }
+
+    pub fn focused(&self) -> AddFocus {
+        match self.focus {
+            AddFocus::Results if self.results.found.is_empty() => AddFocus::Input,
+            focus => focus,
+        }
     }
 }
 

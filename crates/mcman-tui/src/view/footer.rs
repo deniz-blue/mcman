@@ -1,4 +1,4 @@
-use mcman_edit::{Actions, EntryKind};
+use mcman_edit::{Actions, EntryKind, Release};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::Then;
 use ratatui::{
@@ -11,7 +11,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{disk_path, App, ConfirmRow, Page, ProjectView, Section},
+    app::{disk_path, AddFocus, App, ConfirmRow, Page, ProjectFocus, ProjectView, Tab},
     hits::Target,
     icons::{Icon, IconSet},
     view::bold,
@@ -110,14 +110,35 @@ fn result_hints(app: &App, hints: &mut Hints) {
     }
 }
 
-fn browse_hints(view: &ProjectView, hints: &mut Hints) {
-    let listed = view.section == Section::Versions;
-    let release = view.loaded().filter(|_| listed);
-    if let Some(release) = release.and_then(|page| page.releases.get(view.selected)) {
-        let label = format!("download {}", release.dated.release.version_number);
+fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a Release> {
+    let is_listed = view.tab == Tab::Versions && app.project_focus(view) == ProjectFocus::Body;
+    if !is_listed {
+        return None;
+    }
+    match app.is_browsing() {
+        true => {
+            let release = view.loaded()?.releases.get(view.version)?;
+
+            Some(&release.dated.release)
+        }
+        false => app.release_to_use(view),
+    }
+}
+
+fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
+    if let Some(release) = listed_release(app, view) {
+        let verb = match (app.is_browsing(), app.entry_shown(view)) {
+            (true, _) => "download",
+            (false, Some(_)) => "use",
+            (false, None) => "add",
+        };
+        let label = format!("{verb} {}", release.version_number);
         hints.word("enter", &label, KeyCode::Enter);
     }
-    hints.icon("q", Icon::Quit, KeyCode::Char('q'));
+    match app.is_browsing() {
+        true => hints.icon("q", Icon::Quit, KeyCode::Char('q')),
+        false => hints.word("?", "keys", KeyCode::Char('?')),
+    }
 }
 
 fn page_hints(app: &App, hints: &mut Hints) {
@@ -128,9 +149,10 @@ fn page_hints(app: &App, hints: &mut Hints) {
             return;
         }
         Page::Tree => return tree_hints(app, hints),
-        Page::Add(_) => {
-            hints.word("tab", "source", KeyCode::Tab);
-            result_hints(app, hints);
+        Page::Add(add) => {
+            if add.focused() != AddFocus::Types {
+                result_hints(app, hints);
+            }
             if app.is_browsing() {
                 return hints.word("esc", "quit", KeyCode::Esc);
             }
@@ -153,19 +175,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
         Page::Pack { .. } | Page::Details(_) | Page::Help { .. } => {
             hints.word("↓", "scroll", KeyCode::Down);
         }
-        Page::Project(view) if app.is_browsing() => browse_hints(view, hints),
-        Page::Project(view) => {
-            let listed = view.section == Section::Versions;
-            if let Some(release) = app.release_to_use(view).filter(|_| listed) {
-                let verb = match app.entry_shown(view) {
-                    Some(_) => "use",
-                    None => "add",
-                };
-                let label = format!("{verb} {}", release.version_number);
-                hints.word("enter", &label, KeyCode::Enter);
-            }
-            hints.word("?", "keys", KeyCode::Char('?'));
-        }
+        Page::Project(view) => project_hints(app, view, hints),
         Page::Addon(page) if page.typing.is_some() => {
             hints.word("enter", "save", KeyCode::Enter);
             hints.word("esc", "cancel", KeyCode::Esc);

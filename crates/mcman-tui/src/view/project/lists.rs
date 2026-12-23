@@ -8,11 +8,11 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{bases_of, App},
+    app::{bases_of, App, ProjectFocus},
     hits::Target,
     icons::IconSet,
     markdown::{self, Bases, Block},
-    view::project::runs_on,
+    view::{bold, project::runs_on},
 };
 
 const SIDE_BY_SIDE_FROM: u16 = 76;
@@ -24,7 +24,8 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Line<'stati
     let Some(view) = app.project() else {
         return;
     };
-    let selected = view.selected;
+    let selected = view.version;
+    let is_focused = app.project_focus(view) == ProjectFocus::Body;
     let first = (selected + 1).saturating_sub(usize::from(area.height));
 
     for (index, line) in rows.into_iter().enumerate().skip(first) {
@@ -35,7 +36,8 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Line<'stati
         let place = Rect::new(area.x, y, area.width, 1);
         let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
         let style = match (index == selected, hovered) {
-            (true, _) => app.colors.selected,
+            (true, _) if is_focused => app.colors.selected,
+            (true, _) => bold(),
             (_, true) => app.colors.hover,
             _ => Default::default(),
         };
@@ -146,7 +148,7 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
 
         (Rect { height, ..area }, log)
     };
-    let release = page.releases.get(view.selected);
+    let release = page.releases.get(view.version);
     let text = release
         .map(|release| release.changelog.clone())
         .unwrap_or_default();

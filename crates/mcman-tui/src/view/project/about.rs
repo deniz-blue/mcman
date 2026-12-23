@@ -1,11 +1,17 @@
 use std::rc::Rc;
 
 use mcman_ops::editing::{ProjectPage, Support};
-use ratatui::{layout::Rect, style::Modifier, text::Line, Frame};
+use ratatui::{
+    layout::Rect,
+    style::Modifier,
+    text::Line,
+    widgets::{Paragraph, Wrap},
+    Frame,
+};
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{bases_of, App, ROWS_KEPT_FOR_A_LATE_PICTURE},
+    app::{bases_of, App, ProjectView, ROWS_KEPT_FOR_A_LATE_PICTURE},
     hits::Target,
     markdown::{self, Block, BodyPicture},
     pictures::{Held, PictureKey},
@@ -128,7 +134,7 @@ fn support_word(support: Support) -> &'static str {
     }
 }
 
-pub fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
+fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
     let side = |name: &str, support: Option<Support>| {
         let word = support_word(support?);
 
@@ -149,22 +155,52 @@ pub fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
         .collect()
 }
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, top: u16, scroll: u16) {
+fn draw_items(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, scroll: u16) {
     for item in items {
         match item {
             Item::Line(y, line) => {
-                let y = top + y;
                 if y >= scroll && y - scroll < area.height {
                     let place = Rect::new(area.x, area.y + y - scroll, area.width, 1);
                     frame.render_widget(line, place);
                 }
             }
-            Item::Picture(mut placed) => {
-                placed.y += top;
+            Item::Picture(placed) => {
                 if placed.y < scroll.saturating_add(area.height) {
                     draw_placed(frame, area, app, placed, scroll);
                 }
             }
         }
     }
+}
+
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
+    if app.project().is_some_and(|view| !view.is_body_shown) {
+        return frame.render_widget(Line::styled("⏳", app.colors.dim), area);
+    }
+    let Some(blocks) = laid_out(app, area.width) else {
+        return;
+    };
+    let (items, body_rows) = flow(app, &blocks, area.width);
+    let Some(page) = app.project().and_then(ProjectView::loaded) else {
+        return;
+    };
+    let facts = Paragraph::new(facts(page))
+        .style(app.colors.dim)
+        .wrap(Wrap { trim: true });
+    let facts_at = body_rows + u16::from(body_rows > 0);
+    let facts_rows = u16::try_from(facts.line_count(area.width.max(1))).unwrap_or(u16::MAX);
+    let total = facts_at.saturating_add(facts_rows);
+    let Some(view) = app.project_mut() else {
+        return;
+    };
+    view.scroll = view.scroll.min(total.saturating_sub(area.height));
+    let scroll = view.scroll;
+    let top = facts_at.saturating_sub(scroll).min(area.height);
+    let place = Rect {
+        y: area.y + top,
+        height: area.height - top,
+        ..area
+    };
+    frame.render_widget(facts.scroll((scroll.saturating_sub(facts_at), 0)), place);
+    draw_items(frame, area, app, items, scroll);
 }

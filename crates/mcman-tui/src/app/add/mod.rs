@@ -4,8 +4,10 @@ use mcman_edit::Entry;
 use mcman_ops::editing::{Drill, FindRequest, Link, ProjectKind, SourceKind, Then};
 use tui_input::Input;
 
+mod keys;
+
 use crate::{
-    app::{AddPage, App, ChoosePage, Page, Results},
+    app::{AddFocus, AddPage, App, ChoosePage, Page, Results},
     worker::Command,
 };
 
@@ -49,6 +51,7 @@ impl App {
             results: Results::default(),
             due: None,
             opens_the_only_result: false,
+            focus: AddFocus::Types,
         };
         search_after(&mut add, Duration::ZERO);
         self.added.clear();
@@ -167,6 +170,7 @@ impl App {
             Then::Type(text) => {
                 if let Some(Page::Add(add)) = self.page_mut() {
                     add.input = Input::new(text);
+                    add.focus = AddFocus::Input;
                     self.typed_into_add(false);
                 }
             }

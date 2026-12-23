@@ -8,7 +8,11 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 use url::Url;
 
-use crate::{app::App, hits::Target, icons::Icon};
+use crate::{
+    app::{App, ProjectFocus},
+    hits::Target,
+    icons::Icon,
+};
 
 const GAP: u16 = 2;
 
@@ -51,7 +55,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(page) = view.loaded() else {
         return;
     };
-    let selected = view.selected;
+    let selected = view.link;
+    let is_focused = app.project_focus(view) == ProjectFocus::Body;
     let rows: Vec<(String, String, String)> = page
         .links
         .iter()
@@ -87,7 +92,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         y += row.height;
         let hovered = app.pointer.is_some_and(|pointer| row.contains(pointer));
         match (index == selected, hovered) {
-            (true, _) => frame.buffer_mut().set_style(row, app.colors.selected),
+            (true, _) if is_focused => frame.buffer_mut().set_style(row, app.colors.selected),
             (_, true) => frame.buffer_mut().set_style(row, app.colors.hover),
             _ => {}
         }

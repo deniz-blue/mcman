@@ -15,6 +15,7 @@ pub struct Colors {
     pub bad: Style,
     pub selected: Style,
     pub hover: Style,
+    pub button: Style,
 }
 
 impl Default for Colors {
@@ -36,6 +37,7 @@ impl Colors {
             bad: bold,
             selected: plain.add_modifier(Modifier::REVERSED),
             hover: plain.add_modifier(Modifier::UNDERLINED),
+            button: plain.add_modifier(Modifier::REVERSED),
         }
     }
 
@@ -66,14 +68,20 @@ impl Colors {
         };
         let either = |on_dark, on_light| readable(if dark { on_dark } else { on_light });
 
+        let good = either((135, 222, 150), (20, 112, 45));
+
         Self {
             dim: readable(mix(background, foreground, 0.55)),
             accent: either((196, 167, 255), (104, 60, 180)),
             from_disk: either((125, 196, 214), (20, 96, 122)),
-            good: either((135, 222, 150), (20, 112, 45)),
+            good,
             bad: either((255, 135, 150), (176, 24, 45)),
             selected: Style::new().bg(rgb(selected)),
             hover: Style::new().bg(rgb(hover)),
+            button: Style {
+                bg: good.fg,
+                ..Style::new().fg(rgb(background))
+            },
         }
     }
 }

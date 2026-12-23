@@ -6,7 +6,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{keys::moved, App, Page, Section},
+    app::{keys::moved, AddFocus, App, Page, ProjectFocus, Tab},
     hits::Target,
 };
 
@@ -45,17 +45,28 @@ impl App {
             }
             Target::Key(key) => self.on_key(key),
             Target::Crumb(go) => self.go(go),
-            Target::Source(source) => self.switch_source(source),
+            Target::Source(source) => {
+                self.focus_add(AddFocus::Types);
+                self.switch_source(source);
+            }
+            Target::Input => self.focus_add(AddFocus::Input),
+            Target::Tab(tab) => self.show_tab(tab),
+            Target::PageAction => {
+                self.focus_project(ProjectFocus::Button);
+                self.take_page_action();
+            }
+            Target::TurnPicture(by) => {
+                self.focus_project(ProjectFocus::Body);
+                self.turn_gallery(by);
+            }
             Target::Item(index) if self.addon_page().is_some() => {
                 self.select(index);
                 self.act_on_addon_row();
             }
             Target::Item(index) if self.project().is_some() => {
-                let is_a_page_row = self
-                    .project()
-                    .is_some_and(|view| view.section == Section::Overview);
+                self.focus_project(ProjectFocus::Body);
                 self.select(index);
-                if is_a_page_row || is_second {
+                if is_second {
                     self.act_on_project_row();
                 }
             }
@@ -76,6 +87,7 @@ impl App {
 
     fn click_item(&mut self, index: usize) {
         self.notice = None;
+        self.focus_add(AddFocus::Results);
         self.select(index);
         self.choose_selected();
     }
@@ -113,15 +125,14 @@ impl App {
             Some(Page::Preview(preview)) => preview.scroll = shifted(preview.scroll),
             Some(Page::Pack { scroll } | Page::Help { scroll }) => *scroll = shifted(*scroll),
             Some(Page::Diff { scroll, .. }) => *scroll = scroll.saturating_add_signed(by),
-            Some(Page::Project(view)) if view.section == Section::Overview => {
-                view.scroll = shifted(view.scroll);
-            }
-            Some(Page::Project(_)) => {
-                let code = match by < 0 {
-                    true => KeyCode::Up,
-                    false => KeyCode::Down,
-                };
-                self.on_project_key(code);
+            Some(Page::Project(_)) => self.wheel_project(by),
+            Some(Page::Add(add)) if !add.results.found.is_empty() => {
+                add.focus = AddFocus::Results;
+                let results = &mut add.results;
+                results.selected = results
+                    .selected
+                    .saturating_add_signed(by)
+                    .min(results.found.len() - 1);
             }
             _ => {
                 let code = match by < 0 {
@@ -132,6 +143,22 @@ impl App {
                     *selected = moved(*selected, code, count, 1);
                 }
             }
+        }
+    }
+
+    fn wheel_project(&mut self, by: isize) {
+        let Some(view) = self.project_mut() else {
+            return;
+        };
+        if view.tab == Tab::About {
+            view.scroll = u16::try_from(usize::from(view.scroll).saturating_add_signed(by))
+                .unwrap_or(u16::MAX);
+            return;
+        }
+        let rows = view.count_in(view.tab);
+        if let Some(row) = view.highlighted_mut() {
+            *row = row.saturating_add_signed(by).min(rows.saturating_sub(1));
+            view.focus = ProjectFocus::Body;
         }
     }
 }

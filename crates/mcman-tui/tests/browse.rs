@@ -184,7 +184,7 @@ fn a_version_in_the_address_is_the_one_downloaded() {
 #[test]
 fn each_version_says_what_it_runs_on_and_can_be_downloaded() {
     let mut app = on_create("modrinth/create");
-    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Down, KeyCode::Right, KeyCode::Down]);
     let screen = render(&mut app, SIZE);
     assert!(screen.contains("Minecraft 1.21.1   neoforge"), "{screen}");
     assert!(screen.contains("2026-04-21  neoforge"), "{screen}");

@@ -1,27 +1,28 @@
 use mcman_edit::{Edit, Release};
 use mcman_ops::editing::{Candidate, Found, Then};
 
-use crate::app::{App, ProjectView, Section};
+use crate::app::{App, ProjectView, Tab};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum OverviewRow {
+pub(crate) enum PageAction {
     Add,
     Download,
-    Open(Section, usize),
 }
 
 impl App {
-    pub(crate) fn overview_rows(&self, view: &ProjectView) -> Vec<OverviewRow> {
-        let action = match self.is_browsing() {
-            true => self
-                .release_to_download(view)
-                .map(|_| OverviewRow::Download),
-            false => self.can_add(view).then_some(OverviewRow::Add),
-        };
-        let sections = self.sections(view).into_iter();
-        let sections = sections.map(|(section, count)| OverviewRow::Open(section, count));
+    pub(crate) fn page_action(&self, view: &ProjectView) -> Option<PageAction> {
+        match self.is_browsing() {
+            true => self.release_to_download(view).map(|_| PageAction::Download),
+            false => self.can_add(view).then_some(PageAction::Add),
+        }
+    }
 
-        action.into_iter().chain(sections).collect()
+    pub(crate) fn take_page_action(&mut self) {
+        match self.project().and_then(|view| self.page_action(view)) {
+            Some(PageAction::Add) => self.add_project(None),
+            Some(PageAction::Download) => self.download_offered_release(),
+            None => {}
+        }
     }
 
     pub(crate) fn can_add(&self, view: &ProjectView) -> bool {
@@ -31,7 +32,7 @@ impl App {
     }
 
     pub(crate) fn release_to_use<'a>(&self, view: &'a ProjectView) -> Option<&'a Release> {
-        let release = &view.loaded()?.releases.get(view.selected)?.dated.release;
+        let release = &view.loaded()?.releases.get(view.version)?.dated.release;
         let can_take_it = match self.entry_shown(view) {
             Some(entry) => {
                 let is_held = self.version_held(&entry).is_some_and(|held| {
@@ -117,7 +118,7 @@ impl App {
 
     fn download_listed_release(&mut self) {
         let release = self.project().and_then(|view| {
-            let release = view.loaded()?.releases.get(view.selected)?;
+            let release = view.loaded()?.releases.get(view.version)?;
 
             Some(release.clone())
         });
@@ -137,7 +138,7 @@ impl App {
 
     fn open_listed_link(&mut self) {
         let url = self.project().and_then(|view| {
-            let link = view.loaded()?.links.get(view.selected)?;
+            let link = view.loaded()?.links.get(view.link)?;
 
             Some(link.url.clone())
         });
@@ -147,20 +148,11 @@ impl App {
     }
 
     pub(crate) fn act_on_project_row(&mut self) {
-        let Some(view) = self.project() else {
-            return;
-        };
-        match view.section {
-            Section::Overview => match self.overview_rows(view).get(view.selected) {
-                Some(OverviewRow::Add) => self.add_project(None),
-                Some(OverviewRow::Download) => self.download_offered_release(),
-                Some(OverviewRow::Open(section, _)) => self.open_section(*section),
-                None => {}
-            },
-            Section::Versions if self.is_browsing() => self.download_listed_release(),
-            Section::Versions => self.take_release(),
-            Section::Links => self.open_listed_link(),
-            Section::Gallery => {}
+        match self.project().map(|view| view.tab) {
+            Some(Tab::Versions) if self.is_browsing() => self.download_listed_release(),
+            Some(Tab::Versions) => self.take_release(),
+            Some(Tab::Links) => self.open_listed_link(),
+            Some(Tab::About | Tab::Gallery) | None => {}
         }
     }
 

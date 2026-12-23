@@ -1,10 +1,11 @@
 mod about;
+mod button;
 mod gallery;
 mod header;
 mod links;
 mod lists;
-mod overview;
 mod picture;
+mod tabs;
 
 use mcman_ops::editing::PageRelease;
 use ratatui::{
@@ -14,7 +15,7 @@ use ratatui::{
     Frame,
 };
 
-use crate::app::{App, Section};
+use crate::app::{App, ProjectView, Tab};
 
 const WIDEST: u16 = 100;
 const MARGIN: u16 = 1;
@@ -53,32 +54,58 @@ pub(crate) fn columns_of_the_body(frame_width: u16) -> u16 {
     column(Rect::new(0, 0, frame_width, 1)).width
 }
 
+fn below(area: Rect, rows: u16) -> Rect {
+    let rows = rows.min(area.height);
+
+    Rect {
+        y: area.y + rows,
+        height: area.height - rows,
+        ..area
+    }
+}
+
+fn status_of(app: &App, view: &ProjectView) -> Option<Line<'static>> {
+    match &view.page {
+        None => Some(Line::styled("⏳", app.colors.dim)),
+        Some(Err(problem)) => Some(Line::styled(problem.clone(), app.colors.bad)),
+        Some(Ok(_)) => None,
+    }
+}
+
+fn draw_tab(frame: &mut Frame, area: Rect, app: &mut App) {
+    let Some(tab) = app.project().map(|view| view.tab) else {
+        return;
+    };
+    match tab {
+        Tab::About => about::draw(frame, area, app),
+        Tab::Versions => lists::versions(frame, area, app),
+        Tab::Gallery => gallery::draw(frame, area, app),
+        Tab::Links => links::draw(frame, area, app),
+    }
+}
+
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let area = Rect {
         height: area.height.saturating_sub(1),
         ..area
     };
-    let (full, area) = (inside_margins(area), column(area));
+    let used = header::draw(frame, inside_margins(area), app);
+    let area = below(area, used + 1);
     let Some(view) = app.project() else {
         return;
     };
-    if view.section == Section::Overview {
-        return overview::draw(frame, full, area, app);
-    }
-    let waiting = match &view.page {
-        None => Some(Line::styled("⏳", app.colors.dim)),
-        Some(Err(problem)) => Some(Line::styled(problem.clone(), app.colors.bad)),
-        Some(Ok(_)) => None,
-    };
-    if let Some(waiting) = waiting {
-        let waiting = Paragraph::new(waiting).wrap(Wrap { trim: true });
+    if let Some(status) = status_of(app, view) {
+        let status = Paragraph::new(status).wrap(Wrap { trim: true });
 
-        return frame.render_widget(waiting, area);
+        return frame.render_widget(status, column(area));
     }
-    match view.section {
-        Section::Overview => {}
-        Section::Versions => lists::versions(frame, area, app),
-        Section::Gallery => gallery::draw(frame, area, app),
-        Section::Links => links::draw(frame, area, app),
-    }
+    let used = button::draw(frame, area, app);
+    let area = below(area, used + u16::from(used > 0));
+    let Some(view) = app.project() else {
+        return;
+    };
+    let strip = tabs::strip(app, view);
+    let used = strip.rows(area.width);
+    strip.draw(frame, area, app);
+    draw_tab(frame, column(below(area, used + 1)), app);
 }

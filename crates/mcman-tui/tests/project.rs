@@ -3,6 +3,7 @@ mod common;
 use std::time::Duration;
 
 use common::*;
+use mcman_ops::editing::Picture;
 use mcman_tui::{App, Command, Page, Painter, Reply};
 use ratatui::crossterm::event::KeyCode;
 
@@ -25,6 +26,15 @@ fn result_page() -> App {
     press(&mut app, &[KeyCode::Enter]);
 
     app
+}
+
+fn picture_of(title: &str) -> Picture {
+    Picture {
+        url: format!("https://i.example/{title}.png"),
+        title: title.into(),
+        caption: String::new(),
+        full_size_url: format!("https://i.example/{title}.png"),
+    }
 }
 
 fn on_a_result() -> App {
@@ -50,10 +60,9 @@ fn the_page_is_there_at_every_size_without_tags() {
 
     for size in SIZES {
         let screen = render(&mut app, size);
-        for part in ["Create", "Aesthetic technology", "About"] {
+        for part in ["Create", "Aesthetic technology", "About", "Versions 2"] {
             assert!(screen.contains(part), "lacks {part} at {size:?}:\n{screen}");
         }
-        assert!(has_row(&screen, "Versions"), "{screen}");
         assert!(!screen.contains('<') && !screen.contains("**"), "{screen}");
     }
 }
@@ -63,19 +72,18 @@ fn a_mod_in_the_pack_is_only_read() {
     let mut app = on_create();
     let screen = render(&mut app, SIZE);
 
-    for row in ["Versions", "Links"] {
-        assert!(has_row(&screen, row), "{screen}");
+    assert!(screen.contains("About   Versions 2   Links 1"), "{screen}");
+    for part in ["Remove", "Gallery"] {
+        assert!(!screen.contains(part), "has {part}:\n{screen}");
     }
-    for row in ["Add", "Remove", "Side", "Gallery"] {
-        assert!(!has_row(&screen, row), "{screen}");
-    }
+    assert!(!has_row(&screen, "Add"), "{screen}");
     keys(&mut app, "ds");
     assert!(matches!(app.page(), Page::Project(_)));
     assert!(app.document().changes().is_empty());
 }
 
 #[test]
-fn the_facts_end_the_page_and_the_whole_page_scrolls() {
+fn the_about_text_scrolls_under_the_tabs() {
     let mut app = manifest_app();
     keys(&mut app, "j");
     open_mod_page(&mut app);
@@ -83,19 +91,23 @@ fn the_facts_end_the_page_and_the_whole_page_scrolls() {
     page.body = "a paragraph\n\n".repeat(30);
     answer_project(&mut app, page);
     let top = render(&mut app, (80, 24));
-    assert!(top.contains("Aesthetic technology"), "{top}");
     assert!(!top.contains("Create Mod License"), "{top}");
 
-    for _ in 0..6 {
+    for _ in 0..8 {
         press(&mut app, &[KeyCode::PageDown]);
         render(&mut app, (80, 24));
     }
     let end = render(&mut app, (80, 24));
-    assert!(!end.contains("Aesthetic technology"), "{end}");
     assert!(end.contains("Create Mod License"), "{end}");
+    assert!(end.contains("Aesthetic technology"), "{end}");
+    assert!(end.contains("Versions 2"), "{end}");
+
+    press(&mut app, &[KeyCode::Right, KeyCode::Left]);
+    let back = render(&mut app, (80, 24));
+    assert!(back.contains("Create Mod License"), "kept: {back}");
 
     press(&mut app, &[KeyCode::Home]);
-    assert!(render(&mut app, (80, 24)).contains("Aesthetic technology"));
+    assert!(!render(&mut app, (80, 24)).contains("Create Mod License"));
 }
 
 #[test]
@@ -129,7 +141,11 @@ fn a_adds_from_anywhere_on_the_page() {
 fn a_picked_version_is_the_version_added() {
     let mut app = on_a_result();
     render(&mut app, SIZE);
-    click(&mut app, SIZE, "Versions");
+    click(&mut app, SIZE, "Versions 2");
+    let screen = render(&mut app, SIZE);
+    assert!(!screen.contains("enter add"), "{screen}");
+
+    press(&mut app, &[KeyCode::Down]);
     let screen = render(&mut app, SIZE);
     assert!(screen.contains("enter add 6.0.11"), "{screen}");
     press(&mut app, &[KeyCode::Down]);
@@ -142,23 +158,77 @@ fn a_picked_version_is_the_version_added() {
 }
 
 #[test]
-fn versions_and_links_are_pages_of_their_own() {
+fn the_tabs_switch_in_place() {
     let mut app = on_create();
-    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Right]);
     let screen = render(&mut app, SIZE);
-    assert!(screen.contains("› Versions"), "{screen}");
-    assert!(screen.contains("fixed a thing"), "{screen}");
+    for part in ["Aesthetic technology", "Versions 2", "fixed a thing"] {
+        assert!(screen.contains(part), "lacks {part}:\n{screen}");
+    }
+    assert!(!screen.contains("› Versions"), "{screen}");
 
-    press(&mut app, &[KeyCode::Esc, KeyCode::Down, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Right]);
     let screen = render(&mut app, SIZE);
     assert!(screen.contains("page  modrinth.com/mod/create"), "{screen}");
-    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
     assert!(app.take_url_request().is_some());
     click(&mut app, SIZE, "modrinth.com/mod/create");
     assert!(app.take_url_request().is_some());
 
+    press(&mut app, &[KeyCode::Up, KeyCode::Left, KeyCode::Left]);
+    assert!(render(&mut app, SIZE).contains("Welcome"));
     press(&mut app, &[KeyCode::Esc]);
-    assert!(has_row(&render(&mut app, SIZE), "Versions"));
+    assert!(matches!(app.page(), Page::Addon(_)));
+}
+
+#[test]
+fn each_tab_keeps_its_place() {
+    let mut app = on_create();
+    press(&mut app, &[KeyCode::Right, KeyCode::Down, KeyCode::Down]);
+    assert!(render(&mut app, SIZE).contains("older"));
+
+    press(&mut app, &[KeyCode::Tab]);
+    assert!(render(&mut app, SIZE).contains("modrinth.com/mod/create"));
+    press(&mut app, &[KeyCode::BackTab]);
+    assert!(render(&mut app, SIZE).contains("older"));
+}
+
+#[test]
+fn up_from_the_top_row_goes_back_to_the_tabs() {
+    let mut app = on_create();
+    press(&mut app, &[KeyCode::Right, KeyCode::Down, KeyCode::Down]);
+    press(&mut app, &[KeyCode::Up, KeyCode::Up, KeyCode::Right]);
+
+    assert!(render(&mut app, SIZE).contains("modrinth.com/mod/create"));
+}
+
+#[test]
+fn arrows_move_through_a_gallery_once_inside_it() {
+    let mut app = manifest_app();
+    keys(&mut app, "j");
+    open_mod_page(&mut app);
+    let mut page = project_page();
+    page.gallery = ["first", "second"].map(picture_of).into();
+    answer_project(&mut app, page);
+
+    press(&mut app, &[KeyCode::Right, KeyCode::Right]);
+    assert!(render(&mut app, SIZE).contains("1/2"));
+    press(&mut app, &[KeyCode::Down, KeyCode::Right]);
+    assert!(render(&mut app, SIZE).contains("2/2"));
+    press(&mut app, &[KeyCode::Up, KeyCode::Right]);
+    assert!(render(&mut app, SIZE).contains("modrinth.com/mod/create"));
+}
+
+#[test]
+fn up_from_the_tabs_reaches_the_button() {
+    let mut app = on_a_result();
+    render(&mut app, SIZE);
+    press(
+        &mut app,
+        &[KeyCode::Down, KeyCode::Right, KeyCode::Up, KeyCode::Enter],
+    );
+
+    assert!(matches!(app.page(), Page::Confirm(_)));
 }
 
 #[test]

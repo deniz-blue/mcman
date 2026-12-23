@@ -251,7 +251,7 @@ pub fn side(frame: &mut Frame, area: Rect, app: &mut App) {
     list::draw(frame, area, app, items, selected);
 }
 
-const KEYS: [(&str, &str); 21] = [
+const KEYS: [(&str, &str); 20] = [
     ("j k", "move, scroll"),
     ("h l", "fold, open, back"),
     ("enter", "open"),
@@ -266,7 +266,6 @@ const KEYS: [(&str, &str); 21] = [
     ("space", "mark"),
     ("/", "filter"),
     ("e", "edit a file in $EDITOR"),
-    ("tab", "next source"),
     ("o", "open a mod's web page"),
     ("alt+enter", "add without opening"),
     ("ctrl+t", "where to add"),

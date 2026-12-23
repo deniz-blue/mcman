@@ -1,17 +1,20 @@
 use mcman_ops::editing::ProjectPage;
 use ratatui::{
+    layout::Rect,
     text::Line,
     widgets::{Paragraph, Wrap},
+    Frame,
 };
 
 use crate::{
     app::{App, ProjectView},
     icons::Icon,
     pictures::{Fill, PictureKey},
-    view::bold,
+    view::{bold, project::picture},
 };
 
-pub const ICON_ROWS: u16 = 3;
+const ICON_ROWS: u16 = 3;
+const GAP: u16 = 2;
 const MOST_AUTHORS: usize = 3;
 
 pub fn count_of(count: u64) -> String {
@@ -48,7 +51,7 @@ fn stats(app: &App, page: &ProjectPage) -> Line<'static> {
     )
 }
 
-pub fn words(app: &App, view: &ProjectView) -> Paragraph<'static> {
+fn words(app: &App, view: &ProjectView) -> Paragraph<'static> {
     let lines = match view.loaded() {
         Some(page) => vec![
             Line::styled(page.title.clone(), bold()),
@@ -61,7 +64,7 @@ pub fn words(app: &App, view: &ProjectView) -> Paragraph<'static> {
     Paragraph::new(lines).wrap(Wrap { trim: true })
 }
 
-pub fn icon(app: &App, view: &ProjectView) -> Option<PictureKey> {
+fn icon(app: &App, view: &ProjectView) -> Option<PictureKey> {
     let url = view.loaded()?.icon.clone()?;
     let (width, height) = app.pictures.cell();
 
@@ -71,4 +74,34 @@ pub fn icon(app: &App, view: &ProjectView) -> Option<PictureKey> {
         rows: ICON_ROWS,
         fill: Fill::Grow,
     })
+}
+
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
+    let Some(view) = app.project() else {
+        return 0;
+    };
+    let words = words(app, view);
+    let icon = icon(app, view);
+    let indent = icon.as_ref().map_or(0, |key| key.columns + GAP);
+    let width = area.width.saturating_sub(indent).max(1);
+    let word_rows = u16::try_from(words.line_count(width)).unwrap_or(u16::MAX);
+    let place = Rect {
+        x: area.x + indent,
+        width,
+        height: word_rows.min(area.height),
+        ..area
+    };
+    frame.render_widget(words, place.intersection(area));
+    let Some(key) = icon else {
+        return word_rows;
+    };
+    app.pictures.want(&key);
+    let place = Rect {
+        width: key.columns,
+        height: ICON_ROWS,
+        ..area
+    };
+    picture::draw(frame, place.intersection(area), 0, app, &key, "");
+
+    word_rows.max(ICON_ROWS)
 }

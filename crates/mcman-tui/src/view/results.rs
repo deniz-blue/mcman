@@ -1,23 +1,21 @@
 use mcman_ops::editing::{Found, SourceKind, Then};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::Style,
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
 };
-use unicode_width::UnicodeWidthStr;
 
 use crate::view::project::count_of;
 use crate::{
-    app::{AddPage, App, Page, Results},
+    app::{AddFocus, AddPage, App, Page, Results},
     hits::Target,
     icons::{Icon, IconSet},
     pictures::PictureKey,
     view::{
-        bold,
         list::{self, Item},
         rule,
+        tab_strip::TabStrip,
     },
 };
 
@@ -64,61 +62,32 @@ fn source_label(icons: IconSet, source: SourceKind, is_short: bool) -> String {
     }
 }
 
-fn source_labels(icons: IconSet, add: &AddPage, width: usize) -> Vec<String> {
-    let labels = |is_short_elsewhere: bool| -> Vec<String> {
-        add.sources
-            .iter()
-            .enumerate()
-            .map(|(index, source)| {
-                let is_current = index == add.source;
-                let label = source_label(icons, *source, is_short_elsewhere && !is_current);
+fn source_strip(app: &App, add: &AddPage, width: u16) -> TabStrip {
+    let labels = |is_short_elsewhere: bool| -> TabStrip {
+        let tabs = add.sources.iter().enumerate().map(|(index, source)| {
+            let is_short = is_short_elsewhere && index != add.source;
 
-                match (icons, is_current) {
-                    (IconSet::Plain, true) => format!("[{label}]"),
-                    _ => format!(" {label} "),
-                }
-            })
-            .collect()
+            (
+                source_label(app.icons(), *source, is_short),
+                Target::Source(index),
+            )
+        });
+
+        TabStrip {
+            tabs: tabs.collect(),
+            chosen: add.source,
+            is_focused: add.focused() == AddFocus::Types,
+        }
     };
     let full = labels(false);
-    match full.iter().map(|label| label.width()).sum::<usize>() <= width {
-        true => full,
-        false => labels(true),
+
+    match full.rows(width) {
+        1 => full,
+        _ => labels(true),
     }
 }
 
-fn draw_sources(frame: &mut Frame, area: Rect, app: &mut App, labels: Vec<String>, current: usize) {
-    let through_current = |first: usize| -> usize {
-        labels[first..=current]
-            .iter()
-            .map(|label| label.width())
-            .sum()
-    };
-    let mut first = 0;
-    while first < current && through_current(first) > usize::from(area.width) {
-        first += 1;
-    }
-    let mut x = area.x;
-
-    for (index, label) in labels.into_iter().enumerate().skip(first) {
-        let width = label.width() as u16;
-        if x + width > area.right() {
-            break;
-        }
-        let place = Rect::new(x, area.y, width, 1);
-        let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
-        let style = match (index == current, hovered) {
-            (true, _) => app.colors.selected.patch(bold()),
-            (_, true) => app.colors.hover,
-            _ => Style::new(),
-        };
-        app.hits.add(place, Target::Source(index));
-        frame.render_widget(Span::styled(label, style), place);
-        x += width;
-    }
-}
-
-fn draw_input(frame: &mut Frame, area: Rect, app: &App, add: &AddPage) {
+fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage) {
     let [prompt, typed, busy] = Layout::horizontal([
         Constraint::Length(3),
         Constraint::Fill(1),
@@ -128,6 +97,11 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App, add: &AddPage) {
     let scroll = add
         .input
         .visual_scroll(usize::from(typed.width).saturating_sub(1));
+    let is_focused = add.focused() == AddFocus::Input;
+    if is_focused {
+        frame.buffer_mut().set_style(area, app.colors.selected);
+    }
+    app.hits.add(area, Target::Input);
 
     frame.render_widget(
         Span::styled(
@@ -149,8 +123,10 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &App, add: &AddPage) {
             busy,
         );
     }
-    let cursor = add.input.visual_cursor().saturating_sub(scroll) as u16;
-    frame.set_cursor_position((typed.x + cursor, typed.y));
+    if is_focused {
+        let cursor = add.input.visual_cursor().saturating_sub(scroll) as u16;
+        frame.set_cursor_position((typed.x + cursor, typed.y));
+    }
 }
 
 pub(super) fn downloads(app: &App, found: &Found) -> Option<String> {
@@ -220,7 +196,14 @@ fn message(app: &App, results: &Results, has_typed: bool) -> Option<Line<'static
     is_nothing.then(|| Line::styled("nothing found", app.colors.dim))
 }
 
-fn draw_found(frame: &mut Frame, area: Rect, app: &mut App, has_typed: bool, results: &Results) {
+fn draw_found(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut App,
+    has_typed: bool,
+    results: &Results,
+    is_focused: bool,
+) {
     if let Some(message) = message(app, results, has_typed) {
         let message = Paragraph::new(message).wrap(Wrap { trim: false });
         let inset = Rect {
@@ -238,7 +221,10 @@ fn draw_found(frame: &mut Frame, area: Rect, app: &mut App, has_typed: bool, res
         .map(|(index, found)| item(app, index, found))
         .collect();
 
-    list::draw(frame, area, app, items, results.selected);
+    match is_focused {
+        true => list::draw(frame, area, app, items, results.selected),
+        false => list::draw_unmarked(frame, area, app, items, results.selected),
+    }
 }
 
 pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
@@ -248,8 +234,9 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     let has_typed = !add.input.value().is_empty();
     let is_popular =
         !has_typed && lists_popular_ones(add.source()) && !add.results.found.is_empty();
-    let [input, sources, under, heading, found] = Layout::vertical([
-        Constraint::Length(1),
+    let strip = source_strip(app, &add, body.width);
+    let [sources, input, under, heading, found] = Layout::vertical([
+        Constraint::Length(strip.rows(body.width)),
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Length(u16::from(is_popular)),
@@ -257,12 +244,12 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     ])
     .areas(body);
 
+    strip.draw(frame, sources, app);
     draw_input(frame, input, app, &add);
-    let labels = source_labels(app.icons(), &add, usize::from(sources.width));
-    draw_sources(frame, sources, app, labels, add.source);
     rule(frame, under, app);
     frame.render_widget(Line::styled(" popular", app.colors.dim), heading);
-    draw_found(frame, found, app, has_typed, &add.results);
+    let is_focused = add.focused() == AddFocus::Results;
+    draw_found(frame, found, app, has_typed, &add.results, is_focused);
     app.pages.push(Page::Add(add));
 }
 
@@ -276,6 +263,6 @@ pub fn choose(frame: &mut Frame, body: Rect, app: &mut App) {
             body,
         );
     }
-    draw_found(frame, body, app, true, &choose.results);
+    draw_found(frame, body, app, true, &choose.results, true);
     app.pages.push(Page::Choose(choose));
 }

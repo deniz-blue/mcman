@@ -1,5 +1,4 @@
 use ratatui::{
-    crossterm::event::{KeyCode, KeyEvent},
     layout::Rect,
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
@@ -7,7 +6,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::App,
+    app::{App, ProjectFocus},
     hits::Target,
     pictures::{Fill, PictureKey},
     view::{bold, project::picture},
@@ -25,6 +24,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         return;
     };
     let count = page.gallery.len();
+    let is_focused = app.project_focus(view) == ProjectFocus::Body;
     let Some(shown) = page.gallery.get(view.picture).cloned() else {
         return;
     };
@@ -51,6 +51,10 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     picture::draw(frame, place, 0, app, &key, &shown.title);
 
     let under = area.y + rows.min(room);
+    if is_focused {
+        let band = Rect::new(area.x, under, area.width, 1).intersection(area);
+        frame.buffer_mut().set_style(band, app.colors.selected);
+    }
     let counter = format!("{number}/{count}");
     let mut spans = vec![
         Span::styled("‹ ", bold()),
@@ -68,12 +72,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             ARROW,
             1,
         );
+        app.hits.add(previous, Target::TurnPicture(-1));
         app.hits
-            .add(previous, Target::Key(KeyEvent::from(KeyCode::Left)));
-        app.hits.add(
-            next.intersection(area),
-            Target::Key(KeyEvent::from(KeyCode::Right)),
-        );
+            .add(next.intersection(area), Target::TurnPicture(1));
     }
     let words = [
         Line::from(spans),

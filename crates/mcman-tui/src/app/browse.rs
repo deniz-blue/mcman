@@ -6,7 +6,7 @@ use mcman_ops::editing::{
 };
 
 use crate::{
-    app::{App, ChoosePage, Page, ProjectView, Results},
+    app::{AddFocus, App, ChoosePage, Page, ProjectView, Results},
     icons::Icon,
     worker::Command,
 };
@@ -41,6 +41,9 @@ impl App {
         self.start_adding();
         if let Some(add) = self.add_page_mut() {
             add.input = text.into();
+            if !text.is_empty() {
+                add.focus = AddFocus::Input;
+            }
         }
         if !self.open_typed_address() && !text.is_empty() {
             self.typed_into_add(false);

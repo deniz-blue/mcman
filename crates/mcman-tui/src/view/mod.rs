@@ -23,6 +23,7 @@ mod pages;
 mod project;
 mod results;
 mod settings;
+mod tab_strip;
 mod tree;
 mod tree_layout;
 

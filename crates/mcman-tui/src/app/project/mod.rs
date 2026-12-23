@@ -18,18 +18,26 @@ use crate::{
     worker::Command,
 };
 
-pub(crate) use actions::OverviewRow;
+pub(crate) use actions::PageAction;
 pub(crate) use body::ROWS_KEPT_FOR_A_LATE_PICTURE;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Section {
-    Overview,
+pub enum Tab {
+    About,
     Versions,
     Gallery,
     Links,
 }
 
-#[derive(Clone)]
+const TABS: [Tab; 4] = [Tab::About, Tab::Versions, Tab::Gallery, Tab::Links];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProjectFocus {
+    Button,
+    Tabs,
+    Body,
+}
+
 pub struct ProjectView {
     pub request: PageRequest,
     pub title: String,
@@ -37,9 +45,11 @@ pub struct ProjectView {
     pub found: Option<Found>,
     pub wanted_version: Option<String>,
     pub page: Option<Result<Box<ProjectPage>, String>>,
-    pub section: Section,
+    pub tab: Tab,
+    pub focus: ProjectFocus,
     pub scroll: u16,
-    pub selected: usize,
+    pub version: usize,
+    pub link: usize,
     pub picture: usize,
     pub waiting_since: Option<Instant>,
     pub is_body_shown: bool,
@@ -95,9 +105,11 @@ impl ProjectView {
             found: None,
             wanted_version: None,
             page: None,
-            section: Section::Overview,
+            tab: Tab::About,
+            focus: ProjectFocus::Button,
             scroll: 0,
-            selected: 0,
+            version: 0,
+            link: 0,
             picture: 0,
             waiting_since: None,
             is_body_shown: false,
@@ -107,6 +119,35 @@ impl ProjectView {
 
     pub fn loaded(&self) -> Option<&ProjectPage> {
         self.page.as_ref()?.as_ref().ok().map(Box::as_ref)
+    }
+
+    pub(crate) fn count_in(&self, tab: Tab) -> usize {
+        let Some(page) = self.loaded() else {
+            return 0;
+        };
+        match tab {
+            Tab::About => 0,
+            Tab::Versions => page.releases.len(),
+            Tab::Gallery => page.gallery.len(),
+            Tab::Links => page.links.len(),
+        }
+    }
+
+    pub(crate) fn tabs(&self) -> Vec<Tab> {
+        let has_something = |tab: &Tab| *tab == Tab::About || self.count_in(*tab) > 0;
+
+        match self.loaded() {
+            Some(_) => TABS.into_iter().filter(has_something).collect(),
+            None => Vec::new(),
+        }
+    }
+
+    pub(crate) fn highlighted_mut(&mut self) -> Option<&mut usize> {
+        match self.tab {
+            Tab::Versions => Some(&mut self.version),
+            Tab::Links => Some(&mut self.link),
+            Tab::About | Tab::Gallery => None,
+        }
     }
 }
 
@@ -173,7 +214,8 @@ impl App {
 
     pub(crate) fn open_versions_of_entry(&mut self, entry: &Entry) {
         if let Some(mut view) = self.view_of_entry(entry) {
-            view.section = Section::Versions;
+            view.tab = Tab::Versions;
+            view.focus = ProjectFocus::Body;
             self.open_project(view);
         }
     }
@@ -212,6 +254,9 @@ impl App {
             if let Page::Project(view) = waiting {
                 if view.request == *request && view.page.is_none() {
                     view.page = Some(page.clone());
+                    if view.loaded().is_some() && !view.tabs().contains(&view.tab) {
+                        view.tab = Tab::About;
+                    }
                 }
             }
         }
@@ -267,45 +312,5 @@ impl App {
         let locked = || self.info(entry)?.version_number.clone();
 
         entry.version.clone().or_else(locked)
-    }
-
-    pub(crate) fn sections(&self, view: &ProjectView) -> Vec<(Section, usize)> {
-        let Some(page) = view.loaded() else {
-            return Vec::new();
-        };
-        let counted = [
-            (Section::Versions, page.releases.len()),
-            (Section::Gallery, page.gallery.len()),
-            (Section::Links, page.links.len()),
-        ];
-
-        counted
-            .into_iter()
-            .filter(|(_, count)| *count > 0)
-            .collect()
-    }
-
-    pub(crate) fn open_section(&mut self, section: Section) {
-        if let Some(view) = self.project() {
-            let view = ProjectView {
-                section,
-                scroll: 0,
-                selected: 0,
-                ..view.clone()
-            };
-            self.open_page(Page::Project(Box::new(view)));
-        }
-    }
-
-    pub(crate) fn rows_in_section(&self, view: &ProjectView) -> usize {
-        let Some(page) = view.loaded() else {
-            return 0;
-        };
-        match view.section {
-            Section::Overview => self.overview_rows(view).len(),
-            Section::Versions => page.releases.len(),
-            Section::Links => page.links.len(),
-            Section::Gallery => 0,
-        }
     }
 }
