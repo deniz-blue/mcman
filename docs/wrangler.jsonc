@@ -1,0 +1,10 @@
+{
+	"name": "mcman-docs",
+	"compatibility_date": "2026-12-23",
+	"assets": {
+		"directory": ".vitepress/dist",
+		"html_handling": "auto-trailing-slash",
+		"not_found_handling": "404-page"
+	},
+	"routes": [{ "pattern": "mcman.tsx.lt", "custom_domain": true }]
+}
