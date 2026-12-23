@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use mcman_kdl::{KdlRead, NodeDescription, Reader};
+use mcman_kdl::{parse_recovering, DecodeError, KdlDocument, KdlRead, NodeDescription, Reader};
 
 mod directory;
 mod entry;
@@ -24,11 +24,28 @@ pub struct Manifest {
     pub root: Group,
 }
 
+pub struct ReadManifest {
+    pub document: KdlDocument,
+    pub manifest: Manifest,
+    pub errors: Vec<DecodeError>,
+}
+
 impl Manifest {
     pub fn describe() -> NodeDescription {
         NodeDescription::of("", "a pack or server", |reader| {
             Self::read(reader);
         })
+    }
+
+    pub fn read_text(text: &str) -> ReadManifest {
+        let recovered = parse_recovering(text);
+        let (manifest, errors) = Self::read_recovering(&recovered);
+
+        ReadManifest {
+            document: recovered.document,
+            manifest,
+            errors,
+        }
     }
 }
 

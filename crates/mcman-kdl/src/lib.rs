@@ -2,7 +2,9 @@ use std::fmt;
 
 mod description;
 mod errors;
+pub mod loose;
 mod reader;
+mod recover;
 mod spanned;
 mod variants;
 
@@ -13,6 +15,7 @@ pub use description::{
 pub use errors::{DecodeError, DecodeErrors, Errors, KdlParseError};
 pub use kdl::{KdlDocument, KdlNode};
 pub use reader::{ChildNode, Reader};
+pub use recover::{parse_recovering, Recovered};
 pub use spanned::Spanned;
 
 pub trait KdlRead: Sized {
@@ -28,6 +31,23 @@ pub trait KdlRead: Sized {
 
     fn read_spanned(node: &KdlNode, errors: &mut Errors) -> Spanned<Self> {
         Spanned::new(Self::read_node(node, errors), node.span())
+    }
+
+    fn read_recovering(recovered: &Recovered) -> (Self, Vec<DecodeError>) {
+        let mut root = KdlNode::new("");
+        root.set_children(recovered.document.clone());
+
+        let mut errors = Errors::default();
+        let value = Self::read_node(&root, &mut errors);
+        let mut found = recovered.errors.clone();
+        found.extend(
+            errors
+                .into_vec()
+                .into_iter()
+                .filter(|error| !recovered.is_blanked(error.at)),
+        );
+
+        (value, found)
     }
 
     fn parse_from_str(name: &str, text: &str) -> Result<Self, KdlParseError> {

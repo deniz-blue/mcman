@@ -1,7 +1,7 @@
 use miette::{Diagnostic, NamedSource, SourceSpan};
 use thiserror::Error;
 
-#[derive(Debug, Error, Diagnostic)]
+#[derive(Clone, Debug, Error, Diagnostic)]
 #[error("{message}")]
 pub struct DecodeError {
     pub message: String,
@@ -38,6 +38,10 @@ impl Errors {
             message: message.into(),
             at,
         });
+    }
+
+    pub fn into_vec(self) -> Vec<DecodeError> {
+        self.0
     }
 
     pub fn into_report(self, name: &str, text: &str) -> Option<DecodeErrors> {
