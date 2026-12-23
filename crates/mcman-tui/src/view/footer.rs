@@ -1,5 +1,4 @@
-use mcman_edit::{Actions, EntryKind, Release};
-use mcman_model::addons::AddonKind;
+use mcman_edit::Release;
 use mcman_ops::editing::Then;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
@@ -11,7 +10,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{disk_path, AddFocus, App, ConfirmRow, Page, ProjectFocus, ProjectView, Tab},
+    app::{AddFocus, App, ConfirmRow, Page, ProjectFocus, ProjectView, Tab},
     hits::Target,
     icons::{Icon, IconSet},
     view::bold,
@@ -29,70 +28,64 @@ impl Hint {
     }
 }
 
-struct Hints(IconSet, Vec<Hint>);
+#[derive(Default)]
+struct Hints(Vec<Hint>);
 
 impl Hints {
-    fn word(&mut self, key: &'static str, label: &str, code: KeyCode) {
-        self.1.push(Hint {
+    fn key(&mut self, key: &'static str, label: &str, press: KeyEvent) {
+        self.0.push(Hint {
             key,
             label: label.to_owned(),
-            press: KeyEvent::from(code),
+            press,
         });
     }
 
-    fn icon(&mut self, key: &'static str, icon: Icon, code: KeyCode) {
-        let label = self.0.icon(icon);
-        self.word(key, label, code);
+    fn word(&mut self, key: &'static str, label: &str, code: KeyCode) {
+        self.key(key, label, KeyEvent::from(code));
+    }
+
+    fn control(&mut self, key: &'static str, label: &str, letter: char) {
+        let press = KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL);
+        self.key(key, label, press);
+    }
+
+    fn save(&mut self, app: &App) {
+        if app.is_unsaved() && !app.is_browsing() {
+            self.control("ctrl+s", "save", 's');
+        }
     }
 }
 
 fn tree_hints(app: &App, hints: &mut Hints) {
     let current = app.current();
-    let actions = current.map(|entry| entry.actions).unwrap_or(Actions::NONE);
-    let updatable = current.is_some_and(|entry| actions.update && app.newer(entry).is_some());
-    let marked = !app.marks.is_empty();
+    let removes = current.is_some_and(|entry| entry.actions.remove) || !app.marks.is_empty();
 
-    hints.icon("a", Icon::Add, KeyCode::Char('a'));
-    if updatable || marked {
-        hints.icon("u", Icon::Update, KeyCode::Char('u'));
-    }
-    if actions.remove || marked {
-        hints.icon("d", Icon::Remove, KeyCode::Char('d'));
-    }
-    if actions.relocate && !marked {
-        hints.word("m", "move", KeyCode::Char('m'));
-    }
-    if !app.chosen_with_a_side().is_empty() {
-        hints.word("s", "side", KeyCode::Char('s'));
-    }
-    let opens = current.is_some_and(|entry| {
-        app.is_the_pack(&entry.id) || app.has_its_own_page(entry) || !entry.holds_entries()
-    });
-    if opens {
-        hints.icon("enter", Icon::Details, KeyCode::Enter);
-    }
-    if current.is_some_and(|entry| app.can_rename(entry) && app.has_its_own_page(entry)) {
-        hints.word("r", "rename", KeyCode::Char('r'));
-    }
-    if let Some(entry) = current.filter(|entry| !entry.holds_entries()) {
-        let is_file = entry.kind == EntryKind::OnDiskFile
-            || entry.kind == EntryKind::File
-            || entry.addon_kind() == Some(AddonKind::File);
-        if is_file && disk_path(entry).is_some() {
+    if let Some(entry) = current {
+        let holds = entry.holds_entries();
+        let enter = match (holds, app.is_open(entry)) {
+            (false, _) => "open",
+            (true, true) => "fold",
+            (true, false) => "unfold",
+        };
+        hints.word("enter", enter, KeyCode::Enter);
+        if holds && app.has_its_own_page(entry) {
             hints.word("e", "edit", KeyCode::Char('e'));
         }
     }
-    hints.icon("w", Icon::Save, KeyCode::Char('w'));
-    if !app.history.is_empty() {
-        hints.1.push(Hint {
-            key: "^z",
-            label: hints.0.icon(Icon::Undo).to_owned(),
-            press: KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL),
-        });
+    hints.word("a", "add", KeyCode::Char('a'));
+    if !app.marks.is_empty() {
+        if app.updatable().iter().any(|id| app.marks.contains(id)) {
+            hints.word("u", "update", KeyCode::Char('u'));
+        }
+        if !app.chosen_with_a_side().is_empty() {
+            hints.word("s", "side", KeyCode::Char('s'));
+        }
     }
+    if removes {
+        hints.word("del", "remove", KeyCode::Delete);
+    }
+    hints.save(app);
     hints.word("?", "keys", KeyCode::Char('?'));
-    hints.icon(",", Icon::Settings, KeyCode::Char(','));
-    hints.icon("q", Icon::Quit, KeyCode::Char('q'));
 }
 
 fn result_hints(app: &App, hints: &mut Hints) {
@@ -107,11 +100,8 @@ fn result_hints(app: &App, hints: &mut Hints) {
     };
     hints.word("enter", opens, KeyCode::Enter);
     if adds.is_some_and(|found| matches!(found.then, Then::Add(_))) && !app.is_browsing() {
-        hints.1.push(Hint {
-            key: "alt+enter",
-            label: hints.0.icon(Icon::Add).to_owned(),
-            press: KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT),
-        });
+        let press = KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT);
+        hints.key("alt+enter", "add", press);
     }
 }
 
@@ -141,7 +131,7 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
         hints.word("enter", &label, KeyCode::Enter);
     }
     match app.is_browsing() {
-        true => hints.icon("q", Icon::Quit, KeyCode::Char('q')),
+        true => hints.word("q", "quit", KeyCode::Char('q')),
         false => hints.word("?", "keys", KeyCode::Char('?')),
     }
 }
@@ -161,15 +151,11 @@ fn page_hints(app: &App, hints: &mut Hints) {
             if app.is_browsing() {
                 return hints.word("esc", "quit", KeyCode::Esc);
             }
-            hints.1.push(Hint {
-                key: "^t",
-                label: "into".to_owned(),
-                press: KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL),
-            });
+            hints.control("ctrl+t", "into", 't');
         }
         Page::Choose(_) => result_hints(app, hints),
         Page::Confirm(confirm) => match app.confirm_rows().get(confirm.selected) {
-            Some(ConfirmRow::Add) => hints.icon("enter", Icon::Add, KeyCode::Enter),
+            Some(ConfirmRow::Add) => hints.word("enter", "add", KeyCode::Enter),
             Some(_) => hints.word("enter", "change", KeyCode::Enter),
             None => {}
         },
@@ -177,37 +163,49 @@ fn page_hints(app: &App, hints: &mut Hints) {
         Page::Choice { .. } => hints.word("enter", "choose", KeyCode::Enter),
         Page::Side(_) => hints.word("enter", "set", KeyCode::Enter),
         Page::Settings { .. } => hints.word("enter", "change", KeyCode::Enter),
-        Page::Pack { .. } | Page::Details(_) | Page::Help { .. } => {
+        Page::Details(_) | Page::Help { .. } => {
             hints.word("↓", "scroll", KeyCode::Down);
         }
         Page::Project(view) => project_hints(app, view, hints),
         Page::Entry(page) if page.typing.is_some() => {
-            hints.word("enter", "save", KeyCode::Enter);
+            hints.word("enter", "set", KeyCode::Enter);
             hints.word("esc", "cancel", KeyCode::Esc);
             return;
         }
-        Page::Entry(_) => hints.word("?", "keys", KeyCode::Char('?')),
-        Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
-        Page::Preview(_) => {
-            hints.word("e", "edit", KeyCode::Char('e'));
+        Page::Entry(page) if page.draft.is_some() => {
+            hints.word("esc", "cancel", KeyCode::Esc);
+            return;
+        }
+        Page::Entry(_) => {
+            if app
+                .entry_on_page()
+                .is_some_and(|entry| entry.actions.remove)
+            {
+                hints.word("del", "remove", KeyCode::Delete);
+            }
+            hints.save(app);
             hints.word("?", "keys", KeyCode::Char('?'));
         }
+        Page::AddMenu(_) => hints.word("enter", "choose", KeyCode::Enter),
+        Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
+        Page::Preview(_) => hints.word("?", "keys", KeyCode::Char('?')),
         Page::Diff { .. } => {
-            hints.icon("y", Icon::Save, KeyCode::Char('y'));
-            hints.word("n", "cancel", KeyCode::Char('n'));
+            hints.control("ctrl+s", "save", 's');
+            hints.word("esc", "cancel", KeyCode::Esc);
             hints.word("↓", "scroll", KeyCode::Down);
+            return;
         }
     }
     hints.word("esc", "back", KeyCode::Esc);
 }
 
 fn hints(app: &App) -> Vec<Hint> {
-    let mut hints = Hints(app.icons(), Vec::new());
+    let mut hints = Hints::default();
 
     if app.asking_to_quit {
-        hints.icon("y", Icon::Quit, KeyCode::Char('y'));
-        hints.icon("w", Icon::Save, KeyCode::Char('w'));
-        hints.word("n", "back", KeyCode::Char('n'));
+        hints.word("s", "save", KeyCode::Char('s'));
+        hints.word("d", "don't save", KeyCode::Char('d'));
+        hints.word("esc", "cancel", KeyCode::Esc);
     } else if app.typing_filter {
         hints.word("enter", "keep", KeyCode::Enter);
         hints.word("esc", "clear", KeyCode::Esc);
@@ -215,7 +213,7 @@ fn hints(app: &App) -> Vec<Hint> {
         page_hints(app, &mut hints);
     }
     if app.icons() == IconSet::Plain {
-        for hint in &mut hints.1 {
+        for hint in &mut hints.0 {
             hint.key = match hint.key {
                 "↓" => "j",
                 key => key,
@@ -223,14 +221,14 @@ fn hints(app: &App) -> Vec<Hint> {
         }
     }
 
-    hints.1
+    hints.0
 }
 
 pub fn status(app: &App) -> Option<Line<'static>> {
     let icons = app.icons();
 
     if app.asking_to_quit {
-        return Some(Line::styled(" quit without saving?", bold()));
+        return Some(Line::styled(" unsaved changes", bold()));
     }
     if app.is_on_tree() && (app.typing_filter || !app.filter.value().is_empty()) {
         let sign = match icons {

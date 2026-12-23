@@ -60,8 +60,8 @@ fn the_wheel_scrolls_the_tree() {
 #[test]
 fn footer_actions_are_buttons() {
     let mut app = manifest_app();
-    click(&mut app, SIZE, "a ➕");
-    assert!(matches!(app.page(), Page::Add(_)));
+    click(&mut app, SIZE, "a add");
+    assert!(matches!(app.page(), Page::AddMenu(_)));
 
     let mut app = manifest_app();
     click(&mut app, SIZE, "? keys");
@@ -71,7 +71,7 @@ fn footer_actions_are_buttons() {
 #[test]
 fn source_tabs_and_search_results_are_clickable() {
     let mut app = manifest_app();
-    keys(&mut app, "ax");
+    keys(&mut app, "Ax");
     render(&mut app, SIZE);
     click(&mut app, SIZE, "GitHub");
     let Page::Add(add) = app.page() else {
@@ -138,11 +138,11 @@ fn going_back_by_mouse_never_drops_unsaved_edits() {
 fn the_quit_question_has_buttons() {
     let mut app = manifest_app();
     keys(&mut app, "jdq");
-    click(&mut app, SIZE, "n back");
+    click(&mut app, SIZE, "esc cancel");
     assert!(!app.has_quit());
 
     keys(&mut app, "q");
-    click(&mut app, SIZE, "y 🚪");
+    click(&mut app, SIZE, "d don't save");
     assert!(app.has_quit());
 }
 

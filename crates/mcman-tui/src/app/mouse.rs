@@ -103,7 +103,7 @@ impl App {
             return self.put_down();
         }
         if is_second {
-            self.activate();
+            self.enter_row();
         }
     }
 
@@ -123,7 +123,7 @@ impl App {
             }
             Some(Page::Details(details)) => details.scroll = shifted(details.scroll),
             Some(Page::Preview(preview)) => preview.scroll = shifted(preview.scroll),
-            Some(Page::Pack { scroll } | Page::Help { scroll }) => *scroll = shifted(*scroll),
+            Some(Page::Help { scroll }) => *scroll = shifted(*scroll),
             Some(Page::Diff { scroll, .. }) => *scroll = scroll.saturating_add_signed(by),
             Some(Page::Project(_)) => self.wheel_project(by),
             Some(Page::Add(add)) if !add.results.found.is_empty() => {

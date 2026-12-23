@@ -13,3 +13,18 @@ pub use entry::{
     Setting,
 };
 pub use mcman_kdl::Choice;
+
+pub fn introduced_problems(before: Vec<String>, mut after: Vec<String>) -> Vec<String> {
+    let mut known = before;
+    after.retain(
+        |message| match known.iter().position(|old| old == message) {
+            Some(position) => {
+                known.swap_remove(position);
+                false
+            }
+            None => true,
+        },
+    );
+
+    after
+}

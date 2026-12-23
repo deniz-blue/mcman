@@ -1,7 +1,8 @@
-use mcman_edit::{Entry, EntryKind};
-use mcman_ops::editing::{FilePreview, PackFile};
+use mcman_edit::Entry;
+use mcman_ops::editing::FilePreview;
 use mcman_types::Side;
 use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent},
     layout::{Margin, Rect},
     style::Style,
     text::{Line, Span},
@@ -10,8 +11,9 @@ use ratatui::{
 };
 
 use crate::{
-    app::{replies::not_locked, App, Page},
+    app::{replies::not_locked, App, Page, Preview},
     diff::{self, LineKind},
+    hits::Target,
     icons::Icon,
     view::{
         bold,
@@ -42,68 +44,10 @@ fn scrolled(frame: &mut Frame, area: Rect, lines: Vec<Line<'static>>, scroll: u1
     scroll
 }
 
-fn count_of(entries: &[Entry], wanted: &dyn Fn(&Entry) -> bool) -> usize {
-    entries
-        .iter()
-        .map(|entry| usize::from(wanted(entry)) + count_of(&entry.children, wanted))
-        .sum()
-}
-
 fn problem_line(app: &App, problem: &str) -> Line<'static> {
     let marked = app.icons().before(Icon::Error, problem);
 
     Line::styled(marked, app.colors.bad)
-}
-
-fn pack_lines(app: &App) -> Vec<Line<'static>> {
-    let header = &app.header;
-    let icons = app.icons();
-    let title = icons.before(Icon::Pack, &header.name);
-    let mut lines = vec![Line::styled(title, bold()), Line::default()];
-    lines.extend(
-        app.problems
-            .iter()
-            .map(|problem| problem_line(app, problem)),
-    );
-
-    if let Some(minecraft) = &header.minecraft {
-        lines.push(field(app, "minecraft", minecraft));
-    }
-    if !header.loaders.is_empty() {
-        lines.push(field(app, "loader", &header.loaders.join(", ")));
-    }
-    let mut label = "targets";
-    for target in &header.targets {
-        let name = icons.before(Icon::Target, &target.name);
-        let kind = target.kind.type_name();
-        lines.push(field(app, label, &format!("{name}  {kind}")));
-        label = "";
-    }
-    let file = app.file_path().display().to_string();
-    let format = match app.file {
-        PackFile::Manifest(_) => "mcman",
-        PackFile::Packwiz(_) => "packwiz",
-    };
-    lines.push(field(app, "format", format));
-    lines.push(field(app, "file", &file));
-    let entries = count_of(&app.entries, &|entry| {
-        !entry.holds_entries() && !entry.kind.is_on_disk()
-    });
-    lines.push(field(app, "entries", &entries.to_string()));
-    let folders = count_of(&app.entries, &|entry| entry.kind == EntryKind::CopiedFolder);
-    if folders > 0 {
-        lines.push(field(app, "use folder", &folders.to_string()));
-    }
-
-    lines
-}
-
-pub fn pack(frame: &mut Frame, area: Rect, app: &mut App) {
-    let lines = pack_lines(app);
-    let Some(Page::Pack { scroll }) = app.page_mut() else {
-        return;
-    };
-    *scroll = scrolled(frame, area, lines, *scroll);
 }
 
 fn detail_lines(app: &App, entry: &Entry) -> Vec<Line<'static>> {
@@ -190,8 +134,42 @@ fn preview_lines(app: &App) -> Vec<Line<'static>> {
     lines
 }
 
+fn draw_open_in_editor(frame: &mut Frame, area: Rect, app: &mut App) -> Rect {
+    let row = Rect {
+        height: 1.min(area.height),
+        ..area
+    };
+    let words = Line::styled(" open in editor ", app.colors.selected);
+    let button = Rect {
+        width: u16::try_from(words.width())
+            .unwrap_or(row.width)
+            .min(row.width),
+        ..row
+    };
+    app.hits
+        .add(button, Target::Key(KeyEvent::from(KeyCode::Enter)));
+    frame.render_widget(words, button);
+
+    Rect {
+        y: area.y + 2.min(area.height),
+        height: area.height.saturating_sub(2),
+        ..area
+    }
+}
+
 pub fn preview(frame: &mut Frame, area: Rect, app: &mut App) {
     let lines = preview_lines(app);
+    let is_text = matches!(
+        app.page(),
+        Page::Preview(Preview {
+            content: Some(Ok(FilePreview::Text { .. })),
+            ..
+        })
+    );
+    let area = match is_text {
+        true => draw_open_in_editor(frame, area, app),
+        false => area,
+    };
     if let Some(Page::Preview(preview)) = app.page_mut() {
         preview.scroll = scrolled(frame, area, lines, preview.scroll);
     }
@@ -251,28 +229,31 @@ pub fn side(frame: &mut Frame, area: Rect, app: &mut App) {
     list::draw(frame, area, app, items, selected);
 }
 
-const KEYS: [(&str, &str); 21] = [
-    ("j k", "move, scroll"),
-    ("h l", "fold, open, back"),
-    ("enter", "open"),
-    ("esc", "back, as backspace"),
-    ("a", "add"),
-    ("d", "remove"),
-    ("u", "update"),
-    ("m", "pick up, put down"),
-    ("s", "side"),
-    ("r", "rename"),
+const KEYS: [(&str, &str); 24] = [
+    ("up down", "move"),
+    ("right left", "unfold, fold"),
+    ("enter", "unfold, or open"),
+    ("e", "edit the row"),
+    ("a", "add here"),
+    ("del", "remove"),
+    ("F2", "rename"),
+    ("alt+up/down", "move the row"),
+    ("ctrl+s", "save"),
     ("ctrl+z", "undo"),
-    ("w", "save"),
-    ("space", "mark"),
-    ("/", "filter"),
-    ("e", "edit a file in $EDITOR"),
+    ("/", "find"),
+    ("esc", "back"),
+    ("A", "add an addon"),
+    ("+ d r w", "as a del F2 ctrl+s"),
+    ("m", "carry a row far"),
+    ("space", "mark rows"),
     ("o", "open a mod's web page"),
     ("alt+enter", "add without opening"),
     ("ctrl+t", "where to add"),
+    ("j k h l", "as the arrows"),
     (",", "settings"),
     ("q", "quit"),
-    ("mouse", "click, double to open"),
+    ("click", "choose a row, arrow folds"),
+    ("twice", "as enter"),
 ];
 
 const LEGEND: [(Icon, &str); 18] = [
@@ -298,10 +279,15 @@ const LEGEND: [(Icon, &str); 18] = [
 
 fn help_lines(app: &App, two_columns: bool) -> Vec<Line<'static>> {
     let icons = app.icons();
-    let keys = KEYS
+    let keys: Vec<Line> = KEYS
         .into_iter()
-        .filter(|(key, _)| *key != "s" || !app.document.side_choices().is_empty());
-    let keys: Vec<Line> = keys.map(|(key, what)| field(app, key, what)).collect();
+        .map(|(key, what)| {
+            Line::from(vec![
+                Span::styled(format!("{key:<13}"), app.colors.dim),
+                Span::raw(what),
+            ])
+        })
+        .collect();
     let marked = pin_worth_marking(app.header.new_entries_are_pinned);
     let letters = [
         (Span::styled("C", app.colors.dim), "client only"),

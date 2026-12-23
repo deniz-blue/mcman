@@ -31,10 +31,11 @@ impl App {
             KeyCode::Esc | KeyCode::Backspace | KeyCode::Left | KeyCode::Char('h') => self.back(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => self.act_on_page_row(),
             KeyCode::Char('d') | KeyCode::Delete => self.remove_on_page(),
+            KeyCode::Char('r') | KeyCode::F(2) => self.rename_on_page(),
             KeyCode::Char('s') => self.cycle_side(),
             KeyCode::Char('m') => self.choose_new_folder(),
             KeyCode::Char('u') => self.update_entry_on_page(),
-            KeyCode::Char('e') => self.edit_file(),
+            KeyCode::Char('w') if self.draft().is_none() => self.save_from_anywhere(),
             KeyCode::Char('?') => self.open_page(Page::Help { scroll: 0 }),
             code => {
                 let count = self.selectable_page_rows().len();
@@ -67,6 +68,10 @@ impl App {
                 self.open_project_of_entry(&entry);
             }
             PageRow::Remove => self.remove_on_page(),
+            PageRow::Add => self.keep_draft(),
+            PageRow::OpenInEditor => self.edit_file(),
+            PageRow::Update(_) => self.update_entry_on_page(),
+            PageRow::UpdateAll(_) => self.update_all(),
         }
     }
 
@@ -110,9 +115,10 @@ impl App {
     pub(crate) fn set_field(&mut self, entry: &Entry, name: String, value: Option<FieldValue>) {
         self.edit(Edit::SetField {
             id: entry.id.clone(),
-            name,
+            name: name.clone(),
             value,
         });
+        self.follow_draft_change(entry, &name);
     }
 
     fn toggle_overwrite(&mut self, entry: &Entry) {

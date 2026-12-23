@@ -30,7 +30,7 @@ pub fn apply(pack: &mut PackwizFolderPack, edit: &Edit) -> Result<Option<EntryId
             files.insert(id.0.clone(), PackwizContents::Text(text));
             Some(id.clone())
         }
-        Edit::SetField { .. } => return Err(EditError::Unsupported),
+        Edit::AddNode { .. } | Edit::SetField { .. } => return Err(EditError::Unsupported),
         Edit::ClearVersion { id } => {
             let text = metafile::without_pin(pack_text(pack, id)?)?;
             files.insert(id.0.clone(), PackwizContents::Text(text));
@@ -65,7 +65,7 @@ fn folder_of(place: &Place) -> &str {
 
     match place {
         Place::Into(EntryId(folder)) => folder.trim_end_matches('/'),
-        Place::After(EntryId(path)) => {
+        Place::Before(EntryId(path)) | Place::After(EntryId(path)) => {
             let path = path.trim_end_matches('/');
             &path[..parent(path)]
         }

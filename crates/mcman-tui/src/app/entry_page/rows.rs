@@ -2,7 +2,7 @@ use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::{PackFile, SourceKind};
 
-use crate::app::{project_of, App};
+use crate::app::{disk_path as path_of, project_of, App};
 
 const CHECKSUMS: [&str; 3] = ["sha1", "sha256", "sha512"];
 const ADDON_FIELDS_SELDOM_SET: [&str; 4] = ["loader", "files", "classifier", "extension"];
@@ -20,6 +20,10 @@ pub(crate) enum PageRow {
     Info(&'static str, String),
     Site(SourceKind),
     Remove,
+    Add,
+    OpenInEditor,
+    Update(String),
+    UpdateAll(usize),
 }
 
 impl PageRow {
@@ -52,18 +56,24 @@ fn is_an_addon(entry: &Entry) -> bool {
     entry.addon_kind().is_some() || entry.kind == EntryKind::Addon
 }
 
-fn node_rows(entry: &Entry) -> Vec<PageRow> {
-    let problem = entry.problem.clone().map(PageRow::Problem);
+fn field_rows(entry: &Entry) -> impl Iterator<Item = PageRow> + '_ {
     let is_unwritten_checksum =
-        |field: &Field| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());
-    let fields = entry
+        |field: &&Field| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());
+
+    entry
         .fields
         .iter()
-        .filter(|field| !is_unwritten_checksum(field));
+        .filter(move |field| !is_unwritten_checksum(field))
+        .cloned()
+        .map(PageRow::Field)
+}
+
+fn node_rows(entry: &Entry) -> Vec<PageRow> {
+    let problem = entry.problem.clone().map(PageRow::Problem);
 
     problem
         .into_iter()
-        .chain(fields.cloned().map(PageRow::Field))
+        .chain(field_rows(entry))
         .chain(entry.actions.remove.then_some(PageRow::Remove))
         .collect()
 }
@@ -72,16 +82,33 @@ impl App {
     fn pack_rows(&self, pack: &Entry) -> Vec<PageRow> {
         let problems = self.problems.iter().cloned().map(PageRow::Problem);
         let fields = pack.fields.iter().cloned().map(PageRow::Field);
-        let format = match self.file {
-            PackFile::Manifest(_) => "mcman",
-            PackFile::Packwiz(_) => "packwiz",
+        let (format, made_for) = match self.file {
+            PackFile::Manifest(_) => ("mcman", Vec::new()),
+            PackFile::Packwiz(_) => {
+                let minecraft = self.header.minecraft.clone();
+                let loader = self.header.loaders.join(", ");
+
+                (
+                    "packwiz",
+                    vec![("minecraft", minecraft), ("loader", Some(loader))],
+                )
+            }
         };
+        let made_for = made_for
+            .into_iter()
+            .filter_map(|(label, value)| Some(PageRow::Info(label, value?)));
+        let updatable = self.updatable().len();
         let info = [
             PageRow::Info("format", format.to_owned()),
             PageRow::Info("file", self.file_path().display().to_string()),
         ];
 
-        problems.chain(fields).chain(info).collect()
+        problems
+            .chain(fields)
+            .chain((updatable > 0).then_some(PageRow::UpdateAll(updatable)))
+            .chain(made_for)
+            .chain(info)
+            .collect()
     }
 
     fn addon_rows(&self, entry: &Entry) -> Vec<PageRow> {
@@ -97,6 +124,8 @@ impl App {
             rows.push(PageRow::From(entry.name.clone()));
         }
         rows.extend(entry.version_field.map(PageRow::Version));
+        let newer = self.newer(entry).filter(|_| entry.actions.update);
+        rows.extend(newer.map(|release| PageRow::Update(release.version_number)));
         rows.extend(entry.actions.set_side.then_some(PageRow::Side));
         rows.extend(entry.actions.relocate.then_some(PageRow::Folder));
         let listed = entry.fields.iter().filter(|field| is_listed(field));
@@ -108,6 +137,8 @@ impl App {
         let needing = self.entries_needing(entry).into_iter();
         rows.extend(needing.map(|(id, name)| PageRow::NeededBy(id, name)));
         rows.extend(project_of(entry).map(|(source, _)| PageRow::Site(source)));
+        let is_local_file = path_of(entry).is_some_and(|path| path.is_file());
+        rows.extend(is_local_file.then_some(PageRow::OpenInEditor));
         rows.extend(remove);
 
         rows
@@ -115,6 +146,7 @@ impl App {
 
     pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
         match entry.kind {
+            _ if self.draft().is_some() => field_rows(entry).chain(Some(PageRow::Add)).collect(),
             EntryKind::Pack => self.pack_rows(entry),
             _ if is_an_addon(entry) => self.addon_rows(entry),
             _ => node_rows(entry),

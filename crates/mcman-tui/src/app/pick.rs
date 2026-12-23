@@ -135,6 +135,9 @@ impl App {
         wanted: VersionsWanted,
         found: Result<Vec<PlatformVersion>, String>,
     ) {
+        if let Ok(versions) = &found {
+            self.guessed_version_arrived(&wanted, versions);
+        }
         for page in &mut self.pages {
             let Page::Pick(pick) = page else {
                 continue;

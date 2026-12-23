@@ -33,6 +33,8 @@ mod disk;
 mod entry_page;
 mod keys;
 mod mouse;
+mod new_node;
+mod nudge;
 mod pages;
 mod pick;
 mod project;
@@ -46,6 +48,7 @@ pub(crate) use disk::path_of as disk_path;
 pub use disk::Disk;
 pub use entry_page::EntryPage;
 pub(crate) use entry_page::{contents_summary, PageRow, OVERWRITE_PROPERTY};
+pub(crate) use new_node::{AddMenu, Draft};
 pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
 };
@@ -88,6 +91,7 @@ pub struct App {
     pub(crate) filter: Input,
     pub(crate) typing_filter: bool,
     pub(crate) asking_to_quit: bool,
+    pub(crate) quits_after_saving: bool,
     pub(crate) pages: Vec<Page>,
     pub(crate) notice: Option<Notice>,
     pub(crate) busy: Option<&'static str>,
@@ -136,6 +140,7 @@ impl App {
             filter: Input::default(),
             typing_filter: false,
             asking_to_quit: false,
+            quits_after_saving: false,
             pages: Vec::new(),
             notice: None,
             busy: None,
@@ -316,7 +321,9 @@ impl App {
     }
 
     pub(crate) fn is_unsaved(&self) -> bool {
-        !self.document.changes().is_empty() || !self.document.entries_to_resolve_again().is_empty()
+        let document = self.document_without_draft();
+
+        !document.changes().is_empty() || !document.entries_to_resolve_again().is_empty()
     }
 
     pub(crate) fn file_path(&self) -> &Path {

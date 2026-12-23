@@ -138,6 +138,26 @@ impl App {
         (entry.version.as_deref() != Some(release.version_number.as_str())).then_some(release)
     }
 
+    pub(crate) fn updatable(&self) -> Vec<EntryId> {
+        fn walk(app: &App, entries: &[Entry], found: &mut Vec<EntryId>) {
+            for entry in entries {
+                if entry.actions.update && app.newer(entry).is_some() {
+                    found.push(entry.id.clone());
+                }
+                walk(app, &entry.children, found);
+            }
+        }
+        let mut found = Vec::new();
+        walk(self, &self.entries, &mut found);
+
+        found
+    }
+
+    pub(crate) fn update_all(&mut self) {
+        let ids = self.updatable();
+        self.update_entries(ids);
+    }
+
     pub(crate) fn update(&mut self) {
         let chosen = self.chosen();
         self.update_entries(chosen);

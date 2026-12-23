@@ -7,10 +7,10 @@ use mcman_model::{
 use mcman_types::Side;
 
 use crate::{
-    entry_name,
+    entry_name, introduced_problems,
     kdl::{
-        blocks, field_edit::with_field, insert::insert, line::looks_like_version_id, nodes,
-        presence::inherited_side, problems, properties::set_property, tree, KdlPack,
+        blocks, describe, field_edit::with_field, insert::insert, line::looks_like_version_id,
+        nodes, presence::inherited_side, problems, properties::set_property, tree, KdlPack,
     },
     line_endings::with_line_endings_of,
     Edit, EditError, Entry, EntryId, FieldValue, NewAddon, Place, Release,
@@ -23,17 +23,7 @@ pub fn check(before: &str, after: &str) -> Result<(), String> {
             .map(|problem| problem.message)
             .collect()
     };
-    let mut known = messages(before);
-    let mut introduced = messages(after);
-    introduced.retain(
-        |message| match known.iter().position(|old| old == message) {
-            Some(position) => {
-                known.swap_remove(position);
-                false
-            }
-            None => true,
-        },
-    );
+    let introduced = introduced_problems(messages(before), messages(after));
 
     match introduced.is_empty() {
         true => Ok(()),
@@ -49,6 +39,11 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
             }
             with_added(&pack.text, place, addon)?
         }
+        Edit::AddNode {
+            place,
+            node,
+            fields,
+        } => with_node(&pack.text, place, node, fields)?,
         Edit::Remove { id } => (without(&pack.text, id)?, None),
         Edit::Move { id, place } => moved(&pack.text, id, place)?,
         Edit::SetSide { id, side } => {
@@ -61,11 +56,7 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
             )
         }
         Edit::SetField { id, name, value } => {
-            let value = value.as_ref().map(|value| match value {
-                FieldValue::Text(text) => KdlValue::String(text.clone()),
-                FieldValue::Number(number) => KdlValue::Integer(*number),
-                FieldValue::YesOrNo(yes) => KdlValue::Bool(*yes),
-            });
+            let value = value.as_ref().map(written_value);
 
             (with_field(&pack.text, id, name, value)?, Some(id.clone()))
         }
@@ -79,10 +70,43 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
     };
 
     let text = with_line_endings_of(&pack.text, text);
-    check(&pack.text, &text).map_err(EditError::Invalid)?;
+    let is_unfinished = matches!(edit, Edit::AddNode { .. });
+    if !is_unfinished {
+        check(&pack.text, &text).map_err(EditError::Invalid)?;
+    }
     pack.text = text;
 
     Ok(id)
+}
+
+fn written_value(value: &FieldValue) -> KdlValue {
+    match value {
+        FieldValue::Text(text) => KdlValue::String(text.clone()),
+        FieldValue::Number(number) => KdlValue::Integer(*number),
+        FieldValue::YesOrNo(yes) => KdlValue::Bool(*yes),
+    }
+}
+
+fn with_node(
+    text: &str,
+    place: &Place,
+    node: &str,
+    fields: &[(String, FieldValue)],
+) -> Result<(String, Option<EntryId>), EditError> {
+    let takes_children = describe::of_the_file()
+        .child(node)
+        .is_some_and(|description| !description.children.is_empty());
+    let block = match takes_children {
+        true => format!("{node} {{\n}}"),
+        false => node.to_owned(),
+    };
+    let (mut text, id) = insert(text, place, &block, "")?;
+
+    for (name, value) in fields {
+        text = with_field(&text, &id, name, Some(written_value(value)))?;
+    }
+
+    Ok((text, Some(id)))
 }
 
 fn with_added(
@@ -183,6 +207,7 @@ fn after_removal(place: &Place, removed: &EntryId) -> Result<Place, EditError> {
 
     Ok(match place {
         Place::Into(id) => Place::Into(shifted(id)?),
+        Place::Before(id) => Place::Before(shifted(id)?),
         Place::After(id) => Place::After(shifted(id)?),
         Place::End => Place::End,
     })

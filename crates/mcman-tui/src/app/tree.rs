@@ -135,37 +135,34 @@ impl App {
         }
     }
 
+    pub(crate) fn enter_row(&mut self) {
+        match self.current().is_some_and(Entry::holds_entries) {
+            true => self.toggle_fold(),
+            false => self.open_row(),
+        }
+    }
+
     pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
         let is_use_line = entry.addon_kind().is_some() || entry.kind == EntryKind::Addon;
         let is_of_the_manifest = matches!(self.file, PackFile::Manifest(_))
             && !entry.kind.is_on_disk()
             && entry.kind != EntryKind::File;
 
-        match self.is_the_pack(&entry.id) {
-            true => !entry.fields.is_empty(),
-            false => is_use_line || is_of_the_manifest,
-        }
+        self.is_the_pack(&entry.id) || is_use_line || is_of_the_manifest
     }
 
-    pub(crate) fn activate(&mut self) {
+    pub(crate) fn open_row(&mut self) {
         let Some(entry) = self.current() else {
             return;
         };
+        let id = entry.id.clone();
         if self.has_its_own_page(entry) {
-            let id = entry.id.clone();
             return self.open_entry(id);
         }
-        if self.is_the_pack(&entry.id) {
-            return self.open_page(Page::Pack { scroll: 0 });
+        match path_of(entry).filter(|_| !entry.holds_entries()) {
+            Some(path) => self.preview(id, path),
+            None => self.open_page(Page::Details(Details { id, scroll: 0 })),
         }
-        if entry.holds_entries() {
-            return self.toggle_fold();
-        }
-        let id = entry.id.clone();
-        if let Some(path) = path_of(entry) {
-            return self.preview(id, path);
-        }
-        self.open_page(Page::Details(Details { id, scroll: 0 }));
     }
 
     pub(crate) fn preview(&mut self, id: EntryId, path: PathBuf) {

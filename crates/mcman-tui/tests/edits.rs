@@ -91,9 +91,12 @@ fn quitting_with_changes_asks() {
     let mut app = manifest_app();
     keys(&mut app, "jdq");
     assert!(!app.has_quit());
-    assert!(render(&mut app, (50, 20)).contains("quit without saving?"));
+    let screen = render(&mut app, (50, 20));
+    for part in ["unsaved changes", "s save", "d don't save", "esc cancel"] {
+        assert!(screen.contains(part), "{part}:\n{screen}");
+    }
 
-    keys(&mut app, "y");
+    keys(&mut app, "d");
     assert!(app.has_quit());
 }
 
@@ -160,7 +163,7 @@ fn choosing_what_is_already_set_is_not_an_edit() {
     press(&mut app, &[KeyCode::Enter]);
 
     let screen = render(&mut app, (80, 24));
-    assert!(!screen.contains("^z"), "{screen}");
+    assert!(!screen.contains("ctrl+s"), "{screen}");
 }
 
 #[test]
@@ -195,7 +198,7 @@ fn adding_from_config_goes_to_mods() {
 #[test]
 fn a_dependency_of_a_resource_pack_goes_to_mods() {
     let mut app = packwiz_app();
-    keys(&mut app, "ax");
+    keys(&mut app, "Ax");
     let mut found = addition();
     found.addons[0].folder = "resourcepacks";
     found.addons.push(NewAddon {

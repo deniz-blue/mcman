@@ -248,7 +248,7 @@ impl App {
     pub(crate) fn destination_lineage(&self, place: &Place, folder: &str) -> Vec<&Entry> {
         match place {
             Place::Into(id) => lineage(&self.entries, id).unwrap_or_default(),
-            Place::After(id) => {
+            Place::Before(id) | Place::After(id) => {
                 let mut above = lineage(&self.entries, id).unwrap_or_default();
                 above.pop();
 

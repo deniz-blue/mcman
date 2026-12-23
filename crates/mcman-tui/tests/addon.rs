@@ -37,7 +37,7 @@ fn menu_of(screen: &str) -> Vec<String> {
 
             words.join(" ")
         })
-        .take_while(|line| !line.starts_with("? keys"))
+        .take_while(|line| !line.contains("? keys"))
         .filter(|line| !line.is_empty())
         .collect()
 }
@@ -244,7 +244,7 @@ fn a_value_is_typed_into_its_row() {
 
     press(&mut app, &[KeyCode::Enter]);
     keys(&mut app, "a.jar");
-    assert!(render(&mut app, SIZE).contains("enter save"));
+    assert!(render(&mut app, SIZE).contains("enter set"));
     press(&mut app, &[KeyCode::Enter]);
     assert!(changed_text(&app).contains("asset=a.jar"));
 }

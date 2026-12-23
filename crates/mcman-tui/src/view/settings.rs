@@ -53,8 +53,8 @@ fn example(app: &App, setting: Setting) -> String {
 
             format!("a {then} {source}")
         }
-        (Setting::Saving, 0) => format!("w {then} changes {then} {}", icons.icon(Icon::Save)),
-        (Setting::Saving, _) => format!("w {then} {}", icons.icon(Icon::Save)),
+        (Setting::Saving, 0) => format!("ctrl+s {then} changes {then} {}", icons.icon(Icon::Save)),
+        (Setting::Saving, _) => format!("ctrl+s {then} {}", icons.icon(Icon::Save)),
         (Setting::Mouse, 0) => "click, wheel".to_owned(),
         (Setting::Mouse, _) => "keys only".to_owned(),
         (Setting::Images, 0) if app.pictures.are_shown() => "icons, galleries".to_owned(),

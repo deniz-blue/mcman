@@ -61,7 +61,7 @@ fn every_node_is_a_row_with_what_it_is() {
 fn a_folder_has_a_page_that_says_what_goes_with_it() {
     let mut app = app();
     on_row(&mut app, MODS);
-    press(&mut app, &[KeyCode::Enter]);
+    keys(&mut app, "e");
 
     let screen = render(&mut app, SIZE);
     for wanted in ["folder", "side", "overwrite", "Remove with 1 addon"] {

@@ -4,9 +4,22 @@ use kdl::KdlNode;
 use mcman_kdl::{DescribedEntry, NodeDescription};
 use mcman_model::manifest::Manifest;
 
-use crate::kdl::nodes;
+use crate::{
+    kdl::{fields, nodes},
+    Field,
+};
 
 static MANIFEST: LazyLock<NodeDescription> = LazyLock::new(Manifest::describe);
+
+pub fn blank_fields(node: &str) -> Vec<Field> {
+    MANIFEST.child(node).map_or_else(Vec::new, |description| {
+        fields::of(&KdlNode::new(node), &description)
+    })
+}
+
+pub fn node_meaning(node: &str) -> Option<&'static str> {
+    MANIFEST.child(node).map(|description| description.meaning)
+}
 
 pub fn of_the_file() -> &'static NodeDescription {
     &MANIFEST

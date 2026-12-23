@@ -24,7 +24,7 @@ fn window_of(app: &App) -> (SourceKind, Vec<SourceKind>, String) {
 fn search_waits_for_a_pause_and_shows_results() {
     let mut app = manifest_app();
     app.take_commands(Instant::now());
-    keys(&mut app, "aio");
+    keys(&mut app, "Aio");
     assert!(app.take_commands(Instant::now()).is_empty());
 
     let sent = answer_search(&mut app, vec![hit("Iris Shaders")]);
@@ -47,7 +47,7 @@ fn search_waits_for_a_pause_and_shows_results() {
 #[test]
 fn tab_goes_round_the_sources_and_keeps_the_text() {
     let mut app = manifest_app();
-    keys(&mut app, "asodium");
+    keys(&mut app, "Asodium");
     let (first, sources, _) = window_of(&app);
 
     press(&mut app, &[KeyCode::Tab]);
@@ -62,7 +62,7 @@ fn tab_goes_round_the_sources_and_keeps_the_text() {
 #[test]
 fn only_sources_the_pack_can_hold_are_offered() {
     let mut app = manifest_app();
-    keys(&mut app, "a");
+    keys(&mut app, "A");
     assert_eq!(
         window_of(&app).1,
         [
@@ -77,7 +77,7 @@ fn only_sources_the_pack_can_hold_are_offered() {
     );
 
     let mut app = packwiz_app();
-    keys(&mut app, "a");
+    keys(&mut app, "A");
     assert_eq!(
         window_of(&app).1,
         [
@@ -93,7 +93,7 @@ fn only_sources_the_pack_can_hold_are_offered() {
         "platform minecraft version=\"1.21.1\"\nplatform paper\ndir plugins {\n}\n",
         "mcman.kdl".as_ref(),
     );
-    keys(&mut app, "a");
+    keys(&mut app, "A");
     let sources = window_of(&app).1;
     assert!(
         sources.contains(&SourceKind::Hangar) && sources.contains(&SourceKind::PaperMc),
@@ -104,7 +104,7 @@ fn only_sources_the_pack_can_hold_are_offered() {
 #[test]
 fn a_pasted_link_picks_its_source_and_replaces_what_was_typed() {
     let mut app = manifest_app();
-    keys(&mut app, "asod");
+    keys(&mut app, "Asod");
     app.on_paste("https://github.com/CaffeineMC/sodium");
 
     let (source, _, text) = window_of(&app);
@@ -115,7 +115,7 @@ fn a_pasted_link_picks_its_source_and_replaces_what_was_typed() {
 #[test]
 fn a_link_the_pack_cannot_hold_says_so() {
     let mut app = manifest_app();
-    keys(&mut app, "a");
+    keys(&mut app, "A");
     app.on_paste("https://hangar.papermc.io/ViaVersion/ViaVersion");
 
     let screen = render(&mut app, (80, 24));
@@ -129,7 +129,7 @@ fn a_link_the_pack_cannot_hold_says_so() {
 #[test]
 fn a_drilled_list_goes_back_to_the_results_before_it() {
     let mut app = manifest_app();
-    keys(&mut app, "arepo");
+    keys(&mut app, "Arepo");
     let repository = Found::new(
         "owner/repo",
         Then::Open(mcman_ops::editing::Drill::Releases {
@@ -161,7 +161,7 @@ fn a_drilled_list_goes_back_to_the_results_before_it() {
 #[test]
 fn an_answer_to_an_older_search_is_dropped() {
     let mut app = manifest_app();
-    keys(&mut app, "aab");
+    keys(&mut app, "Aab");
     let sent = app.take_commands(later());
     let Some(Command::Find { generation, .. }) = sent.last() else {
         panic!("a search")
@@ -180,7 +180,7 @@ fn two_results(settings: Settings) -> App {
     let mut app = manifest_app()
         .with_settings(settings, None)
         .with_painter(Some(Painter::new(kitty, (0, 0, 0))));
-    keys(&mut app, "aio");
+    keys(&mut app, "Aio");
     let mut pictured = hit("Iris Shaders");
     pictured.icon = Some("https://i.example/iris.png".into());
     pictured.description = "shaders ".repeat(40);

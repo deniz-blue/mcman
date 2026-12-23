@@ -63,7 +63,9 @@ fn walk<'a>(entries: &'a [Entry], groups: &[EntryId], found: &mut Vec<Found<'a>>
 fn reach_of(found: &[Found], place: &Place) -> Reach {
     let (anchor, into) = match place {
         Place::Into(id) => (found.iter().find(|found| found.entry.id == *id), true),
-        Place::After(id) => (found.iter().find(|found| found.entry.id == *id), false),
+        Place::Before(id) | Place::After(id) => {
+            (found.iter().find(|found| found.entry.id == *id), false)
+        }
         Place::End => (None, false),
     };
     let Some(anchor) = anchor else {

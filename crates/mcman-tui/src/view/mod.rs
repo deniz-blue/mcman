@@ -13,6 +13,7 @@ use crate::{
     pictures::{Held, PictureKey},
 };
 
+mod add_menu;
 mod confirm;
 mod crumbs;
 mod entry_page;
@@ -94,10 +95,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
 fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
     match app.page() {
         Page::Tree => tree_layout::draw(frame, body, app),
-        Page::Pack { .. } => pages::pack(frame, body, app),
         Page::Details(_) => pages::details(frame, body, app),
         Page::Entry(_) => entry_page::draw(frame, body, app),
         Page::Pick(_) => pick::draw(frame, body, app),
+        Page::AddMenu(_) => add_menu::draw(frame, body, app),
         Page::Project(_) => project::draw(frame, body, app),
         Page::Preview(_) => pages::preview(frame, body, app),
         Page::Add(_) => results::add(frame, body, app),

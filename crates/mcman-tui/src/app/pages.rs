@@ -8,17 +8,15 @@ use mcman_types::Side;
 use tui_input::Input;
 
 use crate::{
-    app::{App, EntryPage, PickPage, ProjectView},
+    app::{AddMenu, App, EntryPage, PickPage, ProjectView},
     settings::Setting,
 };
 
 pub enum Page {
     Tree,
-    Pack {
-        scroll: u16,
-    },
     Details(Details),
     Entry(EntryPage),
+    AddMenu(AddMenu),
     Pick(Box<PickPage>),
     Project(Box<ProjectView>),
     Preview(Preview),
@@ -159,12 +157,24 @@ impl App {
         if self.is_browsing() && self.pages.len() <= 1 {
             return self.quit();
         }
-        self.pages.pop();
+        if let Some(closed) = self.pages.pop() {
+            self.page_closed(closed);
+        }
     }
 
     pub(crate) fn back_to(&mut self, depth: usize) {
         self.notice = None;
-        self.pages.truncate(depth);
+        let closed = self.pages.split_off(depth.min(self.pages.len()));
+        for page in closed.into_iter().rev() {
+            self.page_closed(page);
+        }
+    }
+
+    fn page_closed(&mut self, closed: Page) {
+        match closed {
+            Page::Diff { .. } => self.quits_after_saving = false,
+            closed => self.drop_if_draft(closed),
+        }
     }
 
     pub(crate) fn is_on_tree(&self) -> bool {

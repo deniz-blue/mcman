@@ -41,7 +41,7 @@ fn add_page(app: &App) -> (SourceKind, String) {
 
 fn adding() -> App {
     let mut app = manifest_app().with_colors(colors());
-    keys(&mut app, "a");
+    keys(&mut app, "A");
 
     app
 }

@@ -331,7 +331,7 @@ pub fn choose_first_hit(app: &mut App, planned: Addition) {
 
 pub fn add_from_search(app: &mut App) {
     app.take_commands(Instant::now());
-    keys(app, "ax");
+    keys(app, "Ax");
     choose_first_hit(app, addition());
 }
 

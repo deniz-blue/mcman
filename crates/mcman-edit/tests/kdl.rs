@@ -2,7 +2,9 @@ mod common;
 
 use common::modrinth_addon;
 use mcman_edit::{
-    kdl::KdlPack, Edit, EditError, EntryId, FieldValue, NewAddon, PackDocument, Place, Release,
+    kdl::KdlPack,
+    kdl::{blank_fields, node_meaning},
+    Edit, EditError, EntryId, FieldValue, NewAddon, PackDocument, Place, Release,
 };
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
@@ -839,4 +841,96 @@ group client {
     assert!(!here.loaders.iter().any(|loader| loader == "neoforge"));
     assert_eq!(targets, ["smp"]);
     assert_eq!(entries[1].header_here, None, "outside every group");
+}
+
+fn added_node(text: &str, place: Place, node: &str, fields: &[(&str, &str)]) -> String {
+    let fields = fields
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), FieldValue::Text((*value).to_owned())))
+        .collect();
+
+    edited(
+        text,
+        Edit::AddNode {
+            place,
+            node: node.to_owned(),
+            fields,
+        },
+    )
+}
+
+const ONE_GROUP: &str =
+    "platform minecraft version=\"1.21.1\"\ngroup smp {\n    platform paper // the server\n}\n";
+
+#[test]
+fn a_new_node_is_written_where_it_was_asked_for() {
+    let target = added_node(
+        ONE_GROUP,
+        Place::Into(id("1")),
+        "target",
+        &[
+            ("target name", "server"),
+            ("path", "./build/server"),
+            ("type", "server"),
+        ],
+    );
+    assert_eq!(
+        target,
+        ONE_GROUP.replace(
+            "// the server\n",
+            "// the server\n    target server path=\"./build/server\" type=server\n"
+        )
+    );
+
+    let folder = added_node(
+        ONE_GROUP,
+        Place::Into(id("1")),
+        "dir",
+        &[("folder", "plugins")],
+    );
+    assert!(folder.contains("    dir plugins {\n    }\n}"), "{folder}");
+
+    let platform = added_node(
+        ONE_GROUP,
+        Place::After(id("0")),
+        "platform",
+        &[("platform", "fabric")],
+    );
+    assert!(platform.starts_with("platform minecraft version=\"1.21.1\"\nplatform fabric\n"));
+
+    let include = added_node(
+        ONE_GROUP,
+        Place::End,
+        "include",
+        &[("pack format", "packwiz")],
+    );
+    assert!(include.ends_with("}\ninclude packwiz\n"), "{include}");
+}
+
+#[test]
+fn blank_fields_start_with_what_the_node_is_named_by() {
+    let first = |node: &str| blank_fields(node).first().map(|field| field.name.clone());
+
+    assert_eq!(first("target").as_deref(), Some("target name"));
+    assert_eq!(first("platform").as_deref(), Some("platform"));
+    assert_eq!(first("include").as_deref(), Some("pack format"));
+    assert_eq!(first("dir").as_deref(), Some("folder"));
+    assert!(node_meaning("group").is_some());
+}
+
+#[test]
+fn a_line_moves_before_another_with_its_indent() {
+    let text =
+        "dir mods {\n    use modrinth a\n    use modrinth b // the second\n}\nuse modrinth c\n";
+    let moved = edited(
+        text,
+        Edit::Move {
+            id: id("1"),
+            place: Place::Before(id("0/0")),
+        },
+    );
+    assert_eq!(
+        moved,
+        "dir mods {\n    use modrinth c\n    use modrinth a\n    use modrinth b // the second\n}\n"
+    );
 }

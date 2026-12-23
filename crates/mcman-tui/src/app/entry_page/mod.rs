@@ -9,7 +9,7 @@ pub(crate) use inside::contents_summary;
 pub(crate) use keys::OVERWRITE_PROPERTY;
 pub(crate) use rows::PageRow;
 
-use crate::app::{App, Page};
+use crate::app::{App, Draft, Page};
 
 pub struct Typing {
     pub field: String,
@@ -21,6 +21,7 @@ pub struct EntryPage {
     pub id: EntryId,
     pub selected: usize,
     pub typing: Option<Typing>,
+    pub draft: Option<Draft>,
 }
 
 fn name_field(entry: &Entry) -> Option<&Field> {
@@ -41,6 +42,7 @@ impl App {
             id,
             selected: 0,
             typing: None,
+            draft: None,
         }));
     }
 
@@ -69,20 +71,15 @@ impl App {
         self.entry_by_id(&self.entry_page()?.id)
     }
 
-    pub(crate) fn can_rename(&self, entry: &Entry) -> bool {
-        name_field(entry).is_some()
-    }
-
-    pub(crate) fn rename_at_cursor(&mut self) {
-        let Some(entry) = self.current().cloned() else {
+    pub(crate) fn rename_on_page(&mut self) {
+        let Some(entry) = self.entry_on_page() else {
             return;
         };
         let Some(field) = name_field(&entry).cloned() else {
             return;
         };
-        self.open_entry(entry.id.clone());
-        let rows = self.selectable_page_rows();
-        let position = rows
+        let position = self
+            .selectable_page_rows()
             .iter()
             .position(|row| matches!(row, PageRow::Field(shown) if shown.name == field.name));
         if let Some(page) = self.entry_page_mut() {
@@ -91,7 +88,19 @@ impl App {
         self.start_typing(field.name, field.kind, field.value);
     }
 
+    pub(crate) fn rename_at_cursor(&mut self) {
+        let Some(entry) = self.current().filter(|entry| name_field(entry).is_some()) else {
+            return;
+        };
+        let id = entry.id.clone();
+        self.open_entry(id);
+        self.rename_on_page();
+    }
+
     pub(crate) fn remove_on_page(&mut self) {
+        if self.draft().is_some() {
+            return self.back();
+        }
         let Some(entry) = self.entry_on_page().filter(|entry| entry.actions.remove) else {
             return;
         };

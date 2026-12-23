@@ -34,8 +34,16 @@ impl App {
             Reply::Saved(saved) => {
                 self.busy = None;
                 match saved {
-                    Ok(pack) => self.reopened(pack),
-                    Err(error) => self.complain(error),
+                    Ok(pack) => {
+                        self.reopened(pack);
+                        if self.quits_after_saving {
+                            self.quit();
+                        }
+                    }
+                    Err(error) => {
+                        self.quits_after_saving = false;
+                        self.complain(error);
+                    }
                 }
             }
         }
@@ -91,7 +99,11 @@ impl App {
         self.busy = None;
         match planned {
             Ok(plan) if plan.changes.is_empty() => match plan.lock_problem {
-                Some(problem) => self.complain(not_locked(&problem)),
+                Some(problem) => {
+                    self.quits_after_saving = false;
+                    self.complain(not_locked(&problem));
+                }
+                None if self.quits_after_saving => self.quit(),
                 None => self.say(Icon::Done, "nothing to save"),
             },
             Ok(plan) if self.is_on_tree() && !self.asking_to_quit => {
@@ -101,8 +113,11 @@ impl App {
                     self.confirm_save();
                 }
             }
-            Ok(_) => {}
-            Err(error) => self.complain(error),
+            Ok(_) => self.quits_after_saving = false,
+            Err(error) => {
+                self.quits_after_saving = false;
+                self.complain(error);
+            }
         }
     }
 

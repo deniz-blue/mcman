@@ -8,6 +8,7 @@ use crate::EntryId;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Place {
     Into(EntryId),
+    Before(EntryId),
     After(EntryId),
     End,
 }
@@ -60,6 +61,11 @@ pub enum Edit {
     Add {
         place: Place,
         addon: NewAddon,
+    },
+    AddNode {
+        place: Place,
+        node: String,
+        fields: Vec<(String, FieldValue)>,
     },
     Remove {
         id: EntryId,

@@ -47,7 +47,6 @@ impl App {
 
         match page {
             Page::Tree => {}
-            Page::Pack { .. } => crumbs.push(crumb(None, "info", here)),
             Page::Details(details) => self.add_crumbs_down_to(&details.id, here, crumbs),
             Page::Preview(preview) => match self.entry_page_under(depth) {
                 Some(_) => crumbs.push(crumb(None, "file", here)),
@@ -56,7 +55,22 @@ impl App {
             Page::Entry(page) if self.is_the_pack(&page.id) => {
                 crumbs.push(crumb(None, "info", here));
             }
-            Page::Entry(page) => self.add_crumbs_down_to(&page.id, here, crumbs),
+            Page::Entry(page) => {
+                self.add_crumbs_down_to(&page.id, here, crumbs);
+                if let (Some(draft), Some(last)) = (&page.draft, crumbs.last_mut()) {
+                    last.label = format!("new {}", draft.kind.label);
+                }
+            }
+            Page::AddMenu(menu) => {
+                if !self.is_the_pack(&menu.container) {
+                    self.add_crumbs_down_to(
+                        &menu.container,
+                        Go::Entry(menu.container.clone()),
+                        crumbs,
+                    );
+                }
+                crumbs.push(crumb(Icon::Add, "add", here));
+            }
             Page::Pick(pick) => crumbs.push(crumb(None, pick.label(), here)),
             Page::Project(view) => {
                 let name = match view.opened_from {

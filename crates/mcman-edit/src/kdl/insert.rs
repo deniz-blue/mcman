@@ -15,6 +15,7 @@ pub fn insert(
 
     match place {
         Place::End => Ok(append(text, &document, block, from)),
+        Place::Before(id) => before(text, &document, id, block, from),
         Place::After(id) => after(text, &document, id, block, from),
         Place::Into(id) => into(text, &document, id, block, from),
     }
@@ -38,6 +39,21 @@ fn splice(text: &str, at: usize, inserted: &str) -> String {
     };
 
     format!("{}{newline}{inserted}{}", &text[..at], &text[at..])
+}
+
+fn before(
+    text: &str,
+    document: &KdlDocument,
+    id: &EntryId,
+    block: &str,
+    from: &str,
+) -> Result<(String, EntryId), EditError> {
+    let node = nodes::node(document, id)?;
+    let lines = blocks::block(text, node)?;
+    let indent = blocks::indent_of(text, nodes::start(node));
+    let result = splice(text, lines.start, &blocks::reindent(block, from, indent));
+
+    Ok((result, id.clone()))
 }
 
 fn after(

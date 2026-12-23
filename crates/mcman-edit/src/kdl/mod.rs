@@ -22,6 +22,8 @@ mod problems;
 mod properties;
 mod tree;
 
+pub use describe::{blank_fields, node_meaning};
+
 #[derive(Clone)]
 pub struct KdlPack {
     path: PathBuf,
