@@ -40,6 +40,7 @@ mod pick;
 mod project;
 pub(crate) mod replies;
 mod settings;
+mod target_gets;
 mod tree;
 
 pub use browse::Browsing;
@@ -56,6 +57,7 @@ pub use pick::{PickPage, VersionsWanted};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
 pub use project::{ProjectFocus, ProjectView, Tab};
 pub(crate) use settings::groups as settings_groups;
+pub(crate) use target_gets::TargetGets;
 
 pub(crate) const SAVING: &str = "saving";
 

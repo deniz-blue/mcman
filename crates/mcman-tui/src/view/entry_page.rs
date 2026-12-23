@@ -134,6 +134,7 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
         }
         PageRow::OpenInEditor => alone(Line::raw("open in editor"), true),
         PageRow::Update(version) => labelled(app, "update to", Line::raw(version.clone()), true),
+        PageRow::Gets(summary) => labelled(app, "gets", Line::raw(summary.clone()), true),
         PageRow::UpdateAll(count) => alone(Line::raw(format!("update all ({count})")), false),
     }
 }

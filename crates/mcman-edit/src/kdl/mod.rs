@@ -20,6 +20,7 @@ mod nodes;
 mod presence;
 mod problems;
 mod properties;
+mod reach;
 mod tree;
 
 pub use describe::{blank_fields, node_meaning};
@@ -74,6 +75,10 @@ impl PackDocument for KdlPack {
 
     fn pack_entry(&self) -> Entry {
         tree::pack_entry(&self.text, &self.header().name)
+    }
+
+    fn entries_in_target(&self, target: &EntryId) -> Vec<EntryId> {
+        reach::entries_in_target(&self.text, target)
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {

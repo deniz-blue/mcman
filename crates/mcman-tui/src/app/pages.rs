@@ -8,7 +8,7 @@ use mcman_types::Side;
 use tui_input::Input;
 
 use crate::{
-    app::{AddMenu, App, EntryPage, PickPage, ProjectView},
+    app::{AddMenu, App, EntryPage, PickPage, ProjectView, TargetGets},
     settings::Setting,
 };
 
@@ -17,6 +17,7 @@ pub enum Page {
     Details(Details),
     Entry(EntryPage),
     AddMenu(AddMenu),
+    Gets(TargetGets),
     Pick(Box<PickPage>),
     Project(Box<ProjectView>),
     Preview(Preview),

@@ -64,6 +64,10 @@ pub trait PackDocument: Send + Sync {
         false
     }
 
+    fn entries_in_target(&self, _target: &EntryId) -> Vec<EntryId> {
+        Vec::new()
+    }
+
     fn side_choices(&self) -> &'static [Option<Side>];
 
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError>;

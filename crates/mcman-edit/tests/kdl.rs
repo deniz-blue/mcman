@@ -934,3 +934,23 @@ fn a_line_moves_before_another_with_its_indent() {
         "dir mods {\n    use modrinth c\n    use modrinth a\n    use modrinth b // the second\n}\n"
     );
 }
+
+#[test]
+fn a_target_gets_what_its_groups_give_it_on_its_side() {
+    let text = "platform minecraft version=\"1.21.1\"\nuse modrinth everywhere\ngroup pack {\n\tdir mods {\n\t\tuse modrinth both\n\t\tdir \".\" meta:side=client {\n\t\t\tuse modrinth looks\n\t\t}\n\t}\n\tgroup server {\n\t\ttarget live path=\"./live\" type=server\n\t}\n}\ngroup other {\n\tuse modrinth not-ours\n}\n";
+    let pack = pack(text);
+    let slug = |id: &EntryId| {
+        mcman_edit::Entry::find(&pack.entries(), id)
+            .unwrap()
+            .name
+            .clone()
+    };
+
+    let reached: Vec<String> = pack
+        .entries_in_target(&id("2/1/0"))
+        .iter()
+        .map(slug)
+        .collect();
+
+    assert_eq!(reached, ["everywhere", "both"]);
+}

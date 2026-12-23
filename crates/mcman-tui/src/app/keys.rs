@@ -82,6 +82,7 @@ impl App {
             }
             Page::Pick(_) => self.on_pick_key(key),
             Page::AddMenu(_) => self.on_add_menu_key(key),
+            Page::Gets(_) => self.on_list_key(key.code),
         }
     }
 
@@ -253,6 +254,7 @@ impl App {
             Page::Project(view) => view.highlighted_mut(),
             Page::Entry(page) => Some(&mut page.selected),
             Page::AddMenu(menu) => Some(&mut menu.selected),
+            Page::Gets(page) => Some(&mut page.selected),
             Page::Pick(pick) => Some(&mut pick.selected),
             _ => None,
         }
@@ -269,6 +271,7 @@ impl App {
             Page::Choose(choose) => choose.results.found.len(),
             Page::Pick(pick) => pick.shown().len(),
             Page::AddMenu(menu) => menu.kinds.len(),
+            Page::Gets(page) => self.document.entries_in_target(&page.target).len(),
             _ => 0,
         }
     }
@@ -286,6 +289,7 @@ impl App {
             Page::Add(_) | Page::Choose(_) => self.open_result(false),
             Page::Pick(_) => self.take_picked(),
             Page::AddMenu(_) => self.add_chosen(),
+            Page::Gets(_) => self.open_what_a_target_gets(),
             _ => {}
         }
     }

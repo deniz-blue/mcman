@@ -187,6 +187,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
             hints.word("?", "keys", KeyCode::Char('?'));
         }
         Page::AddMenu(_) => hints.word("enter", "choose", KeyCode::Enter),
+        Page::Gets(_) => hints.word("enter", "open", KeyCode::Enter),
         Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
         Page::Preview(_) => hints.word("?", "keys", KeyCode::Char('?')),
         Page::Diff { .. } => {

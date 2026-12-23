@@ -72,6 +72,7 @@ impl App {
             PageRow::OpenInEditor => self.edit_file(),
             PageRow::Update(_) => self.update_entry_on_page(),
             PageRow::UpdateAll(_) => self.update_all(),
+            PageRow::Gets(_) => self.open_target_gets(entry.id),
         }
     }
 

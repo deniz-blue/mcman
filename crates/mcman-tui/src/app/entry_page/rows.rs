@@ -24,6 +24,7 @@ pub(crate) enum PageRow {
     OpenInEditor,
     Update(String),
     UpdateAll(usize),
+    Gets(String),
 }
 
 impl PageRow {
@@ -79,6 +80,18 @@ fn node_rows(entry: &Entry) -> Vec<PageRow> {
 }
 
 impl App {
+    fn target_rows(&self, target: &Entry) -> Vec<PageRow> {
+        let mut rows = node_rows(target);
+        let gets = PageRow::Gets(self.summary_of_what_it_gets(&target.id));
+        let above_remove = rows
+            .iter()
+            .position(|row| matches!(row, PageRow::Remove))
+            .unwrap_or(rows.len());
+        rows.insert(above_remove, gets);
+
+        rows
+    }
+
     fn pack_rows(&self, pack: &Entry) -> Vec<PageRow> {
         let problems = self.problems.iter().cloned().map(PageRow::Problem);
         let fields = pack.fields.iter().cloned().map(PageRow::Field);
@@ -148,6 +161,7 @@ impl App {
         match entry.kind {
             _ if self.draft().is_some() => field_rows(entry).chain(Some(PageRow::Add)).collect(),
             EntryKind::Pack => self.pack_rows(entry),
+            EntryKind::Target => self.target_rows(entry),
             _ if is_an_addon(entry) => self.addon_rows(entry),
             _ => node_rows(entry),
         }

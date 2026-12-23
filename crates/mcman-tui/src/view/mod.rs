@@ -26,6 +26,7 @@ mod project;
 mod results;
 mod settings;
 mod tab_strip;
+mod target_gets;
 mod thumbnail;
 mod tree;
 mod tree_layout;
@@ -99,6 +100,7 @@ fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Page::Entry(_) => entry_page::draw(frame, body, app),
         Page::Pick(_) => pick::draw(frame, body, app),
         Page::AddMenu(_) => add_menu::draw(frame, body, app),
+        Page::Gets(_) => target_gets::draw(frame, body, app),
         Page::Project(_) => project::draw(frame, body, app),
         Page::Preview(_) => pages::preview(frame, body, app),
         Page::Add(_) => results::add(frame, body, app),

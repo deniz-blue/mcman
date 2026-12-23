@@ -71,6 +71,7 @@ impl App {
                 }
                 crumbs.push(crumb(Icon::Add, "add", here));
             }
+            Page::Gets(_) => crumbs.push(crumb(None, "gets", here)),
             Page::Pick(pick) => crumbs.push(crumb(None, pick.label(), here)),
             Page::Project(view) => {
                 let name = match view.opened_from {

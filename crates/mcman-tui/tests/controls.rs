@@ -255,3 +255,21 @@ fn a_draft_is_not_shown_as_unsaved() {
     with_modifier(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL);
     assert!(app.has_quit());
 }
+
+#[test]
+fn a_target_page_lists_what_it_gets_and_where_from() {
+    let mut app = app();
+    on_row(&mut app, LIVE);
+    press(&mut app, &[KeyCode::Enter]);
+    let page = render(&mut app, SIZE);
+    assert!(page.contains("3 addons"), "{page}");
+
+    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
+    let screen = render(&mut app, SIZE);
+    for wanted in ["sodium", "iris", "spark", "mods/"] {
+        assert!(screen.contains(wanted), "{wanted}: {screen}");
+    }
+
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(matches!(app.page(), Page::Entry(_)));
+}

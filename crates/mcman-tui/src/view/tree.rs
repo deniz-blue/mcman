@@ -89,7 +89,7 @@ pub(crate) fn contents_of(folder: &str) -> String {
     format!("{}/*", as_written_path(folder).trim_end_matches('/'))
 }
 
-fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
+pub(super) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     let title = app.title(entry).to_owned();
 
     match entry.kind {
