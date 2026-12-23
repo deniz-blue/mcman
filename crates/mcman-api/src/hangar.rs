@@ -4,7 +4,7 @@ use percent_encoding::utf8_percent_encode;
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_json_if_found, ApiError, NO_QUERY, PATH_SEGMENT};
+use crate::{get_json, get_json_if_found, ApiError, NO_QUERY, PATH_SEGMENT};
 
 pub const HANGAR_API: &str = "https://hangar.papermc.io/api/v1";
 pub const RELEASE_CHANNEL: &str = "Release";
@@ -59,6 +59,30 @@ pub struct HangarFileInfo {
     pub sha256_hash: String,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HangarProjectPage {
+    pub result: Vec<HangarProject>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HangarProject {
+    pub name: String,
+    pub namespace: HangarNamespace,
+    pub description: String,
+    pub stats: HangarStats,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HangarNamespace {
+    pub owner: String,
+    pub slug: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct HangarStats {
+    pub downloads: u64,
+}
+
 pub struct HangarClient {
     http: ClientWithMiddleware,
     base_url: String,
@@ -74,6 +98,35 @@ impl HangarClient {
             http,
             base_url: base_url.into(),
         }
+    }
+
+    pub async fn search(
+        &self,
+        text: &str,
+        platform: HangarPlatform,
+        platform_version: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<HangarProject>, ApiError> {
+        let url = format!("{}/projects", self.base_url);
+        let limit = limit.to_string();
+        let mut query = vec![("platform", platform.name()), ("limit", &limit)];
+        query.extend(platform_version.map(|version| ("version", version)));
+        if !text.is_empty() {
+            query.push(("query", text));
+        }
+        let found: HangarProjectPage = get_json(&self.http, &url, &query).await?;
+
+        Ok(found.result)
+    }
+
+    pub async fn project(&self, slug: &str) -> Result<Option<HangarProject>, ApiError> {
+        let url = format!(
+            "{}/projects/{}",
+            self.base_url,
+            utf8_percent_encode(slug, PATH_SEGMENT)
+        );
+
+        get_json_if_found(&self.http, &url, NO_QUERY).await
     }
 
     pub async fn newest_release(
