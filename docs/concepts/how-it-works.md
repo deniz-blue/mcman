@@ -1,51 +1,87 @@
-<script setup>
-import ConfigPicture from "../.vitepress/how-it-works/ConfigPicture.vue";
-</script>
-
 # How mcman works
 
-`mcman` is basically a build tool for Minecraft servers. Like any other build tool, you write a config file, which we will call a Manifest, in a folder of your choice.
+`mcman` is basically a build tool for Minecraft servers. Like any other build tool, you write a config file named `mcman.kdl`, which we will call a Manifest, in a folder of your choice.
 
-<ConfigPicture picture="target" />
+The manifest describes what servers, modpacks or whatever you want to set up.
 
-A `target` in `mcman.kdl` is a folder mcman writes.
+## Addons
 
-<ConfigPicture picture="use" />
+An addon is a collection of files that `mcman` acquires.
 
-`use` puts something into it.
+```kdl
+use modrinth create
+use download "https://example.com/plugin.jar"
+use jenkins "https://ci.example.com" job="MyPlugin" artifact="MyPlugin-*.jar"
+use fabric loader="0.16.10" installer="1.0.1"
+use hangar ViaVersion version="5.13.2"
+```
 
-<ConfigPicture picture="dir" />
+Usually, each addon will produce a single file, but some addons may produce multiple files.
 
-What's inside `dir mods` goes into `mods/`.
+## Targets
 
-<div class="pictures-side-by-side">
-<ConfigPicture picture="file" />
-<ConfigPicture picture="folder" />
-</div>
+Each manifest defines one or more targets. A target is basically what `mcman` should output. `mcman` can output files for the server or the client, or it can output a modpack for distribution.
 
-`use folder` copies only what's inside the folder.
+Take this example manifest:
 
-<ConfigPicture picture="targets" />
-
-One `use` goes into both folders.
-
-<ConfigPicture picture="side" />
-
-`meta:side=client` keeps it out of the server.
-
-<ConfigPicture picture="group" />
-
-`a` goes into both folders, but `b` and `c` never leave their group.
-
-<style>
-.pictures-side-by-side {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-start;
-	gap: 0 24px;
+```kdl
+dir "mods" {
+	use modrinth create
 }
 
-.pictures-side-by-side figure.picture {
-	--gutter: 36px;
+target "my-server" path="./output/server" type="server"
+```
+
+It defines a single target named `my-server`. The target is of type `server`, which means that `mcman` will output files for a Minecraft server. The output files will be placed in the folder `./output/server` relative to the manifest.
+
+The Create mod will be downloaded into the `mods` folder, which is a subfolder of the output folder.
+
+However, if you want to output a modpack instead of a server, you can do this:
+
+```kdl
+dir "mods" {
+	use modrinth create
 }
-</style>
+
+target "my-modpack" path="./output/modpack" type="packwiz"
+```
+
+Which will generate a [Packwiz](https://packwiz.infra.link) modpack in the `./output/modpack` folder.
+
+## Groups
+
+Lets say you have two servers with different modpacks, but they share some common mods. The `target` node only includes addons and packages that are defined in the same and parent scopes. So if you want to share some common mods between two servers, you can use a `group` node:
+
+```kdl
+dir "mods" {
+	use modrinth create
+}
+
+group red {
+	dir "mods" {
+		use modrinth farmers-delight
+	}
+
+	target "red-server" path="./output/red-server" type="server"
+}
+
+group blue {
+	dir "mods" {
+		use modrinth create-aeronautics
+	}
+
+	target "blue-server" path="./output/blue-server" type="server"
+}
+```
+
+This manifest defines two groups, `red` and `blue`. Each group has its own target, but they both share the `mods` folder defined in the parent scope. This means that both servers will have the Create mod, but the red server will also have Farmer's Delight, while the blue server will have Create Aeronautics.
+
+## Including
+
+If you have an existing modpack, you can include it in your manifest using the `include` node.
+
+```kdl
+include packwiz "https://example.com/pack/pack.toml"
+```
+
+That's kinda it. `mcman` can work with packwiz, mrpack, curseforge modpacks, packweave, unsup, and more.
