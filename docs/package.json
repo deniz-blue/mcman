@@ -8,7 +8,9 @@
 		"docs:preview": "vitepress preview"
 	},
 	"devDependencies": {
+		"@lucide/vue": "^1.95.0",
 		"@shikijs/langs": "4.6.1",
-		"vitepress": "^1.6.4"
+		"vitepress": "^1.6.4",
+		"vue": "^3.5.47"
 	}
 }

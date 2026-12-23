@@ -8,12 +8,18 @@ importers:
 
   .:
     devDependencies:
+      '@lucide/vue':
+        specifier: ^1.95.0
+        version: 1.95.0(vue@3.5.47)
       '@shikijs/langs':
         specifier: 4.6.1
         version: 4.6.1
       vitepress:
         specifier: ^1.6.4
         version: 1.6.4(@algolia/client-search@5.65.1)(postcss@8.5.34)(search-insights@2.17.3)
+      vue:
+        specifier: ^3.5.47
+        version: 3.5.47
 
 packages:
 
@@ -279,6 +285,11 @@ packages:
 
   '@jridgewell/sourcemap-codec@1.6.0':
     resolution: {integrity: sha512-T7jf+5zgsZHwNJ4lvQ7/aezbyk0nNX+zJVWpmHA7VYsEx7a7qr5Rg5IbtJFqkgze5Y2sruq1RUY8Q837Od7iFw==}
+
+  '@lucide/vue@1.95.0':
+    resolution: {integrity: sha512-sfuNQ7sCxd0RwcViVRMHqV6iT+613b992gkb7bN5bGeUqwzjc5gSSZnkz7RXLY4PMe6Q8uxt1HJZKCsO6PlzWg==}
+    peerDependencies:
+      vue: '>=3.0.1'
 
   '@rollup/rollup-android-arm-eabi@4.70.1':
     resolution: {integrity: sha512-ROeXkBxcqbMv8mGgyTlEtcMFCP16fGguD6K6Vasf7C11TkoFYv7rcwrXH3oPIUuy7MqB2mUlCdAQR6AgB4aeAw==}
@@ -1052,6 +1063,10 @@ snapshots:
   '@iconify/types@2.0.0': {}
 
   '@jridgewell/sourcemap-codec@1.6.0': {}
+
+  '@lucide/vue@1.95.0(vue@3.5.47)':
+    dependencies:
+      vue: 3.5.47
 
   '@rollup/rollup-android-arm-eabi@4.70.1':
     optional: true
