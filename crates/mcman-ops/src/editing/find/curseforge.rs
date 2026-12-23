@@ -82,9 +82,13 @@ pub async fn find(
                 file: file.clone(),
             };
 
+            let logo = hit.logo.map(|logo| logo.thumbnail_url.unwrap_or(logo.url));
+
             Found {
                 downloads: Some(hit.download_count as u64),
-                ..Found::new(hit.name, Then::Add(candidate)).described(hit.summary)
+                ..Found::new(hit.name, Then::Add(candidate))
+                    .described(hit.summary)
+                    .pictured(logo)
             }
         })
         .collect())

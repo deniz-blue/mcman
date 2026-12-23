@@ -73,6 +73,7 @@ pub async fn find(
         .into_iter()
         .map(|found| {
             repository(&found.full_name)
+                .pictured(found.owner.and_then(|owner| owner.avatar_url))
                 .described(found.description.unwrap_or_default())
                 .noted(format!("★ {}", found.stargazers_count))
         })

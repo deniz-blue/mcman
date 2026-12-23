@@ -11,7 +11,7 @@ use crate::{
     app::{disk_path, App},
     art::Drawing,
     icons::{Icon, IconSet},
-    pictures::{Fill, PictureKey},
+    pictures::PictureKey,
     rows,
     settings::VersionStyle,
 };
@@ -52,12 +52,7 @@ fn icon_of_the_mod(app: &App, entry: &Entry) -> Option<PictureKey> {
     let is_shown = app.icon_painter().is_some() && app.pictures.are_shown() && !is_file(entry);
     let url = app.info(entry).filter(|_| is_shown)?.icon.clone()?;
 
-    Some(PictureKey {
-        url,
-        columns: 2,
-        rows: 1,
-        fill: Fill::Grow,
-    })
+    Some(PictureKey::beside_a_name(url))
 }
 
 pub(super) fn file_icon(name: &str) -> Icon {

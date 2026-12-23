@@ -27,6 +27,7 @@ fn found(project: HangarProject, version: Option<String>) -> Found {
 
     Found {
         downloads: Some(project.stats.downloads),
+        icon: project.avatar_url,
         ..Found::new(project.name, Then::Add(candidate))
             .described(project.description)
             .noted(version.unwrap_or_default())

@@ -107,6 +107,17 @@ pub struct PictureKey {
     pub fill: Fill,
 }
 
+impl PictureKey {
+    pub fn beside_a_name(url: String) -> Self {
+        Self {
+            url,
+            columns: 2,
+            rows: 1,
+            fill: Fill::Grow,
+        }
+    }
+}
+
 pub enum Held {
     Loading,
     Ready(Box<SlicedProtocol>),

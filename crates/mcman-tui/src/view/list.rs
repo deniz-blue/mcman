@@ -5,7 +5,7 @@ use ratatui::{
     Frame,
 };
 
-use crate::{app::App, hits::Target};
+use crate::{app::App, hits::Target, pictures::PictureKey, view::draw_beside_a_name};
 
 const PADDING: u16 = 1;
 const INDENT: u16 = 4;
@@ -17,6 +17,7 @@ pub struct Item {
     below: Option<(Line<'static>, usize)>,
     index: Option<usize>,
     on_value: Option<Target>,
+    picture: Option<(u16, PictureKey)>,
 }
 
 impl Item {
@@ -27,6 +28,7 @@ impl Item {
             below: None,
             index: None,
             on_value: None,
+            picture: None,
         }
     }
 
@@ -45,6 +47,11 @@ impl Item {
     pub fn with_button(mut self, value: impl Into<Line<'static>>, target: Target) -> Self {
         self.on_value = Some(target);
         self.with_value(value)
+    }
+
+    pub fn with_picture(mut self, column: u16, key: PictureKey) -> Self {
+        self.picture = Some((column, key));
+        self
     }
 
     pub fn with_below(mut self, below: impl Into<Line<'static>>, most_rows: usize) -> Self {
@@ -158,6 +165,12 @@ fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, select
     }
     .intersection(row);
     frame.render_widget(sized.title, title_area);
+    if let Some((column, key)) = &sized.item.picture {
+        let fits = sized.title_rows == 1 && column + 2 <= title_area.width;
+        if fits && !title_area.is_empty() {
+            draw_beside_a_name(frame, title_area.x + column, title_area.y, app, key);
+        }
+    }
 
     let value_width = (sized.item.value.width() as u16).min(row.width);
     let mut below_at = row.y + sized.title_rows;

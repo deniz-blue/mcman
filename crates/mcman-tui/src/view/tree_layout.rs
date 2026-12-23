@@ -10,8 +10,10 @@ use crate::{
     app::App,
     art,
     hits::Target,
-    pictures::Held,
-    view::tree::{cells, Cells, RowArt},
+    view::{
+        draw_beside_a_name,
+        tree::{cells, Cells, RowArt},
+    },
 };
 
 const NARROW: u16 = 60;
@@ -157,12 +159,7 @@ fn keep_in_view(app: &mut App, height: u16, heights: &[u16]) {
 
 fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
     match art {
-        RowArt::OfTheMod(key) => {
-            app.pictures.want(key);
-            if let Some(Held::Ready(picture)) = app.pictures.get(key) {
-                art::stamp(frame, x, y, picture);
-            }
-        }
+        RowArt::OfTheMod(key) => draw_beside_a_name(frame, x, y, app, key),
         RowArt::OfTheFile(drawing) => {
             let Some(painter) = app.icon_painter() else {
                 return;

@@ -39,7 +39,8 @@ pub async fn find(
             candidate(found.id.to_string(), found.slug, version),
         )
         .described(found.description)
-        .noted(note)]);
+        .noted(note)
+        .pictured(found.icon_url)]);
     }
 
     let hits = client.search(&search_of(request)).await.into_diagnostic()?;
@@ -50,6 +51,7 @@ pub async fn find(
             downloads: Some(hit.downloads),
             ..Found::new(hit.title, candidate(hit.project_id.0, hit.slug, None))
                 .described(hit.description)
+                .pictured(hit.icon_url)
         })
         .collect())
 }

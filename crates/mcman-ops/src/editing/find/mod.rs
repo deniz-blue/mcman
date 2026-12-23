@@ -33,6 +33,7 @@ pub struct Found {
     pub note: String,
     pub downloads: Option<u64>,
     pub description: String,
+    pub icon: Option<String>,
     pub then: Then,
 }
 
@@ -43,12 +44,18 @@ impl Found {
             note: String::new(),
             downloads: None,
             description: String::new(),
+            icon: None,
             then,
         }
     }
 
     pub fn described(mut self, description: impl Into<String>) -> Self {
         self.description = description.into();
+        self
+    }
+
+    pub fn pictured(mut self, icon: Option<String>) -> Self {
+        self.icon = icon;
         self
     }
 

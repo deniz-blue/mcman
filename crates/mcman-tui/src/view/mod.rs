@@ -10,6 +10,7 @@ use crate::{
     app::{App, Page},
     art,
     icons::IconSet,
+    pictures::{Held, PictureKey},
 };
 
 mod confirm;
@@ -30,6 +31,19 @@ const STATUS_ROWS: usize = 4;
 
 pub(crate) fn bold() -> Style {
     Style::new().add_modifier(Modifier::BOLD)
+}
+
+pub(crate) fn draw_beside_a_name(
+    frame: &mut Frame,
+    x: u16,
+    y: u16,
+    app: &mut App,
+    key: &PictureKey,
+) {
+    app.pictures.want(key);
+    if let Some(Held::Ready(picture)) = app.pictures.get(key) {
+        art::stamp(frame, x, y, picture);
+    }
 }
 
 pub(crate) fn rule(frame: &mut Frame, area: Rect, app: &App) {

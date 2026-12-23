@@ -13,6 +13,7 @@ use crate::{
     app::{AddPage, App, Page, Results},
     hits::Target,
     icons::{Icon, IconSet},
+    pictures::PictureKey,
     view::{
         bold,
         list::{self, Item},
@@ -189,6 +190,13 @@ fn item(app: &App, kind: ProjectKind, index: usize, found: &Found) -> Item {
         false => found.title.clone(),
     };
     let mut spans = vec![Span::raw(title)];
+    let is_shown = app.icon_painter().is_some() && app.pictures.are_shown();
+    let picture = found.icon.clone().filter(|_| is_shown).map(|url| {
+        let column = spans[0].width() as u16 + 1;
+        spans.push(Span::raw("   "));
+
+        (column, PictureKey::beside_a_name(url))
+    });
     let extras = [
         Some(found.note.clone()).filter(|note| !note.is_empty()),
         downloads(app, found),
@@ -197,6 +205,10 @@ fn item(app: &App, kind: ProjectKind, index: usize, found: &Found) -> Item {
         spans.push(Span::styled(format!("  {extra}"), app.colors.dim));
     }
     let item = Item::choice(index, Line::from(spans));
+    let item = match picture {
+        Some((column, key)) => item.with_picture(column, key),
+        None => item,
+    };
     let item = match &found.then {
         Then::Add(candidate) => {
             let was_just_added = app.added.contains(candidate);

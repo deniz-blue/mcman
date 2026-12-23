@@ -51,6 +51,7 @@ pub struct ModrinthSearchHit {
     pub title: String,
     pub description: String,
     pub downloads: u64,
+    pub icon_url: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]

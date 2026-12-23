@@ -116,6 +116,7 @@ pub struct CurseForgeSearchHit {
     pub summary: String,
     #[serde(default)]
     pub download_count: f64,
+    pub logo: Option<CurseForgeImage>,
 }
 
 #[derive(Clone, Debug, Default)]
