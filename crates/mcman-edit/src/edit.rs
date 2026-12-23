@@ -48,15 +48,46 @@ pub enum Listing {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub enum FieldValue {
+    Text(String),
+    Number(i128),
+    YesOrNo(bool),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 #[allow(clippy::large_enum_variant)]
 pub enum Edit {
-    Add { place: Place, addon: NewAddon },
-    Remove { id: EntryId },
-    Move { id: EntryId, place: Place },
-    SetSide { id: EntryId, side: Option<Side> },
-    SetVersion { id: EntryId, release: Release },
-    ClearVersion { id: EntryId },
-    Pin { id: EntryId, release: Release },
+    Add {
+        place: Place,
+        addon: NewAddon,
+    },
+    Remove {
+        id: EntryId,
+    },
+    Move {
+        id: EntryId,
+        place: Place,
+    },
+    SetSide {
+        id: EntryId,
+        side: Option<Side>,
+    },
+    SetVersion {
+        id: EntryId,
+        release: Release,
+    },
+    ClearVersion {
+        id: EntryId,
+    },
+    Pin {
+        id: EntryId,
+        release: Release,
+    },
+    SetField {
+        id: EntryId,
+        name: &'static str,
+        value: Option<FieldValue>,
+    },
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]

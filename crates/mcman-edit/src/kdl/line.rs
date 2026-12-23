@@ -6,7 +6,11 @@ use mcman_model::{
     manifest::Line,
 };
 
-use crate::{entry_name, kdl::nodes, Entry, EntryId, EntryKind, EntrySource, ModrinthRef};
+use crate::{
+    entry_name,
+    kdl::{fields, nodes},
+    Entry, EntryId, EntryKind, EntrySource, ModrinthRef,
+};
 
 pub fn entry_of(node: &KdlNode, id: EntryId, is_in_package: bool) -> Option<Entry> {
     let is_input = node.name().value() == Addon::NODE_NAME;
@@ -45,6 +49,8 @@ fn used(id: EntryId, source: &AddonSource, node: &KdlNode) -> Entry {
     entry.version = source.version().map(str::to_owned);
     entry.pinned = VersionRequest::of(source.version()).exact().is_some();
     entry.follows_newest = source.follows_newest();
+    entry.version_field = source.version_entry().map(|version| version.name);
+    entry.fields = fields::of(source, node);
 
     match source {
         AddonSource::File(file) => entry.details.extend(installed_as(file)),

@@ -10,6 +10,7 @@ use crate::{
 
 mod apply;
 mod blocks;
+mod fields;
 mod header;
 mod insert;
 mod line;

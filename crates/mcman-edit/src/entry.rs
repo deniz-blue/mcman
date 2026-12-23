@@ -85,6 +85,20 @@ impl Actions {
     };
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FieldKind {
+    Text,
+    Number,
+    YesOrNo,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Field {
+    pub name: &'static str,
+    pub value: Option<String>,
+    pub kind: FieldKind,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ModrinthRef {
     pub project: String,
@@ -108,6 +122,8 @@ pub struct Entry {
     pub modrinth: Option<ModrinthRef>,
     pub folder: String,
     pub details: Vec<(&'static str, String)>,
+    pub version_field: Option<&'static str>,
+    pub fields: Vec<Field>,
     pub actions: Actions,
     pub children: Vec<Entry>,
 }
@@ -128,6 +144,8 @@ impl Entry {
             modrinth: None,
             folder: String::new(),
             details: Vec::new(),
+            version_field: None,
+            fields: Vec::new(),
             actions: Actions::NONE,
             children: Vec::new(),
         }

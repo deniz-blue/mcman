@@ -1,4 +1,4 @@
-use kdl::{KdlEntry, KdlNode};
+use kdl::{KdlEntry, KdlNode, KdlValue};
 
 use crate::kdl::nodes;
 
@@ -8,20 +8,20 @@ fn entry_named<'a>(node: &'a KdlNode, name: &str) -> Option<&'a KdlEntry> {
         .find(|entry| entry.name().is_some_and(|found| found.value() == name))
 }
 
-fn written(name: &str, value: &str, quoted: bool) -> String {
-    let entry = KdlEntry::new_prop(name, value).to_string();
+fn written(name: &str, value: &KdlValue, quoted: bool) -> String {
+    let entry = KdlEntry::new_prop(name, value.clone()).to_string();
     let entry = entry.trim().to_owned();
 
-    match quoted && !entry.ends_with('"') {
-        true => format!("{name}=\"{value}\""),
-        false => entry,
+    match value {
+        KdlValue::String(text) if quoted && !entry.ends_with('"') => format!("{name}=\"{text}\""),
+        _ => entry,
     }
 }
 
-pub fn set_property(text: &str, node: &KdlNode, name: &str, value: Option<&str>) -> String {
+pub fn set_property(text: &str, node: &KdlNode, name: &str, value: Option<KdlValue>) -> String {
     let Some(entry) = entry_named(node, name) else {
         return match value {
-            Some(value) => added(text, node, &written(name, value, false)),
+            Some(value) => added(text, node, &written(name, &value, false)),
             None => text.to_owned(),
         };
     };
@@ -35,7 +35,7 @@ pub fn set_property(text: &str, node: &KdlNode, name: &str, value: Option<&str>)
             format!(
                 "{}{}{}",
                 &text[..start],
-                written(name, value, quoted),
+                written(name, &value, quoted),
                 &text[end..]
             )
         }

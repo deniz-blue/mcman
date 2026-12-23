@@ -152,6 +152,7 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
         (None, None) => AddonKind::Download,
     };
     entry.source = Some(EntrySource::Addon(kind));
+    entry.version_field = entry.modrinth.is_some().then_some("version");
     let curseforge = update
         .and_then(|update| update.get("curseforge"))
         .and_then(|curseforge| curseforge.get("project-id"))

@@ -1,7 +1,9 @@
 mod common;
 
 use common::modrinth_addon;
-use mcman_edit::{kdl::KdlPack, Edit, EditError, EntryId, NewAddon, PackDocument, Place, Release};
+use mcman_edit::{
+    kdl::KdlPack, Edit, EditError, EntryId, FieldValue, NewAddon, PackDocument, Place, Release,
+};
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
 
@@ -603,4 +605,51 @@ fn an_entry_of_the_section_counts_as_there_for_a_mod_of_both_sides() {
         pack.projects_present(&Place::Into(id("0")), Side::Both),
         ["minimap"]
     );
+}
+
+fn fields_of(line: &str) -> Vec<(&'static str, Option<String>)> {
+    let pack = pack(&format!("platform minecraft version=\"1.21.1\"\n{line}\n"));
+
+    pack.entries()[0]
+        .fields
+        .iter()
+        .map(|field| (field.name, field.value.clone()))
+        .collect()
+}
+
+#[test]
+fn a_line_lists_the_fields_its_source_has() {
+    let github = fields_of("use github \"a/b\" tag=\"v1\" asset=\"*.jar\"");
+    assert_eq!(github, [("asset", Some("*.jar".to_owned()))]);
+
+    let download = fields_of("use download \"https://example.com/a.jar\"");
+    let names: Vec<&str> = download.iter().map(|(name, _)| *name).collect();
+    assert!(names.contains(&"path"), "{names:?}");
+    assert!(download.iter().all(|(_, value)| value.is_none()));
+
+    let file = fields_of("use file \"./a.toml\"");
+    let names: Vec<&str> = file.iter().map(|(name, _)| *name).collect();
+    assert_eq!(names, ["path", "url"]);
+}
+
+#[test]
+fn a_field_is_set_and_cleared_on_its_line() {
+    let line = "platform minecraft version=\"1.21.1\"\nuse github \"a/b\" tag=\"v1\"\n";
+    let set = |text: &str, name, value| {
+        edited(
+            text,
+            Edit::SetField {
+                id: id("1"),
+                name,
+                value,
+            },
+        )
+    };
+
+    let text = set(line, "asset", Some(FieldValue::Text("*-all.jar".into())));
+    assert!(text.ends_with("tag=\"v1\" asset=*-all.jar\n"), "{text}");
+    assert_eq!(set(&text, "asset", None), line);
+
+    let kept = set(line, "meta:overwrite", Some(FieldValue::YesOrNo(false)));
+    assert!(kept.contains("meta:overwrite=#false"), "{kept}");
 }

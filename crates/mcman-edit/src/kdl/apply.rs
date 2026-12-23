@@ -1,4 +1,4 @@
-use kdl::KdlNode;
+use kdl::{KdlNode, KdlValue};
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{version_request::VersionRequest, Addon, AddonMeta, AddonSource},
@@ -13,7 +13,7 @@ use crate::{
         problems, properties::set_property, tree, KdlPack,
     },
     line_endings::with_line_endings_of,
-    Edit, EditError, Entry, EntryId, NewAddon, Place, Release,
+    Edit, EditError, Entry, EntryId, FieldValue, NewAddon, Place, Release,
 };
 
 pub fn check(before: &str, after: &str) -> Result<(), String> {
@@ -53,8 +53,22 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
         Edit::Move { id, place } => moved(&pack.text, id, place)?,
         Edit::SetSide { id, side } => {
             let side = side.map(|side| side.name());
+            let side = side.map(|side| KdlValue::String(side.to_owned()));
+
             (
                 with_property(&pack.text, id, AddonMeta::SIDE_PROPERTY, side)?,
+                Some(id.clone()),
+            )
+        }
+        Edit::SetField { id, name, value } => {
+            let value = value.as_ref().map(|value| match value {
+                FieldValue::Text(text) => KdlValue::String(text.clone()),
+                FieldValue::Number(number) => KdlValue::Integer(*number),
+                FieldValue::YesOrNo(yes) => KdlValue::Bool(*yes),
+            });
+
+            (
+                with_property(&pack.text, id, name, value)?,
                 Some(id.clone()),
             )
         }
@@ -181,7 +195,7 @@ fn with_property(
     text: &str,
     id: &EntryId,
     name: &str,
-    value: Option<&str>,
+    value: Option<KdlValue>,
 ) -> Result<String, EditError> {
     let document = nodes::document(text)?;
 
@@ -205,6 +219,8 @@ fn with_version(
     let property = source.version_entry().ok_or(EditError::Unsupported)?.name;
     pack.updated.remove(&entry_name(&source));
 
+    let version = version.map(|version| KdlValue::String(version.to_owned()));
+
     Ok(set_property(&pack.text, node, property, version))
 }
 
@@ -224,6 +240,7 @@ fn set_version(
                 true => &release.version_id,
                 false => &release.version_number,
             };
+            let value = KdlValue::String(value.clone());
             let text = set_property(&pack.text, node, property, Some(value));
             check(&pack.text, &text).map_err(EditError::Invalid)?;
             pack.text = text;
