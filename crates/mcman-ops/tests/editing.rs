@@ -179,3 +179,22 @@ async fn an_entry_no_target_installs_does_not_fail_the_lock() {
 
     assert_eq!(plan.lock_problem, None);
 }
+
+#[tokio::test]
+async fn a_manifest_with_a_mistake_opens_and_can_be_mended() {
+    let root = TempDir::new().unwrap();
+    write(
+        root.path(),
+        "mcman.kdl",
+        "platform minecraft version=\"1.21.1\"\nplatform neoforge loader=\"21.1.251\"\ndir mods {\n    use modrint sodium\n}\n",
+    );
+    let mut open = open_pack(pack_at(root.path()).unwrap()).unwrap();
+    assert_eq!(open.document.problems().len(), 1);
+
+    open.document
+        .apply(&Edit::Remove {
+            id: EntryId("2/0".into()),
+        })
+        .unwrap();
+    assert!(open.document.problems().is_empty());
+}

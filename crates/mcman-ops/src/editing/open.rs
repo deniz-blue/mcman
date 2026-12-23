@@ -9,8 +9,6 @@ use mcman_edit::{
     PackDocument,
 };
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_kdl::KdlRead;
-use mcman_model::manifest::Manifest;
 use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use miette::{bail, Context, IntoDiagnostic, Result};
 
@@ -96,7 +94,6 @@ fn open_manifest(path: &Path) -> Result<KdlPack> {
         .unwrap_or_default();
 
     let text = read(path)?;
-    Manifest::parse_from_str(&path.to_string_lossy(), &text)?;
 
     KdlPack::parse(path.to_owned(), name, text).into_diagnostic()
 }
