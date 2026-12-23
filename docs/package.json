@@ -8,6 +8,8 @@
 		"docs:preview": "vitepress preview"
 	},
 	"devDependencies": {
-		"vitepress": "^1.6.4"
+		"@lucide/vue": "^1.95.0",
+		"vitepress": "^1.6.4",
+		"vue": "^3.5.47"
 	}
 }
