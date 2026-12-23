@@ -5,19 +5,45 @@ import {
   type ServerOptions,
 } from "vscode-languageclient/node";
 
+const manifestName = "mcman.kdl";
+const manifestLanguage = "mcman-kdl";
+const claimed = new WeakSet<vscode.TextDocument>();
+
 let client: LanguageClient | undefined;
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   context.subscriptions.push(
+    vscode.workspace.onDidOpenTextDocument(attach),
     vscode.workspace.onDidChangeConfiguration(async (change) => {
       if (change.affectsConfiguration("mcman.path")) {
         await deactivate();
-        await startServer();
+        await attachToOpenDocuments();
       }
     }),
   );
 
-  await startServer();
+  await attachToOpenDocuments();
+}
+
+async function attachToOpenDocuments(): Promise<void> {
+  await Promise.all(vscode.workspace.textDocuments.map(attach));
+}
+
+async function attach(document: vscode.TextDocument): Promise<void> {
+  const isManifest = document.uri.path.endsWith(`/${manifestName}`);
+
+  if (document.uri.scheme !== "file" || (!isManifest && document.languageId !== manifestLanguage)) {
+    return;
+  }
+  if (!claimed.has(document)) {
+    claimed.add(document);
+    if (document.languageId !== manifestLanguage) {
+      await vscode.languages.setTextDocumentLanguage(document, manifestLanguage);
+    }
+  }
+  if (!client) {
+    await startServer();
+  }
 }
 
 export async function deactivate(): Promise<void> {
@@ -35,7 +61,10 @@ async function startServer(): Promise<void> {
     .get<string>("path", "mcman");
   const server: ServerOptions = { command, args: ["lsp"] };
   const options: LanguageClientOptions = {
-    documentSelector: [{ scheme: "file", language: "mcman-kdl" }],
+    documentSelector: [
+      { scheme: "file", language: manifestLanguage },
+      { scheme: "file", pattern: `**/${manifestName}` },
+    ],
   };
   client = new LanguageClient("mcman", "mcman", server, options);
 

@@ -4,6 +4,8 @@ Errors, completion, hover, version hints, quick fixes and links for `mcman.kdl`,
 
 It needs an `mcman` with the `lsp` command, on `PATH` or named in the `mcman.path` setting.
 
+A file named `mcman.kdl` opens as mcman even if your settings give `*.kdl` another language.
+
 ```sh
 pnpm install
 pnpm package

@@ -18,6 +18,10 @@
     "Programming Languages"
   ],
   "main": "./out/extension.js",
+  "activationEvents": [
+    "onLanguage:kdl",
+    "workspaceContains:**/mcman.kdl"
+  ],
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
