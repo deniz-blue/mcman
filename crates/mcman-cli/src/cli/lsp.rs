@@ -8,8 +8,8 @@ use crate::cli::open_context;
 
 #[derive(Debug, Args)]
 pub struct LspArgs {
-    /// Editors pass this; stdio is the only way it talks
-    #[arg(long)]
+    // Editors commonly add `--stdio` to a language server's command line.
+    #[arg(long, hide = true)]
     pub stdio: bool,
 }
 
