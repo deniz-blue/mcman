@@ -1,89 +1,79 @@
-export type Mark = "circle" | "triangle" | "square" | "diamond";
+export type Mark = "circle" | "triangle";
 
-export interface ConfigLine {
-	text: string;
-	mark?: Mark;
-	wireEntersFrom?: "left" | "right";
+export interface AddonChip {
+	name: string;
+	mark: Mark;
 }
 
-export interface PictureFile {
+export interface OutputEntry {
 	name: string;
 	depth?: number;
 	mark?: Mark;
-	skipped?: boolean;
 }
 
 export interface PictureRow {
-	line?: ConfigLine;
-	ownFile?: PictureFile;
-	written?: PictureFile;
+	addon?: AddonChip;
+	entry?: OutputEntry;
 }
 
-const sodium: PictureFile = { name: "sodium.jar", depth: 1, mark: "circle" };
+export interface Fence {
+	color: "red" | "blue";
+	from: number;
+	to: number;
+}
+
+export interface Picture {
+	rows: PictureRow[];
+	fences?: Fence[];
+}
+
+const create: AddonChip = { name: "create", mark: "circle" };
+const createJar: OutputEntry = { name: "create.jar", depth: 2, mark: "circle" };
 
 export const pictures = {
-	target: [{ line: { text: "target server", wireEntersFrom: "left" }, written: { name: "server/" } }],
-	use: [
-		{ line: { text: "target server" }, written: { name: "server/" } },
-		{ line: { text: "use sodium", mark: "circle", wireEntersFrom: "left" }, written: sodium },
-	],
-	dir: [
-		{ line: { text: "target server" }, written: { name: "server/" } },
-		{ line: { text: "dir mods {", wireEntersFrom: "left" }, written: { name: "mods/", depth: 1 } },
-		{ line: { text: "\tuse sodium", mark: "circle" }, written: { ...sodium, depth: 2 } },
-		{ line: { text: "}" } },
-	],
-	file: [
-		{ line: { text: "target server" }, written: { name: "server/" } },
-		{
-			line: { text: 'use file "a.txt"', mark: "triangle", wireEntersFrom: "left" },
-			written: { name: "a.txt", depth: 1, mark: "triangle" },
-		},
-	],
-	folder: [
-		{ line: { text: "target server" }, written: { name: "server/" } },
-		{
-			line: { text: 'use folder "stuff"', mark: "diamond", wireEntersFrom: "left" },
-			written: { name: "a.txt", depth: 1, mark: "diamond" },
-		},
-		{ written: { name: "b.txt", depth: 1, mark: "diamond" } },
-		{ ownFile: { name: "stuff/" }, written: { name: "stuff/", depth: 1, skipped: true } },
-		{ ownFile: { name: "a.txt", depth: 1 } },
-		{ ownFile: { name: "b.txt", depth: 1 } },
-	],
-	targets: [
-		{ line: { text: "use sodium", mark: "circle", wireEntersFrom: "left" } },
-		{ line: { text: "target server" }, written: { name: "server/" } },
-		{ line: { text: "target pack" }, written: sodium },
-		{ written: { name: "pack/" } },
-		{ written: sodium },
-	],
-	side: [
-		{ line: { text: "use sodium meta:side=client", mark: "circle", wireEntersFrom: "left" } },
-		{ line: { text: "target server" }, written: { name: "server/" } },
-		{ line: { text: "target pack" }, written: { ...sodium, skipped: true } },
-		{ written: { name: "pack/" } },
-		{ written: sodium },
-	],
-	group: [
-		{ line: { text: "use a", mark: "circle", wireEntersFrom: "right" } },
-		{},
-		{ line: { text: "group one {" } },
-		{ line: { text: "\ttarget x" }, written: { name: "x/" } },
-		{
-			line: { text: "\tuse b", mark: "triangle", wireEntersFrom: "left" },
-			written: { name: "b", depth: 1, mark: "triangle" },
-		},
-		{ line: { text: "}" }, written: { name: "a", depth: 1, mark: "circle" } },
-		{},
-		{ line: { text: "group two {" } },
-		{ line: { text: "\ttarget y" }, written: { name: "y/" } },
-		{
-			line: { text: "\tuse c", mark: "square", wireEntersFrom: "left" },
-			written: { name: "c", depth: 1, mark: "square" },
-		},
-		{ line: { text: "}" }, written: { name: "a", depth: 1, mark: "circle" } },
-	],
-} satisfies Record<string, PictureRow[]>;
+	addons: {
+		rows: [
+			{ addon: create, entry: { name: "create.jar", mark: "circle" } },
+			{},
+			{ addon: { name: "folder", mark: "triangle" }, entry: { name: "a.txt", mark: "triangle" } },
+			{ entry: { name: "b.txt", mark: "triangle" } },
+		],
+	},
+	server: {
+		rows: [
+			{ entry: { name: "output/server/" } },
+			{ entry: { name: "mods/", depth: 1 } },
+			{ entry: createJar },
+		],
+	},
+	modpack: {
+		rows: [
+			{ entry: { name: "output/modpack/" } },
+			{ entry: { name: "pack.toml", depth: 1 } },
+			{ entry: { name: "index.toml", depth: 1 } },
+			{ entry: { name: "mods/", depth: 1 } },
+			{ entry: { name: "create.pw.toml", depth: 2, mark: "circle" } },
+		],
+	},
+	groups: {
+		rows: [
+			{ addon: create },
+			{},
+			{ entry: { name: "output/red-server/" } },
+			{ entry: { name: "mods/", depth: 1 } },
+			{ entry: createJar },
+			{ entry: { name: "farmers-delight.jar", depth: 2 } },
+			{},
+			{ entry: { name: "output/blue-server/" } },
+			{ entry: { name: "mods/", depth: 1 } },
+			{ entry: createJar },
+			{ entry: { name: "create-aeronautics.jar", depth: 2 } },
+		],
+		fences: [
+			{ color: "red", from: 2, to: 5 },
+			{ color: "blue", from: 7, to: 10 },
+		],
+	},
+} satisfies Record<string, Picture>;
 
 export type PictureName = keyof typeof pictures;

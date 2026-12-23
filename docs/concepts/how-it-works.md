@@ -1,3 +1,7 @@
+<script setup>
+import OutputPicture from "../.vitepress/how-it-works/OutputPicture.vue";
+</script>
+
 # How mcman works
 
 `mcman` is basically a build tool for Minecraft servers. Like any other build tool, you write a config file named `mcman.kdl`, which we will call a Manifest, in a folder of your choice.
@@ -18,6 +22,8 @@ use hangar ViaVersion version="5.13.2"
 
 Usually, each addon will produce a single file, but some addons may produce multiple files.
 
+<OutputPicture picture="addons" />
+
 ## Targets
 
 Each manifest defines one or more targets. A target is basically what `mcman` should output. `mcman` can output files for the server or the client, or it can output a modpack for distribution.
@@ -36,6 +42,8 @@ It defines a single target named `my-server`. The target is of type `server`, wh
 
 The Create mod will be downloaded into the `mods` folder, which is a subfolder of the output folder.
 
+<OutputPicture picture="server" />
+
 However, if you want to output a modpack instead of a server, you can do this:
 
 ```kdl
@@ -47,6 +55,8 @@ target "my-modpack" path="./output/modpack" type="packwiz"
 ```
 
 Which will generate a [Packwiz](https://packwiz.infra.link) modpack in the `./output/modpack` folder.
+
+<OutputPicture picture="modpack" />
 
 ## Groups
 
@@ -75,6 +85,8 @@ group blue {
 ```
 
 This manifest defines two groups, `red` and `blue`. Each group has its own target, but they both share the `mods` folder defined in the parent scope. This means that both servers will have the Create mod, but the red server will also have Farmer's Delight, while the blue server will have Create Aeronautics.
+
+<OutputPicture picture="groups" />
 
 ## Including
 

@@ -1,13 +1,14 @@
+import type { Mark } from "./pictures";
+
 export interface Wire {
 	row: number;
-	color: string;
+	mark: Mark;
 	to: number[];
-	entersFrom: "left" | "right";
 }
 
 export interface WirePath {
 	key: string;
-	color: string;
+	mark: Mark;
 	d: string;
 }
 
@@ -30,31 +31,27 @@ function elbow(start: Point, lane: number, end: Point): string {
 	);
 }
 
-export function routeWires(picture: HTMLElement, wires: Wire[]): WirePath[] {
+export function routeWires(picture: HTMLElement, wires: Wire[], entersFrom: "left" | "right"): WirePath[] {
 	const origin = picture.getBoundingClientRect();
 	const find = (selector: string) => picture.querySelector(selector)!.getBoundingClientRect();
 	const middle = (box: DOMRect) => box.top + box.height / 2 - origin.top;
-	const config = find(".card");
-	const files = find(".files-column");
-	const beyondFiles = find(".outer-column");
+	const entries = find(".entries-column");
+	const beyondEntries = find(".outer-column");
 
 	return wires.flatMap((wire) => {
-		const text = find(`[data-line="${wire.row}"] .text`);
-		const start = { x: text.right + 6 - origin.left, y: middle(text) };
+		const addon = find(`[data-addon="${wire.row}"]`);
+		const start = { x: addon.right - origin.left, y: middle(addon) };
 		const lane =
-			wire.entersFrom === "right"
-				? beyondFiles.left + beyondFiles.width / 2 - origin.left
-				: (config.right + files.left) / 2 - origin.left;
+			entersFrom === "right"
+				? beyondEntries.left + beyondEntries.width / 2 - origin.left
+				: (addon.right + entries.left) / 2 - origin.left;
 
 		return wire.to.map((row) => {
-			const file = `[data-file="${row}"]`;
-			const near = find(
-				wire.entersFrom === "right" ? `${file} .name` : `${file} .mark:has(svg), ${file} .icon`,
-			);
-			const x = wire.entersFrom === "right" ? near.right + 6 : near.left - 4;
+			const near = find(`[data-entry="${row}"] ${entersFrom === "right" ? ".name" : ".mark"}`);
+			const x = entersFrom === "right" ? near.right + 6 : near.left - 2;
 			const end = { x: x - origin.left, y: middle(near) };
 
-			return { key: `${wire.row}>${row}`, color: wire.color, d: elbow(start, lane, end) };
+			return { key: `${wire.row}>${row}`, mark: wire.mark, d: elbow(start, lane, end) };
 		});
 	});
 }
