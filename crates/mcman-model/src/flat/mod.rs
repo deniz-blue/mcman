@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use std::fmt::Display;
 
 use mcman_kdl::Spanned;
+use miette::SourceSpan;
 
 use crate::{
     manifest::{Group, Manifest, Target, TargetType},
@@ -29,8 +30,23 @@ pub struct FlatTarget {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FlattenWarning {
-    GroupWithoutTarget { label: Option<String> },
-    PackWithoutMinecraft { target: String, kind: TargetType },
+    GroupWithoutTarget {
+        label: Option<String>,
+        at: SourceSpan,
+    },
+    PackWithoutMinecraft {
+        target: String,
+        kind: TargetType,
+        at: SourceSpan,
+    },
+}
+
+impl FlattenWarning {
+    pub fn span(&self) -> SourceSpan {
+        match self {
+            Self::GroupWithoutTarget { at, .. } | Self::PackWithoutMinecraft { at, .. } => *at,
+        }
+    }
 }
 
 impl FlatTarget {
@@ -46,6 +62,7 @@ impl FlatTarget {
         (is_pack && !has_minecraft).then(|| FlattenWarning::PackWithoutMinecraft {
             target: self.target.value.name.clone(),
             kind,
+            at: self.target.span,
         })
     }
 }
@@ -53,13 +70,15 @@ impl FlatTarget {
 impl Display for FlattenWarning {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::GroupWithoutTarget { label: Some(label) } => {
+            Self::GroupWithoutTarget {
+                label: Some(label), ..
+            } => {
                 write!(f, "group `{label}` reaches no target")
             }
-            Self::GroupWithoutTarget { label: None } => {
+            Self::GroupWithoutTarget { label: None, .. } => {
                 f.write_str("the manifest declares no targets")
             }
-            Self::PackWithoutMinecraft { target, kind } => write!(
+            Self::PackWithoutMinecraft { target, kind, .. } => write!(
                 f,
                 "target `{target}` has no `platform minecraft`, so its {kind} pack names no Minecraft version"
             ),
@@ -68,13 +87,30 @@ impl Display for FlattenWarning {
 }
 
 pub fn from_manifest(manifest: &Manifest) -> Result<FlatManifest, FlattenError> {
+    let (flat, errors) = from_manifest_collecting(manifest);
+
+    match errors.into_iter().next() {
+        Some(error) => Err(error),
+        None => Ok(flat),
+    }
+}
+
+pub fn from_manifest_collecting(manifest: &Manifest) -> (FlatManifest, Vec<FlattenError>) {
     let mut flat = FlatManifest::default();
-    flatten_group(&manifest.root, &Scope::default(), &mut flat)?;
+    let mut errors = Vec::new();
+    let whole_file = SourceSpan::from(0..0);
+    flatten_group(
+        &manifest.root,
+        whole_file,
+        &Scope::default(),
+        &mut flat,
+        &mut errors,
+    );
 
     let mut names = HashSet::new();
     for target in flat.targets.iter().map(|entry| &entry.target) {
         if !names.insert(&target.name) {
-            return Err(FlattenError::DuplicateTarget {
+            errors.push(FlattenError::DuplicateTarget {
                 name: target.name.clone(),
                 at: target.span,
             });
@@ -87,21 +123,23 @@ pub fn from_manifest(manifest: &Manifest) -> Result<FlatManifest, FlattenError> 
             .filter_map(FlatTarget::missing_minecraft_warning),
     );
 
-    Ok(flat)
+    (flat, errors)
 }
 
 fn flatten_group(
     group: &Group,
+    span: SourceSpan,
     inherited: &Scope,
     flat: &mut FlatManifest,
-) -> Result<(), FlattenError> {
+    errors: &mut Vec<FlattenError>,
+) {
     let mut scope = inherited.clone();
-    scope.extend(group)?;
+    scope.extend(group, errors);
 
     let targets_before = flat.targets.len();
 
     if !group.targets.is_empty() {
-        scope.check_required_platforms()?;
+        scope.check_required_platforms(errors);
     }
 
     flat.targets
@@ -111,14 +149,13 @@ fn flatten_group(
         }));
 
     for subgroup in &group.subgroups {
-        flatten_group(subgroup, &scope, flat)?;
+        flatten_group(subgroup, subgroup.span, &scope, flat, errors);
     }
 
     if flat.targets.len() == targets_before {
         flat.warnings.push(FlattenWarning::GroupWithoutTarget {
             label: group.label.clone(),
+            at: span,
         });
     }
-
-    Ok(())
 }
