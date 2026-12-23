@@ -1,12 +1,12 @@
-use std::sync::mpsc::Sender;
+use std::{path::PathBuf, sync::mpsc::Sender};
 
-use mcman_api::modrinth::ModrinthSearchHit;
 use mcman_edit::{Entry, PackDocument, PackHeader};
 use mcman_ops::{
     context::AppContext,
     editing::{
-        look_up, open_pack, plan_addition, plan_save, releases_of, search, write_changes, Addition,
-        DatedRelease, OpenPack, PackFile, Present, ProjectKind, Projects, SavePlan,
+        count_files, find, list_folder, look_up, open, open_pack, plan_addition, plan_save,
+        preview_file, releases_of, write_changes, Addition, AdditionRequest, DatedRelease,
+        DiskItem, Drill, FilePreview, FindRequest, Found, OpenPack, PackFile, Projects, SavePlan,
     },
 };
 use tokio::{
@@ -20,23 +20,23 @@ pub enum Command {
         header: PackHeader,
         entries: Vec<Entry>,
     },
-    Search {
+    Find {
         generation: u64,
-        header: PackHeader,
-        kind: ProjectKind,
-        text: String,
+        request: Box<FindRequest>,
     },
-    Plan {
-        header: PackHeader,
-        kind: ProjectKind,
-        project: String,
-        present: Present,
+    Open {
+        generation: u64,
+        drill: Drill,
     },
+    Plan(Box<AdditionRequest>),
     Releases {
         project: String,
         loaders: Vec<String>,
         minecraft: Option<String>,
     },
+    List(PathBuf),
+    Count(PathBuf),
+    Preview(PathBuf),
     PlanSave {
         file: PackFile,
         document: Box<dyn PackDocument>,
@@ -49,20 +49,22 @@ pub enum Command {
 
 pub enum Reply {
     LookedUp(Result<Projects, String>),
-    Found(u64, Result<Vec<ModrinthSearchHit>, String>),
+    Found(u64, Result<Vec<Found>, String>),
     Planned(Result<Addition, String>),
     Releases(String, Result<Vec<DatedRelease>, String>),
+    Listed(PathBuf, Result<Vec<DiskItem>, String>),
+    Counted(PathBuf, Result<usize, String>),
+    Previewed(PathBuf, Result<FilePreview, String>),
     SavePlanned(Result<SavePlan, String>),
     Saved(Result<OpenPack, String>),
     Crashed(String),
 }
 
 fn message(report: miette::Report) -> String {
-    report
-        .chain()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(": ")
+    let mut parts: Vec<String> = report.chain().map(ToString::to_string).collect();
+    parts.dedup();
+
+    parts.join(": ")
 }
 
 fn crashed(error: JoinError) -> Reply {
@@ -104,23 +106,15 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
         Command::LookUp { header, entries } => {
             Reply::LookedUp(look_up(ctx, &header, &entries).await.map_err(message))
         }
-        Command::Search {
+        Command::Find {
             generation,
-            header,
-            kind,
-            text,
-        } => {
-            let found = search(ctx, &header, kind, &text).await;
-            Reply::Found(generation, found.map_err(message))
+            request,
+        } => Reply::Found(generation, find(ctx, &request).await.map_err(message)),
+        Command::Open { generation, drill } => {
+            Reply::Found(generation, open(ctx, &drill).await.map_err(message))
         }
-        Command::Plan {
-            header,
-            kind,
-            project,
-            present,
-        } => {
-            let planned = plan_addition(ctx, &header, kind, &project, &present).await;
-            Reply::Planned(planned.map_err(message))
+        Command::Plan(request) => {
+            Reply::Planned(plan_addition(ctx, &request).await.map_err(message))
         }
         Command::Releases {
             project,
@@ -129,6 +123,18 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
         } => {
             let found = releases_of(ctx, &project, loaders, minecraft.as_deref()).await;
             Reply::Releases(project, found.map_err(message))
+        }
+        Command::List(folder) => {
+            let listed = list_folder(&folder).await.map_err(message);
+            Reply::Listed(folder, listed)
+        }
+        Command::Count(folder) => {
+            let counted = count_files(&folder).await.map_err(message);
+            Reply::Counted(folder, counted)
+        }
+        Command::Preview(path) => {
+            let preview = preview_file(&path).map_err(message);
+            Reply::Previewed(path, preview)
         }
         Command::PlanSave { file, document } => {
             let planned = plan_save(ctx, &file, document.as_ref()).await;

@@ -1,6 +1,7 @@
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Arc};
 
-use mcman_edit::{Edit, EntryId, FileChange, NewAddon, Place, Release};
+use mcman_edit::{Edit, EntryId, FileChange, NewAddon, Place};
+use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::{
     context::AppContext,
     editing::{open_pack, pack_at, plan_save, write_changes, PackFile},
@@ -149,22 +150,19 @@ async fn an_entry_no_target_installs_does_not_fail_the_lock() {
     );
     let file = pack_at(root.path()).unwrap();
     let mut open = open_pack(file.clone()).unwrap();
-    let release = Release {
-        version_id: "v".into(),
-        version_number: "1".into(),
-        file_name: "a.jar".into(),
-        url: "u".into(),
-        sha512: "s".into(),
-    };
     let addon = NewAddon {
-        project_id: "P".into(),
-        slug: "sodium".into(),
+        name: "sodium".into(),
         title: "Sodium".into(),
+        source: AddonSource::Modrinth(ModrinthAddon {
+            id: "sodium".into(),
+            version: None,
+            loader: None,
+            files: Vec::new(),
+        }),
         side: Some(Side::Client),
         folder: "mods",
-        loader: None,
-        channel: None,
-        release,
+        version: None,
+        download: None,
     };
     open.document
         .apply(&Edit::Add {

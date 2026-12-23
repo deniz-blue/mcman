@@ -1,15 +1,25 @@
 mod additions;
+mod candidate;
+mod disk;
+mod find;
+mod link;
 mod lock;
 mod lookup;
 mod open;
 mod project_kind;
 mod releases;
 mod save;
+mod source_kind;
 
-pub use additions::{plan_addition, search, Addition, Present};
+pub use additions::{plan_addition, Addition, AdditionRequest, Present};
+pub use candidate::Candidate;
+pub use disk::{count_files, list_folder, preview_file, DiskItem, FilePreview};
+pub use find::{find, open, Drill, FindRequest, Found, Then};
+pub use link::Link;
 pub use lock::LockedVersions;
 pub use lookup::{look_up, EntryKey, ProjectInfo, Projects};
 pub use open::{open_pack, pack_at, OpenPack, PackFile};
 pub use project_kind::ProjectKind;
 pub use releases::{releases_of, DatedRelease};
 pub use save::{plan_save, write_changes, SaveError, SavePlan};
+pub use source_kind::SourceKind;

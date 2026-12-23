@@ -1,6 +1,6 @@
-use mcman_edit::Edit;
+use mcman_ops::editing::Link;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-use tui_input::backend::crossterm::EventHandler;
+use tui_input::{backend::crossterm::EventHandler, Input};
 
 use crate::app::{App, Mode, SAVING};
 
@@ -14,12 +14,41 @@ impl App {
         match self.mode {
             Mode::Tree => self.on_tree_key(key, control),
             Mode::Filter => self.on_filter_key(key),
-            Mode::Search(_) => self.on_search_key(key),
+            Mode::Add(_) => self.on_add_key(key),
             Mode::Side { .. } => self.on_side_key(key.code),
             Mode::Details(_) => self.on_details_key(key.code),
+            Mode::Preview(_) => self.on_preview_key(key.code),
             Mode::Diff { .. } => self.on_diff_key(key.code),
-            Mode::Help => self.mode = Mode::Tree,
+            Mode::Help { .. } => self.on_help_key(key.code),
+            Mode::Settings { .. } => self.on_settings_key(key.code),
             Mode::ConfirmQuit => self.on_quit_key(key.code),
+        }
+    }
+
+    pub fn on_paste(&mut self, text: &str) {
+        let text = text.replace(['\r', '\n'], " ");
+        let text = text.trim();
+
+        match &mut self.mode {
+            Mode::Add(window) => {
+                if text.starts_with("http") && Link::read(text).is_some() {
+                    window.input = Input::default();
+                }
+                for character in text.chars() {
+                    window
+                        .input
+                        .handle(tui_input::InputRequest::InsertChar(character));
+                }
+                self.typed_into_add();
+            }
+            Mode::Filter => {
+                for character in text.chars() {
+                    self.filter
+                        .handle(tui_input::InputRequest::InsertChar(character));
+                }
+                self.cursor = 0;
+            }
+            _ => {}
         }
     }
 
@@ -34,34 +63,34 @@ impl App {
     }
 
     fn on_tree_key(&mut self, key: KeyEvent, control: bool) {
-        self.status = None;
+        self.notice = None;
 
-        if self.busy.is_some() && !matches!(key.code, KeyCode::Char('q')) {
-            return;
-        }
         match key.code {
+            KeyCode::Char('?') => self.mode = Mode::Help { scroll: 0 },
+            KeyCode::Char(',') => self.mode = Mode::Settings { selected: 0 },
+            _ if self.busy.is_some() && key.code != KeyCode::Char('q') => {}
             KeyCode::Char('z') if control => self.undo(),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::PageUp => self.step(-(self.page as isize)),
             KeyCode::PageDown => self.step(self.page as isize),
-            KeyCode::Home => self.cursor = 0,
+            KeyCode::Home => self.step(isize::MIN),
             KeyCode::End => self.step(isize::MAX),
             KeyCode::Right | KeyCode::Char('l') => self.open_or_enter(),
             KeyCode::Left | KeyCode::Char('h') => self.close_or_leave(),
             KeyCode::Enter | KeyCode::Char('m') if self.held.is_some() => self.put_down(),
             KeyCode::Esc => self.cancel(),
             KeyCode::Char('q') => self.ask_to_quit(),
-            KeyCode::Char('?') => self.mode = Mode::Help,
             KeyCode::Char('/') => self.mode = Mode::Filter,
             _ if self.held.is_some() => {}
-            KeyCode::Enter => self.show_details(),
+            KeyCode::Enter => self.activate(),
             KeyCode::Char(' ') => self.toggle_mark(),
             KeyCode::Char('a') => self.start_adding(),
             KeyCode::Char('u') => self.update(),
             KeyCode::Char('d') | KeyCode::Delete => self.remove(),
             KeyCode::Char('m') => self.pick_up(),
             KeyCode::Char('s') => self.pick_side(),
+            KeyCode::Char('e') => self.edit_file(),
             KeyCode::Char('w') => self.save(),
             _ => {}
         }
@@ -91,22 +120,27 @@ impl App {
         }
     }
 
-    fn on_search_key(&mut self, key: KeyEvent) {
-        let Mode::Search(search) = &mut self.mode else {
+    fn on_add_key(&mut self, key: KeyEvent) {
+        let Mode::Add(window) = &mut self.mode else {
             return;
         };
+        let (current, count) = (window.source, window.sources.len());
+        let last = window.found.len().saturating_sub(1);
+        let page = self.page / 2;
+
         match key.code {
-            KeyCode::Esc => self.mode = Mode::Tree,
-            KeyCode::Enter => self.choose_hit(),
-            KeyCode::Up => search.selected = search.selected.saturating_sub(1),
-            KeyCode::Down => {
-                let last = search.hits.len().saturating_sub(1);
-                search.selected = (search.selected + 1).min(last);
-            }
+            KeyCode::Esc => self.step_back_in_add(),
+            KeyCode::Enter => self.choose_found(),
+            KeyCode::Tab => self.switch_source(current + 1),
+            KeyCode::BackTab => self.switch_source(current + count - 1),
+            KeyCode::Up => window.selected = window.selected.saturating_sub(1),
+            KeyCode::Down => window.selected = (window.selected + 1).min(last),
+            KeyCode::PageUp => window.selected = window.selected.saturating_sub(page),
+            KeyCode::PageDown => window.selected = (window.selected + page).min(last),
             _ => {
-                let changed = search.input.handle_event(&Event::Key(key));
+                let changed = window.input.handle_event(&Event::Key(key));
                 if changed.is_some_and(|changed| changed.value) {
-                    self.search_changed();
+                    self.typed_into_add();
                 }
             }
         }
@@ -114,7 +148,7 @@ impl App {
 
     fn on_side_key(&mut self, code: KeyCode) {
         let choices = self.document.side_choices();
-        let Mode::Side { ids, selected } = &mut self.mode else {
+        let Mode::Side { selected, .. } = &mut self.mode else {
             return;
         };
         match code {
@@ -122,15 +156,7 @@ impl App {
             KeyCode::Down | KeyCode::Char('j') => {
                 *selected = (*selected + 1).min(choices.len() - 1);
             }
-            KeyCode::Enter => {
-                let side = choices[*selected];
-                let edits: Vec<Edit> = std::mem::take(ids)
-                    .into_iter()
-                    .map(|id| Edit::SetSide { id, side })
-                    .collect();
-                self.mode = Mode::Tree;
-                self.edit_all(edits);
-            }
+            KeyCode::Enter => self.set_side(),
             KeyCode::Esc | KeyCode::Char('q') => self.mode = Mode::Tree,
             _ => {}
         }
@@ -143,6 +169,23 @@ impl App {
         match code {
             KeyCode::Up | KeyCode::Char('k') => details.scroll = details.scroll.saturating_sub(1),
             KeyCode::Down | KeyCode::Char('j') => details.scroll = details.scroll.saturating_add(1),
+            KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => self.mode = Mode::Tree,
+            _ => {}
+        }
+    }
+
+    fn on_preview_key(&mut self, code: KeyCode) {
+        let page = u16::try_from(self.page).unwrap_or(u16::MAX);
+        let Mode::Preview(preview) = &mut self.mode else {
+            return;
+        };
+        let scroll = &mut preview.scroll;
+        match code {
+            KeyCode::Up | KeyCode::Char('k') => *scroll = scroll.saturating_sub(1),
+            KeyCode::Down | KeyCode::Char('j') => *scroll = scroll.saturating_add(1),
+            KeyCode::PageUp => *scroll = scroll.saturating_sub(page),
+            KeyCode::PageDown | KeyCode::Char(' ') => *scroll = scroll.saturating_add(page),
+            KeyCode::Char('e') => self.edit_file(),
             KeyCode::Esc | KeyCode::Enter | KeyCode::Char('q') => self.mode = Mode::Tree,
             _ => {}
         }
@@ -166,6 +209,17 @@ impl App {
             _ => return,
         };
         *scroll = scroll.saturating_add_signed(by);
+    }
+
+    fn on_help_key(&mut self, code: KeyCode) {
+        let Mode::Help { scroll } = &mut self.mode else {
+            return;
+        };
+        match code {
+            KeyCode::Up | KeyCode::Char('k') => *scroll = scroll.saturating_sub(1),
+            KeyCode::Down | KeyCode::Char('j') => *scroll = scroll.saturating_add(1),
+            _ => self.mode = Mode::Tree,
+        }
     }
 
     fn on_quit_key(&mut self, code: KeyCode) {

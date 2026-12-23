@@ -1,11 +1,6 @@
 use kdl::{KdlEntry, KdlNode};
 use mcman_kdl::{KdlRead, KdlWrite};
-use mcman_model::{
-    addons::{modrinth::ModrinthAddon, AddonSource},
-    flat,
-    manifest::Manifest,
-    satisfies::LATEST,
-};
+use mcman_model::{flat, manifest::Manifest, satisfies::LATEST};
 use mcman_types::Side;
 use miette::Diagnostic;
 
@@ -46,8 +41,9 @@ fn problems(error: &mcman_kdl::KdlParseError) -> String {
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
     let (text, id) = match edit {
         Edit::Add { place, addon } => {
-            pack.updated
-                .insert(addon.slug.clone(), addon.release.version_number.clone());
+            if let Some(version) = &addon.version {
+                pack.updated.insert(addon.name.clone(), version.clone());
+            }
             with_added(&pack.text, place, addon)?
         }
         Edit::Remove { id } => (without(&pack.text, id)?, None),
@@ -71,20 +67,14 @@ fn with_added(
     place: &Place,
     addon: &NewAddon,
 ) -> Result<(String, Option<EntryId>), EditError> {
-    let source = AddonSource::Modrinth(ModrinthAddon {
-        id: addon.slug.clone(),
-        version: addon.channel.clone(),
-        loader: addon.loader.clone(),
-        files: Vec::new(),
-    });
     let (place, is_new_directory) = match place {
-        Place::End => match directory_for(text, addon) {
+        Place::End if !addon.folder.is_empty() => match directory_for(text, addon) {
             Some(directory) => (Place::Into(directory), false),
             None => (Place::End, true),
         },
         place => (place.clone(), false),
     };
-    let mut node = source.to_kdl("use");
+    let mut node = addon.source.to_kdl("use");
     if let Some(side) = addon
         .side
         .filter(|side| *side != inherited_side(text, &place))
@@ -216,7 +206,7 @@ pub fn exact_pin(node: &KdlNode) -> Option<&str> {
     nodes::property(node, VERSION).filter(|pin| ![LATEST, "beta", "alpha"].contains(pin))
 }
 
-fn looks_like_version_id(pin: &str) -> bool {
+pub fn looks_like_version_id(pin: &str) -> bool {
     pin.len() == 8
         && pin.chars().all(|c| c.is_ascii_alphanumeric())
         && pin.chars().any(|c| c.is_ascii_alphabetic())

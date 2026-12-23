@@ -1,0 +1,68 @@
+use mcman_api::hangar::{HangarClient, HangarPlatform, HangarProject};
+use miette::{miette, IntoDiagnostic, Result};
+
+use crate::{
+    context::AppContext,
+    editing::{
+        find::{FindRequest, Found, Then, RESULTS},
+        Candidate, Link,
+    },
+};
+
+fn platform_of(loaders: &[String]) -> HangarPlatform {
+    let has = |name: &str| loaders.iter().any(|loader| loader == name);
+
+    match () {
+        _ if has("velocity") => HangarPlatform::Velocity,
+        _ if has("bungeecord") || has("waterfall") => HangarPlatform::Waterfall,
+        _ => HangarPlatform::Paper,
+    }
+}
+
+fn found(project: HangarProject, version: Option<String>) -> Found {
+    let candidate = Candidate::Hangar {
+        project: project.namespace.slug,
+        version: version.clone(),
+    };
+
+    Found {
+        downloads: Some(project.stats.downloads),
+        ..Found::new(project.name, Then::Add(candidate))
+            .described(project.description)
+            .noted(version.unwrap_or_default())
+    }
+}
+
+pub async fn find(
+    ctx: &AppContext,
+    request: &FindRequest,
+    link: Option<Link>,
+) -> Result<Vec<Found>> {
+    let client = HangarClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.hangar);
+
+    if let Some(Link::Hangar { project, version }) = link {
+        let named = client
+            .project(&project)
+            .await
+            .into_diagnostic()?
+            .ok_or_else(|| miette!("Hangar has no project `{project}`"))?;
+
+        return Ok(vec![found(named, version)]);
+    }
+
+    let platform = platform_of(&request.header.loaders);
+    let minecraft = request
+        .header
+        .minecraft
+        .as_deref()
+        .filter(|_| platform == HangarPlatform::Paper);
+    let projects = client
+        .search(request.text.trim(), platform, minecraft, RESULTS)
+        .await
+        .into_diagnostic()?;
+
+    Ok(projects
+        .into_iter()
+        .map(|project| found(project, None))
+        .collect())
+}

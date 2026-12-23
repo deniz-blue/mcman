@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 mcman-edit.workspace = true
+mcman-io.workspace = true
 mcman-ops.workspace = true
 mcman-api.workspace = true
 mcman-types.workspace = true
@@ -19,7 +20,14 @@ ratatui = { version = "0.30.2", default-features = false, features = [
 	"unstable-rendered-line-info",
 	"underline-color",
 ] }
+serde.workspace = true
 similar = "2"
+terminal-colorsaurus = "1.0.3"
 tokio = { workspace = true, features = ["rt", "sync"] }
+toml.workspace = true
 tui-input = "0.15"
 unicode-width = "0.2"
+
+[dev-dependencies]
+mcman-model.workspace = true
+tempfile.workspace = true

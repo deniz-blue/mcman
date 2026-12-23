@@ -2,11 +2,14 @@ use std::collections::BTreeMap;
 
 use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{Errors, KdlMaybeRead};
-use mcman_model::platform::Platform;
+use mcman_model::{platform::Platform, satisfies::LATEST};
 
 use crate::{
-    kdl::{apply::exact_pin, nodes},
-    Actions, Entry, EntryKind, ModrinthRef, PackHeader, Setting,
+    kdl::{
+        apply::{exact_pin, looks_like_version_id},
+        nodes,
+    },
+    Actions, Entry, EntryKind, ModrinthRef, PackHeader, Setting, TargetName,
 };
 
 #[derive(Clone, Default)]
@@ -19,6 +22,7 @@ struct Inherited {
 
 pub fn header(text: &str, name: &str) -> PackHeader {
     let mut header = PackHeader {
+        new_entries_are_pinned: true,
         name: name.to_owned(),
         ..PackHeader::default()
     };
@@ -40,9 +44,19 @@ fn collect_header(list: &[KdlNode], header: &mut PackHeader) {
                 }
             }
             "group" => collect_header(children(node), header),
+            "target" => header.targets.extend(target(node)),
             _ => {}
         }
     }
+}
+
+fn target(node: &KdlNode) -> Option<TargetName> {
+    let name = nodes::argument(node, 0)?;
+
+    Some(TargetName {
+        name: name.to_owned(),
+        kind: nodes::property(node, "type").unwrap_or(name).to_owned(),
+    })
 }
 
 fn add_platform(node: &KdlNode, header: &mut PackHeader) {
@@ -52,6 +66,10 @@ fn add_platform(node: &KdlNode, header: &mut PackHeader) {
                 .minecraft
                 .take()
                 .or_else(|| nodes::property(node, "version").map(str::to_owned));
+            header.platforms.extend(<Platform as KdlMaybeRead>::read(
+                node,
+                &mut Errors::default(),
+            ));
         }
         Some(_) => {
             let platform = <Platform as KdlMaybeRead>::read(node, &mut Errors::default());
@@ -60,6 +78,7 @@ fn add_platform(node: &KdlNode, header: &mut PackHeader) {
                     header.loaders.push((*loader).to_owned());
                 }
             }
+            header.platforms.extend(platform);
         }
         None => {}
     }
@@ -109,7 +128,7 @@ fn entry(
     let first = nodes::argument(node, 0).unwrap_or_default();
     let mut entry = match node.name().value() {
         "dir" => Entry::new(id, EntryKind::Directory, first),
-        "group" => Entry::new(id, EntryKind::Group, format!("group {first}").trim_end()),
+        "group" => Entry::new(id, EntryKind::Group, first),
         "package" => Entry::new(id, EntryKind::Package, first),
         "use" => addon(Entry::new(id, EntryKind::Addon, ""), node, updated),
         "include" => {
@@ -159,28 +178,65 @@ fn inside(entry: &Entry, inherited: &Inherited) -> Inherited {
     inner
 }
 
+pub fn entry_name(source: &str, target: Option<&str>, artifact: Option<&str>) -> String {
+    let Some(target) = target else {
+        return source.to_owned();
+    };
+
+    match (source, artifact) {
+        ("maven", Some(artifact)) => format!("{target}:{artifact}"),
+        ("download", _) => target
+            .trim_end_matches('/')
+            .rsplit('/')
+            .next()
+            .unwrap_or(source)
+            .to_owned(),
+        _ => target.to_owned(),
+    }
+}
+
+fn follows_newest(source: &str, node: &KdlNode) -> bool {
+    let pin = match source {
+        "modrinth" | "curseforge" | "hangar" | "maven" | "spigot" => "version",
+        "github" => "tag",
+        "papermc" | "jenkins" => "build",
+        "fabric" => "loader",
+        _ => return false,
+    };
+
+    nodes::property(node, pin).is_none_or(|pin| [LATEST, "beta", "alpha"].contains(&pin))
+}
+
 fn addon(mut entry: Entry, node: &KdlNode, updated: &BTreeMap<String, String>) -> Entry {
     let source = nodes::argument(node, 0).unwrap_or_default();
     let target = nodes::argument(node, 1)
         .or_else(|| nodes::property(node, "id"))
         .or_else(|| nodes::property(node, "job"));
 
+    if source == "folder" {
+        entry.kind = EntryKind::CopiedFolder;
+    }
     entry.source = source.to_owned();
-    entry.name = match source {
-        "download" => target
-            .and_then(|url| url.trim_end_matches('/').rsplit('/').next())
-            .unwrap_or(source)
-            .to_owned(),
-        _ => target.unwrap_or(source).to_owned(),
-    };
+    entry.name = entry_name(source, target, nodes::argument(node, 2));
+    if source == "file" {
+        entry.details = nodes::property(node, "path")
+            .map(|path| ("as", path.to_owned()))
+            .into_iter()
+            .collect();
+    }
     entry.pinned = exact_pin(node).is_some();
-    entry.version = updated
-        .get(&entry.name)
-        .cloned()
-        .or_else(|| nodes::property(node, "version").map(str::to_owned));
+    entry.follows_newest = follows_newest(source, node);
+    entry.version = updated.get(&entry.name).cloned().or_else(|| {
+        let written = nodes::property(node, "version").or_else(|| nodes::property(node, "tag"));
+
+        written.map(str::to_owned)
+    });
 
     if source == "modrinth" {
         entry.modrinth = Some(ModrinthRef {
+            version_id: exact_pin(node)
+                .filter(|pin| looks_like_version_id(pin))
+                .map(str::to_owned),
             project: entry.name.clone(),
             loader: nodes::property(node, "loader").map(str::to_owned),
             ..ModrinthRef::default()

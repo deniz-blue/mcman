@@ -1,106 +1,223 @@
+use mcman_edit::{Actions, EntryKind};
 use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+    layout::Rect,
     style::Style,
     text::{Line, Span},
+    Frame,
 };
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{App, Mode},
-    view::{bold, dim, ACCENT},
+    app::{disk_path, App, Mode},
+    hits::Target,
+    icons::{Icon, IconSet},
+    view::bold,
 };
 
-type Hint = (&'static str, &'static str);
+pub struct Hint {
+    key: &'static str,
+    label: String,
+    press: KeyEvent,
+}
 
-fn tree_hints(app: &App) -> Vec<Hint> {
-    let mut hints = vec![("a", "add")];
-    let actions = app
-        .current()
-        .map(|entry| entry.actions)
-        .unwrap_or(mcman_edit::Actions::NONE);
-    let updatable = app
-        .current()
-        .is_some_and(|entry| actions.update && app.newer(entry).is_some());
+impl Hint {
+    fn width(&self) -> usize {
+        self.key.width() + self.label.width() + 4
+    }
+}
+
+struct Hints(IconSet, Vec<Hint>);
+
+impl Hints {
+    fn word(&mut self, key: &'static str, label: &str, code: KeyCode) {
+        self.1.push(Hint {
+            key,
+            label: label.to_owned(),
+            press: KeyEvent::from(code),
+        });
+    }
+
+    fn icon(&mut self, key: &'static str, icon: Icon, code: KeyCode) {
+        let label = self.0.icon(icon);
+        self.word(key, label, code);
+    }
+}
+
+fn tree_hints(app: &App, hints: &mut Hints) {
+    let current = app.current();
+    let actions = current.map(|entry| entry.actions).unwrap_or(Actions::NONE);
+    let updatable = current.is_some_and(|entry| actions.update && app.newer(entry).is_some());
     let marked = !app.marks.is_empty();
 
+    hints.icon("a", Icon::Add, KeyCode::Char('a'));
     if updatable || marked {
-        hints.push(("u", "update"));
+        hints.icon("u", Icon::Update, KeyCode::Char('u'));
     }
     if actions.remove || marked {
-        hints.push(("d", "remove"));
+        hints.icon("d", Icon::Remove, KeyCode::Char('d'));
     }
     if actions.relocate && !marked {
-        hints.push(("m", "move"));
+        hints.word("m", "move", KeyCode::Char('m'));
     }
     if !app.chosen_with_a_side().is_empty() {
-        hints.push(("s", "side"));
+        hints.word("s", "side", KeyCode::Char('s'));
     }
-    if app
-        .current()
-        .is_some_and(|entry| !entry.kind.holds_entries())
-    {
-        hints.push(("enter", "details"));
+    if let Some(entry) = current.filter(|entry| !entry.kind.holds_entries()) {
+        hints.icon("enter", Icon::Details, KeyCode::Enter);
+        let is_file = entry.kind == EntryKind::OnDiskFile
+            || entry.kind == EntryKind::File
+            || entry.source == "file";
+        if is_file && disk_path(entry).is_some() {
+            hints.word("e", "edit", KeyCode::Char('e'));
+        }
     }
-    hints.push(("w", "save"));
+    hints.icon("w", Icon::Save, KeyCode::Char('w'));
     if !app.history.is_empty() {
-        hints.push(("^z", "undo"));
+        hints.1.push(Hint {
+            key: "^z",
+            label: hints.0.icon(Icon::Undo).to_owned(),
+            press: KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL),
+        });
     }
-    hints.extend([("?", "keys"), ("q", "quit")]);
-
-    hints
+    hints.word("?", "keys", KeyCode::Char('?'));
+    hints.icon(",", Icon::Settings, KeyCode::Char(','));
+    hints.icon("q", Icon::Quit, KeyCode::Char('q'));
 }
 
 fn hints(app: &App) -> Vec<Hint> {
+    let mut hints = Hints(app.icons(), Vec::new());
+
     match app.mode {
-        Mode::Tree if app.held.is_some() => vec![("enter", "put down"), ("esc", "cancel")],
-        Mode::Tree => tree_hints(app),
-        Mode::Filter => vec![("enter", "keep"), ("esc", "clear")],
-        Mode::Search(_) => vec![("enter", "add"), ("esc", "back")],
-        Mode::Side { .. } => vec![("enter", "set"), ("esc", "back")],
-        Mode::Details(_) => vec![("↑↓", "scroll"), ("esc", "back")],
-        Mode::Diff { .. } => vec![("y", "save"), ("n", "cancel"), ("↑↓", "scroll")],
-        Mode::Help => vec![("any key", "back")],
-        Mode::ConfirmQuit => vec![("y", "quit"), ("w", "save"), ("n", "back")],
+        Mode::Tree if app.held.is_some() => {
+            hints.word("enter", "put down", KeyCode::Enter);
+            hints.word("esc", "cancel", KeyCode::Esc);
+        }
+        Mode::Tree => tree_hints(app, &mut hints),
+        Mode::Filter => {
+            hints.word("enter", "keep", KeyCode::Enter);
+            hints.word("esc", "clear", KeyCode::Esc);
+        }
+        Mode::Add(_) => {
+            hints.word("tab", "source", KeyCode::Tab);
+            hints.icon("enter", Icon::Add, KeyCode::Enter);
+            hints.word("esc", "back", KeyCode::Esc);
+        }
+        Mode::Side { .. } => {
+            hints.word("enter", "set", KeyCode::Enter);
+            hints.word("esc", "back", KeyCode::Esc);
+        }
+        Mode::Details(_) | Mode::Help { .. } => {
+            hints.word("↓", "scroll", KeyCode::Down);
+            hints.word("esc", "back", KeyCode::Esc);
+        }
+        Mode::Preview(_) => {
+            hints.word("↓", "scroll", KeyCode::Down);
+            hints.word("e", "edit", KeyCode::Char('e'));
+            hints.word("esc", "back", KeyCode::Esc);
+        }
+        Mode::Settings { .. } => {
+            hints.word("→", "change", KeyCode::Right);
+            hints.word("esc", "back", KeyCode::Esc);
+        }
+        Mode::Diff { .. } => {
+            hints.icon("y", Icon::Save, KeyCode::Char('y'));
+            hints.word("n", "cancel", KeyCode::Char('n'));
+            hints.word("↓", "scroll", KeyCode::Down);
+        }
+        Mode::ConfirmQuit => {
+            hints.icon("y", Icon::Quit, KeyCode::Char('y'));
+            hints.icon("w", Icon::Save, KeyCode::Char('w'));
+            hints.word("n", "back", KeyCode::Char('n'));
+        }
     }
+    if app.icons() == IconSet::Plain {
+        for hint in &mut hints.1 {
+            hint.key = match hint.key {
+                "↓" => "j",
+                "→" => "l",
+                key => key,
+            };
+        }
+    }
+
+    hints.1
 }
 
 pub fn status(app: &App) -> Option<Line<'static>> {
+    let icons = app.icons();
+
     if matches!(app.mode, Mode::ConfirmQuit) {
         return Some(Line::styled(" quit without saving?", bold()));
     }
     if matches!(app.mode, Mode::Filter) || !app.filter.value().is_empty() {
-        return Some(Line::from(format!(" /{}", app.filter.value())));
+        let sign = match icons {
+            IconSet::Plain => "/",
+            _ => icons.icon(Icon::Details),
+        };
+
+        return Some(Line::from(format!(" {sign} {}", app.filter.value())));
     }
     if let Some(busy) = app.busy {
-        return Some(Line::styled(format!(" {busy}…"), dim()));
+        let busy = icons.before(Icon::Busy, busy);
+
+        return Some(Line::styled(format!(" {busy}"), app.colors.dim));
     }
 
-    app.status
-        .as_ref()
-        .map(|status| Line::styled(format!(" {status}"), Style::new().fg(ACCENT)))
+    app.notice.as_ref().map(|notice| {
+        let style: Style = match notice.is_problem {
+            true => app.colors.bad,
+            false => app.colors.accent,
+        };
+
+        Line::styled(format!(" {}", notice.text), style)
+    })
 }
 
-fn in_rows(hints: Vec<Hint>, width: u16) -> Vec<Line<'static>> {
-    let mut lines = vec![Vec::new()];
+pub fn rows(app: &App, width: u16) -> Vec<Vec<Hint>> {
+    let mut rows = vec![Vec::new()];
     let mut used = 0;
 
-    for (key, label) in hints {
-        let needed = key.width() + label.width() + 4;
-        if used + needed > usize::from(width) && used > 0 {
-            lines.push(Vec::new());
+    for hint in hints(app) {
+        if used + hint.width() > usize::from(width) && used > 0 {
+            rows.push(Vec::new());
             used = 0;
         }
-        used += needed;
-        if let Some(line) = lines.last_mut() {
-            line.extend([
-                Span::styled(format!(" {key}"), bold()),
-                Span::styled(format!(" {label}  "), dim()),
-            ]);
+        used += hint.width();
+        if let Some(row) = rows.last_mut() {
+            row.push(hint);
         }
     }
 
-    lines.into_iter().map(Line::from).collect()
+    rows
 }
 
-pub fn key_hints(app: &App, width: u16) -> Vec<Line<'static>> {
-    in_rows(hints(app), width)
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<Hint>>) {
+    for (line, row) in rows.into_iter().enumerate() {
+        let y = area.y + line as u16;
+        if y >= area.bottom() {
+            break;
+        }
+        let mut x = area.x;
+
+        for hint in row {
+            let width = hint.width() as u16;
+            let place = Rect::new(x, y, width, 1).intersection(area);
+            let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+            let under = match hovered {
+                true => app.colors.hover,
+                false => Style::new(),
+            };
+            app.hits.add(place, Target::Key(hint.press));
+            frame.render_widget(
+                Line::from(vec![
+                    Span::styled(format!(" {}", hint.key), bold()),
+                    Span::styled(format!(" {}  ", hint.label), app.colors.dim),
+                ])
+                .style(under),
+                place,
+            );
+            x += width;
+        }
+    }
 }

@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use mcman_model::platform::Platform;
 use mcman_types::Side;
 
 use crate::{Edit, EditError, Entry, EntryId, Place};
@@ -9,6 +10,15 @@ pub struct PackHeader {
     pub name: String,
     pub minecraft: Option<String>,
     pub loaders: Vec<String>,
+    pub platforms: Vec<Platform>,
+    pub targets: Vec<TargetName>,
+    pub new_entries_are_pinned: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TargetName {
+    pub name: String,
+    pub kind: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,6 +32,10 @@ pub trait PackDocument: Send + Sync {
     fn header(&self) -> PackHeader;
 
     fn entries(&self) -> Vec<Entry>;
+
+    fn holds_only_downloads(&self) -> bool {
+        false
+    }
 
     fn side_choices(&self) -> &'static [Option<Side>];
 

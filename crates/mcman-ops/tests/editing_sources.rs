@@ -1,0 +1,316 @@
+mod common;
+
+use std::path::PathBuf;
+
+use common::{fake_server::FakeServer, ScratchProject};
+use mcman_edit::{Edit, EntryKind, Place};
+use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_ops::{
+    context::AppContext,
+    editing::{
+        find, open, open_pack, pack_at, plan_addition, plan_save, write_changes, AdditionRequest,
+        Candidate, FindRequest, Found, Present, ProjectKind, SourceKind, Then,
+    },
+    resolve::LockfileReuse,
+};
+
+#[derive(Clone, Copy, Debug)]
+enum Format {
+    Kdl,
+    Packwiz,
+}
+
+struct Pack {
+    project: ScratchProject,
+    format: Format,
+}
+
+impl Pack {
+    fn new(format: Format, platforms: &str) -> Self {
+        let folder = match platforms.contains("paper") {
+            true => "plugins",
+            false => "mods",
+        };
+        let manifest = match format {
+            Format::Kdl => format!(
+                "platform minecraft version=\"1.21.1\"\n{platforms}\ndir {folder} {{\n}}\ntarget out path=\"./out\" type=server\n"
+            ),
+            Format::Packwiz => format!(
+                "platform minecraft version=\"1.21.1\"\n{platforms}\ninclude packwiz \"./pack/pack.toml\"\ntarget out path=\"./out\" type=server\n"
+            ),
+        };
+        let project = ScratchProject::new(&manifest);
+        project.write("files/options.txt", "gamma:1.0\n");
+
+        if matches!(format, Format::Packwiz) {
+            let index = "hash-format = \"sha256\"\n";
+            project.write("pack/index.toml", index);
+            project.write(
+                "pack/pack.toml",
+                &format!(
+                    "name = \"P\"\npack-format = \"packwiz:1.1.0\"\n[index]\nfile = \"index.toml\"\nhash-format = \"sha256\"\nhash = \"{}\"\n[versions]\nminecraft = \"1.21.1\"\nneoforge = \"21.1.249\"\n",
+                    ChecksumAlgorithm::Sha256.digest(index.as_bytes())
+                ),
+            );
+        }
+
+        Self { project, format }
+    }
+
+    fn root(&self) -> PathBuf {
+        match self.format {
+            Format::Kdl => self.project.path(""),
+            Format::Packwiz => self.project.path("pack"),
+        }
+    }
+
+    async fn found(
+        &self,
+        context: &AppContext,
+        source: SourceKind,
+        kind: ProjectKind,
+        text: &str,
+    ) -> Vec<Found> {
+        let file = pack_at(&self.root()).unwrap();
+        let request = FindRequest {
+            header: open_pack(file).unwrap().document.header(),
+            kind,
+            source,
+            text: text.to_owned(),
+            root: self.root(),
+        };
+
+        find(context, &request).await.unwrap()
+    }
+
+    async fn add(&self, context: &AppContext, kind: ProjectKind, candidate: Candidate) {
+        let file = pack_at(&self.root()).unwrap();
+        let mut pack = open_pack(file.clone()).unwrap();
+        let folder = candidate.install_folder(kind);
+        let request = AdditionRequest {
+            header: pack.document.header(),
+            kind,
+            candidate,
+            present: Present::default(),
+            manifest: self.project.path("mcman.kdl"),
+        };
+        let addition = plan_addition(context, &request).await.unwrap();
+        let directory = pack
+            .document
+            .entries()
+            .into_iter()
+            .find(|entry| entry.kind == EntryKind::Directory && entry.name == folder);
+
+        for addon in addition.addons {
+            let place = match &directory {
+                Some(directory) => Place::Into(directory.id.clone()),
+                None => Place::End,
+            };
+            pack.document.apply(&Edit::Add { place, addon }).unwrap();
+        }
+        let plan = plan_save(context, &file, pack.document.as_ref())
+            .await
+            .unwrap();
+        assert_eq!(plan.lock_problem, None);
+        write_changes(&plan.changes).await.unwrap();
+    }
+
+    async fn builds_to(&self, context: &AppContext, folder: &str, prefix: &str) {
+        self.project
+            .build_with(context, LockfileReuse::Prefer)
+            .await
+            .unwrap();
+        let folder = self.project.path("out").join(folder);
+        let names: Vec<String> = std::fs::read_dir(&folder)
+            .unwrap_or_else(|error| panic!("{}: {error}", folder.display()))
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+
+        assert!(
+            names.iter().any(|name| name.starts_with(prefix)),
+            "{names:?} lacks {prefix}"
+        );
+    }
+}
+
+fn candidate(found: &[Found], title: &str) -> Candidate {
+    let found = found
+        .iter()
+        .find(|found| found.title.contains(title))
+        .unwrap_or_else(|| panic!("no {title} in {found:?}"));
+
+    match &found.then {
+        Then::Add(candidate) => candidate.clone(),
+        other => panic!("{other:?}"),
+    }
+}
+
+const NEOFORGE: &str = "platform neoforge loader=\"21.1.249\"";
+
+async fn into_both_formats(source: SourceKind, text: &str, title: &str, file_prefix: &str) {
+    for format in [Format::Kdl, Format::Packwiz] {
+        let pack = Pack::new(format, NEOFORGE);
+        let context = pack.project.context().await;
+        let found = pack.found(&context, source, ProjectKind::Mod, text).await;
+
+        pack.add(&context, ProjectKind::Mod, candidate(&found, title))
+            .await;
+        pack.builds_to(&context, "mods", file_prefix).await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "talks to the real services"]
+async fn modrinth() {
+    into_both_formats(SourceKind::Modrinth, "appleskin", "AppleSkin", "appleskin").await;
+}
+
+#[tokio::test]
+#[ignore = "talks to the real services"]
+async fn maven() {
+    into_both_formats(
+        SourceKind::Maven,
+        "org.slf4j:slf4j-api",
+        "2.0.9",
+        "slf4j-api",
+    )
+    .await;
+}
+
+#[tokio::test]
+#[ignore = "talks to the real services"]
+async fn a_url() {
+    let url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar";
+
+    into_both_formats(SourceKind::Url, url, "slf4j-api-2.0.9.jar", "slf4j-api").await;
+}
+
+#[tokio::test]
+#[ignore = "talks to the real services"]
+async fn github() {
+    for format in [Format::Kdl, Format::Packwiz] {
+        let pack = Pack::new(format, NEOFORGE);
+        let context = pack.project.context().await;
+        let repository = pack
+            .found(
+                &context,
+                SourceKind::GitHub,
+                ProjectKind::Mod,
+                "EssentialsX/Essentials",
+            )
+            .await;
+        let Then::Open(releases) = &repository[0].then else {
+            panic!("{repository:?}")
+        };
+        let releases = open(&context, releases).await.unwrap();
+        let Then::Open(assets) = &releases[0].then else {
+            panic!("{releases:?}")
+        };
+        let assets = open(&context, assets).await.unwrap();
+
+        pack.add(&context, ProjectKind::Mod, candidate(&assets, "Spawn"))
+            .await;
+        pack.builds_to(&context, "mods", "EssentialsXSpawn").await;
+    }
+}
+
+#[tokio::test]
+#[ignore = "talks to the real services"]
+async fn hangar() {
+    let pack = Pack::new(Format::Kdl, "platform paper");
+    let context = pack.project.context().await;
+    let found = pack
+        .found(
+            &context,
+            SourceKind::Hangar,
+            ProjectKind::Plugin,
+            "https://hangar.papermc.io/ViaVersion/ViaVersion",
+        )
+        .await;
+
+    pack.add(
+        &context,
+        ProjectKind::Plugin,
+        candidate(&found, "ViaVersion"),
+    )
+    .await;
+    pack.builds_to(&context, "plugins", "ViaVersion").await;
+}
+
+#[tokio::test]
+#[ignore = "talks to the real services"]
+async fn server_jars() {
+    for (platforms, source, title, prefix) in [
+        ("platform paper", SourceKind::PaperMc, "paper", "paper"),
+        (
+            "platform fabric loader=\"0.16.14\"",
+            SourceKind::Fabric,
+            "Fabric server",
+            "fabric",
+        ),
+    ] {
+        let pack = Pack::new(Format::Kdl, platforms);
+        let context = pack.project.context().await;
+        let found = pack.found(&context, source, ProjectKind::Mod, "").await;
+
+        pack.add(&context, ProjectKind::Mod, candidate(&found, title))
+            .await;
+        pack.builds_to(&context, "", prefix).await;
+    }
+}
+
+#[tokio::test]
+async fn files_and_folders_from_the_pack() {
+    for (source, text, title, built) in [
+        (
+            SourceKind::File,
+            "files/options.txt",
+            "options.txt",
+            "options.txt",
+        ),
+        (SourceKind::Folder, "files/", "files", "options.txt"),
+    ] {
+        let pack = Pack::new(Format::Kdl, NEOFORGE);
+        let context = pack.project.context().await;
+        let found = pack.found(&context, source, ProjectKind::Mod, text).await;
+
+        pack.add(&context, ProjectKind::Mod, candidate(&found, title))
+            .await;
+        pack.builds_to(&context, "", built).await;
+    }
+}
+
+const SEARCH: &str =
+    r#"{"data":[{"id":456,"name":"X Mod","slug":"x-mod","summary":"a mod","downloadCount":7}]}"#;
+
+#[tokio::test]
+async fn curseforge_against_a_stand_in() {
+    let jar = "jar bytes";
+    let sha1 = ChecksumAlgorithm::Sha1.digest(jar.as_bytes());
+    let file = format!(
+        r#"{{"id":123,"fileName":"x.jar","fileLength":9,"downloadUrl":"{{server}}/x.jar","releaseType":1,"fileDate":"2026-01-01T00:00:00Z","gameVersions":["1.21.1","NeoForge"],"hashes":[{{"algo":1,"value":"{sha1}"}}]}}"#
+    );
+    let listing: &'static str = Box::leak(format!(r#"{{"data":[{file}]}}"#).into_boxed_str());
+    let single: &'static str = Box::leak(format!(r#"{{"data":{file}}}"#).into_boxed_str());
+    let server = FakeServer::start([
+        ("/mods/search", SEARCH),
+        ("/mods/files", listing),
+        ("/mods/456/files", listing),
+        ("/mods/456/files/123", single),
+        ("/x.jar", "jar bytes"),
+    ]);
+
+    for format in [Format::Kdl, Format::Packwiz] {
+        let pack = Pack::new(format, NEOFORGE);
+        let mut context = pack.project.context().await;
+        context.api_urls.curseforge = server.url.clone();
+        context.credentials.curseforge_api_key = Some("stand-in".to_owned());
+        let found = pack
+            .found(&context, SourceKind::CurseForge, ProjectKind::Mod, "x")
+            .await;
+
+        pack.add(&context, ProjectKind::Mod, candidate(&found, "X Mod"))
+            .await;
+        pack.builds_to(&context, "mods", "x.jar").await;
+    }
+}

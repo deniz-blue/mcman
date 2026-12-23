@@ -9,7 +9,7 @@ pub use error::PackwizError;
 pub use metafile::{
     PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
     PackwizCurseForgeUpdates, PackwizListedMetafile, PackwizMetafile, PackwizMetafileDownload,
-    PackwizMetafileUpdate, PackwizModrinthUpdate,
+    PackwizMetafileUpdate, PackwizModrinthUpdate, CURSEFORGE_DOWNLOAD_MODE,
 };
 pub use pack::{
     PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACK_FORMAT,

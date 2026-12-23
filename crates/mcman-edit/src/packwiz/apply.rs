@@ -2,6 +2,7 @@ use crate::{
     packwiz::{index, metafile, PackwizContents, PackwizFolderPack, METAFILE_SUFFIX},
     Edit, EditError, EntryId, NewAddon, Place,
 };
+use mcman_model::addons::AddonSource;
 
 pub fn apply(pack: &mut PackwizFolderPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
     let mut files = pack.files.clone();
@@ -91,13 +92,22 @@ fn add(
     place: &Place,
     addon: &NewAddon,
 ) -> Result<EntryId, EditError> {
-    if addon.slug.contains(['/', '\\']) {
+    let separator = match &addon.source {
+        AddonSource::GitHub(_) => Some('/'),
+        AddonSource::Maven(_) => Some(':'),
+        _ => None,
+    };
+    let stem = separator
+        .and_then(|separator| addon.name.rsplit_once(separator))
+        .map_or(addon.name.as_str(), |(_, last)| last);
+    let is_file_name = !["", ".", ".."].contains(&stem) && !stem.contains(['/', '\\']);
+    if !is_file_name {
         return Err(EditError::Invalid(format!(
             "`{}` is not a file name",
-            addon.slug
+            addon.name
         )));
     }
-    let name = format!("{}{METAFILE_SUFFIX}", addon.slug);
+    let name = format!("{stem}{METAFILE_SUFFIX}");
     let contents = PackwizContents::Text(metafile::written(addon)?);
 
     let place = match place {

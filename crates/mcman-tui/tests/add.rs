@@ -1,0 +1,172 @@
+mod common;
+
+use std::time::Instant;
+
+use common::*;
+use mcman_ops::editing::{Found, SourceKind, Then};
+use mcman_tui::{App, Command, Mode};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+fn window_of(app: &App) -> (SourceKind, Vec<SourceKind>, String) {
+    let Mode::Add(window) = app.mode() else {
+        panic!("no add window")
+    };
+
+    (
+        window.source(),
+        window.sources.clone(),
+        window.input.value().to_owned(),
+    )
+}
+
+#[test]
+fn search_waits_for_a_pause_and_shows_results() {
+    let mut app = manifest_app();
+    app.take_commands(Instant::now());
+    keys(&mut app, "aio");
+    assert!(app.take_commands(Instant::now()).is_empty());
+
+    let sent = answer_search(&mut app, vec![hit("Iris Shaders")]);
+    let Command::Find { request, .. } = sent else {
+        panic!("a search")
+    };
+    assert_eq!(request.text, "io");
+    assert_eq!(request.source, SourceKind::Modrinth);
+
+    for size in SIZES {
+        let screen = render(&mut app, size);
+        assert!(
+            screen.contains("into 📂 mods/") && screen.contains("Iris Shaders"),
+            "{screen}"
+        );
+        assert!(screen.contains("1.2M"), "{screen}");
+    }
+}
+
+#[test]
+fn tab_goes_round_the_sources_and_keeps_the_text() {
+    let mut app = manifest_app();
+    keys(&mut app, "asodium");
+    let (first, sources, _) = window_of(&app);
+
+    press(&mut app, &[KeyCode::Tab]);
+    let (second, _, text) = window_of(&app);
+    assert_eq!(second, sources[1]);
+    assert_eq!(text, "sodium");
+
+    app.on_key(KeyEvent::new(KeyCode::BackTab, KeyModifiers::SHIFT));
+    assert_eq!(window_of(&app).0, first);
+}
+
+#[test]
+fn only_sources_the_pack_can_hold_are_offered() {
+    let mut app = manifest_app();
+    keys(&mut app, "a");
+    assert_eq!(
+        window_of(&app).1,
+        [
+            SourceKind::Modrinth,
+            SourceKind::CurseForge,
+            SourceKind::GitHub,
+            SourceKind::Maven,
+            SourceKind::Url,
+            SourceKind::File,
+            SourceKind::Folder,
+        ]
+    );
+
+    let mut app = packwiz_app();
+    keys(&mut app, "a");
+    assert_eq!(
+        window_of(&app).1,
+        [
+            SourceKind::Modrinth,
+            SourceKind::CurseForge,
+            SourceKind::GitHub,
+            SourceKind::Maven,
+            SourceKind::Url,
+        ]
+    );
+
+    let mut app = app_of(
+        "platform minecraft version=\"1.21.1\"\nplatform paper\ndir plugins {\n}\n",
+        "mcman.kdl".as_ref(),
+    );
+    keys(&mut app, "a");
+    let sources = window_of(&app).1;
+    assert!(
+        sources.contains(&SourceKind::Hangar) && sources.contains(&SourceKind::PaperMc),
+        "{sources:?}"
+    );
+}
+
+#[test]
+fn a_pasted_link_picks_its_source_and_replaces_what_was_typed() {
+    let mut app = manifest_app();
+    keys(&mut app, "asod");
+    app.on_paste("https://github.com/CaffeineMC/sodium");
+
+    let (source, _, text) = window_of(&app);
+    assert_eq!(source, SourceKind::GitHub);
+    assert_eq!(text, "https://github.com/CaffeineMC/sodium");
+}
+
+#[test]
+fn a_link_the_pack_cannot_hold_says_so() {
+    let mut app = manifest_app();
+    keys(&mut app, "a");
+    app.on_paste("https://hangar.papermc.io/ViaVersion/ViaVersion");
+
+    let screen = render(&mut app, (80, 24));
+    assert!(screen.contains("cannot hold a Hangar"), "{screen}");
+    assert!(app
+        .take_commands(later())
+        .iter()
+        .all(|command| !matches!(command, Command::Find { .. })));
+}
+
+#[test]
+fn a_drilled_list_goes_back_to_the_results_before_it() {
+    let mut app = manifest_app();
+    keys(&mut app, "arepo");
+    let repository = Found::new(
+        "owner/repo",
+        Then::Open(mcman_ops::editing::Drill::Releases {
+            repository: "owner/repo".into(),
+        }),
+    );
+    answer_search(&mut app, vec![repository]);
+    press(&mut app, &[KeyCode::Enter]);
+    answer_search(&mut app, vec![hit("v1.0")]);
+
+    let screen = render(&mut app, (80, 24));
+    assert!(
+        screen.contains("‹ owner/repo") && screen.contains("v1.0"),
+        "{screen}"
+    );
+
+    press(&mut app, &[KeyCode::Esc]);
+    let screen = render(&mut app, (80, 24));
+    assert!(
+        !screen.contains("v1.0") && screen.contains("owner/repo"),
+        "{screen}"
+    );
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(matches!(app.mode(), Mode::Tree));
+}
+
+#[test]
+fn an_answer_to_an_older_search_is_dropped() {
+    let mut app = manifest_app();
+    keys(&mut app, "aab");
+    let sent = app.take_commands(later());
+    let Some(Command::Find { generation, .. }) = sent.last() else {
+        panic!("a search")
+    };
+    keys(&mut app, "c");
+    app.on_reply(mcman_tui::Reply::Found(*generation, Ok(vec![hit("stale")])));
+    app.take_commands(later());
+    app.on_reply(mcman_tui::Reply::Found(*generation, Ok(vec![hit("stale")])));
+
+    assert!(!render(&mut app, (80, 24)).contains("stale"));
+}

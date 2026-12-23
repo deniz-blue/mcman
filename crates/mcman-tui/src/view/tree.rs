@@ -1,84 +1,282 @@
 use mcman_edit::{Entry, EntryKind};
+use mcman_types::Side;
 use ratatui::{
-    layout::{Constraint, Rect},
     style::Style,
     text::{Line, Span},
-    widgets::{Row, Table},
-    Frame,
 };
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::App,
-    view::{dim, selected, ACCENT},
+    app::{disk_path, App},
+    icons::{Icon, IconSet},
+    rows,
+    settings::VersionStyle,
 };
 
-const NARROW: u16 = 60;
-const GAPS: u16 = 4;
-
-struct Cells {
-    name: Line<'static>,
-    version: Line<'static>,
-    newer: &'static str,
-    settings: Line<'static>,
-    source: String,
+pub(super) struct Cells {
+    pub name: Line<'static>,
+    pub fold: Option<(u16, u16)>,
+    pub is_copied: bool,
+    pub version: Line<'static>,
+    pub newer: &'static str,
+    pub settings: Line<'static>,
+    pub source: String,
 }
 
-fn name(app: &App, entry: &Entry, depth: usize, filtering: bool) -> Line<'static> {
-    let fold = match entry.kind.holds_entries() {
-        true if app.folded.contains(&entry.id) && !filtering => "▸ ",
-        true => "▾ ",
-        false => "  ",
-    };
-    let mark = match (
+fn file_icon(name: &str) -> Icon {
+    let extension = name.rsplit_once('.').map(|(_, extension)| extension);
+
+    match extension.unwrap_or_default().to_ascii_lowercase().as_str() {
+        "jar" => Icon::Jar,
+        "toml" | "json" | "json5" | "cfg" | "conf" | "ini" | "properties" | "yaml" | "yml"
+        | "snbt" | "txt" | "mcmeta" => Icon::Config,
+        "png" | "jpg" | "jpeg" | "gif" | "webp" => Icon::Image,
+        "js" | "zs" | "lua" | "sh" | "py" | "groovy" | "mcfunction" => Icon::Script,
+        "zip" | "mrpack" | "gz" | "tar" | "7z" => Icon::Archive,
+        _ => Icon::PlainFile,
+    }
+}
+
+fn kind_icon(app: &App, entry: &Entry) -> Icon {
+    use mcman_ops::editing::ProjectKind;
+
+    match app.kind_of(entry) {
+        ProjectKind::Mod => Icon::Mod,
+        ProjectKind::Plugin => Icon::Plugin,
+        ProjectKind::ResourcePack => Icon::ResourcePack,
+        ProjectKind::Shader => Icon::Shader,
+        ProjectKind::DataPack => Icon::DataPack,
+    }
+}
+
+fn folder_icon(app: &App, entry: &Entry) -> Icon {
+    match app.is_open(entry) {
+        true => Icon::FolderOpen,
+        false => Icon::FolderClosed,
+    }
+}
+
+fn as_folder(name: &str) -> String {
+    format!("{}/", name.trim_end_matches('/'))
+}
+
+fn as_written_path(name: &str) -> String {
+    let is_marked = ["./", "../", "/", "~/"]
+        .iter()
+        .any(|start| name.starts_with(start));
+
+    match is_marked {
+        true => name.to_owned(),
+        false => format!("./{name}"),
+    }
+}
+
+fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
+    let title = app.title(entry).to_owned();
+
+    match entry.kind {
+        EntryKind::Directory => match entry.inner_folder().is_empty() {
+            true => (Icon::GameFolder, "game folder/".to_owned()),
+            false => (folder_icon(app, entry), as_folder(&entry.name)),
+        },
+        EntryKind::Group => (Icon::Group, title),
+        EntryKind::Package => (Icon::Package, title),
+        EntryKind::Include => (Icon::Include, title),
+        EntryKind::CopiedFolder => (Icon::CopiedFolder, as_folder(&as_written_path(&entry.name))),
+        EntryKind::OnDiskFolder => (folder_icon(app, entry), as_folder(&title)),
+        EntryKind::OnDiskFile => (file_icon(&entry.name), title),
+        EntryKind::File if title.ends_with(".jar") && entry.folder.ends_with("mods") => {
+            (Icon::Mod, title)
+        }
+        EntryKind::File => (file_icon(&entry.name), title),
+        EntryKind::Addon => match entry.source.as_str() {
+            "file" => (file_icon(&entry.name), as_written_path(&title)),
+            "papermc" | "fabric" | "spigot" => (Icon::Jar, title),
+            _ => (kind_icon(app, entry), title),
+        },
+    }
+}
+
+fn name(app: &App, row: &rows::Row, filtering: bool) -> (Line<'static>, Option<(u16, u16)>) {
+    let entry = row.entry;
+    let icons = app.icons();
+    let mark_width = icons.icon(Icon::Marked).width();
+    let marked = match (
         app.marks.contains(&entry.id),
         app.held.as_ref() == Some(&entry.id),
     ) {
-        (_, true) => Span::styled("↕", Style::new().fg(ACCENT)),
-        (true, _) => Span::styled("●", Style::new().fg(ACCENT)),
-        _ => Span::raw(" "),
+        (_, true) => icons.icon(Icon::Held).to_owned(),
+        (true, _) => icons.icon(Icon::Marked).to_owned(),
+        _ => " ".repeat(mark_width),
     };
+    let mut spans = vec![Span::styled(marked, app.colors.accent)];
 
-    Line::from(vec![
-        mark,
-        Span::raw("  ".repeat(depth)),
-        Span::raw(fold),
-        Span::raw(app.title(entry).to_owned()),
-    ])
+    match row.copied_at_depth {
+        Some(at) => {
+            let guide = icons.icon(Icon::Guide);
+            spans.push(Span::raw("  ".repeat(at)));
+            spans.push(Span::styled(format!("{guide} "), app.colors.from_disk));
+            spans.push(Span::raw("  ".repeat(row.depth - at - 1)));
+        }
+        None => spans.push(Span::raw("  ".repeat(row.depth))),
+    }
+    let holds = entry.kind.holds_entries();
+    let arrow = match holds {
+        true if app.folded.contains(&entry.id) && !filtering => icons.icon(Icon::Closed),
+        true => icons.icon(Icon::Opened),
+        false => " ",
+    };
+    let before_arrow: usize = spans.iter().map(Span::width).sum();
+    spans.push(Span::raw(format!("{arrow} ")));
+
+    let (icon, label) = icon_and_name(app, entry);
+    let label = icons.before(icon, &label).trim_end().to_owned();
+    let fold = holds.then(|| {
+        let width = 2 + icons.icon(icon).width();
+
+        (before_arrow as u16, width as u16)
+    });
+    let style = match row.copied_at_depth {
+        Some(_) => app.colors.from_disk,
+        None => Style::new(),
+    };
+    spans.push(Span::styled(label, style));
+
+    (Line::from(spans), fold)
 }
 
 fn count(entry: &Entry) -> usize {
     entry
         .children
         .iter()
-        .map(|child| match child.kind.holds_entries() {
-            true => count(child),
-            false => 1,
+        .map(|child| match child.kind {
+            EntryKind::CopiedFolder => 1,
+            kind if kind.holds_entries() => count(child),
+            _ => 1,
         })
         .sum()
 }
 
-fn version(app: &App, entry: &Entry) -> Line<'static> {
-    if entry.kind.holds_entries() {
-        return match app.folded.contains(&entry.id) {
-            true => Line::styled(count(entry).to_string(), dim()),
-            false => Line::default(),
-        };
-    }
-    let number = entry
-        .version
-        .clone()
-        .or_else(|| app.info(entry)?.version_number.clone())
-        .unwrap_or_default();
-
-    Line::raw(number)
+fn detail<'a>(entry: &'a Entry, wanted: &str) -> Option<&'a str> {
+    entry
+        .details
+        .iter()
+        .find(|(label, _)| *label == wanted)
+        .map(|(_, value)| value.as_str())
 }
 
-fn settings(entry: &Entry) -> Line<'static> {
-    let mut spans = Vec::new();
-    let side = |own: Option<mcman_types::Side>| own.map(|side| side.name().to_owned());
-    let overwrite =
-        |own: Option<bool>| own.map(|yes| if yes { "overwrite" } else { "keep" }.to_owned());
+fn missing(app: &App, path: Option<std::path::PathBuf>) -> Line<'static> {
+    let word = match path.is_some_and(|path| path.exists()) {
+        true => "unreadable",
+        false => "missing",
+    };
+
+    Line::styled(app.icons().before(Icon::Error, word), app.colors.bad)
+}
+
+fn copied_count(app: &App, entry: &Entry) -> Line<'static> {
+    let path = disk_path(entry);
+    let count = path.as_ref().and_then(|path| app.disk.count_of(path));
+
+    match count {
+        Some(Ok(files)) => Line::styled(files.to_string(), app.colors.dim),
+        Some(Err(_)) => missing(app, path),
+        None => Line::default(),
+    }
+}
+
+pub fn pin_worth_marking(new_entries_are_pinned: bool) -> Icon {
+    match new_entries_are_pinned {
+        true => Icon::Unpinned,
+        false => Icon::Pinned,
+    }
+}
+
+fn pin_mark(app: &App, entry: &Entry) -> Option<Icon> {
+    let mark = pin_worth_marking(app.header.new_entries_are_pinned);
+    let applies = match mark {
+        Icon::Unpinned => entry.follows_newest,
+        _ => entry.pinned,
+    };
+
+    applies.then_some(mark)
+}
+
+fn version_number(app: &App, entry: &Entry) -> Line<'static> {
+    let info = app.info(entry);
+    let looked_up = info.and_then(|info| info.version_number.clone());
+    let written = entry.version.clone();
+    let number = match app.settings.versions {
+        VersionStyle::Numbers => looked_up.or(written),
+        VersionStyle::AsWritten => written.or(looked_up),
+    };
+    let mut spans = match number {
+        Some(number) => vec![Span::raw(number)],
+        None => info
+            .and_then(|info| info.newest_matching.clone())
+            .map(|newest| Span::styled(newest, app.colors.dim))
+            .into_iter()
+            .collect(),
+    };
+
+    if let Some(mark) = pin_mark(app, entry) {
+        let gap = if spans.is_empty() { "" } else { " " };
+        spans.push(Span::raw(format!("{gap}{}", app.icons().icon(mark))));
+    }
+
+    Line::from(spans)
+}
+
+fn version(app: &App, entry: &Entry) -> Line<'static> {
+    let size = || {
+        Line::styled(
+            detail(entry, "size").unwrap_or_default().to_owned(),
+            app.colors.dim,
+        )
+    };
+
+    match entry.kind {
+        EntryKind::CopiedFolder => copied_count(app, entry),
+        EntryKind::OnDiskFile => size(),
+        EntryKind::OnDiskFolder => {
+            match disk_path(entry).and_then(|path| app.disk.problem_listing(&path).map(|_| path)) {
+                Some(path) => missing(app, Some(path)),
+                None => Line::default(),
+            }
+        }
+        kind if kind.holds_entries() => match app.folded.contains(&entry.id) {
+            true => Line::styled(count(entry).to_string(), app.colors.dim),
+            false => Line::default(),
+        },
+        EntryKind::Addon if entry.source == "file" => match detail(entry, "problem") {
+            Some(_) => missing(app, disk_path(entry)),
+            None => size(),
+        },
+        _ => version_number(app, entry),
+    }
+}
+
+pub fn side_label(icons: IconSet, side: Side) -> String {
+    let (client, server) = (icons.icon(Icon::Client), icons.icon(Icon::Server));
+
+    match (side, icons) {
+        (Side::Client, _) => client.to_owned(),
+        (Side::Server, _) => server.to_owned(),
+        (Side::Both, IconSet::Plain) => "both".to_owned(),
+        (Side::Both, _) => format!("{client}{server}"),
+    }
+}
+
+fn settings(app: &App, entry: &Entry) -> Line<'static> {
+    let icons = app.icons();
+    let side = |own: Option<Side>| own.map(|side| side_label(icons, side));
+    let overwrite = |own: Option<bool>| {
+        own.map(|yes| {
+            let icon = if yes { Icon::Overwrite } else { Icon::Keep };
+
+            icons.icon(icon).to_owned()
+        })
+    };
     let pairs = [
         (side(entry.side.own), side(entry.side.inherited)),
         (
@@ -86,11 +284,15 @@ fn settings(entry: &Entry) -> Line<'static> {
             overwrite(entry.overwrite.inherited),
         ),
     ];
+    let mut spans = Vec::new();
 
     for (own, inherited) in pairs {
         let span = match (own, inherited) {
             (Some(own), _) => Span::raw(own),
-            (None, Some(inherited)) => Span::styled(inherited, dim()),
+            (None, Some(inherited)) if icons == IconSet::Plain => {
+                Span::styled(format!("({inherited})"), app.colors.dim)
+            }
+            (None, Some(_)) => continue,
             (None, None) => continue,
         };
         if !spans.is_empty() {
@@ -102,71 +304,38 @@ fn settings(entry: &Entry) -> Line<'static> {
     Line::from(spans)
 }
 
-fn cells(app: &App, entry: &Entry, depth: usize, filtering: bool) -> Cells {
-    Cells {
-        name: name(app, entry, depth, filtering),
-        version: version(app, entry),
-        newer: match app.newer(entry) {
-            Some(_) => "↑",
-            None => "",
+fn source(app: &App, entry: &Entry) -> String {
+    let icons = app.icons();
+    let drawn = |icon| icons.icon(icon).to_owned();
+
+    match entry.kind {
+        EntryKind::Include => entry.source.trim_start_matches("include ").to_owned(),
+        EntryKind::CopiedFolder => "folder".to_owned(),
+        EntryKind::Addon => match entry.source.as_str() {
+            "github" => drawn(Icon::GitHub),
+            "download" | "url" => drawn(Icon::Url),
+            word => word.to_owned(),
         },
-        settings: settings(entry),
-        source: match entry.kind {
-            EntryKind::Directory | EntryKind::Group => String::new(),
-            EntryKind::Package => "package".to_owned(),
-            _ => entry.source.clone(),
-        },
+        EntryKind::File if icons.has_pictures() => String::new(),
+        EntryKind::File => "file".to_owned(),
+        _ => String::new(),
     }
 }
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
-    let filtering = !app.filter.value().is_empty();
-    let height = usize::from(area.height).max(1);
-    app.scroll = app
-        .scroll
-        .min(app.cursor)
-        .max(app.cursor.saturating_sub(height - 1));
+pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool) -> Cells {
+    let (name, fold) = name(app, row, filtering);
+    let entry = row.entry;
 
-    let rows = app.rows();
-    let shown: Vec<Cells> = rows
-        .iter()
-        .skip(app.scroll)
-        .take(height)
-        .map(|row| cells(app, row.entry, row.depth, filtering))
-        .collect();
-    let widest = |width: fn(&Cells) -> usize| shown.iter().map(width).max().unwrap_or(0) as u16;
-    let narrow = area.width < NARROW;
-    let settings = widest(|cells| cells.settings.width());
-    let source = if narrow {
-        0
-    } else {
-        widest(|cells| cells.source.width())
-    };
-    let others = widest(|cells| cells.name.width()) + 1 + settings + source + GAPS;
-    let spare = area.width.saturating_sub(others);
-    let version = widest(|cells| cells.version.width()).min(spare.max(area.width / 4));
-    let cursor = app.cursor - app.scroll;
-    let table = shown.into_iter().enumerate().map(|(index, cells)| {
-        let row = Row::new([
-            cells.name,
-            cells.version,
-            Line::styled(cells.newer, Style::new().fg(ACCENT)),
-            cells.settings,
-            Line::styled(cells.source, dim()),
-        ]);
-
-        match index == cursor {
-            true => row.style(selected()),
-            false => row,
-        }
-    });
-    let widths = [
-        Constraint::Fill(1),
-        Constraint::Length(version),
-        Constraint::Length(1),
-        Constraint::Length(settings),
-        Constraint::Length(source),
-    ];
-
-    frame.render_widget(Table::new(table, widths).column_spacing(1), area);
+    Cells {
+        name,
+        fold,
+        is_copied: row.copied_at_depth.is_some(),
+        version: version(app, entry),
+        newer: match app.newer(entry) {
+            Some(_) => app.icons().icon(Icon::Newer),
+            None => "",
+        },
+        settings: settings(app, entry),
+        source: source(app, entry),
+    }
 }

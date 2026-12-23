@@ -1,11 +1,12 @@
 use std::collections::HashSet;
 
-use mcman_edit::{Entry, EntryId};
+use mcman_edit::{Entry, EntryId, EntryKind};
 
 pub struct Row<'a> {
     pub entry: &'a Entry,
     pub depth: usize,
     pub parent: Option<&'a EntryId>,
+    pub copied_at_depth: Option<usize>,
 }
 
 pub fn visible<'a>(
@@ -14,50 +15,62 @@ pub fn visible<'a>(
     matches: &dyn Fn(&Entry) -> bool,
     filtering: bool,
 ) -> Vec<Row<'a>> {
-    let mut rows = Vec::new();
-    walk(entries, None, 0, folded, matches, filtering, &mut rows);
+    let mut walk = Walk {
+        folded,
+        matches,
+        filtering,
+        rows: Vec::new(),
+    };
+    walk.through(entries, None, 0, None);
 
-    rows
+    walk.rows
 }
 
-fn walk<'a>(
-    entries: &'a [Entry],
-    parent: Option<&'a EntryId>,
-    depth: usize,
-    folded: &HashSet<EntryId>,
-    matches: &dyn Fn(&Entry) -> bool,
+struct Walk<'a, 'f> {
+    folded: &'f HashSet<EntryId>,
+    matches: &'f dyn Fn(&Entry) -> bool,
     filtering: bool,
-    rows: &mut Vec<Row<'a>>,
-) {
-    for entry in entries {
-        let start = rows.len();
-        rows.push(Row {
-            entry,
-            depth,
-            parent,
-        });
-        let open = filtering || !folded.contains(&entry.id);
+    rows: Vec<Row<'a>>,
+}
 
-        if open {
-            walk(
-                &entry.children,
-                Some(&entry.id),
-                depth + 1,
-                folded,
-                matches,
-                filtering,
-                rows,
-            );
-        }
-        if filtering && rows.len() == start + 1 && !matches(entry) {
-            rows.pop();
+impl<'a> Walk<'a, '_> {
+    fn through(
+        &mut self,
+        entries: &'a [Entry],
+        parent: Option<&'a EntryId>,
+        depth: usize,
+        copied_at_depth: Option<usize>,
+    ) {
+        for entry in entries {
+            let start = self.rows.len();
+            self.rows.push(Row {
+                entry,
+                depth,
+                parent,
+                copied_at_depth,
+            });
+            let open = self.filtering || !self.folded.contains(&entry.id);
+
+            if open {
+                let copied = match entry.kind {
+                    EntryKind::CopiedFolder => Some(depth),
+                    _ => copied_at_depth,
+                };
+                self.through(&entry.children, Some(&entry.id), depth + 1, copied);
+            }
+            if self.filtering && self.rows.len() == start + 1 && !(self.matches)(entry) {
+                self.rows.pop();
+            }
         }
     }
 }
 
 pub fn folded_at_first(entries: &[Entry], folded: &mut HashSet<EntryId>) {
     for entry in entries {
-        if entry.kind.holds_entries() && !entry.children.is_empty() && only_files(entry) {
+        let is_copied = entry.kind == EntryKind::CopiedFolder;
+        let holds_only_files = !entry.children.is_empty() && only_files(entry);
+
+        if is_copied || entry.kind.holds_entries() && holds_only_files {
             folded.insert(entry.id.clone());
         }
         folded_at_first(&entry.children, folded);
@@ -66,9 +79,9 @@ pub fn folded_at_first(entries: &[Entry], folded: &mut HashSet<EntryId>) {
 
 fn only_files(entry: &Entry) -> bool {
     entry.children.iter().all(|child| {
-        child.kind == mcman_edit::EntryKind::File
+        child.kind == EntryKind::File
+            || child.kind == EntryKind::CopiedFolder
             || child.source == "file"
-            || child.source == "folder"
             || (child.kind.holds_entries() && only_files(child))
     })
 }

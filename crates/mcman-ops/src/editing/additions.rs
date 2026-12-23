@@ -1,23 +1,27 @@
-use std::collections::HashSet;
+use std::{collections::HashSet, path::PathBuf};
 
 use mcman_api::modrinth::{
-    ModrinthClient, ModrinthDependencyType, ModrinthProject, ModrinthProjectId, ModrinthSearch,
-    ModrinthSearchHit, ModrinthSideSupport, ModrinthVersion, ModrinthVersionType,
+    ModrinthClient, ModrinthDependencyType, ModrinthProject, ModrinthProjectId,
+    ModrinthSideSupport, ModrinthVersion, ModrinthVersionType,
 };
-use mcman_edit::{NewAddon, PackHeader};
+use mcman_edit::{Listing, NewAddon, PackHeader, PinnedDownload};
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    location::Location,
+};
+use mcman_model::{
+    addons::{modrinth::ModrinthAddon, AddonSource},
+    package::source::PinnedInput,
+};
+use mcman_output::TaskHandle;
 use mcman_types::Side;
 use miette::{bail, miette, IntoDiagnostic, Result};
 
 use crate::{
     context::AppContext,
-    editing::{
-        project_kind::ProjectKind,
-        releases::{compatible_versions, release_of},
-    },
-    resolve::fetch_projects,
+    editing::{releases::compatible_versions, Candidate, ProjectKind},
+    resolve::{addon::resolve_addon, fetch_projects, FetchedThisRun},
 };
-
-const RESULTS: u32 = 20;
 
 #[derive(Clone, Debug, Default)]
 pub struct Present {
@@ -36,48 +40,106 @@ impl Present {
     }
 }
 
+#[derive(Clone, Debug)]
+pub struct AdditionRequest {
+    pub header: PackHeader,
+    pub kind: ProjectKind,
+    pub candidate: Candidate,
+    pub present: Present,
+    pub manifest: PathBuf,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Addition {
     pub addons: Vec<NewAddon>,
     pub unavailable: Vec<String>,
 }
 
-pub async fn search(
-    ctx: &AppContext,
-    header: &PackHeader,
-    kind: ProjectKind,
-    text: &str,
-) -> Result<Vec<ModrinthSearchHit>> {
-    let client = ModrinthClient::new(ctx.cached_http.clone());
-    let loaders = match kind {
-        ProjectKind::Mod | ProjectKind::Plugin => kind.loaders(&header.loaders),
-        _ => Vec::new(),
-    };
-    let project_type = match kind {
-        ProjectKind::DataPack => ProjectKind::Mod.name(),
-        kind => kind.name(),
-    };
-    let request = ModrinthSearch {
-        text: text.to_owned(),
-        project_type: project_type.to_owned(),
-        loaders: match kind {
-            ProjectKind::DataPack => kind.loaders(&header.loaders),
-            _ => loaders,
-        },
-        game_versions: header.minecraft.clone().into_iter().collect(),
-        limit: RESULTS,
-    };
-
-    client.search(&request).await.into_diagnostic()
+pub async fn plan_addition(ctx: &AppContext, request: &AdditionRequest) -> Result<Addition> {
+    match &request.candidate {
+        Candidate::Modrinth { project, version } => {
+            plan_modrinth(ctx, request, project, version.as_deref()).await
+        }
+        _ => Ok(Addition {
+            addons: vec![resolved_once(ctx, request).await?],
+            unavailable: Vec::new(),
+        }),
+    }
 }
 
-pub async fn plan_addition(
+async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<NewAddon> {
+    let candidate = &request.candidate;
+    let source = candidate.addon_source()?;
+    let resolved = resolve_addon(
+        ctx,
+        &Location::Path(request.manifest.clone()),
+        &source,
+        &request.header.platforms,
+        &FetchedThisRun::default(),
+        &TaskHandle::silent(),
+    )
+    .await
+    .into_diagnostic()?;
+    let download = resolved
+        .packages
+        .iter()
+        .flat_map(|package| &package.inputs)
+        .find_map(|input| match input {
+            PinnedInput::Download(download) => Some(download),
+            _ => None,
+        });
+    let listing = match (candidate, &resolved.resolved) {
+        (Candidate::CurseForge { project_id, .. }, AddonSource::CurseForge(file)) => {
+            Listing::CurseForge {
+                project: *project_id,
+                file: file
+                    .version
+                    .as_deref()
+                    .and_then(|id| id.parse().ok())
+                    .ok_or_else(|| miette!("CurseForge named no file"))?,
+            }
+        }
+        _ => Listing::Url,
+    };
+
+    Ok(NewAddon {
+        name: candidate.entry_name(),
+        title: candidate.title(),
+        source,
+        side: candidate.side(),
+        folder: candidate.install_folder(request.kind),
+        version: version_of(&resolved.resolved),
+        download: download.map(|download| PinnedDownload {
+            file_name: download.path.to_string(),
+            url: download.url.clone(),
+            checksums: download.checksums.clone(),
+            listing,
+        }),
+    })
+}
+
+pub(super) fn version_of(resolved: &AddonSource) -> Option<String> {
+    match resolved {
+        AddonSource::Modrinth(addon) => addon.version.clone(),
+        AddonSource::Hangar(addon) => addon.version.clone(),
+        AddonSource::GitHub(addon) => addon.tag.clone(),
+        AddonSource::Maven(addon) => addon.version.clone(),
+        AddonSource::FabricLoader(addon) => addon.loader.clone(),
+        AddonSource::PaperMc(addon) => match (&addon.version, &addon.build) {
+            (Some(version), Some(build)) => Some(format!("{version} #{build}")),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+async fn plan_modrinth(
     ctx: &AppContext,
-    header: &PackHeader,
-    kind: ProjectKind,
+    request: &AdditionRequest,
     project: &str,
-    present: &Present,
+    wanted_version: Option<&str>,
 ) -> Result<Addition> {
+    let (header, kind, present) = (&request.header, request.kind, &request.present);
     let client = ModrinthClient::new(ctx.cached_http.clone());
     let wanted = project_of(ctx, &client, project).await?;
     let side = side_of(wanted.client_side, wanted.server_side).unwrap_or_default();
@@ -104,9 +166,20 @@ pub async fn plan_addition(
         )
         .await?;
 
-        let Some(version) = preferred(&versions) else {
+        let picked = wanted_version.filter(|_| asked == 1);
+        let version = match picked {
+            Some(picked) => versions
+                .iter()
+                .find(|version| version.version_number == picked || version.id.0 == picked),
+            None => preferred(&versions),
+        };
+
+        let Some(version) = version else {
             if asked == 1 {
-                bail!("{} has no version for this pack", project.title);
+                let named = picked
+                    .map(|picked| format!(" {picked}"))
+                    .unwrap_or_default();
+                bail!("{} has no version{named} for this pack", project.title);
             }
             addition.unavailable.push(project.title.clone());
             continue;
@@ -118,7 +191,9 @@ pub async fn plan_addition(
             }
         }
         present.insert(project.id.to_string());
-        addition.addons.extend(new_addon(&project, version, kind));
+        addition
+            .addons
+            .extend(new_addon(&project, version, kind, picked));
     }
 
     Ok(addition)
@@ -189,20 +264,37 @@ fn new_addon(
     project: &ModrinthProject,
     version: &ModrinthVersion,
     kind: ProjectKind,
+    picked: Option<&str>,
 ) -> Option<NewAddon> {
+    let file = version.primary_file()?;
+    let channel = match version.version_type {
+        ModrinthVersionType::Release => None,
+        ModrinthVersionType::Beta => Some("beta"),
+        _ => Some("alpha"),
+    };
+    let checksums = Checksums::new(ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()).ok()?;
+
     Some(NewAddon {
-        project_id: project.id.to_string(),
-        slug: project.slug.clone(),
+        name: project.slug.clone(),
         title: project.title.clone(),
+        source: AddonSource::Modrinth(ModrinthAddon {
+            id: project.slug.clone(),
+            version: picked.or(channel).map(str::to_owned),
+            loader: kind.declared_loader().map(str::to_owned),
+            files: Vec::new(),
+        }),
         side: side_of(project.client_side, project.server_side),
         folder: kind.folder(),
-        loader: kind.declared_loader().map(str::to_owned),
-        channel: match version.version_type {
-            ModrinthVersionType::Release => None,
-            ModrinthVersionType::Beta => Some("beta".to_owned()),
-            _ => Some("alpha".to_owned()),
-        },
-        release: release_of(version)?,
+        version: Some(version.version_number.clone()),
+        download: Some(PinnedDownload {
+            file_name: file.filename.clone(),
+            url: file.url.clone(),
+            checksums,
+            listing: Listing::Modrinth {
+                project: project.id.to_string(),
+                version: version.id.0.clone(),
+            },
+        }),
     })
 }
 

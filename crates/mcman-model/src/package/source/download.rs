@@ -103,7 +103,7 @@ pub(crate) fn write_download_path(node: &mut KdlNode, url: &str, path: &Relative
     }
 }
 
-fn file_name_in_url(url: &str) -> Option<RelativePath> {
+pub(crate) fn file_name_in_url(url: &str) -> Option<RelativePath> {
     let path = url.split(['?', '#']).next().unwrap_or(url);
     let escaped_name = path.rsplit('/').next().unwrap_or_default();
     let name = percent_decode_str(escaped_name).decode_utf8().ok()?;

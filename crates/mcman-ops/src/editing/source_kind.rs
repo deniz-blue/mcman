@@ -1,0 +1,81 @@
+use mcman_edit::PackHeader;
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SourceKind {
+    #[default]
+    Modrinth,
+    CurseForge,
+    Hangar,
+    GitHub,
+    Maven,
+    Url,
+    File,
+    Folder,
+    PaperMc,
+    Fabric,
+}
+
+const PROXIES_AND_PLUGIN_SERVERS: [&str; 8] = [
+    "paper",
+    "purpur",
+    "folia",
+    "spigot",
+    "bukkit",
+    "velocity",
+    "bungeecord",
+    "waterfall",
+];
+
+impl SourceKind {
+    pub const ALL: [SourceKind; 10] = [
+        Self::Modrinth,
+        Self::CurseForge,
+        Self::Hangar,
+        Self::GitHub,
+        Self::Maven,
+        Self::Url,
+        Self::File,
+        Self::Folder,
+        Self::PaperMc,
+        Self::Fabric,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Modrinth => "Modrinth",
+            Self::CurseForge => "CurseForge",
+            Self::Hangar => "Hangar",
+            Self::GitHub => "GitHub",
+            Self::Maven => "Maven",
+            Self::Url => "URL",
+            Self::File => "file",
+            Self::Folder => "folder",
+            Self::PaperMc => "PaperMC",
+            Self::Fabric => "Fabric server",
+        }
+    }
+
+    pub fn offered(header: &PackHeader, holds_only_downloads: bool) -> Vec<SourceKind> {
+        let has = |names: &[&str]| {
+            header
+                .loaders
+                .iter()
+                .any(|loader| names.contains(&loader.as_str()))
+        };
+        let serves_plugins = has(&PROXIES_AND_PLUGIN_SERVERS);
+        let unmodded = header.loaders.is_empty();
+
+        Self::ALL
+            .into_iter()
+            .filter(|source| match source {
+                Self::Hangar => serves_plugins,
+                Self::File | Self::Folder => !holds_only_downloads,
+                Self::PaperMc => !holds_only_downloads && (serves_plugins || unmodded),
+                Self::Fabric => !holds_only_downloads && (has(&["fabric"]) || unmodded),
+                _ => true,
+            })
+            .collect()
+    }
+}

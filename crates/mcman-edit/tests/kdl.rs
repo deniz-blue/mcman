@@ -1,4 +1,8 @@
+mod common;
+
+use common::modrinth_addon;
 use mcman_edit::{kdl::KdlPack, Edit, EditError, EntryId, NewAddon, PackDocument, Place, Release};
+use mcman_model::addons::AddonSource;
 use mcman_types::Side;
 
 const PACK: &str = r#"// a pack
@@ -43,16 +47,12 @@ fn release(number: &str) -> Release {
 }
 
 fn addon(slug: &str, loader: Option<&str>) -> NewAddon {
-    NewAddon {
-        project_id: "p".into(),
-        slug: slug.into(),
-        title: slug.into(),
-        side: Some(Side::Both),
-        folder: "mods",
-        loader: loader.map(str::to_owned),
-        channel: None,
-        release: release("1"),
+    let mut addon = modrinth_addon(slug, slug, "p", "mods", release("1"));
+    if let AddonSource::Modrinth(source) = &mut addon.source {
+        source.loader = loader.map(str::to_owned);
     }
+
+    addon
 }
 
 fn edited(text: &str, edit: Edit) -> String {

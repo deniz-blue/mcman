@@ -1,0 +1,325 @@
+#![allow(dead_code)]
+
+use std::{
+    collections::BTreeMap,
+    path::Path,
+    time::{Duration, Instant},
+};
+
+use mcman_edit::{
+    kdl::KdlPack,
+    packwiz::{PackwizContents, PackwizFolderPack, PackwizIgnore},
+    Entry, FileChange, Listing, NewAddon, PackDocument, PinnedDownload, Release,
+};
+use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
+use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
+use mcman_ops::editing::{
+    Addition, Candidate, EntryKey, Found, LockedVersions, OpenPack, PackFile, ProjectInfo,
+    Projects, SavePlan, Then,
+};
+use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
+use mcman_types::Side;
+use ratatui::{
+    backend::TestBackend,
+    buffer::Buffer,
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind},
+    Terminal,
+};
+use unicode_width::UnicodeWidthStr;
+
+pub const SIZES: [(u16, u16); 3] = [(80, 24), (120, 40), (50, 20)];
+
+pub const MANIFEST: &str = r#"platform minecraft version="1.21.1"
+platform neoforge
+meta name="neko-pack"
+
+dir mods {
+	use modrinth create version="6.0.10"
+	use modrinth create-aeronautics
+	dir "." meta:side=client {
+		use modrinth sodium
+		use modrinth iris
+	}
+}
+
+dir config {
+	use file "./luckperms.conf"
+}
+
+group server {
+	target server path="./server" type=server
+	dir mods {
+		use modrinth spark
+	}
+}
+"#;
+
+pub fn parsed(manifest: &str) -> Box<dyn PackDocument> {
+    Box::new(KdlPack::parse("mcman.kdl".into(), "test".into(), manifest.into()).unwrap())
+}
+
+pub fn app_of(manifest: &str, path: &Path) -> App {
+    app(PackFile::Manifest(path.to_owned()), parsed(manifest))
+}
+
+pub fn manifest_app() -> App {
+    app_of(MANIFEST, Path::new("mcman.kdl"))
+}
+
+pub fn packwiz_app() -> App {
+    let pack = "name = \"denizsmp\"\npack-format = \"packwiz:1.1.0\"\n[index]\nfile = \"index.toml\"\nhash-format = \"sha256\"\nhash = \"0\"\n[versions]\nminecraft = \"1.21.1\"\nneoforge = \"21.1.249\"\n";
+    let create = "name = \"Create\"\nfilename = \"create.jar\"\npin = true\n[download]\nurl = \"u\"\nhash-format = \"sha512\"\nhash = \"h\"\n";
+    let files = [
+        ("pack.toml", PackwizContents::Text(pack.into())),
+        (
+            "index.toml",
+            PackwizContents::Text("hash-format = \"sha256\"\n".into()),
+        ),
+        ("mods/create.pw.toml", PackwizContents::Text(create.into())),
+        ("config/a.toml", PackwizContents::Sha256("aa".into())),
+    ];
+    let files = BTreeMap::from(files.map(|(path, contents)| (path.to_owned(), contents)));
+    let document = PackwizFolderPack::new("/p".into(), PackwizIgnore::new(""), files).unwrap();
+
+    app(PackFile::Packwiz("/p/pack.toml".into()), Box::new(document))
+}
+
+pub fn app(file: PackFile, document: Box<dyn PackDocument>) -> App {
+    App::new(OpenPack {
+        file,
+        document,
+        locked: LockedVersions::default(),
+    })
+}
+
+pub fn with_icons(app: App, icons: IconSet) -> App {
+    let settings = Settings {
+        icons,
+        ..Settings::default()
+    };
+
+    app.with_settings(settings, None)
+}
+
+pub fn press(app: &mut App, codes: &[KeyCode]) {
+    for code in codes {
+        app.on_key(KeyEvent::from(*code));
+    }
+}
+
+pub fn keys(app: &mut App, text: &str) {
+    let codes: Vec<KeyCode> = text.chars().map(KeyCode::Char).collect();
+    press(app, &codes);
+}
+
+pub fn undo(app: &mut App) {
+    app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
+}
+
+pub fn drawn(app: &mut App, (width, height): (u16, u16)) -> Buffer {
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal.draw(|frame| draw(frame, app)).unwrap();
+
+    terminal.backend().buffer().clone()
+}
+
+fn line_of(buffer: &Buffer, y: u16) -> Vec<(u16, &str)> {
+    let mut cells = Vec::new();
+    let mut x = 0;
+
+    while x < buffer.area.width {
+        let symbol = buffer[(x, y)].symbol();
+        cells.push((x, symbol));
+        x += u16::try_from(symbol.width().max(1)).unwrap();
+    }
+
+    cells
+}
+
+pub fn render(app: &mut App, size: (u16, u16)) -> String {
+    let buffer = drawn(app, size);
+    let text: String = (0..buffer.area.height)
+        .map(|y| {
+            let line: String = line_of(&buffer, y)
+                .iter()
+                .map(|(_, symbol)| *symbol)
+                .collect();
+            format!("{}\n", line.trim_end())
+        })
+        .collect();
+
+    if std::env::var_os("SHOW_SCREENS").is_some() {
+        println!("--- {}x{}\n{text}", size.0, size.1);
+    }
+
+    text
+}
+
+pub fn place_of(app: &mut App, size: (u16, u16), wanted: &str) -> (u16, u16) {
+    let buffer = drawn(app, size);
+    let found = (0..buffer.area.height).find_map(|y| {
+        let cells = line_of(&buffer, y);
+        let line: String = cells.iter().map(|(_, symbol)| *symbol).collect();
+        let start = line.find(wanted)?;
+        let mut before = 0;
+
+        cells.iter().find_map(|(x, symbol)| {
+            let here = before == start;
+            before += symbol.len();
+
+            here.then_some((*x, y))
+        })
+    });
+
+    found.unwrap_or_else(|| panic!("no `{wanted}` on screen:\n{}", render(app, size)))
+}
+
+pub fn mouse(app: &mut App, kind: MouseEventKind, (column, row): (u16, u16), at: Instant) {
+    let event = MouseEvent {
+        kind,
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    };
+    app.on_mouse(event, at);
+}
+
+pub fn click_at(app: &mut App, position: (u16, u16), at: Instant) {
+    mouse(app, MouseEventKind::Down(MouseButton::Left), position, at);
+}
+
+pub fn click(app: &mut App, size: (u16, u16), wanted: &str) {
+    let position = place_of(app, size, wanted);
+    click_at(app, position, Instant::now());
+}
+
+pub fn later() -> Instant {
+    Instant::now() + Duration::from_secs(2)
+}
+
+pub fn newer(number: &str) -> Release {
+    Release {
+        version_id: "new".into(),
+        version_number: number.into(),
+        file_name: "f.jar".into(),
+        url: "u".into(),
+        sha512: "s".into(),
+    }
+}
+
+pub fn looked_up(app: &mut App) {
+    fn collect(entries: &[Entry], projects: &mut Projects) {
+        for entry in entries {
+            if let Some(key) = EntryKey::of(entry) {
+                let (title, version, update) = match entry.name.as_str() {
+                    "create" => ("Create", Some("6.0.10"), None),
+                    "create-aeronautics" => ("Create: Aeronautics", Some("1.2.0"), Some("1.3.0")),
+                    "spark" => ("spark", None, None),
+                    name => (name, Some("1.0.0"), None),
+                };
+                let info = ProjectInfo {
+                    title: title.into(),
+                    slug: entry.name.clone(),
+                    project_id: entry.name.clone(),
+                    version_number: version.map(Into::into),
+                    newest_matching: version.is_none().then(|| "9.9.9".into()),
+                    newer: update.map(newer),
+                    requires: match title {
+                        "Create: Aeronautics" => vec!["create".into()],
+                        _ => Vec::new(),
+                    },
+                };
+                projects.insert(key, info);
+            }
+            collect(&entry.children, projects);
+        }
+    }
+    let mut projects = Projects::new();
+    collect(&app.document().entries(), &mut projects);
+    app.on_reply(Reply::LookedUp(Ok(projects)));
+}
+
+pub fn modrinth_addon(name: &str, folder: &'static str) -> NewAddon {
+    NewAddon {
+        name: name.into(),
+        title: name.into(),
+        source: AddonSource::Modrinth(ModrinthAddon {
+            id: name.into(),
+            version: Some("AbCdEfGh".into()),
+            loader: None,
+            files: Vec::new(),
+        }),
+        side: Some(Side::Both),
+        folder,
+        version: Some("3.0".into()),
+        download: Some(PinnedDownload {
+            file_name: format!("{name}.jar"),
+            url: format!("https://example.com/{name}.jar"),
+            checksums: Checksums::of_bytes(ChecksumAlgorithm::Sha512, name.as_bytes()),
+            listing: Listing::Modrinth {
+                project: name.into(),
+                version: "AbCdEfGh".into(),
+            },
+        }),
+    }
+}
+
+pub fn addition() -> Addition {
+    Addition {
+        addons: vec![modrinth_addon("appleskin", "mods")],
+        unavailable: Vec::new(),
+    }
+}
+
+pub fn hit(name: &str) -> Found {
+    let mut found = Found::new(
+        name,
+        Then::Add(Candidate::Modrinth {
+            project: name.into(),
+            version: None,
+        }),
+    );
+    found.downloads = Some(1_200_000);
+    found.description = "a mod".into();
+
+    found
+}
+
+pub fn answer_search(app: &mut App, found: Vec<Found>) -> Command {
+    let mut sent = app.take_commands(later());
+    let command = sent.pop().expect("a search");
+    let generation = match &command {
+        Command::Find { generation, .. } | Command::Open { generation, .. } => *generation,
+        _ => panic!("not a search"),
+    };
+    app.on_reply(Reply::Found(generation, Ok(found)));
+
+    command
+}
+
+pub fn choose_first_hit(app: &mut App, planned: Addition) {
+    answer_search(app, vec![hit("appleskin")]);
+    press(app, &[KeyCode::Enter]);
+    app.on_reply(Reply::Planned(Ok(planned)));
+}
+
+pub fn add_from_search(app: &mut App) {
+    app.take_commands(Instant::now());
+    keys(app, "ax");
+    choose_first_hit(app, addition());
+}
+
+pub fn plan(before: &str, after: &str) -> Reply {
+    Reply::SavePlanned(Ok(SavePlan {
+        changes: vec![FileChange {
+            path: "mcman.kdl".into(),
+            before: Some(before.into()),
+            after: Some(after.into()),
+        }],
+        lock_problem: None,
+    }))
+}
+
+pub fn changed_text(app: &App) -> String {
+    app.document().changes()[0].after.clone().unwrap()
+}

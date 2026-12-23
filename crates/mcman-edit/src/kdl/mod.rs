@@ -14,6 +14,8 @@ mod presence;
 mod properties;
 mod tree;
 
+pub use self::tree::entry_name;
+
 #[derive(Clone)]
 pub struct KdlPack {
     path: PathBuf,

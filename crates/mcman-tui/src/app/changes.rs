@@ -1,14 +1,31 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+};
 
-use mcman_edit::{Edit, EditError, Entry, EntryId, PackDocument, Release};
+use mcman_edit::{Edit, Entry, EntryId, PackDocument, Release};
 use mcman_ops::editing::EntryKey;
 
 use crate::{
     app::{App, Mode, SAVING},
+    icons::Icon,
     worker::Command,
 };
 
 impl App {
+    pub(crate) fn edited(&mut self, file: &Path, problem: Option<String>) {
+        self.redraw_disk();
+        if let Mode::Preview(preview) = &mut self.mode {
+            if preview.path == file {
+                preview.content = None;
+                self.commands.push(Command::Preview(file.to_owned()));
+            }
+        }
+        if let Some(problem) = problem {
+            self.complain(problem);
+        }
+    }
+
     pub(crate) fn look_up(&mut self) {
         self.commands.push(Command::LookUp {
             header: self.header.clone(),
@@ -28,7 +45,7 @@ impl App {
                 id
             }
             Err(error) => {
-                self.complain(&error);
+                self.complain(error);
                 None
             }
         }
@@ -43,21 +60,19 @@ impl App {
         self.marks.clear();
     }
 
-    fn read_entries(&self) -> Vec<Entry> {
+    pub(crate) fn read_entries(&self) -> Vec<Entry> {
         let mut entries = self.document.entries();
         self.locked.fill(&mut entries);
+        self.sorted(&mut entries);
 
         entries
     }
 
-    pub(crate) fn complain(&mut self, error: &EditError) {
-        self.status = Some(error.to_string());
-    }
-
     pub(crate) fn reread(&mut self) {
         let entries = self.read_entries();
-        self.folded = same_folders(&self.entries, &entries, &self.folded);
-        self.entries = entries;
+        let written = without_disk(&self.entries);
+        self.folded = same_folders(&written, &entries, &self.folded);
+        self.regraft(entries);
         self.header = self.document.header();
         let rows = self.rows().len();
         self.cursor = self.cursor.min(rows.saturating_sub(1));
@@ -76,6 +91,7 @@ impl App {
     }
 
     pub(crate) fn undo(&mut self) {
+        self.notice = None;
         match self.history.pop() {
             Some((document, cursor)) => {
                 self.document = document;
@@ -84,7 +100,7 @@ impl App {
                 self.held = None;
                 self.reread();
             }
-            None => self.status = Some("nothing to undo".to_owned()),
+            None => self.say(Icon::Undo, "nothing to undo"),
         }
     }
 
@@ -118,15 +134,16 @@ impl App {
             .collect();
 
         if updates.is_empty() {
-            self.status = Some("nothing newer".to_owned());
+            self.say(Icon::Newer, "nothing newer");
             return;
         }
         let edits = updates
             .into_iter()
             .map(|(id, release)| Edit::SetVersion { id, release });
+        self.notice = None;
         let updated = self.edit_all(edits);
-        if self.status.is_none() {
-            self.status = Some(format!("{updated} updated"));
+        if self.notice.is_none() {
+            self.say(Icon::Update, &updated.to_string());
         }
     }
 
@@ -137,7 +154,7 @@ impl App {
         for edit in edits {
             match self.document.apply(&edit) {
                 Ok(_) => applied += 1,
-                Err(error) => self.complain(&error),
+                Err(error) => self.complain(error),
             }
         }
         if self.differs_from(before.as_ref()) {
@@ -168,7 +185,7 @@ impl App {
             return;
         }
         if !self.is_unsaved() {
-            self.status = Some("nothing to save".to_owned());
+            self.say(Icon::Done, "nothing to save");
             return;
         }
         self.busy = Some("preparing");
@@ -188,6 +205,17 @@ impl App {
             });
         }
     }
+}
+
+fn without_disk(entries: &[Entry]) -> Vec<Entry> {
+    entries
+        .iter()
+        .filter(|entry| !entry.kind.is_on_disk())
+        .map(|entry| Entry {
+            children: without_disk(&entry.children),
+            ..entry.clone()
+        })
+        .collect()
 }
 
 fn same_folders(old: &[Entry], new: &[Entry], ids: &HashSet<EntryId>) -> HashSet<EntryId> {

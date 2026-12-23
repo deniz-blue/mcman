@@ -1,24 +1,38 @@
-use mcman_edit::{Edit, Entry, EntryKind, Place};
+use std::collections::HashSet;
 
-use crate::app::{App, Details, Mode};
-use crate::worker::Command;
-use mcman_ops::editing::ProjectKind;
+use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
 use mcman_types::Side;
+
+use crate::{
+    app::{disk::path_of, App, Details, Mode, Preview},
+    worker::Command,
+};
 
 impl App {
     pub(crate) fn step(&mut self, by: isize) {
         let last = self.rows().len().saturating_sub(1);
         self.cursor = self.cursor.saturating_add_signed(by).min(last);
+        self.follows_cursor = true;
+    }
+
+    pub(crate) fn is_open(&self, entry: &Entry) -> bool {
+        entry.kind.holds_entries() && !self.folded.contains(&entry.id)
     }
 
     pub(crate) fn open_or_enter(&mut self) {
         let Some(entry) = self.current() else {
             return;
         };
-        let (id, has_children) = (entry.id.clone(), !entry.children.is_empty());
+        if !entry.kind.holds_entries() {
+            return;
+        }
+        let (id, is_open) = (entry.id.clone(), self.is_open(entry));
+        let has_children = !entry.children.is_empty();
 
-        if !self.folded.remove(&id) && has_children {
-            self.step(1);
+        match is_open {
+            false => self.set_open(&id, true),
+            true if has_children => self.step(1),
+            true => {}
         }
     }
 
@@ -34,11 +48,22 @@ impl App {
             .and_then(|parent| rows.iter().position(|row| row.entry.id == *parent));
 
         match (is_open, parent) {
-            (true, _) => {
-                self.folded.insert(id);
+            (true, _) => self.set_open(&id, false),
+            (false, Some(parent)) => {
+                self.cursor = parent;
+                self.follows_cursor = true;
             }
-            (false, Some(parent)) => self.cursor = parent,
             (false, None) => {}
+        }
+    }
+
+    pub(crate) fn toggle_fold(&mut self) {
+        let Some(entry) = self.current() else {
+            return;
+        };
+        if entry.kind.holds_entries() {
+            let (id, is_open) = (entry.id.clone(), self.is_open(entry));
+            self.set_open(&id, !is_open);
         }
     }
 
@@ -57,8 +82,8 @@ impl App {
         self.step(1);
     }
 
-    pub(crate) fn place_at_cursor(&self) -> Place {
-        match self.current() {
+    fn place_at_cursor(&self) -> Place {
+        match self.anchor() {
             None => Place::End,
             Some(entry) => match entry.kind {
                 EntryKind::Directory | EntryKind::Group => Place::Into(entry.id.clone()),
@@ -91,26 +116,32 @@ impl App {
         }
     }
 
-    pub(crate) fn reveal(&mut self, id: &mcman_edit::EntryId) {
+    pub(crate) fn reveal(&mut self, id: &EntryId) {
         unfold_down_to(&self.entries, id, &mut self.folded);
         if let Some(row) = self.rows().iter().position(|row| row.entry.id == *id) {
             self.cursor = row;
+            self.follows_cursor = true;
         }
     }
 
-    pub(crate) fn show_details(&mut self) {
+    pub(crate) fn activate(&mut self) {
         let Some(entry) = self.current() else {
             return;
         };
         if entry.kind.holds_entries() {
-            let id = entry.id.clone();
-            if !self.folded.remove(&id) {
-                self.folded.insert(id);
-            }
+            return self.toggle_fold();
+        }
+        if let Some(path) = path_of(entry) {
+            self.commands.push(Command::Preview(path.clone()));
+            self.mode = Mode::Preview(Preview {
+                path,
+                content: None,
+                scroll: 0,
+            });
             return;
         }
         let request = entry.modrinth.as_ref().map(|modrinth| {
-            let kind = ProjectKind::in_folder(&entry.folder, &self.header.loaders);
+            let kind = self.kind_of(entry);
             let loaders = match &modrinth.loader {
                 Some(loader) => vec![loader.clone()],
                 None => kind.loaders(&self.header.loaders),
@@ -128,6 +159,18 @@ impl App {
             scroll: 0,
         });
         self.commands.extend(request);
+    }
+
+    pub(crate) fn edit_file(&mut self) {
+        let path = match &self.mode {
+            Mode::Preview(preview) => Some(preview.path.clone()),
+            _ => self
+                .current()
+                .filter(|entry| !entry.kind.holds_entries())
+                .and_then(path_of),
+        };
+
+        self.wants_editor = path.filter(|path| path.is_file());
     }
 
     pub(crate) fn pick_side(&mut self) {
@@ -150,6 +193,20 @@ impl App {
             ids: targets.into_iter().map(|target| target.id).collect(),
             selected,
         };
+    }
+
+    pub(crate) fn set_side(&mut self) {
+        let choices = self.document.side_choices();
+        let Mode::Side { ids, selected } = &mut self.mode else {
+            return;
+        };
+        let side = choices[*selected];
+        let edits: Vec<Edit> = std::mem::take(ids)
+            .into_iter()
+            .map(|id| Edit::SetSide { id, side })
+            .collect();
+        self.mode = Mode::Tree;
+        self.edit_all(edits);
     }
 
     pub(crate) fn needed_by(&self, entry: &Entry) -> Vec<String> {
@@ -175,11 +232,7 @@ impl App {
     }
 }
 
-fn unfold_down_to(
-    entries: &[Entry],
-    id: &mcman_edit::EntryId,
-    folded: &mut std::collections::HashSet<mcman_edit::EntryId>,
-) -> bool {
+fn unfold_down_to(entries: &[Entry], id: &EntryId, folded: &mut HashSet<EntryId>) -> bool {
     entries.iter().any(|entry| {
         let inside = unfold_down_to(&entry.children, id, folded);
         if inside {

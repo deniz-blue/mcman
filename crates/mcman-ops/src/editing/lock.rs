@@ -10,6 +10,8 @@ use mcman_model::{
 };
 use miette::{IntoDiagnostic, Result};
 
+use crate::editing::additions::version_of;
+
 type Key = (String, String, Option<String>);
 
 pub struct LockedVersion {
@@ -19,8 +21,13 @@ pub struct LockedVersion {
     file_name: String,
 }
 
+type Named = (String, &'static str, String);
+
 #[derive(Default)]
-pub struct LockedVersions(HashMap<Key, LockedVersion>);
+pub struct LockedVersions {
+    modrinth: HashMap<Key, LockedVersion>,
+    others: HashMap<Named, String>,
+}
 
 pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
     let path = lockfile_path(manifest);
@@ -29,14 +36,26 @@ pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
     }
     let text = std::fs::read_to_string(&path).into_diagnostic()?;
     let lockfile = Lockfile::parse_from_str(&path.to_string_lossy(), &text)?;
-    let found = lockfile
-        .targets
-        .iter()
-        .flat_map(|target| &target.addons)
-        .filter_map(locked)
-        .collect();
+    let addons = || lockfile.targets.iter().flat_map(|target| &target.addons);
 
-    Ok(LockedVersions(found))
+    Ok(LockedVersions {
+        modrinth: addons().filter_map(locked).collect(),
+        others: addons().filter_map(locked_by_name).collect(),
+    })
+}
+
+fn locked_by_name(addon: &LockedAddon) -> Option<(Named, String)> {
+    let (source, name) = match &addon.resolved {
+        AddonSource::Hangar(addon) => ("hangar", addon.project.clone()),
+        AddonSource::GitHub(addon) => ("github", addon.repository.clone()),
+        AddonSource::Maven(addon) => ("maven", format!("{}:{}", addon.group, addon.artifact)),
+        AddonSource::PaperMc(addon) => ("papermc", addon.project.clone()),
+        AddonSource::FabricLoader(_) => ("fabric", "fabric".to_owned()),
+        _ => return None,
+    };
+    let folder = folder_name(&addon.directory.to_string());
+
+    Some(((folder, source, name), version_of(&addon.resolved)?))
 }
 
 fn folder_name(path: &str) -> String {
@@ -83,6 +102,7 @@ impl LockedVersions {
             self.fill(&mut entry.children);
 
             let Some(modrinth) = &mut entry.modrinth else {
+                self.fill_by_name(entry);
                 continue;
             };
             let key = (
@@ -90,7 +110,7 @@ impl LockedVersions {
                 modrinth.project.clone(),
                 modrinth.loader.clone(),
             );
-            if let Some(locked) = self.0.get(&key) {
+            if let Some(locked) = self.modrinth.get(&key) {
                 apply(locked, modrinth);
                 entry.version = entry.version.take().or_else(|| locked.number.clone());
                 entry.details.push(("file", locked.file_name.clone()));
@@ -98,6 +118,18 @@ impl LockedVersions {
                     entry.details.push(("hash", format!("sha512 {hash}")));
                 }
             }
+        }
+    }
+}
+
+impl LockedVersions {
+    fn fill_by_name(&self, entry: &mut Entry) {
+        let found = self.others.iter().find(|((folder, source, name), _)| {
+            *folder == entry.folder && *source == entry.source && *name == entry.name
+        });
+
+        if let Some((_, version)) = found {
+            entry.version.get_or_insert_with(|| version.clone());
         }
     }
 }

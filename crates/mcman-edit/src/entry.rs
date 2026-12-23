@@ -9,13 +9,23 @@ pub enum EntryKind {
     Group,
     Package,
     Addon,
+    CopiedFolder,
     Include,
     File,
+    OnDiskFolder,
+    OnDiskFile,
 }
 
 impl EntryKind {
     pub fn holds_entries(self) -> bool {
-        matches!(self, Self::Directory | Self::Group | Self::Package)
+        matches!(
+            self,
+            Self::Directory | Self::Group | Self::Package | Self::CopiedFolder | Self::OnDiskFolder
+        )
+    }
+
+    pub fn is_on_disk(self) -> bool {
+        matches!(self, Self::OnDiskFolder | Self::OnDiskFile)
     }
 }
 
@@ -57,6 +67,7 @@ pub struct Entry {
     pub name: String,
     pub version: Option<String>,
     pub pinned: bool,
+    pub follows_newest: bool,
     pub source: String,
     pub side: Setting<Side>,
     pub overwrite: Setting<bool>,
@@ -75,6 +86,7 @@ impl Entry {
             name: name.into(),
             version: None,
             pinned: false,
+            follows_newest: false,
             source: String::new(),
             side: Setting::default(),
             overwrite: Setting::default(),

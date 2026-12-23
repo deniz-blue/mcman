@@ -1,0 +1,236 @@
+use std::path::Path;
+
+use crate::editing::SourceKind;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Link {
+    Modrinth {
+        project: String,
+        version: Option<String>,
+    },
+    CurseForge {
+        slug: String,
+        file: Option<String>,
+    },
+    Hangar {
+        project: String,
+        version: Option<String>,
+    },
+    GitHub {
+        repository: String,
+        tag: Option<String>,
+        asset: Option<String>,
+    },
+    Maven {
+        group: String,
+        artifact: String,
+        repository: Option<String>,
+    },
+    Url(String),
+    Path(String),
+}
+
+const MAVEN_CENTRAL_HOSTS: [&str; 2] = ["repo1.maven.org", "repo.maven.apache.org"];
+
+impl Link {
+    pub fn read(text: &str) -> Option<Link> {
+        let text = text.trim();
+
+        if ["./", "../", "/", "~/"]
+            .iter()
+            .any(|start| text.starts_with(start))
+        {
+            return Some(Link::Path(text.to_owned()));
+        }
+        let rest = text
+            .strip_prefix("https://")
+            .or_else(|| text.strip_prefix("http://"))?;
+        if text.contains(char::is_whitespace) {
+            return None;
+        }
+        let rest = rest.split(['?', '#']).next().unwrap_or_default();
+        let mut parts = rest.split('/').filter(|part| !part.is_empty());
+        let host = parts.next()?;
+        let host = host.strip_prefix("www.").unwrap_or(host);
+        let path: Vec<&str> = parts.collect();
+
+        of_site(host, &path).or_else(|| {
+            let has_path = host.contains('.') || host.contains(':');
+
+            (has_path && !path.is_empty()).then(|| Link::Url(text.to_owned()))
+        })
+    }
+
+    pub fn source(&self, root: &Path) -> SourceKind {
+        match self {
+            Self::Modrinth { .. } => SourceKind::Modrinth,
+            Self::CurseForge { .. } => SourceKind::CurseForge,
+            Self::Hangar { .. } => SourceKind::Hangar,
+            Self::GitHub { .. } => SourceKind::GitHub,
+            Self::Maven { .. } => SourceKind::Maven,
+            Self::Url(_) => SourceKind::Url,
+            Self::Path(path) if root.join(path).is_dir() => SourceKind::Folder,
+            Self::Path(_) => SourceKind::File,
+        }
+    }
+}
+
+fn of_site(host: &str, path: &[&str]) -> Option<Link> {
+    let owned = |text: &&str| (*text).to_owned();
+
+    match (host, path) {
+        (
+            "modrinth.com",
+            ["mod" | "plugin" | "resourcepack" | "shader" | "datapack" | "modpack" | "project", project, rest @ ..],
+        ) => Some(Link::Modrinth {
+            project: owned(project),
+            version: match rest {
+                ["version", version] => Some(owned(version)),
+                _ => None,
+            },
+        }),
+        ("curseforge.com", ["minecraft", _, slug, rest @ ..]) => Some(Link::CurseForge {
+            slug: owned(slug),
+            file: match rest {
+                ["files" | "download", file] if file.parse::<u64>().is_ok() => Some(owned(file)),
+                _ => None,
+            },
+        }),
+        ("hangar.papermc.io", [_, project, rest @ ..]) => Some(Link::Hangar {
+            project: owned(project),
+            version: match rest {
+                ["versions", version, ..] => Some(owned(version)),
+                _ => None,
+            },
+        }),
+        ("github.com", [owner, repository, rest @ ..]) => {
+            let (tag, asset) = match rest {
+                ["releases", "tag", tag] => (Some(owned(tag)), None),
+                ["releases", "download", tag, asset] => (Some(owned(tag)), Some(owned(asset))),
+                [] | ["releases", ..] => (None, None),
+                _ => return None,
+            };
+
+            Some(Link::GitHub {
+                repository: format!("{owner}/{}", repository.trim_end_matches(".git")),
+                tag,
+                asset,
+            })
+        }
+        ("central.sonatype.com" | "mvnrepository.com", ["artifact", group, artifact, ..]) => {
+            Some(Link::Maven {
+                group: owned(group),
+                artifact: owned(artifact),
+                repository: None,
+            })
+        }
+        (_, [path @ .., "maven-metadata.xml"]) => of_metadata(host, path),
+        _ => None,
+    }
+}
+
+fn of_metadata(host: &str, path: &[&str]) -> Option<Link> {
+    let (artifact, path) = path.split_last()?;
+    let central = MAVEN_CENTRAL_HOSTS.contains(&host) && path.first() == Some(&"maven2");
+    let group = match central {
+        true => path.get(1..)?,
+        false => {
+            let top_level = path
+                .iter()
+                .position(|part| ["com", "org", "net", "io", "me", "dev", "de"].contains(part))?;
+            path.get(top_level..)?
+        }
+    };
+    let repository = (!central).then(|| {
+        let folder = &path[..path.len() - group.len()];
+
+        format!("https://{}", [&[host], folder].concat().join("/"))
+    });
+
+    (!group.is_empty()).then(|| Link::Maven {
+        group: group.join("."),
+        artifact: (*artifact).to_owned(),
+        repository,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn text(text: &str) -> String {
+        text.to_owned()
+    }
+
+    #[test]
+    fn project_pages_name_their_source() {
+        assert_eq!(
+            Link::read("https://modrinth.com/mod/sodium/version/mc1.21-0.6.0"),
+            Some(Link::Modrinth {
+                project: text("sodium"),
+                version: Some(text("mc1.21-0.6.0")),
+            })
+        );
+        assert_eq!(
+            Link::read("https://www.curseforge.com/minecraft/mc-mods/jei/files/5846880?x=1"),
+            Some(Link::CurseForge {
+                slug: text("jei"),
+                file: Some(text("5846880")),
+            })
+        );
+        assert_eq!(
+            Link::read("https://hangar.papermc.io/ViaVersion/ViaVersion"),
+            Some(Link::Hangar {
+                project: text("ViaVersion"),
+                version: None,
+            })
+        );
+        assert_eq!(
+            Link::read("https://github.com/a/b.git"),
+            Some(Link::GitHub {
+                repository: text("a/b"),
+                tag: None,
+                asset: None,
+            })
+        );
+        assert_eq!(
+            Link::read("https://github.com/a/b/releases/download/v1/b-1.jar"),
+            Some(Link::GitHub {
+                repository: text("a/b"),
+                tag: Some(text("v1")),
+                asset: Some(text("b-1.jar")),
+            })
+        );
+    }
+
+    #[test]
+    fn maven_repositories_name_their_coordinate() {
+        assert_eq!(
+            Link::read("https://repo1.maven.org/maven2/org/xerial/sqlite-jdbc/maven-metadata.xml"),
+            Some(Link::Maven {
+                group: text("org.xerial"),
+                artifact: text("sqlite-jdbc"),
+                repository: None,
+            })
+        );
+        assert_eq!(
+            Link::read("https://repo.papermc.io/repository/maven-public/io/papermc/paper/paper-api/maven-metadata.xml"),
+            Some(Link::Maven {
+                group: text("io.papermc.paper"),
+                artifact: text("paper-api"),
+                repository: Some(text("https://repo.papermc.io/repository/maven-public")),
+            })
+        );
+    }
+
+    #[test]
+    fn other_links_and_paths_are_told_apart_from_words() {
+        assert_eq!(
+            Link::read("https://example.com/a.jar"),
+            Some(Link::Url(text("https://example.com/a.jar")))
+        );
+        assert_eq!(Link::read("./files"), Some(Link::Path(text("./files"))));
+        assert_eq!(Link::read("sodium"), None);
+        assert_eq!(Link::read("https://git"), None);
+    }
+}

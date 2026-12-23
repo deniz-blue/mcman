@@ -2,7 +2,7 @@ use kdl::KdlNode;
 use mcman_io::{checksum::Checksums, relative_path::RelativePath};
 use mcman_kdl::{EntryDescription, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
-use crate::package::source::download::{read_download_path, write_download_path};
+use crate::package::source::download::{file_name_in_url, read_download_path, write_download_path};
 
 const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "where the file is");
 const SIZE: EntryDescription =
@@ -14,6 +14,12 @@ pub struct DownloadAddon {
     pub path: RelativePath,
     pub checksums: Option<Checksums>,
     pub size: Option<u64>,
+}
+
+impl DownloadAddon {
+    pub fn file_name_of(url: &str) -> Option<RelativePath> {
+        file_name_in_url(url)
+    }
 }
 
 impl KdlVariant for DownloadAddon {

@@ -1,0 +1,273 @@
+mod common;
+
+use common::*;
+use mcman_edit::NewAddon;
+use mcman_ops::editing::{LockedVersions, OpenPack, PackFile, SavePlan};
+use mcman_tui::{App, Mode, Reply};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+
+fn changed_then_undone(app: &mut App, edit: impl FnOnce(&mut App)) {
+    let before = app.document().entries();
+    edit(app);
+    let document = app.document();
+    assert!(!document.changes().is_empty() || !document.entries_to_resolve_again().is_empty());
+
+    undo(app);
+    assert!(app.document().changes().is_empty());
+    assert!(app.document().entries_to_resolve_again().is_empty());
+    assert_eq!(app.document().entries(), before);
+}
+
+#[test]
+fn every_edit_on_a_manifest_can_be_undone() {
+    let mut app = manifest_app();
+    looked_up(&mut app);
+
+    changed_then_undone(&mut app, add_from_search);
+    keys(&mut app, "j");
+    changed_then_undone(&mut app, |app| keys(app, "d"));
+    changed_then_undone(&mut app, |app| {
+        keys(app, "mjjjjjj");
+        press(app, &[KeyCode::Enter]);
+    });
+    press(&mut app, &[KeyCode::Home]);
+    keys(&mut app, "j");
+    changed_then_undone(&mut app, |app| {
+        keys(app, "sj");
+        press(app, &[KeyCode::Enter]);
+    });
+    keys(&mut app, "j");
+    changed_then_undone(&mut app, |app| keys(app, "u"));
+}
+
+#[test]
+fn every_edit_on_a_packwiz_pack_can_be_undone() {
+    let mut app = packwiz_app();
+    changed_then_undone(&mut app, add_from_search);
+
+    let mut app = packwiz_app();
+    keys(&mut app, "jj");
+    changed_then_undone(&mut app, |app| keys(app, "d"));
+    changed_then_undone(&mut app, |app| {
+        keys(app, "mkk");
+        press(app, &[KeyCode::Enter]);
+    });
+    let mut app = packwiz_app();
+    keys(&mut app, "jj");
+    changed_then_undone(&mut app, |app| {
+        keys(app, "sk");
+        press(app, &[KeyCode::Enter]);
+    });
+}
+
+#[test]
+fn an_edit_is_marked_and_undone() {
+    let mut app = manifest_app();
+    keys(&mut app, "jd");
+    assert!(!app.document().changes().is_empty());
+    assert!(render(&mut app, (80, 24)).contains("💾"));
+
+    undo(&mut app);
+    assert!(app.document().changes().is_empty());
+}
+
+#[test]
+fn moving_puts_the_entry_into_the_folder_under_the_cursor() {
+    let mut app = manifest_app();
+    keys(&mut app, "jm");
+    assert!(render(&mut app, (80, 24)).contains("put down"));
+
+    keys(&mut app, "jjjjj");
+    press(&mut app, &[KeyCode::Enter]);
+    let text = changed_text(&app);
+    assert!(
+        text.contains("./luckperms.conf\"\n\tuse modrinth create version=\"6.0.10\"\n"),
+        "{text}"
+    );
+}
+
+#[test]
+fn quitting_with_changes_asks() {
+    let mut app = manifest_app();
+    keys(&mut app, "jdq");
+    assert!(!app.has_quit());
+    assert!(render(&mut app, (50, 20)).contains("quit without saving?"));
+
+    keys(&mut app, "y");
+    assert!(app.has_quit());
+}
+
+#[test]
+fn a_mark_never_lands_on_another_entry() {
+    let mut app = manifest_app();
+    keys(&mut app, "jj kk");
+    add_from_search(&mut app);
+    press(&mut app, &[KeyCode::Home]);
+    keys(&mut app, "jd");
+
+    let text = changed_text(&app);
+    assert!(text.contains("appleskin") && text.contains("create-aeronautics"));
+    assert!(!text.contains("modrinth create version"), "{text}");
+}
+
+#[test]
+fn a_folded_folder_stays_folded_when_the_lines_above_go() {
+    let mut app = manifest_app();
+    keys(&mut app, "jjj");
+    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Home]);
+    keys(&mut app, "jd");
+
+    let screen = render(&mut app, (80, 24));
+    assert!(screen.contains("▸ 📁 ./"), "{screen}");
+}
+
+#[test]
+fn nothing_interrupts_a_save() {
+    let mut app = manifest_app();
+    keys(&mut app, "jdw");
+    app.on_reply(plan("a\n", "b\n"));
+    keys(&mut app, "yq");
+    app.on_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
+
+    assert!(!app.has_quit());
+    assert!(matches!(app.mode(), Mode::Tree));
+}
+
+#[test]
+fn the_quit_question_is_not_replaced_by_the_preview() {
+    let mut app = manifest_app();
+    keys(&mut app, "jdwq");
+    app.on_reply(plan("a\n", "b\n"));
+
+    assert!(matches!(app.mode(), Mode::ConfirmQuit));
+}
+
+#[test]
+fn a_metafile_without_a_side_starts_on_both() {
+    let mut app = packwiz_app();
+    keys(&mut app, "jjs");
+    press(&mut app, &[KeyCode::Enter]);
+
+    let metafile = changed_text(&app);
+    assert!(metafile.contains("side = \"both\""), "{metafile}");
+}
+
+#[test]
+fn choosing_what_is_already_set_is_not_an_edit() {
+    let mut app = manifest_app();
+    keys(&mut app, "js");
+    press(&mut app, &[KeyCode::Enter]);
+
+    let screen = render(&mut app, (80, 24));
+    assert!(!screen.contains("^z"), "{screen}");
+}
+
+#[test]
+fn escape_without_a_filter_keeps_the_cursor() {
+    let mut app = manifest_app();
+    keys(&mut app, "jj");
+    press(&mut app, &[KeyCode::Esc]);
+    keys(&mut app, "d");
+
+    let text = changed_text(&app);
+    assert!(text.contains("modrinth create version"), "{text}");
+    assert!(!text.contains("create-aeronautics"), "{text}");
+}
+
+fn added_paths(app: &App) -> Vec<String> {
+    app.document()
+        .changes()
+        .into_iter()
+        .filter(|change| change.before.is_none())
+        .map(|change| change.path.display().to_string())
+        .collect()
+}
+
+#[test]
+fn adding_from_config_goes_to_mods() {
+    let mut app = packwiz_app();
+    add_from_search(&mut app);
+
+    assert_eq!(added_paths(&app), ["/p/mods/appleskin.pw.toml"]);
+}
+
+#[test]
+fn a_dependency_of_a_resource_pack_goes_to_mods() {
+    let mut app = packwiz_app();
+    keys(&mut app, "ax");
+    let mut found = addition();
+    found.addons[0].folder = "resourcepacks";
+    found.addons.push(NewAddon {
+        folder: "mods",
+        ..modrinth_addon("library", "mods")
+    });
+    choose_first_hit(&mut app, found);
+
+    assert_eq!(
+        added_paths(&app),
+        [
+            "/p/mods/library.pw.toml",
+            "/p/resourcepacks/appleskin.pw.toml"
+        ]
+    );
+}
+
+#[test]
+fn adding_on_a_group_goes_to_its_mods() {
+    let mut app = manifest_app();
+    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Up]);
+    add_from_search(&mut app);
+
+    let text = changed_text(&app);
+    assert!(
+        text.contains("use modrinth spark\n\t\tuse modrinth appleskin"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_side_goes_to_everything_marked() {
+    let mut app = manifest_app();
+    keys(&mut app, "j  s");
+    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+
+    let changed = changed_text(&app);
+    assert!(
+        changed.contains("create version=\"6.0.10\" meta:side=server"),
+        "{changed}"
+    );
+    assert!(
+        changed.contains("create-aeronautics meta:side=server"),
+        "{changed}"
+    );
+
+    undo(&mut app);
+    assert!(app.document().changes().is_empty());
+}
+
+#[test]
+fn saving_without_the_lockfile_says_so() {
+    let mut app = manifest_app();
+    keys(&mut app, "jdw");
+    app.on_reply(Reply::SavePlanned(Ok(SavePlan {
+        changes: vec![mcman_edit::FileChange {
+            path: "mcman.kdl".into(),
+            before: Some("a\n".into()),
+            after: Some("b\n".into()),
+        }],
+        lock_problem: Some("no network".into()),
+    })));
+    keys(&mut app, "y");
+    app.on_reply(Reply::Saved(Ok(OpenPack {
+        file: PackFile::Manifest("mcman.kdl".into()),
+        document: app.document().duplicate(),
+        locked: LockedVersions::default(),
+    })));
+
+    let screen = render(&mut app, (80, 24));
+    assert!(
+        screen.contains("saved, but mcman.lock not updated: no network"),
+        "{screen}"
+    );
+}

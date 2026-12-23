@@ -64,6 +64,10 @@ impl PackDocument for PackwizFolderPack {
         tree::entries(self)
     }
 
+    fn holds_only_downloads(&self) -> bool {
+        true
+    }
+
     fn side_choices(&self) -> &'static [Option<Side>] {
         &[Some(Side::Client), Some(Side::Server), Some(Side::Both)]
     }

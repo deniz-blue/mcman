@@ -5,6 +5,8 @@ use mcman_io::{
 use mcman_types::Side;
 use serde::{Deserialize, Serialize};
 
+pub const CURSEFORGE_DOWNLOAD_MODE: &str = "metadata:curseforge";
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct PackwizMetafile {
@@ -45,7 +47,7 @@ pub enum PackwizListedMetafile {
     OnCurseForge(PackwizCurseForgeMetafile),
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackwizCurseForgeMetafile {
     pub name: String,
     pub filename: RelativePath,
@@ -55,23 +57,25 @@ pub struct PackwizCurseForgeMetafile {
     pub update: PackwizCurseForgeUpdates,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct PackwizCurseForgeDownload {
-    pub hash: String,
     pub hash_format: String,
+    pub hash: String,
+    #[serde(default)]
+    pub mode: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PackwizCurseForgeUpdates {
     pub curseforge: PackwizCurseForgeUpdate,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct PackwizCurseForgeUpdate {
-    pub project_id: u64,
     pub file_id: u64,
+    pub project_id: u64,
 }
 
 impl PackwizCurseForgeMetafile {
@@ -107,7 +111,7 @@ pub(crate) struct PackwizDownloadMode {
 
 impl PackwizDownloadMode {
     pub fn is_by_curseforge(&self) -> bool {
-        self.mode == "metadata:curseforge"
+        self.mode == CURSEFORGE_DOWNLOAD_MODE
     }
 
     pub fn is_by_url(&self) -> bool {

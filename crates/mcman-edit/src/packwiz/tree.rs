@@ -1,3 +1,6 @@
+use kdl::KdlNode;
+use mcman_kdl::{Errors, KdlMaybeRead};
+use mcman_model::platform::Platform;
 use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 use toml_edit::{DocumentMut, Item};
@@ -16,8 +19,15 @@ pub fn header(pack: &PackwizFolderPack) -> PackHeader {
     };
 
     PackHeader {
+        new_entries_are_pinned: false,
+        targets: Vec::new(),
         name: parsed.name,
         minecraft: parsed.versions.get("minecraft").cloned(),
+        platforms: parsed
+            .versions
+            .iter()
+            .filter_map(|(platform, version)| platform_named(platform, version))
+            .collect(),
         loaders: parsed
             .versions
             .keys()
@@ -28,6 +38,18 @@ pub fn header(pack: &PackwizFolderPack) -> PackHeader {
             })
             .collect(),
     }
+}
+
+fn platform_named(name: &str, version: &str) -> Option<Platform> {
+    let mut node = KdlNode::new("platform");
+    node.push(name);
+    let property = match name {
+        "fabric" | "quilt" | "neoforge" | "forge" => "loader",
+        _ => "version",
+    };
+    node.push((property, version));
+
+    <Platform as KdlMaybeRead>::read(&node, &mut Errors::default())
 }
 
 pub fn entries(pack: &PackwizFolderPack) -> Vec<Entry> {

@@ -6,6 +6,7 @@ use mcman_api::modrinth::{
     ModrinthVersionId, ModrinthVersionType,
 };
 use mcman_edit::{Entry, EntryId, PackHeader, Release};
+use mcman_model::addons::version_request::VersionRequest;
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
@@ -15,7 +16,7 @@ use crate::{
         project_kind::ProjectKind,
         releases::{compatible_versions, release_of},
     },
-    resolve::{fetch_projects, IDS_PER_REQUEST},
+    resolve::{addon::modrinth::select_version, fetch_projects, IDS_PER_REQUEST},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -24,6 +25,7 @@ pub struct ProjectInfo {
     pub slug: String,
     pub project_id: String,
     pub version_number: Option<String>,
+    pub newest_matching: Option<String>,
     pub newer: Option<Release>,
     pub requires: Vec<String>,
 }
@@ -92,13 +94,15 @@ pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -
     let held = held_versions(&client, &found).await?;
     let mut newest = newest_by_hash(&client, header, &found, &held).await?;
     newest.extend(newest_by_project(ctx, header, &found, &held).await?);
+    let mut floating = newest_matching(ctx, header, &found, &held).await?;
 
     Ok(found
         .iter()
         .filter_map(|wanted| {
             let project = project_named(&projects, wanted.project)?;
             let current = current_of(wanted, &held);
-            let info = describe(project, current, newest.get(&wanted.entry.id));
+            let mut info = describe(project, current, newest.get(&wanted.entry.id));
+            info.newest_matching = floating.remove(&wanted.entry.id);
 
             Some((EntryKey::of(wanted.entry)?, info))
         })
@@ -154,6 +158,7 @@ fn describe(
         slug: project.slug.clone(),
         project_id: project.id.to_string(),
         version_number: current.map(|version| version.version_number.clone()),
+        newest_matching: None,
         newer,
         requires: current.into_iter().flat_map(required_by).collect(),
     }
@@ -269,4 +274,35 @@ async fn newest_by_project(
     }
 
     Ok(newest)
+}
+
+async fn newest_matching(
+    ctx: &AppContext,
+    header: &PackHeader,
+    wanted: &[Wanted<'_>],
+    held: &[ModrinthVersion],
+) -> Result<HashMap<EntryId, String>> {
+    let floating = wanted
+        .iter()
+        .filter(|wanted| wanted.entry.follows_newest && current_of(wanted, held).is_none());
+    let mut requests = stream::iter(floating)
+        .map(|wanted| async move {
+            let minecraft = header.minecraft.as_deref();
+            let loaders = wanted.loaders.clone();
+            let versions = compatible_versions(ctx, wanted.project, loaders, minecraft).await?;
+            let request = VersionRequest::of(wanted.entry.version.as_deref());
+            let taken = select_version(&versions, request);
+
+            Ok::<_, miette::Report>(taken.map(|version| (wanted, version.version_number.clone())))
+        })
+        .buffer_unordered(CONCURRENCY);
+    let mut numbers = HashMap::new();
+
+    while let Some(answer) = requests.next().await {
+        if let Some((wanted, number)) = answer? {
+            numbers.insert(wanted.entry.id.clone(), number);
+        }
+    }
+
+    Ok(numbers)
 }

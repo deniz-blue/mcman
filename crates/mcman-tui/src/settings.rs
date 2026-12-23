@@ -1,0 +1,146 @@
+use std::{io, path::Path};
+
+use mcman_ops::editing::SourceKind;
+use serde::{Deserialize, Serialize};
+
+use crate::icons::IconSet;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum VersionStyle {
+    #[default]
+    Numbers,
+    AsWritten,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SortOrder {
+    #[default]
+    File,
+    Name,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "kebab-case")]
+pub struct Settings {
+    pub icons: IconSet,
+    pub versions: VersionStyle,
+    pub sort: SortOrder,
+    pub add_from: SourceKind,
+    pub preview_before_saving: bool,
+    pub mouse: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            icons: IconSet::default(),
+            versions: VersionStyle::default(),
+            sort: SortOrder::default(),
+            add_from: SourceKind::default(),
+            preview_before_saving: true,
+            mouse: true,
+        }
+    }
+}
+
+impl Settings {
+    pub fn load(file: &Path) -> (Settings, Option<String>) {
+        let problem = |error: String| format!("using default settings, {error}");
+
+        match std::fs::read_to_string(file) {
+            Ok(text) => match toml::from_str(&text) {
+                Ok(settings) => (settings, None),
+                Err(error) => {
+                    let line = error.message();
+                    (
+                        Settings::default(),
+                        Some(problem(format!("{}: {line}", file.display()))),
+                    )
+                }
+            },
+            Err(error) if error.kind() == io::ErrorKind::NotFound => (Settings::default(), None),
+            Err(error) => (
+                Settings::default(),
+                Some(problem(format!("{}: {error}", file.display()))),
+            ),
+        }
+    }
+
+    pub fn save(&self, file: &Path) -> io::Result<()> {
+        if let Some(folder) = file.parent() {
+            std::fs::create_dir_all(folder)?;
+        }
+        let text = toml::to_string_pretty(self).map_err(io::Error::other)?;
+
+        std::fs::write(file, text)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Setting {
+    Icons,
+    Versions,
+    Sort,
+    AddFrom,
+    Saving,
+    Mouse,
+}
+
+impl Setting {
+    pub const ALL: [Setting; 6] = [
+        Self::Icons,
+        Self::Versions,
+        Self::Sort,
+        Self::AddFrom,
+        Self::Saving,
+        Self::Mouse,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Icons => "icons",
+            Self::Versions => "versions",
+            Self::Sort => "sort",
+            Self::AddFrom => "add from",
+            Self::Saving => "saving",
+            Self::Mouse => "mouse",
+        }
+    }
+
+    pub fn choices(self) -> Vec<&'static str> {
+        match self {
+            Self::Icons => IconSet::ALL.map(IconSet::name).to_vec(),
+            Self::Versions => vec!["numbers", "as written"],
+            Self::Sort => vec!["file order", "name"],
+            Self::AddFrom => SourceKind::ALL.map(SourceKind::name).to_vec(),
+            Self::Saving => vec!["show changes", "straight away"],
+            Self::Mouse => vec!["on", "off"],
+        }
+    }
+
+    pub fn chosen(self, settings: &Settings) -> usize {
+        match self {
+            Self::Icons => settings.icons as usize,
+            Self::Versions => settings.versions as usize,
+            Self::Sort => settings.sort as usize,
+            Self::AddFrom => settings.add_from as usize,
+            Self::Saving => usize::from(!settings.preview_before_saving),
+            Self::Mouse => usize::from(!settings.mouse),
+        }
+    }
+
+    pub fn choose(self, settings: &mut Settings, choice: usize) {
+        match self {
+            Self::Icons => settings.icons = IconSet::ALL[choice],
+            Self::Versions => {
+                settings.versions = [VersionStyle::Numbers, VersionStyle::AsWritten][choice];
+            }
+            Self::Sort => settings.sort = [SortOrder::File, SortOrder::Name][choice],
+            Self::AddFrom => settings.add_from = SourceKind::ALL[choice],
+            Self::Saving => settings.preview_before_saving = choice == 0,
+            Self::Mouse => settings.mouse = choice == 0,
+        }
+    }
+}

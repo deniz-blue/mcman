@@ -28,6 +28,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "rt", "sync"] }
 tokio-stream.workspace = true
 tokio-util = { workspace = true, features = ["io-util"] }
+toml.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
