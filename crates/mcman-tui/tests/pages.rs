@@ -34,7 +34,7 @@ fn the_pack_is_the_top_row_of_the_tree() {
         assert!(matches!(app.page(), Page::Pack { .. }));
         let screen = render(&mut app, SIZE);
         assert!(
-            screen.contains("minecraft 1.21.1") && screen.contains("neoforge"),
+            screen.contains("minecraft  1.21.1") && screen.contains("neoforge"),
             "{screen}"
         );
     }

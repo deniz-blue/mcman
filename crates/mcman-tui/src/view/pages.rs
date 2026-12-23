@@ -22,7 +22,7 @@ use crate::{
 
 fn field(app: &App, label: &str, value: &str) -> Line<'static> {
     Line::from(vec![
-        Span::styled(format!(" {label:<10}"), app.colors.dim),
+        Span::styled(format!(" {label:<11}"), app.colors.dim),
         Span::raw(value.to_owned()),
     ])
 }
