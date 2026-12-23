@@ -1,0 +1,22 @@
+[package]
+name = "kdl-language-server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+kdl.workspace = true
+crossbeam-channel = "0.5"
+line-index = "0.1"
+lsp-server = "0.10"
+lsp-types = "0.97"
+mcman-kdl.workspace = true
+miette.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "time", "macros", "sync"] }
+url = "2"

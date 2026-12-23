@@ -16,3 +16,6 @@ docs/.vitepress/dist/
 
 # mcman: Exclude local dotenv files
 **/.env
+
+# source folders named like a build output
+!crates/*/src/**/server
