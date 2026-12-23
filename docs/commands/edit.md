@@ -44,7 +44,7 @@ A `mcman.kdl` with mistakes still opens. The rows mcman cannot read are marked â
 | use file, use folder | A path from the pack's folder |
 | PaperMC, Fabric | Nothing, pick the server jar |
 
-Only the sources the pack can hold are offered. A packwiz pack takes what a metafile can say, so no files or folders. Hangar and PaperMC show up for plugin servers. CurseForge needs [a key](../reference/config.md#curseforge). A pasted link picks its source and opens what it points at.
+Only the sources the pack can hold are offered. A packwiz pack takes what a metafile can say, so no files or folders. Hangar and PaperMC show up for plugin servers. CurseForge needs [a key](../guides/curseforge.md). A pasted link picks its source and opens what it points at.
 
 `enter` on a Modrinth result opens [the mod's page](#project-pages), where `a` leads on to what would be added. On results from other sources `enter` goes there straight away: the version, what comes with it, the folder and the side. `enter` again adds it. `alt+enter` adds from the list without opening anything, so you can add several.
 
