@@ -24,6 +24,8 @@ pub struct AddonMeta {
 }
 
 impl AddonMeta {
+    pub const SIDE_PROPERTY: &str = SIDE.name;
+
     pub fn or(&self, enclosing: &AddonMeta) -> AddonMeta {
         AddonMeta {
             side: self.side.or(enclosing.side),

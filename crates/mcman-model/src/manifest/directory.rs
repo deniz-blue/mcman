@@ -8,7 +8,7 @@ use mcman_types::Side;
 
 use crate::{
     addons::{Addon, AddonMeta},
-    manifest::Package,
+    manifest::{Line, Package},
     value::ModelValue,
 };
 
@@ -71,6 +71,15 @@ impl KdlRead for DirectoryReading {
         reader.children_by(&mut reading, DIRECTORY_CHILDREN);
 
         reading
+    }
+}
+
+impl DirectoryReading {
+    pub(super) fn into_line(self) -> Line {
+        Line::Directory {
+            path: self.written.path,
+            meta: self.meta,
+        }
     }
 }
 
