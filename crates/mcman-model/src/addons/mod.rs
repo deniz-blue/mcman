@@ -9,7 +9,7 @@ use mcman_kdl::{
 use crate::addons::version_request::VersionRequest;
 
 const ADDON_TYPE: EntryDescription =
-    EntryDescription::new("addon type", ValueKind::Variant, "where it comes from");
+    EntryDescription::new("source", ValueKind::Variant, "where it comes from");
 
 pub mod curseforge;
 pub mod download;

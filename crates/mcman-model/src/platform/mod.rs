@@ -1,7 +1,7 @@
 use mcman_kdl::{kdl_variants, EntryDescription, KdlNamedNode, ValueKind};
 
 const PLATFORM_TYPE: EntryDescription = EntryDescription::new(
-    "platform type",
+    "platform",
     ValueKind::Variant,
     "which game, loader or server software",
 );

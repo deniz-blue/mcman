@@ -2085,6 +2085,7 @@ version = "0.6.0"
 dependencies = [
  "kdl",
  "miette 7.6.0",
+ "strsim",
  "thiserror 2.0.17",
 ]
 

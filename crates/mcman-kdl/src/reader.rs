@@ -3,7 +3,10 @@ use std::{fmt::Display, str::FromStr};
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::SourceSpan;
 
-use crate::Errors;
+use crate::{
+    unknown::{closest, unknown_name},
+    Errors,
+};
 
 mod arguments;
 mod children;
@@ -45,10 +48,7 @@ impl<'a, 'e> Reader<'a, 'e> {
     }
 
     pub fn unknown_type(&mut self, label: &str, found: &str, expected: &[&str]) {
-        self.reject(format!(
-            "unknown {label} `{found}`, expected one of: {}",
-            expected.join(", ")
-        ));
+        self.reject(unknown_name(&format!("unknown {label}"), found, expected));
     }
 
     pub fn reject(&mut self, message: String) {
@@ -120,9 +120,12 @@ impl<'a, 'e> Reader<'a, 'e> {
                 Some(name) => {
                     property_seen = true;
                     if !properties_read.contains(&name.value()) {
+                        let read = properties_read.iter().copied();
+                        let meant = closest(name.value(), read)
+                            .map_or_else(String::new, |close| format!(", did you mean `{close}`?"));
                         errors.push(
                             entry.span(),
-                            format!("unexpected property `{}`", name.value()),
+                            format!("unexpected property `{}`{meant}", name.value()),
                         );
                     }
                 }

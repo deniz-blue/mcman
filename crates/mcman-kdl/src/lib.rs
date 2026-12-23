@@ -6,6 +6,7 @@ pub mod loose;
 mod reader;
 mod recover;
 mod spanned;
+mod unknown;
 mod variants;
 
 pub use description::{
@@ -17,6 +18,7 @@ pub use kdl::{KdlDocument, KdlNode};
 pub use reader::{ChildNode, Reader};
 pub use recover::{parse_recovering, Recovered};
 pub use spanned::Spanned;
+use unknown::unknown_name;
 
 pub trait KdlRead: Sized {
     fn read(reader: &mut Reader) -> Self;
@@ -144,11 +146,5 @@ pub fn push_children<T: KdlWrite>(node: &mut KdlNode, name: &str, items: &[T]) {
 
 pub fn reject_node(node: &KdlNode, errors: &mut Errors, allowed: &[&str]) {
     let name = node.name().value();
-    errors.push(
-        node.span(),
-        format!(
-            "unexpected node `{name}`, expected one of: {}",
-            allowed.join(", ")
-        ),
-    );
+    errors.push(node.span(), unknown_name("unexpected node", name, allowed));
 }

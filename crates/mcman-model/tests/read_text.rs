@@ -89,3 +89,27 @@ fn entries_keep_the_span_of_their_node() {
     assert_eq!(written.trim(), "use modrinth sodium");
     assert!(text[directory.span.offset()..].starts_with("dir mods"));
 }
+
+#[test]
+fn a_misspelt_name_is_met_with_the_closest_one() {
+    let messages = |text| {
+        Manifest::read_text(text)
+            .errors
+            .into_iter()
+            .map(|error| error.message)
+            .collect::<Vec<_>>()
+    };
+
+    assert_eq!(
+        messages("use modrint sodium\n"),
+        ["unknown source `modrint`, did you mean `modrinth`?"]
+    );
+    assert_eq!(
+        messages("use modrinth sodium verson=1\n"),
+        ["unexpected property `verson`, did you mean `version`?"]
+    );
+    assert_eq!(
+        messages("dirr mods {}\n"),
+        ["unexpected node `dirr`, did you mean `dir`?"]
+    );
+}
