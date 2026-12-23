@@ -332,6 +332,79 @@ fn a_disabled_entry_stays_when_its_neighbour_goes() {
     );
 }
 
+fn without_second(block: &str) -> String {
+    let text = format!("dir mods {{\n\tuse modrinth a\n\n{block}\tuse modrinth b\n}}\n");
+
+    edited(&text, Edit::Remove { id: id("0/1") })
+}
+
+const WITHOUT_B: &str = "dir mods {\n\tuse modrinth a\n\n}\n";
+
+#[test]
+fn a_block_comment_above_a_lone_entry_goes_with_it() {
+    for comment in [
+        "\t/* why */\n",
+        "\t/*\n\t * why\n\t * and more\n\t */\n",
+        "\t/* outer /* inner */\n\t   still outer */\n",
+        "\t// first\n\t/* then\n\t*/\n\t// last\n",
+        "\t/* why\n\t// */\n",
+    ] {
+        assert_eq!(without_second(comment), WITHOUT_B, "{comment}");
+    }
+}
+
+#[test]
+fn entries_commented_out_in_a_block_stay() {
+    for comment in [
+        "\t/* use modrinth off */\n",
+        "\t/*\n\tuse modrinth off\n\t*/\n",
+        "\t/*\n\t * dir extra {\n\t * }\n\t */\n",
+    ] {
+        assert_eq!(
+            without_second(comment),
+            format!("dir mods {{\n\tuse modrinth a\n\n{comment}}}\n"),
+            "{comment}"
+        );
+    }
+}
+
+#[test]
+fn a_block_comment_above_a_run_stays() {
+    let text = "dir mods {\n\t/* tech\n\t   mods */\n\tuse modrinth a\n\tuse modrinth b\n}\n";
+
+    assert_eq!(
+        edited(text, Edit::Remove { id: id("0/0") }),
+        "dir mods {\n\t/* tech\n\t   mods */\n\tuse modrinth b\n}\n"
+    );
+}
+
+#[test]
+fn a_comment_beside_the_neighbour_stays() {
+    let text = "dir mods {\n\tuse modrinth a /* mine */\n\tuse modrinth b\n}\n";
+
+    assert_eq!(
+        edited(text, Edit::Remove { id: id("0/1") }),
+        "dir mods {\n\tuse modrinth a /* mine */\n}\n"
+    );
+}
+
+#[test]
+fn a_moved_entry_takes_its_block_comment_to_the_new_depth() {
+    let text = "dir mods {\n\t/* why\n\t   really */\n\tuse modrinth a\n\n\tdir extra {\n\t\tuse modrinth b\n\t}\n}\n";
+    let moved = edited(
+        text,
+        Edit::Move {
+            id: id("0/0"),
+            place: Place::Into(id("0/1")),
+        },
+    );
+
+    assert_eq!(
+        moved,
+        "dir mods {\n\n\tdir extra {\n\t\tuse modrinth b\n\t\t/* why\n\t\t   really */\n\t\tuse modrinth a\n\t}\n}\n"
+    );
+}
+
 #[test]
 fn windows_line_endings_stay() {
     let text = "dir mods {\r\n\tuse modrinth a\r\n}\r\n";
