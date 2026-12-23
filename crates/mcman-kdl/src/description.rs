@@ -13,6 +13,7 @@ pub struct EntryDescription {
     pub name: &'static str,
     pub values: ValueKind,
     pub meaning: &'static str,
+    pub default: Option<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -91,6 +92,19 @@ impl EntryDescription {
             name,
             values,
             meaning,
+            default: None,
+        }
+    }
+
+    pub const fn with_default(mut self, default: &'static str) -> Self {
+        self.default = Some(default);
+        self
+    }
+
+    pub fn meaning_with_default(&self) -> String {
+        match self.default {
+            Some(default) => format!("{} (default: {default})", self.meaning),
+            None => self.meaning.to_owned(),
         }
     }
 }
