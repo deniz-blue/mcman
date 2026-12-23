@@ -18,6 +18,19 @@ pub fn header(text: &str, name: &str) -> PackHeader {
     header
 }
 
+pub fn within(declared_above: &[Platform], group: &Group) -> PackHeader {
+    let mut header = PackHeader {
+        new_entries_are_pinned: true,
+        ..PackHeader::default()
+    };
+    for platform in declared_above {
+        add_platform(platform, &mut header);
+    }
+    collect_header(group, &mut header);
+
+    header
+}
+
 fn collect_header(group: &Group, header: &mut PackHeader) {
     for platform in &group.platforms {
         add_platform(&platform.value, header);

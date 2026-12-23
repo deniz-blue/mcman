@@ -33,15 +33,16 @@ fn shown(app: &App, crumb: Crumb) -> Shown {
 }
 
 fn right_side(app: &App, with_platform: bool) -> Line<'static> {
-    let header = &app.header;
+    let header = app.header_here();
     let icons = app.icons();
     let mut spans = Vec::new();
 
     if with_platform {
+        let platforms = header.platform_names().join(", ");
         let platform: Vec<&str> = header
             .minecraft
             .iter()
-            .chain(header.loaders.first())
+            .chain(Some(&platforms).filter(|names| !names.is_empty()))
             .map(String::as_str)
             .collect();
         let between = match icons {

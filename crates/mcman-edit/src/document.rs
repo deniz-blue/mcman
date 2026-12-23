@@ -15,6 +15,29 @@ pub struct PackHeader {
     pub new_entries_are_pinned: bool,
 }
 
+impl PackHeader {
+    pub fn platform_names(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = self
+            .platforms
+            .iter()
+            .filter(|platform| !matches!(platform, Platform::Minecraft(_)))
+            .map(Platform::type_name)
+            .collect();
+        if self.platforms.is_empty() {
+            names = self.loaders.iter().map(String::as_str).collect();
+        }
+        let mut seen = Vec::new();
+        names.retain(|name| {
+            let is_new = !seen.contains(name);
+            seen.push(*name);
+
+            is_new
+        });
+
+        names
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TargetName {
     pub name: String,

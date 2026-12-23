@@ -1,11 +1,11 @@
-use mcman_edit::{Choice, Entry, EntryId, EntryKind, Field, FieldValue};
+use mcman_edit::{Choice, Entry, EntryId, Field, FieldValue};
 use mcman_model::platform::PlatformKind;
 use mcman_ops::editing::PlatformVersion;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
 use tui_input::{backend::crossterm::EventHandler, Input};
 
 use crate::{
-    app::{confirm::lineage, keys::moved, App, Page},
+    app::{keys::moved, App, Page},
     worker::Command,
 };
 
@@ -106,29 +106,10 @@ impl App {
         })));
     }
 
-    fn minecraft_around(&self, id: &EntryId) -> Option<String> {
-        let above = lineage(&self.entries, id).unwrap_or_default();
-        let minecraft = |siblings: &[Entry]| {
-            siblings
-                .iter()
-                .filter(|entry| entry.kind == EntryKind::Platform)
-                .filter(|entry| entry.name == PlatformKind::Minecraft.type_name())
-                .find_map(|entry| entry.version.clone())
-        };
-
-        above
-            .iter()
-            .rev()
-            .skip(1)
-            .find_map(|entry| minecraft(&entry.children))
-            .or_else(|| minecraft(&self.entries))
-            .or_else(|| self.header.minecraft.clone())
-    }
-
     pub(crate) fn pick_version(&mut self, entry: &Entry, field: &Field, platform: PlatformKind) {
         let wanted = VersionsWanted {
             platform,
-            minecraft: self.minecraft_around(&entry.id),
+            minecraft: self.header_of(Some(entry)).minecraft.clone(),
         };
         let newest = (!field.required).then(|| PickOption {
             label: "newest".to_owned(),

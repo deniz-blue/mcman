@@ -812,3 +812,31 @@ fn every_node_has_the_fields_the_model_describes() {
     assert_eq!(fields(4), ["package name", "meta:side", "meta:overwrite"]);
     assert_eq!(fields(5), ["label"]);
 }
+
+#[test]
+fn a_line_knows_the_platforms_and_targets_it_is_for() {
+    let text = r#"platform minecraft version="1.21.1"
+use modrinth everywhere
+group server {
+    platform paper
+    dir plugins {
+        use modrinth luckperms
+    }
+    target smp type=server
+}
+group client {
+    platform neoforge
+    target pack type=client
+}
+"#;
+    let entries = pack(text).entries();
+    let plugin = &entries[2].children[1].children[0];
+    let here = plugin.header_here.as_deref().expect("inside a group");
+    let targets: Vec<&str> = here.targets.iter().map(|t| t.name.as_str()).collect();
+
+    assert_eq!(here.minecraft.as_deref(), Some("1.21.1"));
+    assert!(here.loaders.iter().any(|loader| loader == "paper"));
+    assert!(!here.loaders.iter().any(|loader| loader == "neoforge"));
+    assert_eq!(targets, ["smp"]);
+    assert_eq!(entries[1].header_here, None, "outside every group");
+}

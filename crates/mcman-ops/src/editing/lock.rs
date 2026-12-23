@@ -1,11 +1,11 @@
 use std::{collections::HashMap, path::Path};
 
-use mcman_edit::{entry_name, Entry, EntrySource, ModrinthRef};
+use mcman_edit::{entry_name, Entry, EntrySource, ModrinthRef, PackHeader};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlRead;
 use mcman_model::{
-    addons::AddonSource,
-    lockfile::{lockfile_path, LockedAddon, Lockfile},
+    addons::{version_request::VersionRequest, AddonSource},
+    lockfile::{lockfile_path, LockedAddon, LockedTarget, Lockfile},
     package::source::PinnedInput,
 };
 use miette::{IntoDiagnostic, Result};
@@ -14,7 +14,8 @@ use crate::editing::additions::version_of;
 
 type Key = (String, String, Option<String>);
 
-pub struct LockedVersion {
+#[derive(PartialEq)]
+struct LockedVersion {
     number: Option<String>,
     version_id: String,
     sha512: Option<String>,
@@ -24,9 +25,23 @@ pub struct LockedVersion {
 type Named = (String, &'static str, String);
 
 #[derive(Default)]
-pub struct LockedVersions {
+struct LockedInTarget {
     modrinth: HashMap<Key, LockedVersion>,
     others: HashMap<Named, String>,
+}
+
+impl LockedInTarget {
+    fn of(target: &LockedTarget) -> Self {
+        Self {
+            modrinth: target.addons.iter().filter_map(locked).collect(),
+            others: target.addons.iter().filter_map(locked_by_name).collect(),
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct LockedVersions {
+    targets: HashMap<String, LockedInTarget>,
 }
 
 pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
@@ -36,12 +51,13 @@ pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
     }
     let text = std::fs::read_to_string(&path).into_diagnostic()?;
     let lockfile = Lockfile::parse_from_str(&path.to_string_lossy(), &text)?;
-    let addons = || lockfile.targets.iter().flat_map(|target| &target.addons);
+    let targets = lockfile
+        .targets
+        .iter()
+        .map(|target| (target.name.clone(), LockedInTarget::of(target)))
+        .collect();
 
-    Ok(LockedVersions {
-        modrinth: addons().filter_map(locked).collect(),
-        others: addons().filter_map(locked_by_name).collect(),
-    })
+    Ok(LockedVersions { targets })
 }
 
 fn locked_by_name(addon: &LockedAddon) -> Option<(Named, String)> {
@@ -95,38 +111,80 @@ impl LockedVersions {
         for entry in entries {
             self.fill(&mut entry.children);
 
-            let Some(modrinth) = &mut entry.modrinth else {
-                self.fill_by_name(entry);
-                continue;
-            };
-            let key = (
-                entry.folder.clone(),
-                modrinth.project.clone(),
-                modrinth.loader.clone(),
-            );
-            if let Some(locked) = self.modrinth.get(&key) {
-                apply(locked, modrinth);
-                entry.version = entry.version.take().or_else(|| locked.number.clone());
-                entry.details.push(("file", locked.file_name.clone()));
-                if let Some(hash) = &locked.sha512 {
-                    entry.details.push(("hash", format!("sha512 {hash}")));
-                }
+            match entry.modrinth {
+                Some(_) => self.fill_modrinth(entry),
+                None => self.fill_by_name(entry),
             }
+        }
+    }
+
+    fn reached_from<'a>(
+        &'a self,
+        here: Option<&'a PackHeader>,
+    ) -> impl Iterator<Item = &'a LockedInTarget> {
+        let named = here.into_iter().flat_map(|here| &here.targets);
+        let everywhere = here.is_none().then(|| self.targets.values());
+
+        named
+            .filter_map(|target| self.targets.get(&target.name))
+            .chain(everywhere.into_iter().flatten())
+    }
+
+    fn fill_modrinth(&self, entry: &mut Entry) {
+        let Some(modrinth) = &entry.modrinth else {
+            return;
+        };
+        let key = (
+            entry.folder.clone(),
+            modrinth.project.clone(),
+            modrinth.loader.clone(),
+        );
+        let here = entry.header_here.clone();
+        let found = self
+            .reached_from(here.as_deref())
+            .filter_map(|target| target.modrinth.get(&key));
+        let Some(locked) = the_same_in_all(found).filter(|locked| locked.matches(entry)) else {
+            return;
+        };
+        let version = entry.version.take().or_else(|| locked.number.clone());
+        entry.version = version;
+        entry.details.push(("file", locked.file_name.clone()));
+        if let Some(hash) = &locked.sha512 {
+            entry.details.push(("hash", format!("sha512 {hash}")));
+        }
+        if let Some(modrinth) = &mut entry.modrinth {
+            apply(locked, modrinth);
+        }
+    }
+
+    fn fill_by_name(&self, entry: &mut Entry) {
+        let Some(source) = entry.source.map(EntrySource::type_name) else {
+            return;
+        };
+        let key = (entry.folder.clone(), source, entry.name.clone());
+        let here = entry.header_here.clone();
+        let found = self
+            .reached_from(here.as_deref())
+            .filter_map(|target| target.others.get(&key));
+
+        if let Some(version) = the_same_in_all(found).cloned() {
+            entry.version.get_or_insert(version);
         }
     }
 }
 
-impl LockedVersions {
-    fn fill_by_name(&self, entry: &mut Entry) {
-        let source = entry.source.map(EntrySource::type_name);
-        let found = self.others.iter().find(|((folder, kind, name), _)| {
-            *folder == entry.folder && Some(*kind) == source && *name == entry.name
-        });
-
-        if let Some((_, version)) = found {
-            entry.version.get_or_insert_with(|| version.clone());
-        }
+impl LockedVersion {
+    fn matches(&self, entry: &Entry) -> bool {
+        VersionRequest::of(entry.version.as_deref())
+            .exact()
+            .is_none_or(|pin| pin == self.version_id || Some(pin) == self.number.as_deref())
     }
+}
+
+fn the_same_in_all<'a, T: PartialEq>(mut found: impl Iterator<Item = &'a T>) -> Option<&'a T> {
+    let first = found.next()?;
+
+    found.all(|other| other == first).then_some(first)
 }
 
 fn apply(locked: &LockedVersion, modrinth: &mut ModrinthRef) {

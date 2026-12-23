@@ -4,7 +4,7 @@ mod keys;
 
 use std::{rc::Rc, time::Instant};
 
-use mcman_edit::{Entry, EntryId};
+use mcman_edit::{Entry, EntryId, PackHeader};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::{
     Candidate, Drill, Found, PageRequest, ProjectAddress, ProjectKind, ProjectPage, SourceKind,
@@ -177,12 +177,13 @@ impl App {
         source: SourceKind,
         project: String,
         loaders: Vec<String>,
+        header: &PackHeader,
     ) -> PageRequest {
         PageRequest {
             source,
             project,
             loaders,
-            minecraft: self.header.minecraft.clone(),
+            minecraft: header.minecraft.clone(),
         }
     }
 
@@ -192,11 +193,12 @@ impl App {
             .modrinth
             .as_ref()
             .and_then(|modrinth| modrinth.loader.clone());
+        let header = self.header_of(Some(entry));
         let loaders = match loader {
             Some(loader) => vec![loader],
-            None => self.kind_of(entry).loaders(&self.header.loaders),
+            None => self.kind_of(entry).loaders(&header.loaders),
         };
-        let request = self.request_for(source, project, loaders);
+        let request = self.request_for(source, project, loaders, &header);
         let mut view = ProjectView::new(request, self.title(entry).to_owned());
         view.opened_from = Some(entry.id.clone());
 
@@ -224,8 +226,9 @@ impl App {
         let Some((source, project)) = project_of_result(found) else {
             return false;
         };
-        let loaders = self.kind_being_added().loaders(&self.header.loaders);
-        let request = self.request_for(source, project, loaders);
+        let header = self.header_here();
+        let loaders = self.kind_being_added().loaders(&header.loaders);
+        let request = self.request_for(source, project, loaders, &header);
         let mut view = ProjectView::new(request, found.title.clone());
         view.found = Some(found.clone());
         self.open_project(view);
@@ -234,8 +237,9 @@ impl App {
     }
 
     pub(crate) fn open_address(&mut self, address: ProjectAddress) {
-        let loaders = self.header.loaders.clone();
-        let request = self.request_for(address.source, address.project.clone(), loaders);
+        let header = self.header_here();
+        let loaders = header.loaders.clone();
+        let request = self.request_for(address.source, address.project.clone(), loaders, &header);
         let mut view = ProjectView::new(request, address.project);
         view.wanted_version = address.version;
         self.open_project(view);

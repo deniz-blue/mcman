@@ -1,6 +1,7 @@
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
+    sync::Arc,
     time::Instant,
 };
 
@@ -12,6 +13,7 @@ use ratatui::layout::Position;
 use tui_input::Input;
 
 use crate::{
+    app::confirm::lineage,
     art::IconArt,
     colors::Colors,
     hits::{Hits, Target},
@@ -342,7 +344,40 @@ impl App {
     }
 
     pub(crate) fn kind_of(&self, entry: &Entry) -> ProjectKind {
-        ProjectKind::in_folder(&entry.folder, &self.header.loaders)
+        ProjectKind::in_folder(&entry.folder, &self.header_of(Some(entry)).loaders)
+    }
+
+    pub(crate) fn header_of(&self, entry: Option<&Entry>) -> Arc<PackHeader> {
+        entry
+            .and_then(|entry| entry.header_here.clone())
+            .unwrap_or_else(|| Arc::new(self.header.clone()))
+    }
+
+    pub(crate) fn header_for(&self, id: Option<&EntryId>) -> Arc<PackHeader> {
+        let above = id.and_then(|id| lineage(&self.entries, id));
+
+        self.header_of(above.and_then(|above| above.last().copied()))
+    }
+
+    pub(crate) fn header_here(&self) -> Arc<PackHeader> {
+        self.header_for(self.place().as_ref())
+    }
+
+    fn place(&self) -> Option<EntryId> {
+        for page in self.pages.iter().rev() {
+            match page {
+                Page::Add(_) => return self.destination_shown(),
+                Page::Entry(page) => return Some(page.id.clone()),
+                Page::Details(details) => return Some(details.id.clone()),
+                Page::Preview(preview) => return Some(preview.id.clone()),
+                Page::Project(view) if view.opened_from.is_some() => {
+                    return view.opened_from.clone();
+                }
+                _ => {}
+            }
+        }
+
+        self.anchor().map(|entry| entry.id.clone())
     }
 
     pub(crate) fn is_the_pack(&self, id: &EntryId) -> bool {

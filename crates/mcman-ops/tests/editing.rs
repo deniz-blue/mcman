@@ -198,3 +198,49 @@ async fn a_manifest_with_a_mistake_opens_and_can_be_mended() {
         .unwrap();
     assert!(open.document.problems().is_empty());
 }
+
+const TWO_LOADERS: &str = r#"platform minecraft version="1.21.1"
+group first {
+    platform neoforge
+    dir mods {
+        use modrinth lithium
+    }
+    target first type=client
+}
+group second {
+    platform fabric
+    dir mods {
+        use modrinth lithium
+    }
+    target second type=client
+}
+"#;
+
+const ONE_LOCKED_FOR_EACH: &str = r#"lock version=1
+target first type=client {
+    platform neoforge
+}
+target second type=client {
+    platform fabric
+}
+use modrinth lithium version="1-neoforge" lock:dir=mods lock:targets=first {
+    download "https://example.invalid/a.jar" sha1="1111111111111111111111111111111111111111" modrinth:project=p modrinth:slug=lithium modrinth:title=Lithium modrinth:version=a
+}
+use modrinth lithium version="1-fabric" lock:dir=mods lock:targets=second {
+    download "https://example.invalid/b.jar" sha1="2222222222222222222222222222222222222222" modrinth:project=p modrinth:slug=lithium modrinth:title=Lithium modrinth:version=b
+}
+"#;
+
+#[test]
+fn a_line_shows_the_version_locked_for_its_own_targets() {
+    let root = TempDir::new().unwrap();
+    write(root.path(), "mcman.kdl", TWO_LOADERS);
+    write(root.path(), "mcman.lock", ONE_LOCKED_FOR_EACH);
+    let open = open_pack(pack_at(root.path()).unwrap()).unwrap();
+    let mut entries = open.document.entries();
+    open.locked.fill(&mut entries);
+    let lithium_of = |group: usize| entries[group].children[1].children[0].version.as_deref();
+
+    assert_eq!(lithium_of(1), Some("1-neoforge"));
+    assert_eq!(lithium_of(2), Some("1-fabric"));
+}

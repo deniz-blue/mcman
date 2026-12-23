@@ -38,11 +38,14 @@ pub struct EntryKey {
     version: Option<String>,
     loader: Option<String>,
     folder: String,
+    loaders_here: Vec<String>,
+    minecraft_here: Option<String>,
 }
 
 impl EntryKey {
     pub fn of(entry: &Entry) -> Option<EntryKey> {
         let modrinth = entry.modrinth.as_ref()?;
+        let here = entry.header_here.as_deref();
 
         Some(EntryKey {
             project: modrinth.project.clone(),
@@ -50,6 +53,8 @@ impl EntryKey {
             version: entry.version.clone(),
             loader: modrinth.loader.clone(),
             folder: entry.folder.clone(),
+            loaders_here: here.map(|here| here.loaders.clone()).unwrap_or_default(),
+            minecraft_here: here.and_then(|here| here.minecraft.clone()),
         })
     }
 }
@@ -68,22 +73,23 @@ struct Wanted<'a> {
     entry: &'a Entry,
     project: &'a str,
     loaders: Vec<String>,
+    minecraft: Option<String>,
 }
 
 fn wanted<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<Wanted<'a>>) {
     for entry in entries {
         if let Some(modrinth) = &entry.modrinth {
+            let here = entry.header_here.as_deref().unwrap_or(header);
             let loaders = match &modrinth.loader {
                 Some(loader) => vec![loader.clone()],
-                None => {
-                    ProjectKind::in_folder(&entry.folder, &header.loaders).loaders(&header.loaders)
-                }
+                None => ProjectKind::in_folder(&entry.folder, &here.loaders).loaders(&here.loaders),
             };
 
             found.push(Wanted {
                 entry,
                 project: &modrinth.project,
                 loaders,
+                minecraft: here.minecraft.clone(),
             });
         }
         wanted(&entry.children, header, found);
@@ -101,9 +107,9 @@ pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -
         .collect();
     let projects = fetch_projects(&client, &ids).await.into_diagnostic()?;
     let held = held_versions(&client, &found).await?;
-    let mut newest = newest_by_hash(&client, header, &found, &held).await?;
-    newest.extend(newest_by_project(ctx, header, &found, &held).await?);
-    let mut floating = newest_matching(ctx, header, &found, &held).await?;
+    let mut newest = newest_by_hash(&client, &found, &held).await?;
+    newest.extend(newest_by_project(ctx, &found, &held).await?);
+    let mut floating = newest_matching(ctx, &found, &held).await?;
 
     Ok(found
         .iter()
@@ -192,11 +198,10 @@ fn channels_from(current: Option<&ModrinthVersion>) -> Vec<ModrinthVersionType> 
     .collect()
 }
 
-type Filters = (Vec<String>, usize);
+type Filters = (Vec<String>, Option<String>, usize);
 
 async fn newest_by_hash(
     client: &ModrinthClient,
-    header: &PackHeader,
     wanted: &[Wanted<'_>],
     held: &[ModrinthVersion],
 ) -> Result<HashMap<EntryId, Newest>> {
@@ -206,18 +211,19 @@ async fn newest_by_hash(
         let modrinth = wanted.entry.modrinth.as_ref();
         if let Some(hash) = modrinth.and_then(|modrinth| modrinth.sha512.as_ref()) {
             let channels = channels_from(current_of(wanted, held)).len();
-            let group = groups.entry((wanted.loaders.clone(), channels));
+            let filters = (wanted.loaders.clone(), wanted.minecraft.clone(), channels);
+            let group = groups.entry(filters);
             group.or_default().push((wanted, hash));
         }
     }
     let mut newest = HashMap::new();
 
-    for ((loaders, _), files) in groups {
+    for ((loaders, minecraft, _), files) in groups {
         let request = ModrinthFileUpdates {
             hashes: files.iter().map(|(_, hash)| (*hash).clone()).collect(),
             algorithm: "sha512",
             loaders,
-            game_versions: header.minecraft.clone().into_iter().collect(),
+            game_versions: minecraft.into_iter().collect(),
             version_types: channels_from(current_of(files[0].0, held)),
         };
         let found = client
@@ -241,7 +247,6 @@ async fn newest_by_hash(
 
 async fn newest_by_project(
     ctx: &AppContext,
-    header: &PackHeader,
     wanted: &[Wanted<'_>],
     held: &[ModrinthVersion],
 ) -> Result<HashMap<EntryId, Newest>> {
@@ -253,7 +258,7 @@ async fn newest_by_project(
     });
     let asked: Vec<_> = unhashed
         .map(|wanted| async move {
-            let minecraft = header.minecraft.as_deref();
+            let minecraft = wanted.minecraft.as_deref();
             let loaders = wanted.loaders.clone();
             let versions = compatible_versions(ctx, wanted.project, loaders, minecraft).await?;
 
@@ -289,7 +294,6 @@ async fn newest_by_project(
 
 async fn newest_matching(
     ctx: &AppContext,
-    header: &PackHeader,
     wanted: &[Wanted<'_>],
     held: &[ModrinthVersion],
 ) -> Result<HashMap<EntryId, String>> {
@@ -298,7 +302,7 @@ async fn newest_matching(
         .filter(|wanted| wanted.entry.follows_newest && current_of(wanted, held).is_none());
     let asked: Vec<_> = floating
         .map(|wanted| async move {
-            let minecraft = header.minecraft.as_deref();
+            let minecraft = wanted.minecraft.as_deref();
             let loaders = wanted.loaders.clone();
             let versions = compatible_versions(ctx, wanted.project, loaders, minecraft).await?;
             let request = VersionRequest::of(wanted.entry.version.as_deref());

@@ -97,6 +97,16 @@ impl AddPage {
         self.sources[self.source]
     }
 
+    pub(crate) fn offer(&mut self, sources: Vec<SourceKind>) {
+        let chosen = self.source();
+        self.sources = sources;
+        self.source = self
+            .sources
+            .iter()
+            .position(|source| *source == chosen)
+            .unwrap_or_default();
+    }
+
     pub fn focused(&self) -> AddFocus {
         match self.focus {
             AddFocus::Results if self.results.found.is_empty() => AddFocus::Input,

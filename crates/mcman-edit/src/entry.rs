@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::Choice;
 use mcman_model::{
@@ -6,6 +8,8 @@ use mcman_model::{
     platform::PlatformKind,
 };
 use mcman_types::Side;
+
+use crate::PackHeader;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct EntryId(pub String);
@@ -154,6 +158,7 @@ pub struct Entry {
     pub actions: Actions,
     pub node: &'static str,
     pub takes: Vec<&'static str>,
+    pub header_here: Option<Arc<PackHeader>>,
     pub children: Vec<Entry>,
 }
 
@@ -178,6 +183,7 @@ impl Entry {
             actions: Actions::NONE,
             node: "",
             takes: Vec::new(),
+            header_here: None,
             children: Vec::new(),
         }
     }

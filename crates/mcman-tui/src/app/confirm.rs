@@ -109,7 +109,7 @@ impl App {
         self.commands.push(Command::Plan {
             generation,
             request: Box::new(AdditionRequest {
-                header: self.header.clone(),
+                header: self.header_here().as_ref().clone(),
                 kind,
                 present: Present {
                     client: present(Side::Client),
@@ -355,6 +355,7 @@ impl App {
 
             return self.move_to_folder(id, folder);
         }
+        let header = self.header_of(folder.copied());
         let (path, inner_folder) = match folder {
             Some(entry) => {
                 let mut paths = Vec::new();
@@ -366,12 +367,13 @@ impl App {
             None => (Some(Vec::new()), String::new()),
         };
         self.back();
-        let loaders = self.header.loaders.clone();
+        let holds_only_downloads = self.document.holds_only_downloads();
         let is_searching = matches!(self.page(), Page::Add(_));
         if let Some(add) = self.add_page_mut() {
             add.destination = path;
             if is_searching {
-                add.kind = ProjectKind::in_folder(&inner_folder, &loaders);
+                add.kind = ProjectKind::in_folder(&inner_folder, &header.loaders);
+                add.offer(SourceKind::offered(&header, holds_only_downloads));
             }
         }
         match is_searching {

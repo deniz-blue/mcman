@@ -33,10 +33,11 @@ fn search_after(add: &mut AddPage, pause: Duration) {
 impl App {
     pub(crate) fn start_adding(&mut self) {
         let folder = self.anchor().map(Entry::inner_folder).unwrap_or_default();
-        let kind = ProjectKind::in_folder(&folder, &self.header.loaders);
+        let header = self.header_of(self.anchor());
+        let kind = ProjectKind::in_folder(&folder, &header.loaders);
         let sources = match self.is_browsing() {
             true => SourceKind::with_project_pages().collect(),
-            false => SourceKind::offered(&self.header, self.document.holds_only_downloads()),
+            false => SourceKind::offered(&header, self.document.holds_only_downloads()),
         };
         let source = sources
             .iter()
@@ -113,7 +114,7 @@ impl App {
             return;
         }
         let generation = self.next_generation();
-        let header = self.header.clone();
+        let header = self.header_here().as_ref().clone();
         let root = self.root().to_owned();
         let is_browsing = self.is_browsing();
         let Some(add) = self.add_page_mut() else {

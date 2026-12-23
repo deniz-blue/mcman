@@ -1,21 +1,22 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{Errors, KdlNamedNode, KdlRead, NodeDescription};
 use mcman_model::{
     addons::AddonKind,
     addons::AddonMeta,
-    manifest::{Manifest, TargetMeta},
+    manifest::{Group, Manifest, TargetMeta},
+    platform::Platform,
 };
 
 use crate::{
     kdl::{
-        describe, fields,
+        describe, fields, header,
         line::entry_of,
         nodes,
         problems::{self, Problem},
     },
-    Actions, Entry, EntryId, EntryKind, Field, Setting,
+    Actions, Entry, EntryId, EntryKind, Field, PackHeader, Setting,
 };
 
 #[derive(Clone, Default)]
@@ -24,6 +25,8 @@ struct Inherited {
     overwrite: Option<bool>,
     folder: String,
     in_package: bool,
+    platforms: Vec<Platform>,
+    header_here: Option<Arc<PackHeader>>,
 }
 
 struct Reading<'a> {
@@ -38,11 +41,16 @@ pub fn entries(text: &str, updated: &BTreeMap<String, String>) -> Vec<Entry> {
         problems: problems::of(&read),
     };
 
+    let at_the_root = Inherited {
+        platforms: platforms_of(&read.manifest.root),
+        ..Inherited::default()
+    };
+
     reading.list(
         read.document.nodes(),
         Some(describe::of_the_file()),
         &[],
-        &Inherited::default(),
+        &at_the_root,
     )
 }
 
@@ -120,7 +128,8 @@ impl Reading<'_> {
                 }
 
                 dress(&mut entry, node, description.as_ref(), inherited);
-                let inner = inside(&entry, inherited);
+                let inner = inside(&entry, node, inherited);
+                entry.header_here = inner.header_here.clone();
                 entry.children = self.list(children(node), description.as_ref(), &indices, &inner);
                 entry.problem = self.problem_of(node, &entry);
 
@@ -190,8 +199,22 @@ fn dress(
     };
 }
 
-fn inside(entry: &Entry, inherited: &Inherited) -> Inherited {
+fn platforms_of(group: &Group) -> Vec<Platform> {
+    group
+        .platforms
+        .iter()
+        .map(|found| found.value.clone())
+        .collect()
+}
+
+fn inside(entry: &Entry, node: &KdlNode, inherited: &Inherited) -> Inherited {
     let mut inner = inherited.clone();
+    if entry.kind == EntryKind::Group {
+        let group = Group::read_node(node, &mut Errors::default());
+        let header_here = header::within(&inherited.platforms, &group);
+        inner.header_here = Some(Arc::new(header_here));
+        inner.platforms.extend(platforms_of(&group));
+    }
     inner.side = entry.side.own.or(inherited.side);
     inner.overwrite = entry.overwrite.own.or(inherited.overwrite);
     inner.in_package |= entry.kind == EntryKind::Package;
