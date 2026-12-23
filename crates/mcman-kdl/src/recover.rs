@@ -138,8 +138,7 @@ impl Recovered {
             .walk()
             .into_iter()
             .map(|(_, node)| node)
-            .filter(|node| node.range.start <= offset && offset <= node.range.end)
-            .next_back();
+            .rfind(|node| node.range.start <= offset && offset <= node.range.end);
         let dropped = match node {
             Some(node) if node.name.range.end < node.header_end && offset <= node.header_end => {
                 node.name.range.end..node.header_end
