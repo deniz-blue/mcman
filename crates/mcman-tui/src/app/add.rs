@@ -1,192 +1,159 @@
-use std::{collections::HashMap, time::Instant};
+use std::time::{Duration, Instant};
 
-use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, NewAddon, Place};
-use mcman_ops::editing::{Addition, Present, ProjectKind};
-use mcman_types::Side;
+use mcman_edit::Entry;
+use mcman_ops::editing::{FindRequest, Link, ProjectKind, SourceKind, Then};
 use tui_input::Input;
 
 use crate::{
-    app::{App, Mode, Search, DEBOUNCE},
+    app::{AddPage, App, ChoosePage, Page, Results},
     worker::Command,
 };
 
+fn pause_for(source: SourceKind) -> Duration {
+    Duration::from_millis(match source {
+        // GitHub allows ten searches a minute without a token.
+        SourceKind::GitHub => 800,
+        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar => 300,
+        SourceKind::Maven => 500,
+        SourceKind::Url
+        | SourceKind::File
+        | SourceKind::Folder
+        | SourceKind::PaperMc
+        | SourceKind::Fabric => 0,
+    })
+}
+
+fn search_after(add: &mut AddPage, pause: Duration) {
+    add.due = Some(Instant::now() + pause);
+    add.results.searching = true;
+}
+
 impl App {
     pub(crate) fn start_adding(&mut self) {
-        let current = self.current();
-        let lineage = current
-            .and_then(|entry| lineage(&self.entries, &entry.id))
-            .unwrap_or_default();
-        let folder = current.map(Entry::inner_folder).unwrap_or_default();
+        let folder = self.anchor().map(Entry::inner_folder).unwrap_or_default();
         let kind = ProjectKind::in_folder(&folder, &self.header.loaders);
-        let in_package = lineage
+        let sources = SourceKind::offered(&self.header, self.document.holds_only_downloads());
+        let source = sources
             .iter()
-            .rev()
-            .skip(1)
-            .any(|entry| entry.kind == EntryKind::Package);
-        let holds_kind = folder.split('/').any(|segment| segment == kind.folder());
-
-        let (place, target) = match current {
-            Some(entry) if holds_kind && !in_package => {
-                let place = self.place_at_cursor();
-                let target = match place {
-                    Place::Into(_) => format!("into {}", entry.name),
-                    _ => format!("after {}", self.title(entry)),
-                };
-                (place, target)
-            }
-            _ => {
-                let place = match directory_nearby(&lineage, kind.folder()) {
-                    Some(id) => Place::Into(id),
-                    None => Place::End,
-                };
-                (place, format!("into {}", kind.folder()))
-            }
-        };
-
-        self.mode = Mode::Search(Box::new(Search {
+            .position(|source| *source == self.settings.add_from)
+            .unwrap_or_default();
+        let mut add = AddPage {
             input: Input::default(),
+            sources,
+            source,
             kind,
-            place,
-            target,
-            hits: Vec::new(),
-            selected: 0,
+            destination: None,
+            results: Results::default(),
             due: None,
-            generation: 0,
-            searching: false,
-        }));
+            opens_the_only_result: false,
+        };
+        search_after(&mut add, Duration::ZERO);
+        self.added.clear();
+        self.open_page(Page::Add(Box::new(add)));
     }
 
-    pub(crate) fn search_changed(&mut self) {
-        if let Mode::Search(search) = &mut self.mode {
-            search.due = Some(Instant::now() + DEBOUNCE);
+    pub(crate) fn switch_source(&mut self, to: usize) {
+        let Some(Page::Add(add)) = self.page_mut() else {
+            return;
+        };
+        add.source = to % add.sources.len();
+        add.results = Results::default();
+        add.opens_the_only_result = false;
+        search_after(add, Duration::ZERO);
+    }
+
+    pub(crate) fn search_again(&mut self) {
+        if let Some(add) = self.add_page_mut() {
+            add.results = Results::default();
+            search_after(add, Duration::ZERO);
         }
+    }
+
+    pub(crate) fn typed_into_add(&mut self, was_pasted: bool) {
+        let root = self.root().to_owned();
+        let Some(Page::Add(add)) = self.page_mut() else {
+            return;
+        };
+        add.results = Results::default();
+        add.opens_the_only_result = false;
+
+        if let Some(link) = Link::read(add.input.value()) {
+            let wanted = link.source(&root);
+            match add.sources.iter().position(|source| *source == wanted) {
+                Some(position) => {
+                    add.source = position;
+                    add.opens_the_only_result = was_pasted;
+                }
+                None => {
+                    add.due = None;
+                    add.results.problem =
+                        Some(format!("this pack cannot hold a {}", wanted.name()));
+                    return;
+                }
+            }
+        }
+        search_after(add, pause_for(add.source()));
     }
 
     pub(super) fn search_when_due(&mut self, now: Instant) {
-        let Mode::Search(search) = &mut self.mode else {
-            return;
-        };
-        if search.due.is_none_or(|due| now < due) {
+        let is_due = self
+            .add_page()
+            .is_some_and(|add| add.due.is_some_and(|due| now >= due));
+        if !is_due {
             return;
         }
-        search.due = None;
-        self.searches += 1;
-        search.generation = self.searches;
-        search.searching = true;
-        self.commands.push(Command::Search {
-            generation: search.generation,
-            header: self.header.clone(),
-            kind: search.kind,
-            text: search.input.value().to_owned(),
+        let generation = self.next_generation();
+        let header = self.header.clone();
+        let root = self.root().to_owned();
+        let Some(add) = self.add_page_mut() else {
+            return;
+        };
+        add.due = None;
+        add.results.generation = generation;
+        let request = FindRequest {
+            header,
+            kind: add.kind,
+            source: add.source(),
+            text: add.input.value().to_owned(),
+            root,
+        };
+        self.commands.push(Command::Find {
+            generation,
+            request: Box::new(request),
         });
     }
 
-    pub(crate) fn choose_hit(&mut self) {
-        let Mode::Search(search) = &self.mode else {
+    pub(crate) fn open_result(&mut self, is_without_asking: bool) {
+        let Some(found) = self
+            .results_mut()
+            .and_then(|results| results.current().cloned())
+        else {
             return;
         };
-        let Some(hit) = search.hits.get(search.selected) else {
-            return;
-        };
-        let present = |side| self.document.projects_present(&search.place, side);
-
-        self.commands.push(Command::Plan {
-            header: self.header.clone(),
-            kind: search.kind,
-            project: hit.project_id.0.clone(),
-            present: Present {
-                client: present(Side::Client),
-                server: present(Side::Server),
-                both: present(Side::Both),
+        match found.then.clone() {
+            Then::Add(candidate) => match is_without_asking {
+                true => self.add_straight_away(candidate),
+                false if self.open_project_of_result(&found) => {}
+                false => self.ask_to_add(found, candidate),
             },
-        });
-        self.adding = Some(search.place.clone());
-        self.busy = Some("adding");
-        self.mode = Mode::Tree;
-    }
-
-    pub(crate) fn add(&mut self, addition: Addition) {
-        let Some(chosen_place) = self.adding.take() else {
-            return;
-        };
-        let before = self.document.duplicate();
-        let mut places: HashMap<&str, Place> = HashMap::new();
-        if let Some(primary) = addition.addons.first() {
-            places.insert(primary.folder, chosen_place);
-        }
-        let mut added: Vec<NewAddon> = Vec::new();
-        let mut first = None;
-        let mut problems = Vec::new();
-
-        for addon in addition.addons {
-            let place = places.get(addon.folder).cloned().unwrap_or(Place::End);
-            let edit = Edit::Add {
-                place,
-                addon: addon.clone(),
-            };
-
-            match self.document.apply(&edit) {
-                Ok(id) => {
-                    if let Some(id) = id {
-                        first.get_or_insert_with(|| id.clone());
-                        places.insert(addon.folder, Place::After(id));
-                    }
-                    added.push(addon);
+            Then::Open(drill) => {
+                let generation = self.next_generation();
+                self.commands.push(Command::Open { generation, drill });
+                self.open_page(Page::Choose(Box::new(ChoosePage {
+                    title: found.title,
+                    results: Results {
+                        generation,
+                        searching: true,
+                        ..Results::default()
+                    },
+                })));
+            }
+            Then::Type(text) => {
+                if let Some(Page::Add(add)) = self.page_mut() {
+                    add.input = Input::new(text);
+                    self.typed_into_add(false);
                 }
-                Err(EditError::AlreadyExists(path)) => {
-                    problems.push(format!("{path} is there for another side"));
-                }
-                Err(error) => problems.push(error.to_string()),
             }
         }
-        if !added.is_empty() {
-            self.remember(before);
-        }
-        self.reread();
-        if let Some(id) = first {
-            self.reveal(&id);
-        }
-        self.status = Some(summary(&added, addition.unavailable, problems));
     }
-}
-
-fn lineage<'a>(entries: &'a [Entry], id: &EntryId) -> Option<Vec<&'a Entry>> {
-    entries.iter().find_map(|entry| {
-        if entry.id == *id {
-            return Some(vec![entry]);
-        }
-        let mut below = lineage(&entry.children, id)?;
-        below.insert(0, entry);
-
-        Some(below)
-    })
-}
-
-fn directory_nearby(lineage: &[&Entry], folder: &str) -> Option<EntryId> {
-    let is_section = |entry: &&&Entry| match entry.kind {
-        EntryKind::Group => true,
-        EntryKind::Directory => entry.inner_folder() == entry.folder,
-        _ => false,
-    };
-
-    lineage.iter().rev().filter(is_section).find_map(|section| {
-        let directories = Entry::directories_installing_to(&section.children, folder);
-
-        directories.first().map(|directory| directory.id.clone())
-    })
-}
-
-fn summary(added: &[NewAddon], unavailable: Vec<String>, problems: Vec<String>) -> String {
-    let names: Vec<&str> = added.iter().map(|addon| addon.title.as_str()).collect();
-    let mut parts = Vec::new();
-
-    if !names.is_empty() {
-        parts.push(format!("added {}", names.join(", ")));
-    }
-    if !unavailable.is_empty() {
-        parts.push(format!("no version of {}", unavailable.join(", ")));
-    }
-    parts.extend(problems);
-
-    parts.join(" · ")
 }

@@ -1,0 +1,170 @@
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
+
+use image::{imageops, imageops::FilterType, DynamicImage, ImageReader, Limits, Rgba, RgbaImage};
+use ratatui::layout::Size;
+use ratatui_image::{
+    picker::{Picker, ProtocolType},
+    sliced::SlicedProtocol,
+    Resize,
+};
+
+use crate::colors::Rgb;
+
+const LARGEST_DECODED: u64 = 128 * 1024 * 1024;
+
+#[derive(Clone)]
+pub struct Painter {
+    picker: Arc<Picker>,
+    background: Rgb,
+}
+
+impl Painter {
+    pub fn new(picker: Picker, background: Rgb) -> Self {
+        Self {
+            picker: Arc::new(picker),
+            background,
+        }
+    }
+
+    pub fn half_blocks(background: Rgb) -> Self {
+        Self::new(Picker::halfblocks(), background)
+    }
+
+    fn cell(&self) -> (u16, u16) {
+        let font = self.picker.font_size();
+
+        (font.width.max(1), font.height.max(1))
+    }
+
+    pub fn paint(&self, bytes: &[u8], key: &PictureKey) -> Result<SlicedProtocol, String> {
+        let mut image = decoded(bytes)?;
+        if self.picker.protocol_type() == ProtocolType::Halfblocks {
+            image = on_background(&image, self.background);
+        }
+        let room = Size::new(key.columns, key.rows);
+        let filter = Some(FilterType::Lanczos3);
+        let resize = match key.fill {
+            Fill::Shrink => Resize::Fit(filter),
+            Fill::Grow => Resize::Scale(filter),
+        };
+        let font = self.picker.font_size();
+        let size = resize.size_for(&image, font, room);
+
+        SlicedProtocol::new_with_resize(&self.picker, image, size, resize)
+            .map_err(|error| error.to_string())
+    }
+}
+
+fn decoded(bytes: &[u8]) -> Result<DynamicImage, String> {
+    let mut reader = ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|error| error.to_string())?;
+    let mut limits = Limits::default();
+    limits.max_alloc = Some(LARGEST_DECODED);
+    reader.limits(limits);
+
+    reader.decode().map_err(|error| error.to_string())
+}
+
+fn on_background(image: &DynamicImage, background: Rgb) -> DynamicImage {
+    let (red, green, blue) = background;
+    let pixel = Rgba([red, green, blue, 255]);
+    let mut under = RgbaImage::from_pixel(image.width(), image.height(), pixel);
+    imageops::overlay(&mut under, &image.to_rgba8(), 0, 0);
+
+    under.into()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Fill {
+    Shrink,
+    Grow,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct PictureKey {
+    pub url: String,
+    pub columns: u16,
+    pub rows: u16,
+    pub fill: Fill,
+}
+
+pub enum Held {
+    Loading,
+    Ready(Box<SlicedProtocol>),
+    Failed,
+}
+
+#[derive(Default)]
+pub struct Pictures {
+    painter: Option<Painter>,
+    held: HashMap<PictureKey, Held>,
+    asked: Vec<PictureKey>,
+    shown_empty: HashSet<String>,
+}
+
+impl Pictures {
+    pub fn painter(&self) -> Option<&Painter> {
+        self.painter.as_ref()
+    }
+
+    pub fn paint_with(&mut self, painter: Option<Painter>) {
+        self.painter = painter;
+        self.forget();
+    }
+
+    pub fn forget(&mut self) {
+        self.held.clear();
+        self.asked.clear();
+    }
+
+    pub fn are_shown(&self) -> bool {
+        self.painter.is_some()
+    }
+
+    pub fn cell(&self) -> (u16, u16) {
+        self.painter.as_ref().map_or((10, 20), Painter::cell)
+    }
+
+    pub fn want(&mut self, key: &PictureKey) {
+        if self.painter.is_some() && !self.held.contains_key(key) {
+            self.held.insert(key.clone(), Held::Loading);
+            self.asked.push(key.clone());
+        }
+    }
+
+    pub fn get(&self, key: &PictureKey) -> Option<&Held> {
+        self.held.get(key)
+    }
+
+    pub fn is_settled(&self, key: &PictureKey) -> bool {
+        !matches!(self.held.get(key), Some(Held::Loading))
+    }
+
+    pub fn take_asked(&mut self) -> Vec<PictureKey> {
+        std::mem::take(&mut self.asked)
+    }
+
+    pub fn arrived(&mut self, key: PictureKey, painted: Result<Box<SlicedProtocol>, String>) {
+        let held = match painted {
+            Ok(protocol) => Held::Ready(protocol),
+            Err(_) => Held::Failed,
+        };
+        self.held.insert(key, held);
+    }
+
+    pub fn mark_shown_empty(&mut self, url: &str) {
+        self.shown_empty.insert(url.to_owned());
+    }
+
+    pub fn forget_which_were_shown_empty(&mut self) {
+        self.shown_empty.clear();
+    }
+
+    pub fn was_shown_empty(&self, url: &str) -> bool {
+        self.shown_empty.contains(url)
+    }
+}

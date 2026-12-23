@@ -1,30 +1,79 @@
 use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
 use mcman_modpack::packwiz::{
-    PackwizMetafile, PackwizMetafileDownload, PackwizMetafileUpdate, PackwizModrinthUpdate,
+    PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
+    PackwizCurseForgeUpdates, PackwizMetafile, PackwizMetafileDownload, PackwizMetafileUpdate,
+    PackwizModrinthUpdate, CURSEFORGE_DOWNLOAD_MODE,
 };
 use mcman_types::Side;
-use toml_edit::{value, DocumentMut, Item};
+use toml_edit::{value, DocumentMut, Item, Value};
 
 use crate::{
-    line_endings::with_line_endings_of, packwiz::index::invalid, EditError, NewAddon, Release,
+    line_endings::with_line_endings_of, packwiz::index::invalid, EditError, Listing, NewAddon,
+    PinnedDownload, Release,
 };
 
 pub fn written(addon: &NewAddon) -> Result<String, EditError> {
-    let metafile = PackwizMetafile {
-        name: addon.title.clone(),
-        filename: RelativePath::parse(&addon.release.file_name).map_err(invalid)?,
-        side: addon.side.unwrap_or_default(),
-        download: PackwizMetafileDownload {
-            url: addon.release.url.clone(),
-            hash: addon.release.sha512.clone(),
-            hash_format: ChecksumAlgorithm::Sha512,
-        },
-        update: Some(PackwizMetafileUpdate {
+    let Some(download) = &addon.download else {
+        return Err(EditError::Unsupported);
+    };
+    let name = addon.title.clone();
+    let filename = RelativePath::parse(&download.file_name).map_err(invalid)?;
+    let side = addon.side.unwrap_or_default();
+    let (hash_format, hash) = download.checksums.strongest();
+
+    let update = match &download.listing {
+        Listing::CurseForge { project, file } => {
+            return curseforge(name, filename, side, download, (*project, *file));
+        }
+        Listing::Modrinth { project, version } => Some(PackwizMetafileUpdate {
             modrinth: Some(PackwizModrinthUpdate {
-                mod_id: addon.project_id.clone(),
-                version: addon.release.version_id.clone(),
+                mod_id: project.clone(),
+                version: version.clone(),
             }),
         }),
+        Listing::Url => None,
+    };
+    let metafile = PackwizMetafile {
+        name,
+        filename,
+        side,
+        download: PackwizMetafileDownload {
+            url: download.url.clone(),
+            hash: hash.to_owned(),
+            hash_format,
+        },
+        update,
+    };
+
+    toml::to_string_pretty(&metafile).map_err(invalid)
+}
+
+fn curseforge(
+    name: String,
+    filename: RelativePath,
+    side: Side,
+    download: &PinnedDownload,
+    (project_id, file_id): (u64, u64),
+) -> Result<String, EditError> {
+    let sha1 = download
+        .checksums
+        .get(ChecksumAlgorithm::Sha1)
+        .ok_or_else(|| EditError::Invalid(format!("CurseForge lists no sha1 for `{name}`")))?;
+    let metafile = PackwizCurseForgeMetafile {
+        name,
+        filename,
+        side,
+        download: PackwizCurseForgeDownload {
+            hash_format: ChecksumAlgorithm::Sha1.name().to_owned(),
+            hash: sha1.to_owned(),
+            mode: CURSEFORGE_DOWNLOAD_MODE.to_owned(),
+        },
+        update: PackwizCurseForgeUpdates {
+            curseforge: PackwizCurseForgeUpdate {
+                file_id,
+                project_id,
+            },
+        },
     };
 
     toml::to_string_pretty(&metafile).map_err(invalid)
@@ -52,7 +101,7 @@ pub fn with_side(text: &str, side: Side) -> Result<String, EditError> {
     Ok(with_line_endings_of(text, metafile.to_string()))
 }
 
-fn insert_after_filename(metafile: &mut DocumentMut, key: &str, new: &str) {
+fn insert_after_filename(metafile: &mut DocumentMut, key: &str, new: impl Into<Value>) {
     let keys: Vec<String> = metafile.iter().map(|(key, _)| key.to_owned()).collect();
     let after = keys.iter().position(|key| key == "filename");
     let rank = |name: &str| match keys.iter().position(|key| key == name) {
@@ -75,6 +124,23 @@ pub fn with_release(text: &str, release: &Release) -> Result<String, EditError> 
         &mut metafile["update"]["modrinth"]["version"],
         &release.version_id,
     );
+
+    Ok(with_line_endings_of(text, metafile.to_string()))
+}
+
+pub fn with_pin(text: &str) -> Result<String, EditError> {
+    let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
+
+    if !metafile.contains_key("pin") {
+        insert_after_filename(&mut metafile, "pin", true);
+    }
+
+    Ok(with_line_endings_of(text, metafile.to_string()))
+}
+
+pub fn without_pin(text: &str) -> Result<String, EditError> {
+    let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
+    metafile.remove("pin");
 
     Ok(with_line_endings_of(text, metafile.to_string()))
 }

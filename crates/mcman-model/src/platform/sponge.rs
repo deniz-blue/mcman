@@ -1,7 +1,16 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
 use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies};
+
+use crate::platform::PlatformKind;
+use crate::value::ModelValue;
+
+const API: EntryDescription = EntryDescription::new(
+    "api",
+    ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Sponge)),
+    "does nothing yet",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpongePlatform {
@@ -10,6 +19,7 @@ pub struct SpongePlatform {
 
 impl KdlVariant for SpongePlatform {
     const TYPE_NAME: &'static str = "sponge";
+    const MEANING: &'static str = "picks plugins made for Sponge";
 }
 
 impl PlatformDependencies for SpongePlatform {
@@ -20,7 +30,7 @@ impl PlatformDependencies for SpongePlatform {
 impl KdlRead for SpongePlatform {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            api: reader.property("api"),
+            api: reader.property(&API),
         }
     }
 }
@@ -28,7 +38,7 @@ impl KdlRead for SpongePlatform {
 impl KdlWrite for SpongePlatform {
     fn write(&self, node: &mut KdlNode) {
         if let Some(api) = &self.api {
-            node.push(("api", api.as_str()));
+            node.push((API.name, api.as_str()));
         }
     }
 }

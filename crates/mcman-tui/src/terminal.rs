@@ -1,5 +1,8 @@
 use std::{
+    io::{self, stdout},
     panic,
+    path::{Path, PathBuf},
+    process,
     sync::mpsc,
     thread,
     time::{Duration, Instant},
@@ -10,12 +13,63 @@ use mcman_ops::{
     editing::{open_pack, PackFile},
 };
 use miette::{IntoDiagnostic, Result};
-use ratatui::crossterm::event::{self, Event, KeyEventKind};
+use ratatui::{
+    crossterm::{
+        event::{
+            self, DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste,
+            EnableMouseCapture, Event, KeyEventKind, MouseEventKind,
+        },
+        execute,
+        terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
+    },
+    DefaultTerminal,
+};
+use ratatui_image::picker::Picker;
+use terminal_colorsaurus::{color_palette, QueryOptions};
 use tokio::sync::mpsc::unbounded_channel;
 
-use crate::{app::App, view::draw, worker};
+use crate::{
+    app::App,
+    colors::{Colors, Rgb},
+    pictures::Painter,
+    settings::Settings,
+    view::draw,
+    worker,
+};
 
 const TICK: Duration = Duration::from_millis(50);
+
+fn colors_of_the_terminal() -> (Colors, Rgb) {
+    match color_palette(QueryOptions::default()) {
+        Ok(palette) => {
+            let background = palette.background.scale_to_8bit();
+
+            (
+                Colors::on(palette.foreground.scale_to_8bit(), background),
+                background,
+            )
+        }
+        Err(_) => (Colors::of_an_unknown_terminal(), (0, 0, 0)),
+    }
+}
+
+fn painter_for_the_terminal(background: Rgb) -> Painter {
+    match Picker::from_query_stdio() {
+        Ok(picker) => Painter::new(picker, background),
+        Err(_) => Painter::half_blocks(background),
+    }
+}
+
+fn capture_mouse(wanted: bool) -> io::Result<()> {
+    match wanted {
+        true => execute!(stdout(), EnableMouseCapture),
+        false => execute!(stdout(), DisableMouseCapture),
+    }
+}
+
+fn release_input() {
+    let _ = execute!(stdout(), DisableMouseCapture, DisableBracketedPaste);
+}
 
 fn only_panics_here_leave_the_screen() {
     let screen = thread::current().id();
@@ -23,20 +77,101 @@ fn only_panics_here_leave_the_screen() {
 
     panic::set_hook(Box::new(move |info| {
         if thread::current().id() == screen {
+            release_input();
             leave_and_report(info);
         }
     }));
 }
 
-pub fn run(ctx: AppContext, file: PackFile) -> Result<()> {
-    let mut app = App::new(open_pack(file)?);
+fn run_editor(file: &Path) -> io::Result<()> {
+    let editor = std::env::var("VISUAL")
+        .or_else(|_| std::env::var("EDITOR"))
+        .map_err(|_| io::Error::other("set EDITOR to the editor you want"))?;
+    let mut words = editor.split_whitespace();
+    let program = words
+        .next()
+        .ok_or_else(|| io::Error::other("EDITOR is empty"))?;
+    let status = process::Command::new(program)
+        .args(words)
+        .arg(file)
+        .status()?;
+
+    match status.success() {
+        true => Ok(()),
+        false => Err(io::Error::other(format!("{program} ended with {status}"))),
+    }
+}
+
+fn step_aside_for_editor(
+    terminal: &mut DefaultTerminal,
+    app: &mut App,
+    file: PathBuf,
+) -> io::Result<()> {
+    release_input();
+    disable_raw_mode()?;
+    execute!(stdout(), LeaveAlternateScreen)?;
+    let edited = run_editor(&file);
+    enable_raw_mode()?;
+    execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
+    capture_mouse(app.settings().mouse)?;
+    terminal.clear()?;
+    app.edited(&file, edited.err().map(|error| error.to_string()));
+
+    Ok(())
+}
+
+fn take_input(app: &mut App) -> io::Result<()> {
+    let mut wait = TICK;
+
+    while event::poll(wait)? {
+        match event::read()? {
+            Event::Key(key) if key.kind != KeyEventKind::Release => {
+                app.on_key(key);
+                break;
+            }
+            Event::Mouse(mouse) => {
+                app.on_mouse(mouse, Instant::now());
+                if mouse.kind != MouseEventKind::Moved {
+                    break;
+                }
+            }
+            Event::Paste(text) => {
+                app.on_paste(&text);
+                break;
+            }
+            Event::Resize(..) => break,
+            _ => {}
+        }
+        wait = Duration::ZERO;
+    }
+
+    Ok(())
+}
+
+pub fn run(ctx: AppContext, file: PackFile, settings_file: Option<PathBuf>) -> Result<()> {
+    let (settings, problem) = settings_file
+        .as_deref()
+        .map(Settings::load)
+        .unwrap_or_default();
+    let pack = open_pack(file)?;
+    let (colors, background) = colors_of_the_terminal();
+    let mut app = App::new(pack)
+        .with_colors(colors)
+        .with_painter(Some(painter_for_the_terminal(background)))
+        .with_settings(settings, settings_file);
+    if let Some(problem) = problem {
+        app.complain(problem);
+    }
     let (commands, incoming) = unbounded_channel();
     let (replies, answers) = mpsc::channel();
     thread::spawn(move || worker::serve(ctx, incoming, replies));
 
     let mut terminal = ratatui::try_init().into_diagnostic()?;
     only_panics_here_leave_the_screen();
-    let outcome = (|| -> std::io::Result<()> {
+    let outcome = (|| -> io::Result<()> {
+        execute!(stdout(), EnableBracketedPaste)?;
+        let mut captured = false;
+
         loop {
             while let Ok(reply) = answers.try_recv() {
                 app.on_reply(reply);
@@ -47,16 +182,24 @@ pub fn run(ctx: AppContext, file: PackFile) -> Result<()> {
             for command in app.take_commands(Instant::now()) {
                 let _ = commands.send(command);
             }
+            if captured != app.settings().mouse {
+                captured = app.settings().mouse;
+                capture_mouse(captured)?;
+            }
             terminal.draw(|frame| draw(frame, &mut app))?;
+            take_input(&mut app)?;
 
-            if event::poll(TICK)? {
-                match event::read()? {
-                    Event::Key(key) if key.kind != KeyEventKind::Release => app.on_key(key),
-                    _ => {}
+            if let Some(file) = app.take_editor_request() {
+                step_aside_for_editor(&mut terminal, &mut app, file)?;
+            }
+            if let Some(url) = app.take_url_request() {
+                if let Err(error) = open::that_detached(&url) {
+                    app.complain(format!("could not open {url}: {error}"));
                 }
             }
         }
     })();
+    release_input();
     ratatui::restore();
 
     outcome.into_diagnostic()

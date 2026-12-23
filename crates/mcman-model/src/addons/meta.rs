@@ -1,11 +1,22 @@
 use std::fmt;
 
 use kdl::KdlNode;
-use mcman_kdl::{write_entries, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{write_entries, EntryDescription, KdlRead, KdlWrite, Reader, ValueKind};
 use mcman_types::Side;
 
-const SIDE_PROPERTY: &str = "meta:side";
-const OVERWRITE_PROPERTY: &str = "meta:overwrite";
+use crate::value::SIDES;
+
+const SIDE: EntryDescription = EntryDescription::new(
+    "meta:side",
+    ValueKind::OneOf(SIDES),
+    "put it on the `client` or the `server` only",
+)
+.with_default("both");
+const OVERWRITE: EntryDescription = EntryDescription::new(
+    "meta:overwrite",
+    ValueKind::Boolean,
+    "replace a file someone changed (`#true`), or keep their copy (`#false`, packwiz)",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct AddonMeta {
@@ -14,6 +25,8 @@ pub struct AddonMeta {
 }
 
 impl AddonMeta {
+    pub const SIDE_PROPERTY: &str = SIDE.name;
+
     pub fn or(&self, enclosing: &AddonMeta) -> AddonMeta {
         AddonMeta {
             side: self.side.or(enclosing.side),
@@ -62,8 +75,8 @@ impl KdlWrite for PackageMeta {
 impl KdlRead for AddonMeta {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            side: reader.parsed_property(SIDE_PROPERTY),
-            overwrite: reader.bool_property(OVERWRITE_PROPERTY),
+            side: reader.parsed_property(&SIDE),
+            overwrite: reader.bool_property(&OVERWRITE),
         }
     }
 }
@@ -71,10 +84,10 @@ impl KdlRead for AddonMeta {
 impl KdlWrite for AddonMeta {
     fn write(&self, node: &mut KdlNode) {
         if let Some(side) = self.side {
-            node.push((SIDE_PROPERTY, side.name()));
+            node.push((SIDE.name, side.name()));
         }
         if let Some(overwrite) = self.overwrite {
-            node.push((OVERWRITE_PROPERTY, overwrite));
+            node.push((OVERWRITE.name, overwrite));
         }
     }
 }

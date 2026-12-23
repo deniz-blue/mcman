@@ -1,9 +1,20 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlMaybeRead, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlMaybeRead, KdlWrite, Reader, ValueKind};
 
 use crate::{lockfile::Locked, satisfies::Satisfies};
 
 pub type LockedPackage = Locked<DeclaredPackage>;
+
+const NAME: EntryDescription = EntryDescription::new(
+    "package name",
+    ValueKind::Text,
+    "what the package is called",
+);
+const DECLARED: EntryDescription = EntryDescription::new(
+    "declared",
+    ValueKind::Text,
+    "a hash of the package as it was written",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DeclaredPackage {
@@ -14,8 +25,8 @@ pub struct DeclaredPackage {
 impl KdlMaybeRead for DeclaredPackage {
     fn read_with(reader: &mut Reader) -> Option<Self> {
         Some(Self {
-            name: reader.required_argument("package name"),
-            declaration_hash: reader.required_property("declared"),
+            name: reader.required_argument(&NAME),
+            declaration_hash: reader.required_property(&DECLARED),
         })
     }
 }
@@ -23,7 +34,7 @@ impl KdlMaybeRead for DeclaredPackage {
 impl KdlWrite for DeclaredPackage {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.name.as_str());
-        node.push(("declared", self.declaration_hash.as_str()));
+        node.push((DECLARED.name, self.declaration_hash.as_str()));
     }
 }
 

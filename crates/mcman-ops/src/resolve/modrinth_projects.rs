@@ -19,6 +19,14 @@ struct ProjectLookups {
     found: HashMap<ModrinthProjectId, ModrinthProject>,
 }
 
+impl ProjectLookups {
+    fn get(&self, id_or_slug: &ModrinthProjectId) -> Option<&ModrinthProject> {
+        self.found
+            .get(id_or_slug)
+            .or_else(|| self.found.values().find(|found| found.slug == id_or_slug.0))
+    }
+}
+
 impl ModrinthProjects {
     pub async fn include_in_next_fetch(&self, projects: Vec<ModrinthProjectId>) {
         self.0.lock().await.wanted.extend(projects);
@@ -27,12 +35,12 @@ impl ModrinthProjects {
     pub async fn project(
         &self,
         client: &ModrinthClient,
-        id: &ModrinthProjectId,
+        id_or_slug: &ModrinthProjectId,
     ) -> Result<Option<ModrinthProject>, ApiError> {
         let mut lookups = self.0.lock().await;
 
-        if !lookups.found.contains_key(id) {
-            lookups.wanted.push(id.clone());
+        if lookups.get(id_or_slug).is_none() {
+            lookups.wanted.push(id_or_slug.clone());
             let fetched = fetch_projects(client, &lookups.wanted).await?;
             lookups.wanted.clear();
             lookups
@@ -40,7 +48,7 @@ impl ModrinthProjects {
                 .extend(fetched.into_iter().map(|found| (found.id.clone(), found)));
         }
 
-        Ok(lookups.found.get(id).cloned())
+        Ok(lookups.get(id_or_slug).cloned())
     }
 }
 

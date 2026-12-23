@@ -1,0 +1,195 @@
+use ratatui::{
+    layout::{Constraint, Rect},
+    text::{Line, Span, Text},
+    widgets::{Row, Table},
+    Frame,
+};
+use unicode_width::UnicodeWidthStr;
+
+use crate::{
+    app::App,
+    hits::Target,
+    view::tree::{cells, Cells},
+};
+
+const NARROW: u16 = 60;
+const GAPS: u16 = 4;
+const SECOND_LINE_INDENT: usize = 6;
+
+struct Columns {
+    version: u16,
+    newer: u16,
+    settings: u16,
+    source: u16,
+    are_side_by_side: bool,
+}
+
+impl Columns {
+    fn fitting(all: &[Cells], width: u16) -> Self {
+        let widest = |of: fn(&Cells) -> usize| all.iter().map(of).max().unwrap_or(0) as u16;
+        let version = widest(|cells| cells.version.width());
+        let newer = widest(|cells| cells.newer.width()).max(1);
+        let settings = widest(|cells| cells.settings.width());
+        let source = if width < NARROW {
+            0
+        } else {
+            widest(|cells| cells.source.width())
+        };
+        let name = widest(|cells| cells.name.width());
+
+        Self {
+            version,
+            newer,
+            settings,
+            source,
+            are_side_by_side: name + version + newer + settings + source + GAPS <= width,
+        }
+    }
+
+    fn lay_out(&self, app: &App, cells: Cells, width: u16) -> Vec<Line<'static>> {
+        let mut tail = cells.version.spans;
+        let newer = Span::styled(cells.newer, app.colors.accent);
+        for part in [vec![newer], cells.settings.spans] {
+            if part.iter().all(|span| span.content.is_empty()) {
+                continue;
+            }
+            if !tail.is_empty() {
+                tail.push(Span::raw(" "));
+            }
+            tail.extend(part);
+        }
+        let name = cells.name;
+        let tail = Line::from(tail);
+        let used = name.width() + tail.width();
+
+        if tail.width() == 0 {
+            return vec![name];
+        }
+        if used + 1 < usize::from(width) {
+            let mut line = name;
+            line.push_span(Span::raw(" ".repeat(usize::from(width) - used)));
+            line.spans.extend(tail.spans);
+
+            return vec![line];
+        }
+        let mut second = vec![Span::raw(" ".repeat(SECOND_LINE_INDENT))];
+        second.extend(tail.spans);
+
+        vec![name, Line::from(second)]
+    }
+
+    fn row(&self, app: &App, cells: Cells, width: u16) -> (Row<'static>, u16) {
+        if !self.are_side_by_side {
+            let lines = self.lay_out(app, cells, width);
+            let height = lines.len() as u16;
+
+            return (Row::new([Text::from(lines)]).height(height), height);
+        }
+        let source_style = match cells.is_copied {
+            true => app.colors.from_disk,
+            false => app.colors.dim,
+        };
+        let row = Row::new([
+            cells.name,
+            cells.version,
+            Line::styled(cells.newer, app.colors.accent),
+            cells.settings,
+            Line::styled(cells.source, source_style),
+        ]);
+
+        (row, 1)
+    }
+
+    fn widths(&self) -> Vec<Constraint> {
+        if !self.are_side_by_side {
+            return vec![Constraint::Fill(1)];
+        }
+
+        vec![
+            Constraint::Fill(1),
+            Constraint::Length(self.version),
+            Constraint::Length(self.newer),
+            Constraint::Length(self.settings),
+            Constraint::Length(self.source),
+        ]
+    }
+}
+
+fn rows_that_fit(heights: &[u16], height: u16) -> usize {
+    let mut used = 0;
+
+    heights
+        .iter()
+        .take_while(|lines| {
+            used += **lines;
+            used <= height
+        })
+        .count()
+        .max(1)
+}
+
+fn keep_in_view(app: &mut App, height: u16, heights: &[u16]) {
+    let Some(last) = heights.len().checked_sub(1) else {
+        (app.cursor, app.scroll, app.follows_cursor) = (0, 0, true);
+        return;
+    };
+    app.cursor = app.cursor.min(last);
+
+    if app.follows_cursor {
+        app.scroll = app.scroll.min(app.cursor);
+        while app.scroll < app.cursor
+            && heights[app.scroll..=app.cursor].iter().sum::<u16>() > height
+        {
+            app.scroll += 1;
+        }
+        return;
+    }
+    let last_page = (0..=last)
+        .find(|first| rows_that_fit(&heights[*first..], height) == heights.len() - first)
+        .unwrap_or(last);
+    app.scroll = app.scroll.min(last_page);
+    let shown = rows_that_fit(&heights[app.scroll..], height);
+    app.cursor = app.cursor.clamp(app.scroll, app.scroll + shown - 1);
+    app.follows_cursor = true;
+}
+
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
+    let filtering = !app.filter.value().is_empty();
+    let all: Vec<Cells> = app
+        .rows()
+        .iter()
+        .map(|row| cells(app, row, filtering))
+        .collect();
+    let columns = Columns::fitting(&all, area.width);
+    let folds: Vec<Option<(u16, u16)>> = all.iter().map(|cells| cells.fold).collect();
+    let (rows, heights): (Vec<Row>, Vec<u16>) = all
+        .into_iter()
+        .map(|cells| columns.row(app, cells, area.width))
+        .unzip();
+    keep_in_view(app, area.height, &heights);
+
+    let mut table = Vec::new();
+    let mut y = area.y;
+
+    for (index, row) in rows.into_iter().enumerate().skip(app.scroll) {
+        if y >= area.bottom() {
+            break;
+        }
+        let place = Rect::new(area.x, y, area.width, heights[index]).intersection(area);
+        y += heights[index];
+        app.hits.add(place, Target::Row(index));
+        if let Some((offset, width)) = folds[index] {
+            let arrow = Rect::new(area.x + offset, place.y, width, 1);
+            app.hits.add(arrow.intersection(area), Target::Fold(index));
+        }
+        let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+
+        table.push(match (index == app.cursor, hovered) {
+            (true, _) => row.style(app.colors.selected),
+            (_, true) => row.style(app.colors.hover),
+            _ => row,
+        });
+    }
+
+    frame.render_widget(Table::new(table, columns.widths()).column_spacing(1), area);
+}

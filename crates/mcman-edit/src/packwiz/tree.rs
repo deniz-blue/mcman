@@ -1,10 +1,13 @@
+use kdl::KdlNode;
+use mcman_kdl::{Errors, KdlMaybeRead};
+use mcman_model::{addons::AddonKind, platform::Platform};
 use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 use toml_edit::{DocumentMut, Item};
 
 use crate::{
     packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
-    Actions, Entry, EntryId, EntryKind, ModrinthRef, PackHeader, Setting,
+    Actions, Entry, EntryId, EntryKind, EntrySource, ModrinthRef, PackHeader, Setting,
 };
 
 pub fn header(pack: &PackwizFolderPack) -> PackHeader {
@@ -16,8 +19,15 @@ pub fn header(pack: &PackwizFolderPack) -> PackHeader {
     };
 
     PackHeader {
+        new_entries_are_pinned: false,
+        targets: Vec::new(),
         name: parsed.name,
         minecraft: parsed.versions.get("minecraft").cloned(),
+        platforms: parsed
+            .versions
+            .iter()
+            .filter_map(|(platform, version)| platform_named(platform, version))
+            .collect(),
         loaders: parsed
             .versions
             .keys()
@@ -28,6 +38,18 @@ pub fn header(pack: &PackwizFolderPack) -> PackHeader {
             })
             .collect(),
     }
+}
+
+fn platform_named(name: &str, version: &str) -> Option<Platform> {
+    let mut node = KdlNode::new("platform");
+    node.push(name);
+    let property = match name {
+        "fabric" | "quilt" | "neoforge" | "forge" => "loader",
+        _ => "version",
+    };
+    node.push((property, version));
+
+    <Platform as KdlMaybeRead>::read(&node, &mut Errors::default())
 }
 
 pub fn entries(pack: &PackwizFolderPack) -> Vec<Entry> {
@@ -81,7 +103,7 @@ fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
     entry.folder = path[..path.len() - name.len()]
         .trim_end_matches('/')
         .to_owned();
-    entry.source = "file".to_owned();
+    entry.source = Some(EntrySource::Addon(AddonKind::File));
 
     let metafile = path
         .ends_with(METAFILE_SUFFIX)
@@ -124,12 +146,12 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
             loader: None,
         })
     });
-    entry.source = match (&entry.modrinth, update.and_then(|u| u.get("curseforge"))) {
-        (Some(_), _) => "modrinth",
-        (None, Some(_)) => "curseforge",
-        (None, None) => "url",
-    }
-    .to_owned();
+    let kind = match (&entry.modrinth, update.and_then(|u| u.get("curseforge"))) {
+        (Some(_), _) => AddonKind::Modrinth,
+        (None, Some(_)) => AddonKind::CurseForge,
+        (None, None) => AddonKind::Download,
+    };
+    entry.source = Some(EntrySource::Addon(kind));
     let listed = [
         ("file", string(metafile.get("filename"))),
         ("url", string(download.and_then(|d| d.get("url")))),

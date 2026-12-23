@@ -38,6 +38,7 @@ export default defineConfig({
 					page("init", "/commands/init"),
 					page("build and update", "/commands/build"),
 					page("edit", "/commands/edit"),
+					page("lsp", "/commands/lsp"),
 					page("api", "/commands/api"),
 				],
 			},

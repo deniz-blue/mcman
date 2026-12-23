@@ -8,6 +8,7 @@
 | [`mcman update`](./build.md#update) | Move to newer versions |
 | [`mcman explain`](./build.md#explain) | Show what goes into each target |
 | [`mcman edit`](./edit.md) | Change a pack in the terminal |
+| [`mcman lsp`](./lsp.md) | Check and complete `mcman.kdl` in an editor |
 | [`mcman api`](./api.md) | Query Modrinth, Mojang and others |
 | [`mcman store clear`](../concepts/lockfile.md#the-store) | Delete cached downloads |
 | [`mcman completions`](../installation.md#shell-completions) | Print a shell completion script |

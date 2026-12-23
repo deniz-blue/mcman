@@ -1,0 +1,28 @@
+[package]
+name = "mcman-lsp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+futures = "0.3"
+kdl-language-server.workspace = true
+mcman-api.workspace = true
+mcman-edit.workspace = true
+mcman-kdl.workspace = true
+mcman-model.workspace = true
+mcman-ops.workspace = true
+mcman-types.workspace = true
+miette.workspace = true
+tokio.workspace = true
+url = "2"
+
+[dev-dependencies]
+lsp-server = "0.10"
+mcman-store.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tiny_http = "0.12"

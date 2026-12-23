@@ -3,7 +3,15 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
 };
-use mcman_kdl::{KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{
+    EntryDescription, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader, ValueKind,
+};
+
+const LOCATION: EntryDescription = EntryDescription::new(
+    "archive location",
+    ValueKind::Location,
+    "where the archive is",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Archive {
@@ -13,11 +21,12 @@ pub struct Archive {
 
 impl KdlNamedNode for Archive {
     const NODE_NAME: &'static str = "archive";
+    const MEANING: &'static str = "an archive to unpack";
 }
 
 impl KdlRead for Archive {
     fn read(reader: &mut Reader) -> Self {
-        let location = Location::from(reader.required_argument("archive location"));
+        let location = Location::from(reader.required_argument(&LOCATION));
         let checksums = Checksums::read_with(reader).unwrap_or_else(|| {
             reader.reject("a locked `archive` needs a checksum".to_owned());
             Checksums::of_bytes(ChecksumAlgorithm::Sha256, &[])

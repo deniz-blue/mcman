@@ -1,9 +1,31 @@
 use std::collections::BTreeMap;
 
 use kdl::KdlNode;
-use mcman_kdl::{KdlMaybeRead, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlMaybeRead, KdlWrite, Reader, ValueKind};
 
 use crate::checksum::{check_digest, ChecksumAlgorithm, Checksums};
+
+const SHA1: EntryDescription = digest_entry(ChecksumAlgorithm::Sha1);
+const SHA256: EntryDescription = digest_entry(ChecksumAlgorithm::Sha256);
+const SHA512: EntryDescription = digest_entry(ChecksumAlgorithm::Sha512);
+
+const fn digest_entry(algorithm: ChecksumAlgorithm) -> EntryDescription {
+    let meaning = match algorithm {
+        ChecksumAlgorithm::Sha1 => "check the file against a SHA-1",
+        ChecksumAlgorithm::Sha256 => "check the file against a SHA-256",
+        ChecksumAlgorithm::Sha512 => "check the file against a SHA-512",
+    };
+
+    EntryDescription::new(algorithm.name(), ValueKind::Text, meaning)
+}
+
+fn entry_of(algorithm: ChecksumAlgorithm) -> &'static EntryDescription {
+    match algorithm {
+        ChecksumAlgorithm::Sha1 => &SHA1,
+        ChecksumAlgorithm::Sha256 => &SHA256,
+        ChecksumAlgorithm::Sha512 => &SHA512,
+    }
+}
 
 impl KdlMaybeRead for Checksums {
     fn read_with(reader: &mut Reader) -> Option<Self> {
@@ -19,7 +41,7 @@ impl KdlMaybeRead for Checksums {
 }
 
 fn read_digest(reader: &mut Reader, algorithm: ChecksumAlgorithm) -> Option<String> {
-    let digest = reader.property(algorithm.name())?;
+    let digest = reader.property(entry_of(algorithm))?;
 
     match check_digest(algorithm, &digest) {
         Ok(()) => Some(digest),

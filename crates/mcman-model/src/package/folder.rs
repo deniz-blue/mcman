@@ -6,9 +6,30 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_kdl::{
-    push_child, push_children, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader,
+    push_child, push_children, EntryDescription, Errors, KdlMaybeRead, KdlNamedNode, KdlRead,
+    KdlWrite, Reader, ValueKind,
 };
 use url::Url;
+
+const FOLDER: EntryDescription =
+    EntryDescription::new("folder path", ValueKind::Text, "the folder");
+const SOURCE: EntryDescription = EntryDescription::new(
+    "source path",
+    ValueKind::Text,
+    "the file, inside the folder",
+);
+const PATH: EntryDescription =
+    EntryDescription::new("path", ValueKind::Text, "where it is written");
+const EXECUTABLE: EntryDescription = EntryDescription::new(
+    "executable",
+    ValueKind::Boolean,
+    "whether the file can be run",
+);
+const URL: EntryDescription = EntryDescription::new(
+    "url",
+    ValueKind::Url,
+    "where the same file can be downloaded",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct PinnedFolder {
@@ -16,12 +37,15 @@ pub struct PinnedFolder {
     pub files: Vec<PinnedFile>,
 }
 
-impl PinnedFolder {
-    pub const FOLDER_NODE: &'static str = "folder";
+impl KdlNamedNode for PinnedFolder {
+    const NODE_NAME: &'static str = "folder";
+    const MEANING: &'static str = "the local folder the files below it come from";
+}
 
+impl PinnedFolder {
     pub(crate) fn read_folder(node: &KdlNode, errors: &mut Errors) -> Self {
         let mut reader = Reader::new(node, errors);
-        let folder = reader.required_argument("folder path");
+        let folder = reader.required_argument(&FOLDER);
         reader.reject_unread();
 
         Self {
@@ -42,7 +66,7 @@ impl PinnedFolder {
 
     pub(crate) fn write(&self, node: &mut KdlNode, follows_a_folder: bool) {
         if !self.location.is_empty() || follows_a_folder {
-            let mut folder = KdlNode::new(Self::FOLDER_NODE);
+            let mut folder = KdlNode::new(Self::NODE_NAME);
             folder.push(if self.location.is_empty() {
                 "."
             } else {
@@ -66,12 +90,13 @@ pub struct PinnedFile {
 
 impl KdlNamedNode for PinnedFile {
     const NODE_NAME: &'static str = "file";
+    const MEANING: &'static str = "a file of a local folder, as locked";
 }
 
 impl KdlRead for PinnedFile {
     fn read(reader: &mut Reader) -> Self {
-        let from: String = reader.required_argument("source path");
-        let path = match reader.parsed_property("path") {
+        let from: String = reader.required_argument(&SOURCE);
+        let path = match reader.parsed_property(&PATH) {
             Some(path) => path,
             None => RelativePath::parse(&from).unwrap_or_else(|_| {
                 reader.reject(format!("`{from}` needs a `path` to be written to"));
@@ -87,8 +112,8 @@ impl KdlRead for PinnedFile {
             path_in_folder: PathBuf::from(from),
             destination: path,
             checksums,
-            executable: reader.flag_property("executable"),
-            url: reader.parsed_property("url"),
+            executable: reader.flag_property(&EXECUTABLE),
+            url: reader.parsed_property(&URL),
         }
     }
 }
@@ -100,14 +125,14 @@ impl KdlWrite for PinnedFile {
 
         node.push(from.as_ref());
         if path != from {
-            node.push(("path", path));
+            node.push((PATH.name, path));
         }
         self.checksums.write(node);
         if self.executable {
-            node.push(("executable", true));
+            node.push((EXECUTABLE.name, true));
         }
         if let Some(url) = &self.url {
-            node.push(("url", url.as_str()));
+            node.push((URL.name, url.as_str()));
         }
     }
 }

@@ -1,7 +1,7 @@
 use percent_encoding::utf8_percent_encode;
 use reqwest::StatusCode;
 use reqwest_middleware::ClientWithMiddleware;
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::{read_json, ApiError, PATH_SEGMENT};
 
@@ -13,6 +13,23 @@ const API_VERSION: &str = "2022-11-28";
 pub struct GitHubRelease {
     pub tag_name: String,
     pub assets: Vec<GitHubAsset>,
+    #[serde(default)]
+    pub prerelease: bool,
+    #[serde(default)]
+    pub draft: bool,
+    pub published_at: Option<String>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct GitHubRepository {
+    pub full_name: String,
+    pub description: Option<String>,
+    pub stargazers_count: u64,
+}
+
+#[derive(Deserialize)]
+struct RepositorySearch {
+    items: Vec<GitHubRepository>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -82,10 +99,42 @@ impl GitHubClient {
         .await
     }
 
+    pub async fn releases(
+        &self,
+        owner: &str,
+        repository: &str,
+    ) -> Result<Option<Vec<GitHubRelease>>, ApiError> {
+        let url = format!("{}/repos/{owner}/{repository}/releases", self.base_url);
+
+        self.get(url, &[("per_page", "30")]).await
+    }
+
+    pub async fn search_repositories(
+        &self,
+        text: &str,
+        limit: u32,
+    ) -> Result<Vec<GitHubRepository>, ApiError> {
+        let url = format!("{}/search/repositories", self.base_url);
+        let limit = limit.to_string();
+        let found: Option<RepositorySearch> =
+            self.get(url, &[("q", text), ("per_page", &limit)]).await?;
+
+        Ok(found.map(|found| found.items).unwrap_or_default())
+    }
+
     async fn release(&self, url: String) -> Result<Option<GitHubRelease>, ApiError> {
+        self.get(url, &[]).await
+    }
+
+    async fn get<T: DeserializeOwned>(
+        &self,
+        url: String,
+        query: &[(&str, &str)],
+    ) -> Result<Option<T>, ApiError> {
         let mut request = self
             .http
             .get(&url)
+            .query(query)
             .header("accept", "application/vnd.github+json")
             .header("x-github-api-version", API_VERSION);
         if let Some(token) = &self.token {

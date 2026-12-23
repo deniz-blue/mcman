@@ -7,7 +7,7 @@ use mcman_kdl::{
 
 use crate::{
     lockfile::{LockedAddon, LockedInclude, LockedPackage},
-    manifest::{EntryKind, TargetMeta, TargetName, TargetType},
+    manifest::{EntryKind, TargetMeta, TargetName, TargetType, TARGET_NAME},
     package::{ResolvedPackage, ResolvedPackageHash},
     platform::Platform,
 };
@@ -66,7 +66,7 @@ impl LockedTarget {
     pub(super) fn read(node: &KdlNode, errors: &mut Errors) -> Self {
         let mut reader = Reader::new(node, errors);
         let name = reader
-            .required_parsed_argument::<TargetName>("target name")
+            .required_parsed_argument::<TargetName>(&TARGET_NAME)
             .map(|name| name.0)
             .unwrap_or_default();
         let kind = TargetType::read(&mut reader);
@@ -97,6 +97,7 @@ impl LockedTarget {
 
 impl KdlNamedNode for LockedTarget {
     const NODE_NAME: &'static str = "target";
+    const MEANING: &'static str = "a target, as locked";
 }
 
 impl KdlWrite for LockedTarget {

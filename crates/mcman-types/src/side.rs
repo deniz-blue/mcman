@@ -14,9 +14,9 @@ pub enum Side {
 }
 
 impl Side {
-    const ALL: [Self; 3] = [Self::Client, Self::Server, Self::Both];
+    pub const ALL: [Self; 3] = [Self::Client, Self::Server, Self::Both];
 
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Client => "client",
             Self::Server => "server",

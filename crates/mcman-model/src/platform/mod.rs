@@ -1,4 +1,10 @@
-use mcman_kdl::kdl_variants;
+use mcman_kdl::{kdl_variants, EntryDescription, KdlNamedNode, ValueKind};
+
+const PLATFORM_TYPE: EntryDescription = EntryDescription::new(
+    "platform",
+    ValueKind::Variant,
+    "which game, loader or server software",
+);
 
 pub mod bukkit;
 pub mod bungeecord;
@@ -20,7 +26,7 @@ pub trait PlatformDependencies {
 }
 
 kdl_variants! {
-    Platform reads "platform type" {
+    Platform(PlatformKind) reads PLATFORM_TYPE {
         Minecraft => minecraft::MinecraftPlatform,
         Bukkit => bukkit::BukkitPlatform,
         Spigot => spigot::SpigotPlatform,
@@ -35,6 +41,11 @@ kdl_variants! {
         NeoForge => neoforge::NeoForgePlatform,
         Forge => forge::ForgePlatform,
     }
+}
+
+impl KdlNamedNode for Platform {
+    const NODE_NAME: &'static str = "platform";
+    const MEANING: &'static str = "sets what you are building for";
 }
 
 macro_rules! platform_constant {

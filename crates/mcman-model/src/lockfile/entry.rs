@@ -4,7 +4,7 @@ use mcman_kdl::{push_children, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Re
 
 use crate::{
     addons::{AddonSource, PackageMeta},
-    lockfile::DIRECTORY_PROPERTY,
+    lockfile::DIRECTORY,
     manifest::Include,
     package::ResolvedPackage,
 };
@@ -36,9 +36,7 @@ impl<D> Locked<D> {
 impl<D: KdlMaybeRead> KdlMaybeRead for Locked<D> {
     fn read_with(reader: &mut Reader) -> Option<Self> {
         let resolved = D::read_with(reader)?;
-        let directory = reader
-            .parsed_property(DIRECTORY_PROPERTY)
-            .unwrap_or_default();
+        let directory = reader.parsed_property(&DIRECTORY).unwrap_or_default();
         let children: Vec<&KdlNode> = reader.children().iter().collect();
         let lists_packages = children
             .iter()
@@ -85,7 +83,7 @@ impl<D: KdlWrite> KdlWrite for Locked<D> {
         self.resolved.write(node);
 
         if !self.directory.is_root() {
-            node.push((DIRECTORY_PROPERTY, self.directory.to_string()));
+            node.push((DIRECTORY.name, self.directory.to_string()));
         }
 
         match self.only_package_with_children() {

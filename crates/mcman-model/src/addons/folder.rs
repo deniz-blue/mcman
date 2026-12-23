@@ -1,7 +1,13 @@
 use std::path::PathBuf;
 
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind};
+
+const SOURCE: EntryDescription = EntryDescription::new(
+    "source path",
+    ValueKind::Path(PathKind::Folder),
+    "pick your folder, next to mcman.kdl",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FolderAddon {
@@ -10,12 +16,13 @@ pub struct FolderAddon {
 
 impl KdlVariant for FolderAddon {
     const TYPE_NAME: &'static str = "folder";
+    const MEANING: &'static str = "adds what is inside one of your folders";
 }
 
 impl KdlRead for FolderAddon {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            from: path_clean::clean(reader.required_argument("source path")),
+            from: path_clean::clean(reader.required_argument(&SOURCE)),
         }
     }
 }

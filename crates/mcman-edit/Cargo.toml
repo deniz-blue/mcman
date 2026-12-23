@@ -14,6 +14,7 @@ mcman-model.workspace = true
 mcman-modpack.workspace = true
 mcman-types.workspace = true
 miette.workspace = true
+path-clean.workspace = true
 serde.workspace = true
 diffy = "0.5"
 ignore = "0.4"

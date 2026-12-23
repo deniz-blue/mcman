@@ -1,7 +1,17 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
 use crate::platform::{Platform, PlatformDependencies};
+
+use crate::platform::PlatformKind;
+use crate::value::ModelValue;
+
+const VERSION: EntryDescription = EntryDescription::new(
+    "version",
+    ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Minecraft)),
+    "stay on one Minecraft version",
+)
+.with_default("the newest release");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MinecraftPlatform {
@@ -19,6 +29,7 @@ impl MinecraftPlatform {
 
 impl KdlVariant for MinecraftPlatform {
     const TYPE_NAME: &'static str = "minecraft";
+    const MEANING: &'static str = "sets the Minecraft version";
 }
 
 impl PlatformDependencies for MinecraftPlatform {
@@ -29,7 +40,7 @@ impl PlatformDependencies for MinecraftPlatform {
 impl KdlRead for MinecraftPlatform {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            version: reader.property("version"),
+            version: reader.property(&VERSION),
         }
     }
 }
@@ -37,7 +48,7 @@ impl KdlRead for MinecraftPlatform {
 impl KdlWrite for MinecraftPlatform {
     fn write(&self, node: &mut KdlNode) {
         if let Some(version) = &self.version {
-            node.push(("version", version.as_str()));
+            node.push((VERSION.name, version.as_str()));
         }
     }
 }

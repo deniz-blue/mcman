@@ -1,41 +1,57 @@
 use ratatui::{
     layout::{Constraint, Layout, Rect},
-    style::{Color, Modifier, Style},
-    text::{Line, Span},
-    widgets::{Block, Clear, Paragraph, Wrap},
+    style::{Modifier, Style},
+    text::Line,
+    widgets::{Paragraph, Wrap},
     Frame,
 };
 
-use crate::app::{App, Mode};
+use crate::{
+    app::{App, Page},
+    icons::IconSet,
+};
 
+mod confirm;
+mod crumbs;
 mod footer;
-mod overlays;
-mod search;
+mod list;
+mod pages;
+mod project;
+mod results;
+mod settings;
 mod tree;
+mod tree_layout;
 
-pub const ACCENT: Color = Color::Magenta;
+pub(crate) use project::columns_of_the_body;
+pub(crate) use tree::contents_of;
+
 const STATUS_ROWS: usize = 4;
 
-pub fn dim() -> Style {
-    Style::new().fg(Color::DarkGray)
-}
-
-pub fn bold() -> Style {
+pub(crate) fn bold() -> Style {
     Style::new().add_modifier(Modifier::BOLD)
 }
 
-pub fn selected() -> Style {
-    Style::new().add_modifier(Modifier::REVERSED)
+pub(crate) fn rule(frame: &mut Frame, area: Rect, app: &App) {
+    let line = match app.icons() {
+        IconSet::Plain => "-",
+        _ => "─",
+    };
+    frame.render_widget(
+        Line::styled(line.repeat(usize::from(area.width)), app.colors.dim),
+        area,
+    );
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
+    app.hits.clear();
     let width = frame.area().width;
+    app.fit_to(width);
     let status = footer::status(app).map(|line| Paragraph::new(line).wrap(Wrap { trim: false }));
     let status_height = status
         .as_ref()
         .map_or(0, |status| status.line_count(width).min(STATUS_ROWS));
-    let hints = footer::key_hints(app, width);
-    let [header, rule, body, message, keys] = Layout::vertical([
+    let hints = footer::rows(app, width);
+    let [header, under_header, body, message, keys] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Fill(1),
@@ -44,61 +60,31 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     ])
     .areas(frame.area());
 
-    app.page = usize::from(body.height).saturating_sub(1).max(1);
-    draw_header(frame, header, app);
-    frame.render_widget(
-        Line::styled("─".repeat(usize::from(rule.width)), dim()),
-        rule,
-    );
-
-    match app.mode {
-        Mode::Search(_) => search::draw(frame, body, app),
-        Mode::Details(_) => overlays::details(frame, body, app),
-        Mode::Diff { .. } => overlays::diff(frame, body, app),
-        Mode::Help => overlays::help(frame, body, app),
-        _ => tree::draw(frame, body, app),
-    }
+    app.page_rows = usize::from(body.height).saturating_sub(1).max(1);
+    crumbs::draw(frame, header, app);
+    rule(frame, under_header, app);
+    draw_page(frame, body, app);
     if let Some(status) = status {
         frame.render_widget(status, message);
     }
-    frame.render_widget(Paragraph::new(hints), keys);
-
-    if let Mode::Side { selected, .. } = app.mode {
-        overlays::side(frame, body, app, selected);
-    }
+    footer::draw(frame, keys, app, hints);
 }
 
-fn draw_header(frame: &mut Frame, area: Rect, app: &App) {
-    let header = &app.header;
-    let mut spans = vec![Span::styled(format!(" {}", header.name), bold())];
-    let platform: Vec<&str> = header
-        .minecraft
-        .iter()
-        .chain(header.loaders.first())
-        .map(String::as_str)
-        .collect();
-
-    spans.push(Span::styled(format!("   {}", platform.join(" · ")), dim()));
-    if app.is_unsaved() {
-        spans.push(Span::styled("  ●", Style::new().fg(ACCENT)));
+fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
+    match app.page() {
+        Page::Tree => tree_layout::draw(frame, body, app),
+        Page::Pack { .. } => pages::pack(frame, body, app),
+        Page::Details(_) => pages::details(frame, body, app),
+        Page::Project(_) => project::draw(frame, body, app),
+        Page::Preview(_) => pages::preview(frame, body, app),
+        Page::Add(_) => results::add(frame, body, app),
+        Page::Choose(_) => results::choose(frame, body, app),
+        Page::Confirm(_) => confirm::draw(frame, body, app),
+        Page::Destination { .. } => confirm::destinations(frame, body, app),
+        Page::Side(_) => pages::side(frame, body, app),
+        Page::Diff { .. } => pages::diff(frame, body, app),
+        Page::Help { .. } => pages::help(frame, body, app),
+        Page::Settings { .. } => settings::draw(frame, body, app),
+        Page::Choice { .. } => settings::choice(frame, body, app),
     }
-    frame.render_widget(Line::from(spans), area);
-}
-
-pub fn popup(frame: &mut Frame, area: Rect, width: u16, height: u16, title: &str) -> Rect {
-    let width = width.min(area.width);
-    let height = height.min(area.height);
-    let inner = Rect {
-        x: area.x + (area.width - width) / 2,
-        y: area.y + (area.height - height) / 2,
-        width,
-        height,
-    };
-    let block = Block::bordered().title(format!(" {title} "));
-    let content = block.inner(inner);
-
-    frame.render_widget(Clear, inner);
-    frame.render_widget(block, inner);
-
-    content
 }

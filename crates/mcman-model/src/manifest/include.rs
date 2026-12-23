@@ -1,15 +1,31 @@
 use kdl::KdlNode;
 use mcman_io::{checksum::Checksums, location::Location};
-use mcman_kdl::{kdl_variants, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{
+    kdl_variants, EntryDescription, KdlMaybeRead, KdlNamedNode, KdlRead, KdlVariant, KdlWrite,
+    Reader, ValueKind,
+};
 
 use crate::manifest::EntryKind;
 
+const PACK_FORMAT: EntryDescription =
+    EntryDescription::new("pack format", ValueKind::Variant, "the format of the pack");
+const LOCATION: EntryDescription = EntryDescription::new(
+    "pack location",
+    ValueKind::Location,
+    "point at the pack: a path from mcman.kdl, or a URL",
+);
+
 kdl_variants! {
-    Include reads "pack format" {
+    Include(IncludeKind) reads PACK_FORMAT {
         Mrpack => MrpackInclude,
         Packwiz => PackwizInclude,
         Packweave => PackweaveInclude,
     }
+}
+
+impl KdlNamedNode for Include {
+    const NODE_NAME: &'static str = "include";
+    const MEANING: &'static str = "adds the files of another pack";
 }
 
 impl Include {
@@ -70,12 +86,13 @@ pub struct PackweaveInclude {
 
 impl KdlVariant for MrpackInclude {
     const TYPE_NAME: &'static str = "mrpack";
+    const MEANING: &'static str = "adds the files of a Modrinth modpack";
 }
 
 impl KdlRead for MrpackInclude {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            location: Location::from(reader.required_argument("pack location")),
+            location: Location::from(reader.required_argument(&LOCATION)),
             checksums: Checksums::read_with(reader),
         }
     }
@@ -92,12 +109,13 @@ impl KdlWrite for MrpackInclude {
 
 impl KdlVariant for PackwizInclude {
     const TYPE_NAME: &'static str = "packwiz";
+    const MEANING: &'static str = "adds the files of a packwiz pack";
 }
 
 impl KdlRead for PackwizInclude {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            location: Location::from(reader.required_argument("pack location")),
+            location: Location::from(reader.required_argument(&LOCATION)),
             checksums: Checksums::read_with(reader),
         }
     }
@@ -114,12 +132,13 @@ impl KdlWrite for PackwizInclude {
 
 impl KdlVariant for PackweaveInclude {
     const TYPE_NAME: &'static str = "packweave";
+    const MEANING: &'static str = "adds the files of a packweave pack";
 }
 
 impl KdlRead for PackweaveInclude {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            location: Location::from(reader.required_argument("pack location")),
+            location: Location::from(reader.required_argument(&LOCATION)),
             checksums: Checksums::read_with(reader),
         }
     }

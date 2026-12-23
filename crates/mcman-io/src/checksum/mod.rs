@@ -28,7 +28,7 @@ impl ChecksumAlgorithm {
             .find(|algorithm| algorithm.name() == name)
     }
 
-    pub fn name(self) -> &'static str {
+    pub const fn name(self) -> &'static str {
         match self {
             Self::Sha1 => "sha1",
             Self::Sha256 => "sha256",

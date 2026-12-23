@@ -47,22 +47,20 @@ impl Scope {
         scope
     }
 
-    pub(super) fn extend(&mut self, group: &Group) -> Result<(), FlattenError> {
+    pub(super) fn extend(&mut self, group: &Group, errors: &mut Vec<FlattenError>) {
         for platform in &group.platforms {
-            self.add_platform(platform, group)?;
+            self.add_platform(platform, group, errors);
         }
 
         self.includes.extend(group.includes.iter().cloned());
         self.meta.extend(&group.meta);
 
         for directory in &group.directories {
-            self.merge_directory(directory, group)?;
+            self.merge_directory(directory, group, errors);
         }
-
-        Ok(())
     }
 
-    pub(super) fn check_required_platforms(&self) -> Result<(), FlattenError> {
+    pub(super) fn check_required_platforms(&self, errors: &mut Vec<FlattenError>) {
         for platform in &self.platforms {
             for required in platform.requires() {
                 let declared = self
@@ -71,7 +69,7 @@ impl Scope {
                     .any(|candidate| candidate.type_name() == *required);
 
                 if !declared {
-                    return Err(FlattenError::MissingPlatform {
+                    errors.push(FlattenError::MissingPlatform {
                         name: platform.type_name().to_owned(),
                         required: (*required).to_owned(),
                         at: platform.span,
@@ -79,38 +77,36 @@ impl Scope {
                 }
             }
         }
-
-        Ok(())
     }
 
     fn add_platform(
         &mut self,
         platform: &Spanned<Platform>,
         group: &Group,
-    ) -> Result<(), FlattenError> {
+        errors: &mut Vec<FlattenError>,
+    ) {
         let same_type = self
             .platforms
             .iter()
             .find(|declared| declared.type_name() == platform.type_name());
 
-        if let Some(first) = same_type {
-            return Err(FlattenError::RedeclaredPlatform {
+        match same_type {
+            Some(first) => errors.push(FlattenError::RedeclaredPlatform {
                 name: platform.type_name().to_owned(),
                 group: group.label.clone(),
                 at: platform.span,
                 first: first.span,
-            });
+            }),
+            None => self.platforms.push(platform.clone()),
         }
-
-        self.platforms.push(platform.clone());
-        Ok(())
     }
 
     fn merge_directory(
         &mut self,
         directory: &Directory,
         group: &Group,
-    ) -> Result<(), FlattenError> {
+        errors: &mut Vec<FlattenError>,
+    ) {
         let merged = self.directory(&directory.path);
 
         for package in &directory.packages {
@@ -119,19 +115,17 @@ impl Scope {
                 .iter()
                 .any(|declared| declared.name == package.name)
             {
-                return Err(FlattenError::RedeclaredPackage {
+                errors.push(FlattenError::RedeclaredPackage {
                     name: package.name.clone(),
                     group: group.label.clone(),
                     at: package.span,
                 });
+            } else {
+                merged.packages.push(package.clone());
             }
-
-            merged.packages.push(package.clone());
         }
 
         merged.addons.extend(directory.addons.iter().cloned());
-
-        Ok(())
     }
 
     fn directory(&mut self, path: &RelativePath) -> &mut Directory {

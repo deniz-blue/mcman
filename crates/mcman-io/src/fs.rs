@@ -195,29 +195,53 @@ pub fn is_executable(_metadata: &std::fs::Metadata) -> bool {
 
 pub const GIT_DIRECTORY: &str = ".git";
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Listed {
+    pub path: PathBuf,
+    pub is_directory: bool,
+}
+
+pub async fn entries_in(directory: &Path, skipped_names: &[&str]) -> Result<Vec<Listed>, FsError> {
+    let mut entries = tokio::fs::read_dir(directory)
+        .await
+        .map_err(FsError::wrap("could not read", directory))?;
+    let mut listed = Vec::new();
+
+    while let Some(entry) = entries
+        .next_entry()
+        .await
+        .map_err(FsError::wrap("could not read", directory))?
+    {
+        if skipped_names.iter().any(|name| entry.file_name() == *name) {
+            continue;
+        }
+
+        let path = entry.path();
+        let is_directory = metadata(&path).await?.is_dir();
+        listed.push(Listed { path, is_directory });
+    }
+
+    Ok(listed)
+}
+
 pub async fn files_under(folder: &Path, skipped_names: &[&str]) -> Result<Vec<PathBuf>, FsError> {
     let mut files = Vec::new();
-    let mut pending = vec![folder.to_owned()];
+    let mut pending = vec![(folder.to_owned(), Vec::new())];
 
-    while let Some(directory) = pending.pop() {
-        let mut entries = tokio::fs::read_dir(&directory)
+    while let Some((directory, mut above)) = pending.pop() {
+        let real = tokio::fs::canonicalize(&directory)
             .await
             .map_err(FsError::wrap("could not read", &directory))?;
+        if above.contains(&real) {
+            let loops = std::io::Error::other("it links back to a folder that holds it");
+            return Err(FsError::wrap("could not read", &directory)(loops));
+        }
+        above.push(real);
 
-        while let Some(entry) = entries
-            .next_entry()
-            .await
-            .map_err(FsError::wrap("could not read", &directory))?
-        {
-            if skipped_names.iter().any(|name| entry.file_name() == *name) {
-                continue;
-            }
-
-            let path = entry.path();
-            if metadata(&path).await?.is_dir() {
-                pending.push(path);
-            } else {
-                files.push(path);
+        for listed in entries_in(&directory, skipped_names).await? {
+            match listed.is_directory {
+                true => pending.push((listed.path, above.clone())),
+                false => files.push(listed.path),
             }
         }
     }

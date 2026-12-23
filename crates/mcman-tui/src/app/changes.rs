@@ -1,14 +1,37 @@
-use std::collections::{HashMap, HashSet};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+};
 
-use mcman_edit::{Edit, EditError, Entry, EntryId, PackDocument, Release};
+use mcman_edit::{Edit, Entry, EntryId, PackDocument, Release};
 use mcman_ops::editing::EntryKey;
 
 use crate::{
-    app::{App, Mode, SAVING},
+    app::{App, Page, SAVING},
+    icons::Icon,
     worker::Command,
 };
 
 impl App {
+    pub(crate) fn edited(&mut self, file: &Path, problem: Option<String>) {
+        self.redraw_disk();
+        let mut is_previewed = false;
+        for page in &mut self.pages {
+            if let Page::Preview(preview) = page {
+                if preview.path == file {
+                    preview.content = None;
+                    is_previewed = true;
+                }
+            }
+        }
+        if is_previewed {
+            self.commands.push(Command::Preview(file.to_owned()));
+        }
+        if let Some(problem) = problem {
+            self.complain(problem);
+        }
+    }
+
     pub(crate) fn look_up(&mut self) {
         self.commands.push(Command::LookUp {
             header: self.header.clone(),
@@ -28,7 +51,7 @@ impl App {
                 id
             }
             Err(error) => {
-                self.complain(&error);
+                self.complain(error);
                 None
             }
         }
@@ -43,22 +66,26 @@ impl App {
         self.marks.clear();
     }
 
-    fn read_entries(&self) -> Vec<Entry> {
+    pub(crate) fn read_entries(&self) -> Vec<Entry> {
         let mut entries = self.document.entries();
         self.locked.fill(&mut entries);
+        self.sorted(&mut entries);
 
         entries
     }
 
-    pub(crate) fn complain(&mut self, error: &EditError) {
-        self.status = Some(error.to_string());
-    }
-
     pub(crate) fn reread(&mut self) {
         let entries = self.read_entries();
-        self.folded = same_folders(&self.entries, &entries, &self.folded);
-        self.entries = entries;
+        let written = without_disk(&self.entries);
+        let is_pack_folded = self.folded.contains(&self.top.id);
+        self.folded = same_folders(&written, &entries, &self.folded);
+        if is_pack_folded {
+            self.folded.insert(self.top.id.clone());
+        }
+        self.regraft(entries);
         self.header = self.document.header();
+        self.top.name.clone_from(&self.header.name);
+        self.reread_problems();
         let rows = self.rows().len();
         self.cursor = self.cursor.min(rows.saturating_sub(1));
 
@@ -66,6 +93,11 @@ impl App {
         if unknown {
             self.look_up();
         }
+    }
+
+    pub(crate) fn reread_problems(&mut self) {
+        self.problems = self.document.problems();
+        self.top.problem = self.problems.first().cloned();
     }
 
     fn any_unknown(&self, entries: &[Entry]) -> bool {
@@ -76,6 +108,7 @@ impl App {
     }
 
     pub(crate) fn undo(&mut self) {
+        self.notice = None;
         match self.history.pop() {
             Some((document, cursor)) => {
                 self.document = document;
@@ -84,7 +117,7 @@ impl App {
                 self.held = None;
                 self.reread();
             }
-            None => self.status = Some("nothing to undo".to_owned()),
+            None => self.say(Icon::Undo, "nothing to undo"),
         }
     }
 
@@ -118,15 +151,16 @@ impl App {
             .collect();
 
         if updates.is_empty() {
-            self.status = Some("nothing newer".to_owned());
+            self.say(Icon::Newer, "nothing newer");
             return;
         }
         let edits = updates
             .into_iter()
             .map(|(id, release)| Edit::SetVersion { id, release });
+        self.notice = None;
         let updated = self.edit_all(edits);
-        if self.status.is_none() {
-            self.status = Some(format!("{updated} updated"));
+        if self.notice.is_none() {
+            self.say(Icon::Update, &updated.to_string());
         }
     }
 
@@ -137,7 +171,7 @@ impl App {
         for edit in edits {
             match self.document.apply(&edit) {
                 Ok(_) => applied += 1,
-                Err(error) => self.complain(&error),
+                Err(error) => self.complain(error),
             }
         }
         if self.differs_from(before.as_ref()) {
@@ -168,7 +202,7 @@ impl App {
             return;
         }
         if !self.is_unsaved() {
-            self.status = Some("nothing to save".to_owned());
+            self.say(Icon::Done, "nothing to save");
             return;
         }
         self.busy = Some("preparing");
@@ -179,7 +213,10 @@ impl App {
     }
 
     pub(crate) fn confirm_save(&mut self) {
-        if let Mode::Diff { plan, .. } = std::mem::replace(&mut self.mode, Mode::Tree) {
+        if !matches!(self.page(), Page::Diff { .. }) {
+            return;
+        }
+        if let Some(Page::Diff { plan, .. }) = self.pages.pop() {
             self.busy = Some(SAVING);
             self.lock_problem = plan.lock_problem.clone();
             self.commands.push(Command::Save {
@@ -190,7 +227,22 @@ impl App {
     }
 }
 
-fn same_folders(old: &[Entry], new: &[Entry], ids: &HashSet<EntryId>) -> HashSet<EntryId> {
+fn without_disk(entries: &[Entry]) -> Vec<Entry> {
+    entries
+        .iter()
+        .filter(|entry| !entry.kind.is_on_disk())
+        .map(|entry| Entry {
+            children: without_disk(&entry.children),
+            ..entry.clone()
+        })
+        .collect()
+}
+
+pub(crate) fn same_folders(
+    old: &[Entry],
+    new: &[Entry],
+    ids: &HashSet<EntryId>,
+) -> HashSet<EntryId> {
     let mut names = Vec::new();
     name_paths(old, &[], &mut names);
     let wanted: Vec<&Vec<String>> = names
@@ -207,7 +259,11 @@ fn same_folders(old: &[Entry], new: &[Entry], ids: &HashSet<EntryId>) -> HashSet
         .collect()
 }
 
-fn name_paths(entries: &[Entry], parent: &[String], found: &mut Vec<(EntryId, Vec<String>)>) {
+pub(crate) fn name_paths(
+    entries: &[Entry],
+    parent: &[String],
+    found: &mut Vec<(EntryId, Vec<String>)>,
+) {
     let mut seen = HashMap::new();
 
     for entry in entries.iter().filter(|entry| entry.kind.holds_entries()) {

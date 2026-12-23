@@ -1,0 +1,86 @@
+{
+  "name": "mcman",
+  "displayName": "mcman",
+  "description": "Errors, completion, hover and version hints for mcman.kdl",
+  "version": "0.6.0",
+  "publisher": "mcman",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/deniz-blue/mcman.git",
+    "directory": "editors/vscode"
+  },
+  "private": true,
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "restrictedConfigurations": [
+        "mcman.path"
+      ]
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "mcman-kdl",
+        "aliases": [
+          "mcman"
+        ],
+        "filenames": [
+          "mcman.kdl"
+        ],
+        "configuration": "./syntaxes/language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "mcman-kdl",
+        "scopeName": "source.kdl",
+        "path": "./syntaxes/kdl.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "mcman",
+      "properties": {
+        "mcman.path": {
+          "type": "string",
+          "default": "mcman",
+          "scope": "machine-overridable",
+          "markdownDescription": "The `mcman` program to run. A bare name is looked up on `PATH`."
+        }
+      }
+    },
+    "configurationDefaults": {
+      "[mcman-kdl]": {
+        "editor.quickSuggestions": {
+          "other": "on",
+          "comments": "off",
+          "strings": "on"
+        },
+        "editor.wordBasedSuggestions": "off"
+      }
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "esbuild src/extension.ts --bundle --platform=node --external:vscode --minify --outfile=out/extension.js",
+    "package": "pnpm check && pnpm build && vsce package --no-dependencies --skip-license"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^12.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/vscode": "~1.105.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.1.2"
+  }
+}

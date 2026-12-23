@@ -44,6 +44,27 @@ pub struct CurseForgeProject {
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurseForgeSearchHit {
+    pub id: u64,
+    pub slug: String,
+    pub name: String,
+    #[serde(default)]
+    pub summary: String,
+    #[serde(default)]
+    pub download_count: f64,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CurseForgeSearch<'a> {
+    pub text: &'a str,
+    pub slug: Option<&'a str>,
+    pub class_id: u64,
+    pub game_version: Option<&'a str>,
+    pub mod_loader_type: Option<u8>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CurseForgeHash {
     pub value: String,
     pub algo: u8,
@@ -122,6 +143,34 @@ impl CurseForgeClient {
         let found = self
             .get(&url, &[("gameId", MINECRAFT_GAME_ID), ("slug", slug)])
             .await?;
+
+        Ok(found.unwrap_or_default())
+    }
+
+    /// The most popular first.
+    pub async fn search(
+        &self,
+        search: &CurseForgeSearch<'_>,
+        limit: u32,
+    ) -> Result<Vec<CurseForgeSearchHit>, ApiError> {
+        let url = format!("{}/mods/search", self.base_url);
+        let (class_id, limit) = (search.class_id.to_string(), limit.to_string());
+        let loader = search.mod_loader_type.map(|loader| loader.to_string());
+        // sortField 2 is popularity.
+        let mut query = vec![
+            ("gameId", MINECRAFT_GAME_ID),
+            ("classId", &class_id),
+            ("pageSize", &limit),
+            ("sortField", "2"),
+            ("sortOrder", "desc"),
+        ];
+        query.extend(search.game_version.map(|version| ("gameVersion", version)));
+        query.extend(loader.as_deref().map(|loader| ("modLoaderType", loader)));
+        query.extend(search.slug.map(|slug| ("slug", slug)));
+        if !search.text.is_empty() {
+            query.push(("searchFilter", search.text));
+        }
+        let found = self.get(&url, &query).await?;
 
         Ok(found.unwrap_or_default())
     }

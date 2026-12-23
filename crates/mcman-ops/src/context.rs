@@ -1,7 +1,11 @@
 use std::sync::Arc;
 
 use mcman_api::{
-    curseforge::CURSEFORGE_API, fabric::FABRIC_META, github::GITHUB_API, hangar::HANGAR_API,
+    curseforge::CURSEFORGE_API,
+    fabric::FABRIC_META,
+    github::GITHUB_API,
+    hangar::HANGAR_API,
+    modrinth::{ModrinthClient, MODRINTH_API},
     papermc::FILL_API,
 };
 use mcman_io::{
@@ -31,6 +35,7 @@ pub struct ApiUrls {
     pub github: String,
     pub hangar: String,
     pub maven_central: String,
+    pub modrinth: String,
     pub papermc: String,
 }
 
@@ -42,6 +47,7 @@ impl Default for ApiUrls {
             github: GITHUB_API.to_owned(),
             hangar: HANGAR_API.to_owned(),
             maven_central: MAVEN_CENTRAL.to_owned(),
+            modrinth: MODRINTH_API.to_owned(),
             papermc: FILL_API.to_owned(),
         }
     }
@@ -70,5 +76,9 @@ impl AppContext {
             credentials: Credentials::default(),
             api_urls: ApiUrls::default(),
         }
+    }
+
+    pub fn modrinth(&self) -> ModrinthClient {
+        ModrinthClient::with_base_url(self.cached_http.clone(), &self.api_urls.modrinth)
     }
 }

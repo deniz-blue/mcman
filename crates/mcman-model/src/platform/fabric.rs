@@ -1,7 +1,17 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
 use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies};
+
+use crate::platform::PlatformKind;
+use crate::value::ModelValue;
+
+const LOADER: EntryDescription = EntryDescription::new(
+    "loader",
+    ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Fabric)),
+    "stay on one loader version",
+)
+.with_default("the newest");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FabricPlatform {
@@ -10,6 +20,7 @@ pub struct FabricPlatform {
 
 impl KdlVariant for FabricPlatform {
     const TYPE_NAME: &'static str = "fabric";
+    const MEANING: &'static str = "picks mods made for Fabric";
 }
 
 impl PlatformDependencies for FabricPlatform {
@@ -20,7 +31,7 @@ impl PlatformDependencies for FabricPlatform {
 impl KdlRead for FabricPlatform {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            loader: reader.property("loader"),
+            loader: reader.property(&LOADER),
         }
     }
 }
@@ -28,7 +39,7 @@ impl KdlRead for FabricPlatform {
 impl KdlWrite for FabricPlatform {
     fn write(&self, node: &mut KdlNode) {
         if let Some(loader) = &self.loader {
-            node.push(("loader", loader.as_str()));
+            node.push((LOADER.name, loader.as_str()));
         }
     }
 }

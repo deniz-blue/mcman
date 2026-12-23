@@ -1,0 +1,116 @@
+mod common;
+
+use common::Editor;
+use serde_json::json;
+
+#[test]
+fn node_names_follow_where_the_cursor_is() {
+    let mut editor = Editor::start();
+    let at_the_top = editor.completions("|\n");
+    assert!(
+        at_the_top.contains(&"platform".to_owned()),
+        "{at_the_top:?}"
+    );
+
+    let in_a_folder = editor.completions("dir mods {\n    |\n}\n");
+    assert_eq!(in_a_folder, ["dir", "use", "package"]);
+}
+
+#[test]
+fn an_unclosed_block_still_completes() {
+    let mut editor = Editor::start();
+
+    let found = editor.completions("dir mods {\n    use modrinth sodium\n    |");
+
+    assert_eq!(found, ["dir", "use", "package"]);
+}
+
+#[test]
+fn an_addon_type_comes_after_use() {
+    let mut editor = Editor::start();
+
+    let found = editor.completions("use |\n");
+
+    assert!(found.contains(&"modrinth".to_owned()), "{found:?}");
+    assert!(found.contains(&"folder".to_owned()), "{found:?}");
+}
+
+#[test]
+fn properties_already_written_are_not_offered_again() {
+    let mut editor = Editor::start();
+
+    let found = editor.completions("use modrinth sodium meta:side=client |\n");
+
+    assert!(found.contains(&"version=".to_owned()), "{found:?}");
+    assert!(!found.contains(&"meta:side=".to_owned()), "{found:?}");
+}
+
+#[test]
+fn closed_values_are_listed() {
+    let mut editor = Editor::start();
+
+    assert_eq!(
+        editor.completions("use modrinth sodium meta:side=|\n"),
+        ["client", "server", "both"]
+    );
+    let targets = editor.completions("target out type=|\n");
+    assert!(targets.contains(&"mrpack".to_owned()), "{targets:?}");
+}
+
+#[test]
+fn a_side_is_only_offered_for_packwiz() {
+    let mut editor = Editor::start();
+
+    let plain = editor.completions("target out |\n");
+    let packwiz = editor.completions("target out type=packwiz |\n");
+
+    assert!(!plain.contains(&"side=".to_owned()), "{plain:?}");
+    assert!(packwiz.contains(&"side=".to_owned()), "{packwiz:?}");
+}
+
+#[test]
+fn files_beside_the_manifest_are_listed() {
+    let mut editor = Editor::start();
+    std::fs::create_dir(editor.folder.path().join("jars")).expect("a folder");
+    std::fs::write(editor.folder.path().join("jars/mine.jar"), "jar").expect("a file");
+
+    let found = editor.completions("use file \"jars/|\"\n");
+
+    assert_eq!(found, ["mine.jar"]);
+}
+
+#[test]
+fn the_typed_word_is_replaced_whole_after_non_ascii_text() {
+    let mut editor = Editor::start();
+
+    let found = editor.at_cursor("textDocument/completion", "/* 🎉 */ use mod|\n");
+    let edit = &found["items"][0]["textEdit"];
+
+    assert_eq!(
+        edit["range"]["start"],
+        json!({ "line": 0, "character": 13 })
+    );
+    assert_eq!(edit["range"]["end"], json!({ "line": 0, "character": 16 }));
+}
+
+#[test]
+fn nothing_is_offered_inside_a_comment() {
+    let mut editor = Editor::start();
+
+    assert!(editor.completions("use modrinth sodium // |\n").is_empty());
+}
+
+#[test]
+fn every_choice_stays_listed_on_a_whole_value() {
+    let mut editor = Editor::start();
+
+    let found = editor.at_cursor("textDocument/completion", "target out type=server|\n");
+
+    let filtered_by: Vec<&str> = found["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .filter_map(|item| item["filterText"].as_str())
+        .collect();
+    assert_eq!(filtered_by, ["server"; 7]);
+}

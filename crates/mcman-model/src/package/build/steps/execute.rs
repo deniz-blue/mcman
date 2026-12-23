@@ -1,6 +1,14 @@
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{KdlNamedNode, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlNamedNode, KdlRead, KdlWrite, Reader, ValueKind};
+
+const COMMAND: EntryDescription = EntryDescription::new(
+    "command",
+    ValueKind::Text,
+    "run this command, without a shell: no pipes or `&&`",
+);
+const DIRECTORY: EntryDescription =
+    EntryDescription::new("cd", ValueKind::Text, "run it in a subfolder");
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ExecuteStep {
@@ -11,12 +19,13 @@ pub struct ExecuteStep {
 
 impl KdlNamedNode for ExecuteStep {
     const NODE_NAME: &'static str = "execute";
+    const MEANING: &'static str = "runs a command";
 }
 
 impl KdlRead for ExecuteStep {
     fn read(reader: &mut Reader) -> Self {
-        let command = reader.required_argument("command");
-        let directory = reader.parsed_property("cd").unwrap_or_default();
+        let command = reader.required_argument(&COMMAND);
+        let directory = reader.parsed_property(&DIRECTORY).unwrap_or_default();
 
         let words = match shell_words::split(&command) {
             Ok(words) => words,
@@ -47,7 +56,7 @@ impl KdlWrite for ExecuteStep {
         node.push(self.command());
 
         if !self.directory.is_root() {
-            node.push(("cd", self.directory.to_string()));
+            node.push((DIRECTORY.name, self.directory.to_string()));
         }
     }
 }

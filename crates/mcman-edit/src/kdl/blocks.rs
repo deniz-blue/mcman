@@ -1,6 +1,7 @@
-use std::ops::Range;
+use std::{ops::Range, sync::LazyLock};
 
 use kdl::KdlNode;
+use mcman_model::manifest::Manifest;
 
 use crate::{kdl::nodes, EditError};
 
@@ -48,18 +49,61 @@ fn is_note(line: &str) -> bool {
     is_comment(line) && !is_disabled_entry(line)
 }
 
-fn is_disabled_entry(line: &str) -> bool {
-    let commented = line.trim_start().trim_start_matches('/').trim_start();
+fn block_comment_start(text: &str, closed: usize) -> Option<usize> {
+    let mut depth = 0_usize;
 
-    ["use ", "include ", "package ", "dir ", "group ", "target "]
-        .iter()
-        .any(|node| commented.starts_with(node))
+    for (at, pair) in text.as_bytes()[..closed].windows(2).enumerate().rev() {
+        match pair {
+            b"*/" => depth += 1,
+            b"/*" => depth = depth.checked_sub(1)?,
+            _ => continue,
+        }
+        if depth == 0 {
+            return Some(at);
+        }
+    }
+
+    None
+}
+
+fn note_above(text: &str, at: usize) -> Option<usize> {
+    let start = line_start(text, at.checked_sub(1)?);
+    let line = &text[start..at];
+    let closed = start + line.trim_end().len();
+
+    if line.trim_end().ends_with("*/") {
+        if let Some(opened) = block_comment_start(text, closed) {
+            let first = line_start(text, opened);
+            let stands_alone = text[first..opened].trim().is_empty();
+            let is_disabled = text[opened..closed].lines().any(is_disabled_entry);
+
+            return (stands_alone && !is_disabled).then_some(first);
+        }
+    }
+
+    is_note(line).then_some(start)
+}
+
+static LINE_NAMES: LazyLock<Vec<&str>> = LazyLock::new(|| {
+    let manifest = Manifest::describe();
+
+    manifest.children.iter().map(|child| child.name).collect()
+});
+
+fn is_disabled_entry(line: &str) -> bool {
+    let commented = line.trim_start_matches([' ', '\t', '/', '*', '-']);
+
+    LINE_NAMES.iter().any(|name| {
+        commented
+            .strip_prefix(name)
+            .is_some_and(|rest| rest.starts_with(' '))
+    })
 }
 
 fn ends_a_run(rest: &str) -> bool {
     let next = rest.lines().next().unwrap_or_default().trim_start();
 
-    next.is_empty() || next.starts_with('}') || next.starts_with("//")
+    next.is_empty() || next.starts_with('}') || next.starts_with("//") || next.starts_with("/*")
 }
 
 pub fn block(text: &str, node: &KdlNode) -> Result<Range<usize>, EditError> {
@@ -67,8 +111,8 @@ pub fn block(text: &str, node: &KdlNode) -> Result<Range<usize>, EditError> {
     let mut start = lines.start;
 
     if ends_a_run(&text[lines.end..]) {
-        while start > 0 && is_note(&text[line_start(text, start - 1)..start]) {
-            start = line_start(text, start - 1);
+        while let Some(above) = note_above(text, start) {
+            start = above;
         }
     }
 

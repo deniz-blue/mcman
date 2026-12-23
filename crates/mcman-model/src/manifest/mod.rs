@@ -1,25 +1,24 @@
-use std::iter::once;
+use std::collections::BTreeSet;
 
-use kdl::KdlNode;
-use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{reject_node, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, Reader, Spanned};
-use mcman_types::Side;
+use mcman_kdl::{parse_recovering, DecodeError, KdlDocument, KdlRead, NodeDescription, Reader};
 
-use crate::{
-    addons::{Addon, AddonMeta},
-    platform::Platform,
-};
-
+mod directory;
 mod entry;
+mod group;
 mod include;
+mod line;
 mod meta;
 mod package;
 mod target;
 
+pub use directory::Directory;
 pub use entry::EntryKind;
-pub use include::{Include, MrpackInclude, PackweaveInclude, PackwizInclude};
+pub use group::Group;
+pub use include::{Include, IncludeKind, MrpackInclude, PackweaveInclude, PackwizInclude};
+pub use line::Line;
 pub use meta::TargetMeta;
 pub use package::{Package, PackageSelection};
+pub(crate) use target::TARGET_NAME;
 pub use target::{InvalidTargetName, Target, TargetName, TargetType, UnknownTargetType};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -27,174 +26,43 @@ pub struct Manifest {
     pub root: Group,
 }
 
+pub struct ReadManifest {
+    pub document: KdlDocument,
+    pub manifest: Manifest,
+    pub errors: Vec<DecodeError>,
+}
+
+impl Manifest {
+    pub fn describe() -> NodeDescription {
+        NodeDescription::of("", "a pack or server", |reader| {
+            Self::read(reader);
+        })
+    }
+
+    pub fn read_text(text: &str) -> ReadManifest {
+        let recovered = parse_recovering(text);
+        let (manifest, errors) = Self::read_recovering(&recovered);
+
+        ReadManifest {
+            document: recovered.document,
+            manifest,
+            errors,
+        }
+    }
+}
+
+pub fn node_names() -> BTreeSet<&'static str> {
+    Manifest::describe()
+        .reachable_nodes()
+        .iter()
+        .map(|node| node.name)
+        .collect()
+}
+
 impl KdlRead for Manifest {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            root: Group::read(reader),
+            root: Group::read_contents(reader),
         }
-    }
-}
-
-const GROUP_NODES: &[&str] = &[
-    Group::NODE_NAME,
-    Directory::NODE_NAME,
-    Target::NODE_NAME,
-    EntryKind::Use.node_name(),
-    EntryKind::Package.node_name(),
-    EntryKind::Platform.node_name(),
-    EntryKind::Include.node_name(),
-    TargetMeta::NODE_NAME,
-];
-
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct Group {
-    pub label: Option<String>,
-    pub platforms: Vec<Spanned<Platform>>,
-    pub includes: Vec<Spanned<Include>>,
-    pub directories: Vec<Directory>,
-    pub targets: Vec<Spanned<Target>>,
-    pub subgroups: Vec<Group>,
-    pub meta: TargetMeta,
-}
-
-impl KdlNamedNode for Group {
-    const NODE_NAME: &'static str = "group";
-}
-
-impl KdlRead for Group {
-    fn read(reader: &mut Reader) -> Self {
-        let mut group = Self {
-            label: reader.argument(),
-            ..Self::default()
-        };
-        let mut target_root = Directory::default();
-
-        reader.required_children("group must have children");
-
-        for node in reader.children() {
-            let errors = reader.errors();
-
-            match node.name().value() {
-                Directory::NODE_NAME => group.directories.extend(Directory::read_with_nested(
-                    node,
-                    &RelativePath::root(),
-                    &AddonMeta::default(),
-                    errors,
-                )),
-                Target::NODE_NAME => group.targets.push(Target::read_spanned(node, errors)),
-                Group::NODE_NAME => group.subgroups.push(Group::read_node(node, errors)),
-                TargetMeta::NODE_NAME => group.meta.extend(&TargetMeta::read_node(node, errors)),
-                name => match EntryKind::from_node_name(name) {
-                    Some(EntryKind::Platform) => {
-                        group.platforms.extend(Platform::read_spanned(node, errors))
-                    }
-                    Some(EntryKind::Include) => {
-                        group.includes.extend(Include::read_spanned(node, errors))
-                    }
-                    _ => {
-                        if !target_root.read_entry(node, errors) {
-                            reject_node(node, errors, GROUP_NODES);
-                        }
-                    }
-                },
-            }
-        }
-
-        if !target_root.is_empty() {
-            group.directories.push(target_root);
-        }
-
-        group
-    }
-}
-
-const DIR_NODES: &[&str] = &[
-    Directory::NODE_NAME,
-    EntryKind::Use.node_name(),
-    EntryKind::Package.node_name(),
-];
-
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct Directory {
-    pub path: RelativePath,
-    pub addons: Vec<Spanned<Addon>>,
-    pub packages: Vec<Spanned<Package>>,
-}
-
-impl KdlNamedNode for Directory {
-    const NODE_NAME: &'static str = "dir";
-}
-
-impl Directory {
-    pub fn is_empty(&self) -> bool {
-        self.addons.is_empty() && self.packages.is_empty()
-    }
-
-    pub(crate) fn retain_installed_on(&mut self, target_side: Side) {
-        self.addons
-            .retain(|addon| addon.meta.installs_on(target_side));
-        self.packages
-            .retain(|package| package.meta.installs_on(target_side));
-    }
-
-    fn inherit(&mut self, enclosing: &AddonMeta) {
-        for addon in &mut self.addons {
-            addon.value.meta = addon.value.meta.or(enclosing);
-        }
-
-        for package in &mut self.packages {
-            package.value.meta = package.value.meta.or(enclosing);
-        }
-    }
-
-    fn read_with_nested(
-        node: &KdlNode,
-        parent: &RelativePath,
-        enclosing: &AddonMeta,
-        errors: &mut Errors,
-    ) -> Vec<Self> {
-        let mut reader = Reader::new(node, errors);
-        let path_in_parent: RelativePath = reader.parsed_argument().unwrap_or_default();
-        let meta = AddonMeta::read(&mut reader).or(enclosing);
-        let children = reader.children();
-        reader.reject_unread();
-
-        let mut directory = Self {
-            path: parent.join(&path_in_parent),
-            ..Self::default()
-        };
-        let mut nested = Vec::new();
-
-        for child in children {
-            let name = child.name().value();
-
-            if name == Self::NODE_NAME {
-                nested.extend(Self::read_with_nested(
-                    child,
-                    &directory.path,
-                    &meta,
-                    errors,
-                ));
-            } else if !directory.read_entry(child, errors) {
-                reject_node(child, errors, DIR_NODES);
-            }
-        }
-
-        directory.inherit(&meta);
-
-        once(directory)
-            .filter(|directory| !directory.is_empty())
-            .chain(nested)
-            .collect()
-    }
-
-    fn read_entry(&mut self, node: &KdlNode, errors: &mut Errors) -> bool {
-        match EntryKind::from_node_name(node.name().value()) {
-            Some(EntryKind::Use) => self.addons.extend(Addon::read_spanned(node, errors)),
-            Some(EntryKind::Package) => self.packages.push(Package::read_spanned(node, errors)),
-            _ => return false,
-        }
-
-        true
     }
 }

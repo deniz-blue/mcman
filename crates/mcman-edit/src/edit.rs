@@ -1,3 +1,5 @@
+use mcman_io::checksum::Checksums;
+use mcman_model::addons::AddonSource;
 use mcman_types::Side;
 use thiserror::Error;
 
@@ -21,23 +23,40 @@ pub struct Release {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewAddon {
-    pub project_id: String,
-    pub slug: String,
+    pub name: String,
     pub title: String,
+    pub source: AddonSource,
     pub side: Option<Side>,
     pub folder: &'static str,
-    pub loader: Option<String>,
-    pub channel: Option<String>,
-    pub release: Release,
+    pub version: Option<String>,
+    pub download: Option<PinnedDownload>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PinnedDownload {
+    pub file_name: String,
+    pub url: String,
+    pub checksums: Checksums,
+    pub listing: Listing,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Listing {
+    Modrinth { project: String, version: String },
+    CurseForge { project: u64, file: u64 },
+    Url,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Edit {
     Add { place: Place, addon: NewAddon },
     Remove { id: EntryId },
     Move { id: EntryId, place: Place },
     SetSide { id: EntryId, side: Option<Side> },
     SetVersion { id: EntryId, release: Release },
+    ClearVersion { id: EntryId },
+    Pin { id: EntryId, release: Release },
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]

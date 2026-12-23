@@ -3,10 +3,18 @@ use std::{fmt::Display, str::FromStr};
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::SourceSpan;
 
-use crate::Errors;
+use crate::{
+    unknown::{closest, unknown_name},
+    Errors,
+};
 
 mod arguments;
+mod children;
+mod describing;
 mod properties;
+
+pub use children::ChildNode;
+use describing::Asked;
 
 pub struct Reader<'a, 'e> {
     node: &'a KdlNode,
@@ -14,6 +22,8 @@ pub struct Reader<'a, 'e> {
     arguments_read: usize,
     properties_read: Vec<&'a str>,
     children_read: bool,
+    describing: bool,
+    asked: Asked,
 }
 
 impl<'a, 'e> Reader<'a, 'e> {
@@ -24,6 +34,8 @@ impl<'a, 'e> Reader<'a, 'e> {
             arguments_read: 0,
             properties_read: Vec::new(),
             children_read: false,
+            describing: false,
+            asked: Asked::default(),
         }
     }
 
@@ -36,10 +48,7 @@ impl<'a, 'e> Reader<'a, 'e> {
     }
 
     pub fn unknown_type(&mut self, label: &str, found: &str, expected: &[&str]) {
-        self.reject(format!(
-            "unknown {label} `{found}`, expected one of: {}",
-            expected.join(", ")
-        ));
+        self.reject(unknown_name(&format!("unknown {label}"), found, expected));
     }
 
     pub fn reject(&mut self, message: String) {
@@ -49,6 +58,7 @@ impl<'a, 'e> Reader<'a, 'e> {
 
     pub fn children(&mut self) -> &'a [KdlNode] {
         self.children_read = true;
+        self.note_raw_children();
         child_nodes(self.node)
     }
 
@@ -90,6 +100,8 @@ impl<'a, 'e> Reader<'a, 'e> {
             arguments_read,
             properties_read,
             children_read,
+            describing: _,
+            asked: _,
         } = self;
         let mut arguments_seen = 0;
         let mut property_seen = false;
@@ -108,9 +120,12 @@ impl<'a, 'e> Reader<'a, 'e> {
                 Some(name) => {
                     property_seen = true;
                     if !properties_read.contains(&name.value()) {
+                        let read = properties_read.iter().copied();
+                        let meant = closest(name.value(), read)
+                            .map_or_else(String::new, |close| format!(", did you mean `{close}`?"));
                         errors.push(
                             entry.span(),
-                            format!("unexpected property `{}`", name.value()),
+                            format!("unexpected property `{}`{meant}", name.value()),
                         );
                     }
                 }

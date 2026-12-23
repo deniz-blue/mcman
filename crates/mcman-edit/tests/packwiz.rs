@@ -1,4 +1,8 @@
+mod common;
+
 use std::collections::BTreeMap;
+
+use common::modrinth_addon;
 
 use mcman_edit::{
     packwiz::{PackwizContents, PackwizFolderPack, PackwizIgnore},
@@ -115,16 +119,7 @@ fn moving_and_adding() {
 
     let added = apply(Edit::Add {
         place: Place::After(id("mods/create.pw.toml")),
-        addon: NewAddon {
-            project_id: "P".into(),
-            slug: "appleskin".into(),
-            title: "AppleSkin".into(),
-            side: Some(Side::Both),
-            folder: "mods",
-            loader: None,
-            channel: None,
-            release: release(),
-        },
+        addon: modrinth_addon("appleskin", "AppleSkin", "P", "mods", release()),
     });
     let metafile = after(&added, "mods/appleskin.pw.toml").unwrap();
     assert!(metafile.contains("name = \"AppleSkin\""));
@@ -178,14 +173,8 @@ fn with_nothing_to_point_at_packwiz_folders_apply() {
     let added = apply(Edit::Add {
         place: Place::End,
         addon: NewAddon {
-            project_id: "P".into(),
-            slug: "fresh".into(),
-            title: "Fresh".into(),
             side: Some(Side::Client),
-            folder: "resourcepacks",
-            loader: Some("minecraft".into()),
-            channel: None,
-            release: release(),
+            ..modrinth_addon("fresh", "Fresh", "P", "resourcepacks", release())
         },
     });
 
@@ -205,16 +194,7 @@ fn the_first_file_of_an_index_is_listed_as_packwiz_writes_it() {
     let mut pack = PackwizFolderPack::new("/pack".into(), PackwizIgnore::new(""), files).unwrap();
     pack.apply(&Edit::Add {
         place: Place::End,
-        addon: NewAddon {
-            project_id: "P".into(),
-            slug: "first".into(),
-            title: "First".into(),
-            side: Some(Side::Both),
-            folder: "mods",
-            loader: None,
-            channel: None,
-            release: release(),
-        },
+        addon: modrinth_addon("first", "First", "P", "mods", release()),
     })
     .unwrap();
 
@@ -290,7 +270,7 @@ fn a_new_side_goes_after_the_filename() {
 #[test]
 fn a_slug_with_a_slash_is_refused() {
     let mut addon = appleskin();
-    addon.slug = "../../escaped".into();
+    addon.name = "../../escaped".into();
     let edit = Edit::Add {
         place: Place::End,
         addon,
@@ -300,16 +280,7 @@ fn a_slug_with_a_slash_is_refused() {
 }
 
 fn appleskin() -> NewAddon {
-    NewAddon {
-        project_id: "P".into(),
-        slug: "appleskin".into(),
-        title: "AppleSkin".into(),
-        side: Some(Side::Both),
-        folder: "mods",
-        loader: None,
-        channel: None,
-        release: release(),
-    }
+    modrinth_addon("appleskin", "AppleSkin", "P", "mods", release())
 }
 
 #[test]

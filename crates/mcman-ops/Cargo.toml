@@ -8,6 +8,7 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+cacache = { version = "13", default-features = false }
 mcman-api.workspace = true
 mcman-edit.workspace = true
 mcman-io = { workspace = true, features = ["kdl"] }
@@ -28,6 +29,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "rt", "sync"] }
 tokio-stream.workspace = true
 tokio-util = { workspace = true, features = ["io-util"] }
+toml.workspace = true
 zip.workspace = true
 
 [dev-dependencies]

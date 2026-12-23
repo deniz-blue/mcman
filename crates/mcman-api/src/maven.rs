@@ -39,6 +39,17 @@ impl MavenClient {
         parse_metadata(&xml, &url)
     }
 
+    pub async fn find_metadata(
+        &self,
+        group: &str,
+        artifact: &str,
+    ) -> Result<Option<MavenMetadata>, ApiError> {
+        let url = self.metadata_url(group, artifact);
+        let xml = get_text_if_found(&self.http, &url).await?;
+
+        xml.map(|xml| parse_metadata(&xml, &url)).transpose()
+    }
+
     pub async fn metadata_xml(&self, group: &str, artifact: &str) -> Result<String, ApiError> {
         get_text(&self.http, &self.metadata_url(group, artifact)).await
     }

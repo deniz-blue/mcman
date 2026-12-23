@@ -1,11 +1,15 @@
 use kdl::KdlNode;
-use mcman_kdl::{push_child, reject_node, KdlNamedNode, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{push_child, ChildNode, KdlNamedNode, KdlRead, KdlWrite, Reader};
 
 use crate::package::build::steps::{execute::ExecuteStep, BuildStep};
 
 pub mod steps;
 
-const BUILD_NODES: &[&str] = &[ExecuteStep::NODE_NAME];
+const BUILD_CHILDREN: &[ChildNode<PackageBuild>] =
+    &[ChildNode::of::<ExecuteStep>(|build, node, errors| {
+        let step = ExecuteStep::read_node(node, errors);
+        build.steps.push(BuildStep::Execute(step));
+    })];
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct PackageBuild {
@@ -14,20 +18,14 @@ pub struct PackageBuild {
 
 impl KdlNamedNode for PackageBuild {
     const NODE_NAME: &'static str = "build";
+    const MEANING: &'static str = "runs commands that build the package";
 }
 
 impl KdlRead for PackageBuild {
     fn read(reader: &mut Reader) -> Self {
         let mut build = Self::default();
 
-        for child in reader.children() {
-            let errors = reader.errors();
-
-            match BuildStep::read(child, errors) {
-                Some(step) => build.steps.push(step),
-                None => reject_node(child, errors, BUILD_NODES),
-            }
-        }
+        reader.children_by(&mut build, BUILD_CHILDREN);
 
         build
     }

@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use mcman_model::{manifest::TargetType, platform::Platform};
 use mcman_types::Side;
 
 use crate::{Edit, EditError, Entry, EntryId, Place};
@@ -9,6 +10,15 @@ pub struct PackHeader {
     pub name: String,
     pub minecraft: Option<String>,
     pub loaders: Vec<String>,
+    pub platforms: Vec<Platform>,
+    pub targets: Vec<TargetName>,
+    pub new_entries_are_pinned: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TargetName {
+    pub name: String,
+    pub kind: TargetType,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,6 +33,10 @@ pub trait PackDocument: Send + Sync {
 
     fn entries(&self) -> Vec<Entry>;
 
+    fn holds_only_downloads(&self) -> bool {
+        false
+    }
+
     fn side_choices(&self) -> &'static [Option<Side>];
 
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError>;
@@ -32,6 +46,10 @@ pub trait PackDocument: Send + Sync {
     fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError>;
 
     fn projects_present(&self, place: &Place, side: Side) -> Vec<String>;
+
+    fn problems(&self) -> Vec<String> {
+        Vec::new()
+    }
 
     fn entries_to_resolve_again(&self) -> Vec<String> {
         Vec::new()

@@ -1,4 +1,8 @@
+mod common;
+
+use common::modrinth_addon;
 use mcman_edit::{kdl::KdlPack, Edit, EditError, EntryId, NewAddon, PackDocument, Place, Release};
+use mcman_model::addons::AddonSource;
 use mcman_types::Side;
 
 const PACK: &str = r#"// a pack
@@ -43,16 +47,12 @@ fn release(number: &str) -> Release {
 }
 
 fn addon(slug: &str, loader: Option<&str>) -> NewAddon {
-    NewAddon {
-        project_id: "p".into(),
-        slug: slug.into(),
-        title: slug.into(),
-        side: Some(Side::Both),
-        folder: "mods",
-        loader: loader.map(str::to_owned),
-        channel: None,
-        release: release("1"),
+    let mut addon = modrinth_addon(slug, slug, "p", "mods", release("1"));
+    if let AddonSource::Modrinth(source) = &mut addon.source {
+        source.loader = loader.map(str::to_owned);
     }
+
+    addon
 }
 
 fn edited(text: &str, edit: Edit) -> String {
@@ -80,7 +80,91 @@ fn ids_follow_the_document() {
     assert_eq!(entries[1].children[0].id, id("3/1"));
     assert_eq!(
         entries[1].children[0].children[0].children[0].name,
-        "./luckperms.conf"
+        "luckperms.conf"
+    );
+}
+
+#[test]
+fn a_line_the_model_cannot_read_still_shows() {
+    let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrint sodium\n\tusee modrinth iris\n\tuse modrinth create meta:side=sideways\n}\n";
+    let pack = pack(text);
+    let lines = pack.entries().remove(0).children;
+    let shown: Vec<(&str, bool)> = lines
+        .iter()
+        .map(|line| (line.name.as_str(), line.problem.is_some()))
+        .collect();
+
+    assert_eq!(
+        shown,
+        [
+            ("use modrint sodium", true),
+            ("usee modrinth iris", true),
+            ("create", true)
+        ]
+    );
+    assert_eq!(pack.problems().len(), 3, "{:?}", pack.problems());
+}
+
+#[test]
+fn a_broken_file_can_be_mended_but_not_broken_further() {
+    let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrint sodium\n\tuse modrinth create\n}\n";
+    let mut pack = pack(text);
+
+    pack.apply(&Edit::SetSide {
+        id: id("1/1"),
+        side: Some(Side::Client),
+    })
+    .unwrap();
+    let again = pack.apply(&Edit::Move {
+        id: id("1/1"),
+        place: Place::Into(id("0")),
+    });
+    assert!(matches!(again, Err(EditError::Invalid(_))), "{again:?}");
+
+    pack.apply(&Edit::Remove { id: id("1/0") }).unwrap();
+    assert!(pack.problems().is_empty());
+}
+
+#[test]
+fn an_offset_names_the_innermost_entry_around_it() {
+    let pack = pack(PACK);
+    let at = |needle: &str| pack.entry_at(PACK.find(needle).unwrap());
+
+    assert_eq!(at("create version"), Some(id("2/0")));
+    assert_eq!(at("dir mods"), Some(id("2")));
+    assert_eq!(at("platform minecraft"), None);
+}
+
+#[test]
+fn clearing_a_version_leaves_the_rest_of_the_line() {
+    let cleared = edited(PACK, Edit::ClearVersion { id: id("2/0") });
+
+    assert_eq!(cleared, PACK.replace(" version=\"6.0.0\"", ""));
+}
+
+#[test]
+fn pinning_writes_the_release_onto_the_line() {
+    let release = Release {
+        version_id: "AANobbMI".to_owned(),
+        version_number: "0.6.0".to_owned(),
+        file_name: String::new(),
+        url: String::new(),
+        sha512: String::new(),
+    };
+    let pinned = edited(
+        PACK,
+        Edit::Pin {
+            id: id("2/1"),
+            release,
+        },
+    );
+
+    assert_eq!(
+        pinned,
+        PACK.replace(
+            "use modrinth lithium",
+            "use modrinth lithium version=AANobbMI"
+        )
     );
 }
 
@@ -329,6 +413,79 @@ fn a_disabled_entry_stays_when_its_neighbour_goes() {
     assert_eq!(
         edited(text, Edit::Remove { id: id("0/1") }),
         "dir mods {\n\tuse modrinth a\n\t// use modrinth off\n}\n"
+    );
+}
+
+fn without_second(block: &str) -> String {
+    let text = format!("dir mods {{\n\tuse modrinth a\n\n{block}\tuse modrinth b\n}}\n");
+
+    edited(&text, Edit::Remove { id: id("0/1") })
+}
+
+const WITHOUT_B: &str = "dir mods {\n\tuse modrinth a\n\n}\n";
+
+#[test]
+fn a_block_comment_above_a_lone_entry_goes_with_it() {
+    for comment in [
+        "\t/* why */\n",
+        "\t/*\n\t * why\n\t * and more\n\t */\n",
+        "\t/* outer /* inner */\n\t   still outer */\n",
+        "\t// first\n\t/* then\n\t*/\n\t// last\n",
+        "\t/* why\n\t// */\n",
+    ] {
+        assert_eq!(without_second(comment), WITHOUT_B, "{comment}");
+    }
+}
+
+#[test]
+fn entries_commented_out_in_a_block_stay() {
+    for comment in [
+        "\t/* use modrinth off */\n",
+        "\t/*\n\tuse modrinth off\n\t*/\n",
+        "\t/*\n\t * dir extra {\n\t * }\n\t */\n",
+    ] {
+        assert_eq!(
+            without_second(comment),
+            format!("dir mods {{\n\tuse modrinth a\n\n{comment}}}\n"),
+            "{comment}"
+        );
+    }
+}
+
+#[test]
+fn a_block_comment_above_a_run_stays() {
+    let text = "dir mods {\n\t/* tech\n\t   mods */\n\tuse modrinth a\n\tuse modrinth b\n}\n";
+
+    assert_eq!(
+        edited(text, Edit::Remove { id: id("0/0") }),
+        "dir mods {\n\t/* tech\n\t   mods */\n\tuse modrinth b\n}\n"
+    );
+}
+
+#[test]
+fn a_comment_beside_the_neighbour_stays() {
+    let text = "dir mods {\n\tuse modrinth a /* mine */\n\tuse modrinth b\n}\n";
+
+    assert_eq!(
+        edited(text, Edit::Remove { id: id("0/1") }),
+        "dir mods {\n\tuse modrinth a /* mine */\n}\n"
+    );
+}
+
+#[test]
+fn a_moved_entry_takes_its_block_comment_to_the_new_depth() {
+    let text = "dir mods {\n\t/* why\n\t   really */\n\tuse modrinth a\n\n\tdir extra {\n\t\tuse modrinth b\n\t}\n}\n";
+    let moved = edited(
+        text,
+        Edit::Move {
+            id: id("0/0"),
+            place: Place::Into(id("0/1")),
+        },
+    );
+
+    assert_eq!(
+        moved,
+        "dir mods {\n\n\tdir extra {\n\t\tuse modrinth b\n\t\t/* why\n\t\t   really */\n\t\tuse modrinth a\n\t}\n}\n"
     );
 }
 
