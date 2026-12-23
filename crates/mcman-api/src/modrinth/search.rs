@@ -28,14 +28,19 @@ impl ModrinthSearch {
         .filter(|facet| !facet.is_empty())
         .collect();
 
-        vec![
+        let mut parameters = vec![
             ("query", self.text.clone()),
             ("limit", self.limit.to_string()),
             (
                 "facets",
                 serde_json::to_string(&facets).expect("lists of strings are valid JSON"),
             ),
-        ]
+        ];
+        if self.text.is_empty() {
+            parameters.push(("index", "downloads".to_owned()));
+        }
+
+        parameters
     }
 }
 

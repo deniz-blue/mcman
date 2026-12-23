@@ -260,6 +260,34 @@ async fn server_jars() {
 }
 
 #[tokio::test]
+#[ignore = "talks to the real services"]
+async fn an_empty_search_lists_the_most_downloaded_first() {
+    let context = Pack::new(Format::Kdl, "platform neoforge")
+        .project
+        .context()
+        .await;
+
+    for (source, platforms) in [
+        (SourceKind::Modrinth, "platform neoforge"),
+        (SourceKind::Hangar, "platform paper"),
+    ] {
+        let pack = Pack::new(Format::Kdl, platforms);
+        let kind = match source {
+            SourceKind::Hangar => ProjectKind::Plugin,
+            _ => ProjectKind::Mod,
+        };
+        let found = pack.found(&context, source, kind, "").await;
+        let downloads: Vec<u64> = found.iter().filter_map(|found| found.downloads).collect();
+
+        assert!(downloads.len() > 10, "{source:?}: {found:?}");
+        assert!(
+            downloads.is_sorted_by(|more, fewer| more >= fewer),
+            "{source:?}: {downloads:?}"
+        );
+    }
+}
+
+#[tokio::test]
 async fn files_and_folders_from_the_pack() {
     for (source, text, title, built) in [
         (
