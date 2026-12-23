@@ -3,7 +3,7 @@ mod common;
 use std::time::{Duration, Instant};
 
 use common::*;
-use mcman_tui::{Mode, VersionStyle};
+use mcman_tui::{Page, VersionStyle};
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 const SIZE: (u16, u16) = (100, 30);
@@ -39,10 +39,10 @@ fn a_double_click_opens_details_and_two_slow_ones_do_not() {
 
     click_at(&mut app, place, start);
     click_at(&mut app, place, start + Duration::from_secs(1));
-    assert!(matches!(app.mode(), Mode::Tree));
+    assert!(matches!(app.page(), Page::Tree));
 
     click_at(&mut app, place, start + Duration::from_millis(1100));
-    assert!(matches!(app.mode(), Mode::Details(_)));
+    assert!(matches!(app.page(), Page::Details(_)));
 }
 
 #[test]
@@ -61,11 +61,11 @@ fn the_wheel_scrolls_the_tree() {
 fn footer_actions_are_buttons() {
     let mut app = manifest_app();
     click(&mut app, SIZE, "a ➕");
-    assert!(matches!(app.mode(), Mode::Add(_)));
+    assert!(matches!(app.page(), Page::Add(_)));
 
     let mut app = manifest_app();
     click(&mut app, SIZE, "? keys");
-    assert!(matches!(app.mode(), Mode::Help { .. }));
+    assert!(matches!(app.page(), Page::Help { .. }));
 }
 
 #[test]
@@ -74,18 +74,16 @@ fn source_tabs_and_search_results_are_clickable() {
     keys(&mut app, "ax");
     render(&mut app, SIZE);
     click(&mut app, SIZE, "GitHub");
-    let Mode::Add(window) = app.mode() else {
-        panic!("no add window")
+    let Page::Add(add) = app.page() else {
+        panic!("not adding")
     };
-    assert_eq!(window.source().name(), "GitHub");
+    assert_eq!(add.source().name(), "GitHub");
 
     answer_search(&mut app, vec![hit("first"), hit("second")]);
     click(&mut app, SIZE, "second");
-    let sent = app.take_commands(Instant::now());
-    assert!(sent.iter().any(|command| matches!(
-        command,
-        mcman_tui::Command::Plan(request) if request.candidate.entry_name() == "second"
-    )));
+    let request = answer_plan(&mut app, Ok(addition()));
+    assert_eq!(request.candidate.entry_name(), "second");
+    assert!(matches!(app.page(), Page::Confirm(_)));
 }
 
 #[test]
@@ -102,31 +100,36 @@ fn side_choices_and_settings_values_are_clickable() {
 
     let mut app = manifest_app();
     keys(&mut app, ",");
-    click(&mut app, SIZE, "as written");
+    click(&mut app, SIZE, "versions");
     assert_eq!(app.settings().versions, VersionStyle::AsWritten);
+    click(&mut app, SIZE, "icons");
     click(&mut app, SIZE, "Plain");
+    press(&mut app, &[KeyCode::Esc, KeyCode::Esc]);
     assert!(render(&mut app, SIZE).contains("v mods/"));
 }
 
 #[test]
-fn a_click_outside_a_window_is_escape() {
+fn a_breadcrumb_goes_back_to_its_page() {
     let mut app = manifest_app();
     keys(&mut app, ",");
-    render(&mut app, SIZE);
-    click_at(&mut app, (0, 0), Instant::now());
-    assert!(matches!(app.mode(), Mode::Tree));
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(matches!(app.page(), Page::Choice { .. }));
+
+    click(&mut app, SIZE, "settings");
+    assert!(matches!(app.page(), Page::Settings { .. }));
+    click(&mut app, SIZE, "neko-pack");
+    assert!(matches!(app.page(), Page::Tree));
 }
 
 #[test]
-fn clicking_outside_never_drops_unsaved_edits() {
+fn going_back_by_mouse_never_drops_unsaved_edits() {
     let mut app = manifest_app();
     keys(&mut app, "jda");
-    render(&mut app, SIZE);
-    click_at(&mut app, (0, 0), Instant::now());
+    click(&mut app, SIZE, "neko-pack");
 
     assert!(!app.has_quit());
     assert!(!app.document().changes().is_empty());
-    assert!(matches!(app.mode(), Mode::Tree));
+    assert!(matches!(app.page(), Page::Tree));
 }
 
 #[test]

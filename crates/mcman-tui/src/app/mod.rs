@@ -4,10 +4,9 @@ use std::{
     time::Instant,
 };
 
-use mcman_edit::{Entry, EntryId, PackDocument, PackHeader};
+use mcman_edit::{Entry, EntryId, EntryKind, PackDocument, PackHeader, Place};
 use mcman_ops::editing::{
-    DatedRelease, EntryKey, FilePreview, LockedVersions, OpenPack, PackFile, ProjectInfo,
-    ProjectKind, Projects, SavePlan,
+    Candidate, EntryKey, LockedVersions, OpenPack, PackFile, ProjectInfo, ProjectKind, Projects,
 };
 use ratatui::layout::Position;
 use tui_input::Input;
@@ -16,55 +15,42 @@ use crate::{
     colors::Colors,
     hits::{Hits, Target},
     icons::{Icon, IconSet},
-    rows::{folded_at_first, visible, Row},
+    rows::{below, folded_at_first, Row},
     settings::{Settings, SortOrder},
     worker::Command,
 };
 
 mod add;
 mod changes;
+mod confirm;
+pub(crate) mod crumbs;
 mod disk;
 mod keys;
 mod mouse;
+mod pages;
 pub(crate) mod replies;
 mod settings;
 mod tree;
 
-pub use add::AddWindow;
+pub(crate) use confirm::ConfirmRow;
 pub(crate) use disk::path_of as disk_path;
 pub use disk::Disk;
-pub(crate) use settings::rows as settings_rows;
+pub use pages::{
+    AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
+};
+pub(crate) use settings::groups as settings_groups;
 
 pub(crate) const SAVING: &str = "saving";
-
-pub struct Details {
-    pub id: EntryId,
-    pub releases: Option<Vec<DatedRelease>>,
-    pub scroll: u16,
-}
-
-pub struct Preview {
-    pub path: PathBuf,
-    pub content: Option<Result<FilePreview, String>>,
-    pub scroll: u16,
-}
-
-pub enum Mode {
-    Tree,
-    Filter,
-    Add(Box<AddWindow>),
-    Side { ids: Vec<EntryId>, selected: usize },
-    Details(Details),
-    Preview(Preview),
-    Diff { plan: SavePlan, scroll: usize },
-    Help { scroll: u16 },
-    Settings { selected: usize },
-    ConfirmQuit,
-}
 
 pub struct Notice {
     pub text: String,
     pub is_problem: bool,
+}
+
+pub(crate) struct QuickAdd {
+    generation: u64,
+    place: Place,
+    candidate: Candidate,
 }
 
 pub struct App {
@@ -74,6 +60,7 @@ pub struct App {
     pub(crate) history: Vec<(Box<dyn PackDocument>, usize)>,
     pub(crate) entries: Vec<Entry>,
     pub(crate) header: PackHeader,
+    pub(crate) top: Entry,
     pub(crate) projects: Projects,
     pub(crate) folded: HashSet<EntryId>,
     pub(crate) disk: Disk,
@@ -82,14 +69,17 @@ pub struct App {
     pub(crate) cursor: usize,
     pub(crate) scroll: usize,
     pub(crate) follows_cursor: bool,
-    pub(crate) page: usize,
+    pub(crate) page_rows: usize,
     pub(crate) filter: Input,
-    pub(crate) mode: Mode,
+    pub(crate) typing_filter: bool,
+    pub(crate) asking_to_quit: bool,
+    pub(crate) pages: Vec<Page>,
     pub(crate) notice: Option<Notice>,
     pub(crate) busy: Option<&'static str>,
     pub(crate) commands: Vec<Command>,
-    pub(crate) searches: u64,
-    pub(crate) adding: Option<mcman_edit::Place>,
+    pub(crate) generations: u64,
+    pub(crate) quick_add: Option<QuickAdd>,
+    pub(crate) added: Vec<Candidate>,
     pub(crate) lock_problem: Option<String>,
     pub(crate) settings: Settings,
     settings_file: Option<PathBuf>,
@@ -101,10 +91,20 @@ pub struct App {
     quit: bool,
 }
 
+fn row_of_the_pack(header: &PackHeader) -> Entry {
+    Entry::new(
+        EntryId("/pack".to_owned()),
+        EntryKind::Directory,
+        header.name.clone(),
+    )
+}
+
 impl App {
     pub fn new(pack: OpenPack) -> Self {
+        let header = pack.document.header();
         let mut app = Self {
-            header: pack.document.header(),
+            top: row_of_the_pack(&header),
+            header,
             entries: Vec::new(),
             file: pack.file,
             document: pack.document,
@@ -118,14 +118,17 @@ impl App {
             cursor: 0,
             scroll: 0,
             follows_cursor: true,
-            page: 10,
+            page_rows: 10,
             filter: Input::default(),
-            mode: Mode::Tree,
+            typing_filter: false,
+            asking_to_quit: false,
+            pages: Vec::new(),
             notice: None,
             busy: None,
             commands: Vec::new(),
-            searches: 0,
-            adding: None,
+            generations: 0,
+            quick_add: None,
+            added: Vec::new(),
             lock_problem: None,
             settings: Settings::default(),
             settings_file: None,
@@ -139,6 +142,7 @@ impl App {
         let entries = app.read_entries();
         folded_at_first(&entries, &mut app.folded);
         app.regraft(entries);
+        app.cursor = app.first_entry_row();
         app.look_up();
 
         app
@@ -166,8 +170,8 @@ impl App {
         self.quit = true;
     }
 
-    pub fn mode(&self) -> &Mode {
-        &self.mode
+    pub fn is_asking_to_quit(&self) -> bool {
+        self.asking_to_quit
     }
 
     pub fn settings(&self) -> &Settings {
@@ -185,6 +189,12 @@ impl App {
 
     pub fn take_editor_request(&mut self) -> Option<PathBuf> {
         self.wants_editor.take()
+    }
+
+    pub(crate) fn next_generation(&mut self) -> u64 {
+        self.generations += 1;
+
+        self.generations
     }
 
     pub(crate) fn icons(&self) -> IconSet {
@@ -219,12 +229,14 @@ impl App {
         !self.document.changes().is_empty() || !self.document.entries_to_resolve_again().is_empty()
     }
 
-    pub(crate) fn root(&self) -> &Path {
-        let path = match &self.file {
+    pub(crate) fn file_path(&self) -> &Path {
+        match &self.file {
             PackFile::Manifest(path) | PackFile::Packwiz(path) => path,
-        };
+        }
+    }
 
-        match path.parent() {
+    pub(crate) fn root(&self) -> &Path {
+        match self.file_path().parent() {
             Some(parent) if !parent.as_os_str().is_empty() => parent,
             _ => Path::new("."),
         }
@@ -245,6 +257,10 @@ impl App {
         ProjectKind::in_folder(&entry.folder, &self.header.loaders)
     }
 
+    pub(crate) fn is_the_pack(&self, id: &EntryId) -> bool {
+        self.top.id == *id
+    }
+
     pub(crate) fn rows(&self) -> Vec<Row<'_>> {
         let wanted = self.filter.value().to_lowercase();
         let matches = |entry: &Entry| {
@@ -252,7 +268,17 @@ impl App {
                 || entry.name.to_lowercase().contains(&wanted)
         };
 
-        visible(&self.entries, &self.folded, &matches, !wanted.is_empty())
+        below(
+            &self.top,
+            &self.entries,
+            &self.folded,
+            &matches,
+            !wanted.is_empty(),
+        )
+    }
+
+    pub(crate) fn first_entry_row(&self) -> usize {
+        self.rows().len().saturating_sub(1).min(1)
     }
 
     pub(crate) fn current(&self) -> Option<&Entry> {

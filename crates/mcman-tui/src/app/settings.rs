@@ -1,46 +1,65 @@
-use ratatui::crossterm::event::KeyCode;
-
 use crate::{
-    app::{App, Mode},
-    icons::IconSet,
+    app::{App, Page},
     settings::Setting,
 };
 
-pub(crate) fn rows() -> Vec<(Setting, Option<usize>)> {
-    Setting::ALL
-        .into_iter()
-        .flat_map(|setting| match setting {
-            Setting::Icons => (0..IconSet::ALL.len())
-                .map(|choice| (setting, Some(choice)))
-                .collect(),
-            _ => vec![(setting, None)],
-        })
-        .collect()
+pub(crate) fn groups() -> [(&'static str, [Setting; 3]); 2] {
+    [
+        (
+            "Display",
+            [Setting::Icons, Setting::Versions, Setting::Sort],
+        ),
+        (
+            "Behaviour",
+            [Setting::AddFrom, Setting::Saving, Setting::Mouse],
+        ),
+    ]
 }
 
 impl App {
-    pub(crate) fn on_settings_key(&mut self, code: KeyCode) {
-        let rows = rows();
-        let Mode::Settings { selected } = &mut self.mode else {
+    pub(crate) fn setting_rows(&self) -> Vec<Setting> {
+        groups()
+            .into_iter()
+            .flat_map(|(_, settings)| settings)
+            .collect()
+    }
+
+    fn selected_setting(&self) -> Option<Setting> {
+        let Page::Settings { selected } = self.page() else {
+            return None;
+        };
+
+        self.setting_rows().get(*selected).copied()
+    }
+
+    pub(crate) fn activate_setting(&mut self) {
+        let Some(setting) = self.selected_setting() else {
             return;
         };
-        let (setting, choice) = rows[*selected];
+        match setting.opens_a_page() {
+            true => {
+                let selected = setting.chosen(&self.settings);
+                self.open_page(Page::Choice { setting, selected });
+            }
+            false => self.cycle_setting(1),
+        }
+    }
+
+    pub(crate) fn cycle_setting(&mut self, by: isize) {
+        let Some(setting) = self.selected_setting() else {
+            return;
+        };
+        if setting.opens_a_page() {
+            if by > 0 {
+                self.activate_setting();
+            }
+            return;
+        }
         let count = setting.choices().len();
         let chosen = setting.chosen(&self.settings);
+        let next = (chosen as isize + by).rem_euclid(count as isize);
 
-        match code {
-            KeyCode::Up | KeyCode::Char('k') => *selected = selected.saturating_sub(1),
-            KeyCode::Down | KeyCode::Char('j') => *selected = (*selected + 1).min(rows.len() - 1),
-            KeyCode::Right | KeyCode::Char('l') => self.choose(setting, (chosen + 1) % count),
-            KeyCode::Left | KeyCode::Char('h') => {
-                self.choose(setting, (chosen + count - 1) % count);
-            }
-            KeyCode::Enter | KeyCode::Char(' ') => {
-                self.choose(setting, choice.unwrap_or((chosen + 1) % count));
-            }
-            KeyCode::Esc | KeyCode::Char('q') | KeyCode::Char(',') => self.mode = Mode::Tree,
-            _ => {}
-        }
+        self.choose(setting, next as usize);
     }
 
     pub(crate) fn choose(&mut self, setting: Setting, choice: usize) {

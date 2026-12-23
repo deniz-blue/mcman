@@ -2,10 +2,10 @@ mod common;
 
 use common::*;
 use mcman_ops::editing::FilePreview;
-use mcman_tui::{App, Colors, IconSet, Mode, Reply, Rgb};
+use mcman_tui::{App, Colors, IconSet, Page, Reply, Rgb};
 use ratatui::{
     buffer::Buffer,
-    crossterm::event::KeyCode,
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     style::{Color, Modifier},
 };
 use unicode_width::UnicodeWidthStr;
@@ -133,13 +133,31 @@ fn screens(app: impl Fn() -> App) -> Vec<(String, App)> {
     answer_search(&mut add, vec![hit("first"), hit("second")]);
     all.push(("add".to_owned(), add));
 
+    let mut confirm = after("ax");
+    answer_search(&mut confirm, vec![hit("first")]);
+    press(&mut confirm, &[KeyCode::Enter]);
+    answer_plan(&mut confirm, Ok(addition()));
+    all.push(("confirm".to_owned(), confirm));
+
+    let mut destination = after("a");
+    destination.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL));
+    all.push(("destination".to_owned(), destination));
+
+    let mut choice = after(",");
+    press(&mut choice, &[KeyCode::Enter]);
+    all.push(("icon choice".to_owned(), choice));
+
+    let mut pack = app();
+    press(&mut pack, &[KeyCode::Home, KeyCode::Enter]);
+    all.push(("pack".to_owned(), pack));
+
     let mut problem = after("a");
     problem.on_paste("https://hangar.papermc.io/a/b");
     all.push(("add problem".to_owned(), problem));
 
     let mut diff = after("jdw");
     diff.on_reply(plan("a\nb\n", "a\nc\n"));
-    assert!(matches!(diff.mode(), Mode::Diff { .. }));
+    assert!(matches!(diff.page(), Page::Diff { .. }));
     all.push(("diff".to_owned(), diff));
 
     let mut complaint = after("j");
@@ -175,7 +193,7 @@ fn a_preview_reads_too() {
     std::fs::write(folder.path().join("a.txt"), "a = 1\n").unwrap();
     let mut app = app_of(manifest, &folder.path().join("mcman.kdl")).with_colors(colors);
     press(&mut app, &[KeyCode::Right, KeyCode::Down, KeyCode::Enter]);
-    let Mode::Preview(preview) = app.mode() else {
+    let Page::Preview(preview) = app.page() else {
         panic!("no preview")
     };
     let path = preview.path.clone();

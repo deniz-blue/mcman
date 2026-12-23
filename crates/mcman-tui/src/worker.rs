@@ -28,7 +28,10 @@ pub enum Command {
         generation: u64,
         drill: Drill,
     },
-    Plan(Box<AdditionRequest>),
+    Plan {
+        generation: u64,
+        request: Box<AdditionRequest>,
+    },
     Releases {
         project: String,
         loaders: Vec<String>,
@@ -50,7 +53,7 @@ pub enum Command {
 pub enum Reply {
     LookedUp(Result<Projects, String>),
     Found(u64, Result<Vec<Found>, String>),
-    Planned(Result<Addition, String>),
+    Planned(u64, Result<Addition, String>),
     Releases(String, Result<Vec<DatedRelease>, String>),
     Listed(PathBuf, Result<Vec<DiskItem>, String>),
     Counted(PathBuf, Result<usize, String>),
@@ -113,9 +116,13 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
         Command::Open { generation, drill } => {
             Reply::Found(generation, open(ctx, &drill).await.map_err(message))
         }
-        Command::Plan(request) => {
-            Reply::Planned(plan_addition(ctx, &request).await.map_err(message))
-        }
+        Command::Plan {
+            generation,
+            request,
+        } => Reply::Planned(
+            generation,
+            plan_addition(ctx, &request).await.map_err(message),
+        ),
         Command::Releases {
             project,
             loaders,

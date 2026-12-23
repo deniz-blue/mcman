@@ -7,7 +7,7 @@ use mcman_edit::{Edit, Entry, EntryId, PackDocument, Release};
 use mcman_ops::editing::EntryKey;
 
 use crate::{
-    app::{App, Mode, SAVING},
+    app::{App, Page, SAVING},
     icons::Icon,
     worker::Command,
 };
@@ -15,11 +15,17 @@ use crate::{
 impl App {
     pub(crate) fn edited(&mut self, file: &Path, problem: Option<String>) {
         self.redraw_disk();
-        if let Mode::Preview(preview) = &mut self.mode {
-            if preview.path == file {
-                preview.content = None;
-                self.commands.push(Command::Preview(file.to_owned()));
+        let mut is_previewed = false;
+        for page in &mut self.pages {
+            if let Page::Preview(preview) = page {
+                if preview.path == file {
+                    preview.content = None;
+                    is_previewed = true;
+                }
             }
+        }
+        if is_previewed {
+            self.commands.push(Command::Preview(file.to_owned()));
         }
         if let Some(problem) = problem {
             self.complain(problem);
@@ -71,9 +77,14 @@ impl App {
     pub(crate) fn reread(&mut self) {
         let entries = self.read_entries();
         let written = without_disk(&self.entries);
+        let is_pack_folded = self.folded.contains(&self.top.id);
         self.folded = same_folders(&written, &entries, &self.folded);
+        if is_pack_folded {
+            self.folded.insert(self.top.id.clone());
+        }
         self.regraft(entries);
         self.header = self.document.header();
+        self.top.name.clone_from(&self.header.name);
         let rows = self.rows().len();
         self.cursor = self.cursor.min(rows.saturating_sub(1));
 
@@ -196,7 +207,10 @@ impl App {
     }
 
     pub(crate) fn confirm_save(&mut self) {
-        if let Mode::Diff { plan, .. } = std::mem::replace(&mut self.mode, Mode::Tree) {
+        if !matches!(self.page(), Page::Diff { .. }) {
+            return;
+        }
+        if let Some(Page::Diff { plan, .. }) = self.pages.pop() {
             self.busy = Some(SAVING);
             self.lock_problem = plan.lock_problem.clone();
             self.commands.push(Command::Save {
@@ -218,7 +232,11 @@ fn without_disk(entries: &[Entry]) -> Vec<Entry> {
         .collect()
 }
 
-fn same_folders(old: &[Entry], new: &[Entry], ids: &HashSet<EntryId>) -> HashSet<EntryId> {
+pub(crate) fn same_folders(
+    old: &[Entry],
+    new: &[Entry],
+    ids: &HashSet<EntryId>,
+) -> HashSet<EntryId> {
     let mut names = Vec::new();
     name_paths(old, &[], &mut names);
     let wanted: Vec<&Vec<String>> = names
@@ -235,7 +253,11 @@ fn same_folders(old: &[Entry], new: &[Entry], ids: &HashSet<EntryId>) -> HashSet
         .collect()
 }
 
-fn name_paths(entries: &[Entry], parent: &[String], found: &mut Vec<(EntryId, Vec<String>)>) {
+pub(crate) fn name_paths(
+    entries: &[Entry],
+    parent: &[String],
+    found: &mut Vec<(EntryId, Vec<String>)>,
+) {
     let mut seen = HashMap::new();
 
     for entry in entries.iter().filter(|entry| entry.kind.holds_entries()) {

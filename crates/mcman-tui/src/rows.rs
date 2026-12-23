@@ -9,7 +9,8 @@ pub struct Row<'a> {
     pub copied_at_depth: Option<usize>,
 }
 
-pub fn visible<'a>(
+pub fn below<'a>(
+    top: &'a Entry,
     entries: &'a [Entry],
     folded: &HashSet<EntryId>,
     matches: &dyn Fn(&Entry) -> bool,
@@ -19,9 +20,16 @@ pub fn visible<'a>(
         folded,
         matches,
         filtering,
-        rows: Vec::new(),
+        rows: vec![Row {
+            entry: top,
+            depth: 0,
+            parent: None,
+            copied_at_depth: None,
+        }],
     };
-    walk.through(entries, None, 0, None);
+    if filtering || !folded.contains(&top.id) {
+        walk.through(entries, Some(&top.id), 1, None);
+    }
 
     walk.rows
 }

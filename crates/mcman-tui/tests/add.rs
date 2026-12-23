@@ -4,18 +4,18 @@ use std::time::Instant;
 
 use common::*;
 use mcman_ops::editing::{Found, SourceKind, Then};
-use mcman_tui::{App, Command, Mode};
+use mcman_tui::{App, Command, Page};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn window_of(app: &App) -> (SourceKind, Vec<SourceKind>, String) {
-    let Mode::Add(window) = app.mode() else {
-        panic!("no add window")
+    let Page::Add(add) = app.page() else {
+        panic!("not adding")
     };
 
     (
-        window.source(),
-        window.sources.clone(),
-        window.input.value().to_owned(),
+        add.source(),
+        add.sources.clone(),
+        add.input.value().to_owned(),
     )
 }
 
@@ -36,7 +36,7 @@ fn search_waits_for_a_pause_and_shows_results() {
     for size in SIZES {
         let screen = render(&mut app, size);
         assert!(
-            screen.contains("into 📂 mods/") && screen.contains("Iris Shaders"),
+            screen.contains("📂 mods › ➕ add") && screen.contains("Iris Shaders"),
             "{screen}"
         );
         assert!(screen.contains("1.2M"), "{screen}");
@@ -141,7 +141,7 @@ fn a_drilled_list_goes_back_to_the_results_before_it() {
 
     let screen = render(&mut app, (80, 24));
     assert!(
-        screen.contains("‹ owner/repo") && screen.contains("v1.0"),
+        screen.contains("add › owner/repo") && screen.contains("v1.0"),
         "{screen}"
     );
 
@@ -152,7 +152,7 @@ fn a_drilled_list_goes_back_to_the_results_before_it() {
         "{screen}"
     );
     press(&mut app, &[KeyCode::Esc]);
-    assert!(matches!(app.mode(), Mode::Tree));
+    assert!(matches!(app.page(), Page::Tree));
 }
 
 #[test]

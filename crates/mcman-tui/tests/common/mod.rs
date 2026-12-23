@@ -14,8 +14,8 @@ use mcman_edit::{
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::editing::{
-    Addition, Candidate, EntryKey, Found, LockedVersions, OpenPack, PackFile, ProjectInfo,
-    Projects, SavePlan, Then,
+    Addition, AdditionRequest, Candidate, EntryKey, Found, LockedVersions, OpenPack, PackFile,
+    ProjectInfo, Projects, SavePlan, Then,
 };
 use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
 use mcman_types::Side;
@@ -298,10 +298,28 @@ pub fn answer_search(app: &mut App, found: Vec<Found>) -> Command {
     command
 }
 
+pub fn answer_plan(app: &mut App, planned: Result<Addition, String>) -> AdditionRequest {
+    let (generation, request) = app
+        .take_commands(later())
+        .into_iter()
+        .find_map(|command| match command {
+            Command::Plan {
+                generation,
+                request,
+            } => Some((generation, *request)),
+            _ => None,
+        })
+        .expect("a plan");
+    app.on_reply(Reply::Planned(generation, planned));
+
+    request
+}
+
 pub fn choose_first_hit(app: &mut App, planned: Addition) {
     answer_search(app, vec![hit("appleskin")]);
     press(app, &[KeyCode::Enter]);
-    app.on_reply(Reply::Planned(Ok(planned)));
+    answer_plan(app, Ok(planned));
+    press(app, &[KeyCode::Enter, KeyCode::Esc]);
 }
 
 pub fn add_from_search(app: &mut App) {

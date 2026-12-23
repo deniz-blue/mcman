@@ -1,4 +1,5 @@
 use mcman_edit::{Actions, EntryKind};
+use mcman_ops::editing::Then;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     layout::Rect,
@@ -9,7 +10,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{disk_path, App, Mode},
+    app::{disk_path, App, ConfirmRow, Page},
     hits::Target,
     icons::{Icon, IconSet},
     view::bold,
@@ -63,6 +64,9 @@ fn tree_hints(app: &App, hints: &mut Hints) {
     if !app.chosen_with_a_side().is_empty() {
         hints.word("s", "side", KeyCode::Char('s'));
     }
+    if current.is_some_and(|entry| app.is_the_pack(&entry.id)) {
+        hints.icon("enter", Icon::Details, KeyCode::Enter);
+    }
     if let Some(entry) = current.filter(|entry| !entry.kind.holds_entries()) {
         hints.icon("enter", Icon::Details, KeyCode::Enter);
         let is_file = entry.kind == EntryKind::OnDiskFile
@@ -85,57 +89,82 @@ fn tree_hints(app: &App, hints: &mut Hints) {
     hints.icon("q", Icon::Quit, KeyCode::Char('q'));
 }
 
-fn hints(app: &App) -> Vec<Hint> {
-    let mut hints = Hints(app.icons(), Vec::new());
+fn result_hints(app: &App, hints: &mut Hints) {
+    hints.word("enter", "open", KeyCode::Enter);
+    let adds = match app.page() {
+        Page::Add(add) => add.results.current(),
+        Page::Choose(choose) => choose.results.current(),
+        _ => None,
+    };
+    if adds.is_some_and(|found| matches!(found.then, Then::Add(_))) {
+        hints.1.push(Hint {
+            key: "alt+enter",
+            label: hints.0.icon(Icon::Add).to_owned(),
+            press: KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT),
+        });
+    }
+}
 
-    match app.mode {
-        Mode::Tree if app.held.is_some() => {
+fn page_hints(app: &App, hints: &mut Hints) {
+    match app.page() {
+        Page::Tree if app.held.is_some() => {
             hints.word("enter", "put down", KeyCode::Enter);
             hints.word("esc", "cancel", KeyCode::Esc);
+            return;
         }
-        Mode::Tree => tree_hints(app, &mut hints),
-        Mode::Filter => {
-            hints.word("enter", "keep", KeyCode::Enter);
-            hints.word("esc", "clear", KeyCode::Esc);
-        }
-        Mode::Add(_) => {
+        Page::Tree => return tree_hints(app, hints),
+        Page::Add(_) => {
             hints.word("tab", "source", KeyCode::Tab);
-            hints.icon("enter", Icon::Add, KeyCode::Enter);
-            hints.word("esc", "back", KeyCode::Esc);
+            result_hints(app, hints);
+            hints.1.push(Hint {
+                key: "^t",
+                label: "into".to_owned(),
+                press: KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL),
+            });
         }
-        Mode::Side { .. } => {
-            hints.word("enter", "set", KeyCode::Enter);
-            hints.word("esc", "back", KeyCode::Esc);
-        }
-        Mode::Details(_) | Mode::Help { .. } => {
+        Page::Choose(_) => result_hints(app, hints),
+        Page::Confirm(confirm) => match app.confirm_rows().get(confirm.selected) {
+            Some(ConfirmRow::Add) => hints.icon("enter", Icon::Add, KeyCode::Enter),
+            Some(_) => hints.word("enter", "change", KeyCode::Enter),
+            None => {}
+        },
+        Page::Destination { .. } => hints.word("enter", "choose", KeyCode::Enter),
+        Page::Choice { .. } => hints.word("enter", "choose", KeyCode::Enter),
+        Page::Side(_) => hints.word("enter", "set", KeyCode::Enter),
+        Page::Settings { .. } => hints.word("enter", "change", KeyCode::Enter),
+        Page::Pack { .. } | Page::Details(_) | Page::Help { .. } => {
             hints.word("↓", "scroll", KeyCode::Down);
-            hints.word("esc", "back", KeyCode::Esc);
         }
-        Mode::Preview(_) => {
+        Page::Preview(_) => {
             hints.word("↓", "scroll", KeyCode::Down);
             hints.word("e", "edit", KeyCode::Char('e'));
-            hints.word("esc", "back", KeyCode::Esc);
         }
-        Mode::Settings { .. } => {
-            hints.word("→", "change", KeyCode::Right);
-            hints.word("esc", "back", KeyCode::Esc);
-        }
-        Mode::Diff { .. } => {
+        Page::Diff { .. } => {
             hints.icon("y", Icon::Save, KeyCode::Char('y'));
             hints.word("n", "cancel", KeyCode::Char('n'));
             hints.word("↓", "scroll", KeyCode::Down);
         }
-        Mode::ConfirmQuit => {
-            hints.icon("y", Icon::Quit, KeyCode::Char('y'));
-            hints.icon("w", Icon::Save, KeyCode::Char('w'));
-            hints.word("n", "back", KeyCode::Char('n'));
-        }
+    }
+    hints.word("esc", "back", KeyCode::Esc);
+}
+
+fn hints(app: &App) -> Vec<Hint> {
+    let mut hints = Hints(app.icons(), Vec::new());
+
+    if app.asking_to_quit {
+        hints.icon("y", Icon::Quit, KeyCode::Char('y'));
+        hints.icon("w", Icon::Save, KeyCode::Char('w'));
+        hints.word("n", "back", KeyCode::Char('n'));
+    } else if app.typing_filter {
+        hints.word("enter", "keep", KeyCode::Enter);
+        hints.word("esc", "clear", KeyCode::Esc);
+    } else {
+        page_hints(app, &mut hints);
     }
     if app.icons() == IconSet::Plain {
         for hint in &mut hints.1 {
             hint.key = match hint.key {
                 "↓" => "j",
-                "→" => "l",
                 key => key,
             };
         }
@@ -147,10 +176,10 @@ fn hints(app: &App) -> Vec<Hint> {
 pub fn status(app: &App) -> Option<Line<'static>> {
     let icons = app.icons();
 
-    if matches!(app.mode, Mode::ConfirmQuit) {
+    if app.asking_to_quit {
         return Some(Line::styled(" quit without saving?", bold()));
     }
-    if matches!(app.mode, Mode::Filter) || !app.filter.value().is_empty() {
+    if app.is_on_tree() && (app.typing_filter || !app.filter.value().is_empty()) {
         let sign = match icons {
             IconSet::Plain => "/",
             _ => icons.icon(Icon::Details),

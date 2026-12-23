@@ -4,7 +4,7 @@ use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
 use mcman_types::Side;
 
 use crate::{
-    app::{disk::path_of, App, Details, Mode, Preview},
+    app::{disk::path_of, App, Details, Page, Preview, SideOf, SidePage},
     worker::Command,
 };
 
@@ -19,6 +19,13 @@ impl App {
         entry.kind.holds_entries() && !self.folded.contains(&entry.id)
     }
 
+    fn has_children(&self, entry: &Entry) -> bool {
+        match self.is_the_pack(&entry.id) {
+            true => !self.entries.is_empty(),
+            false => !entry.children.is_empty(),
+        }
+    }
+
     pub(crate) fn open_or_enter(&mut self) {
         let Some(entry) = self.current() else {
             return;
@@ -27,7 +34,7 @@ impl App {
             return;
         }
         let (id, is_open) = (entry.id.clone(), self.is_open(entry));
-        let has_children = !entry.children.is_empty();
+        let has_children = self.has_children(entry);
 
         match is_open {
             false => self.set_open(&id, true),
@@ -42,7 +49,7 @@ impl App {
             return;
         };
         let id = row.entry.id.clone();
-        let is_open = !row.entry.children.is_empty() && !self.folded.contains(&id);
+        let is_open = self.has_children(row.entry) && !self.folded.contains(&id);
         let parent = row
             .parent
             .and_then(|parent| rows.iter().position(|row| row.entry.id == *parent));
@@ -117,7 +124,9 @@ impl App {
     }
 
     pub(crate) fn reveal(&mut self, id: &EntryId) {
-        unfold_down_to(&self.entries, id, &mut self.folded);
+        if unfold_down_to(&self.entries, id, &mut self.folded) {
+            self.folded.remove(&self.top.id);
+        }
         if let Some(row) = self.rows().iter().position(|row| row.entry.id == *id) {
             self.cursor = row;
             self.follows_cursor = true;
@@ -128,16 +137,21 @@ impl App {
         let Some(entry) = self.current() else {
             return;
         };
+        if self.is_the_pack(&entry.id) {
+            return self.open_page(Page::Pack { scroll: 0 });
+        }
         if entry.kind.holds_entries() {
             return self.toggle_fold();
         }
         if let Some(path) = path_of(entry) {
+            let id = entry.id.clone();
             self.commands.push(Command::Preview(path.clone()));
-            self.mode = Mode::Preview(Preview {
+            self.open_page(Page::Preview(Preview {
+                id,
                 path,
                 content: None,
                 scroll: 0,
-            });
+            }));
             return;
         }
         let request = entry.modrinth.as_ref().map(|modrinth| {
@@ -153,17 +167,18 @@ impl App {
                 minecraft: self.header.minecraft.clone(),
             }
         });
-        self.mode = Mode::Details(Details {
-            id: entry.id.clone(),
+        let id = entry.id.clone();
+        self.open_page(Page::Details(Details {
+            id,
             releases: None,
             scroll: 0,
-        });
+        }));
         self.commands.extend(request);
     }
 
     pub(crate) fn edit_file(&mut self) {
-        let path = match &self.mode {
-            Mode::Preview(preview) => Some(preview.path.clone()),
+        let path = match self.page() {
+            Page::Preview(preview) => Some(preview.path.clone()),
             _ => self
                 .current()
                 .filter(|entry| !entry.kind.holds_entries())
@@ -178,35 +193,48 @@ impl App {
         let Some(first) = targets.first() else {
             return;
         };
-        let choices = self.document.side_choices();
-        let position = |wanted| choices.iter().position(|side| *side == wanted);
         let shared = targets
             .iter()
             .all(|target| target.side.own == first.side.own);
-        let selected = shared
-            .then(|| position(first.side.own))
-            .flatten()
-            .or_else(|| position(Some(Side::Both)))
-            .unwrap_or_default();
+        let selected = self.side_position(shared.then_some(first.side.own));
+        let ids = targets.into_iter().map(|target| target.id).collect();
 
-        self.mode = Mode::Side {
-            ids: targets.into_iter().map(|target| target.id).collect(),
+        self.open_page(Page::Side(SidePage {
+            of: SideOf::Entries(ids),
             selected,
-        };
+        }));
+    }
+
+    pub(crate) fn side_position(&self, wanted: Option<Option<Side>>) -> usize {
+        let choices = self.document.side_choices();
+        let position = |wanted| choices.iter().position(|side| *side == wanted);
+
+        wanted
+            .and_then(position)
+            .or_else(|| position(Some(Side::Both)))
+            .unwrap_or_default()
     }
 
     pub(crate) fn set_side(&mut self) {
         let choices = self.document.side_choices();
-        let Mode::Side { ids, selected } = &mut self.mode else {
+        let Some(Page::Side(page)) = self.page_mut() else {
             return;
         };
-        let side = choices[*selected];
-        let edits: Vec<Edit> = std::mem::take(ids)
-            .into_iter()
-            .map(|id| Edit::SetSide { id, side })
-            .collect();
-        self.mode = Mode::Tree;
-        self.edit_all(edits);
+        let side = choices[page.selected];
+        let of = std::mem::replace(&mut page.of, SideOf::Addition);
+        self.back();
+
+        match of {
+            SideOf::Addition => {
+                if let Some(Page::Confirm(confirm)) = self.page_mut() {
+                    confirm.side = Some(side);
+                }
+            }
+            SideOf::Entries(ids) => {
+                let edits = ids.into_iter().map(|id| Edit::SetSide { id, side });
+                self.edit_all(edits);
+            }
+        }
     }
 
     pub(crate) fn needed_by(&self, entry: &Entry) -> Vec<String> {

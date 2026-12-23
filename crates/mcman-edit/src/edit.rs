@@ -48,6 +48,7 @@ pub enum Listing {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Edit {
     Add { place: Place, addon: NewAddon },
     Remove { id: EntryId },

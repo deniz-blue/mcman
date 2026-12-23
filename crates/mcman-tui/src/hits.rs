@@ -3,23 +3,21 @@ use ratatui::{
     layout::{Position, Rect},
 };
 
-use crate::settings::Setting;
+use crate::app::crumbs::Go;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Target {
+pub(crate) enum Target {
     Row(usize),
     Fold(usize),
     Key(KeyEvent),
+    Crumb(Go),
     Source(usize),
-    Found(usize),
-    Side(usize),
-    Value(Setting, usize),
-    Window,
-    Outside,
+    Item(usize),
+    QuickAdd(usize),
 }
 
 #[derive(Default)]
-pub struct Hits(Vec<(Rect, Target)>);
+pub(crate) struct Hits(Vec<(Rect, Target)>);
 
 impl Hits {
     pub fn clear(&mut self) {

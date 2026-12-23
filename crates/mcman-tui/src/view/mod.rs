@@ -1,28 +1,41 @@
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
-    text::{Line, Span},
+    text::Line,
     widgets::{Paragraph, Wrap},
     Frame,
 };
 
 use crate::{
-    app::{App, Mode},
-    icons::{Icon, IconSet},
+    app::{App, Page},
+    icons::IconSet,
 };
 
-mod add;
+mod confirm;
+mod crumbs;
 mod footer;
-mod overlays;
+mod list;
+mod pages;
+mod results;
 mod settings;
 mod tree;
 mod tree_layout;
-mod window;
 
 const STATUS_ROWS: usize = 4;
 
 pub(crate) fn bold() -> Style {
     Style::new().add_modifier(Modifier::BOLD)
+}
+
+pub(crate) fn rule(frame: &mut Frame, area: Rect, app: &App) {
+    let line = match app.icons() {
+        IconSet::Plain => "-",
+        _ => "─",
+    };
+    frame.render_widget(
+        Line::styled(line.repeat(usize::from(area.width)), app.colors.dim),
+        area,
+    );
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
@@ -33,7 +46,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         .as_ref()
         .map_or(0, |status| status.line_count(width).min(STATUS_ROWS));
     let hints = footer::rows(app, width);
-    let [header, rule, body, message, keys] = Layout::vertical([
+    let [header, under_header, body, message, keys] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Fill(1),
@@ -42,75 +55,30 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     ])
     .areas(frame.area());
 
-    app.page = usize::from(body.height).saturating_sub(1).max(1);
-    draw_header(frame, header, app);
-    let line = match app.icons() {
-        IconSet::Plain => "-",
-        _ => "─",
-    };
-    frame.render_widget(
-        Line::styled(line.repeat(usize::from(rule.width)), app.colors.dim),
-        rule,
-    );
-    draw_body(frame, body, app);
+    app.page_rows = usize::from(body.height).saturating_sub(1).max(1);
+    crumbs::draw(frame, header, app);
+    rule(frame, under_header, app);
+    draw_page(frame, body, app);
     if let Some(status) = status {
         frame.render_widget(status, message);
     }
     footer::draw(frame, keys, app, hints);
 }
 
-fn draw_body(frame: &mut Frame, body: Rect, app: &mut App) {
-    let covers_tree = matches!(
-        app.mode,
-        Mode::Details(_) | Mode::Preview(_) | Mode::Diff { .. }
-    );
-
-    if !covers_tree {
-        tree_layout::draw(frame, body, app);
+fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
+    match app.page() {
+        Page::Tree => tree_layout::draw(frame, body, app),
+        Page::Pack { .. } => pages::pack(frame, body, app),
+        Page::Details(_) => pages::details(frame, body, app),
+        Page::Preview(_) => pages::preview(frame, body, app),
+        Page::Add(_) => results::add(frame, body, app),
+        Page::Choose(_) => results::choose(frame, body, app),
+        Page::Confirm(_) => confirm::draw(frame, body, app),
+        Page::Destination { .. } => confirm::destinations(frame, body, app),
+        Page::Side(_) => pages::side(frame, body, app),
+        Page::Diff { .. } => pages::diff(frame, body, app),
+        Page::Help { .. } => pages::help(frame, body, app),
+        Page::Settings { .. } => settings::draw(frame, body, app),
+        Page::Choice { .. } => settings::choice(frame, body, app),
     }
-    match app.mode {
-        Mode::Add(_) => add::draw(frame, body, app),
-        Mode::Details(_) => overlays::details(frame, body, app),
-        Mode::Preview(_) => overlays::preview(frame, body, app),
-        Mode::Diff { .. } => overlays::diff(frame, body, app),
-        Mode::Help { .. } => overlays::help(frame, body, app),
-        Mode::Settings { selected } => settings::draw(frame, body, app, selected),
-        Mode::Side { selected, .. } => overlays::side(frame, body, app, selected),
-        Mode::Tree | Mode::Filter | Mode::ConfirmQuit => {}
-    }
-}
-
-fn draw_header(frame: &mut Frame, area: Rect, app: &App) {
-    let header = &app.header;
-    let icons = app.icons();
-    let mut spans = vec![Span::styled(format!(" {}", header.name), bold())];
-    let platform: Vec<&str> = header
-        .minecraft
-        .iter()
-        .chain(header.loaders.first())
-        .map(String::as_str)
-        .collect();
-    let between = match icons {
-        IconSet::Plain => " - ",
-        _ => " · ",
-    };
-
-    spans.push(Span::styled(
-        format!("   {}", platform.join(between)),
-        app.colors.dim,
-    ));
-    if !header.targets.is_empty() {
-        let targets: Vec<&str> = header
-            .targets
-            .iter()
-            .map(|target| target.name.as_str())
-            .collect();
-        let listed = icons.before(Icon::Target, &targets.join(", "));
-        spans.push(Span::styled(format!("   {listed}"), app.colors.dim));
-    }
-    if app.is_unsaved() {
-        let unsaved = icons.icon(Icon::Unsaved);
-        spans.push(Span::styled(format!("  {unsaved}"), app.colors.accent));
-    }
-    frame.render_widget(Line::from(spans), area);
 }

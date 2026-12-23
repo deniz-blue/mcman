@@ -23,7 +23,7 @@ pub(super) struct Cells {
     pub source: String,
 }
 
-fn file_icon(name: &str) -> Icon {
+pub(super) fn file_icon(name: &str) -> Icon {
     let extension = name.rsplit_once('.').map(|(_, extension)| extension);
 
     match extension.unwrap_or_default().to_ascii_lowercase().as_str() {
@@ -41,8 +41,7 @@ fn kind_icon(app: &App, entry: &Entry) -> Icon {
     use mcman_ops::editing::ProjectKind;
 
     match app.kind_of(entry) {
-        ProjectKind::Mod => Icon::Mod,
-        ProjectKind::Plugin => Icon::Plugin,
+        ProjectKind::Mod | ProjectKind::Plugin => Icon::Jar,
         ProjectKind::ResourcePack => Icon::ResourcePack,
         ProjectKind::Shader => Icon::Shader,
         ProjectKind::DataPack => Icon::DataPack,
@@ -73,6 +72,9 @@ fn as_written_path(name: &str) -> String {
 
 fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     let title = app.title(entry).to_owned();
+    if app.is_the_pack(&entry.id) {
+        return (Icon::Pack, as_folder(&title));
+    }
 
     match entry.kind {
         EntryKind::Directory => match entry.inner_folder().is_empty() {
@@ -85,13 +87,10 @@ fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         EntryKind::CopiedFolder => (Icon::CopiedFolder, as_folder(&as_written_path(&entry.name))),
         EntryKind::OnDiskFolder => (folder_icon(app, entry), as_folder(&title)),
         EntryKind::OnDiskFile => (file_icon(&entry.name), title),
-        EntryKind::File if title.ends_with(".jar") && entry.folder.ends_with("mods") => {
-            (Icon::Mod, title)
-        }
         EntryKind::File => (file_icon(&entry.name), title),
         EntryKind::Addon => match entry.source.as_str() {
             "file" => (file_icon(&entry.name), as_written_path(&title)),
-            "papermc" | "fabric" | "spigot" => (Icon::Jar, title),
+            "papermc" | "fabric" | "spigot" => (Icon::ServerJar, title),
             _ => (kind_icon(app, entry), title),
         },
     }
@@ -145,16 +144,16 @@ fn name(app: &App, row: &rows::Row, filtering: bool) -> (Line<'static>, Option<(
     (Line::from(spans), fold)
 }
 
+fn count_as_child(child: &Entry) -> usize {
+    match child.kind {
+        EntryKind::CopiedFolder => 1,
+        kind if kind.holds_entries() => count(child),
+        _ => 1,
+    }
+}
+
 fn count(entry: &Entry) -> usize {
-    entry
-        .children
-        .iter()
-        .map(|child| match child.kind {
-            EntryKind::CopiedFolder => 1,
-            kind if kind.holds_entries() => count(child),
-            _ => 1,
-        })
-        .sum()
+    entry.children.iter().map(count_as_child).sum()
 }
 
 fn detail<'a>(entry: &'a Entry, wanted: &str) -> Option<&'a str> {
@@ -245,7 +244,14 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
             }
         }
         kind if kind.holds_entries() => match app.folded.contains(&entry.id) {
-            true => Line::styled(count(entry).to_string(), app.colors.dim),
+            true => {
+                let entries = match app.is_the_pack(&entry.id) {
+                    true => app.entries.iter().map(count_as_child).sum(),
+                    false => count(entry),
+                };
+
+                Line::styled(entries.to_string(), app.colors.dim)
+            }
             false => Line::default(),
         },
         EntryKind::Addon if entry.source == "file" => match detail(entry, "problem") {

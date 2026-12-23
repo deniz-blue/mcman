@@ -1,22 +1,32 @@
+use mcman_ops::editing::SourceKind;
 use mcman_types::Side;
-use ratatui::{layout::Rect, style::Style, text::Span, Frame};
+use ratatui::{layout::Rect, text::Span, Frame};
 
 use crate::{
-    app::{settings_rows, App},
-    hits::Target,
+    app::{settings_groups, App, Page},
     icons::{Icon, IconSet},
     settings::Setting,
-    view::{bold, tree::side_label, window::window},
+    view::{
+        bold,
+        list::{self, blank, Item},
+        results::source_icon,
+        tree::side_label,
+    },
 };
 
-const WIDTH: u16 = 68;
-const LABEL: u16 = 10;
+const WIDEST: u16 = 64;
 
-fn preview(icons: IconSet) -> String {
-    let folder = icons.before(Icon::FolderOpen, "mods/");
+fn narrowed(area: Rect) -> Rect {
+    Rect {
+        width: area.width.min(WIDEST),
+        ..area
+    }
+}
+
+fn icons_in(icons: IconSet) -> String {
     let parts = [
-        folder,
-        icons.icon(Icon::Mod).to_owned(),
+        icons.before(Icon::FolderOpen, "mods/"),
+        icons.icon(Icon::Jar).to_owned(),
         icons.icon(Icon::ResourcePack).to_owned(),
         side_label(icons, Side::Both),
         icons.icon(Icon::Newer).to_owned(),
@@ -27,116 +37,92 @@ fn preview(icons: IconSet) -> String {
     parts.join(" ")
 }
 
-fn radio(icons: IconSet, is_chosen: bool) -> &'static str {
-    match (icons, is_chosen) {
-        (IconSet::Plain, true) => "(x)",
-        (IconSet::Plain, false) => "( )",
-        (_, true) => "●",
-        (_, false) => "○",
-    }
-}
-
-fn put(
-    frame: &mut Frame,
-    app: &mut App,
-    line: Rect,
-    x: u16,
-    (text, style): (String, Style),
-    target: Option<Target>,
-) -> u16 {
-    let width = Span::raw(text.as_str()).width() as u16;
-    let area = Rect::new(x, line.y, width, 1).intersection(line);
-    if let Some(target) = target {
-        app.hits.add(area, target);
-    }
-    frame.render_widget(Span::styled(text, style), area);
-
-    x + width
-}
-
-pub fn draw(frame: &mut Frame, body: Rect, app: &mut App, selected: usize) {
-    let rows = settings_rows();
-    let title = app.icons().before(Icon::Settings, "settings");
-    let height = rows.len() as u16 + 2;
-    let inside = window(frame, app, body, (WIDTH, height), &title);
-    let first = (selected + 1).saturating_sub(usize::from(inside.height.max(1)));
-
-    for (at, (setting, choice)) in rows.into_iter().enumerate().skip(first) {
-        let y = inside.y + (at - first) as u16;
-        if y >= inside.bottom() {
-            break;
-        }
-        let line = Rect {
-            y,
-            height: 1,
-            ..inside
-        };
-        let hovered = app.pointer.is_some_and(|pointer| line.contains(pointer));
-        match (at == selected, hovered) {
-            (true, _) => frame.buffer_mut().set_style(line, app.colors.selected),
-            (_, true) => frame.buffer_mut().set_style(line, app.colors.hover),
-            _ => {}
-        }
-        if choice.is_none_or(|choice| choice == 0) {
-            let label = format!(" {}", setting.label());
-            frame.render_widget(Span::styled(label, bold()), line);
-        }
-        draw_choices(frame, app, line, setting, choice);
-    }
-}
-
-fn draw_choices(
-    frame: &mut Frame,
-    app: &mut App,
-    line: Rect,
-    setting: Setting,
-    choice: Option<usize>,
-) {
+fn example(app: &App, setting: Setting) -> String {
     let icons = app.icons();
-    let choices = setting.choices();
     let chosen = setting.chosen(&app.settings);
-    let mut x = line.x + LABEL;
+    let then = icons.icon(Icon::Next);
 
-    match (setting, choice) {
-        (Setting::Icons, Some(which)) => {
-            let target = Some(Target::Value(setting, which));
-            app.hits.add(line, Target::Value(setting, which));
-            let name = format!("{} {:<11}", radio(icons, which == chosen), choices[which]);
-            x = put(frame, app, line, x, (name, Style::new()), target.clone());
-            let sample = preview(IconSet::ALL[which]);
-            put(frame, app, line, x, (sample, Style::new()), target);
-        }
-        (Setting::AddFrom, _) => {
-            let count = choices.len();
-            let arrows = match icons {
-                IconSet::Plain => ("<", ">"),
-                _ => ("‹", "›"),
+    match (setting, chosen) {
+        (Setting::Icons, _) => icons_in(icons),
+        (Setting::Versions, 0) => "6.0.10".to_owned(),
+        (Setting::Versions, _) => "tu1NUnTE".to_owned(),
+        (Setting::Sort, 0) => "sodium, create, iris".to_owned(),
+        (Setting::Sort, _) => "create, iris, sodium".to_owned(),
+        (Setting::AddFrom, choice) => {
+            let source = SourceKind::ALL[choice];
+            let source = match icons.has_pictures() {
+                true => icons.before(source_icon(source), source.name()),
+                false => source.name().to_owned(),
             };
-            let previous = Target::Value(setting, (chosen + count - 1) % count);
-            let next = Target::Value(setting, (chosen + 1) % count);
-            let text = (format!("{} ", arrows.0), bold());
-            x = put(frame, app, line, x, text, Some(previous));
-            let value = (choices[chosen].to_owned(), Style::new());
-            x = put(frame, app, line, x, value, Some(next.clone()));
-            put(
-                frame,
-                app,
-                line,
-                x,
-                (format!(" {}", arrows.1), bold()),
-                Some(next),
-            );
+
+            format!("a {then} {source}")
         }
-        _ => {
-            for (which, name) in choices.into_iter().enumerate() {
-                let text = format!("{} {name}", radio(icons, which == chosen));
-                let style = match which == chosen {
-                    true => bold(),
-                    false => app.colors.dim,
-                };
-                let target = Some(Target::Value(setting, which));
-                x = put(frame, app, line, x, (text, style), target) + 3;
-            }
+        (Setting::Saving, 0) => format!("w {then} changes {then} {}", icons.icon(Icon::Save)),
+        (Setting::Saving, _) => format!("w {then} {}", icons.icon(Icon::Save)),
+        (Setting::Mouse, 0) => "click, wheel".to_owned(),
+        (Setting::Mouse, _) => "keys only".to_owned(),
+    }
+}
+
+pub fn draw(frame: &mut Frame, body: Rect, app: &mut App) {
+    let Page::Settings { selected } = *app.page() else {
+        return;
+    };
+    let mut items = Vec::new();
+    let mut index = 0;
+
+    for (heading, settings) in settings_groups() {
+        if !items.is_empty() {
+            items.push(blank());
+        }
+        items.push(Item::text(Span::styled(heading, bold())));
+        for setting in settings {
+            let value = setting.choices()[setting.chosen(&app.settings)];
+            let value = match setting.opens_a_page() {
+                true => format!("{value} {}", app.icons().icon(Icon::Next)),
+                false => value.to_owned(),
+            };
+            let item = Item::choice(index, format!("  {}", setting.label()))
+                .with_value(Span::styled(value, app.colors.accent))
+                .with_below(Span::styled(example(app, setting), app.colors.dim), 2);
+            items.push(item);
+            index += 1;
         }
     }
+
+    list::draw(frame, narrowed(body), app, items, selected);
+}
+
+pub fn choice(frame: &mut Frame, body: Rect, app: &mut App) {
+    let Page::Choice { setting, selected } = *app.page() else {
+        return;
+    };
+    let icons = app.icons();
+    let chosen = setting.chosen(&app.settings);
+    let items = setting
+        .choices()
+        .into_iter()
+        .enumerate()
+        .map(|(index, name)| {
+            let name = match setting {
+                Setting::AddFrom if icons.has_pictures() => {
+                    icons.before(source_icon(SourceKind::ALL[index]), name)
+                }
+                _ => name.to_owned(),
+            };
+            let mut item = Item::choice(index, name);
+            if index == chosen {
+                let mark = Span::styled(icons.icon(Icon::Chosen), app.colors.accent);
+                item = item.with_value(mark);
+            }
+            if setting == Setting::Icons {
+                let sample = icons_in(IconSet::ALL[index]);
+                item = item.with_below(Span::styled(sample, app.colors.dim), 2);
+            }
+
+            item
+        })
+        .collect();
+
+    list::draw(frame, narrowed(body), app, items, selected);
 }

@@ -35,11 +35,11 @@ icons! {
     GameFolder: "🏠" "\u{f015}\u{2002}" "",
     CopiedFolder: "📥" "\u{f090}\u{2002}" "<-",
     Group: "📚" "\u{f24d}\u{2002}" "group",
-    Package: "📦" "\u{f1b2}\u{2002}" "package",
+    Pack: "🎒" "\u{f0b1}\u{2002}" "pack",
+    Package: "🧺" "\u{f291}\u{2002}" "package",
     Target: "🎯" "\u{f140}\u{2002}" "builds",
     Include: "📎" "\u{f0c6}\u{2002}" "include",
-    Mod: "🧩" "\u{f12e}\u{2002}" "",
-    Plugin: "🔌" "\u{f1e6}\u{2002}" "",
+    Jar: "📦" "\u{f487}\u{2002}" "",
     ResourcePack: "🎨" "\u{f1fc}\u{2002}" "",
     Shader: "✨" "\u{f0d0}\u{2002}" "",
     DataPack: "📜" "\u{f1c0}\u{2002}" "",
@@ -48,7 +48,7 @@ icons! {
     Image: "📷" "\u{f1c5}\u{2002}" "",
     Script: "📝" "\u{f121}\u{2002}" "",
     Archive: "🎁" "\u{f1c6}\u{2002}" "",
-    Jar: "☕" "\u{f0f4}\u{2002}" "",
+    ServerJar: "☕" "\u{f0f4}\u{2002}" "",
     Modrinth: "🟢" "\u{f06c}\u{2002}" "modrinth",
     CurseForge: "🔥" "\u{f06d}\u{2002}" "curseforge",
     Hangar: "🛫" "\u{f072}\u{2002}" "hangar",
@@ -82,7 +82,8 @@ icons! {
     Opened: "▾" "▾" "v",
     Closed: "▸" "▸" ">",
     Guide: "│" "│" "|",
-    Back: "‹" "‹" "<",
+    Next: "›" "›" ">",
+    Chosen: "✅" "\u{f00c}\u{2002}" "*",
     Prompt: "❯" "❯" ">",
 }
 
@@ -123,7 +124,7 @@ mod tests {
         Icon::Opened,
         Icon::Closed,
         Icon::Guide,
-        Icon::Back,
+        Icon::Next,
         Icon::Prompt,
     ];
 

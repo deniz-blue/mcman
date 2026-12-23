@@ -3,7 +3,7 @@ mod common;
 use common::*;
 use mcman_edit::NewAddon;
 use mcman_ops::editing::{LockedVersions, OpenPack, PackFile, SavePlan};
-use mcman_tui::{App, Mode, Reply};
+use mcman_tui::{App, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 fn changed_then_undone(app: &mut App, edit: impl FnOnce(&mut App)) {
@@ -31,7 +31,7 @@ fn every_edit_on_a_manifest_can_be_undone() {
         press(app, &[KeyCode::Enter]);
     });
     press(&mut app, &[KeyCode::Home]);
-    keys(&mut app, "j");
+    keys(&mut app, "jj");
     changed_then_undone(&mut app, |app| {
         keys(app, "sj");
         press(app, &[KeyCode::Enter]);
@@ -103,7 +103,7 @@ fn a_mark_never_lands_on_another_entry() {
     keys(&mut app, "jj kk");
     add_from_search(&mut app);
     press(&mut app, &[KeyCode::Home]);
-    keys(&mut app, "jd");
+    keys(&mut app, "jjd");
 
     let text = changed_text(&app);
     assert!(text.contains("appleskin") && text.contains("create-aeronautics"));
@@ -116,7 +116,7 @@ fn a_folded_folder_stays_folded_when_the_lines_above_go() {
     keys(&mut app, "jjj");
     press(&mut app, &[KeyCode::Enter]);
     press(&mut app, &[KeyCode::Home]);
-    keys(&mut app, "jd");
+    keys(&mut app, "jjd");
 
     let screen = render(&mut app, (80, 24));
     assert!(screen.contains("▸ 📁 ./"), "{screen}");
@@ -131,7 +131,7 @@ fn nothing_interrupts_a_save() {
     app.on_key(KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL));
 
     assert!(!app.has_quit());
-    assert!(matches!(app.mode(), Mode::Tree));
+    assert!(matches!(app.page(), Page::Tree));
 }
 
 #[test]
@@ -140,7 +140,7 @@ fn the_quit_question_is_not_replaced_by_the_preview() {
     keys(&mut app, "jdwq");
     app.on_reply(plan("a\n", "b\n"));
 
-    assert!(matches!(app.mode(), Mode::ConfirmQuit));
+    assert!(app.is_asking_to_quit());
 }
 
 #[test]

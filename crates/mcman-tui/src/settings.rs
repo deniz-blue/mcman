@@ -89,24 +89,19 @@ pub enum Setting {
 }
 
 impl Setting {
-    pub const ALL: [Setting; 6] = [
-        Self::Icons,
-        Self::Versions,
-        Self::Sort,
-        Self::AddFrom,
-        Self::Saving,
-        Self::Mouse,
-    ];
-
     pub fn label(self) -> &'static str {
         match self {
             Self::Icons => "icons",
             Self::Versions => "versions",
             Self::Sort => "sort",
             Self::AddFrom => "add from",
-            Self::Saving => "saving",
+            Self::Saving => "show changes before saving",
             Self::Mouse => "mouse",
         }
+    }
+
+    pub fn opens_a_page(self) -> bool {
+        self.choices().len() > 2
     }
 
     pub fn choices(self) -> Vec<&'static str> {
@@ -115,7 +110,7 @@ impl Setting {
             Self::Versions => vec!["numbers", "as written"],
             Self::Sort => vec!["file order", "name"],
             Self::AddFrom => SourceKind::ALL.map(SourceKind::name).to_vec(),
-            Self::Saving => vec!["show changes", "straight away"],
+            Self::Saving => vec!["on", "off"],
             Self::Mouse => vec!["on", "off"],
         }
     }

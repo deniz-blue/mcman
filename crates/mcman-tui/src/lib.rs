@@ -9,7 +9,9 @@ mod terminal;
 mod view;
 mod worker;
 
-pub use app::{App, Mode};
+pub use app::{
+    AddPage, App, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
+};
 pub use colors::{Colors, Rgb};
 pub use icons::{Icon, IconSet};
 pub use settings::{Settings, SortOrder, VersionStyle};
