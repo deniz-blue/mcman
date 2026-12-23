@@ -1,41 +1,93 @@
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::KdlNamedNode;
+use mcman_kdl::{KdlNamedNode, NodeDescription};
 use mcman_model::{
     addons::{file::FileAddon, version_request::VersionRequest, Addon, AddonKind, AddonSource},
-    manifest::Line,
+    manifest::{Line, PackageSelection, Target, TargetMeta},
+    package::build::{steps::execute::ExecuteStep, PackageBuild},
+    platform::Platform,
 };
 
 use crate::{
     entry_name,
     kdl::{fields, nodes},
-    Entry, EntryId, EntryKind, EntrySource, ModrinthRef,
+    Entry, EntryId, EntryKind, EntrySource, Field, FieldKind, ModrinthRef,
 };
 
-pub fn entry_of(node: &KdlNode, id: EntryId, is_in_package: bool) -> Option<Entry> {
-    let is_input = node.name().value() == Addon::NODE_NAME;
-    if is_in_package && !is_input {
-        return None;
-    }
-
-    Some(match Line::read(node) {
+pub fn entry_of(node: &KdlNode, id: EntryId, description: Option<&NodeDescription>) -> Entry {
+    let Some(description) = description else {
+        return Entry::new(id, EntryKind::Unknown, as_written(node));
+    };
+    let mut entry = match Line::read(node) {
         Some(Line::Directory { path, .. }) => {
             Entry::new(id, EntryKind::Directory, path.to_string())
         }
         Some(Line::Group(label)) => Entry::new(id, EntryKind::Group, label.unwrap_or_default()),
         Some(Line::Package(package)) => Entry::new(id, EntryKind::Package, package.name),
-        Some(Line::Use(addon)) => used(id, &addon.source, node),
+        Some(Line::Use(addon)) => used(id, &addon.source, node, description),
         Some(Line::Include(include)) => {
             let mut entry = Entry::new(id, EntryKind::Include, include.location().to_string());
             entry.source = Some(EntrySource::Include(include.kind()));
             entry
         }
-        Some(Line::Platform(_) | Line::Target(_) | Line::Meta(_)) => return None,
-        None => Entry::new(id, EntryKind::Addon, as_written(node)),
-    })
+        Some(Line::Platform(_) | Line::Target(_) | Line::Meta(_)) | None => {
+            by_name(node, id, description)
+        }
+    };
+    if !matches!(entry.kind, EntryKind::Addon | EntryKind::CopiedFolder) {
+        describe(&mut entry, node, description);
+    }
+    entry.node = description.name;
+    entry.takes = description
+        .children
+        .iter()
+        .map(|child| child.name)
+        .collect();
+
+    entry
 }
 
-fn used(id: EntryId, source: &AddonSource, node: &KdlNode) -> Entry {
+fn kind_of(node_name: &str) -> EntryKind {
+    match node_name {
+        Addon::NODE_NAME => EntryKind::Addon,
+        Platform::NODE_NAME => EntryKind::Platform,
+        Target::NODE_NAME => EntryKind::Target,
+        TargetMeta::NODE_NAME => EntryKind::Meta,
+        PackageBuild::NODE_NAME => EntryKind::Build,
+        ExecuteStep::NODE_NAME => EntryKind::Execute,
+        PackageSelection::NODE_NAME => EntryKind::Select,
+        _ => EntryKind::Unknown,
+    }
+}
+
+fn is_a_version(field: &Field) -> bool {
+    matches!(field.kind, FieldKind::PlatformVersion(_))
+        || ["version", "build"].contains(&field.name.as_str())
+}
+
+fn by_name(node: &KdlNode, id: EntryId, description: &NodeDescription) -> Entry {
+    let kind = kind_of(description.name);
+    let name = match kind {
+        EntryKind::Addon | EntryKind::Unknown => as_written(node),
+        _ => nodes::argument(node, 0)
+            .unwrap_or(description.name)
+            .to_owned(),
+    };
+
+    Entry::new(id, kind, name)
+}
+
+fn describe(entry: &mut Entry, node: &KdlNode, description: &NodeDescription) {
+    entry.fields = fields::of(node, description);
+
+    let mut versions = entry.fields.iter().filter(|field| is_a_version(field));
+    let has_a_version = versions.clone().next().is_some();
+    let written = versions.find_map(|field| field.value.clone());
+    entry.follows_newest = entry.kind == EntryKind::Platform && has_a_version && written.is_none();
+    entry.version = written;
+}
+
+fn used(id: EntryId, source: &AddonSource, node: &KdlNode, description: &NodeDescription) -> Entry {
     let kind = match source.kind() {
         AddonKind::Folder => EntryKind::CopiedFolder,
         _ => EntryKind::Addon,
@@ -50,7 +102,7 @@ fn used(id: EntryId, source: &AddonSource, node: &KdlNode) -> Entry {
     entry.pinned = VersionRequest::of(source.version()).exact().is_some();
     entry.follows_newest = source.follows_newest();
     entry.version_field = source.version_entry().map(|version| version.name);
-    entry.fields = fields::of(source, node);
+    entry.fields = fields::of_source(source, node, description);
 
     match source {
         AddonSource::File(file) => entry.details.extend(installed_as(file)),

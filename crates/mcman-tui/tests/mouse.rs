@@ -42,7 +42,7 @@ fn a_double_click_opens_details_and_two_slow_ones_do_not() {
     assert!(matches!(app.page(), Page::Tree));
 
     click_at(&mut app, place, start + Duration::from_millis(1100));
-    assert!(matches!(app.page(), Page::Addon(_)));
+    assert!(matches!(app.page(), Page::Entry(_)));
 }
 
 #[test]

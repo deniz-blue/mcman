@@ -1,6 +1,10 @@
 use kdl::KdlNode;
-use mcman_kdl::{Errors, KdlMaybeRead};
-use mcman_model::{addons::AddonKind, platform::Platform};
+use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode};
+use mcman_model::{
+    addons::{Addon, AddonKind},
+    manifest::Directory,
+    platform::Platform,
+};
 use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 use toml_edit::{DocumentMut, Item};
@@ -77,6 +81,8 @@ fn place(entries: &mut Vec<Entry>, pack: &PackwizFolderPack, path: &str, from: u
         None => {
             let mut folder = Entry::new(id, EntryKind::Directory, &path[from..slash]);
             folder.folder = path[..from.saturating_sub(1)].to_owned();
+            folder.node = Directory::NODE_NAME;
+            folder.takes = vec![Addon::NODE_NAME];
             entries.push(folder);
             entries.len() - 1
         }
@@ -104,6 +110,7 @@ fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
         .trim_end_matches('/')
         .to_owned();
     entry.source = Some(EntrySource::Addon(AddonKind::File));
+    entry.node = Addon::NODE_NAME;
 
     let metafile = path
         .ends_with(METAFILE_SUFFIX)

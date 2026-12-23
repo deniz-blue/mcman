@@ -23,29 +23,31 @@ use crate::{
 };
 
 mod add;
-mod addon;
 mod browse;
 mod changes;
 mod confirm;
 pub(crate) mod crumbs;
 mod disk;
+mod entry_page;
 mod keys;
 mod mouse;
 mod pages;
+mod pick;
 mod project;
 pub(crate) mod replies;
 mod settings;
 mod tree;
 
-pub use addon::AddonPage;
-pub(crate) use addon::AddonRow;
 pub use browse::Browsing;
 pub(crate) use confirm::ConfirmRow;
 pub(crate) use disk::path_of as disk_path;
 pub use disk::Disk;
+pub use entry_page::EntryPage;
+pub(crate) use entry_page::{contents_summary, PageRow, OVERWRITE_PROPERTY};
 pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
 };
+pub use pick::{PickPage, VersionsWanted};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
 pub use project::{ProjectFocus, ProjectView, Tab};
 pub(crate) use settings::groups as settings_groups;
@@ -108,19 +110,11 @@ pub struct App {
     quit: bool,
 }
 
-fn row_of_the_pack(header: &PackHeader) -> Entry {
-    Entry::new(
-        EntryId("/pack".to_owned()),
-        EntryKind::Directory,
-        header.name.clone(),
-    )
-}
-
 impl App {
     pub fn new(pack: OpenPack) -> Self {
         let header = pack.document.header();
         let mut app = Self {
-            top: row_of_the_pack(&header),
+            top: pack.document.pack_entry(),
             header,
             problems: Vec::new(),
             entries: Vec::new(),
@@ -372,7 +366,17 @@ impl App {
     }
 
     pub(crate) fn first_entry_row(&self) -> usize {
-        self.rows().len().saturating_sub(1).min(1)
+        let rows = self.rows();
+        let is_setting = |kind| {
+            matches!(
+                kind,
+                EntryKind::Pack | EntryKind::Platform | EntryKind::Meta
+            )
+        };
+
+        rows.iter()
+            .position(|row| !is_setting(row.entry.kind))
+            .unwrap_or(rows.len().saturating_sub(1).min(1))
     }
 
     pub(crate) fn current(&self) -> Option<&Entry> {
@@ -387,8 +391,23 @@ impl App {
     }
 }
 
+fn rank_by_name(entry: &Entry) -> u8 {
+    match entry.kind {
+        EntryKind::Platform | EntryKind::Meta => 0,
+        EntryKind::Target => 3,
+        _ if entry.holds_entries() => 1,
+        _ => 2,
+    }
+}
+
 fn sort_by_name(entries: &mut [Entry], name: &dyn Fn(&Entry) -> String) {
-    entries.sort_by_cached_key(|entry| (!entry.kind.holds_entries(), name(entry)));
+    entries.sort_by_cached_key(|entry| {
+        let rank = rank_by_name(entry);
+        let is_in_file_order = matches!(rank, 0 | 3);
+        let name = (!is_in_file_order).then(|| name(entry));
+
+        (rank, name)
+    });
 
     for entry in entries {
         if !entry.kind.is_on_disk() {

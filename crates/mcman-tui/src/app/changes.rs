@@ -7,7 +7,7 @@ use mcman_edit::{Edit, Entry, EntryId, PackDocument, Release};
 use mcman_ops::editing::EntryKey;
 
 use crate::{
-    app::{App, Page, SAVING},
+    app::{contents_summary, App, Page, SAVING},
     icons::Icon,
     worker::Command,
 };
@@ -84,7 +84,7 @@ impl App {
         }
         self.regraft(entries);
         self.read_header();
-        self.top.name.clone_from(&self.header.name);
+        self.top = self.document.pack_entry();
         self.reread_problems();
         let rows = self.rows().len();
         self.cursor = self.cursor.min(rows.saturating_sub(1));
@@ -195,10 +195,25 @@ impl App {
     }
 
     pub(crate) fn remove(&mut self) {
-        let mut ids = self.chosen();
-        ids.sort_by_key(|id| std::cmp::Reverse(sort_key(id)));
+        let chosen = self.chosen();
+        self.remove_entries(chosen);
+    }
 
+    pub(crate) fn remove_entries(&mut self, mut ids: Vec<EntryId>) {
+        ids.sort_by_key(|id| std::cmp::Reverse(sort_key(id)));
+        let took_more = match ids.as_slice() {
+            [only] => Entry::find(&self.entries, only).and_then(|entry| {
+                let inside = contents_summary(&entry)?;
+
+                Some(format!("removed {} with {inside}", self.title(&entry)))
+            }),
+            _ => None,
+        };
+        self.notice = None;
         self.edit_all(ids.into_iter().map(|id| Edit::Remove { id }));
+        if let (Some(text), None) = (took_more, &self.notice) {
+            self.say(Icon::Done, &text);
+        }
     }
 
     pub(crate) fn save(&mut self) {
@@ -270,7 +285,7 @@ pub(crate) fn name_paths(
 ) {
     let mut seen = HashMap::new();
 
-    for entry in entries.iter().filter(|entry| entry.kind.holds_entries()) {
+    for entry in entries.iter().filter(|entry| entry.holds_entries()) {
         let nth = seen.entry(&entry.name).or_insert(0);
         let mut path = parent.to_vec();
         path.push(format!("{}#{nth}", entry.name));

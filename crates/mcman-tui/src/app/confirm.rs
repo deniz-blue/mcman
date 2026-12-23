@@ -305,7 +305,7 @@ impl App {
     }
 
     pub(crate) fn choose_new_folder(&mut self) {
-        let Some(entry) = self.addon_shown().filter(|entry| entry.actions.relocate) else {
+        let Some(entry) = self.entry_on_page().filter(|entry| entry.actions.relocate) else {
             return;
         };
         let held_by = self.folder_holding(&entry.id);
@@ -334,7 +334,7 @@ impl App {
         let place = folder.map_or(Place::End, Place::Into);
         if let Some(moved) = self.edit(Edit::Move { id, place }) {
             self.reveal(&moved);
-            if let Some(page) = self.addon_page_mut() {
+            if let Some(page) = self.entry_page_mut() {
                 page.id = moved;
             }
         }

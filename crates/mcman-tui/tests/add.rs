@@ -4,8 +4,9 @@ use std::time::Instant;
 
 use common::*;
 use mcman_ops::editing::{Found, SourceKind, Then};
-use mcman_tui::{App, Command, Page};
+use mcman_tui::{App, Command, IconSet, Page, Painter, Settings};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui_image::picker::{Picker, ProtocolType};
 
 fn window_of(app: &App) -> (SourceKind, Vec<SourceKind>, String) {
     let Page::Add(add) = app.page() else {
@@ -171,4 +172,49 @@ fn an_answer_to_an_older_search_is_dropped() {
     app.on_reply(mcman_tui::Reply::Found(*generation, Ok(vec![hit("stale")])));
 
     assert!(!render(&mut app, (80, 24)).contains("stale"));
+}
+
+fn two_results(settings: Settings) -> App {
+    let mut kitty = Picker::halfblocks();
+    kitty.set_protocol_type(ProtocolType::Kitty);
+    let mut app = manifest_app()
+        .with_settings(settings, None)
+        .with_painter(Some(Painter::new(kitty, (0, 0, 0))));
+    keys(&mut app, "aio");
+    let mut pictured = hit("Iris Shaders");
+    pictured.icon = Some("https://i.example/iris.png".into());
+    pictured.description = "shaders ".repeat(40);
+    answer_search(&mut app, vec![pictured, hit("Indium")]);
+
+    app
+}
+
+#[test]
+fn a_result_is_two_lines_beside_its_icon() {
+    let mut app = two_results(Settings {
+        icons: Some(IconSet::Images),
+        ..Settings::default()
+    });
+
+    let size = (80, 24);
+    let (column, row) = place_of(&mut app, size, "Iris Shaders");
+    assert_eq!(
+        place_of(&mut app, size, "shaders shaders"),
+        (column, row + 1)
+    );
+    assert_eq!(place_of(&mut app, size, "Indium"), (column, row + 2));
+    assert_eq!(place_of(&mut app, size, "╭──╮"), (column - 5, row));
+}
+
+#[test]
+fn names_only_leaves_no_room_for_icons() {
+    let mut app = two_results(Settings {
+        icons: Some(IconSet::Images),
+        images: false,
+        ..Settings::default()
+    });
+
+    let screen = render(&mut app, (80, 24));
+    assert!(!screen.contains("╭──╮"), "{screen}");
+    assert_eq!(place_of(&mut app, (80, 24), "Indium").0, 1);
 }

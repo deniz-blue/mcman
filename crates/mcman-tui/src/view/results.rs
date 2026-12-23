@@ -16,6 +16,7 @@ use crate::{
         list::{self, Item},
         rule,
         tab_strip::TabStrip,
+        thumbnail::Thumbnail,
     },
 };
 
@@ -135,16 +136,16 @@ pub(super) fn downloads(app: &App, found: &Found) -> Option<String> {
     Some(app.icons().before(Icon::Downloads, &count_of(downloads)))
 }
 
-fn item(app: &App, index: usize, found: &Found) -> Item {
+fn thumbnail(found: &Found) -> Thumbnail {
+    match &found.icon {
+        Some(url) => Thumbnail::Picture(PictureKey::thumbnail(url.clone())),
+        None => Thumbnail::Empty,
+    }
+}
+
+fn item(app: &App, index: usize, found: &Found, has_thumbnail: bool) -> Item {
     let icons = app.icons();
     let mut spans = vec![Span::raw(found.title.clone())];
-    let is_shown = app.icon_painter().is_some() && app.pictures.are_shown();
-    let picture = found.icon.clone().filter(|_| is_shown).map(|url| {
-        let column = spans[0].width() as u16 + 1;
-        spans.push(Span::raw("   "));
-
-        (column, PictureKey::beside_a_name(url))
-    });
     let extras = [
         Some(found.note.clone()).filter(|note| !note.is_empty()),
         downloads(app, found),
@@ -153,9 +154,9 @@ fn item(app: &App, index: usize, found: &Found) -> Item {
         spans.push(Span::styled(format!("  {extra}"), app.colors.dim));
     }
     let item = Item::choice(index, Line::from(spans));
-    let item = match picture {
-        Some((column, key)) => item.with_picture(column, key),
-        None => item,
+    let item = match has_thumbnail {
+        true => item.with_thumbnail(thumbnail(found)),
+        false => item,
     };
     let item = match &found.then {
         Then::Download(_) => {
@@ -180,7 +181,7 @@ fn item(app: &App, index: usize, found: &Found) -> Item {
         false => {
             let description = found.description.replace(['\r', '\n'], " ");
 
-            item.with_below(Span::styled(description, app.colors.dim), 2)
+            item.with_below(Span::styled(description, app.colors.dim), 1)
         }
     }
 }
@@ -214,11 +215,14 @@ fn draw_found(
         frame.render_widget(message, inset);
         return;
     }
+    let has_thumbnails = app.icon_painter().is_some()
+        && app.pictures.are_shown()
+        && results.found.iter().any(|found| found.icon.is_some());
     let items = results
         .found
         .iter()
         .enumerate()
-        .map(|(index, found)| item(app, index, found))
+        .map(|(index, found)| item(app, index, found, has_thumbnails))
         .collect();
 
     match is_focused {

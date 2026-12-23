@@ -3,7 +3,7 @@ use crate::icons::Icon;
 mod raster;
 mod stamp;
 
-pub(crate) use stamp::{overlay, stamp, IconArt};
+pub(crate) use stamp::{overlay, stamp, stamp_within, IconArt};
 
 const GREY: &str = "#90a4ae";
 const RED: &str = "#ef5350";

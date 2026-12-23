@@ -1,16 +1,21 @@
 use std::collections::BTreeMap;
 
 use kdl::{KdlDocument, KdlNode};
-use mcman_kdl::{Errors, KdlRead};
-use mcman_model::{addons::AddonKind, addons::AddonMeta, manifest::Manifest};
+use mcman_kdl::{Errors, KdlNamedNode, KdlRead, NodeDescription};
+use mcman_model::{
+    addons::AddonKind,
+    addons::AddonMeta,
+    manifest::{Manifest, TargetMeta},
+};
 
 use crate::{
     kdl::{
+        describe, fields,
         line::entry_of,
         nodes,
         problems::{self, Problem},
     },
-    Actions, Entry, EntryKind, Setting,
+    Actions, Entry, EntryId, EntryKind, Field, Setting,
 };
 
 #[derive(Clone, Default)]
@@ -33,7 +38,52 @@ pub fn entries(text: &str, updated: &BTreeMap<String, String>) -> Vec<Entry> {
         problems: problems::of(&read),
     };
 
-    reading.list(read.document.nodes(), &[], &Inherited::default())
+    reading.list(
+        read.document.nodes(),
+        Some(describe::of_the_file()),
+        &[],
+        &Inherited::default(),
+    )
+}
+
+pub fn pack_entry(text: &str, name: &str) -> Entry {
+    let document = Manifest::read_text(text).document;
+    let mut entry = Entry::new(EntryId::of_the_pack(), EntryKind::Pack, name);
+    let Some(meta) = describe::of_the_file().child(TargetMeta::NODE_NAME) else {
+        return entry;
+    };
+    let blank = KdlNode::new(TargetMeta::NODE_NAME);
+    entry.fields = fields::of(&blank, &meta);
+
+    for node in root_metas(document.nodes()) {
+        overlay(&mut entry.fields, fields::of(node, &meta));
+    }
+    if let Some(name) = entry.field("name").and_then(|field| field.value.clone()) {
+        entry.name = name;
+    }
+    entry.version = entry.field("version").and_then(|field| field.value.clone());
+    entry.takes = describe::of_the_file()
+        .children
+        .iter()
+        .map(|child| child.name)
+        .collect();
+
+    entry
+}
+
+pub fn root_metas(nodes: &[KdlNode]) -> impl Iterator<Item = &KdlNode> {
+    nodes
+        .iter()
+        .filter(|node| node.name().value() == TargetMeta::NODE_NAME)
+}
+
+fn overlay(fields: &mut Vec<Field>, over: Vec<Field>) {
+    for field in over.into_iter().filter(|field| field.value.is_some()) {
+        match fields.iter_mut().find(|known| known.name == field.name) {
+            Some(known) => known.value = field.value,
+            None => fields.push(field),
+        }
+    }
 }
 
 pub fn has_project(entries: &[Entry], name: &str) -> bool {
@@ -47,23 +97,34 @@ fn children(node: &KdlNode) -> &[KdlNode] {
 }
 
 impl Reading<'_> {
-    fn list(&self, found: &[KdlNode], parent: &[usize], inherited: &Inherited) -> Vec<Entry> {
+    fn list(
+        &self,
+        found: &[KdlNode],
+        parent: Option<&NodeDescription>,
+        above: &[usize],
+        inherited: &Inherited,
+    ) -> Vec<Entry> {
+        let is_the_pack_row =
+            |node: &KdlNode| above.is_empty() && node.name().value() == TargetMeta::NODE_NAME;
+
         found
             .iter()
             .enumerate()
-            .filter_map(|(index, node)| {
-                let indices: Vec<usize> = parent.iter().copied().chain([index]).collect();
-                let mut entry = entry_of(node, nodes::id_of(&indices), inherited.in_package)?;
+            .filter(|(_, node)| !is_the_pack_row(node))
+            .map(|(index, node)| {
+                let indices: Vec<usize> = above.iter().copied().chain([index]).collect();
+                let description = parent.and_then(|parent| parent.child(node.name().value()));
+                let mut entry = entry_of(node, nodes::id_of(&indices), description.as_ref());
                 if let Some(version) = self.updated_version(&entry) {
                     entry.version = Some(version.clone());
                 }
 
-                dress(&mut entry, node, inherited);
+                dress(&mut entry, node, description.as_ref(), inherited);
                 let inner = inside(&entry, inherited);
-                entry.children = self.list(children(node), &indices, &inner);
+                entry.children = self.list(children(node), description.as_ref(), &indices, &inner);
                 entry.problem = self.problem_of(node, &entry);
 
-                Some(entry)
+                entry
             })
             .collect()
     }
@@ -94,8 +155,17 @@ impl Reading<'_> {
     }
 }
 
-fn dress(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
-    let is_group = entry.kind == EntryKind::Group;
+fn dress(
+    entry: &mut Entry,
+    node: &KdlNode,
+    description: Option<&NodeDescription>,
+    inherited: &Inherited,
+) {
+    let takes_a_side = description.is_some_and(|description| {
+        describe::entries_of(node, description)
+            .iter()
+            .any(|entry| entry.entry.name == AddonMeta::SIDE_PROPERTY)
+    });
     let meta = AddonMeta::read_node(node, &mut Errors::default());
 
     entry.side = Setting {
@@ -110,7 +180,7 @@ fn dress(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
     entry.actions = Actions {
         remove: true,
         relocate: true,
-        set_side: !is_group && entry.kind != EntryKind::Include && !inherited.in_package,
+        set_side: takes_a_side,
         update: entry.modrinth.is_some() && !inherited.in_package,
         pin: !inherited.in_package
             && matches!(

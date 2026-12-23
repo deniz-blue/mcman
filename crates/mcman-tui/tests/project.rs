@@ -178,7 +178,7 @@ fn the_tabs_switch_in_place() {
     press(&mut app, &[KeyCode::Up, KeyCode::Left, KeyCode::Left]);
     assert!(render(&mut app, SIZE).contains("Welcome"));
     press(&mut app, &[KeyCode::Esc]);
-    assert!(matches!(app.page(), Page::Addon(_)));
+    assert!(matches!(app.page(), Page::Entry(_)));
 }
 
 #[test]
@@ -268,7 +268,7 @@ fn a_page_that_cannot_load_says_why() {
 
     assert!(render(&mut app, SIZE).contains("no network"));
     press(&mut app, &[KeyCode::Esc]);
-    assert!(matches!(app.page(), Page::Addon(_)));
+    assert!(matches!(app.page(), Page::Entry(_)));
 }
 
 #[test]

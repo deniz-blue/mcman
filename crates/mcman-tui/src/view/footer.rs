@@ -65,11 +65,16 @@ fn tree_hints(app: &App, hints: &mut Hints) {
     if !app.chosen_with_a_side().is_empty() {
         hints.word("s", "side", KeyCode::Char('s'));
     }
-    if current.is_some_and(|entry| app.is_the_pack(&entry.id)) {
+    let opens = current.is_some_and(|entry| {
+        app.is_the_pack(&entry.id) || app.has_its_own_page(entry) || !entry.holds_entries()
+    });
+    if opens {
         hints.icon("enter", Icon::Details, KeyCode::Enter);
     }
-    if let Some(entry) = current.filter(|entry| !entry.kind.holds_entries()) {
-        hints.icon("enter", Icon::Details, KeyCode::Enter);
+    if current.is_some_and(|entry| app.can_rename(entry) && app.has_its_own_page(entry)) {
+        hints.word("r", "rename", KeyCode::Char('r'));
+    }
+    if let Some(entry) = current.filter(|entry| !entry.holds_entries()) {
         let is_file = entry.kind == EntryKind::OnDiskFile
             || entry.kind == EntryKind::File
             || entry.addon_kind() == Some(AddonKind::File);
@@ -176,12 +181,13 @@ fn page_hints(app: &App, hints: &mut Hints) {
             hints.word("↓", "scroll", KeyCode::Down);
         }
         Page::Project(view) => project_hints(app, view, hints),
-        Page::Addon(page) if page.typing.is_some() => {
+        Page::Entry(page) if page.typing.is_some() => {
             hints.word("enter", "save", KeyCode::Enter);
             hints.word("esc", "cancel", KeyCode::Esc);
             return;
         }
-        Page::Addon(_) => hints.word("?", "keys", KeyCode::Char('?')),
+        Page::Entry(_) => hints.word("?", "keys", KeyCode::Char('?')),
+        Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
         Page::Preview(_) => {
             hints.word("e", "edit", KeyCode::Char('e'));
             hints.word("?", "keys", KeyCode::Char('?'));

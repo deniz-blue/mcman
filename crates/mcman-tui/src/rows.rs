@@ -79,7 +79,7 @@ pub fn folded_at_first(entries: &[Entry], folded: &mut HashSet<EntryId>) {
         let is_copied = entry.kind == EntryKind::CopiedFolder;
         let holds_only_files = !entry.children.is_empty() && only_files(entry);
 
-        if is_copied || entry.kind.holds_entries() && holds_only_files {
+        if is_copied || entry.holds_entries() && holds_only_files {
             folded.insert(entry.id.clone());
         }
         folded_at_first(&entry.children, folded);
@@ -91,6 +91,6 @@ fn only_files(entry: &Entry) -> bool {
         child.kind == EntryKind::File
             || child.kind == EntryKind::CopiedFolder
             || child.addon_kind() == Some(AddonKind::File)
-            || (child.kind.holds_entries() && only_files(child))
+            || (child.holds_entries() && only_files(child))
     })
 }

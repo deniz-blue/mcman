@@ -1,7 +1,7 @@
 use mcman_edit::{Entry, EntryId, EntryKind};
 
 use crate::{
-    app::{confirm::lineage, AddonPage, App, Page},
+    app::{confirm::lineage, App, EntryPage, Page},
     icons::Icon,
     view::contents_of,
 };
@@ -49,11 +49,15 @@ impl App {
             Page::Tree => {}
             Page::Pack { .. } => crumbs.push(crumb(None, "info", here)),
             Page::Details(details) => self.add_crumbs_down_to(&details.id, here, crumbs),
-            Page::Preview(preview) => match self.addon_page_under(depth) {
+            Page::Preview(preview) => match self.entry_page_under(depth) {
                 Some(_) => crumbs.push(crumb(None, "file", here)),
                 None => self.add_crumbs_down_to(&preview.id, here, crumbs),
             },
-            Page::Addon(page) => self.add_crumbs_down_to(&page.id, here, crumbs),
+            Page::Entry(page) if self.is_the_pack(&page.id) => {
+                crumbs.push(crumb(None, "info", here));
+            }
+            Page::Entry(page) => self.add_crumbs_down_to(&page.id, here, crumbs),
+            Page::Pick(pick) => crumbs.push(crumb(None, pick.label(), here)),
             Page::Project(view) => {
                 let name = match view.opened_from {
                     Some(_) => view.request.source.name().to_owned(),
@@ -82,9 +86,9 @@ impl App {
         }
     }
 
-    fn addon_page_under(&self, depth: usize) -> Option<&AddonPage> {
+    fn entry_page_under(&self, depth: usize) -> Option<&EntryPage> {
         match self.pages.get(depth.checked_sub(2)?)? {
-            Page::Addon(page) => Some(page),
+            Page::Entry(page) => Some(page),
             _ => None,
         }
     }
@@ -105,6 +109,7 @@ impl App {
             EntryKind::Group => Icon::Group,
             EntryKind::Package => Icon::Package,
             EntryKind::CopiedFolder => Icon::Box,
+            EntryKind::Build => Icon::Build,
             _ => Icon::FolderOpen,
         };
         let name = match entry.kind {

@@ -9,8 +9,8 @@ use mcman_types::Side;
 use crate::{
     entry_name,
     kdl::{
-        blocks, insert::insert, line::looks_like_version_id, nodes, presence::inherited_side,
-        problems, properties::set_property, tree, KdlPack,
+        blocks, field_edit::with_field, insert::insert, line::looks_like_version_id, nodes,
+        presence::inherited_side, problems, properties::set_property, tree, KdlPack,
     },
     line_endings::with_line_endings_of,
     Edit, EditError, Entry, EntryId, FieldValue, NewAddon, Place, Release,
@@ -67,10 +67,7 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
                 FieldValue::YesOrNo(yes) => KdlValue::Bool(*yes),
             });
 
-            (
-                with_property(&pack.text, id, name, value)?,
-                Some(id.clone()),
-            )
+            (with_field(&pack.text, id, name, value)?, Some(id.clone()))
         }
         Edit::SetVersion { id, release } => return set_version(pack, id, release),
         Edit::ClearVersion { id } => (with_version(pack, id, None)?, Some(id.clone())),

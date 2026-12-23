@@ -11,13 +11,14 @@ pub fn header(text: &str, name: &str) -> PackHeader {
         name: name.to_owned(),
         ..PackHeader::default()
     };
-    collect_header(&Manifest::read_text(text).manifest.root, &mut header);
+    let root = Manifest::read_text(text).manifest.root;
+    header.name = root.meta.pack_name(name).to_owned();
+    collect_header(&root, &mut header);
 
     header
 }
 
 fn collect_header(group: &Group, header: &mut PackHeader) {
-    header.name = group.meta.pack_name(&header.name).to_owned();
     for platform in &group.platforms {
         add_platform(&platform.value, header);
     }

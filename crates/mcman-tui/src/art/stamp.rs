@@ -33,14 +33,20 @@ impl IconArt {
 pub(crate) fn stamp(frame: &mut Frame, x: u16, y: u16, picture: &SlicedProtocol) {
     let cells = Rect::new(x, y, 2, 1);
 
-    if frame.area().intersection(cells) != cells {
+    if frame.area().intersection(cells) == cells {
+        stamp_within(frame, cells, picture);
+    }
+}
+
+pub(crate) fn stamp_within(frame: &mut Frame, cells: Rect, picture: &SlicedProtocol) {
+    if cells.is_empty() {
         return;
     }
-    let first = &frame.buffer_mut()[(x, y)];
+    let first = &frame.buffer_mut()[(cells.x, cells.y)];
     let behind = Style::new().bg(first.bg).add_modifier(first.modifier);
     let at_its_start = SignedPosition::from((0, 0));
     frame.render_widget(SlicedImage::new(picture, at_its_start), cells);
-    frame.buffer_mut()[(x + 1, y)].set_style(behind);
+    frame.buffer_mut().set_style(cells, behind);
 }
 
 pub(crate) fn overlay(frame: &mut Frame, app: &mut App) {

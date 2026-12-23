@@ -1,11 +1,11 @@
 use ratatui::{
-    layout::Rect,
+    layout::{Rect, Size},
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
 };
 
-use crate::{app::App, hits::Target, pictures::PictureKey, view::draw_beside_a_name};
+use crate::{app::App, hits::Target, view::thumbnail::Thumbnail};
 
 const PADDING: u16 = 1;
 const INDENT: u16 = 4;
@@ -17,7 +17,7 @@ pub struct Item {
     below: Option<(Line<'static>, usize)>,
     index: Option<usize>,
     on_value: Option<Target>,
-    picture: Option<(u16, PictureKey)>,
+    thumbnail: Option<Thumbnail>,
 }
 
 impl Item {
@@ -28,7 +28,7 @@ impl Item {
             below: None,
             index: None,
             on_value: None,
-            picture: None,
+            thumbnail: None,
         }
     }
 
@@ -49,8 +49,8 @@ impl Item {
         self.with_value(value)
     }
 
-    pub fn with_picture(mut self, column: u16, key: PictureKey) -> Self {
-        self.picture = Some((column, key));
+    pub fn with_thumbnail(mut self, thumbnail: Thumbnail) -> Self {
+        self.thumbnail = Some(thumbnail);
         self
     }
 
@@ -72,10 +72,15 @@ impl Measured {
     fn new(item: Item, width: u16) -> Self {
         let value_width = item.value.width();
         let text_width = width.saturating_sub(PADDING * 2);
-        let value_is_beside =
-            value_width == 0 || item.title.width() + value_width + 2 <= usize::from(text_width);
+        let has_thumbnail = item.thumbnail.is_some();
+        let value_is_beside = has_thumbnail
+            || value_width == 0
+            || item.title.width() + value_width + 2 <= usize::from(text_width);
         let title = Paragraph::new(item.title.clone()).wrap(Wrap { trim: false });
-        let title_rows = title.line_count(text_width).max(1) as u16;
+        let title_rows = match has_thumbnail {
+            true => 1,
+            false => title.line_count(text_width).max(1) as u16,
+        };
         let below = item.below.as_ref().map(|(line, most)| {
             let below = Paragraph::new(line.clone()).wrap(Wrap { trim: true });
             let rows = below
@@ -95,6 +100,9 @@ impl Measured {
     }
 
     fn rows(&self) -> u16 {
+        if self.item.thumbnail.is_some() {
+            return Thumbnail::SIZE.height;
+        }
         let below = self.below.as_ref().map_or(0, |(_, rows)| *rows);
 
         self.title_rows + u16::from(!self.value_is_beside) + below
@@ -179,6 +187,60 @@ fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, marked
         }
         app.hits.add(row, Target::Item(index));
     }
+    match sized.item.thumbnail {
+        Some(_) => draw_beside_a_thumbnail(frame, row, app, sized),
+        None => draw_text(frame, row, app, sized),
+    }
+}
+
+fn draw_beside_a_thumbnail(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured) {
+    let Size { width, height } = Thumbnail::SIZE;
+    if let Some(thumbnail) = &sized.item.thumbnail {
+        let place = Rect::new(row.x + PADDING, row.y, width, height).intersection(row);
+        thumbnail.draw(frame, place, app);
+    }
+    let value_width = (sized.item.value.width() as u16).min(row.width);
+    let text = Rect {
+        x: row.x + PADDING + width + 1,
+        width: row.width.saturating_sub(PADDING * 2 + width + 1),
+        ..row
+    }
+    .intersection(row);
+    let title_area = Rect {
+        width: text.width.saturating_sub(value_width + 1),
+        height: 1,
+        ..text
+    };
+    frame.render_widget(sized.title, title_area.intersection(row));
+    if value_width > 0 {
+        let x = row.right().saturating_sub(value_width + 1);
+        draw_value(
+            frame,
+            row,
+            app,
+            &sized.item,
+            Rect::new(x, row.y, value_width, 1),
+        );
+    }
+    if let Some((below, _)) = sized.below {
+        let place = Rect {
+            y: row.y + 1,
+            height: 1,
+            ..text
+        };
+        frame.render_widget(below, place.intersection(row));
+    }
+}
+
+fn draw_value(frame: &mut Frame, row: Rect, app: &mut App, item: &Item, place: Rect) {
+    let place = place.intersection(row);
+    if let Some(target) = item.on_value.clone() {
+        app.hits.add(place, target);
+    }
+    frame.render_widget(&item.value, place);
+}
+
+fn draw_text(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured) {
     let title_area = Rect {
         x: row.x + PADDING,
         width: row.width.saturating_sub(PADDING * 2),
@@ -187,12 +249,6 @@ fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, marked
     }
     .intersection(row);
     frame.render_widget(sized.title, title_area);
-    if let Some((column, key)) = &sized.item.picture {
-        let fits = sized.title_rows == 1 && column + 2 <= title_area.width;
-        if fits && !title_area.is_empty() {
-            draw_beside_a_name(frame, title_area.x + column, title_area.y, app, key);
-        }
-    }
 
     let value_width = (sized.item.value.width() as u16).min(row.width);
     let mut below_at = row.y + sized.title_rows;
@@ -205,11 +261,8 @@ fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, marked
             true => row.right().saturating_sub(value_width + 1),
             false => row.x + INDENT.min(row.width),
         };
-        let place = Rect::new(x, value_y, value_width, 1).intersection(row);
-        if let Some(target) = sized.item.on_value {
-            app.hits.add(place, target);
-        }
-        frame.render_widget(sized.item.value, place);
+        let place = Rect::new(x, value_y, value_width, 1);
+        draw_value(frame, row, app, &sized.item, place);
         below_at += u16::from(!sized.value_is_beside);
     }
     if let Some((below, rows)) = sized.below {

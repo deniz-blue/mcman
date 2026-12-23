@@ -8,7 +8,7 @@ use mcman_types::Side;
 use tui_input::Input;
 
 use crate::{
-    app::{AddonPage, App, ProjectView},
+    app::{App, EntryPage, PickPage, ProjectView},
     settings::Setting,
 };
 
@@ -18,7 +18,8 @@ pub enum Page {
         scroll: u16,
     },
     Details(Details),
-    Addon(AddonPage),
+    Entry(EntryPage),
+    Pick(Box<PickPage>),
     Project(Box<ProjectView>),
     Preview(Preview),
     Add(Box<AddPage>),

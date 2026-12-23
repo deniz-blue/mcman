@@ -24,6 +24,7 @@ pub(super) struct Cells {
     pub newer: &'static str,
     pub settings: Line<'static>,
     pub source: String,
+    pub keeps_source_when_narrow: bool,
     pub art: Option<(u16, RowArt)>,
 }
 
@@ -90,12 +91,29 @@ pub(crate) fn contents_of(folder: &str) -> String {
 
 fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     let title = app.title(entry).to_owned();
-    if app.is_the_pack(&entry.id) {
-        return (Icon::Pack, as_folder(&title));
-    }
 
     match entry.kind {
+        EntryKind::Pack => (Icon::Pack, title),
+        EntryKind::Platform => (Icon::Platform, title),
+        EntryKind::Target => (Icon::Target, title),
+        EntryKind::Meta => {
+            let named = entry.field("name").and_then(|field| field.value.as_deref());
+
+            (
+                Icon::Meta,
+                [Some("meta"), named]
+                    .into_iter()
+                    .flatten()
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            )
+        }
+        EntryKind::Build => (Icon::Build, title),
+        EntryKind::Execute => (Icon::Run, title),
+        EntryKind::Select => (Icon::Selected, title),
+        EntryKind::Unknown => (Icon::Unknown, title),
         EntryKind::Directory => (folder_icon(app, entry), as_folder(&entry.name)),
+        EntryKind::Group if title.is_empty() => (Icon::Group, "group".to_owned()),
         EntryKind::Group => (Icon::Group, title),
         EntryKind::Package => (Icon::Package, title),
         EntryKind::Include => (Icon::Include, title),
@@ -149,7 +167,7 @@ fn name(app: &App, row: &rows::Row, filtering: bool) -> Name {
         }
         None => spans.push(Span::raw("  ".repeat(row.depth))),
     }
-    let holds = entry.kind.holds_entries();
+    let holds = entry.holds_entries();
     let arrow = match holds {
         true if app.folded.contains(&entry.id) && !filtering => icons.icon(Icon::Closed),
         true => icons.icon(Icon::Opened),
@@ -180,9 +198,12 @@ fn name(app: &App, row: &rows::Row, filtering: bool) -> Name {
 
 fn count_as_child(child: &Entry) -> usize {
     match child.kind {
-        EntryKind::CopiedFolder => 1,
-        kind if kind.holds_entries() => count(child),
-        _ => 1,
+        EntryKind::CopiedFolder
+        | EntryKind::Addon
+        | EntryKind::Include
+        | EntryKind::File
+        | EntryKind::OnDiskFile => 1,
+        _ => count(child),
     }
 }
 
@@ -265,6 +286,13 @@ pub(super) fn with_pin_mark(
     Line::from(spans)
 }
 
+fn written_or_dim(app: &App, entry: &Entry, field: &str, unwritten: &str) -> Line<'static> {
+    match entry.field(field).and_then(|field| field.value.clone()) {
+        Some(value) => Line::raw(value),
+        None => Line::styled(unwritten.to_owned(), app.colors.dim),
+    }
+}
+
 fn version(app: &App, entry: &Entry) -> Line<'static> {
     let size = || {
         Line::styled(
@@ -273,8 +301,15 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
         )
     };
 
+    let written = || Line::raw(entry.version.clone().unwrap_or_default());
+
     match entry.kind {
         _ if entry.problem.is_some() => Line::styled(app.icons().icon(Icon::Error), app.colors.bad),
+        EntryKind::Pack | EntryKind::Meta => written(),
+        EntryKind::Platform if entry.follows_newest => Line::styled("newest", app.colors.dim),
+        EntryKind::Platform => written(),
+        EntryKind::Target => written_or_dim(app, entry, "path", "./"),
+        EntryKind::Select => written_or_dim(app, entry, "destination", ""),
         EntryKind::CopiedFolder => copied_count(app, entry),
         EntryKind::OnDiskFile => size(),
         EntryKind::OnDiskFolder => {
@@ -283,15 +318,8 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
                 None => Line::default(),
             }
         }
-        kind if kind.holds_entries() => match app.folded.contains(&entry.id) {
-            true => {
-                let entries = match app.is_the_pack(&entry.id) {
-                    true => app.entries.iter().map(count_as_child).sum(),
-                    false => count(entry),
-                };
-
-                Line::styled(entries.to_string(), app.colors.dim)
-            }
+        _ if entry.holds_entries() => match app.folded.contains(&entry.id) {
+            true => Line::styled(count(entry).to_string(), app.colors.dim),
             false => Line::default(),
         },
         EntryKind::Addon if entry.addon_kind() == Some(AddonKind::File) => {
@@ -331,6 +359,10 @@ fn source(app: &App, entry: &Entry) -> String {
     }
 
     match entry.kind {
+        EntryKind::Target => entry
+            .field("type")
+            .and_then(|field| field.value.clone().or_else(|| field.default.clone()))
+            .unwrap_or_default(),
         EntryKind::CopiedFolder => "use folder".to_owned(),
         EntryKind::Addon => match entry.addon_kind() {
             Some(AddonKind::GitHub) => drawn(Icon::GitHub),
@@ -367,5 +399,6 @@ pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool) -> Cells {
         },
         settings: settings(app, entry),
         source: source(app, entry),
+        keeps_source_when_narrow: matches!(entry.kind, EntryKind::Target | EntryKind::Include),
     }
 }

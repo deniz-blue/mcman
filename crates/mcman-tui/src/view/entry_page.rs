@@ -1,4 +1,5 @@
-use mcman_edit::{Entry, EntryKind};
+use mcman_edit::{Entry, EntryKind, Field};
+use mcman_model::addons::AddonMeta;
 use mcman_types::Side;
 use ratatui::{
     layout::{Position, Rect},
@@ -9,7 +10,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{AddonRow, App},
+    app::{contents_summary, App, PageRow, OVERWRITE_PROPERTY},
     icons::Icon,
     view::{
         menu::{MenuColumns, MenuRow},
@@ -64,10 +65,51 @@ fn version_with_marks(app: &App, entry: &Entry) -> Line<'static> {
     line
 }
 
-fn menu_row(app: &App, entry: &Entry, row: &AddonRow) -> MenuRow {
+fn side_of(entry: &Entry) -> &'static str {
+    let side = entry.side.own.or(entry.side.inherited);
+
+    side.unwrap_or(Side::Both).name()
+}
+
+fn overwrite_of(entry: &Entry) -> &'static str {
+    let overwrites = entry.overwrite.own.or(entry.overwrite.inherited);
+
+    yes_or_no(overwrites.unwrap_or(true))
+}
+
+fn field_row(app: &App, entry: &Entry, field: &Field) -> MenuRow {
+    let shown = |text: &str, is_written: bool| match is_written {
+        true => Line::raw(text.to_owned()),
+        false => Line::styled(text.to_owned(), app.colors.dim),
+    };
+    let is_written = field.value.is_some();
+    let value = match field.name.as_str() {
+        AddonMeta::SIDE_PROPERTY => shown(side_of(entry), is_written),
+        OVERWRITE_PROPERTY => shown(overwrite_of(entry), is_written),
+        _ => match (&field.value, &field.default) {
+            (Some(value), _) => shown(value, true),
+            (None, Some(default)) => shown(default, false),
+            (None, None) => shown("not set", false),
+        },
+    };
+    let label = field.name.trim_start_matches("meta:");
+
+    labelled(app, label, value, true)
+}
+
+fn remove_row(app: &App, entry: &Entry) -> MenuRow {
+    let mut words = vec![Span::styled("Remove", app.colors.bad)];
+    if let Some(inside) = contents_summary(entry) {
+        words.push(Span::styled(format!(" with {inside}"), app.colors.dim));
+    }
+
+    alone(Line::from(words), false)
+}
+
+fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
     match row {
-        AddonRow::Problem(problem) => alone(Line::styled(problem.clone(), app.colors.bad), false),
-        AddonRow::From(written) => {
+        PageRow::Problem(problem) => alone(Line::styled(problem.clone(), app.colors.bad), false),
+        PageRow::From(written) => {
             let is_folder = entry.kind == EntryKind::CopiedFolder;
             let written = match is_folder {
                 true => contents_of(written),
@@ -76,37 +118,21 @@ fn menu_row(app: &App, entry: &Entry, row: &AddonRow) -> MenuRow {
 
             labelled(app, "from", Line::raw(written), !is_folder)
         }
-        AddonRow::Version(field) => labelled(app, field, version_with_marks(app, entry), true),
-        AddonRow::Side => {
-            let side = entry.side.own.or(entry.side.inherited);
-            let side = side.unwrap_or(Side::Both).name();
-
-            labelled(app, "side", Line::raw(side), true)
-        }
-        AddonRow::Folder => labelled(app, "folder", Line::raw(shown_folder(&entry.folder)), true),
-        AddonRow::Field(field) => {
-            let value = match (&field.value, &field.default) {
-                (Some(value), _) => Line::raw(value.clone()),
-                (None, Some(default)) => Line::styled(default.clone(), app.colors.dim),
-                (None, None) => Line::styled("not set", app.colors.dim),
-            };
-
-            labelled(app, field.name, value, true)
-        }
-        AddonRow::Overwrite => {
-            let overwrites = entry.overwrite.own.or(entry.overwrite.inherited);
-            let value = Line::raw(yes_or_no(overwrites.unwrap_or(true)));
-
-            labelled(app, "overwrite", value, true)
-        }
-        AddonRow::NeededBy(_, name) => labelled(app, "needed by", Line::raw(name.clone()), false),
-        AddonRow::Site(source) => alone(Line::raw(format!("{} page", source.name())), true),
-        AddonRow::Remove => alone(Line::styled("Remove", app.colors.bad), false),
+        PageRow::Version(field) => labelled(app, field, version_with_marks(app, entry), true),
+        PageRow::Side => labelled(app, "side", Line::raw(side_of(entry)), true),
+        PageRow::Folder => labelled(app, "folder", Line::raw(shown_folder(&entry.folder)), true),
+        PageRow::Field(field) => field_row(app, entry, field),
+        PageRow::Overwrite => labelled(app, "overwrite", Line::raw(overwrite_of(entry)), true),
+        PageRow::Info(label, value) => labelled(app, label, Line::raw(value.clone()), false),
+        PageRow::NeededBy(_, name) => labelled(app, "needed by", Line::raw(name.clone()), false),
+        PageRow::Site(source) => alone(Line::raw(format!("{} page", source.name())), true),
+        PageRow::Remove => remove_row(app, entry),
     }
 }
 
-fn starts_the_last_group(rows: &[AddonRow], at: usize) -> bool {
-    let is_last_group = |row: &AddonRow| matches!(row, AddonRow::Site(_) | AddonRow::Remove);
+fn starts_the_last_group(rows: &[PageRow], at: usize) -> bool {
+    let is_last_group =
+        |row: &PageRow| matches!(row, PageRow::Info(..) | PageRow::Site(_) | PageRow::Remove);
 
     at > 0 && is_last_group(&rows[at]) && !is_last_group(&rows[at - 1])
 }
@@ -118,16 +144,16 @@ struct Placed {
     index: Option<usize>,
 }
 
-fn placed(app: &App, entry: &Entry, rows: &[AddonRow], width: u16) -> (Vec<Placed>, MenuColumns) {
+fn placed(app: &App, entry: &Entry, rows: &[PageRow], width: u16) -> (Vec<Placed>, MenuColumns) {
     let menu: Vec<MenuRow> = rows.iter().map(|row| menu_row(app, entry, row)).collect();
     let columns = MenuColumns::fitting(&menu, width);
     let mut placed: Vec<Placed> = Vec::new();
     let (mut y, mut selectable) = (0, 0);
 
     for (at, (row, mut shown)) in rows.iter().zip(menu).enumerate() {
-        let is_named_above = matches!(row, AddonRow::NeededBy(..))
+        let is_named_above = matches!(row, PageRow::NeededBy(..))
             && at > 0
-            && matches!(rows[at - 1], AddonRow::NeededBy(..));
+            && matches!(rows[at - 1], PageRow::NeededBy(..));
         if is_named_above {
             shown.label = Line::default();
         }
@@ -150,7 +176,7 @@ fn placed(app: &App, entry: &Entry, rows: &[AddonRow], width: u16) -> (Vec<Place
 }
 
 fn draw_typed(frame: &mut Frame, app: &App, columns: MenuColumns, place: Rect) -> Option<Position> {
-    let input = &app.addon_page()?.typing.as_ref()?.input;
+    let input = &app.entry_page()?.typing.as_ref()?.input;
     let value = columns.value_place(place);
     let skipped = input.visual_scroll(usize::from(value.width.saturating_sub(1)));
     let text = Paragraph::new(input.value())
@@ -167,28 +193,35 @@ fn draw_typed(frame: &mut Frame, app: &App, columns: MenuColumns, place: Rect) -
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
-    let Some(entry) = app.addon_shown() else {
+    let Some(entry) = app.entry_on_page() else {
         return;
     };
-    let rows = app.addon_rows(&entry);
-    if let Some(AddonRow::Problem(problem)) = rows.first() {
-        let problem =
-            Paragraph::new(Line::styled(problem.clone(), app.colors.bad)).wrap(Wrap { trim: true });
-        let lines = u16::try_from(problem.line_count(area.width)).unwrap_or(u16::MAX);
-        frame.render_widget(problem, area);
-        let below = Rect {
-            y: area.y + (lines + 1).min(area.height),
-            height: area.height.saturating_sub(lines + 1),
-            ..area
-        };
-
-        return draw_menu(frame, below, app, &entry, &rows[1..]);
+    let rows = app.rows_of_page(&entry);
+    let problems: Vec<Line> = rows
+        .iter()
+        .map_while(|row| match row {
+            PageRow::Problem(problem) => Some(Line::styled(problem.clone(), app.colors.bad)),
+            _ => None,
+        })
+        .collect();
+    if problems.is_empty() {
+        return draw_menu(frame, area, app, &entry, &rows);
     }
-    draw_menu(frame, area, app, &entry, &rows);
+    let rest = &rows[problems.len()..];
+    let problems = Paragraph::new(problems).wrap(Wrap { trim: true });
+    let lines = u16::try_from(problems.line_count(area.width)).unwrap_or(u16::MAX);
+    frame.render_widget(problems, area);
+    let below = Rect {
+        y: area.y + lines.saturating_add(1).min(area.height),
+        height: area.height.saturating_sub(lines.saturating_add(1)),
+        ..area
+    };
+
+    draw_menu(frame, below, app, &entry, rest);
 }
 
-fn draw_menu(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry, rows: &[AddonRow]) {
-    let selected = app.addon_page().map_or(0, |page| page.selected);
+fn draw_menu(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry, rows: &[PageRow]) {
+    let selected = app.entry_page().map_or(0, |page| page.selected);
     let (placed, columns) = placed(app, entry, rows, area.width);
     let selected_ends_at = placed
         .iter()

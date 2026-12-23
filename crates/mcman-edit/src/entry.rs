@@ -1,15 +1,31 @@
 use mcman_io::relative_path::RelativePath;
+use mcman_kdl::Choice;
 use mcman_model::{
     addons::{download::DownloadAddon, AddonKind, AddonSource},
     manifest::IncludeKind,
+    platform::PlatformKind,
 };
 use mcman_types::Side;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct EntryId(pub String);
 
+impl EntryId {
+    pub fn of_the_pack() -> Self {
+        Self("/pack".to_owned())
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntryKind {
+    Pack,
+    Platform,
+    Target,
+    Meta,
+    Build,
+    Execute,
+    Select,
+    Unknown,
     Directory,
     Group,
     Package,
@@ -25,7 +41,13 @@ impl EntryKind {
     pub fn holds_entries(self) -> bool {
         matches!(
             self,
-            Self::Directory | Self::Group | Self::Package | Self::CopiedFolder | Self::OnDiskFolder
+            Self::Pack
+                | Self::Build
+                | Self::Directory
+                | Self::Group
+                | Self::Package
+                | Self::CopiedFolder
+                | Self::OnDiskFolder
         )
     }
 
@@ -85,19 +107,23 @@ impl Actions {
     };
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FieldKind {
     Text,
     Number,
     YesOrNo,
+    Choice(Vec<Choice>),
+    PlatformVersion(PlatformKind),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Field {
-    pub name: &'static str,
+    pub name: String,
     pub value: Option<String>,
     pub default: Option<String>,
     pub kind: FieldKind,
+    pub required: bool,
+    pub is_argument: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -126,6 +152,8 @@ pub struct Entry {
     pub version_field: Option<&'static str>,
     pub fields: Vec<Field>,
     pub actions: Actions,
+    pub node: &'static str,
+    pub takes: Vec<&'static str>,
     pub children: Vec<Entry>,
 }
 
@@ -148,8 +176,18 @@ impl Entry {
             version_field: None,
             fields: Vec::new(),
             actions: Actions::NONE,
+            node: "",
+            takes: Vec::new(),
             children: Vec::new(),
         }
+    }
+
+    pub fn field(&self, name: &str) -> Option<&Field> {
+        self.fields.iter().find(|field| field.name == name)
+    }
+
+    pub fn holds_entries(&self) -> bool {
+        self.kind.holds_entries() || !self.children.is_empty()
     }
 
     pub fn addon_kind(&self) -> Option<AddonKind> {

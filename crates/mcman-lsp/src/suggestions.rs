@@ -1,12 +1,13 @@
 use kdl_language_server::{Document, Place, Suggestion, SuggestionKind};
-use mcman_api::{fabric::FabricMetaClient, mojang::MojangClient, mojang::MojangVersionType};
 use mcman_edit::PackHeader;
 use mcman_model::{
     addons::AddonKind, manifest::Manifest, platform::PlatformKind, value::ModelValue,
 };
 use mcman_ops::{
     context::AppContext,
-    editing::{find, open, Candidate, Drill, FindRequest, Found, SourceKind, Then},
+    editing::{
+        find, open, platform_versions, Candidate, Drill, FindRequest, Found, SourceKind, Then,
+    },
 };
 
 use crate::{lookups, pack::Surroundings};
@@ -30,8 +31,9 @@ pub async fn for_place(
         }
         ModelValue::AddonVersion(AddonKind::GitHub) => github_tags(context, place).await,
         ModelValue::AddonFile(AddonKind::GitHub) => github_files(context, place).await,
-        ModelValue::PlatformVersion(PlatformKind::Minecraft) => minecraft_versions(context).await,
-        ModelValue::PlatformVersion(PlatformKind::Fabric) => fabric_loaders(context).await,
+        ModelValue::PlatformVersion(platform) => {
+            versions_of_platform(context, platform, surroundings.minecraft()).await
+        }
         _ => Vec::new(),
     };
     let listed = value.suggestions().iter().map(|choice| Suggestion {
@@ -206,31 +208,20 @@ async fn github_files(context: &AppContext, place: &Place) -> Vec<Suggestion> {
         .collect()
 }
 
-async fn minecraft_versions(context: &AppContext) -> Vec<Suggestion> {
-    let client = MojangClient::new(context.cached_http.clone());
-    let Ok(manifest) = client.version_manifest().await else {
+async fn versions_of_platform(
+    context: &AppContext,
+    platform: PlatformKind,
+    minecraft: Option<&str>,
+) -> Vec<Suggestion> {
+    let Ok(versions) = platform_versions(context, platform, minecraft).await else {
         return Vec::new();
     };
 
-    manifest
-        .versions
+    versions
         .into_iter()
-        .filter(|version| version.kind == MojangVersionType::Release)
-        .map(|version| version_named(version.id))
-        .collect()
-}
-
-async fn fabric_loaders(context: &AppContext) -> Vec<Suggestion> {
-    let client = FabricMetaClient::new(context.cached_http.clone());
-    let Ok(loaders) = client.loader_versions().await else {
-        return Vec::new();
-    };
-
-    loaders
-        .into_iter()
-        .map(|loader| Suggestion {
-            detail: loader.stable.then(|| "stable".to_owned()),
-            ..version_named(loader.version)
+        .map(|found| Suggestion {
+            detail: (!found.note.is_empty()).then(|| found.note.to_owned()),
+            ..version_named(found.version)
         })
         .collect()
 }

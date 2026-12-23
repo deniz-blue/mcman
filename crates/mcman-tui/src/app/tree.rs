@@ -1,6 +1,7 @@
 use std::{collections::HashSet, path::PathBuf};
 
 use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
+use mcman_ops::editing::PackFile;
 use mcman_types::Side;
 
 use crate::{
@@ -16,7 +17,7 @@ impl App {
     }
 
     pub(crate) fn is_open(&self, entry: &Entry) -> bool {
-        entry.kind.holds_entries() && !self.folded.contains(&entry.id)
+        entry.holds_entries() && !self.folded.contains(&entry.id)
     }
 
     fn has_children(&self, entry: &Entry) -> bool {
@@ -30,7 +31,7 @@ impl App {
         let Some(entry) = self.current() else {
             return;
         };
-        if !entry.kind.holds_entries() {
+        if !entry.holds_entries() {
             return;
         }
         let (id, is_open) = (entry.id.clone(), self.is_open(entry));
@@ -68,7 +69,7 @@ impl App {
         let Some(entry) = self.current() else {
             return;
         };
-        if entry.kind.holds_entries() {
+        if entry.holds_entries() {
             let (id, is_open) = (entry.id.clone(), self.is_open(entry));
             self.set_open(&id, !is_open);
         }
@@ -89,12 +90,12 @@ impl App {
         self.step(1);
     }
 
-    fn place_at_cursor(&self) -> Place {
+    fn place_at_cursor(&self, held: &str) -> Place {
         match self.anchor() {
             None => Place::End,
-            Some(entry) => match entry.kind {
-                EntryKind::Directory | EntryKind::Group => Place::Into(entry.id.clone()),
-                _ => Place::After(entry.id.clone()),
+            Some(entry) => match entry.takes.contains(&held) {
+                true => Place::Into(entry.id.clone()),
+                false => Place::After(entry.id.clone()),
             },
         }
     }
@@ -113,7 +114,8 @@ impl App {
         let Some(id) = self.held.take() else {
             return;
         };
-        let place = self.place_at_cursor();
+        let held = Entry::find(&self.entries, &id).map_or("", |entry| entry.node);
+        let place = self.place_at_cursor(held);
 
         if matches!(&place, Place::Into(target) | Place::After(target) if *target == id) {
             return;
@@ -133,21 +135,33 @@ impl App {
         }
     }
 
+    pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
+        let is_use_line = entry.addon_kind().is_some() || entry.kind == EntryKind::Addon;
+        let is_of_the_manifest = matches!(self.file, PackFile::Manifest(_))
+            && !entry.kind.is_on_disk()
+            && entry.kind != EntryKind::File;
+
+        match self.is_the_pack(&entry.id) {
+            true => !entry.fields.is_empty(),
+            false => is_use_line || is_of_the_manifest,
+        }
+    }
+
     pub(crate) fn activate(&mut self) {
         let Some(entry) = self.current() else {
             return;
         };
+        if self.has_its_own_page(entry) {
+            let id = entry.id.clone();
+            return self.open_entry(id);
+        }
         if self.is_the_pack(&entry.id) {
             return self.open_page(Page::Pack { scroll: 0 });
         }
-        let is_use_line = entry.addon_kind().is_some() || entry.kind == EntryKind::Addon;
-        if entry.kind.holds_entries() && !is_use_line {
+        if entry.holds_entries() {
             return self.toggle_fold();
         }
         let id = entry.id.clone();
-        if is_use_line {
-            return self.open_addon(id);
-        }
         if let Some(path) = path_of(entry) {
             return self.preview(id, path);
         }
@@ -167,10 +181,10 @@ impl App {
     pub(crate) fn edit_file(&mut self) {
         let path = match self.page() {
             Page::Preview(preview) => Some(preview.path.clone()),
-            Page::Addon(_) => self.addon_shown().as_ref().and_then(path_of),
+            Page::Entry(_) => self.entry_on_page().as_ref().and_then(path_of),
             _ => self
                 .current()
-                .filter(|entry| !entry.kind.holds_entries())
+                .filter(|entry| !entry.holds_entries())
                 .and_then(path_of),
         };
 

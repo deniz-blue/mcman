@@ -77,11 +77,14 @@ fn add(text: &str, place: Place) -> String {
 fn ids_follow_the_document() {
     let entries = pack(PACK).entries();
 
-    assert_eq!(entries[0].id, id("2"));
-    assert_eq!(entries[0].children[0].name, "create");
-    assert_eq!(entries[1].children[0].id, id("3/1"));
+    let names: Vec<&str> = entries.iter().map(|entry| entry.name.as_str()).collect();
+    assert_eq!(names, ["minecraft", "neoforge", "mods", "server"]);
+    assert_eq!(entries[2].id, id("2"));
+    assert_eq!(entries[2].children[0].name, "create");
+    assert_eq!(entries[3].children[0].name, "server");
+    assert_eq!(entries[3].children[1].id, id("3/1"));
     assert_eq!(
-        entries[1].children[0].children[0].children[0].name,
+        entries[3].children[1].children[0].children[0].name,
         "luckperms.conf"
     );
 }
@@ -90,7 +93,7 @@ fn ids_follow_the_document() {
 fn a_line_the_model_cannot_read_still_shows() {
     let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrint sodium\n\tusee modrinth iris\n\tuse modrinth create meta:side=sideways\n}\n";
     let pack = pack(text);
-    let lines = pack.entries().remove(0).children;
+    let lines = pack.entries().remove(1).children;
     let shown: Vec<(&str, bool)> = lines
         .iter()
         .map(|line| (line.name.as_str(), line.problem.is_some()))
@@ -134,7 +137,8 @@ fn an_offset_names_the_innermost_entry_around_it() {
 
     assert_eq!(at("create version"), Some(id("2/0")));
     assert_eq!(at("dir mods"), Some(id("2")));
-    assert_eq!(at("platform minecraft"), None);
+    assert_eq!(at("platform minecraft"), Some(id("0")));
+    assert_eq!(at("// a pack"), None);
 }
 
 #[test]
@@ -607,28 +611,28 @@ fn an_entry_of_the_section_counts_as_there_for_a_mod_of_both_sides() {
     );
 }
 
-fn fields_of(line: &str) -> Vec<(&'static str, Option<String>)> {
+fn fields_of(line: &str) -> Vec<(String, Option<String>)> {
     let pack = pack(&format!("platform minecraft version=\"1.21.1\"\n{line}\n"));
 
-    pack.entries()[0]
+    pack.entries()[1]
         .fields
         .iter()
-        .map(|field| (field.name, field.value.clone()))
+        .map(|field| (field.name.clone(), field.value.clone()))
         .collect()
 }
 
 #[test]
 fn a_line_lists_the_fields_its_source_has() {
     let github = fields_of("use github \"a/b\" tag=\"v1\" asset=\"*.jar\"");
-    assert_eq!(github, [("asset", Some("*.jar".to_owned()))]);
+    assert_eq!(github, [("asset".to_owned(), Some("*.jar".to_owned()))]);
 
     let download = fields_of("use download \"https://example.com/a.jar\"");
-    let names: Vec<&str> = download.iter().map(|(name, _)| *name).collect();
+    let names: Vec<&str> = download.iter().map(|(name, _)| name.as_str()).collect();
     assert!(names.contains(&"path"), "{names:?}");
     assert!(download.iter().all(|(_, value)| value.is_none()));
 
     let file = fields_of("use file \"./a.toml\"");
-    let names: Vec<&str> = file.iter().map(|(name, _)| *name).collect();
+    let names: Vec<&str> = file.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["path", "url"]);
 }
 
@@ -636,7 +640,7 @@ fn a_line_lists_the_fields_its_source_has() {
 fn a_path_left_out_has_the_name_of_the_file() {
     let defaults = |line: &str| {
         let pack = pack(&format!("platform minecraft version=\"1.21.1\"\n{line}\n"));
-        let fields = pack.entries()[0].fields.clone();
+        let fields = pack.entries()[1].fields.clone();
 
         fields.into_iter().find(|field| field.name == "path")
     };
@@ -650,12 +654,12 @@ fn a_path_left_out_has_the_name_of_the_file() {
 #[test]
 fn a_field_is_set_and_cleared_on_its_line() {
     let line = "platform minecraft version=\"1.21.1\"\nuse github \"a/b\" tag=\"v1\"\n";
-    let set = |text: &str, name, value| {
+    let set = |text: &str, name: &str, value| {
         edited(
             text,
             Edit::SetField {
                 id: id("1"),
-                name,
+                name: name.to_owned(),
                 value,
             },
         )
@@ -667,4 +671,144 @@ fn a_field_is_set_and_cleared_on_its_line() {
 
     let kept = set(line, "meta:overwrite", Some(FieldValue::YesOrNo(false)));
     assert!(kept.contains("meta:overwrite=#false"), "{kept}");
+}
+
+const EVERY_NODE: &str = r#"meta name="neko" version="1.0"
+platform minecraft version="1.21.1"
+platform neoforge loader="21.1.200"
+include packwiz "base/pack.toml"
+dir mods meta:side=client {
+	use modrinth sodium
+}
+package "built" {
+	use git "https://example.com/a.git"
+	build {
+		execute "make all"
+	}
+	select "out.jar"
+}
+group server {
+	meta name="neko-server"
+	target server path="./server" type=server
+	nonsense here
+}
+"#;
+
+fn names_below(entries: &[mcman_edit::Entry]) -> Vec<String> {
+    entries
+        .iter()
+        .flat_map(|entry| std::iter::once(entry.name.clone()).chain(names_below(&entry.children)))
+        .collect()
+}
+
+#[test]
+fn every_node_is_listed_and_the_packs_meta_is_the_pack_row() {
+    let pack = pack(EVERY_NODE);
+
+    assert_eq!(
+        names_below(&pack.entries()),
+        [
+            "minecraft",
+            "neoforge",
+            "base/pack.toml",
+            "mods",
+            "sodium",
+            "built",
+            "https://example.com/a.git",
+            "build",
+            "make all",
+            "out.jar",
+            "server",
+            "meta",
+            "server",
+            "nonsense here",
+        ]
+    );
+    assert_eq!(pack.pack_entry().name, "neko");
+    assert_eq!(pack.pack_entry().version.as_deref(), Some("1.0"));
+}
+
+fn set(text: &str, node: &str, name: &str, value: &str) -> String {
+    let mut pack = pack(text);
+    let at = pack.entry_at(text.find(node).unwrap()).unwrap();
+    let value = (!value.is_empty()).then(|| FieldValue::Text(value.to_owned()));
+    pack.apply(&Edit::SetField {
+        id: at,
+        name: name.to_owned(),
+        value,
+    })
+    .unwrap();
+
+    pack.text().to_owned()
+}
+
+#[test]
+fn an_argument_is_written_where_it_was() {
+    let renamed = set(EVERY_NODE, "target server", "target name", "live");
+    assert_eq!(
+        renamed,
+        EVERY_NODE.replace("target server path", "target live path")
+    );
+
+    let labelled = set("group {\n}\n", "group", "label", "my group");
+    assert_eq!(labelled, "group \"my group\" {\n}\n");
+
+    let command = set(EVERY_NODE, "execute", "command", "make jar");
+    assert_eq!(command, EVERY_NODE.replace("\"make all\"", "\"make jar\""));
+}
+
+#[test]
+fn another_platform_drops_the_version_of_the_old_one() {
+    let changed = set(EVERY_NODE, "platform neoforge", "platform", "fabric");
+
+    assert_eq!(
+        changed,
+        EVERY_NODE.replace("neoforge loader=\"21.1.200\"", "fabric")
+    );
+}
+
+#[test]
+fn another_type_of_target_drops_what_only_the_old_one_had() {
+    let text = "platform minecraft version=\"1.21.1\"\ntarget out type=packwiz side=client\n";
+    let changed = set(text, "target out", "type", "mrpack");
+
+    assert_eq!(
+        changed,
+        "platform minecraft version=\"1.21.1\"\ntarget out type=mrpack\n"
+    );
+}
+
+#[test]
+fn a_pack_without_meta_gets_one_when_it_is_named() {
+    let mut pack = pack("// about\nplatform minecraft version=\"1.21.1\"\n");
+    pack.apply(&Edit::SetField {
+        id: EntryId::of_the_pack(),
+        name: "name".into(),
+        value: Some(FieldValue::Text("neko".into())),
+    })
+    .unwrap();
+
+    assert_eq!(
+        pack.text(),
+        "meta name=neko\n// about\nplatform minecraft version=\"1.21.1\"\n"
+    );
+}
+
+#[test]
+fn every_node_has_the_fields_the_model_describes() {
+    let pack = pack(EVERY_NODE);
+    let entries = pack.entries();
+    let fields = |index: usize| -> Vec<&str> {
+        entries[index]
+            .fields
+            .iter()
+            .map(|field| field.name.as_str())
+            .collect()
+    };
+
+    assert_eq!(fields(0), ["platform", "version"]);
+    assert_eq!(fields(2)[..2], ["pack format", "pack location"]);
+    assert_eq!(fields(3), ["folder", "meta:side", "meta:overwrite"]);
+    assert_eq!(fields(4), ["package name", "meta:side", "meta:overwrite"]);
+    assert_eq!(fields(5), ["label"]);
 }

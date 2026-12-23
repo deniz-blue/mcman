@@ -72,10 +72,11 @@ impl App {
                 self.notice = None;
                 self.on_project_key(key.code);
             }
-            Page::Addon(_) => {
+            Page::Entry(_) => {
                 self.notice = None;
-                self.on_addon_key(key);
+                self.on_entry_page_key(key);
             }
+            Page::Pick(_) => self.on_pick_key(key),
         }
     }
 
@@ -88,8 +89,11 @@ impl App {
             self.cursor = self.first_entry_row();
             return;
         }
-        if let Some(typing) = self.addon_page_mut().and_then(|page| page.typing.as_mut()) {
+        if let Some(typing) = self.entry_page_mut().and_then(|page| page.typing.as_mut()) {
             return typed(&mut typing.input, text);
+        }
+        if let Some(input) = self.pick_page_mut().and_then(|pick| pick.typed.as_mut()) {
+            return typed(input, text);
         }
         let Some(Page::Add(add)) = self.page_mut() else {
             return;
@@ -146,6 +150,7 @@ impl App {
             KeyCode::Char('d') | KeyCode::Delete => self.remove(),
             KeyCode::Char('m') => self.pick_up(),
             KeyCode::Char('s') => self.pick_side(),
+            KeyCode::Char('r') => self.rename_at_cursor(),
             KeyCode::Char('e') => self.edit_file(),
             KeyCode::Char('w') => self.save(),
             _ => {}
@@ -224,7 +229,8 @@ impl App {
             Page::Add(add) => Some(&mut add.results.selected),
             Page::Choose(choose) => Some(&mut choose.results.selected),
             Page::Project(view) => view.highlighted_mut(),
-            Page::Addon(page) => Some(&mut page.selected),
+            Page::Entry(page) => Some(&mut page.selected),
+            Page::Pick(pick) => Some(&mut pick.selected),
             _ => None,
         }
     }
@@ -238,6 +244,7 @@ impl App {
             Page::Confirm(_) => self.confirm_rows().len(),
             Page::Add(add) => add.results.found.len(),
             Page::Choose(choose) => choose.results.found.len(),
+            Page::Pick(pick) => pick.shown().len(),
             _ => 0,
         }
     }
@@ -253,6 +260,7 @@ impl App {
             Page::Side(_) => self.set_side(),
             Page::Confirm(_) => self.activate_confirm_row(),
             Page::Add(_) | Page::Choose(_) => self.open_result(false),
+            Page::Pick(_) => self.take_picked(),
             _ => {}
         }
     }

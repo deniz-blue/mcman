@@ -53,7 +53,12 @@ impl Columns {
     fn lay_out(&self, app: &App, cells: Cells, width: u16) -> Vec<Line<'static>> {
         let mut tail = cells.version.spans;
         let newer = Span::styled(cells.newer, app.colors.accent);
-        for part in [vec![newer], cells.settings.spans] {
+        let source = match cells.keeps_source_when_narrow {
+            true => cells.source,
+            false => String::new(),
+        };
+        let source = Span::styled(source, app.colors.dim);
+        for part in [vec![newer], cells.settings.spans, vec![source]] {
             if part.iter().all(|span| span.content.is_empty()) {
                 continue;
             }

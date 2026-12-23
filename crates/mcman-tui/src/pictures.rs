@@ -108,6 +108,15 @@ pub struct PictureKey {
 }
 
 impl PictureKey {
+    pub fn thumbnail(url: String) -> Self {
+        Self {
+            url,
+            columns: 4,
+            rows: 2,
+            fill: Fill::Grow,
+        }
+    }
+
     pub fn beside_a_name(url: String) -> Self {
         Self {
             url,

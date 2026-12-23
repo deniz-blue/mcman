@@ -85,7 +85,7 @@ pub enum Edit {
     },
     SetField {
         id: EntryId,
-        name: &'static str,
+        name: String,
         value: Option<FieldValue>,
     },
 }

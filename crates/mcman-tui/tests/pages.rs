@@ -28,16 +28,37 @@ fn the_pack_is_the_top_row_of_the_tree() {
         let mut app = app;
         let screen = render(&mut app, SIZE);
         let top = screen.lines().nth(2).unwrap();
-        assert!(top.contains("▾ 🎒 ") && top.ends_with('/'), "{screen}");
-
-        press(&mut app, &[KeyCode::Home, KeyCode::Enter]);
-        assert!(matches!(app.page(), Page::Pack { .. }));
-        let screen = render(&mut app, SIZE);
-        assert!(
-            screen.contains("minecraft  1.21.1") && screen.contains("neoforge"),
-            "{screen}"
-        );
+        assert!(top.contains("▾ 🎒 "), "{screen}");
     }
+}
+
+#[test]
+fn a_packwiz_pack_page_says_what_it_is_for() {
+    let mut app = packwiz_app();
+    press(&mut app, &[KeyCode::Home, KeyCode::Enter]);
+
+    assert!(matches!(app.page(), Page::Pack { .. }));
+    let screen = render(&mut app, SIZE);
+    assert!(
+        screen.contains("minecraft  1.21.1") && screen.contains("neoforge"),
+        "{screen}"
+    );
+}
+
+#[test]
+fn the_pack_page_names_the_pack_and_its_version() {
+    let mut app = manifest_app();
+    press(&mut app, &[KeyCode::Home, KeyCode::Enter]);
+
+    let screen = render(&mut app, SIZE);
+    for wanted in ["name", "neko-pack", "version", "author", "description"] {
+        assert!(screen.contains(wanted), "{wanted}: {screen}");
+    }
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
+    keys(&mut app, "2.0");
+    press(&mut app, &[KeyCode::Enter]);
+
+    assert!(changed_text(&app).contains("meta name=\"neko-pack\" version=\"2.0\""));
 }
 
 #[test]

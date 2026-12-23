@@ -25,7 +25,7 @@ fn on_line(line: &str) -> App {
 }
 
 fn is_on_an_addon_page(app: &App) -> bool {
-    matches!(app.page(), Page::Addon(_))
+    matches!(app.page(), Page::Entry(_))
 }
 
 fn menu_of(screen: &str) -> Vec<String> {

@@ -13,17 +13,19 @@ use crate::{
     pictures::{Held, PictureKey},
 };
 
-mod addon;
 mod confirm;
 mod crumbs;
+mod entry_page;
 mod footer;
 mod list;
 mod menu;
 mod pages;
+mod pick;
 mod project;
 mod results;
 mod settings;
 mod tab_strip;
+mod thumbnail;
 mod tree;
 mod tree_layout;
 
@@ -94,7 +96,8 @@ fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Page::Tree => tree_layout::draw(frame, body, app),
         Page::Pack { .. } => pages::pack(frame, body, app),
         Page::Details(_) => pages::details(frame, body, app),
-        Page::Addon(_) => addon::draw(frame, body, app),
+        Page::Entry(_) => entry_page::draw(frame, body, app),
+        Page::Pick(_) => pick::draw(frame, body, app),
         Page::Project(_) => project::draw(frame, body, app),
         Page::Preview(_) => pages::preview(frame, body, app),
         Page::Add(_) => results::add(frame, body, app),

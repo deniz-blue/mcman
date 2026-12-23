@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use mcman_model::{manifest::TargetType, platform::Platform};
 use mcman_types::Side;
 
-use crate::{Edit, EditError, Entry, EntryId, Place};
+use crate::{Edit, EditError, Entry, EntryId, EntryKind, Place};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackHeader {
@@ -32,6 +32,10 @@ pub trait PackDocument: Send + Sync {
     fn header(&self) -> PackHeader;
 
     fn entries(&self) -> Vec<Entry>;
+
+    fn pack_entry(&self) -> Entry {
+        Entry::new(EntryId::of_the_pack(), EntryKind::Pack, self.header().name)
+    }
 
     fn holds_only_downloads(&self) -> bool {
         false

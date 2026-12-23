@@ -87,7 +87,7 @@ fn pack_lines(app: &App) -> Vec<Line<'static>> {
     lines.push(field(app, "format", format));
     lines.push(field(app, "file", &file));
     let entries = count_of(&app.entries, &|entry| {
-        !entry.kind.holds_entries() && !entry.kind.is_on_disk()
+        !entry.holds_entries() && !entry.kind.is_on_disk()
     });
     lines.push(field(app, "entries", &entries.to_string()));
     let folders = count_of(&app.entries, &|entry| entry.kind == EntryKind::CopiedFolder);
@@ -251,7 +251,7 @@ pub fn side(frame: &mut Frame, area: Rect, app: &mut App) {
     list::draw(frame, area, app, items, selected);
 }
 
-const KEYS: [(&str, &str); 20] = [
+const KEYS: [(&str, &str); 21] = [
     ("j k", "move, scroll"),
     ("h l", "fold, open, back"),
     ("enter", "open"),
@@ -261,6 +261,7 @@ const KEYS: [(&str, &str); 20] = [
     ("u", "update"),
     ("m", "pick up, put down"),
     ("s", "side"),
+    ("r", "rename"),
     ("ctrl+z", "undo"),
     ("w", "save"),
     ("space", "mark"),
@@ -274,8 +275,11 @@ const KEYS: [(&str, &str); 20] = [
     ("mouse", "click, double to open"),
 ];
 
-const LEGEND: [(Icon, &str); 15] = [
+const LEGEND: [(Icon, &str); 18] = [
     (Icon::Pack, "the pack"),
+    (Icon::Platform, "platform"),
+    (Icon::Target, "target"),
+    (Icon::Include, "include"),
     (Icon::FolderClosed, "dir"),
     (Icon::Guide, "on disk, inside use folder"),
     (Icon::Group, "group"),

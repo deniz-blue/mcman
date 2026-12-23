@@ -5,9 +5,9 @@ use mcman_ops::{
     context::AppContext,
     editing::{
         count_files, download_release, find, list_folder, look_up, open, open_pack, picture_bytes,
-        plan_addition, plan_save, preview_file, project_page, write_changes, Addition,
-        AdditionRequest, DiskItem, Drill, FilePreview, FindRequest, Found, OpenPack, PackFile,
-        PageRequest, ProjectPage, Projects, SavePlan,
+        plan_addition, plan_save, platform_versions, preview_file, project_page, write_changes,
+        Addition, AdditionRequest, DiskItem, Drill, FilePreview, FindRequest, Found, OpenPack,
+        PackFile, PageRequest, PlatformVersion, ProjectPage, Projects, SavePlan,
     },
 };
 use ratatui_image::sliced::SlicedProtocol;
@@ -17,7 +17,10 @@ use tokio::{
     task::{spawn_blocking, JoinError, LocalSet},
 };
 
-use crate::pictures::{Painter, PictureKey};
+use crate::{
+    app::VersionsWanted,
+    pictures::{Painter, PictureKey},
+};
 
 pub enum Command {
     LookUp {
@@ -37,6 +40,7 @@ pub enum Command {
         request: Box<AdditionRequest>,
     },
     ProjectPage(PageRequest),
+    PlatformVersions(VersionsWanted),
     Picture {
         key: PictureKey,
         painter: Painter,
@@ -63,6 +67,7 @@ pub enum Reply {
     Found(u64, Result<Vec<Found>, String>),
     Planned(u64, Result<Addition, String>),
     ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
+    PlatformVersions(VersionsWanted, Result<Vec<PlatformVersion>, String>),
     Picture(PictureKey, Result<Box<SlicedProtocol>, String>),
     Listed(PathBuf, Result<Vec<DiskItem>, String>),
     Counted(PathBuf, Result<usize, String>),
@@ -136,6 +141,11 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
         Command::ProjectPage(request) => {
             let page = project_page(ctx, &request).await.map(Box::new);
             Reply::ProjectPage(request, page.map_err(message))
+        }
+        Command::PlatformVersions(wanted) => {
+            let minecraft = wanted.minecraft.as_deref();
+            let found = platform_versions(ctx, wanted.platform, minecraft).await;
+            Reply::PlatformVersions(wanted, found.map_err(message))
         }
         Command::Picture { key, painter } => {
             let painted = paint(ctx, &key, painter).await.map(Box::new);

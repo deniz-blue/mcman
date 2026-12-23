@@ -59,9 +59,9 @@ impl App {
                 self.focus_project(ProjectFocus::Body);
                 self.turn_gallery(by);
             }
-            Target::Item(index) if self.addon_page().is_some() => {
+            Target::Item(index) if self.entry_page().is_some() => {
                 self.select(index);
-                self.act_on_addon_row();
+                self.act_on_page_row();
             }
             Target::Item(index) if self.project().is_some() => {
                 self.focus_project(ProjectFocus::Body);
@@ -111,8 +111,8 @@ impl App {
         let shifted = |scroll: u16| {
             u16::try_from(usize::from(scroll).saturating_add_signed(by)).unwrap_or(u16::MAX)
         };
-        let count = match self.addon_page() {
-            Some(_) => self.selectable_addon_rows().len(),
+        let count = match self.entry_page() {
+            Some(_) => self.selectable_page_rows().len(),
             None => self.list_length(),
         };
 

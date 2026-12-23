@@ -45,7 +45,7 @@ pub enum PathKind {
     Any,
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Choice {
     pub name: &'static str,
     pub meaning: &'static str,

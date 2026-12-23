@@ -10,6 +10,8 @@ use crate::{
 
 mod apply;
 mod blocks;
+mod describe;
+mod field_edit;
 mod fields;
 mod header;
 mod insert;
@@ -66,6 +68,10 @@ impl PackDocument for KdlPack {
 
     fn entries(&self) -> Vec<Entry> {
         tree::entries(&self.text, &self.updated)
+    }
+
+    fn pack_entry(&self) -> Entry {
+        tree::pack_entry(&self.text, &self.header().name)
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {
