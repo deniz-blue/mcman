@@ -8,7 +8,7 @@
 ![GitHub Repo stars](https://img.shields.io/github/stars/deniz-blue/mcman?logo=github)
 [![quiltmc featured](https://img.shields.io/badge/quiltmc-featured-8A2BE2)](https://tech.lgbt/@quiltmc/110690787441497920)
 ![downloads](https://img.shields.io/github/downloads/deniz-blue/mcman/total?logo=github)
-[![discord server](https://img.shields.io/discord/1197520507617153064?logo=discord)](https://discord.com/invite/QrBzpDxUyB)
+[![discord server](https://img.shields.io/discord/1585268154861621341?logo=discord)](https://discord.gg/2sbSsjZBeH)
 
 Powerful Minecraft Server Manager CLI. Manage your servers using git - easily install jars (server, plugins & mods); manage config files, worlds, entire networks, and more.
 
@@ -22,7 +22,7 @@ Powerful Minecraft Server Manager CLI. Manage your servers using git - easily in
 | 🚀 [Installation](https://deniz-blue.github.io/mcman/installation/) | ✨ [Getting Started](https://deniz-blue.github.io/mcman/tutorials/getting-started/) | 📜 [Documentation](https://deniz-blue.github.io/mcman/) |
 | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------ |
 
-- Join the [discord](https://discord.gg/YFuxNmKvSr) for support!
+- Join the [discord](https://discord.gg/2sbSsjZBeH) for support!
 - 📋 Some examples can be found under [examples/](./examples/)
 - 🚀 Here's [BlanketCon '23](https://github.com/ParadigmMC/mcman-bc23) imported to mcman - you can even see its [test workflow](https://github.com/ParadigmMC/mcman-bc23/actions/workflows/bc23test.yml)
 
