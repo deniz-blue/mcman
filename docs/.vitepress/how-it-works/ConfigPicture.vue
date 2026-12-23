@@ -153,13 +153,13 @@ onBeforeUnmount(() => observer?.disconnect());
 	--gutter: 56px;
 	--outer: 0px;
 	--indent: 16px;
+	--mark: 18px;
 	--between-groups: 16px;
 	position: relative;
 	display: grid;
-	grid-template-columns: minmax(0, max-content) var(--gutter) max-content var(--outer);
+	grid-template-columns: max-content var(--gutter) max-content var(--outer);
 	align-items: start;
 	width: fit-content;
-	max-width: 100%;
 	margin: 36px 0 16px;
 	font-size: 14px;
 	line-height: var(--row);
@@ -232,15 +232,12 @@ onBeforeUnmount(() => observer?.disconnect());
 }
 
 .line .text {
-	min-width: 0;
-	padding-left: 2ch;
-	text-indent: -2ch;
-	white-space: pre-wrap;
+	white-space: pre;
 }
 
 .mark {
 	display: inline-flex;
-	flex: 0 0 18px;
+	flex: 0 0 var(--mark);
 	align-items: center;
 	justify-content: center;
 	height: var(--row);
@@ -308,20 +305,39 @@ onBeforeUnmount(() => observer?.disconnect());
 
 @media (max-width: 640px) {
 	.picture {
-		--gutter: 24px;
+		--gutter: 16px;
 		--row: 26px;
-		--indent: 12px;
-		margin-inline: -8px;
-		max-width: calc(100% + 16px);
-		font-size: 13px;
+		--indent: 10px;
+		--mark: 14px;
+		margin-inline: -12px;
+		font-size: clamp(11px, 3.4vw, 13px);
 	}
 
 	.picture.fenced {
 		--gutter: 44px;
 		--outer: 28px;
 		margin-inline: -1px 0;
-		max-width: 100%;
 	}
 
+	.line {
+		padding-inline: 4px 6px;
+	}
+
+	.own {
+		padding-left: calc(4px + var(--depth) * var(--indent));
+	}
+
+	.file {
+		gap: 4px;
+	}
+
+	.written .mark {
+		margin-right: -4px;
+	}
+
+	.icon {
+		width: 1.1em;
+		height: 1.1em;
+	}
 }
 </style>

@@ -1,3 +1,4 @@
+import kdl from "@shikijs/langs/kdl";
 import { defineConfig, type DefaultTheme } from "vitepress";
 
 const page = (text: string, link: string): DefaultTheme.SidebarItem => ({ text, link });
@@ -7,10 +8,7 @@ export default defineConfig({
 	description: "Documentation for mcman",
 	appearance: "dark",
 
-	markdown: {
-		// Shiki ships no KDL grammar; HCL's is the closest.
-		languageAlias: { kdl: "hcl" },
-	},
+	markdown: { languages: kdl },
 
 	themeConfig: {
 		search: { provider: "local" },

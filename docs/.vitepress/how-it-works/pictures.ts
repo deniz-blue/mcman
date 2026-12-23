@@ -25,12 +25,12 @@ export const pictures = {
 	target: [{ line: { text: "target server", wireEntersFrom: "left" }, written: { name: "server/" } }],
 	use: [
 		{ line: { text: "target server" }, written: { name: "server/" } },
-		{ line: { text: "use modrinth sodium", mark: "circle", wireEntersFrom: "left" }, written: sodium },
+		{ line: { text: "use sodium", mark: "circle", wireEntersFrom: "left" }, written: sodium },
 	],
 	dir: [
 		{ line: { text: "target server" }, written: { name: "server/" } },
 		{ line: { text: "dir mods {", wireEntersFrom: "left" }, written: { name: "mods/", depth: 1 } },
-		{ line: { text: "\tuse modrinth sodium", mark: "circle" }, written: { ...sodium, depth: 2 } },
+		{ line: { text: "\tuse sodium", mark: "circle" }, written: { ...sodium, depth: 2 } },
 		{ line: { text: "}" } },
 	],
 	file: [
@@ -52,17 +52,17 @@ export const pictures = {
 		{ ownFile: { name: "b.txt", depth: 1 } },
 	],
 	targets: [
-		{ line: { text: "use modrinth sodium", mark: "circle", wireEntersFrom: "left" } },
+		{ line: { text: "use sodium", mark: "circle", wireEntersFrom: "left" } },
 		{ line: { text: "target server" }, written: { name: "server/" } },
-		{ written: sodium },
-		{ line: { text: "target pack" }, written: { name: "pack/" } },
+		{ line: { text: "target pack" }, written: sodium },
+		{ written: { name: "pack/" } },
 		{ written: sodium },
 	],
 	side: [
-		{ line: { text: "use modrinth sodium meta:side=client", mark: "circle", wireEntersFrom: "left" } },
+		{ line: { text: "use sodium meta:side=client", mark: "circle", wireEntersFrom: "left" } },
 		{ line: { text: "target server" }, written: { name: "server/" } },
-		{ written: { ...sodium, skipped: true } },
-		{ line: { text: "target pack" }, written: { name: "pack/" } },
+		{ line: { text: "target pack" }, written: { ...sodium, skipped: true } },
+		{ written: { name: "pack/" } },
 		{ written: sodium },
 	],
 	group: [
@@ -70,21 +70,19 @@ export const pictures = {
 		{},
 		{ line: { text: "group one {" } },
 		{ line: { text: "\ttarget x" }, written: { name: "x/" } },
-		{ written: { name: "a", depth: 1, mark: "circle" } },
 		{
 			line: { text: "\tuse b", mark: "triangle", wireEntersFrom: "left" },
 			written: { name: "b", depth: 1, mark: "triangle" },
 		},
-		{ line: { text: "}" } },
+		{ line: { text: "}" }, written: { name: "a", depth: 1, mark: "circle" } },
 		{},
 		{ line: { text: "group two {" } },
 		{ line: { text: "\ttarget y" }, written: { name: "y/" } },
-		{ written: { name: "a", depth: 1, mark: "circle" } },
 		{
 			line: { text: "\tuse c", mark: "square", wireEntersFrom: "left" },
 			written: { name: "c", depth: 1, mark: "square" },
 		},
-		{ line: { text: "}" } },
+		{ line: { text: "}" }, written: { name: "a", depth: 1, mark: "circle" } },
 	],
 } satisfies Record<string, PictureRow[]>;
 

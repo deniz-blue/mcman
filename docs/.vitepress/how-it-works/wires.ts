@@ -30,18 +30,6 @@ function elbow(start: Point, lane: number, end: Point): string {
 	);
 }
 
-function firstLineEnd(text: Element): Point {
-	const range = document.createRange();
-	range.selectNodeContents(text);
-	const boxes = [...range.getClientRects()];
-	const firstLine = boxes.filter((box) => box.top < boxes[0].bottom);
-
-	return {
-		x: Math.max(...firstLine.map((box) => box.right)),
-		y: text.getBoundingClientRect().top + parseFloat(getComputedStyle(text).lineHeight) / 2,
-	};
-}
-
 export function routeWires(picture: HTMLElement, wires: Wire[]): WirePath[] {
 	const origin = picture.getBoundingClientRect();
 	const find = (selector: string) => picture.querySelector(selector)!.getBoundingClientRect();
@@ -51,8 +39,8 @@ export function routeWires(picture: HTMLElement, wires: Wire[]): WirePath[] {
 	const beyondFiles = find(".outer-column");
 
 	return wires.flatMap((wire) => {
-		const textEnd = firstLineEnd(picture.querySelector(`[data-line="${wire.row}"] .text`)!);
-		const start = { x: textEnd.x + 6 - origin.left, y: textEnd.y - origin.top };
+		const text = find(`[data-line="${wire.row}"] .text`);
+		const start = { x: text.right + 6 - origin.left, y: middle(text) };
 		const lane =
 			wire.entersFrom === "right"
 				? beyondFiles.left + beyondFiles.width / 2 - origin.left
