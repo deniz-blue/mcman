@@ -1,39 +1,56 @@
 # `mcman edit`
 
-Add and change mods in the terminal. It opens `mcman.kdl`, a packwiz `pack.toml`, or a folder holding one. `mcman` alone does the same in such a folder.
+Change your pack in the terminal. It opens `mcman.kdl`, a packwiz `pack.toml`, or a folder holding one. `mcman` alone does the same in such a folder.
 
 ```sh
 mcman edit                          # this folder
 mcman edit ~/packs/neko/pack.toml   # another pack
 ```
 
-The pack is the top row, with its folders and mods under it. A small `C` or `S` after a name means client only or server only. The first line says where you are, and you can click any part of it to go there. `esc` and `backspace` go back one screen.
+The pack is the top row. Under it is everything in your pack file, in the order it's written: platforms, folders, groups, targets and mods. A small `C` or `S` after a name means client only or server only. The first line says where you are, and you can click any part of it to go there.
 
 | Key | Does |
 | --- | --- |
-| `a` | Add |
-| `u` | Update |
-| `d` | Remove |
-| `m` | Pick up, then put down with `m` or `enter` |
-| `s` | Choose a side, for the marked rows if there are any |
-| `space` | Mark several |
-| `enter` | Opens [a mod's page](#a-mod-s-page), a file, or the details of anything else |
-| `e` | Edit a file in `$EDITOR` |
-| `/` | Filter |
+| `↑` `↓` | Move |
+| `→` `←` | Unfold, fold |
+| `enter` | Unfolds or folds a row with things inside, opens anything else |
+| `e` | Opens the row's page |
+| `a` | Add here |
+| `del` | Remove |
+| `F2` | Rename |
+| `alt+↑` `alt+↓` | Move the row up or down, and into or out of a folder or group |
+| `ctrl+s` | Save, after showing what changes |
 | `ctrl+z` | Undo |
-| `w` | Save, after showing what changes |
+| `/` | Find |
+| `esc` | Back one screen |
+
+And a few more:
+
+| Key | Does |
+| --- | --- |
+| `+` `d` `r` `w` | The same as `a`, `del`, `F2` and `ctrl+s` |
+| `A` | Add an addon, without the list of what can be added |
+| `m` | Picks up a row to carry it far. Put it down with `m` or `enter` |
+| `space` | Mark several |
 | `,` | Settings |
+| `q` | Quit |
 | `?` | All keys |
 
-The mouse works too: click to select, double click to open, click an arrow to fold, scroll with the wheel.
+The mouse works too: click to select, double click for `enter`, click an arrow to fold, scroll with the wheel.
 
-Nothing is written before `w`. If the file changed on disk while you had it open, those changes stay and yours go on top. If both changed the same line, it won't save.
+Nothing is written before you save, and quitting with changes asks whether to save them. If the file changed on disk while you had it open, those changes stay and yours go on top. If both changed the same line, it won't save.
 
 A `mcman.kdl` with mistakes still opens. Lines that can't be read are marked ❌, and opening one of them, or the pack, says why. You can't make a change that adds another mistake. With a syntax error, such as a brace left open, you have to fix that before changing anything.
 
 ## Adding
 
-`a` opens a page with the places to add from across the top, a search field under them and the results below. `↑` `↓` move between the three, and `←` `→` choose the place. Start typing wherever you are and it goes into the search field. While that's empty you get the most downloaded mods for your Minecraft version and loader.
+`a` lists what can go where the cursor is: an addon, a folder, a group, a target, a platform or an include. On a mod or in a mods folder the addon comes first, so `a` then `enter` gets you to the search.
+
+Everything but an addon opens its page with a name and a folder already filled in. Change what you like, then **Add**. `esc` leaves without adding it.
+
+## Addons
+
+The search has the places to add from across the top, a search field under them and the results below. `↑` `↓` move between the three, and `←` `→` choose the place. Start typing wherever you are and it goes into the search field. While that's empty you get the most downloaded mods for your Minecraft version and loader.
 
 | Source | What you type |
 | --- | --- |
@@ -52,22 +69,25 @@ You only see the sources your pack can use. packwiz packs can't take files or fo
 
 The first line shows which folder it goes into. Change that with `ctrl+t` or by clicking it.
 
-## A mod's page
+## Pages
 
-`enter` on a `use` line opens a page with what your pack says about it, one row each. `enter` on a row changes it or opens it.
+`e` on any row, or `enter` on a row with nothing inside, opens its page: one row for each thing you can set on it. `enter` on a row changes it or opens it, then type and `enter` again. Leave it empty to take it off the line. A dim value is what you get without writing one.
+
+A platform, target, group or folder has its own settings there, with lists to pick from for types, sides and versions. **Remove** is at the bottom, and says what goes with it. The pack's page has its name and version, and **update all** when something has a newer version.
+
+## A mod's page
 
 | Row | `enter` |
 | --- | --- |
 | version | Lists the versions that fit your pack, with changelogs. A dot marks yours, and `enter` uses the highlighted one |
+| update to | Takes the newer version |
 | side | Goes from client to server to both |
 | folder | Moves it |
 | needed by | Opens the mod that needs this one |
 | Modrinth page, GitHub page and so on | Opens [what the site says](#project-pages) |
 | Remove | Takes it out of the pack |
 
-The other rows depend on where the line gets its file: `asset` for GitHub, `job` and `artifact` for Jenkins, `from`, `path`, `url` and `overwrite` for a file of your own. `enter`, type, `enter` again. Leave it empty to take it off the line. A dim value is what you get without writing one.
-
-`s` side, `m` move, `d` remove, `u` update and `e` edit work from any row. A line with a mistake shows what's wrong, and Remove.
+The other rows depend on where the mod gets its file: `asset` for GitHub, `job` and `artifact` for Jenkins, `from`, `path`, `url` and `overwrite` for a file of your own. A file of your own also has **open in editor**, which uses `$EDITOR`. A line with a mistake shows what's wrong, and Remove.
 
 ## Project pages
 
@@ -86,7 +106,7 @@ Pictures are sharp in kitty and other terminals that can show images, and blocky
 
 ## Folders on disk
 
-A `use folder "files"` row reads `./files/*`, because the things inside `files` are copied without the folder around them. Unfold the row with `l` or `→` to see them. They aren't lines in `mcman.kdl`, so you can't move or remove them here.
+A `use folder "files"` row reads `./files/*`, because the things inside `files` are copied without the folder around them. Unfold the row with `enter` or `→` to see them. They aren't lines in `mcman.kdl`, so you can't move or remove them here.
 
 ## Comments
 
@@ -102,7 +122,7 @@ Removing or moving a line takes the comment above it, if that line stands alone.
 | images | on, off |
 | versions | The version number, or what `mcman.kdl` says |
 | sort | In file order, or by name (the file stays as it is) |
-| add from | The source `a` starts on |
+| add from | The source the search starts on |
 | show changes before saving | on, off |
 | mouse | on, off |
 
