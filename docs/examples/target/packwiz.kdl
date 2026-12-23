@@ -1,0 +1,11 @@
+platform minecraft version="1.21.1"
+platform fabric
+
+meta name="My Pack" version="1.0.0"
+use modrinth lithium
+
+// both sides
+target pack path="./pack" type=packwiz
+
+// server files only
+target server-pack path="./server-pack" type=packwiz side=server

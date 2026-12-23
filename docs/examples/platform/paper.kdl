@@ -1,0 +1,5 @@
+platform minecraft version="1.21.1"
+platform paper
+
+use papermc paper        // server jar
+use modrinth luckperms   // a plugin

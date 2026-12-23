@@ -1,0 +1,4 @@
+platform minecraft version="1.21.1"
+platform neoforge loader="21.1.77"   // pinned loader
+
+use modrinth create                  // NeoForge file

@@ -1,0 +1,4 @@
+platform minecraft version="1.21.1"
+platform purpur
+
+use modrinth luckperms   // a plugin

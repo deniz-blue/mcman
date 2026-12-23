@@ -1,0 +1,20 @@
+[package]
+name = "mcman-docs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+clap = "4.4"
+mcman-cli = { path = "../mcman-cli" }
+mcman-kdl.workspace = true
+mcman-model.workspace = true
+serde_json = { workspace = true, features = ["preserve_order"] }
+
+[dev-dependencies]
+miette.workspace = true
+pulldown-cmark = { version = "0.13", default-features = false }

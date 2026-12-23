@@ -1,0 +1,6 @@
+platform minecraft version="1.21.1"
+platform paper
+
+use modrinth luckperms
+
+target smp path="./smp" type=files   // every file

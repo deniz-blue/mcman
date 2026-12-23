@@ -1,0 +1,4 @@
+platform minecraft version="1.21.8"
+platform folia
+
+use papermc folia   // server jar

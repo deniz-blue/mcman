@@ -1,0 +1,3 @@
+use curseforge jei                          // newest version
+use curseforge jei version=beta             // newest beta
+use curseforge "238222" version="5846880"   // pinned version

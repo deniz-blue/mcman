@@ -1,73 +1,43 @@
 # Getting started
 
-## Make a project
+<<< @/examples/commands/start.sh{sh}
 
-```sh
-mcman init project my-server
-cd my-server
-```
-
-This writes a starter `mcman.kdl`: a Paper server with LuckPerms.
+Add the server jar to the new `mcman.kdl`:
 
 ```kdl
-target smp
-
-platform minecraft version="1.21.1"
-platform paper
-
-dir plugins {
-	use modrinth luckperms
-}
+use papermc paper    // server jar
 ```
-
-## Build it
 
 ```sh
 mcman build
-```
-
-The target `smp` has no `path`, so `plugins/` appears next to `mcman.kdl`. To keep the output separate, give it one:
-
-```kdl
-target smp path="./server"
-```
-
-mcman does not download the server jar for you. Add it like any other file:
-
-```kdl
-use download "https://example.com/paper.jar" path="server.jar"
 ```
 
 ## Add things
 
-Every [`use`](../reference/use.md) line adds something, and [`dir`](../reference/manifest.md#dir) says which folder it goes in. Here are two plugins from Modrinth and a folder of your own configs:
-
 ```kdl
-target smp path="./server"
+target smp path="./server"    // its own folder
 
 platform minecraft version="1.21.1"
 platform paper
 
+use papermc paper             // server jar
+
 dir plugins {
-	use modrinth luckperms
-	use modrinth chunky
+    use modrinth luckperms
+    use modrinth chunky
 }
 
 dir config {
-	use folder "./config"
+    use folder "./config"     // your configs
 }
 ```
 
-## Update
-
-The first build writes `mcman.lock`, and later builds stick to the versions in it. To move to newer ones:
+## Newer versions
 
 ```sh
-mcman update            # everything
-mcman update chunky     # only this
-mcman build
+mcman update           # everything
+mcman update chunky    # only Chunky
+mcman build            # then build
 ```
 
-## What to commit
-
-`mcman.kdl`, `mcman.lock` and your own files. `init` already added `.mcman.state.json` to `.gitignore`.
+Commit `mcman.lock` too, so everyone gets the same versions.

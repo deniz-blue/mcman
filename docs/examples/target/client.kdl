@@ -1,0 +1,7 @@
+platform minecraft version="1.21.1"
+platform fabric
+
+use modrinth sodium meta:side=client            // client only
+use modrinth lithium                            // both sides
+
+target instance path="./instance" type=client   // client folder

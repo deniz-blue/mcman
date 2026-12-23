@@ -1,0 +1,8 @@
+// newest release
+use maven org.xerial sqlite-jdbc
+
+// pinned version
+use maven org.xerial sqlite-jdbc version="3.46.1.3"
+
+// other repository
+use maven io.papermc.paper paper-api repository="https://repo.papermc.io/repository/maven-public" version="1.21.1-R0.1-SNAPSHOT"

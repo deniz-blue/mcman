@@ -1,10 +1,6 @@
 use clap::Parser;
+use mcman_cli::cli::Cli;
 use miette::Result;
-
-mod cli;
-mod config;
-
-use crate::cli::Cli;
 
 #[tokio::main]
 async fn main() -> Result<()> {

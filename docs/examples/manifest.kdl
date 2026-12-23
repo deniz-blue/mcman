@@ -1,0 +1,10 @@
+platform minecraft version="1.21.1"
+platform fabric                             // mod loader
+
+dir mods {
+    use modrinth lithium                    // from Modrinth
+    use file "./my-mod.jar"                 // your own
+}
+
+target server path="./server" type=server   // server folder
+target pack path="./pack" type=packwiz      // for players

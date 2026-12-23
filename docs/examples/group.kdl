@@ -1,0 +1,21 @@
+platform minecraft version="1.21.1"
+
+dir config {
+    use file "./server.properties"   // in both
+}
+
+group fabric {
+    platform fabric
+    dir mods {
+        use modrinth lithium         // fabric only
+    }
+    target fabric-server path="./fabric" type=server
+}
+
+group paper {
+    platform paper
+    dir plugins {
+        use modrinth luckperms       // paper only
+    }
+    target paper-server path="./paper" type=server
+}

@@ -1,0 +1,1 @@
+include packweave "../my-pack/modpack.json"   // from disk

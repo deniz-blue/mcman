@@ -1,0 +1,11 @@
+// your file
+use file "./server.properties"
+
+// renamed
+use file "./paper.yml" path="paper-global.yml"
+
+// players keep theirs
+use file "./options.txt" meta:overwrite=#false
+
+// linked in packs
+use file "./my-mod.jar" url="https://example.com/my-mod.jar"

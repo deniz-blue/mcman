@@ -1,0 +1,4 @@
+platform velocity        // the proxy
+
+use papermc velocity     // proxy jar
+use modrinth luckperms   // a plugin

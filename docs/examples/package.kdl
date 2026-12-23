@@ -1,0 +1,16 @@
+dir plugins {
+    package my-plugin {
+        use git "https://github.com/example/my-plugin" rev="main"
+        build {
+            execute "./gradlew build"
+        }
+        select "build/libs/my-plugin.jar" "my-plugin.jar" // built file
+    }
+}
+
+dir datapacks {
+    package extras {
+        use git "https://github.com/example/datapacks"
+        select "packs/extra.zip"                          // one file
+    }
+}

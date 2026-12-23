@@ -1,0 +1,7 @@
+platform minecraft version="1.21.1"
+platform fabric
+
+// pack details
+meta name="My Pack" version="1.0.0" author="me" description="Our server pack"
+
+target pack path="./pack" type=packwiz

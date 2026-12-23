@@ -2029,6 +2029,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcman-docs"
+version = "0.6.0"
+dependencies = [
+ "clap",
+ "mcman-cli",
+ "mcman-kdl",
+ "mcman-model",
+ "miette 7.6.0",
+ "pulldown-cmark",
+ "serde_json",
+]
+
+[[package]]
 name = "mcman-edit"
 version = "0.6.0"
 dependencies = [

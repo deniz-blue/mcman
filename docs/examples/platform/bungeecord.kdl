@@ -1,0 +1,3 @@
+platform bungeecord      // the proxy
+
+use modrinth luckperms   // a plugin

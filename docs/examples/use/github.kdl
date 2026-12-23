@@ -1,0 +1,5 @@
+// latest release
+use github "ViaVersion/ViaVersion"
+
+// pinned, one file
+use github "EssentialsX/Essentials" tag="2.21.0" asset="EssentialsX-*.jar"

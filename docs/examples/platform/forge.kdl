@@ -1,0 +1,4 @@
+platform minecraft version="1.21.1"
+platform forge loader="52.0.28"   // pinned loader
+
+use modrinth jei                  // Forge file

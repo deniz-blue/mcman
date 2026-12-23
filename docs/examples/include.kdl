@@ -1,0 +1,7 @@
+platform minecraft version="1.21.1"
+platform fabric
+
+include packwiz "https://example.com/pack/pack.toml" // a hosted pack
+
+use modrinth lithium                                 // added on top
+use file "./server.properties"                       // replaces theirs

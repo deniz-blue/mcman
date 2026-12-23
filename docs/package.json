@@ -8,6 +8,7 @@
 		"docs:preview": "vitepress preview"
 	},
 	"devDependencies": {
+		"@shikijs/langs": "4.6.1",
 		"vitepress": "^1.6.4"
 	}
 }

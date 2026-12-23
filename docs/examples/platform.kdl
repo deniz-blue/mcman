@@ -1,0 +1,9 @@
+platform minecraft version="1.21.1"
+
+group fabric {
+    platform fabric   // mod server
+}
+
+group paper {
+    platform paper    // plugin server
+}

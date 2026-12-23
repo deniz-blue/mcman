@@ -1,0 +1,13 @@
+dir datapacks {
+    // every file
+    use git "https://github.com/example/datapacks"
+}
+
+package my-plugin {
+    // build input
+    use git "https://github.com/example/my-plugin" rev="main"
+    build {
+        execute "./gradlew build"
+    }
+    select "build/libs/my-plugin.jar"
+}

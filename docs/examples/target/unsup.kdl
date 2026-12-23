@@ -1,0 +1,7 @@
+platform minecraft version="1.21.1"
+platform fabric
+
+meta version="1.0.0"   // version players see
+use modrinth lithium
+
+target pack path="./pack" type=unsup

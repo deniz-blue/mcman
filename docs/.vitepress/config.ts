@@ -1,4 +1,6 @@
+import kdl from "@shikijs/langs/kdl";
 import { defineConfig, type DefaultTheme } from "vitepress";
+import reference from "./reference-sidebar.json";
 
 const page = (text: string, link: string): DefaultTheme.SidebarItem => ({ text, link });
 
@@ -7,16 +9,14 @@ export default defineConfig({
 	description: "Documentation for mcman",
 	appearance: "dark",
 
-	markdown: {
-		// Shiki ships no KDL grammar; HCL's is the closest.
-		languageAlias: { kdl: "hcl" },
-	},
+	srcExclude: ["examples/**", "generated/**"],
+	markdown: { languages: kdl },
 
 	themeConfig: {
 		search: { provider: "local" },
 
 		nav: [
-			{ text: "Guide", link: "/concepts/getting-started", activeMatch: "^/concepts/" },
+			{ text: "Guide", link: "/concepts/getting-started", activeMatch: "^/(concepts|guides)/" },
 			{ text: "Commands", link: "/commands/", activeMatch: "^/commands/" },
 			{ text: "Reference", link: "/reference/manifest", activeMatch: "^/reference/" },
 		],
@@ -27,15 +27,25 @@ export default defineConfig({
 				text: "Guide",
 				items: [
 					page("Getting started", "/concepts/getting-started"),
-					page("Targets", "/concepts/targets"),
-					page("Lockfile and store", "/concepts/lockfile"),
+					page("Server and pack from one file", "/concepts/targets"),
+					page("CurseForge API key", "/guides/curseforge"),
+				],
+			},
+			{
+				text: "Modpacks",
+				items: [
+					page("Make a modpack", "/commands/export"),
+					page("Start from an existing pack", "/commands/import"),
+					page("Updates with unsup", "/guides/unsup"),
+					page("Updates with packwiz", "/guides/packwiz"),
+					page("Updates with packweave", "/guides/packweave"),
+					page("Prism or MultiMC instance", "/guides/instance"),
 				],
 			},
 			{
 				text: "Commands",
 				items: [
 					page("Overview", "/commands/"),
-					page("init", "/commands/init"),
 					page("build and update", "/commands/build"),
 					page("edit", "/commands/edit"),
 					page("lsp", "/commands/lsp"),
@@ -43,21 +53,8 @@ export default defineConfig({
 				],
 			},
 			{
-				text: "Modpacks",
-				items: [
-					page("Import", "/commands/import"),
-					page("Export", "/commands/export"),
-				],
-			},
-			{
 				text: "Reference",
-				items: [
-					page("mcman.kdl", "/reference/manifest"),
-					page("platform", "/reference/platforms"),
-					page("use", "/reference/use"),
-					page("package", "/reference/package"),
-					page("Settings and keys", "/reference/config"),
-				],
+				items: [...reference, page("Settings and keys", "/reference/config")],
 			},
 		],
 

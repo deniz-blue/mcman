@@ -1,0 +1,10 @@
+dir mods {
+    use modrinth lithium                        // a mod
+    use modrinth modmenu meta:side=client       // client only
+}
+
+dir config {
+    use folder "./config"                       // your configs
+}
+
+use file "./options.txt" meta:overwrite=#false  // players keep theirs

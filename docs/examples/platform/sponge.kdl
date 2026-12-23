@@ -1,0 +1,4 @@
+platform minecraft version="1.21.1"
+platform sponge
+
+use modrinth chunky   // a plugin

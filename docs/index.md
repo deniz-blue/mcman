@@ -15,7 +15,7 @@ target server path="./server" type=server
 target pack path="./pack" type=packwiz
 ```
 
-`mcman build` puts the server's mods in `server/` and writes a packwiz pack to `pack/`. The versions it picked are recorded in `mcman.lock`.
+`mcman build` puts the server's mods in `server/` and writes a packwiz pack to `pack/`.
 
 - [Installation](./installation.md)
 - [Getting started](./concepts/getting-started.md)

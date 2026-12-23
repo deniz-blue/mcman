@@ -1,0 +1,2 @@
+use folder "./config"                          // your configs
+use folder "./client-files" meta:side=client   // client only

@@ -1,0 +1,7 @@
+platform minecraft version="1.21.1"
+platform fabric
+
+meta name="My Pack" version="1.0.0"    // version required
+use modrinth sodium meta:side=client
+
+target pack path="./out" type=mrpack   // out/pack.mrpack
