@@ -15,4 +15,4 @@ use papermc folia   // server jar
 
 | Option | Description | Default |
 | --- | --- | --- |
-| `build=` | Build number for `use papermc folia` | Latest stable version |
+| `build=` | Build number for `use papermc folia` | Latest stable build |

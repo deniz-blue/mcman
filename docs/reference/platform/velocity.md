@@ -16,4 +16,4 @@ use modrinth luckperms   // a plugin
 | Option | Description | Default |
 | --- | --- | --- |
 | `version=` | Version for `use papermc velocity` | Latest version |
-| `build=` | Build number for `use papermc velocity` | Latest stable version |
+| `build=` | Build number for `use papermc velocity` | Latest stable build |

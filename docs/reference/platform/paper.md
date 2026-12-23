@@ -16,4 +16,4 @@ use modrinth luckperms   // a plugin
 
 | Option | Description | Default |
 | --- | --- | --- |
-| `build=` | Build number for `use papermc paper` | Latest stable version |
+| `build=` | Build number for `use papermc paper` | Latest stable build |

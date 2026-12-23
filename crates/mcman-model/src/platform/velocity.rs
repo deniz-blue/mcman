@@ -17,7 +17,7 @@ const BUILD: EntryDescription = EntryDescription::new(
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Velocity)),
     "Build number for `use papermc velocity`",
 )
-.with_default("Latest stable version");
+.with_default("Latest stable build");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VelocityPlatform {
