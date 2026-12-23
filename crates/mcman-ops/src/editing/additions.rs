@@ -140,7 +140,7 @@ async fn plan_modrinth(
     wanted_version: Option<&str>,
 ) -> Result<Addition> {
     let (header, kind, present) = (&request.header, request.kind, &request.present);
-    let client = ModrinthClient::new(ctx.cached_http.clone());
+    let client = ctx.modrinth();
     let wanted = project_of(ctx, &client, project).await?;
     let side = side_of(wanted.client_side, wanted.server_side).unwrap_or_default();
     let mut present = present_ids(&client, present.on(side)).await?;

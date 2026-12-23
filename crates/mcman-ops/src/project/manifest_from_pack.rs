@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap};
 
-use mcman_api::modrinth::{ModrinthClient, ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
+use mcman_api::modrinth::{ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
 use mcman_io::{
     location::Location,
     relative_path::{RelativePath, RelativePathError},
@@ -162,7 +162,7 @@ impl ModrinthFiles {
         downloads: &[(Download, Side)],
         platforms: &[Platform],
     ) -> Result<Self> {
-        let client = ModrinthClient::new(ctx.cached_http.clone());
+        let client = ctx.modrinth();
         let ids: Vec<ModrinthVersionId> = downloads
             .iter()
             .filter_map(|(download, _)| version_in_url(&download.url))

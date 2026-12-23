@@ -53,6 +53,14 @@ impl EntryKey {
     }
 }
 
+impl ProjectInfo {
+    pub fn update_for(&self, entry: &Entry) -> Option<&Release> {
+        self.newer
+            .as_ref()
+            .filter(|release| entry.version.as_deref() != Some(release.version_number.as_str()))
+    }
+}
+
 pub type Projects = HashMap<EntryKey, ProjectInfo>;
 
 struct Wanted<'a> {
@@ -82,7 +90,7 @@ fn wanted<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<Wanted<
 }
 
 pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -> Result<Projects> {
-    let client = ModrinthClient::new(ctx.cached_http.clone());
+    let client = ctx.modrinth();
     let mut found = Vec::new();
     wanted(entries, header, &mut found);
 
@@ -241,7 +249,7 @@ async fn newest_by_project(
         current_of(wanted, held).is_none() && wanted.entry.pinned
             || modrinth.is_some_and(|m| m.sha512.is_none() && m.version_id.is_some())
     });
-    let mut requests = stream::iter(unhashed)
+    let asked: Vec<_> = unhashed
         .map(|wanted| async move {
             let minecraft = header.minecraft.as_deref();
             let loaders = wanted.loaders.clone();
@@ -249,7 +257,8 @@ async fn newest_by_project(
 
             Ok::<_, miette::Report>((wanted, versions))
         })
-        .buffer_unordered(CONCURRENCY);
+        .collect();
+    let mut requests = stream::iter(asked).buffer_unordered(CONCURRENCY);
     let mut newest = HashMap::new();
 
     while let Some(answer) = requests.next().await {
@@ -285,7 +294,7 @@ async fn newest_matching(
     let floating = wanted
         .iter()
         .filter(|wanted| wanted.entry.follows_newest && current_of(wanted, held).is_none());
-    let mut requests = stream::iter(floating)
+    let asked: Vec<_> = floating
         .map(|wanted| async move {
             let minecraft = header.minecraft.as_deref();
             let loaders = wanted.loaders.clone();
@@ -295,7 +304,8 @@ async fn newest_matching(
 
             Ok::<_, miette::Report>(taken.map(|version| (wanted, version.version_number.clone())))
         })
-        .buffer_unordered(CONCURRENCY);
+        .collect();
+    let mut requests = stream::iter(asked).buffer_unordered(CONCURRENCY);
     let mut numbers = HashMap::new();
 
     while let Some(answer) = requests.next().await {

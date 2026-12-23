@@ -1,4 +1,4 @@
-use mcman_api::modrinth::{ModrinthClient, ModrinthProjectId, ModrinthSearch};
+use mcman_api::modrinth::{ModrinthProjectId, ModrinthSearch};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -22,7 +22,7 @@ pub async fn find(
     request: &FindRequest,
     link: Option<Link>,
 ) -> Result<Vec<Found>> {
-    let client = ModrinthClient::new(ctx.cached_http.clone());
+    let client = ctx.modrinth();
 
     if let Some(Link::Modrinth { project, version }) = link {
         let id = ModrinthProjectId(project.clone());

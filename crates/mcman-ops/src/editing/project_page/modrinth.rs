@@ -19,7 +19,7 @@ use crate::{
 };
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
-    let client = ModrinthClient::new(ctx.cached_http.clone());
+    let client = ctx.modrinth();
     let id = ModrinthProjectId(request.project.clone());
     let query = ModrinthVersionQuery {
         loaders: request.loaders.clone(),
@@ -48,7 +48,7 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
 }
 
 pub(super) async fn project_summary(ctx: &AppContext, project: &str) -> Result<ProjectSummary> {
-    let client = ModrinthClient::new(ctx.cached_http.clone());
+    let client = ctx.modrinth();
     let found = details(&client, project).await?;
 
     Ok(ProjectSummary {

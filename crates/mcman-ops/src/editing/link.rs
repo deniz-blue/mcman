@@ -61,6 +61,30 @@ impl Link {
         })
     }
 
+    pub fn address(&self) -> Option<String> {
+        match self {
+            Self::Modrinth { project, version } => {
+                let page = format!("https://modrinth.com/project/{project}");
+
+                Some(match version {
+                    Some(version) => format!("{page}/version/{version}"),
+                    None => page,
+                })
+            }
+            Self::GitHub {
+                repository, tag, ..
+            } => {
+                let page = format!("https://github.com/{repository}");
+
+                Some(match tag {
+                    Some(tag) => format!("{page}/releases/tag/{tag}"),
+                    None => page,
+                })
+            }
+            _ => None,
+        }
+    }
+
     pub fn source(&self, root: &Path) -> SourceKind {
         match self {
             Self::Modrinth { .. } => SourceKind::Modrinth,
@@ -201,6 +225,23 @@ mod tests {
                 asset: Some(text("b-1.jar")),
             })
         );
+    }
+
+    #[test]
+    fn an_address_reads_back_as_the_same_link() {
+        let sodium = Link::Modrinth {
+            project: text("sodium"),
+            version: Some(text("SMxNOGZ6")),
+        };
+        let repository = Link::GitHub {
+            repository: text("a/b"),
+            tag: Some(text("v1")),
+            asset: None,
+        };
+
+        for link in [sodium, repository] {
+            assert_eq!(link.address().as_deref().and_then(Link::read), Some(link));
+        }
     }
 
     #[test]

@@ -1,8 +1,8 @@
 use std::collections::BTreeMap;
 
 use mcman_api::modrinth::{
-    ModrinthClient, ModrinthFile, ModrinthProject, ModrinthProjectId, ModrinthVersion,
-    ModrinthVersionQuery, ModrinthVersionType,
+    ModrinthFile, ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionQuery,
+    ModrinthVersionType,
 };
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
@@ -32,7 +32,7 @@ pub async fn resolve(
         return Err(ProviderError::PlatformRequired);
     }
 
-    let client = ModrinthClient::new(ctx.cached_http.clone());
+    let client = ctx.modrinth();
     let request = addon.version_request();
     let query = ModrinthVersionQuery {
         loaders: match &addon.loader {
