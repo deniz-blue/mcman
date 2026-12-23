@@ -1,7 +1,16 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
 use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies};
+
+use crate::platform::PlatformKind;
+use crate::value::ModelValue;
+
+const BUILD: EntryDescription = EntryDescription::new(
+    "build",
+    ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Bukkit)),
+    "the server build",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BukkitPlatform {
@@ -10,6 +19,7 @@ pub struct BukkitPlatform {
 
 impl KdlVariant for BukkitPlatform {
     const TYPE_NAME: &'static str = "bukkit";
+    const MEANING: &'static str = "a Bukkit server";
 }
 
 impl PlatformDependencies for BukkitPlatform {
@@ -20,7 +30,7 @@ impl PlatformDependencies for BukkitPlatform {
 impl KdlRead for BukkitPlatform {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            build: reader.property("build"),
+            build: reader.property(&BUILD),
         }
     }
 }
@@ -28,7 +38,7 @@ impl KdlRead for BukkitPlatform {
 impl KdlWrite for BukkitPlatform {
     fn write(&self, node: &mut KdlNode) {
         if let Some(build) = &self.build {
-            node.push(("build", build.as_str()));
+            node.push((BUILD.name, build.as_str()));
         }
     }
 }

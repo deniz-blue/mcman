@@ -1,10 +1,12 @@
 use std::{fmt::Display, path::PathBuf, str::FromStr};
 
 use kdl::KdlNode;
-use mcman_kdl::{KdlNamedNode, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{Choice, EntryDescription, KdlNamedNode, KdlRead, KdlWrite, Reader, ValueKind};
 use mcman_types::Side;
 use miette::Diagnostic;
 use thiserror::Error;
+
+use crate::value::SIDES;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Target {
@@ -15,16 +17,17 @@ pub struct Target {
 
 impl KdlNamedNode for Target {
     const NODE_NAME: &'static str = "target";
+    const MEANING: &'static str = "an output to build: a folder, a server or a pack";
 }
 
 impl KdlRead for Target {
     fn read(reader: &mut Reader) -> Self {
         Self {
             name: reader
-                .required_parsed_argument::<TargetName>("target name")
+                .required_parsed_argument::<TargetName>(&TARGET_NAME)
                 .map(|name| name.0)
                 .unwrap_or_default(),
-            path: reader.property("path").map(path_clean::clean),
+            path: reader.property(&OUTPUT).map(path_clean::clean),
             kind: KdlRead::read(reader),
         }
     }
@@ -74,8 +77,36 @@ pub enum TargetType {
     Unsup,
 }
 
-const TYPE_PROPERTY: &str = "type";
-const PACKWIZ_SIDE_PROPERTY: &str = "side";
+pub(crate) const TARGET_NAME: EntryDescription =
+    EntryDescription::new("target name", ValueKind::Text, "what the target is called");
+const OUTPUT: EntryDescription = EntryDescription::new(
+    "path",
+    ValueKind::Text,
+    "the folder to build into, from the folder mcman.kdl is in",
+);
+const TYPE: EntryDescription = EntryDescription::new(
+    "type",
+    ValueKind::OneOf(TARGET_TYPES),
+    "what to build; a folder of files if left out",
+);
+const PACKWIZ_SIDE: EntryDescription = EntryDescription::new(
+    "side",
+    ValueKind::OneOf(SIDES),
+    "which side's entries the pack holds; both if left out",
+);
+
+const TARGET_TYPES: &[Choice] = &{
+    let mut choices = [Choice::new("", ""); TargetType::ALL.len()];
+    let mut index = 0;
+
+    while index < choices.len() {
+        let kind = TargetType::ALL[index];
+        choices[index] = Choice::new(kind.type_name(), kind.meaning());
+        index += 1;
+    }
+
+    choices
+};
 
 impl TargetType {
     pub const ALL: [Self; 7] = [
@@ -88,7 +119,19 @@ impl TargetType {
         Self::Unsup,
     ];
 
-    pub fn type_name(&self) -> &'static str {
+    pub const fn meaning(&self) -> &'static str {
+        match self {
+            Self::Files => "a folder holding the files",
+            Self::Client => "a folder for a client, with only what clients need",
+            Self::Server => "a server folder, with only what servers need",
+            Self::Packwiz { .. } => "a packwiz pack",
+            Self::Mrpack => "a Modrinth modpack",
+            Self::Packweave => "a packweave pack",
+            Self::Unsup => "an unsup pack",
+        }
+    }
+
+    pub const fn type_name(&self) -> &'static str {
         match self {
             Self::Files => "files",
             Self::Client => "client",
@@ -119,11 +162,18 @@ impl TargetType {
 
 impl KdlRead for TargetType {
     fn read(reader: &mut Reader) -> Self {
-        match reader.parsed_property(TYPE_PROPERTY).unwrap_or(Self::Files) {
+        let kind = reader.parsed_property(&TYPE).unwrap_or(Self::Files);
+        let is_packwiz = matches!(kind, Self::Packwiz { .. });
+        let packwiz = Self::Packwiz { side: Side::Both };
+        let side = reader
+            .only_with(&TYPE, packwiz.type_name(), is_packwiz, |reader| {
+                reader.parsed_property(&PACKWIZ_SIDE)
+            })
+            .flatten();
+
+        match kind {
             Self::Packwiz { .. } => Self::Packwiz {
-                side: reader
-                    .parsed_property(PACKWIZ_SIDE_PROPERTY)
-                    .unwrap_or_default(),
+                side: side.unwrap_or_default(),
             },
             kind => kind,
         }
@@ -133,14 +183,14 @@ impl KdlRead for TargetType {
 impl KdlWrite for TargetType {
     fn write(&self, node: &mut KdlNode) {
         if *self != Self::Files {
-            node.push((TYPE_PROPERTY, self.type_name()));
+            node.push((TYPE.name, self.type_name()));
         }
 
         if let Self::Packwiz {
             side: side @ (Side::Client | Side::Server),
         } = self
         {
-            node.push((PACKWIZ_SIDE_PROPERTY, side.name()));
+            node.push((PACKWIZ_SIDE.name, side.name()));
         }
     }
 }

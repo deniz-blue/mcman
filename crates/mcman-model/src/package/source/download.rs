@@ -3,10 +3,21 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_kdl::{KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{
+    EntryDescription, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader, ValueKind,
+};
 use percent_encoding::percent_decode_str;
 
 use crate::package::source::modrinth::ModrinthOrigin;
+
+const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "where the file is");
+const SIZE: EntryDescription =
+    EntryDescription::new("size", ValueKind::Number, "its size in bytes");
+pub(crate) const PATH: EntryDescription = EntryDescription::new(
+    "path",
+    ValueKind::Text,
+    "the file name to save as; the end of the URL if left out",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Download {
@@ -36,17 +47,18 @@ impl Download {
 
 impl KdlNamedNode for Download {
     const NODE_NAME: &'static str = "download";
+    const MEANING: &'static str = "a file to download";
 }
 
 impl KdlRead for Download {
     fn read(reader: &mut Reader) -> Self {
-        let url = reader.required_argument("url");
+        let url = reader.required_argument(&URL);
         let path = read_download_path(reader, &url);
         let checksums = Checksums::read_with(reader).unwrap_or_else(|| {
             reader.reject("a locked `download` needs a checksum".to_owned());
             Checksums::of_bytes(ChecksumAlgorithm::Sha256, &[])
         });
-        let size = reader.unsigned_property("size");
+        let size = reader.unsigned_property(&SIZE);
         let modrinth = ModrinthOrigin::read_with(reader);
 
         Self {
@@ -65,7 +77,7 @@ impl KdlWrite for Download {
         write_download_path(node, &self.url, &self.path);
         self.checksums.write(node);
         if let Some(size) = self.size {
-            node.push(("size", i128::from(size)));
+            node.push((SIZE.name, i128::from(size)));
         }
         if let Some(modrinth) = &self.modrinth {
             modrinth.write(node);
@@ -75,7 +87,7 @@ impl KdlWrite for Download {
 
 pub(crate) fn read_download_path(reader: &mut Reader, url: &str) -> RelativePath {
     let path = reader
-        .parsed_property("path")
+        .parsed_property(&PATH)
         .or_else(|| file_name_in_url(url));
 
     if path.is_none() {
@@ -87,7 +99,7 @@ pub(crate) fn read_download_path(reader: &mut Reader, url: &str) -> RelativePath
 
 pub(crate) fn write_download_path(node: &mut KdlNode, url: &str, path: &RelativePath) {
     if file_name_in_url(url).as_ref() != Some(path) {
-        node.push(("path", path.to_string()));
+        node.push((PATH.name, path.to_string()));
     }
 }
 

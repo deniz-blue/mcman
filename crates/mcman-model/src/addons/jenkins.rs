@@ -1,5 +1,26 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+
+use crate::addons::AddonKind;
+use crate::value::ModelValue;
+
+const URL: EntryDescription =
+    EntryDescription::new("url", ValueKind::Url, "the Jenkins server's address");
+const JOB: EntryDescription = EntryDescription::new(
+    "job",
+    ValueKind::Domain(&ModelValue::AddonProject(AddonKind::Jenkins)),
+    "the job's name",
+);
+pub(super) const BUILD: EntryDescription = EntryDescription::new(
+    "build",
+    ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Jenkins)),
+    "a build number to stay on; the last successful build if left out",
+);
+const ARTIFACT: EntryDescription = EntryDescription::new(
+    "artifact",
+    ValueKind::Domain(&ModelValue::AddonFile(AddonKind::Jenkins)),
+    "a file name pattern, needed when a build has more than one file",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JenkinsAddon {
@@ -11,15 +32,16 @@ pub struct JenkinsAddon {
 
 impl KdlVariant for JenkinsAddon {
     const TYPE_NAME: &'static str = "jenkins";
+    const MEANING: &'static str = "a file from a Jenkins build";
 }
 
 impl KdlRead for JenkinsAddon {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            url: reader.required_argument_or_property("url"),
-            job: reader.required_property("job"),
-            build: reader.property("build"),
-            artifact: reader.property("artifact"),
+            url: reader.required_argument_or_property(&URL),
+            job: reader.required_property(&JOB),
+            build: reader.property(&BUILD),
+            artifact: reader.property(&ARTIFACT),
         }
     }
 }
@@ -27,12 +49,12 @@ impl KdlRead for JenkinsAddon {
 impl KdlWrite for JenkinsAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.url.as_str());
-        node.push(("job", self.job.as_str()));
+        node.push((JOB.name, self.job.as_str()));
         if let Some(build) = &self.build {
-            node.push(("build", build.as_str()));
+            node.push((BUILD.name, build.as_str()));
         }
         if let Some(artifact) = &self.artifact {
-            node.push(("artifact", artifact.as_str()));
+            node.push((ARTIFACT.name, artifact.as_str()));
         }
     }
 }

@@ -24,7 +24,7 @@ pub mod source;
 const PACKAGE_NODES: &[&str] = &[
     Download::NODE_NAME,
     Git::NODE_NAME,
-    PinnedFolder::FOLDER_NODE,
+    PinnedFolder::NODE_NAME,
     PinnedFile::NODE_NAME,
     Archive::NODE_NAME,
     PackageBuild::NODE_NAME,
@@ -110,7 +110,7 @@ impl ResolvedPackage {
                 Archive::NODE_NAME => package
                     .inputs
                     .push(PinnedInput::Archive(Archive::read_node(child, errors))),
-                PinnedFolder::FOLDER_NODE => {
+                PinnedFolder::NODE_NAME => {
                     package
                         .inputs
                         .push(PinnedInput::Folder(PinnedFolder::read_folder(
@@ -143,6 +143,7 @@ impl ResolvedPackage {
 
 impl KdlNamedNode for ResolvedPackage {
     const NODE_NAME: &'static str = "package";
+    const MEANING: &'static str = "what a lockfile entry installs";
 }
 
 impl From<Download> for ResolvedPackage {

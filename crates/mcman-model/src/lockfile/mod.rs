@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 
 use kdl::KdlNode;
 use mcman_kdl::{
-    push_child, push_children, reject_node, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite,
-    Reader,
+    push_child, push_children, reject_node, EntryDescription, Errors, KdlMaybeRead, KdlNamedNode,
+    KdlRead, KdlWrite, Reader, ValueKind,
 };
 
 use crate::manifest::EntryKind;
@@ -26,8 +26,21 @@ const LOCKFILE_NODES: &[&str] = &[
     EntryKind::Include.node_name(),
     EntryKind::Package.node_name(),
 ];
-const DIRECTORY_PROPERTY: &str = "lock:dir";
-const TARGETS_PROPERTY: &str = "lock:targets";
+const DIRECTORY: EntryDescription = EntryDescription::new(
+    "lock:dir",
+    ValueKind::Text,
+    "the folder the entry is installed into",
+);
+const TARGETS: EntryDescription = EntryDescription::new(
+    "lock:targets",
+    ValueKind::Text,
+    "the targets that have the entry",
+);
+const VERSION: EntryDescription = EntryDescription::new(
+    "version",
+    ValueKind::Number,
+    "the lockfile's format version",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Lockfile {
@@ -126,7 +139,7 @@ fn read_entry<D: KdlMaybeRead + Clone>(
     entries_of: impl Fn(&mut LockedTarget) -> &mut Vec<Locked<D>>,
 ) {
     let mut reader = Reader::new(node, errors);
-    let only_targets = reader.property(TARGETS_PROPERTY);
+    let only_targets = reader.property(&TARGETS);
     let Some(entry) = Locked::<D>::read_with(&mut reader) else {
         return;
     };
@@ -182,7 +195,7 @@ fn push_entries<D: KdlWrite + PartialEq>(
         let mut child = entry.to_kdl(kind.node_name());
 
         if names.len() != targets.len() {
-            child.push((TARGETS_PROPERTY, names.join(" ")));
+            child.push((TARGETS.name, names.join(" ")));
         }
 
         push_child(node, child);
@@ -222,18 +235,19 @@ pub struct LockfileHeader {
 
 impl KdlNamedNode for LockfileHeader {
     const NODE_NAME: &'static str = "lock";
+    const MEANING: &'static str = "the lockfile's header";
 }
 
 impl KdlRead for LockfileHeader {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            version: reader.unsigned_property("version").unwrap_or_default(),
+            version: reader.unsigned_property(&VERSION).unwrap_or_default(),
         }
     }
 }
 
 impl KdlWrite for LockfileHeader {
     fn write(&self, node: &mut KdlNode) {
-        node.push(("version", i128::from(self.version)));
+        node.push((VERSION.name, i128::from(self.version)));
     }
 }

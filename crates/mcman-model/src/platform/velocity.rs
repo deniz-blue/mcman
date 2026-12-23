@@ -1,7 +1,21 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
 use crate::platform::PlatformDependencies;
+
+use crate::platform::PlatformKind;
+use crate::value::ModelValue;
+
+const VERSION: EntryDescription = EntryDescription::new(
+    "version",
+    ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Velocity)),
+    "the Velocity version",
+);
+const BUILD: EntryDescription = EntryDescription::new(
+    "build",
+    ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Velocity)),
+    "the Velocity build",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VelocityPlatform {
@@ -11,6 +25,7 @@ pub struct VelocityPlatform {
 
 impl KdlVariant for VelocityPlatform {
     const TYPE_NAME: &'static str = "velocity";
+    const MEANING: &'static str = "the Velocity proxy, which needs no Minecraft version";
 }
 
 impl PlatformDependencies for VelocityPlatform {
@@ -21,8 +36,8 @@ impl PlatformDependencies for VelocityPlatform {
 impl KdlRead for VelocityPlatform {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            version: reader.property("version"),
-            build: reader.property("build"),
+            version: reader.property(&VERSION),
+            build: reader.property(&BUILD),
         }
     }
 }
@@ -30,10 +45,10 @@ impl KdlRead for VelocityPlatform {
 impl KdlWrite for VelocityPlatform {
     fn write(&self, node: &mut KdlNode) {
         if let Some(version) = &self.version {
-            node.push(("version", version.as_str()));
+            node.push((VERSION.name, version.as_str()));
         }
         if let Some(build) = &self.build {
-            node.push(("build", build.as_str()));
+            node.push((BUILD.name, build.as_str()));
         }
     }
 }

@@ -1,7 +1,19 @@
 use std::{collections::BTreeMap, fmt};
 
 use kdl::KdlNode;
-use mcman_kdl::{KdlNamedNode, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlNamedNode, KdlRead, KdlWrite, Reader, ValueKind};
+
+const NAME: EntryDescription = EntryDescription::new(
+    "name",
+    ValueKind::Text,
+    "the pack's name; the target's name if left out",
+);
+const VERSION: EntryDescription =
+    EntryDescription::new("version", ValueKind::Text, "the pack's own version");
+const AUTHOR: EntryDescription =
+    EntryDescription::new("author", ValueKind::Text, "who makes the pack");
+const DESCRIPTION: EntryDescription =
+    EntryDescription::new("description", ValueKind::Text, "what the pack is");
 
 #[derive(Clone, PartialEq, Eq, Default)]
 pub struct TargetMeta(BTreeMap<String, String>);
@@ -32,11 +44,12 @@ impl TargetMeta {
 
 impl KdlNamedNode for TargetMeta {
     const NODE_NAME: &'static str = "meta";
+    const MEANING: &'static str = "the pack's name, version and so on";
 }
 
 impl KdlRead for TargetMeta {
     fn read(reader: &mut Reader) -> Self {
-        Self(reader.properties())
+        Self(reader.any_properties(&[&NAME, &VERSION, &AUTHOR, &DESCRIPTION]))
     }
 }
 

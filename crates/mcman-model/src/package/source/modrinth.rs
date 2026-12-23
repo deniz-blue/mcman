@@ -1,10 +1,17 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlMaybeRead, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlMaybeRead, KdlWrite, Reader, ValueKind};
 
-const PROJECT_ID: &str = "modrinth:project";
-const PROJECT_SLUG: &str = "modrinth:slug";
-const PROJECT_TITLE: &str = "modrinth:title";
-const VERSION_ID: &str = "modrinth:version";
+const PROJECT_ID: EntryDescription = EntryDescription::new(
+    "modrinth:project",
+    ValueKind::Text,
+    "the Modrinth project's id",
+);
+const PROJECT_SLUG: EntryDescription =
+    EntryDescription::new("modrinth:slug", ValueKind::Text, "the project's slug");
+const PROJECT_TITLE: EntryDescription =
+    EntryDescription::new("modrinth:title", ValueKind::Text, "the project's title");
+const VERSION_ID: EntryDescription =
+    EntryDescription::new("modrinth:version", ValueKind::Text, "the version's id");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModrinthOrigin {
@@ -16,22 +23,22 @@ pub struct ModrinthOrigin {
 
 impl KdlMaybeRead for ModrinthOrigin {
     fn read_with(reader: &mut Reader) -> Option<Self> {
-        let project_id = reader.property(PROJECT_ID)?;
+        let project_id = reader.property(&PROJECT_ID)?;
 
         Some(Self {
             project_id,
-            project_slug: reader.required_property(PROJECT_SLUG),
-            project_title: reader.required_property(PROJECT_TITLE),
-            version_id: reader.required_property(VERSION_ID),
+            project_slug: reader.required_property(&PROJECT_SLUG),
+            project_title: reader.required_property(&PROJECT_TITLE),
+            version_id: reader.required_property(&VERSION_ID),
         })
     }
 }
 
 impl KdlWrite for ModrinthOrigin {
     fn write(&self, node: &mut KdlNode) {
-        node.push((PROJECT_ID, self.project_id.as_str()));
-        node.push((PROJECT_SLUG, self.project_slug.as_str()));
-        node.push((PROJECT_TITLE, self.project_title.as_str()));
-        node.push((VERSION_ID, self.version_id.as_str()));
+        node.push((PROJECT_ID.name, self.project_id.as_str()));
+        node.push((PROJECT_SLUG.name, self.project_slug.as_str()));
+        node.push((PROJECT_TITLE.name, self.project_title.as_str()));
+        node.push((VERSION_ID.name, self.version_id.as_str()));
     }
 }

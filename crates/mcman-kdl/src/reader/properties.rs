@@ -2,45 +2,55 @@ use std::{collections::BTreeMap, fmt::Display, str::FromStr};
 
 use kdl::KdlEntry;
 
-use crate::Reader;
+use crate::{reader::describing::Ask, EntryDescription, Reader};
 
 impl<'a> Reader<'a, '_> {
-    pub fn property(&mut self, name: &'static str) -> Option<String> {
-        let entry = self.take_property(name)?;
+    pub fn property(&mut self, described: &'static EntryDescription) -> Option<String> {
+        let entry = self.take_property(described, false)?;
         self.string(entry)
     }
 
-    pub fn list_property(&mut self, name: &'static str) -> Vec<String> {
-        self.property(name)
+    pub fn list_property(&mut self, described: &'static EntryDescription) -> Vec<String> {
+        self.property(described)
             .map(|value| value.split_whitespace().map(str::to_owned).collect())
             .unwrap_or_default()
     }
 
-    pub fn required_property(&mut self, name: &'static str) -> String {
-        let Some(entry) = self.required_entry(name) else {
+    pub fn required_property(&mut self, described: &'static EntryDescription) -> String {
+        let Some(entry) = self.required_entry(described) else {
             return String::new();
         };
 
         self.string(entry).unwrap_or_default()
     }
 
-    pub fn parsed_property<T: FromStr>(&mut self, name: &'static str) -> Option<T>
+    pub fn parsed_property<T: FromStr>(&mut self, described: &'static EntryDescription) -> Option<T>
     where
         T::Err: Display,
     {
-        let entry = self.take_property(name)?;
+        let entry = self.take_property(described, false)?;
         self.parse(entry)
     }
 
-    pub fn required_parsed_property<T: FromStr>(&mut self, name: &'static str) -> Option<T>
+    pub fn required_parsed_property<T: FromStr>(
+        &mut self,
+        described: &'static EntryDescription,
+    ) -> Option<T>
     where
         T::Err: Display,
     {
-        let entry = self.required_entry(name)?;
+        let entry = self.required_entry(described)?;
         self.parse(entry)
     }
 
-    pub fn properties(&mut self) -> BTreeMap<String, String> {
+    pub fn any_properties(
+        &mut self,
+        well_known: &[&'static EntryDescription],
+    ) -> BTreeMap<String, String> {
+        for described in well_known {
+            self.note(described, Ask::Property, false);
+        }
+        self.note_any_property();
         let node = self.node;
         let mut properties = BTreeMap::new();
 
@@ -56,8 +66,9 @@ impl<'a> Reader<'a, '_> {
         properties
     }
 
-    pub fn unsigned_property(&mut self, name: &'static str) -> Option<u64> {
-        let entry = self.take_property(name)?;
+    pub fn unsigned_property(&mut self, described: &'static EntryDescription) -> Option<u64> {
+        let name = described.name;
+        let entry = self.take_property(described, false)?;
 
         let Some(value) = entry.value().as_integer() else {
             self.errors
@@ -81,12 +92,13 @@ impl<'a> Reader<'a, '_> {
         }
     }
 
-    pub fn flag_property(&mut self, name: &'static str) -> bool {
-        self.bool_property(name).unwrap_or(false)
+    pub fn flag_property(&mut self, described: &'static EntryDescription) -> bool {
+        self.bool_property(described).unwrap_or(false)
     }
 
-    pub fn bool_property(&mut self, name: &'static str) -> Option<bool> {
-        let entry = self.take_property(name)?;
+    pub fn bool_property(&mut self, described: &'static EntryDescription) -> Option<bool> {
+        let name = described.name;
+        let entry = self.take_property(described, false)?;
         let value = entry.value().as_bool();
 
         if value.is_none() {
@@ -97,19 +109,23 @@ impl<'a> Reader<'a, '_> {
         value
     }
 
-    fn required_entry(&mut self, name: &'static str) -> Option<&'a KdlEntry> {
-        let entry = self.take_property(name);
+    fn required_entry(&mut self, described: &'static EntryDescription) -> Option<&'a KdlEntry> {
+        let entry = self.take_property(described, true);
 
         if entry.is_none() {
-            self.errors
-                .push(self.node.span(), format!("property `{name}` is required"));
+            self.reject(format!("property `{}` is required", described.name));
         }
 
         entry
     }
 
-    fn take_property(&mut self, name: &'static str) -> Option<&'a KdlEntry> {
-        self.properties_read.push(name);
-        self.node.entry(name)
+    fn take_property(
+        &mut self,
+        described: &'static EntryDescription,
+        required: bool,
+    ) -> Option<&'a KdlEntry> {
+        self.note(described, Ask::Property, required);
+        self.properties_read.push(described.name);
+        self.node.entry(described.name)
     }
 }

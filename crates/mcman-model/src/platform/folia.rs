@@ -1,7 +1,16 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
 use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies};
+
+use crate::platform::PlatformKind;
+use crate::value::ModelValue;
+
+const BUILD: EntryDescription = EntryDescription::new(
+    "build",
+    ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Folia)),
+    "the server build",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FoliaPlatform {
@@ -10,6 +19,7 @@ pub struct FoliaPlatform {
 
 impl KdlVariant for FoliaPlatform {
     const TYPE_NAME: &'static str = "folia";
+    const MEANING: &'static str = "a Folia server";
 }
 
 impl PlatformDependencies for FoliaPlatform {
@@ -20,7 +30,7 @@ impl PlatformDependencies for FoliaPlatform {
 impl KdlRead for FoliaPlatform {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            build: reader.property("build"),
+            build: reader.property(&BUILD),
         }
     }
 }
@@ -28,7 +38,7 @@ impl KdlRead for FoliaPlatform {
 impl KdlWrite for FoliaPlatform {
     fn write(&self, node: &mut KdlNode) {
         if let Some(build) = &self.build {
-            node.push(("build", build.as_str()));
+            node.push((BUILD.name, build.as_str()));
         }
     }
 }

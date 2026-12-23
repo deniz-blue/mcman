@@ -1,7 +1,15 @@
-use std::fmt;
+use std::{fmt, path::Path};
 
 use kdl::KdlNode;
-use mcman_kdl::{kdl_variants, write_entries, KdlMaybeRead, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{
+    kdl_variants, write_entries, EntryDescription, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite,
+    Reader, ValueKind,
+};
+
+use crate::addons::version_request::VersionRequest;
+
+const ADDON_TYPE: EntryDescription =
+    EntryDescription::new("addon type", ValueKind::Variant, "where it comes from");
 
 pub mod curseforge;
 pub mod download;
@@ -29,11 +37,24 @@ pub struct Addon {
 
 impl KdlMaybeRead for Addon {
     fn read_with(reader: &mut Reader) -> Option<Self> {
+        let source = AddonSource::read_with(reader);
+        let meta = AddonMeta::read(reader);
+
         Some(Self {
-            source: AddonSource::read_with(reader)?,
-            meta: AddonMeta::read(reader),
+            source: source?,
+            meta,
         })
     }
+}
+
+impl KdlNamedNode for Addon {
+    const NODE_NAME: &'static str = "use";
+    const MEANING: &'static str = "something to install";
+}
+
+impl KdlNamedNode for AddonSource {
+    const NODE_NAME: &'static str = Addon::NODE_NAME;
+    const MEANING: &'static str = "an input of the package";
 }
 
 impl KdlWrite for Addon {
@@ -50,7 +71,7 @@ impl fmt::Display for Addon {
 }
 
 kdl_variants! {
-    AddonSource reads "addon type" {
+    AddonSource(AddonKind) reads ADDON_TYPE {
         Modrinth => modrinth::ModrinthAddon,
         PaperMc => papermc::PaperMcAddon,
         FabricLoader => fabric::FabricLoaderAddon,
@@ -70,5 +91,72 @@ kdl_variants! {
 impl AddonSource {
     pub fn is_pinned_by_lockfile(&self) -> bool {
         !matches!(self, Self::File(_) | Self::Folder(_))
+    }
+
+    pub fn name(&self) -> String {
+        match self {
+            Self::Modrinth(addon) => addon.id.clone(),
+            Self::PaperMc(addon) => addon.project.clone(),
+            Self::Hangar(addon) => addon.project.clone(),
+            Self::CurseForge(addon) => addon.project.clone(),
+            Self::GitHub(addon) => addon.repository.clone(),
+            Self::Maven(addon) => format!("{}:{}", addon.group, addon.artifact),
+            Self::Jenkins(addon) => addon.job.clone(),
+            Self::Download(addon) => addon.url.clone(),
+            Self::Git(addon) => addon.url.clone(),
+            Self::File(addon) => addon.from.display().to_string(),
+            Self::Folder(addon) => addon.from.display().to_string(),
+            Self::FabricLoader(_) | Self::Spigot(_) => self.type_name().to_owned(),
+        }
+    }
+
+    pub fn version(&self) -> Option<&str> {
+        match self {
+            Self::Modrinth(addon) => addon.version.as_deref(),
+            Self::PaperMc(addon) => addon.build.as_deref(),
+            Self::FabricLoader(addon) => addon.loader.as_deref(),
+            Self::Hangar(addon) => addon.version.as_deref(),
+            Self::CurseForge(addon) => addon.version.as_deref(),
+            Self::GitHub(addon) => addon.tag.as_deref(),
+            Self::Maven(addon) => addon.version.as_deref(),
+            Self::Jenkins(addon) => addon.build.as_deref(),
+            Self::Spigot(addon) => addon.build.as_deref(),
+            Self::Git(addon) => addon.rev.as_deref(),
+            Self::Download(_) | Self::File(_) | Self::Folder(_) => None,
+        }
+    }
+
+    pub fn version_entry(&self) -> Option<&'static EntryDescription> {
+        match self {
+            Self::Modrinth(_) => Some(&modrinth::VERSION),
+            Self::PaperMc(_) => Some(&papermc::BUILD),
+            Self::FabricLoader(_) => Some(&fabric::LOADER),
+            Self::Hangar(_) => Some(&hangar::VERSION),
+            Self::CurseForge(_) => Some(&curseforge::VERSION),
+            Self::GitHub(_) => Some(&github::TAG),
+            Self::Maven(_) => Some(&maven::VERSION),
+            Self::Jenkins(_) => Some(&jenkins::BUILD),
+            Self::Spigot(_) => Some(&spigot::BUILD),
+            Self::Git(_) => Some(&git::REV),
+            Self::Download(_) | Self::File(_) | Self::Folder(_) => None,
+        }
+    }
+
+    pub fn follows_newest(&self) -> bool {
+        match self {
+            Self::Git(addon) => addon.rev.is_none(),
+            _ => {
+                self.version_entry().is_some()
+                    && VersionRequest::of(self.version()).exact().is_none()
+            }
+        }
+    }
+
+    pub fn local_path(&self) -> Option<&Path> {
+        match self {
+            Self::File(addon) => Some(&addon.from),
+            Self::Folder(addon) => Some(&addon.from),
+            _ => None,
+        }
     }
 }

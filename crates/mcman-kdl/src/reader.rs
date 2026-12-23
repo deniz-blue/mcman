@@ -6,7 +6,12 @@ use miette::SourceSpan;
 use crate::Errors;
 
 mod arguments;
+mod children;
+mod describing;
 mod properties;
+
+pub use children::ChildNode;
+use describing::Asked;
 
 pub struct Reader<'a, 'e> {
     node: &'a KdlNode,
@@ -14,6 +19,8 @@ pub struct Reader<'a, 'e> {
     arguments_read: usize,
     properties_read: Vec<&'a str>,
     children_read: bool,
+    describing: bool,
+    asked: Asked,
 }
 
 impl<'a, 'e> Reader<'a, 'e> {
@@ -24,6 +31,8 @@ impl<'a, 'e> Reader<'a, 'e> {
             arguments_read: 0,
             properties_read: Vec::new(),
             children_read: false,
+            describing: false,
+            asked: Asked::default(),
         }
     }
 
@@ -49,6 +58,7 @@ impl<'a, 'e> Reader<'a, 'e> {
 
     pub fn children(&mut self) -> &'a [KdlNode] {
         self.children_read = true;
+        self.note_raw_children();
         child_nodes(self.node)
     }
 
@@ -90,6 +100,8 @@ impl<'a, 'e> Reader<'a, 'e> {
             arguments_read,
             properties_read,
             children_read,
+            describing: _,
+            asked: _,
         } = self;
         let mut arguments_seen = 0;
         let mut property_seen = false;

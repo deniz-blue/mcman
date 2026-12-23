@@ -2,8 +2,21 @@ use std::path::{Path, PathBuf};
 
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind};
 use url::Url;
+
+const SOURCE: EntryDescription = EntryDescription::new(
+    "source path",
+    ValueKind::Path(PathKind::File),
+    "the file's path, from the folder mcman.kdl is in",
+);
+const PATH: EntryDescription =
+    EntryDescription::new("path", ValueKind::Text, "the name to install it as");
+const WEB_URL: EntryDescription = EntryDescription::new(
+    "url",
+    ValueKind::Url,
+    "where the same file can be downloaded; a packwiz target points there and ships no copy",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileAddon {
@@ -14,13 +27,14 @@ pub struct FileAddon {
 
 impl KdlVariant for FileAddon {
     const TYPE_NAME: &'static str = "file";
+    const MEANING: &'static str = "a file of your own, kept beside mcman.kdl";
 }
 
 impl KdlRead for FileAddon {
     fn read(reader: &mut Reader) -> Self {
-        let from: PathBuf = path_clean::clean(reader.required_argument("source path"));
+        let from: PathBuf = path_clean::clean(reader.required_argument(&SOURCE));
         let path = reader
-            .parsed_property("path")
+            .parsed_property(&PATH)
             .or_else(|| file_name_of(&from));
 
         if path.is_none() {
@@ -39,10 +53,10 @@ impl KdlWrite for FileAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.from.to_string_lossy().as_ref());
         if file_name_of(&self.from).as_ref() != Some(&self.path) {
-            node.push(("path", self.path.to_string()));
+            node.push((PATH.name, self.path.to_string()));
         }
         if let Some(url) = &self.url {
-            node.push(("url", url.as_str()));
+            node.push((WEB_URL.name, url.as_str()));
         }
     }
 }
@@ -52,7 +66,7 @@ fn file_name_of(from: &Path) -> Option<RelativePath> {
 }
 
 fn read_web_url(reader: &mut Reader) -> Option<Url> {
-    let text = reader.property("url")?;
+    let text = reader.property(&WEB_URL)?;
     // unsup takes a packwiz metafile's url as absolute and never resolves it against the pack.
     let url = Url::parse(&text)
         .ok()

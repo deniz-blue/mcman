@@ -1,7 +1,16 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
 use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies};
+
+use crate::platform::PlatformKind;
+use crate::value::ModelValue;
+
+const LOADER: EntryDescription = EntryDescription::new(
+    "loader",
+    ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Forge)),
+    "the Forge version; the newest one is picked and locked if left out",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ForgePlatform {
@@ -10,6 +19,7 @@ pub struct ForgePlatform {
 
 impl KdlVariant for ForgePlatform {
     const TYPE_NAME: &'static str = "forge";
+    const MEANING: &'static str = "the Forge mod loader";
 }
 
 impl PlatformDependencies for ForgePlatform {
@@ -20,7 +30,7 @@ impl PlatformDependencies for ForgePlatform {
 impl KdlRead for ForgePlatform {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            loader: reader.property("loader"),
+            loader: reader.property(&LOADER),
         }
     }
 }
@@ -28,7 +38,7 @@ impl KdlRead for ForgePlatform {
 impl KdlWrite for ForgePlatform {
     fn write(&self, node: &mut KdlNode) {
         if let Some(loader) = &self.loader {
-            node.push(("loader", loader.as_str()));
+            node.push((LOADER.name, loader.as_str()));
         }
     }
 }

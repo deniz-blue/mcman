@@ -1,14 +1,18 @@
 use std::fmt;
 
-use kdl::KdlDocument;
-
+mod description;
 mod errors;
 mod reader;
 mod spanned;
+mod variants;
 
+pub use description::{
+    AskEntries, ChildDescription, Choice, DescribedEntry, DomainValue, EntryDescription,
+    NodeDescription, PathKind, Position, ValueKind,
+};
 pub use errors::{DecodeError, DecodeErrors, Errors, KdlParseError};
-pub use kdl::KdlNode;
-pub use reader::Reader;
+pub use kdl::{KdlDocument, KdlNode};
+pub use reader::{ChildNode, Reader};
 pub use spanned::Spanned;
 
 pub trait KdlRead: Sized {
@@ -63,6 +67,7 @@ pub trait KdlWrite {
 
 pub trait KdlNamedNode {
     const NODE_NAME: &'static str;
+    const MEANING: &'static str;
 
     fn to_named_kdl(&self) -> KdlNode
     where
@@ -74,6 +79,7 @@ pub trait KdlNamedNode {
 
 pub trait KdlVariant: KdlRead + KdlWrite {
     const TYPE_NAME: &'static str;
+    const MEANING: &'static str;
 }
 
 pub trait KdlMaybeRead: Sized {
@@ -125,60 +131,4 @@ pub fn reject_node(node: &KdlNode, errors: &mut Errors, allowed: &[&str]) {
             allowed.join(", ")
         ),
     );
-}
-
-#[macro_export]
-macro_rules! kdl_variants {
-    (
-        $enum:ident reads $label:literal {
-            $($variant:ident => $type:path),* $(,)?
-        }
-    ) => {
-        #[derive(Clone, Debug, PartialEq, Eq)]
-        pub enum $enum {
-            $($variant($type),)*
-        }
-
-        impl $enum {
-            const TYPE_NAMES: &[&str] = &[$(<$type as $crate::KdlVariant>::TYPE_NAME,)*];
-
-            pub fn type_name(&self) -> &'static str {
-                match self {
-                    $(Self::$variant(_) => <$type as $crate::KdlVariant>::TYPE_NAME,)*
-                }
-            }
-        }
-
-        impl $crate::KdlWrite for $enum {
-            fn write(&self, node: &mut $crate::KdlNode) {
-                node.push(self.type_name());
-
-                match self {
-                    $(Self::$variant(value) => $crate::KdlWrite::write(value, node),)*
-                }
-            }
-        }
-
-        impl $crate::KdlMaybeRead for $enum {
-            fn read_with(reader: &mut $crate::Reader) -> Option<Self> {
-                let type_name = reader.required_argument($label);
-
-                match type_name.as_str() {
-                    $(<$type as $crate::KdlVariant>::TYPE_NAME => {
-                        Some(Self::$variant($crate::KdlRead::read(reader)))
-                    })*
-                    _ => {
-                        reader.unknown_type($label, &type_name, Self::TYPE_NAMES);
-                        None
-                    }
-                }
-            }
-        }
-
-        impl ::std::fmt::Display for $enum {
-            fn fmt(&self, f: &mut ::std::fmt::Formatter<'_>) -> ::std::fmt::Result {
-                $crate::write_entries(self, f)
-            }
-        }
-    };
 }

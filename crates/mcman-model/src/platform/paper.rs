@@ -1,7 +1,16 @@
 use kdl::KdlNode;
-use mcman_kdl::{KdlRead, KdlVariant, KdlWrite, Reader};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
 use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies};
+
+use crate::platform::PlatformKind;
+use crate::value::ModelValue;
+
+const BUILD: EntryDescription = EntryDescription::new(
+    "build",
+    ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Paper)),
+    "the server build",
+);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PaperPlatform {
@@ -10,6 +19,7 @@ pub struct PaperPlatform {
 
 impl KdlVariant for PaperPlatform {
     const TYPE_NAME: &'static str = "paper";
+    const MEANING: &'static str = "a Paper server, which also accepts Spigot and Bukkit plugins";
 }
 
 impl PlatformDependencies for PaperPlatform {
@@ -20,7 +30,7 @@ impl PlatformDependencies for PaperPlatform {
 impl KdlRead for PaperPlatform {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            build: reader.property("build"),
+            build: reader.property(&BUILD),
         }
     }
 }
@@ -28,7 +38,7 @@ impl KdlRead for PaperPlatform {
 impl KdlWrite for PaperPlatform {
     fn write(&self, node: &mut KdlNode) {
         if let Some(build) = &self.build {
-            node.push(("build", build.as_str()));
+            node.push((BUILD.name, build.as_str()));
         }
     }
 }
