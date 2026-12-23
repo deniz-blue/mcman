@@ -1,56 +1,49 @@
----
-aside: false
-pageClass: how-it-works
----
-
 <script setup>
-import PackDiagram from "../.vitepress/how-it-works/PackDiagram.vue";
+import ConfigPicture from "../.vitepress/how-it-works/ConfigPicture.vue";
 </script>
 
 # How mcman works
 
-<PackDiagram :step="1" />
+<ConfigPicture picture="target" />
 
-The `target` line makes `server/`, and `use` downloads Lithium into it. `platform` says which Minecraft and loader the jar has to be for.
+A `target` in `mcman.kdl` is a folder mcman writes.
 
-<PackDiagram :step="2" />
+<ConfigPicture picture="use" />
 
-Put the `use` line inside `dir mods` and the jar goes into `mods/`.
+`use` puts something into it.
 
-<PackDiagram :step="3" />
+<ConfigPicture picture="dir" />
 
-`use file` copies one of your own files. A `dir` can sit inside another.
+What's inside `dir mods` goes into `mods/`.
 
-<PackDiagram :step="4" />
+<div class="pictures-side-by-side">
+<ConfigPicture picture="file" />
+<ConfigPicture picture="folder" />
+</div>
 
-`use folder` copies what's inside the folder. You don't get a `files/` in `server/`.
+`use folder` copies only what's inside the folder.
 
-<PackDiagram :step="5" />
+<ConfigPicture picture="targets" />
 
-A second `target` gets the same lines. `pack/` is the modpack for players, and its `.pw.toml` only says where to download the jar.
+One `use` goes into both folders.
 
-<PackDiagram :step="6" />
+<ConfigPicture picture="side" />
 
-`meta:side` keeps a line to the client or the server. `type=server` and `side=client` tell mcman which one each folder is.
+`meta:side=client` keeps it out of the server.
 
-<PackDiagram :step="7" />
+<ConfigPicture picture="group" />
 
-Add a Paper server the same way and nothing builds. `platform paper` at the top counts for the pack too, and a packwiz pack can't be for Paper.
-
-<PackDiagram :step="8" />
-
-`group` puts a fence around lines and targets, so Lithium stays in `fabric`. `graves.zip` isn't in either fence and goes into all three folders.
-
-<PackDiagram :step="9" />
-
-`paper` gets what's in its own group and whatever is around that group. Nothing from inside `fabric`.
-
-<PackDiagram :step="10" />
-
-Pick a target to see only its lines and files.
+`a` goes into both folders, but `b` and `c` never leave their group.
 
 <style>
-.how-it-works .VPDoc .content-container {
-	max-width: 912px;
+.pictures-side-by-side {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-start;
+	gap: 0 24px;
+}
+
+.pictures-side-by-side figure.picture {
+	--gutter: 36px;
 }
 </style>

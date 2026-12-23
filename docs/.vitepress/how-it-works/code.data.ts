@@ -1,37 +1,25 @@
 import { createMarkdownRenderer, defineLoader, type SiteConfig } from "vitepress";
-import { steps } from "./steps";
+import { pictures, type PictureName, type PictureRow } from "./pictures";
 
-export interface Line {
-	html: string;
-	source: string;
-	depth: number;
-	isNew: boolean;
-}
-
-declare const data: Line[][];
+declare const data: Record<PictureName, string[]>;
 export { data };
 
 export default defineLoader({
-	watch: ["./steps.ts"],
-	async load(): Promise<Line[][]> {
+	watch: ["./pictures.ts"],
+	async load(): Promise<Record<string, string[]>> {
 		const config = (globalThis as unknown as { VITEPRESS_CONFIG: SiteConfig }).VITEPRESS_CONFIG;
 		const markdown = await createMarkdownRenderer(config.srcDir, config.markdown, config.site.base, config.logger);
+		const highlight = (rows: PictureRow[]) => {
+			const fence = "```kdl\n" + rows.map((row) => row.line?.text.trimStart() ?? "").join("\n") + "\n```";
 
-		return steps.map((step) => {
-			const lines = step.kdlDiff.split("\n").map((line) => {
-				const isNew = line.startsWith("+");
-				const indented = isNew ? line.slice(1) : line;
-				const source = indented.trimStart();
+			return markdown
+				.render(fence)
+				.split("<code>")[1]
+				.split("</code>")[0]
+				.split("\n")
+				.map((line) => line.replace(/^<span class="line">/, "").replace(/<\/span>$/, ""));
+		};
 
-				return { source, depth: indented.length - source.length, isNew };
-			});
-			const fence = "```kdl\n" + lines.map((line) => line.source).join("\n") + "\n```";
-			const rendered = markdown.render(fence).split("<code>")[1].split("</code>")[0].split("\n");
-
-			return lines.map((line, index) => ({
-				...line,
-				html: rendered[index].replace(/^<span class="line">/, "").replace(/<\/span>$/, ""),
-			}));
-		});
+		return Object.fromEntries(Object.entries(pictures).map(([name, rows]) => [name, highlight(rows)]));
 	},
 });
