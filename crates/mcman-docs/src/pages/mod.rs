@@ -5,7 +5,7 @@ use mcman_model::manifest::Manifest;
 
 use crate::{
     examples::example_of,
-    markdown::{fenced, sentence},
+    markdown::{fenced, prose},
     properties::options,
 };
 
@@ -85,7 +85,7 @@ pub fn reference_pages() -> Vec<ReferencePage> {
 }
 
 fn lead(meaning: &str) -> String {
-    sentence(meaning)
+    prose(meaning)
 }
 
 fn options_section(entries: &[DescribedEntry]) -> String {

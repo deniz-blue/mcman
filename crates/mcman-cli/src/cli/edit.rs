@@ -11,7 +11,7 @@ use crate::cli::{open_context, settings_file, Cli};
 
 #[derive(Debug, Args)]
 pub struct EditArgs {
-    /// mcman.kdl, a packwiz pack.toml, or a folder holding one [default: here]
+    /// Manifest, packwiz pack.toml or a folder with one [default: current folder]
     pub path: Option<PathBuf>,
 }
 

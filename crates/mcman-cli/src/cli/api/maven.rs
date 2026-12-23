@@ -9,13 +9,13 @@ use crate::cli::api::ApiResponse;
 pub enum MavenCommand {
     /// Versions of a Maven artifact
     Metadata {
-        /// Repository URL, e.g. https://repo.maven.apache.org/maven2
+        /// Maven repository URL
         repository: String,
-        /// Group id, e.g. net.neoforged
+        /// Maven group ID
         group: String,
-        /// Artifact id, e.g. neoforge
+        /// Maven artifact ID
         artifact: String,
-        /// Print the XML as it comes
+        /// Print the original XML
         #[arg(long)]
         xml: bool,
     },

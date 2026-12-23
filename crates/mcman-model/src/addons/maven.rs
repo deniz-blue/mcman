@@ -4,39 +4,25 @@ use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKi
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
 
-const GROUP: EntryDescription = EntryDescription::new(
-    "group",
-    ValueKind::Text,
-    "give the group ID, such as `org.xerial`",
-);
+const GROUP: EntryDescription = EntryDescription::new("group", ValueKind::Text, "Maven group ID");
 const ARTIFACT: EntryDescription = EntryDescription::new(
     "artifact",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::Maven)),
-    "give the artifact ID, such as `sqlite-jdbc`",
+    "Maven artifact ID",
 );
-const REPOSITORY: EntryDescription = EntryDescription::new(
-    "repository",
-    ValueKind::Url,
-    "get it from another repository",
-)
-.with_default("Maven Central");
+const REPOSITORY: EntryDescription =
+    EntryDescription::new("repository", ValueKind::Url, "Maven repository URL")
+        .with_default("Maven Central");
 pub(super) const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Maven)),
-    "stay on one version",
+    "Version name",
 )
-.with_default("the newest release");
-const CLASSIFIER: EntryDescription = EntryDescription::new(
-    "classifier",
-    ValueKind::Text,
-    "pick a variant, such as `all`",
-);
-const EXTENSION: EntryDescription = EntryDescription::new(
-    "extension",
-    ValueKind::Text,
-    "get something other than a jar",
-)
-.with_default("jar");
+.with_default("Latest release");
+const CLASSIFIER: EntryDescription =
+    EntryDescription::new("classifier", ValueKind::Text, "Artifact classifier");
+const EXTENSION: EntryDescription =
+    EntryDescription::new("extension", ValueKind::Text, "File extension").with_default("jar");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MavenAddon {
@@ -50,7 +36,7 @@ pub struct MavenAddon {
 
 impl KdlVariant for MavenAddon {
     const TYPE_NAME: &'static str = "maven";
-    const MEANING: &'static str = "adds a file from a Maven repository";
+    const MEANING: &'static str = "Maven repository artifacts";
 }
 
 impl KdlRead for MavenAddon {

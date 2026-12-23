@@ -9,9 +9,9 @@ use crate::value::ModelValue;
 const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Minecraft)),
-    "stay on one Minecraft version",
+    "Minecraft version",
 )
-.with_default("the newest release");
+.with_default("Latest release");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MinecraftPlatform {
@@ -29,7 +29,7 @@ impl MinecraftPlatform {
 
 impl KdlVariant for MinecraftPlatform {
     const TYPE_NAME: &'static str = "minecraft";
-    const MEANING: &'static str = "sets the Minecraft version";
+    const MEANING: &'static str = "Minecraft version";
 }
 
 impl PlatformDependencies for MinecraftPlatform {

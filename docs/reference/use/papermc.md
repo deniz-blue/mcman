@@ -2,7 +2,7 @@
 
 # `use papermc`
 
-Adds a server or proxy jar from PaperMC.
+PaperMC projects: Paper, Folia or Velocity
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -14,9 +14,9 @@ use papermc velocity                             // a proxy
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<project>` | pick `paper`, `folia`, `velocity` or `waterfall` | required |
-| `version=` | pick the version of Paper, Folia, Velocity or Waterfall | your Minecraft version, or the newest Velocity |
-| `build=` | stay on one build | the newest stable build |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `<project>` | PaperMC project: `paper`, `folia`, `velocity` or `waterfall` | required |
+| `version=` | Project version | Minecraft version, or latest for Velocity |
+| `build=` | Build number | Latest stable build |
+| `meta:side=` | Restrict to client or server | any |

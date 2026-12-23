@@ -10,33 +10,33 @@ use crate::cli::api::{ApiResponse, NotFound};
 
 #[derive(Debug, Subcommand)]
 pub enum ModrinthCommand {
-    /// A project
+    /// Modrinth project
     Project {
-        /// Project id or slug
+        /// Project slug or ID
         project: String,
     },
-    /// A project's versions, newest first
+    /// Versions of a Modrinth project, latest first
     Versions {
-        /// Project id or slug
+        /// Project slug or ID
         project: String,
-        /// Only versions for this loader; repeatable
+        /// Restrict to a loader, repeatable
         #[arg(long = "loader", value_name = "LOADER")]
         loaders: Vec<String>,
-        /// Only versions for this Minecraft version; repeatable
+        /// Restrict to a Minecraft version, repeatable
         #[arg(long = "game-version", value_name = "VERSION")]
         game_versions: Vec<String>,
-        /// Only featured versions, or only the rest
-        #[arg(long)]
+        /// Restrict to featured (`true`) or not featured (`false`) versions
+        #[arg(long, hide_possible_values = true)]
         featured: Option<bool>,
     },
-    /// A version
+    /// Modrinth version
     Version {
         /// Version id
         version: String,
     },
-    /// The version a file belongs to
+    /// Modrinth version of a file
     VersionOfFile {
-        /// The file's sha1 or sha512, in hex
+        /// SHA-1 or SHA-512 hash of the file
         hash: String,
     },
 }

@@ -6,7 +6,8 @@ use crate::cli::{stdout::print_stdout, Cli};
 
 #[derive(Debug, Args)]
 pub struct CompletionsArgs {
-    /// Shell to write the script for
+    /// Shell: `bash`, `elvish`, `fish`, `powershell` or `zsh`
+    #[arg(hide_possible_values = true)]
     pub shell: Shell,
 }
 

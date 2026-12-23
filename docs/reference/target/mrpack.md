@@ -2,7 +2,7 @@
 
 # `target type=mrpack`
 
-Writes an mrpack file into the specified folder.
+mrpack modpack
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -16,6 +16,6 @@ target pack path="./out" type=mrpack   // out/pack.mrpack
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `path=` | write into this folder | the folder of mcman.kdl |
+| `path=` | Output folder | Folder of the manifest |

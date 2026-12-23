@@ -46,7 +46,7 @@ fn overview(node: &NodeDescription) -> ReferencePage {
         lead: lead(node.meaning),
         details: format!(
             "## Types\n\n{}\n{}",
-            table(&["`type=`", "What it does"], rows),
+            table(&["Type", "Description"], rows),
             options_section(&shared)
         ),
         example_uses: ExampleUses::Node(NODE),

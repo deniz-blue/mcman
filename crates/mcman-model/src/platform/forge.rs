@@ -9,9 +9,9 @@ use crate::value::ModelValue;
 const LOADER: EntryDescription = EntryDescription::new(
     "loader",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Forge)),
-    "stay on one loader version",
+    "Forge version",
 )
-.with_default("the newest");
+.with_default("Latest version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ForgePlatform {
@@ -20,7 +20,7 @@ pub struct ForgePlatform {
 
 impl KdlVariant for ForgePlatform {
     const TYPE_NAME: &'static str = "forge";
-    const MEANING: &'static str = "picks mods made for Forge";
+    const MEANING: &'static str = "Forge mods";
 }
 
 impl PlatformDependencies for ForgePlatform {

@@ -2,7 +2,7 @@
 
 # `platform paper`
 
-Picks plugins made for Paper, Spigot and Bukkit.
+Paper, Spigot and Bukkit plugins
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -14,6 +14,6 @@ use modrinth luckperms   // a plugin
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `build=` | pick the build `use papermc paper` gets | the newest stable |
+| `build=` | Build number for `use papermc paper` | Latest stable version |

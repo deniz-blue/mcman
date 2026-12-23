@@ -2,7 +2,7 @@
 
 # `dir`
 
-Puts what is inside it in a folder.
+Create a folder
 
 ```kdl
 dir mods {
@@ -24,8 +24,8 @@ dir shaderpacks meta:side=client {    // client only
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<folder>` | pick the folder. `.` is the one you are already in |  |
-| `meta:side=` | put it on the `client` or the `server` only | both |
-| `meta:overwrite=` | replace a file someone changed (`#true`), or keep their copy (`#false`, packwiz) |  |
+| `<folder>` | Folder name, or `.` for the current folder |  |
+| `meta:side=` | Restrict to client or server | any |
+| `meta:overwrite=` | Overwrite if changed in output |  |

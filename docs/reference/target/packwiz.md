@@ -2,7 +2,7 @@
 
 # `target type=packwiz`
 
-Writes a packwiz pack into the specified folder.
+packwiz modpack
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -20,9 +20,9 @@ target server-pack path="./server-pack" type=packwiz side=server
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `path=` | write into this folder | the folder of mcman.kdl |
-| `side=` | pack only the `client` or the `server` files | both |
+| `path=` | Output folder | Folder of the manifest |
+| `side=` | Restrict to client or server | any |
 
 [Give players updates with packwiz](/guides/packwiz)

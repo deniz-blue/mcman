@@ -2,7 +2,7 @@
 
 # `platform bungeecord`
 
-Picks plugins made for BungeeCord.
+BungeeCord plugins
 
 ```kdl
 platform bungeecord      // the proxy
@@ -12,7 +12,7 @@ use modrinth luckperms   // a plugin
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `version=` | does nothing yet |  |
-| `build=` | does nothing yet |  |
+| `version=` | Not used yet |  |
+| `build=` | Not used yet |  |

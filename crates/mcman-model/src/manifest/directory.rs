@@ -15,7 +15,7 @@ use crate::{
 const FOLDER: EntryDescription = EntryDescription::new(
     "folder",
     ValueKind::Domain(&ModelValue::InstallFolder),
-    "pick the folder. `.` is the one you are already in",
+    "Folder name, or `.` for the current folder",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -27,7 +27,7 @@ pub struct Directory {
 
 impl KdlNamedNode for Directory {
     const NODE_NAME: &'static str = "dir";
-    const MEANING: &'static str = "puts what is inside it in a folder";
+    const MEANING: &'static str = "Create a folder";
 }
 
 #[derive(Default)]

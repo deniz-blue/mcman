@@ -49,7 +49,8 @@ impl KdlMaybeRead for Addon {
 
 impl KdlNamedNode for Addon {
     const NODE_NAME: &'static str = "use";
-    const MEANING: &'static str = "adds a mod, plugin or file";
+    const MEANING: &'static str =
+        "An addon such as a mod, plugin, resource pack, data pack, config file, or anything else";
 }
 
 impl KdlNamedNode for AddonSource {

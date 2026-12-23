@@ -2,7 +2,7 @@
 
 # `use curseforge`
 
-Adds a project from CurseForge.
+CurseForge project
 
 ```kdl
 use curseforge jei                          // newest version
@@ -12,10 +12,10 @@ use curseforge "238222" version="5846880"   // pinned version
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<project>` | name the project by slug or ID, as in curseforge.com/minecraft/mc-mods/jei | required |
-| `version=` | stay on one file, by its file ID. `beta` or `alpha` here lets those in too, `latest` is the same as leaving it out | the newest release for your Minecraft and loader |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `<project>` | CurseForge project slug or ID | required |
+| `version=` | File ID. Can be missing (`latest`), `beta` or `alpha` to use latest file. | Latest version |
+| `meta:side=` | Restrict to client or server | any |
 
 [Set up a CurseForge API key](/guides/curseforge)

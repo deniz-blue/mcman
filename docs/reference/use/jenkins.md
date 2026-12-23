@@ -2,7 +2,7 @@
 
 # `use jenkins`
 
-Adds a file from a Jenkins build.
+Jenkins build artifacts
 
 ```kdl
 // last build
@@ -14,10 +14,10 @@ use jenkins "https://ci.lucko.me" job="LuckPerms" artifact="LuckPerms-Velocity-*
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<url>` | give the Jenkins server's address | required |
-| `job=` | name the job, `folder/job` for one inside folders | required |
-| `build=` | use one build number | the last successful build |
-| `artifact=` | pick the file by name, `*` works. Needed when a build has more than one | the build's only file |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `<url>` | Jenkins server URL | required |
+| `job=` | Job name, or `folder/job` | required |
+| `build=` | Build number | Last successful build |
+| `artifact=` | File name, `*` matches anything. Required if the build has multiple files. | Only file in the build |
+| `meta:side=` | Restrict to client or server | any |

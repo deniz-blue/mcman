@@ -2,7 +2,7 @@
 
 # `platform forge`
 
-Picks mods made for Forge.
+Forge mods
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -13,6 +13,6 @@ use modrinth jei                  // Forge file
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `loader=` | stay on one loader version | the newest |
+| `loader=` | Forge version | Latest version |

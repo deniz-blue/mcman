@@ -2,7 +2,7 @@
 
 # `platform sponge`
 
-Picks plugins made for Sponge.
+Sponge plugins
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -13,6 +13,6 @@ use modrinth chunky   // a plugin
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `api=` | does nothing yet |  |
+| `api=` | Not used yet |  |

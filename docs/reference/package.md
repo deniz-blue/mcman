@@ -2,7 +2,7 @@
 
 # `package`
 
-Builds files from source, or picks some out of a repository.
+Define a process to obtain files
 
 ```kdl
 dir plugins {
@@ -25,31 +25,31 @@ dir datapacks {
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<package name>` | name the package | required |
-| `meta:side=` | put it on the `client` or the `server` only | both |
-| `meta:overwrite=` | replace a file someone changed (`#true`), or keep their copy (`#false`, packwiz) |  |
+| `<package name>` | Package name | required |
+| `meta:side=` | Restrict to client or server | any |
+| `meta:overwrite=` | Overwrite if changed in output |  |
 
 ## `build`
 
-Runs commands that build the package.
+Commands to build the package
 
 
 ## `execute`
 
-Runs a command.
+Run a command
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<command>` | run this command, without a shell: no pipes or `&&` | required |
-| `cd=` | run it in a subfolder |  |
+| `<command>` | Command to run, without a shell (no pipes or `&&`) | required |
+| `cd=` | Folder to run in |  |
 
 ## `select`
 
-Keeps a file from the package.
+Pick files from the package
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<source path>` | pick the file or folder to keep | required |
-| `<destination>` | save it under another name | the same name |
+| `<source path>` | File or folder path in the package | required |
+| `<destination>` | Output file name | Same name |

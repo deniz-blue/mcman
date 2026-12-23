@@ -2,7 +2,7 @@
 
 # `platform purpur`
 
-Picks plugins made for Purpur, Paper, Spigot and Bukkit.
+Purpur, Paper, Spigot and Bukkit plugins
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -13,6 +13,6 @@ use modrinth luckperms   // a plugin
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `build=` | does nothing yet |  |
+| `build=` | Not used yet |  |

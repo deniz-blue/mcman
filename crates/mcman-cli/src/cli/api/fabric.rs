@@ -7,7 +7,7 @@ use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum FabricCommand {
-    /// Every loader version, newest first
+    /// All Fabric loader versions, latest first
     Loaders,
 }
 

@@ -2,7 +2,7 @@
 
 # `platform spigot`
 
-Picks plugins made for Spigot and Bukkit.
+Spigot and Bukkit plugins
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -14,6 +14,6 @@ use modrinth luckperms   // a plugin
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `build=` | does nothing yet |  |
+| `build=` | Not used yet |  |

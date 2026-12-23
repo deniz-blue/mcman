@@ -2,7 +2,7 @@
 
 # `use git`
 
-Adds the files of a git repository.
+Clone git repository
 
 ```kdl
 dir datapacks {
@@ -22,9 +22,9 @@ package my-plugin {
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<repository url>` | give the repository's address | required |
-| `path=` | put it in a subfolder | the top folder |
-| `rev=` | pick a branch, tag or commit | the default branch |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `<repository url>` | Git repository URL | required |
+| `path=` | Output folder | Current folder |
+| `rev=` | Branch, tag or commit | Default branch |
+| `meta:side=` | Restrict to client or server | any |

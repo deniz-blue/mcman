@@ -2,7 +2,7 @@
 
 # `include`
 
-Adds the files of another pack.
+Include a modpack
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -14,10 +14,10 @@ use modrinth lithium                                 // added on top
 use file "./server.properties"                       // replaces theirs
 ```
 
-## Formats
+## Types
 
-| Format | What it does |
+| Type | Description |
 | --- | --- |
-| [`mrpack`](/reference/include/mrpack) | adds the files of a Modrinth modpack |
-| [`packwiz`](/reference/include/packwiz) | adds the files of a packwiz pack |
-| [`packweave`](/reference/include/packweave) | adds the files of a packweave pack |
+| [`mrpack`](/reference/include/mrpack) | Modrinth modpack (mrpack) |
+| [`packwiz`](/reference/include/packwiz) | packwiz modpack |
+| [`packweave`](/reference/include/packweave) | packweave modpack |

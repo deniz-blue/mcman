@@ -2,7 +2,7 @@
 
 # `platform minecraft`
 
-Sets the Minecraft version.
+Minecraft version
 
 ```kdl
 platform minecraft version="1.21.1"   // pinned version
@@ -11,6 +11,6 @@ platform fabric
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `version=` | stay on one Minecraft version | the newest release |
+| `version=` | Minecraft version | Latest release |

@@ -2,7 +2,7 @@
 
 # `target type=packweave`
 
-Writes a packweave pack into the specified folder.
+packweave modpack
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -16,8 +16,8 @@ target pack path="./pack" type=packweave
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `path=` | write into this folder | the folder of mcman.kdl |
+| `path=` | Output folder | Folder of the manifest |
 
 [Give players updates with packweave](/guides/packweave)

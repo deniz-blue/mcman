@@ -2,7 +2,7 @@
 
 # `use github`
 
-Adds a file from a GitHub release.
+GitHub release files
 
 ```kdl
 // latest release
@@ -14,9 +14,9 @@ use github "EssentialsX/Essentials" tag="2.21.0" asset="EssentialsX-*.jar"
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<repository>` | name the repository, as `owner/name` | required |
-| `tag=` | pick a release by its tag | the latest release |
-| `asset=` | pick the file by name, such as `EssentialsX-*.jar`. Needed when a release has more than one | the release's only file |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `<repository>` | GitHub repository as `owner/name` | required |
+| `tag=` | Release tag | Latest release |
+| `asset=` | File name, `*` matches anything. Required if the release has multiple files. | Only file in the release |
+| `meta:side=` | Restrict to client or server | any |

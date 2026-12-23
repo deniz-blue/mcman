@@ -1,7 +1,7 @@
 use kdl::KdlNode;
 use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
-use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies};
+use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies, DOES_NOTHING_YET};
 
 use crate::platform::PlatformKind;
 use crate::value::ModelValue;
@@ -9,7 +9,7 @@ use crate::value::ModelValue;
 const API: EntryDescription = EntryDescription::new(
     "api",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Sponge)),
-    "does nothing yet",
+    DOES_NOTHING_YET,
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub struct SpongePlatform {
 
 impl KdlVariant for SpongePlatform {
     const TYPE_NAME: &'static str = "sponge";
-    const MEANING: &'static str = "picks plugins made for Sponge";
+    const MEANING: &'static str = "Sponge plugins";
 }
 
 impl PlatformDependencies for SpongePlatform {

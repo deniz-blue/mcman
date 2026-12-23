@@ -14,15 +14,15 @@ use crate::{
 };
 
 const NAME: EntryDescription =
-    EntryDescription::new("package name", ValueKind::Text, "name the package");
+    EntryDescription::new("package name", ValueKind::Text, "Package name");
 const SELECTED: EntryDescription = EntryDescription::new(
     "source path",
     ValueKind::Text,
-    "pick the file or folder to keep",
+    "File or folder path in the package",
 );
 const DESTINATION: EntryDescription =
-    EntryDescription::new("destination", ValueKind::Text, "save it under another name")
-        .with_default("the same name");
+    EntryDescription::new("destination", ValueKind::Text, "Output file name")
+        .with_default("Same name");
 
 const PACKAGE_CHILDREN: &[ChildNode<Package>] = &[
     ChildNode::maybe::<AddonSource>(|package, node, errors| {
@@ -69,7 +69,7 @@ pub struct PackageSelection {
 
 impl KdlNamedNode for PackageSelection {
     const NODE_NAME: &'static str = "select";
-    const MEANING: &'static str = "keeps a file from the package";
+    const MEANING: &'static str = "Pick files from the package";
 }
 
 impl KdlRead for PackageSelection {
@@ -124,7 +124,7 @@ impl Package {
 
 impl KdlNamedNode for Package {
     const NODE_NAME: &'static str = "package";
-    const MEANING: &'static str = "builds files from source, or picks some out of a repository";
+    const MEANING: &'static str = "Define a process to obtain files";
 }
 
 impl KdlRead for Package {

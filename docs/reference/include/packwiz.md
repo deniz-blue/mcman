@@ -2,7 +2,7 @@
 
 # `include packwiz`
 
-Adds the files of a packwiz pack.
+packwiz modpack
 
 ```kdl
 include packwiz "https://example.com/pack/pack.toml"   // from a URL
@@ -11,9 +11,9 @@ include packwiz "../my-pack/pack.toml"                 // from disk
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<pack location>` | point at the pack: a path from mcman.kdl, or a URL | required |
-| `sha1=` | check the file against a SHA-1 |  |
-| `sha256=` | check the file against a SHA-256 |  |
-| `sha512=` | check the file against a SHA-512 |  |
+| `<pack location>` | Modpack path or URL | required |
+| `sha1=` | Expected SHA-1 hash |  |
+| `sha256=` | Expected SHA-256 hash |  |
+| `sha512=` | Expected SHA-512 hash |  |

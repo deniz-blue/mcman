@@ -1,16 +1,3 @@
-pub fn capitalized(text: &str) -> String {
-    let mut characters = text.chars();
-
-    match characters.next() {
-        Some(first) => first.to_uppercase().chain(characters).collect(),
-        None => String::new(),
-    }
-}
-
-pub fn sentence(text: &str) -> String {
-    format!("{}.", capitalized(&prose(text)))
-}
-
 // VitePress compiles a page as a Vue template, so a bare `<` or `{{` in prose breaks the build.
 pub fn prose(text: &str) -> String {
     text.replace('<', "&lt;").replace("{{", "&#123;{")

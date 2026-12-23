@@ -2,7 +2,7 @@
 
 # `use fabric`
 
-Adds Fabric's server launcher jar.
+Fabric server launcher
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -14,8 +14,8 @@ use fabric meta:side=server                     // server only
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `loader=` | stay on one loader version | the one on `platform fabric`, or the newest stable |
-| `installer=` | stay on one installer version | the newest stable |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `loader=` | Fabric loader version | Version from `platform fabric`, or latest stable |
+| `installer=` | Fabric installer version | Latest stable version |
+| `meta:side=` | Restrict to client or server | any |

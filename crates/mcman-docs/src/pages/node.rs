@@ -16,9 +16,8 @@ pub fn manifest_page(root: &NodeDescription) -> ReferencePage {
         file_stem: "manifest".to_owned(),
         sidebar_name: "mcman.kdl".to_owned(),
         title: "`mcman.kdl`".to_owned(),
-        lead: "The file that says what mcman builds, written in [KDL](https://kdl.dev/)."
-            .to_owned(),
-        details: format!("## Nodes\n\n{}", table(&["Node", "What it does"], rows)),
+        lead: "Manifest file for a mcman project".to_owned(),
+        details: format!("## Nodes\n\n{}", table(&["Node", "Description"], rows)),
         example_uses: ExampleUses::Node("target"),
     }
 }

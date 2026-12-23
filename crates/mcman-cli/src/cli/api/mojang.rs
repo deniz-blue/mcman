@@ -7,7 +7,7 @@ use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum MojangCommand {
-    /// Every release and snapshot, and the latest of each
+    /// All Minecraft releases and snapshots
     Versions,
 }
 

@@ -11,7 +11,7 @@ use crate::cli::{manifest::load, open_context, ManifestArgs};
 pub struct UpdateArgs {
     #[command(flatten)]
     pub manifest: ManifestArgs,
-    /// What to update, e.g. sodium [default: everything]
+    /// Addons to update [default: all]
     pub entries: Vec<String>,
 }
 

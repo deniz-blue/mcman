@@ -2,7 +2,7 @@
 
 # `use maven`
 
-Adds a file from a Maven repository.
+Maven repository artifacts
 
 ```kdl
 // newest release
@@ -17,12 +17,12 @@ use maven io.papermc.paper paper-api repository="https://repo.papermc.io/reposit
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<group>` | give the group ID, such as `org.xerial` | required |
-| `<artifact>` | give the artifact ID, such as `sqlite-jdbc` | required |
-| `repository=` | get it from another repository | Maven Central |
-| `version=` | stay on one version | the newest release |
-| `classifier=` | pick a variant, such as `all` |  |
-| `extension=` | get something other than a jar | jar |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `<group>` | Maven group ID | required |
+| `<artifact>` | Maven artifact ID | required |
+| `repository=` | Maven repository URL | Maven Central |
+| `version=` | Version name | Latest release |
+| `classifier=` | Artifact classifier |  |
+| `extension=` | File extension | jar |
+| `meta:side=` | Restrict to client or server | any |

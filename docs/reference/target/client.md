@@ -2,7 +2,7 @@
 
 # `target type=client`
 
-Writes the client's files into the specified folder.
+Client files
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -16,6 +16,6 @@ target instance path="./instance" type=client   // client folder
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `path=` | write into this folder | the folder of mcman.kdl |
+| `path=` | Output folder | Folder of the manifest |

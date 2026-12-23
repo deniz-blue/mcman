@@ -2,7 +2,7 @@
 
 # `target type=server`
 
-Writes the server's files into the specified folder.
+Server files
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -16,6 +16,6 @@ target server path="./server" type=server   // server folder
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `path=` | write into this folder | the folder of mcman.kdl |
+| `path=` | Output folder | Folder of the manifest |

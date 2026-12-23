@@ -2,7 +2,7 @@
 
 # `use`
 
-Adds a mod, plugin or file.
+An addon such as a mod, plugin, resource pack, data pack, config file, or anything else
 
 ```kdl
 dir mods {
@@ -19,25 +19,25 @@ use file "./options.txt" meta:overwrite=#false  // players keep theirs
 
 ## Types
 
-| Type | What it does |
+| Type | Description |
 | --- | --- |
-| [`modrinth`](/reference/use/modrinth) | adds a project from Modrinth |
-| [`papermc`](/reference/use/papermc) | adds a server or proxy jar from PaperMC |
-| [`fabric`](/reference/use/fabric) | adds Fabric's server launcher jar |
-| [`hangar`](/reference/use/hangar) | adds a plugin from Hangar |
-| [`curseforge`](/reference/use/curseforge) | adds a project from CurseForge |
-| [`github`](/reference/use/github) | adds a file from a GitHub release |
-| [`maven`](/reference/use/maven) | adds a file from a Maven repository |
-| [`download`](/reference/use/download) | adds a file from a URL |
-| [`jenkins`](/reference/use/jenkins) | adds a file from a Jenkins build |
-| [`spigot`](/reference/use/spigot) | builds a Spigot server jar with BuildTools and adds it |
-| [`file`](/reference/use/file) | adds one of your files |
-| [`folder`](/reference/use/folder) | adds what is inside one of your folders |
-| [`git`](/reference/use/git) | adds the files of a git repository |
+| [`modrinth`](/reference/use/modrinth) | A Modrinth project |
+| [`papermc`](/reference/use/papermc) | PaperMC projects: Paper, Folia or Velocity |
+| [`fabric`](/reference/use/fabric) | Fabric server launcher |
+| [`hangar`](/reference/use/hangar) | Hangar plugin |
+| [`curseforge`](/reference/use/curseforge) | CurseForge project |
+| [`github`](/reference/use/github) | GitHub release files |
+| [`maven`](/reference/use/maven) | Maven repository artifacts |
+| [`download`](/reference/use/download) | Download from URL |
+| [`jenkins`](/reference/use/jenkins) | Jenkins build artifacts |
+| [`spigot`](/reference/use/spigot) | Spigot server jar built with BuildTools |
+| [`file`](/reference/use/file) | Use a local file |
+| [`folder`](/reference/use/folder) | Use files from a local folder |
+| [`git`](/reference/use/git) | Clone git repository |
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `meta:side=` | put it on the `client` or the `server` only | both |
-| `meta:overwrite=` | replace a file someone changed (`#true`), or keep their copy (`#false`, packwiz) |  |
+| `meta:side=` | Restrict to client or server | any |
+| `meta:overwrite=` | Overwrite if changed in output |  |

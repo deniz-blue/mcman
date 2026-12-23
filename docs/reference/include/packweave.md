@@ -2,7 +2,7 @@
 
 # `include packweave`
 
-Adds the files of a packweave pack.
+packweave modpack
 
 ```kdl
 include packweave "../my-pack/modpack.json"   // from disk
@@ -10,9 +10,9 @@ include packweave "../my-pack/modpack.json"   // from disk
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<pack location>` | point at the pack: a path from mcman.kdl, or a URL | required |
-| `sha1=` | check the file against a SHA-1 |  |
-| `sha256=` | check the file against a SHA-256 |  |
-| `sha512=` | check the file against a SHA-512 |  |
+| `<pack location>` | Modpack path or URL | required |
+| `sha1=` | Expected SHA-1 hash |  |
+| `sha256=` | Expected SHA-256 hash |  |
+| `sha512=` | Expected SHA-512 hash |  |

@@ -18,10 +18,10 @@ struct InstanceExists {
 
 #[derive(Debug, Args)]
 pub struct InitMmcArgs {
-    /// Folder for the instance
+    /// Instance folder
     pub folder: PathBuf,
 
-    /// Name shown in the launcher [default: the folder's name]
+    /// Instance name [default: folder name]
     #[arg(long)]
     pub name: Option<String>,
 
@@ -58,11 +58,11 @@ pub struct LoaderArgs {
 
 #[derive(Debug, Args)]
 pub struct UnsupArgs {
-    /// URL of a packwiz pack.toml the instance updates from
+    /// packwiz pack.toml URL to update from
     #[arg(long, requires = "unsup_version")]
     pub unsup: Option<String>,
 
-    /// unsup version to use
+    /// unsup version
     #[arg(long, requires = "unsup")]
     pub unsup_version: Option<String>,
 }

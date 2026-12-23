@@ -2,34 +2,34 @@
 
 ## `mcman api modrinth project`
 
-A project.
+Modrinth project
 
 ```sh
 mcman api modrinth project sodium                                           # one project
 ```
 
-| Option | What it does |
+| Option | Description |
 | --- | --- |
-| `<PROJECT>` | Project id or slug |
+| `<PROJECT>` | Project slug or ID |
 
 ## `mcman api modrinth versions`
 
-A project's versions, newest first.
+Versions of a Modrinth project, latest first
 
 ```sh
 mcman api modrinth versions sodium --loader fabric --game-version 1.21.1    # filtered versions
 ```
 
-| Option | What it does |
+| Option | Description |
 | --- | --- |
-| `<PROJECT>` | Project id or slug |
-| `--loader <LOADER>` | Only versions for this loader; repeatable |
-| `--game-version <VERSION>` | Only versions for this Minecraft version; repeatable |
-| `--featured <FEATURED>` | Only featured versions, or only the rest (`true`, `false`) |
+| `<PROJECT>` | Project slug or ID |
+| `--loader <LOADER>` | Restrict to a loader, repeatable |
+| `--game-version <VERSION>` | Restrict to a Minecraft version, repeatable |
+| `--featured <FEATURED>` | Restrict to featured (`true`) or not featured (`false`) versions |
 
 ## `mcman api modrinth version`
 
-A version.
+Modrinth version
 
 ```sh
 mcman api modrinth version P6SEPTir                                         # one version
@@ -38,19 +38,19 @@ mcman api modrinth version P6SEPTir                                         # on
 
 ## `mcman api modrinth version-of-file`
 
-The version a file belongs to.
+Modrinth version of a file
 
 ```sh
 mcman api modrinth version-of-file b3010f80fdc0d2b152bdf8185a614b55a910a455 # by file hash
 ```
 
-| Option | What it does |
+| Option | Description |
 | --- | --- |
-| `<HASH>` | The file's sha1 or sha512, in hex |
+| `<HASH>` | SHA-1 or SHA-512 hash of the file |
 
 ## `mcman api mojang versions`
 
-Every release and snapshot, and the latest of each.
+All Minecraft releases and snapshots
 
 ```sh
 mcman api mojang versions                                                   # Minecraft versions
@@ -59,7 +59,7 @@ mcman api mojang versions                                                   # Mi
 
 ## `mcman api fabric loaders`
 
-Every loader version, newest first.
+All Fabric loader versions, latest first
 
 ```sh
 mcman api fabric loaders                                                    # Fabric loaders
@@ -68,7 +68,7 @@ mcman api fabric loaders                                                    # Fa
 
 ## `mcman api quilt loaders`
 
-Every loader version, newest first.
+All Quilt loader versions, latest first
 
 ```sh
 mcman api quilt loaders                                                     # Quilt loaders
@@ -77,7 +77,7 @@ mcman api quilt loaders                                                     # Qu
 
 ## `mcman api forge promotions`
 
-The latest and recommended build for each Minecraft version.
+Latest and recommended Forge versions for each Minecraft version
 
 ```sh
 mcman api forge promotions                                                  # recommended builds
@@ -86,54 +86,54 @@ mcman api forge promotions                                                  # re
 
 ## `mcman api neoforge versions`
 
-Every NeoForge version.
+All NeoForge versions
 
 ```sh
 mcman api neoforge versions                                                 # NeoForge versions
 mcman api neoforge versions --xml                                           # raw XML
 ```
 
-| Option | What it does |
+| Option | Description |
 | --- | --- |
-| `--xml` | Print the XML as it comes |
+| `--xml` | Print the original XML |
 
 ## `mcman api maven metadata`
 
-Versions of a Maven artifact.
+Versions of a Maven artifact
 
 ```sh
 mcman api maven metadata https://repo.maven.apache.org/maven2 org.xerial sqlite-jdbc   # artifact versions
 ```
 
-| Option | What it does |
+| Option | Description |
 | --- | --- |
-| `<REPOSITORY>` | Repository URL, e.g. https://repo.maven.apache.org/maven2 |
-| `<GROUP>` | Group id, e.g. net.neoforged |
-| `<ARTIFACT>` | Artifact id, e.g. neoforge |
-| `--xml` | Print the XML as it comes |
+| `<REPOSITORY>` | Maven repository URL |
+| `<GROUP>` | Maven group ID |
+| `<ARTIFACT>` | Maven artifact ID |
+| `--xml` | Print the original XML |
 
 ## `mcman api jenkins build`
 
-One build of a job.
+Jenkins build
 
 ```sh
 mcman api jenkins build https://ci.lucko.me LuckPerms                       # last build
 ```
 
-| Option | What it does |
+| Option | Description |
 | --- | --- |
-| `<URL>` | Server URL |
-| `<JOB>` | Job name; a job in a folder is folder/job |
-| `<BUILD>` | Build number, or a name like lastStableBuild [default: `lastSuccessfulBuild`] |
+| `<URL>` | Jenkins server URL |
+| `<JOB>` | Job name, or `folder/job` |
+| `<BUILD>` | Build number or name, such as `lastStableBuild` [default: `lastSuccessfulBuild`] |
 
 ## `mcman api spigot version`
 
-Which BuildTools build a Minecraft version uses.
+BuildTools build of a Minecraft version
 
 ```sh
 mcman api spigot version 1.21.1                                             # BuildTools info
 ```
 
-| Option | What it does |
+| Option | Description |
 | --- | --- |
-| `<MINECRAFT>` | Minecraft version, e.g. 1.21.1 |
+| `<MINECRAFT>` | Minecraft version |

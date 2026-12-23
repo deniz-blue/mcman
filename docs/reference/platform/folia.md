@@ -2,7 +2,7 @@
 
 # `platform folia`
 
-Picks plugins made for Folia.
+Folia plugins
 
 ```kdl
 platform minecraft version="1.21.8"
@@ -13,6 +13,6 @@ use papermc folia   // server jar
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `build=` | pick the build `use papermc folia` gets | the newest stable |
+| `build=` | Build number for `use papermc folia` | Latest stable version |

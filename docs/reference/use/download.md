@@ -2,7 +2,7 @@
 
 # `use download`
 
-Adds a file from a URL.
+Download from URL
 
 ```kdl
 // from a URL
@@ -17,12 +17,12 @@ use download "https://example.com/mod.jar" sha256="9f86d081884c7d659a2feaa0c55ad
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<url>` | give the file's address | required |
-| `path=` | save it under another name | the end of the URL |
-| `sha1=` | check the file against a SHA-1 |  |
-| `sha256=` | check the file against a SHA-256 |  |
-| `sha512=` | check the file against a SHA-512 |  |
-| `size=` | check the file is this many bytes |  |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `<url>` | File URL | required |
+| `path=` | Output file name | File name from URL |
+| `sha1=` | Expected SHA-1 hash |  |
+| `sha256=` | Expected SHA-256 hash |  |
+| `sha512=` | Expected SHA-512 hash |  |
+| `size=` | Expected size in bytes |  |
+| `meta:side=` | Restrict to client or server | any |

@@ -2,7 +2,7 @@
 
 # `platform fabric`
 
-Picks mods made for Fabric.
+Fabric mods
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -14,6 +14,6 @@ use fabric meta:side=server        // server jar
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `loader=` | stay on one loader version | the newest |
+| `loader=` | Fabric loader version | Latest version |

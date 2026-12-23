@@ -2,7 +2,7 @@
 
 # `platform neoforge`
 
-Picks mods made for NeoForge.
+NeoForge mods
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -13,6 +13,6 @@ use modrinth create                  // NeoForge file
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `loader=` | stay on one loader version | the newest |
+| `loader=` | NeoForge version | Latest version |

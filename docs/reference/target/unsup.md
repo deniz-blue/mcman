@@ -2,7 +2,7 @@
 
 # `target type=unsup`
 
-Writes an unsup pack into the specified folder.
+unsup modpack
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -16,8 +16,8 @@ target pack path="./pack" type=unsup
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `path=` | write into this folder | the folder of mcman.kdl |
+| `path=` | Output folder | Folder of the manifest |
 
 [Give players updates with unsup](/guides/unsup)

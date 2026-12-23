@@ -17,7 +17,7 @@ pub struct Target {
 
 impl KdlNamedNode for Target {
     const NODE_NAME: &'static str = "target";
-    const MEANING: &'static str = "writes a folder or a modpack";
+    const MEANING: &'static str = "Output files in a specific format";
 }
 
 impl KdlRead for Target {
@@ -78,10 +78,9 @@ pub enum TargetType {
 }
 
 pub(crate) const TARGET_NAME: EntryDescription =
-    EntryDescription::new("target name", ValueKind::Text, "name the target");
-const OUTPUT: EntryDescription =
-    EntryDescription::new("path", ValueKind::Text, "write into this folder")
-        .with_default("the folder of mcman.kdl");
+    EntryDescription::new("target name", ValueKind::Text, "Target name");
+const OUTPUT: EntryDescription = EntryDescription::new("path", ValueKind::Text, "Output folder")
+    .with_default("Folder of the manifest");
 const TYPE: EntryDescription = EntryDescription::new(
     "type",
     ValueKind::OneOf(TARGET_TYPES),
@@ -91,9 +90,9 @@ const TYPE: EntryDescription = EntryDescription::new(
 const PACKWIZ_SIDE: EntryDescription = EntryDescription::new(
     "side",
     ValueKind::OneOf(SIDES),
-    "pack only the `client` or the `server` files",
+    "Restrict to client or server",
 )
-.with_default("both");
+.with_default("any");
 
 const TARGET_TYPES: &[Choice] = &{
     let mut choices = [Choice::new("", ""); TargetType::ALL.len()];
@@ -121,13 +120,13 @@ impl TargetType {
 
     pub const fn meaning(&self) -> &'static str {
         match self {
-            Self::Files => "writes every file into the specified folder",
-            Self::Client => "writes the client's files into the specified folder",
-            Self::Server => "writes the server's files into the specified folder",
-            Self::Packwiz { .. } => "writes a packwiz pack into the specified folder",
-            Self::Mrpack => "writes an mrpack file into the specified folder",
-            Self::Packweave => "writes a packweave pack into the specified folder",
-            Self::Unsup => "writes an unsup pack into the specified folder",
+            Self::Files => "All files",
+            Self::Client => "Client files",
+            Self::Server => "Server files",
+            Self::Packwiz { .. } => "packwiz modpack",
+            Self::Mrpack => "mrpack modpack",
+            Self::Packweave => "packweave modpack",
+            Self::Unsup => "unsup modpack",
         }
     }
 

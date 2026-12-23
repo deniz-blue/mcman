@@ -12,10 +12,7 @@ fn hovering_a_property_says_what_it_means() {
     let found = editor.at_cursor("textDocument/hover", "dir mods meta:si|de=client {\n}\n");
 
     let text = found["contents"]["value"].as_str().expect("markdown");
-    assert!(
-        text.contains("put it on the `client` or the `server` only"),
-        "{text}"
-    );
+    assert!(text.contains("Restrict to client or server"), "{text}");
 }
 
 #[test]
@@ -25,7 +22,7 @@ fn hovering_an_addon_type_describes_it() {
     let found = editor.at_cursor("textDocument/hover", "use |file a.jar\n");
 
     let text = found["contents"]["value"].as_str().expect("markdown");
-    assert!(text.contains("adds one of your files"), "{text}");
+    assert!(text.contains("Use a local file"), "{text}");
 }
 
 #[test]

@@ -6,7 +6,7 @@ use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reade
 const SOURCE: EntryDescription = EntryDescription::new(
     "source path",
     ValueKind::Path(PathKind::Folder),
-    "pick your folder, next to mcman.kdl",
+    "Folder path relative to the manifest",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,7 +16,7 @@ pub struct FolderAddon {
 
 impl KdlVariant for FolderAddon {
     const TYPE_NAME: &'static str = "folder";
-    const MEANING: &'static str = "adds what is inside one of your folders";
+    const MEANING: &'static str = "Use files from a local folder";
 }
 
 impl KdlRead for FolderAddon {

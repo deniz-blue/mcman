@@ -2,7 +2,7 @@
 
 # `meta`
 
-Sets the pack's name, version, author and description.
+Defines metadata
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -16,9 +16,9 @@ target pack path="./pack" type=packwiz
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `name=` | set the pack's name | the target's name |
-| `version=` | set the pack's version |  |
-| `author=` | set the author |  |
-| `description=` | set the description |  |
+| `name=` | Modpack name | Target name |
+| `version=` | Modpack version |  |
+| `author=` | Modpack author |  |
+| `description=` | Modpack description |  |

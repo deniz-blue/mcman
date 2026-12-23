@@ -7,7 +7,7 @@ use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum QuiltCommand {
-    /// Every loader version, newest first
+    /// All Quilt loader versions, latest first
     Loaders,
 }
 

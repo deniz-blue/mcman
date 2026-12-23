@@ -9,9 +9,9 @@ use crate::value::ModelValue;
 const LOADER: EntryDescription = EntryDescription::new(
     "loader",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Fabric)),
-    "stay on one loader version",
+    "Fabric loader version",
 )
-.with_default("the newest");
+.with_default("Latest version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FabricPlatform {
@@ -20,7 +20,7 @@ pub struct FabricPlatform {
 
 impl KdlVariant for FabricPlatform {
     const TYPE_NAME: &'static str = "fabric";
-    const MEANING: &'static str = "picks mods made for Fabric";
+    const MEANING: &'static str = "Fabric mods";
 }
 
 impl PlatformDependencies for FabricPlatform {

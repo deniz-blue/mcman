@@ -2,7 +2,7 @@
 
 # `use file`
 
-Adds one of your files.
+Use a local file
 
 ```kdl
 // your file
@@ -20,10 +20,10 @@ use file "./my-mod.jar" url="https://example.com/my-mod.jar"
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<source path>` | pick your file, next to mcman.kdl | required |
-| `path=` | save it under another name | the same name |
-| `url=` | have packwiz, packweave and unsup packs link to this address instead of carrying the file | the file goes in the pack |
-| `meta:side=` | put it on the `client` or the `server` only | both |
-| `meta:overwrite=` | replace a file someone changed (`#true`), or keep their copy (`#false`, packwiz) |  |
+| `<source path>` | File path relative to the manifest | required |
+| `path=` | Output file name | Same name |
+| `url=` | URL for modpacks to download the file from | File is included in the modpack |
+| `meta:side=` | Restrict to client or server | any |
+| `meta:overwrite=` | Overwrite if changed in output |  |

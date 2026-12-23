@@ -2,7 +2,7 @@
 
 # `platform velocity`
 
-Picks plugins made for Velocity.
+Velocity plugins
 
 ```kdl
 platform velocity        // the proxy
@@ -13,7 +13,7 @@ use modrinth luckperms   // a plugin
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `version=` | pick the version `use papermc velocity` gets | the newest |
-| `build=` | pick the build `use papermc velocity` gets | the newest stable |
+| `version=` | Version for `use papermc velocity` | Latest version |
+| `build=` | Build number for `use papermc velocity` | Latest stable version |

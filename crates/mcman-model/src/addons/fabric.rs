@@ -7,15 +7,15 @@ use crate::value::ModelValue;
 pub(super) const LOADER: EntryDescription = EntryDescription::new(
     "loader",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Fabric)),
-    "stay on one loader version",
+    "Fabric loader version",
 )
-.with_default("the one on `platform fabric`, or the newest stable");
+.with_default("Version from `platform fabric`, or latest stable");
 const INSTALLER: EntryDescription = EntryDescription::new(
     "installer",
     ValueKind::Domain(&ModelValue::FabricInstallerVersion),
-    "stay on one installer version",
+    "Fabric installer version",
 )
-.with_default("the newest stable");
+.with_default("Latest stable version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FabricLoaderAddon {
@@ -25,7 +25,7 @@ pub struct FabricLoaderAddon {
 
 impl KdlVariant for FabricLoaderAddon {
     const TYPE_NAME: &'static str = "fabric";
-    const MEANING: &'static str = "adds Fabric's server launcher jar";
+    const MEANING: &'static str = "Fabric server launcher";
 }
 
 impl KdlRead for FabricLoaderAddon {

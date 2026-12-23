@@ -2,7 +2,7 @@
 
 # `use spigot`
 
-Builds a Spigot server jar with BuildTools and adds it.
+Spigot server jar built with BuildTools
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -13,8 +13,8 @@ use spigot version="1.20.6"   // another version
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `version=` | build another Minecraft version | your Minecraft version |
-| `build=` | use one BuildTools build | the one for that version |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `version=` | Minecraft version | Minecraft version of the manifest |
+| `build=` | BuildTools build number | Build for that version |
+| `meta:side=` | Restrict to client or server | any |

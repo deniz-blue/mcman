@@ -9,9 +9,9 @@ use crate::value::ModelValue;
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Paper)),
-    "pick the build `use papermc paper` gets",
+    "Build number for `use papermc paper`",
 )
-.with_default("the newest stable");
+.with_default("Latest stable version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PaperPlatform {
@@ -20,7 +20,7 @@ pub struct PaperPlatform {
 
 impl KdlVariant for PaperPlatform {
     const TYPE_NAME: &'static str = "paper";
-    const MEANING: &'static str = "picks plugins made for Paper, Spigot and Bukkit";
+    const MEANING: &'static str = "Paper, Spigot and Bukkit plugins";
 }
 
 impl PlatformDependencies for PaperPlatform {

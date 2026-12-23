@@ -27,7 +27,7 @@ fn overview(node: &NodeDescription) -> ReferencePage {
         sidebar_name: NODE.to_owned(),
         title: format!("`{NODE}`"),
         lead: lead(node.meaning),
-        details: format!("## Types\n\n{}", table(&["Type", "What it does"], rows)),
+        details: format!("## Types\n\n{}", table(&["Type", "Description"], rows)),
         example_uses: ExampleUses::Node(NODE),
     }
 }

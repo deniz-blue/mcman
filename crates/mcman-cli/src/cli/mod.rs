@@ -72,7 +72,7 @@ pub enum Command {
 
 #[derive(Debug, Args)]
 pub struct ManifestArgs {
-    /// Use this mcman.kdl [default: the nearest one here or above]
+    /// Manifest path [default: nearest in this folder or its parents]
     #[arg(short = 'f', long)]
     pub manifest: Option<PathBuf>,
 }

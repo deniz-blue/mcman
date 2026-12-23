@@ -7,14 +7,14 @@ use crate::value::ModelValue;
 const PROJECT: EntryDescription = EntryDescription::new(
     "project",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::Hangar)),
-    "name the plugin, as in hangar.papermc.io/ViaVersion/ViaVersion",
+    "Hangar project slug",
 );
 pub(super) const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Hangar)),
-    "stay on one version",
+    "Version name",
 )
-.with_default("the newest on the Release channel");
+.with_default("Latest release");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HangarAddon {
@@ -24,7 +24,7 @@ pub struct HangarAddon {
 
 impl KdlVariant for HangarAddon {
     const TYPE_NAME: &'static str = "hangar";
-    const MEANING: &'static str = "adds a plugin from Hangar";
+    const MEANING: &'static str = "Hangar plugin";
 }
 
 impl KdlRead for HangarAddon {

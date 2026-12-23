@@ -7,13 +7,13 @@ use crate::cli::api::{ApiResponse, NotFound};
 
 #[derive(Debug, Subcommand)]
 pub enum JenkinsCommand {
-    /// One build of a job
+    /// Jenkins build
     Build {
-        /// Server URL
+        /// Jenkins server URL
         url: String,
-        /// Job name; a job in a folder is folder/job
+        /// Job name, or `folder/job`
         job: String,
-        /// Build number, or a name like lastStableBuild
+        /// Build number or name, such as `lastStableBuild`
         #[arg(default_value = LAST_SUCCESSFUL_BUILD)]
         build: String,
     },

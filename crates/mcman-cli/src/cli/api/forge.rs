@@ -7,7 +7,7 @@ use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum ForgeCommand {
-    /// The latest and recommended build for each Minecraft version
+    /// Latest and recommended Forge versions for each Minecraft version
     Promotions,
 }
 

@@ -8,15 +8,15 @@ use crate::value::ModelValue;
 const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Minecraft)),
-    "build another Minecraft version",
+    "Minecraft version",
 )
-.with_default("your Minecraft version");
+.with_default("Minecraft version of the manifest");
 pub(super) const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Spigot)),
-    "use one BuildTools build",
+    "BuildTools build number",
 )
-.with_default("the one for that version");
+.with_default("Build for that version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpigotAddon {
@@ -26,7 +26,7 @@ pub struct SpigotAddon {
 
 impl KdlVariant for SpigotAddon {
     const TYPE_NAME: &'static str = "spigot";
-    const MEANING: &'static str = "builds a Spigot server jar with BuildTools and adds it";
+    const MEANING: &'static str = "Spigot server jar built with BuildTools";
 }
 
 impl KdlRead for SpigotAddon {

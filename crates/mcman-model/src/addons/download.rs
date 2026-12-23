@@ -4,13 +4,9 @@ use mcman_kdl::{EntryDescription, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, R
 
 use crate::package::source::download::{file_name_in_url, read_download_path, write_download_path};
 
-const URL: EntryDescription =
-    EntryDescription::new("url", ValueKind::Url, "give the file's address");
-const SIZE: EntryDescription = EntryDescription::new(
-    "size",
-    ValueKind::Number,
-    "check the file is this many bytes",
-);
+const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "File URL");
+const SIZE: EntryDescription =
+    EntryDescription::new("size", ValueKind::Number, "Expected size in bytes");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DownloadAddon {
@@ -28,7 +24,7 @@ impl DownloadAddon {
 
 impl KdlVariant for DownloadAddon {
     const TYPE_NAME: &'static str = "download";
-    const MEANING: &'static str = "adds a file from a URL";
+    const MEANING: &'static str = "Download from URL";
 }
 
 impl KdlRead for DownloadAddon {

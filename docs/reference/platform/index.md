@@ -2,7 +2,7 @@
 
 # `platform`
 
-Sets what you are building for.
+Minecraft version, mod loader or server software
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -18,18 +18,18 @@ group paper {
 
 ## Types
 
-| Type | What it does |
+| Type | Description |
 | --- | --- |
-| [`minecraft`](/reference/platform/minecraft) | sets the Minecraft version |
-| [`bukkit`](/reference/platform/bukkit) | picks plugins made for Bukkit |
-| [`spigot`](/reference/platform/spigot) | picks plugins made for Spigot and Bukkit |
-| [`paper`](/reference/platform/paper) | picks plugins made for Paper, Spigot and Bukkit |
-| [`purpur`](/reference/platform/purpur) | picks plugins made for Purpur, Paper, Spigot and Bukkit |
-| [`folia`](/reference/platform/folia) | picks plugins made for Folia |
-| [`sponge`](/reference/platform/sponge) | picks plugins made for Sponge |
-| [`velocity`](/reference/platform/velocity) | picks plugins made for Velocity |
-| [`bungeecord`](/reference/platform/bungeecord) | picks plugins made for BungeeCord |
-| [`fabric`](/reference/platform/fabric) | picks mods made for Fabric |
-| [`quilt`](/reference/platform/quilt) | picks mods made for Quilt and Fabric |
-| [`neoforge`](/reference/platform/neoforge) | picks mods made for NeoForge |
-| [`forge`](/reference/platform/forge) | picks mods made for Forge |
+| [`minecraft`](/reference/platform/minecraft) | Minecraft version |
+| [`bukkit`](/reference/platform/bukkit) | Bukkit plugins |
+| [`spigot`](/reference/platform/spigot) | Spigot and Bukkit plugins |
+| [`paper`](/reference/platform/paper) | Paper, Spigot and Bukkit plugins |
+| [`purpur`](/reference/platform/purpur) | Purpur, Paper, Spigot and Bukkit plugins |
+| [`folia`](/reference/platform/folia) | Folia plugins |
+| [`sponge`](/reference/platform/sponge) | Sponge plugins |
+| [`velocity`](/reference/platform/velocity) | Velocity plugins |
+| [`bungeecord`](/reference/platform/bungeecord) | BungeeCord plugins |
+| [`fabric`](/reference/platform/fabric) | Fabric mods |
+| [`quilt`](/reference/platform/quilt) | Quilt and Fabric mods |
+| [`neoforge`](/reference/platform/neoforge) | NeoForge mods |
+| [`forge`](/reference/platform/forge) | Forge mods |

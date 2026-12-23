@@ -40,7 +40,7 @@ fn overview(node: &NodeDescription, common: &[DescribedEntry]) -> ReferencePage 
         lead: lead(node.meaning),
         details: format!(
             "## Types\n\n{}\n{}",
-            table(&["Type", "What it does"], rows),
+            table(&["Type", "Description"], rows),
             options_section(common),
         ),
         example_uses: ExampleUses::Node(NODE),

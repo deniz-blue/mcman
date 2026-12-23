@@ -2,7 +2,7 @@
 
 # `group`
 
-Keeps what is inside it to its own targets.
+Define boundaries for targets
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -30,6 +30,6 @@ group paper {
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<label>` | name the group |  |
+| `<label>` | Group name |  |

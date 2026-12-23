@@ -2,7 +2,7 @@
 
 # `mcman.kdl`
 
-The file that says what mcman builds, written in [KDL](https://kdl.dev/).
+Manifest file for a mcman project
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -19,13 +19,13 @@ target pack path="./pack" type=packwiz      // for players
 
 ## Nodes
 
-| Node | What it does |
+| Node | Description |
 | --- | --- |
-| [`group`](/reference/group) | keeps what is inside it to its own targets |
-| [`dir`](/reference/dir) | puts what is inside it in a folder |
-| [`target`](/reference/target/) | writes a folder or a modpack |
-| [`use`](/reference/use/) | adds a mod, plugin or file |
-| [`package`](/reference/package) | builds files from source, or picks some out of a repository |
-| [`platform`](/reference/platform/) | sets what you are building for |
-| [`include`](/reference/include/) | adds the files of another pack |
-| [`meta`](/reference/meta) | sets the pack's name, version, author and description |
+| [`group`](/reference/group) | Define boundaries for targets |
+| [`dir`](/reference/dir) | Create a folder |
+| [`target`](/reference/target/) | Output files in a specific format |
+| [`use`](/reference/use/) | An addon such as a mod, plugin, resource pack, data pack, config file, or anything else |
+| [`package`](/reference/package) | Define a process to obtain files |
+| [`platform`](/reference/platform/) | Minecraft version, mod loader or server software |
+| [`include`](/reference/include/) | Include a modpack |
+| [`meta`](/reference/meta) | Defines metadata |

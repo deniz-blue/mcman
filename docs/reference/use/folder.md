@@ -2,7 +2,7 @@
 
 # `use folder`
 
-Adds what is inside one of your folders.
+Use files from a local folder
 
 ```kdl
 use folder "./config"                          // your configs
@@ -11,8 +11,8 @@ use folder "./client-files" meta:side=client   // client only
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<source path>` | pick your folder, next to mcman.kdl | required |
-| `meta:side=` | put it on the `client` or the `server` only | both |
-| `meta:overwrite=` | replace a file someone changed (`#true`), or keep their copy (`#false`, packwiz) |  |
+| `<source path>` | Folder path relative to the manifest | required |
+| `meta:side=` | Restrict to client or server | any |
+| `meta:overwrite=` | Overwrite if changed in output |  |

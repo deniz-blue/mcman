@@ -18,7 +18,7 @@ pub struct PackageBuild {
 
 impl KdlNamedNode for PackageBuild {
     const NODE_NAME: &'static str = "build";
-    const MEANING: &'static str = "runs commands that build the package";
+    const MEANING: &'static str = "Commands to build the package";
 }
 
 impl KdlRead for PackageBuild {

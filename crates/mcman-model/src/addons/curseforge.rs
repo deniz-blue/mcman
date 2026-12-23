@@ -7,13 +7,14 @@ use crate::value::ModelValue;
 const PROJECT: EntryDescription = EntryDescription::new(
     "project",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::CurseForge)),
-    "name the project by slug or ID, as in curseforge.com/minecraft/mc-mods/jei",
+    "CurseForge project slug or ID",
 );
 pub(super) const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::CurseForge)),
-    "stay on one file, by its file ID. `beta` or `alpha` here lets those in too, `latest` is the same as leaving it out",
-).with_default("the newest release for your Minecraft and loader");
+    "File ID. Can be missing (`latest`), `beta` or `alpha` to use latest file.",
+)
+.with_default("Latest version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CurseForgeAddon {
@@ -23,7 +24,7 @@ pub struct CurseForgeAddon {
 
 impl KdlVariant for CurseForgeAddon {
     const TYPE_NAME: &'static str = "curseforge";
-    const MEANING: &'static str = "adds a project from CurseForge";
+    const MEANING: &'static str = "CurseForge project";
 }
 
 impl KdlRead for CurseForgeAddon {

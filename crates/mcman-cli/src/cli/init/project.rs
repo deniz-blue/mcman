@@ -34,10 +34,10 @@ struct ManifestExists {
 
 #[derive(Debug, Args)]
 pub struct InitProjectArgs {
-    /// Folder to write mcman.kdl in, or a file name ending in .kdl [default: .]
+    /// Folder or .kdl file to create the manifest in [default: .]
     pub path: Option<PathBuf>,
 
-    /// Start from a packwiz pack.toml, a packweave modpack.json or an mrpack (path or URL)
+    /// Path or URL of a packwiz, packweave or mrpack modpack to start from
     #[arg(long)]
     pub from: Option<String>,
 }

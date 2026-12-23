@@ -1,7 +1,7 @@
 use kdl::KdlNode;
 use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
-use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies};
+use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies, DOES_NOTHING_YET};
 
 use crate::platform::PlatformKind;
 use crate::value::ModelValue;
@@ -9,7 +9,7 @@ use crate::value::ModelValue;
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Bukkit)),
-    "does nothing yet",
+    DOES_NOTHING_YET,
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub struct BukkitPlatform {
 
 impl KdlVariant for BukkitPlatform {
     const TYPE_NAME: &'static str = "bukkit";
-    const MEANING: &'static str = "picks plugins made for Bukkit";
+    const MEANING: &'static str = "Bukkit plugins";
 }
 
 impl PlatformDependencies for BukkitPlatform {

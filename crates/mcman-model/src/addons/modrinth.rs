@@ -9,24 +9,26 @@ use crate::value::ModelValue;
 const ID: EntryDescription = EntryDescription::new(
     "id",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::Modrinth)),
-    "name the project, as in modrinth.com/mod/sodium",
+    "Modrinth project slug or ID",
 );
 pub(super) const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Modrinth)),
-    "stay on one version, copied from Modrinth. `beta` or `alpha` here lets those in too, `latest` is the same as leaving it out",
-).with_default("the newest release for your Minecraft and loader");
+    "Version name or ID. Can be missing (`latest`) or `beta` to use latest version.",
+)
+.with_default("Latest version");
 const LOADER: EntryDescription = EntryDescription::new(
     "loader",
     ValueKind::Domain(&ModelValue::ModLoader),
-    "get the file made for another loader: `minecraft` for a resource pack, `iris` for a shader, `fabric` on a NeoForge server",
-).with_default("your loader");
+    "Override platform filtering",
+)
+.with_default("auto");
 const FILES: EntryDescription = EntryDescription::new(
     "files",
     ValueKind::Domain(&ModelValue::AddonFile(AddonKind::Modrinth)),
-    "pick files by name, when a version has several",
+    "Override picked file",
 )
-.with_default("the main file");
+.with_default("default");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ModrinthAddon {
@@ -44,7 +46,7 @@ impl ModrinthAddon {
 
 impl KdlVariant for ModrinthAddon {
     const TYPE_NAME: &'static str = "modrinth";
-    const MEANING: &'static str = "adds a project from Modrinth";
+    const MEANING: &'static str = "A Modrinth project";
 }
 
 impl KdlRead for ModrinthAddon {

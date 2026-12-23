@@ -9,13 +9,13 @@ use crate::value::SIDES;
 const SIDE: EntryDescription = EntryDescription::new(
     "meta:side",
     ValueKind::OneOf(SIDES),
-    "put it on the `client` or the `server` only",
+    "Restrict to client or server",
 )
-.with_default("both");
+.with_default("any");
 const OVERWRITE: EntryDescription = EntryDescription::new(
     "meta:overwrite",
     ValueKind::Boolean,
-    "replace a file someone changed (`#true`), or keep their copy (`#false`, packwiz)",
+    "Overwrite if changed in output",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]

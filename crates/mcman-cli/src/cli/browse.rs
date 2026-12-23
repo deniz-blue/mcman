@@ -11,14 +11,14 @@ use crate::cli::{open_context, settings_file};
 
 #[derive(Debug, Args)]
 pub struct BrowseArgs {
-    /// Words to search for, `modrinth/create`, or the address of a project's page
+    /// Search text, `modrinth/create` or a project URL
     pub query: Option<String>,
 
-    /// Only what works with this Minecraft version
+    /// Restrict to a Minecraft version
     #[arg(long = "version", value_name = "VERSION")]
     pub minecraft: Option<String>,
 
-    /// Only what works with this loader, such as fabric or paper
+    /// Restrict to a platform, such as fabric or paper
     #[arg(long)]
     pub loader: Option<String>,
 }

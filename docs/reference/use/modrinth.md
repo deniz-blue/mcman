@@ -2,7 +2,7 @@
 
 # `use modrinth`
 
-Adds a project from Modrinth.
+A Modrinth project
 
 ```kdl
 use modrinth sodium                     // newest version
@@ -13,10 +13,10 @@ use modrinth modmenu loader=fabric      // override filtering
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<id>` | name the project, as in modrinth.com/mod/sodium | required |
-| `version=` | stay on one version, copied from Modrinth. `beta` or `alpha` here lets those in too, `latest` is the same as leaving it out | the newest release for your Minecraft and loader |
-| `loader=` | get the file made for another loader: `minecraft` for a resource pack, `iris` for a shader, `fabric` on a NeoForge server | your loader |
-| `files=` | pick files by name, when a version has several | the main file |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `<id>` | Modrinth project slug or ID | required |
+| `version=` | Version name or ID. Can be missing (`latest`) or `beta` to use latest version. | Latest version |
+| `loader=` | Override platform filtering | auto |
+| `files=` | Override picked file | default |
+| `meta:side=` | Restrict to client or server | any |

@@ -20,6 +20,8 @@ pub mod spigot;
 pub mod sponge;
 pub mod velocity;
 
+pub const DOES_NOTHING_YET: &str = "Not used yet";
+
 pub trait PlatformDependencies {
     const REQUIRES: &'static [&'static str];
     const ACCEPTS: &'static [&'static str];
@@ -45,7 +47,7 @@ kdl_variants! {
 
 impl KdlNamedNode for Platform {
     const NODE_NAME: &'static str = "platform";
-    const MEANING: &'static str = "sets what you are building for";
+    const MEANING: &'static str = "Minecraft version, mod loader or server software";
 }
 
 macro_rules! platform_constant {

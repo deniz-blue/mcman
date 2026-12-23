@@ -67,7 +67,7 @@ fn section(leaf: &Leaf, examples: &[String]) -> String {
         .filter(|line| leaf.shows(line))
         .map(String::as_str)
         .collect();
-    let mut text = format!("## `{}`\n\n{}.\n\n", leaf.path.join(" "), prose(&about));
+    let mut text = format!("## `{}`\n\n{}\n\n", leaf.path.join(" "), prose(&about));
 
     if !shown.is_empty() {
         text.push_str(&fenced("sh", &shown.join("\n")));
@@ -96,7 +96,7 @@ fn options_of(command: &Command) -> String {
         .iter()
         .map(|argument| vec![code(&written_as(argument)), explanation(argument)]);
 
-    table(&["Option", "What it does"], rows)
+    table(&["Option", "Description"], rows)
 }
 
 fn written_as(argument: &Arg) -> String {
@@ -143,6 +143,10 @@ fn explanation(argument: &Arg) -> String {
         .collect();
     if !defaults.is_empty() {
         text.push_str(&format!(" [default: {}]", defaults.join(", ")));
+    }
+
+    if argument.is_hide_possible_values_set() {
+        return text;
     }
 
     let choices: Vec<String> = argument

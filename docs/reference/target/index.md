@@ -2,7 +2,7 @@
 
 # `target`
 
-Writes a folder or a modpack.
+Output files in a specific format
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -16,19 +16,19 @@ target pack path="./pack" type=packwiz      // packwiz pack
 
 ## Types
 
-| `type=` | What it does |
+| Type | Description |
 | --- | --- |
-| [`files`](/reference/target/files) | writes every file into the specified folder |
-| [`client`](/reference/target/client) | writes the client's files into the specified folder |
-| [`server`](/reference/target/server) | writes the server's files into the specified folder |
-| [`packwiz`](/reference/target/packwiz) | writes a packwiz pack into the specified folder |
-| [`mrpack`](/reference/target/mrpack) | writes an mrpack file into the specified folder |
-| [`packweave`](/reference/target/packweave) | writes a packweave pack into the specified folder |
-| [`unsup`](/reference/target/unsup) | writes an unsup pack into the specified folder |
+| [`files`](/reference/target/files) | All files |
+| [`client`](/reference/target/client) | Client files |
+| [`server`](/reference/target/server) | Server files |
+| [`packwiz`](/reference/target/packwiz) | packwiz modpack |
+| [`mrpack`](/reference/target/mrpack) | mrpack modpack |
+| [`packweave`](/reference/target/packweave) | packweave modpack |
+| [`unsup`](/reference/target/unsup) | unsup modpack |
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<target name>` | name the target | required |
-| `path=` | write into this folder | the folder of mcman.kdl |
+| `<target name>` | Target name | required |
+| `path=` | Output folder | Folder of the manifest |

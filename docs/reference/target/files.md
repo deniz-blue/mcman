@@ -2,7 +2,7 @@
 
 # `target type=files`
 
-Writes every file into the specified folder.
+All files
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -15,6 +15,6 @@ target smp path="./smp" type=files   // every file
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `path=` | write into this folder | the folder of mcman.kdl |
+| `path=` | Output folder | Folder of the manifest |

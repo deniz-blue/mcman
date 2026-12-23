@@ -14,8 +14,8 @@ const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "wher
 const SIZE: EntryDescription =
     EntryDescription::new("size", ValueKind::Number, "its size in bytes");
 pub(crate) const PATH: EntryDescription =
-    EntryDescription::new("path", ValueKind::Text, "save it under another name")
-        .with_default("the end of the URL");
+    EntryDescription::new("path", ValueKind::Text, "Output file name")
+        .with_default("File name from URL");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Download {

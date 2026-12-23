@@ -2,7 +2,7 @@
 
 # `use hangar`
 
-Adds a plugin from Hangar.
+Hangar plugin
 
 ```kdl
 use hangar ViaVersion                    // newest release
@@ -11,8 +11,8 @@ use hangar ViaVersion version="5.13.0"   // pinned version
 
 ## Options
 
-| Add | Use it to | Without it |
+| Option | Description | Default |
 | --- | --- | --- |
-| `<project>` | name the plugin, as in hangar.papermc.io/ViaVersion/ViaVersion | required |
-| `version=` | stay on one version | the newest on the Release channel |
-| `meta:side=` | put it on the `client` or the `server` only | both |
+| `<project>` | Hangar project slug | required |
+| `version=` | Version name | Latest release |
+| `meta:side=` | Restrict to client or server | any |
