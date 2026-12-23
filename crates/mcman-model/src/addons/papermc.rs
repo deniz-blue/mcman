@@ -7,18 +7,18 @@ use crate::value::ModelValue;
 const PROJECT: EntryDescription = EntryDescription::new(
     "project",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::PaperMc)),
-    "paper, folia, velocity or waterfall",
+    "pick `paper`, `folia`, `velocity` or `waterfall`",
 );
 const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::PaperMc)),
-    "a version of the project; the platform minecraft version if left out",
-);
+    "pick the version of Paper, Folia, Velocity or Waterfall",
+).with_default("your Minecraft version, or the newest Velocity");
 pub(super) const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::AddonBuild(AddonKind::PaperMc)),
-    "a build number to stay on; the newest stable build if left out",
-);
+    "stay on one build",
+).with_default("the newest stable build");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PaperMcAddon {
@@ -29,7 +29,7 @@ pub struct PaperMcAddon {
 
 impl KdlVariant for PaperMcAddon {
     const TYPE_NAME: &'static str = "papermc";
-    const MEANING: &'static str = "a server or proxy jar from PaperMC";
+    const MEANING: &'static str = "adds a server or proxy jar from PaperMC";
 }
 
 impl KdlRead for PaperMcAddon {

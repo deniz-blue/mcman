@@ -45,7 +45,7 @@ kdl_variants! {
 
 impl KdlNamedNode for Platform {
     const NODE_NAME: &'static str = "platform";
-    const MEANING: &'static str = "what the pack or server runs on";
+    const MEANING: &'static str = "sets what you are building for";
 }
 
 macro_rules! platform_constant {

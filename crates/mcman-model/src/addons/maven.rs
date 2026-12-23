@@ -5,32 +5,32 @@ use crate::addons::AddonKind;
 use crate::value::ModelValue;
 
 const GROUP: EntryDescription =
-    EntryDescription::new("group", ValueKind::Text, "the artifact's group id");
+    EntryDescription::new("group", ValueKind::Text, "give the group ID, such as `org.xerial`");
 const ARTIFACT: EntryDescription = EntryDescription::new(
     "artifact",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::Maven)),
-    "the artifact id",
+    "give the artifact ID, such as `sqlite-jdbc`",
 );
 const REPOSITORY: EntryDescription = EntryDescription::new(
     "repository",
     ValueKind::Url,
-    "the repository's address; Maven Central if left out",
-);
+    "get it from another repository",
+).with_default("Maven Central");
 pub(super) const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Maven)),
-    "the version to stay on; the newest release if left out",
-);
+    "stay on one version",
+).with_default("the newest release");
 const CLASSIFIER: EntryDescription = EntryDescription::new(
     "classifier",
     ValueKind::Text,
-    "a variant of the artifact, such as all",
+    "pick a variant, such as `all`",
 );
 const EXTENSION: EntryDescription = EntryDescription::new(
     "extension",
     ValueKind::Text,
-    "the file extension; jar if left out",
-);
+    "get something other than a jar",
+).with_default("jar");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MavenAddon {
@@ -44,7 +44,7 @@ pub struct MavenAddon {
 
 impl KdlVariant for MavenAddon {
     const TYPE_NAME: &'static str = "maven";
-    const MEANING: &'static str = "a file from a Maven repository";
+    const MEANING: &'static str = "adds a file from a Maven repository";
 }
 
 impl KdlRead for MavenAddon {

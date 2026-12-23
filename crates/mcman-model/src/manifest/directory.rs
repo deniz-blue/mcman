@@ -15,7 +15,7 @@ use crate::{
 const FOLDER: EntryDescription = EntryDescription::new(
     "folder",
     ValueKind::Domain(&ModelValue::InstallFolder),
-    "where its entries are installed, inside the folder around it",
+    "pick the folder. `.` is the one you are already in",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -27,7 +27,7 @@ pub struct Directory {
 
 impl KdlNamedNode for Directory {
     const NODE_NAME: &'static str = "dir";
-    const MEANING: &'static str = "a folder its entries are installed into";
+    const MEANING: &'static str = "puts what is inside it in a folder";
 }
 
 #[derive(Default)]

@@ -16,8 +16,8 @@ const SIZE: EntryDescription =
 pub(crate) const PATH: EntryDescription = EntryDescription::new(
     "path",
     ValueKind::Text,
-    "the file name to save as; the end of the URL if left out",
-);
+    "save it under another name",
+).with_default("the end of the URL");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Download {

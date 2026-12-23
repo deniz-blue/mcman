@@ -49,12 +49,12 @@ impl KdlMaybeRead for Addon {
 
 impl KdlNamedNode for Addon {
     const NODE_NAME: &'static str = "use";
-    const MEANING: &'static str = "something to install";
+    const MEANING: &'static str = "adds a mod, plugin or file";
 }
 
 impl KdlNamedNode for AddonSource {
     const NODE_NAME: &'static str = Addon::NODE_NAME;
-    const MEANING: &'static str = "an input of the package";
+    const MEANING: &'static str = "adds what the package is made from";
 }
 
 impl KdlWrite for Addon {

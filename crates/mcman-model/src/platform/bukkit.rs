@@ -9,7 +9,7 @@ use crate::value::ModelValue;
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Bukkit)),
-    "the server build",
+    "does nothing yet",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub struct BukkitPlatform {
 
 impl KdlVariant for BukkitPlatform {
     const TYPE_NAME: &'static str = "bukkit";
-    const MEANING: &'static str = "a Bukkit server";
+    const MEANING: &'static str = "picks plugins made for Bukkit";
 }
 
 impl PlatformDependencies for BukkitPlatform {

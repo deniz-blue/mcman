@@ -5,22 +5,22 @@ use crate::addons::AddonKind;
 use crate::value::ModelValue;
 
 const URL: EntryDescription =
-    EntryDescription::new("url", ValueKind::Url, "the Jenkins server's address");
+    EntryDescription::new("url", ValueKind::Url, "give the Jenkins server's address");
 const JOB: EntryDescription = EntryDescription::new(
     "job",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::Jenkins)),
-    "the job's name",
+    "name the job, `folder/job` for one inside folders",
 );
 pub(super) const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Jenkins)),
-    "a build number to stay on; the last successful build if left out",
-);
+    "use one build number",
+).with_default("the last successful build");
 const ARTIFACT: EntryDescription = EntryDescription::new(
     "artifact",
     ValueKind::Domain(&ModelValue::AddonFile(AddonKind::Jenkins)),
-    "a file name pattern, needed when a build has more than one file",
-);
+    "pick the file by name, `*` works. Needed when a build has more than one",
+).with_default("the build's only file");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct JenkinsAddon {
@@ -32,7 +32,7 @@ pub struct JenkinsAddon {
 
 impl KdlVariant for JenkinsAddon {
     const TYPE_NAME: &'static str = "jenkins";
-    const MEANING: &'static str = "a file from a Jenkins build";
+    const MEANING: &'static str = "adds a file from a Jenkins build";
 }
 
 impl KdlRead for JenkinsAddon {

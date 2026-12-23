@@ -13,7 +13,7 @@ use crate::{
 };
 
 const LABEL: EntryDescription =
-    EntryDescription::new("label", ValueKind::Text, "what the group is called");
+    EntryDescription::new("label", ValueKind::Text, "name the group");
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct Group {
@@ -28,7 +28,7 @@ pub struct Group {
 
 impl KdlNamedNode for Group {
     const NODE_NAME: &'static str = "group";
-    const MEANING: &'static str = "targets that share what is written in it";
+    const MEANING: &'static str = "keeps what is inside it to its own targets";
 }
 
 #[derive(Default)]

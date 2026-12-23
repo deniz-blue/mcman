@@ -11,9 +11,9 @@ const SHA512: EntryDescription = digest_entry(ChecksumAlgorithm::Sha512);
 
 const fn digest_entry(algorithm: ChecksumAlgorithm) -> EntryDescription {
     let meaning = match algorithm {
-        ChecksumAlgorithm::Sha1 => "the file's SHA-1, to check the download against",
-        ChecksumAlgorithm::Sha256 => "the file's SHA-256, to check the download against",
-        ChecksumAlgorithm::Sha512 => "the file's SHA-512, to check the download against",
+        ChecksumAlgorithm::Sha1 => "check the file against a SHA-1",
+        ChecksumAlgorithm::Sha256 => "check the file against a SHA-256",
+        ChecksumAlgorithm::Sha512 => "check the file against a SHA-512",
     };
 
     EntryDescription::new(algorithm.name(), ValueKind::Text, meaning)

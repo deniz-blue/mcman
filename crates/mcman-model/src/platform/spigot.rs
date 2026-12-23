@@ -9,7 +9,7 @@ use crate::value::ModelValue;
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Spigot)),
-    "the server build",
+    "does nothing yet",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub struct SpigotPlatform {
 
 impl KdlVariant for SpigotPlatform {
     const TYPE_NAME: &'static str = "spigot";
-    const MEANING: &'static str = "a Spigot server, which also accepts Bukkit plugins";
+    const MEANING: &'static str = "picks plugins made for Spigot and Bukkit";
 }
 
 impl PlatformDependencies for SpigotPlatform {

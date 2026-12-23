@@ -9,13 +9,13 @@ use crate::value::ModelValue;
 const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Velocity)),
-    "the Velocity version",
-);
+    "pick the version `use papermc velocity` gets",
+).with_default("the newest");
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Velocity)),
-    "the Velocity build",
-);
+    "pick the build `use papermc velocity` gets",
+).with_default("the newest stable");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VelocityPlatform {
@@ -25,7 +25,7 @@ pub struct VelocityPlatform {
 
 impl KdlVariant for VelocityPlatform {
     const TYPE_NAME: &'static str = "velocity";
-    const MEANING: &'static str = "the Velocity proxy, which needs no Minecraft version";
+    const MEANING: &'static str = "picks plugins made for Velocity";
 }
 
 impl PlatformDependencies for VelocityPlatform {

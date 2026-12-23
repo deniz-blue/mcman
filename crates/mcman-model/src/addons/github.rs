@@ -7,18 +7,18 @@ use crate::value::ModelValue;
 const REPOSITORY: EntryDescription = EntryDescription::new(
     "repository",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::GitHub)),
-    "owner/repository",
+    "name the repository, as `owner/name`",
 );
 pub(super) const TAG: EntryDescription = EntryDescription::new(
     "tag",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::GitHub)),
-    "the release tag; the latest release if left out",
-);
+    "pick a release by its tag",
+).with_default("the latest release");
 const ASSET: EntryDescription = EntryDescription::new(
     "asset",
     ValueKind::Domain(&ModelValue::AddonFile(AddonKind::GitHub)),
-    "a file name pattern, needed when a release has more than one file",
-);
+    "pick the file by name, such as `EssentialsX-*.jar`. Needed when a release has more than one",
+).with_default("the release's only file");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GitHubAddon {
@@ -29,7 +29,7 @@ pub struct GitHubAddon {
 
 impl KdlVariant for GitHubAddon {
     const TYPE_NAME: &'static str = "github";
-    const MEANING: &'static str = "a file from a release of a public GitHub repository";
+    const MEANING: &'static str = "adds a file from a GitHub release";
 }
 
 impl KdlRead for GitHubAddon {

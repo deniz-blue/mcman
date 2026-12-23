@@ -9,8 +9,8 @@ use crate::value::ModelValue;
 const LOADER: EntryDescription = EntryDescription::new(
     "loader",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::NeoForge)),
-    "the NeoForge version; the newest one is picked and locked if left out",
-);
+    "stay on one loader version",
+).with_default("the newest");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NeoForgePlatform {
@@ -19,7 +19,7 @@ pub struct NeoForgePlatform {
 
 impl KdlVariant for NeoForgePlatform {
     const TYPE_NAME: &'static str = "neoforge";
-    const MEANING: &'static str = "the NeoForge mod loader";
+    const MEANING: &'static str = "picks mods made for NeoForge";
 }
 
 impl PlatformDependencies for NeoForgePlatform {

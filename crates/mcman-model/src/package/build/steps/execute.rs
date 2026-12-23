@@ -5,10 +5,10 @@ use mcman_kdl::{EntryDescription, KdlNamedNode, KdlRead, KdlWrite, Reader, Value
 const COMMAND: EntryDescription = EntryDescription::new(
     "command",
     ValueKind::Text,
-    "the program and its arguments, quoted like in a shell",
+    "run this command, without a shell: no pipes or `&&`",
 );
 const DIRECTORY: EntryDescription =
-    EntryDescription::new("cd", ValueKind::Text, "the folder to run it in");
+    EntryDescription::new("cd", ValueKind::Text, "run it in a subfolder");
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct ExecuteStep {
@@ -19,7 +19,7 @@ pub struct ExecuteStep {
 
 impl KdlNamedNode for ExecuteStep {
     const NODE_NAME: &'static str = "execute";
-    const MEANING: &'static str = "a command to run";
+    const MEANING: &'static str = "runs a command";
 }
 
 impl KdlRead for ExecuteStep {

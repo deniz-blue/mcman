@@ -9,12 +9,12 @@ use crate::value::SIDES;
 const SIDE: EntryDescription = EntryDescription::new(
     "meta:side",
     ValueKind::OneOf(SIDES),
-    "where it is installed; both if left out",
-);
+    "put it on the `client` or the `server` only",
+).with_default("both");
 const OVERWRITE: EntryDescription = EntryDescription::new(
     "meta:overwrite",
     ValueKind::Boolean,
-    "whether an update replaces a file changed by hand; #false keeps the player's own version in a packwiz pack",
+    "replace a file someone changed (`#true`), or keep their copy (`#false`, packwiz)",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]

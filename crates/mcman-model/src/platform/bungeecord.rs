@@ -9,12 +9,12 @@ use crate::value::ModelValue;
 const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::BungeeCord)),
-    "the BungeeCord version",
+    "does nothing yet",
 );
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::BungeeCord)),
-    "the BungeeCord build",
+    "does nothing yet",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,7 +25,7 @@ pub struct BungeeCordPlatform {
 
 impl KdlVariant for BungeeCordPlatform {
     const TYPE_NAME: &'static str = "bungeecord";
-    const MEANING: &'static str = "the BungeeCord proxy, which needs no Minecraft version";
+    const MEANING: &'static str = "picks plugins made for BungeeCord";
 }
 
 impl PlatformDependencies for BungeeCordPlatform {

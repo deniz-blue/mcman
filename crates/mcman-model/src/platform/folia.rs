@@ -9,8 +9,8 @@ use crate::value::ModelValue;
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Folia)),
-    "the server build",
-);
+    "pick the build `use papermc folia` gets",
+).with_default("the newest stable");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FoliaPlatform {
@@ -19,7 +19,7 @@ pub struct FoliaPlatform {
 
 impl KdlVariant for FoliaPlatform {
     const TYPE_NAME: &'static str = "folia";
-    const MEANING: &'static str = "a Folia server";
+    const MEANING: &'static str = "picks plugins made for Folia";
 }
 
 impl PlatformDependencies for FoliaPlatform {

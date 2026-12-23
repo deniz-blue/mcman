@@ -12,7 +12,7 @@ const PACK_FORMAT: EntryDescription =
 const LOCATION: EntryDescription = EntryDescription::new(
     "pack location",
     ValueKind::Location,
-    "a file from the folder mcman.kdl is in, or a URL",
+    "point at the pack: a path from mcman.kdl, or a URL",
 );
 
 kdl_variants! {
@@ -25,7 +25,7 @@ kdl_variants! {
 
 impl KdlNamedNode for Include {
     const NODE_NAME: &'static str = "include";
-    const MEANING: &'static str = "a pack to build on";
+    const MEANING: &'static str = "adds the files of another pack";
 }
 
 impl Include {
@@ -86,7 +86,7 @@ pub struct PackweaveInclude {
 
 impl KdlVariant for MrpackInclude {
     const TYPE_NAME: &'static str = "mrpack";
-    const MEANING: &'static str = "a Modrinth modpack";
+    const MEANING: &'static str = "adds the files of a Modrinth modpack";
 }
 
 impl KdlRead for MrpackInclude {
@@ -109,7 +109,7 @@ impl KdlWrite for MrpackInclude {
 
 impl KdlVariant for PackwizInclude {
     const TYPE_NAME: &'static str = "packwiz";
-    const MEANING: &'static str = "a packwiz pack";
+    const MEANING: &'static str = "adds the files of a packwiz pack";
 }
 
 impl KdlRead for PackwizInclude {
@@ -132,7 +132,7 @@ impl KdlWrite for PackwizInclude {
 
 impl KdlVariant for PackweaveInclude {
     const TYPE_NAME: &'static str = "packweave";
-    const MEANING: &'static str = "a packweave pack";
+    const MEANING: &'static str = "adds the files of a packweave pack";
 }
 
 impl KdlRead for PackweaveInclude {

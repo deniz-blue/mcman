@@ -8,15 +8,15 @@ use url::Url;
 const SOURCE: EntryDescription = EntryDescription::new(
     "source path",
     ValueKind::Path(PathKind::File),
-    "the file's path, from the folder mcman.kdl is in",
+    "pick your file, next to mcman.kdl",
 );
 const PATH: EntryDescription =
-    EntryDescription::new("path", ValueKind::Text, "the name to install it as");
+    EntryDescription::new("path", ValueKind::Text, "save it under another name").with_default("the same name");
 const WEB_URL: EntryDescription = EntryDescription::new(
     "url",
     ValueKind::Url,
-    "where the same file can be downloaded; a packwiz target points there and ships no copy",
-);
+    "have packwiz, packweave and unsup packs link to this address instead of carrying the file",
+).with_default("the file goes in the pack");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileAddon {
@@ -27,7 +27,7 @@ pub struct FileAddon {
 
 impl KdlVariant for FileAddon {
     const TYPE_NAME: &'static str = "file";
-    const MEANING: &'static str = "a file of your own, kept beside mcman.kdl";
+    const MEANING: &'static str = "adds one of your files";
 }
 
 impl KdlRead for FileAddon {

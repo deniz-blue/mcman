@@ -9,7 +9,7 @@ use crate::value::ModelValue;
 const API: EntryDescription = EntryDescription::new(
     "api",
     ValueKind::Domain(&ModelValue::PlatformVersion(PlatformKind::Sponge)),
-    "the Sponge API version",
+    "does nothing yet",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,7 +19,7 @@ pub struct SpongePlatform {
 
 impl KdlVariant for SpongePlatform {
     const TYPE_NAME: &'static str = "sponge";
-    const MEANING: &'static str = "a Sponge server";
+    const MEANING: &'static str = "picks plugins made for Sponge";
 }
 
 impl PlatformDependencies for SpongePlatform {

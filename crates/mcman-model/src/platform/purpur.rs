@@ -9,7 +9,7 @@ use crate::value::ModelValue;
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Purpur)),
-    "the server build",
+    "does nothing yet",
 );
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,7 +20,7 @@ pub struct PurpurPlatform {
 impl KdlVariant for PurpurPlatform {
     const TYPE_NAME: &'static str = "purpur";
     const MEANING: &'static str =
-        "a Purpur server, which also accepts Paper, Spigot and Bukkit plugins";
+        "picks plugins made for Purpur, Paper, Spigot and Bukkit";
 }
 
 impl PlatformDependencies for PurpurPlatform {
