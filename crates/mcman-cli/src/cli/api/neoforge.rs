@@ -7,9 +7,9 @@ use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum NeoForgeCommand {
-    /// Every NeoForge version, from maven-metadata.xml
+    /// Every NeoForge version
     Versions {
-        /// Print the XML as served instead of parsing it
+        /// Print the XML as it comes
         #[arg(long)]
         xml: bool,
     },

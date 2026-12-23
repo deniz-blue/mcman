@@ -7,7 +7,7 @@ use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum MavenCommand {
-    /// An artifact's maven-metadata.xml
+    /// Versions of a Maven artifact
     Metadata {
         /// Repository URL, e.g. https://repo.maven.apache.org/maven2
         repository: String,
@@ -15,7 +15,7 @@ pub enum MavenCommand {
         group: String,
         /// Artifact id, e.g. neoforge
         artifact: String,
-        /// Print the XML as served instead of parsing it
+        /// Print the XML as it comes
         #[arg(long)]
         xml: bool,
     },

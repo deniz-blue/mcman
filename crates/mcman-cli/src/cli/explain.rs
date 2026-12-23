@@ -14,7 +14,7 @@ use crate::cli::{manifest::load, stdout::print_stdout, ManifestArgs};
 pub struct ExplainArgs {
     #[command(flatten)]
     pub manifest: ManifestArgs,
-    /// Targets to explain [default: all]
+    /// Targets to show [default: all]
     pub targets: Vec<String>,
 }
 

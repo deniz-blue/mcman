@@ -7,7 +7,7 @@ use crate::cli::api::{ApiResponse, NotFound};
 
 #[derive(Debug, Subcommand)]
 pub enum SpigotCommand {
-    /// The BuildTools build for a Minecraft version
+    /// Which BuildTools build a Minecraft version uses
     Version {
         /// Minecraft version, e.g. 1.21.1
         minecraft: String,

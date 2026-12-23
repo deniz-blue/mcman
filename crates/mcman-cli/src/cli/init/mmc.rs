@@ -18,7 +18,7 @@ struct InstanceExists {
 
 #[derive(Debug, Args)]
 pub struct InitMmcArgs {
-    /// Folder to write the instance to
+    /// Folder for the instance
     pub folder: PathBuf,
 
     /// Name shown in the launcher [default: the folder's name]
@@ -58,11 +58,11 @@ pub struct LoaderArgs {
 
 #[derive(Debug, Args)]
 pub struct UnsupArgs {
-    /// Url of a packwiz pack.toml that unsup keeps the instance in sync with
+    /// URL of a packwiz pack.toml the instance updates from
     #[arg(long, requires = "unsup_version")]
     pub unsup: Option<String>,
 
-    /// unsup version to load as a Java agent
+    /// unsup version to use
     #[arg(long, requires = "unsup")]
     pub unsup_version: Option<String>,
 }

@@ -36,7 +36,7 @@ pub use update::UpdateArgs;
 #[derive(Debug, Parser)]
 #[command(name = "mcman", version)]
 pub struct Cli {
-    /// Where downloads, builds and the HTTP cache go
+    /// Folder for downloads
     #[arg(long, env = "MCMAN_STORE", global = true)]
     pub store: Option<PathBuf>,
 
@@ -46,21 +46,21 @@ pub struct Cli {
 
 #[derive(Debug, Subcommand)]
 pub enum Command {
-    /// Resolve, download and install targets, reusing mcman.lock
+    /// Build your server or pack
     Build(BuildArgs),
-    /// Resolve entries again and update mcman.lock
+    /// Get newer versions
     Update(UpdateArgs),
-    /// Change a pack's entries in the terminal
+    /// Add and change mods in the terminal
     Edit(EditArgs),
-    /// Print each target's entries
+    /// Show what goes into each target
     Explain(ExplainArgs),
-    /// Write a starter project or a launcher instance
+    /// Start a new project or launcher instance
     Init(InitArgs),
-    /// Check and complete mcman.kdl for an editor, over stdio
+    /// Check and complete mcman.kdl in an editor
     Lsp(LspArgs),
-    /// Query a service's API and print its response
+    /// Ask Modrinth, Mojang and others, and print the answer
     Api(ApiArgs),
-    /// Manage the store
+    /// Manage downloads
     Store(StoreArgs),
     /// Print a shell completion script
     Completions(CompletionsArgs),
@@ -68,7 +68,7 @@ pub enum Command {
 
 #[derive(Debug, Args)]
 pub struct ManifestArgs {
-    /// Path to mcman.kdl [default: the nearest one here or above]
+    /// Use this mcman.kdl [default: the nearest one here or above]
     #[arg(short = 'f', long)]
     pub manifest: Option<PathBuf>,
 }

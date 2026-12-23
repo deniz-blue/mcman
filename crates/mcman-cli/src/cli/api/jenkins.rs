@@ -13,7 +13,7 @@ pub enum JenkinsCommand {
         url: String,
         /// Job name; a job in a folder is folder/job
         job: String,
-        /// Build number or permalink
+        /// Build number, or a name like lastStableBuild
         #[arg(default_value = LAST_SUCCESSFUL_BUILD)]
         build: String,
     },

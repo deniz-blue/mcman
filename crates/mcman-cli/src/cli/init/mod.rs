@@ -17,9 +17,9 @@ pub struct InitArgs {
 
 #[derive(Debug, Subcommand)]
 enum InitCommand {
-    /// Write a starter mcman.kdl
+    /// Start a new mcman.kdl
     Project(InitProjectArgs),
-    /// Write a MultiMC or Prism Launcher instance folder
+    /// Make a MultiMC or Prism Launcher instance
     Mmc(InitMmcArgs),
 }
 

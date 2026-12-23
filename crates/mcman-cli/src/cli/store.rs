@@ -14,7 +14,7 @@ pub struct StoreArgs {
 
 #[derive(Debug, Subcommand)]
 pub enum StoreCommand {
-    /// Delete every download, build, log and cached response
+    /// Delete everything downloaded
     Clear,
 }
 

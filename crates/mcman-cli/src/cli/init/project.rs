@@ -37,7 +37,7 @@ pub struct InitProjectArgs {
     /// Folder to write mcman.kdl in, or a file name ending in .kdl [default: .]
     pub path: Option<PathBuf>,
 
-    /// A packwiz pack.toml, a packweave modpack.json or an mrpack, as a path or url, to list in the manifest
+    /// Start from a packwiz pack.toml, a packweave modpack.json or an mrpack (path or URL)
     #[arg(long)]
     pub from: Option<String>,
 }

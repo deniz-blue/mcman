@@ -14,7 +14,7 @@ use crate::cli::{manifest::load, open_context, ManifestArgs};
 pub struct BuildArgs {
     #[command(flatten)]
     pub manifest: ManifestArgs,
-    /// Fail instead of resolving anything mcman.lock doesn't have
+    /// For CI: fail if mcman.lock would change
     #[arg(long)]
     pub locked: bool,
     /// Targets to build [default: all]
