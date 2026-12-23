@@ -8,6 +8,7 @@ use ratatui::{
 
 use crate::{
     app::{App, Page},
+    art,
     icons::IconSet,
 };
 
@@ -68,6 +69,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         frame.render_widget(status, message);
     }
     footer::draw(frame, keys, app, hints);
+    art::overlay(frame, app);
 }
 
 fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {

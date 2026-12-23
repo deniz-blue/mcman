@@ -8,8 +8,10 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::App,
+    art,
     hits::Target,
-    view::tree::{cells, Cells},
+    pictures::Held,
+    view::tree::{cells, Cells, RowArt},
 };
 
 const NARROW: u16 = 60;
@@ -153,6 +155,25 @@ fn keep_in_view(app: &mut App, height: u16, heights: &[u16]) {
     app.follows_cursor = true;
 }
 
+fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
+    match art {
+        RowArt::OfTheMod(key) => {
+            app.pictures.want(key);
+            if let Some(Held::Ready(picture)) = app.pictures.get(key) {
+                art::stamp(frame, x, y, picture);
+            }
+        }
+        RowArt::OfTheFile(drawing) => {
+            let Some(painter) = app.icon_painter() else {
+                return;
+            };
+            if let Some(picture) = app.art.of(&painter, *drawing) {
+                art::stamp(frame, x, y, picture);
+            }
+        }
+    }
+}
+
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let filtering = !app.filter.value().is_empty();
     let all: Vec<Cells> = app
@@ -162,6 +183,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .collect();
     let columns = Columns::fitting(&all, area.width);
     let folds: Vec<Option<(u16, u16)>> = all.iter().map(|cells| cells.fold).collect();
+    let mut all = all;
+    let arts: Vec<Option<(u16, RowArt)>> = all.iter_mut().map(|cells| cells.art.take()).collect();
     let (rows, heights): (Vec<Row>, Vec<u16>) = all
         .into_iter()
         .map(|cells| columns.row(app, cells, area.width))
@@ -169,6 +192,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     keep_in_view(app, area.height, &heights);
 
     let mut table = Vec::new();
+    let mut shown_art = Vec::new();
     let mut y = area.y;
 
     for (index, row) in rows.into_iter().enumerate().skip(app.scroll) {
@@ -183,6 +207,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             app.hits.add(arrow.intersection(area), Target::Fold(index));
         }
         let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+        if let Some((offset, art)) = &arts[index] {
+            shown_art.push((place.x + offset, place.y, art));
+        }
 
         table.push(match (index == app.cursor, hovered) {
             (true, _) => row.style(app.colors.selected),
@@ -192,4 +219,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     }
 
     frame.render_widget(Table::new(table, columns.widths()).column_spacing(1), area);
+    for (x, y, art) in shown_art {
+        draw_art(frame, x, y, app, art);
+    }
 }

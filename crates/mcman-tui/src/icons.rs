@@ -7,6 +7,14 @@ pub enum IconSet {
     Emoji,
     NerdFont,
     Plain,
+    Images,
+}
+
+// U+034F draws nothing and stays in the cell of the character before it.
+macro_rules! told_apart_from_typed {
+    ($emoji:literal) => {
+        concat!($emoji, "\u{34f}")
+    };
 }
 
 macro_rules! icons {
@@ -19,9 +27,9 @@ macro_rules! icons {
         impl Icon {
             pub const ALL: &[Icon] = &[$(Self::$icon,)*];
 
-            fn drawn(self) -> [&'static str; 3] {
+            fn drawn(self) -> [&'static str; 4] {
                 match self {
-                    $(Self::$icon => [$emoji, $nerd, $plain],)*
+                    $(Self::$icon => [$emoji, $nerd, $plain, told_apart_from_typed!($emoji)],)*
                 }
             }
         }
@@ -88,13 +96,14 @@ icons! {
 }
 
 impl IconSet {
-    pub const ALL: [IconSet; 3] = [Self::Emoji, Self::NerdFont, Self::Plain];
+    pub const ALL: [IconSet; 4] = [Self::Emoji, Self::NerdFont, Self::Plain, Self::Images];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Emoji => "Emoji",
             Self::NerdFont => "Nerd Font",
             Self::Plain => "Plain",
+            Self::Images => "Images",
         }
     }
 
@@ -138,6 +147,17 @@ mod tests {
 
             assert_eq!(emoji.chars().count(), 1, "{icon:?}");
             assert_eq!(emoji.width(), 2, "{icon:?}");
+        }
+    }
+
+    #[test]
+    fn an_image_icon_takes_the_room_of_its_emoji() {
+        for icon in Icon::ALL {
+            let drawn = IconSet::Images.icon(*icon);
+            let emoji = IconSet::Emoji.icon(*icon);
+
+            assert_ne!(drawn, emoji, "{icon:?}");
+            assert_eq!(drawn.width(), emoji.width(), "{icon:?}");
         }
     }
 

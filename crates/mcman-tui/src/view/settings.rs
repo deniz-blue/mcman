@@ -102,8 +102,8 @@ pub fn choice(frame: &mut Frame, body: Rect, app: &mut App) {
     };
     let icons = app.icons();
     let chosen = setting.chosen(&app.settings);
-    let items = setting
-        .choices()
+    let items = app
+        .offered_choices(setting)
         .into_iter()
         .enumerate()
         .map(|(index, name)| {

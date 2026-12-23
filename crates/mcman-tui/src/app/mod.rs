@@ -12,12 +12,13 @@ use ratatui::layout::Position;
 use tui_input::Input;
 
 use crate::{
+    art::IconArt,
     colors::Colors,
     hits::{Hits, Target},
     icons::{Icon, IconSet},
     pictures::{Painter, Pictures},
     rows::{below, folded_at_first, Row},
-    settings::{Settings, SortOrder},
+    settings::{Setting, Settings, SortOrder},
     worker::Command,
 };
 
@@ -95,6 +96,7 @@ pub struct App {
     pub(crate) wants_editor: Option<PathBuf>,
     pub(crate) wants_url: Option<String>,
     pub(crate) pictures: Pictures,
+    pub(crate) art: IconArt,
     painter: Option<Painter>,
     pub(crate) frame_columns: u16,
     quit: bool,
@@ -149,6 +151,7 @@ impl App {
             wants_editor: None,
             wants_url: None,
             pictures: Pictures::default(),
+            art: IconArt::default(),
             painter: None,
             frame_columns: 80,
             quit: false,
@@ -183,6 +186,25 @@ impl App {
         self.apply_picture_setting();
 
         self
+    }
+
+    pub(crate) fn icon_painter(&self) -> Option<Painter> {
+        let wanted = self.settings.icons == IconSet::Images;
+
+        self.painter
+            .clone()
+            .filter(|painter| wanted && painter.draws_row_icons())
+    }
+
+    pub(crate) fn offered_choices(&self, setting: Setting) -> Vec<&'static str> {
+        let mut choices = setting.choices();
+        let draws_icons = self.painter.as_ref().is_some_and(Painter::draws_row_icons);
+
+        if setting == Setting::Icons && !draws_icons {
+            choices.truncate(IconSet::Images as usize);
+        }
+
+        choices
     }
 
     pub(crate) fn apply_picture_setting(&mut self) {

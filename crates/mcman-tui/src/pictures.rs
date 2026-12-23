@@ -33,7 +33,22 @@ impl Painter {
         Self::new(Picker::halfblocks(), background)
     }
 
-    fn cell(&self) -> (u16, u16) {
+    pub fn background(&self) -> Rgb {
+        self.background
+    }
+
+    pub fn draws_row_icons(&self) -> bool {
+        self.picker.protocol_type() == ProtocolType::Kitty
+    }
+
+    pub fn paint_icon(&self, image: DynamicImage) -> Result<SlicedProtocol, String> {
+        let two_cells = Size::new(2, 1);
+
+        SlicedProtocol::new_with_resize(&self.picker, image, two_cells, Resize::Fit(None))
+            .map_err(|error| error.to_string())
+    }
+
+    pub fn cell(&self) -> (u16, u16) {
         let font = self.picker.font_size();
 
         (font.width.max(1), font.height.max(1))

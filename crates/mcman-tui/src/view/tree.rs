@@ -9,7 +9,9 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{disk_path, App},
+    art::Drawing,
     icons::{Icon, IconSet},
+    pictures::{Fill, PictureKey},
     rows,
     settings::VersionStyle,
 };
@@ -22,6 +24,33 @@ pub(super) struct Cells {
     pub newer: &'static str,
     pub settings: Line<'static>,
     pub source: String,
+    pub art: Option<(u16, RowArt)>,
+}
+
+pub(super) enum RowArt {
+    OfTheMod(PictureKey),
+    OfTheFile(Drawing),
+}
+
+fn art(app: &App, entry: &Entry) -> Option<RowArt> {
+    app.icon_painter()?;
+    let is_file = match entry.kind {
+        EntryKind::File | EntryKind::OnDiskFile => true,
+        EntryKind::Addon => entry.addon_kind() == Some(AddonKind::File),
+        _ => false,
+    };
+
+    if is_file {
+        return Some(RowArt::OfTheFile(Drawing::of_file(&entry.name)));
+    }
+    let url = app.info(entry)?.icon.clone()?;
+
+    Some(RowArt::OfTheMod(PictureKey {
+        url,
+        columns: 2,
+        rows: 1,
+        fill: Fill::Grow,
+    }))
 }
 
 pub(super) fn file_icon(name: &str) -> Icon {
@@ -100,7 +129,13 @@ fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     }
 }
 
-fn name(app: &App, row: &rows::Row, filtering: bool) -> (Line<'static>, Option<(u16, u16)>) {
+struct Name {
+    line: Line<'static>,
+    fold: Option<(u16, u16)>,
+    icon_at: u16,
+}
+
+fn name(app: &App, row: &rows::Row, filtering: bool) -> Name {
     let entry = row.entry;
     let icons = app.icons();
     let mark_width = icons.icon(Icon::Marked).width();
@@ -145,7 +180,11 @@ fn name(app: &App, row: &rows::Row, filtering: bool) -> (Line<'static>, Option<(
     };
     spans.push(Span::styled(label, style));
 
-    (Line::from(spans), fold)
+    Name {
+        line: Line::from(spans),
+        fold,
+        icon_at: before_arrow as u16 + 2,
+    }
 }
 
 fn count_as_child(child: &Entry) -> usize {
@@ -321,6 +360,17 @@ fn source(app: &App, entry: &Entry) -> String {
     let icons = app.icons();
     let drawn = |icon| icons.icon(icon).to_owned();
     let written = || entry.source.map(EntrySource::type_name).unwrap_or_default();
+    let logo = || match entry.addon_kind() {
+        Some(AddonKind::Modrinth) => Some(Icon::Modrinth),
+        Some(AddonKind::CurseForge) => Some(Icon::CurseForge),
+        Some(AddonKind::Maven) => Some(Icon::Maven),
+        Some(AddonKind::Hangar) => Some(Icon::Hangar),
+        _ => None,
+    };
+
+    if let (IconSet::Images, Some(logo)) = (icons, logo()) {
+        return drawn(logo);
+    }
 
     match entry.kind {
         EntryKind::CopiedFolder => "use folder".to_owned(),
@@ -337,12 +387,13 @@ fn source(app: &App, entry: &Entry) -> String {
 }
 
 pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool) -> Cells {
-    let (name, fold) = name(app, row, filtering);
+    let name = name(app, row, filtering);
     let entry = row.entry;
 
     Cells {
-        name,
-        fold,
+        art: art(app, entry).map(|art| (name.icon_at, art)),
+        name: name.line,
+        fold: name.fold,
         is_copied: row.copied_at_depth.is_some(),
         version: version(app, entry),
         newer: match app.newer(entry) {

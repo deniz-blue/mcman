@@ -250,7 +250,7 @@ impl App {
         match self.page() {
             Page::Destination { .. } => self.destinations().len(),
             Page::Settings { .. } => self.setting_rows().len(),
-            Page::Choice { setting, .. } => setting.choices().len(),
+            Page::Choice { setting, .. } => self.offered_choices(*setting).len(),
             Page::Side(_) => self.document.side_choices().len(),
             Page::Confirm(_) => self.confirm_rows().len(),
             Page::Add(add) => add.results.found.len(),

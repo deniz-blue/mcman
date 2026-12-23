@@ -1,4 +1,5 @@
 mod app;
+mod art;
 mod colors;
 mod diff;
 mod hits;
