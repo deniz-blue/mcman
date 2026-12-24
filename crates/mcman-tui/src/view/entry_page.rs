@@ -14,7 +14,7 @@ use crate::{
     icons::Icon,
     view::{
         menu::{MenuColumns, MenuRow},
-        tree::{contents_of, known_version, with_pin_mark},
+        tree::{contents_of, known_version, source_value, with_pin_mark},
     },
 };
 
@@ -108,6 +108,11 @@ fn remove_row(app: &App, entry: &Entry) -> MenuRow {
 
 fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
     match row {
+        PageRow::Source { kind, has_page } => {
+            let source = source_value(app, *kind, &entry.name, app.is_open(entry));
+
+            labelled(app, "source", source, *has_page)
+        }
         PageRow::Problem(problem) => alone(Line::styled(problem.clone(), app.colors.bad), false),
         PageRow::From(written) => {
             let is_folder = entry.kind == EntryKind::CopiedFolder;
@@ -128,7 +133,6 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
         PageRow::Overwrite => labelled(app, "overwrite", Line::raw(overwrite_of(entry)), true),
         PageRow::Info(label, value) => labelled(app, label, Line::raw(value.clone()), false),
         PageRow::NeededBy(_, name) => labelled(app, "needed by", Line::raw(name.clone()), false),
-        PageRow::Site(source) => alone(Line::raw(format!("{} page", source.name())), true),
         PageRow::Remove => remove_row(app, entry),
         PageRow::Add => {
             let add = app.icons().before(Icon::Add, "Add");
@@ -143,12 +147,8 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
 }
 
 fn starts_the_last_group(rows: &[PageRow], at: usize) -> bool {
-    let is_last_group = |row: &PageRow| {
-        matches!(
-            row,
-            PageRow::Info(..) | PageRow::Site(_) | PageRow::Remove | PageRow::Add
-        )
-    };
+    let is_last_group =
+        |row: &PageRow| matches!(row, PageRow::Info(..) | PageRow::Remove | PageRow::Add);
 
     at > 0 && is_last_group(&rows[at]) && !is_last_group(&rows[at - 1])
 }

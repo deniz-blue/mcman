@@ -44,6 +44,10 @@ impl App {
             typing: None,
             draft: None,
         }));
+        let selected = self.row_selected_on_opening();
+        if let Some(page) = self.entry_page_mut() {
+            page.selected = selected;
+        }
     }
 
     pub(crate) fn entry_page(&self) -> Option<&EntryPage> {

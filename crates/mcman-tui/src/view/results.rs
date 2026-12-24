@@ -17,22 +17,12 @@ use crate::{
         rule,
         tab_strip::TabStrip,
         thumbnail::Thumbnail,
+        tree::addon_icon,
     },
 };
 
 pub(super) fn source_icon(source: SourceKind) -> Icon {
-    match source {
-        SourceKind::Modrinth => Icon::Modrinth,
-        SourceKind::CurseForge => Icon::CurseForge,
-        SourceKind::Hangar => Icon::Hangar,
-        SourceKind::GitHub => Icon::GitHub,
-        SourceKind::Maven => Icon::Maven,
-        SourceKind::Url => Icon::Url,
-        SourceKind::File => Icon::PlainFile,
-        SourceKind::Folder => Icon::FolderClosed,
-        SourceKind::PaperMc => Icon::PaperMc,
-        SourceKind::Fabric => Icon::Fabric,
-    }
+    addon_icon(source.addon_kind(), "", false)
 }
 
 fn placeholder(source: SourceKind) -> &'static str {

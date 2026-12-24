@@ -92,10 +92,14 @@ fn used(id: EntryId, source: &AddonSource, node: &KdlNode, description: &NodeDes
         AddonKind::Folder => EntryKind::CopiedFolder,
         _ => EntryKind::Addon,
     };
-    let name = Some(entry_name(source))
-        .filter(|name| !name.is_empty())
-        .unwrap_or_else(|| as_written(node));
+    let written_name = entry_name(source);
+    let is_missing_its_name = written_name.is_empty();
+    let name = match is_missing_its_name {
+        true => as_written(node),
+        false => written_name,
+    };
     let mut entry = Entry::new(id, kind, name);
+    entry.is_missing_its_name = is_missing_its_name;
 
     entry.source = Some(EntrySource::Addon(source.kind()));
     entry.version = source.version().map(str::to_owned);

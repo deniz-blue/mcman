@@ -89,6 +89,26 @@ kdl_variants! {
     }
 }
 
+impl AddonKind {
+    pub const fn source_name(self) -> &'static str {
+        match self {
+            Self::Modrinth => "Modrinth",
+            Self::CurseForge => "CurseForge",
+            Self::Hangar => "Hangar",
+            Self::GitHub => "GitHub",
+            Self::Maven => "Maven",
+            Self::Jenkins => "Jenkins",
+            Self::PaperMc => "PaperMC",
+            Self::FabricLoader => "Fabric",
+            Self::Spigot => "Spigot",
+            Self::Git => "Git",
+            Self::Download => "URL",
+            Self::File => "file",
+            Self::Folder => "folder",
+        }
+    }
+}
+
 impl AddonSource {
     pub fn is_pinned_by_lockfile(&self) -> bool {
         !matches!(self, Self::File(_) | Self::Folder(_))

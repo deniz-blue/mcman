@@ -66,6 +66,9 @@ pub(crate) fn bases_of(page: &ProjectPage) -> Bases {
 }
 
 pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
+    if entry.is_missing_its_name {
+        return None;
+    }
     if let Some(modrinth) = &entry.modrinth {
         return Some((SourceKind::Modrinth, modrinth.project.clone()));
     }

@@ -68,7 +68,7 @@ impl App {
             PageRow::Field(field) => self.act_on_field(&entry, field),
             PageRow::Overwrite => self.toggle_overwrite(&entry),
             PageRow::NeededBy(id, _) => self.open_entry(id),
-            PageRow::Site(_) => {
+            PageRow::Source { .. } => {
                 self.open_project_of_entry(&entry);
             }
             PageRow::Remove => self.remove_on_page(),

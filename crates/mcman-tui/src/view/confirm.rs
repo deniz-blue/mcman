@@ -13,6 +13,7 @@ use crate::{
         after_icon, bold,
         list::{self, blank, Item},
         results::downloads,
+        tree::source_value,
     },
 };
 
@@ -99,6 +100,12 @@ fn items(app: &App, page: &ConfirmPage) -> Vec<Item> {
         items.push(Item::text(Span::styled(downloads, app.colors.dim)));
     }
     items.push(blank());
+    let kind = page.candidate.source_kind().addon_kind();
+    let mut source = labelled(app, "source", "");
+    source
+        .spans
+        .extend(source_value(app, kind, &page.candidate.entry_name(), false).spans);
+    items.push(Item::text(source));
     match &page.plan {
         None => items.push(field(app, "version", icons.icon(Icon::Busy))),
         Some(Ok(addition)) => items.extend(planned_items(app, addition)),

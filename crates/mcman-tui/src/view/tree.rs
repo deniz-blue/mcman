@@ -14,7 +14,7 @@ use crate::{
     pictures::PictureKey,
     rows,
     settings::VersionStyle,
-    view::tinted,
+    view::{after_icon, tinted},
 };
 
 pub(super) struct Cells {
@@ -67,8 +67,8 @@ pub(super) fn file_icon(name: &str) -> Icon {
     }
 }
 
-fn folder_icon(app: &App, entry: &Entry) -> Icon {
-    match app.is_open(entry) {
+fn folder_icon(is_open: bool) -> Icon {
+    match is_open {
         true => Icon::FolderOpen,
         false => Icon::FolderClosed,
     }
@@ -120,13 +120,13 @@ pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         EntryKind::Execute => (Icon::Run, title),
         EntryKind::Select => (Icon::Selected, title),
         EntryKind::Unknown => (Icon::Unknown, title),
-        EntryKind::Directory => (folder_icon(app, entry), as_folder(&entry.name)),
+        EntryKind::Directory => (folder_icon(app.is_open(entry)), as_folder(&entry.name)),
         EntryKind::Group if title.is_empty() => (Icon::Group, "group".to_owned()),
         EntryKind::Group => (Icon::Group, title),
         EntryKind::Package => (Icon::Box, title),
         EntryKind::Include => (Icon::Include, title),
         EntryKind::CopiedFolder => (Icon::Box, contents_of(&entry.name)),
-        EntryKind::OnDiskFolder => (folder_icon(app, entry), as_folder(&title)),
+        EntryKind::OnDiskFolder => (folder_icon(app.is_open(entry)), as_folder(&title)),
         EntryKind::OnDiskFile => (file_icon(&entry.name), title),
         EntryKind::File => (file_icon(&entry.name), title),
         EntryKind::Addon if entry.addon_kind() == Some(AddonKind::File) => {
@@ -158,24 +158,41 @@ pub(super) fn format_icon(entry: &Entry) -> Option<Icon> {
     }
 }
 
+pub(super) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
+    match kind {
+        AddonKind::Modrinth => Icon::Modrinth,
+        AddonKind::CurseForge => Icon::CurseForge,
+        AddonKind::Hangar => Icon::Hangar,
+        AddonKind::GitHub => Icon::GitHub,
+        AddonKind::Maven => Icon::Maven,
+        AddonKind::Jenkins => Icon::Jenkins,
+        AddonKind::PaperMc => Icon::PaperMc,
+        AddonKind::FabricLoader => Icon::Fabric,
+        AddonKind::Spigot => Icon::Spigot,
+        AddonKind::Download | AddonKind::Git => Icon::Url,
+        AddonKind::File => file_icon(name),
+        AddonKind::Folder => folder_icon(is_open),
+    }
+}
+
 fn source_icon(app: &App, entry: &Entry) -> Option<Icon> {
     match entry.kind {
-        EntryKind::CopiedFolder => Some(folder_icon(app, entry)),
-        EntryKind::Addon => Some(match entry.addon_kind()? {
-            AddonKind::Modrinth => Icon::Modrinth,
-            AddonKind::CurseForge => Icon::CurseForge,
-            AddonKind::Hangar => Icon::Hangar,
-            AddonKind::GitHub => Icon::GitHub,
-            AddonKind::Maven => Icon::Maven,
-            AddonKind::Jenkins => Icon::Jenkins,
-            AddonKind::PaperMc => Icon::PaperMc,
-            AddonKind::FabricLoader => Icon::Fabric,
-            AddonKind::Spigot => Icon::Spigot,
-            AddonKind::Download | AddonKind::Git => Icon::Url,
-            AddonKind::File => file_icon(&entry.name),
-            AddonKind::Folder => folder_icon(app, entry),
-        }),
+        EntryKind::CopiedFolder => Some(folder_icon(app.is_open(entry))),
+        EntryKind::Addon => Some(addon_icon(
+            entry.addon_kind()?,
+            &entry.name,
+            app.is_open(entry),
+        )),
         _ => format_icon(entry),
+    }
+}
+
+pub(super) fn source_value(app: &App, kind: AddonKind, name: &str, is_open: bool) -> Line<'static> {
+    let written = kind.source_name();
+
+    match app.icons().has_pictures() {
+        true => Line::from(after_icon(app, addon_icon(kind, name, is_open), written)),
+        false => Line::raw(written),
     }
 }
 

@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use mcman_tui::{App, Command, Page};
+use mcman_tui::{App, Command, IconSet, Page};
 use ratatui::crossterm::event::KeyCode;
 
 const SIZE: (u16, u16) = (80, 24);
@@ -51,11 +51,11 @@ fn a_mod_has_a_row_for_each_thing_that_is_yours() {
         assert_eq!(
             menu_of(&screen),
             [
+                "source 🟢 Modrinth ›",
                 "version 6.0.10 ›",
                 "side both ›",
                 "folder mods/ ›",
                 "needed by Create: Aeronautics",
-                "Modrinth page ›",
                 "Remove",
             ],
             "{screen}"
@@ -161,17 +161,18 @@ fn a_newer_version_is_marked_and_u_takes_it() {
     keys(&mut app, "u");
     assert_eq!(app.document().entries_to_resolve_again().len(), 1);
     let screen = render(&mut app, SIZE);
-    assert!(menu_of(&screen)[0].starts_with("version 1.3.0"), "{screen}");
+    assert!(menu_of(&screen)[1].starts_with("version 1.3.0"), "{screen}");
     assert!(screen.contains("🆙 1"), "and says so:\n{screen}");
 }
 
 #[test]
-fn a_file_of_your_own_has_no_site() {
+fn a_file_of_your_own_opens_on_its_from_row() {
     let mut app = on_line("use file \"./a.txt\"");
     let screen = render(&mut app, SIZE);
     assert_eq!(
         menu_of(&screen),
         [
+            "source 📋 file",
             "from a.txt ›",
             "side both ›",
             "folder mods/ ›",
@@ -204,17 +205,25 @@ fn the_rows_are_the_fields_of_that_kind_of_line() {
     for (line, parts) in [
         (
             "use github \"a/b\" tag=\"v1\"",
-            &["tag v1", "asset not set", "GitHub page"][..],
+            &["source 🐙 GitHub ›", "tag v1", "asset not set"][..],
         ),
         (
             "use jenkins \"https://ci.example.com\" job=\"Vault\" build=\"129\"",
-            &["build 129", "job Vault", "artifact not set"],
+            &[
+                "source 🤵 Jenkins",
+                "build 129",
+                "job Vault",
+                "artifact not set",
+            ],
         ),
         (
             "use download \"https://example.com/a.jar\"",
-            &["path a.jar"],
+            &["source 🔗 URL", "path a.jar"],
         ),
-        ("use hangar ViaVersion version=\"5\"", &["Hangar page"]),
+        (
+            "use hangar ViaVersion version=\"5\"",
+            &["source 🛫 Hangar ›"],
+        ),
     ] {
         let mut app = on_line(line);
         let screen = render(&mut app, SIZE);
@@ -230,7 +239,7 @@ fn a_line_without_a_version_says_it_takes_the_newest() {
     let mut app = on_line("use github \"a/b\"");
     let screen = render(&mut app, SIZE);
 
-    assert!(menu_of(&screen)[0].starts_with("tag newest 🎈"), "{screen}");
+    assert!(menu_of(&screen)[1].starts_with("tag newest 🎈"), "{screen}");
 }
 
 #[test]
@@ -262,7 +271,7 @@ fn a_broken_line_says_what_is_wrong_and_can_be_removed() {
 }
 
 #[test]
-fn the_site_row_opens_the_page_of_the_mod() {
+fn the_source_row_opens_the_page_of_the_mod() {
     let mut app = manifest_app();
     keys(&mut app, "j");
     open_mod_page(&mut app);
@@ -273,4 +282,69 @@ fn the_site_row_opens_the_page_of_the_mod() {
     ));
     press(&mut app, &[KeyCode::Esc]);
     assert!(is_on_an_addon_page(&app));
+}
+
+#[test]
+fn every_kind_of_line_says_where_it_is_from_first() {
+    for (line, source) in [
+        ("use modrinth create", "source 🟢 Modrinth ›"),
+        ("use curseforge jei", "source 🔥 CurseForge ›"),
+        ("use hangar ViaVersion", "source 🛫 Hangar ›"),
+        ("use github \"a/b\"", "source 🐙 GitHub ›"),
+        ("use maven group=\"a.b\" artifact=\"c\"", "source 🪶 Maven"),
+        (
+            "use jenkins \"https://ci.example.com\" job=\"Vault\"",
+            "source 🤵 Jenkins",
+        ),
+        ("use papermc velocity", "source 📰 PaperMC"),
+        ("use fabric", "source 🧵 Fabric"),
+        ("use spigot", "source 🚰 Spigot"),
+        ("use git \"https://example.com/a.git\"", "source 🔗 Git"),
+        (
+            "use download \"https://example.com/a.jar\"",
+            "source 🔗 URL",
+        ),
+        ("use file \"./a.txt\"", "source 📋 file"),
+        ("use folder \"./overrides\"", "source 📂 folder"),
+    ] {
+        let mut app = on_line(line);
+        if !is_on_an_addon_page(&app) {
+            keys(&mut app, "e");
+        }
+        let screen = render(&mut app, SIZE);
+        let menu = menu_of(&screen);
+        let first = menu.iter().find(|row| row.starts_with("source "));
+        assert_eq!(first.map(String::as_str), Some(source), "{screen}");
+        assert!(!menu.iter().any(|row| row.ends_with(" page ›")), "{screen}");
+
+        press(&mut app, &[KeyCode::Home, KeyCode::Enter]);
+        let opens_a_page = source.ends_with('›');
+        assert_eq!(
+            matches!(app.page(), Page::Project(_)),
+            opens_a_page,
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn a_line_with_a_part_missing_has_its_source_but_no_page() {
+    let mut app = on_line("use modrinth");
+    let screen = render(&mut app, SIZE);
+    let menu = menu_of(&screen);
+    assert!(
+        menu.iter().any(|row| row == "source 🟢 Modrinth"),
+        "{screen}"
+    );
+
+    press(&mut app, &[KeyCode::Home, KeyCode::Enter]);
+    assert!(!matches!(app.page(), Page::Project(_)));
+}
+
+#[test]
+fn the_plain_icon_set_writes_the_source_once() {
+    let mut app = with_icons(on_create(), IconSet::Plain);
+    let screen = render(&mut app, SIZE);
+
+    assert_eq!(menu_of(&screen)[0], "source Modrinth >", "{screen}");
 }

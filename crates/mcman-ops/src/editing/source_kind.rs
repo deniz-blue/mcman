@@ -68,16 +68,10 @@ impl SourceKind {
 
     pub fn name(self) -> &'static str {
         match self {
-            Self::Modrinth => "Modrinth",
-            Self::CurseForge => "CurseForge",
-            Self::Hangar => "Hangar",
-            Self::GitHub => "GitHub",
-            Self::Maven => "Maven",
             Self::Url => "download",
             Self::File => "use file",
             Self::Folder => "use folder",
-            Self::PaperMc => "PaperMC",
-            Self::Fabric => "Fabric",
+            source => source.addon_kind().source_name(),
         }
     }
 

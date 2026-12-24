@@ -200,7 +200,7 @@ pub fn later() -> Instant {
 
 pub fn open_mod_page(app: &mut App) {
     press(app, &[KeyCode::Enter]);
-    press(app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
+    press(app, &[KeyCode::Home, KeyCode::Enter]);
 }
 
 pub fn newer(number: &str) -> Release {

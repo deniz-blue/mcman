@@ -1,6 +1,6 @@
 use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
 use mcman_model::addons::AddonKind;
-use mcman_ops::editing::{PackFile, SourceKind};
+use mcman_ops::editing::PackFile;
 
 use crate::app::{disk_path as path_of, project_of, App};
 
@@ -19,7 +19,7 @@ pub(crate) enum PageRow {
     Overwrite,
     NeededBy(EntryId, String),
     Info(&'static str, String),
-    Site(SourceKind),
+    Source { kind: AddonKind, has_page: bool },
     Remove,
     Add,
     OpenInEditor,
@@ -32,6 +32,7 @@ impl PageRow {
     pub(crate) fn is_selectable(&self, entry: &Entry) -> bool {
         match self {
             Self::Problem(_) | Self::Info(..) => false,
+            Self::Source { has_page, .. } => *has_page,
             Self::From(_) => entry.kind != EntryKind::CopiedFolder,
             _ => true,
         }
@@ -56,6 +57,13 @@ fn is_of_your_own_files(entry: &Entry) -> bool {
 
 fn is_an_addon(entry: &Entry) -> bool {
     entry.addon_kind().is_some() || entry.kind == EntryKind::Addon
+}
+
+fn source_row(entry: &Entry) -> Option<PageRow> {
+    let kind = entry.addon_kind()?;
+    let has_page = project_of(entry).is_some();
+
+    Some(PageRow::Source { kind, has_page })
 }
 
 fn field_rows(entry: &Entry) -> impl Iterator<Item = PageRow> + '_ {
@@ -129,12 +137,16 @@ impl App {
 
     fn addon_rows(&self, entry: &Entry) -> Vec<PageRow> {
         let remove = entry.actions.remove.then_some(PageRow::Remove);
+        let source = source_row(entry);
         if let Some(problem) = &entry.problem {
             let problem = PageRow::Problem(problem.clone());
 
-            return std::iter::once(problem).chain(remove).collect();
+            return std::iter::once(problem)
+                .chain(source)
+                .chain(remove)
+                .collect();
         }
-        let mut rows = Vec::new();
+        let mut rows: Vec<PageRow> = source.into_iter().collect();
 
         if is_of_your_own_files(entry) {
             rows.push(PageRow::From(entry.name.clone()));
@@ -152,7 +164,6 @@ impl App {
         }
         let needing = self.entries_needing(entry).into_iter();
         rows.extend(needing.map(|(id, name)| PageRow::NeededBy(id, name)));
-        rows.extend(project_of(entry).map(|(source, _)| PageRow::Site(source)));
         let is_local_file = path_of(entry).is_some_and(|path| path.is_file());
         rows.extend(is_local_file.then_some(PageRow::OpenInEditor));
         rows.extend(remove);
@@ -168,6 +179,13 @@ impl App {
             _ if is_an_addon(entry) => self.addon_rows(entry),
             _ => node_rows(entry),
         }
+    }
+
+    pub(crate) fn row_selected_on_opening(&self) -> usize {
+        let past_the_source = |row: &PageRow| !matches!(row, PageRow::Source { .. });
+        let rows = self.selectable_page_rows();
+
+        rows.iter().position(past_the_source).unwrap_or_default()
     }
 
     pub(crate) fn selected_page_row(&self) -> Option<PageRow> {

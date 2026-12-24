@@ -230,3 +230,14 @@ fn names_only_leaves_no_room_for_icons() {
     assert!(!screen.contains("╭──╮"), "{screen}");
     assert_eq!(place_of(&mut app, (80, 24), "Indium").0, 1);
 }
+
+#[test]
+fn what_is_about_to_be_added_says_where_it_is_from() {
+    let mut app = manifest_app();
+    keys(&mut app, "Ax");
+    answer_search(&mut app, vec![hit("appleskin")]);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Char('a')]);
+
+    let screen = render(&mut app, (80, 24));
+    assert!(screen.contains("source   🟢 Modrinth"), "{screen}");
+}
