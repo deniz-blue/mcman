@@ -171,19 +171,25 @@ impl App {
         rows.extend(needing.map(|(id, name)| PageRow::NeededBy(id, name)));
         let is_local_file = path_of(entry).is_some_and(|path| path.is_file());
         rows.extend(is_local_file.then_some(PageRow::OpenInEditor));
-        rows.extend(self.can_be_moved_elsewhere(entry).then_some(PageRow::Move));
         rows.extend(remove);
 
         rows
     }
 
     pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
-        match entry.kind {
+        let mut rows = match entry.kind {
             EntryKind::Pack => self.pack_rows(entry),
             EntryKind::Target => self.target_rows(entry),
             _ if is_an_addon(entry) => self.addon_rows(entry),
             _ => node_rows(entry),
+        };
+        if self.can_be_moved_elsewhere(entry) {
+            let is_remove = |row: &PageRow| matches!(row, PageRow::Remove);
+            let above_remove = rows.iter().position(is_remove).unwrap_or(rows.len());
+            rows.insert(above_remove, PageRow::Move);
         }
+
+        rows
     }
 
     pub(crate) fn row_selected_on_opening(&self) -> usize {

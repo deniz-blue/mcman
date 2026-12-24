@@ -91,7 +91,7 @@ Every row has a page with one line for each thing you can set on it. In a window
 
 `enter` on a line of the page changes it or opens it, then type and `enter` again. Leave it empty to take it off the line. A dim value is what you get without writing one.
 
-A platform, target, group or folder has its own settings there, with lists to pick from for types, sides and versions. **Remove** is at the bottom, and says what goes with it. A target also has **gets**, which lists everything that ends up in it, including from the groups around it, and where each comes from. The pack's page has its name and version, and **update all** when something has a newer version.
+A platform, target, group or folder has its own settings there, with lists to pick from for types, sides and versions. **Remove** is at the bottom, and says what goes with it. Any page with somewhere else to go has **Move** above that. A target also has **gets**, which lists everything that ends up in it, including from the groups around it, and where each comes from. The pack's page has its name and version, and **update all** when something has a newer version.
 
 ## A mod's page
 

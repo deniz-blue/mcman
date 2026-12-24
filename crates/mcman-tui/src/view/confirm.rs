@@ -189,7 +189,7 @@ pub fn destinations(frame: &mut Frame, body: Rect, app: &mut App) {
         None => app.destination_shown(),
     };
     let items = app
-        .destinations()
+        .destinations(moving.as_ref())
         .into_iter()
         .enumerate()
         .map(|(index, lineage)| {

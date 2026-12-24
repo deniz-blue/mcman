@@ -1,10 +1,13 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
+use mcman_kdl::KdlNamedNode;
+use mcman_model::addons::Addon;
 use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 
 use crate::{
-    replay::replayed, Edit, EditError, Entry, EntryId, FileChange, PackDocument, PackHeader, Place,
+    replay::replayed, Edit, EditError, Entry, EntryId, EntryKind, FileChange, PackDocument,
+    PackHeader, Place,
 };
 
 mod apply;
@@ -56,6 +59,13 @@ impl PackwizFolderPack {
 }
 
 impl PackDocument for PackwizFolderPack {
+    fn pack_entry(&self) -> Entry {
+        let mut entry = Entry::new(EntryId::of_the_pack(), EntryKind::Pack, self.header().name);
+        entry.takes = vec![Addon::NODE_NAME];
+
+        entry
+    }
+
     fn header(&self) -> PackHeader {
         tree::header(self)
     }

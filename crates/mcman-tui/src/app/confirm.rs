@@ -269,9 +269,20 @@ impl App {
         }
     }
 
-    pub(crate) fn destinations(&self) -> Vec<Vec<&Entry>> {
-        let mut found = vec![Vec::new()];
-        folders_below(&self.entries, &[], &mut found);
+    pub(crate) fn destinations(&self, moving: Option<&EntryId>) -> Vec<Vec<&Entry>> {
+        let moved_node = moving
+            .and_then(|id| Entry::find(&self.entries, id))
+            .map(|moved| moved.node);
+        let is_offered = |holder: &Entry| match moved_node {
+            Some(node) => holder.takes.contains(&node),
+            None => holder.kind == EntryKind::Directory,
+        };
+        let is_offered_at_the_top = moved_node.is_none_or(|node| self.top.takes.contains(&node));
+        let mut found = match is_offered_at_the_top {
+            true => vec![Vec::new()],
+            false => Vec::new(),
+        };
+        folders_below(&self.entries, &[], moving, &is_offered, &mut found);
 
         found
     }
@@ -293,7 +304,7 @@ impl App {
         }
         let shown = self.destination_shown();
         let selected = self
-            .destinations()
+            .destinations(None)
             .iter()
             .position(|lineage| lineage.last().map(|entry| entry.id.clone()) == shown)
             .unwrap_or_default();
@@ -313,7 +324,7 @@ impl App {
         };
         let held_by = self.folder_holding(&entry.id);
         let selected = self
-            .destinations()
+            .destinations(Some(&entry.id))
             .iter()
             .position(|lineage| lineage.last().map(|folder| folder.id.clone()) == held_by)
             .unwrap_or_default();
@@ -329,7 +340,7 @@ impl App {
         let is_elsewhere =
             |lineage: &Vec<&Entry>| lineage.last().map(|folder| &folder.id) != held_by.as_ref();
 
-        entry.actions.relocate && self.destinations().iter().any(is_elsewhere)
+        entry.actions.relocate && self.destinations(Some(&entry.id)).iter().any(is_elsewhere)
     }
 
     pub(crate) fn folder_holding(&self, id: &EntryId) -> Option<EntryId> {
@@ -356,7 +367,7 @@ impl App {
             return;
         };
         let (selected, moving) = (*selected, moving.clone());
-        let destinations = self.destinations();
+        let destinations = self.destinations(moving.as_ref());
         let Some(folder) = destinations.get(selected).map(|lineage| lineage.last()) else {
             return;
         };
@@ -553,17 +564,24 @@ pub(crate) fn lineage<'a>(entries: &'a [Entry], id: &EntryId) -> Option<Vec<&'a 
     })
 }
 
-fn folders_below<'a>(entries: &'a [Entry], above: &[&'a Entry], found: &mut Vec<Vec<&'a Entry>>) {
+fn folders_below<'a>(
+    entries: &'a [Entry],
+    above: &[&'a Entry],
+    moving: Option<&EntryId>,
+    is_offered: &dyn Fn(&Entry) -> bool,
+    found: &mut Vec<Vec<&'a Entry>>,
+) {
     for entry in entries {
-        if !matches!(entry.kind, EntryKind::Directory | EntryKind::Group) {
+        let holds_folders = matches!(entry.kind, EntryKind::Directory | EntryKind::Group);
+        if !holds_folders || moving == Some(&entry.id) {
             continue;
         }
         let mut here = above.to_vec();
         here.push(entry);
-        if entry.kind == EntryKind::Directory {
+        if is_offered(entry) {
             found.push(here.clone());
         }
-        folders_below(&entry.children, &here, found);
+        folders_below(&entry.children, &here, moving, is_offered, found);
     }
 }
 

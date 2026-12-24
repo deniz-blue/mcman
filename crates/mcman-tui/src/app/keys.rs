@@ -270,7 +270,7 @@ impl App {
 
     pub(crate) fn list_length(&self) -> usize {
         match self.page() {
-            Page::Destination { .. } => self.destinations().len(),
+            Page::Destination { moving, .. } => self.destinations(moving.as_ref()).len(),
             Page::Settings { .. } => self.setting_rows().len(),
             Page::Choice { setting, .. } => self.offered_choices(*setting).len(),
             Page::Side(_) => self.document.side_choices().len(),

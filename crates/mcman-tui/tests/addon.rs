@@ -94,6 +94,43 @@ fn a_mod_with_nowhere_else_to_go_has_no_move_row() {
 }
 
 #[test]
+fn every_page_of_a_thing_that_can_go_elsewhere_has_the_move_row() {
+    let manifest = "platform fabric\ngroup a {\n\ttarget client path=\"./c\"\n\tdir mods {\n\t}\n}\ngroup b {\n}\n";
+    for (down, name) in [(1, "platform"), (2, "group"), (3, "target"), (4, "folder")] {
+        let mut app = app_of(manifest, "mcman.kdl".as_ref());
+        press(&mut app, &[KeyCode::Home]);
+        press(&mut app, &vec![KeyCode::Down; down]);
+        keys(&mut app, "e");
+
+        let screen = render(&mut app, SIZE);
+        assert!(
+            menu_of(&screen).contains(&"Move".to_owned()),
+            "{name}: {screen}"
+        );
+    }
+}
+
+#[test]
+fn only_places_that_can_hold_a_row_are_offered_to_it() {
+    let manifest = "group a {\n\ttarget client path=\"./c\"\n}\ngroup b {\n\tdir mods {\n\t}\n}\n";
+    let mut app = app_of(manifest, "mcman.kdl".as_ref());
+    press(&mut app, &[KeyCode::Home, KeyCode::Down, KeyCode::Down]);
+    keys(&mut app, "em");
+
+    let screen = render(&mut app, SIZE);
+    assert!(matches!(app.page(), Page::Destination { .. }), "{screen}");
+    assert!(screen.contains('b'), "{screen}");
+    assert!(!screen.contains("mods"), "{screen}");
+
+    press(&mut app, &[KeyCode::End, KeyCode::Enter]);
+    let changed = changed_text(&app);
+    assert!(
+        changed.contains("group b {\n\tdir mods {\n\t}\n\ttarget client path=\"./c\"\n}"),
+        "{changed}"
+    );
+}
+
+#[test]
 fn the_side_changes_in_place() {
     let mut app = on_create();
     press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
@@ -299,7 +336,7 @@ fn a_broken_line_says_what_is_wrong_and_can_be_removed() {
     assert!(screen.contains("Remove"), "{screen}");
     assert!(!screen.contains("side"), "{screen}");
 
-    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::End, KeyCode::Enter]);
     assert!(!changed_text(&app).contains("nonsense"));
 }
 

@@ -203,10 +203,9 @@ fn a_target_page_lists_what_it_gets_and_where_from() {
     let page = render(&mut app, SIZE);
     assert!(page.contains("3 addons"), "{page}");
 
-    press(
-        &mut app,
-        &[KeyCode::End, KeyCode::Up, KeyCode::Up, KeyCode::Enter],
-    );
+    press(&mut app, &[KeyCode::End]);
+    press(&mut app, &[KeyCode::Up; 3]);
+    press(&mut app, &[KeyCode::Enter]);
     let screen = render(&mut app, SIZE);
     for wanted in ["sodium", "iris", "spark", "mods/"] {
         assert!(screen.contains(wanted), "{wanted}: {screen}");
