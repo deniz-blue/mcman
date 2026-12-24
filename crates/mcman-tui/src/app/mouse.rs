@@ -104,6 +104,9 @@ impl App {
                 self.add_chosen();
             }
             Target::Popup => {}
+            Target::Play(focus) => self.click_play_focus(focus),
+            Target::Choice(index) => self.click_choice(index),
+            Target::Unfold(path) => self.click_unfold(path),
             Target::Link(url) => self.open_link(url),
             Target::QuickAdd(index) => {
                 self.select(index);
@@ -200,6 +203,7 @@ impl App {
             Some(Page::Diff { scroll, .. }) => *scroll = scroll.saturating_add_signed(by),
             Some(Page::Naming(_)) => {}
             Some(Page::Project(_)) => self.wheel_project(by),
+            Some(Page::Play(_)) => self.wheel_play(by.signum()),
             Some(Page::Add(add)) if !add.results.found.is_empty() => {
                 add.focus = AddFocus::Results;
                 let results = &mut add.results;

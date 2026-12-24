@@ -3,7 +3,7 @@ use ratatui::{
     layout::{Position, Rect},
 };
 
-use crate::app::{crumbs::Go, Tab};
+use crate::app::{crumbs::Go, PlayFocus, Tab};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Target {
@@ -21,6 +21,9 @@ pub(crate) enum Target {
     Tab(Tab),
     PageAction,
     TurnPicture(isize),
+    Play(PlayFocus),
+    Choice(usize),
+    Unfold(String),
 }
 
 #[derive(Default)]

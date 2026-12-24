@@ -6,9 +6,12 @@ use ratatui::{
     Frame,
 };
 
+use unicode_width::UnicodeWidthStr;
+
 use crate::{
     app::{App, Page},
     art,
+    hits::Target,
     icons::{Icon, IconSet},
     pictures::{Held, PictureKey},
 };
@@ -23,6 +26,7 @@ mod menu;
 mod pages;
 mod panel;
 mod pick;
+mod play;
 mod popup;
 mod project;
 mod results;
@@ -35,7 +39,7 @@ mod tree;
 mod tree_layout;
 
 pub(crate) use project::columns_of_the_body;
-pub(crate) use tree::{contents_of, icon_and_name};
+pub(crate) use tree::{addon_icon, contents_of, icon_and_name};
 
 const STATUS_ROWS: usize = 4;
 
@@ -57,6 +61,39 @@ pub(crate) fn tinted(app: &App, icon: Icon) -> Style {
     art::tint_of(icon)
         .map(|ink| app.colors.tint(ink))
         .unwrap_or_default()
+}
+
+const BUTTON_PADDING: u16 = 2;
+
+pub(crate) fn button(
+    frame: &mut Frame,
+    app: &mut App,
+    area: Rect,
+    label: &str,
+    is_selected: bool,
+    target: Option<Target>,
+) -> u16 {
+    let width = label.width() as u16 + BUTTON_PADDING * 2;
+    let place = Rect {
+        x: area.x + 1,
+        width,
+        height: 1,
+        ..area
+    }
+    .intersection(area);
+    let is_hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+    let style = match (is_selected, is_hovered) {
+        (true, _) => app.colors.selected.add_modifier(Modifier::BOLD),
+        (_, true) => app.colors.hover.add_modifier(Modifier::UNDERLINED),
+        _ => app.colors.hover,
+    };
+    let padded = format!("{:pad$}{label}{:pad$}", "", "", pad = BUTTON_PADDING.into());
+    frame.render_widget(Line::styled(padded, style), place);
+    if let Some(target) = target {
+        app.hits.add(place, target);
+    }
+
+    width
 }
 
 pub(crate) fn minecraft_mark(app: &App) -> Vec<Span<'static>> {
@@ -194,6 +231,7 @@ fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Page::Entry(_) => entry_page::draw(frame, body, app),
         Page::Pick(_) => pick::draw(frame, body, app),
         Page::Gets(_) => target_gets::draw(frame, body, app),
+        Page::Play(_) => play::draw(frame, body, app, false),
         Page::Project(_) => project::draw(frame, body, app),
         Page::Preview(_) => pages::preview(frame, body, app),
         Page::Add(_) => results::add(frame, body, app),

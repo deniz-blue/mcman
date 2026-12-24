@@ -73,6 +73,7 @@ icons! {
     Archive: "🎁" "\u{f1c6}\u{2002}" "",
     Modrinth: "🟢" "\u{f06c}\u{2002}" "modrinth",
     CurseForge: "🔥" "\u{f06d}\u{2002}" "curseforge",
+    PrismLauncher: "🔷" "\u{f219}\u{2002}" "prism",
     Hangar: "🛫" "\u{f072}\u{2002}" "hangar",
     GitHub: "🐙" "\u{f09b}\u{2002}" "github",
     Maven: "🪶" "\u{f1b3}\u{2002}" "maven",

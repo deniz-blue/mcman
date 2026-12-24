@@ -5,7 +5,7 @@ use ratatui::{
     Frame,
 };
 
-use crate::{app::App, hits::Target};
+use crate::{app::App, hits::Target, view::button};
 
 const BETWEEN_COLUMNS: u16 = 3;
 const NARROWEST_LABELS: u16 = 12;
@@ -16,6 +16,7 @@ pub struct MenuRow {
     pub label: Line<'static>,
     pub value: Option<Line<'static>>,
     pub opens: bool,
+    pub is_button: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -99,6 +100,12 @@ impl MenuColumns {
             width: place.width.min(self.across() + AROUND_THE_VALUE),
             ..place
         };
+        if row.is_button {
+            let label = row.label.to_string();
+            let target = index.map(Target::Item);
+            button(frame, app, place, &label, is_selected, target);
+            return;
+        }
         if let Some(index) = index {
             let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
             match (is_selected, hovered) {

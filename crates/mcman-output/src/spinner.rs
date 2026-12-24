@@ -9,6 +9,7 @@ use ratatui::{
 const FRAMES: [&str; 10] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 
 pub struct Spinner<'a> {
+    frames: &'a [&'a str],
     tick: usize,
     label: Option<Line<'a>>,
     style: Style,
@@ -17,10 +18,16 @@ pub struct Spinner<'a> {
 impl<'a> Spinner<'a> {
     pub fn new(tick: usize) -> Self {
         Self {
+            frames: &FRAMES,
             tick,
             label: None,
             style: Style::new(),
         }
+    }
+
+    pub fn frames(mut self, frames: &'a [&'a str]) -> Self {
+        self.frames = frames;
+        self
     }
 
     pub fn label(mut self, label: impl Into<Line<'a>>) -> Self {
@@ -36,7 +43,7 @@ impl<'a> Spinner<'a> {
 
 impl Widget for Spinner<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        let frame = Span::styled(FRAMES[self.tick % FRAMES.len()], self.style);
+        let frame = Span::styled(self.frames[self.tick % self.frames.len()], self.style);
 
         let line = match self.label {
             Some(label) => {

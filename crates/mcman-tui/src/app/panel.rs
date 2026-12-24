@@ -19,6 +19,7 @@ fn fits_in_the_panel(depth: usize, page: &Page) -> bool {
         Page::Entry(_) | Page::AddMenu(_) | Page::Naming(_) => depth == 0,
         Page::Pick(_) | Page::Side(_) => depth > 0,
         Page::Destination { moving, .. } => depth > 0 && moving.is_some(),
+        Page::Play(_) => true,
         Page::Project(view) => depth > 0 && view.picks_a_version,
         _ => false,
     }
@@ -48,6 +49,7 @@ impl App {
     fn id_in_panel(&self) -> Option<&EntryId> {
         match self.pages.first() {
             Some(Page::Entry(page)) => Some(&page.id),
+            Some(Page::Play(page)) => Some(&page.entry),
             _ => self.current().map(|entry| &entry.id),
         }
     }

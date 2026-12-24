@@ -154,7 +154,7 @@ pub(super) fn format_icon(entry: &Entry) -> Option<Icon> {
     Icon::of_format_named(&format)
 }
 
-pub(super) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
+pub(crate) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
     match kind {
         AddonKind::Modrinth => Icon::Modrinth,
         AddonKind::CurseForge => Icon::CurseForge,

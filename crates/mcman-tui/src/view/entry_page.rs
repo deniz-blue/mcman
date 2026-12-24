@@ -39,6 +39,7 @@ fn labelled(app: &App, label: &str, value: Line<'static>, opens: bool) -> MenuRo
         label: Line::styled(label.to_owned(), app.colors.dim),
         value: Some(value),
         opens,
+        is_button: false,
     }
 }
 
@@ -47,6 +48,16 @@ fn alone(label: Line<'static>, opens: bool) -> MenuRow {
         label,
         value: None,
         opens,
+        is_button: false,
+    }
+}
+
+fn button(label: String) -> MenuRow {
+    MenuRow {
+        label: Line::raw(label),
+        value: None,
+        opens: false,
+        is_button: true,
     }
 }
 
@@ -152,14 +163,17 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
         PageRow::OpenInEditor => alone(Line::raw("open in editor"), true),
         PageRow::Update(version) => labelled(app, "update to", Line::raw(version.clone()), true),
         PageRow::Gets(summary) => labelled(app, "gets", Line::raw(summary.clone()), true),
+        PageRow::Play => button(app.glyphed("▶", "Play and edit")),
+        PageRow::Build => button("Build".to_owned()),
         PageRow::UpdateAll(count) => alone(Line::raw(format!("update all ({count})")), false),
     }
 }
 
-fn starts_the_last_group(rows: &[PageRow], at: usize) -> bool {
+fn has_a_gap_above(rows: &[PageRow], at: usize) -> bool {
     let is_last_group = |row: &PageRow| matches!(row, PageRow::Info(..) | PageRow::Remove);
+    let is_button = matches!(rows[at], PageRow::Play | PageRow::Build);
 
-    at > 0 && is_last_group(&rows[at]) && !is_last_group(&rows[at - 1])
+    at > 0 && (is_button || is_last_group(&rows[at]) && !is_last_group(&rows[at - 1]))
 }
 
 struct Placed {
@@ -190,7 +204,7 @@ fn placed(
         if is_named_above {
             shown.label = Line::default();
         }
-        if starts_the_last_group(rows, at) {
+        if has_a_gap_above(rows, at) {
             y += 1;
         }
         let index = row.is_selectable(entry).then_some(selectable);

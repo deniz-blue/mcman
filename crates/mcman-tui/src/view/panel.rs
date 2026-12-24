@@ -11,8 +11,8 @@ use crate::{
     art,
     pictures::{Held, PictureKey},
     view::{
-        after_icon, below, bold, draw_full_page, entry_page, menu::MenuColumns, pages, project,
-        tree::addon_icon, tree::icon_and_name,
+        after_icon, below, bold, draw_full_page, entry_page, menu::MenuColumns, pages, play,
+        project, tree::addon_icon, tree::icon_and_name,
     },
 };
 
@@ -148,6 +148,9 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
+    if matches!(app.page(), Page::Play(_)) {
+        return play::draw(frame, area, app, true);
+    }
     let Some(entry) = app.entry_in_panel().filter(|_| app.naming().is_none()) else {
         return;
     };

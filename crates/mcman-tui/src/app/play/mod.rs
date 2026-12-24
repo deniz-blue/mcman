@@ -1,0 +1,677 @@
+use std::{
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
+use mcman_edit::{Entry, EntryId, EntryKind};
+use mcman_model::addons::AddonKind;
+use mcman_ops::{
+    editing::{LockedVersions, OpenPack, PackFile},
+    play::{Launcher, LauncherPlaces, ListedInstance, OwnFilesAnswer, PlayOutcome, PlayTarget},
+};
+
+use crate::{
+    app::{App, Page},
+    icons::Icon,
+    play_jobs::{PlayCommand, PlayJob, PlayReply},
+    worker::Command,
+};
+
+mod chooser;
+mod keys;
+mod session;
+
+pub(crate) use chooser::{ChoiceRow, Chooser};
+pub(crate) use session::{holds_separate_files, Game, PlayFocus, Question, Session};
+
+const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
+const BETWEEN_LOOKS_WHILE_STARTING: Duration = Duration::from_millis(300);
+const LONGEST_START: Duration = Duration::from_secs(120);
+
+#[derive(Clone)]
+pub struct Listing {
+    pub target: PlayTarget,
+    pub launchers: Vec<Launcher>,
+    pub instances: Vec<ListedInstance>,
+}
+
+pub(crate) enum PlayView {
+    Listing,
+    Choosing(Box<Chooser>),
+    Playing(Box<Session>),
+    Unavailable(String),
+}
+
+pub struct PlayPage {
+    pub(crate) entry: EntryId,
+    pub(crate) target: String,
+    pub(crate) generation: u64,
+    pub(crate) view: PlayView,
+}
+
+pub(crate) enum AfterSaving {
+    Play(String),
+    Build(String),
+}
+
+pub(crate) fn is_a_target(entry: &Entry) -> bool {
+    entry.kind == EntryKind::Target
+}
+
+pub(crate) fn is_a_client_target(entry: &Entry) -> bool {
+    let type_of = entry
+        .field("type")
+        .and_then(|field| field.value.as_ref().or(field.default.as_ref()));
+
+    is_a_target(entry) && type_of.is_some_and(|kind| kind == "client")
+}
+
+fn target_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
+    entries.iter().find_map(|entry| {
+        if is_a_target(entry) && entry.name == name {
+            return Some(entry);
+        }
+
+        target_named(&entry.children, name)
+    })
+}
+
+fn addon_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
+    entries.iter().find_map(|entry| {
+        if entry.kind == EntryKind::Addon && entry.name == name {
+            return Some(entry);
+        }
+
+        addon_named(&entry.children, name)
+    })
+}
+
+impl App {
+    pub fn with_launcher_places(mut self, places: LauncherPlaces) -> Self {
+        self.launcher_places = places;
+
+        self
+    }
+
+    pub(crate) fn play_page(&self) -> Option<&PlayPage> {
+        self.pages.iter().rev().find_map(|page| match page {
+            Page::Play(page) => Some(page.as_ref()),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn play_page_mut(&mut self) -> Option<&mut PlayPage> {
+        self.pages.iter_mut().rev().find_map(|page| match page {
+            Page::Play(page) => Some(page.as_mut()),
+            _ => None,
+        })
+    }
+
+    pub(crate) fn play_target_entry(&self) -> Option<Entry> {
+        self.entry_by_id(&self.play_page()?.entry)
+    }
+
+    pub(crate) fn kind_of_the_addon_named(&self, name: &str) -> Option<AddonKind> {
+        addon_named(&self.entries, name)?.addon_kind()
+    }
+
+    pub(crate) fn session(&self) -> Option<&Session> {
+        match &self.play_page()?.view {
+            PlayView::Playing(session) => Some(session),
+            _ => None,
+        }
+    }
+
+    pub(crate) fn session_mut(&mut self) -> Option<&mut Session> {
+        match &mut self.play_page_mut()?.view {
+            PlayView::Playing(session) => Some(session),
+            _ => None,
+        }
+    }
+
+    fn saves_first(&mut self, then: AfterSaving) -> bool {
+        if !self.is_unsaved() {
+            return false;
+        }
+        self.back_to(0);
+        self.after_saving = Some(then);
+        self.save();
+
+        true
+    }
+
+    pub(crate) fn carry_on_after_saving(&mut self) {
+        let Some(then) = self.after_saving.take() else {
+            return;
+        };
+        let name = match &then {
+            AfterSaving::Play(name) | AfterSaving::Build(name) => name,
+        };
+        let Some(target) = target_named(&self.entries, name).cloned() else {
+            return;
+        };
+        self.reveal(&target.id);
+        match then {
+            AfterSaving::Play(_) => self.open_play(&target),
+            AfterSaving::Build(_) => self.build_target(&target),
+        }
+    }
+
+    fn send(&mut self, job: PlayJob) {
+        let manifest = self.file_path().to_owned();
+        let Some(page) = self.play_page() else {
+            return;
+        };
+        let command = PlayCommand {
+            generation: page.generation,
+            manifest,
+            target: page.target.clone(),
+            job,
+        };
+        self.commands.push(Command::Play(Box::new(command)));
+    }
+
+    pub(crate) fn open_play(&mut self, target: &Entry) {
+        if self.busy.is_some() || self.saves_first(AfterSaving::Play(target.name.clone())) {
+            return;
+        }
+        let generation = self.next_generation();
+        self.open_page(Page::Play(Box::new(PlayPage {
+            entry: target.id.clone(),
+            target: target.name.clone(),
+            generation,
+            view: PlayView::Listing,
+        })));
+        self.send(PlayJob::List(self.launcher_places.clone()));
+    }
+
+    pub(crate) fn build_target(&mut self, target: &Entry) {
+        if self.busy.is_some() || self.saves_first(AfterSaving::Build(target.name.clone())) {
+            return;
+        }
+        self.notice = None;
+        self.busy = Some("building");
+        self.commands.push(Command::Build {
+            manifest: self.file_path().to_owned(),
+            target: target.name.clone(),
+        });
+    }
+
+    pub(crate) fn built(&mut self, target: &str, built: Result<(), String>) {
+        self.busy = None;
+        match built {
+            Ok(()) => {
+                self.say(Icon::Done, &format!("built {target}"));
+                self.read_the_lockfile_again();
+            }
+            Err(error) => self.complain(error),
+        }
+    }
+
+    fn read_the_lockfile_again(&mut self) {
+        self.commands
+            .push(Command::ReadLockfile(self.file_path().to_owned()));
+    }
+
+    pub(crate) fn lockfile_read(&mut self, locked: Result<LockedVersions, String>) {
+        if let Ok(locked) = locked {
+            self.locked = locked;
+            self.reread();
+        }
+    }
+
+    pub(crate) fn watch_the_game(&mut self, now: Instant) {
+        let Some(session) = self.session_mut() else {
+            return;
+        };
+        let between = match session.game {
+            Game::Starting(_) => BETWEEN_LOOKS_WHILE_STARTING,
+            _ => BETWEEN_LOOKS,
+        };
+        let looks_for_the_game = !matches!(session.game, Game::Stopping(_))
+            && session.game_poll.starts_if_due(now, between);
+        let lists_changes = !session.is_building
+            && !session.is_pulling
+            && session.changes_poll.starts_if_due(now, BETWEEN_LOOKS);
+        let instance = session.played_in.instance.clone();
+        let cache = Arc::clone(&session.cache);
+
+        if looks_for_the_game {
+            self.send(PlayJob::LookForTheGame(instance.clone()));
+        }
+        if lists_changes {
+            self.send(PlayJob::ListChanges { instance, cache });
+        }
+    }
+
+    pub(crate) fn play_answered(&mut self, generation: u64, reply: PlayReply) {
+        if let PlayReply::Pulled(pulled) = reply {
+            return self.pulled(generation, pulled);
+        }
+        let is_for_this_page = self
+            .play_page()
+            .is_some_and(|page| page.generation == generation);
+        if !is_for_this_page {
+            return;
+        }
+        match reply {
+            PlayReply::Listed(listing) => self.listed_instances(listing),
+            PlayReply::Created(created) => self.instance_created(created),
+            PlayReply::Picked(Err(error)) => self.complain(error),
+            PlayReply::Picked(Ok(())) => {}
+            PlayReply::Launched(outcome) => self.launch_ended(outcome),
+            PlayReply::Game(found) => self.looked_for_the_game(found),
+            PlayReply::Changes(found) => self.listed_the_changes(found),
+            PlayReply::Stopped(stopped) => self.stop_ended(stopped),
+            PlayReply::Pulled(_) => {}
+        }
+    }
+
+    fn listed_instances(&mut self, listing: Result<Listing, String>) {
+        let Some(page) = self.play_page_mut() else {
+            return;
+        };
+        let listing = match listing {
+            Ok(listing) => listing,
+            Err(error) => {
+                page.view = PlayView::Unavailable(error);
+                return;
+            }
+        };
+        match &mut page.view {
+            PlayView::Choosing(chooser) => {
+                chooser.listing = listing;
+                let last = chooser.selectable().len().saturating_sub(1);
+                chooser.selected = chooser.selected.min(last);
+            }
+            PlayView::Listing => {
+                let picked = listing.instances.iter().find(|listed| listed.is_picked);
+                page.view = match picked.cloned() {
+                    Some(picked) => PlayView::Playing(Box::new(Session::new(listing, picked))),
+                    None => PlayView::Choosing(Box::new(Chooser::new(listing, None))),
+                };
+            }
+            PlayView::Playing(_) | PlayView::Unavailable(_) => {}
+        }
+    }
+
+    pub(crate) fn switch_instance(&mut self) {
+        let Some(page) = self.play_page_mut() else {
+            return;
+        };
+        let view = std::mem::replace(&mut page.view, PlayView::Listing);
+        page.view = match view {
+            PlayView::Playing(session) if !session.has_something_under_way() => {
+                let listing = session.listing.clone();
+
+                PlayView::Choosing(Box::new(Chooser::new(listing, Some(session))))
+            }
+            view => {
+                page.view = view;
+                return;
+            }
+        };
+        self.send(PlayJob::List(self.launcher_places.clone()));
+    }
+
+    pub(crate) fn keep_the_instance(&mut self) -> bool {
+        let Some(page) = self.play_page_mut() else {
+            return false;
+        };
+        let PlayView::Choosing(chooser) = &mut page.view else {
+            return false;
+        };
+        let Some(mut session) = chooser.was_playing.take() else {
+            return false;
+        };
+        session.forget_what_was_asked_for();
+        page.view = PlayView::Playing(session);
+
+        true
+    }
+
+    pub(crate) fn take_choice(&mut self) {
+        let Some(page) = self.play_page_mut() else {
+            return;
+        };
+        let PlayView::Choosing(chooser) = &mut page.view else {
+            return;
+        };
+        match chooser.current() {
+            Some(ChoiceRow::OtherVersions(_)) => chooser.shows_others = true,
+            Some(ChoiceRow::Instance(index)) => {
+                let listing = chooser.listing.clone();
+                let listed = listing.instances[index].clone();
+                let instance = listed.instance.clone();
+                let kept = chooser
+                    .was_playing
+                    .take()
+                    .filter(|session| session.played_in.instance.folder == instance.folder);
+                let session = match kept {
+                    Some(mut session) => {
+                        session.forget_what_was_asked_for();
+                        session
+                    }
+                    None => Box::new(Session::new(listing, listed)),
+                };
+                page.view = PlayView::Playing(session);
+                self.send(PlayJob::Pick(instance));
+            }
+            Some(ChoiceRow::New) => {
+                let Some(launcher) = chooser.listing.launchers.first().cloned() else {
+                    return;
+                };
+                let target = &chooser.listing.target;
+                let new = target.new_instance(&target.project_name);
+                page.view = PlayView::Listing;
+                self.send(PlayJob::Create(launcher, new));
+            }
+            Some(ChoiceRow::Launcher(_)) | None => {}
+        }
+    }
+
+    fn instance_created(&mut self, created: Result<(), String>) {
+        match created {
+            Ok(()) => self.send(PlayJob::List(self.launcher_places.clone())),
+            Err(error) => {
+                if let Some(page) = self.play_page_mut() {
+                    page.view = PlayView::Unavailable(error);
+                }
+            }
+        }
+    }
+
+    pub(crate) fn activate_play_focus(&mut self) {
+        let Some(focus) = self.session().and_then(Session::selected) else {
+            return;
+        };
+        match focus {
+            PlayFocus::Instance => self.switch_instance(),
+            PlayFocus::Launch => self.launch(),
+            PlayFocus::Kill => self.kill_the_game(),
+            PlayFocus::Restart => self.restart_the_game(),
+            PlayFocus::OpenFolder => self.open_the_game_folder(),
+            PlayFocus::Keep => self.answer_about_own_files(OwnFilesAnswer::Keep),
+            PlayFocus::Replace => self.answer_about_own_files(OwnFilesAnswer::Replace),
+            PlayFocus::Change(_) | PlayFocus::File(_) | PlayFocus::Pull => self.pull_the_picked(),
+            PlayFocus::PlayAnyway => self.play_over_the_changes(),
+            PlayFocus::Backup => self.open_the_backup(),
+        }
+    }
+
+    pub(crate) fn launch(&mut self) {
+        let Some(session) = self.session_mut() else {
+            return;
+        };
+        if session.is_building || !matches!(session.game, Game::Stopped) {
+            return;
+        }
+        session.is_building = true;
+        session.question = None;
+        session.problem = None;
+        let job = PlayJob::Launch {
+            listed: session.played_in.clone(),
+            answers: session.answers,
+            cache: Arc::clone(&session.cache),
+        };
+        self.send(job);
+    }
+
+    fn answer_about_own_files(&mut self, answer: OwnFilesAnswer) {
+        if let Some(session) = self.session_mut() {
+            session.answers.own_files = Some(answer);
+            session.cursor = None;
+        }
+        self.launch();
+    }
+
+    fn play_over_the_changes(&mut self) {
+        if let Some(session) = self.session_mut() {
+            session.answers.build_over_changes = true;
+            session.cursor = None;
+        }
+        self.launch();
+    }
+
+    fn launch_ended(&mut self, outcome: Result<PlayOutcome, String>) {
+        let Some(session) = self.session_mut() else {
+            return;
+        };
+        session.is_building = false;
+        match outcome {
+            Ok(PlayOutcome::AlreadyRunning(game)) => session.game = Game::Running(game),
+            Ok(PlayOutcome::AskAboutOwnFiles(own)) => {
+                session.question = Some(Question::OwnFiles(own));
+                session.cursor = None;
+            }
+            Ok(PlayOutcome::AskAboutChanges(found)) => {
+                session.changes = Some(Arc::new(found));
+                session.question = Some(Question::PlayUndoesChanges);
+                session.cursor = None;
+            }
+            Ok(PlayOutcome::Launched { backup }) => {
+                session.game = Game::Starting(Instant::now());
+                session.answers = Default::default();
+                session.backup = backup.or(session.backup.take());
+                session.game_poll.ask_again_at_once();
+                self.read_the_lockfile_again();
+            }
+            Err(error) => session.problem = Some(error),
+        }
+    }
+
+    fn looked_for_the_game(&mut self, found: Result<Option<mcman_ops::play::GameProcess>, String>) {
+        let Some(session) = self.session_mut() else {
+            return;
+        };
+        let now = Instant::now();
+        session.game_poll.ended(now);
+        if matches!(session.game, Game::Stopping(_)) {
+            return;
+        }
+        match found {
+            Ok(Some(game)) => session.game = Game::Running(game),
+            Ok(None) => {
+                let is_still_starting = matches!(
+                    session.game,
+                    Game::Starting(since) if now.duration_since(since) < LONGEST_START
+                );
+                if !is_still_starting {
+                    session.game = Game::Stopped;
+                }
+            }
+            Err(error) => {
+                session.game = Game::Stopped;
+                session.problem = Some(error);
+            }
+        }
+    }
+
+    fn listed_the_changes(
+        &mut self,
+        found: Result<Option<mcman_ops::pull::FolderChanges>, String>,
+    ) {
+        let Some(session) = self.session_mut() else {
+            return;
+        };
+        session.changes_poll.ended(Instant::now());
+        if session.is_building || session.is_pulling {
+            return;
+        }
+        match found {
+            Ok(found) => {
+                session.problem_listing_changes = None;
+                let has_none = found.as_ref().is_none_or(|found| found.changes.is_empty());
+                if has_none && matches!(session.question, Some(Question::PlayUndoesChanges)) {
+                    session.question = None;
+                }
+                session.changes = found.map(Arc::new);
+            }
+            Err(error) => session.problem_listing_changes = Some(error),
+        }
+    }
+
+    pub(crate) fn kill_the_game(&mut self) {
+        let Some(session) = self.session_mut() else {
+            return;
+        };
+        let Game::Running(game) = session.game.clone() else {
+            return;
+        };
+        session.game = Game::Stopping(game.clone());
+        session.problem = None;
+        self.send(PlayJob::Stop(game));
+    }
+
+    fn restart_the_game(&mut self) {
+        if let Some(session) = self.session_mut() {
+            session.restarts = true;
+            session.cursor = None;
+        }
+        self.kill_the_game();
+    }
+
+    fn stop_ended(&mut self, stopped: Result<(), String>) {
+        let Some(session) = self.session_mut() else {
+            return;
+        };
+        session.changes_poll.ask_again_at_once();
+        let restarts = std::mem::take(&mut session.restarts);
+        match stopped {
+            Ok(()) => {
+                session.game = Game::Stopped;
+                if restarts {
+                    self.launch();
+                }
+            }
+            Err(error) => {
+                session.game = Game::Unknown;
+                session.game_poll.ask_again_at_once();
+                session.problem = Some(error);
+            }
+        }
+    }
+
+    pub(crate) fn pull_the_picked(&mut self) {
+        let file = self.file.clone();
+        let Some(session) = self.session_mut() else {
+            return;
+        };
+        if session.is_pulling || session.is_building {
+            return;
+        }
+        let taken = match session.picked_changes() {
+            Ok(taken) => taken,
+            Err(error) => {
+                session.problem = Some(error.to_string());
+                return;
+            }
+        };
+        let Some(found) = session.changes.clone().filter(|_| !taken.is_empty()) else {
+            return;
+        };
+        session.is_pulling = true;
+        session.problem = None;
+        self.send(PlayJob::Pull { file, found, taken });
+    }
+
+    fn pulled(&mut self, generation: u64, pulled: Result<(Box<OpenPack>, usize), String>) {
+        let is_for_this_page = self
+            .play_page()
+            .is_some_and(|page| page.generation == generation);
+        match pulled {
+            Ok((pack, count)) => {
+                self.take_in_the_pulled_pack(*pack);
+                self.say(Icon::Done, &format!("pulled {count}"));
+                if let Some(session) = self.session_mut().filter(|_| is_for_this_page) {
+                    session.is_pulling = false;
+                    session.changes = None;
+                    session.question = None;
+                    session.cursor = None;
+                    session.picks.clear();
+                    session.changes_poll.ask_again_at_once();
+                }
+            }
+            Err(error) => {
+                if let Some(session) = self.session_mut().filter(|_| is_for_this_page) {
+                    session.is_pulling = false;
+                    session.changes_poll.ask_again_at_once();
+                    session.problem = Some(error);
+                } else {
+                    self.complain(error);
+                }
+            }
+        }
+    }
+
+    fn take_in_the_pulled_pack(&mut self, pack: OpenPack) {
+        if self.is_unsaved() {
+            return;
+        }
+        let play = match self.pages.pop() {
+            Some(Page::Play(page)) => Some(page),
+            Some(other) => {
+                self.pages.push(other);
+                None
+            }
+            None => None,
+        };
+        self.back_to(0);
+        self.document = pack.document;
+        self.locked = pack.locked;
+        self.history.clear();
+        self.marks.clear();
+        self.held = None;
+        self.reread();
+
+        let Some(mut play) = play else {
+            return;
+        };
+        if let Some(target) = target_named(&self.entries, &play.target).cloned() {
+            play.entry = target.id.clone();
+            self.reveal(&target.id);
+            self.pages.push(Page::Play(play));
+        }
+    }
+
+    fn open_the_game_folder(&mut self) {
+        let folder = self
+            .session()
+            .map(|session| session.played_in.instance.game_folder());
+        self.open_folder(folder);
+    }
+
+    fn open_the_backup(&mut self) {
+        let folder = self.session().and_then(|session| session.backup.clone());
+        self.open_folder(folder);
+    }
+
+    fn open_folder(&mut self, folder: Option<PathBuf>) {
+        if let Some(folder) = folder {
+            self.wants_url = Some(folder.display().to_string());
+        }
+    }
+
+    pub(crate) fn play_the_target(&mut self) {
+        if let Some(target) = self.target_under_the_cursor().filter(is_a_client_target) {
+            self.open_play(&target);
+        }
+    }
+
+    pub(crate) fn build_the_target(&mut self) {
+        if let Some(target) = self.target_under_the_cursor() {
+            self.build_target(&target);
+        }
+    }
+
+    pub(crate) fn target_under_the_cursor(&self) -> Option<Entry> {
+        let entry = match self.page() {
+            Page::Tree => self.current().cloned(),
+            Page::Entry(_) => self.entry_on_page(),
+            _ => None,
+        };
+
+        entry.filter(|entry| is_a_target(entry) && matches!(self.file, PackFile::Manifest(_)))
+    }
+}

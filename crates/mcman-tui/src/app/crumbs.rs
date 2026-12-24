@@ -62,6 +62,12 @@ impl App {
                 self.add_crumbs_down_to(&page.id, here, crumbs);
             }
             Page::Gets(_) => crumbs.push(crumb(None, "gets", here)),
+            Page::Play(page) => {
+                if self.entry_page_under(depth).is_none() {
+                    self.add_crumbs_down_to(&page.entry, Go::Entry(page.entry.clone()), crumbs);
+                }
+                crumbs.push(crumb(None, "play", here));
+            }
             Page::Pick(pick) => {
                 let is_minecraft = self
                     .minecraft_in_the_title()

@@ -40,6 +40,8 @@ impl App {
             KeyCode::Char('m') => self.choose_new_folder(),
             KeyCode::Char('u') => self.update_entry_on_page(),
             KeyCode::Char('w') => self.save_from_anywhere(),
+            KeyCode::Char('p') => self.play_the_target(),
+            KeyCode::Char('b') => self.build_the_target(),
             KeyCode::Char('?') => self.open_page(Page::Help { scroll: 0 }),
             code => {
                 let count = self.selectable_page_rows().len();
@@ -80,6 +82,8 @@ impl App {
             PageRow::Update(_) => self.update_entry_on_page(),
             PageRow::UpdateAll(_) => self.update_all(),
             PageRow::Gets(_) => self.open_target_gets(entry.id),
+            PageRow::Play => self.open_play(&entry),
+            PageRow::Build => self.build_target(&entry),
         }
     }
 

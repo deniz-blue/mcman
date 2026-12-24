@@ -12,6 +12,7 @@ mcman-edit.workspace = true
 mcman-io.workspace = true
 mcman-model.workspace = true
 mcman-ops.workspace = true
+mcman-output.workspace = true
 mcman-api.workspace = true
 mcman-types.workspace = true
 html2text = "0.17"
@@ -46,4 +47,8 @@ unicode-width = "0.2"
 url = "2"
 
 [dev-dependencies]
+mcman-store.workspace = true
 tempfile.workspace = true
+tiny_http = "0.12"
+tokio = { workspace = true, features = ["macros", "rt"] }
+zip.workspace = true

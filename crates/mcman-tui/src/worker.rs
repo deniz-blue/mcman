@@ -5,13 +5,16 @@ use mcman_model::addons::AddonSource;
 use mcman_ops::{
     context::AppContext,
     editing::{
-        count_files, describe, describe_rows, download_release, find, list_folder, look_up, open,
-        open_pack, picture_bytes, plan_addition, plan_save, platform_versions, preview_file,
-        project_page, write_changes, Addition, AdditionRequest, Descriptions, DiskItem, Drill,
-        FilePreview, FindRequest, Found, OpenPack, PackFile, PageRequest, PlatformVersion,
-        ProjectPage, Projects, SavePlan,
+        count_files, describe, describe_rows, download_release, find, list_folder, locked_versions,
+        look_up, open, open_pack, picture_bytes, plan_addition, plan_save, platform_versions,
+        preview_file, project_page, write_changes, Addition, AdditionRequest, Descriptions,
+        DiskItem, Drill, FilePreview, FindRequest, Found, LockedVersions, OpenPack, PackFile,
+        PageRequest, PlatformVersion, ProjectPage, Projects, SavePlan,
     },
+    project::{build, Project, TargetSelection},
+    resolve::LockfileReuse,
 };
+use mcman_output::TaskReporter;
 use ratatui_image::sliced::SlicedProtocol;
 use tokio::{
     runtime,
@@ -22,6 +25,7 @@ use tokio::{
 use crate::{
     app::VersionsWanted,
     pictures::{Painter, PictureKey},
+    play_jobs::{self, PlayCommand, PlayReply},
 };
 
 pub enum Command {
@@ -64,6 +68,12 @@ pub enum Command {
         release: Release,
         folder: PathBuf,
     },
+    Play(Box<PlayCommand>),
+    Build {
+        manifest: PathBuf,
+        target: String,
+    },
+    ReadLockfile(PathBuf),
 }
 
 pub enum Reply {
@@ -80,6 +90,9 @@ pub enum Reply {
     SavePlanned(Result<SavePlan, String>),
     Saved(Result<OpenPack, String>),
     Downloaded(Result<PathBuf, String>),
+    Play(u64, PlayReply),
+    Built(String, Result<(), String>),
+    LockfileRead(Result<LockedVersions, String>),
     Crashed(String),
 }
 
@@ -124,7 +137,7 @@ pub fn serve(ctx: AppContext, mut commands: UnboundedReceiver<Command>, replies:
     });
 }
 
-async fn answer(ctx: &AppContext, command: Command) -> Reply {
+pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
     match command {
         Command::LookUp { header, entries } => {
             Reply::LookedUp(look_up(ctx, &header, &entries).await.map_err(message))
@@ -181,7 +194,32 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
             let saved = download_release(ctx, &release, &folder).await;
             Reply::Downloaded(saved.map_err(message))
         }
+        Command::Play(command) => {
+            let generation = command.generation;
+            Reply::Play(generation, play_jobs::run(ctx, *command, message).await)
+        }
+        Command::Build { manifest, target } => {
+            let built = build_target(ctx, manifest, target.clone()).await;
+            Reply::Built(target, built.map_err(message))
+        }
+        Command::ReadLockfile(manifest) => {
+            Reply::LockfileRead(locked_versions(&manifest).map_err(message))
+        }
     }
+}
+
+async fn build_target(ctx: &AppContext, manifest: PathBuf, target: String) -> miette::Result<()> {
+    let project = Project::load(manifest).await?;
+    let selection = TargetSelection::from_names(vec![target]);
+
+    build(
+        ctx,
+        &project,
+        &selection,
+        &LockfileReuse::Prefer,
+        &TaskReporter::silent(),
+    )
+    .await
 }
 
 async fn paint(

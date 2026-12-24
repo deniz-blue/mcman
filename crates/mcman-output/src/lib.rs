@@ -9,4 +9,5 @@ mod task_rows;
 mod terminal;
 mod tree;
 
+pub use spinner::Spinner;
 pub use task::{Amount, Outcome, TaskHandle, TaskReporter};

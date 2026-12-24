@@ -32,6 +32,8 @@ And a few more:
 | `A` | Add an addon, without the list of what can be added |
 | `m` | Picks up a row to carry it far. Put it down with `m` or `enter` |
 | `space` | Mark several |
+| `p` | [Play](#playing-and-building) a client target |
+| `b` | [Build](#playing-and-building) a target |
 | `,` | Settings |
 | `q` | Quit |
 | `?` | All keys |
@@ -49,6 +51,18 @@ A `mcman.kdl` with mistakes still opens. Lines that can't be read are marked ❌
 A folder or a group is typed into a new row of the tree, where it will be. Folder names are suggested under the row: `↑` `↓` pick one, `tab` fills it in, and `enter` creates what you typed, or the picked one if you moved to it or typed nothing. A target, platform or include first asks which kind. A target then gets its name and build folder from that, with the name open to change. An include asks for its path or URL. A platform is added without a version, so it follows the newest.
 
 Everything else about the new row is set on its page. `esc` or a click outside leaves without adding it, and one `ctrl+z` takes an addition back.
+
+## Playing and building
+
+A target's page has a **Build** button, and a client target also has **Play and edit**. `b` and `p` do the same from the tree.
+
+**Play and edit** runs the pack in a Prism Launcher instance. The first time, it asks which one: pick an instance or make a new one. Start typing to search. Instances for another Minecraft version or loader are under **other versions**. The pick is remembered for the target, and `›` next to the instance's name changes it.
+
+**Launch** builds the target into that instance and starts it, leaving the target's own build folder alone. If the instance already has mods or configs of its own, you're asked whether to keep them or replace them with the pack's. Replaced files go to `mcman-backups` inside the instance.
+
+While the game runs you can **Kill** it (`K`) or **Restart** it. Under the buttons is what changed in the instance since it was built: mods added, removed or updated, and edited files. Tick what you want with `space` or a click, and **Pull** puts it into the pack. If launching again would undo changes you haven't pulled, they're shown first, with **Pull** and **Play anyway**.
+
+With unsaved edits, playing or building saves them first, the same way `ctrl+s` does.
 
 ## Addons
 

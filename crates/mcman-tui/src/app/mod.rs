@@ -7,9 +7,12 @@ use std::{
 
 use mcman_edit::{Entry, EntryId, EntryKind, PackDocument, PackHeader, Place};
 use mcman_model::addons::AddonKind;
-use mcman_ops::editing::{
-    key_of, AddonInfo, AddonKey, Candidate, Descriptions, EntryKey, LockProblem, LockedVersions,
-    OpenPack, PackFile, ProjectInfo, Projects,
+use mcman_ops::{
+    editing::{
+        key_of, AddonInfo, AddonKey, Candidate, Descriptions, EntryKey, LockProblem,
+        LockedVersions, OpenPack, PackFile, ProjectInfo, Projects,
+    },
+    play::LauncherPlaces,
 };
 use ratatui::layout::{Position, Rect};
 use tui_input::Input;
@@ -42,6 +45,7 @@ mod nudge;
 mod pages;
 mod panel;
 mod pick;
+mod play;
 mod project;
 pub(crate) mod replies;
 mod settings;
@@ -63,6 +67,11 @@ pub use pages::{
 };
 pub(crate) use panel::CursorRest;
 pub use pick::{PickPage, VersionsWanted};
+pub(crate) use play::{
+    holds_separate_files, is_a_client_target, is_a_target, AfterSaving, ChoiceRow, Chooser, Game,
+    PlayFocus, PlayView, Question, Session,
+};
+pub use play::{Listing, PlayPage};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
 pub use project::{ProjectFocus, ProjectView, Tab};
 pub(crate) use settings::groups as settings_groups;
@@ -128,6 +137,8 @@ pub struct App {
     pub(crate) last_click: Option<(Instant, Target)>,
     pub(crate) wants_editor: Option<PathBuf>,
     pub(crate) wants_url: Option<String>,
+    pub(crate) launcher_places: LauncherPlaces,
+    pub(crate) after_saving: Option<AfterSaving>,
     pub(crate) pictures: Pictures,
     pub(crate) art: IconArt,
     painter: Option<Painter>,
@@ -183,6 +194,8 @@ impl App {
             last_click: None,
             wants_editor: None,
             wants_url: None,
+            launcher_places: LauncherPlaces::default(),
+            after_saving: None,
             pictures: Pictures::default(),
             art: IconArt::default(),
             painter: None,
@@ -290,6 +303,7 @@ impl App {
         self.watch_the_cursor(now);
         self.search_when_due(now);
         self.follow_the_selected_result(now);
+        self.watch_the_game(now);
         self.show_body_when_ready(now);
         self.ask_for_pictures();
         std::mem::take(&mut self.commands)
@@ -331,6 +345,13 @@ impl App {
             true => IconSet::Images,
             false => IconSet::Emoji,
         })
+    }
+
+    pub(crate) fn glyphed(&self, glyph: &str, text: &str) -> String {
+        match self.icons().has_pictures() {
+            true => format!("{glyph} {text}"),
+            false => text.to_owned(),
+        }
     }
 
     pub(crate) fn say(&mut self, icon: Icon, text: &str) {

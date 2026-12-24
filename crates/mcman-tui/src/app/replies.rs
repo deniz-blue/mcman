@@ -15,6 +15,9 @@ impl App {
             Reply::Crashed(message) => {
                 self.busy = None;
                 self.quick_add = None;
+                if let Some(session) = self.session_mut() {
+                    session.forget_what_was_asked_for();
+                }
                 self.complain(format!(
                     "that failed unexpectedly, your changes are still here: {message}"
                 ));
@@ -49,13 +52,18 @@ impl App {
                         if self.quits_after_saving {
                             self.quit();
                         }
+                        self.carry_on_after_saving();
                     }
                     Err(error) => {
                         self.quits_after_saving = false;
+                        self.after_saving = None;
                         self.complain(error);
                     }
                 }
             }
+            Reply::Play(generation, reply) => self.play_answered(generation, reply),
+            Reply::Built(target, built) => self.built(&target, built),
+            Reply::LockfileRead(locked) => self.lockfile_read(locked),
         }
     }
 

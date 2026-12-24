@@ -2,7 +2,7 @@ use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::PackFile;
 
-use crate::app::{disk_path as path_of, project_of, App};
+use crate::app::{disk_path as path_of, is_a_client_target, project_of, App};
 
 const CHECKSUMS: [&str; 3] = ["sha1", "sha256", "sha512"];
 const ADDON_FIELDS_SELDOM_SET: [&str; 4] = ["loader", "files", "classifier", "extension"];
@@ -25,6 +25,8 @@ pub(crate) enum PageRow {
     Update(String),
     UpdateAll(usize),
     Gets(String),
+    Play,
+    Build,
 }
 
 impl PageRow {
@@ -95,7 +97,12 @@ impl App {
             .iter()
             .position(|row| matches!(row, PageRow::Remove))
             .unwrap_or(rows.len());
-        rows.insert(above_remove, gets);
+        let mut added = vec![gets];
+        if matches!(self.file, PackFile::Manifest(_)) {
+            added.extend(is_a_client_target(target).then_some(PageRow::Play));
+            added.push(PageRow::Build);
+        }
+        rows.splice(above_remove..above_remove, added);
 
         rows
     }

@@ -93,6 +93,18 @@ impl TaskReporter {
         }
     }
 
+    pub fn silent() -> Self {
+        let (events, _) = mpsc::channel();
+
+        Self {
+            channel: Arc::new(Channel {
+                events,
+                next_id: AtomicUsize::new(0),
+            }),
+            thread: None,
+        }
+    }
+
     pub fn task(&self, name: impl Into<String>) -> TaskHandle {
         TaskHandle::open(&self.channel, None, name.into())
     }

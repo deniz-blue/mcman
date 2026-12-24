@@ -2446,6 +2446,8 @@ dependencies = [
  "mcman-io",
  "mcman-model",
  "mcman-ops",
+ "mcman-output",
+ "mcman-store",
  "mcman-types",
  "miette 7.6.0",
  "open",
@@ -2457,11 +2459,13 @@ dependencies = [
  "similar",
  "tempfile",
  "terminal-colorsaurus",
+ "tiny_http",
  "tokio",
  "toml 0.9.5",
  "tui-input",
  "unicode-width 0.2.3",
  "url",
+ "zip",
 ]
 
 [[package]]

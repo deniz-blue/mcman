@@ -85,6 +85,7 @@ impl App {
             Page::AddMenu(_) => self.on_add_menu_key(key),
             Page::Naming(_) => self.on_naming_key(key),
             Page::Gets(_) => self.on_list_key(key.code),
+            Page::Play(_) => self.on_play_key(key),
         }
     }
 
@@ -181,6 +182,8 @@ impl App {
             KeyCode::Char('s') => self.pick_side(),
             KeyCode::Char('r') | KeyCode::F(2) => self.rename_at_cursor(),
             KeyCode::Char('w') => self.save(),
+            KeyCode::Char('p') => self.play_the_target(),
+            KeyCode::Char('b') => self.build_the_target(),
             _ => {}
         }
     }

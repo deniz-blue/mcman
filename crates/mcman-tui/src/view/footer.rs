@@ -1,4 +1,4 @@
-use mcman_edit::Release;
+use mcman_edit::{Entry, Release};
 use mcman_ops::editing::Then;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
@@ -10,7 +10,10 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{AddFocus, App, ConfirmRow, Page, PageRow, ProjectFocus, ProjectView, Tab},
+    app::{
+        is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Page, PageRow, PlayFocus,
+        PlayView, ProjectFocus, ProjectView, Tab,
+    },
     hits::Target,
     icons::{Icon, IconSet},
     view::bold,
@@ -78,6 +81,7 @@ fn tree_hints(app: &App, hints: &mut Hints) {
         if folds && app.has_its_own_page(entry) {
             hints.word("e", "edit", KeyCode::Char('e'));
         }
+        target_hints(entry, hints);
     }
     hints.word("a", "add", KeyCode::Char('a'));
     if !app.marks.is_empty() {
@@ -93,6 +97,38 @@ fn tree_hints(app: &App, hints: &mut Hints) {
     }
     hints.save(app);
     hints.word("?", "keys", KeyCode::Char('?'));
+}
+
+fn target_hints(entry: &Entry, hints: &mut Hints) {
+    if is_a_client_target(entry) {
+        hints.word("p", "play", KeyCode::Char('p'));
+    }
+    if is_a_target(entry) {
+        hints.word("b", "build", KeyCode::Char('b'));
+    }
+}
+
+fn play_hints(app: &App, hints: &mut Hints) {
+    match app.play_page().map(|page| &page.view) {
+        Some(PlayView::Choosing(_)) => {
+            hints.word("enter", "choose", KeyCode::Enter);
+            hints.word("type", "to search", KeyCode::Null);
+        }
+        Some(PlayView::Playing(session)) => {
+            if let Some(PlayFocus::Change(_) | PlayFocus::File(_)) = session.selected() {
+                hints.word("space", "pick", KeyCode::Char(' '));
+                let count = session.picked_count();
+                if count > 0 {
+                    hints.word("enter", &format!("pull {count}"), KeyCode::Enter);
+                }
+            }
+            if matches!(session.game, Game::Running(_)) {
+                let press = KeyEvent::new(KeyCode::Char('K'), KeyModifiers::SHIFT);
+                hints.key("K", "kill", press);
+            }
+        }
+        _ => {}
+    }
 }
 
 fn result_hints(app: &App, hints: &mut Hints) {
@@ -190,9 +226,13 @@ fn page_hints(app: &App, hints: &mut Hints) {
             if removes_the_row || removes_the_page {
                 hints.word("del", "remove", KeyCode::Delete);
             }
+            if let Some(entry) = app.entry_on_page() {
+                target_hints(&entry, hints);
+            }
             hints.save(app);
             hints.word("?", "keys", KeyCode::Char('?'));
         }
+        Page::Play(_) => play_hints(app, hints),
         Page::AddMenu(_) => {
             hints.word("enter", "choose", KeyCode::Enter);
             hints.word("esc", "close", KeyCode::Esc);

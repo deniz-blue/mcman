@@ -11,6 +11,7 @@ use std::{
 use mcman_ops::{
     context::AppContext,
     editing::{may_be_looked_up_unasked, open_pack, PackFile},
+    play::LauncherPlaces,
 };
 use miette::{IntoDiagnostic, Result};
 use ratatui::{
@@ -198,6 +199,7 @@ fn show(
     let lookups = ctx.clone();
     let mut app = opened()
         .with_unasked_lookups(move |kind| may_be_looked_up_unasked(&lookups, kind))
+        .with_launcher_places(LauncherPlaces::of_this_machine())
         .with_colors(terminal.colors)
         .with_painter(Some(painter))
         .with_settings(settings, settings_file);

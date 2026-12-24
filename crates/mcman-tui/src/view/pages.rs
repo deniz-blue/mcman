@@ -240,11 +240,13 @@ pub fn side(frame: &mut Frame, area: Rect, app: &mut App) {
     list::draw(frame, area, app, items, selected);
 }
 
-const KEYS: [(&str, &str); 24] = [
+const KEYS: [(&str, &str); 26] = [
     ("up down", "move"),
     ("right left", "unfold, fold"),
     ("enter", "unfold, or open"),
     ("e tab", "edit the row"),
+    ("p b", "play, build a target"),
+    ("K", "kill the game"),
     ("a", "add here"),
     ("del", "remove"),
     ("F2", "rename"),
