@@ -12,7 +12,7 @@ use crate::{
     hits::Target,
     icons::Icon,
     view::{
-        add_menu, draw_beside_a_name, suggestions,
+        add_menu, commands, draw_beside_a_name, suggestions,
         tree::{cells, format_icon, Cells, RowArt},
     },
 };
@@ -199,6 +199,7 @@ fn popup_under_the_cursor(
 ) -> Option<(Rect, DrawPopup)> {
     match app.page() {
         Page::AddMenu(_) => Some((add_menu::place(app, area, row, indent), add_menu::draw)),
+        Page::Commands(_) => Some((commands::place(app, area), commands::draw)),
         Page::Naming(naming) if !naming.suggestions().is_empty() => Some((
             suggestions::place(app, area, row, indent),
             suggestions::draw,

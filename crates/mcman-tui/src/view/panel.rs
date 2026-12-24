@@ -159,11 +159,15 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let rest = below(area, used.saturating_add(1));
 
     match app.page() {
-        Page::Tree | Page::AddMenu(_) | Page::Entry(_) if app.has_its_own_page(&entry) => {
+        Page::Tree | Page::AddMenu(_) | Page::Commands(_) | Page::Entry(_)
+            if app.has_its_own_page(&entry) =>
+        {
             let selected = app.entry_page().map(|page| page.selected);
             entry_page::draw_entry(frame, rest, app, &entry, selected, true);
         }
-        Page::Tree | Page::AddMenu(_) => pages::details_without_title(frame, rest, app, &entry),
+        Page::Tree | Page::AddMenu(_) | Page::Commands(_) => {
+            pages::details_without_title(frame, rest, app, &entry);
+        }
         Page::Project(_) => project::draw_versions_alone(frame, rest, app),
         _ => draw_full_page(frame, rest, app),
     }

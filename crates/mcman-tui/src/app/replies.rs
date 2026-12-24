@@ -63,6 +63,8 @@ impl App {
             }
             Reply::Play(generation, reply) => self.play_answered(generation, reply),
             Reply::Built(target, built) => self.built(&target, built),
+            Reply::Checked(checked) => self.checked(checked),
+            Reply::Reloaded(reloaded) => self.reloaded(reloaded),
             Reply::LockfileRead(locked) => self.lockfile_read(locked),
         }
     }
@@ -140,7 +142,19 @@ impl App {
         }
     }
 
-    fn reopened(&mut self, pack: OpenPack) {
+    fn reloaded(&mut self, reloaded: Result<OpenPack, String>) {
+        self.busy = None;
+        match reloaded {
+            Ok(pack) => {
+                self.disk.forget_what_was_read();
+                self.adopt(pack);
+                self.say(Icon::Done, "reloaded");
+            }
+            Err(error) => self.complain(error),
+        }
+    }
+
+    fn adopt(&mut self, pack: OpenPack) {
         self.document = pack.document;
         self.locked = pack.locked;
         self.history.clear();
@@ -148,6 +162,10 @@ impl App {
         self.back_to(0);
         self.held = None;
         self.reread();
+    }
+
+    fn reopened(&mut self, pack: OpenPack) {
+        self.adopt(pack);
         match self.lock_problem.take() {
             Some(problem) => {
                 let lines = lines_about(&problem, self.most_entries_in_a_notice());

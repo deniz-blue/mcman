@@ -49,7 +49,7 @@ impl App {
         let here = Go::Depth(depth);
 
         match page {
-            Page::Tree | Page::AddMenu(_) | Page::Naming(_) => {}
+            Page::Tree | Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_) => {}
             Page::Details(details) => self.add_crumbs_down_to(&details.id, here, crumbs),
             Page::Preview(preview) => match self.entry_page_under(depth) {
                 Some(_) => crumbs.push(crumb(None, "file", here)),
@@ -90,6 +90,7 @@ impl App {
             Page::Destination { .. } => crumbs.push(crumb(None, "into", here)),
             Page::Diff { .. } => crumbs.push(crumb(Icon::Save, "changes", here)),
             Page::Help { .. } => crumbs.push(crumb(None, "keys", here)),
+            Page::Findings { .. } => crumbs.push(crumb(Icon::Run, "check", here)),
             Page::Settings { .. } => crumbs.push(crumb(Icon::Settings, "settings", here)),
             Page::Choice { setting, .. } => crumbs.push(crumb(None, setting.label(), here)),
         }

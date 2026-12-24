@@ -17,7 +17,7 @@ pub(crate) struct CursorRest {
 fn fits_in_the_panel(depth: usize, page: &Page) -> bool {
     match page {
         Page::Entry(_) => true,
-        Page::AddMenu(_) | Page::Naming(_) => depth == 0,
+        Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_) => depth == 0,
         Page::Pick(_) => depth > 0,
         Page::Destination { moving, .. } => depth > 0 && moving.is_some(),
         Page::Play(_) => true,
@@ -40,7 +40,7 @@ impl App {
     }
 
     pub(crate) fn has_a_popup_on_the_tree(&self) -> bool {
-        self.add_menu().is_some() || self.naming().is_some()
+        self.add_menu().is_some() || self.naming().is_some() || self.palette().is_some()
     }
 
     pub(crate) fn panel_columns(&self) -> u16 {

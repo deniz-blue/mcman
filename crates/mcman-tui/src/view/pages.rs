@@ -1,5 +1,5 @@
 use mcman_edit::Entry;
-use mcman_ops::editing::FilePreview;
+use mcman_ops::{check::Severity, editing::FilePreview};
 use mcman_types::Side;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent},
@@ -11,7 +11,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{replies::lines_about, App, Page, Preview},
+    app::{commands::COMMANDS, replies::lines_about, App, Page, Preview},
     diff::{self, LineKind},
     hits::Target,
     icons::Icon,
@@ -215,34 +215,46 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
     frame.render_widget(text.scroll((from, 0)), area);
 }
 
-const KEYS: [(&str, &str); 26] = [
-    ("up down", "move"),
+const KEYS_BEFORE_THE_COMMANDS: [(&str, &str); 5] = [
+    ("up down", "choose a row"),
     ("right left", "unfold, fold"),
     ("enter", "unfold, or open"),
-    ("e tab", "edit the row"),
-    ("p b", "play, build a target"),
-    ("K", "kill the game"),
-    ("a", "add here"),
-    ("del", "remove"),
-    ("F2", "rename"),
-    ("alt+up/down", "move the row"),
-    ("ctrl+s", "save"),
-    ("ctrl+z", "undo"),
-    ("/", "find"),
     ("esc", "back"),
-    ("A", "add an addon"),
-    ("+ d r w", "as a del F2 ctrl+s"),
-    ("m", "carry a row far"),
-    ("space", "mark rows"),
+    (": ctrl+p", "commands"),
+];
+
+const KEYS_AFTER_THE_COMMANDS: [(&str, &str); 7] = [
+    ("j k h l", "as the arrows"),
+    ("K", "kill the game"),
     ("o", "open a mod's web page"),
     ("alt+enter", "add without opening"),
     ("ctrl+t", "where to add"),
-    ("j k h l", "as the arrows"),
-    (",", "settings"),
-    ("q", "quit"),
     ("click", "choose a row, arrow folds"),
     ("twice", "as enter"),
 ];
+
+fn listed_keys() -> Vec<(String, String)> {
+    let written = |(key, what): (&str, &str)| (key.to_owned(), what.to_owned());
+    let of_commands = COMMANDS
+        .iter()
+        .filter(|command| !command.shortcuts.is_empty())
+        .map(|command| {
+            let shown: Vec<&str> = command
+                .shortcuts
+                .iter()
+                .map(|shortcut| shortcut.shown)
+                .collect();
+
+            (shown.join(" "), command.name.to_lowercase())
+        });
+
+    KEYS_BEFORE_THE_COMMANDS
+        .into_iter()
+        .map(written)
+        .chain(of_commands)
+        .chain(KEYS_AFTER_THE_COMMANDS.into_iter().map(written))
+        .collect()
+}
 
 const LEGEND: [(Icon, &str); 16] = [
     (Icon::Pack, "the pack"),
@@ -265,7 +277,7 @@ const LEGEND: [(Icon, &str); 16] = [
 
 fn help_lines(app: &App, two_columns: bool) -> Vec<Line<'static>> {
     let icons = app.icons();
-    let keys: Vec<Line> = KEYS
+    let keys: Vec<Line> = listed_keys()
         .into_iter()
         .map(|(key, what)| {
             Line::from(vec![
@@ -322,5 +334,29 @@ pub fn help(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(Page::Help { scroll }) = app.page_mut() else {
         return;
     };
+    *scroll = scrolled(frame, area, lines, *scroll);
+}
+
+pub fn findings(frame: &mut Frame, area: Rect, app: &mut App) {
+    let colors = app.colors;
+    let Some(Page::Findings { summary, scroll }) = app.page_mut() else {
+        return;
+    };
+    let mut lines = Vec::new();
+    for group in &summary.groups {
+        lines.push(Line::styled(group.targets.join(", "), bold()));
+        for (severity, finding) in &group.findings {
+            let style = match severity {
+                Severity::Error => colors.bad,
+                Severity::Warning => colors.accent,
+            };
+            lines.push(Line::from(vec![
+                Span::styled(format!("  {:<9}", severity.name()), style),
+                Span::raw(finding.clone()),
+            ]));
+        }
+        lines.push(Line::default());
+    }
+    lines.push(Line::styled(summary.counts(), colors.dim));
     *scroll = scrolled(frame, area, lines, *scroll);
 }

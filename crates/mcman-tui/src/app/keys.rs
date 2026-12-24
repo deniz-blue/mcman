@@ -2,7 +2,10 @@ use mcman_ops::editing::Link;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
-use crate::app::{AddFocus, App, Page, SAVING};
+use crate::app::{
+    commands::{opens_the_palette, UserCommand},
+    AddFocus, App, Page, SAVING,
+};
 
 fn goes_back(code: KeyCode) -> bool {
     matches!(code, KeyCode::Esc | KeyCode::Backspace)
@@ -64,14 +67,15 @@ impl App {
         }
 
         match self.page() {
-            Page::Tree => self.on_tree_key(key, control),
+            Page::Tree => self.on_tree_key(key),
+            Page::Commands(_) => self.on_palette_key(key),
             Page::Add(_) => self.on_add_key(key),
             Page::Choose(_) => self.on_choose_key(key),
             Page::Confirm(_)
             | Page::Destination { .. }
             | Page::Settings { .. }
             | Page::Choice { .. } => self.on_list_key(key.code),
-            Page::Details(_) | Page::Preview(_) | Page::Help { .. } => {
+            Page::Details(_) | Page::Preview(_) | Page::Help { .. } | Page::Findings { .. } => {
                 self.on_text_key(key.code);
             }
             Page::Diff { .. } => self.on_diff_key(key.code),
@@ -101,6 +105,10 @@ impl App {
         }
         if self.paste_into_the_name(text) {
             return;
+        }
+        if let Some(Page::Commands(palette)) = self.page_mut() {
+            palette.selected = 0;
+            return typed(&mut palette.input, text);
         }
         if let Some(typing) = self.entry_page_mut().and_then(|page| page.typing.as_mut()) {
             return typed(&mut typing.input, text);
@@ -149,17 +157,23 @@ impl App {
         self.save();
     }
 
-    fn on_tree_key(&mut self, key: KeyEvent, control: bool) {
+    fn on_tree_key(&mut self, key: KeyEvent) {
         self.notice = None;
-        let is_alt = key.modifiers.contains(KeyModifiers::ALT);
+        if opens_the_palette(key) {
+            return self.open_palette();
+        }
+        let puts_down = matches!(key.code, KeyCode::Enter | KeyCode::Char('m'));
+        if puts_down && self.held.is_some() && self.busy.is_none() {
+            return self.put_down();
+        }
+        if let Some(command) = UserCommand::on_key(key) {
+            return command.run_if_allowed(self);
+        }
+        if self.busy.is_some() {
+            return;
+        }
 
         match key.code {
-            KeyCode::Char('?') => self.open_page(Page::Help { scroll: 0 }),
-            KeyCode::Char(',') => self.open_page(Page::Settings { selected: 0 }),
-            _ if self.busy.is_some() && key.code != KeyCode::Char('q') => {}
-            KeyCode::Char('z') if control => self.undo(),
-            KeyCode::Up if is_alt => self.nudge(true),
-            KeyCode::Down if is_alt => self.nudge(false),
             KeyCode::Up | KeyCode::Char('k') => self.step(-1),
             KeyCode::Down | KeyCode::Char('j') => self.step(1),
             KeyCode::PageUp => self.step(-(self.page_rows as isize)),
@@ -168,24 +182,8 @@ impl App {
             KeyCode::End => self.step(isize::MAX),
             KeyCode::Right | KeyCode::Char('l') => self.open_or_enter(),
             KeyCode::Left | KeyCode::Char('h') => self.close_or_leave(),
-            KeyCode::Enter | KeyCode::Char('m') if self.held.is_some() => self.put_down(),
             KeyCode::Esc | KeyCode::Backspace => self.cancel(),
-            KeyCode::Char('q') => self.ask_to_quit(),
-            KeyCode::Char('/') => self.typing_filter = true,
-            _ if self.held.is_some() => {}
-            KeyCode::Enter => self.enter_row(),
-            KeyCode::Char('e') | KeyCode::Tab => self.open_row(),
-            KeyCode::Char(' ') => self.toggle_mark(),
-            KeyCode::Char('a' | '+') => self.add_at_cursor(),
-            KeyCode::Char('A') => self.start_adding(),
-            KeyCode::Char('u') => self.update(),
-            KeyCode::Char('d') | KeyCode::Delete => self.remove(),
-            KeyCode::Char('m') => self.pick_up(),
-            KeyCode::Char('s') => self.pick_side(),
-            KeyCode::Char('r') | KeyCode::F(2) => self.rename_at_cursor(),
-            KeyCode::Char('w') => self.save(),
-            KeyCode::Char('p') => self.play_the_target(),
-            KeyCode::Char('b') => self.build_the_target(),
+            KeyCode::Enter if self.held.is_none() => self.enter_row(),
             _ => {}
         }
     }
@@ -257,6 +255,7 @@ impl App {
             Page::Destination { selected, .. }
             | Page::Settings { selected }
             | Page::Choice { selected, .. } => Some(selected),
+            Page::Commands(palette) => Some(&mut palette.selected),
             Page::Confirm(confirm) => Some(&mut confirm.selected),
             Page::Add(add) => Some(&mut add.results.selected),
             Page::Choose(choose) => Some(&mut choose.results.selected),
@@ -278,6 +277,7 @@ impl App {
             Page::Choose(choose) => choose.results.found.len(),
             Page::Pick(pick) => pick.shown().len(),
             Page::AddMenu(menu) => menu.choices.len(),
+            Page::Commands(palette) => palette.shown().len(),
             _ => 0,
         }
     }
@@ -294,6 +294,7 @@ impl App {
             Page::Add(_) | Page::Choose(_) => self.open_result(false),
             Page::Pick(_) => self.take_picked(),
             Page::AddMenu(_) => self.add_chosen(),
+            Page::Commands(_) => self.run_chosen_command(),
             _ => {}
         }
     }
@@ -308,7 +309,7 @@ impl App {
                 self.open_page(Page::Help { scroll: 0 });
             }
             code => match self.page_mut() {
-                Some(Page::Help { scroll }) => {
+                Some(Page::Help { scroll } | Page::Findings { scroll, .. }) => {
                     *scroll = scrolled(*scroll, code, page);
                 }
                 Some(Page::Details(details)) => {

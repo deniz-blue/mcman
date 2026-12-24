@@ -15,6 +15,9 @@ use crate::{
 
 impl App {
     pub(crate) fn edited(&mut self, file: &Path, problem: Option<String>) {
+        if file == self.file_path() && !self.is_unsaved() {
+            self.reload_from_disk();
+        }
         self.redraw_disk();
         let mut is_previewed = false;
         for page in &mut self.pages {

@@ -21,6 +21,11 @@ impl Disk {
         self.counts.get(folder)?.as_ref()
     }
 
+    pub fn forget_what_was_read(&mut self) {
+        self.listings.clear();
+        self.counts.clear();
+    }
+
     pub fn problem_listing(&self, folder: &Path) -> Option<&str> {
         match self.listings.get(folder)? {
             Some(Err(problem)) => Some(problem),
@@ -60,30 +65,37 @@ impl App {
     }
 
     pub(crate) fn set_open(&mut self, id: &EntryId, open: bool) {
-        match open {
-            true => {
-                self.folded.remove(id);
-                self.disk.opened.insert(id.clone());
+        self.set_all_open(std::slice::from_ref(id), open);
+    }
+
+    pub(crate) fn set_all_open(&mut self, ids: &[EntryId], open: bool) {
+        let mut reads_disk = false;
+
+        for id in ids {
+            match open {
+                true => {
+                    self.folded.remove(id);
+                    self.disk.opened.insert(id.clone());
+                }
+                false => {
+                    self.folded.insert(id.clone());
+                    self.disk.opened.remove(id);
+                }
             }
-            false => {
-                self.folded.insert(id.clone());
-                self.disk.opened.remove(id);
+            let entry = Entry::find(&self.entries, id).filter(|entry| {
+                matches!(
+                    entry.kind,
+                    EntryKind::CopiedFolder | EntryKind::OnDiskFolder
+                )
+            });
+            if let Some(folder) = entry.as_ref().and_then(path_of) {
+                if open {
+                    self.disk.listings.remove(&folder);
+                }
+                reads_disk = true;
             }
         }
-        let entry = Entry::find(&self.entries, id);
-        let Some(folder) = entry.as_ref().and_then(path_of) else {
-            return;
-        };
-        let reads_disk = entry.is_some_and(|entry| {
-            matches!(
-                entry.kind,
-                EntryKind::CopiedFolder | EntryKind::OnDiskFolder
-            )
-        });
         if reads_disk {
-            if open {
-                self.disk.listings.remove(&folder);
-            }
             self.redraw_disk();
         }
     }

@@ -6,6 +6,7 @@ use std::{
 
 use mcman_edit::{Entry, EntryId, EntryKind};
 use mcman_model::addons::AddonKind;
+use mcman_ops::check::CheckSummary;
 use mcman_ops::{
     editing::{LockedVersions, OpenPack, PackFile},
     play::{Launcher, LauncherPlaces, ListedInstance, OwnFilesAnswer, PlayOutcome, PlayTarget},
@@ -53,6 +54,7 @@ pub struct PlayPage {
 pub(crate) enum AfterSaving {
     Play(String),
     Build(String),
+    Check,
 }
 
 pub(crate) fn is_a_target(entry: &Entry) -> bool {
@@ -136,7 +138,7 @@ impl App {
         }
     }
 
-    fn saves_first(&mut self, then: AfterSaving) -> bool {
+    pub(crate) fn saves_first(&mut self, then: AfterSaving) -> bool {
         if !self.is_unsaved() {
             return false;
         }
@@ -152,6 +154,7 @@ impl App {
             return;
         };
         let name = match &then {
+            AfterSaving::Check => return self.check_the_pack(),
             AfterSaving::Play(name) | AfterSaving::Build(name) => name,
         };
         let Some(target) = target_named(&self.entries, name).cloned() else {
@@ -161,6 +164,7 @@ impl App {
         match then {
             AfterSaving::Play(_) => self.open_play(&target),
             AfterSaving::Build(_) => self.build_target(&target),
+            AfterSaving::Check => {}
         }
     }
 
@@ -204,6 +208,35 @@ impl App {
         });
     }
 
+    pub(crate) fn check_the_pack(&mut self) {
+        if self.busy.is_some() || self.saves_first(AfterSaving::Check) {
+            return;
+        }
+        self.notice = None;
+        self.busy = Some("checking");
+        self.commands
+            .push(Command::Check(self.file_path().to_owned()));
+    }
+
+    pub(crate) fn checked(&mut self, checked: Result<(CheckSummary, Option<String>), String>) {
+        self.busy = None;
+        let (summary, problem) = match checked {
+            Ok(checked) => checked,
+            Err(error) => return self.complain(error),
+        };
+        self.read_the_lockfile_again();
+        match summary.groups.is_empty() {
+            true => self.say(Icon::Done, &summary.counts()),
+            false => {
+                self.back_to(0);
+                self.open_page(Page::Findings { summary, scroll: 0 });
+            }
+        }
+        if let Some(problem) = problem {
+            self.complain(problem);
+        }
+    }
+
     pub(crate) fn built(&mut self, target: &str, built: Result<(), String>) {
         self.busy = None;
         match built {
@@ -215,7 +248,7 @@ impl App {
         }
     }
 
-    fn read_the_lockfile_again(&mut self) {
+    pub(crate) fn read_the_lockfile_again(&mut self) {
         self.commands
             .push(Command::ReadLockfile(self.file_path().to_owned()));
     }
@@ -670,7 +703,7 @@ impl App {
         self.open_folder(folder);
     }
 
-    fn open_folder(&mut self, folder: Option<PathBuf>) {
+    pub(crate) fn open_folder(&mut self, folder: Option<PathBuf>) {
         if let Some(folder) = folder {
             self.wants_url = Some(folder.display().to_string());
         }
@@ -692,6 +725,7 @@ impl App {
         let entry = match self.page() {
             Page::Tree => self.current().cloned(),
             Page::Entry(_) => self.entry_on_page(),
+            Page::Commands(_) => self.current().cloned(),
             _ => None,
         };
 

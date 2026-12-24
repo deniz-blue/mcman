@@ -35,6 +35,7 @@ mod add;
 mod beside;
 mod browse;
 mod changes;
+pub(crate) mod commands;
 mod confirm;
 pub(crate) mod crumbs;
 mod disk;
@@ -56,11 +57,14 @@ mod value_menu;
 
 pub(crate) use beside::PagesBeside;
 pub use browse::Browsing;
+pub use commands::Palette;
 pub(crate) use confirm::ConfirmRow;
 pub(crate) use disk::path_of as disk_path;
 pub use disk::Disk;
 pub use entry_page::EntryPage;
-pub(crate) use entry_page::{contents_summary, entries_by_id, PageRow, OVERWRITE_PROPERTY};
+pub(crate) use entry_page::{
+    can_be_renamed, contents_summary, entries_by_id, PageRow, OVERWRITE_PROPERTY,
+};
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
 pub(crate) use new_node::{AddMenu, MenuChoice};

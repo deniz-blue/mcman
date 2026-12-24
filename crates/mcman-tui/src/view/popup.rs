@@ -74,6 +74,11 @@ pub fn draw(
     lines: Vec<Line>,
     selected: Option<usize>,
 ) {
+    let inner = bordered(frame, place, app);
+    list(frame, inner, app, lines, selected);
+}
+
+pub fn bordered(frame: &mut Frame, place: Rect, app: &mut App) -> Rect {
     let set = match app.icons() {
         IconSet::Plain => ASCII_BORDER,
         _ => border::PLAIN,
@@ -89,6 +94,16 @@ pub fn draw(
     frame.render_widget(block, place);
     app.hits.add(place, Target::Popup);
 
+    inner
+}
+
+pub fn list(
+    frame: &mut Frame,
+    inner: Rect,
+    app: &mut App,
+    lines: Vec<Line>,
+    selected: Option<usize>,
+) {
     let past_the_selected = selected.map_or(0, |at| at + 1);
     let first = past_the_selected.saturating_sub(usize::from(inner.height));
     let shown = lines.into_iter().enumerate().skip(first);

@@ -34,6 +34,8 @@ And a few more:
 | `space` | Mark several |
 | `p` | [Play](#playing-and-building) a client target |
 | `b` | [Build](#playing-and-building) a target |
+| `-` `=` | Fold all, unfold all |
+| `:` `ctrl+p` | [Commands](#commands) |
 | `,` | Settings |
 | `q` | Quit |
 | `?` | All keys |
@@ -43,6 +45,12 @@ The mouse works too: click to select, double click for `enter`, click an arrow t
 Nothing is written before you save, and quitting with changes asks whether to save them. If the file changed on disk while you had it open, those changes stay and yours go on top. If both changed the same line, it won't save.
 
 A `mcman.kdl` with mistakes still opens. Lines that can't be read are marked ❌, and opening one of them, or the pack, says why. You can't make a change that adds another mistake. With a syntax error, such as a brace left open, you have to fix that before changing anything.
+
+## Commands
+
+`:` or `ctrl+p` lists what you can do where you are, each with its key. Type to narrow the list, then press `enter` or click one. `esc` closes it.
+
+Some have no key: **Update all**, **Check** (the same as [`mcman check`](check.md)), **Fold others** (folds everything but the way to your row), **Open target folder**, **Reload from disk** and **Open manifest in editor**. The last two are only there when nothing is unsaved.
 
 ## Adding
 

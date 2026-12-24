@@ -167,7 +167,7 @@ fn details_diff_side_and_help_at_every_size() {
     );
 
     keys(&mut app, "n?");
-    assert!(render(&mut app, (50, 20)).contains("ctrl+z"));
+    assert!(render(&mut app, (50, 20)).contains("ctrl+p"));
 }
 
 #[test]
@@ -175,7 +175,7 @@ fn a_tiny_terminal_does_not_panic() {
     for icons in IconSet::ALL {
         for size in [(1, 1), (10, 3), (20, 5)] {
             let mut app = with_icons(manifest_app(), icons);
-            for key in ["", "s", "a", "?", "/", ",", "jdq"] {
+            for key in ["", "s", "a", ":", "?", "/", ",", "jdq"] {
                 keys(&mut app, key);
                 render(&mut app, size);
                 press(&mut app, &[KeyCode::Esc]);

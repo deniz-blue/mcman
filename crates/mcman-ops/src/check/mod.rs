@@ -35,9 +35,11 @@ mod finding;
 pub(crate) mod jar;
 mod loader;
 mod metadata;
+mod summary;
 mod version;
 
 pub use finding::{Finding, Fix, ManifestEntry, Problem, Severity};
+pub use summary::{CheckSummary, TargetsWithTheSameFindings};
 
 use evaluate::{evaluate, Declaration, Runtime, TargetJar};
 use jar::Jar;

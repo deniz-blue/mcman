@@ -3,6 +3,7 @@ use std::{path::PathBuf, sync::mpsc::Sender};
 use mcman_edit::{Entry, PackDocument, PackHeader, Release};
 use mcman_model::addons::AddonSource;
 use mcman_ops::{
+    check::{check_targets, CheckSummary},
     context::AppContext,
     editing::{
         count_files, describe, describe_rows, download_release, find, list_folder, locked_versions,
@@ -74,6 +75,8 @@ pub enum Command {
         target: String,
     },
     ReadLockfile(PathBuf),
+    Check(PathBuf),
+    Reload(PackFile),
 }
 
 pub enum Reply {
@@ -93,6 +96,8 @@ pub enum Reply {
     Play(u64, PlayReply),
     Built(String, Result<(), String>),
     LockfileRead(Result<LockedVersions, String>),
+    Checked(Result<(CheckSummary, Option<String>), String>),
+    Reloaded(Result<OpenPack, String>),
     Crashed(String),
 }
 
@@ -205,6 +210,8 @@ pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
         Command::ReadLockfile(manifest) => {
             Reply::LockfileRead(locked_versions(&manifest).map_err(message))
         }
+        Command::Check(manifest) => Reply::Checked(check(ctx, manifest).await.map_err(message)),
+        Command::Reload(file) => Reply::Reloaded(open_pack(file).map_err(message)),
     }
 }
 
@@ -220,6 +227,19 @@ async fn build_target(ctx: &AppContext, manifest: PathBuf, target: String) -> mi
         &TaskReporter::silent(),
     )
     .await
+}
+
+async fn check(
+    ctx: &AppContext,
+    manifest: PathBuf,
+) -> miette::Result<(CheckSummary, Option<String>)> {
+    let project = Project::load(manifest).await?;
+    let selection = TargetSelection::All;
+    let report = check_targets(ctx, &project, &selection, &TaskReporter::silent()).await?;
+    let summary = CheckSummary::of(&report.targets);
+    let problem = report.broken.into_result().err().map(message);
+
+    Ok((summary, problem))
 }
 
 async fn paint(

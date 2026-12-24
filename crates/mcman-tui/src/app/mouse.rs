@@ -102,6 +102,10 @@ impl App {
             }
             Target::Item(index) => self.click_item(index),
             Target::MenuItem(index) if self.naming().is_some() => self.create_suggested(index),
+            Target::MenuItem(index) if self.palette().is_some() => {
+                self.select(index);
+                self.run_chosen_command();
+            }
             Target::MenuItem(index) => {
                 self.select(index);
                 self.add_chosen();
@@ -221,7 +225,9 @@ impl App {
             }
             Some(Page::Details(details)) => details.scroll = shifted(details.scroll),
             Some(Page::Preview(preview)) => preview.scroll = shifted(preview.scroll),
-            Some(Page::Help { scroll }) => *scroll = shifted(*scroll),
+            Some(Page::Help { scroll } | Page::Findings { scroll, .. }) => {
+                *scroll = shifted(*scroll);
+            }
             Some(Page::Diff { scroll, .. }) => *scroll = scroll.saturating_add_signed(by),
             Some(Page::Naming(_)) => {}
             Some(Page::Entry(page)) => {

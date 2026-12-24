@@ -7,10 +7,18 @@ use crate::{
 };
 
 impl App {
+    fn can_reorder(&self) -> bool {
+        matches!(self.file, PackFile::Manifest(_)) && self.filter.value().is_empty()
+    }
+
+    pub(crate) fn can_nudge(&self, is_up: bool) -> bool {
+        self.can_reorder()
+            && self.settings.sort == SortOrder::File
+            && self.place_one_row_away(is_up).is_some()
+    }
+
     pub(crate) fn nudge(&mut self, is_up: bool) {
-        let can_reorder =
-            matches!(self.file, PackFile::Manifest(_)) && self.filter.value().is_empty();
-        if !can_reorder {
+        if !self.can_reorder() {
             return;
         }
         if self.settings.sort != SortOrder::File {

@@ -4,7 +4,7 @@ use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
 use mcman_ops::editing::PackFile;
 
 use crate::{
-    app::{disk::path_of, App, Details, Page, Preview, SideOf},
+    app::{confirm::lineage, disk::path_of, App, Details, Page, Preview, SideOf},
     worker::Command,
 };
 
@@ -73,6 +73,73 @@ impl App {
         if self.can_fold(entry) {
             let (id, is_open) = (entry.id.clone(), self.is_open(entry));
             self.set_open(&id, !is_open);
+        }
+    }
+
+    pub(crate) fn folders(&self) -> Vec<EntryId> {
+        fn walk(app: &App, entries: &[Entry], found: &mut Vec<EntryId>) {
+            for entry in entries {
+                if app.can_fold(entry) {
+                    found.push(entry.id.clone());
+                }
+                walk(app, &entry.children, found);
+            }
+        }
+        let mut found = Vec::new();
+        walk(self, &self.entries, &mut found);
+
+        found
+    }
+
+    fn line_to_the_cursor(&self) -> Vec<EntryId> {
+        let line = self
+            .current()
+            .and_then(|entry| lineage(&self.entries, &entry.id));
+
+        line.into_iter()
+            .flatten()
+            .map(|entry| entry.id.clone())
+            .collect()
+    }
+
+    pub(crate) fn folders_beside_the_cursor(&self) -> Vec<EntryId> {
+        let line = self.line_to_the_cursor();
+        if line.is_empty() {
+            return Vec::new();
+        }
+        let mut folders = self.folders();
+        folders.retain(|folder| !line.contains(folder));
+
+        folders
+    }
+
+    pub(crate) fn can_fold_any(&self, folders: &[EntryId]) -> bool {
+        self.filter.value().is_empty() && folders.iter().any(|id| !self.folded.contains(id))
+    }
+
+    pub(crate) fn can_unfold_any(&self, folders: &[EntryId]) -> bool {
+        self.filter.value().is_empty() && folders.iter().any(|id| self.folded.contains(id))
+    }
+
+    pub(crate) fn fold(&mut self, folders: &[EntryId]) {
+        let line = self.line_to_the_cursor();
+        self.set_all_open(folders, false);
+        let rows = self.rows();
+        let nearest = line
+            .iter()
+            .rev()
+            .find_map(|id| rows.iter().position(|row| row.entry.id == *id));
+        if let Some(row) = nearest {
+            self.cursor = row;
+            self.follows_cursor = true;
+        }
+    }
+
+    pub(crate) fn unfold(&mut self, folders: &[EntryId]) {
+        let current = self.current().map(|entry| entry.id.clone());
+        self.set_all_open(folders, true);
+        if let Some(id) = current {
+            self.reveal(&id);
         }
     }
 

@@ -213,7 +213,12 @@ fn page_hints(app: &App, hints: &mut Hints) {
         Page::Destination { .. } => hints.word("enter", "choose", KeyCode::Enter),
         Page::Choice { .. } => hints.word("enter", "choose", KeyCode::Enter),
         Page::Settings { .. } => hints.word("enter", "change", KeyCode::Enter),
-        Page::Details(_) | Page::Help { .. } => {
+        Page::Commands(_) => {
+            hints.word("enter", "run", KeyCode::Enter);
+            hints.word("esc", "close", KeyCode::Esc);
+            return;
+        }
+        Page::Details(_) | Page::Help { .. } | Page::Findings { .. } => {
             hints.word("↓", "scroll", KeyCode::Down);
         }
         Page::Project(view) => project_hints(app, view, hints),

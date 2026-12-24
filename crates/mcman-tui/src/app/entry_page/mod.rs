@@ -30,6 +30,10 @@ pub struct EntryPage {
     pub scroll: u16,
 }
 
+pub(crate) fn can_be_renamed(entry: &Entry) -> bool {
+    name_field(entry).is_some()
+}
+
 fn name_field(entry: &Entry) -> Option<&Field> {
     if entry.addon_kind().is_some() || entry.kind == EntryKind::Addon {
         return None;

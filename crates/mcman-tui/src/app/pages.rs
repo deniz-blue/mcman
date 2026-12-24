@@ -1,6 +1,7 @@
 use std::{path::PathBuf, time::Instant};
 
 use mcman_edit::EntryId;
+use mcman_ops::check::CheckSummary;
 use mcman_ops::editing::{
     Addition, Candidate, FilePreview, Found, ProjectKind, SavePlan, SourceKind,
 };
@@ -8,7 +9,7 @@ use mcman_types::Side;
 use tui_input::Input;
 
 use crate::{
-    app::{AddMenu, App, EntryPage, Naming, PagesBeside, PickPage, PlayPage, ProjectView},
+    app::{AddMenu, App, EntryPage, Naming, PagesBeside, Palette, PickPage, PlayPage, ProjectView},
     settings::Setting,
 };
 
@@ -42,6 +43,11 @@ pub enum Page {
     Choice {
         setting: Setting,
         selected: usize,
+    },
+    Commands(Palette),
+    Findings {
+        summary: CheckSummary,
+        scroll: u16,
     },
 }
 
