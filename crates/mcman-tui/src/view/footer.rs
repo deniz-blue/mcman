@@ -11,7 +11,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
-        is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Page, PageRow, PlayFocus,
+        is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Page, PlayFocus,
         PlayView, ProjectFocus, ProjectView, Tab,
     },
     hits::Target,
@@ -219,11 +219,10 @@ fn page_hints(app: &App, hints: &mut Hints) {
             return;
         }
         Page::Entry(_) => {
-            let removes_the_row = matches!(app.selected_page_row(), Some(PageRow::Minecraft(_)));
-            let removes_the_page = app
+            if app
                 .entry_on_page()
-                .is_some_and(|entry| entry.actions.remove);
-            if removes_the_row || removes_the_page {
+                .is_some_and(|entry| entry.actions.remove)
+            {
                 hints.word("del", "remove", KeyCode::Delete);
             }
             if let Some(entry) = app.entry_on_page() {

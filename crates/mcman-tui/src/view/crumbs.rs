@@ -41,22 +41,12 @@ fn shown(app: &App, crumb: Crumb) -> Shown {
 
 fn made_for(app: &App) -> Vec<Span<'static>> {
     let shows_platforms_as_rows = app.shows_the_tree() && matches!(app.file, PackFile::Manifest(_));
-    let (minecraft, platforms) = match shows_platforms_as_rows {
-        true => {
-            let title = app.minecraft_in_the_title();
-
-            (title.and_then(|entry| entry.version.clone()), None)
-        }
-        false => {
-            let header = app.header_here();
-            let platforms = header.platform_names().join(", ");
-
-            (
-                header.minecraft.clone(),
-                Some(platforms).filter(|names| !names.is_empty()),
-            )
-        }
-    };
+    if shows_platforms_as_rows {
+        return Vec::new();
+    }
+    let header = app.header_here();
+    let minecraft = header.minecraft.clone();
+    let platforms = Some(header.platform_names().join(", ")).filter(|names| !names.is_empty());
     let mut spans = match minecraft {
         Some(_) => minecraft_mark(app),
         None => Vec::new(),

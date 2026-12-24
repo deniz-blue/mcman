@@ -118,9 +118,6 @@ impl App {
     }
 
     pub(crate) fn remove_on_page(&mut self) {
-        if let Some(PageRow::Minecraft(platform)) = self.selected_page_row() {
-            return self.remove_entries(vec![platform.id]);
-        }
         let Some(entry) = self.entry_on_page().filter(|entry| entry.actions.remove) else {
             return;
         };

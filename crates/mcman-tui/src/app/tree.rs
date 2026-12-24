@@ -130,13 +130,7 @@ impl App {
     pub(crate) fn reveal(&mut self, id: &EntryId) {
         unfold_down_to(&self.entries, id, &mut self.folded);
 
-        let is_the_title = self
-            .minecraft_in_the_title()
-            .is_some_and(|entry| entry.id == *id);
-        let row = match is_the_title {
-            true => Some(0),
-            false => self.rows().iter().position(|row| row.entry.id == *id),
-        };
+        let row = self.rows().iter().position(|row| row.entry.id == *id);
         if let Some(row) = row {
             self.cursor = row;
             self.follows_cursor = true;

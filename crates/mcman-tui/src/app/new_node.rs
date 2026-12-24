@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use mcman_edit::{
     kdl::blank_fields, Choice, Edit, Entry, EntryId, EntryKind, FieldKind, FieldValue, Place,
 };
@@ -257,19 +259,13 @@ impl App {
         container: &Entry,
         place: Place,
     ) {
-        let beside = match container.kind {
-            EntryKind::Pack => &self.entries,
-            _ => &container.children,
-        };
-        let is_there = |name: &str| {
-            node == "platform"
-                && beside
-                    .iter()
-                    .any(|entry| entry.kind == EntryKind::Platform && entry.name == name)
+        let declared = match node {
+            "platform" => self.platforms_above_and_below(container),
+            _ => HashSet::new(),
         };
         let choices: Vec<MenuChoice> = variants
             .iter()
-            .filter(|variant| !is_there(variant.name))
+            .filter(|variant| !declared.contains(variant.name))
             .map(|variant| MenuChoice {
                 node,
                 variant: Some(variant.name),
@@ -291,6 +287,25 @@ impl App {
             choices,
             selected,
         }));
+    }
+
+    // A target may declare each platform once, however many groups it is under.
+    fn platforms_above_and_below(&self, container: &Entry) -> HashSet<&str> {
+        let above = lineage(&self.entries, &container.id).unwrap_or_default();
+        let mut found: Vec<&Entry> = std::iter::once(&self.entries)
+            .chain(above.iter().map(|holder| &holder.children))
+            .flatten()
+            .collect();
+        let inside = above
+            .last()
+            .map_or(&self.entries, |holder| &holder.children);
+        everything_in(inside, &mut found);
+
+        found
+            .into_iter()
+            .filter(|entry| entry.kind == EntryKind::Platform)
+            .map(|entry| entry.name.as_str())
+            .collect()
     }
 
     fn usual_variant(&self, node: &str, container: &Entry) -> &'static str {
@@ -405,5 +420,12 @@ impl App {
         if let Some(wanted) = to_type.or_else(location) {
             self.ask_for_the_name(node, id, undo_to, wanted);
         }
+    }
+}
+
+fn everything_in<'a>(entries: &'a [Entry], found: &mut Vec<&'a Entry>) {
+    for entry in entries {
+        found.push(entry);
+        everything_in(&entry.children, found);
     }
 }

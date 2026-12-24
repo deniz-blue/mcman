@@ -32,7 +32,7 @@ fn every_edit_on_a_manifest_can_be_undone() {
         press(app, &[KeyCode::Enter]);
     });
     press(&mut app, &[KeyCode::Home]);
-    keys(&mut app, "jjj");
+    keys(&mut app, "jjjj");
     changed_then_undone(&mut app, |app| {
         keys(app, "sj");
         press(app, &[KeyCode::Enter]);
@@ -107,7 +107,7 @@ fn a_mark_never_lands_on_another_entry() {
     keys(&mut app, "jj kk");
     add_from_search(&mut app);
     press(&mut app, &[KeyCode::Home]);
-    keys(&mut app, "jjjd");
+    keys(&mut app, "jjjjd");
 
     let text = changed_text(&app);
     assert!(text.contains("appleskin") && text.contains("create-aeronautics"));
@@ -120,7 +120,7 @@ fn a_folded_folder_stays_folded_when_the_lines_above_go() {
     keys(&mut app, "jjj");
     press(&mut app, &[KeyCode::Left]);
     press(&mut app, &[KeyCode::Home]);
-    keys(&mut app, "jjjd");
+    keys(&mut app, "jjjjd");
 
     let screen = render(&mut app, (80, 24));
     assert!(screen.contains("▸ 📁 ./"), "{screen}");

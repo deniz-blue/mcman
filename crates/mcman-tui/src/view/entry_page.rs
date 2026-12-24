@@ -136,11 +136,6 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
             labelled(app, "from", Line::raw(written), !is_folder)
         }
         PageRow::Version(field) => labelled(app, field, version_with_marks(app, entry), true),
-        PageRow::Minecraft(platform) => {
-            let version = after_the_minecraft_mark(app, version_with_marks(app, platform));
-
-            labelled(app, "minecraft", version, true)
-        }
         PageRow::Side => labelled(app, "side", Line::raw(side_of(entry)), true),
         PageRow::Field(field) => field_row(app, entry, field),
         PageRow::Overwrite => labelled(app, "overwrite", Line::raw(overwrite_of(entry)), true),

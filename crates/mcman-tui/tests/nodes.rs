@@ -29,11 +29,12 @@ fn on_row(app: &mut App, row: usize) {
     press(app, &vec![KeyCode::Down; row]);
 }
 
-const NEOFORGE: usize = 1;
-const INCLUDE_ONCE_NEOFORGE_MOVED: usize = 1;
-const MODS: usize = 3;
-const GROUP: usize = 5;
-const TARGET: usize = 6;
+const MINECRAFT: usize = 1;
+const NEOFORGE: usize = 2;
+const INCLUDE_ONCE_NEOFORGE_MOVED: usize = 2;
+const MODS: usize = 4;
+const GROUP: usize = 6;
+const TARGET: usize = 7;
 
 #[test]
 fn every_node_is_a_row_with_what_it_is() {
@@ -161,10 +162,6 @@ fn a_platform_row_is_moved_and_removed_like_any_other() {
     assert!(changed_text(&app).contains("include packwiz"));
 }
 
-fn on_the_minecraft_row_of_the_pack_page(app: &mut App) {
-    press(app, &[KeyCode::Home, KeyCode::Char('e'), KeyCode::End]);
-}
-
 fn title_line(app: &mut App) -> String {
     render(app, SIZE)
         .lines()
@@ -174,52 +171,68 @@ fn title_line(app: &mut App) -> String {
 }
 
 #[test]
-fn the_title_line_says_the_minecraft_version_instead_of_a_row() {
+fn minecraft_is_a_row_like_the_other_platforms() {
     let mut app = app();
     let screen = render(&mut app, SIZE);
 
-    assert!(title_line(&mut app).ends_with("🟩 1.21.1"), "{screen}");
-    assert!(title_line(&mut app).starts_with(" 📋 "), "{screen}");
-    assert!(
-        !screen.lines().skip(1).any(|line| line.contains('🟩')),
-        "{screen}"
-    );
+    assert!(!title_line(&mut app).contains("1.21.1"), "{screen}");
+    let rows: Vec<&str> = screen.lines().skip(2).take(2).collect();
+    assert!(rows[0].contains("🟩 minecraft"), "{screen}");
+    assert!(rows[0].contains("1.21.1"), "{screen}");
+    assert!(rows[1].contains("neoforge"), "{screen}");
 
-    let mut app = app_of(
-        "group a {\n\tplatform minecraft version=\"1.20.1\"\n}\n",
-        "mcman.kdl".as_ref(),
-    );
-    let screen = render(&mut app, SIZE);
-
-    assert!(!title_line(&mut app).contains("1.20.1"), "{screen}");
-    assert!(screen.contains("🟩 minecraft"), "{screen}");
+    on_row(&mut app, MODS);
+    keys(&mut app, "e");
+    let page = render(&mut app, SIZE);
+    assert!(title_line(&mut app).contains("1.21.1 · neoforge"), "{page}");
 }
 
 #[test]
-fn the_minecraft_version_is_changed_on_the_pack_page() {
+fn the_minecraft_version_is_changed_on_its_own_page() {
     let mut app = app();
-    on_the_minecraft_row_of_the_pack_page(&mut app);
-    press(&mut app, &[KeyCode::Enter]);
+    on_row(&mut app, MINECRAFT);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    assert!(matches!(app.page(), Page::Pick(_)));
     assert!(title_line(&mut app).contains("minecraft"));
 
     keys(&mut app, "1.21.4");
     press(&mut app, &[KeyCode::Enter]);
 
     assert!(changed_text(&app).contains("platform minecraft version=\"1.21.4\""));
-    press(&mut app, &[KeyCode::Esc]);
     assert!(title_line(&mut app).contains("1.21.4"));
 }
 
 #[test]
-fn a_row_is_not_moved_past_what_the_title_line_shows() {
+fn minecraft_moves_like_any_row() {
     let mut app = app_of(
-        "platform minecraft version=\"1.21.1\"\ngroup a {\n}\n",
+        "platform minecraft version=\"1.21.1\"\nplatform neoforge\n",
         "mcman.kdl".as_ref(),
     );
     press(&mut app, &[KeyCode::Home, KeyCode::Down]);
-    app.on_key(KeyEvent::new(KeyCode::Up, KeyModifiers::ALT));
+    app.on_key(KeyEvent::new(KeyCode::Down, KeyModifiers::ALT));
 
-    assert!(app.document().changes().is_empty());
+    assert!(
+        changed_text(&app).starts_with("platform neoforge\nplatform minecraft version=\"1.21.1\"")
+    );
+}
+
+#[test]
+fn a_platform_declared_above_or_below_is_not_offered_again() {
+    let manifest = "platform neoforge\ngroup old {\n\tplatform minecraft version=\"1.20.1\"\n\ttarget client path=\"./c\"\n}\n";
+    let mut top = app_of(manifest, "mcman.kdl".as_ref());
+    press(&mut top, &[KeyCode::Home]);
+    keys(&mut top, "ap");
+    let offered = render(&mut top, SIZE);
+    assert!(offered.contains("fabric"), "{offered}");
+    assert!(!offered.contains("🟩 minecraft  "), "{offered}");
+    assert!(!offered.contains("🦊 neoforge  "), "{offered}");
+
+    let mut inside = app_of(manifest, "mcman.kdl".as_ref());
+    press(&mut inside, &[KeyCode::Home, KeyCode::Down, KeyCode::Down]);
+    keys(&mut inside, "ap");
+    let offered = render(&mut inside, SIZE);
+    assert!(offered.contains("fabric"), "{offered}");
+    assert!(!offered.contains("NeoForge mods"), "{offered}");
 }
 
 #[test]
@@ -251,7 +264,7 @@ fn the_title_line_is_reached_from_the_first_row_or_by_a_click() {
 #[test]
 fn removing_what_the_rest_needs_is_refused_and_says_why() {
     let mut app = app();
-    on_the_minecraft_row_of_the_pack_page(&mut app);
+    on_row(&mut app, MINECRAFT);
     keys(&mut app, "d");
 
     assert!(app.document().changes().is_empty());

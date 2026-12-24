@@ -24,7 +24,7 @@ use crate::{
     hits::{Hits, Target},
     icons::{Icon, IconSet},
     pictures::{Painter, Pictures},
-    rows::{below, folded_at_first, is_shown_in_the_title, Row},
+    rows::{below, folded_at_first, Row},
     settings::{Setting, Settings, SortOrder},
     worker::Command,
 };
@@ -463,12 +463,6 @@ impl App {
 
     pub(crate) fn is_the_pack(&self, id: &EntryId) -> bool {
         self.top.id == *id
-    }
-
-    pub(crate) fn minecraft_in_the_title(&self) -> Option<&Entry> {
-        self.entries
-            .iter()
-            .find(|entry| is_shown_in_the_title(entry))
     }
 
     pub(crate) fn is_title_selected(&self) -> bool {

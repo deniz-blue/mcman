@@ -24,7 +24,7 @@ fn line_of(screen: &str, wanted: &str) -> usize {
 
 #[test]
 fn the_add_menu_opens_under_the_row_with_the_tree_around_it() {
-    for size in [SIZE, WIDE, (50, 20)] {
+    for size in [SIZE, WIDE, (50, 22)] {
         let mut app = menu_on("server", size);
 
         let screen = render(&mut app, size);

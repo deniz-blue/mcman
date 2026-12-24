@@ -12,7 +12,6 @@ pub(crate) enum PageRow {
     Problem(String),
     From(String),
     Version(&'static str),
-    Minecraft(Box<Entry>),
     Side,
     Field(Field),
     Overwrite,
@@ -110,7 +109,6 @@ impl App {
     fn pack_rows(&self, pack: &Entry) -> Vec<PageRow> {
         let problems = self.problems.iter().cloned().map(PageRow::Problem);
         let fields = pack.fields.iter().cloned().map(PageRow::Field);
-        let minecraft = self.minecraft_in_the_title().cloned().map(Box::new);
         let (format, made_for) = match self.file {
             PackFile::Manifest(_) => ("mcman", Vec::new()),
             PackFile::Packwiz(_) => {
@@ -134,7 +132,6 @@ impl App {
 
         problems
             .chain(fields)
-            .chain(minecraft.map(PageRow::Minecraft))
             .chain((updatable > 0).then_some(PageRow::UpdateAll(updatable)))
             .chain(made_for)
             .chain(info)
