@@ -100,6 +100,13 @@ impl Instance {
             .unwrap_or_default()
     }
 
+    // Prism writes `lastLaunchTime` here right before it tells Java to start the game.
+    pub(crate) fn last_launch(&self) -> Result<Option<String>, MmcError> {
+        let settings = Settings::read(&self.folder.join(INSTANCE_CONFIG))?;
+
+        Ok(settings.and_then(|settings| settings.get("lastLaunchTime").map(str::to_owned)))
+    }
+
     pub fn game_folder(&self) -> PathBuf {
         let plain = self.folder.join("minecraft");
         let dotted = self.folder.join(".minecraft");

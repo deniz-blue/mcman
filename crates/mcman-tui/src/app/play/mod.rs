@@ -27,6 +27,7 @@ pub(crate) use session::{holds_separate_files, Game, PlayFocus, Question, Sessio
 
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 const BETWEEN_LOOKS_WHILE_STARTING: Duration = Duration::from_millis(300);
+const NO_GAME_CAME: &str = "the game did not start, check Prism";
 
 #[derive(Clone)]
 pub struct Listing {
@@ -89,6 +90,12 @@ fn addon_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
 impl App {
     pub fn with_launcher_places(mut self, places: LauncherPlaces) -> Self {
         self.launcher_places = places;
+
+        self
+    }
+
+    pub fn with_launcher_quiet_limit(mut self, limit: Duration) -> Self {
+        self.launcher_quiet_limit = limit;
 
         self
     }
@@ -221,6 +228,7 @@ impl App {
     }
 
     pub(crate) fn watch_the_game(&mut self, now: Instant) {
+        let quiet_limit = self.launcher_quiet_limit;
         let Some(session) = self.session_mut() else {
             return;
         };
@@ -234,14 +242,17 @@ impl App {
             && !session.is_pulling
             && session.changes_poll.starts_if_due(now, BETWEEN_LOOKS);
         let instance = session.played_in.instance.clone();
-        let launcher_preparing_it =
-            matches!(session.game, Game::Starting).then(|| session.played_in.launcher.clone());
+        let pending_launch = match looks_for_the_game && session.game == Game::Starting {
+            true => session.pending_launch.take(),
+            false => None,
+        };
         let cache = Arc::clone(&session.cache);
 
         if looks_for_the_game {
             self.send(PlayJob::LookForTheGame {
                 instance: instance.clone(),
-                launcher_preparing_it,
+                pending_launch,
+                quiet_limit,
             });
         }
         if lists_changes {
@@ -454,8 +465,12 @@ impl App {
                 session.question = Some(Question::PlayUndoesChanges);
                 session.cursor = None;
             }
-            Ok(PlayOutcome::Launched { backup }) => {
+            Ok(PlayOutcome::Launched {
+                backup,
+                pending_launch,
+            }) => {
                 session.game = Game::Starting;
+                session.pending_launch = Some(Box::new(pending_launch));
                 session.answers = Default::default();
                 session.backup = backup.or(session.backup.take());
                 session.game_poll.ask_again_at_once();
@@ -474,10 +489,21 @@ impl App {
             return;
         }
         match seen {
-            Ok(Sighting::Game(game)) => session.game = Game::Running(game),
-            Ok(Sighting::LauncherStillUp) => {}
+            Ok(Sighting::Game(game)) => {
+                session.problem.take_if(|problem| problem == NO_GAME_CAME);
+                session.game = Game::Running(game);
+            }
+            Ok(Sighting::Preparing(pending_launch)) => {
+                if session.game == Game::Starting {
+                    session.pending_launch = Some(pending_launch);
+                }
+            }
             Ok(Sighting::NoGame) if session.game == Game::Starting => {}
             Ok(Sighting::NoGame | Sighting::LauncherGone) => session.game = Game::Stopped,
+            Ok(Sighting::NoGameComing) => {
+                session.game = Game::Stopped;
+                session.problem = Some(NO_GAME_CAME.to_owned());
+            }
             Err(error) => {
                 session.game = Game::Stopped;
                 session.problem = Some(error);

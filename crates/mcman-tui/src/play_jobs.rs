@@ -4,8 +4,9 @@ use mcman_ops::{
     context::AppContext,
     editing::{open_pack, OpenPack, PackFile},
     play::{
-        list_instances, pick_instance, play, GameProcess, Instance, Launcher, LauncherPlaces,
-        ListedInstance, MmcError, NewInstance, PlayAnswers, PlayOutcome, PlayTarget,
+        list_instances, pick_instance, play, GameProcess, Instance, LaunchProgress, Launcher,
+        LauncherPlaces, ListedInstance, MmcError, NewInstance, PendingLaunch, PlayAnswers,
+        PlayOutcome, PlayTarget,
     },
     project::Project,
     pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
@@ -36,7 +37,8 @@ pub enum PlayJob {
     },
     LookForTheGame {
         instance: Instance,
-        launcher_preparing_it: Option<Launcher>,
+        pending_launch: Option<Box<PendingLaunch>>,
+        quiet_limit: Duration,
     },
     ListChanges {
         instance: Instance,
@@ -53,8 +55,9 @@ pub enum PlayJob {
 pub enum Sighting {
     Game(GameProcess),
     NoGame,
-    LauncherStillUp,
+    Preparing(Box<PendingLaunch>),
     LauncherGone,
+    NoGameComing,
 }
 
 pub enum PlayReply {
@@ -138,18 +141,21 @@ async fn changes(
 
 async fn look_for_the_game(
     instance: Instance,
-    launcher_preparing_it: Option<Launcher>,
+    pending_launch: Option<Box<PendingLaunch>>,
+    quiet_limit: Duration,
 ) -> Result<Sighting> {
     let looked = spawn_blocking(move || {
-        let launcher_is_up = launcher_preparing_it
-            .map(|launcher| launcher.is_running())
-            .transpose()?;
+        let Some(mut pending_launch) = pending_launch else {
+            let game = instance.running_game()?;
 
-        Ok::<_, MmcError>(match (instance.running_game()?, launcher_is_up) {
-            (Some(game), _) => Sighting::Game(game),
-            (None, None) => Sighting::NoGame,
-            (None, Some(true)) => Sighting::LauncherStillUp,
-            (None, Some(false)) => Sighting::LauncherGone,
+            return Ok::<_, MmcError>(game.map_or(Sighting::NoGame, Sighting::Game));
+        };
+
+        Ok(match pending_launch.progress(quiet_limit)? {
+            LaunchProgress::Preparing => Sighting::Preparing(pending_launch),
+            LaunchProgress::GameRunning(game) => Sighting::Game(game),
+            LaunchProgress::LauncherClosed => Sighting::LauncherGone,
+            LaunchProgress::NoGameComing => Sighting::NoGameComing,
         })
     });
 
@@ -204,9 +210,10 @@ pub async fn run(
         }
         PlayJob::LookForTheGame {
             instance,
-            launcher_preparing_it,
+            pending_launch,
+            quiet_limit,
         } => {
-            let seen = look_for_the_game(instance, launcher_preparing_it).await;
+            let seen = look_for_the_game(instance, pending_launch, quiet_limit).await;
             PlayReply::Game(seen.map_err(message))
         }
         PlayJob::ListChanges { instance, cache } => {

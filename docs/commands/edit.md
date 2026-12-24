@@ -58,7 +58,7 @@ A target's page has a **Build** button, and a client target also has **Play and 
 
 **Play and edit** runs the pack in a Prism Launcher instance ([what you need](../guides/play.md)). The first time, it asks which one: pick an instance or make a new one. Start typing to search. Instances for another Minecraft version or loader are under **other versions**. The pick is remembered for the target, and `›` next to the instance's name changes it.
 
-**Launch** builds the target into that instance and starts it, leaving the target's own build folder alone. If the instance already has mods or configs of its own, you're asked whether to keep them or replace them with the pack's. Replaced files go to `mcman-backups` inside the instance.
+**Launch** builds the target into that instance and starts it, leaving the target's own build folder alone. If the instance already has mods or configs of its own, you're asked whether to keep them or replace them with the pack's. Replaced files go to `mcman-backups` inside the instance. If Prism goes quiet and no game appears, it says the game did not start.
 
 While the game runs you can **Kill** it (`K`) or **Restart** it. Under the buttons is what changed in the instance since it was built: mods added, removed or updated, and edited files. Tick what you want with `space` or a click, and **Pull** puts it into the pack. What the instance had before you first played in it stays unticked until it changes. If launching again would undo changes you haven't pulled, they're shown first, with **Pull** and **Play anyway**.
 

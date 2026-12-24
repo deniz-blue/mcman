@@ -475,6 +475,34 @@ async fn a_launch_is_waited_for_as_long_as_the_launcher_is_up() {
 }
 
 #[tokio::test]
+async fn a_launch_the_launcher_goes_quiet_on_is_given_up() {
+    let mut playground = Playground::new().await;
+    playground.app = playground
+        .app
+        .with_launcher_quiet_limit(Duration::from_millis(500));
+    playground.play_in_a_new_instance().await;
+    playground.launcher_stays_up();
+
+    playground.press(&[KeyCode::Enter]).await;
+    assert_eq!(playground.launched().await, 1);
+    playground.look_again().await;
+    tokio::time::sleep(Duration::from_millis(700)).await;
+    playground.look_again().await;
+
+    assert_shows(
+        &playground.screen(),
+        &["the game did not start, check Prism", "Launch"],
+    );
+
+    playground.start_a_game();
+    playground.look_again().await;
+
+    assert_hides(&playground.screen(), &["did not start", "Launch"]);
+    assert_shows(&playground.screen(), &["Kill"]);
+    playground.close_the_launcher();
+}
+
+#[tokio::test]
 async fn restart_stops_the_game_and_launches_again() {
     let mut playground = Playground::new().await;
     playground.play_in_a_new_instance().await;

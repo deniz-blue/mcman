@@ -194,7 +194,7 @@ impl Playground {
 }
 
 fn is_launched(outcome: &PlayOutcome) -> bool {
-    matches!(outcome, PlayOutcome::Launched { backup: None })
+    matches!(outcome, PlayOutcome::Launched { backup: None, .. })
 }
 
 fn lines(changes: &[Change]) -> Vec<String> {
@@ -403,6 +403,7 @@ async fn replacing_moves_their_files_to_a_backup() {
     };
     let PlayOutcome::Launched {
         backup: Some(backup),
+        ..
     } = playground.play(&instance, replace).await
     else {
         panic!("it was told to replace");

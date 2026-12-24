@@ -1,4 +1,5 @@
 use std::{
+    collections::{HashMap, HashSet},
     ffi::OsString,
     path::Path,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -13,12 +14,39 @@ use crate::{Instance, MmcError};
 
 const BETWEEN_LOOKS: Duration = Duration::from_millis(100);
 const AFTER_FORCING: Duration = Duration::from_secs(5);
+const MOST_CPU_SHARE_WHEN_IDLE: f64 = 0.05;
+const MOST_BYTES_WRITTEN_WHEN_IDLE: u64 = 256 * 1024;
+const NATIVES_ARGUMENT: &str = "-Djava.library.path=";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GameProcess {
     pub pid: u32,
     pub started: SystemTime,
     start_time: u64,
+}
+
+#[derive(Debug)]
+pub(crate) struct ResourceUse(HashMap<Pid, ProcessUse>);
+
+#[derive(Clone, Copy, Debug, Default)]
+struct ProcessUse {
+    cpu_time: Duration,
+    bytes_written: u64,
+}
+
+impl ResourceUse {
+    pub fn shows_work_since(&self, earlier: &Self, time_between: Duration) -> bool {
+        let mut cpu_time = Duration::ZERO;
+        let mut bytes_written = 0;
+        for (pid, now) in &self.0 {
+            let before = earlier.0.get(pid).copied().unwrap_or_default();
+            cpu_time += now.cpu_time.saturating_sub(before.cpu_time);
+            bytes_written += now.bytes_written.saturating_sub(before.bytes_written);
+        }
+
+        cpu_time > time_between.mul_f64(MOST_CPU_SHARE_WHEN_IDLE)
+            || bytes_written > MOST_BYTES_WRITTEN_WHEN_IDLE
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,7 +60,7 @@ impl Instance {
         let Ok(folder) = self.folder.canonicalize() else {
             return Ok(None);
         };
-        let system = processes(ProcessesToUpdate::All)?;
+        let system = processes(ProcessesToUpdate::All, what_to_read())?;
 
         let game = system
             .processes()
@@ -78,7 +106,7 @@ impl GameProcess {
     }
 
     fn look(&self) -> Result<Option<System>, MmcError> {
-        let system = processes(ProcessesToUpdate::Some(&[self.id()]))?;
+        let system = processes(ProcessesToUpdate::Some(&[self.id()]), what_to_read())?;
         let is_alive = system.process(self.id()).is_some_and(|process| {
             process.start_time() == self.start_time && process.status() != ProcessStatus::Zombie
         });
@@ -101,23 +129,69 @@ impl GameProcess {
     }
 }
 
-pub(crate) fn any_process(is_wanted: impl Fn(&Process) -> bool) -> Result<bool, MmcError> {
-    let system = processes(ProcessesToUpdate::All)?;
-
-    Ok(system
+pub(crate) fn resource_use_apart_from_games(
+    is_launcher: impl Fn(&Process) -> bool,
+) -> Result<Option<ResourceUse>, MmcError> {
+    let wanted = what_to_read().with_cpu().with_disk_usage();
+    let system = processes(ProcessesToUpdate::All, wanted)?;
+    let running: Vec<&Process> = system
         .processes()
         .values()
         .filter(|process| process.thread_kind().is_none())
         .filter(|process| process.status() != ProcessStatus::Zombie)
-        .any(is_wanted))
+        .filter(|process| !(is_java(process) && natives_folders(process.cmd()).next().is_some()))
+        .collect();
+    let mut family: HashSet<Pid> = running
+        .iter()
+        .filter(|process| is_launcher(process))
+        .map(|process| process.pid())
+        .collect();
+    if family.is_empty() {
+        return Ok(None);
+    }
+
+    loop {
+        let children: Vec<Pid> = running
+            .iter()
+            .filter(|process| !family.contains(&process.pid()))
+            .filter(|process| {
+                process
+                    .parent()
+                    .is_some_and(|parent| family.contains(&parent))
+            })
+            .map(|process| process.pid())
+            .collect();
+        if children.is_empty() {
+            break;
+        }
+        family.extend(children);
+    }
+
+    let used = running
+        .iter()
+        .filter(|process| family.contains(&process.pid()))
+        .map(|process| {
+            let used = ProcessUse {
+                cpu_time: Duration::from_millis(process.accumulated_cpu_time()),
+                bytes_written: process.disk_usage().total_written_bytes,
+            };
+
+            (process.pid(), used)
+        })
+        .collect();
+
+    Ok(Some(ResourceUse(used)))
 }
 
-fn processes(which: ProcessesToUpdate<'_>) -> Result<System, MmcError> {
-    let mut system = System::new().map_err(MmcError::Processes)?;
-    let wanted = ProcessRefreshKind::nothing()
+fn what_to_read() -> ProcessRefreshKind {
+    ProcessRefreshKind::nothing()
         .with_cmd(UpdateKind::Always)
         .with_exe(UpdateKind::Always)
-        .without_tasks();
+        .without_tasks()
+}
+
+fn processes(which: ProcessesToUpdate<'_>, wanted: ProcessRefreshKind) -> Result<System, MmcError> {
+    let mut system = System::new().map_err(MmcError::Processes)?;
     system.refresh_processes_specifics(which, true, wanted);
 
     Ok(system)
@@ -144,18 +218,21 @@ fn is_java(process: &Process) -> bool {
 }
 
 // The launcher gives each game `-Djava.library.path=<instance>/natives`.
-fn loads_natives_of(command: &[OsString], instance: &Path) -> bool {
+fn natives_folders(command: &[OsString]) -> impl Iterator<Item = &Path> {
     command
         .iter()
-        .filter_map(|argument| argument.to_str()?.strip_prefix("-Djava.library.path="))
+        .filter_map(|argument| argument.to_str()?.strip_prefix(NATIVES_ARGUMENT))
         .map(Path::new)
-        .any(|natives| {
-            natives.file_name().is_some_and(|name| name == "natives")
-                && natives
-                    .parent()
-                    .and_then(|folder| folder.canonicalize().ok())
-                    .is_some_and(|folder| folder == instance)
-        })
+        .filter(|natives| natives.file_name().is_some_and(|name| name == "natives"))
+}
+
+fn loads_natives_of(command: &[OsString], instance: &Path) -> bool {
+    natives_folders(command).any(|natives| {
+        natives
+            .parent()
+            .and_then(|folder| folder.canonicalize().ok())
+            .is_some_and(|folder| folder == instance)
+    })
 }
 
 #[cfg(test)]

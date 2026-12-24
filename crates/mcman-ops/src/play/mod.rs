@@ -17,8 +17,8 @@ mod own_files;
 const MODS: &str = "mods";
 
 pub use mcman_mmc::{
-    GameProcess, Instance, Launcher, LauncherKind, LauncherPlaces, Loader, LoaderVersion, MmcError,
-    NewInstance, Stopped,
+    GameProcess, Instance, LaunchProgress, Launcher, LauncherKind, LauncherPlaces, Loader,
+    LoaderVersion, MmcError, NewInstance, PendingLaunch, Stopped, LAUNCHER_QUIET_LIMIT,
 };
 pub use own_files::{OwnFiles, OwnFilesAnswer};
 
@@ -50,7 +50,10 @@ pub enum PlayOutcome {
     AlreadyRunning(GameProcess),
     AskAboutOwnFiles(OwnFiles),
     AskAboutChanges(FolderChanges),
-    Launched { backup: Option<PathBuf> },
+    Launched {
+        backup: Option<PathBuf>,
+        pending_launch: PendingLaunch,
+    },
 }
 
 impl PlayTarget {
@@ -193,9 +196,12 @@ pub async fn play(
             Ok(PlayOutcome::AskAboutChanges(changes))
         }
         BuildOutcome::Built { backup } => {
-            listed.launcher.launch(instance)?;
+            let pending_launch = listed.launcher.launch(instance)?;
 
-            Ok(PlayOutcome::Launched { backup })
+            Ok(PlayOutcome::Launched {
+                backup,
+                pending_launch,
+            })
         }
     }
 }

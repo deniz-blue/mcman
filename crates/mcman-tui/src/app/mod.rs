@@ -2,7 +2,7 @@ use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::Arc,
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use mcman_edit::{Entry, EntryId, EntryKind, PackDocument, PackHeader, Place};
@@ -12,7 +12,7 @@ use mcman_ops::{
         key_of, AddonInfo, AddonKey, Candidate, Descriptions, EntryKey, LockProblem,
         LockedVersions, OpenPack, PackFile, ProjectInfo, Projects,
     },
-    play::LauncherPlaces,
+    play::{LauncherPlaces, LAUNCHER_QUIET_LIMIT},
 };
 use ratatui::layout::{Position, Rect};
 use tui_input::Input;
@@ -138,6 +138,7 @@ pub struct App {
     pub(crate) wants_editor: Option<PathBuf>,
     pub(crate) wants_url: Option<String>,
     pub(crate) launcher_places: LauncherPlaces,
+    pub(crate) launcher_quiet_limit: Duration,
     pub(crate) after_saving: Option<AfterSaving>,
     pub(crate) pictures: Pictures,
     pub(crate) art: IconArt,
@@ -195,6 +196,7 @@ impl App {
             wants_editor: None,
             wants_url: None,
             launcher_places: LauncherPlaces::default(),
+            launcher_quiet_limit: LAUNCHER_QUIET_LIMIT,
             after_saving: None,
             pictures: Pictures::default(),
             art: IconArt::default(),

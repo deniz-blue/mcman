@@ -10,8 +10,10 @@ use mcman_io::fs::FsError;
 use tokio::process::Command;
 
 use crate::{
-    config::Settings, instance::INSTANCE_CONFIG, process::any_process, Instance, MmcError,
-    NewInstance,
+    config::Settings,
+    instance::INSTANCE_CONFIG,
+    process::{resource_use_apart_from_games, ResourceUse},
+    Instance, MmcError, NewInstance, PendingLaunch,
 };
 
 const PROGRAM: &str = "prismlauncher";
@@ -197,9 +199,9 @@ impl Launcher {
     }
 
     // Prism gets a game ready in its own process, downloads included, before Java is started.
-    pub fn is_running(&self) -> Result<bool, MmcError> {
+    pub(crate) fn resource_use(&self) -> Result<Option<ResourceUse>, MmcError> {
         let Some(program) = self.command.as_deref().and_then(<[_]>::first) else {
-            return Ok(false);
+            return Ok(None);
         };
         let program = Path::new(program);
         let (argument, name) = match self.kind {
@@ -210,7 +212,7 @@ impl Launcher {
             LauncherKind::PrismFlatpak => (OsStr::new(FLATPAK_ID), Some(OsStr::new(PROGRAM))),
         };
 
-        any_process(|process| {
+        resource_use_apart_from_games(|process| {
             let started_as = process.cmd().first().map(Path::new);
             let is_named = [process.exe(), started_as]
                 .into_iter()
@@ -221,11 +223,12 @@ impl Launcher {
         })
     }
 
-    pub fn launch(&self, instance: &Instance) -> Result<(), MmcError> {
+    pub fn launch(&self, instance: &Instance) -> Result<PendingLaunch, MmcError> {
         let Some([program, arguments @ ..]) = self.command.as_deref() else {
             return Err(MmcError::NoProgram);
         };
 
+        let pending = PendingLaunch::of(self, instance)?;
         let mut launch = Command::new(program);
         launch
             .args(arguments)
@@ -238,7 +241,7 @@ impl Launcher {
         launch.process_group(0);
         launch.spawn().map_err(MmcError::Launch)?;
 
-        Ok(())
+        Ok(pending)
     }
 }
 

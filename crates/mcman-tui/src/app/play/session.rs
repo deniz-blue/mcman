@@ -7,7 +7,7 @@ use std::{
 
 use mcman_io::relative_path::RelativePath;
 use mcman_ops::{
-    play::{GameProcess, ListedInstance, OwnFiles, PlayAnswers},
+    play::{GameProcess, ListedInstance, OwnFiles, PendingLaunch, PlayAnswers},
     pull::{Action, Change, ChangeCache, FolderChanges},
 };
 
@@ -74,6 +74,7 @@ pub(crate) struct Session {
     pub listing: Listing,
     pub played_in: ListedInstance,
     pub game: Game,
+    pub pending_launch: Option<Box<PendingLaunch>>,
     pub is_building: bool,
     pub is_pulling: bool,
     pub restarts: bool,
@@ -101,6 +102,7 @@ impl Session {
             listing,
             played_in,
             game: Game::Unknown,
+            pending_launch: None,
             is_building: false,
             is_pulling: false,
             restarts: false,
@@ -139,6 +141,7 @@ impl Session {
         self.is_building = false;
         self.is_pulling = false;
         self.restarts = false;
+        self.pending_launch = None;
         if matches!(self.game, Game::Starting | Game::Stopping(_)) {
             self.game = Game::Unknown;
         }
