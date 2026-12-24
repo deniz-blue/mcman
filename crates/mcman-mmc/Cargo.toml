@@ -1,0 +1,24 @@
+[package]
+name = "mcman-mmc"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+dirs = "5.0"
+mcman-io.workspace = true
+miette.workspace = true
+rust-ini = "0.21"
+sanitize-filename = "0.6"
+serde_json = { workspace = true, features = ["preserve_order"] }
+sysinfo = { version = "0.40", default-features = false, features = ["system"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["process", "time"] }
+which = "8"
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }

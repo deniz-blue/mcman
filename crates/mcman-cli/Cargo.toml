@@ -20,6 +20,7 @@ path = "src/main.rs"
 mcman-api.workspace = true
 mcman-io.workspace = true
 mcman-lsp.workspace = true
+mcman-mmc.workspace = true
 mcman-model.workspace = true
 mcman-ops.workspace = true
 mcman-output.workspace = true

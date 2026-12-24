@@ -2,19 +2,11 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use mcman_io::fs::{create_parent, write_atomically};
-use miette::{Diagnostic, Result};
-use serde_json::{json, Value};
-use thiserror::Error;
+use mcman_mmc::{Loader, LoaderVersion, NewInstance, Patch};
+use miette::Result;
+use serde_json::json;
 
-const INSTANCE_CONFIG: &str = "instance.cfg";
 const UNSUP_UID: &str = "com.unascribed.unsup";
-
-#[derive(Debug, Error, Diagnostic)]
-#[error("`{}` is already an instance", .folder.display())]
-#[diagnostic(code(mcman::instance_exists))]
-struct InstanceExists {
-    folder: PathBuf,
-}
 
 #[derive(Debug, Args)]
 pub struct InitMmcArgs {
@@ -68,17 +60,19 @@ pub struct UnsupArgs {
 }
 
 impl LoaderArgs {
-    fn component(&self) -> Option<Value> {
-        let (uid, version) = [
-            ("net.neoforged", &self.neoforge),
-            ("net.minecraftforge", &self.forge),
-            ("net.fabricmc.fabric-loader", &self.fabric),
-            ("org.quiltmc.quilt-loader", &self.quilt),
+    fn loader_version(&self) -> Option<LoaderVersion> {
+        [
+            (Loader::NeoForge, &self.neoforge),
+            (Loader::Forge, &self.forge),
+            (Loader::Fabric, &self.fabric),
+            (Loader::Quilt, &self.quilt),
         ]
         .into_iter()
-        .find_map(|(uid, version)| Some((uid, version.as_ref()?)))?;
+        .find_map(|(loader, version)| {
+            let version = version.clone()?;
 
-        Some(json!({ "uid": uid, "version": version }))
+            Some(LoaderVersion { loader, version })
+        })
     }
 }
 
@@ -90,55 +84,37 @@ impl UnsupArgs {
 
 impl InitMmcArgs {
     pub async fn run(self) -> Result<()> {
-        if self.folder.join(INSTANCE_CONFIG).exists() {
-            return Err(InstanceExists {
-                folder: self.folder,
-            }
-            .into());
-        }
-
         let name = match &self.name {
             Some(name) => name.clone(),
             None => folder_name(&self.folder),
         };
         let unsup = self.unsup.pack_and_version();
-        let mut components =
-            vec![json!({ "uid": "net.minecraft", "version": self.minecraft, "important": true })];
-        components.extend(self.loader.component());
-
-        if let Some((pack, version)) = unsup {
-            components.push(json!({ "uid": UNSUP_UID, "version": version, "cachedName": "unsup" }));
-            self.write(
-                &format!("patches/{UNSUP_UID}.json"),
-                &pretty(&unsup_component(version)),
-            )
-            .await?;
-            self.write(".minecraft/unsup.ini", &unsup_config(pack))
-                .await?;
+        let instance = NewInstance {
+            name,
+            minecraft: self.minecraft.clone(),
+            loader: self.loader.loader_version(),
+            patches: unsup
+                .iter()
+                .map(|(_, version)| unsup_patch(version))
+                .collect(),
+        };
+        for path in instance.write_to(&self.folder).await? {
+            report_written(&path);
         }
 
-        self.write(
-            "mmc-pack.json",
-            &pretty(&json!({ "formatVersion": 1, "components": components })),
-        )
-        .await?;
-        self.write(
-            INSTANCE_CONFIG,
-            &format!("InstanceType=OneSix\nname={name}\n"),
-        )
-        .await?;
+        if let Some((pack, _)) = unsup {
+            let path = self.folder.join(".minecraft/unsup.ini");
+            create_parent(&path).await?;
+            write_atomically(&path, unsup_config(pack).as_bytes()).await?;
+            report_written(&path);
+        }
 
         Ok(())
     }
+}
 
-    async fn write(&self, file: &str, contents: &str) -> Result<()> {
-        let path = self.folder.join(file);
-        create_parent(&path).await?;
-        write_atomically(&path, contents.as_bytes()).await?;
-        println!("wrote {}", path.display());
-
-        Ok(())
-    }
+fn report_written(path: &Path) {
+    println!("wrote {}", path.display());
 }
 
 fn folder_name(folder: &Path) -> String {
@@ -149,22 +125,23 @@ fn folder_name(folder: &Path) -> String {
         .into_owned()
 }
 
-fn pretty(value: &Value) -> String {
-    format!("{value:#}\n")
-}
-
-fn unsup_component(version: &str) -> Value {
-    json!({
-        "formatVersion": 1,
-        "name": "unsup",
-        "uid": UNSUP_UID,
-        "version": version,
-        // unsup is published to this Maven repository only.
-        "+agents": [{
-            "name": format!("com.unascribed:unsup:{version}"),
-            "url": "https://repo.sleeping.town",
-        }],
-    })
+fn unsup_patch(version: &str) -> Patch {
+    Patch {
+        uid: UNSUP_UID.to_owned(),
+        name: "unsup".to_owned(),
+        version: version.to_owned(),
+        content: json!({
+            "formatVersion": 1,
+            "name": "unsup",
+            "uid": UNSUP_UID,
+            "version": version,
+            // unsup is published to this Maven repository only.
+            "+agents": [{
+                "name": format!("com.unascribed:unsup:{version}"),
+                "url": "https://repo.sleeping.town",
+            }],
+        }),
+    }
 }
 
 fn unsup_config(pack: &str) -> String {
