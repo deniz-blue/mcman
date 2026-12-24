@@ -8,9 +8,9 @@ use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     context::AppContext,
     editing::{
-        find, open, open_pack, pack_at, plan_addition, plan_save, project_page, project_summary,
-        write_changes, AdditionRequest, Candidate, FindRequest, Found, Need, PageRequest, Present,
-        ProjectKind, SourceKind, Then,
+        find, open, open_pack, pack_at, plan_addition, plan_save, project_page, write_changes,
+        AdditionRequest, Candidate, FindRequest, Found, Need, PageRequest, Present, ProjectKind,
+        SourceKind, Then,
     },
     resolve::LockfileReuse,
 };
@@ -164,19 +164,6 @@ async fn into_both_formats(source: SourceKind, text: &str, title: &str, file_pre
 #[ignore = "talks to the real services"]
 async fn modrinth() {
     into_both_formats(SourceKind::Modrinth, "appleskin", "AppleSkin", "appleskin").await;
-}
-
-#[tokio::test]
-#[ignore = "talks to the real services"]
-async fn a_project_summary() {
-    let context = Pack::new(Format::Kdl, NEOFORGE).project.context().await;
-    let summary = project_summary(&context, SourceKind::Modrinth, "appleskin")
-        .await
-        .unwrap();
-
-    assert_eq!(summary.title, "AppleSkin");
-    assert_eq!(summary.url, "https://modrinth.com/mod/appleskin");
-    assert!(summary.icon.is_some() && summary.client.is_some() && !summary.summary.is_empty());
 }
 
 #[tokio::test]

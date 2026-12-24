@@ -9,7 +9,10 @@ pub(crate) use inside::contents_summary;
 pub(crate) use keys::OVERWRITE_PROPERTY;
 pub(crate) use rows::PageRow;
 
-use crate::app::{App, Draft, Page};
+use crate::{
+    app::{App, Draft, Page},
+    worker::Command,
+};
 
 pub struct Typing {
     pub field: String,
@@ -47,6 +50,19 @@ impl App {
         let selected = self.row_selected_on_opening();
         if let Some(page) = self.entry_page_mut() {
             page.selected = selected;
+        }
+        self.describe_opened();
+    }
+
+    fn describe_opened(&mut self) {
+        let Some(entry) = self.entry_on_page() else {
+            return;
+        };
+        if self.description(&entry).is_some() {
+            return;
+        }
+        if let Some(addon) = entry.addon {
+            self.commands.push(Command::DescribeOpened(Box::new(addon)));
         }
     }
 

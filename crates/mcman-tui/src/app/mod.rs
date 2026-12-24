@@ -7,7 +7,8 @@ use std::{
 
 use mcman_edit::{Entry, EntryId, EntryKind, PackDocument, PackHeader, Place};
 use mcman_ops::editing::{
-    Candidate, EntryKey, LockProblem, LockedVersions, OpenPack, PackFile, ProjectInfo, Projects,
+    key_of, AddonInfo, Candidate, Descriptions, EntryKey, LockProblem, LockedVersions, OpenPack,
+    PackFile, ProjectInfo, Projects,
 };
 use ratatui::layout::Position;
 use tui_input::Input;
@@ -82,6 +83,7 @@ pub struct App {
     pub(crate) problems: Vec<String>,
     pub(crate) top: Entry,
     pub(crate) projects: Projects,
+    pub(crate) descriptions: Descriptions,
     pub(crate) folded: HashSet<EntryId>,
     pub(crate) disk: Disk,
     pub(crate) marks: HashSet<EntryId>,
@@ -131,6 +133,7 @@ impl App {
             locked: pack.locked,
             history: Vec::new(),
             projects: Projects::new(),
+            descriptions: Descriptions::new(),
             folded: HashSet::new(),
             disk: Disk::default(),
             marks: HashSet::new(),
@@ -172,6 +175,7 @@ impl App {
         app.reread_problems();
         app.cursor = app.first_entry_row();
         app.look_up();
+        app.describe_new_rows();
 
         app
     }
@@ -345,10 +349,16 @@ impl App {
         self.projects.get(&EntryKey::of(entry)?)
     }
 
-    pub(crate) fn title<'a>(&'a self, entry: &'a Entry) -> &'a str {
-        match self.info(entry) {
-            Some(info) => &info.title,
-            None => &entry.name,
+    pub(crate) fn description(&self, entry: &Entry) -> Option<&dyn AddonInfo> {
+        let key = key_of(entry.addon.as_ref()?);
+
+        self.descriptions.get(&key)?.as_deref()
+    }
+
+    pub(crate) fn title(&self, entry: &Entry) -> String {
+        match self.description(entry) {
+            Some(description) => description.title(),
+            None => entry.name.clone(),
         }
     }
 

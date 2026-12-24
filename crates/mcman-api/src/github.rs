@@ -20,6 +20,8 @@ pub struct GitHubRelease {
     pub published_at: Option<String>,
     /// The release notes, in Markdown.
     pub body: Option<String>,
+    #[serde(default)]
+    pub html_url: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

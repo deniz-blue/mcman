@@ -15,7 +15,7 @@ pub struct PackEntries {
 }
 
 impl PackEntries {
-    pub async fn look_up(context: &AppContext, document: &Document) -> Option<Self> {
+    pub fn read(document: &Document) -> Option<Self> {
         let manifest = document.path.clone()?;
         let pack =
             KdlPack::parse(manifest.clone(), String::new(), document.text.to_string()).ok()?;
@@ -25,14 +25,21 @@ impl PackEntries {
             locked.fill(&mut entries);
         }
 
-        let projects = look_up(context, &pack.header(), &entries).await.ok()?;
-
         Some(Self {
             manifest,
             pack,
             entries,
-            projects,
+            projects: Projects::new(),
         })
+    }
+
+    pub async fn look_up(context: &AppContext, document: &Document) -> Option<Self> {
+        let mut read = Self::read(document)?;
+        read.projects = look_up(context, &read.pack.header(), &read.entries)
+            .await
+            .ok()?;
+
+        Some(read)
     }
 
     pub fn header(&self) -> PackHeader {

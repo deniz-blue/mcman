@@ -100,6 +100,7 @@ fn used(id: EntryId, source: &AddonSource, node: &KdlNode, description: &NodeDes
     };
     let mut entry = Entry::new(id, kind, name);
     entry.is_missing_its_name = is_missing_its_name;
+    entry.addon = (!is_missing_its_name).then(|| source.clone());
 
     entry.source = Some(EntrySource::Addon(source.kind()));
     entry.version = source.version().map(str::to_owned);

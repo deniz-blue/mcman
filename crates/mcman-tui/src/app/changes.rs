@@ -1,10 +1,11 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{hash_map::Entry as Slot, HashMap, HashSet},
     path::Path,
 };
 
 use mcman_edit::{Edit, Entry, EntryId, PackDocument, Release};
-use mcman_ops::editing::EntryKey;
+use mcman_model::addons::AddonSource;
+use mcman_ops::editing::{key_of, Descriptions, EntryKey};
 
 use crate::{
     app::{contents_summary, App, Page, SAVING},
@@ -88,6 +89,27 @@ impl App {
         let unknown = self.any_unknown(&self.entries);
         if unknown {
             self.look_up();
+        }
+        self.describe_new_rows();
+    }
+
+    pub(crate) fn describe_new_rows(&mut self) {
+        fn collect(known: &mut Descriptions, entries: &[Entry], new: &mut Vec<AddonSource>) {
+            for entry in entries {
+                if let Some(addon) = &entry.addon {
+                    if let Slot::Vacant(slot) = known.entry(key_of(addon)) {
+                        slot.insert(None);
+                        new.push(addon.clone());
+                    }
+                }
+                collect(known, &entry.children, new);
+            }
+        }
+        let mut new = Vec::new();
+        collect(&mut self.descriptions, &self.entries, &mut new);
+
+        if !new.is_empty() {
+            self.commands.push(Command::DescribeRows(new));
         }
     }
 

@@ -1,13 +1,15 @@
 use std::{path::PathBuf, sync::mpsc::Sender};
 
 use mcman_edit::{Entry, PackDocument, PackHeader, Release};
+use mcman_model::addons::AddonSource;
 use mcman_ops::{
     context::AppContext,
     editing::{
-        count_files, download_release, find, list_folder, look_up, open, open_pack, picture_bytes,
-        plan_addition, plan_save, platform_versions, preview_file, project_page, write_changes,
-        Addition, AdditionRequest, DiskItem, Drill, FilePreview, FindRequest, Found, OpenPack,
-        PackFile, PageRequest, PlatformVersion, ProjectPage, Projects, SavePlan,
+        count_files, describe, describe_rows, download_release, find, list_folder, look_up, open,
+        open_pack, picture_bytes, plan_addition, plan_save, platform_versions, preview_file,
+        project_page, write_changes, Addition, AdditionRequest, Descriptions, DiskItem, Drill,
+        FilePreview, FindRequest, Found, OpenPack, PackFile, PageRequest, PlatformVersion,
+        ProjectPage, Projects, SavePlan,
     },
 };
 use ratatui_image::sliced::SlicedProtocol;
@@ -27,6 +29,8 @@ pub enum Command {
         header: PackHeader,
         entries: Vec<Entry>,
     },
+    DescribeRows(Vec<AddonSource>),
+    DescribeOpened(Box<AddonSource>),
     Find {
         generation: u64,
         request: Box<FindRequest>,
@@ -64,6 +68,7 @@ pub enum Command {
 
 pub enum Reply {
     LookedUp(Result<Projects, String>),
+    Described(Descriptions),
     Found(u64, Result<Vec<Found>, String>),
     Planned(u64, Result<Addition, String>),
     ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
@@ -123,6 +128,10 @@ async fn answer(ctx: &AppContext, command: Command) -> Reply {
     match command {
         Command::LookUp { header, entries } => {
             Reply::LookedUp(look_up(ctx, &header, &entries).await.map_err(message))
+        }
+        Command::DescribeRows(addons) => Reply::Described(describe_rows(ctx, &addons).await),
+        Command::DescribeOpened(addon) => {
+            Reply::Described(describe(ctx, std::slice::from_ref(&*addon)).await)
         }
         Command::Find {
             generation,

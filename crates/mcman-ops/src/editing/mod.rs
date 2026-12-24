@@ -1,6 +1,7 @@
 mod additions;
 mod address;
 mod candidate;
+mod describe;
 mod disk;
 mod download;
 mod find;
@@ -18,6 +19,10 @@ mod source_kind;
 pub use additions::{plan_addition, Addition, AdditionRequest, Present};
 pub use address::ProjectAddress;
 pub use candidate::Candidate;
+pub use describe::{
+    describe, describe_rows, key_of, AddonInfo, AddonKey, AddonVersionInfo, DescribeAddon,
+    Descriptions, Support,
+};
 pub use disk::{count_files, list_folder, preview_file, DiskItem, FilePreview};
 pub use download::download_release;
 pub use find::{find, open, Drill, FindRequest, Found, Then};
@@ -29,8 +34,8 @@ pub use open::{open_pack, pack_at, OpenPack, PackFile};
 pub use picture::picture_bytes;
 pub use platform_versions::{platform_versions, PlatformVersion};
 pub use project_page::{
-    has_project_page, project_page, project_summary, Dependency, Licence, Need, PageLink,
-    PageRelease, PageRequest, Picture, ProjectPage, ProjectSummary, Support,
+    has_project_page, project_page, Dependency, Licence, Need, PageLink, PageRelease, PageRequest,
+    Picture, ProjectPage,
 };
 pub use releases::{release_taken, releases_of, DatedRelease};
 pub use save::{plan_save, write_changes, LockProblem, SaveError, SavePlan};

@@ -1,6 +1,6 @@
-mod curseforge;
-mod github;
-mod hangar;
+pub(super) mod curseforge;
+pub(super) mod github;
+pub(super) mod hangar;
 mod modrinth;
 
 use mcman_edit::Release;
@@ -8,7 +8,7 @@ use miette::{miette, Result};
 
 use crate::{
     context::AppContext,
-    editing::{DatedRelease, SourceKind},
+    editing::{DatedRelease, SourceKind, Support},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,23 +39,6 @@ pub struct ProjectPage {
     pub relative_pictures_from: Option<String>,
     pub gallery: Vec<Picture>,
     pub releases: Vec<PageRelease>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ProjectSummary {
-    pub title: String,
-    pub summary: String,
-    pub icon: Option<String>,
-    pub client: Option<Support>,
-    pub server: Option<Support>,
-    pub url: String,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Support {
-    Required,
-    Optional,
-    Unsupported,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -109,20 +92,6 @@ pub async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<Pro
         SourceKind::CurseForge => curseforge::project_page(ctx, request).await,
         SourceKind::Hangar => hangar::project_page(ctx, request).await,
         SourceKind::GitHub => github::project_page(ctx, request).await,
-        source => Err(miette!("there is no page for {}", source.name())),
-    }
-}
-
-pub async fn project_summary(
-    ctx: &AppContext,
-    source: SourceKind,
-    project: &str,
-) -> Result<ProjectSummary> {
-    match source {
-        SourceKind::Modrinth => modrinth::project_summary(ctx, project).await,
-        SourceKind::CurseForge => curseforge::project_summary(ctx, project).await,
-        SourceKind::Hangar => hangar::project_summary(ctx, project).await,
-        SourceKind::GitHub => github::project_summary(ctx, project).await,
         source => Err(miette!("there is no page for {}", source.name())),
     }
 }

@@ -3,6 +3,7 @@
 use std::{
     collections::BTreeMap,
     path::Path,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -14,9 +15,9 @@ use mcman_edit::{
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::editing::{
-    Addition, AdditionRequest, Candidate, DatedRelease, Dependency, EntryKey, Found, Licence,
-    LockedVersions, Need, OpenPack, PackFile, PageLink, PageRelease, PageRequest, ProjectInfo,
-    ProjectPage, Projects, SavePlan, Support, Then,
+    key_of, Addition, AdditionRequest, AddonInfo, Candidate, DatedRelease, Dependency,
+    Descriptions, EntryKey, Found, Licence, LockedVersions, Need, OpenPack, PackFile, PageLink,
+    PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects, SavePlan, Support, Then,
 };
 use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
 use mcman_types::Side;
@@ -213,8 +214,16 @@ pub fn newer(number: &str) -> Release {
     }
 }
 
+struct Titled(String);
+
+impl AddonInfo for Titled {
+    fn title(&self) -> String {
+        self.0.clone()
+    }
+}
+
 pub fn looked_up(app: &mut App) {
-    fn collect(entries: &[Entry], projects: &mut Projects) {
+    fn collect(entries: &[Entry], projects: &mut Projects, descriptions: &mut Descriptions) {
         for entry in entries {
             if let Some(key) = EntryKey::of(entry) {
                 let (title, version, update) = match entry.name.as_str() {
@@ -223,11 +232,13 @@ pub fn looked_up(app: &mut App) {
                     "spark" => ("spark", None, None),
                     name => (name, Some("1.0.0"), None),
                 };
+                if let Some(addon) = &entry.addon {
+                    let info: Arc<dyn AddonInfo> = Arc::new(Titled(title.into()));
+                    descriptions.insert(key_of(addon), Some(info));
+                }
                 let info = ProjectInfo {
-                    title: title.into(),
                     slug: entry.name.clone(),
                     project_id: entry.name.clone(),
-                    icon: None,
                     version_number: version.map(Into::into),
                     newest_matching: version.is_none().then(|| "9.9.9".into()),
                     newer: update.map(newer),
@@ -238,12 +249,14 @@ pub fn looked_up(app: &mut App) {
                 };
                 projects.insert(key, info);
             }
-            collect(&entry.children, projects);
+            collect(&entry.children, projects, descriptions);
         }
     }
     let mut projects = Projects::new();
-    collect(&app.document().entries(), &mut projects);
+    let mut descriptions = Descriptions::new();
+    collect(&app.document().entries(), &mut projects, &mut descriptions);
     app.on_reply(Reply::LookedUp(Ok(projects)));
+    app.on_reply(Reply::Described(descriptions));
 }
 
 pub fn modrinth_addon(name: &str, folder: &'static str) -> NewAddon {

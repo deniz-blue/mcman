@@ -11,9 +11,9 @@ use crate::{
     editing::{
         project_page::{
             Dependency, Licence, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
-            ProjectSummary, Support,
         },
         releases::dated_release,
+        Support,
     },
     resolve::fetch_projects,
 };
@@ -44,20 +44,6 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
             .collect(),
         releases: releases(&versions, &titles),
         ..described(project)
-    })
-}
-
-pub(super) async fn project_summary(ctx: &AppContext, project: &str) -> Result<ProjectSummary> {
-    let client = ctx.modrinth();
-    let found = details(&client, project).await?;
-
-    Ok(ProjectSummary {
-        url: page_url(&found),
-        title: found.title,
-        summary: found.description,
-        icon: found.icon_url,
-        client: support(found.client_side),
-        server: support(found.server_side),
     })
 }
 

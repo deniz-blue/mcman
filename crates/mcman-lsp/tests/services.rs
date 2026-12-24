@@ -112,7 +112,10 @@ fn hovering_a_mod_shows_it_and_what_is_newer() {
         text.contains("on `0.8.13` (2026-08-28) · newer: `0.8.15` (2026-12-08)"),
         "{text}"
     );
-    assert!(text.contains("https://modrinth.com/mod/sodium"), "{text}");
+    assert!(
+        text.contains("https://modrinth.com/project/sodium"),
+        "{text}"
+    );
 }
 
 #[test]

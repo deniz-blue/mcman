@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use url::Url;
+
 use crate::editing::SourceKind;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -100,6 +102,10 @@ impl Link {
             }
             _ => None,
         }
+    }
+
+    pub fn page(&self) -> Option<Url> {
+        Url::parse(&self.address()?).ok()
     }
 
     pub fn source(&self, root: &Path) -> SourceKind {

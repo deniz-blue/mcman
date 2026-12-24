@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use futures::future::join_all;
-use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeMod, MODS_CLASS};
+use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeMod};
 use mcman_edit::Release;
 use miette::{miette, IntoDiagnostic, Result};
 
@@ -11,10 +11,10 @@ use crate::{
         find::curseforge::{client, loader_type},
         project_page::{
             Dependency, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
-            ProjectSummary,
         },
         DatedRelease,
     },
+    resolve::mod_with_slug,
 };
 
 const CHANGELOGS_FETCHED: usize = 10;
@@ -41,33 +41,16 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
     })
 }
 
-pub(super) async fn project_summary(ctx: &AppContext, project: &str) -> Result<ProjectSummary> {
-    let found = mod_named(&client(ctx)?, project).await?;
-
-    Ok(ProjectSummary {
-        url: page_url(&found),
-        icon: icon(&found),
-        title: found.name,
-        summary: found.summary,
-        client: None,
-        server: None,
-    })
-}
-
 async fn mod_named(client: &CurseForgeClient, project: &str) -> Result<CurseForgeMod> {
     let found = match project.parse() {
         Ok(id) => client.mod_by_id(id).await.into_diagnostic()?,
-        Err(_) => {
-            let mut found = client.mods_with_slug(project).await.into_diagnostic()?;
-            found.sort_by_key(|found| found.class_id != Some(MODS_CLASS));
-            found.into_iter().next()
-        }
+        Err(_) => mod_with_slug(client, project).await.into_diagnostic()?,
     };
 
     found.ok_or_else(|| miette!("CurseForge has no project `{project}`"))
 }
 
-fn page_url(found: &CurseForgeMod) -> String {
+pub(in crate::editing) fn page_url(found: &CurseForgeMod) -> String {
     let written = found
         .links
         .as_ref()
@@ -81,14 +64,10 @@ fn page_url(found: &CurseForgeMod) -> String {
     })
 }
 
-fn icon(found: &CurseForgeMod) -> Option<String> {
+pub(in crate::editing) fn icon(found: &CurseForgeMod) -> Option<&str> {
     let logo = found.logo.as_ref()?;
 
-    Some(
-        logo.thumbnail_url
-            .clone()
-            .unwrap_or_else(|| logo.url.clone()),
-    )
+    Some(logo.thumbnail_url.as_deref().unwrap_or(&logo.url))
 }
 
 fn links(found: &CurseForgeMod) -> Vec<PageLink> {
@@ -114,7 +93,7 @@ fn links(found: &CurseForgeMod) -> Vec<PageLink> {
 fn described(found: CurseForgeMod) -> ProjectPage {
     ProjectPage {
         links: links(&found),
-        icon: icon(&found),
+        icon: icon(&found).map(str::to_owned),
         id: found.id.to_string(),
         slug: found.slug,
         title: found.name,

@@ -16,15 +16,13 @@ use crate::{
         releases::{compatible_versions, release_of},
         ProjectKind,
     },
-    resolve::{addon::modrinth::select_version, fetch_projects, IDS_PER_REQUEST},
+    resolve::{addon::modrinth::select_version, IDS_PER_REQUEST},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectInfo {
-    pub title: String,
     pub slug: String,
     pub project_id: String,
-    pub icon: Option<String>,
     pub version_number: Option<String>,
     pub newest_matching: Option<String>,
     pub newer: Option<Release>,
@@ -105,7 +103,11 @@ pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -
         .iter()
         .map(|wanted| ModrinthProjectId(wanted.project.to_owned()))
         .collect();
-    let projects = fetch_projects(&client, &ids).await.into_diagnostic()?;
+    let projects = ctx
+        .modrinth_projects
+        .projects(&client, &ids)
+        .await
+        .into_diagnostic()?;
     let held = held_versions(&client, &found).await?;
     let mut newest = newest_by_hash(&client, &found, &held).await?;
     newest.extend(newest_by_project(ctx, &found, &held).await?);
@@ -169,10 +171,8 @@ fn describe(
     });
 
     ProjectInfo {
-        title: project.title.clone(),
         slug: project.slug.clone(),
         project_id: project.id.to_string(),
-        icon: project.icon_url.clone(),
         version_number: current.map(|version| version.version_number.clone()),
         newest_matching: None,
         newer,

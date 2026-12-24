@@ -52,18 +52,19 @@ fn problem_line(app: &App, problem: &str) -> Line<'static> {
 }
 
 fn detail_lines(app: &App, entry: &Entry) -> Vec<Line<'static>> {
-    let mut lines = vec![Line::styled(app.title(entry).to_owned(), bold())];
+    let mut lines = vec![Line::styled(app.title(entry), bold())];
     lines.extend(
         entry
             .problem
             .iter()
             .map(|problem| problem_line(app, problem)),
     );
-    let info = app.info(entry);
+    let page = app
+        .description(entry)
+        .and_then(|description| description.page());
 
-    if let Some(info) = info {
-        let page = format!("https://modrinth.com/project/{}", info.slug);
-        lines.push(field(app, "page", &page));
+    if let Some(page) = page {
+        lines.push(field(app, "page", page.as_str()));
     }
     if entry.problem.is_none() {
         let side = entry.side.own.or(entry.side.inherited);

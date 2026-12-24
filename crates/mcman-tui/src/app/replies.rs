@@ -24,6 +24,10 @@ impl App {
                 self.redraw_disk();
             }
             Reply::LookedUp(Err(error)) => self.complain(error),
+            Reply::Described(descriptions) => {
+                self.descriptions.extend(descriptions);
+                self.redraw_disk();
+            }
             Reply::Found(generation, found) => self.on_found(generation, found),
             Reply::Planned(generation, planned) => self.planned(generation, planned),
             Reply::ProjectPage(request, page) => self.project_arrived(&request, page),

@@ -1,4 +1,4 @@
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use mcman_api::{
     modrinth::{ModrinthClient, ModrinthProject, ModrinthProjectId},
@@ -17,6 +17,7 @@ pub struct ModrinthProjects(Mutex<ProjectLookups>);
 struct ProjectLookups {
     wanted: Vec<ModrinthProjectId>,
     found: HashMap<ModrinthProjectId, ModrinthProject>,
+    missing: HashSet<ModrinthProjectId>,
 }
 
 impl ProjectLookups {
@@ -37,18 +38,54 @@ impl ModrinthProjects {
         client: &ModrinthClient,
         id_or_slug: &ModrinthProjectId,
     ) -> Result<Option<ModrinthProject>, ApiError> {
-        let mut lookups = self.0.lock().await;
+        let found = self
+            .projects(client, std::slice::from_ref(id_or_slug))
+            .await?;
 
-        if lookups.get(id_or_slug).is_none() {
-            lookups.wanted.push(id_or_slug.clone());
-            let fetched = fetch_projects(client, &lookups.wanted).await?;
-            lookups.wanted.clear();
-            lookups
-                .found
+        Ok(found.into_iter().next())
+    }
+
+    pub async fn projects(
+        &self,
+        client: &ModrinthClient,
+        ids_or_slugs: &[ModrinthProjectId],
+    ) -> Result<Vec<ModrinthProject>, ApiError> {
+        let mut lookups = self.0.lock().await;
+        lookups.wanted.extend_from_slice(ids_or_slugs);
+        lookups.fetch_wanted(client).await?;
+
+        Ok(ids_or_slugs
+            .iter()
+            .filter_map(|asked| lookups.get(asked).cloned())
+            .collect())
+    }
+}
+
+impl ProjectLookups {
+    async fn fetch_wanted(&mut self, client: &ModrinthClient) -> Result<(), ApiError> {
+        let unasked: BTreeSet<&str> = self
+            .wanted
+            .iter()
+            .filter(|wanted| self.get(wanted).is_none() && !self.missing.contains(wanted))
+            .map(|wanted| wanted.0.as_str())
+            .collect();
+        let unasked: Vec<ModrinthProjectId> = unasked
+            .into_iter()
+            .map(|id| ModrinthProjectId(id.to_owned()))
+            .collect();
+        if !unasked.is_empty() {
+            let fetched = fetch_projects(client, &unasked).await?;
+            self.found
                 .extend(fetched.into_iter().map(|found| (found.id.clone(), found)));
         }
+        let missing: Vec<ModrinthProjectId> = unasked
+            .into_iter()
+            .filter(|asked| self.get(asked).is_none())
+            .collect();
+        self.missing.extend(missing);
+        self.wanted.clear();
 
-        Ok(lookups.get(id_or_slug).cloned())
+        Ok(())
     }
 }
 

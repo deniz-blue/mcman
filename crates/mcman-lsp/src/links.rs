@@ -1,59 +1,50 @@
-use std::ops::Range;
-
 use kdl_language_server::{nodes, Document, Link as Clickable, NodeAt};
+use mcman_kdl::KdlNode;
 use mcman_model::{
-    addons::{version_request::VersionRequest, AddonKind},
-    manifest::Manifest,
+    addons::{version_request::VersionRequest, AddonSource},
+    manifest::{Line, Manifest},
     value::ModelValue,
 };
-use mcman_ops::editing::Link;
-use url::Url;
+use mcman_ops::editing::DescribeAddon;
 
 use crate::lookups;
 
 pub fn to_pages(document: &Document) -> Vec<Clickable> {
     nodes(&Manifest::describe(), &document.text)
         .iter()
-        .flat_map(pages)
+        .flat_map(|node| pages(node, &document.text))
         .collect()
 }
 
-fn pages(node: &NodeAt) -> Vec<Clickable> {
-    let project = node
-        .written
-        .iter()
-        .find_map(|written| match lookups::value_of(written)? {
-            ModelValue::AddonProject(kind) if !written.text.is_empty() => Some((written, kind)),
-            _ => None,
-        });
-    let Some((project, kind)) = project else {
+fn pages(node: &NodeAt, text: &str) -> Vec<Clickable> {
+    let Some(addon) = text.get(node.range.clone()).and_then(used_on) else {
         return Vec::new();
     };
-    let version = lookups::written_as(node, ModelValue::AddonVersion(kind))
-        .filter(|version| VersionRequest::of(Some(&version.text)).exact().is_some());
-    let page = |version: Option<String>| match kind {
-        AddonKind::Modrinth => Some(Link::Modrinth {
-            project: project.text.clone(),
-            version,
-        }),
-        AddonKind::GitHub => Some(Link::GitHub {
-            repository: project.text.clone(),
-            tag: version,
-            asset: None,
-        }),
-        _ => None,
-    };
-    let clickable = |range: &Range<usize>, link: Option<Link>| {
-        Some(Clickable {
-            range: range.clone(),
-            target: Url::parse(&link?.address()?).ok()?,
-        })
-    };
-    let of_version =
-        version.and_then(|version| clickable(&version.range, page(Some(version.text.clone()))));
 
-    clickable(&project.range, page(None))
-        .into_iter()
-        .chain(of_version)
+    node.written
+        .iter()
+        .filter(|written| !written.text.is_empty())
+        .filter_map(|written| {
+            let is_exact = VersionRequest::of(Some(&written.text)).exact().is_some();
+            let page = match lookups::value_of(written)? {
+                ModelValue::AddonProject(_) => addon.offline_page(),
+                ModelValue::AddonVersion(_) | ModelValue::AddonBuild(_) if is_exact => {
+                    addon.offline_version_page()
+                }
+                _ => None,
+            };
+
+            Some(Clickable {
+                range: written.range.clone(),
+                target: page?,
+            })
+        })
         .collect()
+}
+
+fn used_on(line: &str) -> Option<AddonSource> {
+    match Line::read(&line.parse::<KdlNode>().ok()?)? {
+        Line::Use(addon) => Some(addon.source),
+        _ => None,
+    }
 }

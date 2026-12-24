@@ -272,8 +272,8 @@ impl App {
             let needs = self
                 .info(entry)
                 .is_some_and(|info| info.requires.iter().any(|id| id == project));
-            if needs && !needing.iter().any(|(_, name)| name == self.title(entry)) {
-                needing.push((entry.id.clone(), self.title(entry).to_owned()));
+            if needs && !needing.iter().any(|(_, name)| *name == self.title(entry)) {
+                needing.push((entry.id.clone(), self.title(entry)));
             }
             self.collect_needing(&entry.children, project, needing);
         }

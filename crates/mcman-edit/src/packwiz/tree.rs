@@ -1,7 +1,7 @@
 use kdl::KdlNode;
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode};
 use mcman_model::{
-    addons::{Addon, AddonKind},
+    addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource},
     manifest::Directory,
     platform::Platform,
 };
@@ -159,6 +159,7 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
         (None, None) => AddonKind::Download,
     };
     entry.source = Some(EntrySource::Addon(kind));
+    entry.addon = updated_from(entry.modrinth.as_ref(), update);
     entry.version_field = entry.modrinth.is_some().then_some("version");
     let curseforge = update
         .and_then(|update| update.get("curseforge"))
@@ -184,6 +185,24 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
         update: entry.modrinth.is_some() && !pinned,
         pin: false,
     };
+}
+
+fn updated_from(modrinth: Option<&ModrinthRef>, update: Option<&Item>) -> Option<AddonSource> {
+    if let Some(modrinth) = modrinth {
+        return Some(AddonSource::Modrinth(ModrinthAddon {
+            id: modrinth.project.clone(),
+            version: modrinth.version_id.clone(),
+            loader: None,
+            files: Vec::new(),
+        }));
+    }
+    let curseforge = update?.get("curseforge")?;
+    let number = |key| curseforge.get(key).and_then(Item::as_integer);
+
+    Some(AddonSource::CurseForge(CurseForgeAddon {
+        project: number("project-id")?.to_string(),
+        version: number("file-id").map(|file| file.to_string()),
+    }))
 }
 
 pub fn projects_present(pack: &PackwizFolderPack, side: Side) -> Vec<String> {

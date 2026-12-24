@@ -33,6 +33,8 @@ const SHA1_ALGORITHM: u8 = 1;
 #[serde(rename_all = "camelCase")]
 pub struct CurseForgeFile {
     pub id: u64,
+    #[serde(default)]
+    pub mod_id: u64,
     pub file_name: String,
     pub file_length: u64,
     /// Absent when the author does not allow downloads outside CurseForge.

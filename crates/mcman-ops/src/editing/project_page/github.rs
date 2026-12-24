@@ -6,7 +6,7 @@ use crate::{
     context::AppContext,
     editing::{
         find::github::{client, installable, split},
-        project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage, ProjectSummary},
+        project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage},
         DatedRelease,
     },
 };
@@ -36,20 +36,10 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
     })
 }
 
-pub(super) async fn project_summary(ctx: &AppContext, project: &str) -> Result<ProjectSummary> {
-    let found = repository(ctx, project).await?;
-
-    Ok(ProjectSummary {
-        url: page_url(&found),
-        icon: found.owner.and_then(|owner| owner.avatar_url),
-        title: found.full_name,
-        summary: found.description.unwrap_or_default(),
-        client: None,
-        server: None,
-    })
-}
-
-async fn repository(ctx: &AppContext, project: &str) -> Result<GitHubRepository> {
+pub(in crate::editing) async fn repository(
+    ctx: &AppContext,
+    project: &str,
+) -> Result<GitHubRepository> {
     let (owner, name) = split(project)?;
 
     client(ctx)

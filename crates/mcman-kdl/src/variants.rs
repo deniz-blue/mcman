@@ -10,7 +10,7 @@ macro_rules! kdl_variants {
             $($variant($type),)*
         }
 
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
         pub enum $kind {
             $($variant,)*
         }

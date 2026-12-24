@@ -53,6 +53,8 @@ pub struct ModrinthVersion {
     pub loaders: Vec<String>,
     pub files: Vec<ModrinthFile>,
     pub dependencies: Vec<ModrinthDependency>,
+    #[serde(default)]
+    pub changelog: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

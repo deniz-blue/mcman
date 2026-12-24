@@ -26,6 +26,34 @@ fn hovering_an_addon_type_describes_it() {
 }
 
 #[test]
+fn hovering_an_addon_from_any_source_shows_it_and_its_version() {
+    let mut editor = Editor::start();
+
+    let found = editor.at_cursor(
+        "textDocument/hover",
+        "use maven org.slf4j slf4j-a|pi version=\"2.0.9\"\n",
+    );
+
+    let text = found["contents"]["value"].as_str().expect("markdown");
+    assert_eq!(
+        text,
+        "**org.slf4j:slf4j-api**\n\n\
+         on [`2.0.9`](https://central.sonatype.com/artifact/org.slf4j/slf4j-api/2.0.9)\n\n\
+         [central.sonatype.com/artifact/org.slf4j/slf4j-api]\
+         (https://central.sonatype.com/artifact/org.slf4j/slf4j-api)"
+    );
+}
+
+#[test]
+fn hovering_the_type_shows_the_addon_when_nothing_else_names_it() {
+    let mut editor = Editor::start();
+
+    let found = editor.at_cursor("textDocument/hover", "use spi|got\n");
+
+    assert_eq!(found["contents"]["value"], "**Spigot**");
+}
+
+#[test]
 fn symbols_and_folding_follow_the_blocks() {
     let mut editor = Editor::start();
     editor.open(PACK);
@@ -73,6 +101,33 @@ fn a_mod_and_its_pinned_version_link_to_their_pages() {
             "https://modrinth.com/project/sodium",
             "https://modrinth.com/project/sodium/version/NewSod15",
             "https://github.com/kdl-org/kdl-rs",
+        ]
+    );
+}
+
+#[test]
+fn a_build_that_can_be_addressed_from_the_line_links_to_it() {
+    let mut editor = Editor::start();
+    editor.open(
+        "use jenkins \"https://ci.example.com\" job=Thing build=\"133\"\nuse curseforge jei\n",
+    );
+
+    let found = editor.request(
+        "textDocument/documentLink",
+        json!({ "textDocument": { "uri": editor.uri() } }),
+    );
+
+    let pages: Vec<&str> = found
+        .as_array()
+        .expect("links")
+        .iter()
+        .filter_map(|link| link["target"].as_str())
+        .collect();
+    assert_eq!(
+        pages,
+        [
+            "https://ci.example.com/job/Thing/",
+            "https://ci.example.com/job/Thing/133/",
         ]
     );
 }

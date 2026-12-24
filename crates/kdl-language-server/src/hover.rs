@@ -86,7 +86,7 @@ fn hover_value(
         }
         _ => about(entry.entry.name, &entry.entry.meaning_with_default()),
     };
-    let ask = matches!(entry.entry.values, ValueKind::Domain(_)).then(|| Place {
+    let ask = Some(Place {
         node: at.clone(),
         entry: entry.entry,
         typed: written,

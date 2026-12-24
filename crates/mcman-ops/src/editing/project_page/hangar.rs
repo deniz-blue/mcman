@@ -8,7 +8,6 @@ use crate::{
         find::hangar::platform_of,
         project_page::{
             Dependency, Licence, Need, PageLink, PageRelease, PageRequest, ProjectPage,
-            ProjectSummary,
         },
         DatedRelease,
     },
@@ -40,24 +39,14 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
     })
 }
 
-pub(super) async fn project_summary(ctx: &AppContext, project: &str) -> Result<ProjectSummary> {
-    let found = named(&client(ctx), project).await?;
-
-    Ok(ProjectSummary {
-        url: page_url(&found),
-        title: found.name,
-        summary: found.description,
-        icon: found.avatar_url,
-        client: None,
-        server: None,
-    })
-}
-
-fn client(ctx: &AppContext) -> HangarClient {
+pub(in crate::editing) fn client(ctx: &AppContext) -> HangarClient {
     HangarClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.hangar)
 }
 
-async fn named(client: &HangarClient, project: &str) -> Result<HangarProject> {
+pub(in crate::editing) async fn named(
+    client: &HangarClient,
+    project: &str,
+) -> Result<HangarProject> {
     client
         .project(project)
         .await
@@ -65,7 +54,7 @@ async fn named(client: &HangarClient, project: &str) -> Result<HangarProject> {
         .ok_or_else(|| miette!("Hangar has no project `{project}`"))
 }
 
-fn page_url(project: &HangarProject) -> String {
+pub(in crate::editing) fn page_url(project: &HangarProject) -> String {
     format!(
         "https://hangar.papermc.io/{}/{}",
         project.namespace.owner, project.namespace.slug

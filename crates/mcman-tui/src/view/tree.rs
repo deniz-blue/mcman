@@ -48,9 +48,9 @@ fn drawn_for_the_file(app: &App, entry: &Entry) -> Option<RowArt> {
 
 fn icon_of_the_mod(app: &App, entry: &Entry) -> Option<PictureKey> {
     let is_shown = app.icon_painter().is_some() && app.pictures.are_shown();
-    let url = app.info(entry).filter(|_| is_shown)?.icon.clone()?;
+    let url = app.description(entry).filter(|_| is_shown)?.icon()?;
 
-    Some(PictureKey::beside_a_name(url))
+    Some(PictureKey::beside_a_name(url.to_owned()))
 }
 
 pub(super) fn file_icon(name: &str) -> Icon {
@@ -94,7 +94,7 @@ pub(crate) fn contents_of(folder: &str) -> String {
 }
 
 pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
-    let title = app.title(entry).to_owned();
+    let title = app.title(entry);
 
     match entry.kind {
         EntryKind::Pack => (Icon::Pack, title),

@@ -1,32 +1,70 @@
 use kdl_language_server::{Document, Place};
 use mcman_edit::Release;
-use mcman_model::{addons::AddonKind, manifest::Manifest, value::ModelValue};
+use mcman_kdl::{EntryDescription, KdlNamedNode, ValueKind};
+use mcman_model::{addons::Addon, manifest::Manifest, value::ModelValue};
 use mcman_ops::{
     context::AppContext,
-    editing::{project_summary, DatedRelease, ProjectSummary, SourceKind, Support},
+    editing::{AddonInfo, AddonVersionInfo, DatedRelease, DescribeAddon, Support},
 };
 
 use crate::{entries::PackEntries, lookups, pack::Surroundings};
 
 pub async fn about(context: &AppContext, document: &Document, place: &Place) -> Option<String> {
-    let value = place.entry.values.domain::<ModelValue>().copied()?;
-    let is_modrinth = matches!(
-        value,
-        ModelValue::AddonProject(AddonKind::Modrinth)
-            | ModelValue::AddonVersion(AddonKind::Modrinth)
-    );
-
-    if !is_modrinth {
+    if place.node.name != Addon::NODE_NAME || !is_about_the_addon(place) {
         return None;
     }
+    let addon = PackEntries::read(document)?
+        .at(place.node.range.start)?
+        .addon?;
+    let info = addon.info(context).await.ok()?;
+    let version = match lookups::modrinth_project(&place.node) {
+        Some(project) => Some(newer_releases(context, document, place, &project.text).await),
+        None => {
+            let held = addon.version_info(context).await.ok().flatten();
+            held.map(|held| held_version(held.as_ref()))
+        }
+    };
 
-    let project = lookups::modrinth_project(&place.node)?;
+    Some(card(info.as_ref(), version))
+}
+
+fn is_about_the_addon(place: &Place) -> bool {
+    match place.entry.values {
+        ValueKind::Variant => !place
+            .node
+            .written
+            .iter()
+            .any(|written| names_the_addon(written.entry)),
+        _ => names_the_addon(place.entry),
+    }
+}
+
+fn names_the_addon(entry: &EntryDescription) -> bool {
+    match entry.values {
+        ValueKind::Url | ValueKind::Path(_) => true,
+        ValueKind::Domain(_) => matches!(
+            entry.values.domain::<ModelValue>(),
+            Some(
+                ModelValue::AddonProject(_)
+                    | ModelValue::AddonVersion(_)
+                    | ModelValue::AddonBuild(_)
+                    | ModelValue::PlatformVersion(_)
+                    | ModelValue::FabricInstallerVersion
+            )
+        ),
+        _ => ["group", "rev"].contains(&entry.name),
+    }
+}
+
+async fn newer_releases(
+    context: &AppContext,
+    document: &Document,
+    place: &Place,
+    project: &str,
+) -> String {
     let manifest = Manifest::read_text(&document.text).manifest;
     let surroundings = Surroundings::of(&manifest, place.node.range.start);
-    let summary = project_summary(context, SourceKind::Modrinth, &project.text)
-        .await
-        .ok()?;
-    let releases = lookups::releases(context, &surroundings, &place.node, &project.text)
+    let releases = lookups::releases(context, &surroundings, &place.node, project)
         .await
         .unwrap_or_default();
     let pinned = lookups::modrinth_version(&place.node).map(|version| version.text.as_str());
@@ -37,32 +75,50 @@ pub async fn about(context: &AppContext, document: &Document, place: &Place) -> 
         entries.update_for(&entry)
     });
 
-    Some(card(&summary, &releases, pinned, update))
+    version_line(&releases, pinned, update)
 }
 
-fn card(
-    project: &ProjectSummary,
-    releases: &[DatedRelease],
-    pinned: Option<&str>,
-    update: Option<&Release>,
-) -> String {
-    let icon = project
-        .icon
-        .as_deref()
-        .map(|url| format!("![]({url}|width=64,height=64)\n\n"))
-        .unwrap_or_default();
+fn card(info: &dyn AddonInfo, version: Option<String>) -> String {
+    let icon = info
+        .icon()
+        .map(|url| format!("![]({url}|width=64,height=64)"));
+    let title = format!("**{}**", info.title());
+    let summary = info.summary().map(str::to_owned);
+    let sides = (info.client().is_some() || info.server().is_some()).then(|| {
+        format!(
+            "client: {} · server: {}",
+            side(info.client()),
+            side(info.server())
+        )
+    });
+    let page = info.page().map(|url| {
+        let shown = url.as_str().trim_start_matches("https://");
 
-    format!(
-        "{icon}**{title}**\n\n{summary}\n\n{version}\n\nclient: {client} · server: {server}\n\n\
-         [{shown}]({url})",
-        title = project.title,
-        summary = project.summary,
-        version = version_line(releases, pinned, update),
-        client = side(project.client),
-        server = side(project.server),
-        shown = project.url.trim_start_matches("https://"),
-        url = project.url,
-    )
+        format!("[{shown}]({url})")
+    });
+
+    [icon, Some(title), summary, version, sides, page]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+fn held_version(held: &dyn AddonVersionInfo) -> String {
+    let name = match held.page() {
+        Some(page) => format!("[`{}`]({page})", held.name()),
+        None => format!("`{}`", held.name()),
+    };
+    let channel = held.channel().filter(|channel| *channel != "release");
+    let date = held
+        .published()
+        .map(|published| published.split('T').next().unwrap_or(published));
+    let about: Vec<&str> = channel.into_iter().chain(date).collect();
+
+    match about.is_empty() {
+        true => format!("on {name}"),
+        false => format!("on {name} ({})", about.join(", ")),
+    }
 }
 
 fn version_line(
