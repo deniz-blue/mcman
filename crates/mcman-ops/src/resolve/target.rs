@@ -56,19 +56,26 @@ pub async fn resolve_target(
     let held = locked.filter(|locked| locked.kind == target.target.kind);
     let held_platforms = held.map_or(&[][..], |held| held.platforms.as_slice());
     let requested = &target.scope.platforms;
+    let mut errors = Vec::new();
     let platforms = match resolve_platforms(ctx, requested, held_platforms, reuse, &rows).await {
         Ok(platforms) => platforms,
-        Err(error) => {
-            let name = "platform".to_owned();
+        Err(failed) => {
+            errors.extend(failed.into_iter().map(|error| FailedEntry {
+                name: "platform".to_owned(),
+                error,
+            }));
+            if reuse.resolves() {
+                return TargetResolution {
+                    lock: locked.cloned(),
+                    errors,
+                };
+            }
 
-            return TargetResolution {
-                lock: locked.cloned(),
-                errors: vec![FailedEntry { name, error }],
-            };
+            held_platforms.to_vec()
         }
     };
     let empty = LockedTarget::default();
-    let reusable = held.filter(|held| held.platforms == platforms);
+    let reusable = held.filter(|held| !reuse.resolves() || held.platforms == platforms);
     let held = reusable.unwrap_or(&empty);
 
     let resolver = TargetResolver {
@@ -81,7 +88,6 @@ pub async fn resolve_target(
         rows,
     };
 
-    let mut errors = Vec::new();
     let addons = resolver
         .resolve_addons(target.scope.addons(), &held.addons)
         .await;

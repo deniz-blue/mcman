@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use futures::{stream, StreamExt, TryStreamExt};
+use futures::{stream, StreamExt};
 use mcman_kdl::Spanned;
 use mcman_model::{
     manifest::EntryKind,
@@ -31,13 +31,17 @@ pub(super) async fn resolve_platforms(
     held: &[Platform],
     reuse: &LockfileReuse,
     rows: &TargetRows<'_>,
-) -> Result<Vec<Platform>, ResolveError> {
+) -> Result<Vec<Platform>, Vec<ResolveError>> {
     let resolver = PlatformResolver { ctx, reuse, rows };
     let declared_minecraft = requested
         .iter()
         .find(|platform| matches!(platform.value, Platform::Minecraft(_)));
     let minecraft = match declared_minecraft {
-        Some(declared) => Some(resolver.lock(declared, held, None).await?),
+        Some(declared) => match resolver.lock(declared, held, None).await {
+            Ok(pinned) => Some(pinned),
+            Err(error) if reuse.resolves() => return Err(vec![error]),
+            Err(_) => None,
+        },
         None => None,
     };
     let held = match &minecraft {
@@ -46,7 +50,7 @@ pub(super) async fn resolve_platforms(
     };
     let minecraft_version = MinecraftPlatform::version_in(minecraft.as_slice());
 
-    stream::iter(requested)
+    let locked: Vec<Result<Platform, ResolveError>> = stream::iter(requested)
         .map(|platform| async {
             match (&platform.value, &minecraft) {
                 (Platform::Minecraft(_), Some(pinned)) => Ok(pinned.clone()),
@@ -54,8 +58,22 @@ pub(super) async fn resolve_platforms(
             }
         })
         .buffered(CONCURRENCY)
-        .try_collect()
-        .await
+        .collect()
+        .await;
+
+    let mut platforms = Vec::with_capacity(locked.len());
+    let mut errors = Vec::new();
+    for platform in locked {
+        match platform {
+            Ok(platform) => platforms.push(platform),
+            Err(error) => errors.push(error),
+        }
+    }
+
+    match errors.is_empty() {
+        true => Ok(platforms),
+        false => Err(errors),
+    }
 }
 
 struct PlatformResolver<'a> {

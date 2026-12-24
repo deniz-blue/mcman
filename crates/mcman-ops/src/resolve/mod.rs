@@ -7,9 +7,9 @@ use mcman_model::{
     package::ResolvedPackage,
 };
 use mcman_output::TaskHandle;
-use miette::{bail, Result};
+use miette::Result;
 
-use crate::{broken::BrokenEntries, context::AppContext};
+use crate::{broken::BrokenEntries, context::AppContext, resolve::mismatches::Mismatches};
 
 pub mod addon;
 mod artifacts;
@@ -17,6 +17,7 @@ mod error;
 mod fetched_this_run;
 mod git;
 pub mod include;
+mod mismatches;
 mod modrinth_projects;
 mod package;
 mod platform;
@@ -53,22 +54,25 @@ pub async fn resolve_all(
     let this_run = FetchedThisRun::default();
     let mut targets = Vec::with_capacity(flat.targets.len());
     let mut broken = BrokenEntries::default();
+    let mut mismatches = Mismatches::default();
     for target in &flat.targets {
         let name = &target.target.name;
         let locked = held.target(name);
         let resolved =
             resolve_target(ctx, &location, target, locked, reuse, &this_run, parent).await;
-        for failed in resolved.errors {
-            if *reuse == LockfileReuse::Only {
-                return Err(failed.error.into());
+        if reuse.resolves() {
+            for failed in resolved.errors {
+                broken.add(failed.name, name, failed.error.into());
             }
-            broken.add(failed.name, name, failed.error.into());
+        } else {
+            mismatches.compare_target(name, locked, resolved.lock.as_ref(), resolved.errors);
         }
         targets.extend(resolved.lock);
     }
 
-    if *reuse == LockfileReuse::Only && targets != held.targets {
-        bail!("the lockfile does not match the manifest, and `--locked` was given");
+    if !reuse.resolves() {
+        mismatches.compare_target_names(&held.targets, &targets);
+        mismatches.into_result()?;
     }
 
     Ok(Resolution { targets, broken })

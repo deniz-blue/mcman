@@ -115,3 +115,51 @@ async fn a_locked_build_checks_the_files_inside_a_package() {
         "{error}"
     );
 }
+
+#[tokio::test]
+async fn a_locked_build_lists_every_mismatch() {
+    let project = ScratchProject::new(
+        r#"
+use file "./a.txt"
+use file "./b.txt"
+use file "./c.txt"
+target "files" path="./out"
+"#,
+    );
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        project.write(name, "old");
+    }
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the first build");
+    let locked = project.read("mcman.lock");
+
+    project.write("a.txt", "new");
+    project.write("b.txt", "new");
+    project.write(
+        "mcman.kdl",
+        r#"
+use file "./a.txt"
+use file "./b.txt"
+use download "https://example.invalid/d.jar"
+target "files" path="./out"
+"#,
+    );
+
+    let error = project
+        .build(LockfileReuse::Only)
+        .await
+        .expect_err("four things differ");
+
+    let said = error.to_string();
+    for line in [
+        "- `use file a.txt`",
+        "- `use file b.txt`",
+        "- `use download \"https://example.invalid/d.jar\"`",
+        "- `use file c.txt` is locked, and no longer in the manifest",
+    ] {
+        assert!(said.contains(line), "{line}: {said}");
+    }
+    assert_eq!(project.read("mcman.lock"), locked);
+}

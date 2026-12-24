@@ -6,6 +6,8 @@
 
 <!--@include: @/generated/commands/build.md-->
 
+With `--locked`, a build that would change `mcman.lock` fails and lists every difference.
+
 ## `mcman update` {#update}
 
 <!--@include: @/generated/commands/update.md-->

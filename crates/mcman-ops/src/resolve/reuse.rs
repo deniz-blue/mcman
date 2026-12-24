@@ -138,7 +138,13 @@ impl EntryName for Platform {
 
 impl EntryName for Addon {
     fn entry_name(&self) -> String {
-        match &self.source {
+        self.source.entry_name()
+    }
+}
+
+impl EntryName for AddonSource {
+    fn entry_name(&self) -> String {
+        match self {
             AddonSource::Modrinth(addon) => addon.id.clone(),
             AddonSource::PaperMc(addon) => addon.project.clone(),
             AddonSource::Hangar(addon) => addon.project.clone(),
