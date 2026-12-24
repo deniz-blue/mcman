@@ -3,12 +3,15 @@ use std::{collections::HashSet, path::Path};
 use mcman_io::{checksum::ChecksumAlgorithm, fs::read_text_if_exists, relative_path::RelativePath};
 use mcman_model::lockfile::LockedTarget;
 use mcman_modpack::unsup::{
-    blob_path, update_path, UnsupBootstrap, UnsupEnv, UnsupFile, UnsupPack, UnsupVersion,
-    BOOTSTRAP_JSON,
+    blob_path, code_of_update, update_path, UnsupBootstrap, UnsupEnv, UnsupFile, UnsupPack,
+    UnsupVersion, BOOTSTRAP_JSON,
 };
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
-use crate::{context::AppContext, package_cache::ObjectFile, target_file::TargetFile};
+use crate::{
+    context::AppContext, install::InstalledTarget, package_cache::ObjectFile,
+    target_file::TargetFile,
+};
 
 pub async fn export(
     ctx: &AppContext,
@@ -71,6 +74,27 @@ pub async fn export(
     }
 
     Ok((pack.version, output))
+}
+
+pub async fn version_missing_from(
+    folder: &Path,
+    built_before: &InstalledTarget,
+) -> Result<Option<u32>> {
+    let paths: Vec<String> = built_before
+        .files
+        .iter()
+        .map(|file| file.path.to_string())
+        .collect();
+
+    if !paths.iter().any(|path| path == BOOTSTRAP_JSON)
+        || published_bootstrap(folder).await?.is_some()
+    {
+        return Ok(None);
+    }
+
+    let newest = paths.iter().filter_map(|path| code_of_update(path)).max();
+
+    Ok(Some(newest.unwrap_or(1)))
 }
 
 async fn published_bootstrap(folder: &Path) -> Result<Option<UnsupBootstrap>> {

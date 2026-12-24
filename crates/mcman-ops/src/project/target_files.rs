@@ -11,6 +11,7 @@ use miette::Result;
 use crate::{
     context::AppContext,
     export::{curseforge, mrpack, packweave, packwiz, unsup},
+    install::InstalledTarget,
     package_cache::ObjectFile,
     target_file::TargetFile,
 };
@@ -35,6 +36,7 @@ pub async fn target_files(
     target: &LockedTarget,
     files: &[TargetFile],
     folder: &Path,
+    built_before: Option<&InstalledTarget>,
     parent: &TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
     match target.kind {
@@ -71,9 +73,16 @@ pub async fn target_files(
             Ok(exported)
         }
         TargetType::Unsup => {
+            let missing = match built_before {
+                Some(built) => unsup::version_missing_from(folder, built).await?,
+                None => None,
+            };
             let (version, files) = unsup::export(ctx, target, files, folder).await?;
             let label = format!("{} version {}", target.name, version.code);
             report_exported(parent, label, &files);
+            if let Some(code) = missing {
+                warn_about_lost_versions(parent, target, folder, code);
+            }
 
             Ok(files)
         }
@@ -105,6 +114,14 @@ async fn export_pack(
     task.finish(Outcome::Exported, Some(total_size(&files)));
 
     Ok(files)
+}
+
+fn warn_about_lost_versions(parent: &TaskHandle, target: &LockedTarget, folder: &Path, code: u32) {
+    parent.warn(format!(
+        "{}: version {code} was built before and `{}` no longer has it, so this starts again at version 1 and people who have the pack stop getting updates. Put the old folder back and build again to carry on",
+        target.name,
+        folder.display()
+    ));
 }
 
 fn warn_about_player_edits(parent: &TaskHandle, target: &LockedTarget, files: &[TargetFile]) {

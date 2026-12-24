@@ -16,6 +16,13 @@ pub fn update_path(code: u32) -> String {
     format!("versions/{code}.json")
 }
 
+pub fn code_of_update(path: &str) -> Option<u32> {
+    path.strip_prefix("versions/")?
+        .strip_suffix(".json")?
+        .parse()
+        .ok()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum UnsupEnv {

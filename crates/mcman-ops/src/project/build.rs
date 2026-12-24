@@ -12,7 +12,7 @@ use miette::{miette, Result};
 use crate::{
     broken::{quoted, BrokenEntries, BrokenEntry},
     context::AppContext,
-    install::{load_installed, Blacklist, InstalledTarget},
+    install::{load_installed, Blacklist, InstalledTarget, InstalledTargets},
     package_cache::{cache_packages, CachedPackages},
     project::{
         installer::TargetInstaller,
@@ -57,12 +57,13 @@ pub async fn build(
         .into_iter()
         .filter(|(flat, _)| !broken.includes_target(&flat.target.name))
         .collect();
-    let exported = export_targets(ctx, project, &targets, &cached, reporter).await?;
+    let installed = load_installed(&project.manifest_path).await?;
+    let exported = export_targets(ctx, project, &targets, &cached, &installed, reporter).await?;
 
     let mut installer = TargetInstaller {
         ctx,
         project,
-        installed: load_installed(&project.manifest_path).await?,
+        installed,
         blacklist: Blacklist::new(project.directory(), &project.manifest_path).await?,
         task: reporter.task("Installing"),
     };
@@ -142,6 +143,7 @@ async fn export_targets(
     project: &Project,
     targets: &[SelectedTarget<'_, '_>],
     cached: &CachedPackages,
+    previously: &InstalledTargets,
     reporter: &TaskReporter,
 ) -> Result<Vec<(InstalledTarget, HashSet<RelativePath>)>> {
     let task = reporter.task("Exporting");
@@ -155,7 +157,15 @@ async fn export_targets(
                 let folder = project.directory().join(&root);
                 let installed = InstalledTarget {
                     name: locked.name.clone(),
-                    files: target_files(ctx, locked, &files, &folder, task).await?,
+                    files: target_files(
+                        ctx,
+                        locked,
+                        &files,
+                        &folder,
+                        previously.get(&locked.name),
+                        task,
+                    )
+                    .await?,
                     root,
                 };
 
