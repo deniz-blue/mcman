@@ -215,3 +215,16 @@ fn a_side_is_a_letter_after_the_name() {
         assert!(row("create").contains("create    "), "{screen}");
     }
 }
+
+#[test]
+fn a_word_for_an_icon_stays_apart_from_what_it_means() {
+    let mut app = with_icons(manifest_app(), IconSet::Plain);
+    keys(&mut app, "?");
+
+    let screen = render(&mut app, (80, 40));
+    assert!(
+        screen.contains("overwrite overwrites on update"),
+        "{screen}"
+    );
+    assert!(screen.contains("unpinned  not pinned"), "{screen}");
+}

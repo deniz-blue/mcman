@@ -303,10 +303,13 @@ fn help_lines(app: &App, two_columns: bool) -> Vec<Line<'static>> {
         .map(|(icon, what)| (icon, icons.icon(icon), what))
         .filter(|(_, drawn, what)| !drawn.is_empty() && drawn != what)
         .map(|(icon, drawn, what)| (Span::styled(drawn, tinted(app, icon)), what));
-    let legend: Vec<Vec<Span>> = drawn
-        .chain(letters)
+    let marks: Vec<(Span, &str)> = drawn.chain(letters).collect();
+    let widest = marks.iter().map(|(mark, _)| mark.width()).max();
+    let column = widest.map_or(0, |widest| widest + 1).max(6);
+    let legend: Vec<Vec<Span>> = marks
+        .into_iter()
         .map(|(mark, what)| {
-            let gap = " ".repeat(6usize.saturating_sub(mark.width()));
+            let gap = " ".repeat(column - mark.width());
 
             vec![mark, Span::raw(gap), Span::raw(what)]
         })
