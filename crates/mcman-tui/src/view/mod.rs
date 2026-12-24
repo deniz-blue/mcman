@@ -1,7 +1,7 @@
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::{Modifier, Style},
-    text::Line,
+    text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
 };
@@ -9,7 +9,7 @@ use ratatui::{
 use crate::{
     app::{App, Page},
     art,
-    icons::IconSet,
+    icons::{Icon, IconSet},
     pictures::{Held, PictureKey},
 };
 
@@ -32,12 +32,28 @@ mod tree;
 mod tree_layout;
 
 pub(crate) use project::columns_of_the_body;
-pub(crate) use tree::contents_of;
+pub(crate) use tree::{contents_of, icon_and_name};
 
 const STATUS_ROWS: usize = 4;
 
 pub(crate) fn bold() -> Style {
     Style::new().add_modifier(Modifier::BOLD)
+}
+
+pub(crate) fn tinted(app: &App, icon: Icon) -> Style {
+    art::tint_of(icon)
+        .map(|ink| app.colors.tint(ink))
+        .unwrap_or_default()
+}
+
+pub(crate) fn after_icon(app: &App, icon: Icon, text: &str) -> Vec<Span<'static>> {
+    match app.icons().icon(icon) {
+        "" => vec![Span::raw(text.to_owned())],
+        drawn => vec![
+            Span::styled(drawn, tinted(app, icon)),
+            Span::raw(format!(" {text}")),
+        ],
+    }
 }
 
 pub(crate) fn draw_beside_a_name(

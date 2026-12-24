@@ -8,7 +8,10 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::App,
     icons::Icon,
-    view::list::{self, Item},
+    view::{
+        after_icon,
+        list::{self, Item},
+    },
 };
 
 const BETWEEN_COLUMNS: usize = 3;
@@ -29,15 +32,26 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         (None, Some(_)) => Some(Line::styled(icons.icon(Icon::Busy), app.colors.dim)),
         (None, None) => None,
     };
-    let labels = shown.iter().map(|option| option.label.width()).max();
+    let logo_of = |label: &str| Icon::of_platform_named(label).filter(|_| icons.has_pictures());
+    let width_of = |label: &str| {
+        let logo = logo_of(label).map_or(0, |logo| icons.icon(logo).width() + 1);
+
+        logo + label.width()
+    };
+    let labels = shown.iter().map(|option| width_of(&option.label)).max();
     let column = labels.unwrap_or(0) + BETWEEN_COLUMNS;
     let mut items: Vec<Item> = shown
         .into_iter()
         .enumerate()
         .map(|(index, option)| {
-            let gap = " ".repeat(column.saturating_sub(option.label.width()));
+            let gap = " ".repeat(column.saturating_sub(width_of(&option.label)));
             let note = Span::styled(option.note, app.colors.dim);
-            let line = Line::from(vec![Span::raw(option.label), Span::raw(gap), note]);
+            let mut spans = match logo_of(&option.label) {
+                Some(logo) => after_icon(app, logo, &option.label),
+                None => vec![Span::raw(option.label)],
+            };
+            spans.extend([Span::raw(gap), note]);
+            let line = Line::from(spans);
 
             Item::choice(index, line)
         })

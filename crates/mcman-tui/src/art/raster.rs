@@ -6,28 +6,49 @@ use resvg::{
 
 use crate::{
     art::{Drawing, Ink},
-    colors::Rgb,
+    colors::{visible_on, Rgb},
 };
 
-fn foreground_on((red, green, blue): Rgb) -> &'static str {
-    let luminance = 299 * u32::from(red) + 587 * u32::from(green) + 114 * u32::from(blue);
+const VISIBLE_PICTURE: f64 = 3.0;
 
-    match luminance < 128_000 {
-        true => "#e6e6e6",
-        false => "#181717",
+fn written_colours(svg: &str) -> impl Iterator<Item = (usize, usize)> + '_ {
+    svg.match_indices('#').filter_map(|(at, _)| {
+        let digits = svg[at + 1..]
+            .chars()
+            .take_while(char::is_ascii_hexdigit)
+            .count();
+        let is_a_value = svg[..at].ends_with(['"', ':']);
+
+        (is_a_value && matches!(digits, 3 | 6)).then_some((at, at + 1 + digits))
+    })
+}
+
+fn painted(svg: &str, ink: &str) -> String {
+    let mut painted = String::with_capacity(svg.len());
+    let mut copied = 0;
+    for (start, end) in written_colours(svg) {
+        painted.push_str(&svg[copied..start]);
+        painted.push_str(ink);
+        copied = end;
+    }
+    painted.push_str(&svg[copied..]);
+
+    if copied > 0 || svg.contains("currentColor") {
+        painted.replace("currentColor", ink)
+    } else {
+        painted.replacen("<svg ", &format!("<svg fill=\"{ink}\" "), 1)
     }
 }
 
 fn inked(drawing: Drawing, background: Rgb) -> String {
-    let ink = match drawing.ink() {
-        Ink::OwnColours => return drawing.svg().to_owned(),
-        Ink::Of(ink) => ink,
-        Ink::Foreground => foreground_on(background),
-    };
+    match drawing.ink() {
+        Ink::OwnColours => drawing.svg().to_owned(),
+        Ink::Of(wanted) => {
+            let (red, green, blue) = visible_on(wanted, background, VISIBLE_PICTURE);
 
-    drawing
-        .svg()
-        .replacen("<svg ", &format!("<svg fill=\"{ink}\" "), 1)
+            painted(drawing.svg(), &format!("#{red:02x}{green:02x}{blue:02x}"))
+        }
+    }
 }
 
 pub(super) fn rasterize(
@@ -59,6 +80,8 @@ pub(super) fn rasterize(
 
 #[cfg(test)]
 mod tests {
+    use mcman_model::platform::PlatformKind;
+
     use super::*;
     use crate::icons::Icon;
 
@@ -69,8 +92,11 @@ mod tests {
             "a.jar", "a.toml", "a.json", "a.yml", "a.md", "a.js", "a.lua", "a.log",
         ]
         .map(Drawing::of_file);
+        let platforms = PlatformKind::ALL
+            .iter()
+            .filter_map(|kind| Drawing::of_icon(Icon::of_platform(*kind)));
 
-        for drawing in of_icons.chain(of_files) {
+        for drawing in of_icons.chain(of_files).chain(platforms) {
             let image = rasterize(drawing, (20, 22), (0, 0, 0)).unwrap().to_rgba8();
             let painted = image.pixels().filter(|pixel| pixel[3] > 128).count();
 

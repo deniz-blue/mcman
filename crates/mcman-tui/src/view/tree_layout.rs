@@ -12,7 +12,7 @@ use crate::{
     hits::Target,
     view::{
         draw_beside_a_name,
-        tree::{cells, Cells, RowArt},
+        tree::{cells, format_icon, Cells, RowArt},
     },
 };
 
@@ -178,10 +178,11 @@ fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let filtering = !app.filter.value().is_empty();
-    let all: Vec<Cells> = app
-        .rows()
+    let rows = app.rows();
+    let has_formats = rows.iter().any(|row| format_icon(row.entry).is_some());
+    let all: Vec<Cells> = rows
         .iter()
-        .map(|row| cells(app, row, filtering))
+        .map(|row| cells(app, row, filtering, has_formats))
         .collect();
     let columns = Columns::fitting(&all, area.width);
     let folds: Vec<Option<(u16, u16)>> = all.iter().map(|cells| cells.fold).collect();

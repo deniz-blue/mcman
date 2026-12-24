@@ -10,42 +10,44 @@ use crate::{
     app::{App, ConfirmPage, ConfirmRow, Page},
     icons::{Icon, IconSet},
     view::{
-        bold,
+        after_icon, bold,
         list::{self, blank, Item},
         results::downloads,
     },
 };
 
-fn folder_name(app: &App, entry: &Entry) -> String {
+fn folder_name(app: &App, entry: &Entry) -> Vec<Span<'static>> {
     let icons = app.icons();
     let name = match entry.name.as_str() {
         "." => "./".to_owned(),
         name => format!("{}/", name.trim_start_matches("./").trim_end_matches('/')),
     };
-    let label = match (entry.kind, icons) {
-        (EntryKind::Group, IconSet::Plain) => format!("group {}", entry.name),
-        (EntryKind::Group, _) => icons.before(Icon::Group, &entry.name),
-        (_, IconSet::Plain) => name,
-        _ => icons.before(Icon::FolderOpen, &name),
+    let mut label = match (entry.kind, icons) {
+        (EntryKind::Group, _) => after_icon(app, Icon::Group, &entry.name),
+        (_, IconSet::Plain) => vec![Span::raw(name)],
+        _ => after_icon(app, Icon::FolderOpen, &name),
     };
+    label.extend(
+        entry
+            .side
+            .own
+            .map(|side| Span::raw(format!(" ({})", side.name()))),
+    );
 
-    match entry.side.own {
-        Some(side) => format!("{label} ({})", side.name()),
-        None => label,
-    }
+    label
 }
 
-fn path_text(app: &App, lineage: &[&Entry], folder: &str) -> String {
+fn path_text(app: &App, lineage: &[&Entry], folder: &str) -> Vec<Span<'static>> {
     let icons = app.icons();
-    let parts: Vec<String> = lineage
+    let parts: Vec<Vec<Span>> = lineage
         .iter()
         .map(|entry| folder_name(app, entry))
         .collect();
 
     match (parts.is_empty(), folder) {
-        (false, _) => parts.join(&format!(" {} ", icons.icon(Icon::Next))),
-        (true, "") => icons.before(Icon::FolderOpen, "./"),
-        (true, folder) => icons.before(Icon::FolderOpen, &format!("{folder}/")),
+        (false, _) => parts.join(&Span::raw(format!(" {} ", icons.icon(Icon::Next)))),
+        (true, "") => after_icon(app, Icon::FolderOpen, "./"),
+        (true, folder) => after_icon(app, Icon::FolderOpen, &format!("{folder}/")),
     }
 }
 
@@ -128,10 +130,11 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
                 let place = app.destination(folder, source);
                 let lineage = app.destination_lineage(&place, folder);
 
-                Item::choice(
-                    index,
-                    labelled(app, "into", opens(path_text(app, &lineage, folder))),
-                )
+                let mut into = labelled(app, "into", "");
+                into.spans.extend(path_text(app, &lineage, folder));
+                into.push_span(Span::raw(format!(" {}", icons.icon(Icon::Next))));
+
+                Item::choice(index, into)
             }
             ConfirmRow::Side => {
                 let side = app
@@ -184,10 +187,10 @@ pub fn destinations(frame: &mut Frame, body: Rect, app: &mut App) {
         .enumerate()
         .map(|(index, lineage)| {
             let label = match lineage.is_empty() {
-                true => icons.before(Icon::Pack, &format!("{}/", app.header.name)),
+                true => after_icon(app, Icon::Pack, &format!("{}/", app.header.name)),
                 false => path_text(app, &lineage, ""),
             };
-            let item = Item::choice(index, label);
+            let item = Item::choice(index, Line::from(label));
 
             match lineage.last().map(|entry| entry.id.clone()) == shown {
                 true => item.with_value(Span::styled(icons.icon(Icon::Chosen), app.colors.accent)),

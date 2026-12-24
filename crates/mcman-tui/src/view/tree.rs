@@ -10,10 +10,11 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::{disk_path, App},
     art::Drawing,
-    icons::{Icon, IconSet},
+    icons::Icon,
     pictures::PictureKey,
     rows,
     settings::VersionStyle,
+    view::tinted,
 };
 
 pub(super) struct Cells {
@@ -28,6 +29,8 @@ pub(super) struct Cells {
     pub art: Option<(u16, RowArt)>,
 }
 
+const ROOM_WITHOUT_A_FORMAT: &str = "   ";
+
 const ROOM_AFTER_A_NAME: &str = "   ";
 
 pub(super) enum RowArt {
@@ -36,7 +39,8 @@ pub(super) enum RowArt {
 }
 
 fn drawn_for_the_file(app: &App, entry: &Entry) -> Option<RowArt> {
-    let is_file = matches!(entry.kind, EntryKind::File | EntryKind::OnDiskFile);
+    let is_file = matches!(entry.kind, EntryKind::File | EntryKind::OnDiskFile)
+        || entry.addon_kind() == Some(AddonKind::File);
     let is_drawn = app.icon_painter().is_some() && is_file;
 
     is_drawn.then(|| RowArt::OfTheFile(Drawing::of_file(&entry.name)))
@@ -53,7 +57,7 @@ pub(super) fn file_icon(name: &str) -> Icon {
     let extension = name.rsplit_once('.').map(|(_, extension)| extension);
 
     match extension.unwrap_or_default().to_ascii_lowercase().as_str() {
-        "jar" => Icon::Box,
+        "jar" => Icon::Jar,
         "toml" | "json" | "json5" | "cfg" | "conf" | "ini" | "properties" | "yaml" | "yml"
         | "snbt" | "txt" | "mcmeta" => Icon::Config,
         "png" | "jpg" | "jpeg" | "gif" | "webp" => Icon::Image,
@@ -89,12 +93,16 @@ pub(crate) fn contents_of(folder: &str) -> String {
     format!("{}/*", as_written_path(folder).trim_end_matches('/'))
 }
 
-pub(super) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
+pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     let title = app.title(entry).to_owned();
 
     match entry.kind {
         EntryKind::Pack => (Icon::Pack, title),
-        EntryKind::Platform => (Icon::Platform, title),
+        EntryKind::Platform => {
+            let logo = Icon::of_platform_named(&entry.name);
+
+            (logo.unwrap_or(Icon::Platform), title)
+        }
         EntryKind::Target => (Icon::Target, title),
         EntryKind::Meta => {
             let named = entry.field("name").and_then(|field| field.value.as_deref());
@@ -115,7 +123,7 @@ pub(super) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         EntryKind::Directory => (folder_icon(app, entry), as_folder(&entry.name)),
         EntryKind::Group if title.is_empty() => (Icon::Group, "group".to_owned()),
         EntryKind::Group => (Icon::Group, title),
-        EntryKind::Package => (Icon::Package, title),
+        EntryKind::Package => (Icon::Box, title),
         EntryKind::Include => (Icon::Include, title),
         EntryKind::CopiedFolder => (Icon::Box, contents_of(&entry.name)),
         EntryKind::OnDiskFolder => (folder_icon(app, entry), as_folder(&title)),
@@ -128,10 +136,62 @@ pub(super) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     }
 }
 
+fn target_type(entry: &Entry) -> String {
+    entry
+        .field("type")
+        .and_then(|field| field.value.clone().or_else(|| field.default.clone()))
+        .unwrap_or_default()
+}
+
+pub(super) fn format_icon(entry: &Entry) -> Option<Icon> {
+    let format = match (entry.kind, entry.source) {
+        (EntryKind::Include, Some(EntrySource::Include(kind))) => kind.type_name().to_owned(),
+        (EntryKind::Target, _) => target_type(entry),
+        _ => return None,
+    };
+
+    match format.as_str() {
+        "mrpack" => Some(Icon::Modrinth),
+        "curseforge" => Some(Icon::CurseForge),
+        "unsup" => Some(Icon::Unsup),
+        _ => None,
+    }
+}
+
+fn source_icon(app: &App, entry: &Entry) -> Option<Icon> {
+    match entry.kind {
+        EntryKind::CopiedFolder => Some(folder_icon(app, entry)),
+        EntryKind::Addon => Some(match entry.addon_kind()? {
+            AddonKind::Modrinth => Icon::Modrinth,
+            AddonKind::CurseForge => Icon::CurseForge,
+            AddonKind::Hangar => Icon::Hangar,
+            AddonKind::GitHub => Icon::GitHub,
+            AddonKind::Maven => Icon::Maven,
+            AddonKind::Jenkins => Icon::Jenkins,
+            AddonKind::PaperMc => Icon::PaperMc,
+            AddonKind::FabricLoader => Icon::Fabric,
+            AddonKind::Spigot => Icon::Spigot,
+            AddonKind::Download | AddonKind::Git => Icon::Url,
+            AddonKind::File => file_icon(&entry.name),
+            AddonKind::Folder => folder_icon(app, entry),
+        }),
+        _ => format_icon(entry),
+    }
+}
+
+fn source_word(entry: &Entry) -> Option<&'static str> {
+    match entry.kind {
+        EntryKind::CopiedFolder => Some("folder"),
+        EntryKind::Addon => entry.source.map(EntrySource::type_name),
+        _ => None,
+    }
+}
+
 struct Name {
     line: Line<'static>,
     fold: Option<(u16, u16)>,
     icon_at: u16,
+    source_at: u16,
 }
 
 pub(super) fn side_letter(app: &App, entry: &Entry) -> Option<Span<'static>> {
@@ -144,7 +204,7 @@ pub(super) fn side_letter(app: &App, entry: &Entry) -> Option<Span<'static>> {
     Some(Span::styled(letter, app.colors.dim))
 }
 
-fn name(app: &App, row: &rows::Row, filtering: bool) -> Name {
+fn name(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Name {
     let entry = row.entry;
     let icons = app.icons();
     let mark_width = icons.icon(Icon::Marked).width();
@@ -177,22 +237,49 @@ fn name(app: &App, row: &rows::Row, filtering: bool) -> Name {
     spans.push(Span::raw(format!("{arrow} ")));
 
     let (icon, label) = icon_and_name(app, entry);
-    let label = icons.before(icon, &label).trim_end().to_owned();
+    let style = match row.copied_at_depth {
+        Some(_) => app.colors.from_disk,
+        None => Style::new(),
+    };
     let fold = holds.then(|| {
         let width = 2 + icons.icon(icon).width();
 
         (before_arrow as u16, width as u16)
     });
-    let style = match row.copied_at_depth {
-        Some(_) => app.colors.from_disk,
-        None => Style::new(),
+    let icon_at = before_arrow as u16 + 2;
+    let is_plain_disk_folder = !icons.has_pictures() && entry.kind == EntryKind::OnDiskFolder;
+    let kind = match is_plain_disk_folder {
+        true => "",
+        false => icons.icon(icon),
     };
-    spans.push(Span::styled(label, style));
+    if !kind.is_empty() {
+        spans.push(Span::styled(kind, tinted(app, icon)));
+        spans.push(Span::raw(" "));
+    }
+    let source_at = spans.iter().map(Span::width).sum::<usize>() as u16;
+    let source = match icons.has_pictures() {
+        true => source_icon(app, entry).map(|source| (icons.icon(source), tinted(app, source))),
+        false => source_word(entry).map(|word| (word, Style::new())),
+    };
+    match source {
+        Some((mark, tint)) => {
+            spans.push(Span::styled(mark, tint));
+            spans.push(Span::raw(" "));
+        }
+        None => {
+            let might_have_a_format = matches!(entry.kind, EntryKind::Include | EntryKind::Target);
+            if icons.has_pictures() && has_formats && might_have_a_format {
+                spans.push(Span::raw(ROOM_WITHOUT_A_FORMAT));
+            }
+        }
+    }
+    spans.push(Span::styled(label.trim_end().to_owned(), style));
 
     Name {
         line: Line::from(spans),
         fold,
-        icon_at: before_arrow as u16 + 2,
+        icon_at,
+        source_at,
     }
 }
 
@@ -344,43 +431,29 @@ fn settings(app: &App, entry: &Entry) -> Line<'static> {
 
 fn source(app: &App, entry: &Entry) -> String {
     let icons = app.icons();
-    let drawn = |icon| icons.icon(icon).to_owned();
     let written = || entry.source.map(EntrySource::type_name).unwrap_or_default();
-    let logo = || match entry.addon_kind() {
-        Some(AddonKind::Modrinth) => Some(Icon::Modrinth),
-        Some(AddonKind::CurseForge) => Some(Icon::CurseForge),
-        Some(AddonKind::Maven) => Some(Icon::Maven),
-        Some(AddonKind::Hangar) => Some(Icon::Hangar),
-        _ => None,
+    let is_beside_the_name = match icons.has_pictures() {
+        true => source_icon(app, entry).is_some(),
+        false => source_word(entry).is_some(),
     };
 
-    if let (IconSet::Images, Some(logo)) = (icons, logo()) {
-        return drawn(logo);
-    }
-
     match entry.kind {
-        EntryKind::Target => entry
-            .field("type")
-            .and_then(|field| field.value.clone().or_else(|| field.default.clone()))
-            .unwrap_or_default(),
-        EntryKind::CopiedFolder => "use folder".to_owned(),
-        EntryKind::Addon => match entry.addon_kind() {
-            Some(AddonKind::GitHub) => drawn(Icon::GitHub),
-            Some(AddonKind::Download) => drawn(Icon::Url),
-            Some(AddonKind::File) => "use file".to_owned(),
-            _ => written().to_owned(),
-        },
+        _ if is_beside_the_name => String::new(),
+        EntryKind::Target => target_type(entry),
         EntryKind::File if icons.has_pictures() => String::new(),
         EntryKind::File => "file".to_owned(),
         _ => written().to_owned(),
     }
 }
 
-pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool) -> Cells {
-    let mut name = name(app, row, filtering);
+pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Cells {
+    let mut name = name(app, row, filtering, has_formats);
     let entry = row.entry;
-    let mut art = drawn_for_the_file(app, entry).map(|art| (name.icon_at, art));
-
+    let is_own_file = entry.addon_kind() == Some(AddonKind::File);
+    let mut art = drawn_for_the_file(app, entry).map(|art| match is_own_file {
+        true => (name.source_at, art),
+        false => (name.icon_at, art),
+    });
     if let Some(icon) = icon_of_the_mod(app, entry) {
         art = Some((name.line.width() as u16 + 1, RowArt::OfTheMod(icon)));
         name.line.push_span(Span::raw(ROOM_AFTER_A_NAME));

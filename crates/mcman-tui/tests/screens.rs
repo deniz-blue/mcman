@@ -8,12 +8,15 @@ use unicode_width::UnicodeWidthStr;
 #[test]
 fn the_tree_at_every_size_in_every_icon_set() {
     let expected = [
-        (IconSet::Emoji, ["📂 mods/", "📚 server", "🆙", "a add"]),
+        (IconSet::Emoji, ["📂 mods/", "🧩 server", "🆙", "a add"]),
         (
             IconSet::NerdFont,
             ["\u{f07c}\u{2002} mods/", "server", "a add", "? keys"],
         ),
-        (IconSet::Plain, ["v mods/", "group server", "new", "a add"]),
+        (
+            IconSet::Plain,
+            ["v dir mods/", "group server", "new", "a add"],
+        ),
     ];
 
     for (icons, parts) in expected {
@@ -159,7 +162,7 @@ fn an_endless_message_leaves_the_keys_on_screen() {
 
     let screen = render(&mut app, (80, 24));
     assert!(screen.contains("? keys"), "{screen}");
-    assert!(screen.contains("📚 server"), "{screen}");
+    assert!(screen.contains("🧩 server"), "{screen}");
 }
 
 #[test]

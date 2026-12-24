@@ -332,13 +332,10 @@ fn a_two_way_setting_changes_in_place_and_others_open_a_page() {
 }
 
 #[test]
-fn nothing_uses_the_puzzle_piece_and_jars_are_packages() {
+fn an_addon_is_a_box_with_where_it_comes_from_beside_it() {
     let mut app = manifest_app();
     looked_up(&mut app);
     let screen = render(&mut app, (120, 40));
-    assert!(screen.contains("📦 Create"), "{screen}");
-    assert!(!screen.contains('🧩'), "{screen}");
-
-    keys(&mut app, "?");
-    assert!(!render(&mut app, (120, 40)).contains('🧩'));
+    assert!(screen.contains("📦 🟢 Create"), "{screen}");
+    assert!(!screen.contains("modrinth"), "{screen}");
 }

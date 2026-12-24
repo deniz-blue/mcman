@@ -1,3 +1,4 @@
+use mcman_model::platform::PlatformKind;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -38,20 +39,33 @@ macro_rules! icons {
 
 // kitty draws a private-use glyph two cells wide only if a space or an en space is written after it.
 icons! {
-    FolderOpen: "📂" "\u{f07c}\u{2002}" "",
-    FolderClosed: "📁" "\u{f07b}\u{2002}" "",
-    Group: "📚" "\u{f24d}\u{2002}" "group",
+    FolderOpen: "📂" "\u{f07c}\u{2002}" "dir",
+    FolderClosed: "📁" "\u{f07b}\u{2002}" "dir",
+    Group: "🧩" "\u{f0169}\u{2002}" "group",
     Pack: "🎒" "\u{f0b1}\u{2002}" "pack",
-    Package: "🧺" "\u{f291}\u{2002}" "package",
-    Target: "🎯" "\u{f140}\u{2002}" "target",
+    Target: "📤" "\u{f0207}\u{2002}" "target",
     Platform: "🎮" "\u{f11b}\u{2002}" "platform",
+    MinecraftPlatform: "🟩" "\u{f0373}\u{2002}" "platform",
+    BukkitPlatform: "🪣" "\u{f11b}\u{2002}" "platform",
+    SpigotPlatform: "🚰" "\u{f11b}\u{2002}" "platform",
+    PaperPlatform: "📰" "\u{f11b}\u{2002}" "platform",
+    PurpurPlatform: "🟪" "\u{f11b}\u{2002}" "platform",
+    FoliaPlatform: "🍃" "\u{f11b}\u{2002}" "platform",
+    SpongePlatform: "🧽" "\u{f11b}\u{2002}" "platform",
+    VelocityPlatform: "💨" "\u{f11b}\u{2002}" "platform",
+    BungeeCordPlatform: "🪢" "\u{f11b}\u{2002}" "platform",
+    FabricPlatform: "🧵" "\u{f11b}\u{2002}" "platform",
+    QuiltPlatform: "🧶" "\u{f11b}\u{2002}" "platform",
+    NeoForgePlatform: "🦊" "\u{f11b}\u{2002}" "platform",
+    ForgePlatform: "🔩" "\u{f11b}\u{2002}" "platform",
     Meta: "🔖" "\u{f02e}\u{2002}" "",
     Build: "🔨" "\u{f0ad}\u{2002}" "",
     Run: "⚡" "\u{f120}\u{2002}" "run",
     Selected: "📄" "\u{f15b}\u{2002}" "select",
     Unknown: "❓" "\u{f128}\u{2002}" "?",
-    Include: "📎" "\u{f0c6}\u{2002}" "include",
-    Box: "📦" "\u{f487}\u{2002}" "",
+    Include: "📥" "\u{f02fa}\u{2002}" "include",
+    Box: "📦" "\u{f487}\u{2002}" "use",
+    Jar: "🫙" "\u{e738}\u{2002}" "jar",
     Config: "📋" "\u{f1de}\u{2002}" "",
     PlainFile: "📄" "\u{f15b}\u{2002}" "",
     Image: "📷" "\u{f1c5}\u{2002}" "",
@@ -65,6 +79,9 @@ icons! {
     Url: "🔗" "\u{f0c1}\u{2002}" "url",
     PaperMc: "📰" "\u{f1d8}\u{2002}" "papermc",
     Fabric: "🧵" "\u{f0c4}\u{2002}" "fabric",
+    Jenkins: "🤵" "\u{e767}\u{2002}" "jenkins",
+    Spigot: "🚰" "\u{f043}\u{2002}" "spigot",
+    Unsup: "🔁" "\u{f079}\u{2002}" "unsup",
     Overwrite: "🔄" "\u{f021}\u{2002}" "overwrite",
     Keep: "🔒" "\u{f023}\u{2002}" "keep",
     Newer: "🆙" "\u{f0aa}\u{2002}" "new",
@@ -92,6 +109,33 @@ icons! {
     Next: "›" "›" ">",
     Chosen: "✅" "\u{f00c}\u{2002}" "*",
     Prompt: "❯" "❯" ">",
+}
+
+impl Icon {
+    pub fn of_platform(kind: PlatformKind) -> Icon {
+        match kind {
+            PlatformKind::Minecraft => Self::MinecraftPlatform,
+            PlatformKind::Bukkit => Self::BukkitPlatform,
+            PlatformKind::Spigot => Self::SpigotPlatform,
+            PlatformKind::Paper => Self::PaperPlatform,
+            PlatformKind::Purpur => Self::PurpurPlatform,
+            PlatformKind::Folia => Self::FoliaPlatform,
+            PlatformKind::Sponge => Self::SpongePlatform,
+            PlatformKind::Velocity => Self::VelocityPlatform,
+            PlatformKind::BungeeCord => Self::BungeeCordPlatform,
+            PlatformKind::Fabric => Self::FabricPlatform,
+            PlatformKind::Quilt => Self::QuiltPlatform,
+            PlatformKind::NeoForge => Self::NeoForgePlatform,
+            PlatformKind::Forge => Self::ForgePlatform,
+        }
+    }
+
+    pub fn of_platform_named(name: &str) -> Option<Icon> {
+        PlatformKind::ALL
+            .iter()
+            .find(|kind| kind.type_name() == name)
+            .map(|kind| Self::of_platform(*kind))
+    }
 }
 
 impl IconSet {
@@ -127,6 +171,7 @@ mod tests {
     use unicode_width::UnicodeWidthStr;
 
     use super::*;
+    use crate::art::Drawing;
 
     const DRAWN_AS_LINES: [Icon; 5] = [
         Icon::Opened,
@@ -157,6 +202,20 @@ mod tests {
 
             assert_ne!(drawn, emoji, "{icon:?}");
             assert_eq!(drawn.width(), emoji.width(), "{icon:?}");
+        }
+    }
+
+    #[test]
+    fn icons_that_share_an_emoji_are_drawn_the_same() {
+        for icon in Icon::ALL {
+            for other in Icon::ALL {
+                let shared = IconSet::Emoji.icon(*icon) == IconSet::Emoji.icon(*other);
+                let drawn = (Drawing::of_icon(*icon), Drawing::of_icon(*other));
+
+                if let (true, (Some(one), Some(two))) = (shared, drawn) {
+                    assert_eq!(one, two, "{icon:?} {other:?}");
+                }
+            }
         }
     }
 

@@ -6,6 +6,12 @@ const READABLE: f64 = 4.5;
 const BLACK: Rgb = (0, 0, 0);
 const WHITE: Rgb = (255, 255, 255);
 
+pub const TARGET: Rgb = (230, 196, 90);
+pub const INCLUDE: Rgb = (161, 180, 248);
+pub const GROUP: Rgb = (213, 156, 200);
+pub const ADDON: Rgb = (137, 205, 195);
+pub const FILES: Rgb = (139, 154, 171);
+
 #[derive(Clone, Copy, Debug)]
 pub struct Colors {
     pub dim: Style,
@@ -16,6 +22,30 @@ pub struct Colors {
     pub selected: Style,
     pub hover: Style,
     pub button: Style,
+    text_on: Option<TextOn>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct TextOn {
+    backgrounds: [Rgb; 4],
+    strongest: Rgb,
+}
+
+impl TextOn {
+    fn is_readable(&self, color: Rgb) -> bool {
+        self.backgrounds
+            .iter()
+            .all(|under| contrast(color, *under) >= READABLE)
+    }
+
+    fn readable(&self, wanted: Rgb) -> Style {
+        let color = (0..=20)
+            .map(|step| mix(wanted, self.strongest, f64::from(step) / 20.0))
+            .find(|color| self.is_readable(*color))
+            .unwrap_or(self.strongest);
+
+        Style::new().fg(rgb(color))
+    }
 }
 
 impl Default for Colors {
@@ -38,7 +68,13 @@ impl Colors {
             selected: plain.add_modifier(Modifier::REVERSED),
             hover: plain.add_modifier(Modifier::UNDERLINED),
             button: plain.add_modifier(Modifier::REVERSED),
+            text_on: None,
         }
+    }
+
+    pub fn tint(&self, wanted: Rgb) -> Style {
+        self.text_on
+            .map_or_else(Style::new, |text| text.readable(wanted))
     }
 
     pub fn on(foreground: Rgb, background: Rgb) -> Self {
@@ -47,33 +83,30 @@ impl Colors {
         let selected = mix(background, foreground, 0.18);
         let hover = mix(background, foreground, 0.09);
         let see_through_over_a_wallpaper = mix(background, lit, 0.1);
-        let behind = [background, see_through_over_a_wallpaper, selected, hover];
+        let backgrounds = [background, see_through_over_a_wallpaper, selected, hover];
         let is_readable = |color: Rgb| {
-            behind
+            backgrounds
                 .iter()
                 .all(|under| contrast(color, *under) >= READABLE)
         };
-        let strongest = if is_readable(foreground) {
-            foreground
-        } else {
-            lit
+        let text = TextOn {
+            backgrounds,
+            strongest: if is_readable(foreground) {
+                foreground
+            } else {
+                lit
+            },
         };
-        let readable = |wanted: Rgb| {
-            let color = (0..=20)
-                .map(|step| mix(wanted, strongest, f64::from(step) / 20.0))
-                .find(|color| is_readable(*color))
-                .unwrap_or(strongest);
-
-            Style::new().fg(rgb(color))
-        };
+        let readable = |wanted: Rgb| text.readable(wanted);
         let either = |on_dark, on_light| readable(if dark { on_dark } else { on_light });
 
         let good = either((135, 222, 150), (20, 112, 45));
 
         Self {
+            text_on: Some(text),
             dim: readable(mix(background, foreground, 0.55)),
             accent: either((196, 167, 255), (104, 60, 180)),
-            from_disk: either((125, 196, 214), (20, 96, 122)),
+            from_disk: readable(FILES),
             good,
             bad: either((255, 135, 150), (176, 24, 45)),
             selected: Style::new().bg(rgb(selected)),
@@ -84,6 +117,18 @@ impl Colors {
             },
         }
     }
+}
+
+pub fn visible_on(wanted: Rgb, background: Rgb, at_least: f64) -> Rgb {
+    let strongest = match luminance(background) < 0.18 {
+        true => WHITE,
+        false => BLACK,
+    };
+
+    (0..=20)
+        .map(|step| mix(wanted, strongest, f64::from(step) / 20.0))
+        .find(|color| contrast(*color, background) >= at_least)
+        .unwrap_or(strongest)
 }
 
 fn rgb((r, g, b): Rgb) -> Color {

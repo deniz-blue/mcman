@@ -107,7 +107,7 @@ fn side_choices_and_settings_values_are_clickable() {
     click(&mut app, SIZE, "icons");
     click(&mut app, SIZE, "Plain");
     press(&mut app, &[KeyCode::Esc, KeyCode::Esc]);
-    assert!(render(&mut app, SIZE).contains("v mods/"));
+    assert!(render(&mut app, SIZE).contains("v dir mods/"));
 }
 
 #[test]

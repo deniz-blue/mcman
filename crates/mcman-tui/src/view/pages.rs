@@ -18,6 +18,7 @@ use crate::{
     view::{
         bold,
         list::{self, Item},
+        tinted,
         tree::pin_worth_marking,
     },
 };
@@ -198,7 +199,7 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
                 LineKind::File => bold(),
                 LineKind::Hunk => colors.dim,
                 LineKind::Added => colors.good,
-                LineKind::Removed => colors.bad,
+                LineKind::Removed => colors.dim,
                 LineKind::Same => Style::new(),
             };
 
@@ -260,7 +261,7 @@ const KEYS: [(&str, &str); 24] = [
     ("twice", "as enter"),
 ];
 
-const LEGEND: [(Icon, &str); 18] = [
+const LEGEND: [(Icon, &str); 17] = [
     (Icon::Pack, "the pack"),
     (Icon::Platform, "platform"),
     (Icon::Target, "target"),
@@ -268,8 +269,7 @@ const LEGEND: [(Icon, &str); 18] = [
     (Icon::FolderClosed, "dir"),
     (Icon::Guide, "on disk, inside use folder"),
     (Icon::Group, "group"),
-    (Icon::Package, "package"),
-    (Icon::Box, "use, jar"),
+    (Icon::Box, "use, package"),
     (Icon::Config, "config file"),
     (Icon::Overwrite, "overwrites on update"),
     (Icon::Keep, "keeps the player's file"),
@@ -300,9 +300,9 @@ fn help_lines(app: &App, two_columns: bool) -> Vec<Line<'static>> {
     let drawn = LEGEND
         .into_iter()
         .filter(|(icon, _)| !matches!(icon, Icon::Pinned | Icon::Unpinned) || *icon == marked)
-        .map(|(icon, what)| (icons.icon(icon), what))
-        .filter(|(icon, what)| !icon.is_empty() && icon != what)
-        .map(|(icon, what)| (Span::raw(icon), what));
+        .map(|(icon, what)| (icon, icons.icon(icon), what))
+        .filter(|(_, drawn, what)| !drawn.is_empty() && drawn != what)
+        .map(|(icon, drawn, what)| (Span::styled(drawn, tinted(app, icon)), what));
     let legend: Vec<Vec<Span>> = drawn
         .chain(letters)
         .map(|(mark, what)| {

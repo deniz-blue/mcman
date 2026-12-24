@@ -3,6 +3,7 @@ use ratatui::{layout::Rect, text::Line, Frame};
 use crate::{
     app::App,
     view::{
+        after_icon,
         list::{self, Item},
         tree::icon_and_name,
     },
@@ -20,7 +21,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             let from = Line::styled(app.where_from(&entry.id), app.colors.dim);
 
             let (icon, name) = icon_and_name(app, entry);
-            let title = app.icons().before(icon, &name);
+            let title = Line::from(after_icon(app, icon, &name));
 
             Item::choice(index, title).with_value(from)
         })

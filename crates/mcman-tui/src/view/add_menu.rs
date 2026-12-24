@@ -3,7 +3,10 @@ use ratatui::{layout::Rect, text::Line, Frame};
 
 use crate::{
     app::App,
-    view::list::{self, Item},
+    view::{
+        after_icon,
+        list::{self, Item},
+    },
 };
 
 const MOST_ROWS_OF_MEANING: usize = 3;
@@ -19,8 +22,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .enumerate()
         .map(|(index, kind)| {
             let label = match icons.has_pictures() {
-                true => icons.before(kind.icon, kind.label),
-                false => kind.label.to_owned(),
+                true => Line::from(after_icon(app, kind.icon, kind.label)),
+                false => Line::raw(kind.label),
             };
             let meaning = node_meaning(kind.node).unwrap_or_default();
             let meaning = Line::styled(meaning, app.colors.dim);

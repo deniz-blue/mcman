@@ -98,7 +98,7 @@ fn field_row(app: &App, entry: &Entry, field: &Field) -> MenuRow {
 }
 
 fn remove_row(app: &App, entry: &Entry) -> MenuRow {
-    let mut words = vec![Span::styled("Remove", app.colors.bad)];
+    let mut words = vec![Span::raw("Remove")];
     if let Some(inside) = contents_summary(entry) {
         words.push(Span::styled(format!(" with {inside}"), app.colors.dim));
     }

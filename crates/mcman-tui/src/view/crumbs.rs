@@ -13,23 +13,29 @@ use crate::{
     },
     hits::Target,
     icons::{Icon, IconSet},
-    view::bold,
+    view::{bold, tinted},
 };
 
 struct Shown {
+    mark: Option<Icon>,
     text: String,
     go: Go,
 }
 
 fn shown(app: &App, crumb: Crumb) -> Shown {
     let icons = app.icons();
+    let mark = crumb.icon.filter(|_| icons.has_pictures());
     let text = match (crumb.icon, icons) {
         (Some(Icon::FolderOpen), IconSet::Plain) => format!("{}/", crumb.label),
         (Some(icon), _) if icons.has_pictures() => icons.before(icon, &crumb.label),
         _ => crumb.label,
     };
 
-    Shown { text, go: crumb.go }
+    Shown {
+        mark,
+        text,
+        go: crumb.go,
+    }
 }
 
 fn right_side(app: &App, with_platform: bool) -> Line<'static> {
@@ -83,7 +89,10 @@ fn drop_the_middle(crumbs: &mut Vec<Shown>, between: usize, room: usize) {
             true => {
                 crumbs.remove(index);
             }
-            false => crumbs[index].text = GAP.to_owned(),
+            false => {
+                crumbs[index].text = GAP.to_owned();
+                crumbs[index].mark = None;
+            }
         }
     }
 }
@@ -126,7 +135,19 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             _ => Style::new(),
         };
         app.hits.add(place, Target::Crumb(crumb.go));
-        frame.render_widget(Span::styled(crumb.text, style), place);
+        let drawn = crumb.mark.map(|icon| (icon, app.icons().icon(icon)));
+        let line = match drawn.and_then(|(icon, drawn)| {
+            let rest = crumb.text.strip_prefix(drawn)?;
+
+            Some((icon, drawn, rest))
+        }) {
+            Some((icon, drawn, rest)) => Line::from(vec![
+                Span::styled(drawn, tinted(app, icon).patch(style)),
+                Span::styled(rest.to_owned(), style),
+            ]),
+            None => Line::styled(crumb.text, style),
+        };
+        frame.render_widget(line, place);
         x += width;
     }
 
