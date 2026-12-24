@@ -42,6 +42,9 @@ impl App {
                 return self.back();
             }
         }
+        if !matches!(target, Some(Target::Key(_) | Target::Crumb(_))) {
+            self.cross_to_the_side_clicked(position);
+        }
         let Some(target) = target else {
             return;
         };
@@ -87,7 +90,7 @@ impl App {
                 self.select(index);
                 self.act_on_page_row();
             }
-            Target::Item(index) if self.project().is_some() => {
+            Target::Item(index) if matches!(self.page(), Page::Project(_)) => {
                 self.focus_project(ProjectFocus::Body);
                 self.select(index);
                 if is_second {
@@ -107,6 +110,32 @@ impl App {
                 self.open_result(true);
             }
         }
+    }
+
+    fn cross_to_the_side_clicked(&mut self, position: Position) {
+        let Some((results, page)) = self.sides_of_the_search else {
+            return;
+        };
+        match self.page() {
+            Page::Add(_) if page.contains(position) => self.open_the_page_beside(),
+            Page::Project(_) if results.contains(position) => self.back(),
+            _ => {}
+        }
+    }
+
+    fn wheel_beside_the_results(&mut self, by: isize) -> bool {
+        let Some(((results, page), pointer)) = self.sides_of_the_search.zip(self.pointer) else {
+            return false;
+        };
+        if page.contains(pointer) {
+            self.wheel_project(by);
+            return true;
+        }
+        if results.contains(pointer) && matches!(self.page(), Page::Project(_)) {
+            self.back();
+        }
+
+        false
     }
 
     fn select(&mut self, index: usize) {
@@ -144,6 +173,9 @@ impl App {
     }
 
     fn wheel(&mut self, by: isize) {
+        if self.wheel_beside_the_results(by) {
+            return;
+        }
         if self.is_pointing_beside_the_panel() {
             self.leave_the_panel();
         } else if self.panel_from.is_some() && self.is_on_tree() {

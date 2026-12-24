@@ -286,7 +286,7 @@ fn the_version_list_is_under_the_header_of_the_panel() {
 #[test]
 fn the_logo_is_by_the_title_when_no_icon_is_coming() {
     let looked_up_now = with_pictures(manifest_app());
-    let not_looked_up = with_pictures(manifest_app()).with_row_lookups(|_| false);
+    let not_looked_up = with_pictures(manifest_app()).with_unasked_lookups(|_| false);
     let mut without_an_icon = with_pictures(manifest_app());
     looked_up(&mut without_an_icon);
 
@@ -299,7 +299,7 @@ fn the_logo_is_by_the_title_when_no_icon_is_coming() {
 
 #[test]
 fn going_into_the_panel_makes_room_for_the_icon_being_looked_up() {
-    let mut app = with_pictures(manifest_app()).with_row_lookups(|_| false);
+    let mut app = with_pictures(manifest_app()).with_unasked_lookups(|_| false);
     click(&mut app, WIDE, "create");
 
     keys(&mut app, "e");

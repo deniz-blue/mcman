@@ -4,8 +4,8 @@ use mcman_edit::{Entry, EntryId};
 
 use crate::app::{App, Page};
 
-const NARROWEST_WITH_A_PANEL: u16 = 110;
-const SETTLES_AFTER: Duration = Duration::from_millis(150);
+pub(crate) const NARROWEST_WITH_A_PANEL: u16 = 110;
+pub(crate) const SETTLES_AFTER: Duration = Duration::from_millis(150);
 
 #[derive(Default)]
 pub(crate) struct CursorRest {

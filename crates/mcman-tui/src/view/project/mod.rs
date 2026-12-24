@@ -59,6 +59,7 @@ pub(crate) fn columns_of_the_body(frame_width: u16) -> u16 {
 
 fn status_of(app: &App, view: &ProjectView) -> Option<Line<'static>> {
     match &view.page {
+        None if view.waits_to_be_opened => None,
         None => Some(Line::styled("⏳", app.colors.dim)),
         Some(Err(problem)) => Some(Line::styled(problem.clone(), app.colors.bad)),
         Some(Ok(_)) => None,
@@ -113,6 +114,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         let status = Paragraph::new(status).wrap(Wrap { trim: true });
 
         return frame.render_widget(status, column(area));
+    }
+    if view.loaded().is_none() {
+        return;
     }
     let used = button::draw(frame, area, app);
     let area = below(area, used + u16::from(used > 0));

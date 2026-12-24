@@ -6,12 +6,12 @@ use std::{
 };
 
 use mcman_edit::{Entry, EntryId, EntryKind, PackDocument, PackHeader, Place};
-use mcman_model::addons::AddonSource;
+use mcman_model::addons::AddonKind;
 use mcman_ops::editing::{
     key_of, AddonInfo, AddonKey, Candidate, Descriptions, EntryKey, LockProblem, LockedVersions,
     OpenPack, PackFile, ProjectInfo, Projects,
 };
-use ratatui::layout::Position;
+use ratatui::layout::{Position, Rect};
 use tui_input::Input;
 
 use crate::{
@@ -27,6 +27,7 @@ use crate::{
 };
 
 mod add;
+mod beside;
 mod browse;
 mod changes;
 mod confirm;
@@ -47,6 +48,7 @@ mod settings;
 mod target_gets;
 mod tree;
 
+pub(crate) use beside::PagesBeside;
 pub use browse::Browsing;
 pub(crate) use confirm::ConfirmRow;
 pub(crate) use disk::path_of as disk_path;
@@ -96,7 +98,7 @@ pub struct App {
     pub(crate) projects: Projects,
     pub(crate) descriptions: Descriptions,
     pub(crate) lookups: HashMap<AddonKey, Lookup>,
-    allows_a_row_lookup: Box<dyn Fn(&AddonSource) -> bool>,
+    may_look_up_unasked: Box<dyn Fn(AddonKind) -> bool>,
     pub(crate) folded: HashSet<EntryId>,
     pub(crate) disk: Disk,
     pub(crate) marks: HashSet<EntryId>,
@@ -130,6 +132,7 @@ pub struct App {
     pub(crate) art: IconArt,
     painter: Option<Painter>,
     pub(crate) frame_columns: u16,
+    pub(crate) sides_of_the_search: Option<(Rect, Rect)>,
     pub(crate) panel_from: Option<u16>,
     cursor_rest: CursorRest,
     quit: bool,
@@ -150,7 +153,7 @@ impl App {
             projects: Projects::new(),
             descriptions: Descriptions::new(),
             lookups: HashMap::new(),
-            allows_a_row_lookup: Box::new(|_| true),
+            may_look_up_unasked: Box::new(|_| true),
             folded: HashSet::new(),
             disk: Disk::default(),
             marks: HashSet::new(),
@@ -184,6 +187,7 @@ impl App {
             art: IconArt::default(),
             painter: None,
             frame_columns: 80,
+            sides_of_the_search: None,
             panel_from: None,
             cursor_rest: CursorRest::default(),
             quit: false,
@@ -216,8 +220,8 @@ impl App {
         self
     }
 
-    pub fn with_row_lookups(mut self, allows: impl Fn(&AddonSource) -> bool + 'static) -> Self {
-        self.allows_a_row_lookup = Box::new(allows);
+    pub fn with_unasked_lookups(mut self, may: impl Fn(AddonKind) -> bool + 'static) -> Self {
+        self.may_look_up_unasked = Box::new(may);
 
         self
     }
@@ -285,6 +289,7 @@ impl App {
     pub fn take_commands(&mut self, now: Instant) -> Vec<Command> {
         self.watch_the_cursor(now);
         self.search_when_due(now);
+        self.follow_the_selected_result(now);
         self.show_body_when_ready(now);
         self.ask_for_pictures();
         std::mem::take(&mut self.commands)
@@ -388,7 +393,7 @@ impl App {
 
         match self.lookups.get(&key_of(addon)) {
             Some(Lookup::OfTheOpened) => true,
-            Some(Lookup::WithTheRows) => (self.allows_a_row_lookup)(addon),
+            Some(Lookup::WithTheRows) => (self.may_look_up_unasked)(addon.kind()),
             None => false,
         }
     }

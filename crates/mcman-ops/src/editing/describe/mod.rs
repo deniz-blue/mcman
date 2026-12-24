@@ -91,10 +91,6 @@ pub trait DescribeAddon: Send + Sync {
     async fn fetch_included(&self, _ctx: &AppContext) -> Result<()> {
         Ok(())
     }
-
-    fn allows_a_lookup_per_row(&self, _ctx: &AppContext) -> bool {
-        true
-    }
 }
 
 fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
@@ -140,13 +136,14 @@ impl DescribeAddon for AddonSource {
     async fn fetch_included(&self, ctx: &AppContext) -> Result<()> {
         describer(self).fetch_included(ctx).await
     }
-
-    fn allows_a_lookup_per_row(&self, ctx: &AppContext) -> bool {
-        describer(self).allows_a_lookup_per_row(ctx)
-    }
 }
 
 pub type AddonKey = (AddonKind, String, Option<Url>);
+
+pub fn may_be_looked_up_unasked(ctx: &AppContext, kind: AddonKind) -> bool {
+    // GitHub allows sixty requests an hour without a token.
+    kind != AddonKind::GitHub || ctx.credentials.github_token.is_some()
+}
 
 pub type Descriptions = HashMap<AddonKey, Option<Arc<dyn AddonInfo>>>;
 
@@ -197,7 +194,7 @@ pub async fn describe(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions 
 pub async fn describe_rows(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
     let allowed: Vec<AddonSource> = addons
         .iter()
-        .filter(|addon| addon.allows_a_lookup_per_row(ctx))
+        .filter(|addon| may_be_looked_up_unasked(ctx, addon.kind()))
         .cloned()
         .collect();
 

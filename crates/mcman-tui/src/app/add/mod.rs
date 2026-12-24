@@ -7,7 +7,7 @@ use tui_input::Input;
 mod keys;
 
 use crate::{
-    app::{AddFocus, AddPage, App, ChoosePage, Page, Results},
+    app::{AddFocus, AddPage, App, ChoosePage, Page, PagesBeside, Results},
     worker::Command,
 };
 
@@ -53,6 +53,7 @@ impl App {
             due: None,
             opens_the_only_result: false,
             focus: AddFocus::Types,
+            beside: PagesBeside::default(),
         };
         search_after(&mut add, Duration::ZERO);
         self.added.clear();

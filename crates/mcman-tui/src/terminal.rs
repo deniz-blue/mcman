@@ -10,7 +10,7 @@ use std::{
 
 use mcman_ops::{
     context::AppContext,
-    editing::{open_pack, DescribeAddon, PackFile},
+    editing::{may_be_looked_up_unasked, open_pack, PackFile},
 };
 use miette::{IntoDiagnostic, Result};
 use ratatui::{
@@ -197,7 +197,7 @@ fn show(
     let painter = painter_for_the_terminal(terminal.text, terminal.background);
     let lookups = ctx.clone();
     let mut app = opened()
-        .with_row_lookups(move |addon| addon.allows_a_lookup_per_row(&lookups))
+        .with_unasked_lookups(move |kind| may_be_looked_up_unasked(&lookups, kind))
         .with_colors(terminal.colors)
         .with_painter(Some(painter))
         .with_settings(settings, settings_file);

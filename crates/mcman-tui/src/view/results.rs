@@ -53,7 +53,7 @@ fn source_label(icons: IconSet, source: SourceKind, is_short: bool) -> String {
     }
 }
 
-fn source_strip(app: &App, add: &AddPage, width: u16) -> TabStrip {
+fn source_strip(app: &App, add: &AddPage, width: u16, has_keys: bool) -> TabStrip {
     let labels = |is_short_elsewhere: bool| -> TabStrip {
         let tabs = add.sources.iter().enumerate().map(|(index, source)| {
             let is_short = is_short_elsewhere && index != add.source;
@@ -67,7 +67,7 @@ fn source_strip(app: &App, add: &AddPage, width: u16) -> TabStrip {
         TabStrip {
             tabs: tabs.collect(),
             chosen: add.source,
-            is_focused: add.focused() == AddFocus::Types,
+            is_focused: has_keys && add.focused() == AddFocus::Types,
         }
     };
     let full = labels(false);
@@ -78,7 +78,7 @@ fn source_strip(app: &App, add: &AddPage, width: u16) -> TabStrip {
     }
 }
 
-fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage) {
+fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage, has_keys: bool) {
     let [prompt, typed, busy] = Layout::horizontal([
         Constraint::Length(3),
         Constraint::Fill(1),
@@ -88,7 +88,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage) {
     let scroll = add
         .input
         .visual_scroll(usize::from(typed.width).saturating_sub(1));
-    let is_focused = add.focused() == AddFocus::Input;
+    let is_focused = has_keys && add.focused() == AddFocus::Input;
     if is_focused {
         frame.buffer_mut().set_style(area, app.colors.selected);
     }
@@ -222,13 +222,21 @@ fn draw_found(
 }
 
 pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
-    let Some(Page::Add(add)) = app.pages.pop() else {
+    let searched = app
+        .pages
+        .iter()
+        .rposition(|page| matches!(page, Page::Add(_)));
+    let Some(at) = searched else {
+        return;
+    };
+    let has_keys = at + 1 == app.pages.len();
+    let Page::Add(add) = app.pages.remove(at) else {
         return;
     };
     let has_typed = !add.input.value().is_empty();
     let is_popular =
         !has_typed && lists_popular_ones(add.source()) && !add.results.found.is_empty();
-    let strip = source_strip(app, &add, body.width);
+    let strip = source_strip(app, &add, body.width, has_keys);
     let [sources, input, under, heading, found] = Layout::vertical([
         Constraint::Length(strip.rows(body.width)),
         Constraint::Length(1),
@@ -239,12 +247,12 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     .areas(body);
 
     strip.draw(frame, sources, app);
-    draw_input(frame, input, app, &add);
+    draw_input(frame, input, app, &add, has_keys);
     rule(frame, under, app);
     frame.render_widget(Line::styled(" popular", app.colors.dim), heading);
     let is_focused = add.focused() == AddFocus::Results;
     draw_found(frame, found, app, has_typed, &add.results, is_focused);
-    app.pages.push(Page::Add(add));
+    app.pages.insert(at, Page::Add(add));
 }
 
 pub fn choose(frame: &mut Frame, body: Rect, app: &mut App) {

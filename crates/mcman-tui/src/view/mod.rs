@@ -140,8 +140,28 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     art::overlay(frame, app);
 }
 
+fn draw_search_beside_a_page(frame: &mut Frame, body: Rect, app: &mut App) {
+    let width = app.columns_of_the_page();
+    let [results, edge, page] = Layout::horizontal([
+        Constraint::Fill(1),
+        Constraint::Length(1),
+        Constraint::Length(width.saturating_sub(1)),
+    ])
+    .areas(body);
+    app.sides_of_the_search = Some((results, page));
+    results::add(frame, results, app);
+    upright_rule(frame, edge, app);
+    if app.project().is_some() {
+        project::draw(frame, page, app);
+    }
+}
+
 fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
     app.panel_from = None;
+    app.sides_of_the_search = None;
+    if app.has_room_beside_the_results() {
+        return draw_search_beside_a_page(frame, body, app);
+    }
     if !app.has_panel() {
         return draw_full_page(frame, body, app);
     }

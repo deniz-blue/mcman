@@ -65,7 +65,7 @@ The search has the places to add from across the top, a search field under them 
 
 You only see the sources your pack can use. packwiz packs can't take files or folders, Hangar and PaperMC show up for plugin servers, and CurseForge needs [a key](../guides/curseforge.md). Paste a link and it switches to the right source.
 
-`enter` on a result from Modrinth, CurseForge, Hangar or GitHub opens [what the site says about it](#project-pages). **Add** on that page, or `a`, carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
+`enter` on a result from Modrinth, CurseForge, Hangar or GitHub opens [what the site says about it](#project-pages). In a window 110 columns or wider that's already there, right of the results, for the one you're on: `enter` or a click moves into it, and `esc` or a click on the results moves back. GitHub allows sixty requests an hour without a [token](../reference/config.md), so without one its page only loads once you open it. **Add** on the page, or `a`, carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
 
 `alt+enter` adds straight from the list, so you can add several in a row. On a GitHub repository it opens the releases.
 

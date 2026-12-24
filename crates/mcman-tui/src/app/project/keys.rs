@@ -11,6 +11,9 @@ impl App {
     }
 
     pub(crate) fn project_focus(&self, view: &ProjectView) -> ProjectFocus {
+        if matches!(self.page(), Page::Add(_)) {
+            return ProjectFocus::Elsewhere;
+        }
         if self.is_picking_a_version_in_the_panel(view) {
             return ProjectFocus::Body;
         }
@@ -70,7 +73,7 @@ impl App {
                 Some(ProjectFocus::Button) => self.on_page_button_key(code),
                 Some(ProjectFocus::Tabs) => self.on_tab_row_key(code),
                 Some(ProjectFocus::Body) => self.on_tab_body_key(code),
-                None => {}
+                Some(ProjectFocus::Elsewhere) | None => {}
             },
         }
     }

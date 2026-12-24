@@ -58,14 +58,30 @@ fn words(app: &App, view: &ProjectView) -> Paragraph<'static> {
             Line::from(page.summary.clone()),
             stats(app, page),
         ],
-        None => vec![Line::styled(view.title.clone(), bold())],
+        None => {
+            let found = view.found.as_ref();
+            let summary = found.map(|found| Line::from(found.description.clone()));
+            let downloads = found
+                .and_then(|found| found.downloads)
+                .map(|count| app.icons().before(Icon::Downloads, &count_of(count)));
+            let downloads = downloads.map(|words| Line::styled(words, app.colors.dim));
+            let title = Line::styled(view.title.clone(), bold());
+
+            [Some(title), summary, downloads]
+                .into_iter()
+                .flatten()
+                .collect()
+        }
     };
 
     Paragraph::new(lines).wrap(Wrap { trim: true })
 }
 
 fn icon(app: &App, view: &ProjectView) -> Option<PictureKey> {
-    let url = view.loaded()?.icon.clone()?;
+    let url = match view.loaded() {
+        Some(page) => page.icon.clone(),
+        None => view.found.as_ref().and_then(|found| found.icon.clone()),
+    }?;
     let (width, height) = app.pictures.cell();
 
     app.pictures.are_shown().then(|| PictureKey {

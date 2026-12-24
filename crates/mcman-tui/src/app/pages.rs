@@ -8,7 +8,7 @@ use mcman_types::Side;
 use tui_input::Input;
 
 use crate::{
-    app::{AddMenu, App, EntryPage, Naming, PickPage, ProjectView, TargetGets},
+    app::{AddMenu, App, EntryPage, Naming, PagesBeside, PickPage, ProjectView, TargetGets},
     settings::Setting,
 };
 
@@ -90,6 +90,7 @@ pub struct AddPage {
     pub due: Option<Instant>,
     pub opens_the_only_result: bool,
     pub focus: AddFocus,
+    pub(crate) beside: PagesBeside,
 }
 
 impl AddPage {
@@ -175,6 +176,7 @@ impl App {
     fn page_closed(&mut self, closed: Page) {
         match closed {
             Page::Diff { .. } => self.quits_after_saving = false,
+            Page::Project(view) => self.keep_the_closed_page(*view),
             closed => self.take_back_if_unnamed(closed),
         }
     }

@@ -97,8 +97,4 @@ impl DescribeAddon for GitHubAddon {
 
         page_of(&self.repository, Some(tag))
     }
-
-    fn allows_a_lookup_per_row(&self, ctx: &AppContext) -> bool {
-        ctx.credentials.github_token.is_some()
-    }
 }

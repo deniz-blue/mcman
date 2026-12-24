@@ -13,7 +13,7 @@ pub(crate) const ROWS_KEPT_FOR_A_LATE_PICTURE: u16 = 8;
 
 impl App {
     pub(crate) fn body_picture_key(&self, url: &str, width: Option<u32>) -> PictureKey {
-        let column = columns_of_the_body(self.frame_columns);
+        let column = columns_of_the_body(self.columns_of_the_page());
         let columns = width.map_or(column, |width| {
             let cell = u32::from(self.pictures.cell().0);
 

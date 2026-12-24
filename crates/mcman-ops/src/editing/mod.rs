@@ -20,8 +20,8 @@ pub use additions::{plan_addition, Addition, AdditionRequest, Present};
 pub use address::ProjectAddress;
 pub use candidate::Candidate;
 pub use describe::{
-    describe, describe_rows, key_of, AddonInfo, AddonKey, AddonVersionInfo, DescribeAddon,
-    Descriptions, Support,
+    describe, describe_rows, key_of, may_be_looked_up_unasked, AddonInfo, AddonKey,
+    AddonVersionInfo, DescribeAddon, Descriptions, Support,
 };
 pub use disk::{count_files, list_folder, preview_file, DiskItem, FilePreview};
 pub use download::download_release;

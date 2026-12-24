@@ -36,6 +36,7 @@ pub enum ProjectFocus {
     Button,
     Tabs,
     Body,
+    Elsewhere,
 }
 
 pub struct ProjectView {
@@ -54,6 +55,8 @@ pub struct ProjectView {
     pub picture: usize,
     pub waiting_since: Option<Instant>,
     pub is_body_shown: bool,
+    pub is_asked_for: bool,
+    pub waits_to_be_opened: bool,
     pub laid_out: Option<(u16, Rc<[Block]>)>,
 }
 
@@ -118,7 +121,23 @@ impl ProjectView {
             picture: 0,
             waiting_since: None,
             is_body_shown: false,
+            is_asked_for: false,
+            waits_to_be_opened: false,
             laid_out: None,
+        }
+    }
+
+    pub(crate) fn take_in(
+        &mut self,
+        request: &PageRequest,
+        page: &Result<Box<ProjectPage>, String>,
+    ) {
+        if self.request != *request || self.page.is_some() {
+            return;
+        }
+        self.page = Some(page.clone());
+        if self.loaded().is_some() && !self.tabs().contains(&self.tab) {
+            self.tab = Tab::About;
         }
     }
 
@@ -158,22 +177,34 @@ impl ProjectView {
 
 impl App {
     pub(crate) fn project(&self) -> Option<&ProjectView> {
+        let is_beside = self.has_room_beside_the_results();
         match self.page() {
             Page::Project(view) => Some(view),
+            Page::Add(add) if is_beside => add.beside.shown.as_deref(),
             _ => None,
         }
     }
 
     pub(crate) fn project_mut(&mut self) -> Option<&mut ProjectView> {
+        let is_beside = self.has_room_beside_the_results();
         match self.page_mut()? {
             Page::Project(view) => Some(view),
+            Page::Add(add) if is_beside => add.beside.shown.as_deref_mut(),
             _ => None,
         }
     }
 
-    fn open_project(&mut self, view: ProjectView) {
-        self.commands
-            .push(Command::ProjectPage(view.request.clone()));
+    pub(crate) fn ask_for_the_page(&mut self, view: &mut ProjectView) {
+        if !view.is_asked_for {
+            view.is_asked_for = true;
+            view.waits_to_be_opened = false;
+            self.commands
+                .push(Command::ProjectPage(view.request.clone()));
+        }
+    }
+
+    fn open_project(&mut self, mut view: ProjectView) {
+        self.ask_for_the_page(&mut view);
         self.open_page(Page::Project(Box::new(view)));
     }
 
@@ -228,15 +259,22 @@ impl App {
         }
     }
 
-    pub(crate) fn open_project_of_result(&mut self, found: &Found) -> bool {
-        let Some((source, project)) = project_of_result(found) else {
-            return false;
-        };
+    pub(crate) fn view_of_result(&self, found: &Found) -> Option<ProjectView> {
+        let (source, project) = project_of_result(found)?;
         let header = self.header_here();
         let loaders = self.kind_being_added().loaders(&header.loaders);
         let request = self.request_for(source, project, loaders, &header);
         let mut view = ProjectView::new(request, found.title.clone());
         view.found = Some(found.clone());
+
+        Some(view)
+    }
+
+    pub(crate) fn open_project_of_result(&mut self, found: &Found) -> bool {
+        let Some(view) = self.view_of_result(found) else {
+            return false;
+        };
+        let view = self.with_what_was_kept(view);
         self.open_project(view);
 
         true
@@ -261,13 +299,10 @@ impl App {
         page: Result<Box<ProjectPage>, String>,
     ) {
         for waiting in &mut self.pages {
-            if let Page::Project(view) = waiting {
-                if view.request == *request && view.page.is_none() {
-                    view.page = Some(page.clone());
-                    if view.loaded().is_some() && !view.tabs().contains(&view.tab) {
-                        view.tab = Tab::About;
-                    }
-                }
+            match waiting {
+                Page::Project(view) => view.take_in(request, &page),
+                Page::Add(add) => add.beside.take_in(request, &page),
+                _ => {}
             }
         }
     }
