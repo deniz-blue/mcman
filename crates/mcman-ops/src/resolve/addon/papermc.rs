@@ -42,7 +42,7 @@ pub async fn resolve(
             numbered_build(&client, project, version, build).await?,
         ),
         (Some(version), None) => {
-            let build = newest_stable_build(&client, project, version)
+            let build = latest_stable_build(&client, project, version)
                 .await?
                 .ok_or_else(|| ProviderError::NoStableBuild {
                     project: project.to_owned(),
@@ -50,7 +50,7 @@ pub async fn resolve(
                 })?;
             (version.to_owned(), build)
         }
-        (None, None) => newest_stable_version(&client, project).await?,
+        (None, None) => latest_stable_version(&client, project).await?,
         (None, Some(_)) => {
             return Err(ProviderError::BuildWithoutVersion {
                 project: project.to_owned(),
@@ -115,7 +115,7 @@ async fn numbered_build(
         })
 }
 
-async fn newest_stable_build(
+async fn latest_stable_build(
     client: &PaperMcClient,
     project: &str,
     version: &str,
@@ -131,7 +131,7 @@ async fn newest_stable_build(
     Ok(builds.into_iter().find(|build| build.channel.is_stable()))
 }
 
-async fn newest_stable_version(
+async fn latest_stable_version(
     client: &PaperMcClient,
     project: &str,
 ) -> Result<(String, PaperMcBuild), ProviderError> {
@@ -145,7 +145,7 @@ async fn newest_stable_version(
 
     for listed in versions {
         let version = listed.version.id;
-        if let Some(build) = newest_stable_build(client, project, &version).await? {
+        if let Some(build) = latest_stable_build(client, project, &version).await? {
             return Ok((version, build));
         }
     }

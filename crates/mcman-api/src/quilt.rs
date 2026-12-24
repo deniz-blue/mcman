@@ -34,7 +34,7 @@ impl QuiltMetaClient {
         }
     }
 
-    /// Newest first.
+    /// Latest first.
     pub async fn loader_versions(&self) -> Result<Vec<QuiltLoaderVersion>, ApiError> {
         let url = format!("{}/v3/versions/loader", self.base_url);
         get_json(&self.http, &url, NO_QUERY).await

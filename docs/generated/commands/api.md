@@ -191,7 +191,7 @@ mcman api papermc builds paper 1.21.1                                       # bu
 PaperMC build
 
 ```sh
-mcman api papermc build paper 1.21.1                                        # newest build
+mcman api papermc build paper 1.21.1                                        # latest build
 ```
 
 | Option | Description |

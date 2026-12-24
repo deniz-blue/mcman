@@ -74,13 +74,13 @@ struct Section {
 }
 
 impl Format {
-    fn render(self, diff: &LockfileDiff, newest: &Lockfile) -> String {
+    fn render(self, diff: &LockfileDiff, latest: &Lockfile) -> String {
         if diff.is_empty() {
             return "Nothing changed.\n".to_owned();
         }
 
         let mut blocks: Vec<String> = Vec::new();
-        if let (Self::Markdown, Some(heading)) = (self, pack_heading(newest)) {
+        if let (Self::Markdown, Some(heading)) = (self, pack_heading(latest)) {
             blocks.push(format!("## {}\n", self.text(&heading)));
         }
         blocks.extend(

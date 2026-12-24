@@ -199,7 +199,7 @@ impl HangarClient {
         get_text_if_found(&self.http, &url).await
     }
 
-    /// The newest first.
+    /// The latest first.
     pub async fn versions(
         &self,
         project: &str,
@@ -217,7 +217,7 @@ impl HangarClient {
         get_json_if_found(&self.http, &url, &query).await
     }
 
-    pub async fn newest_release(
+    pub async fn latest_release(
         &self,
         project: &str,
         platform: HangarPlatform,

@@ -77,7 +77,7 @@ impl PaperMcClient {
         }
     }
 
-    /// Newest first.
+    /// Latest first.
     pub async fn versions(&self, project: &str) -> Result<Option<Vec<PaperMcVersion>>, ApiError> {
         let url = format!("{}/projects/{project}/versions", self.base_url);
         let list: Option<VersionList> = get_json_if_found(&self.http, &url, NO_QUERY).await?;
@@ -85,7 +85,7 @@ impl PaperMcClient {
         Ok(list.map(|list| list.versions))
     }
 
-    /// Newest first.
+    /// Latest first.
     pub async fn builds(
         &self,
         project: &str,

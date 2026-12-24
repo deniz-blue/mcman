@@ -92,7 +92,7 @@ impl ModrinthClient {
         get_json_if_found(&self.http, &url, NO_QUERY).await
     }
 
-    /// Modrinth returns these newest first.
+    /// Modrinth returns these latest first.
     pub async fn versions(
         &self,
         project: &ModrinthProjectId,
@@ -158,8 +158,8 @@ impl ModrinthClient {
         Ok(found.hits)
     }
 
-    /// The answer maps each sha512 Modrinth knows to the newest version that passes the filters.
-    pub async fn newest_versions_of_files(
+    /// The answer maps each sha512 Modrinth knows to the latest version that passes the filters.
+    pub async fn latest_versions_of_files(
         &self,
         files: &ModrinthFileUpdates,
     ) -> Result<HashMap<String, ModrinthVersion>, ApiError> {

@@ -46,7 +46,7 @@ pub async fn resolve(
     let request = VersionRequest::of(addon.version.as_deref());
     let file = match request.exact() {
         Some(id) => numbered_file(&client, &project, id).await?,
-        None => newest_file(&client, &project, request, platforms, folder).await?,
+        None => latest_file(&client, &project, request, platforms, folder).await?,
     };
 
     let url = file
@@ -118,7 +118,7 @@ async fn numbered_file(
     })
 }
 
-async fn newest_file(
+async fn latest_file(
     client: &CurseForgeClient,
     project: &CurseForgeProject,
     request: VersionRequest<'_>,

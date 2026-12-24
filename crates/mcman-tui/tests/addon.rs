@@ -305,12 +305,12 @@ fn the_rows_are_the_fields_of_that_kind_of_line() {
 }
 
 #[test]
-fn a_line_without_a_version_says_it_takes_the_newest() {
+fn a_line_without_a_version_says_it_takes_the_latest() {
     let mut app = on_line("use github \"a/b\"");
     let screen = render(&mut app, SIZE);
 
-    assert!(menu_of(&screen)[1].starts_with("tag newest"), "{screen}");
-    assert!(is_dim(&mut app, SIZE, "newest"), "{screen}");
+    assert!(menu_of(&screen)[1].starts_with("tag latest"), "{screen}");
+    assert!(is_dim(&mut app, SIZE, "latest"), "{screen}");
 }
 
 #[test]

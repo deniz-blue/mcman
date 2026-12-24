@@ -83,7 +83,7 @@ fn describe(entry: &mut Entry, node: &KdlNode, description: &NodeDescription) {
     let mut versions = entry.fields.iter().filter(|field| is_a_version(field));
     let has_a_version = versions.clone().next().is_some();
     let written = versions.find_map(|field| field.value.clone());
-    entry.follows_newest = entry.kind == EntryKind::Platform && has_a_version && written.is_none();
+    entry.follows_latest = entry.kind == EntryKind::Platform && has_a_version && written.is_none();
     entry.version = written;
 }
 
@@ -105,7 +105,7 @@ fn used(id: EntryId, source: &AddonSource, node: &KdlNode, description: &NodeDes
     entry.source = Some(EntrySource::Addon(source.kind()));
     entry.version = source.version().map(str::to_owned);
     entry.pinned = VersionRequest::of(source.version()).exact().is_some();
-    entry.follows_newest = source.follows_newest();
+    entry.follows_latest = source.follows_latest();
     entry.version_field = source.version_entry().map(|version| version.name);
     entry.fields = fields::of_source(source, node, description);
 

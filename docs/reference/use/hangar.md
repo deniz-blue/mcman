@@ -5,7 +5,7 @@
 Hangar plugin
 
 ```kdl
-use hangar ViaVersion                    // newest release
+use hangar ViaVersion                    // latest release
 use hangar ViaVersion version="5.13.0"   // pinned version
 ```
 

@@ -5,7 +5,7 @@
 Maven repository artifacts
 
 ```kdl
-// newest release
+// latest release
 use maven org.xerial sqlite-jdbc
 
 // pinned version

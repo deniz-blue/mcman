@@ -252,8 +252,8 @@ impl CurseForgeClient {
         self.get(&url, &[]).await
     }
 
-    /// One page of 50, the newest first.
-    pub async fn newest_files(
+    /// One page of 50, the latest first.
+    pub async fn latest_files(
         &self,
         project: u64,
         game_version: Option<&str>,

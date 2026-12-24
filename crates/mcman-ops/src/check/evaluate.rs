@@ -124,7 +124,7 @@ fn platform_state<'a>(
     }
 }
 
-fn newest_first(left: &str, right: &str) -> std::cmp::Ordering {
+fn latest_first(left: &str, right: &str) -> std::cmp::Ordering {
     ComparableVersion::new(right).cmp(&ComparableVersion::new(left))
 }
 
@@ -334,7 +334,7 @@ impl<'a> LoaderCheck<'a> {
 
         for (id, mut copies, second_copy) in problems {
             copies.sort_by(|left, right| {
-                newest_first(&left.metadata.version, &right.metadata.version)
+                latest_first(&left.metadata.version, &right.metadata.version)
             });
             let file = |copy: &Loaded<'_>| self.jars[copy.jar].file.clone();
             let problem = Problem::SameModTwice {
@@ -384,7 +384,7 @@ impl<'a> LoaderCheck<'a> {
         }
 
         for copies in present.values_mut() {
-            copies.sort_by(|left, right| newest_first(left.version, right.version));
+            copies.sort_by(|left, right| latest_first(left.version, right.version));
             if matches!(self.runtime.loader, JarLoader::NeoForge | JarLoader::Forge) {
                 copies.truncate(1);
             }
@@ -399,7 +399,7 @@ impl<'a> LoaderCheck<'a> {
                 && loaded.read_from == MetadataFile::FabricModJson
         };
         let newer_than = |left: &Loaded<'_>, right: &Loaded<'_>| {
-            newest_first(&left.metadata.version, &right.metadata.version).is_lt()
+            latest_first(&left.metadata.version, &right.metadata.version).is_lt()
         };
         let checks_nested = matches!(loader, JarLoader::NeoForge | JarLoader::Forge);
         let mut checked: Vec<Loaded<'a>> = Vec::new();
@@ -564,9 +564,9 @@ impl<'a> LoaderCheck<'a> {
                     break;
                 }
                 DependencyState::WrongVersion(copies) => {
-                    let fix = copies.first().and_then(|newest| {
-                        let declaration = self.jars[newest.jar].declared_in.as_ref()?;
-                        let is_too_old = wanted.versions.needs_newer_than(newest.version);
+                    let fix = copies.first().and_then(|latest| {
+                        let declaration = self.jars[latest.jar].declared_in.as_ref()?;
+                        let is_too_old = wanted.versions.needs_newer_than(latest.version);
 
                         (declaration.is_updatable && is_too_old).then(|| Fix::Update {
                             entry: declaration.entry.name.clone(),
@@ -665,9 +665,9 @@ impl<'a> LoaderCheck<'a> {
                     let all_match = copies
                         .iter()
                         .all(|copy| wanted.versions.accepts(copy.version));
-                    let newest = copies.first().filter(|_| all_match)?;
+                    let latest = copies.first().filter(|_| all_match)?;
 
-                    Some((self.name_of(id, newest.jar), newest.version.to_owned()))
+                    Some((self.name_of(id, latest.jar), latest.version.to_owned()))
                 }),
             };
             let Some((with, version)) = found else {

@@ -26,11 +26,11 @@ pub async fn resolve(
         FabricMetaClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.fabric_meta);
     let loader = match exact(&addon.loader).or_else(|| platform_loader(platforms)) {
         Some(loader) => loader.to_owned(),
-        None => newest_stable_loader(&client).await?,
+        None => latest_stable_loader(&client).await?,
     };
     let installer = match exact(&addon.installer) {
         Some(installer) => installer.to_owned(),
-        None => newest_stable_installer(&client).await?,
+        None => latest_stable_installer(&client).await?,
     };
 
     let request = DownloadAddon {
@@ -57,7 +57,7 @@ fn platform_loader(platforms: &[Platform]) -> Option<&str> {
     })
 }
 
-async fn newest_stable_loader(client: &FabricMetaClient) -> Result<String, ProviderError> {
+async fn latest_stable_loader(client: &FabricMetaClient) -> Result<String, ProviderError> {
     client
         .loader_versions()
         .await?
@@ -67,7 +67,7 @@ async fn newest_stable_loader(client: &FabricMetaClient) -> Result<String, Provi
         .ok_or_else(no_stable_version)
 }
 
-async fn newest_stable_installer(client: &FabricMetaClient) -> Result<String, ProviderError> {
+async fn latest_stable_installer(client: &FabricMetaClient) -> Result<String, ProviderError> {
     client
         .installer_versions()
         .await?

@@ -34,7 +34,7 @@ pub enum LockfileVersionError {
     Parse(#[from] KdlParseError),
 }
 
-const NEWEST_COMMIT: &str = "HEAD";
+const LATEST_COMMIT: &str = "HEAD";
 
 pub enum LockfileVersion {
     File(PathBuf),
@@ -83,7 +83,7 @@ async fn read_from_git(revision: &str, manifest: &Path) -> Result<Lockfile, Lock
     .await;
     let commit = match found {
         Ok(commit) => commit.trim().to_owned(),
-        Err(_) if revision == NEWEST_COMMIT => return Ok(Lockfile::default()),
+        Err(_) if revision == LATEST_COMMIT => return Ok(Lockfile::default()),
         Err(_) => {
             return Err(LockfileVersionError::UnknownRevision {
                 revision: revision.to_owned(),

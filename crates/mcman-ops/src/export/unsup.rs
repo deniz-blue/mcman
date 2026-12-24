@@ -92,9 +92,9 @@ pub async fn version_missing_from(
         return Ok(None);
     }
 
-    let newest = paths.iter().filter_map(|path| code_of_update(path)).max();
+    let latest = paths.iter().filter_map(|path| code_of_update(path)).max();
 
-    Ok(Some(newest.unwrap_or(1)))
+    Ok(Some(latest.unwrap_or(1)))
 }
 
 async fn published_bootstrap(folder: &Path) -> Result<Option<UnsupBootstrap>> {

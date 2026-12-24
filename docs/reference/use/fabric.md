@@ -7,7 +7,7 @@ Fabric server launcher
 ```kdl
 platform minecraft version="1.21.1"
 
-use fabric                                      // newest loader
+use fabric                                      // latest loader
 use fabric loader="0.16.10" installer="1.0.1"   // pinned versions
 use fabric meta:side=server                     // server only
 ```

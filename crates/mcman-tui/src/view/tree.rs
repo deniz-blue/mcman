@@ -360,11 +360,11 @@ pub(super) fn known_version(app: &App, entry: &Entry) -> Option<Span<'static>> {
         VersionStyle::Numbers => looked_up.or(written),
         VersionStyle::AsWritten => written.or(looked_up),
     };
-    let newest_matching = || info.and_then(|info| info.newest_matching.clone());
+    let latest_matching = || info.and_then(|info| info.latest_matching.clone());
 
     number
         .map(|number| Span::styled(number, version_style(app, entry)))
-        .or_else(|| newest_matching().map(|newest| Span::styled(newest, app.colors.dim)))
+        .or_else(|| latest_matching().map(|latest| Span::styled(latest, app.colors.dim)))
 }
 
 fn written_or_dim(app: &App, entry: &Entry, field: &str, unwritten: &str) -> Line<'static> {
@@ -387,7 +387,7 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
     match entry.kind {
         _ if entry.problem.is_some() => Line::styled(app.icons().icon(Icon::Error), app.colors.bad),
         EntryKind::Pack | EntryKind::Meta => written(),
-        EntryKind::Platform if entry.follows_newest => Line::styled("newest", app.colors.dim),
+        EntryKind::Platform if entry.follows_latest => Line::styled("latest", app.colors.dim),
         EntryKind::Platform => written(),
         EntryKind::Target => written_or_dim(app, entry, "path", "./"),
         EntryKind::Select => written_or_dim(app, entry, "destination", ""),

@@ -80,7 +80,7 @@ fn paper_service() -> FakeServer {
 }
 
 #[tokio::test]
-async fn paper_takes_the_newest_stable_build_for_the_minecraft_version() {
+async fn paper_takes_the_latest_stable_build_for_the_minecraft_version() {
     let server = paper_service();
 
     let project = built(
@@ -129,7 +129,7 @@ target "out" path="./out"
 }
 
 #[tokio::test]
-async fn velocity_takes_its_newest_version_that_has_a_stable_build() {
+async fn velocity_takes_its_latest_version_that_has_a_stable_build() {
     let server = paper_service();
 
     let project = built(
@@ -190,7 +190,7 @@ target "out" path="./out"
 }
 
 #[tokio::test]
-async fn fabric_without_a_loader_takes_the_newest_stable_one() {
+async fn fabric_without_a_loader_takes_the_latest_stable_one() {
     let server = fabric_service();
 
     let project = built(
@@ -224,7 +224,7 @@ fn hangar_service() -> FakeServer {
 }
 
 #[tokio::test]
-async fn hangar_asks_for_the_newest_release_that_fits_the_platform() {
+async fn hangar_asks_for_the_latest_release_that_fits_the_platform() {
     let server = hangar_service();
 
     let project = built(
@@ -318,7 +318,7 @@ target "out" path="./out"
 const JAR_SHA1: &str = "01c56e3ae46c962debe4976038d5ba38d1e61ef7";
 
 #[tokio::test]
-async fn maven_takes_the_newest_release_of_the_repository() {
+async fn maven_takes_the_latest_release_of_the_repository() {
     let server = FakeServer::start([
         (
             "/org/xerial/sqlite-jdbc/maven-metadata.xml",
@@ -350,7 +350,7 @@ target "out" path="./out"
 }
 
 #[tokio::test]
-async fn maven_fetches_the_newest_upload_of_a_snapshot() {
+async fn maven_fetches_the_latest_upload_of_a_snapshot() {
     let server = FakeServer::start([
         (
             "/io/papermc/paper/paper-api/1.21.1-R0.1-SNAPSHOT/maven-metadata.xml",
@@ -392,7 +392,7 @@ fn curseforge_service() -> FakeServer {
 }
 
 #[tokio::test]
-async fn curseforge_takes_the_newest_release_for_the_loader() {
+async fn curseforge_takes_the_latest_release_for_the_loader() {
     let server = curseforge_service();
 
     let project = built(

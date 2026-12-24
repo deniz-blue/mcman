@@ -55,12 +55,12 @@ fn button(label: String) -> MenuRow {
 }
 
 fn version_with_newer(app: &App, entry: &Entry) -> Line<'static> {
-    let newest = || {
-        let word = Span::styled("newest", app.colors.dim);
+    let latest = || {
+        let word = Span::styled("latest", app.colors.dim);
 
-        entry.follows_newest.then_some(word)
+        entry.follows_latest.then_some(word)
     };
-    let number = known_version(app, entry).or_else(newest);
+    let number = known_version(app, entry).or_else(latest);
     let mut line: Line = number.map(Line::from).unwrap_or_default();
     if let Some(newer) = app.newer(entry) {
         let newer = app.icons().before(Icon::Newer, &newer.version_number);

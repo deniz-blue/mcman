@@ -5,8 +5,8 @@
 A Modrinth project
 
 ```kdl
-use modrinth sodium                     // newest version
-use modrinth sodium version=beta        // newest beta
+use modrinth sodium                     // latest version
+use modrinth sodium version=beta        // latest beta
 use modrinth modmenu version="11.0.3"   // pinned version
 use modrinth modmenu loader=fabric      // override filtering
 ```

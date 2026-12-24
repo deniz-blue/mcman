@@ -7,7 +7,7 @@ PaperMC projects: Paper, Folia or Velocity
 ```kdl
 platform minecraft version="1.21.1"
 
-use papermc paper                                // newest build
+use papermc paper                                // latest build
 use papermc paper version="1.21.1" build="132"   // pinned build
 use papermc velocity                             // a proxy
 ```

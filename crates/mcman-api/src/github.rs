@@ -97,7 +97,7 @@ impl GitHubClient {
         }
     }
 
-    /// The newest release that is neither a draft nor a pre-release.
+    /// The latest release that is neither a draft nor a pre-release.
     pub async fn latest_release(
         &self,
         owner: &str,

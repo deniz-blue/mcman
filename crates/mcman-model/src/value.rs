@@ -80,9 +80,9 @@ const INSTALL_FOLDERS: &[Choice] = &[
 ];
 
 const CHANNELS: &[Choice] = &[
-    Choice::new(LATEST, "newest release"),
-    Choice::new("beta", "newest beta or release"),
-    Choice::new("alpha", "newest of any kind"),
+    Choice::new(LATEST, "latest release"),
+    Choice::new("beta", "latest beta or release"),
+    Choice::new("alpha", "latest of any kind"),
 ];
 
 const PAPERMC_PROJECTS: &[Choice] = &[

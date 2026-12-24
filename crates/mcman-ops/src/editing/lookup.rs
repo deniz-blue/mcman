@@ -24,7 +24,7 @@ pub struct ProjectInfo {
     pub slug: String,
     pub project_id: String,
     pub version_number: Option<String>,
-    pub newest_matching: Option<String>,
+    pub latest_matching: Option<String>,
     pub newer: Option<Release>,
     pub requires: Vec<String>,
 }
@@ -109,17 +109,17 @@ pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -
         .await
         .into_diagnostic()?;
     let held = held_versions(&client, &found).await?;
-    let mut newest = newest_by_hash(&client, &found, &held).await?;
-    newest.extend(newest_by_project(ctx, &found, &held).await?);
-    let mut floating = newest_matching(ctx, &found, &held).await?;
+    let mut latest = latest_by_hash(&client, &found, &held).await?;
+    latest.extend(latest_by_project(ctx, &found, &held).await?);
+    let mut floating = latest_matching(ctx, &found, &held).await?;
 
     Ok(found
         .iter()
         .filter_map(|wanted| {
             let project = project_named(&projects, wanted.project)?;
             let current = current_of(wanted, &held);
-            let mut info = describe(project, current, newest.get(&wanted.entry.id));
-            info.newest_matching = floating.remove(&wanted.entry.id);
+            let mut info = describe(project, current, latest.get(&wanted.entry.id));
+            info.latest_matching = floating.remove(&wanted.entry.id);
 
             Some((EntryKey::of(wanted.entry)?, info))
         })
@@ -159,28 +159,28 @@ fn current_of<'a>(wanted: &Wanted, held: &'a [ModrinthVersion]) -> Option<&'a Mo
 fn describe(
     project: &ModrinthProject,
     current: Option<&ModrinthVersion>,
-    newest: Option<&Newest>,
+    latest: Option<&Latest>,
 ) -> ProjectInfo {
-    let newer = newest.and_then(|newest| match current {
-        Some(current) => (newest.version.id != current.id
-            && newest.version.date_published > current.date_published)
-            .then(|| release_of(&newest.version))?,
-        None => newest
+    let newer = latest.and_then(|latest| match current {
+        Some(current) => (latest.version.id != current.id
+            && latest.version.date_published > current.date_published)
+            .then(|| release_of(&latest.version))?,
+        None => latest
             .is_newer_than_pin
-            .then(|| release_of(&newest.version))?,
+            .then(|| release_of(&latest.version))?,
     });
 
     ProjectInfo {
         slug: project.slug.clone(),
         project_id: project.id.to_string(),
         version_number: current.map(|version| version.version_number.clone()),
-        newest_matching: None,
+        latest_matching: None,
         newer,
         requires: current.into_iter().flat_map(required_by).collect(),
     }
 }
 
-struct Newest {
+struct Latest {
     version: ModrinthVersion,
     is_newer_than_pin: bool,
 }
@@ -200,11 +200,11 @@ fn channels_from(current: Option<&ModrinthVersion>) -> Vec<ModrinthVersionType> 
 
 type Filters = (Vec<String>, Option<String>, usize);
 
-async fn newest_by_hash(
+async fn latest_by_hash(
     client: &ModrinthClient,
     wanted: &[Wanted<'_>],
     held: &[ModrinthVersion],
-) -> Result<HashMap<EntryId, Newest>> {
+) -> Result<HashMap<EntryId, Latest>> {
     let mut groups: BTreeMap<Filters, Vec<(&Wanted, &String)>> = BTreeMap::new();
 
     for wanted in wanted {
@@ -216,7 +216,7 @@ async fn newest_by_hash(
             group.or_default().push((wanted, hash));
         }
     }
-    let mut newest = HashMap::new();
+    let mut latest = HashMap::new();
 
     for ((loaders, minecraft, _), files) in groups {
         let request = ModrinthFileUpdates {
@@ -227,29 +227,29 @@ async fn newest_by_hash(
             version_types: channels_from(current_of(files[0].0, held)),
         };
         let found = client
-            .newest_versions_of_files(&request)
+            .latest_versions_of_files(&request)
             .await
             .into_diagnostic()?;
 
-        newest.extend(files.iter().filter_map(|(wanted, hash)| {
+        latest.extend(files.iter().filter_map(|(wanted, hash)| {
             let version = found.get(*hash)?.clone();
-            let newest = Newest {
+            let latest = Latest {
                 version,
                 is_newer_than_pin: false,
             };
 
-            Some((wanted.entry.id.clone(), newest))
+            Some((wanted.entry.id.clone(), latest))
         }));
     }
 
-    Ok(newest)
+    Ok(latest)
 }
 
-async fn newest_by_project(
+async fn latest_by_project(
     ctx: &AppContext,
     wanted: &[Wanted<'_>],
     held: &[ModrinthVersion],
-) -> Result<HashMap<EntryId, Newest>> {
+) -> Result<HashMap<EntryId, Latest>> {
     let unhashed = wanted.iter().filter(|wanted| {
         let modrinth = wanted.entry.modrinth.as_ref();
 
@@ -266,7 +266,7 @@ async fn newest_by_project(
         })
         .collect();
     let mut requests = stream::iter(asked).buffer_unordered(CONCURRENCY);
-    let mut newest = HashMap::new();
+    let mut latest = HashMap::new();
 
     while let Some(answer) = requests.next().await {
         let (wanted, versions) = answer?;
@@ -279,9 +279,9 @@ async fn newest_by_project(
         });
 
         if let Some(release) = release {
-            newest.insert(
+            latest.insert(
                 wanted.entry.id.clone(),
-                Newest {
+                Latest {
                     version: versions[release].clone(),
                     is_newer_than_pin: pinned_at.is_some_and(|pinned| release < pinned),
                 },
@@ -289,17 +289,17 @@ async fn newest_by_project(
         }
     }
 
-    Ok(newest)
+    Ok(latest)
 }
 
-async fn newest_matching(
+async fn latest_matching(
     ctx: &AppContext,
     wanted: &[Wanted<'_>],
     held: &[ModrinthVersion],
 ) -> Result<HashMap<EntryId, String>> {
     let floating = wanted
         .iter()
-        .filter(|wanted| wanted.entry.follows_newest && current_of(wanted, held).is_none());
+        .filter(|wanted| wanted.entry.follows_latest && current_of(wanted, held).is_none());
     let asked: Vec<_> = floating
         .map(|wanted| async move {
             let minecraft = wanted.minecraft.as_deref();

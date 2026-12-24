@@ -13,7 +13,7 @@ mcman api github releases EssentialsX/Essentials                            # al
 mcman api github release EssentialsX/Essentials                             # latest release
 mcman api papermc versions paper                                            # Paper's versions
 mcman api papermc builds paper 1.21.1                                       # builds of 1.21.1
-mcman api papermc build paper 1.21.1                                        # newest build
+mcman api papermc build paper 1.21.1                                        # latest build
 mcman api mojang versions                                                   # Minecraft versions
 mcman api fabric loaders                                                    # Fabric loaders
 mcman api quilt loaders                                                     # Quilt loaders

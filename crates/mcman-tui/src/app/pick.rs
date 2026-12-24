@@ -111,8 +111,8 @@ impl App {
             platform,
             minecraft: self.header_of(Some(entry)).minecraft.clone(),
         };
-        let newest = (!field.required).then(|| PickOption {
-            label: "newest".to_owned(),
+        let latest = (!field.required).then(|| PickOption {
+            label: "latest".to_owned(),
             note: String::new(),
             value: None,
         });
@@ -121,7 +121,7 @@ impl App {
         self.open_page(Page::Pick(Box::new(PickPage {
             id: entry.id.clone(),
             field: field.name.clone(),
-            options: newest.into_iter().collect(),
+            options: latest.into_iter().collect(),
             waiting_for: Some(wanted),
             problem: None,
             typed: Some(Input::default()),

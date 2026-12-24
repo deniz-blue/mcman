@@ -89,7 +89,7 @@ impl CurseForgeCommand {
             } => {
                 let loader = loader.and_then(|loader| mod_loader_type(loader.name()));
                 let found = client
-                    .newest_files(project, game_version.as_deref(), loader)
+                    .latest_files(project, game_version.as_deref(), loader)
                     .await?;
                 ApiResponse::json(&found)
             }

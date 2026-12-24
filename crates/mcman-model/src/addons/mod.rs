@@ -163,7 +163,7 @@ impl AddonSource {
         }
     }
 
-    pub fn follows_newest(&self) -> bool {
+    pub fn follows_latest(&self) -> bool {
         match self {
             Self::Git(addon) => addon.rev.is_none(),
             _ => {

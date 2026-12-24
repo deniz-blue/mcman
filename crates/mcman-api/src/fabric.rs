@@ -102,13 +102,13 @@ impl FabricMetaClient {
         }
     }
 
-    /// Newest first.
+    /// Latest first.
     pub async fn loader_versions(&self) -> Result<Vec<FabricLoaderVersion>, ApiError> {
         let url = format!("{}/v2/versions/loader", self.base_url);
         get_json(&self.http, &url, NO_QUERY).await
     }
 
-    /// Newest first.
+    /// Latest first.
     pub async fn installer_versions(&self) -> Result<Vec<FabricInstallerVersion>, ApiError> {
         let url = format!("{}/v2/versions/installer", self.base_url);
         get_json(&self.http, &url, NO_QUERY).await

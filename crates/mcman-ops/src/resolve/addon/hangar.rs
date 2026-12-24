@@ -42,7 +42,7 @@ pub async fn resolve(
         None => {
             let minecraft = MinecraftPlatform::version_in(platforms)
                 .filter(|_| platform == HangarPlatform::Paper);
-            newest_release(&client, project, platform, minecraft).await?
+            latest_release(&client, project, platform, minecraft).await?
         }
     };
 
@@ -107,14 +107,14 @@ async fn numbered_version(
         })
 }
 
-async fn newest_release(
+async fn latest_release(
     client: &HangarClient,
     project: &str,
     platform: HangarPlatform,
     minecraft: Option<&str>,
 ) -> Result<HangarVersion, ProviderError> {
     client
-        .newest_release(project, platform, minecraft)
+        .latest_release(project, platform, minecraft)
         .await?
         .ok_or_else(|| ProviderError::NotFound {
             kind: "Hangar project",

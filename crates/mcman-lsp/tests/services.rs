@@ -124,13 +124,13 @@ fn versions_are_offered_by_number_and_written_as_ids() {
 
     let found = editor.at_cursor("textDocument/completion", &PACK.replace("OldSod13", "|"));
 
-    let newest = found["items"]
+    let latest = found["items"]
         .as_array()
         .expect("items")
         .iter()
         .find(|item| item["label"] == "0.8.15")
-        .expect("the newest version");
-    assert_eq!(newest["textEdit"]["newText"], "\"NewSod15\"");
+        .expect("the latest version");
+    assert_eq!(latest["textEdit"]["newText"], "\"NewSod15\"");
 }
 
 #[test]

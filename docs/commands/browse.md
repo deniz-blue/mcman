@@ -12,7 +12,7 @@ The sites are across the top, the search is under them and the results below. `â
 
 ## Downloading
 
-**Download** on a project's page saves its newest release into the folder you're in. For another version, go to the **Versions** tab and press `enter` on it. When a release has several files, you pick one.
+**Download** on a project's page saves its latest release into the folder you're in. For another version, go to the **Versions** tab and press `enter` on it. When a release has several files, you pick one.
 
 A file that's already there is never replaced. Nothing else is written to the folder.
 

@@ -24,7 +24,7 @@ pub async fn resolve(
     let client = MavenClient::new(ctx.cached_http.clone(), repository);
     let version = match exact(&addon.version) {
         Some(version) => version.to_owned(),
-        None => newest_version(&client, &addon.group, &addon.artifact).await?,
+        None => latest_version(&client, &addon.group, &addon.artifact).await?,
     };
     let coordinate = MavenCoordinate {
         group: addon.group.clone(),
@@ -53,7 +53,7 @@ pub async fn resolve(
     Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
 }
 
-async fn newest_version(
+async fn latest_version(
     client: &MavenClient,
     group: &str,
     artifact: &str,

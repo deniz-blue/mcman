@@ -5,8 +5,8 @@
 CurseForge project
 
 ```kdl
-use curseforge jei                          // newest version
-use curseforge jei version=beta             // newest beta
+use curseforge jei                          // latest version
+use curseforge jei version=beta             // latest beta
 use curseforge "238222" version="5846880"   // pinned version
 ```
 

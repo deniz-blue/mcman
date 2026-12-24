@@ -26,7 +26,7 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
     let loader = loader_type(&request.loaders);
     let (description, files) = futures::join!(
         client.description(found.id),
-        client.newest_files(found.id, request.minecraft.as_deref(), loader),
+        client.latest_files(found.id, request.minecraft.as_deref(), loader),
     );
     let files = files.into_diagnostic()?;
     let (titles, changelogs) = futures::join!(

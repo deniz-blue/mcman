@@ -57,10 +57,10 @@ pub async fn find(
             version,
         })
     };
-    let newest = metadata.release.clone().or(metadata.latest.clone());
-    let newest = Found::new("newest release", version_of(None)).noted(newest.unwrap_or_default());
+    let latest = metadata.release.clone().or(metadata.latest.clone());
+    let latest = Found::new("latest release", version_of(None)).noted(latest.unwrap_or_default());
 
-    Ok([newest]
+    Ok([latest]
         .into_iter()
         .chain(
             metadata

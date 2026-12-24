@@ -133,7 +133,7 @@ fn version_line(
     };
     let named =
         |found: &DatedRelease| format!("`{}` ({})", found.release.version_number, found.date);
-    let newest = releases
+    let latest = releases
         .iter()
         .find(|found| found.channel == "release")
         .or_else(|| releases.first());
@@ -148,9 +148,9 @@ fn version_line(
             format!("on {} · newer: {newer}", named(held))
         }
         (Some(held), None) => format!("on {}, up to date", named(held)),
-        (None, _) => newest.map_or_else(
+        (None, _) => latest.map_or_else(
             || "no version fits this pack".to_owned(),
-            |newest| format!("newest that fits: {}", named(newest)),
+            |latest| format!("latest that fits: {}", named(latest)),
         ),
     }
 }
