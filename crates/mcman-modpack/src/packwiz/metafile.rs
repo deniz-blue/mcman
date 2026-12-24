@@ -45,6 +45,8 @@ pub struct PackwizMetafileDownload {
 pub struct PackwizMetafileUpdate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modrinth: Option<PackwizModrinthUpdate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub curseforge: Option<PackwizCurseForgeUpdate>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

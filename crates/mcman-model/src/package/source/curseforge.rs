@@ -6,15 +6,18 @@ const PROJECT_ID: EntryDescription = EntryDescription::new(
     ValueKind::Number,
     "the CurseForge project's id",
 );
+const PROJECT_TITLE: EntryDescription =
+    EntryDescription::new("curseforge:title", ValueKind::Text, "the project's title");
 const FILE_ID: EntryDescription = EntryDescription::new(
     "curseforge:file",
     ValueKind::Number,
     "the CurseForge file's id",
 );
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CurseForgeOrigin {
     pub project_id: u64,
+    pub project_title: Option<String>,
     pub file_id: u64,
 }
 
@@ -24,6 +27,7 @@ impl KdlMaybeRead for CurseForgeOrigin {
 
         Some(Self {
             project_id,
+            project_title: reader.property(&PROJECT_TITLE),
             file_id: reader.unsigned_property(&FILE_ID)?,
         })
     }
@@ -33,5 +37,8 @@ impl KdlWrite for CurseForgeOrigin {
     fn write(&self, node: &mut KdlNode) {
         node.push((PROJECT_ID.name, i128::from(self.project_id)));
         node.push((FILE_ID.name, i128::from(self.file_id)));
+        if let Some(title) = &self.project_title {
+            node.push((PROJECT_TITLE.name, title.as_str()));
+        }
     }
 }

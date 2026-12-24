@@ -17,11 +17,14 @@ use file "./unsup.toml"
 
 Flavors are matched by metafile name, and the build warns about any that match nothing. `init --from` and `include packwiz` keep both.
 
-## Metafiles and optional mods
+## Keeping what a pack says
 
-Both keep the names of the pack's metafiles, so its flavors still match, and its optional mods stay optional. You can set the same yourself.
+`init --from` and `include packwiz` keep each metafile's name, the name players see, its Modrinth or CurseForge update details and whether the mod is optional. `packwiz update` works on the pack you export, and your flavors still match. You can set the same yourself.
 
 ```kdl
-use modrinth sodium meta:metafile="sodium-extra"
-use modrinth iris meta:optional=#true meta:on-by-default=#true
+use modrinth sodium meta:display-name="Sodium"
+use modrinth iris meta:metafile="shaders"
+use modrinth lithium meta:optional=#true meta:on-by-default=#true
 ```
+
+CurseForge mods are written the way packwiz writes them, so an updater downloads them from CurseForge itself.

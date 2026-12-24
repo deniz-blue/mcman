@@ -115,6 +115,7 @@ pub struct CurseForgeLinks {
 pub struct CurseForgeProject {
     pub id: u64,
     pub slug: String,
+    pub name: Option<String>,
     pub class_id: Option<u64>,
 }
 

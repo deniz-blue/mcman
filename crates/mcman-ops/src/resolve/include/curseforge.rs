@@ -85,6 +85,7 @@ fn download_of(
             modrinth: None,
             curseforge: Some(CurseForgeOrigin {
                 project_id: metafile.update.curseforge.project_id,
+                project_title: None,
                 file_id: metafile.update.curseforge.file_id,
             }),
         },

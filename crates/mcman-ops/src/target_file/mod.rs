@@ -19,6 +19,7 @@ pub struct TargetFile {
     pub path: RelativePath,
     pub side: Side,
     pub overwrite: Option<bool>,
+    pub display_name: Option<String>,
     pub metafile: Option<String>,
     pub optional: Option<OptionalInstall>,
     pub kind: EntryKind,
@@ -56,7 +57,7 @@ impl TargetFile {
         let slug = || {
             let origin = self.contents.download()?.modrinth.as_ref()?;
 
-            Some(origin.project_slug.as_str())
+            origin.project_slug.as_deref()
         };
 
         self.metafile
@@ -86,6 +87,7 @@ impl TargetFile {
             path: entry.directory.join(path),
             side: entry.package.meta.side,
             overwrite: entry.package.meta.overwrite,
+            display_name: entry.package.meta.display_name.clone(),
             metafile: entry.package.meta.metafile.clone(),
             optional: entry.package.meta.optional.clone(),
             kind: entry.kind,

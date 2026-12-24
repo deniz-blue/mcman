@@ -20,6 +20,7 @@ use curseforge "238222" version="5846880"   // pinned version
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
 | `meta:on-by-default=` | An optional one starts turned on |  |
 | `meta:optional-description=` | What players read beside the choice of an optional one |  |
+| `meta:display-name=` | Name players see for this entry, in a packwiz pack |  |
 | `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |
 
 [Set up a CurseForge API key](/guides/curseforge)

@@ -145,7 +145,7 @@ fn modrinth_origin(content: &PackweaveContent, source: &PackweaveSource) -> Opti
 
     Some(ModrinthOrigin {
         project_id: source.id.clone()?,
-        project_slug: source.slug.clone(),
+        project_slug: Some(source.slug.clone()),
         project_title: content.name.clone(),
         version_id: source.version_id.clone()?,
     })

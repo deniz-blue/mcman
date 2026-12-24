@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use mcman_api::{
     curseforge::{CurseForgeClient, CurseForgeMod, MODS_CLASS},
-    modrinth::{ModrinthProjectId, ModrinthVersion, ModrinthVersionId},
+    modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId},
 };
 use mcman_io::{
     location::Location,
@@ -54,13 +54,23 @@ struct PackEntry {
     source: AddonSource,
 }
 
-fn declared_meta(source: &AddonSource, file: &RelativePath, pack: &PackageMeta) -> AddonMeta {
+fn declared_meta(
+    source: &AddonSource,
+    file: &RelativePath,
+    pack: &PackageMeta,
+    project_title: Option<&str>,
+) -> AddonMeta {
+    let display_name_without_a_pack = project_title.or(file.file_stem());
     let name_without_a_pack = match source {
         AddonSource::Modrinth(addon) => Some(addon.id.as_str()),
         _ => file.file_stem(),
     };
 
     AddonMeta {
+        display_name: pack
+            .display_name
+            .clone()
+            .filter(|name| Some(name.as_str()) != display_name_without_a_pack),
         metafile: pack
             .metafile
             .clone()
@@ -117,11 +127,16 @@ pub async fn manifest_from_pack(
             let source = on_curseforge
                 .source_of(download)
                 .unwrap_or_else(|| on_modrinth.source_of(download));
+            let project_title = match &source {
+                AddonSource::CurseForge(_) => on_curseforge.title_of(download),
+                AddonSource::Modrinth(_) => on_modrinth.title_of(download),
+                _ => None,
+            };
 
             PackEntry {
                 directory: download.path.parent().unwrap_or_default(),
                 side: pack.side,
-                meta: declared_meta(&source, &download.path, pack),
+                meta: declared_meta(&source, &download.path, pack, project_title),
                 source,
             }
         })
@@ -193,7 +208,7 @@ impl CurseForgeFiles {
     async fn fetch(ctx: &AppContext, downloads: &[(Download, PackageMeta)]) -> Result<Self> {
         let ids: Vec<u64> = downloads
             .iter()
-            .filter_map(|(download, _)| Some(download.curseforge?.project_id))
+            .filter_map(|(download, _)| Some(download.curseforge.as_ref()?.project_id))
             .collect();
         let api_key = ctx.credentials.curseforge_api_key.as_ref();
         let Some(api_key) = api_key.filter(|_| !ids.is_empty()) else {
@@ -213,8 +228,14 @@ impl CurseForgeFiles {
         Ok(Self { projects })
     }
 
+    fn title_of(&self, download: &Download) -> Option<&str> {
+        let origin = download.curseforge.as_ref()?;
+
+        Some(&self.projects.get(&origin.project_id)?.name)
+    }
+
     fn source_of(&self, download: &Download) -> Option<AddonSource> {
-        let origin = download.curseforge?;
+        let origin = download.curseforge.as_ref()?;
         let project = self.projects.get(&origin.project_id)?;
         let is_mod = project.class_id == Some(MODS_CLASS);
 
@@ -230,7 +251,7 @@ impl CurseForgeFiles {
 
 struct ModrinthFiles {
     versions: HashMap<ModrinthVersionId, ModrinthVersion>,
-    slugs: HashMap<ModrinthProjectId, String>,
+    projects: HashMap<ModrinthProjectId, ModrinthProject>,
     platform_loaders: Vec<String>,
 }
 
@@ -253,24 +274,30 @@ impl ModrinthFiles {
             }
         }
 
-        let mut projects: Vec<ModrinthProjectId> = versions
+        let mut project_ids: Vec<ModrinthProjectId> = versions
             .values()
             .map(|version| version.project_id.clone())
             .collect();
-        projects.sort_by(|a, b| a.as_str().cmp(b.as_str()));
-        projects.dedup();
+        project_ids.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        project_ids.dedup();
 
-        let slugs = fetch_projects(&client, &projects)
+        let projects = fetch_projects(&client, &project_ids)
             .await?
             .into_iter()
-            .map(|project| (project.id, project.slug))
+            .map(|project| (project.id.clone(), project))
             .collect();
 
         Ok(Self {
             versions,
-            slugs,
+            projects,
             platform_loaders: loaders_for(platforms),
         })
+    }
+
+    fn title_of(&self, download: &Download) -> Option<&str> {
+        let version = self.versions.get(&version_in_url(&download.url)?)?;
+
+        Some(&self.projects.get(&version.project_id)?.title)
     }
 
     fn source_of(&self, download: &Download) -> AddonSource {
@@ -289,19 +316,25 @@ impl ModrinthFiles {
 
     fn addon_of(&self, download: &Download, file_name: &RelativePath) -> Option<ModrinthAddon> {
         let version = self.versions.get(&version_in_url(&download.url)?)?;
-        let slug = self.slugs.get(&version.project_id)?;
-        let is_primary_file = version.primary_file()?.filename == file_name.to_string();
+        let slug = &self.projects.get(&version.project_id)?.slug;
+        let file_name = file_name.to_string();
+        let is_primary_file = version.primary_file()?.filename == file_name;
+        let can_be_named = version.files.iter().any(|file| file.filename == file_name)
+            && !file_name.contains(char::is_whitespace);
         let first_loader = version.loaders.first()?;
         let runs_on_platform = version
             .loaders
             .iter()
             .any(|loader| self.platform_loaders.contains(loader));
 
-        is_primary_file.then(|| ModrinthAddon {
+        (is_primary_file || can_be_named).then(|| ModrinthAddon {
             id: slug.clone(),
             version: Some(version.id.to_string()),
             loader: (!runs_on_platform).then(|| first_loader.clone()),
-            files: Vec::new(),
+            files: match is_primary_file {
+                true => Vec::new(),
+                false => vec![file_name],
+            },
         })
     }
 }

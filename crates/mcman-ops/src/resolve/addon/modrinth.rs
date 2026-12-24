@@ -229,7 +229,7 @@ pub fn to_resolved(
 fn origin_of(project: &ModrinthProject, version: &ModrinthVersion) -> ModrinthOrigin {
     ModrinthOrigin {
         project_id: project.id.to_string(),
-        project_slug: project.slug.clone(),
+        project_slug: Some(project.slug.clone()),
         project_title: project.title.clone(),
         version_id: version.id.to_string(),
     }

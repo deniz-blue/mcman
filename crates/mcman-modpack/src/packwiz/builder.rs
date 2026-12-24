@@ -8,7 +8,7 @@ use crate::{
     files_by_install_path::{FilesByInstallPath, Insertion, PackedFile},
     packwiz::{
         error::PackwizError,
-        metafile::PackwizMetafile,
+        metafile::PackwizListedMetafile,
         pack::{
             PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACK_FORMAT,
             PACK_TOML,
@@ -71,12 +71,18 @@ impl PackwizPackBuilder {
         &mut self,
         destination: &RelativePath,
         preferred_name: Option<&str>,
-        metafile: &PackwizMetafile,
+        metafile: &PackwizListedMetafile,
         preserve: bool,
     ) -> Result<(), PackwizError> {
+        let (hash, side) = match metafile {
+            PackwizListedMetafile::ByUrl(metafile) => (&metafile.download.hash, metafile.side),
+            PackwizListedMetafile::OnCurseForge(metafile) => {
+                (&metafile.download.hash, metafile.side)
+            }
+        };
         let file = PackedFile {
-            hash: metafile.download.hash.clone(),
-            side: metafile.side,
+            hash: hash.clone(),
+            side,
             keeps_player_edits: preserve,
         };
         if self.installed.insert_for_another_side(destination, file)? == Insertion::AlreadyThere {
@@ -85,7 +91,10 @@ impl PackwizPackBuilder {
 
         let path = self.metafile_path(destination, preferred_name)?;
         self.metafile_paths.insert(path.clone());
-        let text = to_toml(path, metafile)?;
+        let text = match metafile {
+            PackwizListedMetafile::ByUrl(metafile) => to_toml(path, metafile),
+            PackwizListedMetafile::OnCurseForge(metafile) => to_toml(path, metafile),
+        }?;
 
         self.indexed.push(PackwizFile {
             file: text.path.clone(),

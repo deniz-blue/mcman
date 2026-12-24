@@ -9,7 +9,9 @@ use mcman_model::{
     manifest::PackwizInclude,
     package::{
         folder::{PinnedFile, PinnedFolder},
-        source::{download::Download, PinnedInput},
+        source::{
+            curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin, PinnedInput,
+        },
         ResolvedPackage,
     },
 };
@@ -68,15 +70,18 @@ pub async fn resolve(
 
     let listings: Vec<_> = on_curseforge
         .iter()
-        .map(|entry| (entry.metafile_path.clone(), entry.metafile.option.clone()))
+        .map(|entry| {
+            (
+                entry.metafile_path.clone(),
+                entry.metafile.name.clone(),
+                entry.metafile.option.clone(),
+            )
+        })
         .collect();
     let from_curseforge = downloads_from_curseforge(ctx, on_curseforge).await?;
-    packages.extend(
-        from_curseforge
-            .into_iter()
-            .zip(listings)
-            .map(|(download, (metafile, option))| listed_as(download.into(), &metafile, option)),
-    );
+    packages.extend(from_curseforge.into_iter().zip(listings).map(
+        |(download, (metafile, name, option))| listed_as(download.into(), &metafile, name, option),
+    ));
 
     if is_for_unsup {
         let unsup = unsup_toml_beside(ctx, &pack_location).await?;
@@ -154,7 +159,12 @@ async fn resolve_entry(
                 side: metafile.side,
             };
 
-            IncludedFile::Download(listed_as(download.into(), path, metafile.option))
+            IncludedFile::Download(listed_as(
+                download.into(),
+                path,
+                metafile.name,
+                metafile.option,
+            ))
         }
         PackwizListedMetafile::OnCurseForge(metafile) if metafile.side.overlaps(side) => {
             IncludedFile::OnCurseForge(CurseForgeEntry {
@@ -171,8 +181,10 @@ async fn resolve_entry(
 fn listed_as(
     mut package: ResolvedPackage,
     metafile: &RelativePath,
+    name: String,
     option: Option<PackwizOption>,
 ) -> ResolvedPackage {
+    package.meta.display_name = Some(name);
     package.meta.metafile = metafile_name(metafile).map(str::to_owned);
     package.meta.optional = option
         .filter(|option| option.optional)
@@ -185,6 +197,23 @@ fn listed_as(
 }
 
 fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Download, PackwizError> {
+    let update = metafile.update.as_ref();
+    let modrinth = update
+        .and_then(|update| update.modrinth.as_ref())
+        .map(|listed| ModrinthOrigin {
+            project_id: listed.mod_id.clone(),
+            project_slug: None,
+            project_title: metafile.name.clone(),
+            version_id: listed.version.clone(),
+        });
+    let curseforge = update
+        .and_then(|update| update.curseforge.as_ref())
+        .map(|listed| CurseForgeOrigin {
+            project_id: listed.project_id,
+            project_title: None,
+            file_id: listed.file_id,
+        });
+
     Ok(Download {
         url: metafile.download.url.clone(),
         path: metafile.file_path(path),
@@ -192,7 +221,7 @@ fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Downlo
             .checksums()
             .map_err(PackwizError::invalid_checksums(path))?,
         size: None,
-        modrinth: None,
-        curseforge: None,
+        modrinth,
+        curseforge,
     })
 }

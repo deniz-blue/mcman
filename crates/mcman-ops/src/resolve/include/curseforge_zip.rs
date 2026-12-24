@@ -157,6 +157,7 @@ fn download_of(
             modrinth: None,
             curseforge: Some(CurseForgeOrigin {
                 project_id: listed.project_id,
+                project_title: Some(project.name.clone()),
                 file_id: listed.file_id,
             }),
         },

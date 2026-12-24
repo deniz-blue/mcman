@@ -92,7 +92,10 @@ fn content_of(
             PackweaveProvider::Modrinth,
             PackweaveSource {
                 id: Some(origin.project_id.clone()),
-                slug: origin.project_slug.clone(),
+                slug: origin
+                    .project_slug
+                    .clone()
+                    .unwrap_or_else(|| origin.project_id.clone()),
                 version_id: Some(origin.version_id.clone()),
                 ..file
             },

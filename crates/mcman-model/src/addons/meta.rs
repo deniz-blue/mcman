@@ -18,6 +18,11 @@ const OVERWRITE: EntryDescription = EntryDescription::new(
     "Overwrite if changed in output",
 );
 
+const DISPLAY_NAME: EntryDescription = EntryDescription::new(
+    "meta:display-name",
+    ValueKind::Text,
+    "Name players see for this entry, in a packwiz pack",
+);
 const METAFILE: EntryDescription = EntryDescription::new(
     "meta:metafile",
     ValueKind::Text,
@@ -49,6 +54,7 @@ pub struct OptionalInstall {
 pub struct AddonMeta {
     pub side: Option<Side>,
     pub overwrite: Option<bool>,
+    pub display_name: Option<String>,
     pub metafile: Option<String>,
     pub optional: Option<OptionalInstall>,
 }
@@ -60,6 +66,7 @@ impl AddonMeta {
         AddonMeta {
             side: self.side.or(enclosing.side),
             overwrite: self.overwrite.or(enclosing.overwrite),
+            display_name: self.display_name.clone(),
             metafile: self.metafile.clone(),
             optional: self.optional.clone().or_else(|| enclosing.optional.clone()),
         }
@@ -74,6 +81,7 @@ impl AddonMeta {
 pub struct PackageMeta {
     pub side: Side,
     pub overwrite: Option<bool>,
+    pub display_name: Option<String>,
     pub metafile: Option<String>,
     pub optional: Option<OptionalInstall>,
 }
@@ -83,6 +91,7 @@ impl From<&AddonMeta> for PackageMeta {
         Self {
             side: declared.side.unwrap_or_default(),
             overwrite: declared.overwrite,
+            display_name: declared.display_name.clone(),
             metafile: declared.metafile.clone(),
             optional: declared.optional.clone(),
         }
@@ -102,6 +111,7 @@ impl KdlWrite for PackageMeta {
         AddonMeta {
             side: narrowed_side,
             overwrite: self.overwrite,
+            display_name: self.display_name.clone(),
             metafile: self.metafile.clone(),
             optional: self.optional.clone(),
         }
@@ -112,6 +122,7 @@ impl KdlWrite for PackageMeta {
 impl KdlRead for AddonMeta {
     fn read(reader: &mut Reader) -> Self {
         let mut meta = AddonMeta::read_for_several_files(reader);
+        meta.display_name = reader.property(&DISPLAY_NAME);
         meta.metafile = reader.property(&METAFILE);
 
         meta
@@ -131,6 +142,7 @@ impl AddonMeta {
         Self {
             side,
             overwrite,
+            display_name: None,
             metafile: None,
             optional: is_optional.then_some(choice),
         }
@@ -144,6 +156,9 @@ impl KdlWrite for AddonMeta {
         }
         if let Some(overwrite) = self.overwrite {
             node.push((OVERWRITE.name, overwrite));
+        }
+        if let Some(display_name) = &self.display_name {
+            node.push((DISPLAY_NAME.name, display_name.as_str()));
         }
         if let Some(metafile) = &self.metafile {
             node.push((METAFILE.name, metafile.as_str()));

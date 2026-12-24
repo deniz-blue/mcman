@@ -30,6 +30,7 @@ pub fn written(addon: &NewAddon) -> Result<String, EditError> {
                 mod_id: project.clone(),
                 version: version.clone(),
             }),
+            curseforge: None,
         }),
         Listing::Url => None,
     };

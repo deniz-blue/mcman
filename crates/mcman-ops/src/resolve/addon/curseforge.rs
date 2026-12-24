@@ -69,6 +69,7 @@ pub async fn resolve(
     let download = Download {
         curseforge: Some(CurseForgeOrigin {
             project_id: project.id,
+            project_title: project.name,
             file_id: file.id,
         }),
         ..this_run.pin_download(ctx, &download, parent).await?

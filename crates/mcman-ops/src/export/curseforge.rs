@@ -43,6 +43,7 @@ fn listed_as(path: &RelativePath, download: &Download) -> Option<CurseForgeOrigi
 
     download
         .curseforge
+        .clone()
         .filter(|_| LAUNCHER_FOLDERS.contains(&folder.as_str()))
 }
 
