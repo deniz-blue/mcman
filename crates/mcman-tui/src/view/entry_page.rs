@@ -2,7 +2,7 @@ use mcman_edit::{Entry, EntryKind, Field};
 use mcman_model::addons::AddonMeta;
 use mcman_types::Side;
 use ratatui::{
-    layout::{Position, Rect},
+    layout::{Margin, Position, Rect},
     style::Modifier,
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
@@ -175,9 +175,17 @@ struct Placed {
     index: Option<usize>,
 }
 
-fn placed(app: &App, entry: &Entry, rows: &[PageRow], width: u16) -> (Vec<Placed>, MenuColumns) {
+type ColumnsFor = fn(&[MenuRow], u16) -> MenuColumns;
+
+fn placed(
+    app: &App,
+    entry: &Entry,
+    rows: &[PageRow],
+    width: u16,
+    columns_for: ColumnsFor,
+) -> (Vec<Placed>, MenuColumns) {
     let menu: Vec<MenuRow> = rows.iter().map(|row| menu_row(app, entry, row)).collect();
-    let columns = MenuColumns::fitting(&menu, width);
+    let columns = columns_for(&menu, width);
     let mut placed: Vec<Placed> = Vec::new();
     let (mut y, mut selectable) = (0, 0);
 
@@ -229,7 +237,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     };
     let selected = app.entry_page().map(|page| page.selected);
 
-    draw_entry(frame, area, app, &entry, selected);
+    draw_entry(frame, area, app, &entry, selected, MenuColumns::fitting);
 }
 
 pub fn draw_entry(
@@ -238,6 +246,7 @@ pub fn draw_entry(
     app: &mut App,
     entry: &Entry,
     selected: Option<usize>,
+    columns_for: ColumnsFor,
 ) {
     let rows = app.rows_of_page(entry);
     let problems: Vec<Line> = rows
@@ -248,19 +257,21 @@ pub fn draw_entry(
         })
         .collect();
     if problems.is_empty() {
-        return draw_menu(frame, area, app, entry, &rows, selected);
+        return draw_menu(frame, area, app, entry, &rows, selected, columns_for);
     }
     let rest = &rows[problems.len()..];
     let problems = Paragraph::new(problems).wrap(Wrap { trim: true });
-    let lines = u16::try_from(problems.line_count(area.width)).unwrap_or(u16::MAX);
-    frame.render_widget(problems, area);
+    let beside_the_labels = area.inner(Margin::new(1, 0));
+    let lines = problems.line_count(beside_the_labels.width);
+    let lines = u16::try_from(lines).unwrap_or(u16::MAX);
+    frame.render_widget(problems, beside_the_labels);
     let below = Rect {
         y: area.y + lines.saturating_add(1).min(area.height),
         height: area.height.saturating_sub(lines.saturating_add(1)),
         ..area
     };
 
-    draw_menu(frame, below, app, entry, rest, selected);
+    draw_menu(frame, below, app, entry, rest, selected, columns_for);
 }
 
 fn draw_menu(
@@ -270,8 +281,9 @@ fn draw_menu(
     entry: &Entry,
     rows: &[PageRow],
     selected: Option<usize>,
+    columns_for: ColumnsFor,
 ) {
-    let (placed, columns) = placed(app, entry, rows, area.width);
+    let (placed, columns) = placed(app, entry, rows, area.width, columns_for);
     let selected_ends_at = placed
         .iter()
         .find(|row| selected.is_some() && row.index == selected)

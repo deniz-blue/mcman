@@ -1,14 +1,15 @@
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::Arc,
     time::Instant,
 };
 
 use mcman_edit::{Entry, EntryId, EntryKind, PackDocument, PackHeader, Place};
+use mcman_model::addons::AddonSource;
 use mcman_ops::editing::{
-    key_of, AddonInfo, Candidate, Descriptions, EntryKey, LockProblem, LockedVersions, OpenPack,
-    PackFile, ProjectInfo, Projects,
+    key_of, AddonInfo, AddonKey, Candidate, Descriptions, EntryKey, LockProblem, LockedVersions,
+    OpenPack, PackFile, ProjectInfo, Projects,
 };
 use ratatui::layout::Position;
 use tui_input::Input;
@@ -75,6 +76,11 @@ pub(crate) struct QuickAdd {
     candidate: Candidate,
 }
 
+pub(crate) enum Lookup {
+    WithTheRows,
+    OfTheOpened,
+}
+
 pub struct App {
     pub(crate) file: PackFile,
     pub(crate) document: Box<dyn PackDocument>,
@@ -86,6 +92,8 @@ pub struct App {
     pub(crate) top: Entry,
     pub(crate) projects: Projects,
     pub(crate) descriptions: Descriptions,
+    pub(crate) lookups: HashMap<AddonKey, Lookup>,
+    allows_a_row_lookup: Box<dyn Fn(&AddonSource) -> bool>,
     pub(crate) folded: HashSet<EntryId>,
     pub(crate) disk: Disk,
     pub(crate) marks: HashSet<EntryId>,
@@ -138,6 +146,8 @@ impl App {
             history: Vec::new(),
             projects: Projects::new(),
             descriptions: Descriptions::new(),
+            lookups: HashMap::new(),
+            allows_a_row_lookup: Box::new(|_| true),
             folded: HashSet::new(),
             disk: Disk::default(),
             marks: HashSet::new(),
@@ -199,6 +209,12 @@ impl App {
         self.settings_file = file;
         self.reread();
         self.apply_picture_setting();
+
+        self
+    }
+
+    pub fn with_row_lookups(mut self, allows: impl Fn(&AddonSource) -> bool + 'static) -> Self {
+        self.allows_a_row_lookup = Box::new(allows);
 
         self
     }
@@ -360,6 +376,18 @@ impl App {
         let key = key_of(entry.addon.as_ref()?);
 
         self.descriptions.get(&key)?.as_deref()
+    }
+
+    pub(crate) fn is_being_described(&self, entry: &Entry) -> bool {
+        let Some(addon) = &entry.addon else {
+            return false;
+        };
+
+        match self.lookups.get(&key_of(addon)) {
+            Some(Lookup::OfTheOpened) => true,
+            Some(Lookup::WithTheRows) => (self.allows_a_row_lookup)(addon),
+            None => false,
+        }
     }
 
     pub(crate) fn title(&self, entry: &Entry) -> String {

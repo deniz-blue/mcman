@@ -71,9 +71,31 @@ fn draw_tab(frame: &mut Frame, area: Rect, app: &mut App) {
     };
     match tab {
         Tab::About => about::draw(frame, area, app),
-        Tab::Versions => lists::versions(frame, area, app),
+        Tab::Versions => lists::versions(frame, area, app, 0),
         Tab::Gallery => gallery::draw(frame, area, app),
         Tab::Links => links::draw(frame, area, app),
+    }
+}
+
+pub fn draw_versions_alone(frame: &mut Frame, area: Rect, app: &mut App) {
+    let area = Rect {
+        height: area.height.saturating_sub(1),
+        ..area
+    };
+    let Some(view) = app.project() else {
+        return;
+    };
+    let status = status_of(app, view).or_else(|| {
+        let none = Line::styled("no versions", app.colors.dim);
+
+        (view.count_in(Tab::Versions) == 0).then_some(none)
+    });
+    match status {
+        Some(status) => {
+            let status = Paragraph::new(status).wrap(Wrap { trim: true });
+            frame.render_widget(status, column(area));
+        }
+        None => lists::versions(frame, area, app, MARGIN),
     }
 }
 

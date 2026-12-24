@@ -54,6 +54,16 @@ impl MenuColumns {
         }
     }
 
+    pub fn filling(rows: &[MenuRow], width: u16) -> Self {
+        let fitted = Self::fitting(rows, width);
+        let values = width.saturating_sub(fitted.labels + AROUND_THE_VALUE);
+
+        Self {
+            values: values.max(1),
+            ..fitted
+        }
+    }
+
     fn across(self) -> u16 {
         self.labels + self.values
     }

@@ -5,7 +5,7 @@ use std::sync::Arc;
 use common::*;
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::editing::{key_of, AddonInfo, Descriptions};
-use mcman_tui::{App, Page, Reply};
+use mcman_tui::{App, Page, Painter, Reply};
 use ratatui::{buffer::Buffer, crossterm::event::KeyCode, style::Style};
 
 const WIDE: (u16, u16) = (150, 40);
@@ -33,6 +33,20 @@ fn style_at(app: &mut App, wanted: &str) -> Style {
     let buffer: Buffer = drawn(app, WIDE);
 
     buffer[position].style()
+}
+
+fn describe_create(app: &mut App) {
+    let create = AddonSource::Modrinth(ModrinthAddon {
+        id: "create".into(),
+        version: Some("6.0.10".into()),
+        loader: None,
+        files: Vec::new(),
+    });
+    let info: Arc<dyn AddonInfo> = Arc::new(Described);
+    app.on_reply(Reply::Described(Descriptions::from([(
+        key_of(&create),
+        Some(info),
+    )])));
 }
 
 struct Described;
@@ -229,4 +243,67 @@ fn a_long_version_keeps_its_date_in_the_narrowest_panel() {
         panel.contains("mc1.21.1-0.8.15-neoforge 2026-04-21"),
         "{screen}"
     );
+}
+
+fn with_pictures(app: App) -> App {
+    app.with_painter(Some(Painter::half_blocks((0, 0, 0))))
+}
+
+fn title_of_create_in(mut app: App) -> String {
+    click(&mut app, WIDE, "create");
+    let screen = render(&mut app, WIDE);
+    assert!(!screen.contains('╭'), "{screen}");
+
+    panel_of(&screen).remove(0)
+}
+
+#[test]
+fn the_rows_of_the_panel_reach_its_right_edge() {
+    let mut app = on_create();
+
+    assert_eq!(place_of(&mut app, WIDE, "›").0, WIDE.0 - 2);
+}
+
+#[test]
+fn the_version_list_is_under_the_header_of_the_panel() {
+    let mut app = with_pictures(on_create());
+    describe_create(&mut app);
+    let title = place_of(&mut app, WIDE, "A rendering engine");
+    keys(&mut app, "e");
+    press(&mut app, &[KeyCode::Enter]);
+
+    answer_project(&mut app, project_page());
+
+    assert_eq!(place_of(&mut app, WIDE, "A rendering engine"), title);
+    let screen = render(&mut app, WIDE);
+    let panel = panel_of(&screen).join(" ");
+    assert!(panel.contains("6.0.11"), "{screen}");
+    assert!(panel.contains("fixed a thing"), "{screen}");
+    assert!(!panel.contains("About"), "{screen}");
+    assert!(!panel.contains("simibubi"), "{screen}");
+}
+
+#[test]
+fn the_logo_is_by_the_title_when_no_icon_is_coming() {
+    let looked_up_now = with_pictures(manifest_app());
+    let not_looked_up = with_pictures(manifest_app()).with_row_lookups(|_| false);
+    let mut without_an_icon = with_pictures(manifest_app());
+    looked_up(&mut without_an_icon);
+
+    assert_eq!(title_of_create_in(looked_up_now), "create");
+    assert_eq!(title_of_create_in(not_looked_up), "🟢 create");
+    click(&mut without_an_icon, WIDE, "Create");
+    let screen = render(&mut without_an_icon, WIDE);
+    assert_eq!(panel_of(&screen)[0], "🟢 Create", "{screen}");
+}
+
+#[test]
+fn going_into_the_panel_makes_room_for_the_icon_being_looked_up() {
+    let mut app = with_pictures(manifest_app()).with_row_lookups(|_| false);
+    click(&mut app, WIDE, "create");
+
+    keys(&mut app, "e");
+
+    let screen = render(&mut app, WIDE);
+    assert_eq!(panel_of(&screen)[0], "create", "{screen}");
 }

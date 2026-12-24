@@ -25,6 +25,9 @@ impl App {
             }
             Reply::LookedUp(Err(error)) => self.complain(error),
             Reply::Described(descriptions) => {
+                for key in descriptions.keys() {
+                    self.lookups.remove(key);
+                }
                 self.descriptions.extend(descriptions);
                 self.redraw_disk();
             }

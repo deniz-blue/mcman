@@ -11,8 +11,8 @@ use crate::{
     art,
     pictures::{Held, PictureKey},
     view::{
-        after_icon, below, bold, draw_full_page, entry_page, pages, project, tree::addon_icon,
-        tree::icon_and_name,
+        after_icon, below, bold, draw_full_page, entry_page, menu::MenuColumns, pages, project,
+        tree::addon_icon, tree::icon_and_name,
     },
 };
 
@@ -43,33 +43,49 @@ fn title_line(app: &App, entry: &Entry) -> Line<'static> {
     Line::from(after_icon(app, icon, &name)).style(bold())
 }
 
-fn draw_big_icon(frame: &mut Frame, place: Rect, app: &mut App, key: Option<PictureKey>) {
-    if let Some(key) = key {
-        if app.has_cursor_settled() {
-            app.pictures.want(&key);
-        }
-        if let Some(Held::Ready(picture)) = app.pictures.get(&key) {
-            return art::stamp_within(frame, place, picture);
-        }
+enum HeaderIcon {
+    BesideTheTitle,
+    Awaited,
+    Large(PictureKey),
+}
+
+fn header_icon(app: &App, entry: &Entry) -> HeaderIcon {
+    if !app.pictures.are_shown() || project_of(entry).is_none() {
+        return HeaderIcon::BesideTheTitle;
     }
-    let inner = usize::from(place.width.saturating_sub(2));
-    let side = format!("│{}│", " ".repeat(inner));
-    let empty = [
-        format!("╭{}╮", "─".repeat(inner)),
-        side.clone(),
-        side,
-        format!("╰{}╯", "─".repeat(inner)),
-    ];
-    let empty: Vec<Line> = empty.into_iter().map(Line::from).collect();
-    frame.render_widget(Paragraph::new(empty).style(app.colors.dim), place);
+    let Some(description) = app.description(entry) else {
+        return match app.is_being_described(entry) {
+            true => HeaderIcon::Awaited,
+            false => HeaderIcon::BesideTheTitle,
+        };
+    };
+    let cell = app.pictures.cell();
+    let key = description
+        .icon()
+        .map(|url| PictureKey::in_the_panel(url.to_owned(), cell));
+    match key {
+        Some(key) if !matches!(app.pictures.get(&key), Some(Held::Failed)) => {
+            HeaderIcon::Large(key)
+        }
+        _ => HeaderIcon::BesideTheTitle,
+    }
+}
+
+fn draw_large_icon(frame: &mut Frame, place: Rect, app: &mut App, key: &PictureKey) {
+    if app.has_cursor_settled() {
+        app.pictures.want(key);
+    }
+    if let Some(Held::Ready(picture)) = app.pictures.get(key) {
+        art::stamp_within(frame, place, picture);
+    }
 }
 
 fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
-    let may_be_looked_up = project_of(entry).is_some();
-    let has_a_big_icon = may_be_looked_up && app.pictures.are_shown();
+    let icon = header_icon(app, entry);
+    let has_room_for_an_icon = !matches!(icon, HeaderIcon::BesideTheTitle);
     let (cell_width, cell_height) = app.pictures.cell();
     let icon_columns = (ICON_ROWS * cell_height).div_ceil(cell_width);
-    let indent = match has_a_big_icon {
+    let indent = match has_room_for_an_icon {
         true => icon_columns + GAP,
         false => 0,
     };
@@ -79,7 +95,9 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
         ..area
     };
     let description = app.description(entry);
-    let title = match has_a_big_icon {
+    let expects_words =
+        project_of(entry).is_some() && (description.is_some() || app.is_being_described(entry));
+    let title = match has_room_for_an_icon {
         true => Line::styled(app.title(entry), bold()),
         false => title_line(app, entry),
     };
@@ -90,9 +108,6 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
     let downloads = description
         .and_then(|description| description.downloads())
         .map(|count| format!("{} downloads", project::count_of(count)));
-    let url = description
-        .and_then(|description| description.icon())
-        .map(str::to_owned);
 
     let title = wrapped(title);
     let title_rows = rows_of(&title, text.width);
@@ -100,13 +115,13 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
     let summary_rows = summary
         .as_ref()
         .map_or(0, |summary| rows_of(summary, text.width));
-    let kept_for_summary = match may_be_looked_up {
+    let kept_for_summary = match expects_words {
         true => COLUMNS_KEPT_FOR_A_SUMMARY
             .div_ceil(text.width)
             .min(MOST_ROWS_KEPT_FOR_A_SUMMARY),
         false => 0,
     };
-    let downloads_rows = u16::from(may_be_looked_up || downloads.is_some());
+    let downloads_rows = u16::from(expects_words || downloads.is_some());
     let words_rows = title_rows + summary_rows.max(kept_for_summary) + downloads_rows;
 
     frame.render_widget(title, text.intersection(area));
@@ -117,24 +132,22 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
         let line = Line::from(Span::styled(downloads, app.colors.dim));
         frame.render_widget(line, below(text, title_rows + summary_rows));
     }
-    if !has_a_big_icon {
-        return words_rows;
+    if let HeaderIcon::Large(key) = &icon {
+        let place = Rect {
+            width: icon_columns,
+            height: ICON_ROWS,
+            ..area
+        };
+        draw_large_icon(frame, place.intersection(area), app, key);
     }
-    let place = Rect {
-        width: icon_columns,
-        height: ICON_ROWS,
-        ..area
-    };
-    let key = url.map(|url| PictureKey::in_the_panel(url, (cell_width, cell_height)));
-    draw_big_icon(frame, place.intersection(area), app, key);
 
-    words_rows.max(ICON_ROWS)
+    match has_room_for_an_icon {
+        true => words_rows.max(ICON_ROWS),
+        false => words_rows,
+    }
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
-    if let Page::Project(_) = app.page() {
-        return project::draw(frame, area, app);
-    }
     let Some(entry) = app.entry_in_panel() else {
         return;
     };
@@ -145,9 +158,11 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     match app.page() {
         Page::Tree | Page::Entry(_) if app.has_its_own_page(&entry) => {
             let selected = app.entry_page().map(|page| page.selected);
-            entry_page::draw_entry(frame, rest, app, &entry, selected);
+            let columns_for = MenuColumns::filling;
+            entry_page::draw_entry(frame, rest, app, &entry, selected, columns_for);
         }
         Page::Tree => pages::details_without_title(frame, rest, app, &entry),
+        Page::Project(_) => project::draw_versions_alone(frame, rest, app),
         _ => draw_full_page(frame, rest, app),
     }
 }

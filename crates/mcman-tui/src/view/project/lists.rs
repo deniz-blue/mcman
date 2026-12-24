@@ -1,6 +1,6 @@
 use mcman_ops::editing::PageRelease;
 use ratatui::{
-    layout::Rect,
+    layout::{Margin, Rect},
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
@@ -125,7 +125,7 @@ fn changelog(app: &App, text: &str, bases: &Bases, width: u16) -> Vec<Line<'stat
         .collect()
 }
 
-pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
+pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: u16) {
     let Some(view) = app.project() else {
         return;
     };
@@ -182,6 +182,7 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
 
         (Rect { height, ..area }, log)
     };
+    let log = log.inner(Margin::new(changelog_margin, 0));
     let release = page.releases.get(view.version);
     let text = release
         .map(|release| release.changelog.clone())

@@ -3,6 +3,7 @@ mod keys;
 mod rows;
 
 use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
+use mcman_ops::editing::key_of;
 use tui_input::Input;
 
 pub(crate) use inside::contents_summary;
@@ -10,7 +11,7 @@ pub(crate) use keys::OVERWRITE_PROPERTY;
 pub(crate) use rows::PageRow;
 
 use crate::{
-    app::{App, Draft, Page},
+    app::{App, Draft, Lookup, Page},
     worker::Command,
 };
 
@@ -62,6 +63,7 @@ impl App {
             return;
         }
         if let Some(addon) = entry.addon {
+            self.lookups.insert(key_of(&addon), Lookup::OfTheOpened);
             self.commands.push(Command::DescribeOpened(Box::new(addon)));
         }
     }

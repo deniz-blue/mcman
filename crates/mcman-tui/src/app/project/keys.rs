@@ -6,7 +6,14 @@ use crate::app::{
 };
 
 impl App {
+    pub(crate) fn is_picking_a_version_in_the_panel(&self, view: &ProjectView) -> bool {
+        view.picks_a_version && self.has_panel()
+    }
+
     pub(crate) fn project_focus(&self, view: &ProjectView) -> ProjectFocus {
+        if self.is_picking_a_version_in_the_panel(view) {
+            return ProjectFocus::Body;
+        }
         let has_nothing_to_enter = match view.tab {
             Tab::About => true,
             Tab::Gallery => view.count_in(view.tab) < 2,
@@ -20,8 +27,36 @@ impl App {
         }
     }
 
+    fn on_panel_version_key(&mut self, code: KeyCode) {
+        let page_rows = self.page_rows;
+
+        match code {
+            KeyCode::Esc
+            | KeyCode::Backspace
+            | KeyCode::Tab
+            | KeyCode::Left
+            | KeyCode::Char('h') => self.back(),
+            KeyCode::Enter => self.act_on_project_row(),
+            KeyCode::Char('o') => self.open_first_link(),
+            KeyCode::Char('?') => self.open_page(Page::Help { scroll: 0 }),
+            code => {
+                let Some(view) = self.project_mut() else {
+                    return;
+                };
+                let count = view.count_in(Tab::Versions);
+                view.version = moved(view.version, code, count, page_rows);
+            }
+        }
+    }
+
     pub(crate) fn on_project_key(&mut self, code: KeyCode) {
         let is_browsing = self.is_browsing();
+        let is_in_the_panel = self
+            .project()
+            .is_some_and(|view| self.is_picking_a_version_in_the_panel(view));
+        if is_in_the_panel {
+            return self.on_panel_version_key(code);
+        }
 
         match code {
             KeyCode::Esc | KeyCode::Backspace => self.back(),

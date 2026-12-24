@@ -8,7 +8,7 @@ use mcman_model::addons::AddonSource;
 use mcman_ops::editing::{key_of, Descriptions, EntryKey};
 
 use crate::{
-    app::{contents_summary, App, Page, SAVING},
+    app::{contents_summary, App, Lookup, Page, SAVING},
     icons::Icon,
     worker::Command,
 };
@@ -108,6 +108,8 @@ impl App {
         }
         let mut new = Vec::new();
         collect(&mut self.descriptions, &self.entries, &mut new);
+        let asked = new.iter().map(|addon| (key_of(addon), Lookup::WithTheRows));
+        self.lookups.extend(asked);
 
         if !new.is_empty() {
             self.commands.push(Command::DescribeRows(new));

@@ -13,11 +13,7 @@ pub(crate) const ROWS_KEPT_FOR_A_LATE_PICTURE: u16 = 8;
 
 impl App {
     pub(crate) fn body_picture_key(&self, url: &str, width: Option<u32>) -> PictureKey {
-        let columns_of_the_page = match self.has_panel() {
-            true => self.panel_columns(),
-            false => self.frame_columns,
-        };
-        let column = columns_of_the_body(columns_of_the_page);
+        let column = columns_of_the_body(self.frame_columns);
         let columns = width.map_or(column, |width| {
             let cell = u32::from(self.pictures.cell().0);
 
@@ -42,7 +38,8 @@ impl App {
         let Some(view) = self.project() else {
             return;
         };
-        let Some(page) = view.loaded().filter(|_| !view.is_body_shown) else {
+        let is_hidden = view.is_body_shown || self.is_picking_a_version_in_the_panel(view);
+        let Some(page) = view.loaded().filter(|_| !is_hidden) else {
             return;
         };
         let wanted: Vec<PictureKey> = match self.pictures.are_shown() {
