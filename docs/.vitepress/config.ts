@@ -12,7 +12,10 @@ export default defineConfig({
 	srcExclude: ["examples/**", "generated/**"],
 	markdown: { languages: kdl },
 
+	head: [["link", { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }]],
+
 	themeConfig: {
+		logo: "/mcman.svg",
 		search: { provider: "local" },
 
 		nav: [
