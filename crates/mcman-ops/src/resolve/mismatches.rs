@@ -6,7 +6,7 @@ use miette::{Diagnostic, LabeledSpan, Report, Result};
 use thiserror::Error;
 
 use crate::{
-    resolve::{reuse::EntryName, target::FailedEntry, ResolveError},
+    resolve::{reuse::EntryName, ResolveError},
     with_causes,
 };
 
@@ -34,17 +34,16 @@ impl Mismatches {
         name: &str,
         held: Option<&LockedTarget>,
         now: Option<&LockedTarget>,
-        mut failed: Vec<FailedEntry>,
+        failed: &[String],
     ) {
         if held.is_none() {
             self.line(format!("target `{name}` is not locked"));
-            failed.retain(|entry| !matches!(entry.error, ResolveError::NotLocked { .. }));
         }
 
         let lines_before = self.elsewhere.len();
 
         if let (Some(held), Some(now)) = (held, now) {
-            let failed: Vec<&str> = failed.iter().map(|entry| entry.name.as_str()).collect();
+            let failed: Vec<&str> = failed.iter().map(String::as_str).collect();
 
             if held.platforms != now.platforms && !failed.contains(&"platform") {
                 self.line(format!("`{name}` has other platforms locked"));
@@ -67,15 +66,19 @@ impl Mismatches {
                 self.line(format!("target `{name}` is not locked as it is declared"));
             }
         }
+    }
 
-        for entry in failed {
-            if !self
-                .declared
-                .iter()
-                .any(|held| declaration(held) == declaration(&entry.error))
-            {
-                self.declared.push(entry.error);
-            }
+    pub fn declare(&mut self, error: ResolveError, is_in_a_locked_target: bool) {
+        if !is_in_a_locked_target && matches!(error, ResolveError::NotLocked { .. }) {
+            return;
+        }
+        let is_declared = self
+            .declared
+            .iter()
+            .any(|held| declaration(held) == declaration(&error));
+
+        if !is_declared {
+            self.declared.push(error);
         }
     }
 

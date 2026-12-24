@@ -98,9 +98,9 @@ target two path="./two"
     build();
     let said = build();
 
-    assert!(said.contains("Skipped 2 locked entries"), "{said}");
-    assert!(!said.contains("Skipped one: "), "{said}");
-    assert!(!said.contains("Skipped use file"), "{said}");
+    assert!(said.contains("Skipped 1 locked entry"), "{said}");
+    assert_eq!(said.matches("Resolved options.txt").count(), 1, "{said}");
+    assert!(!said.contains("(one"), "every target uses it:\n{said}");
 }
 
 #[test]
@@ -170,4 +170,36 @@ fn a_piped_line_is_written_whole() {
             .any(|line| line.trim_start() == format!("Built out 0 B  {folder}")),
         "{said}"
     );
+}
+
+#[test]
+fn what_only_some_targets_use_names_them_at_the_end() {
+    let project = TempDir::new().expect("a temp dir");
+    let store = TempDir::new().expect("a temp dir");
+    let write = |name: &str, contents: &str| {
+        std::fs::write(project.path().join(name), contents).expect("writes the file");
+    };
+    write(
+        "mcman.kdl",
+        r#"
+use file "./options.txt"
+group some {
+    use file "./server.properties"
+    target one path="./one"
+}
+target two path="./two"
+"#,
+    );
+    write("options.txt", "fov:90");
+    write("server.properties", "motd=hi");
+
+    let output = mcman_with_store(project.path(), store.path(), |command| {
+        command.arg("build");
+    });
+    let said = String::from_utf8_lossy(&output.stderr).into_owned();
+
+    assert!(output.status.success(), "{said}");
+    assert!(said.contains("Resolved server.properties (one)"), "{said}");
+    assert_eq!(said.matches("Resolved options.txt").count(), 1, "{said}");
+    assert!(!said.contains("options.txt ("), "{said}");
 }

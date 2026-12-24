@@ -102,6 +102,7 @@ pub async fn resolve(
     Ok(Resolved {
         resolved: include.clone(),
         packages,
+        version_number: None,
     })
 }
 

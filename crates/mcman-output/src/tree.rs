@@ -11,6 +11,7 @@ const SHOW_AFTER: Duration = Duration::from_millis(200);
 pub struct TaskEntry {
     pub parent: Option<TaskId>,
     pub name: String,
+    pub note: Option<String>,
     pub progress: Option<Progress>,
     pub output: VecDeque<String>,
     pub started: Instant,
@@ -41,6 +42,18 @@ pub struct TaskTree {
 }
 
 impl TaskTree {
+    pub fn annotate(&mut self, id: TaskId, note: String) {
+        if let Some(entry) = self.entries.get_mut(&id) {
+            entry.note = Some(note);
+        }
+    }
+
+    pub fn rename(&mut self, id: TaskId, name: String) {
+        if let Some(entry) = self.entries.get_mut(&id) {
+            entry.name = name;
+        }
+    }
+
     pub fn create(&mut self, id: TaskId, parent: Option<TaskId>, name: String) {
         let row = self.first_free_row(parent);
         let row_is_on_screen = self
@@ -52,6 +65,7 @@ impl TaskTree {
             TaskEntry {
                 parent,
                 name,
+                note: None,
                 progress: None,
                 output: VecDeque::new(),
                 started: Instant::now(),
@@ -75,6 +89,10 @@ impl TaskTree {
         while entry.output.len() > OUTPUT_KEEP {
             entry.output.pop_front();
         }
+    }
+
+    pub fn note(&self, id: TaskId) -> Option<&str> {
+        self.entries.get(&id)?.note.as_deref()
     }
 
     pub fn name(&self, id: TaskId) -> Option<&str> {

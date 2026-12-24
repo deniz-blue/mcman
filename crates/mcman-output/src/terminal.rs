@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use ratatui::text::Line;
 
 use crate::{
-    finished::{finished_line, target_line},
+    finished::{finished_line, noted, target_line},
     renderer::{ProgressRenderer, DEFAULT_WIDTH},
     row,
     task::Event,
@@ -67,13 +67,19 @@ fn warning_lines(text: &str) -> Vec<Line<'static>> {
 fn apply(tree: &mut TaskTree, finished: &mut Vec<Line<'static>>, event: Event) -> ControlFlow<()> {
     match event {
         Event::Create { id, parent, name } => tree.create(id, parent, name),
+        Event::Note { id, text } => tree.annotate(id, text),
+        Event::Rename { id, name } => tree.rename(id, name),
         Event::Finish {
             id,
             outcome,
             amount,
         } => {
             if let Some(name) = tree.name(id) {
-                finished.push(finished_line(outcome, name, amount));
+                let mut line = finished_line(outcome, name, amount);
+                if let Some(note) = tree.note(id) {
+                    line.spans.push(noted(note));
+                }
+                finished.push(line);
             }
             tree.finish(id);
         }

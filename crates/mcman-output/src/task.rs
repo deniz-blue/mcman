@@ -40,6 +40,14 @@ pub enum Event {
         parent: Option<TaskId>,
         name: String,
     },
+    Note {
+        id: TaskId,
+        text: String,
+    },
+    Rename {
+        id: TaskId,
+        name: String,
+    },
     Finish {
         id: TaskId,
         outcome: Outcome,
@@ -164,6 +172,16 @@ impl TaskHandle {
             Some(task) => TaskHandle::open(&task.channel, Some(task.id), name.into()),
             None => TaskHandle::silent(),
         }
+    }
+
+    pub fn annotate(&self, text: impl Into<String>) {
+        let text = text.into();
+        self.send(|id| Event::Note { id, text });
+    }
+
+    pub fn rename(&self, name: impl Into<String>) {
+        let name = name.into();
+        self.send(|id| Event::Rename { id, name });
     }
 
     pub fn set_progress(&self, done: u64, total: Option<u64>) {

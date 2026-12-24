@@ -13,9 +13,12 @@ use mcman_output::TaskHandle;
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
-    concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
-    resolve::{reuse::TargetRows, LockfileReuse, ProviderError, ResolveError},
+    resolve::{
+        jobs::{Failures, Job, Jobs, Rows},
+        reuse::Found,
+        LockfileReuse, ProviderError,
+    },
 };
 
 use latest::{
@@ -25,87 +28,174 @@ use latest::{
 
 mod latest;
 
+pub(super) struct DeclaredPlatforms<'a> {
+    pub requested: &'a [Spanned<Platform>],
+    pub held: &'a [Platform],
+}
+
+#[derive(Default)]
+pub(super) struct LockedPlatforms {
+    pub platforms: Vec<Platform>,
+    pub failed: Vec<usize>,
+}
+
+struct PlatformKey<'a> {
+    declared: &'a Spanned<Platform>,
+    minecraft: Option<String>,
+}
+
+impl PartialEq for PlatformKey<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.declared.value == other.declared.value && self.minecraft == other.minecraft
+    }
+}
+
+enum Slot {
+    Held(Platform),
+    Job(usize),
+}
+
+fn slot<'a>(
+    jobs: &mut Jobs<PlatformKey<'a>>,
+    reuse: &LockfileReuse,
+    target: usize,
+    key: PlatformKey<'a>,
+    held: &[Platform],
+) -> Slot {
+    let held = held
+        .iter()
+        .find(|pinned| pinned.satisfies(&key.declared.value));
+
+    match reuse.held(&key.declared.value, held) {
+        Some(held) => {
+            jobs.locked_for(target, key);
+            Slot::Held(held)
+        }
+        None => Slot::Job(jobs.needed_by(target, key)),
+    }
+}
+
 pub(super) async fn resolve_platforms(
     ctx: &AppContext,
-    requested: &[Spanned<Platform>],
-    held: &[Platform],
+    declared: &[DeclaredPlatforms<'_>],
     reuse: &LockfileReuse,
-    rows: &TargetRows<'_>,
-) -> Result<Vec<Platform>, Vec<ResolveError>> {
-    let resolver = PlatformResolver { ctx, reuse, rows };
-    let declared_minecraft = requested
-        .iter()
-        .find(|platform| matches!(platform.value, Platform::Minecraft(_)));
-    let minecraft = match declared_minecraft {
-        Some(declared) => match resolver.lock(declared, held, None).await {
-            Ok(pinned) => Some(pinned),
-            Err(error) if reuse.resolves() => return Err(vec![error]),
-            Err(_) => None,
-        },
-        None => None,
-    };
-    let held = match &minecraft {
-        Some(pinned) if !held.contains(pinned) => &[],
-        _ => held,
-    };
-    let minecraft_version = MinecraftPlatform::version_in(minecraft.as_slice());
-
-    let tasks = requested.iter().map(|platform| {
-        let (resolver, minecraft) = (&resolver, &minecraft);
-        async move {
-            match (&platform.value, minecraft) {
-                (Platform::Minecraft(_), Some(pinned)) => Ok(pinned.clone()),
-                _ => resolver.lock(platform, held, minecraft_version).await,
-            }
-        }
-    });
-    let locked: Vec<Result<Platform, ResolveError>> = join_at_most(CONCURRENCY, tasks).await;
-
-    let mut platforms = Vec::with_capacity(locked.len());
-    let mut errors = Vec::new();
-    for platform in locked {
-        match platform {
-            Ok(platform) => platforms.push(platform),
-            Err(error) => errors.push(error),
-        }
-    }
-
-    match errors.is_empty() {
-        true => Ok(platforms),
-        false => Err(errors),
-    }
-}
-
-struct PlatformResolver<'a> {
-    ctx: &'a AppContext,
-    reuse: &'a LockfileReuse,
-    rows: &'a TargetRows<'a>,
-}
-
-impl PlatformResolver<'_> {
-    async fn lock(
-        &self,
-        platform: &Spanned<Platform>,
-        held: &[Platform],
-        minecraft: Option<&str>,
-    ) -> Result<Platform, ResolveError> {
-        let held = held.iter().find(|pinned| pinned.satisfies(&platform.value));
+    rows: &Rows<'_>,
+    failures: &mut Failures,
+    reused: &mut usize,
+) -> Vec<LockedPlatforms> {
+    let lock = async |job: &Job<PlatformKey<'_>>| {
+        let platform = &job.key.declared.value;
+        let task = rows.row(platform.type_name(), &job.targets);
+        let label = EntryKind::Platform.label(platform);
         let resolve = async |_: &TaskHandle| -> Result<_, ProviderError> {
-            let resolved = resolve_platform(&self.ctx.http, &platform.value, minecraft).await?;
+            let minecraft = job.key.minecraft.as_deref();
+            let resolved = resolve_platform(&ctx.http, platform, minecraft).await?;
+            let row = match resolved.pinned_version() {
+                Some(version) => format!("{} {version}", resolved.type_name()),
+                None => resolved.type_name().to_owned(),
+            };
 
-            Ok((resolved, None))
+            Ok(Found {
+                resolved,
+                row,
+                size: None,
+            })
         };
 
-        self.reuse
-            .reuse_or_resolve(
-                self.rows,
-                EntryKind::Platform.label(&platform.value),
-                platform,
-                held,
-                resolve,
-            )
+        reuse
+            .resolve_new(task, label, job.key.declared.span, resolve)
             .await
-    }
+    };
+    let name_of = |_: &PlatformKey| "platform".to_owned();
+
+    let mut minecraft_jobs = Jobs::new();
+    let minecraft_slots: Vec<Option<Slot>> = declared
+        .iter()
+        .enumerate()
+        .map(|(target, declared)| {
+            let minecraft = declared
+                .requested
+                .iter()
+                .find(|platform| matches!(platform.value, Platform::Minecraft(_)))?;
+            let key = PlatformKey {
+                declared: minecraft,
+                minecraft: None,
+            };
+
+            Some(slot(&mut minecraft_jobs, reuse, target, key, declared.held))
+        })
+        .collect();
+    let minecraft_locked = minecraft_jobs
+        .run(CONCURRENCY, failures, name_of, lock)
+        .await;
+
+    let mut jobs = Jobs::new();
+    let slots: Vec<Result<Vec<Slot>, usize>> = declared
+        .iter()
+        .zip(minecraft_slots)
+        .enumerate()
+        .map(|(target, (declared, minecraft))| {
+            let minecraft = match minecraft {
+                Some(Slot::Held(held)) => Some(held),
+                Some(Slot::Job(job)) => match &minecraft_locked[job] {
+                    Some(Ok(pinned)) => Some(pinned.clone()),
+                    Some(Err(failure)) if reuse.resolves() => return Err(*failure),
+                    _ => None,
+                },
+                None => None,
+            };
+            let held = match &minecraft {
+                Some(pinned) if !declared.held.contains(pinned) => &[],
+                _ => declared.held,
+            };
+            let version = MinecraftPlatform::version_in(minecraft.as_slice());
+
+            Ok(declared
+                .requested
+                .iter()
+                .map(|platform| match (&platform.value, &minecraft) {
+                    (Platform::Minecraft(_), Some(pinned)) => Slot::Held(pinned.clone()),
+                    _ => {
+                        let key = PlatformKey {
+                            declared: platform,
+                            minecraft: version.map(str::to_owned),
+                        };
+                        slot(&mut jobs, reuse, target, key, held)
+                    }
+                })
+                .collect())
+        })
+        .collect();
+    let locked = jobs.run(CONCURRENCY, failures, name_of, lock).await;
+    *reused += minecraft_jobs.count_never_needed() + jobs.count_never_needed();
+
+    slots
+        .into_iter()
+        .enumerate()
+        .map(|(target, slots)| {
+            let mut resolved = LockedPlatforms::default();
+            match slots {
+                Err(failure) => resolved.failed.push(failure),
+                Ok(slots) => {
+                    for slot in slots {
+                        match slot {
+                            Slot::Held(platform) => resolved.platforms.push(platform),
+                            Slot::Job(job) => match &locked[job] {
+                                Some(Ok(platform)) => resolved.platforms.push(platform.clone()),
+                                Some(Err(failure)) => resolved.failed.push(*failure),
+                                None => {}
+                            },
+                        }
+                    }
+                }
+            }
+            for failure in &resolved.failed {
+                failures.hit(*failure, target);
+            }
+
+            resolved
+        })
+        .collect()
 }
 
 async fn resolve_platform(

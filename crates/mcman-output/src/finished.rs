@@ -27,6 +27,10 @@ pub fn finished_line(outcome: Outcome, text: &str, amount: Option<Amount>) -> Li
     Line::from(spans)
 }
 
+pub fn noted(note: &str) -> Span<'static> {
+    Span::styled(format!(" {note}"), Style::new().fg(GRAY))
+}
+
 pub fn target_line(label: &str, size: Amount, folder: &str) -> Line<'static> {
     let mut line = finished_line(Outcome::Built, label, Some(size));
     line.spans

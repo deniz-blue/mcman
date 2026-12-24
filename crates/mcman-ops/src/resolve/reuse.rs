@@ -1,6 +1,3 @@
-use std::sync::atomic::{AtomicUsize, Ordering};
-
-use mcman_kdl::Spanned;
 use mcman_model::{
     addons::{Addon, AddonSource},
     flat::{FlatManifest, FlatTarget},
@@ -12,16 +9,10 @@ use miette::{bail, Result, SourceSpan};
 
 use crate::resolve::{ProviderError, ResolveError};
 
-pub(super) struct TargetRows<'a> {
-    pub phase: &'a TaskHandle,
-    pub target: &'a str,
-    pub reused_entries: &'a AtomicUsize,
-}
-
-impl TargetRows<'_> {
-    pub fn row(&self, label: &str) -> TaskHandle {
-        self.phase.task(format!("{}: {label}", self.target))
-    }
+pub(super) struct Found<H> {
+    pub resolved: H,
+    pub row: String,
+    pub size: Option<Amount>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,53 +36,23 @@ impl LockfileReuse {
         !matches!(self, Self::Only)
     }
 
-    pub(super) async fn reuse_or_resolve<H: Clone, E: IntoResolveError>(
-        &self,
-        rows: &TargetRows<'_>,
-        label: String,
-        requested: &Spanned<impl EntryName>,
-        held: Option<&H>,
-        resolve: impl AsyncFnOnce(&TaskHandle) -> Result<(H, Option<Amount>), E>,
-    ) -> Result<H, ResolveError> {
-        let held = held.filter(|_| self.reuses(&requested.value.entry_name()));
-
-        if let Some(held) = held {
-            rows.reused_entries.fetch_add(1, Ordering::Relaxed);
-            return Ok(held.clone());
-        }
-        let task = rows.row(&label);
-
-        if !self.resolves() {
-            return Err(ResolveError::not_locked(&label, requested.span));
-        }
-
-        let (resolved, size) = resolve(&task)
-            .await
-            .map_err(|error| error.into_resolve_error(&label, requested.span))?;
-        task.finish(Outcome::Resolved, size);
-
-        Ok(resolved)
+    pub(super) fn held<H: Clone>(&self, requested: &impl EntryName, held: Option<&H>) -> Option<H> {
+        held.filter(|_| self.reuses(&requested.entry_name()))
+            .cloned()
     }
 
-    pub(super) async fn resolve_local<H: PartialEq, E: IntoResolveError>(
+    pub(super) async fn resolve_new<H, E: IntoResolveError>(
         &self,
-        rows: &TargetRows<'_>,
+        task: TaskHandle,
         label: String,
-        requested: &Spanned<impl EntryName>,
-        locked: Option<&H>,
-        resolve: impl AsyncFnOnce(&TaskHandle) -> Result<(H, Option<Amount>), E>,
+        at: SourceSpan,
+        resolve: impl AsyncFnOnce(&TaskHandle) -> Result<Found<H>, E>,
     ) -> Result<H, ResolveError> {
-        let task = rows.row(&label);
-        let (resolved, size) = resolve(&task)
-            .await
-            .map_err(|error| error.into_resolve_error(&label, requested.span))?;
-
-        if !self.resolves() && locked != Some(&resolved) {
-            return Err(ResolveError::not_locked(&label, requested.span));
+        if !self.resolves() {
+            return Err(ResolveError::not_locked(&label, at));
         }
-        task.finish(Outcome::Resolved, size);
 
-        Ok(resolved)
+        resolve_again(task, label, at, resolve).await
     }
 
     pub(super) fn check_names(&self, flat: &FlatManifest) -> Result<()> {
@@ -111,6 +72,21 @@ impl LockfileReuse {
 
         Ok(())
     }
+}
+
+pub(super) async fn resolve_again<H, E: IntoResolveError>(
+    task: TaskHandle,
+    label: String,
+    at: SourceSpan,
+    resolve: impl AsyncFnOnce(&TaskHandle) -> Result<Found<H>, E>,
+) -> Result<H, ResolveError> {
+    let found = resolve(&task)
+        .await
+        .map_err(|error| error.into_resolve_error(&label, at))?;
+    task.rename(found.row);
+    task.finish(Outcome::Resolved, found.size);
+
+    Ok(found.resolved)
 }
 
 pub(super) trait IntoResolveError {

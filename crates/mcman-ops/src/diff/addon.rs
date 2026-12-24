@@ -111,6 +111,16 @@ impl AddonState {
                 .all(|content| other.contents.iter().any(|held| content.is_same_as(held)))
     }
 
+    pub(crate) fn version_of(
+        source: &AddonSource,
+        folder: &RelativePath,
+        packages: &[ResolvedPackage],
+    ) -> Option<String> {
+        let packages: Vec<&ResolvedPackage> = packages.iter().collect();
+
+        Self::of_packages(Some(source), folder, &packages)?.version_label()
+    }
+
     pub fn version_label(&self) -> Option<String> {
         self.version.clone().or_else(|| {
             let file_name = self.file_names.first()?;

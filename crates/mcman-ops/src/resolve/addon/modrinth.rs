@@ -220,10 +220,10 @@ pub fn to_resolved(
         })
         .collect::<Result<_, ProviderError>>()?;
 
-    Ok(Resolved::new(
-        resolved,
-        ResolvedPackage::of_inputs(downloads),
-    ))
+    Ok(Resolved {
+        version_number: Some(version.version_number.clone()),
+        ..Resolved::new(resolved, ResolvedPackage::of_inputs(downloads))
+    })
 }
 
 fn origin_of(project: &ModrinthProject, version: &ModrinthVersion) -> ModrinthOrigin {

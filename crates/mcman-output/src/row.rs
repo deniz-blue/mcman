@@ -8,6 +8,7 @@ use ratatui::{
 };
 
 use crate::{
+    finished::noted,
     format::{self, columns},
     spinner::Spinner,
     style::{DARK_GRAY, GRAY, GUTTER, ORANGE, WHITE},
@@ -90,6 +91,9 @@ fn draw_entry(
         ));
     }
     spans.push(Span::styled(&entry.name, Style::new().fg(WHITE)));
+    if let Some(note) = &entry.note {
+        spans.push(noted(note));
+    }
     Line::from(spans).render(field, buf);
 
     indicator.draw(track, fill, buf);

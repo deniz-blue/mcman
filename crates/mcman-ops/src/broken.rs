@@ -48,17 +48,17 @@ impl BrokenEntries {
         targets
     }
 
-    pub(crate) fn add(&mut self, name: String, target: &str, error: Report) {
+    pub(crate) fn add(&mut self, name: String, targets: Vec<String>, error: Report) {
         let same = self
             .0
             .iter_mut()
             .find(|held| identity(&held.error) == identity(&error));
 
         match same {
-            Some(held) => held.targets.push(target.to_owned()),
+            Some(held) => held.targets.extend(targets),
             None => self.0.push(BrokenEntry {
                 name,
-                targets: vec![target.to_owned()],
+                targets,
                 error,
             }),
         }

@@ -57,6 +57,7 @@ pub async fn resolve(
     Ok(Resolved {
         resolved: include.clone(),
         packages: downloads.into_iter().flatten().chain(copied).collect(),
+        version_number: None,
     })
 }
 

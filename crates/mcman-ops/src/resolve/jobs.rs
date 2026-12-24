@@ -1,0 +1,144 @@
+use std::future::Future;
+
+use mcman_output::TaskHandle;
+
+use crate::{concurrency::join_at_most, resolve::ResolveError};
+
+pub(super) struct Jobs<Key>(Vec<Job<Key>>);
+
+pub(super) struct Job<Key> {
+    pub key: Key,
+    pub targets: Vec<usize>,
+    is_needed: bool,
+}
+
+pub(super) type Outcomes<R> = Vec<Option<Result<R, usize>>>;
+
+pub struct Failure {
+    pub name: String,
+    pub error: ResolveError,
+    pub targets: Vec<usize>,
+}
+
+#[derive(Default)]
+pub(super) struct Failures(Vec<Failure>);
+
+impl Failures {
+    pub fn add(&mut self, name: String, error: ResolveError) -> usize {
+        self.0.push(Failure {
+            name,
+            error,
+            targets: Vec::new(),
+        });
+
+        self.0.len() - 1
+    }
+
+    pub fn hit(&mut self, failure: usize, target: usize) {
+        self.0[failure].targets.push(target);
+    }
+
+    pub fn name_of(&self, failure: usize) -> &str {
+        &self.0[failure].name
+    }
+
+    pub fn into_hit(self) -> Vec<Failure> {
+        let mut hit: Vec<Failure> = self
+            .0
+            .into_iter()
+            .filter(|failure| !failure.targets.is_empty())
+            .collect();
+        hit.sort_by_key(|failure| failure.targets[0]);
+
+        hit
+    }
+}
+
+impl<Key: PartialEq> Jobs<Key> {
+    pub fn new() -> Self {
+        Self(Vec::new())
+    }
+
+    pub fn locked_for(&mut self, target: usize, key: Key) -> usize {
+        let at = match self.0.iter().position(|job| job.key == key) {
+            Some(at) => at,
+            None => {
+                self.0.push(Job {
+                    key,
+                    targets: Vec::new(),
+                    is_needed: false,
+                });
+                self.0.len() - 1
+            }
+        };
+        let targets = &mut self.0[at].targets;
+        if !targets.contains(&target) {
+            targets.push(target);
+        }
+
+        at
+    }
+
+    pub fn needed_by(&mut self, target: usize, key: Key) -> usize {
+        let at = self.locked_for(target, key);
+        self.0[at].is_needed = true;
+
+        at
+    }
+
+    pub fn get(&self, at: usize) -> &Job<Key> {
+        &self.0[at]
+    }
+
+    pub fn count_never_needed(&self) -> usize {
+        self.0.iter().filter(|job| !job.is_needed).count()
+    }
+
+    pub async fn run<'j, R, F>(
+        &'j self,
+        at_once: usize,
+        failures: &mut Failures,
+        name_of: impl Fn(&Key) -> String,
+        run: impl Fn(&'j Job<Key>) -> F,
+    ) -> Outcomes<R>
+    where
+        F: Future<Output = Result<R, ResolveError>>,
+    {
+        let tasks = self.0.iter().map(|job| {
+            let running = job.is_needed.then(|| run(job));
+            async move {
+                match running {
+                    Some(running) => Some(running.await),
+                    None => None,
+                }
+            }
+        });
+
+        let results = join_at_most(at_once, tasks).await;
+
+        results
+            .into_iter()
+            .zip(&self.0)
+            .map(|(result, job)| {
+                result.map(|result| result.map_err(|error| failures.add(name_of(&job.key), error)))
+            })
+            .collect()
+    }
+}
+
+pub(super) struct Rows<'a> {
+    pub phase: &'a TaskHandle,
+    pub targets: Vec<&'a str>,
+}
+
+impl Rows<'_> {
+    pub fn row(&self, name: impl Into<String>, targets: &[usize]) -> TaskHandle {
+        let task = self.phase.task(name);
+        if targets.len() < self.targets.len() {
+            let names: Vec<&str> = targets.iter().map(|&at| self.targets[at]).collect();
+            task.annotate(format!("({})", names.join(", ")));
+        }
+
+        task
+    }
+}

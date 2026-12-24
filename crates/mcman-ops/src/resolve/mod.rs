@@ -18,6 +18,7 @@ mod error;
 mod fetched_this_run;
 mod git;
 pub mod include;
+mod jobs;
 mod mismatches;
 mod modrinth_projects;
 mod package;
@@ -36,7 +37,7 @@ pub(crate) use modrinth_projects::{fetch_projects, IDS_PER_REQUEST};
 pub use reuse::LockfileReuse;
 pub(crate) use reuse::{has_entry_named, EntryName};
 pub(crate) use target::find_locked;
-pub use target::resolve_target;
+pub(crate) use target::resolve_targets;
 
 pub struct Resolution {
     pub targets: Vec<LockedTarget>,
@@ -58,33 +59,46 @@ pub async fn resolve_all(
 
     let location = Location::Path(manifest.to_owned());
     let this_run = FetchedThisRun::default();
-    let mut targets = Vec::with_capacity(flat.targets.len());
+    let targets: Vec<_> = flat
+        .targets
+        .iter()
+        .map(|target| (target, held.target(&target.target.name)))
+        .collect();
+    let resolutions = resolve_targets(ctx, &location, &targets, reuse, &this_run, parent).await;
+    report_reused_entries(parent, resolutions.reused_entries);
+
     let mut broken = BrokenEntries::default();
     let mut mismatches = Mismatches::default();
-    let mut reused_entries = 0;
-    for target in &flat.targets {
-        let name = &target.target.name;
-        let locked = held.target(name);
-        let resolved =
-            resolve_target(ctx, &location, target, locked, reuse, &this_run, parent).await;
-        reused_entries += resolved.reused_entries;
-        if reuse.resolves() {
-            for failed in resolved.errors {
-                broken.add(failed.name, name, failed.error.into());
-            }
-        } else {
-            mismatches.compare_target(name, locked, resolved.lock.as_ref(), resolved.errors);
+    let mut locked = Vec::with_capacity(targets.len());
+    for ((target, held), resolved) in targets.iter().zip(resolutions.targets) {
+        if !reuse.resolves() {
+            let name = &target.target.name;
+            mismatches.compare_target(name, *held, resolved.lock.as_ref(), &resolved.failed);
         }
-        targets.extend(resolved.lock);
+        locked.extend(resolved.lock);
     }
-    report_reused_entries(parent, reused_entries);
+    for failure in resolutions.failures {
+        let names = failure.targets.iter().map(|&at| {
+            let name = &targets[at].0.target.name;
+            name.clone()
+        });
+        if reuse.resolves() {
+            broken.add(failure.name, names.collect(), failure.error.into());
+        } else {
+            let is_locked = failure.targets.iter().any(|&at| targets[at].1.is_some());
+            mismatches.declare(failure.error, is_locked);
+        }
+    }
 
     if !reuse.resolves() {
-        mismatches.compare_target_names(&held.targets, &targets);
+        mismatches.compare_target_names(&held.targets, &locked);
         mismatches.into_result()?;
     }
 
-    Ok(Resolution { targets, broken })
+    Ok(Resolution {
+        targets: locked,
+        broken,
+    })
 }
 
 fn report_reused_entries(parent: &TaskHandle, count: usize) {
@@ -100,6 +114,7 @@ fn report_reused_entries(parent: &TaskHandle, count: usize) {
 pub struct Resolved<A> {
     pub resolved: A,
     pub packages: Vec<ResolvedPackage>,
+    pub version_number: Option<String>,
 }
 
 impl<A> Resolved<A> {
@@ -107,6 +122,7 @@ impl<A> Resolved<A> {
         Self {
             resolved,
             packages: vec![package],
+            version_number: None,
         }
     }
 
@@ -114,6 +130,7 @@ impl<A> Resolved<A> {
         Resolved {
             resolved: f(self.resolved),
             packages: self.packages,
+            version_number: self.version_number,
         }
     }
 }

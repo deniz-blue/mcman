@@ -69,6 +69,7 @@ pub async fn resolve(
             checksums: Some(checksums),
         },
         packages,
+        version_number: None,
     })
 }
 
