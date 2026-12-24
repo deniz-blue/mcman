@@ -8,6 +8,8 @@ Brings changes you made in a built target's folder back into the project, such a
 
 In a terminal it lists the changes and asks which to take. Anywhere else, without names or `--all`, it only lists them.
 
+If you play through [`mcman edit`](./edit.md#playing-and-building), the same changes are listed there.
+
 These are picked for you:
 
 - a new mod, resource pack, shader or data pack. It becomes a Modrinth line when Modrinth knows the file, and is copied into the project when not

@@ -44,6 +44,7 @@ export default defineConfig({
 					page("Updates with packwiz", "/guides/packwiz"),
 					page("Updates with packweave", "/guides/packweave"),
 					page("Prism or MultiMC instance", "/guides/instance"),
+					page("Play while editing", "/guides/play"),
 				],
 			},
 			{

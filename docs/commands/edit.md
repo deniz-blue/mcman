@@ -56,7 +56,7 @@ Everything else about the new row is set on its page. `esc` or a click outside l
 
 A target's page has a **Build** button, and a client target also has **Play and edit**. `b` and `p` do the same from the tree.
 
-**Play and edit** runs the pack in a Prism Launcher instance. The first time, it asks which one: pick an instance or make a new one. Start typing to search. Instances for another Minecraft version or loader are under **other versions**. The pick is remembered for the target, and `›` next to the instance's name changes it.
+**Play and edit** runs the pack in a Prism Launcher instance ([what you need](../guides/play.md)). The first time, it asks which one: pick an instance or make a new one. Start typing to search. Instances for another Minecraft version or loader are under **other versions**. The pick is remembered for the target, and `›` next to the instance's name changes it.
 
 **Launch** builds the target into that instance and starts it, leaving the target's own build folder alone. If the instance already has mods or configs of its own, you're asked whether to keep them or replace them with the pack's. Replaced files go to `mcman-backups` inside the instance.
 
