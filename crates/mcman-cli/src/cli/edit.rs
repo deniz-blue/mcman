@@ -3,11 +3,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use clap::{Args, CommandFactory};
-use mcman_ops::editing::{pack_at, PackFile};
+use clap::Args;
+use mcman_ops::editing::pack_at;
 use miette::{bail, Result};
 
-use crate::cli::{open_context, settings_file, Cli};
+use crate::cli::{open_context, settings_file};
 
 #[derive(Debug, Args)]
 pub struct EditArgs {
@@ -22,31 +22,11 @@ impl EditArgs {
             bail!("no mcman.kdl or pack.toml at `{}`", path.display());
         };
 
-        edit(file, store).await
-    }
-}
-
-async fn edit(file: PackFile, store: Option<&Path>) -> Result<()> {
-    if !(stdin().is_terminal() && stdout().is_terminal()) {
-        bail!("`mcman edit` needs a terminal");
-    }
-    let ctx = open_context(store).await?;
-
-    tokio::task::block_in_place(|| mcman_tui::run(ctx, file, settings_file()))
-}
-
-pub async fn without_command(store: Option<&Path>) -> Result<()> {
-    let interactive = stdin().is_terminal() && stdout().is_terminal();
-
-    match pack_at(Path::new(".")).filter(|_| interactive) {
-        Some(file) => edit(file, store).await,
-        None => {
-            let mut required = Cli::command()
-                .subcommand_required(true)
-                .arg_required_else_help(true);
-            required.get_matches_mut();
-
-            Ok(())
+        if !(stdin().is_terminal() && stdout().is_terminal()) {
+            bail!("`mcman edit` needs a terminal");
         }
+        let ctx = open_context(store).await?;
+
+        tokio::task::block_in_place(|| mcman_tui::run(ctx, file, settings_file()))
     }
 }

@@ -1,6 +1,6 @@
 # `mcman edit`
 
-Change your pack in the terminal. It opens `mcman.kdl`, a packwiz `pack.toml`, or a folder holding one. `mcman` alone does the same in such a folder.
+Change your pack in the terminal. It opens `mcman.kdl`, a packwiz `pack.toml`, or a folder holding one.
 
 ```sh
 mcman edit                          # this folder

@@ -49,7 +49,7 @@ pub struct Cli {
     pub store: Option<PathBuf>,
 
     #[command(subcommand)]
-    pub command: Option<Command>,
+    pub command: Command,
 }
 
 #[derive(Debug, Subcommand)]
@@ -105,11 +105,7 @@ async fn open_context(store: Option<&Path>) -> Result<AppContext> {
 
 impl Cli {
     pub async fn run(self) -> Result<()> {
-        let Some(command) = self.command else {
-            return edit::without_command(self.store.as_deref()).await;
-        };
-
-        match command {
+        match self.command {
             Command::Build(args) => args.run(self.store.as_deref()).await,
             Command::Update(args) => args.run(self.store.as_deref()).await,
             Command::Pull(args) => args.run(self.store.as_deref()).await,
