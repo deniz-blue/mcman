@@ -15,6 +15,7 @@ const LOCATION: EntryDescription =
 kdl_variants! {
     Include(IncludeKind) reads PACK_FORMAT {
         Mrpack => MrpackInclude,
+        CurseForge => CurseForgeInclude,
         Packwiz => PackwizInclude,
         Packweave => PackweaveInclude,
     }
@@ -29,6 +30,7 @@ impl Include {
     pub fn location(&self) -> &Location {
         match self {
             Self::Mrpack(include) => &include.location,
+            Self::CurseForge(include) => &include.location,
             Self::Packwiz(include) => &include.location,
             Self::Packweave(include) => &include.location,
         }
@@ -37,6 +39,7 @@ impl Include {
     pub fn checksums(&self) -> Option<&Checksums> {
         match self {
             Self::Mrpack(include) => include.checksums.as_ref(),
+            Self::CurseForge(include) => include.checksums.as_ref(),
             Self::Packwiz(include) => include.checksums.as_ref(),
             Self::Packweave(include) => include.checksums.as_ref(),
         }
@@ -46,6 +49,10 @@ impl Include {
         let location = self.location().clone();
         let unpinned = match self {
             Self::Mrpack(_) => Self::Mrpack(MrpackInclude {
+                location,
+                checksums: None,
+            }),
+            Self::CurseForge(_) => Self::CurseForge(CurseForgeInclude {
                 location,
                 checksums: None,
             }),
@@ -65,6 +72,12 @@ impl Include {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MrpackInclude {
+    pub location: Location,
+    pub checksums: Option<Checksums>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CurseForgeInclude {
     pub location: Location,
     pub checksums: Option<Checksums>,
 }
@@ -96,6 +109,29 @@ impl KdlRead for MrpackInclude {
 }
 
 impl KdlWrite for MrpackInclude {
+    fn write(&self, node: &mut KdlNode) {
+        node.push(self.location.to_string());
+        if let Some(checksums) = &self.checksums {
+            checksums.write(node);
+        }
+    }
+}
+
+impl KdlVariant for CurseForgeInclude {
+    const TYPE_NAME: &'static str = "curseforge";
+    const MEANING: &'static str = "CurseForge modpack";
+}
+
+impl KdlRead for CurseForgeInclude {
+    fn read(reader: &mut Reader) -> Self {
+        Self {
+            location: Location::from(reader.required_argument(&LOCATION)),
+            checksums: Checksums::read_with(reader),
+        }
+    }
+}
+
+impl KdlWrite for CurseForgeInclude {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.location.to_string());
         if let Some(checksums) = &self.checksums {

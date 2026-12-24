@@ -14,7 +14,9 @@ mod target;
 pub use directory::Directory;
 pub use entry::EntryKind;
 pub use group::Group;
-pub use include::{Include, IncludeKind, MrpackInclude, PackweaveInclude, PackwizInclude};
+pub use include::{
+    CurseForgeInclude, Include, IncludeKind, MrpackInclude, PackweaveInclude, PackwizInclude,
+};
 pub use line::Line;
 pub use meta::TargetMeta;
 pub use package::{Package, PackageSelection};

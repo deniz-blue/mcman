@@ -147,6 +147,10 @@
         "link": "/reference/target/mrpack"
       },
       {
+        "text": "curseforge",
+        "link": "/reference/target/curseforge"
+      },
+      {
         "text": "packweave",
         "link": "/reference/target/packweave"
       },
@@ -172,6 +176,10 @@
       {
         "text": "mrpack",
         "link": "/reference/include/mrpack"
+      },
+      {
+        "text": "curseforge",
+        "link": "/reference/include/curseforge"
       },
       {
         "text": "packwiz",

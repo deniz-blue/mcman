@@ -10,7 +10,7 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    export::{mrpack, packweave, packwiz, unsup},
+    export::{curseforge, mrpack, packweave, packwiz, unsup},
     package_cache::ObjectFile,
     target_file::TargetFile,
 };
@@ -20,6 +20,7 @@ pub fn needed_packages(target: &LockedTarget) -> Vec<PackageEntry<'_>> {
         TargetType::Files | TargetType::Client | TargetType::Server | TargetType::Unsup => |_| true,
         TargetType::Packwiz { .. } => |entry| packwiz::needs_files(entry.package),
         TargetType::Mrpack => |entry| mrpack::needs_files(entry.package),
+        TargetType::CurseForge => curseforge::needs_files,
         TargetType::Packweave => packweave::needs_files,
     };
 
@@ -45,6 +46,15 @@ pub async fn target_files(
         }
         TargetType::Mrpack => {
             let export = async { Ok(vec![mrpack::export(ctx, target, files).await?]) };
+            export_pack(target, parent, export).await
+        }
+        TargetType::CurseForge => {
+            let export = async {
+                let export = curseforge::export(ctx, target, files).await?;
+                warn_about(parent, target, &export.not_on_curseforge);
+
+                Ok(vec![export.archive])
+            };
             export_pack(target, parent, export).await
         }
         TargetType::Packweave => {
@@ -85,6 +95,17 @@ async fn export_pack(
     task.finish(Outcome::Exported, Some(total_size(&files)));
 
     Ok(files)
+}
+
+fn warn_about(parent: &TaskHandle, target: &LockedTarget, paths: &[RelativePath]) {
+    if paths.is_empty() {
+        return;
+    }
+    let list: String = paths.iter().map(|path| format!("\n  {path}")).collect();
+    parent.warn(format!(
+        "{}: not on CurseForge, so put in overrides:{list}\nCurseForge may refuse a pack with these in it",
+        target.name
+    ));
 }
 
 fn report_exported(parent: &TaskHandle, label: String, files: &[ObjectFile]) {

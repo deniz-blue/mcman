@@ -1,0 +1,7 @@
+platform minecraft version="1.21.1"
+platform neoforge loader="21.1.77"
+
+meta name="My Pack" version="1.0.0"      // version required
+use curseforge jei
+
+target pack path="./out" type=curseforge // out/pack.zip

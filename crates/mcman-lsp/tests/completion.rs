@@ -112,5 +112,5 @@ fn every_choice_stays_listed_on_a_whole_value() {
         .iter()
         .filter_map(|item| item["filterText"].as_str())
         .collect();
-    assert_eq!(filtered_by, ["server"; 7]);
+    assert_eq!(filtered_by, ["server"; 8]);
 }

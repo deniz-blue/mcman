@@ -37,7 +37,7 @@ pub struct InitProjectArgs {
     /// Folder or .kdl file to create the manifest in [default: .]
     pub path: Option<PathBuf>,
 
-    /// Path or URL of a packwiz, packweave or mrpack modpack to start from
+    /// Path or URL of a packwiz, packweave, mrpack or CurseForge modpack to start from
     #[arg(long)]
     pub from: Option<String>,
 }

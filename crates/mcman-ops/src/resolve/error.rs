@@ -7,7 +7,10 @@ use mcman_io::{
     location::LocationError,
     relative_path::RelativePathError,
 };
-use mcman_modpack::{mrpack::MrpackError, packweave::PackweaveError, packwiz::PackwizError};
+use mcman_modpack::{
+    curseforge::CurseForgePackError, mrpack::MrpackError, packweave::PackweaveError,
+    packwiz::PackwizError,
+};
 use mcman_store::StoreError;
 use miette::{Diagnostic, SourceSpan};
 use thiserror::Error;
@@ -71,6 +74,17 @@ pub enum ProviderError {
         help("Set `CURSEFORGE_API_KEY`, or add `curseforge_api_key = \"…\"` to mcman's config.toml (~/.config/mcman/config.toml on Linux).")
     )]
     NoCurseForgeKey { name: String },
+
+    #[error("`{pack}` is a CurseForge modpack, which needs a CurseForge API key to read")]
+    #[diagnostic(
+        code(mcman::no_curseforge_key),
+        help("Set `CURSEFORGE_API_KEY`, or add `curseforge_api_key = \"…\"` to mcman's config.toml (~/.config/mcman/config.toml on Linux).")
+    )]
+    NoCurseForgeKeyForPack { pack: String },
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    CurseForgePack(#[from] Box<CurseForgePackError>),
 
     #[error("the author of `{name}` does not allow downloading it outside CurseForge")]
     #[diagnostic(
@@ -220,6 +234,12 @@ pub enum ProviderError {
 impl From<LocationError> for ProviderError {
     fn from(error: LocationError) -> Self {
         Self::Location(Box::new(error))
+    }
+}
+
+impl From<CurseForgePackError> for ProviderError {
+    fn from(error: CurseForgePackError) -> Self {
+        Self::CurseForgePack(Box::new(error))
     }
 }
 

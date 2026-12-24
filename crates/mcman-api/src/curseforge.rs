@@ -196,10 +196,16 @@ impl CurseForgeClient {
         Ok(files)
     }
 
-    pub async fn mods(&self, mod_ids: &[u64]) -> Result<Vec<CurseForgeMod>, ApiError> {
+    pub async fn mods(&self, ids: &[u64]) -> Result<Vec<CurseForgeMod>, ApiError> {
         let url = format!("{}/mods", self.base_url);
+        let mut mods = Vec::with_capacity(ids.len());
 
-        self.post(&url, &ModsRequest { mod_ids }).await
+        for mod_ids in ids.chunks(FILES_PER_REQUEST) {
+            let found: Vec<CurseForgeMod> = self.post(&url, &ModsRequest { mod_ids }).await?;
+            mods.extend(found);
+        }
+
+        Ok(mods)
     }
 
     pub async fn mod_by_id(&self, id: u64) -> Result<Option<CurseForgeMod>, ApiError> {

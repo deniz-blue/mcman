@@ -71,6 +71,7 @@ pub enum TargetType {
         side: Side,
     },
     Mrpack,
+    CurseForge,
     Packweave,
     // unsup's own manifest format (`NativeHandler` in unsup), not a packwiz pack with
     // `unsup.ini` beside it.
@@ -108,12 +109,13 @@ const TARGET_TYPES: &[Choice] = &{
 };
 
 impl TargetType {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Files,
         Self::Client,
         Self::Server,
         Self::Packwiz { side: Side::Both },
         Self::Mrpack,
+        Self::CurseForge,
         Self::Packweave,
         Self::Unsup,
     ];
@@ -125,6 +127,7 @@ impl TargetType {
             Self::Server => "Server files",
             Self::Packwiz { .. } => "packwiz modpack",
             Self::Mrpack => "mrpack modpack",
+            Self::CurseForge => "CurseForge modpack",
             Self::Packweave => "packweave modpack",
             Self::Unsup => "unsup modpack",
         }
@@ -137,6 +140,7 @@ impl TargetType {
             Self::Server => "server",
             Self::Packwiz { .. } => "packwiz",
             Self::Mrpack => "mrpack",
+            Self::CurseForge => "curseforge",
             Self::Packweave => "packweave",
             Self::Unsup => "unsup",
         }
@@ -145,14 +149,14 @@ impl TargetType {
     pub fn is_pack(&self) -> bool {
         matches!(
             self,
-            Self::Packwiz { .. } | Self::Mrpack | Self::Packweave | Self::Unsup
+            Self::Packwiz { .. } | Self::Mrpack | Self::CurseForge | Self::Packweave | Self::Unsup
         )
     }
 
     pub fn side(&self) -> Side {
         match self {
             Self::Server => Side::Server,
-            Self::Client => Side::Client,
+            Self::Client | Self::CurseForge => Side::Client,
             Self::Packwiz { side } => *side,
             Self::Files | Self::Mrpack | Self::Packweave | Self::Unsup => Side::Both,
         }

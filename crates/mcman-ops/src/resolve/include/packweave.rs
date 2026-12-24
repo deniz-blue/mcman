@@ -128,6 +128,7 @@ async fn to_download(
             checksums: Checksums::try_from(hashes)?,
             size: source.file_size,
             modrinth: None,
+            curseforge: None,
         }
     };
 

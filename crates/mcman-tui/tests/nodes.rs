@@ -78,6 +78,7 @@ fn a_type_is_picked_from_the_types_there_are() {
         &[KeyCode::Enter, KeyCode::Down, KeyCode::Down, KeyCode::Enter],
     );
     assert!(matches!(app.page(), Page::Pick(_)));
+    assert!(render(&mut app, SIZE).contains("curseforge"));
     press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
 
     assert!(changed_text(&app).contains("target live path=\"./live\" type=mrpack"));

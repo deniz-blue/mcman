@@ -7,7 +7,10 @@ use mcman_model::{
     addons::{
         curseforge::CurseForgeAddon, download::DownloadAddon, version_request::VersionRequest,
     },
-    package::ResolvedPackage,
+    package::{
+        source::{curseforge::CurseForgeOrigin, download::Download},
+        ResolvedPackage,
+    },
     platform::{minecraft::MinecraftPlatform, Platform},
     satisfies::LATEST,
 };
@@ -56,7 +59,13 @@ pub async fn resolve(
         checksums,
         size: Some(file.file_length),
     };
-    let download = this_run.pin_download(ctx, &download, parent).await?;
+    let download = Download {
+        curseforge: Some(CurseForgeOrigin {
+            project_id: project.id,
+            file_id: file.id,
+        }),
+        ..this_run.pin_download(ctx, &download, parent).await?
+    };
     let resolved = CurseForgeAddon {
         project: addon.project.clone(),
         version: Some(file.id.to_string()),

@@ -4,6 +4,7 @@ use crate::package::{
     source::{download::Download, git::Git},
 };
 
+pub mod curseforge;
 pub mod download;
 pub mod git;
 pub mod modrinth;

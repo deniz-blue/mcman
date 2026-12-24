@@ -56,7 +56,10 @@ impl ResolvedPackage {
         };
         for input in &mut unmarked.inputs {
             match input {
-                PinnedInput::Download(download) => download.modrinth = None,
+                PinnedInput::Download(download) => {
+                    download.modrinth = None;
+                    download.curseforge = None;
+                }
                 PinnedInput::Folder(folder) => {
                     for file in &mut folder.files {
                         file.url = None;

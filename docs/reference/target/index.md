@@ -23,6 +23,7 @@ target pack path="./pack" type=packwiz      // packwiz pack
 | [`server`](/reference/target/server) | Server files |
 | [`packwiz`](/reference/target/packwiz) | packwiz modpack |
 | [`mrpack`](/reference/target/mrpack) | mrpack modpack |
+| [`curseforge`](/reference/target/curseforge) | CurseForge modpack |
 | [`packweave`](/reference/target/packweave) | packweave modpack |
 | [`unsup`](/reference/target/unsup) | unsup modpack |
 

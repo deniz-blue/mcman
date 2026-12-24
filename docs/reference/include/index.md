@@ -19,5 +19,6 @@ use file "./server.properties"                       // replaces theirs
 | Type | Description |
 | --- | --- |
 | [`mrpack`](/reference/include/mrpack) | Modrinth modpack (mrpack) |
+| [`curseforge`](/reference/include/curseforge) | CurseForge modpack |
 | [`packwiz`](/reference/include/packwiz) | packwiz modpack |
 | [`packweave`](/reference/include/packweave) | packweave modpack |

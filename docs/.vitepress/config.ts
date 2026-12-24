@@ -29,7 +29,7 @@ export default defineConfig({
 					page("How it works", "/concepts/how-it-works"),
 					page("Getting started", "/concepts/getting-started"),
 					page("Server and pack from one file", "/concepts/targets"),
-					page("CurseForge API key", "/guides/curseforge"),
+					page("CurseForge", "/guides/curseforge"),
 				],
 			},
 			{

@@ -129,5 +129,6 @@ fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Downlo
             .map_err(PackwizError::invalid_checksums(path))?,
         size: None,
         modrinth: None,
+        curseforge: None,
     })
 }

@@ -1,13 +1,20 @@
 use std::{collections::BTreeMap, io::Cursor};
 
-use mcman_io::{checksum::Checksums, location::Location};
+use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::PackageMeta,
     manifest::Include,
-    package::{source::download::Download, ResolvedPackage},
+    package::{
+        archive::Archive,
+        artifact::PackageArtifact,
+        recipe::BuildRecipe,
+        source::{download::Download, PinnedInput},
+        ResolvedPackage,
+    },
     satisfies::LATEST,
 };
 use mcman_modpack::{
+    curseforge::{CurseForgePackError, CurseForgeReader},
     mrpack::{MrpackError, MrpackReader},
     packweave::{pack::NO_LOADER, PackweaveManifest, PackweavePackReader},
     packwiz::PackwizPackReader,
@@ -22,6 +29,7 @@ use crate::{
 };
 
 mod curseforge;
+pub mod curseforge_zip;
 pub mod mrpack;
 pub mod packweave;
 pub mod packwiz;
@@ -38,6 +46,9 @@ pub async fn resolve_include(
         Include::Mrpack(inner) => mrpack::resolve(ctx, manifest, inner, side, this_run)
             .await?
             .map(Include::Mrpack),
+        Include::CurseForge(inner) => curseforge_zip::resolve(ctx, manifest, inner, this_run)
+            .await?
+            .map(Include::CurseForge),
         Include::Packwiz(inner) => packwiz::resolve(ctx, manifest, inner, side, parent)
             .await?
             .map(Include::Packwiz),
@@ -46,6 +57,28 @@ pub async fn resolve_include(
                 .await?
                 .map(Include::Packweave)
         }
+    })
+}
+
+fn extracted(
+    archive: &Archive,
+    side: Side,
+    files: impl Iterator<Item = (RelativePath, RelativePath)>,
+) -> Option<ResolvedPackage> {
+    let artifacts: Vec<PackageArtifact> = files
+        .map(|(from, to)| PackageArtifact { from, to: Some(to) })
+        .collect();
+
+    (!artifacts.is_empty()).then(|| ResolvedPackage {
+        inputs: vec![PinnedInput::Archive(archive.clone())],
+        recipe: BuildRecipe {
+            build: None,
+            artifacts,
+        },
+        meta: PackageMeta {
+            side,
+            ..PackageMeta::default()
+        },
     })
 }
 
@@ -89,6 +122,18 @@ pub async fn read_pack_header(
                 name: pack.name.clone(),
                 version: pack.version.clone(),
                 loader_versions: pack.versions.clone(),
+            }
+        }
+        Include::CurseForge(_) => {
+            let archive =
+                ZipArchive::new(Cursor::new(fetched.bytes)).map_err(CurseForgePackError::Zip)?;
+            let reader = CurseForgeReader::open(archive)?;
+            let version = reader.manifest.version.clone();
+
+            PackHeader {
+                name: reader.manifest.name.clone(),
+                version: Some(version).filter(|version| !version.is_empty()),
+                loader_versions: reader.loader_versions(),
             }
         }
         Include::Packweave(_) => {

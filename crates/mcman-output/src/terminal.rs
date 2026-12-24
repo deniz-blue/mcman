@@ -60,6 +60,13 @@ fn receive_events(
     ControlFlow::Continue(())
 }
 
+fn warning_lines(text: &str) -> Vec<Line<'static>> {
+    format!("warning: {text}")
+        .lines()
+        .map(|line| Line::from(line.to_owned()))
+        .collect()
+}
+
 fn apply(tree: &mut TaskTree, finished: &mut Vec<Line<'static>>, event: Event) -> ControlFlow<()> {
     match event {
         Event::Create { id, parent, name } => tree.create(id, parent, name),
@@ -76,6 +83,7 @@ fn apply(tree: &mut TaskTree, finished: &mut Vec<Line<'static>>, event: Event) -
         Event::Progress { id, progress } => tree.set_progress(id, progress),
         Event::Output { id, text } => tree.append_output(id, text),
         Event::Abandon { id } => tree.finish(id),
+        Event::Warning { text } => finished.extend(warning_lines(&text)),
         Event::Close => return ControlFlow::Break(()),
     }
 

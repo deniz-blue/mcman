@@ -86,6 +86,6 @@ impl<W: Write + Seek> MrpackWriter<W> {
     }
 }
 
-fn entry_options() -> FileOptions {
+pub(crate) fn entry_options() -> FileOptions {
     FileOptions::default().last_modified_time(DateTime::default())
 }

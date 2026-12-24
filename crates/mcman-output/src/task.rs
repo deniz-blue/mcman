@@ -58,6 +58,9 @@ pub enum Event {
     Abandon {
         id: TaskId,
     },
+    Warning {
+        text: String,
+    },
     Close,
 }
 
@@ -155,6 +158,11 @@ impl TaskHandle {
             id,
             text: text.into(),
         });
+    }
+
+    pub fn warn(&self, text: impl Into<String>) {
+        let text = text.into();
+        self.send(|_| Event::Warning { text });
     }
 
     pub fn finish(mut self, outcome: Outcome, amount: Option<Amount>) {

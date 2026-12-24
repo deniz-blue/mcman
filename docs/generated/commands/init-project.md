@@ -3,4 +3,4 @@
 | Option | Description |
 | --- | --- |
 | `<PATH>` | Folder or .kdl file to create the manifest in [default: .] |
-| `--from <FROM>` | Path or URL of a packwiz, packweave or mrpack modpack to start from |
+| `--from <FROM>` | Path or URL of a packwiz, packweave, mrpack or CurseForge modpack to start from |

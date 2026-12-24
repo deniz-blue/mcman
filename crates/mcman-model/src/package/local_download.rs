@@ -33,6 +33,7 @@ impl ResolvedPackage {
             checksums: file.checksums.clone(),
             size: None,
             modrinth: None,
+            curseforge: None,
         })
     }
 }

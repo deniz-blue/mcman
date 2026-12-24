@@ -15,10 +15,11 @@ pub(super) fn loader_versions(
         PackFormat::Mrpack => "an mrpack",
         PackFormat::Packwiz => "a packwiz pack",
         PackFormat::Packweave => "a packweave pack",
+        PackFormat::CurseForge => "a CurseForge pack",
     };
     let loader = |name: &str| match format {
         PackFormat::Mrpack => format!("{name}-loader"),
-        PackFormat::Packwiz | PackFormat::Packweave => name.to_owned(),
+        PackFormat::Packwiz | PackFormat::Packweave | PackFormat::CurseForge => name.to_owned(),
     };
 
     let mut versions = BTreeMap::new();

@@ -52,7 +52,10 @@ impl FlattenWarning {
 impl FlatTarget {
     fn missing_minecraft_warning(&self) -> Option<FlattenWarning> {
         let kind = self.target.value.kind;
-        let is_pack = matches!(kind, TargetType::Packwiz { .. } | TargetType::Mrpack);
+        let is_pack = matches!(
+            kind,
+            TargetType::Packwiz { .. } | TargetType::Mrpack | TargetType::CurseForge
+        );
         let has_minecraft = self
             .scope
             .platforms

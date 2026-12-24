@@ -8,7 +8,7 @@ use mcman_kdl::{
 };
 use percent_encoding::percent_decode_str;
 
-use crate::package::source::modrinth::ModrinthOrigin;
+use crate::package::source::{curseforge::CurseForgeOrigin, modrinth::ModrinthOrigin};
 
 const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "where the file is");
 const SIZE: EntryDescription =
@@ -24,6 +24,7 @@ pub struct Download {
     pub checksums: Checksums,
     pub size: Option<u64>,
     pub modrinth: Option<ModrinthOrigin>,
+    pub curseforge: Option<CurseForgeOrigin>,
 }
 
 impl Download {
@@ -58,6 +59,7 @@ impl KdlRead for Download {
         });
         let size = reader.unsigned_property(&SIZE);
         let modrinth = ModrinthOrigin::read_with(reader);
+        let curseforge = CurseForgeOrigin::read_with(reader);
 
         Self {
             url,
@@ -65,6 +67,7 @@ impl KdlRead for Download {
             checksums,
             size,
             modrinth,
+            curseforge,
         }
     }
 }
@@ -79,6 +82,9 @@ impl KdlWrite for Download {
         }
         if let Some(modrinth) = &self.modrinth {
             modrinth.write(node);
+        }
+        if let Some(curseforge) = &self.curseforge {
+            curseforge.write(node);
         }
     }
 }

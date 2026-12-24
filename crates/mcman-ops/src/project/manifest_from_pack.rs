@@ -1,6 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 
-use mcman_api::modrinth::{ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
+use mcman_api::{
+    curseforge::{CurseForgeClient, CurseForgeMod, MODS_CLASS},
+    modrinth::{ModrinthProjectId, ModrinthVersion, ModrinthVersionId},
+};
 use mcman_io::{
     location::Location,
     relative_path::{RelativePath, RelativePathError},
@@ -8,11 +11,13 @@ use mcman_io::{
 use mcman_kdl::{push_child, KdlNode, KdlWrite};
 use mcman_model::{
     addons::{
-        download::DownloadAddon, file::FileAddon, folder::FolderAddon, modrinth::ModrinthAddon,
-        Addon, AddonMeta, AddonSource,
+        curseforge::CurseForgeAddon, download::DownloadAddon, file::FileAddon, folder::FolderAddon,
+        modrinth::ModrinthAddon, Addon, AddonMeta, AddonSource,
     },
     lockfile::PackageEntry,
-    manifest::{EntryKind, Include, MrpackInclude, PackweaveInclude, PackwizInclude},
+    manifest::{
+        CurseForgeInclude, EntryKind, Include, MrpackInclude, PackweaveInclude, PackwizInclude,
+    },
     package::source::download::Download,
     platform::Platform,
 };
@@ -88,12 +93,15 @@ pub async fn manifest_from_pack(
     }
 
     let on_modrinth = ModrinthFiles::fetch(ctx, &downloads, &platforms).await?;
+    let on_curseforge = CurseForgeFiles::fetch(ctx, &downloads).await?;
     let entries: Vec<PackEntry> = downloads
         .iter()
         .map(|(download, side)| PackEntry {
             directory: download.path.parent().unwrap_or_default(),
             side: *side,
-            source: on_modrinth.source_of(download),
+            source: on_curseforge
+                .source_of(download)
+                .unwrap_or_else(|| on_modrinth.source_of(download)),
         })
         .collect();
 
@@ -132,7 +140,12 @@ fn loose_files_folder(side: Side) -> &'static str {
 fn include_of(pack: &Location) -> Include {
     let location = pack.clone();
 
-    if pack.to_string().ends_with(".mrpack") {
+    if pack.to_string().ends_with(".zip") {
+        Include::CurseForge(CurseForgeInclude {
+            location,
+            checksums: None,
+        })
+    } else if pack.to_string().ends_with(".mrpack") {
         Include::Mrpack(MrpackInclude {
             location,
             checksums: None,
@@ -147,6 +160,49 @@ fn include_of(pack: &Location) -> Include {
             location,
             checksums: None,
         })
+    }
+}
+
+struct CurseForgeFiles {
+    projects: HashMap<u64, CurseForgeMod>,
+}
+
+impl CurseForgeFiles {
+    async fn fetch(ctx: &AppContext, downloads: &[(Download, Side)]) -> Result<Self> {
+        let ids: Vec<u64> = downloads
+            .iter()
+            .filter_map(|(download, _)| Some(download.curseforge?.project_id))
+            .collect();
+        let api_key = ctx.credentials.curseforge_api_key.as_ref();
+        let Some(api_key) = api_key.filter(|_| !ids.is_empty()) else {
+            return Ok(Self {
+                projects: HashMap::new(),
+            });
+        };
+        let client =
+            CurseForgeClient::with_base_url(ctx.http.clone(), &ctx.api_urls.curseforge, api_key);
+        let projects = client
+            .mods(&ids)
+            .await?
+            .into_iter()
+            .map(|project| (project.id, project))
+            .collect();
+
+        Ok(Self { projects })
+    }
+
+    fn source_of(&self, download: &Download) -> Option<AddonSource> {
+        let origin = download.curseforge?;
+        let project = self.projects.get(&origin.project_id)?;
+        let is_mod = project.class_id == Some(MODS_CLASS);
+
+        Some(AddonSource::CurseForge(CurseForgeAddon {
+            project: match is_mod {
+                true => project.slug.clone(),
+                false => project.id.to_string(),
+            },
+            version: Some(origin.file_id.to_string()),
+        }))
     }
 }
 

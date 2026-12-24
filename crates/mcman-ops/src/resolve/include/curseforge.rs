@@ -5,7 +5,7 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_model::package::source::download::Download;
+use mcman_model::package::source::{curseforge::CurseForgeOrigin, download::Download};
 use mcman_modpack::packwiz::PackwizCurseForgeMetafile;
 
 use crate::{
@@ -83,12 +83,16 @@ fn download_of(
             checksums,
             size: Some(file.file_length),
             modrinth: None,
+            curseforge: Some(CurseForgeOrigin {
+                project_id: metafile.update.curseforge.project_id,
+                file_id: metafile.update.curseforge.file_id,
+            }),
         },
         side: metafile.side,
     })
 }
 
-fn sha1_of(file: &CurseForgeFile, name: &str) -> Result<Checksums, ProviderError> {
+pub(super) fn sha1_of(file: &CurseForgeFile, name: &str) -> Result<Checksums, ProviderError> {
     let sha1 = file.sha1().ok_or_else(|| ProviderError::NoUsableChecksum {
         name: name.to_owned(),
     })?;

@@ -1,14 +1,7 @@
 use mcman_io::location::Location;
 use mcman_model::{
-    addons::PackageMeta,
     manifest::MrpackInclude,
-    package::{
-        archive::Archive,
-        artifact::PackageArtifact,
-        recipe::BuildRecipe,
-        source::{download::Download, PinnedInput},
-        ResolvedPackage,
-    },
+    package::{archive::Archive, source::download::Download, ResolvedPackage},
 };
 use mcman_modpack::mrpack::{MrpackError, MrpackFile, MrpackOverrideEntry, MrpackReader};
 use mcman_store::{ObjectKey, ObjectStore};
@@ -17,7 +10,10 @@ use zip::ZipArchive;
 
 use crate::{
     context::AppContext,
-    resolve::{include::IncludedDownload, FetchedThisRun, ProviderError, Resolved},
+    resolve::{
+        include::{extracted, IncludedDownload},
+        FetchedThisRun, ProviderError, Resolved,
+    },
 };
 
 pub async fn resolve(
@@ -67,26 +63,12 @@ fn extracted_packages(
     [Side::Both, Side::Server, Side::Client]
         .into_iter()
         .filter_map(|side| {
-            let artifacts: Vec<PackageArtifact> = overrides
+            let files = overrides
                 .iter()
                 .filter(|entry| entry.side == side)
-                .map(|entry| PackageArtifact {
-                    from: entry.name.clone(),
-                    to: Some(entry.path.clone()),
-                })
-                .collect();
+                .map(|entry| (entry.name.clone(), entry.path.clone()));
 
-            (!artifacts.is_empty()).then(|| ResolvedPackage {
-                inputs: vec![PinnedInput::Archive(archive.clone())],
-                recipe: BuildRecipe {
-                    build: None,
-                    artifacts,
-                },
-                meta: PackageMeta {
-                    side,
-                    ..PackageMeta::default()
-                },
-            })
+            extracted(archive, side, files)
         })
         .collect()
 }
@@ -119,5 +101,6 @@ fn to_download(file: &MrpackFile) -> Result<Download, MrpackError> {
         checksums: file.hashes.clone(),
         size: Some(file.file_size),
         modrinth: None,
+        curseforge: None,
     })
 }

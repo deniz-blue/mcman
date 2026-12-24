@@ -166,6 +166,7 @@ pub fn to_resolved(
                 checksums,
                 size: Some(file.size),
                 modrinth: (index == main_file).then(|| origin_of(project, version)),
+                curseforge: None,
             }))
         })
         .collect::<Result<_, ProviderError>>()?;

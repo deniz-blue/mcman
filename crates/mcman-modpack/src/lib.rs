@@ -1,3 +1,4 @@
+pub mod curseforge;
 mod files_by_install_path;
 pub mod mrpack;
 pub mod packweave;
@@ -11,4 +12,5 @@ pub enum PackFormat {
     Mrpack,
     Packwiz,
     Packweave,
+    CurseForge,
 }
