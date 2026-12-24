@@ -2464,6 +2464,7 @@ dependencies = [
  "similar",
  "tempfile",
  "terminal-colorsaurus",
+ "textwrap",
  "tiny_http",
  "tokio",
  "toml 0.9.5",

@@ -341,12 +341,19 @@ fn art_beside(
 }
 
 pub(super) struct Listed {
-    pub name: Line<'static>,
+    pub lines: Vec<Line<'static>>,
+    pub indent: u16,
     pub version: Line<'static>,
-    pub art: Option<(u16, RowArt)>,
+    pub art: Option<ListedArt>,
 }
 
-pub(super) fn listed(app: &App, entries: &[&Entry]) -> Vec<Listed> {
+pub(super) struct ListedArt {
+    pub column: u16,
+    pub line: u16,
+    pub art: RowArt,
+}
+
+pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<Listed> {
     let has_formats = entries.iter().any(|entry| format_icon(entry).is_some());
 
     entries
@@ -356,15 +363,50 @@ pub(super) fn listed(app: &App, entries: &[&Entry]) -> Vec<Listed> {
             let mut spans = Vec::new();
             let title = (icon, label.as_str());
             let source_at = push_title(&mut spans, app, entry, title, Style::new(), has_formats);
-            let mut name = Line::from(spans);
-            let art = art_beside(app, entry, &mut name, (0, source_at));
+            let label = spans.pop().unwrap_or_default();
+            let before = Line::from(spans);
+            let mut after = Line::default();
+            let art = art_beside(app, entry, &mut after, (0, source_at));
+            let taken = before.width() + after.width();
+            let room = usize::from(width).saturating_sub(taken).max(1);
+            let mut lines: Vec<Line> = textwrap::wrap(&label.content, room)
+                .into_iter()
+                .enumerate()
+                .map(|(index, part)| {
+                    let mut line = match index {
+                        0 => before.clone(),
+                        _ => Line::raw(" ".repeat(before.width())),
+                    };
+                    line.push_span(Span::styled(part.into_owned(), label.style));
+                    line
+                })
+                .collect();
+            let last = lines.len().saturating_sub(1);
+            let art = art.map(|(column, art)| {
+                let (column, line) = match art {
+                    RowArt::OfTheMod(_) => {
+                        let end = lines.get(last).map_or(0, Line::width) as u16;
+                        (end + column, last as u16)
+                    }
+                    RowArt::OfTheFile(_) => (column, 0),
+                };
+                ListedArt { column, line, art }
+            });
+            if let Some(line) = lines.get_mut(last) {
+                line.spans.extend(after.spans);
+            }
             let mut version = version(app, entry);
             if app.newer(entry).is_some() {
                 let newer = app.icons().icon(Icon::Newer);
                 version.push_span(Span::styled(format!(" {newer}"), app.colors.accent));
             }
 
-            Listed { name, version, art }
+            Listed {
+                lines,
+                indent: before.width() as u16,
+                version,
+                art,
+            }
         })
         .collect()
 }

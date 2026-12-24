@@ -429,3 +429,10 @@ fn the_plain_icon_set_writes_the_source_once() {
 
     assert_eq!(menu[heading + 1], "Modrinth >", "{screen}");
 }
+
+#[test]
+fn only_a_value_nobody_wrote_is_dim() {
+    let mut app = on_line("use github \"a/b\" tag=\"v1\"");
+    assert!(!is_dim(&mut app, SIZE, "v1"));
+    assert!(is_dim(&mut app, SIZE, "not set"));
+}

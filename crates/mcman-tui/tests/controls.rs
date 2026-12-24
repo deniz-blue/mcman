@@ -262,3 +262,19 @@ fn a_long_list_scrolls_with_its_page() {
     press(&mut app, &[KeyCode::Home]);
     assert!(render(&mut app, SIZE).contains("name"));
 }
+
+#[test]
+fn a_long_name_in_a_list_is_wrapped() {
+    let name = "a-mod-whose-name-goes-on-and-on-until-it-does-not-fit";
+    let manifest = format!(
+        "platform minecraft version=\"1.21.1\"\ntarget live path=\"./live\" type=server\nuse modrinth {name}\n"
+    );
+    let mut app = app_of(&manifest, "mcman.kdl".as_ref());
+    press(&mut app, &[KeyCode::Home, KeyCode::Down, KeyCode::Down]);
+    keys(&mut app, "e");
+
+    let screen = render(&mut app, (40, 24));
+
+    assert!(screen.contains("a-mod-whose-name"), "{screen}");
+    assert!(screen.contains("does-not-fit"), "{screen}");
+}

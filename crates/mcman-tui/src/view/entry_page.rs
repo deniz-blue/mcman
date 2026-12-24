@@ -28,7 +28,6 @@ const IN_A_BOX: u16 = 4;
 const NARROWEST_BOX: u16 = 18;
 const BETWEEN_BUTTONS: u16 = 1;
 const BEFORE_A_VERSION: u16 = 2;
-const UNDER_A_NAME: u16 = 4;
 
 struct FieldShown {
     label: String,
@@ -231,7 +230,7 @@ fn fact_of(app: &App, entry: &Entry, row: &PageRow) -> Option<(Line<'static>, Li
         value.push_span(Span::styled(format!(" {opens}"), app.colors.dim));
     }
 
-    Some((Line::styled(label, app.colors.dim), value))
+    Some((Line::from(Span::styled(label, app.colors.dim)), value))
 }
 
 struct Widths {
@@ -280,7 +279,7 @@ fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) 
             _ => None,
         })
         .collect();
-    let listed = tree::listed(app, &reached);
+    let listed = tree::listed(app, &reached, width.saturating_sub(EDGE * 2));
     let widths = Widths::of(app, entry, rows, width, fills);
     let mut listed = listed.into_iter();
     let mut placed = Vec::with_capacity(rows.len());
@@ -364,13 +363,15 @@ fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) 
                         continue;
                     };
                     let version_width = columns(row.version.width());
-                    let after_the_name = EDGE + columns(row.name.width()) + BEFORE_A_VERSION;
+                    let lines = columns(row.lines.len()).max(1);
+                    let end = row.lines.last().map_or(0, Line::width);
+                    let after_the_name = EDGE + columns(end) + BEFORE_A_VERSION;
                     let at_the_edge = width.saturating_sub(EDGE + version_width);
                     let version_at = match version_width == 0 || after_the_name <= at_the_edge {
-                        true => (at_the_edge, 0),
-                        false => (EDGE + UNDER_A_NAME, 1),
+                        true => (at_the_edge, lines - 1),
+                        false => (EDGE + row.indent, lines),
                     };
-                    let height = 1 + version_at.1;
+                    let height = lines.max(version_at.1 + 1);
                     let content = Content::Listed { row, version_at };
 
                     (Rect { height, ..across }, content)
@@ -499,7 +500,7 @@ fn draw_item(
                 _ => app.colors.hover,
             };
             frame.buffer_mut().set_style(boxed, style);
-            let label = Line::styled(label, app.colors.dim);
+            let label = Line::from(Span::styled(label, app.colors.dim));
             frame.render_widget(label, from(EDGE, 0));
             let inside = Rect {
                 x: boxed.x + 1,
@@ -530,11 +531,14 @@ fn draw_item(
             if let Some(style) = marked {
                 frame.buffer_mut().set_style(place, style);
             }
-            frame.render_widget(row.name, from(EDGE, 0));
+            for (down, line) in row.lines.into_iter().enumerate() {
+                frame.render_widget(line, from(EDGE, columns(down)));
+            }
             frame.render_widget(row.version, from(version_at.0, version_at.1));
-            if let Some((offset, art)) = &row.art {
-                if EDGE + offset + 2 <= place.width {
-                    draw_art(frame, place.x + EDGE + offset, place.y, app, art);
+            if let Some(beside) = &row.art {
+                if EDGE + beside.column + 2 <= place.width && beside.line < place.height {
+                    let (x, y) = (place.x + EDGE + beside.column, place.y + beside.line);
+                    draw_art(frame, x, y, app, &beside.art);
                 }
             }
         }

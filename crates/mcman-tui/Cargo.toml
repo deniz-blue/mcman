@@ -43,6 +43,7 @@ terminal-colorsaurus = "1.0.3"
 tokio = { workspace = true, features = ["rt", "sync"] }
 toml.workspace = true
 tui-input = "0.15"
+textwrap = "0.16"
 unicode-width = "0.2"
 url = "2"
 
