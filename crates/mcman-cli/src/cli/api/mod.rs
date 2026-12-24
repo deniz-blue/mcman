@@ -8,23 +8,31 @@ use thiserror::Error;
 
 use crate::cli::stdout::print_stdout;
 
+mod curseforge;
 mod fabric;
 mod forge;
+mod github;
+mod hangar;
 mod jenkins;
 mod maven;
 mod modrinth;
 mod mojang;
 mod neoforge;
+mod papermc;
 mod quilt;
 mod spigot;
 
+use curseforge::CurseForgeCommand;
 use fabric::FabricCommand;
 use forge::ForgeCommand;
+use github::GitHubCommand;
+use hangar::HangarCommand;
 use jenkins::JenkinsCommand;
 use maven::MavenCommand;
 use modrinth::ModrinthCommand;
 use mojang::MojangCommand;
 use neoforge::NeoForgeCommand;
+use papermc::PaperMcCommand;
 use quilt::QuiltCommand;
 use spigot::SpigotCommand;
 
@@ -39,6 +47,18 @@ pub enum ApiService {
     /// Modrinth (api.modrinth.com)
     #[command(subcommand)]
     Modrinth(ModrinthCommand),
+    /// CurseForge, which needs an API key (api.curseforge.com)
+    #[command(subcommand, name = "curseforge")]
+    CurseForge(CurseForgeCommand),
+    /// Hangar (hangar.papermc.io)
+    #[command(subcommand)]
+    Hangar(HangarCommand),
+    /// GitHub repositories and releases (api.github.com)
+    #[command(subcommand, name = "github")]
+    GitHub(GitHubCommand),
+    /// PaperMC's downloads (fill.papermc.io)
+    #[command(subcommand, name = "papermc")]
+    PaperMc(PaperMcCommand),
     /// Mojang's version manifest (piston-meta.mojang.com)
     #[command(subcommand)]
     Mojang(MojangCommand),
@@ -88,6 +108,10 @@ impl ApiArgs {
         let http = create_base_http_client(RequestLimit::new(REQUESTS_IN_FLIGHT));
         let response = match self.service {
             ApiService::Modrinth(command) => command.fetch(http).await?,
+            ApiService::CurseForge(command) => command.fetch(http).await?,
+            ApiService::Hangar(command) => command.fetch(http).await?,
+            ApiService::GitHub(command) => command.fetch(http).await?,
+            ApiService::PaperMc(command) => command.fetch(http).await?,
             ApiService::Mojang(command) => command.fetch(http).await?,
             ApiService::Fabric(command) => command.fetch(http).await?,
             ApiService::Quilt(command) => command.fetch(http).await?,

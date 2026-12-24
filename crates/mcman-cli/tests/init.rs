@@ -1,8 +1,8 @@
-use std::{
-    path::Path,
-    process::{Command, Output},
-};
+mod common;
 
+use std::{path::Path, process::Output};
+
+use common::mcman;
 use tempfile::TempDir;
 
 fn init_from(pack: &str, project: &Path) -> Output {
@@ -14,20 +14,6 @@ fn init_from(pack: &str, project: &Path) -> Output {
             .arg(project)
             .args(["--from", pack]);
     })
-}
-
-fn mcman(directory: &Path, arguments: impl FnOnce(&mut Command)) -> Output {
-    let store = TempDir::new().expect("a temp dir");
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mcman"));
-    command
-        .current_dir(directory)
-        .env_remove("CURSEFORGE_API_KEY")
-        .env("XDG_CONFIG_HOME", store.path())
-        .arg("--store")
-        .arg(store.path());
-    arguments(&mut command);
-
-    command.output().expect("mcman runs")
 }
 
 #[test]

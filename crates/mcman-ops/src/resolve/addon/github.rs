@@ -52,19 +52,20 @@ pub async fn resolve(
     Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
 }
 
+pub fn owner_and_name(repository: &str) -> Result<(&str, &str), ProviderError> {
+    repository
+        .split_once('/')
+        .filter(|(owner, name)| !owner.is_empty() && !name.is_empty() && !name.contains('/'))
+        .ok_or_else(|| ProviderError::NotARepository {
+            text: repository.to_owned(),
+        })
+}
+
 async fn find_release(
     ctx: &AppContext,
     addon: &GitHubAddon,
 ) -> Result<GitHubRelease, ProviderError> {
-    let (owner, repository) = addon
-        .repository
-        .split_once('/')
-        .filter(|(owner, repository)| {
-            !owner.is_empty() && !repository.is_empty() && !repository.contains('/')
-        })
-        .ok_or_else(|| ProviderError::NotARepository {
-            text: addon.repository.clone(),
-        })?;
+    let (owner, repository) = owner_and_name(&addon.repository)?;
     let token = ctx.credentials.github_token.clone();
     let http = match token {
         Some(_) => &ctx.http,

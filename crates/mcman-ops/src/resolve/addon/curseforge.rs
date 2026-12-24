@@ -74,7 +74,7 @@ pub async fn resolve(
     Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
 }
 
-async fn find_project(
+pub async fn find_project(
     client: &CurseForgeClient,
     id_or_slug: &str,
 ) -> Result<CurseForgeProject, ProviderError> {

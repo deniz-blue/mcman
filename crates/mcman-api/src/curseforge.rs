@@ -14,6 +14,17 @@ const MINECRAFT_GAME_ID: &str = "432";
 /// Plugins and so on.
 pub const MODS_CLASS: u64 = 6;
 
+// CurseForge names mod loaders by number.
+pub fn mod_loader_type(loader: &str) -> Option<u8> {
+    match loader {
+        "forge" => Some(1),
+        "fabric" => Some(4),
+        "quilt" => Some(5),
+        "neoforge" => Some(6),
+        _ => None,
+    }
+}
+
 // CurseForge names hash algorithms by number: 1 is sha1, 2 is md5.
 const SHA1_ALGORITHM: u8 = 1;
 

@@ -1,4 +1,4 @@
-use mcman_api::curseforge::{CurseForgeClient, CurseForgeSearch, MODS_CLASS};
+use mcman_api::curseforge::{mod_loader_type, CurseForgeClient, CurseForgeSearch, MODS_CLASS};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -20,13 +20,7 @@ fn class_of(kind: ProjectKind) -> u64 {
 }
 
 pub(in crate::editing) fn loader_type(loaders: &[String]) -> Option<u8> {
-    loaders.iter().find_map(|loader| match loader.as_str() {
-        "forge" => Some(1),
-        "quilt" => Some(5),
-        "fabric" => Some(4),
-        "neoforge" => Some(6),
-        _ => None,
-    })
+    loaders.iter().find_map(|loader| mod_loader_type(loader))
 }
 
 pub(in crate::editing) fn client(ctx: &AppContext) -> Result<CurseForgeClient> {

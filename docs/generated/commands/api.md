@@ -48,6 +48,157 @@ mcman api modrinth version-of-file b3010f80fdc0d2b152bdf8185a614b55a910a455 # by
 | --- | --- |
 | `<HASH>` | SHA-1 or SHA-512 hash of the file |
 
+## `mcman api curseforge project`
+
+CurseForge project
+
+```sh
+mcman api curseforge project jei                                            # needs a key
+```
+
+| Option | Description |
+| --- | --- |
+| `<PROJECT>` | Project slug or ID |
+
+## `mcman api curseforge files`
+
+Files of a CurseForge project, latest first
+
+```sh
+mcman api curseforge files jei --loader neoforge --game-version 1.21.1      # filtered files
+```
+
+| Option | Description |
+| --- | --- |
+| `<PROJECT>` | Project slug or ID |
+| `--loader <LOADER>` | Restrict to a mod loader (`fabric`, `forge`, `neoforge`, `quilt`) |
+| `--game-version <VERSION>` | Restrict to a Minecraft version |
+
+## `mcman api curseforge file`
+
+CurseForge file
+
+```sh
+mcman api curseforge file jei 5846880                                       # one file
+```
+
+| Option | Description |
+| --- | --- |
+| `<PROJECT>` | Project slug or ID |
+| `<FILE>` | File ID |
+
+## `mcman api hangar project`
+
+Hangar project
+
+```sh
+mcman api hangar project ViaVersion                                         # one plugin
+```
+
+| Option | Description |
+| --- | --- |
+| `<PROJECT>` | Project name |
+
+## `mcman api hangar versions`
+
+Versions of a Hangar project, latest first
+
+```sh
+mcman api hangar versions ViaVersion --game-version 1.21.1                  # filtered versions
+```
+
+| Option | Description |
+| --- | --- |
+| `<PROJECT>` | Project name |
+| `--platform <PLATFORM>` | Server software the plugin runs on [default: `paper`] (`paper`, `velocity`, `waterfall`) |
+| `--game-version <VERSION>` | Restrict to a Minecraft version, or a Velocity or Waterfall version |
+
+## `mcman api hangar version`
+
+Hangar version
+
+```sh
+mcman api hangar version ViaVersion 5.0.0                                   # one version
+```
+
+| Option | Description |
+| --- | --- |
+| `<PROJECT>` | Project name |
+
+## `mcman api github repository`
+
+GitHub repository
+
+```sh
+mcman api github repository EssentialsX/Essentials                          # one repository
+```
+
+| Option | Description |
+| --- | --- |
+| `<REPOSITORY>` | Repository as `owner/name` |
+
+## `mcman api github releases`
+
+Releases of a GitHub repository, latest first
+
+```sh
+mcman api github releases EssentialsX/Essentials                            # all releases
+```
+
+| Option | Description |
+| --- | --- |
+| `<REPOSITORY>` | Repository as `owner/name` |
+
+## `mcman api github release`
+
+GitHub release
+
+```sh
+mcman api github release EssentialsX/Essentials                             # latest release
+```
+
+| Option | Description |
+| --- | --- |
+| `<REPOSITORY>` | Repository as `owner/name` |
+| `<TAG>` | Release tag [default: latest release] |
+
+## `mcman api papermc versions`
+
+Versions of a PaperMC project, latest first
+
+```sh
+mcman api papermc versions paper                                            # Paper's versions
+```
+
+| Option | Description |
+| --- | --- |
+| `<PROJECT>` | Project, such as `paper` or `velocity` |
+
+## `mcman api papermc builds`
+
+Builds of a PaperMC version, latest first
+
+```sh
+mcman api papermc builds paper 1.21.1                                       # builds of 1.21.1
+```
+
+| Option | Description |
+| --- | --- |
+| `<PROJECT>` | Project, such as `paper` or `velocity` |
+
+## `mcman api papermc build`
+
+PaperMC build
+
+```sh
+mcman api papermc build paper 1.21.1                                        # newest build
+```
+
+| Option | Description |
+| --- | --- |
+| `<PROJECT>` | Project, such as `paper` or `velocity` |
+| `<BUILD>` | Build number [default: `latest`] |
+
 ## `mcman api mojang versions`
 
 All Minecraft releases and snapshots

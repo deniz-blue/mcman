@@ -1,0 +1,21 @@
+use std::{
+    path::Path,
+    process::{Command, Output},
+};
+
+use tempfile::TempDir;
+
+pub fn mcman(directory: &Path, arguments: impl FnOnce(&mut Command)) -> Output {
+    let store = TempDir::new().expect("a temp dir");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mcman"));
+    command
+        .current_dir(directory)
+        .env_remove("CURSEFORGE_API_KEY")
+        .env_remove("GITHUB_TOKEN")
+        .env("XDG_CONFIG_HOME", store.path())
+        .arg("--store")
+        .arg(store.path());
+    arguments(&mut command);
+
+    command.output().expect("mcman runs")
+}
