@@ -188,6 +188,32 @@ fn minecraft_is_a_row_like_the_other_platforms() {
 }
 
 #[test]
+fn a_platform_row_has_its_kind_and_then_its_logo_wherever_it_is_listed() {
+    let wide = (130, 30);
+    let mut app = app();
+    let tree = render(&mut app, SIZE);
+    assert!(tree.contains("🥞 🟩 minecraft"), "{tree}");
+    assert!(tree.contains("🥞 🦊 neoforge"), "{tree}");
+
+    on_row(&mut app, NEOFORGE);
+    let panel = render(&mut app, wide);
+    assert_eq!(panel.matches("🥞 🦊 neoforge").count(), 2, "{panel}");
+
+    press(&mut app, &[KeyCode::Enter]);
+    let page = title_line(&mut app);
+    assert!(page.contains("🥞 🦊 neoforge"), "{page}");
+
+    press(&mut app, &[KeyCode::Enter]);
+    let kinds = render(&mut app, SIZE);
+    assert!(kinds.contains("🥞 🧵 fabric"), "{kinds}");
+
+    press(&mut app, &[KeyCode::Esc, KeyCode::Esc, KeyCode::Home]);
+    keys(&mut app, "ap");
+    let offered = render(&mut app, SIZE);
+    assert!(offered.contains("🥞 🧵 fabric"), "{offered}");
+}
+
+#[test]
 fn the_minecraft_version_is_changed_on_its_own_page() {
     let mut app = app();
     on_row(&mut app, MINECRAFT);

@@ -18,23 +18,53 @@ use crate::{
 };
 
 struct Shown {
-    mark: Option<Icon>,
-    text: String,
+    icons: Vec<Icon>,
+    label: String,
     go: Go,
 }
 
+impl Shown {
+    fn width(&self, set: IconSet) -> usize {
+        let icons: usize = self
+            .icons
+            .iter()
+            .map(|icon| set.icon(*icon).width() + 1)
+            .sum();
+
+        icons + self.label.width()
+    }
+
+    fn line(self, app: &App, style: Style) -> Line<'static> {
+        let mut spans: Vec<Span> = self
+            .icons
+            .into_iter()
+            .flat_map(|icon| {
+                let drawn = Span::styled(app.icons().icon(icon), tinted(app, icon).patch(style));
+
+                [drawn, Span::styled(" ", style)]
+            })
+            .collect();
+        spans.push(Span::styled(self.label, style));
+
+        Line::from(spans)
+    }
+}
+
 fn shown(app: &App, crumb: Crumb) -> Shown {
-    let icons = app.icons();
-    let mark = crumb.icon.filter(|_| icons.has_pictures());
-    let text = match (crumb.icon, icons) {
-        (Some(Icon::FolderOpen), IconSet::Plain) => format!("{}/", crumb.label),
-        (Some(icon), _) if icons.has_pictures() => icons.before(icon, &crumb.label),
-        _ => crumb.label,
+    let is_a_plain_folder =
+        app.icons() == IconSet::Plain && crumb.icons.first() == Some(&Icon::FolderOpen);
+    let label = match is_a_plain_folder {
+        true => format!("{}/", crumb.label),
+        false => crumb.label,
+    };
+    let icons = match app.icons().has_pictures() {
+        true => crumb.icons,
+        false => Vec::new(),
     };
 
     Shown {
-        mark,
-        text,
+        icons,
+        label,
         go: crumb.go,
     }
 }
@@ -82,29 +112,29 @@ fn right_side(app: &App, with_platform: bool) -> Line<'static> {
     Line::from(spans)
 }
 
-fn width_of(crumbs: &[Shown], between: usize) -> usize {
-    let text: usize = crumbs.iter().map(|crumb| crumb.text.width()).sum();
+fn width_of(crumbs: &[Shown], set: IconSet, between: usize) -> usize {
+    let text: usize = crumbs.iter().map(|crumb| crumb.width(set)).sum();
 
     1 + text + between * crumbs.len().saturating_sub(1)
 }
 
 const GAP: &str = "…";
 
-fn drop_the_middle(crumbs: &mut Vec<Shown>, between: usize, room: usize) {
-    while width_of(crumbs, between) > room {
+fn drop_the_middle(crumbs: &mut Vec<Shown>, set: IconSet, between: usize, room: usize) {
+    while width_of(crumbs, set, between) > room {
         let destination = crumbs.iter().rposition(|crumb| crumb.go == Go::Destination);
         let droppable = (1..crumbs.len().saturating_sub(1))
-            .find(|index| Some(*index) != destination && crumbs[*index].text != GAP);
+            .find(|index| Some(*index) != destination && crumbs[*index].label != GAP);
         let Some(index) = droppable else {
             break;
         };
-        match crumbs[index - 1].text == GAP {
+        match crumbs[index - 1].label == GAP {
             true => {
                 crumbs.remove(index);
             }
             false => {
-                crumbs[index].text = GAP.to_owned();
-                crumbs[index].mark = None;
+                crumbs[index].label = GAP.to_owned();
+                crumbs[index].icons.clear();
             }
         }
     }
@@ -128,15 +158,17 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .map(|version| format!(" {version}"))
         .unwrap_or_default();
 
-    drop_the_middle(&mut crumbs, between, room(&right));
-    let is_tight = width_of(&crumbs, between) > room(&right);
-    if is_tight && crumbs.len() > 1 && app.icons().has_pictures() {
-        crumbs[0].text = app.icons().icon(Icon::Pack).trim_end().to_owned();
+    let set = app.icons();
+    drop_the_middle(&mut crumbs, set, between, room(&right));
+    let is_tight = width_of(&crumbs, set, between) > room(&right);
+    if is_tight && crumbs.len() > 1 && set.has_pictures() {
+        crumbs[0].icons.clear();
+        crumbs[0].label = set.icon(Icon::Pack).trim_end().to_owned();
     }
-    if width_of(&crumbs, between) + version.width() > room(&right) {
+    if width_of(&crumbs, set, between) + version.width() > room(&right) {
         right = right_side(app, false);
     }
-    if width_of(&crumbs, between) + version.width() > room(&right) {
+    if width_of(&crumbs, set, between) + version.width() > room(&right) {
         version.clear();
     }
 
@@ -149,7 +181,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             frame.render_widget(Span::styled(separator.clone(), app.colors.dim), place);
             x += between as u16;
         }
-        let width = crumb.text.width() as u16;
+        let width = crumb.width(set) as u16;
         let place = Rect::new(x, area.y, width, 1).intersection(area);
         let hovered =
             !app.shows_the_tree() && app.pointer.is_some_and(|pointer| place.contains(pointer));
@@ -159,21 +191,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             _ => Style::new(),
         };
         if !app.shows_the_tree() {
-            app.hits.add(place, Target::Crumb(crumb.go));
+            app.hits.add(place, Target::Crumb(crumb.go.clone()));
         }
-        let drawn = crumb.mark.map(|icon| (icon, app.icons().icon(icon)));
-        let line = match drawn.and_then(|(icon, drawn)| {
-            let rest = crumb.text.strip_prefix(drawn)?;
-
-            Some((icon, drawn, rest))
-        }) {
-            Some((icon, drawn, rest)) => Line::from(vec![
-                Span::styled(drawn, tinted(app, icon).patch(style)),
-                Span::styled(rest.to_owned(), style),
-            ]),
-            None => Line::styled(crumb.text, style),
-        };
-        frame.render_widget(line, place);
+        frame.render_widget(crumb.line(app, style), place);
         x += width;
     }
 

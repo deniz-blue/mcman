@@ -3,7 +3,7 @@ use mcman_edit::{Entry, EntryId, EntryKind};
 use crate::{
     app::{confirm::lineage, App, EntryPage, Page},
     icons::Icon,
-    view::{contents_of, icon_and_name},
+    view::{contents_of, icons_of},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -14,14 +14,14 @@ pub(crate) enum Go {
 }
 
 pub(crate) struct Crumb {
-    pub icon: Option<Icon>,
+    pub icons: Vec<Icon>,
     pub label: String,
     pub go: Go,
 }
 
 fn crumb(icon: impl Into<Option<Icon>>, label: impl Into<String>, go: Go) -> Crumb {
     Crumb {
-        icon: icon.into(),
+        icons: icon.into().into_iter().collect(),
         label: label.into(),
         go,
     }
@@ -116,8 +116,15 @@ impl App {
             entry.kind,
             EntryKind::Target | EntryKind::Include | EntryKind::Platform | EntryKind::Group
         );
-        let icon = is_a_node_with_its_own_icon.then(|| icon_and_name(self, entry).0);
-        crumbs.push(crumb(icon, self.title(entry), here));
+        let icons = match is_a_node_with_its_own_icon {
+            true => icons_of(self, entry).collect(),
+            false => Vec::new(),
+        };
+        crumbs.push(Crumb {
+            icons,
+            label: self.title(entry),
+            go: here,
+        });
     }
 
     fn folder_crumb(&self, entry: &Entry, go: Go) -> Crumb {

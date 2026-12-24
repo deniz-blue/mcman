@@ -40,7 +40,7 @@ mod tree_layout;
 
 pub(crate) use project::columns_of_the_body;
 use tree::version_style;
-pub(crate) use tree::{addon_icon, contents_of, icon_and_name};
+pub(crate) use tree::{addon_icon, contents_of, icons_of};
 
 const STATUS_ROWS: usize = 4;
 
@@ -111,13 +111,23 @@ pub(crate) fn minecraft_mark(app: &App) -> Vec<Span<'static>> {
 }
 
 pub(crate) fn after_icon(app: &App, icon: Icon, text: &str) -> Vec<Span<'static>> {
-    match app.icons().icon(icon) {
-        "" => vec![Span::raw(text.to_owned())],
-        drawn => vec![
-            Span::styled(drawn, tinted(app, icon)),
-            Span::raw(format!(" {text}")),
-        ],
-    }
+    after_icons(app, [icon], text)
+}
+
+pub(crate) fn after_icons(
+    app: &App,
+    icons: impl IntoIterator<Item = Icon>,
+    text: &str,
+) -> Vec<Span<'static>> {
+    let mut spans: Vec<Span> = icons
+        .into_iter()
+        .map(|icon| (icon, app.icons().icon(icon)))
+        .filter(|(_, drawn)| !drawn.is_empty())
+        .flat_map(|(icon, drawn)| [Span::styled(drawn, tinted(app, icon)), Span::raw(" ")])
+        .collect();
+    spans.push(Span::raw(text.to_owned()));
+
+    spans
 }
 
 pub(crate) fn draw_beside_a_name(

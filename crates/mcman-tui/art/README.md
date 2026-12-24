@@ -3,6 +3,7 @@ Icons drawn by the "Images" icon set.
 | Folder | From | Version | Licence |
 | --- | --- | --- | --- |
 | `material-icon-theme` | https://github.com/material-extensions/vscode-material-icon-theme | 5.23.0 | MIT |
+| `selfhst` | `svg/minecraft.svg` in https://github.com/selfhst/icons (`selfhst:minecraft` on Iconify) | 26838a2 | CC BY 4.0 |
 | `simple-icons` | https://github.com/simple-icons/simple-icons | 16.41.0 | CC0 1.0 |
 | `material-design-icons` | https://github.com/Templarian/MaterialDesign-SVG | 7.4.47 | Apache 2.0 |
 | `modrinth-loaders` | `packages/assets/icons/tags/loaders` in https://github.com/modrinth/code | 40db6f5 | GPL 3.0 |

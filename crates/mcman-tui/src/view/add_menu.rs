@@ -7,6 +7,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{App, MenuChoice},
+    icons::Icon,
     view::{popup, tinted},
 };
 
@@ -16,6 +17,7 @@ const LETTER: usize = 1;
 
 struct Columns {
     icon: usize,
+    logo: usize,
     name: usize,
     words: usize,
     letter: usize,
@@ -24,14 +26,19 @@ struct Columns {
 impl Columns {
     fn of(app: &App, choices: &[MenuChoice]) -> Self {
         let widest = |of: &dyn Fn(&MenuChoice) -> usize| choices.iter().map(of).max().unwrap_or(0);
-        let icon = match app.icons().has_pictures() {
-            true => widest(&|choice| app.icons().icon(choice.icon).width()) + 1,
-            false => 0,
+        let column_of = |icon_in: &dyn Fn(&MenuChoice) -> Option<Icon>| {
+            let width =
+                widest(&|choice| icon_in(choice).map_or(0, |icon| app.icons().icon(icon).width()));
+            match app.icons().has_pictures() && width > 0 {
+                true => width + 1,
+                false => 0,
+            }
         };
         let has_letters = choices.iter().any(|choice| choice.letter.is_some());
 
         Self {
-            icon,
+            icon: column_of(&|choice| Some(choice.icon)),
+            logo: column_of(&|choice| choice.logo),
             name: widest(&|choice| choice.label.width()),
             words: widest(&|choice| choice.words.width()),
             letter: if has_letters { GAP + LETTER } else { 0 },
@@ -39,7 +46,7 @@ impl Columns {
     }
 
     fn without_words(&self) -> usize {
-        EDGE + self.icon + self.name + self.letter + EDGE
+        EDGE + self.icon + self.logo + self.name + self.letter + EDGE
     }
 
     fn with_words(&self) -> usize {
@@ -51,10 +58,15 @@ impl Columns {
 
     fn row(&self, app: &App, choice: MenuChoice, width: usize) -> Line<'static> {
         let mut spans = vec![Span::raw(" ".repeat(EDGE))];
-        if self.icon > 0 {
-            let icon = app.icons().icon(choice.icon);
-            spans.push(Span::styled(icon, tinted(app, choice.icon)));
-            spans.push(Span::raw(" ".repeat(self.icon - icon.width())));
+        for (column, icon) in [(self.icon, Some(choice.icon)), (self.logo, choice.logo)] {
+            if column == 0 {
+                continue;
+            }
+            let drawn = icon.map_or("", |icon| app.icons().icon(icon));
+            if let Some(icon) = icon {
+                spans.push(Span::styled(drawn, tinted(app, icon)));
+            }
+            spans.push(Span::raw(" ".repeat(column - drawn.width())));
         }
         spans.push(Span::raw(format!("{:<1$}", choice.label, self.name)));
         if width >= self.with_words() {

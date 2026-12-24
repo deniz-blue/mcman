@@ -99,11 +99,7 @@ pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
 
     match entry.kind {
         EntryKind::Pack => (Icon::Pack, title),
-        EntryKind::Platform => {
-            let logo = Icon::of_platform_named(&entry.name);
-
-            (logo.unwrap_or(Icon::Platform), title)
-        }
+        EntryKind::Platform => (Icon::Platform, title),
         EntryKind::Target => (Icon::Target, title),
         EntryKind::Meta => {
             let named = entry.field("name").and_then(|field| field.value.as_deref());
@@ -171,9 +167,16 @@ pub(crate) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
     }
 }
 
+pub(crate) fn icons_of(app: &App, entry: &Entry) -> impl Iterator<Item = Icon> {
+    let (node, _) = icon_and_name(app, entry);
+
+    [Some(node), source_icon(app, entry)].into_iter().flatten()
+}
+
 fn source_icon(app: &App, entry: &Entry) -> Option<Icon> {
     match entry.kind {
         EntryKind::CopiedFolder => Some(folder_icon(app.is_open(entry))),
+        EntryKind::Platform => Icon::of_platform_named(&entry.name),
         EntryKind::Addon => Some(addon_icon(
             entry.addon_kind()?,
             &entry.name,

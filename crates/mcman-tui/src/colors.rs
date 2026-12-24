@@ -10,6 +10,7 @@ pub const TARGET: Rgb = (230, 196, 90);
 pub const INCLUDE: Rgb = (161, 180, 248);
 pub const GROUP: Rgb = (213, 156, 200);
 pub const ADDON: Rgb = (137, 205, 195);
+pub const PLATFORM: Rgb = (143, 208, 138);
 pub const FILES: Rgb = (139, 154, 171);
 
 #[derive(Clone, Copy, Debug)]

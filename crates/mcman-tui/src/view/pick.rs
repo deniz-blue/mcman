@@ -9,7 +9,7 @@ use crate::{
     app::App,
     icons::Icon,
     view::{
-        after_icon,
+        after_icons,
         list::{self, Item},
     },
 };
@@ -32,11 +32,16 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         (None, Some(_)) => Some(Line::styled(icons.icon(Icon::Busy), app.colors.dim)),
         (None, None) => None,
     };
-    let logo_of = |label: &str| Icon::of_platform_named(label).filter(|_| icons.has_pictures());
-    let width_of = |label: &str| {
-        let logo = logo_of(label).map_or(0, |logo| icons.icon(logo).width() + 1);
+    let marks_of = |label: &str| {
+        let logo = Icon::of_platform_named(label).filter(|_| icons.has_pictures());
 
-        logo + label.width()
+        logo.map(|logo| [Icon::Platform, logo])
+    };
+    let width_of = |label: &str| {
+        let marks = marks_of(label).into_iter().flatten();
+        let marks: usize = marks.map(|mark| icons.icon(mark).width() + 1).sum();
+
+        marks + label.width()
     };
     let labels = shown.iter().map(|option| width_of(&option.label)).max();
     let column = labels.unwrap_or(0) + BETWEEN_COLUMNS;
@@ -46,8 +51,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .map(|(index, option)| {
             let gap = " ".repeat(column.saturating_sub(width_of(&option.label)));
             let note = Span::styled(option.note, app.colors.dim);
-            let mut spans = match logo_of(&option.label) {
-                Some(logo) => after_icon(app, logo, &option.label),
+            let mut spans = match marks_of(&option.label) {
+                Some(marks) => after_icons(app, marks, &option.label),
                 None => vec![Span::raw(option.label)],
             };
             spans.extend([Span::raw(gap), note]);

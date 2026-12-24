@@ -1,5 +1,5 @@
 use crate::{
-    colors::{Rgb, ADDON, FILES, GROUP, INCLUDE, TARGET},
+    colors::{Rgb, ADDON, FILES, GROUP, INCLUDE, PLATFORM, TARGET},
     icons::Icon,
 };
 
@@ -13,8 +13,6 @@ const GREEN: Rgb = (102, 187, 106);
 const BLUE: Rgb = (66, 165, 245);
 const YELLOW: Rgb = (255, 202, 40);
 const PINK: Rgb = (240, 98, 146);
-
-const MINECRAFT_BLOCK: Rgb = (76, 175, 80);
 
 // Each logo's own hue at one lightness (OKLCH 0.76, chroma at most 0.15). The red ones are
 // muted further, so that only errors are red.
@@ -71,7 +69,7 @@ macro_rules! drawings {
 drawings! {
     Folder: "material-icon-theme/folder" Ink::Of(FILES),
     FolderOpen: "material-icon-theme/folder-open" Ink::Of(FILES),
-    Minecraft: "material-icon-theme/minecraft" Ink::OwnColours,
+    Minecraft: "selfhst/minecraft" Ink::OwnColours,
     Clipboard: "material-design-icons/clipboard-list-outline" Ink::OfTheText,
     SettingsFile: "material-icon-theme/settings" Ink::Of(FILES),
     Toml: "material-icon-theme/toml" Ink::Of(FILES),
@@ -89,6 +87,7 @@ drawings! {
     Braces: "material-design-icons/code-braces" Ink::Of(GROUP),
     Import: "material-design-icons/import" Ink::Of(INCLUDE),
     Export: "material-design-icons/export" Ink::Of(TARGET),
+    Layers: "material-design-icons/layers-triple-outline" Ink::Of(PLATFORM),
     Box: "material-design-icons/package-variant-closed" Ink::Of(ADDON),
     Modrinth: "simple-icons/modrinth" Ink::Of(MODRINTH),
     CurseForge: "simple-icons/curseforge" Ink::Of(CURSEFORGE),
@@ -153,7 +152,7 @@ pub(crate) fn tint_of(icon: Icon) -> Option<Rgb> {
         _ if !marks_a_node => None,
         Ink::Of(ink) => Some(ink),
         Ink::OfTheText => None,
-        Ink::OwnColours => (drawing == Drawing::Minecraft).then_some(MINECRAFT_BLOCK),
+        Ink::OwnColours => None,
     }
 }
 
@@ -165,6 +164,7 @@ impl Drawing {
             Icon::Group => Self::Braces,
             Icon::Include => Self::Import,
             Icon::Target => Self::Export,
+            Icon::Platform => Self::Layers,
             Icon::Pack => Self::Clipboard,
             Icon::MinecraftPlatform => Self::Minecraft,
             Icon::Fabric | Icon::FabricPlatform => Self::Fabric,

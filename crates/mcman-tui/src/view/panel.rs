@@ -11,8 +11,8 @@ use crate::{
     art,
     pictures::{Held, PictureKey},
     view::{
-        after_icon, below, bold, draw_full_page, entry_page, menu::MenuColumns, pages, play,
-        project, tree::addon_icon, tree::icon_and_name,
+        after_icon, after_icons, below, bold, draw_full_page, entry_page, menu::MenuColumns, pages,
+        play, project, tree::addon_icon, tree::icon_and_name, tree::icons_of,
     },
 };
 
@@ -38,9 +38,9 @@ fn title_line(app: &App, entry: &Entry) -> Line<'static> {
             return Line::from(after_icon(app, logo, &app.title(entry))).style(bold());
         }
     }
-    let (icon, name) = icon_and_name(app, entry);
+    let (_, name) = icon_and_name(app, entry);
 
-    Line::from(after_icon(app, icon, &name)).style(bold())
+    Line::from(after_icons(app, icons_of(app, entry), &name)).style(bold())
 }
 
 enum HeaderIcon {

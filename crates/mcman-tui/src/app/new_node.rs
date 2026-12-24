@@ -38,6 +38,7 @@ pub struct MenuChoice {
     pub node: &'static str,
     pub variant: Option<&'static str>,
     pub icon: Icon,
+    pub logo: Option<Icon>,
     pub label: &'static str,
     pub words: &'static str,
     pub letter: Option<char>,
@@ -54,6 +55,7 @@ const fn kind(
         node,
         variant: None,
         icon,
+        logo: None,
         label,
         words,
         letter: Some(letter),
@@ -156,11 +158,10 @@ fn variants_of(node: &str) -> Option<(String, Vec<Choice>)> {
     }
 }
 
-fn icon_of_variant(node: &str, variant: &str) -> Icon {
+fn logo_of_variant(node: &str, variant: &str) -> Option<Icon> {
     match node {
-        "platform" => Icon::of_platform_named(variant).unwrap_or(Icon::Platform),
-        "target" => Icon::of_format_named(variant).unwrap_or(Icon::Target),
-        _ => Icon::of_format_named(variant).unwrap_or(Icon::Include),
+        "platform" => Icon::of_platform_named(variant),
+        _ => Icon::of_format_named(variant),
     }
 }
 
@@ -246,7 +247,7 @@ impl App {
         };
         match (choice.variant, variants_of(choice.node)) {
             (None, Some((_, variants))) => {
-                self.ask_which_variant(choice.node, &variants, &container, place);
+                self.ask_which_variant(choice, &variants, &container, place);
             }
             _ => self.add_node(choice, &container, place),
         }
@@ -254,11 +255,12 @@ impl App {
 
     fn ask_which_variant(
         &mut self,
-        node: &'static str,
+        kind: MenuChoice,
         variants: &[Choice],
         container: &Entry,
         place: Place,
     ) {
+        let node = kind.node;
         let declared = match node {
             "platform" => self.platforms_above_and_below(container),
             _ => HashSet::new(),
@@ -269,7 +271,8 @@ impl App {
             .map(|variant| MenuChoice {
                 node,
                 variant: Some(variant.name),
-                icon: icon_of_variant(node, variant.name),
+                icon: kind.icon,
+                logo: logo_of_variant(node, variant.name),
                 label: variant.name,
                 words: "",
                 letter: None,

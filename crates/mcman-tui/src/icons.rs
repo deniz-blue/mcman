@@ -44,7 +44,7 @@ icons! {
     Group: "🧩" "\u{f0169}\u{2002}" "group",
     Pack: "📋" "\u{f10d5}\u{2002}" "pack",
     Target: "📤" "\u{f0207}\u{2002}" "target",
-    Platform: "🎮" "\u{f11b}\u{2002}" "platform",
+    Platform: "🥞" "\u{f0f59}\u{2002}" "platform",
     MinecraftPlatform: "🟩" "\u{f0373}\u{2002}" "platform",
     BukkitPlatform: "🪣" "\u{f11b}\u{2002}" "platform",
     SpigotPlatform: "🚰" "\u{f11b}\u{2002}" "platform",
