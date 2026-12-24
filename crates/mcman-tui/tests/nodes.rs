@@ -1,9 +1,9 @@
 mod common;
 
 use common::*;
-use mcman_model::platform::PlatformKind;
+use mcman_model::{manifest::TargetType, platform::PlatformKind};
 use mcman_ops::editing::PlatformVersion;
-use mcman_tui::{App, Command, Page, Reply};
+use mcman_tui::{App, Command, IconSet, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const SIZE: (u16, u16) = (80, 24);
@@ -45,14 +45,44 @@ fn every_node_is_a_row_with_what_it_is() {
         "neko",
         "1.0",
         "21.1.200",
-        "base/pack.toml",
-        "packwiz",
+        "🧙 base/pack.toml",
         "mods/",
         "sodium",
-        "server",
+        "📡 live",
         "./live",
     ] {
         assert!(screen.contains(wanted), "{wanted}: {screen}");
+    }
+}
+
+#[test]
+fn every_target_type_has_an_icon_that_takes_the_place_of_its_name() {
+    let manifest: String = TargetType::ALL
+        .iter()
+        .map(|kind| format!("target t{0} type={0}\n", kind.type_name()))
+        .collect();
+    let manifest = format!("meta name=\"neko\"\n{manifest}");
+    let row_of = |screen: &str, kind: TargetType| {
+        let name = format!("t{}", kind.type_name());
+        let row = screen.lines().find(|line| line.contains(&name));
+        row.unwrap_or_default().trim().to_owned()
+    };
+
+    let screen = render(&mut app_of(&manifest, "mcman.kdl".as_ref()), SIZE);
+    for (kind, icon) in TargetType::ALL
+        .into_iter()
+        .zip(["📁", "💻", "📡", "🧙", "🟢", "🔥", "🧺", "🔁"])
+    {
+        let row = row_of(&screen, kind);
+        let start = format!("📤 {icon} t{} ", kind.type_name());
+        assert!(row.starts_with(&start), "{row}");
+    }
+
+    let mut plain = with_icons(app_of(&manifest, "mcman.kdl".as_ref()), IconSet::Plain);
+    let screen = render(&mut plain, SIZE);
+    for kind in TargetType::ALL {
+        let row = row_of(&screen, kind);
+        assert!(row.ends_with(kind.type_name()), "{row}");
     }
 }
 

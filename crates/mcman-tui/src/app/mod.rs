@@ -66,7 +66,7 @@ pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
 };
 pub(crate) use panel::CursorRest;
-pub use pick::{PickPage, VersionsWanted};
+pub use pick::{PickOption, PickPage, VersionsWanted};
 pub(crate) use play::{
     holds_separate_files, is_a_client_target, is_a_target, AfterSaving, ChoiceRow, Chooser, Game,
     PlayFocus, PlayView, Question, Session,

@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 
 use mcman_edit::{
-    kdl::blank_fields, Choice, Edit, Entry, EntryId, EntryKind, FieldKind, FieldValue, Place,
+    kdl::blank_fields, Choice, Edit, Entry, EntryId, EntryKind, Field, FieldKind, FieldValue, Place,
 };
 use mcman_model::platform::PlatformKind;
 use mcman_ops::editing::ProjectKind;
@@ -163,6 +163,19 @@ fn logo_of_variant(node: &str, variant: &str) -> Option<Icon> {
         "platform" => Icon::of_platform_named(variant),
         _ => Icon::of_format_named(variant),
     }
+}
+
+pub(crate) fn format_logo(entry: &Entry, field: &Field, choice: &str) -> Option<Icon> {
+    let node = match entry.kind {
+        EntryKind::Target => "target",
+        EntryKind::Include => "include",
+        _ => return None,
+    };
+    let (deciding, _) = variants_of(node)?;
+
+    (field.name == deciding)
+        .then(|| logo_of_variant(node, choice))
+        .flatten()
 }
 
 impl App {

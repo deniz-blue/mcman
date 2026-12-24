@@ -27,6 +27,9 @@ const HANGAR: Rgb = (131, 178, 254);
 const MAVEN: Rgb = (218, 160, 158);
 const JENKINS: Rgb = (218, 161, 151);
 const UNSUP: Rgb = (93, 204, 127);
+const CLIENT: Rgb = (127, 182, 240);
+const SERVER: Rgb = (127, 208, 176);
+const PACKWIZ: Rgb = (183, 154, 240);
 const FABRIC: Rgb = (200, 172, 135);
 const QUILT: Rgb = (200, 151, 250);
 const NEOFORGE: Rgb = (244, 150, 101);
@@ -102,6 +105,10 @@ drawings! {
     Jenkins: "selfhst/jenkins.png" Ink::OwnColours, stroke "lucide-lab/tie-bow.svg" Ink::Of(JENKINS);
     Hangar: "hangar/hangar.png" Ink::OwnColours, stroke "outline/hangar.svg" Ink::Of(HANGAR);
     Unsup: "unsup/unsup.svg" Ink::OwnColours, stroke "outline/unsup.svg" Ink::Of(UNSUP);
+    Client: "tabler/device-desktop.svg" Ink::Of(CLIENT);
+    Server: "tabler/server.svg" Ink::Of(SERVER);
+    Packwiz: "packwiz/packwiz.png" Ink::OwnColours, stroke "outline/packwiz.svg" Ink::Of(PACKWIZ);
+    Packweave: "packweave/packweave.png" Ink::OwnColours, stroke "outline/packweave.svg" Ink::OfTheText;
     Prism: "prism/prism.svg" Ink::OwnColours, stroke "outline/prism.svg" Ink::OfTheText;
     Fabric: "fabric/fabric.png" Ink::OwnColours, stroke "modrinth-loaders/fabric.svg" Ink::Of(FABRIC);
     Quilt: "quilt/quilt.svg" Ink::OwnColours, stroke "modrinth-loaders/quilt.svg" Ink::Of(QUILT);
@@ -198,6 +205,10 @@ impl Drawing {
             Icon::Jenkins => Self::Jenkins,
             Icon::Hangar => Self::Hangar,
             Icon::Unsup => Self::Unsup,
+            Icon::Client => Self::Client,
+            Icon::Server => Self::Server,
+            Icon::Packwiz => Self::Packwiz,
+            Icon::Packweave => Self::Packweave,
             Icon::PrismLauncher => Self::Prism,
             Icon::Url => Self::Download,
             Icon::Overwrite => Self::Overwrite,

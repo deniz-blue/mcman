@@ -5,7 +5,8 @@ use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
 use tui_input::{backend::crossterm::EventHandler, Input};
 
 use crate::{
-    app::{keys::moved, App, Page},
+    app::{keys::moved, new_node::format_logo, App, Page},
+    icons::Icon,
     worker::Command,
 };
 
@@ -14,6 +15,7 @@ pub struct PickOption {
     pub label: String,
     pub note: String,
     pub value: Option<String>,
+    pub logo: Option<Icon>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -60,6 +62,7 @@ impl PickPage {
                 label: typed.to_owned(),
                 note: "as typed".to_owned(),
                 value: Some(typed.to_owned()),
+                logo: None,
             });
         }
 
@@ -78,6 +81,7 @@ fn option(name: &str, note: &str, default: Option<&str>) -> PickOption {
         label: name.to_owned(),
         note,
         value: (!is_default).then(|| name.to_owned()),
+        logo: None,
     }
 }
 
@@ -91,7 +95,10 @@ impl App {
             .unwrap_or_default();
         let options = choices
             .iter()
-            .map(|choice| option(choice.name, choice.meaning, default))
+            .map(|choice| PickOption {
+                logo: format_logo(entry, field, choice.name),
+                ..option(choice.name, choice.meaning, default)
+            })
             .collect();
 
         self.open_page(Page::Pick(Box::new(PickPage {
@@ -115,6 +122,7 @@ impl App {
             label: "latest".to_owned(),
             note: String::new(),
             value: None,
+            logo: None,
         });
         self.commands
             .push(Command::PlatformVersions(wanted.clone()));
@@ -149,6 +157,7 @@ impl App {
                         label: version.version.clone(),
                         note: version.note.to_owned(),
                         value: Some(version.version.clone()),
+                        logo: None,
                     });
                     pick.options.extend(listed);
                     pick.select_the_written();

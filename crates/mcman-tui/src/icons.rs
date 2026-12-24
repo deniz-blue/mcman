@@ -1,4 +1,4 @@
-use mcman_model::platform::PlatformKind;
+use mcman_model::{manifest::TargetType, platform::PlatformKind};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -92,6 +92,10 @@ icons! {
     Jenkins: "🤵" "\u{e767}\u{2002}" "jenkins",
     Spigot: "🚰" "\u{f043}\u{2002}" "spigot",
     Unsup: "🔁" "\u{f079}\u{2002}" "unsup",
+    Client: "💻" "\u{f108}\u{2002}" "client",
+    Server: "📡" "\u{f233}\u{2002}" "server",
+    Packwiz: "🧙" "\u{f1477}\u{2002}" "packwiz",
+    Packweave: "🧺" "\u{f291}\u{2002}" "packweave",
     Overwrite: "🔄" "\u{f021}\u{2002}" "overwrite",
     Keep: "🔒" "\u{f023}\u{2002}" "keep",
     Newer: "🆙" "\u{f0aa}\u{2002}" "new",
@@ -145,13 +149,21 @@ impl Icon {
             .map(|kind| Self::of_platform(*kind))
     }
 
-    pub fn of_format_named(name: &str) -> Option<Icon> {
-        match name {
-            "mrpack" => Some(Icon::Modrinth),
-            "curseforge" => Some(Icon::CurseForge),
-            "unsup" => Some(Icon::Unsup),
-            _ => None,
+    pub fn of_target(kind: TargetType) -> Icon {
+        match kind {
+            TargetType::Files => Self::FolderClosed,
+            TargetType::Client => Self::Client,
+            TargetType::Server => Self::Server,
+            TargetType::Packwiz { .. } => Self::Packwiz,
+            TargetType::Mrpack => Self::Modrinth,
+            TargetType::CurseForge => Self::CurseForge,
+            TargetType::Packweave => Self::Packweave,
+            TargetType::Unsup => Self::Unsup,
         }
+    }
+
+    pub fn of_format_named(name: &str) -> Option<Icon> {
+        name.parse().ok().map(Self::of_target)
     }
 }
 

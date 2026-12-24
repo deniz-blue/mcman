@@ -6,7 +6,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::App,
+    app::{App, PickOption},
     icons::Icon,
     view::{
         after_icons,
@@ -32,29 +32,33 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         (None, Some(_)) => Some(Line::styled(icons.icon(Icon::Busy), app.colors.dim)),
         (None, None) => None,
     };
-    let marks_of = |label: &str| {
-        let logo = Icon::of_platform_named(label).filter(|_| icons.has_pictures());
+    let marks_of = |option: &PickOption| {
+        let platform = Icon::of_platform_named(&option.label);
+        let marks = match platform {
+            Some(platform) => vec![Icon::Platform, platform],
+            None => option.logo.into_iter().collect(),
+        };
 
-        logo.map(|logo| [Icon::Platform, logo])
+        match icons.has_pictures() {
+            true => marks,
+            false => Vec::new(),
+        }
     };
-    let width_of = |label: &str| {
-        let marks = marks_of(label).into_iter().flatten();
+    let width_of = |option: &PickOption| {
+        let marks = marks_of(option).into_iter();
         let marks: usize = marks.map(|mark| icons.icon(mark).width() + 1).sum();
 
-        marks + label.width()
+        marks + option.label.width()
     };
-    let labels = shown.iter().map(|option| width_of(&option.label)).max();
+    let labels = shown.iter().map(width_of).max();
     let column = labels.unwrap_or(0) + BETWEEN_COLUMNS;
     let mut items: Vec<Item> = shown
         .into_iter()
         .enumerate()
         .map(|(index, option)| {
-            let gap = " ".repeat(column.saturating_sub(width_of(&option.label)));
+            let gap = " ".repeat(column.saturating_sub(width_of(&option)));
+            let mut spans = after_icons(app, marks_of(&option), &option.label);
             let note = Span::styled(option.note, app.colors.dim);
-            let mut spans = match marks_of(&option.label) {
-                Some(marks) => after_icons(app, marks, &option.label),
-                None => vec![Span::raw(option.label)],
-            };
             spans.extend([Span::raw(gap), note]);
             let line = Line::from(spans);
 
