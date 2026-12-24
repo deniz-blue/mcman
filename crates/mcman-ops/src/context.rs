@@ -7,6 +7,7 @@ use mcman_api::{
     hangar::HANGAR_API,
     modrinth::{ModrinthClient, MODRINTH_API},
     papermc::FILL_API,
+    spigot::SPIGOT_HUB,
 };
 use mcman_io::{
     http::{create_base_http_client, create_cached_http_client},
@@ -37,6 +38,7 @@ pub struct ApiUrls {
     pub maven_central: String,
     pub modrinth: String,
     pub papermc: String,
+    pub spigot: String,
 }
 
 impl Default for ApiUrls {
@@ -49,6 +51,7 @@ impl Default for ApiUrls {
             maven_central: MAVEN_CENTRAL.to_owned(),
             modrinth: MODRINTH_API.to_owned(),
             papermc: FILL_API.to_owned(),
+            spigot: SPIGOT_HUB.to_owned(),
         }
     }
 }

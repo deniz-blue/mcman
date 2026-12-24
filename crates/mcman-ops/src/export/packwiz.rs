@@ -89,7 +89,9 @@ impl PackwizExport<'_> {
             .as_ref()
             .map(|origin| origin.project_slug.as_str());
 
-        self.builder.add_metafile(&file.path, slug, &metafile)?;
+        let preserve = file.overwrite == Some(false);
+        self.builder
+            .add_metafile(&file.path, slug, &metafile, preserve)?;
 
         Ok(())
     }

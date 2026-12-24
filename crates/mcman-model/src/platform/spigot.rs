@@ -1,7 +1,7 @@
 use kdl::KdlNode;
 use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
-use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies, DOES_NOTHING_YET};
+use crate::platform::{minecraft::MinecraftPlatform, PlatformDependencies};
 
 use crate::platform::PlatformKind;
 use crate::value::ModelValue;
@@ -9,8 +9,9 @@ use crate::value::ModelValue;
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Spigot)),
-    DOES_NOTHING_YET,
-);
+    "BuildTools build number for `use spigot`",
+)
+.with_default("Build for the Minecraft version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpigotPlatform {

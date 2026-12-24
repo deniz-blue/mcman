@@ -72,11 +72,12 @@ impl PackwizPackBuilder {
         destination: &RelativePath,
         preferred_name: Option<&str>,
         metafile: &PackwizMetafile,
+        preserve: bool,
     ) -> Result<(), PackwizError> {
         let file = PackedFile {
             hash: metafile.download.hash.clone(),
             side: metafile.side,
-            keeps_player_edits: false,
+            keeps_player_edits: preserve,
         };
         if self.installed.insert(destination, file)? == Insertion::AlreadyThere {
             return Ok(());
@@ -90,7 +91,7 @@ impl PackwizPackBuilder {
             file: text.path.clone(),
             hash: HASH_FORMAT.digest(text.text.as_bytes()),
             metafile: true,
-            preserve: false,
+            preserve,
         });
         self.texts.push(text);
 

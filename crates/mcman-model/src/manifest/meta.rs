@@ -5,11 +5,21 @@ use mcman_kdl::{EntryDescription, KdlNamedNode, KdlRead, KdlWrite, Reader, Value
 
 const NAME: EntryDescription =
     EntryDescription::new("name", ValueKind::Text, "Modpack name").with_default("Target name");
-const VERSION: EntryDescription =
-    EntryDescription::new("version", ValueKind::Text, "Modpack version");
-const AUTHOR: EntryDescription = EntryDescription::new("author", ValueKind::Text, "Modpack author");
-const DESCRIPTION: EntryDescription =
-    EntryDescription::new("description", ValueKind::Text, "Modpack description");
+const VERSION: EntryDescription = EntryDescription::new(
+    "version",
+    ValueKind::Text,
+    "Modpack version, needed for mrpack and CurseForge",
+);
+const AUTHOR: EntryDescription = EntryDescription::new(
+    "author",
+    ValueKind::Text,
+    "Modpack author, in packwiz and CurseForge",
+);
+const DESCRIPTION: EntryDescription = EntryDescription::new(
+    "description",
+    ValueKind::Text,
+    "Modpack description, in packwiz and mrpack",
+);
 
 #[derive(Clone, PartialEq, Eq, Default)]
 pub struct TargetMeta(BTreeMap<String, String>);

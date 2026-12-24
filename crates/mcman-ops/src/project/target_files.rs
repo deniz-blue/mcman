@@ -46,7 +46,10 @@ pub async fn target_files(
         }
         TargetType::Mrpack => {
             let export = async { Ok(vec![mrpack::export(ctx, target, files).await?]) };
-            export_pack(target, parent, export).await
+            let exported = export_pack(target, parent, export).await?;
+            warn_about_player_edits(parent, target, files);
+
+            Ok(exported)
         }
         TargetType::CurseForge => {
             let export = async {
@@ -55,10 +58,17 @@ pub async fn target_files(
 
                 Ok(vec![export.archive])
             };
-            export_pack(target, parent, export).await
+            let exported = export_pack(target, parent, export).await?;
+            warn_about_player_edits(parent, target, files);
+
+            Ok(exported)
         }
         TargetType::Packweave => {
-            export_pack(target, parent, packweave::export(ctx, target, files)).await
+            let export = packweave::export(ctx, target, files);
+            let exported = export_pack(target, parent, export).await?;
+            warn_about_player_edits(parent, target, files);
+
+            Ok(exported)
         }
         TargetType::Unsup => {
             let (version, files) = unsup::export(ctx, target, files, folder).await?;
@@ -95,6 +105,27 @@ async fn export_pack(
     task.finish(Outcome::Exported, Some(total_size(&files)));
 
     Ok(files)
+}
+
+fn warn_about_player_edits(parent: &TaskHandle, target: &LockedTarget, files: &[TargetFile]) {
+    let pack = match target.kind {
+        TargetType::Mrpack => "an mrpack",
+        TargetType::CurseForge => "a CurseForge pack",
+        TargetType::Packweave => "a packweave pack",
+        _ => return,
+    };
+    let list: String = files
+        .iter()
+        .filter(|file| file.overwrite == Some(false))
+        .map(|file| format!("\n  {}", file.path))
+        .collect();
+
+    if !list.is_empty() {
+        parent.warn(format!(
+            "{}: {pack} can't say `meta:overwrite=#false`, so an update may replace:{list}",
+            target.name
+        ));
+    }
 }
 
 fn warn_about(parent: &TaskHandle, target: &LockedTarget, paths: &[RelativePath]) {

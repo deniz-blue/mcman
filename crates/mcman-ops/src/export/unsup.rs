@@ -58,8 +58,9 @@ pub async fn export(
     }
 
     let version_name = target.meta.get("version").map(String::as_str);
-    let pack =
-        UnsupPack::next_version(published.as_ref(), version_name, listed).into_diagnostic()?;
+    let pack_name = target.meta.pack_name(&target.name);
+    let pack = UnsupPack::next_version(published.as_ref(), pack_name, version_name, listed)
+        .into_diagnostic()?;
 
     for text in pack.texts {
         output.push(ObjectFile {

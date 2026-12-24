@@ -21,6 +21,7 @@ pub struct UnsupPack {
 impl UnsupPack {
     pub fn next_version(
         published: Option<&UnsupBootstrap>,
+        pack_name: &str,
         version_name: Option<&str>,
         mut files: Vec<UnsupFile>,
     ) -> serde_json::Result<Self> {
@@ -58,6 +59,7 @@ impl UnsupPack {
 
         let manifest = UnsupManifest {
             unsup_manifest: MANIFEST_FORMAT.to_owned(),
+            name: pack_name.to_owned(),
             versions: UnsupVersions {
                 current: version.clone(),
             },

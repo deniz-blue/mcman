@@ -1,7 +1,11 @@
 mod common;
 
 use common::{fake_server::FakeServer, ScratchProject};
-use mcman_ops::resolve::LockfileReuse;
+use mcman_ops::{
+    project::{update_lockfile, Project},
+    resolve::LockfileReuse,
+};
+use mcman_output::TaskReporter;
 use miette::{Diagnostic, Report};
 
 const JAR: &str = "jar bytes";
@@ -444,4 +448,69 @@ target "out" path="./out"
         .expect_err("there is no key");
 
     assert_eq!(error_code(&report), "mcman::no_curseforge_key");
+}
+
+const BUILD_TOOLS_BUILD: &str = r#"{
+    "number": 187,
+    "url": "{server}/jenkins/job/BuildTools/187/",
+    "artifacts": [{ "fileName": "BuildTools.jar", "relativePath": "BuildTools.jar" }]
+}"#;
+
+async fn locked_spigot(manifest: &str) -> String {
+    let server = FakeServer::start([
+        ("/versions/1.21.1.json", r#"{ "name": "4330" }"#),
+        (
+            "/jenkins/job/BuildTools/lastSuccessfulBuild/api/json",
+            BUILD_TOOLS_BUILD,
+        ),
+        ("/jenkins/job/BuildTools/187/artifact/BuildTools.jar", JAR),
+    ]);
+    let project = ScratchProject::new(manifest);
+    let mut context = project.context().await;
+    context.api_urls.spigot = server.url.clone();
+    let loaded = Project::load(project.path("mcman.kdl"))
+        .await
+        .expect("the manifest loads");
+
+    update_lockfile(
+        &context,
+        &loaded,
+        &LockfileReuse::Prefer,
+        &TaskReporter::open(),
+    )
+    .await
+    .expect("the entries resolve");
+
+    let lockfile = project.read("mcman.lock");
+    let entry = lockfile
+        .lines()
+        .find(|line| line.trim_start().starts_with("use spigot"))
+        .expect("a locked spigot entry");
+
+    entry.trim().to_owned()
+}
+
+#[tokio::test]
+async fn use_spigot_takes_the_build_of_platform_spigot() {
+    let declared = locked_spigot(
+        r#"
+platform minecraft version="1.21.1"
+platform spigot build="4200"
+use spigot
+target smp path="./smp" type=server
+"#,
+    )
+    .await;
+    let its_own = locked_spigot(
+        r#"
+platform minecraft version="1.21.1"
+platform spigot build="4200"
+use spigot version="1.21.1"
+target smp path="./smp" type=server
+"#,
+    )
+    .await;
+
+    assert!(declared.contains(r#"build="4200""#), "{declared}");
+    assert!(its_own.contains(r#"build="4330""#), "{its_own}");
 }

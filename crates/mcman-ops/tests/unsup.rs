@@ -39,7 +39,7 @@ async fn an_unsup_target_lists_downloads_by_url_and_local_files_as_blobs() {
     let server = FakeServer::start([("/x.jar", "jar bytes")]);
     let project = ScratchProject::new(&format!(
         r#"
-meta version="1.0.0"
+meta name="My Pack" version="1.0.0"
 use download "{url}/x.jar" meta:side=server
 use file "./a.txt"
 target "pack" path="./out" type=unsup
@@ -67,6 +67,9 @@ target "pack" path="./out" type=unsup
     );
     assert_eq!(files[1].url, Some(format!("{}/x.jar", server.url)));
     assert_eq!(files[1].envs, [UnsupEnv::Server]);
+    assert!(project
+        .read("out/manifest.json")
+        .contains(r#""name": "My Pack""#));
     assert_eq!(
         current_version(&project),
         UnsupVersion {

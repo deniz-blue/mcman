@@ -44,6 +44,7 @@ pub struct UnsupVersion {
 #[derive(Serialize, Deserialize)]
 pub struct UnsupManifest {
     pub unsup_manifest: String,
+    pub name: String,
     pub versions: UnsupVersions,
 }
 

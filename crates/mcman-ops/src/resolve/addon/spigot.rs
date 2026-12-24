@@ -18,7 +18,10 @@ use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{addon::jenkins, FetchedThisRun, ProviderError, Resolved},
+    resolve::{
+        addon::{exact, jenkins},
+        FetchedThisRun, ProviderError, Resolved,
+    },
 };
 
 pub async fn resolve(
@@ -28,15 +31,19 @@ pub async fn resolve(
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<SpigotAddon>, ProviderError> {
-    let client = SpigotClient::new(ctx.cached_http.clone());
+    let client = SpigotClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.spigot);
     let version = addon
         .version
         .clone()
         .or_else(|| MinecraftPlatform::version_in(platforms).map(str::to_owned))
         .ok_or(ProviderError::PlatformRequired)?;
 
-    let build = match &addon.build {
-        Some(build) => build.clone(),
+    let declared = addon
+        .build
+        .as_deref()
+        .or_else(|| declared_by_platform(addon, platforms));
+    let build = match declared {
+        Some(build) => build.to_owned(),
         None => build_for_version(&client, &version).await?,
     };
 
@@ -50,6 +57,17 @@ pub async fn resolve(
     };
 
     Ok(Resolved::new(resolved, package))
+}
+
+fn declared_by_platform<'p>(addon: &SpigotAddon, platforms: &'p [Platform]) -> Option<&'p str> {
+    if addon.version.is_some() {
+        return None;
+    }
+
+    platforms.iter().find_map(|platform| match platform {
+        Platform::Spigot(spigot) => exact(&spigot.build),
+        _ => None,
+    })
 }
 
 async fn build_for_version(

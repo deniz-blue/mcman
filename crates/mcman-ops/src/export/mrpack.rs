@@ -18,10 +18,8 @@ use mcman_types::Side;
 use miette::{bail, Result};
 
 use crate::{
-    context::AppContext,
-    export::loaders::loader_versions,
-    package_cache::ObjectFile,
-    target_file::{FileContents, TargetFile},
+    context::AppContext, export::loaders::loader_versions, package_cache::ObjectFile,
+    target_file::TargetFile,
 };
 
 pub fn needs_files(package: &ResolvedPackage) -> bool {
@@ -104,14 +102,12 @@ struct MrpackExport<'a> {
 
 impl MrpackExport<'_> {
     async fn add_file(&mut self, file: &TargetFile) -> Result<()> {
-        match &file.contents {
-            FileContents::Download { download, .. } => {
+        match file.contents.download() {
+            Some(download) => {
                 let index_entry = self.index_entry(file, download).await?;
                 self.downloads.push(index_entry);
             }
-            FileContents::Cached { .. } => {
-                self.overrides.push((file.cached_at_path()?, file.side));
-            }
+            None => self.overrides.push((file.cached_at_path()?, file.side)),
         }
 
         Ok(())

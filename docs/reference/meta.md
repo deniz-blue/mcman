@@ -19,6 +19,6 @@ target pack path="./pack" type=packwiz
 | Option | Description | Default |
 | --- | --- | --- |
 | `name=` | Modpack name | Target name |
-| `version=` | Modpack version |  |
-| `author=` | Modpack author |  |
-| `description=` | Modpack description |  |
+| `version=` | Modpack version, needed for mrpack and CurseForge |  |
+| `author=` | Modpack author, in packwiz and CurseForge |  |
+| `description=` | Modpack description, in packwiz and mrpack |  |

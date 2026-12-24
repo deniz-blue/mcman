@@ -16,4 +16,4 @@ use modrinth luckperms   // a plugin
 
 | Option | Description | Default |
 | --- | --- | --- |
-| `build=` | Not used yet |  |
+| `build=` | BuildTools build number for `use spigot` | Build for the Minecraft version |

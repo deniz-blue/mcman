@@ -107,3 +107,36 @@ target "folder" path="./folder"
         ["target `pack` has no `platform minecraft`, so its packwiz pack names no Minecraft version"]
     );
 }
+
+#[tokio::test]
+async fn a_download_players_keep_is_preserved_like_a_loose_file() {
+    let project = ScratchProject::new(
+        r#"
+platform minecraft version="1.21.1"
+use file "./options.txt" url="https://example.com/options.txt" meta:overwrite=#false
+use file "./servers.dat" meta:overwrite=#false
+use file "./x.jar" url="https://example.com/x.jar"
+target "pack" path="./out" type="packwiz"
+"#,
+    );
+    for file in ["options.txt", "servers.dat", "x.jar"] {
+        project.write(file, file);
+    }
+
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the project builds");
+
+    let index = project.read("out/index.toml");
+    let preserved: Vec<&str> = index
+        .split("[[files]]")
+        .filter(|entry| entry.contains("preserve = true"))
+        .filter_map(|entry| entry.lines().find_map(|line| line.strip_prefix("file = ")))
+        .collect();
+    assert_eq!(
+        preserved,
+        [r#""options.pw.toml""#, r#""servers.dat""#],
+        "{index}"
+    );
+}
