@@ -23,13 +23,17 @@ pub struct Colors {
     pub selected: Style,
     pub hover: Style,
     pub raised: Style,
+    pub field: Style,
     pub button: Style,
+    pub hovered_button: Style,
+    pub focused_button: Style,
+    pub focused_dangerous_button: Style,
     text_on: Option<TextOn>,
 }
 
 #[derive(Clone, Copy, Debug)]
 struct TextOn {
-    backgrounds: [Rgb; 4],
+    backgrounds: [Rgb; 5],
     strongest: Rgb,
 }
 
@@ -70,9 +74,23 @@ impl Colors {
             selected: plain.add_modifier(Modifier::REVERSED),
             hover: plain.add_modifier(Modifier::UNDERLINED),
             raised: plain,
-            button: plain.add_modifier(Modifier::REVERSED),
+            field: plain.add_modifier(Modifier::UNDERLINED),
+            button: bold,
+            hovered_button: bold.add_modifier(Modifier::UNDERLINED),
+            focused_button: bold.add_modifier(Modifier::REVERSED),
+            focused_dangerous_button: bold.add_modifier(Modifier::REVERSED),
             text_on: None,
         }
+    }
+
+    pub fn has_fills(&self) -> bool {
+        self.text_on.is_some()
+    }
+
+    pub fn without_underline_colors(mut self) -> Self {
+        self.field.underline_color = None;
+
+        self
     }
 
     pub fn tint(&self, wanted: Rgb) -> Style {
@@ -86,7 +104,14 @@ impl Colors {
         let selected = mix(background, foreground, 0.18);
         let hover = mix(background, foreground, 0.09);
         let see_through_over_a_wallpaper = mix(background, lit, 0.1);
-        let backgrounds = [background, see_through_over_a_wallpaper, selected, hover];
+        let button = mix(background, foreground, 0.19);
+        let backgrounds = [
+            background,
+            see_through_over_a_wallpaper,
+            selected,
+            hover,
+            button,
+        ];
         let is_readable = |color: Rgb| {
             backgrounds
                 .iter()
@@ -103,22 +128,33 @@ impl Colors {
         let readable = |wanted: Rgb| text.readable(wanted);
         let either = |on_dark, on_light| readable(if dark { on_dark } else { on_light });
 
-        let good = either((135, 222, 150), (20, 112, 45));
+        let accent = either((196, 167, 255), (104, 60, 180));
+        let bad = either((255, 135, 150), (176, 24, 45));
+        let filled = Style::new().bg(rgb(button)).add_modifier(Modifier::BOLD);
+        let focused = |fill: Style| Style {
+            bg: fill.fg,
+            ..Style::new()
+                .fg(rgb(background))
+                .add_modifier(Modifier::BOLD)
+        };
 
         Self {
             text_on: Some(text),
             dim: readable(mix(background, foreground, 0.55)),
-            accent: either((196, 167, 255), (104, 60, 180)),
+            accent,
             from_disk: readable(FILES),
-            good,
-            bad: either((255, 135, 150), (176, 24, 45)),
+            good: either((135, 222, 150), (20, 112, 45)),
+            bad,
             selected: Style::new().bg(rgb(selected)),
             hover: Style::new().bg(rgb(hover)),
             raised: Style::new().bg(rgb(mix(background, foreground, 0.04))),
-            button: Style {
-                bg: good.fg,
-                ..Style::new().fg(rgb(background))
-            },
+            field: Style::new()
+                .add_modifier(Modifier::UNDERLINED)
+                .underline_color(rgb(mix(background, foreground, 0.42))),
+            button: filled,
+            hovered_button: filled.add_modifier(Modifier::UNDERLINED),
+            focused_button: focused(accent),
+            focused_dangerous_button: focused(bad),
         }
     }
 }

@@ -9,7 +9,6 @@ use ratatui::{
 use crate::{
     app::{App, Page},
     art,
-    hits::Target,
     icons::{Icon, IconSet},
     pictures::{Held, PictureKey},
 };
@@ -17,6 +16,7 @@ use crate::{
 mod add_menu;
 mod commands;
 mod confirm;
+mod controls;
 mod crumbs;
 mod entry_page;
 mod footer;
@@ -60,47 +60,6 @@ pub(crate) fn tinted(app: &App, icon: Icon) -> Style {
     art::tint_of(icon)
         .map(|ink| app.colors.tint(ink))
         .unwrap_or_default()
-}
-
-pub(crate) const BUTTON_PADDING: u16 = 2;
-
-pub(crate) fn button(
-    frame: &mut Frame,
-    app: &mut App,
-    area: Rect,
-    label: impl Into<Line<'static>>,
-    is_selected: bool,
-    target: Option<Target>,
-) -> u16 {
-    let label = label.into();
-    let width = label.width() as u16 + BUTTON_PADDING * 2;
-    let width = width.min(area.width.saturating_sub(1));
-    let place = Rect {
-        x: area.x + 1,
-        width,
-        ..area
-    }
-    .intersection(area);
-    let is_hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
-    let style = match (is_selected, is_hovered) {
-        (true, _) => app.colors.selected.add_modifier(Modifier::BOLD),
-        (_, true) => app.colors.hover.add_modifier(Modifier::UNDERLINED),
-        _ => app.colors.hover,
-    };
-    let inside = Rect {
-        x: place.x + BUTTON_PADDING,
-        width: place.width.saturating_sub(BUTTON_PADDING * 2),
-        ..place
-    }
-    .intersection(place);
-    frame.buffer_mut().set_style(place, style);
-    let label = Paragraph::new(label).style(style).wrap(Wrap { trim: true });
-    frame.render_widget(label, inside);
-    if let Some(target) = target {
-        app.hits.add(place, target);
-    }
-
-    width
 }
 
 pub(crate) fn minecraft_mark(app: &App) -> Vec<Span<'static>> {

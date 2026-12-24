@@ -182,8 +182,12 @@ impl App {
     }
 
     fn update_entry_on_page(&mut self) {
-        if let Some(entry) = self.entry_on_page() {
-            self.update_entries(vec![entry.id]);
+        let Some(entry) = self.entry_on_page() else {
+            return;
+        };
+        match self.is_the_pack(&entry.id) {
+            true => self.update_all(),
+            false => self.update_entries(vec![entry.id]),
         }
     }
 

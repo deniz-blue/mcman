@@ -93,7 +93,7 @@ fn a_folder_has_a_page_that_says_what_goes_with_it() {
     keys(&mut app, "e");
 
     let screen = render(&mut app, SIZE);
-    for wanted in ["folder", "side", "overwrite", "Remove with 1 addon"] {
+    for wanted in ["folder", "side", "overwrite", "Delete with 1 addon"] {
         assert!(screen.contains(wanted), "{wanted}: {screen}");
     }
 }
@@ -298,7 +298,7 @@ fn an_empty_project_starts_on_the_title_line() {
     let hints = screen.lines().last().unwrap_or_default();
 
     assert!(hints.contains("enter edit"), "{screen}");
-    assert!(hints.contains("a add"), "{screen}");
+    assert!(hints.contains("add"), "{screen}");
     keys(&mut app, "a");
     assert!(matches!(app.page(), Page::AddMenu(_)));
 }
@@ -335,5 +335,5 @@ fn removing_a_group_says_what_went_with_it() {
     keys(&mut app, "d");
 
     let screen = render(&mut app, SIZE);
-    assert!(screen.contains("removed server with 1 target"), "{screen}");
+    assert!(screen.contains("deleted server with 1 target"), "{screen}");
 }

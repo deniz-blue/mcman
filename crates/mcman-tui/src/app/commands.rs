@@ -37,6 +37,23 @@ impl Shortcut {
         }
     }
 
+    pub fn is_a_letter(&self) -> bool {
+        self.typed_letter().is_some()
+    }
+
+    pub fn press(&self) -> KeyEvent {
+        KeyEvent::new(self.code, self.modifiers)
+    }
+
+    fn typed_letter(&self) -> Option<char> {
+        match self.code {
+            KeyCode::Char(letter) if self.modifiers.is_empty() && letter.is_ascii_lowercase() => {
+                Some(letter)
+            }
+            _ => None,
+        }
+    }
+
     fn is_pressed_by(&self, key: KeyEvent) -> bool {
         let held = match key.code {
             KeyCode::Char(_) => key.modifiers - KeyModifiers::SHIFT,
@@ -86,6 +103,10 @@ impl UserCommand {
         self
     }
 
+    pub fn letter(&self) -> Option<char> {
+        self.shortcuts.iter().find_map(Shortcut::typed_letter)
+    }
+
     pub fn on_key(key: KeyEvent) -> Option<&'static Self> {
         COMMANDS.iter().find(|command| {
             command
@@ -110,14 +131,94 @@ impl UserCommand {
     }
 }
 
+pub(crate) const ADD: UserCommand = UserCommand::new(
+    "Add",
+    Icon::Add,
+    &[Shortcut::letter("a", 'a'), Shortcut::letter("+", '+')],
+    |_| true,
+    App::add_at_cursor,
+);
+
+pub(crate) const EDIT: UserCommand = UserCommand::new(
+    "Edit",
+    Icon::Script,
+    &[
+        Shortcut::letter("e", 'e'),
+        Shortcut::of("tab", KeyCode::Tab),
+    ],
+    |app| app.current().is_some(),
+    App::open_row,
+);
+
+pub(crate) const MOVE: UserCommand = UserCommand::new(
+    "Move",
+    Icon::Held,
+    &[Shortcut::letter("m", 'm')],
+    |app| app.current().is_some_and(|entry| entry.actions.relocate),
+    App::pick_up,
+);
+
+pub(crate) const SIDE: UserCommand = UserCommand::new(
+    "Side",
+    Icon::Client,
+    &[Shortcut::letter("s", 's')],
+    |app| !app.chosen_with_a_side().is_empty() && !app.document.side_choices().is_empty(),
+    App::pick_side,
+);
+
+pub(crate) const UPDATE: UserCommand = UserCommand::new(
+    "Update",
+    Icon::Update,
+    &[Shortcut::letter("u", 'u')],
+    |app| {
+        let updatable = app.updatable();
+
+        app.chosen().iter().any(|id| updatable.contains(id))
+    },
+    App::update,
+);
+
+pub(crate) const DELETE: UserCommand = UserCommand::new(
+    "Delete",
+    Icon::Remove,
+    &[
+        Shortcut::of("del", KeyCode::Delete),
+        Shortcut::letter("d", 'd'),
+    ],
+    |app| !app.marks.is_empty() || app.current().is_some_and(|entry| entry.actions.remove),
+    App::remove,
+);
+
+pub(crate) const BUILD: UserCommand = UserCommand::new(
+    "Build",
+    Icon::Build,
+    &[Shortcut::letter("b", 'b')],
+    |app| app.target_under_the_cursor().is_some(),
+    App::build_the_target,
+);
+
+pub(crate) const PLAY: UserCommand = UserCommand::new(
+    "Play",
+    Icon::PrismLauncher,
+    &[Shortcut::letter("p", 'p')],
+    |app| {
+        app.target_under_the_cursor()
+            .is_some_and(|target| is_a_client_target(&target))
+    },
+    App::play_the_target,
+);
+
+pub(crate) const QUIT: UserCommand = UserCommand::new(
+    "Quit",
+    Icon::Quit,
+    &[Shortcut::letter("q", 'q')],
+    |_| true,
+    App::ask_to_quit,
+)
+.allowed_while(AllowedWhile::Anything);
+
 pub(crate) static COMMANDS: &[UserCommand] = &[
-    UserCommand::new(
-        "Add",
-        Icon::Add,
-        &[Shortcut::letter("a", 'a'), Shortcut::letter("+", '+')],
-        |_| true,
-        App::add_at_cursor,
-    ),
+    ADD,
     UserCommand::new(
         "Add addon",
         Icon::Box,
@@ -125,16 +226,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         |_| true,
         App::start_adding,
     ),
-    UserCommand::new(
-        "Edit",
-        Icon::Script,
-        &[
-            Shortcut::letter("e", 'e'),
-            Shortcut::of("tab", KeyCode::Tab),
-        ],
-        |app| app.current().is_some(),
-        App::open_row,
-    ),
+    EDIT,
     UserCommand::new(
         "Rename",
         Icon::Meta,
@@ -145,13 +237,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         |app| app.current().is_some_and(can_be_renamed),
         App::rename_at_cursor,
     ),
-    UserCommand::new(
-        "Move",
-        Icon::Held,
-        &[Shortcut::letter("m", 'm')],
-        |app| app.current().is_some_and(|entry| entry.actions.relocate),
-        App::pick_up,
-    ),
+    MOVE,
     UserCommand::new(
         "Move up",
         Icon::Held,
@@ -166,24 +252,8 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         |app| app.can_nudge(false),
         |app| app.nudge(false),
     ),
-    UserCommand::new(
-        "Side",
-        Icon::Client,
-        &[Shortcut::letter("s", 's')],
-        |app| !app.chosen_with_a_side().is_empty() && !app.document.side_choices().is_empty(),
-        App::pick_side,
-    ),
-    UserCommand::new(
-        "Update",
-        Icon::Update,
-        &[Shortcut::letter("u", 'u')],
-        |app| {
-            let updatable = app.updatable();
-
-            app.chosen().iter().any(|id| updatable.contains(id))
-        },
-        App::update,
-    ),
+    SIDE,
+    UPDATE,
     UserCommand::new(
         "Update all",
         Icon::Update,
@@ -191,16 +261,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         |app| !app.updatable().is_empty(),
         App::update_all,
     ),
-    UserCommand::new(
-        "Remove",
-        Icon::Remove,
-        &[
-            Shortcut::of("del", KeyCode::Delete),
-            Shortcut::letter("d", 'd'),
-        ],
-        |app| !app.marks.is_empty() || app.current().is_some_and(|entry| entry.actions.remove),
-        App::remove,
-    ),
+    DELETE,
     UserCommand::new(
         "Mark",
         Icon::Marked,
@@ -208,23 +269,8 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         |app| app.current().is_some_and(|entry| entry.actions.remove),
         App::toggle_mark,
     ),
-    UserCommand::new(
-        "Build",
-        Icon::Build,
-        &[Shortcut::letter("b", 'b')],
-        |app| app.target_under_the_cursor().is_some(),
-        App::build_the_target,
-    ),
-    UserCommand::new(
-        "Play",
-        Icon::PrismLauncher,
-        &[Shortcut::letter("p", 'p')],
-        |app| {
-            app.target_under_the_cursor()
-                .is_some_and(|target| is_a_client_target(&target))
-        },
-        App::play_the_target,
-    ),
+    BUILD,
+    PLAY,
     UserCommand::new(
         "Check",
         Icon::Run,
@@ -319,14 +365,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         |app| app.open_page(Page::Help { scroll: 0 }),
     )
     .allowed_while(AllowedWhile::Anything),
-    UserCommand::new(
-        "Quit",
-        Icon::Quit,
-        &[Shortcut::letter("q", 'q')],
-        |_| true,
-        App::ask_to_quit,
-    )
-    .allowed_while(AllowedWhile::Anything),
+    QUIT,
 ];
 
 const PALETTE: [Shortcut; 2] = [

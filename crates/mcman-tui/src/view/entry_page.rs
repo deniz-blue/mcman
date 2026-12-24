@@ -3,29 +3,34 @@ use mcman_model::addons::AddonMeta;
 use mcman_types::Side;
 use ratatui::{
     layout::{Position, Rect},
-    style::Modifier,
+    style::Style,
     text::{Line, Span},
     widgets::{Clear, Paragraph, Wrap},
     Frame,
 };
 
 use crate::{
-    app::{contents_summary, entries_by_id, yes_or_no, App, PageRow, OVERWRITE_PROPERTY},
+    app::{
+        commands::{UserCommand, BUILD, DELETE, MOVE, PLAY, UPDATE},
+        contents_summary, entries_by_id, yes_or_no, App, PageRow, OVERWRITE_PROPERTY,
+    },
     hits::Target,
     icons::{Icon, IconSet},
     view::{
-        after_icon, button, minecraft_mark,
+        after_icon,
+        controls::{
+            button, field, field_width, inside_a_field, underlining, ButtonFace, BUTTON_PADDING,
+            IN_A_BOX,
+        },
+        minecraft_mark,
         tree::{self, addon_icon, contents_of, known_version, source_value, Listed},
         tree_layout::draw_art,
-        BUTTON_PADDING,
     },
 };
 
 const WIDEST: u16 = 100;
 const EDGE: u16 = 1;
 const AFTER_A_LABEL: u16 = 3;
-const IN_A_BOX: u16 = 4;
-const NARROWEST_BOX: u16 = 18;
 const BETWEEN_BUTTONS: u16 = 1;
 const BEFORE_A_VERSION: u16 = 2;
 
@@ -44,7 +49,7 @@ enum Content {
         box_width: u16,
         picks: bool,
     },
-    Button(Line<'static>),
+    Button(ButtonFace),
     Heading(String),
     Listed {
         row: Listed,
@@ -172,21 +177,31 @@ fn field_of(app: &App, entry: &Entry, row: &PageRow) -> Option<FieldShown> {
     })
 }
 
-fn button_of(app: &App, entry: &Entry, row: &PageRow) -> Option<Line<'static>> {
+fn button_of(app: &App, entry: &Entry, row: &PageRow) -> Option<ButtonFace> {
+    let lettered = |words: &str, command: &UserCommand| {
+        Line::from(underlining(words, command.letter(), Style::new()))
+    };
+
     Some(match row {
-        PageRow::Update(version) => Line::raw(format!("update to {version}")),
-        PageRow::UpdateAll(count) => Line::raw(format!("update all ({count})")),
-        PageRow::Play => Line::raw(app.glyphed("▶", "Play and edit")),
-        PageRow::Build => Line::raw("Build"),
-        PageRow::OpenInEditor => Line::raw("open in editor"),
-        PageRow::Move => Line::raw("Move"),
+        PageRow::Update(version) => lettered(&format!("update to {version}"), &UPDATE).into(),
+        PageRow::UpdateAll(count) => lettered(&format!("update all ({count})"), &UPDATE).into(),
+        PageRow::Play => lettered(&app.glyphed("▶", "Play and edit"), &PLAY).into(),
+        PageRow::Build => lettered("Build", &BUILD).into(),
+        PageRow::OpenInEditor => Line::raw("open in editor").into(),
+        PageRow::Move => lettered("Move", &MOVE).into(),
         PageRow::Remove => {
-            let mut words = vec![Span::styled("Remove", app.colors.bad)];
+            let mut words = lettered("Delete", &DELETE);
+            for span in &mut words.spans {
+                span.style = span.style.patch(app.colors.bad);
+            }
             if let Some(inside) = contents_summary(entry) {
-                words.push(Span::styled(format!(" with {inside}"), app.colors.dim));
+                words.push_span(Span::styled(format!(" with {inside}"), app.colors.dim));
             }
 
-            Line::from(words)
+            ButtonFace {
+                words,
+                is_dangerous: true,
+            }
         }
         _ => return None,
     })
@@ -249,10 +264,10 @@ impl Widths {
             |of: &dyn Fn(&FieldShown) -> usize| columns(fields.iter().map(of).max().unwrap_or(0));
         let box_x = EDGE + widest(&|field| Line::raw(field.label.as_str()).width()) + AFTER_A_LABEL;
         let room = width.saturating_sub(box_x + EDGE);
-        let fitting = (widest(&|field| field.value.width()) + IN_A_BOX).max(NARROWEST_BOX);
+        let widest_value = usize::from(widest(&|field| field.value.width()));
         let box_width = match fills {
             true => room,
-            false => fitting.min(room),
+            false => field_width(widest_value, room),
         };
         let fact_labels = rows
             .iter()
@@ -316,11 +331,11 @@ fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) 
             };
 
             (Rect { height, ..across }, content)
-        } else if let Some(label) = button_of(app, entry, row) {
-            let natural = columns(label.width()) + BUTTON_PADDING * 2;
+        } else if let Some(face) = button_of(app, entry, row) {
+            let natural = columns(face.words.width()) + BUTTON_PADDING * 2;
             let wide = natural.min(width.saturating_sub(EDGE));
             let inside = wide.saturating_sub(BUTTON_PADDING * 2);
-            let height = lines_of(&wrapped(label.clone()), inside);
+            let height = lines_of(&wrapped(face.words.clone()), inside);
             if follows_a_button && button_x + wide > width {
                 y += buttons_height + 1;
                 button_x = EDGE;
@@ -333,7 +348,7 @@ fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) 
             let area = Rect::new(button_x, y, wide, height);
             button_x += wide + BETWEEN_BUTTONS;
 
-            (area, Content::Button(label))
+            (area, Content::Button(face))
         } else if let Some((label, value)) = fact_of(app, entry, row) {
             let value_x = match label.width() {
                 0 => EDGE,
@@ -419,7 +434,7 @@ fn draw_typed(frame: &mut Frame, app: &App, value: Rect) -> Option<Position> {
     let input = &app.entry_page()?.typing.as_ref()?.input;
     let skipped = input.visual_scroll(usize::from(value.width.saturating_sub(1)));
     let text = Paragraph::new(input.value())
-        .style(app.colors.selected.add_modifier(Modifier::UNDERLINED))
+        .style(app.colors.selected.patch(app.colors.field))
         .scroll((0, columns(skipped)));
     frame.render_widget(Clear, value);
     frame.render_widget(text, value);
@@ -457,13 +472,13 @@ fn draw_item(
     };
     match content {
         Content::Problem(text) => frame.render_widget(text, place),
-        Content::Button(label) => {
+        Content::Button(face) => {
             let before = Rect {
                 x: place.x.saturating_sub(1),
                 width: place.width + 1,
                 ..place
             };
-            button(frame, app, before, label, is_selected, target);
+            button(frame, app, before, face, is_selected, target);
         }
         Content::Heading(heading) => {
             let line = match app.icons() {
@@ -494,30 +509,20 @@ fn draw_item(
                 app.hits.add(place, target.clone());
                 app.hits.add(boxed, target);
             }
-            let style = match (is_selected, hovered) {
-                (true, _) => app.colors.selected,
-                (_, true) => app.colors.hover.add_modifier(Modifier::UNDERLINED),
-                _ => app.colors.hover,
-            };
-            frame.buffer_mut().set_style(boxed, style);
             let label = Line::from(Span::styled(label, app.colors.dim));
             frame.render_widget(label, from(EDGE, 0));
-            let inside = Rect {
-                x: boxed.x + 1,
-                width: boxed.width.saturating_sub(IN_A_BOX),
-                ..boxed
-            }
-            .intersection(boxed);
-            frame.render_widget(value, inside);
-            if picks {
-                let mark = Span::styled(app.icons().icon(Icon::Opened), app.colors.dim);
-                let at = Rect::new(boxed.right().saturating_sub(2), boxed.y, 1, 1);
-                frame.render_widget(mark, at.intersection(boxed));
-            }
+            field(
+                frame,
+                app,
+                boxed,
+                value,
+                picks.then_some(Icon::Opened),
+                marked,
+            );
             if is_selected {
                 let typed_into = Rect {
                     height: 1,
-                    ..inside
+                    ..inside_a_field(boxed)
                 };
                 if let Some(cursor) = draw_typed(frame, app, typed_into.intersection(boxed)) {
                     frame.set_cursor_position(cursor);

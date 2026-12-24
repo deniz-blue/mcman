@@ -79,7 +79,7 @@ fn the_panel_has_the_rows_of_the_page() {
             "🟢 Create",
             "version 6.0.10 ▾",
             "side both ▾",
-            "Move Remove",
+            "[ Move ] [ Delete ]",
             "from",
             "🟢 Modrinth ›",
             "needed by",
@@ -218,7 +218,7 @@ fn a_version_is_picked_beside_the_tree() {
 }
 
 #[test]
-fn a_long_remove_row_wraps_in_the_panel() {
+fn a_long_delete_row_wraps_in_the_panel() {
     let mut app = manifest_app();
 
     click(&mut app, (110, 40), "server");
@@ -226,7 +226,7 @@ fn a_long_remove_row_wraps_in_the_panel() {
     let screen = render(&mut app, (110, 40));
     let panel = panel_of(&screen).join(" ");
     assert!(
-        panel.contains("Remove with 1 addon, 1 folder and 1 target"),
+        panel.contains("Delete with 1 addon, 1 folder and 1 target"),
         "{screen}"
     );
 }

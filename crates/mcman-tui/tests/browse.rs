@@ -145,7 +145,7 @@ fn the_page_offers_the_download_and_nothing_about_a_pack() {
     );
     assert!(screen.contains("Minecraft 1.21.1"), "{screen}");
     assert!(screen.contains("› Create"), "{screen}");
-    for part in ["Add", "Remove", "? keys"] {
+    for part in ["Add", "Delete", "? keys"] {
         assert!(!screen.contains(part), "has {part}:\n{screen}");
     }
     keys(&mut app, "ads?");

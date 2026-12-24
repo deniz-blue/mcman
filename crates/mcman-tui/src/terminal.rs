@@ -21,7 +21,7 @@ use ratatui::{
             EnableMouseCapture, Event, KeyEventKind, MouseEventKind,
         },
         execute,
-        style::Colored,
+        style::{force_color_output, Colored},
         terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
     },
     DefaultTerminal,
@@ -55,7 +55,8 @@ fn colors_of_the_terminal() -> TerminalColors {
 
             let colors = match Colored::ansi_color_disabled() {
                 true => Colors::without_colors(),
-                false => Colors::on(text, background),
+                false if draws_underline_colors() => Colors::on(text, background),
+                false => Colors::on(text, background).without_underline_colors(),
             };
 
             TerminalColors {
@@ -70,6 +71,21 @@ fn colors_of_the_terminal() -> TerminalColors {
             background: (0, 0, 0),
         },
     }
+}
+
+fn draws_underline_colors() -> bool {
+    // VTE colours underlines from 0.51.2 on, and its terminfo entry does not say so
+    let is_a_recent_vte = std::env::var("VTE_VERSION")
+        .ok()
+        .and_then(|version| version.parse::<u32>().ok())
+        .is_some_and(|version| version >= 5102);
+
+    is_a_recent_vte
+        || terminfo::Database::from_env().is_ok_and(|terminal| {
+            ["Su", "Setulc"]
+                .iter()
+                .any(|capability| terminal.raw(capability).is_some())
+        })
 }
 
 fn painter_for_the_terminal(text: Rgb, background: Rgb) -> Painter {
@@ -201,6 +217,11 @@ fn show(
         .map(Settings::load)
         .unwrap_or_default();
     let terminal = colors_of_the_terminal();
+    if Colored::ansi_color_disabled() {
+        // An image placeholder carries its id as the text colour, and under NO_COLOR
+        // crossterm writes a reset where each colour would be
+        force_color_output(true);
+    }
     let painter = painter_for_the_terminal(terminal.text, terminal.background);
     let lookups = ctx.clone();
     let mut app = opened()

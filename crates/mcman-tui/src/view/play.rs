@@ -22,7 +22,7 @@ use crate::{
     },
     hits::Target,
     icons::{Icon, IconSet},
-    view::{addon_icon, after_icon, below, bold, button, tinted},
+    view::{addon_icon, after_icon, below, bold, controls::button, tinted},
 };
 
 const PLAIN_SPINNER: [&str; 4] = ["-", "\\", "|", "/"];

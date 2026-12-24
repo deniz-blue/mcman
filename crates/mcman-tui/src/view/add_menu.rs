@@ -1,5 +1,6 @@
 use ratatui::{
     layout::Rect,
+    style::Style,
     text::{Line, Span},
     Frame,
 };
@@ -8,19 +9,17 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::{App, MenuChoice},
     icons::Icon,
-    view::{popup, tinted},
+    view::{controls::underlining, popup, tinted},
 };
 
 const EDGE: usize = 1;
 const GAP: usize = 3;
-const LETTER: usize = 1;
 
 struct Columns {
     icon: usize,
     logo: usize,
     name: usize,
     words: usize,
-    letter: usize,
 }
 
 impl Columns {
@@ -34,19 +33,16 @@ impl Columns {
                 false => 0,
             }
         };
-        let has_letters = choices.iter().any(|choice| choice.letter.is_some());
-
         Self {
             icon: column_of(&|choice| Some(choice.icon)),
             logo: column_of(&|choice| choice.logo),
             name: widest(&|choice| choice.label.width()),
             words: widest(&|choice| choice.words.width()),
-            letter: if has_letters { GAP + LETTER } else { 0 },
         }
     }
 
     fn without_words(&self) -> usize {
-        EDGE + self.icon + self.logo + self.name + self.letter + EDGE
+        EDGE + self.icon + self.logo + self.name + EDGE
     }
 
     fn with_words(&self) -> usize {
@@ -68,16 +64,11 @@ impl Columns {
             }
             spans.push(Span::raw(" ".repeat(column - drawn.width())));
         }
-        spans.push(Span::raw(format!("{:<1$}", choice.label, self.name)));
+        spans.extend(underlining(choice.label, choice.letter, Style::new()));
+        spans.push(Span::raw(" ".repeat(self.name - choice.label.width())));
         if width >= self.with_words() {
             spans.push(Span::raw(" ".repeat(GAP)));
             spans.push(Span::styled(choice.words, app.colors.dim));
-        }
-        if let Some(letter) = choice.letter {
-            let used: usize = spans.iter().map(Span::width).sum();
-            let before_the_letter = width.saturating_sub(used + LETTER + EDGE);
-            spans.push(Span::raw(" ".repeat(before_the_letter)));
-            spans.push(Span::styled(letter.to_string(), app.colors.dim));
         }
 
         Line::from(spans)

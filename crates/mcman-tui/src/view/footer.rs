@@ -3,7 +3,7 @@ use mcman_ops::editing::Then;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     layout::Rect,
-    style::Style,
+    style::{Modifier, Style},
     text::{Line, Span, Text},
     Frame,
 };
@@ -11,12 +11,13 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
+        commands::{UserCommand, ADD, BUILD, EDIT, PLAY, QUIT, SIDE, UPDATE},
         is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Page, PlayFocus,
         PlayView, ProjectFocus, ProjectView, Tab,
     },
     hits::Target,
     icons::{Icon, IconSet},
-    view::bold,
+    view::{bold, controls::underlining},
 };
 
 pub struct Hint {
@@ -26,8 +27,43 @@ pub struct Hint {
 }
 
 impl Hint {
+    fn letter_in_the_label(&self) -> Option<char> {
+        let mut key = self.key.chars();
+        let (Some(letter), None) = (key.next(), key.next()) else {
+            return None;
+        };
+        let is_in_the_label = self
+            .label
+            .chars()
+            .any(|one| one.eq_ignore_ascii_case(&letter));
+
+        (letter.is_ascii_lowercase() && is_in_the_label).then_some(letter)
+    }
+
     fn width(&self) -> usize {
-        self.key.width() + self.label.width() + 4
+        match self.letter_in_the_label() {
+            Some(_) => self.label.width() + 3,
+            None => self.key.width() + self.label.width() + 4,
+        }
+    }
+
+    fn spans(&self, app: &App) -> Vec<Span<'static>> {
+        let Some(letter) = self.letter_in_the_label() else {
+            return vec![
+                Span::styled(format!(" {}", self.key), bold()),
+                Span::styled(format!(" {}  ", self.label), app.colors.dim),
+            ];
+        };
+        let mut spans = underlining(&self.label, Some(letter), app.colors.dim);
+        for span in &mut spans {
+            if span.style.add_modifier.contains(Modifier::UNDERLINED) {
+                span.style = bold().add_modifier(Modifier::UNDERLINED);
+            }
+        }
+        spans.insert(0, Span::raw(" "));
+        spans.push(Span::raw("  "));
+
+        spans
     }
 }
 
@@ -50,6 +86,12 @@ impl Hints {
     fn control(&mut self, key: &'static str, label: &str, letter: char) {
         let press = KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL);
         self.key(key, label, press);
+    }
+
+    fn command(&mut self, command: &UserCommand, label: &str) {
+        if let Some(shortcut) = command.shortcuts.iter().find(|one| one.is_a_letter()) {
+            self.key(shortcut.shown, label, shortcut.press());
+        }
     }
 
     fn save(&mut self, app: &App) {
@@ -79,21 +121,21 @@ fn tree_hints(app: &App, hints: &mut Hints) {
             false => hints.word("enter", enter, KeyCode::Enter),
         }
         if folds && app.has_its_own_page(entry) {
-            hints.word("e", "edit", KeyCode::Char('e'));
+            hints.command(&EDIT, "edit");
         }
         target_hints(entry, hints);
     }
-    hints.word("a", "add", KeyCode::Char('a'));
+    hints.command(&ADD, "add");
     if !app.marks.is_empty() {
         if app.updatable().iter().any(|id| app.marks.contains(id)) {
-            hints.word("u", "update", KeyCode::Char('u'));
+            hints.command(&UPDATE, "update");
         }
         if !app.chosen_with_a_side().is_empty() {
-            hints.word("s", "side", KeyCode::Char('s'));
+            hints.command(&SIDE, "side");
         }
     }
     if removes {
-        hints.word("del", "remove", KeyCode::Delete);
+        hints.word("del", "delete", KeyCode::Delete);
     }
     hints.save(app);
     hints.word("?", "keys", KeyCode::Char('?'));
@@ -101,10 +143,10 @@ fn tree_hints(app: &App, hints: &mut Hints) {
 
 fn target_hints(entry: &Entry, hints: &mut Hints) {
     if is_a_client_target(entry) {
-        hints.word("p", "play", KeyCode::Char('p'));
+        hints.command(&PLAY, "play");
     }
     if is_a_target(entry) {
-        hints.word("b", "build", KeyCode::Char('b'));
+        hints.command(&BUILD, "build");
     }
 }
 
@@ -177,7 +219,7 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
         hints.word("enter", &label, KeyCode::Enter);
     }
     match app.is_browsing() {
-        true => hints.word("q", "quit", KeyCode::Char('q')),
+        true => hints.command(&QUIT, "quit"),
         false => hints.word("?", "keys", KeyCode::Char('?')),
     }
 }
@@ -232,7 +274,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
                 .entry_on_page()
                 .is_some_and(|entry| entry.actions.remove)
             {
-                hints.word("del", "remove", KeyCode::Delete);
+                hints.word("del", "delete", KeyCode::Delete);
             }
             if let Some(entry) = app.entry_on_page() {
                 target_hints(&entry, hints);
@@ -357,14 +399,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<Hint>>) 
                 false => Style::new(),
             };
             app.hits.add(place, Target::Key(hint.press));
-            frame.render_widget(
-                Line::from(vec![
-                    Span::styled(format!(" {}", hint.key), bold()),
-                    Span::styled(format!(" {}  ", hint.label), app.colors.dim),
-                ])
-                .style(under),
-                place,
-            );
+            frame.render_widget(Line::from(hint.spans(app)).style(under), place);
             x += width;
         }
     }

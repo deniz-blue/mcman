@@ -3,7 +3,10 @@ mod common;
 use common::*;
 use mcman_ops::editing::{LockedVersions, OpenPack, PackFile};
 use mcman_tui::{App, Command, Page, Reply};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+    style::Modifier,
+};
 
 const SIZE: (u16, u16) = (80, 24);
 
@@ -57,13 +60,10 @@ fn footer(app: &mut App) -> String {
 fn the_footer_says_what_works_on_the_row() {
     let mut app = app();
     on_row(&mut app, GROUP);
-    assert_eq!(
-        footer(&mut app),
-        "enter fold e edit a add del remove ? keys"
-    );
+    assert_eq!(footer(&mut app), "enter fold edit add del delete ? keys");
 
     on_row(&mut app, SODIUM);
-    assert_eq!(footer(&mut app), "→ edit a add del remove ? keys");
+    assert_eq!(footer(&mut app), "→ edit add del delete ? keys");
 
     keys(&mut app, "d");
     assert!(footer(&mut app).contains("ctrl+s save"));
@@ -277,4 +277,69 @@ fn a_long_name_in_a_list_is_wrapped() {
 
     assert!(screen.contains("a-mod-whose-name"), "{screen}");
     assert!(screen.contains("does-not-fit"), "{screen}");
+}
+
+fn underlined_in(app: &mut App, word: &str) -> String {
+    let (column, row) = place_of(app, SIZE, word);
+    let buffer = drawn(app, SIZE);
+
+    (column..)
+        .zip(word.chars())
+        .filter(|(x, _)| buffer[(*x, row)].modifier.contains(Modifier::UNDERLINED))
+        .map(|(_, letter)| letter)
+        .collect()
+}
+
+#[test]
+fn buttons_hints_and_menus_underline_the_letter_that_presses_them() {
+    let mut app = app();
+    on_row(&mut app, LIVE);
+    press(&mut app, &[KeyCode::Enter]);
+
+    for (word, letter) in [
+        ("Build", "B"),
+        ("Move", "M"),
+        ("Delete", "D"),
+        ("build", "b"),
+        ("del delete", ""),
+    ] {
+        assert_eq!(underlined_in(&mut app, word), letter, "{word}");
+    }
+
+    press(&mut app, &[KeyCode::Esc, KeyCode::Home]);
+    keys(&mut app, "a");
+    for (word, letter) in [("addon", "a"), ("folder", "f"), ("include", "i")] {
+        assert_eq!(underlined_in(&mut app, word), letter, "{word}");
+    }
+}
+
+#[test]
+fn a_field_is_underlined_from_side_to_side() {
+    let mut app = app();
+    on_row(&mut app, LIVE);
+    press(&mut app, &[KeyCode::Enter]);
+    let (column, row) = place_of(&mut app, SIZE, "./live");
+    let buffer = drawn(&mut app, SIZE);
+    let is_underlined = |x: u16| buffer[(x, row)].modifier.contains(Modifier::UNDERLINED);
+
+    assert!(is_underlined(column - 1) && is_underlined(column + 8));
+    assert!(!is_underlined(column - 2));
+}
+
+#[test]
+fn u_on_the_pack_updates_everything_with_something_newer() {
+    for typed in ["u", "eu"] {
+        let manifest = "dir mods {\n\tuse modrinth create-aeronautics version=\"1.2.0\"\n}\n";
+        let mut app = app_of(manifest, "mcman.kdl".as_ref());
+        looked_up(&mut app);
+        press(&mut app, &[KeyCode::Home]);
+
+        keys(&mut app, typed);
+
+        let changed = changed_text(&app);
+        assert!(
+            changed.contains("create-aeronautics version=\"1.3.0\""),
+            "{typed}: {changed}"
+        );
+    }
 }

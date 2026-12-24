@@ -131,17 +131,19 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
     let mut items = Vec::new();
 
     for (index, row) in app.confirm_rows().into_iter().enumerate() {
+        if row == ConfirmRow::Add {
+            items.push(blank());
+        }
         items.push(match row {
             ConfirmRow::Into => {
                 let folder = page.candidate.install_folder(kind);
                 let place = app.destination(folder, source);
                 let lineage = app.destination_lineage(&place, folder);
 
-                let mut into = labelled(app, "into", "");
-                into.spans.extend(path_text(app, &lineage, folder));
-                into.push_span(Span::raw(format!(" {}", icons.icon(Icon::Next))));
+                let path = Line::from(path_text(app, &lineage, folder));
 
-                Item::choice(index, into)
+                Item::choice(index, labelled(app, "into", ""))
+                    .with_field_after_the_title(path, Some(Icon::Next))
             }
             ConfirmRow::Side => {
                 let side = app
@@ -149,21 +151,16 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
                     .map_or("inherit", |side| side.name())
                     .to_owned();
 
-                let opened = format!("{side} {}", icons.icon(Icon::Opened));
-
-                Item::choice(index, labelled(app, "side", opened))
+                Item::choice(index, labelled(app, "side", ""))
+                    .with_field_after_the_title(side, Some(Icon::Opened))
             }
             ConfirmRow::Add => {
-                let add = match icons {
-                    IconSet::Plain => "[ add ]".to_owned(),
-                    _ => icons.before(Icon::Add, "add"),
-                };
                 let add = match page.adds_when_planned {
-                    true => format!("{add} {}", icons.icon(Icon::Busy)),
-                    false => add,
+                    true => format!("Add {}", icons.icon(Icon::Busy)),
+                    false => "Add".to_owned(),
                 };
 
-                Item::choice(index, Span::styled(add, app.colors.accent))
+                Item::button(index, add)
             }
         });
     }

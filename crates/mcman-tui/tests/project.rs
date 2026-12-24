@@ -73,7 +73,7 @@ fn a_mod_in_the_pack_is_only_read() {
     let screen = render(&mut app, SIZE);
 
     assert!(screen.contains("About   Versions 2   Links 1"), "{screen}");
-    for part in ["Remove", "Gallery"] {
+    for part in ["Delete", "Gallery"] {
         assert!(!screen.contains(part), "has {part}:\n{screen}");
     }
     assert!(!has_row(&screen, "Add"), "{screen}");

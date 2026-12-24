@@ -260,7 +260,7 @@ async fn a_client_target_can_be_played_and_every_target_built() {
     press(&mut playground.app, &[KeyCode::End]);
 
     let client = render(&mut playground.app, WIDE);
-    assert_shows(&client, &["Play and edit", "Build", "p play", "b build"]);
+    assert_shows(&client, &["Play and edit", "Build", "play", "build"]);
 
     let server = MANIFEST.replace("type=client", "type=server");
     let mut app = with_icons(
@@ -269,8 +269,8 @@ async fn a_client_target_can_be_played_and_every_target_built() {
     );
     press(&mut app, &[KeyCode::End]);
     let server = render(&mut app, WIDE);
-    assert_shows(&server, &["Build", "b build"]);
-    assert_hides(&server, &["Play and edit", "p play"]);
+    assert_shows(&server, &["Build", "build"]);
+    assert_hides(&server, &["Play and edit", "play"]);
 }
 
 #[tokio::test]

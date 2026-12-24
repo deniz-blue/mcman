@@ -60,7 +60,7 @@ fn the_wheel_scrolls_the_tree() {
 #[test]
 fn footer_actions_are_buttons() {
     let mut app = manifest_app();
-    click(&mut app, SIZE, "a add");
+    click(&mut app, SIZE, "add");
     assert!(matches!(app.page(), Page::AddMenu(_)));
 
     let mut app = manifest_app();
@@ -142,7 +142,7 @@ fn the_quit_question_has_buttons() {
     assert!(!app.has_quit());
 
     keys(&mut app, "q");
-    click(&mut app, SIZE, "d don't save");
+    click(&mut app, SIZE, "don't save");
     assert!(app.has_quit());
 }
 

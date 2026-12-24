@@ -330,13 +330,16 @@ fn a_two_way_setting_changes_in_place_and_others_open_a_page() {
         "Display",
         "Behaviour",
         "icons",
-        "Emoji ›",
+        "Emoji",
         "as written",
         "mouse",
     ] {
         let is_absent = part == "as written";
         assert_eq!(!screen.contains(part), is_absent, "{part}:\n{screen}");
     }
+    let row_of = |wanted: &str| screen.lines().find(|line| line.contains(wanted)).unwrap();
+    assert!(row_of("Emoji").trim_end().ends_with('›'), "{screen}");
+    assert!(!row_of("mouse").contains('›'), "{screen}");
 }
 
 #[test]

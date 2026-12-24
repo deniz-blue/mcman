@@ -12,14 +12,14 @@ use unicode_width::UnicodeWidthStr;
 #[test]
 fn the_tree_at_every_size_in_every_icon_set() {
     let expected = [
-        (IconSet::Emoji, ["📂 mods/", "🧩 server", "🆙", "a add"]),
+        (IconSet::Emoji, ["📂 mods/", "🧩 server", "🆙", "add"]),
         (
             IconSet::NerdFont,
-            ["\u{f07c}\u{2002} mods/", "server", "a add", "? keys"],
+            ["\u{f07c}\u{2002} mods/", "server", "add", "? keys"],
         ),
         (
             IconSet::Plain,
-            ["v dir mods/", "group server", "new", "a add"],
+            ["v dir mods/", "group server", "new", "add"],
         ),
     ];
 
@@ -119,12 +119,12 @@ fn only_keys_that_work_are_offered() {
     let mut app = packwiz_app();
     let folder = render(&mut app, (80, 24));
     assert!(folder.contains("▸ 📁 config/"), "{folder}");
-    assert!(!folder.contains("d remove"), "{folder}");
+    assert!(!folder.contains("del delete"), "{folder}");
 
     keys(&mut app, "ljj");
     let file = render(&mut app, (80, 24));
     assert!(
-        !file.contains("d remove") && !file.contains("s side"),
+        !file.contains("del delete") && !file.contains("side"),
         "{file}"
     );
 }
@@ -136,7 +136,7 @@ fn details_diff_side_and_help_at_every_size() {
     keys(&mut app, "j");
     press(&mut app, &[KeyCode::Enter]);
     let addon = render(&mut app, (50, 20));
-    for part in ["6.0.10", "Modrinth", "Move", "Remove"] {
+    for part in ["6.0.10", "Modrinth", "Move", "Delete"] {
         assert!(addon.contains(part), "lacks {part}:\n{addon}");
     }
 

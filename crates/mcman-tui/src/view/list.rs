@@ -5,11 +5,25 @@ use ratatui::{
     Frame,
 };
 
-use crate::{app::App, hits::Target, view::thumbnail::Thumbnail};
+use crate::{
+    app::App,
+    hits::Target,
+    icons::Icon,
+    view::{
+        controls::{button, field, field_width, inside_a_field},
+        thumbnail::Thumbnail,
+    },
+};
 
 const PADDING: u16 = 1;
 const INDENT: u16 = 4;
 const WIDEST: u16 = 100;
+
+#[derive(Clone, Copy)]
+struct Field {
+    mark: Option<Icon>,
+    follows_the_title: bool,
+}
 
 pub struct Item {
     title: Line<'static>,
@@ -18,6 +32,8 @@ pub struct Item {
     index: Option<usize>,
     on_value: Option<Target>,
     thumbnail: Option<Thumbnail>,
+    field: Option<Field>,
+    is_a_button: bool,
 }
 
 impl Item {
@@ -29,6 +45,39 @@ impl Item {
             index: None,
             on_value: None,
             thumbnail: None,
+            field: None,
+            is_a_button: false,
+        }
+    }
+
+    pub fn button(index: usize, words: impl Into<Line<'static>>) -> Self {
+        Self {
+            is_a_button: true,
+            ..Self::choice(index, words)
+        }
+    }
+
+    pub fn with_field(self, value: impl Into<Line<'static>>, mark: Option<Icon>) -> Self {
+        Self {
+            field: Some(Field {
+                mark,
+                follows_the_title: false,
+            }),
+            ..self.with_value(value)
+        }
+    }
+
+    pub fn with_field_after_the_title(
+        self,
+        value: impl Into<Line<'static>>,
+        mark: Option<Icon>,
+    ) -> Self {
+        Self {
+            field: Some(Field {
+                mark,
+                follows_the_title: true,
+            }),
+            ..self.with_value(value)
         }
     }
 
@@ -64,18 +113,36 @@ struct Measured {
     item: Item,
     title: Paragraph<'static>,
     title_rows: u16,
+    value_width: u16,
+    value_rows: u16,
     value_is_beside: bool,
     below: Option<(Paragraph<'static>, u16)>,
 }
 
 impl Measured {
-    fn new(item: Item, width: u16) -> Self {
-        let value_width = item.value.width();
+    fn new(item: Item, width: u16, field_width: u16) -> Self {
         let text_width = width.saturating_sub(PADDING * 2);
         let has_thumbnail = item.thumbnail.is_some();
-        let value_is_beside = has_thumbnail
-            || value_width == 0
-            || item.title.width() + value_width + 2 <= usize::from(text_width);
+        let value_width = match item.field {
+            Some(_) => field_width,
+            None => (item.value.width() as u16).min(width),
+        };
+        let between = match item.field {
+            Some(field) if field.follows_the_title => -1,
+            _ => 2,
+        };
+        let taken = item.title.width() as isize + isize::try_from(value_width).unwrap_or(0);
+        let value_is_beside =
+            has_thumbnail || value_width == 0 || taken + between <= text_width as isize;
+        let value_rows = match item.field {
+            Some(_) => {
+                let inside = inside_a_field(Rect::new(0, 0, value_width, 1)).width;
+                let value = Paragraph::new(item.value.clone()).wrap(Wrap { trim: true });
+
+                value.line_count(inside.max(1)).max(1) as u16
+            }
+            None => 1,
+        };
         let title = Paragraph::new(item.title.clone()).wrap(Wrap { trim: false });
         let title_rows = match has_thumbnail {
             true => 1,
@@ -94,8 +161,17 @@ impl Measured {
             item,
             title,
             title_rows,
+            value_width,
+            value_rows,
             value_is_beside,
             below,
+        }
+    }
+
+    fn rows_above_the_rest(&self) -> u16 {
+        match self.value_is_beside {
+            true => self.title_rows.max(self.value_rows),
+            false => self.title_rows + self.value_rows,
         }
     }
 
@@ -105,7 +181,7 @@ impl Measured {
         }
         let below = self.below.as_ref().map_or(0, |(_, rows)| *rows);
 
-        self.title_rows + u16::from(!self.value_is_beside) + below
+        self.rows_above_the_rest() + below
     }
 }
 
@@ -151,9 +227,17 @@ fn draw_rows(
         width: area.width.min(WIDEST),
         ..area
     };
+    let widest_field = items
+        .iter()
+        .filter(|item| item.field.is_some())
+        .map(|item| item.value.width())
+        .max()
+        .unwrap_or(0);
+    let room = area.width.saturating_sub(INDENT + PADDING);
+    let field_width = field_width(widest_field, room);
     let items: Vec<Measured> = items
         .into_iter()
-        .map(|item| Measured::new(item, area.width))
+        .map(|item| Measured::new(item, area.width, field_width))
         .collect();
     let first = first_shown(&items, selected, area.height);
     let mut y = area.y;
@@ -182,10 +266,15 @@ fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, marked
             (_, true) => Some(app.colors.hover),
             _ => None,
         };
-        if let Some(style) = style {
+        if let Some(style) = style.filter(|_| !sized.item.is_a_button) {
             frame.buffer_mut().set_style(row, style);
         }
         app.hits.add(row, Target::Item(index));
+    }
+    if sized.item.is_a_button {
+        let is_selected = marked.is_some() && marked == sized.item.index;
+        button(frame, app, row, sized.item.title, is_selected, None);
+        return;
     }
     match sized.item.thumbnail {
         Some(_) => draw_beside_a_thumbnail(frame, row, app, sized),
@@ -248,22 +337,31 @@ fn draw_text(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured) {
         ..row
     }
     .intersection(row);
+    let value_width = sized.value_width;
+    let below_at = row.y + sized.rows_above_the_rest();
     frame.render_widget(sized.title, title_area);
-
-    let value_width = (sized.item.value.width() as u16).min(row.width);
-    let mut below_at = row.y + sized.title_rows;
     if value_width > 0 {
         let value_y = match sized.value_is_beside {
             true => row.y,
-            false => below_at,
+            false => row.y + sized.title_rows,
         };
+        let follows_the_title = sized.item.field.is_some_and(|it| it.follows_the_title);
         let x = match sized.value_is_beside {
+            true if follows_the_title => {
+                row.x + PADDING + (sized.item.title.width() as u16).saturating_sub(1)
+            }
             true => row.right().saturating_sub(value_width + 1),
             false => row.x + INDENT.min(row.width),
         };
-        let place = Rect::new(x, value_y, value_width, 1);
-        draw_value(frame, row, app, &sized.item, place);
-        below_at += u16::from(!sized.value_is_beside);
+        let place = Rect::new(x, value_y, value_width, sized.value_rows);
+        match sized.item.field {
+            Some(boxed) => {
+                let value = Paragraph::new(sized.item.value).wrap(Wrap { trim: true });
+                let place = place.intersection(row);
+                field(frame, app, place, value, boxed.mark, None);
+            }
+            None => draw_value(frame, row, app, &sized.item, place),
+        }
     }
     if let Some((below, rows)) = sized.below {
         let place = Rect::new(

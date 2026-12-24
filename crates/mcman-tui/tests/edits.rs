@@ -93,7 +93,7 @@ fn quitting_with_changes_asks() {
     keys(&mut app, "jdq");
     assert!(!app.has_quit());
     let screen = render(&mut app, (50, 20));
-    for part in ["unsaved changes", "s save", "d don't save", "esc cancel"] {
+    for part in ["unsaved changes", " save ", " don't save ", "esc cancel"] {
         assert!(screen.contains(part), "{part}:\n{screen}");
     }
 

@@ -54,7 +54,7 @@ fn a_mod_has_its_fields_then_its_buttons_then_what_is_only_read() {
             [
                 "version 6.0.10 ▾",
                 "side both ▾",
-                "Move Remove",
+                "[ Move ] [ Delete ]",
                 "from",
                 "🟢 Modrinth ›",
                 "needed by",
@@ -88,7 +88,7 @@ fn a_mod_with_nowhere_else_to_go_has_no_move_row() {
     assert!(is_on_an_addon_page(&app));
 
     let screen = render(&mut app, SIZE);
-    assert!(screen.contains("Remove"), "{screen}");
+    assert!(screen.contains("Delete"), "{screen}");
     assert!(!screen.contains("Move"), "{screen}");
 
     keys(&mut app, "m");
@@ -210,7 +210,7 @@ fn removing_goes_back_to_the_tree() {
         let mut app = on_create();
         match by_key {
             true => keys(&mut app, "d"),
-            false => click(&mut app, SIZE, "Remove"),
+            false => click(&mut app, SIZE, "Delete"),
         }
 
         assert!(matches!(app.page(), Page::Tree));
@@ -266,7 +266,7 @@ fn a_file_of_your_own_is_previewed_from_its_from_row() {
             "path a.txt",
             "url not set",
             "overwrite yes ▾",
-            "Move Remove",
+            "[ Move ] [ Delete ]",
             "from",
             "🪛 a.txt ›",
         ],
@@ -342,11 +342,11 @@ fn a_value_is_typed_into_its_row() {
 }
 
 #[test]
-fn a_broken_line_says_what_is_wrong_and_can_be_removed() {
+fn a_broken_line_says_what_is_wrong_and_can_be_deleted() {
     let mut app = on_line("use nonsense thing");
     let screen = render(&mut app, SIZE);
     assert!(screen.contains("unknown source `nonsense`"), "{screen}");
-    assert!(screen.contains("Remove"), "{screen}");
+    assert!(screen.contains("Delete"), "{screen}");
     assert!(!screen.contains("side"), "{screen}");
 
     press(&mut app, &[KeyCode::End, KeyCode::Enter]);

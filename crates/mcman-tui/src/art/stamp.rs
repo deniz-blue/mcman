@@ -1,6 +1,10 @@
 use std::collections::HashMap;
 
-use ratatui::{layout::Rect, style::Style, Frame};
+use ratatui::{
+    layout::Rect,
+    style::{Color, Modifier, Style},
+    Frame,
+};
 use ratatui_image::sliced::{SignedPosition, SlicedImage, SlicedProtocol};
 
 use crate::{
@@ -52,7 +56,12 @@ pub(crate) fn stamp_within(frame: &mut Frame, cells: Rect, picture: &SlicedProto
     let behind = Style::new().bg(first.bg).add_modifier(first.modifier);
     let at_its_start = SignedPosition::from((0, 0));
     frame.render_widget(SlicedImage::new(picture, at_its_start), cells);
-    frame.buffer_mut().set_style(cells, behind);
+    // The text colour of a kitty image placeholder is the image id and its underline colour
+    // the placement, so a line or reverse video there comes out in the id's colour
+    let as_a_picture = behind
+        .remove_modifier(Modifier::UNDERLINED | Modifier::REVERSED)
+        .underline_color(Color::Reset);
+    frame.buffer_mut().set_style(cells, as_a_picture);
 }
 
 pub(crate) fn overlay(frame: &mut Frame, app: &mut App) {

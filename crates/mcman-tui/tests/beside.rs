@@ -142,7 +142,7 @@ fn the_page_beside_shows_no_selected_row() {
 
     let reversed = |app: &mut App| {
         let (column, row) = place_of(app, WIDE, " Add ");
-        drawn(app, WIDE)[(column + 60, row)]
+        drawn(app, WIDE)[(column + 1, row)]
             .modifier
             .contains(Modifier::REVERSED)
     };

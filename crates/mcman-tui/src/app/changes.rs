@@ -184,8 +184,14 @@ impl App {
     }
 
     pub(crate) fn update(&mut self) {
-        let chosen = self.chosen();
-        self.update_entries(chosen);
+        let is_on_the_pack = self.marks.is_empty()
+            && self
+                .current()
+                .is_some_and(|entry| self.is_the_pack(&entry.id));
+        match is_on_the_pack {
+            true => self.update_all(),
+            false => self.update_entries(self.chosen()),
+        }
     }
 
     pub(crate) fn update_entries(&mut self, ids: Vec<EntryId>) {
@@ -250,7 +256,7 @@ impl App {
             [only] => Entry::find(&self.entries, only).and_then(|entry| {
                 let inside = contents_summary(&entry)?;
 
-                Some(format!("removed {} with {inside}", self.title(&entry)))
+                Some(format!("deleted {} with {inside}", self.title(&entry)))
             }),
             _ => None,
         };

@@ -119,8 +119,14 @@ fn only_the_focused_row_of_a_project_page_is_grey() {
     page.slug = "appleskin".into();
     answer_project(&mut app, page);
 
-    assert_eq!(only_grey_row(&mut app), "Add");
+    let add_is_filled_as_focused = |app: &mut App| {
+        let at = place_of(app, SIZE, "Add ");
+        Some(drawn(app, SIZE)[at].bg) == colors().focused_button.bg
+    };
+    assert!(add_is_filled_as_focused(&mut app));
+    assert!(grey_rows(&mut app).is_empty());
     press(&mut app, &[KeyCode::Down]);
+    assert!(!add_is_filled_as_focused(&mut app));
     assert!(only_grey_row(&mut app).starts_with("About"));
     press(&mut app, &[KeyCode::Right, KeyCode::Down]);
     assert!(only_grey_row(&mut app).contains("6.0.11"));

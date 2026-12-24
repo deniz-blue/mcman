@@ -78,12 +78,9 @@ pub fn draw(frame: &mut Frame, body: Rect, app: &mut App) {
         items.push(Item::text(Span::styled(heading, bold())));
         for &setting in settings {
             let value = setting.choices()[setting.chosen(&app.settings, app.icons())];
-            let value = match setting.opens_a_page() {
-                true => format!("{value} {}", app.icons().icon(Icon::Next)),
-                false => value.to_owned(),
-            };
+            let mark = setting.opens_a_page().then_some(Icon::Next);
             let item = Item::choice(index, format!("  {}", setting.label()))
-                .with_value(Span::styled(value, app.colors.accent))
+                .with_field(value, mark)
                 .with_below(Span::styled(example(app, setting), app.colors.dim), 2);
             items.push(item);
             index += 1;

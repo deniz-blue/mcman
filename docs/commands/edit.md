@@ -16,7 +16,7 @@ The pack is the top row. Under it is everything in your pack file, in the order 
 | `enter` | Unfolds or folds a row with things inside, opens anything else |
 | `e` `tab` | Edits the row, [on its page](#pages) |
 | `a` | Add here |
-| `del` | Remove |
+| `del` | Delete |
 | `F2` | Rename |
 | `alt+↑` `alt+↓` | Move the row up or down, and into or out of a folder or group |
 | `ctrl+s` | Save, after showing what changes |
@@ -40,6 +40,8 @@ And a few more:
 | `q` | Quit |
 | `?` | All keys |
 
+An underlined letter in a word is its key, on the buttons and at the bottom of the screen.
+
 The mouse works too: click to select, double click for `enter`, click an arrow to fold, scroll with the wheel.
 
 Nothing is written before you save, and quitting with changes asks whether to save them. If the file changed on disk while you had it open, those changes stay and yours go on top. If both changed the same line, it won't save.
@@ -54,7 +56,7 @@ Some have no key: **Update all**, **Check** (the same as [`mcman check`](check.m
 
 ## Adding
 
-`a` opens a small menu at the row with what can go there: an addon, a folder, a group, a target, a platform or an include. Press the letter at the end of a line, move to it and press `enter`, or click it. The addon comes first, so `a` `a` or `a` `enter` gets you to the search. `esc` or a click outside closes the menu.
+`a` opens a small menu at the row with what can go there: an addon, a folder, a group, a target, a platform or an include. Press the underlined letter of one, move to it and press `enter`, or click it. The addon comes first, so `a` `a` or `a` `enter` gets you to the search. `esc` or a click outside closes the menu.
 
 A folder or a group is typed into a new row of the tree, where it will be. Folder names are suggested under the row: `↑` `↓` pick one, `tab` fills it in, and `enter` creates what you typed, or the picked one if you moved to it or typed nothing. A target, platform or include first asks which kind. A target then gets its name and build folder from that, with the name open to change. An include asks for its path or URL. A platform is added without a version, so it follows the latest.
 
@@ -68,7 +70,7 @@ A target's page has a **Build** button, and a client target also has **Play and 
 
 **Launch** builds the target into that instance and starts it, leaving the target's own build folder alone. If the instance already has mods or configs of its own, you're asked whether to keep them or replace them with the pack's. Replaced files go to `mcman-backups` inside the instance. If Prism goes quiet and no game appears, it says the game did not start.
 
-While the game runs you can **Kill** it (`K`) or **Restart** it. Under the buttons is what changed in the instance since it was built: mods added, removed or updated, and edited files. Tick what you want with `space` or a click, and **Pull** puts it into the pack. What the instance had before you first played in it stays unticked until it changes. If launching again would undo changes you haven't pulled, they're shown first, with **Pull** and **Play anyway**.
+While the game runs you can **Kill** it (`K`) or **Restart** it. Under the buttons is what changed in the instance since it was built: mods added, deleted or updated, and edited files. Tick what you want with `space` or a click, and **Pull** puts it into the pack. What the instance had before you first played in it stays unticked until it changes. If launching again would undo changes you haven't pulled, they're shown first, with **Pull** and **Play anyway**.
 
 With unsaved edits, playing or building saves them first, the same way `ctrl+s` does.
 
@@ -97,9 +99,9 @@ The first line shows which folder it goes into. Change that with `ctrl+t` or by 
 
 Every row has a page. The boxes at the top are what you can write on that line, then come the buttons, then what's only there to read or open. In a window 110 columns or wider, the page of the row you're on is already there, right of the tree. `e` or `tab` moves into it, as does `enter` or `→` on a row with nothing inside, and `esc` or `tab` moves back. You can click in it without moving there first. The lists for a version or a folder open in the same place, with the tree still showing. In a narrower window the page takes the whole screen.
 
-`enter` on a box changes it: type and `enter` again, or pick from the small list that opens. Boxes marked `▾` have a list. Leave a typed box empty to take it off the line. A dim value is what you get without writing one. `→` and `←` move between buttons.
+`enter` on a box changes it: type and `enter` again, or pick from the small list that opens. Boxes marked `▾` have a list. Leave a typed box empty to take it off the line. A dim value is what you get without writing one. `→` and `←` move between buttons, and a button's underlined letter presses it from anywhere on the page, unless you're typing.
 
-**Remove** says what goes with it, and **Move** is there when there's somewhere else to go. A target lists everything that ends up in it, including from the groups around it, and `enter` opens one. The pack's page has its name and version, and **update all** when something has a newer version.
+**Delete** says what goes with it, and **Move** is there when there's somewhere else to go. A target lists everything that ends up in it, including from the groups around it, and `enter` opens one. The pack's page has its name and version, and **update all** when something has a newer version.
 
 ## A mod's page
 
@@ -109,11 +111,11 @@ Every row has a page. The boxes at the top are what you can write on that line, 
 | side | Picks inherit, client, server or both. `s` does the same, here and in the tree |
 | update to | Takes the newer version |
 | Move | Lists the other places in the pack to move it to |
-| Remove | Takes it out of the pack |
+| Delete | Takes it out of the pack. `d` or `del` |
 | from | Opens [what the site says](#project-pages), for a mod from Modrinth, CurseForge, Hangar or GitHub |
 | needed by | Opens the mod that needs this one |
 
-The other boxes depend on where the mod gets its file: `asset` for GitHub, `job` and `artifact` for Jenkins, `path`, `url` and `overwrite` for a file of your own. A file of your own also has **open in editor**, which uses `$EDITOR`, and `enter` on it under **from** previews it. A line with a mistake shows what's wrong, and Remove.
+The other boxes depend on where the mod gets its file: `asset` for GitHub, `job` and `artifact` for Jenkins, `path`, `url` and `overwrite` for a file of your own. A file of your own also has **open in editor**, which uses `$EDITOR`, and `enter` on it under **from** previews it. A line with a mistake shows what's wrong, and Delete.
 
 ## Project pages
 
@@ -132,11 +134,11 @@ Pictures are sharp in kitty and other terminals that can show images, and blocky
 
 ## Folders on disk
 
-A `use folder "files"` row reads `./files/*`, because the things inside `files` are copied without the folder around them. Unfold the row with `enter` or `→` to see them. They aren't lines in `mcman.kdl`, so you can't move or remove them here.
+A `use folder "files"` row reads `./files/*`, because the things inside `files` are copied without the folder around them. Unfold the row with `enter` or `→` to see them. They aren't lines in `mcman.kdl`, so you can't move or delete them here.
 
 ## Comments
 
-Removing or moving a line takes the comment above it, if that line stands alone. A comment above several lines is a heading and stays put. So does a line you've commented out.
+Deleting or moving a line takes the comment above it, if that line stands alone. A comment above several lines is a heading and stays put. So does a line you've commented out.
 
 ## Settings
 
