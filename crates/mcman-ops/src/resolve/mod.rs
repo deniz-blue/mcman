@@ -6,7 +6,7 @@ use mcman_model::{
     lockfile::{LockedTarget, Lockfile},
     package::ResolvedPackage,
 };
-use mcman_output::TaskHandle;
+use mcman_output::{Outcome, TaskHandle};
 use miette::Result;
 
 use crate::{broken::BrokenEntries, context::AppContext, resolve::mismatches::Mismatches};
@@ -61,11 +61,13 @@ pub async fn resolve_all(
     let mut targets = Vec::with_capacity(flat.targets.len());
     let mut broken = BrokenEntries::default();
     let mut mismatches = Mismatches::default();
+    let mut reused_entries = 0;
     for target in &flat.targets {
         let name = &target.target.name;
         let locked = held.target(name);
         let resolved =
             resolve_target(ctx, &location, target, locked, reuse, &this_run, parent).await;
+        reused_entries += resolved.reused_entries;
         if reuse.resolves() {
             for failed in resolved.errors {
                 broken.add(failed.name, name, failed.error.into());
@@ -75,6 +77,7 @@ pub async fn resolve_all(
         }
         targets.extend(resolved.lock);
     }
+    report_reused_entries(parent, reused_entries);
 
     if !reuse.resolves() {
         mismatches.compare_target_names(&held.targets, &targets);
@@ -82,6 +85,15 @@ pub async fn resolve_all(
     }
 
     Ok(Resolution { targets, broken })
+}
+
+fn report_reused_entries(parent: &TaskHandle, count: usize) {
+    let entries = match count {
+        0 => return,
+        1 => "1 locked entry".to_owned(),
+        count => format!("{count} locked entries"),
+    };
+    parent.task(entries).finish(Outcome::Skipped, None);
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

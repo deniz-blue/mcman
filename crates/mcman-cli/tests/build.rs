@@ -1,6 +1,6 @@
 mod common;
 
-use common::mcman;
+use common::{mcman, mcman_with_store};
 use tempfile::TempDir;
 
 #[test]
@@ -67,4 +67,38 @@ target pack path="./pack" type=unsup
     std::fs::remove_file(project.path().join(".mcman.state.json")).expect("removes the state");
     let said = build("four");
     assert!(!said.contains("was built before"), "{said}");
+}
+
+#[test]
+fn a_second_build_counts_what_it_reused_on_one_line() {
+    let project = TempDir::new().expect("a temp dir");
+    let store = TempDir::new().expect("a temp dir");
+    let write = |name: &str, contents: &str| {
+        std::fs::write(project.path().join(name), contents).expect("writes the file");
+    };
+    write(
+        "mcman.kdl",
+        r#"
+platform minecraft version="1.21.1"
+use file "./options.txt"
+target one path="./one"
+target two path="./two"
+"#,
+    );
+    write("options.txt", "fov:90");
+    let build = || {
+        let output = mcman_with_store(project.path(), store.path(), |command| {
+            command.arg("build");
+        });
+        let said = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(output.status.success(), "{said}");
+        said
+    };
+
+    build();
+    let said = build();
+
+    assert!(said.contains("Skipped 2 locked entries"), "{said}");
+    assert!(!said.contains("Skipped one: "), "{said}");
+    assert!(!said.contains("Skipped use file"), "{said}");
 }

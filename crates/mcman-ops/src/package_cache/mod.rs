@@ -8,7 +8,7 @@ use mcman_model::{
         artifact::PackageArtifact, folder::PinnedFolder, source::PinnedInput, ResolvedPackageHash,
     },
 };
-use mcman_output::{Outcome, TaskHandle};
+use mcman_output::TaskHandle;
 use miette::{bail, miette, Report, Result};
 
 use crate::context::{AppContext, CONCURRENCY};
@@ -102,10 +102,6 @@ pub(crate) async fn cache_package(
     parent: &TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
     if let Some(files) = cached_files(ctx, &entry.id).await? {
-        parent
-            .task(entry.label.clone())
-            .finish(Outcome::Skipped, None);
-
         return Ok(files);
     }
 

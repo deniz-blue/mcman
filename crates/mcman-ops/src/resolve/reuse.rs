@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use mcman_kdl::Spanned;
 use mcman_model::{
     addons::{Addon, AddonSource},
@@ -13,6 +15,7 @@ use crate::resolve::{ProviderError, ResolveError};
 pub(super) struct TargetRows<'a> {
     pub phase: &'a TaskHandle,
     pub target: &'a str,
+    pub reused_entries: &'a AtomicUsize,
 }
 
 impl TargetRows<'_> {
@@ -50,13 +53,13 @@ impl LockfileReuse {
         held: Option<&H>,
         resolve: impl AsyncFnOnce(&TaskHandle) -> Result<(H, Option<Amount>), E>,
     ) -> Result<H, ResolveError> {
-        let task = rows.row(&label);
         let held = held.filter(|_| self.reuses(&requested.value.entry_name()));
 
         if let Some(held) = held {
-            task.finish(Outcome::Skipped, None);
+            rows.reused_entries.fetch_add(1, Ordering::Relaxed);
             return Ok(held.clone());
         }
+        let task = rows.row(&label);
 
         if !self.resolves() {
             return Err(ResolveError::not_locked(&label, requested.span));

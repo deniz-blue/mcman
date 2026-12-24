@@ -1,3 +1,5 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
 use futures::{stream, StreamExt};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_kdl::Spanned;
@@ -27,6 +29,7 @@ use crate::{
 pub struct TargetResolution {
     pub lock: Option<LockedTarget>,
     pub errors: Vec<FailedEntry>,
+    pub reused_entries: usize,
 }
 
 pub struct FailedEntry {
@@ -49,9 +52,11 @@ pub async fn resolve_target(
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> TargetResolution {
+    let reused_entries = AtomicUsize::new(0);
     let rows = TargetRows {
         phase: parent,
         target: &target.target.name,
+        reused_entries: &reused_entries,
     };
     let held = locked.filter(|locked| locked.kind == target.target.kind);
     let held_platforms = held.map_or(&[][..], |held| held.platforms.as_slice());
@@ -68,6 +73,7 @@ pub async fn resolve_target(
                 return TargetResolution {
                     lock: locked.cloned(),
                     errors,
+                    reused_entries: reused_entries.load(Ordering::Relaxed),
                 };
             }
 
@@ -118,6 +124,7 @@ pub async fn resolve_target(
     TargetResolution {
         lock: Some(lock),
         errors,
+        reused_entries: reused_entries.load(Ordering::Relaxed),
     }
 }
 
