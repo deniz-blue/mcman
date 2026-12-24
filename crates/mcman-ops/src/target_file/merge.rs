@@ -22,12 +22,19 @@ pub struct TwoFilesAtOnePath {
 pub(super) fn one_file_per_path(
     files: Vec<TargetFile>,
     holds_a_file_per_side: bool,
+    writes_metafiles: bool,
 ) -> Result<Vec<TargetFile>, TwoFilesAtOnePath> {
-    let (included, declared): (Vec<_>, Vec<_>) = files.into_iter().partition(is_included);
+    let (mut included, mut declared): (Vec<_>, Vec<_>) = files.into_iter().partition(is_included);
+    if writes_metafiles {
+        for files in [&mut included, &mut declared] {
+            files.sort_by_key(|file| file.side != Side::Both);
+        }
+    }
     let mut merged = FilesByPath {
         files: Vec::with_capacity(declared.len() + included.len()),
         at_path: HashMap::new(),
         holds_a_file_per_side,
+        writes_metafiles,
     };
 
     for file in declared.into_iter().chain(included) {
@@ -41,6 +48,7 @@ struct FilesByPath {
     files: Vec<TargetFile>,
     at_path: HashMap<RelativePath, Vec<usize>>,
     holds_a_file_per_side: bool,
+    writes_metafiles: bool,
 }
 
 impl FilesByPath {
@@ -55,14 +63,14 @@ impl FilesByPath {
         let conflicting = self
             .sharing_path(&file.path)
             .map(|index| &self.files[index])
-            .find(|held| !mergeable(held, &file) && self.sides_collide(held.side, file.side));
+            .find(|held| !self.mergeable(held, &file) && self.sides_collide(held.side, file.side));
         if let Some(held) = conflicting {
             return Err(self.conflict(held, &file));
         }
 
         let same = self
             .sharing_path(&file.path)
-            .find(|&index| mergeable(&self.files[index], &file));
+            .find(|&index| self.mergeable(&self.files[index], &file));
         match same {
             Some(index) => absorb(&mut self.files[index], &file),
             None => {
@@ -77,6 +85,24 @@ impl FilesByPath {
         Ok(())
     }
 
+    fn mergeable(&self, held: &TargetFile, added: &TargetFile) -> bool {
+        let overwrite_agrees = match (held.overwrite, added.overwrite) {
+            (Some(held), Some(added)) => held == added,
+            _ => true,
+        };
+
+        overwrite_agrees
+            && held.contents.is_same_file_as(&added.contents)
+            && !self.needs_two_metafiles(held, added)
+    }
+
+    fn needs_two_metafiles(&self, first: &TargetFile, second: &TargetFile) -> bool {
+        self.writes_metafiles
+            && !first.side.overlaps(second.side)
+            && (first.metafile.is_some() || second.metafile.is_some())
+            && first.metafile_name() != second.metafile_name()
+    }
+
     fn sharing_path(&self, path: &RelativePath) -> impl Iterator<Item = usize> + '_ {
         self.at_path.get(path).into_iter().flatten().copied()
     }
@@ -84,7 +110,7 @@ impl FilesByPath {
     fn side_not_replaced(&self, included: &TargetFile) -> Option<Side> {
         self.sharing_path(&included.path)
             .map(|index| &self.files[index])
-            .filter(|held| !is_included(held) && !mergeable(held, included))
+            .filter(|held| !is_included(held) && !self.mergeable(held, included))
             .try_fold(included.side, |side, held| {
                 self.side_without(side, held.side)
             })
@@ -128,17 +154,10 @@ fn is_included(file: &TargetFile) -> bool {
     file.kind == EntryKind::Include
 }
 
-fn mergeable(held: &TargetFile, added: &TargetFile) -> bool {
-    let overwrite_agrees = match (held.overwrite, added.overwrite) {
-        (Some(held), Some(added)) => held == added,
-        _ => true,
-    };
-
-    overwrite_agrees && held.contents.is_same_file_as(&added.contents)
-}
-
 fn absorb(held: &mut TargetFile, added: &TargetFile) {
     held.overwrite = held.overwrite.or(added.overwrite);
+    held.metafile = held.metafile.take().or_else(|| added.metafile.clone());
+    held.optional = held.optional.take().filter(|_| added.optional.is_some());
     if held.side != added.side {
         held.side = Side::Both;
     }

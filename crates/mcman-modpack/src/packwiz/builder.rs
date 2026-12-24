@@ -79,7 +79,7 @@ impl PackwizPackBuilder {
             side: metafile.side,
             keeps_player_edits: preserve,
         };
-        if self.installed.insert(destination, file)? == Insertion::AlreadyThere {
+        if self.installed.insert_for_another_side(destination, file)? == Insertion::AlreadyThere {
             return Ok(());
         }
 

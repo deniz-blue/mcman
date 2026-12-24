@@ -17,5 +17,9 @@ use curseforge "238222" version="5846880"   // pinned version
 | `<project>` | CurseForge project slug or ID | required |
 | `version=` | File ID. Can be missing (`latest`), `beta` or `alpha` to use latest file. | Latest version |
 | `meta:side=` | Restrict to client or server | any |
+| `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
+| `meta:on-by-default=` | An optional one starts turned on |  |
+| `meta:optional-description=` | What players read beside the choice of an optional one |  |
+| `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |
 
 [Set up a CurseForge API key](/guides/curseforge)

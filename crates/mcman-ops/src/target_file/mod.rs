@@ -1,7 +1,8 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
+    addons::OptionalInstall,
     lockfile::{LockedTarget, PackageEntry},
-    manifest::EntryKind,
+    manifest::{EntryKind, TargetType},
     package::source::download::Download,
 };
 use mcman_types::Side;
@@ -18,6 +19,8 @@ pub struct TargetFile {
     pub path: RelativePath,
     pub side: Side,
     pub overwrite: Option<bool>,
+    pub metafile: Option<String>,
+    pub optional: Option<OptionalInstall>,
     pub kind: EntryKind,
     pub declared_by: String,
     pub contents: FileContents,
@@ -45,7 +48,22 @@ impl TargetFile {
         Ok(merge::one_file_per_path(
             per_entry.into_iter().flatten().collect(),
             target.kind.is_pack(),
+            matches!(target.kind, TargetType::Packwiz { .. }),
         )?)
+    }
+
+    pub fn metafile_name(&self) -> &str {
+        let slug = || {
+            let origin = self.contents.download()?.modrinth.as_ref()?;
+
+            Some(origin.project_slug.as_str())
+        };
+
+        self.metafile
+            .as_deref()
+            .or_else(slug)
+            .or_else(|| self.path.file_stem())
+            .unwrap_or_default()
     }
 
     pub fn cached_at_path(&self) -> Result<ObjectFile> {
@@ -68,6 +86,8 @@ impl TargetFile {
             path: entry.directory.join(path),
             side: entry.package.meta.side,
             overwrite: entry.package.meta.overwrite,
+            metafile: entry.package.meta.metafile.clone(),
+            optional: entry.package.meta.optional.clone(),
             kind: entry.kind,
             declared_by: entry.label.clone(),
             contents,

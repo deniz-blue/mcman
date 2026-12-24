@@ -43,6 +43,7 @@ pub fn written(addon: &NewAddon) -> Result<String, EditError> {
             hash_format,
         },
         update,
+        option: None,
     };
 
     toml::to_string_pretty(&metafile).map_err(invalid)
@@ -74,6 +75,7 @@ fn curseforge(
                 project_id,
             },
         },
+        option: None,
     };
 
     toml::to_string_pretty(&metafile).map_err(invalid)

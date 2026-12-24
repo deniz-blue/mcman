@@ -19,3 +19,7 @@ use fabric meta:side=server                     // server only
 | `loader=` | Fabric loader version | Version from `platform fabric`, or latest stable |
 | `installer=` | Fabric installer version | Latest stable version |
 | `meta:side=` | Restrict to client or server | any |
+| `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
+| `meta:on-by-default=` | An optional one starts turned on |  |
+| `meta:optional-description=` | What players read beside the choice of an optional one |  |
+| `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |

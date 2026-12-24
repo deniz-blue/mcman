@@ -20,3 +20,7 @@ use github "EssentialsX/Essentials" tag="2.21.0" asset="EssentialsX-*.jar"
 | `tag=` | Release tag | Latest release |
 | `asset=` | File name, `*` matches anything. Required if the release has multiple files. | Only file in the release |
 | `meta:side=` | Restrict to client or server | any |
+| `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
+| `meta:on-by-default=` | An optional one starts turned on |  |
+| `meta:optional-description=` | What players read beside the choice of an optional one |  |
+| `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |

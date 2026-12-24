@@ -9,10 +9,10 @@ pub use error::PackwizError;
 pub use metafile::{
     PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
     PackwizCurseForgeUpdates, PackwizListedMetafile, PackwizMetafile, PackwizMetafileDownload,
-    PackwizMetafileUpdate, PackwizModrinthUpdate, CURSEFORGE_DOWNLOAD_MODE,
+    PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizOption, CURSEFORGE_DOWNLOAD_MODE,
 };
 pub use pack::{
     PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACK_FORMAT,
     PACK_TOML, UNSUP_TOML, UNSUP_VERSION,
 };
-pub use reader::{PackwizEntry, PackwizIndexReader, PackwizPackReader};
+pub use reader::{metafile_name, PackwizEntry, PackwizIndexReader, PackwizPackReader};

@@ -65,7 +65,7 @@ impl KdlRead for DirectoryReading {
                 path,
                 ..Directory::default()
             },
-            meta: AddonMeta::read(reader),
+            meta: AddonMeta::read_for_several_files(reader),
             nested: Vec::new(),
         };
         reader.children_by(&mut reading, DIRECTORY_CHILDREN);

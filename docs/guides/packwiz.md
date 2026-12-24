@@ -16,3 +16,12 @@ use file "./unsup.toml"
 ```
 
 Flavors are matched by metafile name, and the build warns about any that match nothing. `init --from` and `include packwiz` keep both.
+
+## Metafiles and optional mods
+
+Both keep the names of the pack's metafiles, so its flavors still match, and its optional mods stay optional. You can set the same yourself.
+
+```kdl
+use modrinth sodium meta:metafile="sodium-extra"
+use modrinth iris meta:optional=#true meta:on-by-default=#true
+```

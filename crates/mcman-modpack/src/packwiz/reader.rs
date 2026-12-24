@@ -108,6 +108,13 @@ impl PackwizEntry<'_> {
     }
 }
 
+pub fn metafile_name(metafile: &RelativePath) -> Option<&str> {
+    metafile
+        .file_name()?
+        .strip_suffix(".pw.toml")
+        .or_else(|| metafile.file_stem())
+}
+
 fn parse_toml<T: DeserializeOwned>(location: &Location, bytes: &[u8]) -> Result<T, PackwizError> {
     let text = std::str::from_utf8(bytes).map_err(|source| PackwizError::Utf8 {
         location: location.clone(),

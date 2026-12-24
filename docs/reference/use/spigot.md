@@ -18,3 +18,7 @@ use spigot version="1.20.6"   // another version
 | `version=` | Minecraft version | Minecraft version of the manifest |
 | `build=` | BuildTools build number | Build for that version |
 | `meta:side=` | Restrict to client or server | any |
+| `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
+| `meta:on-by-default=` | An optional one starts turned on |  |
+| `meta:optional-description=` | What players read beside the choice of an optional one |  |
+| `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |

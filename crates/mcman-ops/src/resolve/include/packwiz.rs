@@ -5,6 +5,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
+    addons::OptionalInstall,
     manifest::PackwizInclude,
     package::{
         folder::{PinnedFile, PinnedFolder},
@@ -13,8 +14,8 @@ use mcman_model::{
     },
 };
 use mcman_modpack::packwiz::{
-    PackwizEntry, PackwizError, PackwizListedMetafile, PackwizMetafile, PackwizPackReader,
-    UNSUP_TOML, UNSUP_VERSION,
+    metafile_name, PackwizEntry, PackwizError, PackwizListedMetafile, PackwizMetafile,
+    PackwizOption, PackwizPackReader, UNSUP_TOML, UNSUP_VERSION,
 };
 use mcman_output::{Outcome, TaskHandle};
 use mcman_types::Side;
@@ -59,14 +60,23 @@ pub async fn resolve(
 
     for file in files.into_iter().flatten() {
         match file {
-            IncludedFile::Download(download) => packages.push(download.into()),
+            IncludedFile::Download(package) => packages.push(package),
             IncludedFile::OnCurseForge(entry) => on_curseforge.push(entry),
             IncludedFile::BesidePack(file) => beside_pack.files.push(file),
         }
     }
 
+    let listings: Vec<_> = on_curseforge
+        .iter()
+        .map(|entry| (entry.metafile_path.clone(), entry.metafile.option.clone()))
+        .collect();
     let from_curseforge = downloads_from_curseforge(ctx, on_curseforge).await?;
-    packages.extend(from_curseforge.into_iter().map(ResolvedPackage::from));
+    packages.extend(
+        from_curseforge
+            .into_iter()
+            .zip(listings)
+            .map(|(download, (metafile, option))| listed_as(download.into(), &metafile, option)),
+    );
 
     if is_for_unsup {
         let unsup = unsup_toml_beside(ctx, &pack_location).await?;
@@ -89,7 +99,7 @@ pub async fn resolve(
 }
 
 enum IncludedFile {
-    Download(IncludedDownload),
+    Download(ResolvedPackage),
     OnCurseForge(CurseForgeEntry),
     BesidePack(PinnedFile),
 }
@@ -139,10 +149,12 @@ async fn resolve_entry(
 
     let included = match metafile {
         PackwizListedMetafile::ByUrl(metafile) if metafile.side.overlaps(side) => {
-            IncludedFile::Download(IncludedDownload {
+            let download = IncludedDownload {
                 download: to_download(&metafile, path)?,
                 side: metafile.side,
-            })
+            };
+
+            IncludedFile::Download(listed_as(download.into(), path, metafile.option))
         }
         PackwizListedMetafile::OnCurseForge(metafile) if metafile.side.overlaps(side) => {
             IncludedFile::OnCurseForge(CurseForgeEntry {
@@ -154,6 +166,22 @@ async fn resolve_entry(
     };
 
     Ok(Some(included))
+}
+
+fn listed_as(
+    mut package: ResolvedPackage,
+    metafile: &RelativePath,
+    option: Option<PackwizOption>,
+) -> ResolvedPackage {
+    package.meta.metafile = metafile_name(metafile).map(str::to_owned);
+    package.meta.optional = option
+        .filter(|option| option.optional)
+        .map(|option| OptionalInstall {
+            on_by_default: option.default,
+            description: option.description,
+        });
+
+    package
 }
 
 fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Download, PackwizError> {

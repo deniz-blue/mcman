@@ -12,7 +12,7 @@ use mcman_kdl::{push_child, KdlNode, KdlWrite};
 use mcman_model::{
     addons::{
         curseforge::CurseForgeAddon, download::DownloadAddon, file::FileAddon, folder::FolderAddon,
-        modrinth::ModrinthAddon, Addon, AddonMeta, AddonSource,
+        modrinth::ModrinthAddon, Addon, AddonMeta, AddonSource, PackageMeta,
     },
     lockfile::PackageEntry,
     manifest::{
@@ -50,7 +50,24 @@ pub struct ManifestFromPack {
 struct PackEntry {
     directory: RelativePath,
     side: Side,
+    meta: AddonMeta,
     source: AddonSource,
+}
+
+fn declared_meta(source: &AddonSource, file: &RelativePath, pack: &PackageMeta) -> AddonMeta {
+    let name_without_a_pack = match source {
+        AddonSource::Modrinth(addon) => Some(addon.id.as_str()),
+        _ => file.file_stem(),
+    };
+
+    AddonMeta {
+        metafile: pack
+            .metafile
+            .clone()
+            .filter(|name| Some(name.as_str()) != name_without_a_pack),
+        optional: pack.optional.clone(),
+        ..AddonMeta::default()
+    }
 }
 
 pub async fn manifest_from_pack(
@@ -73,7 +90,7 @@ pub async fn manifest_from_pack(
             Some(files) => downloads.extend(
                 files
                     .into_iter()
-                    .map(|download| (download.clone(), package.meta.side)),
+                    .map(|download| (download.clone(), package.meta.clone())),
             ),
             None => {
                 let entry = PackageEntry {
@@ -96,12 +113,17 @@ pub async fn manifest_from_pack(
     let on_curseforge = CurseForgeFiles::fetch(ctx, &downloads).await?;
     let entries: Vec<PackEntry> = downloads
         .iter()
-        .map(|(download, side)| PackEntry {
-            directory: download.path.parent().unwrap_or_default(),
-            side: *side,
-            source: on_curseforge
+        .map(|(download, pack)| {
+            let source = on_curseforge
                 .source_of(download)
-                .unwrap_or_else(|| on_modrinth.source_of(download)),
+                .unwrap_or_else(|| on_modrinth.source_of(download));
+
+            PackEntry {
+                directory: download.path.parent().unwrap_or_default(),
+                side: pack.side,
+                meta: declared_meta(&source, &download.path, pack),
+                source,
+            }
         })
         .collect();
 
@@ -168,7 +190,7 @@ struct CurseForgeFiles {
 }
 
 impl CurseForgeFiles {
-    async fn fetch(ctx: &AppContext, downloads: &[(Download, Side)]) -> Result<Self> {
+    async fn fetch(ctx: &AppContext, downloads: &[(Download, PackageMeta)]) -> Result<Self> {
         let ids: Vec<u64> = downloads
             .iter()
             .filter_map(|(download, _)| Some(download.curseforge?.project_id))
@@ -215,7 +237,7 @@ struct ModrinthFiles {
 impl ModrinthFiles {
     async fn fetch(
         ctx: &AppContext,
-        downloads: &[(Download, Side)],
+        downloads: &[(Download, PackageMeta)],
         platforms: &[Platform],
     ) -> Result<Self> {
         let client = ctx.modrinth();
@@ -372,7 +394,7 @@ fn directory_nodes(entries: &[PackEntry], side: Side) -> Vec<KdlNode> {
     for entry in entries.iter().filter(|entry| entry.side == side) {
         let addon = Addon {
             source: entry.source.clone(),
-            meta: AddonMeta::default(),
+            meta: entry.meta.clone(),
         };
         by_directory
             .entry(&entry.directory)

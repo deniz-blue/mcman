@@ -810,8 +810,28 @@ fn every_node_has_the_fields_the_model_describes() {
 
     assert_eq!(fields(0), ["platform", "version"]);
     assert_eq!(fields(2)[..2], ["pack format", "pack location"]);
-    assert_eq!(fields(3), ["folder", "meta:side", "meta:overwrite"]);
-    assert_eq!(fields(4), ["package name", "meta:side", "meta:overwrite"]);
+    assert_eq!(
+        fields(3),
+        [
+            "folder",
+            "meta:side",
+            "meta:overwrite",
+            "meta:optional",
+            "meta:on-by-default",
+            "meta:optional-description"
+        ]
+    );
+    assert_eq!(
+        fields(4),
+        [
+            "package name",
+            "meta:side",
+            "meta:overwrite",
+            "meta:optional",
+            "meta:on-by-default",
+            "meta:optional-description"
+        ]
+    );
     assert_eq!(fields(5), ["label"]);
 }
 

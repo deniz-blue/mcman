@@ -8,8 +8,8 @@ use mcman_model::{
 };
 use mcman_modpack::{
     packwiz::{
-        PackwizMetafile, PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizPackBuilder,
-        PackwizPackHeader, HASH_FORMAT, UNSUP_TOML, UNSUP_VERSION,
+        PackwizMetafile, PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizOption,
+        PackwizPackBuilder, PackwizPackHeader, HASH_FORMAT, UNSUP_TOML, UNSUP_VERSION,
     },
     Insertion, PackFormat,
 };
@@ -108,22 +108,23 @@ struct PackwizExport<'a> {
 
 impl PackwizExport<'_> {
     fn add_download(&mut self, file: &TargetFile, download: &Download) -> Result<()> {
+        let option = file.optional.as_ref().map(|choice| PackwizOption {
+            optional: true,
+            description: choice.description.clone(),
+            default: choice.on_by_default,
+        });
         let metafile = PackwizMetafile {
             side: file.side,
+            option,
             ..PackwizMetafile::new(&download.path, download.url.clone(), &download.checksums)
         };
         let metafile = match &download.modrinth {
             Some(origin) => as_modrinth_metafile(metafile, origin),
             None => metafile,
         };
-        let slug = download
-            .modrinth
-            .as_ref()
-            .map(|origin| origin.project_slug.as_str());
-
         let preserve = file.overwrite == Some(false);
         self.builder
-            .add_metafile(&file.path, slug, &metafile, preserve)?;
+            .add_metafile(&file.path, Some(file.metafile_name()), &metafile, preserve)?;
 
         Ok(())
     }
@@ -133,6 +134,13 @@ impl PackwizExport<'_> {
         if side != Side::Both && !self.marks_loose_files {
             bail!(
                 "{} is for the {side} only, but a packwiz pack can only mark a download that way, so add `url=` to the `use file` or give the target `side=\"{side}\"`",
+                file.declared_by
+            );
+        }
+
+        if file.optional.is_some() {
+            bail!(
+                "{} is optional, but a packwiz pack can only mark a download that way, so add `url=` to the `use file`",
                 file.declared_by
             );
         }

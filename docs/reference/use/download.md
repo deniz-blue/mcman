@@ -26,3 +26,7 @@ use download "https://example.com/mod.jar" sha256="9f86d081884c7d659a2feaa0c55ad
 | `sha512=` | Expected SHA-512 hash |  |
 | `size=` | Expected size in bytes |  |
 | `meta:side=` | Restrict to client or server | any |
+| `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
+| `meta:on-by-default=` | An optional one starts turned on |  |
+| `meta:optional-description=` | What players read beside the choice of an optional one |  |
+| `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |

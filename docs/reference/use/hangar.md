@@ -16,3 +16,7 @@ use hangar ViaVersion version="5.13.0"   // pinned version
 | `<project>` | Hangar project slug | required |
 | `version=` | Version name | Latest release |
 | `meta:side=` | Restrict to client or server | any |
+| `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
+| `meta:on-by-default=` | An optional one starts turned on |  |
+| `meta:optional-description=` | What players read beside the choice of an optional one |  |
+| `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |

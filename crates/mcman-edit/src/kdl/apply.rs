@@ -127,7 +127,7 @@ fn with_added(
         .filter(|side| *side != inherited_side(text, &place));
     AddonMeta {
         side,
-        overwrite: None,
+        ..AddonMeta::default()
     }
     .write(&mut node);
     let line = node.to_string();

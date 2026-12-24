@@ -27,7 +27,7 @@ pub mod papermc;
 pub mod spigot;
 pub mod version_request;
 
-pub use meta::{AddonMeta, PackageMeta};
+pub use meta::{AddonMeta, OptionalInstall, PackageMeta};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Addon {

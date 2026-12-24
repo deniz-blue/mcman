@@ -20,3 +20,7 @@ use papermc velocity                             // a proxy
 | `version=` | Project version | Minecraft version, or latest for Velocity |
 | `build=` | Build number | Latest stable build |
 | `meta:side=` | Restrict to client or server | any |
+| `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
+| `meta:on-by-default=` | An optional one starts turned on |  |
+| `meta:optional-description=` | What players read beside the choice of an optional one |  |
+| `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |

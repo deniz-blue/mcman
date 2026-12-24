@@ -17,6 +17,19 @@ pub struct PackwizMetafile {
     pub download: PackwizMetafileDownload,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update: Option<PackwizMetafileUpdate>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<PackwizOption>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PackwizOption {
+    #[serde(default)]
+    pub optional: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    // packwiz leaves `default` out when it is false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub default: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -55,6 +68,8 @@ pub struct PackwizCurseForgeMetafile {
     pub side: Side,
     pub download: PackwizCurseForgeDownload,
     pub update: PackwizCurseForgeUpdates,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option: Option<PackwizOption>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -134,6 +149,7 @@ impl PackwizMetafile {
                 hash_format,
             },
             update: None,
+            option: None,
         }
     }
 

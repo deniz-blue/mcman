@@ -18,10 +18,39 @@ const OVERWRITE: EntryDescription = EntryDescription::new(
     "Overwrite if changed in output",
 );
 
+const METAFILE: EntryDescription = EntryDescription::new(
+    "meta:metafile",
+    ValueKind::Text,
+    "Name of this entry's metafile in a packwiz pack",
+);
+const OPTIONAL: EntryDescription = EntryDescription::new(
+    "meta:optional",
+    ValueKind::Boolean,
+    "Players choose whether to install it, in a packwiz pack",
+);
+const ON_BY_DEFAULT: EntryDescription = EntryDescription::new(
+    "meta:on-by-default",
+    ValueKind::Boolean,
+    "An optional one starts turned on",
+);
+const OPTIONAL_DESCRIPTION: EntryDescription = EntryDescription::new(
+    "meta:optional-description",
+    ValueKind::Text,
+    "What players read beside the choice of an optional one",
+);
+
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct OptionalInstall {
+    pub on_by_default: bool,
+    pub description: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct AddonMeta {
     pub side: Option<Side>,
     pub overwrite: Option<bool>,
+    pub metafile: Option<String>,
+    pub optional: Option<OptionalInstall>,
 }
 
 impl AddonMeta {
@@ -31,6 +60,8 @@ impl AddonMeta {
         AddonMeta {
             side: self.side.or(enclosing.side),
             overwrite: self.overwrite.or(enclosing.overwrite),
+            metafile: self.metafile.clone(),
+            optional: self.optional.clone().or_else(|| enclosing.optional.clone()),
         }
     }
 
@@ -43,6 +74,8 @@ impl AddonMeta {
 pub struct PackageMeta {
     pub side: Side,
     pub overwrite: Option<bool>,
+    pub metafile: Option<String>,
+    pub optional: Option<OptionalInstall>,
 }
 
 impl From<&AddonMeta> for PackageMeta {
@@ -50,6 +83,8 @@ impl From<&AddonMeta> for PackageMeta {
         Self {
             side: declared.side.unwrap_or_default(),
             overwrite: declared.overwrite,
+            metafile: declared.metafile.clone(),
+            optional: declared.optional.clone(),
         }
     }
 }
@@ -67,6 +102,8 @@ impl KdlWrite for PackageMeta {
         AddonMeta {
             side: narrowed_side,
             overwrite: self.overwrite,
+            metafile: self.metafile.clone(),
+            optional: self.optional.clone(),
         }
         .write(node);
     }
@@ -74,9 +111,28 @@ impl KdlWrite for PackageMeta {
 
 impl KdlRead for AddonMeta {
     fn read(reader: &mut Reader) -> Self {
+        let mut meta = AddonMeta::read_for_several_files(reader);
+        meta.metafile = reader.property(&METAFILE);
+
+        meta
+    }
+}
+
+impl AddonMeta {
+    pub fn read_for_several_files(reader: &mut Reader) -> Self {
+        let side = reader.parsed_property(&SIDE);
+        let overwrite = reader.bool_property(&OVERWRITE);
+        let is_optional = reader.flag_property(&OPTIONAL);
+        let choice = OptionalInstall {
+            on_by_default: reader.flag_property(&ON_BY_DEFAULT),
+            description: reader.property(&OPTIONAL_DESCRIPTION),
+        };
+
         Self {
-            side: reader.parsed_property(&SIDE),
-            overwrite: reader.bool_property(&OVERWRITE),
+            side,
+            overwrite,
+            metafile: None,
+            optional: is_optional.then_some(choice),
         }
     }
 }
@@ -88,6 +144,18 @@ impl KdlWrite for AddonMeta {
         }
         if let Some(overwrite) = self.overwrite {
             node.push((OVERWRITE.name, overwrite));
+        }
+        if let Some(metafile) = &self.metafile {
+            node.push((METAFILE.name, metafile.as_str()));
+        }
+        if let Some(choice) = &self.optional {
+            node.push((OPTIONAL.name, true));
+            if choice.on_by_default {
+                node.push((ON_BY_DEFAULT.name, true));
+            }
+            if let Some(description) = &choice.description {
+                node.push((OPTIONAL_DESCRIPTION.name, description.as_str()));
+            }
         }
     }
 }

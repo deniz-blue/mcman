@@ -1,4 +1,4 @@
-use std::collections::{btree_map::Entry, BTreeMap};
+use std::collections::BTreeMap;
 
 use mcman_io::relative_path::RelativePath;
 use mcman_types::Side;
@@ -19,7 +19,7 @@ pub enum Insertion {
 }
 
 #[derive(Debug, Default)]
-pub struct FilesByInstallPath(BTreeMap<RelativePath, PackedFile>);
+pub struct FilesByInstallPath(BTreeMap<RelativePath, Vec<PackedFile>>);
 
 impl FilesByInstallPath {
     pub fn insert(
@@ -27,14 +27,36 @@ impl FilesByInstallPath {
         path: &RelativePath,
         file: PackedFile,
     ) -> Result<Insertion, ConflictingFiles> {
-        match self.0.entry(path.clone()) {
-            Entry::Vacant(vacant) => {
-                vacant.insert(file);
-                Ok(Insertion::Added)
-            }
-            Entry::Occupied(held) if *held.get() == file => Ok(Insertion::AlreadyThere),
-            Entry::Occupied(held) => Err(ConflictingFiles::between(path, held.get(), &file)),
+        self.insert_unless(path, file, |_, _| true)
+    }
+
+    pub fn insert_for_another_side(
+        &mut self,
+        path: &RelativePath,
+        file: PackedFile,
+    ) -> Result<Insertion, ConflictingFiles> {
+        self.insert_unless(path, file, |held, added| {
+            held.side.overlaps(added.side) || held.hash != added.hash
+        })
+    }
+
+    fn insert_unless(
+        &mut self,
+        path: &RelativePath,
+        file: PackedFile,
+        collide: impl Fn(&PackedFile, &PackedFile) -> bool,
+    ) -> Result<Insertion, ConflictingFiles> {
+        let held = self.0.entry(path.clone()).or_default();
+
+        if held.contains(&file) {
+            return Ok(Insertion::AlreadyThere);
         }
+        if let Some(other) = held.iter().find(|other| collide(other, &file)) {
+            return Err(ConflictingFiles::between(path, other, &file));
+        }
+        held.push(file);
+
+        Ok(Insertion::Added)
     }
 }
 
