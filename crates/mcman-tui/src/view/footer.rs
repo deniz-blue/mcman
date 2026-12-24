@@ -10,7 +10,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{AddFocus, App, ConfirmRow, Page, ProjectFocus, ProjectView, Tab},
+    app::{AddFocus, App, ConfirmRow, Page, PageRow, ProjectFocus, ProjectView, Tab},
     hits::Target,
     icons::{Icon, IconSet},
     view::bold,
@@ -61,14 +61,15 @@ fn tree_hints(app: &App, hints: &mut Hints) {
     let removes = current.is_some_and(|entry| entry.actions.remove) || !app.marks.is_empty();
 
     if let Some(entry) = current {
-        let holds = entry.holds_entries();
-        let enter = match (holds, app.is_open(entry)) {
+        let folds = app.can_fold(entry);
+        let enter = match (folds, app.is_open(entry)) {
+            (false, _) if app.is_the_pack(&entry.id) => "edit",
             (false, _) => "open",
             (true, true) => "fold",
             (true, false) => "unfold",
         };
         hints.word("enter", enter, KeyCode::Enter);
-        if holds && app.has_its_own_page(entry) {
+        if folds && app.has_its_own_page(entry) {
             hints.word("e", "edit", KeyCode::Char('e'));
         }
     }
@@ -180,10 +181,11 @@ fn page_hints(app: &App, hints: &mut Hints) {
             return;
         }
         Page::Entry(_) => {
-            if app
+            let removes_the_row = matches!(app.selected_page_row(), Some(PageRow::Minecraft(_)));
+            let removes_the_page = app
                 .entry_on_page()
-                .is_some_and(|entry| entry.actions.remove)
-            {
+                .is_some_and(|entry| entry.actions.remove);
+            if removes_the_row || removes_the_page {
                 hints.word("del", "remove", KeyCode::Delete);
             }
             hints.save(app);

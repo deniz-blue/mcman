@@ -119,6 +119,9 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
             labelled(app, "from", Line::raw(written), !is_folder)
         }
         PageRow::Version(field) => labelled(app, field, version_with_marks(app, entry), true),
+        PageRow::Minecraft(platform) => {
+            labelled(app, "minecraft", version_with_marks(app, platform), true)
+        }
         PageRow::Side => labelled(app, "side", Line::raw(side_of(entry)), true),
         PageRow::Folder => labelled(app, "folder", Line::raw(shown_folder(&entry.folder)), true),
         PageRow::Field(field) => field_row(app, entry, field),

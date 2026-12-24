@@ -1,3 +1,4 @@
+use mcman_ops::editing::PackFile;
 use ratatui::{
     layout::Rect,
     style::Style,
@@ -38,25 +39,39 @@ fn shown(app: &App, crumb: Crumb) -> Shown {
     }
 }
 
-fn right_side(app: &App, with_platform: bool) -> Line<'static> {
+fn made_for(app: &App) -> String {
+    let shows_platforms_as_rows = app.is_on_tree() && matches!(app.file, PackFile::Manifest(_));
+    if shows_platforms_as_rows {
+        return app
+            .minecraft_in_the_title()
+            .and_then(|minecraft| minecraft.version.clone())
+            .unwrap_or_default();
+    }
     let header = app.header_here();
+    let platforms = header.platform_names().join(", ");
+    let made_for: Vec<&str> = header
+        .minecraft
+        .iter()
+        .chain(Some(&platforms).filter(|names| !names.is_empty()))
+        .map(String::as_str)
+        .collect();
+    let between = match app.icons() {
+        IconSet::Plain => " - ",
+        _ => " · ",
+    };
+
+    made_for.join(between)
+}
+
+fn right_side(app: &App, with_platform: bool) -> Line<'static> {
     let icons = app.icons();
     let mut spans = Vec::new();
+    let made_for = Some(with_platform)
+        .filter(|wanted| *wanted)
+        .map(|_| made_for(app))
+        .filter(|made_for| !made_for.is_empty());
 
-    if with_platform {
-        let platforms = header.platform_names().join(", ");
-        let platform: Vec<&str> = header
-            .minecraft
-            .iter()
-            .chain(Some(&platforms).filter(|names| !names.is_empty()))
-            .map(String::as_str)
-            .collect();
-        let between = match icons {
-            IconSet::Plain => " - ",
-            _ => " · ",
-        };
-        spans.push(Span::styled(platform.join(between), app.colors.dim));
-    }
+    spans.extend(made_for.map(|made_for| Span::styled(made_for, app.colors.dim)));
     if app.is_unsaved() {
         let gap = if spans.is_empty() { "" } else { "  " };
         let unsaved = icons.icon(Icon::Unsaved);
@@ -107,14 +122,24 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .collect();
     let mut right = right_side(app, true);
     let room = |right: &Line| usize::from(area.width).saturating_sub(right.width() + 1);
+    let mut version = app
+        .top
+        .version
+        .as_ref()
+        .filter(|_| app.is_on_tree())
+        .map(|version| format!(" {version}"))
+        .unwrap_or_default();
 
     drop_the_middle(&mut crumbs, between, room(&right));
     let is_tight = width_of(&crumbs, between) > room(&right);
     if is_tight && crumbs.len() > 1 && app.icons().has_pictures() {
         crumbs[0].text = app.icons().icon(Icon::Pack).trim_end().to_owned();
     }
-    if width_of(&crumbs, between) > room(&right) {
+    if width_of(&crumbs, between) + version.width() > room(&right) {
         right = right_side(app, false);
+    }
+    if width_of(&crumbs, between) + version.width() > room(&right) {
+        version.clear();
     }
 
     let count = crumbs.len();
@@ -128,13 +153,16 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
         let width = crumb.text.width() as u16;
         let place = Rect::new(x, area.y, width, 1).intersection(area);
-        let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+        let hovered =
+            !app.is_on_tree() && app.pointer.is_some_and(|pointer| place.contains(pointer));
         let style = match (index + 1 == count, hovered) {
             (_, true) => app.colors.hover,
             (true, _) => bold(),
             _ => Style::new(),
         };
-        app.hits.add(place, Target::Crumb(crumb.go));
+        if !app.is_on_tree() {
+            app.hits.add(place, Target::Crumb(crumb.go));
+        }
         let drawn = crumb.mark.map(|icon| (icon, app.icons().icon(icon)));
         let line = match drawn.and_then(|(icon, drawn)| {
             let rest = crumb.text.strip_prefix(drawn)?;
@@ -151,9 +179,24 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         x += width;
     }
 
+    let width = version.width() as u16;
+    let place = Rect::new(x, area.y, width, 1).intersection(area);
+    frame.render_widget(Span::styled(version, app.colors.dim), place);
+    x += width;
+    if app.is_on_tree() {
+        app.hits.add(area, Target::Row(0));
+    }
+
     let width = right.width() as u16;
     if x + width <= area.right() {
         let place = Rect::new(area.right() - width, area.y, width, 1);
         frame.render_widget(right, place);
+    }
+
+    let is_hovered = app.pointer.is_some_and(|pointer| area.contains(pointer));
+    if app.is_title_selected() {
+        frame.buffer_mut().set_style(area, app.colors.selected);
+    } else if app.is_on_tree() && is_hovered {
+        frame.buffer_mut().set_style(area, app.colors.hover);
     }
 }

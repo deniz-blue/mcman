@@ -118,7 +118,7 @@ impl App {
 
         match self.page_mut() {
             None | Some(Page::Tree) => {
-                self.scroll = self.scroll.saturating_add_signed(by);
+                self.scroll = self.scroll.max(1).saturating_add_signed(by);
                 self.follows_cursor = false;
             }
             Some(Page::Details(details)) => details.scroll = shifted(details.scroll),

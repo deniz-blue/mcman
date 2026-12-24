@@ -21,12 +21,12 @@ group server {
 use modrinth spark
 "#;
 
-const MODS: usize = 3;
-const SODIUM: usize = 4;
-const IRIS: usize = 5;
-const GROUP: usize = 6;
-const LIVE: usize = 7;
-const SPARK: usize = 8;
+const MODS: usize = 2;
+const SODIUM: usize = 3;
+const IRIS: usize = 4;
+const GROUP: usize = 5;
+const LIVE: usize = 6;
+const SPARK: usize = 7;
 
 fn app() -> App {
     app_of(PACK, "mcman.kdl".as_ref())

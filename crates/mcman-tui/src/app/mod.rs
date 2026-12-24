@@ -19,7 +19,7 @@ use crate::{
     hits::{Hits, Target},
     icons::{Icon, IconSet},
     pictures::{Painter, Pictures},
-    rows::{below, folded_at_first, Row},
+    rows::{below, folded_at_first, is_shown_in_the_title, Row},
     settings::{Setting, Settings, SortOrder},
     worker::Command,
 };
@@ -387,6 +387,20 @@ impl App {
 
     pub(crate) fn is_the_pack(&self, id: &EntryId) -> bool {
         self.top.id == *id
+    }
+
+    pub(crate) fn minecraft_in_the_title(&self) -> Option<&Entry> {
+        self.entries
+            .iter()
+            .find(|entry| is_shown_in_the_title(entry))
+    }
+
+    pub(crate) fn is_title_selected(&self) -> bool {
+        self.is_on_tree() && self.cursor == 0
+    }
+
+    pub(crate) fn can_fold(&self, entry: &Entry) -> bool {
+        entry.holds_entries() && !self.is_the_pack(&entry.id)
     }
 
     pub(crate) fn rows(&self) -> Vec<Row<'_>> {

@@ -28,9 +28,7 @@ pub fn below<'a>(
             copied_at_depth: None,
         }],
     };
-    if filtering || !folded.contains(&top.id) {
-        walk.through(entries, Some(&top.id), 1, None);
-    }
+    walk.through(entries, Some(&top.id), 0, None);
 
     walk.rows
 }
@@ -51,6 +49,9 @@ impl<'a> Walk<'a, '_> {
         copied_at_depth: Option<usize>,
     ) {
         for entry in entries {
+            if depth == 0 && is_shown_in_the_title(entry) {
+                continue;
+            }
             let start = self.rows.len();
             self.rows.push(Row {
                 entry,
@@ -72,6 +73,10 @@ impl<'a> Walk<'a, '_> {
             }
         }
     }
+}
+
+pub fn is_shown_in_the_title(entry: &Entry) -> bool {
+    entry.kind == EntryKind::Platform && entry.name == "minecraft" && entry.problem.is_none()
 }
 
 pub fn folded_at_first(entries: &[Entry], folded: &mut HashSet<EntryId>) {

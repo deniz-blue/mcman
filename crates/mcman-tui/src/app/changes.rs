@@ -77,11 +77,7 @@ impl App {
     pub(crate) fn reread(&mut self) {
         let entries = self.read_entries();
         let written = without_disk(&self.entries);
-        let is_pack_folded = self.folded.contains(&self.top.id);
         self.folded = same_folders(&written, &entries, &self.folded);
-        if is_pack_folded {
-            self.folded.insert(self.top.id.clone());
-        }
         self.regraft(entries);
         self.read_header();
         self.top = self.document.pack_entry();

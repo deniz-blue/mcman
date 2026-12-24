@@ -20,22 +20,18 @@ impl App {
         entry.holds_entries() && !self.folded.contains(&entry.id)
     }
 
-    fn has_children(&self, entry: &Entry) -> bool {
-        match self.is_the_pack(&entry.id) {
-            true => !self.entries.is_empty(),
-            false => !entry.children.is_empty(),
-        }
-    }
-
     pub(crate) fn open_or_enter(&mut self) {
         let Some(entry) = self.current() else {
             return;
         };
+        if self.is_the_pack(&entry.id) {
+            return self.step(1);
+        }
         if !entry.holds_entries() {
             return;
         }
         let (id, is_open) = (entry.id.clone(), self.is_open(entry));
-        let has_children = self.has_children(entry);
+        let has_children = !entry.children.is_empty();
 
         match is_open {
             false => self.set_open(&id, true),
@@ -49,8 +45,11 @@ impl App {
         let Some(row) = rows.get(self.cursor) else {
             return;
         };
+        if self.is_the_pack(&row.entry.id) {
+            return;
+        }
         let id = row.entry.id.clone();
-        let is_open = self.has_children(row.entry) && !self.folded.contains(&id);
+        let is_open = !row.entry.children.is_empty() && !self.folded.contains(&id);
         let parent = row
             .parent
             .and_then(|parent| rows.iter().position(|row| row.entry.id == *parent));
@@ -69,7 +68,7 @@ impl App {
         let Some(entry) = self.current() else {
             return;
         };
-        if entry.holds_entries() {
+        if self.can_fold(entry) {
             let (id, is_open) = (entry.id.clone(), self.is_open(entry));
             self.set_open(&id, !is_open);
         }
@@ -126,17 +125,23 @@ impl App {
     }
 
     pub(crate) fn reveal(&mut self, id: &EntryId) {
-        if unfold_down_to(&self.entries, id, &mut self.folded) {
-            self.folded.remove(&self.top.id);
-        }
-        if let Some(row) = self.rows().iter().position(|row| row.entry.id == *id) {
+        unfold_down_to(&self.entries, id, &mut self.folded);
+
+        let is_the_title = self
+            .minecraft_in_the_title()
+            .is_some_and(|entry| entry.id == *id);
+        let row = match is_the_title {
+            true => Some(0),
+            false => self.rows().iter().position(|row| row.entry.id == *id),
+        };
+        if let Some(row) = row {
             self.cursor = row;
             self.follows_cursor = true;
         }
     }
 
     pub(crate) fn enter_row(&mut self) {
-        match self.current().is_some_and(Entry::holds_entries) {
+        match self.current().is_some_and(|entry| self.can_fold(entry)) {
             true => self.toggle_fold(),
             false => self.open_row(),
         }

@@ -4,7 +4,7 @@ use common::*;
 use mcman_model::platform::PlatformKind;
 use mcman_ops::editing::PlatformVersion;
 use mcman_tui::{App, Command, Page, Reply};
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const SIZE: (u16, u16) = (80, 24);
 
@@ -29,12 +29,11 @@ fn on_row(app: &mut App, row: usize) {
     press(app, &vec![KeyCode::Down; row]);
 }
 
-const MINECRAFT: usize = 1;
-const NEOFORGE: usize = 2;
-const INCLUDE_ONCE_NEOFORGE_MOVED: usize = 2;
-const MODS: usize = 4;
-const GROUP: usize = 6;
-const TARGET: usize = 7;
+const NEOFORGE: usize = 1;
+const INCLUDE_ONCE_NEOFORGE_MOVED: usize = 1;
+const MODS: usize = 3;
+const GROUP: usize = 5;
+const TARGET: usize = 6;
 
 #[test]
 fn every_node_is_a_row_with_what_it_is() {
@@ -44,7 +43,6 @@ fn every_node_is_a_row_with_what_it_is() {
     for wanted in [
         "neko",
         "1.0",
-        "minecraft",
         "21.1.200",
         "base/pack.toml",
         "packwiz",
@@ -163,10 +161,93 @@ fn a_platform_row_is_moved_and_removed_like_any_other() {
     assert!(changed_text(&app).contains("include packwiz"));
 }
 
+fn on_the_minecraft_row_of_the_pack_page(app: &mut App) {
+    press(app, &[KeyCode::Home, KeyCode::Char('e'), KeyCode::End]);
+}
+
+fn title_line(app: &mut App) -> String {
+    render(app, SIZE)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_owned()
+}
+
+#[test]
+fn the_title_line_says_the_minecraft_version_instead_of_a_row() {
+    let mut app = app();
+    let screen = render(&mut app, SIZE);
+
+    assert!(title_line(&mut app).ends_with("1.21.1"), "{screen}");
+    assert!(!screen.contains("🟩"), "{screen}");
+
+    let mut app = app_of(
+        "group a {\n\tplatform minecraft version=\"1.20.1\"\n}\n",
+        "mcman.kdl".as_ref(),
+    );
+    let screen = render(&mut app, SIZE);
+
+    assert!(!title_line(&mut app).contains("1.20.1"), "{screen}");
+    assert!(screen.contains("🟩 minecraft"), "{screen}");
+}
+
+#[test]
+fn the_minecraft_version_is_changed_on_the_pack_page() {
+    let mut app = app();
+    on_the_minecraft_row_of_the_pack_page(&mut app);
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(title_line(&mut app).contains("minecraft"));
+
+    keys(&mut app, "1.21.4");
+    press(&mut app, &[KeyCode::Enter]);
+
+    assert!(changed_text(&app).contains("platform minecraft version=\"1.21.4\""));
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(title_line(&mut app).contains("1.21.4"));
+}
+
+#[test]
+fn a_row_is_not_moved_past_what_the_title_line_shows() {
+    let mut app = app_of(
+        "platform minecraft version=\"1.21.1\"\ngroup a {\n}\n",
+        "mcman.kdl".as_ref(),
+    );
+    press(&mut app, &[KeyCode::Home, KeyCode::Down]);
+    app.on_key(KeyEvent::new(KeyCode::Up, KeyModifiers::ALT));
+
+    assert!(app.document().changes().is_empty());
+}
+
+#[test]
+fn an_empty_project_starts_on_the_title_line() {
+    let mut app = app_of("meta name=\"empty\"\n", "mcman.kdl".as_ref());
+    let screen = render(&mut app, SIZE);
+    let hints = screen.lines().last().unwrap_or_default();
+
+    assert!(hints.contains("enter edit"), "{screen}");
+    assert!(hints.contains("a add"), "{screen}");
+    keys(&mut app, "a");
+    assert!(matches!(app.page(), Page::AddMenu(_)));
+}
+
+#[test]
+fn the_title_line_is_reached_from_the_first_row_or_by_a_click() {
+    let mut app = app();
+    press(&mut app, &[KeyCode::Home, KeyCode::Down, KeyCode::Up]);
+    press(&mut app, &[KeyCode::Left, KeyCode::Enter]);
+    assert!(matches!(app.page(), Page::Entry(_)));
+
+    press(&mut app, &[KeyCode::Esc, KeyCode::End]);
+    click(&mut app, SIZE, "neko");
+    assert!(matches!(app.page(), Page::Tree));
+    click(&mut app, SIZE, "neko");
+    assert!(matches!(app.page(), Page::Entry(_)));
+}
+
 #[test]
 fn removing_what_the_rest_needs_is_refused_and_says_why() {
     let mut app = app();
-    on_row(&mut app, MINECRAFT);
+    on_the_minecraft_row_of_the_pack_page(&mut app);
     keys(&mut app, "d");
 
     assert!(app.document().changes().is_empty());

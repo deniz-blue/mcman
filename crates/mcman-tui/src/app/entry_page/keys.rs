@@ -51,14 +51,18 @@ impl App {
         let Some(entry) = self.entry_on_page() else {
             return;
         };
-        let selected = self.entry_page().map_or(0, |page| page.selected);
-        let Some(row) = self.selectable_page_rows().into_iter().nth(selected) else {
+        let Some(row) = self.selected_page_row() else {
             return;
         };
         match row {
             PageRow::Problem(_) | PageRow::Info(..) => {}
             PageRow::From(_) => self.open_preview(&entry),
             PageRow::Version(field) => self.open_version(&entry, field),
+            PageRow::Minecraft(platform) => {
+                if let Some(version) = platform.field("version").cloned() {
+                    self.act_on_field(&platform, version);
+                }
+            }
             PageRow::Side => self.cycle_side(),
             PageRow::Folder => self.choose_new_folder(),
             PageRow::Field(field) => self.act_on_field(&entry, field),

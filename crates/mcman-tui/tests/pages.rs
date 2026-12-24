@@ -23,12 +23,15 @@ fn breadcrumbs(app: &mut App, size: (u16, u16)) -> String {
 }
 
 #[test]
-fn the_pack_is_the_top_row_of_the_tree() {
+fn the_pack_is_the_title_line_and_not_a_row() {
     for app in [manifest_app(), packwiz_app()] {
         let mut app = app;
         let screen = render(&mut app, SIZE);
-        let top = screen.lines().nth(2).unwrap();
-        assert!(top.contains("▾ 🎒 "), "{screen}");
+        assert!(screen.lines().next().unwrap().contains("🎒 "), "{screen}");
+        assert!(
+            !screen.lines().skip(1).any(|line| line.contains('🎒')),
+            "{screen}"
+        );
     }
 }
 

@@ -157,6 +157,9 @@ fn keep_in_view(app: &mut App, height: u16, heights: &[u16]) {
         .find(|first| rows_that_fit(&heights[*first..], height) == heights.len() - first)
         .unwrap_or(last);
     app.scroll = app.scroll.min(last_page);
+    if app.cursor == 0 {
+        return;
+    }
     let shown = rows_that_fit(&heights[app.scroll..], height);
     app.cursor = app.cursor.clamp(app.scroll, app.scroll + shown - 1);
     app.follows_cursor = true;
@@ -182,35 +185,38 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let has_formats = rows.iter().any(|row| format_icon(row.entry).is_some());
     let all: Vec<Cells> = rows
         .iter()
+        .skip(1)
         .map(|row| cells(app, row, filtering, has_formats))
         .collect();
     let columns = Columns::fitting(&all, area.width);
     let folds: Vec<Option<(u16, u16)>> = all.iter().map(|cells| cells.fold).collect();
     let mut all = all;
     let arts: Vec<Option<(u16, RowArt)>> = all.iter_mut().map(|cells| cells.art.take()).collect();
-    let (rows, heights): (Vec<Row>, Vec<u16>) = all
+    let (rows, row_heights): (Vec<Row>, Vec<u16>) = all
         .into_iter()
         .map(|cells| columns.row(app, cells, area.width))
         .unzip();
+    let heights: Vec<u16> = std::iter::once(0).chain(row_heights).collect();
     keep_in_view(app, area.height, &heights);
 
     let mut table = Vec::new();
     let mut shown_art = Vec::new();
     let mut y = area.y;
 
-    for (index, row) in rows.into_iter().enumerate().skip(app.scroll) {
+    let under_the_title = (1..).zip(rows);
+    for (index, row) in under_the_title.skip(app.scroll.saturating_sub(1)) {
         if y >= area.bottom() {
             break;
         }
         let place = Rect::new(area.x, y, area.width, heights[index]).intersection(area);
         y += heights[index];
         app.hits.add(place, Target::Row(index));
-        if let Some((offset, width)) = folds[index] {
+        if let Some((offset, width)) = folds[index - 1] {
             let arrow = Rect::new(area.x + offset, place.y, width, 1);
             app.hits.add(arrow.intersection(area), Target::Fold(index));
         }
         let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
-        if let Some((offset, art)) = &arts[index] {
+        if let Some((offset, art)) = &arts[index - 1] {
             if offset + 2 <= place.width {
                 shown_art.push((place.x + offset, place.y, art));
             }

@@ -3,6 +3,7 @@ use mcman_ops::editing::PackFile;
 
 use crate::{
     app::{confirm::lineage, App},
+    rows::is_shown_in_the_title,
     settings::SortOrder,
 };
 
@@ -37,6 +38,7 @@ impl App {
             .map_or(&self.entries, |parent| &parent.children)
             .iter()
             .filter(|sibling| !sibling.kind.is_on_disk())
+            .filter(|sibling| parent.is_some() || !is_shown_in_the_title(sibling))
             .collect();
         let at = siblings.iter().position(|sibling| sibling.id == entry.id)?;
         let neighbour = match is_up {

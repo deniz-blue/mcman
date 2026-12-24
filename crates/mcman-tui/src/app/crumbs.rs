@@ -72,7 +72,16 @@ impl App {
                 crumbs.push(crumb(Icon::Add, "add", here));
             }
             Page::Gets(_) => crumbs.push(crumb(None, "gets", here)),
-            Page::Pick(pick) => crumbs.push(crumb(None, pick.label(), here)),
+            Page::Pick(pick) => {
+                let is_minecraft = self
+                    .minecraft_in_the_title()
+                    .is_some_and(|entry| entry.id == pick.id);
+                let label = match is_minecraft {
+                    true => "minecraft",
+                    false => pick.label(),
+                };
+                crumbs.push(crumb(None, label, here));
+            }
             Page::Project(view) => {
                 let name = match view.opened_from {
                     Some(_) => view.request.source.name().to_owned(),

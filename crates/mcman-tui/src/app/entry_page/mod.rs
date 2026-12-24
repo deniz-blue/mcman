@@ -101,6 +101,9 @@ impl App {
         if self.draft().is_some() {
             return self.back();
         }
+        if let Some(PageRow::Minecraft(platform)) = self.selected_page_row() {
+            return self.remove_entries(vec![platform.id]);
+        }
         let Some(entry) = self.entry_on_page().filter(|entry| entry.actions.remove) else {
             return;
         };
