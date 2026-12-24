@@ -408,6 +408,31 @@ dir "." {{
 }
 
 #[tokio::test]
+async fn a_removed_mod_that_only_packs_share_is_picked() {
+    let pack = Pack::new(&format!(
+        r#"
+meta version="1.0.0"
+dir mods {{
+    use file "jars/gone.jar"
+}}
+{CLIENT}
+target packwiz path="build/packwiz" type=packwiz
+target mrpack path="build/mrpack" type=mrpack
+"#
+    ));
+    put(&pack.project, "jars/gone.jar", &jar("gone", "1"));
+    pack.build().await;
+    delete(&pack.project, "build/client/mods/gone.jar");
+
+    assert_eq!(
+        pack.take_all().await,
+        ["+ removed mods/gone.jar: remove gone.jar (also used by packwiz, mrpack)"]
+    );
+    assert!(!pack.project.read("mcman.kdl").contains("gone.jar"));
+    pack.assert_building_changes_nothing().await;
+}
+
+#[tokio::test]
 async fn naming_one_file_of_a_folder_takes_only_that_one() {
     let pack = Pack::new(&format!("dir mods {{\n}}\n{CLIENT}"));
     pack.build().await;

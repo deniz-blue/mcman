@@ -495,6 +495,7 @@ impl Planner<'_> {
             }
 
             let is_conflict = self.has_changed_in_project(files.iter().map(|(path, _)| path));
+            let is_used_by_another_non_pack_target = self.any_non_pack_target(&entry.also_reaches);
             let disabled = files.iter().all(|(_, disabled)| *disabled);
             changes.push(Change {
                 path: files[0].0.to_string(),
@@ -505,14 +506,23 @@ impl Planner<'_> {
                         name: entry.name.clone(),
                         span: entry.span,
                     },
+                    is_used_by_another_non_pack_target,
                 },
                 is_conflict,
                 also_reaches: entry.also_reaches.clone(),
-                is_picked_by_default: !is_conflict && entry.also_reaches.is_empty(),
+                is_picked_by_default: !is_conflict && !is_used_by_another_non_pack_target,
             });
         }
 
         changes
+    }
+
+    fn any_non_pack_target(&self, names: &[String]) -> bool {
+        self.project
+            .flat
+            .targets
+            .iter()
+            .any(|flat| !flat.target.kind.is_pack() && names.contains(&flat.target.name))
     }
 
     fn how_to_remove(&self, entry: &Entry, path: &RelativePath) -> String {

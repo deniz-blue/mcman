@@ -55,7 +55,7 @@ impl PullArgs {
             ));
         }
 
-        let Some(taken) = self.choose(&project, &found)? else {
+        let Some(taken) = self.choose_or_list(&project, &found)? else {
             return Ok(());
         };
 
@@ -82,8 +82,11 @@ impl PullArgs {
         print_stdout(&report)
     }
 
-    /// `None` when the changes were only listed.
-    fn choose(&self, project: &Project, found: &FolderChanges) -> Result<Option<Vec<Change>>> {
+    fn choose_or_list(
+        &self,
+        project: &Project,
+        found: &FolderChanges,
+    ) -> Result<Option<Vec<Change>>> {
         if !self.files.is_empty() {
             return found.named(&self.files).map(Some);
         }

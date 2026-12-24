@@ -47,6 +47,7 @@ pub enum Action {
     },
     Remove {
         entry: WrittenEntry,
+        is_used_by_another_non_pack_target: bool,
     },
     CopyToProject {
         copies: Vec<ProjectCopy>,
@@ -150,10 +151,15 @@ impl Change {
     }
 
     pub fn is_taken_with_all(&self) -> bool {
-        let takes_from_others =
-            matches!(self.action, Action::Remove { .. }) && !self.also_reaches.is_empty();
+        let takes_from_another = matches!(
+            self.action,
+            Action::Remove {
+                is_used_by_another_non_pack_target: true,
+                ..
+            }
+        );
 
-        self.can_be_taken() && !self.is_conflict && !takes_from_others
+        self.can_be_taken() && !self.is_conflict && !takes_from_another
     }
 }
 
@@ -206,7 +212,7 @@ impl fmt::Display for Action {
             Self::Replace { entry, with, .. } => {
                 write!(f, "replace {} with `{}`", entry.name, with.line())
             }
-            Self::Remove { entry } => write!(f, "remove {}", entry.name),
+            Self::Remove { entry, .. } => write!(f, "remove {}", entry.name),
             Self::CopyToProject { copies, folder } => {
                 match (
                     copies.as_slice(),

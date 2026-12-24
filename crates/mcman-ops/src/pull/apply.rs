@@ -120,7 +120,7 @@ fn edited_manifest(project: &Project, found: &FolderChanges, taken: &[Change]) -
         .filter_map(|change| match &change.action {
             Action::SetVersion { entry, .. }
             | Action::Replace { entry, .. }
-            | Action::Remove { entry } => Some((entry.span, &change.action)),
+            | Action::Remove { entry, .. } => Some((entry.span, &change.action)),
             _ => None,
         })
         .collect();

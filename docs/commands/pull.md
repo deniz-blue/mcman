@@ -12,12 +12,12 @@ These are picked for you:
 
 - a new mod, resource pack, shader or data pack. It becomes a Modrinth line when Modrinth knows the file, and is copied into the project when not
 - another version of a mod you have, which updates its line
-- a mod you deleted or renamed to `.jar.disabled`, whose line is removed
+- a mod you deleted or renamed to `.jar.disabled`, whose line is removed, also from the modpacks you make
 - your own file (`use file`, `use folder`) that changed, which is copied back
 
 These are listed but not picked:
 
-- removing something other targets use too
+- removing something another `files`, `client` or `server` target uses too
 - a file the project changed as well since the last build
 - a file from an included pack, which gets a `use file` of its own
 - new files elsewhere, such as the configs mods make, one line per folder
@@ -25,6 +25,6 @@ These are listed but not picked:
 
 What `pull` can't change for you, such as a mod that comes from an included pack, is listed with what to do. Saves, logs, crash reports, screenshots and caches are never listed.
 
-To take only some, name them as they are listed, or name a folder. `--all` takes everything except conflicts and removing what other targets use.
+To take only some, name them as they are listed, or name a folder. `--all` takes everything except conflicts and removing what another `files`, `client` or `server` target uses.
 
 `pull` works on `files`, `client` and `server` targets that have been built.
