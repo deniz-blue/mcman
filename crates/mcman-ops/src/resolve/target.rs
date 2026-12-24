@@ -359,7 +359,7 @@ fn total_size<D>(resolved: &Resolved<D>) -> Option<Amount> {
     (total > 0).then_some(Amount::Bytes(total))
 }
 
-fn find_locked<'a, D: Satisfies>(
+pub(crate) fn find_locked<'a, D: Satisfies>(
     entries: &'a [Locked<D>],
     requested: &D,
     directory: &RelativePath,

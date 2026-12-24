@@ -13,6 +13,7 @@ use crate::config::Config;
 mod api;
 mod browse;
 mod build;
+mod check;
 mod completions;
 mod diff;
 mod edit;
@@ -27,6 +28,7 @@ mod update;
 pub use api::ApiArgs;
 pub use browse::BrowseArgs;
 pub use build::BuildArgs;
+pub use check::CheckArgs;
 pub use completions::CompletionsArgs;
 pub use diff::DiffArgs;
 pub use edit::EditArgs;
@@ -60,6 +62,8 @@ pub enum Command {
     Browse(BrowseArgs),
     /// Show what goes into each target
     Explain(ExplainArgs),
+    /// Find what would crash or be missing
+    Check(CheckArgs),
     /// Show what changed in the pack
     Diff(DiffArgs),
     /// Start a new project or launcher instance
@@ -107,6 +111,7 @@ impl Cli {
             Command::Edit(args) => args.run(self.store.as_deref()).await,
             Command::Browse(args) => args.run(self.store.as_deref()).await,
             Command::Explain(args) => args.run().await,
+            Command::Check(args) => args.run(self.store.as_deref()).await,
             Command::Diff(args) => args.run().await,
             Command::Init(args) => args.run(self.store.as_deref()).await,
             Command::Lsp(args) => args.run(self.store.as_deref()).await,

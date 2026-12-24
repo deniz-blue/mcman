@@ -33,8 +33,9 @@ pub(crate) use git::run_git;
 pub use git::GitError;
 pub use modrinth_projects::ModrinthProjects;
 pub(crate) use modrinth_projects::{fetch_projects, IDS_PER_REQUEST};
-pub(crate) use reuse::has_entry_named;
 pub use reuse::LockfileReuse;
+pub(crate) use reuse::{has_entry_named, EntryName};
+pub(crate) use target::find_locked;
 pub use target::resolve_target;
 
 pub struct Resolution {

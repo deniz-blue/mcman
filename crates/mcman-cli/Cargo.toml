@@ -39,3 +39,4 @@ miette = { workspace = true, features = ["fancy"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+zip.workspace = true

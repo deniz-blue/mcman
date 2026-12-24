@@ -126,7 +126,7 @@ impl IntoResolveError for ResolveError {
     }
 }
 
-pub(super) trait EntryName {
+pub(crate) trait EntryName {
     fn entry_name(&self) -> String;
 }
 

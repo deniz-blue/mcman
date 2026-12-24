@@ -51,6 +51,7 @@ export default defineConfig({
 				items: [
 					page("Overview", "/commands/"),
 					page("build and update", "/commands/build"),
+					page("check", "/commands/check"),
 					page("diff", "/commands/diff"),
 					page("edit", "/commands/edit"),
 					page("browse", "/commands/browse"),
