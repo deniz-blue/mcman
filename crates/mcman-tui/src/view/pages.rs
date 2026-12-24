@@ -15,11 +15,7 @@ use crate::{
     diff::{self, LineKind},
     hits::Target,
     icons::Icon,
-    view::{
-        bold,
-        list::{self, Item},
-        tinted,
-    },
+    view::{bold, tinted},
 };
 
 fn field(app: &App, label: &str, value: &str) -> Line<'static> {
@@ -217,26 +213,6 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
     let from = u16::try_from(*scroll).unwrap_or(u16::MAX);
 
     frame.render_widget(text.scroll((from, 0)), area);
-}
-
-pub fn side(frame: &mut Frame, area: Rect, app: &mut App) {
-    let Page::Side(page) = app.page() else {
-        return;
-    };
-    let selected = page.selected;
-    let items = app
-        .document
-        .side_choices()
-        .iter()
-        .enumerate()
-        .map(|(index, side)| {
-            let name = side.map_or("inherit", |side| side.name()).to_owned();
-
-            Item::choice(index, name)
-        })
-        .collect();
-
-    list::draw(frame, area, app, items, selected);
 }
 
 const KEYS: [(&str, &str); 26] = [

@@ -11,8 +11,8 @@ use crate::{
     art,
     pictures::{Held, PictureKey},
     view::{
-        after_icon, after_icons, below, bold, draw_full_page, entry_page, menu::MenuColumns, pages,
-        play, project, tree::addon_icon, tree::icon_and_name, tree::icons_of,
+        after_icon, after_icons, below, bold, draw_full_page, entry_page, pages, play, project,
+        tree::addon_icon, tree::icon_and_name, tree::icons_of,
     },
 };
 
@@ -161,8 +161,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     match app.page() {
         Page::Tree | Page::AddMenu(_) | Page::Entry(_) if app.has_its_own_page(&entry) => {
             let selected = app.entry_page().map(|page| page.selected);
-            let columns_for = MenuColumns::filling;
-            entry_page::draw_entry(frame, rest, app, &entry, selected, columns_for);
+            entry_page::draw_entry(frame, rest, app, &entry, selected, true);
         }
         Page::Tree | Page::AddMenu(_) => pages::details_without_title(frame, rest, app, &entry),
         Page::Project(_) => project::draw_versions_alone(frame, rest, app),

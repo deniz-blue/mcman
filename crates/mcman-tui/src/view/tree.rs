@@ -270,6 +270,25 @@ fn name(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Name 
         (before_arrow as u16, width as u16)
     });
     let icon_at = before_arrow as u16 + 2;
+    let source_at = push_title(&mut spans, app, entry, (icon, &label), style, has_formats);
+
+    Name {
+        line: Line::from(spans),
+        fold,
+        icon_at,
+        source_at,
+    }
+}
+
+fn push_title(
+    spans: &mut Vec<Span<'static>>,
+    app: &App,
+    entry: &Entry,
+    (icon, label): (Icon, &str),
+    style: Style,
+    has_formats: bool,
+) -> u16 {
+    let icons = app.icons();
     let is_plain_disk_folder = !icons.has_pictures() && entry.kind == EntryKind::OnDiskFolder;
     let kind = match is_plain_disk_folder {
         true => "",
@@ -298,12 +317,56 @@ fn name(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Name 
     }
     spans.push(Span::styled(label.trim_end().to_owned(), style));
 
-    Name {
-        line: Line::from(spans),
-        fold,
-        icon_at,
-        source_at,
+    source_at
+}
+
+fn art_beside(
+    app: &App,
+    entry: &Entry,
+    name: &mut Line<'static>,
+    (icon_at, source_at): (u16, u16),
+) -> Option<(u16, RowArt)> {
+    let is_own_file = entry.addon_kind() == Some(AddonKind::File);
+    let mut art = drawn_for_the_file(app, entry).map(|art| match is_own_file {
+        true => (source_at, art),
+        false => (icon_at, art),
+    });
+    if let Some(icon) = icon_of_the_mod(app, entry) {
+        art = Some((name.width() as u16 + 1, RowArt::OfTheMod(icon)));
+        name.push_span(Span::raw(ROOM_AFTER_A_NAME));
     }
+    name.spans.extend(side_letter(app, entry));
+
+    art
+}
+
+pub(super) struct Listed {
+    pub name: Line<'static>,
+    pub version: Line<'static>,
+    pub art: Option<(u16, RowArt)>,
+}
+
+pub(super) fn listed(app: &App, entries: &[&Entry]) -> Vec<Listed> {
+    let has_formats = entries.iter().any(|entry| format_icon(entry).is_some());
+
+    entries
+        .iter()
+        .map(|entry| {
+            let (icon, label) = icon_and_name(app, entry);
+            let mut spans = Vec::new();
+            let title = (icon, label.as_str());
+            let source_at = push_title(&mut spans, app, entry, title, Style::new(), has_formats);
+            let mut name = Line::from(spans);
+            let art = art_beside(app, entry, &mut name, (0, source_at));
+            let mut version = version(app, entry);
+            if app.newer(entry).is_some() {
+                let newer = app.icons().icon(Icon::Newer);
+                version.push_span(Span::styled(format!(" {newer}"), app.colors.accent));
+            }
+
+            Listed { name, version, art }
+        })
+        .collect()
 }
 
 fn count_as_child(child: &Entry) -> usize {
@@ -463,16 +526,7 @@ pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool, has_formats: bo
             art: None,
         };
     }
-    let is_own_file = entry.addon_kind() == Some(AddonKind::File);
-    let mut art = drawn_for_the_file(app, entry).map(|art| match is_own_file {
-        true => (name.source_at, art),
-        false => (name.icon_at, art),
-    });
-    if let Some(icon) = icon_of_the_mod(app, entry) {
-        art = Some((name.line.width() as u16 + 1, RowArt::OfTheMod(icon)));
-        name.line.push_span(Span::raw(ROOM_AFTER_A_NAME));
-    }
-    name.line.spans.extend(side_letter(app, entry));
+    let art = art_beside(app, entry, &mut name.line, (name.icon_at, name.source_at));
 
     Cells {
         art,

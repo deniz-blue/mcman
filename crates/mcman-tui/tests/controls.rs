@@ -196,21 +196,69 @@ fn a_reply_that_fails_to_save_does_not_quit() {
 }
 
 #[test]
-fn a_target_page_lists_what_it_gets_and_where_from() {
+fn a_target_page_lists_what_it_gets_and_opens_each() {
     let mut app = app();
     on_row(&mut app, LIVE);
     press(&mut app, &[KeyCode::Enter]);
     let page = render(&mut app, SIZE);
-    assert!(page.contains("3 addons"), "{page}");
-
-    press(&mut app, &[KeyCode::End]);
-    press(&mut app, &[KeyCode::Up; 3]);
-    press(&mut app, &[KeyCode::Enter]);
-    let screen = render(&mut app, SIZE);
-    for wanted in ["sodium", "iris", "spark", "mods/"] {
-        assert!(screen.contains(wanted), "{wanted}: {screen}");
+    for wanted in ["3 addons", "sodium", "iris", "spark"] {
+        assert!(page.contains(wanted), "{wanted}: {page}");
     }
 
+    press(&mut app, &[KeyCode::End, KeyCode::Enter]);
+    let opened = render(&mut app, SIZE);
+    assert!(
+        opened.contains("spark") && !opened.contains("3 addons"),
+        "{opened}"
+    );
+
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(render(&mut app, SIZE).contains("3 addons"));
+}
+
+#[test]
+fn the_buttons_of_a_page_are_one_line_to_the_arrows() {
+    let mut app = app();
+    on_row(&mut app, LIVE);
     press(&mut app, &[KeyCode::Enter]);
+
+    press(&mut app, &[KeyCode::Down; 3]);
+    press(&mut app, &[KeyCode::Right, KeyCode::Right, KeyCode::Right]);
+    assert!(app.document().changes().is_empty(), "right removes nothing");
+    press(&mut app, &[KeyCode::Down]);
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(!render(&mut app, SIZE).contains("3 addons"));
+    press(&mut app, &[KeyCode::Esc]);
+
+    press(&mut app, &[KeyCode::Up, KeyCode::Right, KeyCode::Enter]);
+    assert!(matches!(app.page(), Page::Destination { .. }));
+    press(&mut app, &[KeyCode::Esc, KeyCode::Left]);
     assert!(matches!(app.page(), Page::Entry(_)));
+    press(&mut app, &[KeyCode::Left]);
+    assert!(matches!(app.page(), Page::Tree));
+}
+
+#[test]
+fn a_long_list_scrolls_with_its_page() {
+    let addons: String = (0..60)
+        .map(|n| format!("use modrinth mod{n:02}\n"))
+        .collect();
+    let manifest = format!(
+        "platform minecraft version=\"1.21.1\"\ntarget live path=\"./live\" type=server\n{addons}"
+    );
+    let mut app = app_of(&manifest, "mcman.kdl".as_ref());
+    press(&mut app, &[KeyCode::Home, KeyCode::Down, KeyCode::Down]);
+    keys(&mut app, "e");
+    let top = render(&mut app, SIZE);
+    assert!(top.contains("60 addons") && !top.contains("mod59"), "{top}");
+
+    press(&mut app, &[KeyCode::End]);
+    let bottom = render(&mut app, SIZE);
+    assert!(
+        bottom.contains("mod59") && !bottom.contains("60 addons"),
+        "{bottom}"
+    );
+
+    press(&mut app, &[KeyCode::Home]);
+    assert!(render(&mut app, SIZE).contains("name"));
 }

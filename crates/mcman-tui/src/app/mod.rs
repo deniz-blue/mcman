@@ -1,6 +1,8 @@
 use std::{
+    cell::RefCell,
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -49,8 +51,8 @@ mod play;
 mod project;
 pub(crate) mod replies;
 mod settings;
-mod target_gets;
 mod tree;
+mod value_menu;
 
 pub(crate) use beside::PagesBeside;
 pub use browse::Browsing;
@@ -58,13 +60,12 @@ pub(crate) use confirm::ConfirmRow;
 pub(crate) use disk::path_of as disk_path;
 pub use disk::Disk;
 pub use entry_page::EntryPage;
-pub(crate) use entry_page::{contents_summary, PageRow, OVERWRITE_PROPERTY};
+pub(crate) use entry_page::{contents_summary, entries_by_id, PageRow, OVERWRITE_PROPERTY};
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
 pub(crate) use new_node::{AddMenu, MenuChoice};
-pub use pages::{
-    AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
-};
+pub(crate) use pages::SideOf;
+pub use pages::{AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results};
 pub(crate) use panel::CursorRest;
 pub use pick::{PickOption, PickPage, VersionsWanted};
 pub(crate) use play::{
@@ -75,7 +76,7 @@ pub use play::{Listing, PlayPage};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
 pub use project::{ProjectFocus, ProjectView, Tab};
 pub(crate) use settings::groups as settings_groups;
-pub(crate) use target_gets::TargetGets;
+pub(crate) use value_menu::{yes_or_no, ValueMenu};
 
 pub(crate) const SAVING: &str = "saving";
 
@@ -116,6 +117,8 @@ pub struct App {
     pub(crate) scroll: usize,
     pub(crate) follows_cursor: bool,
     pub(crate) page_rows: usize,
+    pub(crate) value_menu: Option<ValueMenu>,
+    pub(crate) reached_by_targets: RefCell<HashMap<EntryId, Rc<[EntryId]>>>,
     pub(crate) filter: Input,
     pub(crate) typing_filter: bool,
     pub(crate) asking_to_quit: bool,
@@ -170,6 +173,8 @@ impl App {
             disk: Disk::default(),
             marks: HashSet::new(),
             held: None,
+            value_menu: None,
+            reached_by_targets: RefCell::default(),
             cursor: 0,
             scroll: 0,
             follows_cursor: true,

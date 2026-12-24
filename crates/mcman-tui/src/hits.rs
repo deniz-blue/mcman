@@ -38,6 +38,14 @@ impl Hits {
         self.0.push((area, target));
     }
 
+    pub fn area_of(&self, wanted: &Target) -> Option<Rect> {
+        self.0
+            .iter()
+            .rev()
+            .find(|(_, target)| target == wanted)
+            .map(|(area, _)| *area)
+    }
+
     pub fn at(&self, position: Position) -> Option<&(Rect, Target)> {
         self.0
             .iter()

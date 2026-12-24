@@ -715,7 +715,7 @@ fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Pa
                     continue;
                 }
                 let target = Some(Target::Play(one.focus));
-                button(frame, app, at, &one.label, one.is_selected, target);
+                button(frame, app, at, one.label.clone(), one.is_selected, target);
             }
         }
         Part::Row {

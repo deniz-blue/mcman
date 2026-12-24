@@ -23,13 +23,15 @@ fn panel_of(screen: &str) -> Vec<String> {
     screen
         .lines()
         .filter_map(|line| line.split_once('│'))
-        .map(|(_, panel)| panel.split_whitespace().collect::<Vec<_>>().join(" "))
+        .map(|(_, panel)| panel.trim_end_matches(['─', ' ']))
+        .map(|panel| panel.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|line| !line.is_empty())
         .collect()
 }
 
-fn style_at(app: &mut App, wanted: &str) -> Style {
-    let position = place_of(app, WIDE, wanted);
+fn style_in_the_box(app: &mut App, label: &str) -> Style {
+    let (x, y) = place_of(app, WIDE, label);
+    let position = (x + label.len() as u16 + 4, y);
     let buffer: Buffer = drawn(app, WIDE);
 
     buffer[position].style()
@@ -75,12 +77,13 @@ fn the_panel_has_the_rows_of_the_page() {
         panel_of(&screen),
         [
             "🟢 Create",
-            "source 🟢 Modrinth ›",
-            "version 6.0.10 ›",
-            "side both ›",
-            "needed by Create: Aeronautics",
-            "Move",
-            "Remove",
+            "version 6.0.10 ▾",
+            "side both ▾",
+            "Move Remove",
+            "from",
+            "🟢 Modrinth ›",
+            "needed by",
+            "📦 🟢 Create: Aeronautics 1.2.0 🆙",
         ],
         "{screen}"
     );
@@ -129,11 +132,11 @@ fn the_panel_says_what_a_looked_up_addon_is() {
 #[test]
 fn a_row_is_selected_in_the_panel_only_while_it_is_focused() {
     let mut app = on_create();
-    let unfocused = style_at(&mut app, "version");
+    let unfocused = style_in_the_box(&mut app, "version");
 
     keys(&mut app, "e");
 
-    assert_ne!(style_at(&mut app, "version"), unfocused);
+    assert_ne!(style_in_the_box(&mut app, "version"), unfocused);
 }
 
 #[test]
@@ -172,6 +175,7 @@ fn a_click_in_the_panel_works_on_its_row() {
     let mut app = on_create();
 
     click(&mut app, WIDE, "side");
+    click(&mut app, WIDE, "client");
 
     assert!(changed_text(&app).contains("create version=\"6.0.10\" meta:side=client"));
 }
@@ -192,7 +196,7 @@ fn a_folder_is_picked_beside_the_tree() {
     let mut app = on_create();
     keys(&mut app, "e");
 
-    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
+    keys(&mut app, "m");
 
     let screen = render(&mut app, WIDE);
     assert!(matches!(app.page(), Page::Destination { .. }));
@@ -258,10 +262,12 @@ fn title_of_create_in(mut app: App) -> String {
 }
 
 #[test]
-fn the_rows_of_the_panel_reach_its_right_edge() {
+fn the_fields_of_the_panel_reach_its_right_edge() {
     let mut app = on_create();
 
-    assert_eq!(place_of(&mut app, WIDE, "›").0, WIDE.0 - 2);
+    let (_, y) = place_of(&mut app, WIDE, "version");
+
+    assert_eq!(drawn(&mut app, WIDE)[(WIDE.0 - 3, y)].symbol(), "▾");
 }
 
 #[test]

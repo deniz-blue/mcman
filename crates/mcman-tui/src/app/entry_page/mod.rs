@@ -1,5 +1,6 @@
 mod inside;
 mod keys;
+mod reached;
 mod rows;
 
 use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
@@ -8,6 +9,7 @@ use tui_input::Input;
 
 pub(crate) use inside::contents_summary;
 pub(crate) use keys::OVERWRITE_PROPERTY;
+pub(crate) use reached::entries_by_id;
 pub(crate) use rows::PageRow;
 
 use crate::{
@@ -25,6 +27,7 @@ pub struct EntryPage {
     pub id: EntryId,
     pub selected: usize,
     pub typing: Option<Typing>,
+    pub scroll: u16,
 }
 
 fn name_field(entry: &Entry) -> Option<&Field> {
@@ -45,11 +48,8 @@ impl App {
             id,
             selected: 0,
             typing: None,
+            scroll: 0,
         }));
-        let selected = self.row_selected_on_opening();
-        if let Some(page) = self.entry_page_mut() {
-            page.selected = selected;
-        }
         self.describe_opened();
     }
 
@@ -98,14 +98,17 @@ impl App {
         let Some(field) = name_field(&entry).cloned() else {
             return;
         };
-        let position = self
-            .selectable_page_rows()
-            .iter()
-            .position(|row| matches!(row, PageRow::Field(shown) if shown.name == field.name));
-        if let Some(page) = self.entry_page_mut() {
-            page.selected = position.unwrap_or_default();
-        }
+        self.select_page_row(
+            |row| matches!(row, PageRow::Field(shown) if shown.name == field.name),
+        );
         self.start_typing(field.name, field.kind, field.value);
+    }
+
+    pub(crate) fn select_page_row(&mut self, is_wanted: impl Fn(&PageRow) -> bool) {
+        let position = self.selectable_page_rows().iter().position(is_wanted);
+        if let (Some(position), Some(page)) = (position, self.entry_page_mut()) {
+            page.selected = position;
+        }
     }
 
     pub(crate) fn rename_at_cursor(&mut self) {

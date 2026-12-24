@@ -1,73 +1,79 @@
-use mcman_edit::{Entry, EntryKind, Field};
+use mcman_edit::{Entry, EntryKind, Field, FieldKind};
 use mcman_model::addons::AddonMeta;
 use mcman_types::Side;
 use ratatui::{
-    layout::{Margin, Position, Rect},
+    layout::{Position, Rect},
     style::Modifier,
     text::{Line, Span},
-    widgets::{Paragraph, Wrap},
+    widgets::{Clear, Paragraph, Wrap},
     Frame,
 };
 
 use crate::{
-    app::{contents_summary, App, PageRow, OVERWRITE_PROPERTY},
-    icons::Icon,
+    app::{contents_summary, entries_by_id, yes_or_no, App, PageRow, OVERWRITE_PROPERTY},
+    hits::Target,
+    icons::{Icon, IconSet},
     view::{
-        menu::{MenuColumns, MenuRow},
-        minecraft_mark,
-        tree::{contents_of, known_version, source_value},
+        after_icon, button, minecraft_mark,
+        tree::{self, addon_icon, contents_of, known_version, source_value, Listed},
+        tree_layout::draw_art,
+        BUTTON_PADDING,
     },
 };
 
-fn yes_or_no(yes: bool) -> &'static str {
-    if yes {
-        "yes"
-    } else {
-        "no"
-    }
+const WIDEST: u16 = 100;
+const EDGE: u16 = 1;
+const AFTER_A_LABEL: u16 = 3;
+const IN_A_BOX: u16 = 4;
+const NARROWEST_BOX: u16 = 18;
+const BETWEEN_BUTTONS: u16 = 1;
+const BEFORE_A_VERSION: u16 = 2;
+const UNDER_A_NAME: u16 = 4;
+
+struct FieldShown {
+    label: String,
+    value: Line<'static>,
+    picks: bool,
 }
 
-fn labelled(app: &App, label: &str, value: Line<'static>, opens: bool) -> MenuRow {
-    MenuRow {
-        label: Line::styled(label.to_owned(), app.colors.dim),
-        value: Some(value),
-        opens,
-        is_button: false,
-    }
+enum Content {
+    Problem(Paragraph<'static>),
+    Field {
+        label: String,
+        value: Paragraph<'static>,
+        box_x: u16,
+        box_width: u16,
+        picks: bool,
+    },
+    Button(Line<'static>),
+    Heading(String),
+    Listed {
+        row: Listed,
+        version_at: (u16, u16),
+    },
+    Fact {
+        label: Line<'static>,
+        value: Paragraph<'static>,
+        value_x: u16,
+    },
 }
 
-fn alone(label: Line<'static>, opens: bool) -> MenuRow {
-    MenuRow {
-        label,
-        value: None,
-        opens,
-        is_button: false,
-    }
+struct Placed {
+    area: Rect,
+    content: Content,
+    index: Option<usize>,
 }
 
-fn button(label: String) -> MenuRow {
-    MenuRow {
-        label: Line::raw(label),
-        value: None,
-        opens: false,
-        is_button: true,
-    }
+fn columns(width: usize) -> u16 {
+    u16::try_from(width).unwrap_or(u16::MAX)
 }
 
-fn version_with_newer(app: &App, entry: &Entry) -> Line<'static> {
-    let latest = || {
-        let word = Span::styled("latest", app.colors.dim);
+fn wrapped(line: Line<'static>) -> Paragraph<'static> {
+    Paragraph::new(line).wrap(Wrap { trim: true })
+}
 
-        entry.follows_latest.then_some(word)
-    };
-    let number = known_version(app, entry).or_else(latest);
-    let mut line: Line = number.map(Line::from).unwrap_or_default();
-    if let Some(newer) = app.newer(entry) {
-        let newer = app.icons().before(Icon::Newer, &newer.version_number);
-        line.push_span(Span::raw(format!("  {newer}")));
-    }
-
-    line
+fn lines_of(text: &Paragraph, width: u16) -> u16 {
+    columns(text.line_count(width).max(1))
 }
 
 fn side_of(entry: &Entry) -> &'static str {
@@ -82,143 +88,339 @@ fn overwrite_of(entry: &Entry) -> &'static str {
     yes_or_no(overwrites.unwrap_or(true))
 }
 
-fn field_row(app: &App, entry: &Entry, field: &Field) -> MenuRow {
-    let shown = |text: &str, is_written: bool| match is_written {
+fn written_or_dim(app: &App, text: &str, is_written: bool) -> Line<'static> {
+    match is_written {
         true => Line::raw(text.to_owned()),
         false => Line::styled(text.to_owned(), app.colors.dim),
-    };
-    let is_written = field.value.is_some();
-    let value = match field.name.as_str() {
-        AddonMeta::SIDE_PROPERTY => shown(side_of(entry), is_written),
-        OVERWRITE_PROPERTY => shown(overwrite_of(entry), is_written),
-        _ => match (&field.value, &field.default) {
-            (Some(value), _) => shown(value, true),
-            (None, Some(default)) => shown(default, false),
-            (None, None) => shown("not set", false),
-        },
-    };
-    let label = field.name.trim_start_matches("meta:");
-
-    labelled(app, label, value, true)
-}
-
-fn remove_row(app: &App, entry: &Entry) -> MenuRow {
-    let mut words = vec![Span::raw("Remove")];
-    if let Some(inside) = contents_summary(entry) {
-        words.push(Span::styled(format!(" with {inside}"), app.colors.dim));
     }
-
-    alone(Line::from(words), false)
 }
 
-fn after_the_minecraft_mark(app: &App, version: Line<'static>) -> Line<'static> {
-    let mut spans = minecraft_mark(app);
-    spans.extend(version.spans);
+fn label_of<'a>(entry: &Entry, field: &'a Field) -> &'a str {
+    let label = field.name.trim_start_matches("meta:");
+    let after_the_node = label
+        .strip_prefix(entry.node)
+        .and_then(|rest| rest.strip_prefix(' '));
 
-    Line::from(spans)
+    after_the_node.unwrap_or(label)
 }
 
-fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
-    match row {
-        PageRow::Source { kind, has_page } => {
-            let source = source_value(app, *kind, &entry.name, app.is_open(entry));
+fn value_of(app: &App, entry: &Entry, field: &Field) -> Line<'static> {
+    let is_written = field.value.is_some();
 
-            labelled(app, "source", source, *has_page)
+    match field.name.as_str() {
+        AddonMeta::SIDE_PROPERTY => written_or_dim(app, side_of(entry), is_written),
+        OVERWRITE_PROPERTY => written_or_dim(app, overwrite_of(entry), is_written),
+        _ => match (&field.value, &field.default) {
+            (Some(value), _) => written_or_dim(app, value, true),
+            (None, Some(default)) => written_or_dim(app, default, false),
+            (None, None) => written_or_dim(app, "not set", false),
+        },
+    }
+}
+
+fn version_of(app: &App, entry: &Entry) -> Line<'static> {
+    let latest = || {
+        let word = Span::styled("latest", app.colors.dim);
+
+        entry.follows_latest.then_some(word)
+    };
+
+    known_version(app, entry)
+        .or_else(latest)
+        .map(Line::from)
+        .unwrap_or_default()
+}
+
+fn field_of(app: &App, entry: &Entry, row: &PageRow) -> Option<FieldShown> {
+    let shown = |label: &str, value: Line<'static>, picks: bool| FieldShown {
+        label: label.to_owned(),
+        value,
+        picks,
+    };
+
+    Some(match row {
+        PageRow::Version(field) => shown(
+            field,
+            version_of(app, entry),
+            app.version_is_picked_from_a_list(entry),
+        ),
+        PageRow::Side => {
+            let is_written = entry.side.own.is_some();
+
+            shown(
+                "side",
+                written_or_dim(app, side_of(entry), is_written),
+                true,
+            )
         }
-        PageRow::Problem(problem) => alone(Line::styled(problem.clone(), app.colors.bad), false),
+        PageRow::Overwrite => {
+            let is_written = entry.overwrite.own.is_some();
+            let value = written_or_dim(app, overwrite_of(entry), is_written);
+
+            shown("overwrite", value, true)
+        }
+        PageRow::Field(field) => {
+            let has_a_list = !matches!(field.kind, FieldKind::Text | FieldKind::Number)
+                || [AddonMeta::SIDE_PROPERTY, OVERWRITE_PROPERTY].contains(&field.name.as_str());
+
+            shown(
+                label_of(entry, field),
+                value_of(app, entry, field),
+                has_a_list,
+            )
+        }
+        _ => return None,
+    })
+}
+
+fn button_of(app: &App, entry: &Entry, row: &PageRow) -> Option<Line<'static>> {
+    Some(match row {
+        PageRow::Update(version) => Line::raw(format!("update to {version}")),
+        PageRow::UpdateAll(count) => Line::raw(format!("update all ({count})")),
+        PageRow::Play => Line::raw(app.glyphed("▶", "Play and edit")),
+        PageRow::Build => Line::raw("Build"),
+        PageRow::OpenInEditor => Line::raw("open in editor"),
+        PageRow::Move => Line::raw("Move"),
+        PageRow::Remove => {
+            let mut words = vec![Span::styled("Remove", app.colors.bad)];
+            if let Some(inside) = contents_summary(entry) {
+                words.push(Span::styled(format!(" with {inside}"), app.colors.dim));
+            }
+
+            Line::from(words)
+        }
+        _ => return None,
+    })
+}
+
+fn fact_of(app: &App, entry: &Entry, row: &PageRow) -> Option<(Line<'static>, Line<'static>)> {
+    let (label, mut value) = match row {
+        PageRow::Source { kind, .. } => {
+            let value = source_value(app, *kind, &entry.name, app.is_open(entry));
+
+            ("", value)
+        }
         PageRow::From(written) => {
-            let is_folder = entry.kind == EntryKind::CopiedFolder;
-            let written = match is_folder {
-                true => contents_of(written),
-                false => written.clone(),
+            let written = match entry.kind {
+                EntryKind::CopiedFolder => contents_of(written),
+                _ => written.clone(),
+            };
+            let kind = entry.addon_kind()?;
+            let value = match app.icons().has_pictures() {
+                true => {
+                    let icon = addon_icon(kind, &entry.name, app.is_open(entry));
+
+                    Line::from(after_icon(app, icon, &written))
+                }
+                false => Line::raw(written),
             };
 
-            labelled(app, "from", Line::raw(written), !is_folder)
+            ("", value)
         }
-        PageRow::Version(field) => labelled(app, field, version_with_newer(app, entry), true),
-        PageRow::Side => labelled(app, "side", Line::raw(side_of(entry)), true),
-        PageRow::Field(field) => field_row(app, entry, field),
-        PageRow::Overwrite => labelled(app, "overwrite", Line::raw(overwrite_of(entry)), true),
         PageRow::Info(label @ "minecraft", value) => {
-            let version = after_the_minecraft_mark(app, Line::raw(value.clone()));
+            let mut spans = minecraft_mark(app);
+            spans.push(Span::raw(value.clone()));
 
-            labelled(app, label, version, false)
+            (*label, Line::from(spans))
         }
-        PageRow::Info(label, value) => labelled(app, label, Line::raw(value.clone()), false),
-        PageRow::NeededBy(_, name) => labelled(app, "needed by", Line::raw(name.clone()), false),
-        PageRow::Move => alone(Line::raw("Move"), false),
-        PageRow::Remove => remove_row(app, entry),
-        PageRow::OpenInEditor => alone(Line::raw("open in editor"), true),
-        PageRow::Update(version) => labelled(app, "update to", Line::raw(version.clone()), true),
-        PageRow::Gets(summary) => labelled(app, "gets", Line::raw(summary.clone()), true),
-        PageRow::Play => button(app.glyphed("▶", "Play and edit")),
-        PageRow::Build => button("Build".to_owned()),
-        PageRow::UpdateAll(count) => alone(Line::raw(format!("update all ({count})")), false),
+        PageRow::Info(label, value) => (*label, Line::raw(value.clone())),
+        _ => return None,
+    };
+    if row.is_selectable(entry) {
+        let opens = app.icons().icon(Icon::Next);
+        value.push_span(Span::styled(format!(" {opens}"), app.colors.dim));
+    }
+
+    Some((Line::styled(label, app.colors.dim), value))
+}
+
+struct Widths {
+    box_x: u16,
+    box_width: u16,
+    fact_values_x: u16,
+}
+
+impl Widths {
+    fn of(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) -> Self {
+        let fields: Vec<FieldShown> = rows
+            .iter()
+            .filter_map(|row| field_of(app, entry, row))
+            .collect();
+        let widest =
+            |of: &dyn Fn(&FieldShown) -> usize| columns(fields.iter().map(of).max().unwrap_or(0));
+        let box_x = EDGE + widest(&|field| Line::raw(field.label.as_str()).width()) + AFTER_A_LABEL;
+        let room = width.saturating_sub(box_x + EDGE);
+        let fitting = (widest(&|field| field.value.width()) + IN_A_BOX).max(NARROWEST_BOX);
+        let box_width = match fills {
+            true => room,
+            false => fitting.min(room),
+        };
+        let fact_labels = rows
+            .iter()
+            .filter_map(|row| match row {
+                PageRow::Info(label, _) => Some(columns(label.len()) + AFTER_A_LABEL),
+                _ => None,
+            })
+            .max();
+
+        Self {
+            box_x,
+            box_width: box_width.max(IN_A_BOX + 1),
+            fact_values_x: EDGE + fact_labels.unwrap_or(0),
+        }
     }
 }
 
-fn has_a_gap_above(rows: &[PageRow], at: usize) -> bool {
-    let is_last_group =
-        |row: &PageRow| matches!(row, PageRow::Info(..) | PageRow::Move | PageRow::Remove);
-    let is_button = matches!(rows[at], PageRow::Play | PageRow::Build);
+fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) -> Vec<Placed> {
+    let by_id = entries_by_id(&app.entries);
+    let reached: Vec<&Entry> = rows
+        .iter()
+        .filter_map(|row| match row {
+            PageRow::Listed(id) => by_id.get(id).copied(),
+            _ => None,
+        })
+        .collect();
+    let listed = tree::listed(app, &reached);
+    let widths = Widths::of(app, entry, rows, width, fills);
+    let mut listed = listed.into_iter();
+    let mut placed = Vec::with_capacity(rows.len());
+    let (mut y, mut button_x, mut selectable) = (0, EDGE, 0);
+    let mut buttons_height = 0;
+    let mut previous: Option<&PageRow> = None;
 
-    at > 0 && (is_button || is_last_group(&rows[at]) && !is_last_group(&rows[at - 1]))
-}
-
-struct Placed {
-    y: u16,
-    height: u16,
-    row: MenuRow,
-    index: Option<usize>,
-}
-
-type ColumnsFor = fn(&[MenuRow], u16) -> MenuColumns;
-
-fn placed(
-    app: &App,
-    entry: &Entry,
-    rows: &[PageRow],
-    width: u16,
-    columns_for: ColumnsFor,
-) -> (Vec<Placed>, MenuColumns) {
-    let menu: Vec<MenuRow> = rows.iter().map(|row| menu_row(app, entry, row)).collect();
-    let columns = columns_for(&menu, width);
-    let mut placed: Vec<Placed> = Vec::new();
-    let (mut y, mut selectable) = (0, 0);
-
-    for (at, (row, mut shown)) in rows.iter().zip(menu).enumerate() {
-        let is_named_above = matches!(row, PageRow::NeededBy(..))
-            && at > 0
-            && matches!(rows[at - 1], PageRow::NeededBy(..));
-        if is_named_above {
-            shown.label = Line::default();
+    for row in rows {
+        let is_button = row.is_a_button();
+        let follows_a_button = previous.is_some_and(PageRow::is_a_button);
+        if follows_a_button && !is_button {
+            y += buttons_height;
         }
-        if has_a_gap_above(rows, at) {
+        let starts_a_block = match row {
+            PageRow::Heading(_) => true,
+            PageRow::Problem(_) => false,
+            _ if is_button => !follows_a_button,
+            _ => matches!(previous, Some(PageRow::Problem(_))),
+        };
+        if starts_a_block && y > 0 {
             y += 1;
         }
+        previous = Some(row);
+        let across = Rect::new(0, y, width, 1);
+        let (area, content) = if let Some(field) = field_of(app, entry, row) {
+            let value = wrapped(field.value);
+            let height = lines_of(&value, widths.box_width - IN_A_BOX);
+            let content = Content::Field {
+                label: field.label,
+                value,
+                box_x: widths.box_x,
+                box_width: widths.box_width,
+                picks: field.picks,
+            };
+
+            (Rect { height, ..across }, content)
+        } else if let Some(label) = button_of(app, entry, row) {
+            let natural = columns(label.width()) + BUTTON_PADDING * 2;
+            let wide = natural.min(width.saturating_sub(EDGE));
+            let inside = wide.saturating_sub(BUTTON_PADDING * 2);
+            let height = lines_of(&wrapped(label.clone()), inside);
+            if follows_a_button && button_x + wide > width {
+                y += buttons_height + 1;
+                button_x = EDGE;
+                buttons_height = 0;
+            } else if !follows_a_button {
+                button_x = EDGE;
+                buttons_height = 0;
+            }
+            buttons_height = buttons_height.max(height);
+            let area = Rect::new(button_x, y, wide, height);
+            button_x += wide + BETWEEN_BUTTONS;
+
+            (area, Content::Button(label))
+        } else if let Some((label, value)) = fact_of(app, entry, row) {
+            let value_x = match label.width() {
+                0 => EDGE,
+                _ => widths.fact_values_x,
+            };
+            let value = wrapped(value);
+            let height = lines_of(&value, width.saturating_sub(value_x));
+            let content = Content::Fact {
+                label,
+                value,
+                value_x,
+            };
+
+            (Rect { height, ..across }, content)
+        } else {
+            match row {
+                PageRow::Problem(problem) => {
+                    let text = wrapped(Line::styled(problem.clone(), app.colors.bad));
+                    let height = lines_of(&text, width.saturating_sub(EDGE * 2));
+                    let area = Rect::new(EDGE, y, width.saturating_sub(EDGE * 2), height);
+
+                    (area, Content::Problem(text))
+                }
+                PageRow::Heading(heading) => (across, Content::Heading(heading.clone())),
+                PageRow::Listed(_) => {
+                    let Some(row) = listed.next() else {
+                        continue;
+                    };
+                    let version_width = columns(row.version.width());
+                    let after_the_name = EDGE + columns(row.name.width()) + BEFORE_A_VERSION;
+                    let at_the_edge = width.saturating_sub(EDGE + version_width);
+                    let version_at = match version_width == 0 || after_the_name <= at_the_edge {
+                        true => (at_the_edge, 0),
+                        false => (EDGE + UNDER_A_NAME, 1),
+                    };
+                    let height = 1 + version_at.1;
+                    let content = Content::Listed { row, version_at };
+
+                    (Rect { height, ..across }, content)
+                }
+                _ => continue,
+            }
+        };
         let index = row.is_selectable(entry).then_some(selectable);
         selectable += usize::from(index.is_some());
-        let height = columns.rows_taken(&shown);
+        if !is_button {
+            y += area.height;
+        }
         placed.push(Placed {
-            y,
-            height,
-            row: shown,
+            area,
+            content,
             index,
         });
-        y += height;
     }
 
-    (placed, columns)
+    placed
 }
 
-fn draw_typed(frame: &mut Frame, app: &App, columns: MenuColumns, place: Rect) -> Option<Position> {
+fn scrolled_to_show(placed: &[Placed], selected: usize, height: u16, kept: u16) -> u16 {
+    let Some(at) = placed.iter().position(|item| item.index == Some(selected)) else {
+        return 0;
+    };
+    let introduced_at = placed[..at]
+        .iter()
+        .rev()
+        .take_while(|item| item.index.is_none())
+        .last()
+        .map_or(placed[at].area.y, |item| item.area.y);
+    let top = match selected {
+        0 => 0,
+        _ => introduced_at,
+    };
+    let total = placed.iter().map(|item| item.area.bottom()).max();
+
+    kept.min(top)
+        .max(placed[at].area.bottom().saturating_sub(height))
+        .min(total.unwrap_or(0).saturating_sub(height))
+}
+
+fn draw_typed(frame: &mut Frame, app: &App, value: Rect) -> Option<Position> {
     let input = &app.entry_page()?.typing.as_ref()?.input;
-    let value = columns.value_place(place);
     let skipped = input.visual_scroll(usize::from(value.width.saturating_sub(1)));
     let text = Paragraph::new(input.value())
         .style(app.colors.selected.add_modifier(Modifier::UNDERLINED))
-        .scroll((0, u16::try_from(skipped).unwrap_or(u16::MAX)));
-    frame.render_widget(ratatui::widgets::Clear, value);
+        .scroll((0, columns(skipped)));
+    frame.render_widget(Clear, value);
     frame.render_widget(text, value);
     let cursor = input.visual_cursor().saturating_sub(skipped);
 
@@ -228,13 +430,138 @@ fn draw_typed(frame: &mut Frame, app: &App, columns: MenuColumns, place: Rect) -
     ))
 }
 
+fn draw_item(
+    frame: &mut Frame,
+    place: Rect,
+    app: &mut App,
+    content: Content,
+    index: Option<usize>,
+    is_selected: bool,
+) {
+    let target = index.map(Target::Item);
+    let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+    let marked = match (is_selected, hovered) {
+        (true, _) => Some(app.colors.selected),
+        (_, true) => Some(app.colors.hover),
+        _ => None,
+    };
+    let from = |x: u16, down: u16| {
+        Rect {
+            x: place.x + x,
+            y: place.y + down,
+            width: place.width.saturating_sub(x),
+            height: place.height.saturating_sub(down),
+        }
+        .intersection(place)
+    };
+    match content {
+        Content::Problem(text) => frame.render_widget(text, place),
+        Content::Button(label) => {
+            let before = Rect {
+                x: place.x.saturating_sub(1),
+                width: place.width + 1,
+                ..place
+            };
+            button(frame, app, before, label, is_selected, target);
+        }
+        Content::Heading(heading) => {
+            let line = match app.icons() {
+                IconSet::Plain => "-",
+                _ => "─",
+            };
+            let used = columns(Line::raw(heading.as_str()).width()) + EDGE * 2 + 1;
+            let rule = line.repeat(usize::from(place.width.saturating_sub(used)));
+            let spans = vec![
+                Span::raw(format!("{heading} ")),
+                Span::styled(rule, app.colors.dim),
+            ];
+            frame.render_widget(Line::from(spans), from(EDGE, 0));
+        }
+        Content::Field {
+            label,
+            value,
+            box_x,
+            box_width,
+            picks,
+        } => {
+            let boxed = Rect {
+                width: box_width,
+                ..from(box_x, 0)
+            }
+            .intersection(place);
+            if let Some(target) = target {
+                app.hits.add(place, target.clone());
+                app.hits.add(boxed, target);
+            }
+            let style = match (is_selected, hovered) {
+                (true, _) => app.colors.selected,
+                (_, true) => app.colors.hover.add_modifier(Modifier::UNDERLINED),
+                _ => app.colors.hover,
+            };
+            frame.buffer_mut().set_style(boxed, style);
+            let label = Line::styled(label, app.colors.dim);
+            frame.render_widget(label, from(EDGE, 0));
+            let inside = Rect {
+                x: boxed.x + 1,
+                width: boxed.width.saturating_sub(IN_A_BOX),
+                ..boxed
+            }
+            .intersection(boxed);
+            frame.render_widget(value, inside);
+            if picks {
+                let mark = Span::styled(app.icons().icon(Icon::Opened), app.colors.dim);
+                let at = Rect::new(boxed.right().saturating_sub(2), boxed.y, 1, 1);
+                frame.render_widget(mark, at.intersection(boxed));
+            }
+            if is_selected {
+                let typed_into = Rect {
+                    height: 1,
+                    ..inside
+                };
+                if let Some(cursor) = draw_typed(frame, app, typed_into.intersection(boxed)) {
+                    frame.set_cursor_position(cursor);
+                }
+            }
+        }
+        Content::Listed { row, version_at } => {
+            if let Some(target) = target {
+                app.hits.add(place, target);
+            }
+            if let Some(style) = marked {
+                frame.buffer_mut().set_style(place, style);
+            }
+            frame.render_widget(row.name, from(EDGE, 0));
+            frame.render_widget(row.version, from(version_at.0, version_at.1));
+            if let Some((offset, art)) = &row.art {
+                if EDGE + offset + 2 <= place.width {
+                    draw_art(frame, place.x + EDGE + offset, place.y, app, art);
+                }
+            }
+        }
+        Content::Fact {
+            label,
+            value,
+            value_x,
+        } => {
+            if let Some(target) = target {
+                app.hits.add(place, target);
+                if let Some(style) = marked {
+                    frame.buffer_mut().set_style(place, style);
+                }
+            }
+            frame.render_widget(label, from(EDGE, 0));
+            frame.render_widget(value, from(value_x, 0));
+        }
+    }
+}
+
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(entry) = app.entry_on_page() else {
         return;
     };
     let selected = app.entry_page().map(|page| page.selected);
 
-    draw_entry(frame, area, app, &entry, selected, MenuColumns::fitting);
+    draw_entry(frame, area, app, &entry, selected, false);
 }
 
 pub fn draw_entry(
@@ -243,66 +570,34 @@ pub fn draw_entry(
     app: &mut App,
     entry: &Entry,
     selected: Option<usize>,
-    columns_for: ColumnsFor,
+    fills: bool,
 ) {
-    let rows = app.rows_of_page(entry);
-    let problems: Vec<Line> = rows
-        .iter()
-        .map_while(|row| match row {
-            PageRow::Problem(problem) => Some(Line::styled(problem.clone(), app.colors.bad)),
-            _ => None,
-        })
-        .collect();
-    if problems.is_empty() {
-        return draw_menu(frame, area, app, entry, &rows, selected, columns_for);
-    }
-    let rest = &rows[problems.len()..];
-    let problems = Paragraph::new(problems).wrap(Wrap { trim: true });
-    let beside_the_labels = area.inner(Margin::new(1, 0));
-    let lines = problems.line_count(beside_the_labels.width);
-    let lines = u16::try_from(lines).unwrap_or(u16::MAX);
-    frame.render_widget(problems, beside_the_labels);
-    let below = Rect {
-        y: area.y + lines.saturating_add(1).min(area.height),
-        height: area.height.saturating_sub(lines.saturating_add(1)),
+    let area = Rect {
+        width: area.width.min(WIDEST),
         ..area
     };
+    let rows = app.rows_of_page(entry);
+    let placed = lay_out(app, entry, &rows, area.width, fills);
+    let mut scroll = 0;
+    if let Some(selected) = selected {
+        let kept = app.entry_page().map_or(0, |page| page.scroll);
+        scroll = scrolled_to_show(&placed, selected, area.height, kept);
+        if let Some(page) = app.entry_page_mut() {
+            page.scroll = scroll;
+        }
+    }
 
-    draw_menu(frame, below, app, entry, rest, selected, columns_for);
-}
-
-fn draw_menu(
-    frame: &mut Frame,
-    area: Rect,
-    app: &mut App,
-    entry: &Entry,
-    rows: &[PageRow],
-    selected: Option<usize>,
-    columns_for: ColumnsFor,
-) {
-    let (placed, columns) = placed(app, entry, rows, area.width, columns_for);
-    let selected_ends_at = placed
-        .iter()
-        .find(|row| selected.is_some() && row.index == selected)
-        .map_or(0, |row| row.y + row.height);
-    let scroll = selected_ends_at.saturating_sub(area.height);
-
-    for row in placed {
-        if row.y < scroll || row.y - scroll >= area.height {
+    for item in placed {
+        if item.area.y < scroll || item.area.y - scroll >= area.height {
             continue;
         }
         let place = Rect {
-            y: area.y + row.y - scroll,
-            height: row.height,
-            ..area
+            x: area.x + item.area.x,
+            y: area.y + item.area.y - scroll,
+            ..item.area
         }
         .intersection(area);
-        let is_selected = selected.is_some() && row.index == selected;
-        columns.draw(frame, place, app, row.row, row.index, is_selected);
-        if is_selected {
-            if let Some(cursor) = draw_typed(frame, app, columns, place) {
-                frame.set_cursor_position(cursor);
-            }
-        }
+        let is_selected = selected.is_some() && item.index == selected;
+        draw_item(frame, place, app, item.content, item.index, is_selected);
     }
 }

@@ -6,8 +6,6 @@ use ratatui::{
     Frame,
 };
 
-use unicode_width::UnicodeWidthStr;
-
 use crate::{
     app::{App, Page},
     art,
@@ -22,7 +20,6 @@ mod crumbs;
 mod entry_page;
 mod footer;
 mod list;
-mod menu;
 mod pages;
 mod panel;
 mod pick;
@@ -33,10 +30,10 @@ mod results;
 mod settings;
 mod suggestions;
 mod tab_strip;
-mod target_gets;
 mod thumbnail;
 mod tree;
 mod tree_layout;
+mod value_menu;
 
 pub(crate) use project::columns_of_the_body;
 use tree::version_style;
@@ -64,21 +61,22 @@ pub(crate) fn tinted(app: &App, icon: Icon) -> Style {
         .unwrap_or_default()
 }
 
-const BUTTON_PADDING: u16 = 2;
+pub(crate) const BUTTON_PADDING: u16 = 2;
 
 pub(crate) fn button(
     frame: &mut Frame,
     app: &mut App,
     area: Rect,
-    label: &str,
+    label: impl Into<Line<'static>>,
     is_selected: bool,
     target: Option<Target>,
 ) -> u16 {
+    let label = label.into();
     let width = label.width() as u16 + BUTTON_PADDING * 2;
+    let width = width.min(area.width.saturating_sub(1));
     let place = Rect {
         x: area.x + 1,
         width,
-        height: 1,
         ..area
     }
     .intersection(area);
@@ -88,8 +86,15 @@ pub(crate) fn button(
         (_, true) => app.colors.hover.add_modifier(Modifier::UNDERLINED),
         _ => app.colors.hover,
     };
-    let padded = format!("{:pad$}{label}{:pad$}", "", "", pad = BUTTON_PADDING.into());
-    frame.render_widget(Line::styled(padded, style), place);
+    let inside = Rect {
+        x: place.x + BUTTON_PADDING,
+        width: place.width.saturating_sub(BUTTON_PADDING * 2),
+        ..place
+    }
+    .intersection(place);
+    frame.buffer_mut().set_style(place, style);
+    let label = Paragraph::new(label).style(style).wrap(Wrap { trim: true });
+    frame.render_widget(label, inside);
     if let Some(target) = target {
         app.hits.add(place, target);
     }
@@ -181,6 +186,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     crumbs::draw(frame, header, app);
     rule(frame, under_header, app);
     draw_page(frame, body, app);
+    value_menu::draw(frame, body, app);
     if let Some(status) = status {
         frame.render_widget(status, message);
     }
@@ -241,7 +247,6 @@ fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Page::Details(_) => pages::details(frame, body, app),
         Page::Entry(_) => entry_page::draw(frame, body, app),
         Page::Pick(_) => pick::draw(frame, body, app),
-        Page::Gets(_) => target_gets::draw(frame, body, app),
         Page::Play(_) => play::draw(frame, body, app, false),
         Page::Project(_) => project::draw(frame, body, app),
         Page::Preview(_) => pages::preview(frame, body, app),
@@ -249,7 +254,6 @@ fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Page::Choose(_) => results::choose(frame, body, app),
         Page::Confirm(_) => confirm::draw(frame, body, app),
         Page::Destination { .. } => confirm::destinations(frame, body, app),
-        Page::Side(_) => pages::side(frame, body, app),
         Page::Diff { .. } => pages::diff(frame, body, app),
         Page::Help { .. } => pages::help(frame, body, app),
         Page::Settings { .. } => settings::draw(frame, body, app),

@@ -219,7 +219,7 @@ pub fn later() -> Instant {
 
 pub fn open_mod_page(app: &mut App) {
     press(app, &[KeyCode::Enter]);
-    press(app, &[KeyCode::Home, KeyCode::Enter]);
+    click(app, (100, 40), "Modrinth");
 }
 
 pub fn newer(number: &str) -> Release {

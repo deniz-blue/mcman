@@ -76,6 +76,7 @@ impl App {
     }
 
     pub(crate) fn reread(&mut self) {
+        self.reached_by_targets.get_mut().clear();
         let entries = self.read_entries();
         let written = without_disk(&self.entries);
         self.folded = same_folders(&written, &entries, &self.folded);

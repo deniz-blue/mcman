@@ -8,9 +8,7 @@ use mcman_types::Side;
 use tui_input::Input;
 
 use crate::{
-    app::{
-        AddMenu, App, EntryPage, Naming, PagesBeside, PickPage, PlayPage, ProjectView, TargetGets,
-    },
+    app::{AddMenu, App, EntryPage, Naming, PagesBeside, PickPage, PlayPage, ProjectView},
     settings::Setting,
 };
 
@@ -20,7 +18,6 @@ pub enum Page {
     Entry(EntryPage),
     AddMenu(AddMenu),
     Naming(Box<Naming>),
-    Gets(TargetGets),
     Play(Box<PlayPage>),
     Pick(Box<PickPage>),
     Project(Box<ProjectView>),
@@ -32,7 +29,6 @@ pub enum Page {
         selected: usize,
         moving: Option<EntryId>,
     },
-    Side(SidePage),
     Diff {
         plan: SavePlan,
         scroll: usize,
@@ -134,14 +130,9 @@ pub struct ConfirmPage {
     pub adds_when_planned: bool,
 }
 
-pub enum SideOf {
+pub(crate) enum SideOf {
     Entries(Vec<EntryId>),
     Addition,
-}
-
-pub struct SidePage {
-    pub of: SideOf,
-    pub selected: usize,
 }
 
 impl App {
@@ -155,11 +146,13 @@ impl App {
 
     pub(crate) fn open_page(&mut self, page: Page) {
         self.notice = None;
+        self.value_menu = None;
         self.pages.push(page);
     }
 
     pub(crate) fn back(&mut self) {
         self.notice = None;
+        self.value_menu = None;
         if self.is_browsing() && self.pages.len() <= 1 {
             return self.quit();
         }
@@ -170,6 +163,7 @@ impl App {
 
     pub(crate) fn back_to(&mut self, depth: usize) {
         self.notice = None;
+        self.value_menu = None;
         let closed = self.pages.split_off(depth.min(self.pages.len()));
         for page in closed.into_iter().rev() {
             self.page_closed(page);

@@ -87,25 +87,25 @@ The first line shows which folder it goes into. Change that with `ctrl+t` or by 
 
 ## Pages
 
-Every row has a page with one line for each thing you can set on it. In a window 110 columns or wider, the page of the row you're on is already there, right of the tree. `e` or `tab` moves into it, as does `enter` or `→` on a row with nothing inside, and `esc` or `tab` moves back. You can click in it without moving there first. The lists for a version or a folder open in the same place, with the tree still showing. In a narrower window the page takes the whole screen.
+Every row has a page. The boxes at the top are what you can write on that line, then come the buttons, then what's only there to read or open. In a window 110 columns or wider, the page of the row you're on is already there, right of the tree. `e` or `tab` moves into it, as does `enter` or `→` on a row with nothing inside, and `esc` or `tab` moves back. You can click in it without moving there first. The lists for a version or a folder open in the same place, with the tree still showing. In a narrower window the page takes the whole screen.
 
-`enter` on a line of the page changes it or opens it, then type and `enter` again. Leave it empty to take it off the line. A dim value is what you get without writing one.
+`enter` on a box changes it: type and `enter` again, or pick from the small list that opens. Boxes marked `▾` have a list. Leave a typed box empty to take it off the line. A dim value is what you get without writing one. `→` and `←` move between buttons.
 
-A platform, target, group or folder has its own settings there, with lists to pick from for types, sides and versions. **Remove** is at the bottom, and says what goes with it. Any page with somewhere else to go has **Move** above that. A target also has **gets**, which lists everything that ends up in it, including from the groups around it, and where each comes from. The pack's page has its name and version, and **update all** when something has a newer version.
+**Remove** says what goes with it, and **Move** is there when there's somewhere else to go. A target lists everything that ends up in it, including from the groups around it, and `enter` opens one. The pack's page has its name and version, and **update all** when something has a newer version.
 
 ## A mod's page
 
-| Row | `enter` |
+| | `enter` |
 | --- | --- |
 | version | Lists the versions that fit your pack, with changelogs. A dot marks yours, and `enter` uses the highlighted one |
+| side | Picks inherit, client, server or both. `s` does the same, here and in the tree |
 | update to | Takes the newer version |
-| side | Goes from client to server to both |
-| needed by | Opens the mod that needs this one |
-| Modrinth page, GitHub page and so on | Opens [what the site says](#project-pages) |
 | Move | Lists the other places in the pack to move it to |
 | Remove | Takes it out of the pack |
+| from | Opens [what the site says](#project-pages), for a mod from Modrinth, CurseForge, Hangar or GitHub |
+| needed by | Opens the mod that needs this one |
 
-The other rows depend on where the mod gets its file: `asset` for GitHub, `job` and `artifact` for Jenkins, `from`, `path`, `url` and `overwrite` for a file of your own. A file of your own also has **open in editor**, which uses `$EDITOR`. A line with a mistake shows what's wrong, and Remove.
+The other boxes depend on where the mod gets its file: `asset` for GitHub, `job` and `artifact` for Jenkins, `path`, `url` and `overwrite` for a file of your own. A file of your own also has **open in editor**, which uses `$EDITOR`, and `enter` on it under **from** previews it. A line with a mistake shows what's wrong, and Remove.
 
 ## Project pages
 

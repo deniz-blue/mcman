@@ -6,12 +6,9 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{App, PickOption},
+    app::App,
     icons::Icon,
-    view::{
-        after_icons,
-        list::{self, Item},
-    },
+    view::list::{self, Item},
 };
 
 const BETWEEN_COLUMNS: usize = 3;
@@ -32,35 +29,15 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         (None, Some(_)) => Some(Line::styled(icons.icon(Icon::Busy), app.colors.dim)),
         (None, None) => None,
     };
-    let marks_of = |option: &PickOption| {
-        let platform = Icon::of_platform_named(&option.label);
-        let marks = match platform {
-            Some(platform) => vec![Icon::Platform, platform],
-            None => option.logo.into_iter().collect(),
-        };
-
-        match icons.has_pictures() {
-            true => marks,
-            false => Vec::new(),
-        }
-    };
-    let width_of = |option: &PickOption| {
-        let marks = marks_of(option).into_iter();
-        let marks: usize = marks.map(|mark| icons.icon(mark).width() + 1).sum();
-
-        marks + option.label.width()
-    };
-    let labels = shown.iter().map(width_of).max();
+    let labels = shown.iter().map(|option| option.label.width()).max();
     let column = labels.unwrap_or(0) + BETWEEN_COLUMNS;
     let mut items: Vec<Item> = shown
         .into_iter()
         .enumerate()
         .map(|(index, option)| {
-            let gap = " ".repeat(column.saturating_sub(width_of(&option)));
-            let mut spans = after_icons(app, marks_of(&option), &option.label);
+            let gap = " ".repeat(column.saturating_sub(option.label.width()));
             let note = Span::styled(option.note, app.colors.dim);
-            spans.extend([Span::raw(gap), note]);
-            let line = Line::from(spans);
+            let line = Line::from(vec![Span::raw(option.label), Span::raw(gap), note]);
 
             Item::choice(index, line)
         })

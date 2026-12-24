@@ -2,10 +2,9 @@ use std::{collections::HashSet, path::PathBuf};
 
 use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
 use mcman_ops::editing::PackFile;
-use mcman_types::Side;
 
 use crate::{
-    app::{disk::path_of, App, Details, Page, Preview, SideOf, SidePage},
+    app::{disk::path_of, App, Details, Page, Preview, SideOf},
     worker::Command,
 };
 
@@ -191,55 +190,17 @@ impl App {
     }
 
     pub(crate) fn pick_side(&mut self) {
-        self.pick_side_of(self.chosen_with_a_side());
-    }
-
-    pub(crate) fn pick_side_of(&mut self, targets: Vec<Entry>) {
+        let targets = self.chosen_with_a_side();
         let Some(first) = targets.first() else {
             return;
         };
         let shared = targets
             .iter()
             .all(|target| target.side.own == first.side.own);
-        let selected = self.side_position(shared.then_some(first.side.own));
+        let written = shared.then_some(first.side.own);
         let ids = targets.into_iter().map(|target| target.id).collect();
 
-        self.open_page(Page::Side(SidePage {
-            of: SideOf::Entries(ids),
-            selected,
-        }));
-    }
-
-    pub(crate) fn side_position(&self, wanted: Option<Option<Side>>) -> usize {
-        let choices = self.document.side_choices();
-        let position = |wanted| choices.iter().position(|side| *side == wanted);
-
-        wanted
-            .and_then(position)
-            .or_else(|| position(Some(Side::Both)))
-            .unwrap_or_default()
-    }
-
-    pub(crate) fn set_side(&mut self) {
-        let choices = self.document.side_choices();
-        let Some(Page::Side(page)) = self.page_mut() else {
-            return;
-        };
-        let side = choices[page.selected];
-        let of = std::mem::replace(&mut page.of, SideOf::Addition);
-        self.back();
-
-        match of {
-            SideOf::Addition => {
-                if let Some(Page::Confirm(confirm)) = self.page_mut() {
-                    confirm.side = Some(side);
-                }
-            }
-            SideOf::Entries(ids) => {
-                let edits = ids.into_iter().map(|id| Edit::SetSide { id, side });
-                self.edit_all(edits);
-            }
-        }
+        self.choose_side(SideOf::Entries(ids), written);
     }
 
     pub(crate) fn needed_by(&self, entry: &Entry) -> Vec<String> {

@@ -28,6 +28,9 @@ impl App {
 
     fn click(&mut self, position: Position, now: Instant) {
         let target = self.hits.at(position).map(|(_, target)| target.clone());
+        if self.value_menu.is_some() {
+            return self.click_on_the_value_menu(target);
+        }
         if self.has_a_popup_on_the_tree() {
             let is_the_row_being_named =
                 self.naming().is_some() && target == Some(Target::Row(self.cursor));
@@ -115,6 +118,20 @@ impl App {
         }
     }
 
+    fn click_on_the_value_menu(&mut self, target: Option<Target>) {
+        match target {
+            Some(Target::MenuItem(index)) => {
+                if let Some(menu) = &mut self.value_menu {
+                    menu.selected = index;
+                }
+                self.take_value();
+            }
+            Some(Target::Popup) => {}
+            Some(Target::Key(key)) => self.on_key(key),
+            _ => self.value_menu = None,
+        }
+    }
+
     fn cross_to_the_side_clicked(&mut self, position: Position) {
         let Some((results, page)) = self.sides_of_the_search else {
             return;
@@ -176,6 +193,11 @@ impl App {
     }
 
     fn wheel(&mut self, by: isize) {
+        if let Some(menu) = &mut self.value_menu {
+            let last = menu.options.len().saturating_sub(1);
+            menu.selected = menu.selected.saturating_add_signed(by.signum()).min(last);
+            return;
+        }
         if self.wheel_beside_the_results(by) {
             return;
         }
@@ -202,6 +224,10 @@ impl App {
             Some(Page::Help { scroll }) => *scroll = shifted(*scroll),
             Some(Page::Diff { scroll, .. }) => *scroll = scroll.saturating_add_signed(by),
             Some(Page::Naming(_)) => {}
+            Some(Page::Entry(page)) => {
+                let last = count.saturating_sub(1);
+                page.selected = page.selected.saturating_add_signed(by).min(last);
+            }
             Some(Page::Project(_)) => self.wheel_project(by),
             Some(Page::Play(_)) => self.wheel_play(by.signum()),
             Some(Page::Add(add)) if !add.results.found.is_empty() => {

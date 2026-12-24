@@ -1,11 +1,11 @@
-use mcman_edit::{Choice, Entry, EntryId, Field, FieldValue};
+use mcman_edit::{Entry, EntryId, Field, FieldValue};
 use mcman_model::platform::PlatformKind;
 use mcman_ops::editing::PlatformVersion;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
 use tui_input::{backend::crossterm::EventHandler, Input};
 
 use crate::{
-    app::{keys::moved, new_node::format_logo, App, Page},
+    app::{keys::moved, App, Page},
     icons::Icon,
     worker::Command,
 };
@@ -70,49 +70,7 @@ impl PickPage {
     }
 }
 
-fn option(name: &str, note: &str, default: Option<&str>) -> PickOption {
-    let is_default = default == Some(name);
-    let note = match is_default {
-        true => format!("{note} (default)"),
-        false => note.to_owned(),
-    };
-
-    PickOption {
-        label: name.to_owned(),
-        note,
-        value: (!is_default).then(|| name.to_owned()),
-        logo: None,
-    }
-}
-
 impl App {
-    pub(crate) fn pick_choice(&mut self, entry: &Entry, field: &Field, choices: &[Choice]) {
-        let default = field.default.as_deref();
-        let current = field.value.as_deref().or(default);
-        let selected = choices
-            .iter()
-            .position(|choice| Some(choice.name) == current)
-            .unwrap_or_default();
-        let options = choices
-            .iter()
-            .map(|choice| PickOption {
-                logo: format_logo(entry, field, choice.name),
-                ..option(choice.name, choice.meaning, default)
-            })
-            .collect();
-
-        self.open_page(Page::Pick(Box::new(PickPage {
-            id: entry.id.clone(),
-            field: field.name.clone(),
-            options,
-            waiting_for: None,
-            problem: None,
-            typed: None,
-            selected,
-            written: field.value.clone(),
-        })));
-    }
-
     pub(crate) fn pick_version(&mut self, entry: &Entry, field: &Field, platform: PlatformKind) {
         let wanted = VersionsWanted {
             platform,

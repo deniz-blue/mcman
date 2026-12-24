@@ -206,7 +206,7 @@ fn a_preview_reads_too() {
     let mut app = app_of(manifest, &folder.path().join("mcman.kdl")).with_colors(colors);
     press(&mut app, &[KeyCode::Right, KeyCode::Down, KeyCode::Enter]);
     check(&drawn(&mut app, (80, 24)), theme, "a file of your own");
-    press(&mut app, &[KeyCode::Enter]);
+    click(&mut app, (80, 24), "a.txt ›");
     let Page::Preview(preview) = app.page() else {
         panic!("no preview")
     };

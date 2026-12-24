@@ -106,7 +106,7 @@ fn a_type_is_picked_from_the_types_there_are() {
         &mut app,
         &[KeyCode::Enter, KeyCode::Down, KeyCode::Down, KeyCode::Enter],
     );
-    assert!(matches!(app.page(), Page::Pick(_)));
+    assert!(matches!(app.page(), Page::Entry(_)));
     assert!(render(&mut app, SIZE).contains("curseforge"));
     press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
 

@@ -183,6 +183,11 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
 }
 
 fn page_hints(app: &App, hints: &mut Hints) {
+    if app.value_menu.is_some() {
+        hints.word("enter", "choose", KeyCode::Enter);
+        hints.word("esc", "close", KeyCode::Esc);
+        return;
+    }
     match app.page() {
         Page::Tree if app.held.is_some() => {
             hints.word("enter", "put down", KeyCode::Enter);
@@ -207,7 +212,6 @@ fn page_hints(app: &App, hints: &mut Hints) {
         },
         Page::Destination { .. } => hints.word("enter", "choose", KeyCode::Enter),
         Page::Choice { .. } => hints.word("enter", "choose", KeyCode::Enter),
-        Page::Side(_) => hints.word("enter", "set", KeyCode::Enter),
         Page::Settings { .. } => hints.word("enter", "change", KeyCode::Enter),
         Page::Details(_) | Page::Help { .. } => {
             hints.word("↓", "scroll", KeyCode::Down);
@@ -245,7 +249,6 @@ fn page_hints(app: &App, hints: &mut Hints) {
             hints.word("esc", "cancel", KeyCode::Esc);
             return;
         }
-        Page::Gets(_) => hints.word("enter", "open", KeyCode::Enter),
         Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
         Page::Preview(_) => hints.word("?", "keys", KeyCode::Char('?')),
         Page::Diff { .. } => {

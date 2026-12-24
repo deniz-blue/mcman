@@ -99,12 +99,16 @@ fn an_entry_moved_onto_the_pack_row_moves_to_the_root() {
 fn backspace_goes_back_and_the_row_is_the_same() {
     let mut app = manifest_app();
     keys(&mut app, "jj");
-    for open in [",", "?", "s"] {
+    for open in [",", "?"] {
         keys(&mut app, open);
         assert!(!matches!(app.page(), Page::Tree), "{open}");
         press(&mut app, &[KeyCode::Backspace]);
         assert!(matches!(app.page(), Page::Tree), "{open}");
     }
+    keys(&mut app, "s");
+    assert!(render(&mut app, SIZE).contains("inherit"));
+    press(&mut app, &[KeyCode::Backspace]);
+    assert!(!render(&mut app, SIZE).contains("inherit"));
     press(&mut app, &[KeyCode::Enter, KeyCode::Backspace]);
     keys(&mut app, "d");
 
@@ -200,7 +204,8 @@ fn the_side_picked_before_adding_is_the_side_added() {
     press(&mut app, &[KeyCode::Enter, KeyCode::Char('a')]);
     answer_plan(&mut app, Ok(addition()));
     press(&mut app, &[KeyCode::Up, KeyCode::Enter]);
-    assert!(matches!(app.page(), Page::Side(_)));
+    assert!(matches!(app.page(), Page::Confirm(_)));
+    assert!(render(&mut app, SIZE).contains("inherit"));
     click(&mut app, SIZE, "server");
     press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
 

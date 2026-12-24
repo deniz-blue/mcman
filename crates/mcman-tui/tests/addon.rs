@@ -38,12 +38,13 @@ fn menu_of(screen: &str) -> Vec<String> {
             words.join(" ")
         })
         .take_while(|line| !line.contains("? keys"))
+        .map(|line| line.trim_end_matches(['─', '-', ' ']).to_owned())
         .filter(|line| !line.is_empty())
         .collect()
 }
 
 #[test]
-fn a_mod_has_a_row_for_each_thing_that_is_yours() {
+fn a_mod_has_its_fields_then_its_buttons_then_what_is_only_read() {
     let mut app = on_create();
     for size in [(80, 24), (50, 20)] {
         let screen = render(&mut app, size);
@@ -51,12 +52,13 @@ fn a_mod_has_a_row_for_each_thing_that_is_yours() {
         assert_eq!(
             menu_of(&screen),
             [
-                "source 🟢 Modrinth ›",
-                "version 6.0.10 ›",
-                "side both ›",
-                "needed by Create: Aeronautics",
-                "Move",
-                "Remove",
+                "version 6.0.10 ▾",
+                "side both ▾",
+                "Move Remove",
+                "from",
+                "🟢 Modrinth ›",
+                "needed by",
+                "📦 🟢 Create: Aeronautics 1.2.0 🆙",
             ],
             "{screen}"
         );
@@ -86,8 +88,8 @@ fn a_mod_with_nowhere_else_to_go_has_no_move_row() {
     assert!(is_on_an_addon_page(&app));
 
     let screen = render(&mut app, SIZE);
-    assert!(menu_of(&screen).contains(&"Remove".to_owned()), "{screen}");
-    assert!(!menu_of(&screen).contains(&"Move".to_owned()), "{screen}");
+    assert!(screen.contains("Remove"), "{screen}");
+    assert!(!screen.contains("Move"), "{screen}");
 
     keys(&mut app, "m");
     assert!(is_on_an_addon_page(&app));
@@ -103,10 +105,7 @@ fn every_page_of_a_thing_that_can_go_elsewhere_has_the_move_row() {
         keys(&mut app, "e");
 
         let screen = render(&mut app, SIZE);
-        assert!(
-            menu_of(&screen).contains(&"Move".to_owned()),
-            "{name}: {screen}"
-        );
+        assert!(screen.contains("Move"), "{name}: {screen}");
     }
 }
 
@@ -131,20 +130,41 @@ fn only_places_that_can_hold_a_row_are_offered_to_it() {
 }
 
 #[test]
-fn the_side_changes_in_place() {
+fn the_side_is_chosen_from_a_popup_without_leaving_the_page() {
     let mut app = on_create();
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
+    let screen = render(&mut app, SIZE);
+    assert!(screen.contains("✅ inherit"), "{screen}");
+
     press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
     assert!(is_on_an_addon_page(&app));
     assert!(changed_text(&app).contains("create version=\"6.0.10\" meta:side=client"));
     assert!(render(&mut app, SIZE).contains("client"));
 
     keys(&mut app, "s");
-    assert!(changed_text(&app).contains("meta:side=server"));
-    keys(&mut app, "s");
+    press(&mut app, &[KeyCode::Up, KeyCode::Enter]);
     assert!(
         app.document().changes().is_empty(),
-        "both is left unwritten"
+        "inherit is left unwritten"
     );
+}
+
+#[test]
+fn the_side_popup_opens_over_the_tree_too() {
+    let mut app = manifest_app();
+    looked_up(&mut app);
+    keys(&mut app, "js");
+    let screen = render(&mut app, SIZE);
+    assert!(matches!(app.page(), Page::Tree));
+    assert!(screen.contains("✅ inherit"), "{screen}");
+
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(app.document().changes().is_empty());
+    assert!(!render(&mut app, SIZE).contains("inherit"));
+
+    keys(&mut app, "s");
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
+    assert!(changed_text(&app).contains("create version=\"6.0.10\" meta:side=client"));
 }
 
 #[test]
@@ -152,6 +172,7 @@ fn a_click_on_a_row_acts_on_it() {
     let mut app = on_create();
     render(&mut app, SIZE);
     click(&mut app, SIZE, "side");
+    click(&mut app, SIZE, "client");
 
     assert!(changed_text(&app).contains("meta:side=client"));
 }
@@ -159,7 +180,7 @@ fn a_click_on_a_row_acts_on_it() {
 #[test]
 fn the_move_row_moves_the_mod_and_stays_on_its_page() {
     let mut app = on_create();
-    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
+    click(&mut app, SIZE, "Move");
     assert!(matches!(app.page(), Page::Destination { .. }));
     press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
 
@@ -172,10 +193,9 @@ fn the_move_row_moves_the_mod_and_stays_on_its_page() {
 }
 
 #[test]
-fn needed_by_opens_that_mod() {
+fn what_needs_it_opens_over_the_page_and_goes_back_to_it() {
     let mut app = on_create();
-    press(&mut app, &[KeyCode::Down; 2]);
-    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::End, KeyCode::Enter]);
     let screen = render(&mut app, SIZE);
     assert!(screen.contains("› Create: Aeronautics"), "{screen}");
     assert!(!screen.contains("needed by"), "{screen}");
@@ -186,9 +206,12 @@ fn needed_by_opens_that_mod() {
 
 #[test]
 fn removing_goes_back_to_the_tree() {
-    for typed in [&[KeyCode::Char('d')][..], &[KeyCode::End, KeyCode::Enter]] {
+    for by_key in [true, false] {
         let mut app = on_create();
-        press(&mut app, typed);
+        match by_key {
+            true => keys(&mut app, "d"),
+            false => click(&mut app, SIZE, "Remove"),
+        }
 
         assert!(matches!(app.page(), Page::Tree));
         assert!(!changed_text(&app).contains("modrinth create version"));
@@ -223,35 +246,34 @@ fn a_newer_version_is_marked_and_u_takes_it() {
     keys(&mut app, "jj");
     press(&mut app, &[KeyCode::Enter]);
     let screen = render(&mut app, SIZE);
-    assert!(screen.contains("🆙 1.3.0"), "{screen}");
+    assert!(screen.contains("update to 1.3.0"), "{screen}");
 
     keys(&mut app, "u");
     assert_eq!(app.document().entries_to_resolve_again().len(), 1);
     let screen = render(&mut app, SIZE);
-    assert!(menu_of(&screen)[1].starts_with("version 1.3.0"), "{screen}");
+    assert!(menu_of(&screen)[0].starts_with("version 1.3.0"), "{screen}");
     assert!(screen.contains("🆙 1"), "and says so:\n{screen}");
 }
 
 #[test]
-fn a_file_of_your_own_opens_on_its_from_row() {
+fn a_file_of_your_own_is_previewed_from_its_from_row() {
     let mut app = on_line("use file \"./a.txt\"");
     let screen = render(&mut app, SIZE);
     assert_eq!(
         menu_of(&screen),
         [
-            "source 🪛 file",
-            "from a.txt ›",
-            "side both ›",
-            "path a.txt ›",
-            "url not set ›",
-            "overwrite yes ›",
-            "Move",
-            "Remove",
+            "side both ▾",
+            "path a.txt",
+            "url not set",
+            "overwrite yes ▾",
+            "Move Remove",
+            "from",
+            "🪛 a.txt ›",
         ],
         "{screen}"
     );
 
-    press(&mut app, &[KeyCode::Enter]);
+    click(&mut app, SIZE, "🪛 a.txt ›");
     assert!(matches!(app.page(), Page::Preview(_)));
     press(&mut app, &[KeyCode::Esc]);
     assert!(is_on_an_addon_page(&app));
@@ -260,13 +282,11 @@ fn a_file_of_your_own_opens_on_its_from_row() {
 #[test]
 fn overwrite_is_only_written_when_it_is_no() {
     let mut app = on_line("use file \"./a.txt\"");
-    press(
-        &mut app,
-        &[KeyCode::End, KeyCode::Up, KeyCode::Up, KeyCode::Enter],
-    );
+    click(&mut app, SIZE, "overwrite");
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
     assert!(changed_text(&app).contains("meta:overwrite=#false"));
 
-    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Up, KeyCode::Enter]);
     assert!(app.document().changes().is_empty());
 }
 
@@ -275,25 +295,17 @@ fn the_rows_are_the_fields_of_that_kind_of_line() {
     for (line, parts) in [
         (
             "use github \"a/b\" tag=\"v1\"",
-            &["source 🐙 GitHub ›", "tag v1", "asset not set"][..],
+            &["🐙 GitHub ›", "tag v1", "asset not set"][..],
         ),
         (
             "use jenkins \"https://ci.example.com\" job=\"Vault\" build=\"129\"",
-            &[
-                "source 🤵 Jenkins",
-                "build 129",
-                "job Vault",
-                "artifact not set",
-            ],
+            &["🤵 Jenkins", "build 129", "job Vault", "artifact not set"],
         ),
         (
             "use download \"https://example.com/a.jar\"",
-            &["source 🔗 URL", "path a.jar"],
+            &["🔗 URL", "path a.jar"],
         ),
-        (
-            "use hangar ViaVersion version=\"5\"",
-            &["source 🛫 Hangar ›"],
-        ),
+        ("use hangar ViaVersion version=\"5\"", &["🛫 Hangar ›"]),
     ] {
         let mut app = on_line(line);
         let screen = render(&mut app, SIZE);
@@ -309,7 +321,7 @@ fn a_line_without_a_version_says_it_takes_the_latest() {
     let mut app = on_line("use github \"a/b\"");
     let screen = render(&mut app, SIZE);
 
-    assert!(menu_of(&screen)[1].starts_with("tag latest"), "{screen}");
+    assert!(menu_of(&screen)[0].starts_with("tag latest"), "{screen}");
     assert!(is_dim(&mut app, SIZE, "latest"), "{screen}");
 }
 
@@ -356,27 +368,24 @@ fn the_source_row_opens_the_page_of_the_mod() {
 }
 
 #[test]
-fn every_kind_of_line_says_where_it_is_from_first() {
+fn every_kind_of_line_says_where_it_is_from() {
     for (line, source) in [
-        ("use modrinth create", "source 🟢 Modrinth ›"),
-        ("use curseforge jei", "source 🔥 CurseForge ›"),
-        ("use hangar ViaVersion", "source 🛫 Hangar ›"),
-        ("use github \"a/b\"", "source 🐙 GitHub ›"),
-        ("use maven group=\"a.b\" artifact=\"c\"", "source 🪶 Maven"),
+        ("use modrinth create", "🟢 Modrinth ›"),
+        ("use curseforge jei", "🔥 CurseForge ›"),
+        ("use hangar ViaVersion", "🛫 Hangar ›"),
+        ("use github \"a/b\"", "🐙 GitHub ›"),
+        ("use maven group=\"a.b\" artifact=\"c\"", "🪶 Maven"),
         (
             "use jenkins \"https://ci.example.com\" job=\"Vault\"",
-            "source 🤵 Jenkins",
+            "🤵 Jenkins",
         ),
-        ("use papermc velocity", "source 📰 PaperMC"),
-        ("use fabric", "source 🧵 Fabric"),
-        ("use spigot", "source 🚰 Spigot"),
-        ("use git \"https://example.com/a.git\"", "source 🌿 Git"),
-        (
-            "use download \"https://example.com/a.jar\"",
-            "source 🔗 URL",
-        ),
-        ("use file \"./a.txt\"", "source 🪛 file"),
-        ("use folder \"./overrides\"", "source 📂 folder"),
+        ("use papermc velocity", "📰 PaperMC"),
+        ("use fabric", "🧵 Fabric"),
+        ("use spigot", "🚰 Spigot"),
+        ("use git \"https://example.com/a.git\"", "🌿 Git"),
+        ("use download \"https://example.com/a.jar\"", "🔗 URL"),
+        ("use file \"./a.txt\"", "🪛 a.txt ›"),
+        ("use folder \"./overrides\"", "📂 ./overrides/*"),
     ] {
         let mut app = on_line(line);
         if !is_on_an_addon_page(&app) {
@@ -384,15 +393,17 @@ fn every_kind_of_line_says_where_it_is_from_first() {
         }
         let screen = render(&mut app, SIZE);
         let menu = menu_of(&screen);
-        let first = menu.iter().find(|row| row.starts_with("source "));
-        assert_eq!(first.map(String::as_str), Some(source), "{screen}");
-        assert!(!menu.iter().any(|row| row.ends_with(" page ›")), "{screen}");
+        let heading = menu.iter().position(|row| row == "from");
+        let shown = heading.and_then(|heading| menu.get(heading + 1));
+        assert!(
+            shown.is_some_and(|shown| shown.starts_with(source)),
+            "{screen}"
+        );
 
-        press(&mut app, &[KeyCode::Home, KeyCode::Enter]);
-        let opens_a_page = source.ends_with('›');
+        click(&mut app, SIZE, source);
         assert_eq!(
             matches!(app.page(), Page::Project(_)),
-            opens_a_page,
+            source.ends_with('›') && !line.starts_with("use file"),
             "{line}"
         );
     }
@@ -403,12 +414,9 @@ fn a_line_with_a_part_missing_has_its_source_but_no_page() {
     let mut app = on_line("use modrinth");
     let screen = render(&mut app, SIZE);
     let menu = menu_of(&screen);
-    assert!(
-        menu.iter().any(|row| row == "source 🟢 Modrinth"),
-        "{screen}"
-    );
+    assert!(menu.iter().any(|row| row == "🟢 Modrinth"), "{screen}");
 
-    press(&mut app, &[KeyCode::Home, KeyCode::Enter]);
+    click(&mut app, SIZE, "🟢 Modrinth");
     assert!(!matches!(app.page(), Page::Project(_)));
 }
 
@@ -416,6 +424,8 @@ fn a_line_with_a_part_missing_has_its_source_but_no_page() {
 fn the_plain_icon_set_writes_the_source_once() {
     let mut app = with_icons(on_create(), IconSet::Plain);
     let screen = render(&mut app, SIZE);
+    let menu = menu_of(&screen);
+    let heading = menu.iter().position(|row| row == "from").unwrap();
 
-    assert_eq!(menu_of(&screen)[0], "source Modrinth >", "{screen}");
+    assert_eq!(menu[heading + 1], "Modrinth >", "{screen}");
 }

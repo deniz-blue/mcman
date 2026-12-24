@@ -61,7 +61,6 @@ impl App {
             Page::Entry(page) => {
                 self.add_crumbs_down_to(&page.id, here, crumbs);
             }
-            Page::Gets(_) => crumbs.push(crumb(None, "gets", here)),
             Page::Play(page) => {
                 if self.entry_page_under(depth).is_none() {
                     self.add_crumbs_down_to(&page.entry, Go::Entry(page.entry.clone()), crumbs);
@@ -89,7 +88,6 @@ impl App {
                 crumbs.push(crumb(None, confirm.found.title.clone(), here));
             }
             Page::Destination { .. } => crumbs.push(crumb(None, "into", here)),
-            Page::Side(_) => crumbs.push(crumb(None, "side", here)),
             Page::Diff { .. } => crumbs.push(crumb(Icon::Save, "changes", here)),
             Page::Help { .. } => crumbs.push(crumb(None, "keys", here)),
             Page::Settings { .. } => crumbs.push(crumb(Icon::Settings, "settings", here)),

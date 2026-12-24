@@ -167,7 +167,7 @@ fn keep_in_view(app: &mut App, height: u16, heights: &[u16]) {
     app.follows_cursor = true;
 }
 
-fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
+pub(super) fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
     match art {
         RowArt::OfTheMod(key) => draw_beside_a_name(frame, x, y, app, key),
         RowArt::OfTheFile(drawing) => {
@@ -180,6 +180,13 @@ fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
             }
         }
     }
+}
+
+pub(super) fn indent_under_the_name(app: &App) -> u16 {
+    let depth = app.rows().get(app.cursor).map_or(0, |row| row.depth);
+    let indent = app.icons().icon(Icon::Marked).width() + 2 * depth + UNDER_THE_NAME;
+
+    u16::try_from(indent).unwrap_or(u16::MAX)
 }
 
 type DrawPopup = fn(&mut Frame, Rect, &mut App);
@@ -229,7 +236,6 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let filtering = !app.filter.value().is_empty();
     let rows = app.rows();
     let has_formats = rows.iter().any(|row| format_icon(row.entry).is_some());
-    let depths: Vec<usize> = rows.iter().map(|row| row.depth).collect();
     let all: Vec<Cells> = rows
         .iter()
         .skip(1)
@@ -281,10 +287,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         });
     }
 
-    let depth = depths.get(app.cursor).copied().unwrap_or(0);
-    let indent = app.icons().icon(Icon::Marked).width() + 2 * depth + UNDER_THE_NAME;
     let row = selected_row.unwrap_or(Rect { height: 0, ..area });
-    let popup = popup_under_the_cursor(app, area, row, indent as u16);
+    let popup = popup_under_the_cursor(app, area, row, indent_under_the_name(app));
 
     frame.render_widget(Table::new(table, columns.widths()).column_spacing(1), area);
     for (x, y, art) in shown_art {

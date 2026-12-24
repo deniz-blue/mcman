@@ -140,7 +140,7 @@ fn details_diff_side_and_help_at_every_size() {
         assert!(addon.contains(part), "lacks {part}:\n{addon}");
     }
 
-    press(&mut app, &[KeyCode::Home, KeyCode::Enter]);
+    click(&mut app, (80, 24), "Modrinth");
     answer_project(&mut app, project_page());
     let page = render(&mut app, (80, 24));
     for part in [

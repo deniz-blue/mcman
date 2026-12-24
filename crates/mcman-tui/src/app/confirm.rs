@@ -8,7 +8,7 @@ use mcman_ops::editing::{
 use mcman_types::Side;
 
 use crate::{
-    app::{changes::name_paths, App, ConfirmPage, Notice, Page, QuickAdd, SideOf, SidePage},
+    app::{changes::name_paths, App, ConfirmPage, Notice, Page, QuickAdd, SideOf},
     icons::Icon,
     worker::Command,
 };
@@ -181,11 +181,8 @@ impl App {
             Some(ConfirmRow::Add) => self.add_confirmed(),
             Some(ConfirmRow::Into) => self.choose_destination(),
             Some(ConfirmRow::Side) => {
-                let selected = self.side_position(Some(self.side_to_add()));
-                self.open_page(Page::Side(SidePage {
-                    of: SideOf::Addition,
-                    selected,
-                }));
+                let written = Some(self.side_to_add());
+                self.choose_side(SideOf::Addition, written);
             }
             None => {}
         }

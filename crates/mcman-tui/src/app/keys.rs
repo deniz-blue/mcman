@@ -59,6 +59,9 @@ impl App {
         if control && key.code == KeyCode::Char('s') && !is_typing {
             return self.save_from_anywhere();
         }
+        if self.value_menu.is_some() {
+            return self.on_value_menu_key(key);
+        }
 
         match self.page() {
             Page::Tree => self.on_tree_key(key, control),
@@ -66,7 +69,6 @@ impl App {
             Page::Choose(_) => self.on_choose_key(key),
             Page::Confirm(_)
             | Page::Destination { .. }
-            | Page::Side(_)
             | Page::Settings { .. }
             | Page::Choice { .. } => self.on_list_key(key.code),
             Page::Details(_) | Page::Preview(_) | Page::Help { .. } => {
@@ -84,7 +86,6 @@ impl App {
             Page::Pick(_) => self.on_pick_key(key),
             Page::AddMenu(_) => self.on_add_menu_key(key),
             Page::Naming(_) => self.on_naming_key(key),
-            Page::Gets(_) => self.on_list_key(key.code),
             Page::Play(_) => self.on_play_key(key),
         }
     }
@@ -141,6 +142,7 @@ impl App {
         if self.is_browsing() {
             return;
         }
+        self.value_menu = None;
         if self.is_unsaved() {
             self.back_to(0);
         }
@@ -255,14 +257,12 @@ impl App {
             Page::Destination { selected, .. }
             | Page::Settings { selected }
             | Page::Choice { selected, .. } => Some(selected),
-            Page::Side(side) => Some(&mut side.selected),
             Page::Confirm(confirm) => Some(&mut confirm.selected),
             Page::Add(add) => Some(&mut add.results.selected),
             Page::Choose(choose) => Some(&mut choose.results.selected),
             Page::Project(view) => view.highlighted_mut(),
             Page::Entry(page) => Some(&mut page.selected),
             Page::AddMenu(menu) => Some(&mut menu.selected),
-            Page::Gets(page) => Some(&mut page.selected),
             Page::Pick(pick) => Some(&mut pick.selected),
             _ => None,
         }
@@ -273,13 +273,11 @@ impl App {
             Page::Destination { moving, .. } => self.destinations(moving.as_ref()).len(),
             Page::Settings { .. } => self.setting_rows().len(),
             Page::Choice { setting, .. } => self.offered_choices(*setting).len(),
-            Page::Side(_) => self.document.side_choices().len(),
             Page::Confirm(_) => self.confirm_rows().len(),
             Page::Add(add) => add.results.found.len(),
             Page::Choose(choose) => choose.results.found.len(),
             Page::Pick(pick) => pick.shown().len(),
             Page::AddMenu(menu) => menu.choices.len(),
-            Page::Gets(page) => self.document.entries_in_target(&page.target).len(),
             _ => 0,
         }
     }
@@ -292,12 +290,10 @@ impl App {
                 let (setting, selected) = (*setting, *selected);
                 self.choose(setting, selected);
             }
-            Page::Side(_) => self.set_side(),
             Page::Confirm(_) => self.activate_confirm_row(),
             Page::Add(_) | Page::Choose(_) => self.open_result(false),
             Page::Pick(_) => self.take_picked(),
             Page::AddMenu(_) => self.add_chosen(),
-            Page::Gets(_) => self.open_what_a_target_gets(),
             _ => {}
         }
     }

@@ -128,7 +128,6 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
         .map_or((SourceKind::Modrinth, ProjectKind::Mod), |add| {
             (add.source(), add.kind)
         });
-    let opens = |value: String| format!("{value} {}", icons.icon(Icon::Next));
     let mut items = Vec::new();
 
     for (index, row) in app.confirm_rows().into_iter().enumerate() {
@@ -150,7 +149,9 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
                     .map_or("inherit", |side| side.name())
                     .to_owned();
 
-                Item::choice(index, labelled(app, "side", opens(side)))
+                let opened = format!("{side} {}", icons.icon(Icon::Opened));
+
+                Item::choice(index, labelled(app, "side", opened))
             }
             ConfirmRow::Add => {
                 let add = match icons {
