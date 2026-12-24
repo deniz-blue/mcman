@@ -14,7 +14,7 @@ use crate::{
     },
     hits::Target,
     icons::{Icon, IconSet},
-    view::{bold, tinted},
+    view::{bold, minecraft_mark, tinted},
 };
 
 struct Shown {
@@ -39,39 +39,46 @@ fn shown(app: &App, crumb: Crumb) -> Shown {
     }
 }
 
-fn made_for(app: &App) -> String {
+fn made_for(app: &App) -> Vec<Span<'static>> {
     let shows_platforms_as_rows = app.is_on_tree() && matches!(app.file, PackFile::Manifest(_));
-    if shows_platforms_as_rows {
-        return app
-            .minecraft_in_the_title()
-            .and_then(|minecraft| minecraft.version.clone())
-            .unwrap_or_default();
-    }
-    let header = app.header_here();
-    let platforms = header.platform_names().join(", ");
-    let made_for: Vec<&str> = header
-        .minecraft
-        .iter()
-        .chain(Some(&platforms).filter(|names| !names.is_empty()))
-        .map(String::as_str)
-        .collect();
+    let (minecraft, platforms) = match shows_platforms_as_rows {
+        true => {
+            let title = app.minecraft_in_the_title();
+
+            (title.and_then(|entry| entry.version.clone()), None)
+        }
+        false => {
+            let header = app.header_here();
+            let platforms = header.platform_names().join(", ");
+
+            (
+                header.minecraft.clone(),
+                Some(platforms).filter(|names| !names.is_empty()),
+            )
+        }
+    };
+    let mut spans = match minecraft {
+        Some(_) => minecraft_mark(app),
+        None => Vec::new(),
+    };
     let between = match app.icons() {
         IconSet::Plain => " - ",
         _ => " · ",
     };
+    let written: Vec<String> = minecraft.into_iter().chain(platforms).collect();
+    if !written.is_empty() {
+        spans.push(Span::styled(written.join(between), app.colors.dim));
+    }
 
-    made_for.join(between)
+    spans
 }
 
 fn right_side(app: &App, with_platform: bool) -> Line<'static> {
     let icons = app.icons();
     let mut spans = Vec::new();
-    let made_for = Some(with_platform)
-        .filter(|wanted| *wanted)
-        .map(|_| made_for(app))
-        .filter(|made_for| !made_for.is_empty());
-
-    spans.extend(made_for.map(|made_for| Span::styled(made_for, app.colors.dim)));
+    if with_platform {
+        spans.extend(made_for(app));
+    }
     if app.is_unsaved() {
         let gap = if spans.is_empty() { "" } else { "  " };
         let unsaved = icons.icon(Icon::Unsaved);

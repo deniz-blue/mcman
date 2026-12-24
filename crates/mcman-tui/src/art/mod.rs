@@ -42,6 +42,7 @@ const SPONGE: Rgb = (198, 178, 75);
 #[derive(Clone, Copy)]
 enum Ink {
     OwnColours,
+    OfTheText,
     Of(Rgb),
 }
 
@@ -72,6 +73,7 @@ drawings! {
     Folder: "material-icon-theme/folder" Ink::Of(FILES),
     FolderOpen: "material-icon-theme/folder-open" Ink::Of(FILES),
     Minecraft: "material-icon-theme/minecraft" Ink::OwnColours,
+    Clipboard: "material-design-icons/clipboard-list-outline" Ink::OfTheText,
     SettingsFile: "material-icon-theme/settings" Ink::Of(FILES),
     Toml: "material-icon-theme/toml" Ink::Of(FILES),
     Json: "material-icon-theme/json" Ink::Of(FILES),
@@ -154,6 +156,7 @@ pub(crate) fn tint_of(icon: Icon) -> Option<Rgb> {
     match drawing.ink() {
         _ if !marks_a_node => None,
         Ink::Of(ink) => Some(ink),
+        Ink::OfTheText => None,
         Ink::OwnColours => (drawing == Drawing::Minecraft).then_some(MINECRAFT_BLOCK),
     }
 }
@@ -166,7 +169,8 @@ impl Drawing {
             Icon::Group => Self::Braces,
             Icon::Include => Self::Import,
             Icon::Target => Self::Export,
-            Icon::Pack | Icon::MinecraftPlatform => Self::Minecraft,
+            Icon::Pack => Self::Clipboard,
+            Icon::MinecraftPlatform => Self::Minecraft,
             Icon::Fabric | Icon::FabricPlatform => Self::Fabric,
             Icon::QuiltPlatform => Self::Quilt,
             Icon::NeoForgePlatform => Self::NeoForge,

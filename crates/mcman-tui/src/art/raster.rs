@@ -40,23 +40,24 @@ fn painted(svg: &str, ink: &str) -> String {
     }
 }
 
-fn inked(drawing: Drawing, background: Rgb) -> String {
-    match drawing.ink() {
-        Ink::OwnColours => drawing.svg().to_owned(),
-        Ink::Of(wanted) => {
-            let (red, green, blue) = visible_on(wanted, background, VISIBLE_PICTURE);
+fn inked(drawing: Drawing, text: Rgb, background: Rgb) -> String {
+    let wanted = match drawing.ink() {
+        Ink::OwnColours => return drawing.svg().to_owned(),
+        Ink::OfTheText => text,
+        Ink::Of(wanted) => wanted,
+    };
+    let (red, green, blue) = visible_on(wanted, background, VISIBLE_PICTURE);
 
-            painted(drawing.svg(), &format!("#{red:02x}{green:02x}{blue:02x}"))
-        }
-    }
+    painted(drawing.svg(), &format!("#{red:02x}{green:02x}{blue:02x}"))
 }
 
 pub(super) fn rasterize(
     drawing: Drawing,
     (width, height): (u32, u32),
+    text: Rgb,
     background: Rgb,
 ) -> Option<DynamicImage> {
-    let svg = inked(drawing, background);
+    let svg = inked(drawing, text, background);
     let tree = Tree::from_str(&svg, &Options::default(), &Resolvers::default()).ok()?;
     let mut pixmap = Pixmap::new(width, height)?;
     let size = tree.size();
@@ -97,7 +98,9 @@ mod tests {
             .filter_map(|kind| Drawing::of_icon(Icon::of_platform(*kind)));
 
         for drawing in of_icons.chain(of_files).chain(platforms) {
-            let image = rasterize(drawing, (20, 22), (0, 0, 0)).unwrap().to_rgba8();
+            let image = rasterize(drawing, (20, 22), (255, 255, 255), (0, 0, 0))
+                .unwrap()
+                .to_rgba8();
             let painted = image.pixels().filter(|pixel| pixel[3] > 128).count();
 
             assert!(painted > 30, "{drawing:?} painted {painted}");

@@ -27,9 +27,9 @@ fn the_pack_is_the_title_line_and_not_a_row() {
     for app in [manifest_app(), packwiz_app()] {
         let mut app = app;
         let screen = render(&mut app, SIZE);
-        assert!(screen.lines().next().unwrap().contains("🎒 "), "{screen}");
+        assert!(screen.lines().next().unwrap().contains("📋 "), "{screen}");
         assert!(
-            !screen.lines().skip(1).any(|line| line.contains('🎒')),
+            !screen.lines().skip(1).any(|line| line.contains('📋')),
             "{screen}"
         );
     }
@@ -43,7 +43,7 @@ fn a_packwiz_pack_page_says_what_it_is_for() {
     assert!(matches!(app.page(), Page::Entry(_)));
     let screen = render(&mut app, SIZE);
     assert!(
-        screen.contains("minecraft   1.21.1") && screen.contains("loader      neoforge"),
+        screen.contains("minecraft   🟩 1.21.1") && screen.contains("loader      neoforge"),
         "{screen}"
     );
 }
@@ -233,7 +233,7 @@ fn several_can_be_added_without_opening_them() {
 fn the_destination_is_in_the_breadcrumbs_and_can_be_changed_there() {
     let mut app = manifest_app();
     keys(&mut app, "A");
-    assert!(breadcrumbs(&mut app, SIZE).contains("🎒 neko-pack › 📂 mods › ➕ add"));
+    assert!(breadcrumbs(&mut app, SIZE).contains("📋 neko-pack › 📂 mods › ➕ add"));
 
     click(&mut app, SIZE, "📂 mods");
     assert!(matches!(app.page(), Page::Destination { .. }));
@@ -293,7 +293,7 @@ fn a_narrow_terminal_drops_the_middle_of_the_breadcrumbs() {
 
     let crumbs = breadcrumbs(&mut app, (44, 20));
     assert!(
-        crumbs.contains("🎒") && crumbs.contains("…") && crumbs.contains("a-rather-long-name"),
+        crumbs.contains("📋") && crumbs.contains("…") && crumbs.contains("a-rather-long-name"),
         "{crumbs}"
     );
     assert!(!crumbs.contains("➕"), "{crumbs}");

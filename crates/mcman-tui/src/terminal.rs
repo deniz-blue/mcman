@@ -39,25 +39,39 @@ use crate::{
 
 const TICK: Duration = Duration::from_millis(50);
 
-fn colors_of_the_terminal() -> (Colors, Rgb) {
+struct TerminalColors {
+    colors: Colors,
+    text: Rgb,
+    background: Rgb,
+}
+
+fn colors_of_the_terminal() -> TerminalColors {
     match color_palette(QueryOptions::default()) {
         Ok(palette) => {
+            let text = palette.foreground.scale_to_8bit();
             let background = palette.background.scale_to_8bit();
 
-            (
-                Colors::on(palette.foreground.scale_to_8bit(), background),
+            TerminalColors {
+                colors: Colors::on(text, background),
+                text,
                 background,
-            )
+            }
         }
-        Err(_) => (Colors::of_an_unknown_terminal(), (0, 0, 0)),
+        Err(_) => TerminalColors {
+            colors: Colors::of_an_unknown_terminal(),
+            text: (255, 255, 255),
+            background: (0, 0, 0),
+        },
     }
 }
 
-fn painter_for_the_terminal(background: Rgb) -> Painter {
-    match Picker::from_query_stdio() {
+fn painter_for_the_terminal(text: Rgb, background: Rgb) -> Painter {
+    let painter = match Picker::from_query_stdio() {
         Ok(picker) => Painter::new(picker, background),
         Err(_) => Painter::half_blocks(background),
-    }
+    };
+
+    painter.with_text_color(text)
 }
 
 fn capture_mouse(wanted: bool) -> io::Result<()> {
@@ -179,10 +193,11 @@ fn show(
         .as_deref()
         .map(Settings::load)
         .unwrap_or_default();
-    let (colors, background) = colors_of_the_terminal();
+    let terminal = colors_of_the_terminal();
+    let painter = painter_for_the_terminal(terminal.text, terminal.background);
     let mut app = opened()
-        .with_colors(colors)
-        .with_painter(Some(painter_for_the_terminal(background)))
+        .with_colors(terminal.colors)
+        .with_painter(Some(painter))
         .with_settings(settings, settings_file);
     start(&mut app);
     if let Some(problem) = problem {

@@ -18,6 +18,7 @@ const LARGEST_DECODED: u64 = 128 * 1024 * 1024;
 #[derive(Clone)]
 pub struct Painter {
     picker: Arc<Picker>,
+    text_color: Rgb,
     background: Rgb,
 }
 
@@ -25,8 +26,17 @@ impl Painter {
     pub fn new(picker: Picker, background: Rgb) -> Self {
         Self {
             picker: Arc::new(picker),
+            text_color: (208, 208, 208),
             background,
         }
+    }
+
+    pub fn with_text_color(self, text_color: Rgb) -> Self {
+        Self { text_color, ..self }
+    }
+
+    pub fn text_color(&self) -> Rgb {
+        self.text_color
     }
 
     pub fn half_blocks(background: Rgb) -> Self {

@@ -178,8 +178,12 @@ fn the_title_line_says_the_minecraft_version_instead_of_a_row() {
     let mut app = app();
     let screen = render(&mut app, SIZE);
 
-    assert!(title_line(&mut app).ends_with("1.21.1"), "{screen}");
-    assert!(!screen.contains("🟩"), "{screen}");
+    assert!(title_line(&mut app).ends_with("🟩 1.21.1"), "{screen}");
+    assert!(title_line(&mut app).starts_with(" 📋 "), "{screen}");
+    assert!(
+        !screen.lines().skip(1).any(|line| line.contains('🟩')),
+        "{screen}"
+    );
 
     let mut app = app_of(
         "group a {\n\tplatform minecraft version=\"1.20.1\"\n}\n",

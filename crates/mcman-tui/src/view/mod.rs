@@ -46,6 +46,19 @@ pub(crate) fn tinted(app: &App, icon: Icon) -> Style {
         .unwrap_or_default()
 }
 
+pub(crate) fn minecraft_mark(app: &App) -> Vec<Span<'static>> {
+    let icons = app.icons();
+    if !icons.has_pictures() {
+        return Vec::new();
+    }
+    let block = icons.icon(Icon::MinecraftPlatform);
+
+    vec![
+        Span::styled(block, tinted(app, Icon::MinecraftPlatform)),
+        Span::raw(" "),
+    ]
+}
+
 pub(crate) fn after_icon(app: &App, icon: Icon, text: &str) -> Vec<Span<'static>> {
     match app.icons().icon(icon) {
         "" => vec![Span::raw(text.to_owned())],

@@ -22,7 +22,7 @@ impl IconArt {
             .or_insert_with(|| {
                 let (width, height) = painter.cell();
                 let pixels = (u32::from(width) * 2, u32::from(height));
-                let image = rasterize(drawing, pixels, painter.background())?;
+                let image = rasterize(drawing, pixels, painter.text_color(), painter.background())?;
 
                 painter.paint_icon(image).ok()
             })

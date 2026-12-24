@@ -14,6 +14,7 @@ use crate::{
     icons::Icon,
     view::{
         menu::{MenuColumns, MenuRow},
+        minecraft_mark,
         tree::{contents_of, known_version, source_value, with_pin_mark},
     },
 };
@@ -106,6 +107,13 @@ fn remove_row(app: &App, entry: &Entry) -> MenuRow {
     alone(Line::from(words), false)
 }
 
+fn after_the_minecraft_mark(app: &App, version: Line<'static>) -> Line<'static> {
+    let mut spans = minecraft_mark(app);
+    spans.extend(version.spans);
+
+    Line::from(spans)
+}
+
 fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
     match row {
         PageRow::Source { kind, has_page } => {
@@ -125,12 +133,19 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
         }
         PageRow::Version(field) => labelled(app, field, version_with_marks(app, entry), true),
         PageRow::Minecraft(platform) => {
-            labelled(app, "minecraft", version_with_marks(app, platform), true)
+            let version = after_the_minecraft_mark(app, version_with_marks(app, platform));
+
+            labelled(app, "minecraft", version, true)
         }
         PageRow::Side => labelled(app, "side", Line::raw(side_of(entry)), true),
         PageRow::Folder => labelled(app, "folder", Line::raw(shown_folder(&entry.folder)), true),
         PageRow::Field(field) => field_row(app, entry, field),
         PageRow::Overwrite => labelled(app, "overwrite", Line::raw(overwrite_of(entry)), true),
+        PageRow::Info(label @ "minecraft", value) => {
+            let version = after_the_minecraft_mark(app, Line::raw(value.clone()));
+
+            labelled(app, label, version, false)
+        }
         PageRow::Info(label, value) => labelled(app, label, Line::raw(value.clone()), false),
         PageRow::NeededBy(_, name) => labelled(app, "needed by", Line::raw(name.clone()), false),
         PageRow::Remove => remove_row(app, entry),

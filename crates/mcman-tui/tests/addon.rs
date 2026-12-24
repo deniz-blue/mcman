@@ -172,7 +172,7 @@ fn a_file_of_your_own_opens_on_its_from_row() {
     assert_eq!(
         menu_of(&screen),
         [
-            "source 📋 file",
+            "source 🪛 file",
             "from a.txt ›",
             "side both ›",
             "folder mods/ ›",
@@ -304,7 +304,7 @@ fn every_kind_of_line_says_where_it_is_from_first() {
             "use download \"https://example.com/a.jar\"",
             "source 🔗 URL",
         ),
-        ("use file \"./a.txt\"", "source 📋 file"),
+        ("use file \"./a.txt\"", "source 🪛 file"),
         ("use folder \"./overrides\"", "source 📂 folder"),
     ] {
         let mut app = on_line(line);

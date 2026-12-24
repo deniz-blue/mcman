@@ -9,4 +9,4 @@ Icons drawn by the "Images" icon set.
 | `hangar` | `frontend/app/assets/hangar-icon.svg` in https://github.com/HangarMC/Hangar | 2b59424 | MIT |
 | `unsup` | `unsup-lowres.svg` in https://git.sleeping.town/exa/unsup | 8dfd699 | LGPL 3.0 |
 
-`folder.svg` and `folder-open.svg` are `folder-base.svg` and `folder-base-open.svg` without the badge, in the theme's default grey. Every icon but the Minecraft one is drawn in one colour of our own, and the Hangar one has its `viewBox` cut to the drawing. The logos are trademarks of their owners.
+`folder.svg` and `folder-open.svg` are `folder-base.svg` and `folder-base-open.svg` without the badge, in the theme's default grey. The clipboard is drawn in the terminal's text colour and the Minecraft block in its own colours; every other icon is drawn in one colour of our own, and the Hangar one has its `viewBox` cut to the drawing. The logos are trademarks of their owners.
