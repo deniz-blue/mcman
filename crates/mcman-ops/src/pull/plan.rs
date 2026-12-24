@@ -29,6 +29,7 @@ use crate::{
         identify::{JarContents, OnModrinth},
         manifest::ManifestLayout,
         next_build::{Entry, NextBuild, Origin},
+        renamed::deleted_files_the_pack_renamed,
     },
     resolve::addon::{loaders_in_folder, modrinth::loaders_for},
 };
@@ -47,9 +48,15 @@ pub struct Planner<'a> {
 
 const LARGEST_COMPARED_TEXT: u64 = 1024 * 1024;
 
+struct Gone {
+    deleted: RelativePath,
+    in_next_build: RelativePath,
+    is_disabled: bool,
+}
+
 #[derive(Default)]
 struct Differences {
-    gone: Vec<(RelativePath, bool)>,
+    gone: Vec<Gone>,
     edited: Vec<FolderFile>,
     added: Vec<FolderFile>,
 }
@@ -103,11 +110,8 @@ impl Planner<'_> {
             let path = self.folder.join(&recorded.path);
             match self.cache.content(&path).await? {
                 PathContent::Missing => {
-                    let mut disabled = path.into_os_string();
-                    disabled.push(".disabled");
-                    found
-                        .gone
-                        .push((recorded.path.clone(), Path::new(&disabled).is_file()));
+                    let gone = self.gone(&recorded.path, &recorded.path);
+                    found.gone.push(gone);
                 }
                 PathContent::File { key, executable }
                     if key != recorded.object.key && key != installed.content.key =>
@@ -118,6 +122,24 @@ impl Planner<'_> {
                 _ => {}
             }
         }
+        let next_build = self
+            .next_build
+            .files
+            .iter()
+            .map(|(path, file)| (path, &file.content.key));
+        let renamed = deleted_files_the_pack_renamed(
+            self.ctx,
+            self.cache,
+            &self.folder,
+            &self.record.files,
+            next_build,
+        )
+        .await?;
+        found.gone.extend(
+            renamed
+                .iter()
+                .map(|file| self.gone(&file.deleted, &file.in_next_build)),
+        );
         for path in new {
             let PathContent::File { key, executable } =
                 self.cache.content(&self.folder.join(&path)).await?
@@ -136,6 +158,17 @@ impl Planner<'_> {
         }
 
         Ok(found)
+    }
+
+    fn gone(&self, deleted: &RelativePath, in_next_build: &RelativePath) -> Gone {
+        let mut disabled = self.folder.join(deleted).into_os_string();
+        disabled.push(".disabled");
+
+        Gone {
+            deleted: deleted.clone(),
+            in_next_build: in_next_build.clone(),
+            is_disabled: Path::new(&disabled).is_file(),
+        }
     }
 
     async fn folder_file(
@@ -490,21 +523,17 @@ impl Planner<'_> {
         }))
     }
 
-    async fn removals(
-        &self,
-        gone: Vec<(RelativePath, bool)>,
-        claimed: &Claimed,
-    ) -> Result<Vec<Change>> {
-        let mut by_entry: BTreeMap<usize, Vec<(RelativePath, bool)>> = BTreeMap::new();
+    async fn removals(&self, gone: Vec<Gone>, claimed: &Claimed) -> Result<Vec<Change>> {
+        let mut by_entry: BTreeMap<usize, Vec<Gone>> = BTreeMap::new();
         let mut changes = Vec::new();
 
-        for (path, disabled) in gone {
-            match self.next_build.files[&path].entry {
+        for file in gone {
+            match self.next_build.files[&file.in_next_build].entry {
                 Some(index) if claimed.entries.contains(&index) => {}
-                Some(index) => by_entry.entry(index).or_default().push((path, disabled)),
+                Some(index) => by_entry.entry(index).or_default().push(file),
                 None => changes.push(self.by_hand(
-                    &path,
-                    gone_event(disabled),
+                    &file.deleted,
+                    gone_event(file.is_disabled),
                     "take it out where it comes from".to_owned(),
                 )),
             }
@@ -517,29 +546,29 @@ impl Planner<'_> {
                 && matches!(&entry.origin, Origin::Use(source) if !matches!(source, AddonSource::Folder(_)));
 
             if !is_whole_line {
-                changes.extend(files.iter().map(|(path, disabled)| {
-                    let reason = self.how_to_remove(entry, path);
-                    self.by_hand(path, gone_event(*disabled), reason)
+                changes.extend(files.iter().map(|file| {
+                    let reason = self.how_to_remove(entry, &file.in_next_build);
+                    self.by_hand(&file.deleted, gone_event(file.is_disabled), reason)
                 }));
                 continue;
             }
 
-            let is_conflict = self.has_changed_in_project(files.iter().map(|(path, _)| path));
-            let display_name = match addon_folder(&files[0].0) {
+            let is_conflict = self.has_changed_in_project(files.iter().map(|file| &file.deleted));
+            let display_name = match addon_folder(&files[0].deleted) {
                 Some(_) => {
-                    let key = &self.next_build.files[&files[0].0].content.key;
+                    let key = &self.next_build.files[&files[0].in_next_build].content.key;
                     name_of(None, &self.stored_jar(key).await?)
                 }
                 None => None,
             };
             let is_used_by_another_non_pack_target = self.any_non_pack_target(&entry.also_reaches);
-            let disabled = files.iter().all(|(_, disabled)| *disabled);
+            let disabled = files.iter().all(|file| file.is_disabled);
             changes.push(Change {
-                path: files[0].0.to_string(),
+                path: files[0].deleted.to_string(),
                 display_name: display_name.unwrap_or_else(|| entry.name.clone()),
                 new_version: None,
                 changed_lines: None,
-                files: files.iter().map(|(path, _)| path.clone()).collect(),
+                files: files.iter().map(|file| file.deleted.clone()).collect(),
                 event: gone_event(disabled),
                 action: Action::Remove {
                     entry: WrittenEntry {

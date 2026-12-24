@@ -20,7 +20,7 @@ use crate::{
         target_files::{needed_packages, overwritten_paths},
         update_lockfile, LockUpdate, Project,
     },
-    pull::{addon_folder, open_jar, ChangeCache},
+    pull::{addon_folder, deleted_files_the_pack_renamed, open_jar, ChangeCache},
     resolve::LockfileReuse,
     target_file::TargetFile,
 };
@@ -68,7 +68,7 @@ pub async fn build_into_instance(
     leave_out_mods_the_player_has(ctx, &game, &mut files, recorded, cache).await?;
 
     if !answers.build_over_changes
-        && would_undo_changes(&game, recorded, &files, &overwritten, cache).await?
+        && would_undo_changes(ctx, &game, recorded, &files, &overwritten, cache).await?
     {
         return Ok(BuildOutcome::WouldUndoChanges);
     }
@@ -214,6 +214,7 @@ fn is_mod_jar(path: &RelativePath) -> bool {
 }
 
 async fn would_undo_changes(
+    ctx: &AppContext,
     game: &Path,
     recorded: &[ObjectFile],
     files: &[ObjectFile],
@@ -239,6 +240,8 @@ async fn would_undo_changes(
             _ => {}
         }
     }
+    let next_build = files.iter().map(|file| (&file.path, &file.object.key));
+    let renamed = deleted_files_the_pack_renamed(ctx, cache, game, recorded, next_build).await?;
 
-    Ok(false)
+    Ok(!renamed.is_empty())
 }

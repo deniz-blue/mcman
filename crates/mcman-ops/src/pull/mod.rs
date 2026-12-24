@@ -32,6 +32,7 @@ mod identify;
 mod manifest;
 mod next_build;
 mod plan;
+mod renamed;
 mod select;
 
 pub use apply::apply_changes;
@@ -39,6 +40,7 @@ pub(crate) use cache::open_jar;
 pub use cache::ChangeCache;
 pub use change::{Action, Change, Event, FolderFile, NewUse, ProjectCopy, WrittenEntry};
 pub(crate) use folder::{addon_folder, files_of_the_pack};
+pub(crate) use renamed::deleted_files_the_pack_renamed;
 
 use manifest::ManifestLayout;
 use next_build::NextBuild;

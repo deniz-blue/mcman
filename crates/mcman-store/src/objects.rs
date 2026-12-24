@@ -132,7 +132,7 @@ impl ObjectStore {
             .join(format!("{}.json", digest.to_ascii_lowercase()))
     }
 
-    fn path(&self, key: &ObjectKey) -> PathBuf {
+    pub fn path(&self, key: &ObjectKey) -> PathBuf {
         let hash = key.to_hex();
         self.objects.join(&hash[0..2]).join(hash)
     }

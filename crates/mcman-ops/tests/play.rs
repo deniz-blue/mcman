@@ -439,6 +439,35 @@ async fn a_build_that_would_undo_changes_shows_them_first() {
 }
 
 #[tokio::test]
+async fn a_deleted_mod_is_not_brought_back_by_an_update_of_the_pack() {
+    let playground = Playground::new();
+    let instance = playground.instance("pack").await;
+    let game = instance.game_folder();
+    assert!(is_launched(
+        &playground.play(&instance, PlayAnswers::default()).await
+    ));
+    std::fs::remove_file(game.join("mods/own.jar")).expect("removed");
+    put(&playground.project.path("jars/own-3.jar"), &jar("own", "3"));
+    playground
+        .project
+        .write("mcman.kdl", &MANIFEST.replace("own.jar", "own-3.jar"));
+
+    let outcome = playground.play(&instance, PlayAnswers::default()).await;
+
+    assert!(!game.join("mods/own-3.jar").exists());
+    let PlayOutcome::AskAboutChanges(found) = outcome else {
+        panic!("building would bring the mod back");
+    };
+    let listed = lines(&found.changes);
+    assert!(
+        listed
+            .iter()
+            .any(|line| line.starts_with("removed mods/own.jar: remove own-3.jar")),
+        "{listed:?}"
+    );
+}
+
+#[tokio::test]
 async fn building_over_changes_has_to_be_asked_for() {
     let playground = Playground::new();
     let instance = playground.instance("pack").await;

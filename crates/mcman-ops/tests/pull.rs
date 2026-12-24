@@ -363,6 +363,48 @@ async fn a_jar_of_a_mod_the_pack_has_replaces_its_line() {
 }
 
 #[tokio::test]
+async fn a_deleted_mod_the_pack_has_updated_since_is_still_listed_as_removed() {
+    let pack = Pack::new(&format!(
+        "dir mods {{\n    use modrinth cool-mod version=AAAAAAAA\n    use file \"jars/lib-1.jar\"\n    use file \"jars/stays.jar\"\n}}\n{CLIENT}"
+    ));
+    put(&pack.project, "jars/lib-1.jar", &jar("lib", "1"));
+    put(&pack.project, "jars/stays.jar", &jar("stays", "1"));
+    pack.build().await;
+    delete(&pack.project, "build/client/mods/cool-1.jar");
+    std::fs::rename(
+        pack.project.path("build/client/mods/lib-1.jar"),
+        pack.project.path("build/client/mods/lib-1.jar.disabled"),
+    )
+    .expect("disables");
+    put(&pack.project, "jars/lib-2.jar", &jar("lib", "2"));
+    let updated = pack
+        .project
+        .read("mcman.kdl")
+        .replace("AAAAAAAA", "BBBBBBBB")
+        .replace("lib-1", "lib-2");
+    pack.project.write("mcman.kdl", &updated);
+
+    let found = pack.changes().await;
+
+    assert_eq!(
+        lines(&found.changes),
+        [
+            "- removed mods/cool-1.jar: remove cool-mod (conflict, the project changed it since the last build)",
+            "- disabled mods/lib-1.jar: remove lib-2.jar (conflict, the project changed it since the last build)",
+        ]
+    );
+
+    pack.take(&found, &found.changes).await;
+
+    let manifest = pack.project.read("mcman.kdl");
+    assert!(
+        !manifest.contains("cool-mod") && !manifest.contains("lib-"),
+        "{manifest}"
+    );
+    assert!(pack.changes().await.changes.is_empty());
+}
+
+#[tokio::test]
 async fn what_others_use_and_what_the_project_changed_too_are_not_picked() {
     let pack = Pack::new(&format!(
         r#"
