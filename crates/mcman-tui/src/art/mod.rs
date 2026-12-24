@@ -109,6 +109,7 @@ drawings! {
     Server: "tabler/server.svg" Ink::Of(SERVER);
     Packwiz: "packwiz/packwiz.png" Ink::OwnColours, stroke "outline/packwiz.svg" Ink::Of(PACKWIZ);
     Packweave: "packweave/packweave.png" Ink::OwnColours, stroke "outline/packweave.svg" Ink::OfTheText;
+    Mrpack: "mrpack/mrpack.png" Ink::OwnColours, stroke "outline/mrpack.svg" Ink::Of(MODRINTH);
     Prism: "prism/prism.svg" Ink::OwnColours, stroke "outline/prism.svg" Ink::OfTheText;
     Fabric: "fabric/fabric.png" Ink::OwnColours, stroke "modrinth-loaders/fabric.svg" Ink::Of(FABRIC);
     Quilt: "quilt/quilt.svg" Ink::OwnColours, stroke "modrinth-loaders/quilt.svg" Ink::Of(QUILT);
@@ -209,6 +210,7 @@ impl Drawing {
             Icon::Server => Self::Server,
             Icon::Packwiz => Self::Packwiz,
             Icon::Packweave => Self::Packweave,
+            Icon::Mrpack => Self::Mrpack,
             Icon::PrismLauncher => Self::Prism,
             Icon::Url => Self::Download,
             Icon::Overwrite => Self::Overwrite,

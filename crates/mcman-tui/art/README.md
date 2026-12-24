@@ -20,8 +20,9 @@ Icons drawn by the "Original" and "Stroke" icon sets.
 | `quilt/quilt.svg` | `public/assets/img/logo.svg` in https://github.com/QuiltMC/quiltmc.org | ddb7b0b | Apache 2.0 |
 | `forge/forge.jpg` | the avatar of https://github.com/MinecraftForge | as of 2026-12-24 | none stated |
 | `bukkit/bukkit.png` | https://bukkit.org/favicon.ico, as archived by web.archive.org | 2013 | none stated |
-| `packwiz/packwiz.png` | the icon of packwiz's Discord server, at 64px | as of 2026-12-24 | none stated |
+| `packwiz/packwiz.png` | the icon of packwiz's Discord server, brightened, at 64px | as of 2026-12-24 | none stated |
 | `packweave/packweave.png` | the white mark cut from `src-tauri/icons/icon.png` in https://github.com/packweavers/packweave, at 64px | c21d452 | all rights reserved (their `COPYING.md` leaves branding out of the GPL) |
+| `mrpack/mrpack.png` | a Discord emoji of unknown origin, at 64px | as of 2026-12-24 | none stated |
 | `unsup/unsup.svg` | `unsup-lowres.svg` in https://git.sleeping.town/exa/unsup | 8dfd699 | LGPL 3.0 |
 | `prism/prism.svg` | `org.prismlauncher.PrismLauncher.svg` from https://github.com/PrismLauncher/PrismLauncher, by the Prism Launcher contributors | 12.0.0 | CC BY-SA 4.0 |
 | `outline/curseforge.svg` | the outline of `simple-icons/curseforge.svg` | | CC0 1.0 |
@@ -29,6 +30,7 @@ Icons drawn by the "Original" and "Stroke" icon sets.
 | `outline/maven.svg` | the outline of simple-icons' `apachemaven.svg` | | CC0 1.0 |
 | `outline/packwiz.svg` | a witch hat of our own, after packwiz's logo | | |
 | `outline/packweave.svg` | an outline of Packweave's mark | | |
+| `outline/mrpack.svg` | a zip of our own around the `mustache` of Material Design Icons | 7.4.47 | Apache 2.0 |
 | `outline/prism.svg` | the outer hexagon of `prism/prism.svg` and the edges of its inner cube | | CC BY-SA 4.0 |
 | `outline/unsup.svg` | the outline of `unsup/unsup.svg` | | LGPL 3.0 |
 | `outline/velocity.svg` | the outline of `packages/assets/icons/tags/loaders/velocity.svg` in https://github.com/modrinth/code | 40db6f5 | GPL 3.0 |

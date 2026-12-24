@@ -71,7 +71,7 @@ fn every_target_type_has_an_icon_that_takes_the_place_of_its_name() {
     let screen = render(&mut app_of(&manifest, "mcman.kdl".as_ref()), SIZE);
     for (kind, icon) in TargetType::ALL
         .into_iter()
-        .zip(["📁", "💻", "📡", "🧙", "🟢", "🔥", "🧺", "🔁"])
+        .zip(["📁", "💻", "📡", "🧙", "🥸", "🔥", "🧺", "🔁"])
     {
         let row = row_of(&screen, kind);
         let start = format!("📤 {icon} t{} ", kind.type_name());
