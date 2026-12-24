@@ -277,12 +277,12 @@ mcman api jenkins build https://ci.lucko.me LuckPerms                       # la
 | `<JOB>` | Job name, or `folder/job` |
 | `<BUILD>` | Build number or name, such as `lastStableBuild` [default: `lastSuccessfulBuild`] |
 
-## `mcman api spigot version`
+## `mcman api buildtools version`
 
 BuildTools build of a Minecraft version
 
 ```sh
-mcman api spigot version 1.21.1                                             # BuildTools info
+mcman api buildtools version 1.21.1                                         # BuildTools info
 ```
 
 | Option | Description |

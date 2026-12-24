@@ -8,17 +8,17 @@ pub const BUILD_TOOLS_JOB: &str = "BuildTools";
 pub const BUILD_TOOLS_JAR: &str = "BuildTools.jar";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct SpigotVersion {
+pub struct BuildToolsVersion {
     #[serde(rename = "name")]
     pub build: String,
 }
 
-pub struct SpigotClient {
+pub struct BuildToolsClient {
     http: ClientWithMiddleware,
     base_url: String,
 }
 
-impl SpigotClient {
+impl BuildToolsClient {
     pub fn new(http: ClientWithMiddleware) -> Self {
         Self::with_base_url(http, SPIGOT_HUB)
     }
@@ -30,7 +30,7 @@ impl SpigotClient {
         }
     }
 
-    pub async fn version(&self, minecraft: &str) -> Result<Option<SpigotVersion>, ApiError> {
+    pub async fn version(&self, minecraft: &str) -> Result<Option<BuildToolsVersion>, ApiError> {
         let url = format!("{}/versions/{minecraft}.json", self.base_url);
         get_json_if_found(&self.http, &url, NO_QUERY).await
     }

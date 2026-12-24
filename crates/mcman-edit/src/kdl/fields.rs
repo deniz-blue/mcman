@@ -129,7 +129,10 @@ pub fn of_source(
 
     describe::entries_of(node, description)
         .iter()
-        .filter(|entry| entry.position == Position::Property)
+        .filter(|entry| {
+            entry.position == Position::Property
+                || matches!(entry.entry.values, ValueKind::OneOf(_))
+        })
         .filter(|entry| !entry.entry.name.starts_with("meta:"))
         .filter(|entry| Some(entry.entry.name) != version)
         .map(|entry| Field {

@@ -9,7 +9,7 @@ use crate::value::ModelValue;
 const BUILD: EntryDescription = EntryDescription::new(
     "build",
     ValueKind::Domain(&ModelValue::PlatformBuild(PlatformKind::Spigot)),
-    "BuildTools build number for `use spigot`",
+    "BuildTools build number for `use buildtools`",
 )
 .with_default("Build for the Minecraft version");
 

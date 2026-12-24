@@ -11,6 +11,7 @@ use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Serialize};
 use thiserror::Error;
 
+pub mod buildtools;
 pub mod curseforge;
 pub mod fabric;
 pub mod forge;
@@ -24,7 +25,6 @@ pub mod mojang;
 pub mod neoforge;
 pub mod papermc;
 pub mod quilt;
-pub mod spigot;
 
 const NO_QUERY: &[(&str, &str)] = &[];
 const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'.').remove(b'-').remove(b'_');

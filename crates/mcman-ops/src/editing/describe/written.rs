@@ -2,9 +2,9 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use mcman_model::addons::{
-    download::DownloadAddon, fabric::FabricLoaderAddon, file::FileAddon, folder::FolderAddon,
-    git::GitAddon, jenkins::JenkinsAddon, maven::MavenAddon, papermc::PaperMcAddon,
-    spigot::SpigotAddon, version_request::VersionRequest,
+    buildtools::BuildToolsAddon, download::DownloadAddon, fabric::FabricLoaderAddon,
+    file::FileAddon, folder::FolderAddon, git::GitAddon, jenkins::JenkinsAddon, maven::MavenAddon,
+    papermc::PaperMcAddon, version_request::VersionRequest,
 };
 use miette::Result;
 use url::Url;
@@ -140,9 +140,9 @@ impl DescribeAddon for PaperMcAddon {
 }
 
 #[async_trait]
-impl DescribeAddon for SpigotAddon {
+impl DescribeAddon for BuildToolsAddon {
     async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
-        titled("Spigot", None)
+        titled(self.software.title(), None)
     }
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {

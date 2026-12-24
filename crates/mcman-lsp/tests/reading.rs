@@ -48,7 +48,7 @@ fn hovering_an_addon_from_any_source_shows_it_and_its_version() {
 fn hovering_the_type_shows_the_addon_when_nothing_else_names_it() {
     let mut editor = Editor::start();
 
-    let found = editor.at_cursor("textDocument/hover", "use spi|got\n");
+    let found = editor.at_cursor("textDocument/hover", "use buildt|ools\n");
 
     assert_eq!(found["contents"]["value"], "**Spigot**");
 }

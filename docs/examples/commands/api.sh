@@ -22,4 +22,4 @@ mcman api neoforge versions                                                 # Ne
 mcman api neoforge versions --xml                                           # raw XML
 mcman api maven metadata https://repo.maven.apache.org/maven2 org.xerial sqlite-jdbc   # artifact versions
 mcman api jenkins build https://ci.lucko.me LuckPerms                       # last build
-mcman api spigot version 1.21.1                                             # BuildTools info
+mcman api buildtools version 1.21.1                                         # BuildTools info

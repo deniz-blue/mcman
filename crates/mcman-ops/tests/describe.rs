@@ -125,11 +125,12 @@ const EVERY_TYPE: &[Expected] = &[
         None,
     ),
     expected(
-        "use spigot version=\"1.21.1\" build=\"5\"",
+        "use buildtools version=\"1.21.1\" build=\"5\"",
         "Spigot",
         Some("1.21.1 #5"),
         None,
     ),
+    expected("use buildtools craftbukkit", "CraftBukkit", None, None),
     expected(
         "use fabric loader=\"0.16.0\"",
         "Fabric",
@@ -237,7 +238,7 @@ async fn an_addon_without_an_exact_version_is_not_on_one() {
         "use github \"owner/repo\"",
         "use maven org.slf4j slf4j-api",
         "use papermc paper",
-        "use spigot",
+        "use buildtools",
         "use fabric",
         "use jenkins \"https://ci.example.com\" job=Thing",
         "use git \"https://example.com/o/tool.git\"",

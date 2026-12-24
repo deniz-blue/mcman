@@ -1,5 +1,5 @@
 platform minecraft version="1.21.1"
 platform spigot
 
-use spigot               // server jar
+use buildtools           // server jar
 use modrinth luckperms   // a plugin

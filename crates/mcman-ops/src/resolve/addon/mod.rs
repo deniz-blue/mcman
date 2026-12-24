@@ -15,6 +15,7 @@ use crate::{
     },
 };
 
+pub mod buildtools;
 pub mod curseforge;
 pub mod download;
 pub mod fabric;
@@ -26,7 +27,6 @@ pub mod maven;
 pub mod modrinth;
 pub mod papermc;
 mod select;
-pub mod spigot;
 
 pub async fn resolve_addon(
     ctx: &AppContext,
@@ -47,9 +47,11 @@ pub async fn resolve_addon(
         AddonSource::Jenkins(inner) => Ok(jenkins::resolve(ctx, inner, folder, this_run, parent)
             .await?
             .map(AddonSource::Jenkins)),
-        AddonSource::Spigot(inner) => Ok(spigot::resolve(ctx, inner, platforms, this_run, parent)
-            .await?
-            .map(AddonSource::Spigot)),
+        AddonSource::BuildTools(inner) => {
+            Ok(buildtools::resolve(ctx, inner, platforms, this_run, parent)
+                .await?
+                .map(AddonSource::BuildTools))
+        }
         AddonSource::PaperMc(inner) => {
             Ok(papermc::resolve(ctx, inner, platforms, this_run, parent)
                 .await?

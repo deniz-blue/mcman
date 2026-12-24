@@ -381,7 +381,7 @@ fn every_kind_of_line_says_where_it_is_from() {
         ),
         ("use papermc velocity", "📰 PaperMC"),
         ("use fabric", "🧵 Fabric"),
-        ("use spigot", "🚰 Spigot"),
+        ("use buildtools", "🚰 BuildTools"),
         ("use git \"https://example.com/a.git\"", "🌿 Git"),
         ("use download \"https://example.com/a.jar\"", "🔗 URL"),
         ("use file \"./a.txt\"", "🪛 a.txt ›"),
@@ -435,4 +435,15 @@ fn only_a_value_nobody_wrote_is_dim() {
     let mut app = on_line("use github \"a/b\" tag=\"v1\"");
     assert!(!is_dim(&mut app, SIZE, "v1"));
     assert!(is_dim(&mut app, SIZE, "not set"));
+}
+
+#[test]
+fn which_server_buildtools_builds_is_picked_from_a_list() {
+    let mut app = on_line("use buildtools");
+    assert!(render(&mut app, (80, 24)).contains("software"));
+
+    click(&mut app, (80, 24), "software");
+    click(&mut app, (80, 24), "craftbukkit");
+
+    assert!(changed_text(&app).contains("use buildtools craftbukkit"));
 }

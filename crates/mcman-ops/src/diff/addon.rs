@@ -524,7 +524,7 @@ fn identity_of_source(source: &AddonSource, project_in_name: Option<&str>) -> Ad
         }
         AddonSource::PaperMc(addon) => identity("papermc", &addon.project),
         AddonSource::FabricLoader(_) => identity("fabric", "server"),
-        AddonSource::Spigot(_) => identity("spigot", "server"),
+        AddonSource::BuildTools(_) => identity("buildtools", "server"),
         AddonSource::Git(addon) => identity("git", format!("{} {}", addon.url, addon.path)),
         AddonSource::Download(_) | AddonSource::File(_) | AddonSource::Folder(_) => {
             identity("file", file)
@@ -542,7 +542,7 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
         AddonSource::Jenkins(addon) => addon.job.rsplit('/').next().map(str::to_owned),
         AddonSource::PaperMc(addon) => Some(capitalized(&addon.project)),
         AddonSource::FabricLoader(_) => Some("Fabric server launcher".to_owned()),
-        AddonSource::Spigot(_) => Some("Spigot".to_owned()),
+        AddonSource::BuildTools(addon) => Some(addon.software.title().to_owned()),
         AddonSource::Git(addon) => addon
             .url
             .trim_end_matches('/')
@@ -567,7 +567,7 @@ fn version_of_source(source: &AddonSource, main: Option<&Download>) -> Option<St
             Some(game) => format!("{game} build {version}"),
             None => format!("build {version}"),
         }),
-        AddonSource::Spigot(addon) => Some(match &addon.version {
+        AddonSource::BuildTools(addon) => Some(match &addon.version {
             Some(game) => format!("{game} build {version}"),
             None => format!("build {version}"),
         }),

@@ -2,9 +2,9 @@ use glob::Pattern;
 
 use crate::{
     addons::{
-        curseforge::CurseForgeAddon, download::DownloadAddon, fabric::FabricLoaderAddon,
-        github::GitHubAddon, hangar::HangarAddon, jenkins::JenkinsAddon, maven::MavenAddon,
-        modrinth::ModrinthAddon, papermc::PaperMcAddon, spigot::SpigotAddon,
+        buildtools::BuildToolsAddon, curseforge::CurseForgeAddon, download::DownloadAddon,
+        fabric::FabricLoaderAddon, github::GitHubAddon, hangar::HangarAddon, jenkins::JenkinsAddon,
+        maven::MavenAddon, modrinth::ModrinthAddon, papermc::PaperMcAddon,
         version_request::VersionRequest, AddonSource,
     },
     satisfies::{is_none_or_eq, unless_latest, Satisfies},
@@ -16,7 +16,7 @@ impl Satisfies for AddonSource {
             (Self::Modrinth(pinned), Self::Modrinth(request)) => pinned.satisfies(request),
             (Self::Download(pinned), Self::Download(request)) => pinned.satisfies(request),
             (Self::Jenkins(pinned), Self::Jenkins(request)) => pinned.satisfies(request),
-            (Self::Spigot(pinned), Self::Spigot(request)) => pinned.satisfies(request),
+            (Self::BuildTools(pinned), Self::BuildTools(request)) => pinned.satisfies(request),
             (Self::PaperMc(pinned), Self::PaperMc(request)) => pinned.satisfies(request),
             (Self::FabricLoader(pinned), Self::FabricLoader(request)) => pinned.satisfies(request),
             (Self::Hangar(pinned), Self::Hangar(request)) => pinned.satisfies(request),
@@ -58,9 +58,10 @@ impl Satisfies for JenkinsAddon {
     }
 }
 
-impl Satisfies for SpigotAddon {
+impl Satisfies for BuildToolsAddon {
     fn satisfies(&self, request: &Self) -> bool {
-        is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+        self.software == request.software
+            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
             && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
     }
 }

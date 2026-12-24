@@ -8,7 +8,7 @@ Spigot and Bukkit plugins
 platform minecraft version="1.21.1"
 platform spigot
 
-use spigot               // server jar
+use buildtools           // server jar
 use modrinth luckperms   // a plugin
 ```
 
@@ -16,4 +16,4 @@ use modrinth luckperms   // a plugin
 
 | Option | Description | Default |
 | --- | --- | --- |
-| `build=` | BuildTools build number for `use spigot` | Build for the Minecraft version |
+| `build=` | BuildTools build number for `use buildtools` | Build for the Minecraft version |

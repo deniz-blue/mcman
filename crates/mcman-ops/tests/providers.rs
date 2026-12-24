@@ -456,7 +456,7 @@ const BUILD_TOOLS_BUILD: &str = r#"{
     "artifacts": [{ "fileName": "BuildTools.jar", "relativePath": "BuildTools.jar" }]
 }"#;
 
-async fn locked_spigot(manifest: &str) -> String {
+async fn locked_buildtools(manifest: &str) -> String {
     let server = FakeServer::start([
         ("/versions/1.21.1.json", r#"{ "name": "4330" }"#),
         (
@@ -467,7 +467,7 @@ async fn locked_spigot(manifest: &str) -> String {
     ]);
     let project = ScratchProject::new(manifest);
     let mut context = project.context().await;
-    context.api_urls.spigot = server.url.clone();
+    context.api_urls.buildtools = server.url.clone();
     let loaded = Project::load(project.path("mcman.kdl"))
         .await
         .expect("the manifest loads");
@@ -484,28 +484,28 @@ async fn locked_spigot(manifest: &str) -> String {
     let lockfile = project.read("mcman.lock");
     let entry = lockfile
         .lines()
-        .find(|line| line.trim_start().starts_with("use spigot"))
-        .expect("a locked spigot entry");
+        .find(|line| line.trim_start().starts_with("use buildtools"))
+        .expect("a locked buildtools entry");
 
     entry.trim().to_owned()
 }
 
 #[tokio::test]
-async fn use_spigot_takes_the_build_of_platform_spigot() {
-    let declared = locked_spigot(
+async fn buildtools_takes_the_build_of_platform_spigot() {
+    let declared = locked_buildtools(
         r#"
 platform minecraft version="1.21.1"
 platform spigot build="4200"
-use spigot
+use buildtools
 target smp path="./smp" type=server
 "#,
     )
     .await;
-    let its_own = locked_spigot(
+    let its_own = locked_buildtools(
         r#"
 platform minecraft version="1.21.1"
 platform spigot build="4200"
-use spigot version="1.21.1"
+use buildtools version="1.21.1"
 target smp path="./smp" type=server
 "#,
     )
@@ -513,4 +513,18 @@ target smp path="./smp" type=server
 
     assert!(declared.contains(r#"build="4200""#), "{declared}");
     assert!(its_own.contains(r#"build="4330""#), "{its_own}");
+}
+
+#[tokio::test]
+async fn buildtools_builds_craftbukkit_when_asked() {
+    let locked = locked_buildtools(
+        r#"
+platform minecraft version="1.21.1"
+use buildtools craftbukkit
+target smp path="./smp" type=server
+"#,
+    )
+    .await;
+
+    assert!(locked.contains("use buildtools craftbukkit"), "{locked}");
 }

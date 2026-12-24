@@ -104,7 +104,7 @@ fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
         AddonSource::Maven(addon) => addon,
         AddonSource::Download(addon) => addon,
         AddonSource::Jenkins(addon) => addon,
-        AddonSource::Spigot(addon) => addon,
+        AddonSource::BuildTools(addon) => addon,
         AddonSource::File(addon) => addon,
         AddonSource::Folder(addon) => addon,
         AddonSource::Git(addon) => addon,

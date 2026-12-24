@@ -30,7 +30,7 @@ use file "./options.txt" meta:overwrite=#false  // players keep theirs
 | [`maven`](/reference/use/maven) | Maven repository artifacts |
 | [`download`](/reference/use/download) | Download from URL |
 | [`jenkins`](/reference/use/jenkins) | Jenkins build artifacts |
-| [`spigot`](/reference/use/spigot) | Spigot server jar built with BuildTools |
+| [`buildtools`](/reference/use/buildtools) | Spigot or CraftBukkit server jar built with BuildTools |
 | [`file`](/reference/use/file) | Use a local file |
 | [`folder`](/reference/use/folder) | Use files from a local folder |
 | [`git`](/reference/use/git) | Clone git repository |

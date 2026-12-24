@@ -45,8 +45,8 @@
         "link": "/reference/use/jenkins"
       },
       {
-        "text": "spigot",
-        "link": "/reference/use/spigot"
+        "text": "buildtools",
+        "link": "/reference/use/buildtools"
       },
       {
         "text": "file",

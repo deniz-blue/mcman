@@ -8,7 +8,7 @@ cd mcman
 cargo install --locked --path crates/mcman-cli
 ```
 
-`use git` needs `git`, `use spigot` needs `java`.
+`use git` needs `git`, `use buildtools` needs `java`.
 
 ## Shell completions
 

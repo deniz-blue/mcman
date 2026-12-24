@@ -8,6 +8,7 @@ use thiserror::Error;
 
 use crate::cli::stdout::print_stdout;
 
+mod buildtools;
 mod curseforge;
 mod fabric;
 mod forge;
@@ -20,8 +21,8 @@ mod mojang;
 mod neoforge;
 mod papermc;
 mod quilt;
-mod spigot;
 
+use buildtools::BuildToolsCommand;
 use curseforge::CurseForgeCommand;
 use fabric::FabricCommand;
 use forge::ForgeCommand;
@@ -34,7 +35,6 @@ use mojang::MojangCommand;
 use neoforge::NeoForgeCommand;
 use papermc::PaperMcCommand;
 use quilt::QuiltCommand;
-use spigot::SpigotCommand;
 
 #[derive(Debug, Args)]
 pub struct ApiArgs {
@@ -81,8 +81,8 @@ pub enum ApiService {
     #[command(subcommand)]
     Jenkins(JenkinsCommand),
     /// Spigot's BuildTools version info (hub.spigotmc.org)
-    #[command(subcommand)]
-    Spigot(SpigotCommand),
+    #[command(subcommand, name = "buildtools")]
+    BuildTools(BuildToolsCommand),
 }
 
 pub enum ApiResponse {
@@ -119,7 +119,7 @@ impl ApiArgs {
             ApiService::NeoForge(command) => command.fetch(http).await?,
             ApiService::Maven(command) => command.fetch(http).await?,
             ApiService::Jenkins(command) => command.fetch(http).await?,
-            ApiService::Spigot(command) => command.fetch(http).await?,
+            ApiService::BuildTools(command) => command.fetch(http).await?,
         };
 
         match response {

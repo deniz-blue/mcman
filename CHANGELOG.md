@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The server jar built with BuildTools is now `use buildtools`, and `use buildtools craftbukkit` builds CraftBukkit
+
 ## 0.4.4
 
 - `README.md` is now in markdown options by default

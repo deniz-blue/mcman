@@ -1,0 +1,5 @@
+platform minecraft version="1.21.1"
+
+use buildtools                    // Spigot, for your version
+use buildtools craftbukkit        // CraftBukkit
+use buildtools version="1.20.6"   // another version

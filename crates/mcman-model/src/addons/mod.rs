@@ -11,6 +11,7 @@ use crate::addons::version_request::VersionRequest;
 const ADDON_TYPE: EntryDescription =
     EntryDescription::new("source", ValueKind::Variant, "where it comes from");
 
+pub mod buildtools;
 pub mod curseforge;
 pub mod download;
 pub mod fabric;
@@ -24,7 +25,6 @@ pub mod maven;
 mod meta;
 pub mod modrinth;
 pub mod papermc;
-pub mod spigot;
 pub mod version_request;
 
 pub use meta::{AddonMeta, OptionalInstall, PackageMeta};
@@ -82,7 +82,7 @@ kdl_variants! {
         Maven => maven::MavenAddon,
         Download => download::DownloadAddon,
         Jenkins => jenkins::JenkinsAddon,
-        Spigot => spigot::SpigotAddon,
+        BuildTools => buildtools::BuildToolsAddon,
         File => file::FileAddon,
         Folder => folder::FolderAddon,
         Git => git::GitAddon,
@@ -100,7 +100,7 @@ impl AddonKind {
             Self::Jenkins => "Jenkins",
             Self::PaperMc => "PaperMC",
             Self::FabricLoader => "Fabric",
-            Self::Spigot => "Spigot",
+            Self::BuildTools => "BuildTools",
             Self::Git => "Git",
             Self::Download => "URL",
             Self::File => "file",
@@ -127,7 +127,7 @@ impl AddonSource {
             Self::Git(addon) => addon.url.clone(),
             Self::File(addon) => addon.from.display().to_string(),
             Self::Folder(addon) => addon.from.display().to_string(),
-            Self::FabricLoader(_) | Self::Spigot(_) => self.type_name().to_owned(),
+            Self::FabricLoader(_) | Self::BuildTools(_) => self.type_name().to_owned(),
         }
     }
 
@@ -141,7 +141,7 @@ impl AddonSource {
             Self::GitHub(addon) => addon.tag.as_deref(),
             Self::Maven(addon) => addon.version.as_deref(),
             Self::Jenkins(addon) => addon.build.as_deref(),
-            Self::Spigot(addon) => addon.build.as_deref(),
+            Self::BuildTools(addon) => addon.build.as_deref(),
             Self::Git(addon) => addon.rev.as_deref(),
             Self::Download(_) | Self::File(_) | Self::Folder(_) => None,
         }
@@ -157,7 +157,7 @@ impl AddonSource {
             Self::GitHub(_) => Some(&github::TAG),
             Self::Maven(_) => Some(&maven::VERSION),
             Self::Jenkins(_) => Some(&jenkins::BUILD),
-            Self::Spigot(_) => Some(&spigot::BUILD),
+            Self::BuildTools(_) => Some(&buildtools::BUILD),
             Self::Git(_) => Some(&git::REV),
             Self::Download(_) | Self::File(_) | Self::Folder(_) => None,
         }

@@ -1,7 +1,12 @@
-use mcman_api::spigot::{SpigotClient, SpigotVersion, BUILD_TOOLS_JAR, BUILD_TOOLS_JOB};
+use mcman_api::buildtools::{
+    BuildToolsClient, BuildToolsVersion, BUILD_TOOLS_JAR, BUILD_TOOLS_JOB,
+};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{jenkins::JenkinsAddon, spigot::SpigotAddon},
+    addons::{
+        buildtools::{BuildToolsAddon, ServerSoftware},
+        jenkins::JenkinsAddon,
+    },
     package::{
         artifact::PackageArtifact,
         build::{
@@ -26,12 +31,12 @@ use crate::{
 
 pub async fn resolve(
     ctx: &AppContext,
-    addon: &SpigotAddon,
+    addon: &BuildToolsAddon,
     platforms: &[Platform],
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
-) -> Result<Resolved<SpigotAddon>, ProviderError> {
-    let client = SpigotClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.spigot);
+) -> Result<Resolved<BuildToolsAddon>, ProviderError> {
+    let client = BuildToolsClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.buildtools);
     let version = addon
         .version
         .clone()
@@ -55,9 +60,10 @@ pub async fn resolve(
         parent,
     )
     .await?;
-    let package = build_tools_package(build_tools, &build, &version)?;
+    let package = build_tools_package(build_tools, addon.software, &build, &version)?;
 
-    let resolved = SpigotAddon {
+    let resolved = BuildToolsAddon {
+        software: addon.software,
         version: Some(version),
         build: Some(build),
     };
@@ -65,7 +71,7 @@ pub async fn resolve(
     Ok(Resolved::new(resolved, package))
 }
 
-fn declared_by_platform<'p>(addon: &SpigotAddon, platforms: &'p [Platform]) -> Option<&'p str> {
+fn declared_by_platform<'p>(addon: &BuildToolsAddon, platforms: &'p [Platform]) -> Option<&'p str> {
     if addon.version.is_some() {
         return None;
     }
@@ -77,10 +83,10 @@ fn declared_by_platform<'p>(addon: &SpigotAddon, platforms: &'p [Platform]) -> O
 }
 
 async fn build_for_version(
-    client: &SpigotClient,
+    client: &BuildToolsClient,
     minecraft: &str,
 ) -> Result<String, ProviderError> {
-    let found: Option<SpigotVersion> = client.version(minecraft).await?;
+    let found: Option<BuildToolsVersion> = client.version(minecraft).await?;
     let found = found.ok_or_else(|| ProviderError::NoMatchingVersion {
         requested: minecraft.to_owned(),
     })?;
@@ -88,7 +94,7 @@ async fn build_for_version(
     Ok(found.build)
 }
 
-fn build_tools_job(client: &SpigotClient) -> JenkinsAddon {
+fn build_tools_job(client: &BuildToolsClient) -> JenkinsAddon {
     JenkinsAddon {
         url: client.build_tools_jenkins_url(),
         job: BUILD_TOOLS_JOB.to_owned(),
@@ -99,19 +105,18 @@ fn build_tools_job(client: &SpigotClient) -> JenkinsAddon {
 
 fn build_tools_package(
     build_tools: Download,
+    software: ServerSoftware,
     build: &str,
     version: &str,
 ) -> Result<ResolvedPackage, ProviderError> {
-    let server_jar = format!("spigot-{version}.jar");
-    let arguments = [
-        "-jar",
-        BUILD_TOOLS_JAR,
-        "--nogui",
-        "--rev",
-        build,
-        "--final-name",
-        &server_jar,
-    ];
+    let server_jar = format!("{software}-{version}.jar");
+    let mut arguments = vec!["-jar", BUILD_TOOLS_JAR, "--nogui", "--rev", build];
+    match software {
+        ServerSoftware::Spigot => arguments.extend(["--final-name", &server_jar]),
+        // BuildTools ignores --final-name for this jar and names it
+        // craftbukkit-<Minecraft version>.jar
+        ServerSoftware::CraftBukkit => arguments.extend(["--compile", software.name()]),
+    }
 
     Ok(ResolvedPackage {
         inputs: vec![PinnedInput::Download(build_tools)],
@@ -119,7 +124,7 @@ fn build_tools_package(
             build: Some(PackageBuild {
                 steps: vec![BuildStep::Execute(ExecuteStep::new(
                     "java",
-                    arguments.map(str::to_owned).to_vec(),
+                    arguments.into_iter().map(str::to_owned).collect(),
                 ))],
             }),
             artifacts: vec![PackageArtifact {
