@@ -124,6 +124,26 @@ impl PackwizPackBuilder {
         Ok(directory.join(&after_file_name))
     }
 
+    pub fn metafiles_missing_from(&self, unsup_toml: &str) -> Result<Vec<String>, toml::de::Error> {
+        let unsup: toml::Table = toml::from_str(unsup_toml)?;
+        let named = unsup.get("metafile").and_then(toml::Value::as_table);
+
+        Ok(named
+            .into_iter()
+            .flat_map(toml::Table::keys)
+            .filter(|name| {
+                !self
+                    .metafile_paths
+                    .iter()
+                    .any(|path| match name.strip_prefix('/') {
+                        Some(exact) => path.to_string() == exact,
+                        None => path.file_name() == Some(&format!("{name}.{METAFILE_EXTENSION}")),
+                    })
+            })
+            .cloned()
+            .collect())
+    }
+
     pub fn finish(
         mut self,
         header: PackwizPackHeader,

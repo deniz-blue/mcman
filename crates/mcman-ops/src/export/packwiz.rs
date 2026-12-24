@@ -1,3 +1,4 @@
+use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     lockfile::LockedTarget,
     package::{
@@ -8,12 +9,13 @@ use mcman_model::{
 use mcman_modpack::{
     packwiz::{
         PackwizMetafile, PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizPackBuilder,
-        PackwizPackHeader, HASH_FORMAT,
+        PackwizPackHeader, HASH_FORMAT, UNSUP_TOML, UNSUP_VERSION,
     },
     Insertion, PackFormat,
 };
+use mcman_output::TaskHandle;
 use mcman_types::Side;
-use miette::{bail, Result};
+use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
     context::AppContext, export::loaders::loader_versions, package_cache::ObjectFile,
@@ -28,6 +30,7 @@ pub async fn export(
     ctx: &AppContext,
     target: &LockedTarget,
     files: &[TargetFile],
+    parent: &TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
     let mut export = PackwizExport {
         ctx,
@@ -36,10 +39,39 @@ pub async fn export(
         marks_loose_files: target.kind.side() != Side::Both,
     };
 
+    let unsup_toml = RelativePath::parse(UNSUP_TOML).into_diagnostic()?;
+    let mut flavors = None;
+
     for file in files {
         match file.contents.download() {
             Some(download) => export.add_download(file, download)?,
+            None if file.path == unsup_toml => flavors = Some(export.add_beside_pack(file)?),
             None => export.add_loose_file(file).await?,
+        }
+    }
+
+    let unsup = target.meta.get(UNSUP_VERSION);
+    let mut versions = loader_versions(&target.platforms, PackFormat::Packwiz)?;
+    versions.extend(unsup.map(|version| (UNSUP_VERSION.to_owned(), version.clone())));
+
+    if let Some(flavors) = flavors {
+        if unsup.is_none() {
+            parent.warn(format!(
+                "{}: unsup only reads `unsup.toml` when the pack says which unsup it is for, so add `meta unsup=\"…\"` with the version your players run",
+                target.name
+            ));
+        }
+        let missing = export
+            .builder
+            .metafiles_missing_from(&flavors)
+            .into_diagnostic()
+            .wrap_err("could not read `unsup.toml`")?;
+        if !missing.is_empty() {
+            parent.warn(format!(
+                "{}: `unsup.toml` gives flavors to metafiles the pack does not have, so they do nothing: {}",
+                target.name,
+                missing.join(", ")
+            ));
         }
     }
 
@@ -49,7 +81,7 @@ pub async fn export(
             author: target.meta.get("author").cloned(),
             version: target.meta.get("version").cloned(),
             description: target.meta.get("description").cloned(),
-            versions: loader_versions(&target.platforms, PackFormat::Packwiz)?,
+            versions,
         })
         .await
 }
@@ -125,6 +157,20 @@ impl PackwizExport<'_> {
         }
 
         Ok(())
+    }
+
+    fn add_beside_pack(&mut self, file: &TargetFile) -> Result<String> {
+        let cached = file.cached_at_path()?;
+        let opened = self
+            .ctx
+            .store
+            .objects()
+            .open(&cached.object.key)
+            .into_diagnostic()?;
+        let text = std::io::read_to_string(opened).into_diagnostic()?;
+        self.files.push(cached);
+
+        Ok(text)
     }
 
     async fn finish(self, header: PackwizPackHeader) -> Result<Vec<ObjectFile>> {

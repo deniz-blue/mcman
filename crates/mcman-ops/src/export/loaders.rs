@@ -4,7 +4,7 @@ use mcman_model::platform::{
     fabric::FabricPlatform, forge::ForgePlatform, minecraft::MinecraftPlatform,
     neoforge::NeoForgePlatform, quilt::QuiltPlatform, Platform,
 };
-use mcman_modpack::PackFormat;
+use mcman_modpack::{packwiz::UNSUP_VERSION, PackFormat};
 use miette::{bail, Result};
 
 pub(super) fn loader_versions(
@@ -59,6 +59,9 @@ pub(crate) fn platforms_of_loader_versions(
     let mut platforms = Vec::new();
 
     for (name, version) in versions {
+        if name == UNSUP_VERSION {
+            continue;
+        }
         let version = Some(version.clone());
         let platform = match name.as_str() {
             "minecraft" => Platform::Minecraft(MinecraftPlatform { version }),

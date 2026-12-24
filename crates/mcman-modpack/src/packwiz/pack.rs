@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 
 pub const PACK_TOML: &str = "pack.toml";
 pub const INDEX_TOML: &str = "index.toml";
+// unsup reads this from beside pack.toml, and only when `[versions]` names unsup.
+pub const UNSUP_TOML: &str = "unsup.toml";
+pub const UNSUP_VERSION: &str = "unsup";
 
 pub const PACK_FORMAT: &str = "packwiz:1.1.0";
 

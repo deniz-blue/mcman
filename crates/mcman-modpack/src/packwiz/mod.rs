@@ -13,6 +13,6 @@ pub use metafile::{
 };
 pub use pack::{
     PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACK_FORMAT,
-    PACK_TOML,
+    PACK_TOML, UNSUP_TOML, UNSUP_VERSION,
 };
 pub use reader::{PackwizEntry, PackwizIndexReader, PackwizPackReader};

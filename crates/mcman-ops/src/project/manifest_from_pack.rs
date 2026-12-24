@@ -21,7 +21,7 @@ use mcman_model::{
     package::source::download::Download,
     platform::Platform,
 };
-use mcman_modpack::packweave::MODPACK_JSON;
+use mcman_modpack::{packweave::MODPACK_JSON, packwiz::UNSUP_VERSION};
 use mcman_output::TaskHandle;
 use mcman_types::Side;
 use miette::Result;
@@ -304,6 +304,9 @@ fn write_manifest(
     meta.push(("name", header.name.as_str()));
     if let Some(version) = &header.version {
         meta.push(("version", version.as_str()));
+    }
+    if let Some(unsup) = header.loader_versions.get(UNSUP_VERSION) {
+        meta.push((UNSUP_VERSION, unsup.as_str()));
     }
     sections.push(vec![meta]);
     sections.push(

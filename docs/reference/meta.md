@@ -22,3 +22,4 @@ target pack path="./pack" type=packwiz
 | `version=` | Modpack version, needed for mrpack and CurseForge |  |
 | `author=` | Modpack author, in packwiz and CurseForge |  |
 | `description=` | Modpack description, in packwiz and mrpack |  |
+| `unsup=` | Version of unsup your players run, in packwiz |  |

@@ -6,7 +6,7 @@ use std::{
 };
 
 use miette::Diagnostic;
-use reqwest::Url;
+use reqwest::{StatusCode, Url};
 use reqwest_middleware::ClientWithMiddleware;
 use thiserror::Error;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -116,6 +116,16 @@ impl Location {
         LocationError::Request {
             location: self.clone(),
             source,
+        }
+    }
+}
+
+impl LocationError {
+    pub fn is_not_found(&self) -> bool {
+        match self {
+            Self::Io { source, .. } => source.kind() == io::ErrorKind::NotFound,
+            Self::Request { source, .. } => source.status() == Some(StatusCode::NOT_FOUND),
+            Self::Join { .. } => false,
         }
     }
 }

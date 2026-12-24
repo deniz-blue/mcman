@@ -1,5 +1,9 @@
 use futures::{stream, StreamExt, TryStreamExt};
-use mcman_io::{location::Location, relative_path::RelativePath};
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    location::Location,
+    relative_path::RelativePath,
+};
 use mcman_model::{
     manifest::PackwizInclude,
     package::{
@@ -10,6 +14,7 @@ use mcman_model::{
 };
 use mcman_modpack::packwiz::{
     PackwizEntry, PackwizError, PackwizListedMetafile, PackwizMetafile, PackwizPackReader,
+    UNSUP_TOML, UNSUP_VERSION,
 };
 use mcman_output::{Outcome, TaskHandle};
 use mcman_types::Side;
@@ -33,7 +38,9 @@ pub async fn resolve(
     parent: &TaskHandle,
 ) -> Result<Resolved<PackwizInclude>, ProviderError> {
     let fetched = fetch_pack(ctx, manifest, &include.location, include.checksums.as_ref()).await?;
+    let pack_location = fetched.location.clone();
     let reader = PackwizPackReader::parse(fetched.location, &fetched.bytes)?;
+    let is_for_unsup = reader.pack().versions.contains_key(UNSUP_VERSION);
     let index = reader.fetch_index(&ctx.cached_http).await?;
 
     let files: Vec<Option<IncludedFile>> = stream::iter(index.entries())
@@ -61,6 +68,14 @@ pub async fn resolve(
     let from_curseforge = downloads_from_curseforge(ctx, on_curseforge).await?;
     packages.extend(from_curseforge.into_iter().map(ResolvedPackage::from));
 
+    if is_for_unsup {
+        let unsup = unsup_toml_beside(ctx, &pack_location).await?;
+        beside_pack.files.retain(|file| {
+            Some(&file.destination) != unsup.as_ref().map(|unsup| &unsup.destination)
+        });
+        beside_pack.files.extend(unsup);
+    }
+
     if !beside_pack.files.is_empty() {
         packages.push(ResolvedPackage::of_inputs(vec![PinnedInput::Folder(
             beside_pack,
@@ -77,6 +92,27 @@ enum IncludedFile {
     Download(IncludedDownload),
     OnCurseForge(CurseForgeEntry),
     BesidePack(PinnedFile),
+}
+
+async fn unsup_toml_beside(
+    ctx: &AppContext,
+    pack: &Location,
+) -> Result<Option<PinnedFile>, ProviderError> {
+    let bytes = match pack.join(UNSUP_TOML)?.read_bytes(&ctx.cached_http).await {
+        Ok(bytes) => bytes,
+        Err(error) if error.is_not_found() => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    let algorithm = ChecksumAlgorithm::Sha256;
+    let path = RelativePath::parse(UNSUP_TOML)?;
+
+    Ok(Some(PinnedFile {
+        path_in_folder: path.as_path().to_owned(),
+        destination: path,
+        checksums: Checksums::new(algorithm, algorithm.digest(&bytes))?,
+        executable: false,
+        url: None,
+    }))
 }
 
 async fn resolve_entry(

@@ -21,6 +21,12 @@ const DESCRIPTION: EntryDescription = EntryDescription::new(
     "Modpack description, in packwiz and mrpack",
 );
 
+const UNSUP: EntryDescription = EntryDescription::new(
+    "unsup",
+    ValueKind::Text,
+    "Version of unsup your players run, in packwiz",
+);
+
 #[derive(Clone, PartialEq, Eq, Default)]
 pub struct TargetMeta(BTreeMap<String, String>);
 
@@ -55,7 +61,7 @@ impl KdlNamedNode for TargetMeta {
 
 impl KdlRead for TargetMeta {
     fn read(reader: &mut Reader) -> Self {
-        Self(reader.any_properties(&[&NAME, &VERSION, &AUTHOR, &DESCRIPTION]))
+        Self(reader.any_properties(&[&NAME, &VERSION, &AUTHOR, &DESCRIPTION, &UNSUP]))
     }
 }
 

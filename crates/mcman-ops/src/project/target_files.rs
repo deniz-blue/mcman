@@ -44,7 +44,9 @@ pub async fn target_files(
             files.iter().map(TargetFile::cached_at_path).collect()
         }
         TargetType::Packwiz { .. } => {
-            export_pack(target, parent, packwiz::export(ctx, target, files)).await
+            let export = packwiz::export(ctx, target, files, parent);
+
+            export_pack(target, parent, export).await
         }
         TargetType::Mrpack => {
             let export = async { Ok(vec![mrpack::export(ctx, target, files).await?]) };

@@ -140,3 +140,53 @@ target "pack" path="./out" type="packwiz"
         "{index}"
     );
 }
+
+const FLAVORS: &str = "[metafile.\"nothing-here\"]\nflavors = \"x\"\n";
+
+fn assert_is_for_unsup(project: &ScratchProject) {
+    let pack = project.read("out/pack.toml");
+    assert!(pack.contains("unsup = \"1.2.7\""), "{pack}");
+    assert_eq!(project.read("out/unsup.toml"), FLAVORS);
+    let index = project.read("out/index.toml");
+    assert!(!index.contains("unsup.toml"), "{index}");
+}
+
+#[tokio::test]
+async fn unsup_toml_and_its_version_survive_a_trip_through_packwiz() {
+    let first = ScratchProject::new(
+        r#"
+meta unsup="1.2.7"
+platform minecraft version="1.21.1"
+use file "./a.txt"
+use file "./unsup.toml"
+target "pack" path="./out" type="packwiz"
+"#,
+    );
+    first.write("a.txt", "a");
+    first.write("unsup.toml", FLAVORS);
+    first
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the export");
+    assert_is_for_unsup(&first);
+
+    let second = ScratchProject::new(
+        r#"
+meta unsup="1.2.7"
+platform minecraft version="1.21.1"
+include packwiz "./source/pack.toml"
+target "pack" path="./out" type="packwiz"
+"#,
+    );
+    for name in ["pack.toml", "index.toml", "unsup.toml", "a.txt"] {
+        second.write(
+            &format!("source/{name}"),
+            &first.read(&format!("out/{name}")),
+        );
+    }
+    second
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the include");
+    assert_is_for_unsup(&second);
+}
