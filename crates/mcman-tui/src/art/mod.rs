@@ -12,7 +12,6 @@ const RED: Rgb = (239, 83, 80);
 const GREEN: Rgb = (102, 187, 106);
 const BLUE: Rgb = (66, 165, 245);
 const YELLOW: Rgb = (255, 202, 40);
-const PURPLE: Rgb = (186, 104, 200);
 const PINK: Rgb = (240, 98, 146);
 
 const MINECRAFT_BLOCK: Rgb = (76, 175, 80);
@@ -115,8 +114,6 @@ drawings! {
     Overwrite: "material-design-icons/autorenew" Ink::Of(FILES),
     Keep: "material-design-icons/lock" Ink::Of(YELLOW),
     Newer: "material-design-icons/arrow-up-bold-circle" Ink::Of(BLUE),
-    Pinned: "material-design-icons/pin" Ink::Of(YELLOW),
-    Unpinned: "material-design-icons/balloon" Ink::Of(PURPLE),
     Unsaved: "material-design-icons/content-save" Ink::Of(BLUE),
     Error: "material-design-icons/close-circle" Ink::Of(RED),
     Done: "material-design-icons/check-circle" Ink::Of(GREEN),
@@ -138,8 +135,6 @@ pub(crate) fn tint_of(icon: Icon) -> Option<Rgb> {
         Drawing::Overwrite
             | Drawing::Keep
             | Drawing::Newer
-            | Drawing::Pinned
-            | Drawing::Unpinned
             | Drawing::Unsaved
             | Drawing::Error
             | Drawing::Done
@@ -203,8 +198,6 @@ impl Drawing {
             Icon::Overwrite => Self::Overwrite,
             Icon::Keep => Self::Keep,
             Icon::Newer | Icon::Update => Self::Newer,
-            Icon::Pinned => Self::Pinned,
-            Icon::Unpinned => Self::Unpinned,
             Icon::Unsaved | Icon::Save => Self::Unsaved,
             Icon::Error => Self::Error,
             Icon::Done | Icon::Marked | Icon::Chosen => Self::Done,

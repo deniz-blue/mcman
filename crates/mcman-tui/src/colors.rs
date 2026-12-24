@@ -51,17 +51,17 @@ impl TextOn {
 
 impl Default for Colors {
     fn default() -> Self {
-        Self::of_an_unknown_terminal()
+        Self::without_colors()
     }
 }
 
 impl Colors {
-    pub fn of_an_unknown_terminal() -> Self {
+    pub fn without_colors() -> Self {
         let plain = Style::new();
         let bold = plain.add_modifier(Modifier::BOLD);
 
         Self {
-            dim: plain,
+            dim: plain.add_modifier(Modifier::DIM),
             accent: bold,
             from_disk: plain,
             good: plain,

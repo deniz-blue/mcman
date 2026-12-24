@@ -1,8 +1,11 @@
 mod common;
 
 use common::*;
-use mcman_tui::{IconSet, Reply};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use mcman_tui::{App, IconSet, Reply};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+    style::Modifier,
+};
 use unicode_width::UnicodeWidthStr;
 
 #[test]
@@ -37,27 +40,44 @@ fn line_with<'a>(screen: &'a str, name: &str) -> &'a str {
 }
 
 #[test]
-fn entries_that_take_the_newest_version_are_marked_and_pinned_ones_are_not() {
+fn a_version_that_was_only_looked_up_is_dim_and_a_written_one_is_not() {
     let mut app = manifest_app();
     looked_up(&mut app);
-    let screen = render(&mut app, (120, 40));
+    let size = (120, 40);
 
-    assert!(
-        line_with(&screen, "Aeronautics").contains("1.2.0 🎈"),
-        "{screen}"
-    );
-    assert!(line_with(&screen, "spark").contains("9.9.9 🎈"), "{screen}");
-    assert!(!line_with(&screen, " Create ").contains('🎈'), "{screen}");
-    assert!(!screen.contains('📌'), "{screen}");
+    assert!(is_dim(&mut app, size, "1.2.0"));
+    assert!(is_dim(&mut app, size, "9.9.9"));
+    assert!(!is_dim(&mut app, size, "6.0.10"));
+    assert!(!is_dim(&mut app, size, "1.21.1"));
 }
 
 #[test]
-fn packwiz_marks_the_pinned_instead() {
-    let mut app = packwiz_app();
+fn a_packwiz_version_is_dim_unless_its_mod_is_pinned() {
+    let metafile = |name: &str, pin: bool| {
+        format!("name = \"{name}\"\nfilename = \"{name}.jar\"\npin = {pin}\n[download]\nurl = \"u\"\nhash-format = \"sha512\"\nhash = \"h\"\n[update.modrinth]\nmod-id = \"{name}\"\nversion = \"AbCdEfGh\"\n")
+    };
+    let (held, floating) = (metafile("held", true), metafile("floating", false));
+    let mut app = packwiz_app_of(&[
+        ("mods/held.pw.toml", held.as_str()),
+        ("mods/floating.pw.toml", floating.as_str()),
+    ]);
+    looked_up(&mut app);
     keys(&mut app, "jl");
+    let size = (80, 24);
+    let screen = render(&mut app, size);
+    let dim_on = |app: &mut App, name: &str| {
+        let row = place_of(app, size, name).1;
+        let line = screen.lines().nth(row.into()).unwrap();
+        let before = &line[..line.find("1.0.0").unwrap()];
+        let column = u16::try_from(before.width()).unwrap();
 
-    let screen = render(&mut app, (80, 24));
-    assert!(screen.contains("📌") && !screen.contains("🎈"), "{screen}");
+        drawn(app, size)[(column, row)]
+            .modifier
+            .contains(Modifier::DIM)
+    };
+
+    assert!(!dim_on(&mut app, "held"), "{screen}");
+    assert!(dim_on(&mut app, "floating"), "{screen}");
 }
 
 #[test]
@@ -212,7 +232,7 @@ fn a_side_is_a_letter_after_the_name() {
 
         assert!(row("sodium").contains("sodium C"), "{screen}");
         assert!(row("spark").contains("spark S"), "{screen}");
-        assert!(row("create").contains("create    "), "{screen}");
+        assert!(row("create").ends_with("create"), "{screen}");
     }
 }
 
@@ -226,5 +246,4 @@ fn a_word_for_an_icon_stays_apart_from_what_it_means() {
         screen.contains("overwrite overwrites on update"),
         "{screen}"
     );
-    assert!(screen.contains("unpinned  not pinned"), "{screen}");
 }

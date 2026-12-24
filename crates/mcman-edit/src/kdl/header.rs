@@ -7,7 +7,6 @@ use crate::{PackHeader, TargetName};
 
 pub fn header(text: &str, name: &str) -> PackHeader {
     let mut header = PackHeader {
-        new_entries_are_pinned: true,
         name: name.to_owned(),
         ..PackHeader::default()
     };
@@ -20,7 +19,6 @@ pub fn header(text: &str, name: &str) -> PackHeader {
 
 pub fn within(declared_above: &[Platform], group: &Group) -> PackHeader {
     let mut header = PackHeader {
-        new_entries_are_pinned: true,
         ..PackHeader::default()
     };
     for platform in declared_above {

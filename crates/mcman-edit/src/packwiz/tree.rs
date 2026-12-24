@@ -23,7 +23,6 @@ pub fn header(pack: &PackwizFolderPack) -> PackHeader {
     };
 
     PackHeader {
-        new_entries_are_pinned: false,
         targets: Vec::new(),
         name: parsed.name,
         minecraft: parsed.versions.get("minecraft").cloned(),

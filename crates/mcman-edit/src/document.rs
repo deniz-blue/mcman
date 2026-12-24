@@ -12,7 +12,6 @@ pub struct PackHeader {
     pub loaders: Vec<String>,
     pub platforms: Vec<Platform>,
     pub targets: Vec<TargetName>,
-    pub new_entries_are_pinned: bool,
 }
 
 impl PackHeader {

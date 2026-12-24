@@ -345,21 +345,11 @@ fn copied_count(app: &App, entry: &Entry) -> Line<'static> {
     }
 }
 
-pub fn pin_worth_marking(new_entries_are_pinned: bool) -> Icon {
-    match new_entries_are_pinned {
-        true => Icon::Unpinned,
-        false => Icon::Pinned,
+pub(super) fn version_style(app: &App, entry: &Entry) -> Style {
+    match entry.pinned || entry.version.is_some() {
+        true => Style::new(),
+        false => app.colors.dim,
     }
-}
-
-fn pin_mark(app: &App, entry: &Entry) -> Option<Icon> {
-    let mark = pin_worth_marking(app.header.new_entries_are_pinned);
-    let applies = match mark {
-        Icon::Unpinned => entry.follows_newest,
-        _ => entry.pinned,
-    };
-
-    applies.then_some(mark)
 }
 
 pub(super) fn known_version(app: &App, entry: &Entry) -> Option<Span<'static>> {
@@ -373,23 +363,8 @@ pub(super) fn known_version(app: &App, entry: &Entry) -> Option<Span<'static>> {
     let newest_matching = || info.and_then(|info| info.newest_matching.clone());
 
     number
-        .map(Span::raw)
+        .map(|number| Span::styled(number, version_style(app, entry)))
         .or_else(|| newest_matching().map(|newest| Span::styled(newest, app.colors.dim)))
-}
-
-pub(super) fn with_pin_mark(
-    app: &App,
-    entry: &Entry,
-    number: Option<Span<'static>>,
-) -> Line<'static> {
-    let mut spans: Vec<Span> = number.into_iter().collect();
-
-    if let Some(mark) = pin_mark(app, entry) {
-        let gap = if spans.is_empty() { "" } else { " " };
-        spans.push(Span::raw(format!("{gap}{}", app.icons().icon(mark))));
-    }
-
-    Line::from(spans)
 }
 
 fn written_or_dim(app: &App, entry: &Entry, field: &str, unwritten: &str) -> Line<'static> {
@@ -434,7 +409,9 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
                 None => size(),
             }
         }
-        _ => with_pin_mark(app, entry, known_version(app, entry)),
+        _ => known_version(app, entry)
+            .map(Line::from)
+            .unwrap_or_default(),
     }
 }
 

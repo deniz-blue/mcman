@@ -25,6 +25,7 @@ use ratatui::{
     backend::TestBackend,
     buffer::Buffer,
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind},
+    style::Modifier,
     Terminal,
 };
 use unicode_width::UnicodeWidthStr;
@@ -69,18 +70,29 @@ pub fn manifest_app() -> App {
 }
 
 pub fn packwiz_app() -> App {
-    let pack = "name = \"denizsmp\"\npack-format = \"packwiz:1.1.0\"\n[index]\nfile = \"index.toml\"\nhash-format = \"sha256\"\nhash = \"0\"\n[versions]\nminecraft = \"1.21.1\"\nneoforge = \"21.1.249\"\n";
     let create = "name = \"Create\"\nfilename = \"create.jar\"\npin = true\n[download]\nurl = \"u\"\nhash-format = \"sha512\"\nhash = \"h\"\n";
+
+    packwiz_app_of(&[("mods/create.pw.toml", create)])
+}
+
+pub fn packwiz_app_of(metafiles: &[(&str, &str)]) -> App {
+    let pack = "name = \"denizsmp\"\npack-format = \"packwiz:1.1.0\"\n[index]\nfile = \"index.toml\"\nhash-format = \"sha256\"\nhash = \"0\"\n[versions]\nminecraft = \"1.21.1\"\nneoforge = \"21.1.249\"\n";
     let files = [
         ("pack.toml", PackwizContents::Text(pack.into())),
         (
             "index.toml",
             PackwizContents::Text("hash-format = \"sha256\"\n".into()),
         ),
-        ("mods/create.pw.toml", PackwizContents::Text(create.into())),
         ("config/a.toml", PackwizContents::Sha256("aa".into())),
     ];
-    let files = BTreeMap::from(files.map(|(path, contents)| (path.to_owned(), contents)));
+    let metafiles = metafiles
+        .iter()
+        .map(|(path, text)| (*path, PackwizContents::Text((*text).to_owned())));
+    let files: BTreeMap<_, _> = files
+        .into_iter()
+        .chain(metafiles)
+        .map(|(path, contents)| (path.to_owned(), contents))
+        .collect();
     let document = PackwizFolderPack::new("/p".into(), PackwizIgnore::new(""), files).unwrap();
 
     app(PackFile::Packwiz("/p/pack.toml".into()), Box::new(document))
@@ -193,6 +205,12 @@ pub fn click_at(app: &mut App, position: (u16, u16), at: Instant) {
 pub fn click(app: &mut App, size: (u16, u16), wanted: &str) {
     let position = place_of(app, size, wanted);
     click_at(app, position, Instant::now());
+}
+
+pub fn is_dim(app: &mut App, size: (u16, u16), wanted: &str) -> bool {
+    let place = place_of(app, size, wanted);
+
+    drawn(app, size)[place].modifier.contains(Modifier::DIM)
 }
 
 pub fn later() -> Instant {

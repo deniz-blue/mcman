@@ -86,8 +86,6 @@ icons! {
     Overwrite: "🔄" "\u{f021}\u{2002}" "overwrite",
     Keep: "🔒" "\u{f023}\u{2002}" "keep",
     Newer: "🆙" "\u{f0aa}\u{2002}" "new",
-    Pinned: "📌" "\u{f08d}\u{2002}" "pin",
-    Unpinned: "🎈" "\u{f0c2}\u{2002}" "unpinned",
     Unsaved: "💾" "\u{f0c7}\u{2002}" "unsaved",
     Error: "❌" "\u{f057}\u{2002}" "!",
     Done: "✅" "\u{f058}\u{2002}" "ok",

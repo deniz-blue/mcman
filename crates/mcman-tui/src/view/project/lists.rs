@@ -1,6 +1,7 @@
 use mcman_ops::editing::PageRelease;
 use ratatui::{
     layout::{Margin, Rect},
+    style::Style,
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
@@ -12,7 +13,7 @@ use crate::{
     hits::Target,
     icons::IconSet,
     markdown::{self, Bases, Block},
-    view::{bold, project::runs_on},
+    view::{bold, project::runs_on, version_style},
 };
 
 const SIDE_BY_SIDE_FROM: u16 = 76;
@@ -73,18 +74,20 @@ fn release_tail(app: &App, release: &PageRelease) -> String {
 fn release_row(
     app: &App,
     release: &PageRelease,
-    held: Option<&str>,
+    held: Option<(&str, Style)>,
     number_width: usize,
     width: u16,
 ) -> ReleaseRow {
     let number = &release.dated.release.version_number;
-    let is_held =
-        held.is_some_and(|held| held == number || held == release.dated.release.version_id);
-    let marker = match (is_held, app.icons()) {
-        (true, IconSet::Plain) => "*",
-        (true, _) => "●",
-        (false, _) => " ",
+    let held_style = held
+        .filter(|(held, _)| *held == number || *held == release.dated.release.version_id)
+        .map(|(_, style)| style);
+    let marker = match (held_style, app.icons()) {
+        (Some(_), IconSet::Plain) => "*",
+        (Some(_), _) => "●",
+        (None, _) => " ",
     };
+    let number_style = held_style.unwrap_or_default();
     let tail = release_tail(app, release);
     let room = usize::from(width).saturating_sub(MARKER_COLUMNS + tail.width());
     let gap = match number_width + 2 <= room {
@@ -98,7 +101,7 @@ fn release_row(
         let indent = Span::raw(" ".repeat(MARKER_COLUMNS));
 
         return vec![
-            Line::from(vec![marker, Span::raw(number.clone())]),
+            Line::from(vec![marker, Span::styled(number.clone(), number_style)]),
             Line::from(vec![indent, tail]),
         ];
     }
@@ -106,7 +109,7 @@ fn release_row(
 
     vec![Line::from(vec![
         marker,
-        Span::raw(format!("{number}{padding}")),
+        Span::styled(format!("{number}{padding}"), number_style),
         tail,
     ])]
 }
@@ -132,9 +135,11 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
     let Some(page) = view.loaded() else {
         return;
     };
-    let held = app
-        .entry_shown(view)
-        .and_then(|entry| app.version_held(&entry));
+    let held = app.entry_shown(view).and_then(|entry| {
+        let version = app.version_held(&entry)?;
+
+        Some((version, version_style(app, &entry)))
+    });
     let number_width = page
         .releases
         .iter()
@@ -144,7 +149,13 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
     let rows_within = |width: u16| -> Vec<ReleaseRow> {
         page.releases
             .iter()
-            .map(|release| release_row(app, release, held.as_deref(), number_width, width))
+            .map(|release| {
+                let held = held
+                    .as_ref()
+                    .map(|(number, style)| (number.as_str(), *style));
+
+                release_row(app, release, held, number_width, width)
+            })
             .collect()
     };
     let is_side_by_side = area.width >= SIDE_BY_SIDE_FROM;

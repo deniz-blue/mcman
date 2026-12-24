@@ -69,7 +69,8 @@ fn planned_items(app: &App, addition: &Addition) -> Vec<Item> {
         .addons
         .first()
         .and_then(|addon| addon.version.clone())
-        .unwrap_or_else(|| "newest".to_owned());
+        .map(Span::raw)
+        .unwrap_or_else(|| Span::styled("newest", app.colors.dim));
     let mut items = vec![field(app, "version", version)];
     let mut label = "with";
 

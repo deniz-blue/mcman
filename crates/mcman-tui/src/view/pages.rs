@@ -19,7 +19,6 @@ use crate::{
         bold,
         list::{self, Item},
         tinted,
-        tree::pin_worth_marking,
     },
 };
 
@@ -269,7 +268,7 @@ const KEYS: [(&str, &str); 26] = [
     ("twice", "as enter"),
 ];
 
-const LEGEND: [(Icon, &str); 17] = [
+const LEGEND: [(Icon, &str); 15] = [
     (Icon::Pack, "the pack"),
     (Icon::Platform, "platform"),
     (Icon::Target, "target"),
@@ -282,8 +281,6 @@ const LEGEND: [(Icon, &str); 17] = [
     (Icon::Overwrite, "overwrites on update"),
     (Icon::Keep, "keeps the player's file"),
     (Icon::Newer, "newer version"),
-    (Icon::Pinned, "pinned"),
-    (Icon::Unpinned, "not pinned"),
     (Icon::Unsaved, "unsaved"),
     (Icon::GitHub, "use github"),
     (Icon::Url, "use download"),
@@ -300,14 +297,12 @@ fn help_lines(app: &App, two_columns: bool) -> Vec<Line<'static>> {
             ])
         })
         .collect();
-    let marked = pin_worth_marking(app.header.new_entries_are_pinned);
     let letters = [
         (Span::styled("C", app.colors.dim), "client only"),
         (Span::styled("S", app.colors.dim), "server only"),
     ];
     let drawn = LEGEND
         .into_iter()
-        .filter(|(icon, _)| !matches!(icon, Icon::Pinned | Icon::Unpinned) || *icon == marked)
         .map(|(icon, what)| (icon, icons.icon(icon), what))
         .filter(|(_, drawn, what)| !drawn.is_empty() && drawn != what)
         .map(|(icon, drawn, what)| (Span::styled(drawn, tinted(app, icon)), what));

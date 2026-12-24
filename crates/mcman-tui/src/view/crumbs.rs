@@ -47,17 +47,18 @@ fn made_for(app: &App) -> Vec<Span<'static>> {
     let header = app.header_here();
     let minecraft = header.minecraft.clone();
     let platforms = Some(header.platform_names().join(", ")).filter(|names| !names.is_empty());
-    let mut spans = match minecraft {
-        Some(_) => minecraft_mark(app),
-        None => Vec::new(),
-    };
     let between = match app.icons() {
         IconSet::Plain => " - ",
         _ => " · ",
     };
-    let written: Vec<String> = minecraft.into_iter().chain(platforms).collect();
-    if !written.is_empty() {
-        spans.push(Span::styled(written.join(between), app.colors.dim));
+    let mut spans = Vec::new();
+    if let Some(minecraft) = minecraft {
+        spans.extend(minecraft_mark(app));
+        spans.push(Span::raw(minecraft));
+    }
+    if let Some(platforms) = platforms {
+        let gap = if spans.is_empty() { "" } else { between };
+        spans.push(Span::styled(format!("{gap}{platforms}"), app.colors.dim));
     }
 
     spans
@@ -178,7 +179,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
 
     let width = version.width() as u16;
     let place = Rect::new(x, area.y, width, 1).intersection(area);
-    frame.render_widget(Span::styled(version, app.colors.dim), place);
+    frame.render_widget(Span::raw(version), place);
     x += width;
     if app.shows_the_tree() {
         app.hits.add(area, Target::Row(0));

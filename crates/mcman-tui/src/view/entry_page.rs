@@ -15,7 +15,7 @@ use crate::{
     view::{
         menu::{MenuColumns, MenuRow},
         minecraft_mark,
-        tree::{contents_of, known_version, source_value, with_pin_mark},
+        tree::{contents_of, known_version, source_value},
     },
 };
 
@@ -54,14 +54,14 @@ fn button(label: String) -> MenuRow {
     }
 }
 
-fn version_with_marks(app: &App, entry: &Entry) -> Line<'static> {
+fn version_with_newer(app: &App, entry: &Entry) -> Line<'static> {
     let newest = || {
         let word = Span::styled("newest", app.colors.dim);
 
         entry.follows_newest.then_some(word)
     };
     let number = known_version(app, entry).or_else(newest);
-    let mut line = with_pin_mark(app, entry, number);
+    let mut line: Line = number.map(Line::from).unwrap_or_default();
     if let Some(newer) = app.newer(entry) {
         let newer = app.icons().before(Icon::Newer, &newer.version_number);
         line.push_span(Span::raw(format!("  {newer}")));
@@ -135,7 +135,7 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
 
             labelled(app, "from", Line::raw(written), !is_folder)
         }
-        PageRow::Version(field) => labelled(app, field, version_with_marks(app, entry), true),
+        PageRow::Version(field) => labelled(app, field, version_with_newer(app, entry), true),
         PageRow::Side => labelled(app, "side", Line::raw(side_of(entry)), true),
         PageRow::Field(field) => field_row(app, entry, field),
         PageRow::Overwrite => labelled(app, "overwrite", Line::raw(overwrite_of(entry)), true),

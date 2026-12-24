@@ -21,6 +21,7 @@ use ratatui::{
             EnableMouseCapture, Event, KeyEventKind, MouseEventKind,
         },
         execute,
+        style::Colored,
         terminal::{disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen},
     },
     DefaultTerminal,
@@ -52,14 +53,19 @@ fn colors_of_the_terminal() -> TerminalColors {
             let text = palette.foreground.scale_to_8bit();
             let background = palette.background.scale_to_8bit();
 
+            let colors = match Colored::ansi_color_disabled() {
+                true => Colors::without_colors(),
+                false => Colors::on(text, background),
+            };
+
             TerminalColors {
-                colors: Colors::on(text, background),
+                colors,
                 text,
                 background,
             }
         }
         Err(_) => TerminalColors {
-            colors: Colors::of_an_unknown_terminal(),
+            colors: Colors::without_colors(),
             text: (255, 255, 255),
             background: (0, 0, 0),
         },

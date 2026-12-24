@@ -309,7 +309,8 @@ fn a_line_without_a_version_says_it_takes_the_newest() {
     let mut app = on_line("use github \"a/b\"");
     let screen = render(&mut app, SIZE);
 
-    assert!(menu_of(&screen)[1].starts_with("tag newest 🎈"), "{screen}");
+    assert!(menu_of(&screen)[1].starts_with("tag newest"), "{screen}");
+    assert!(is_dim(&mut app, SIZE, "newest"), "{screen}");
 }
 
 #[test]

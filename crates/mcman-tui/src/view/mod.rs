@@ -39,6 +39,7 @@ mod tree;
 mod tree_layout;
 
 pub(crate) use project::columns_of_the_body;
+use tree::version_style;
 pub(crate) use tree::{addon_icon, contents_of, icon_and_name};
 
 const STATUS_ROWS: usize = 4;
