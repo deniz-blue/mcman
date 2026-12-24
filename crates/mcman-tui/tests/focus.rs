@@ -41,14 +41,21 @@ fn add_page(app: &App) -> (SourceKind, String) {
 
 fn adding() -> App {
     let mut app = manifest_app().with_colors(colors());
-    keys(&mut app, "A");
+    search(&mut app, "");
+
+    app
+}
+
+fn browsing() -> App {
+    let mut app = App::browsing(Browsing::default()).with_colors(colors());
+    app.search_or_open("");
 
     app
 }
 
 #[test]
 fn the_types_are_above_the_input_and_focused_first() {
-    let mut app = adding();
+    let mut app = browsing();
     answer_search(&mut app, vec![hit("create")]);
     let screen = render(&mut app, SIZE);
     let row_of = |wanted: &str| screen.lines().position(|line| line.contains(wanted));
@@ -60,7 +67,7 @@ fn the_types_are_above_the_input_and_focused_first() {
 
 #[test]
 fn left_and_right_choose_the_type_and_up_and_down_the_row() {
-    let mut app = adding();
+    let mut app = browsing();
     press(&mut app, &[KeyCode::Left, KeyCode::Right]);
     assert_eq!(add_page(&app).0, SourceKind::CurseForge);
     press(&mut app, &[KeyCode::Left]);
@@ -98,7 +105,7 @@ fn typing_and_one_enter_open_the_first_result() {
 
 #[test]
 fn arrows_in_the_input_move_the_cursor_and_the_text_stays_between_types() {
-    let mut app = adding();
+    let mut app = browsing();
     keys(&mut app, "ab");
     press(&mut app, &[KeyCode::Left]);
     keys(&mut app, "c");

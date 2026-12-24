@@ -3,7 +3,7 @@ mod common;
 use std::time::{Duration, Instant};
 
 use common::*;
-use mcman_tui::{Page, VersionStyle};
+use mcman_tui::{App, Browsing, Page, VersionStyle};
 use ratatui::crossterm::event::{KeyCode, MouseEventKind};
 
 const SIZE: (u16, u16) = (100, 30);
@@ -69,16 +69,21 @@ fn footer_actions_are_buttons() {
 }
 
 #[test]
-fn source_tabs_and_search_results_are_clickable() {
-    let mut app = manifest_app();
-    keys(&mut app, "Ax");
+fn source_tabs_are_clickable_where_there_is_no_menu_to_go_back_to() {
+    let mut app = App::browsing(Browsing::default());
+    app.search_or_open("");
     render(&mut app, SIZE);
     click(&mut app, SIZE, "GitHub");
     let Page::Add(add) = app.page() else {
         panic!("not adding")
     };
     assert_eq!(add.source().name(), "GitHub");
+}
 
+#[test]
+fn search_results_are_clickable() {
+    let mut app = manifest_app();
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("first"), hit("second")]);
     click(&mut app, SIZE, "second");
     assert!(matches!(app.page(), Page::Project(_)));

@@ -236,9 +236,12 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     let has_typed = !add.input.value().is_empty();
     let is_popular =
         !has_typed && lists_popular_ones(add.source()) && !add.results.found.is_empty();
-    let strip = source_strip(app, &add, body.width, has_keys);
+    let strip = app
+        .is_browsing()
+        .then(|| source_strip(app, &add, body.width, has_keys));
+    let strip_rows = strip.as_ref().map_or(0, |strip| strip.rows(body.width));
     let [sources, input, under, heading, found] = Layout::vertical([
-        Constraint::Length(strip.rows(body.width)),
+        Constraint::Length(strip_rows),
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Length(u16::from(is_popular)),
@@ -246,7 +249,9 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     ])
     .areas(body);
 
-    strip.draw(frame, sources, app);
+    if let Some(strip) = strip {
+        strip.draw(frame, sources, app);
+    }
     draw_input(frame, input, app, &add, has_keys);
     rule(frame, under, app);
     frame.render_widget(Line::styled(" popular", app.colors.dim), heading);

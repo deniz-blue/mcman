@@ -3,8 +3,8 @@ mod common;
 use std::time::Instant;
 
 use common::*;
-use mcman_ops::editing::{Found, SourceKind, Then};
-use mcman_tui::{App, Command, IconSet, Page, Painter, Settings};
+use mcman_ops::editing::{Candidate, Found, SourceKind, Then};
+use mcman_tui::{App, Browsing, Command, IconSet, Page, Painter, Settings};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui_image::picker::{Picker, ProtocolType};
 
@@ -24,7 +24,7 @@ fn window_of(app: &App) -> (SourceKind, Vec<SourceKind>, String) {
 fn search_waits_for_a_pause_and_shows_results() {
     let mut app = manifest_app();
     app.take_commands(Instant::now());
-    keys(&mut app, "Aio");
+    search(&mut app, "io");
     assert!(app.take_commands(Instant::now()).is_empty());
 
     let sent = answer_search(&mut app, vec![hit("Iris Shaders")]);
@@ -37,7 +37,7 @@ fn search_waits_for_a_pause_and_shows_results() {
     for size in SIZES {
         let screen = render(&mut app, size);
         assert!(
-            screen.contains("📂 mods › ➕ add") && screen.contains("Iris Shaders"),
+            screen.contains("📂 mods › 🟢 Modrinth") && screen.contains("Iris Shaders"),
             "{screen}"
         );
         assert!(screen.contains("1.2M"), "{screen}");
@@ -48,7 +48,7 @@ fn search_waits_for_a_pause_and_shows_results() {
 fn a_search_with_nothing_to_open_does_not_offer_to() {
     let mut app = manifest_app();
     app.take_commands(Instant::now());
-    keys(&mut app, "Aio");
+    search(&mut app, "io");
 
     answer_search(&mut app, Vec::new());
 
@@ -58,8 +58,9 @@ fn a_search_with_nothing_to_open_does_not_offer_to() {
 
 #[test]
 fn tab_goes_round_the_sources_and_keeps_the_text() {
-    let mut app = manifest_app();
-    keys(&mut app, "Asodium");
+    let mut app = App::browsing(Browsing::default());
+    app.search_or_open("");
+    keys(&mut app, "sodium");
     let (first, sources, _) = window_of(&app);
 
     press(&mut app, &[KeyCode::Tab]);
@@ -74,7 +75,7 @@ fn tab_goes_round_the_sources_and_keeps_the_text() {
 #[test]
 fn only_sources_the_pack_can_hold_are_offered() {
     let mut app = manifest_app();
-    keys(&mut app, "A");
+    search(&mut app, "");
     assert_eq!(
         window_of(&app).1,
         [
@@ -89,7 +90,7 @@ fn only_sources_the_pack_can_hold_are_offered() {
     );
 
     let mut app = packwiz_app();
-    keys(&mut app, "A");
+    search(&mut app, "");
     assert_eq!(
         window_of(&app).1,
         [
@@ -105,7 +106,7 @@ fn only_sources_the_pack_can_hold_are_offered() {
         "platform minecraft version=\"1.21.1\"\nplatform paper\ndir plugins {\n}\n",
         "mcman.kdl".as_ref(),
     );
-    keys(&mut app, "A");
+    search(&mut app, "");
     let sources = window_of(&app).1;
     assert!(
         sources.contains(&SourceKind::Hangar) && sources.contains(&SourceKind::PaperMc),
@@ -116,7 +117,7 @@ fn only_sources_the_pack_can_hold_are_offered() {
 #[test]
 fn a_pasted_link_picks_its_source_and_replaces_what_was_typed() {
     let mut app = manifest_app();
-    keys(&mut app, "Asod");
+    search(&mut app, "sod");
     app.on_paste("https://github.com/CaffeineMC/sodium");
 
     let (source, _, text) = window_of(&app);
@@ -127,7 +128,7 @@ fn a_pasted_link_picks_its_source_and_replaces_what_was_typed() {
 #[test]
 fn a_link_the_pack_cannot_hold_says_so() {
     let mut app = manifest_app();
-    keys(&mut app, "A");
+    search(&mut app, "");
     app.on_paste("https://hangar.papermc.io/ViaVersion/ViaVersion");
 
     let screen = render(&mut app, (80, 24));
@@ -141,7 +142,7 @@ fn a_link_the_pack_cannot_hold_says_so() {
 #[test]
 fn a_drilled_list_goes_back_to_the_results_before_it() {
     let mut app = manifest_app();
-    keys(&mut app, "Arepo");
+    search(&mut app, "repo");
     let repository = Found::new(
         "owner/repo",
         Then::Open(mcman_ops::editing::Drill::Releases {
@@ -167,13 +168,15 @@ fn a_drilled_list_goes_back_to_the_results_before_it() {
         "{screen}"
     );
     press(&mut app, &[KeyCode::Esc]);
+    assert!(matches!(app.page(), Page::AddMenu(_)));
+    press(&mut app, &[KeyCode::Esc]);
     assert!(matches!(app.page(), Page::Tree));
 }
 
 #[test]
 fn an_answer_to_an_older_search_is_dropped() {
     let mut app = manifest_app();
-    keys(&mut app, "Aab");
+    search(&mut app, "ab");
     let sent = app.take_commands(later());
     let Some(Command::Find { generation, .. }) = sent.last() else {
         panic!("a search")
@@ -192,7 +195,7 @@ fn two_results(settings: Settings) -> App {
     let mut app = manifest_app()
         .with_settings(settings, None)
         .with_painter(Some(Painter::new(kitty, (0, 0, 0))));
-    keys(&mut app, "Aio");
+    search(&mut app, "io");
     let mut pictured = hit("Iris Shaders");
     pictured.icon = Some("https://i.example/iris.png".into());
     pictured.description = "shaders ".repeat(40);
@@ -234,10 +237,63 @@ fn names_only_leaves_no_room_for_icons() {
 #[test]
 fn what_is_about_to_be_added_says_where_it_is_from() {
     let mut app = manifest_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("appleskin")]);
     press(&mut app, &[KeyCode::Enter, KeyCode::Char('a')]);
 
     let screen = render(&mut app, (80, 24));
     assert!(screen.contains("source   🟢 Modrinth"), "{screen}");
+}
+
+#[test]
+fn the_source_menu_has_what_the_pack_can_hold_and_no_row_of_sources_follows() {
+    let mut app = manifest_app();
+    keys(&mut app, "A");
+    let menu = render(&mut app, (80, 24));
+    for source in [
+        "modrinth",
+        "curseforge",
+        "github",
+        "maven",
+        "download",
+        "file",
+        "folder",
+    ] {
+        assert!(menu.contains(source), "lacks {source}:\n{menu}");
+    }
+    assert!(
+        !menu.contains("hangar") && !menu.contains("papermc"),
+        "{menu}"
+    );
+
+    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    assert_eq!(window_of(&app).0, SourceKind::GitHub);
+    let screen = render(&mut app, (80, 24));
+    assert!(screen.contains("🐙 GitHub"), "{screen}");
+    assert!(!screen.contains("Modrinth"), "{screen}");
+    press(&mut app, &[KeyCode::Tab, KeyCode::Up]);
+    assert_eq!(window_of(&app).0, SourceKind::GitHub);
+
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(matches!(app.page(), Page::AddMenu(_)));
+    press(&mut app, &[KeyCode::Esc]);
+    assert!(matches!(app.page(), Page::Tree));
+}
+
+#[test]
+fn a_server_jar_is_picked_with_one_more_enter() {
+    let mut app = app_of(
+        "platform minecraft version=\"1.21.1\"\nplatform paper\ndir plugins {\n}\n",
+        "mcman.kdl".as_ref(),
+    );
+    keys(&mut app, "A");
+    press(&mut app, &[KeyCode::End, KeyCode::Enter]);
+    assert_eq!(window_of(&app).0, SourceKind::PaperMc);
+    let paper = Candidate::PaperMc {
+        project: "paper".to_owned(),
+    };
+    answer_search(&mut app, vec![Found::new("paper", Then::Add(paper))]);
+    press(&mut app, &[KeyCode::Enter]);
+
+    assert!(matches!(app.page(), Page::Confirm(_)));
 }

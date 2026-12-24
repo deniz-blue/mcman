@@ -11,7 +11,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
-        commands::{UserCommand, ADD, BUILD, EDIT, PLAY, QUIT, SIDE, UPDATE},
+        commands::{UserCommand, ADD, BUILD, DELETE, EDIT, PLAY, QUIT, SIDE, UPDATE},
         is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Page, PlayFocus,
         PlayView, ProjectFocus, ProjectView, Tab,
     },
@@ -135,7 +135,7 @@ fn tree_hints(app: &App, hints: &mut Hints) {
         }
     }
     if removes {
-        hints.word("del", "delete", KeyCode::Delete);
+        hints.command(&DELETE, "delete");
     }
     hints.save(app);
     hints.word("?", "keys", KeyCode::Char('?'));
@@ -274,7 +274,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
                 .entry_on_page()
                 .is_some_and(|entry| entry.actions.remove)
             {
-                hints.word("del", "delete", KeyCode::Delete);
+                hints.command(&DELETE, "delete");
             }
             if let Some(entry) = app.entry_on_page() {
                 target_hints(&entry, hints);

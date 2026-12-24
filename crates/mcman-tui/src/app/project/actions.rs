@@ -85,7 +85,7 @@ impl App {
         if self.add_page().is_some() {
             return self.ask_to_add(found, candidate);
         }
-        self.start_adding();
+        self.start_adding(candidate.source_kind());
         if let Some(add) = self.add_page_mut() {
             add.due = None;
         }

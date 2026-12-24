@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use mcman_ops::editing::{LockedVersions, OpenPack, PackFile};
+use mcman_ops::editing::{LockedVersions, OpenPack, PackFile, SourceKind};
 use mcman_tui::{App, Command, Page, Reply};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
@@ -60,10 +60,10 @@ fn footer(app: &mut App) -> String {
 fn the_footer_says_what_works_on_the_row() {
     let mut app = app();
     on_row(&mut app, GROUP);
-    assert_eq!(footer(&mut app), "enter fold edit add del delete ? keys");
+    assert_eq!(footer(&mut app), "enter fold edit add delete ? keys");
 
     on_row(&mut app, SODIUM);
-    assert_eq!(footer(&mut app), "→ edit add del delete ? keys");
+    assert_eq!(footer(&mut app), "→ edit add delete ? keys");
 
     keys(&mut app, "d");
     assert!(footer(&mut app).contains("ctrl+s save"));
@@ -130,10 +130,13 @@ fn moving_into_an_open_folder_goes_inside_it() {
 fn addon_is_first_on_a_mod_and_enter_goes_to_the_search() {
     let mut app = app();
     on_row(&mut app, SODIUM);
-    keys(&mut app, "a");
+    keys(&mut app, "aa");
     press(&mut app, &[KeyCode::Enter]);
 
-    assert!(matches!(app.page(), Page::Add(_)));
+    let Page::Add(add) = app.page() else {
+        panic!("not adding")
+    };
+    assert_eq!(add.source(), SourceKind::Modrinth);
 }
 
 fn planned(app: &mut App) -> bool {
@@ -301,7 +304,7 @@ fn buttons_hints_and_menus_underline_the_letter_that_presses_them() {
         ("Move", "M"),
         ("Delete", "D"),
         ("build", "b"),
-        ("del delete", ""),
+        ("delete", "d"),
     ] {
         assert_eq!(underlined_in(&mut app, word), letter, "{word}");
     }

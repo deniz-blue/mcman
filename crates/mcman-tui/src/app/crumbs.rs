@@ -3,7 +3,7 @@ use mcman_edit::{Entry, EntryId, EntryKind};
 use crate::{
     app::{confirm::lineage, App, EntryPage, Page},
     icons::Icon,
-    view::{contents_of, icons_of},
+    view::{addon_icon, contents_of, icons_of},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -79,9 +79,11 @@ impl App {
                 crumbs.push(crumb(None, name, here));
             }
             Page::Add(_) if self.is_browsing() => {}
-            Page::Add(_) => {
+            Page::Add(add) => {
+                let source = add.source();
+                let icon = addon_icon(source.addon_kind(), "", false);
                 self.add_destination_crumbs(crumbs);
-                crumbs.push(crumb(Icon::Add, "add", here));
+                crumbs.push(crumb(icon, source.name(), here));
             }
             Page::Choose(choose) => crumbs.push(crumb(None, choose.title.clone(), here)),
             Page::Confirm(confirm) => {

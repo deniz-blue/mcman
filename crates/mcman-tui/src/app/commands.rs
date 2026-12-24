@@ -170,11 +170,7 @@ pub(crate) const UPDATE: UserCommand = UserCommand::new(
     "Update",
     Icon::Update,
     &[Shortcut::letter("u", 'u')],
-    |app| {
-        let updatable = app.updatable();
-
-        app.chosen().iter().any(|id| updatable.contains(id))
-    },
+    |app| !app.chosen_to_update().is_empty(),
     App::update,
 );
 
@@ -224,7 +220,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         Icon::Box,
         &[Shortcut::letter("A", 'A')],
         |_| true,
-        App::start_adding,
+        App::choose_a_source,
     ),
     EDIT,
     UserCommand::new(
@@ -258,7 +254,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Update all",
         Icon::Update,
         &[],
-        |app| !app.updatable().is_empty(),
+        |app| !app.is_choosing_the_pack() && !app.updatable().is_empty(),
         App::update_all,
     ),
     DELETE,

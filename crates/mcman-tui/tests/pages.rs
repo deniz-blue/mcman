@@ -120,7 +120,7 @@ fn backspace_goes_back_and_the_row_is_the_same() {
 #[test]
 fn backspace_in_the_search_field_deletes_before_it_goes_back() {
     let mut app = manifest_app();
-    keys(&mut app, "Aab");
+    search(&mut app, "ab");
     press(&mut app, &[KeyCode::Backspace, KeyCode::Backspace]);
     let Page::Add(add) = app.page() else {
         panic!("still adding")
@@ -128,13 +128,13 @@ fn backspace_in_the_search_field_deletes_before_it_goes_back() {
     assert_eq!(add.input.value(), "");
 
     press(&mut app, &[KeyCode::Backspace]);
-    assert!(matches!(app.page(), Page::Tree));
+    assert!(matches!(app.page(), Page::AddMenu(_)));
 }
 
 #[test]
 fn a_result_opens_a_page_that_says_what_would_be_added() {
     let mut app = manifest_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("appleskin")]);
     press(&mut app, &[KeyCode::Enter, KeyCode::Char('a')]);
     let mut planned = addition();
@@ -151,7 +151,7 @@ fn a_result_opens_a_page_that_says_what_would_be_added() {
         "📂 mods/",
         "side",
         "both",
-        "➕ add",
+        "  Add\n",
     ] {
         assert!(screen.contains(part), "lacks {part}:\n{screen}");
     }
@@ -169,7 +169,7 @@ fn a_result_opens_a_page_that_says_what_would_be_added() {
 #[test]
 fn enter_before_the_plan_arrives_adds_when_it_does() {
     let mut app = manifest_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("appleskin")]);
     press(
         &mut app,
@@ -184,14 +184,14 @@ fn enter_before_the_plan_arrives_adds_when_it_does() {
 #[test]
 fn a_plan_that_fails_has_no_add_button() {
     let mut app = manifest_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("appleskin")]);
     press(&mut app, &[KeyCode::Enter, KeyCode::Char('a')]);
     answer_plan(&mut app, Err("it has no version for this pack".into()));
 
     let screen = render(&mut app, SIZE);
     assert!(screen.contains("no version for this pack"), "{screen}");
-    assert!(!screen.contains("➕ add\n"), "{screen}");
+    assert!(!screen.contains("  Add\n"), "{screen}");
     press(&mut app, &[KeyCode::Enter]);
     assert!(app.document().changes().is_empty());
 }
@@ -199,7 +199,7 @@ fn a_plan_that_fails_has_no_add_button() {
 #[test]
 fn the_side_picked_before_adding_is_the_side_added() {
     let mut app = manifest_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("appleskin")]);
     press(&mut app, &[KeyCode::Enter, KeyCode::Char('a')]);
     answer_plan(&mut app, Ok(addition()));
@@ -219,7 +219,7 @@ fn the_side_picked_before_adding_is_the_side_added() {
 #[test]
 fn several_can_be_added_without_opening_them() {
     let mut app = manifest_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("appleskin"), hit("jade")]);
 
     without_asking(&mut app);
@@ -237,13 +237,13 @@ fn several_can_be_added_without_opening_them() {
 #[test]
 fn the_destination_is_in_the_breadcrumbs_and_can_be_changed_there() {
     let mut app = manifest_app();
-    keys(&mut app, "A");
-    assert!(breadcrumbs(&mut app, SIZE).contains("📋 neko-pack › 📂 mods › ➕ add"));
+    search(&mut app, "");
+    assert!(breadcrumbs(&mut app, SIZE).contains("📋 neko-pack › 📂 mods › 🟢 Modrinth"));
 
     click(&mut app, SIZE, "📂 mods");
     assert!(matches!(app.page(), Page::Destination { .. }));
     click(&mut app, SIZE, "📂 config/");
-    assert!(breadcrumbs(&mut app, SIZE).contains("📂 config › ➕ add"));
+    assert!(breadcrumbs(&mut app, SIZE).contains("📂 config › 🟢 Modrinth"));
 
     keys(&mut app, "x");
     choose_first_hit(&mut app, addition());
@@ -257,7 +257,7 @@ fn the_destination_is_in_the_breadcrumbs_and_can_be_changed_there() {
 #[test]
 fn a_destination_changed_before_adding_plans_again() {
     let mut app = manifest_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("appleskin")]);
     press(&mut app, &[KeyCode::Enter, KeyCode::Char('a')]);
     answer_plan(&mut app, Ok(addition()));
@@ -280,7 +280,7 @@ fn a_destination_changed_before_adding_plans_again() {
 #[test]
 fn a_pasted_link_opens_its_page() {
     let mut app = manifest_app();
-    keys(&mut app, "A");
+    search(&mut app, "");
     app.on_paste("https://modrinth.com/mod/appleskin");
     answer_search(&mut app, vec![hit("appleskin")]);
 
@@ -292,7 +292,7 @@ fn a_pasted_link_opens_its_page() {
 #[test]
 fn a_narrow_terminal_drops_the_middle_of_the_breadcrumbs() {
     let mut app = manifest_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("a-rather-long-name")]);
     press(&mut app, &[KeyCode::Enter]);
 

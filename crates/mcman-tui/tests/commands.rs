@@ -2,7 +2,7 @@ mod common;
 
 use common::*;
 use mcman_ops::check::{CheckSummary, Severity, TargetsWithTheSameFindings};
-use mcman_tui::{App, Command, IconSet, Reply};
+use mcman_tui::{App, Command, IconSet, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const SIZE: (u16, u16) = (80, 40);
@@ -244,8 +244,25 @@ fn a_capital_letter_with_shift_still_works() {
 
     app.on_key(KeyEvent::new(KeyCode::Char('A'), KeyModifiers::SHIFT));
 
-    assert!(app
-        .take_commands(later())
-        .iter()
-        .any(|command| matches!(command, Command::Find { .. })));
+    assert!(matches!(app.page(), Page::AddMenu(_)));
+}
+
+#[test]
+fn on_the_pack_row_update_is_offered_once_and_takes_everything_newer() {
+    let manifest = "dir mods {\n\tuse modrinth create-aeronautics version=\"1.2.0\"\n}\n";
+    let mut app = app_of(manifest, "mcman.kdl".as_ref());
+    looked_up(&mut app);
+    press(&mut app, &[KeyCode::Home]);
+
+    keys(&mut app, ":update");
+    let offered = screen(&mut app);
+    assert!(offered.contains("Update "), "{offered}");
+    assert!(!offered.contains("Update all"), "{offered}");
+    press(&mut app, &[KeyCode::Enter]);
+
+    let changed = changed_text(&app);
+    assert!(
+        changed.contains("create-aeronautics version=\"1.3.0\""),
+        "{changed}"
+    );
 }

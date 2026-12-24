@@ -141,17 +141,20 @@ fn screens(app: impl Fn() -> App) -> Vec<(String, App)> {
         all.push((name.to_owned(), project));
     }
 
-    let mut add = after("Ax");
+    let mut add = after("");
+    search(&mut add, "x");
     answer_search(&mut add, vec![hit("first"), hit("second")]);
     all.push(("add".to_owned(), add));
 
-    let mut confirm = after("Ax");
+    let mut confirm = after("");
+    search(&mut confirm, "x");
     answer_search(&mut confirm, vec![hit("first")]);
     press(&mut confirm, &[KeyCode::Enter, KeyCode::Char('a')]);
     answer_plan(&mut confirm, Ok(addition()));
     all.push(("confirm".to_owned(), confirm));
 
-    let mut destination = after("A");
+    let mut destination = after("");
+    search(&mut destination, "");
     destination.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL));
     all.push(("destination".to_owned(), destination));
 
@@ -163,7 +166,8 @@ fn screens(app: impl Fn() -> App) -> Vec<(String, App)> {
     press(&mut pack, &[KeyCode::Home, KeyCode::Char('e')]);
     all.push(("pack".to_owned(), pack));
 
-    let mut problem = after("A");
+    let mut problem = after("");
+    search(&mut problem, "");
     problem.on_paste("https://hangar.papermc.io/a/b");
     all.push(("add problem".to_owned(), problem));
 

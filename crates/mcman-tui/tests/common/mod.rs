@@ -126,6 +126,12 @@ pub fn keys(app: &mut App, text: &str) {
     press(app, &codes);
 }
 
+pub fn search(app: &mut App, text: &str) {
+    keys(app, "A");
+    press(app, &[KeyCode::Enter]);
+    keys(app, text);
+}
+
 pub fn undo(app: &mut App) {
     app.on_key(KeyEvent::new(KeyCode::Char('z'), KeyModifiers::CONTROL));
 }
@@ -357,12 +363,15 @@ pub fn choose_first_hit(app: &mut App, planned: Addition) {
     answer_search(app, vec![hit("appleskin")]);
     press(app, &[KeyCode::Enter, KeyCode::Char('a')]);
     answer_plan(app, Ok(planned));
-    press(app, &[KeyCode::Enter, KeyCode::Esc, KeyCode::Esc]);
+    press(
+        app,
+        &[KeyCode::Enter, KeyCode::Esc, KeyCode::Esc, KeyCode::Esc],
+    );
 }
 
 pub fn add_from_search(app: &mut App) {
     app.take_commands(Instant::now());
-    keys(app, "Ax");
+    search(app, "x");
     choose_first_hit(app, addition());
 }
 

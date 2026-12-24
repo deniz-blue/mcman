@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use common::*;
 use mcman_ops::editing::{Drill, Found, PageRequest, SourceKind, Then};
-use mcman_tui::{App, Command, Page, Reply};
+use mcman_tui::{App, Command, Page, Reply, Settings};
 use ratatui::{
     crossterm::event::{KeyCode, MouseEventKind},
     style::Modifier,
@@ -15,7 +15,7 @@ const NARROW: (u16, u16) = (100, 30);
 
 fn searching_for(mut app: App, size: (u16, u16), found: Vec<Found>) -> App {
     render(&mut app, size);
-    keys(&mut app, "A");
+    search(&mut app, "");
     answer_search(&mut app, found);
 
     app
@@ -104,7 +104,7 @@ fn a_narrow_window_shows_the_results_alone() {
 #[test]
 fn the_page_follows_the_selection_and_is_not_asked_for_twice() {
     let mut app = searching(WIDE);
-    press(&mut app, &[KeyCode::Down, KeyCode::Down]);
+    press(&mut app, &[KeyCode::Down]);
     assert_eq!(shown_beside(&mut app), "jade");
 
     press(&mut app, &[KeyCode::Down]);
@@ -119,7 +119,7 @@ fn the_page_follows_the_selection_and_is_not_asked_for_twice() {
 #[test]
 fn enter_goes_into_the_page_beside_and_esc_comes_back() {
     let mut app = searching(WIDE);
-    press(&mut app, &[KeyCode::Down, KeyCode::Down]);
+    press(&mut app, &[KeyCode::Down]);
     shown_beside(&mut app);
 
     press(&mut app, &[KeyCode::Enter]);
@@ -148,7 +148,7 @@ fn the_page_beside_shows_no_selected_row() {
     };
     assert!(!reversed(&mut app));
 
-    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
     assert!(reversed(&mut app));
 }
 
@@ -166,7 +166,7 @@ fn a_click_on_the_page_beside_works_at_once() {
 #[test]
 fn a_click_on_another_result_leaves_the_page_for_it() {
     let mut app = searching(WIDE);
-    press(&mut app, &[KeyCode::Down, KeyCode::Down]);
+    press(&mut app, &[KeyCode::Down]);
     shown_beside(&mut app);
     press(&mut app, &[KeyCode::Enter]);
 
@@ -208,18 +208,14 @@ fn github_without_a_token_is_looked_up_only_once_opened() {
             repository: "owner/tool".into(),
         }),
     );
-    let app = manifest_app().with_unasked_lookups(|_| false);
+    let settings = Settings {
+        add_from: SourceKind::GitHub,
+        ..Settings::default()
+    };
+    let app = manifest_app()
+        .with_settings(settings, None)
+        .with_unasked_lookups(|_| false);
     let mut app = searching_for(app, WIDE, vec![repository]);
-    while !matches!(app.page(), Page::Add(add) if add.source() == SourceKind::GitHub) {
-        press(&mut app, &[KeyCode::Tab]);
-    }
-    let repository = Found::new(
-        "owner/tool",
-        Then::Open(Drill::Releases {
-            repository: "owner/tool".into(),
-        }),
-    );
-    answer_search(&mut app, vec![repository]);
 
     assert_eq!(shown_beside(&mut app), "");
     let screen = render(&mut app, WIDE);

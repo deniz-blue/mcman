@@ -4,12 +4,13 @@ use mcman_edit::{
     kdl::blank_fields, Choice, Edit, Entry, EntryId, EntryKind, Field, FieldKind, FieldValue, Place,
 };
 use mcman_model::platform::PlatformKind;
-use mcman_ops::editing::ProjectKind;
+use mcman_ops::editing::{ProjectKind, SourceKind};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::{
     app::{confirm::lineage, keys::moved, App, Folder, NameToType, Page},
     icons::Icon,
+    view::addon_icon,
 };
 
 const ADDON: &str = "use";
@@ -62,14 +63,16 @@ const fn kind(
     }
 }
 
+const ADDON_CHOICE: MenuChoice = kind(
+    ADDON,
+    "addon",
+    Icon::Box,
+    'a',
+    "mod, plugin, resource pack, config…",
+);
+
 const KINDS: [MenuChoice; 6] = [
-    kind(
-        ADDON,
-        "addon",
-        Icon::Box,
-        'a',
-        "mod, plugin, resource pack, config…",
-    ),
+    ADDON_CHOICE,
     kind(
         "dir",
         "folder",
@@ -147,7 +150,7 @@ fn text(name: &str, value: impl Into<String>) -> (String, FieldValue) {
 fn variants_of(node: &str) -> Option<(String, Vec<Choice>)> {
     let mut fields = blank_fields(node).into_iter();
     let deciding = match node {
-        "platform" | "include" => fields.next(),
+        ADDON | "platform" | "include" => fields.next(),
         "target" => fields.find(|field| field.name == "type"),
         _ => None,
     }?;
@@ -160,9 +163,20 @@ fn variants_of(node: &str) -> Option<(String, Vec<Choice>)> {
 
 fn logo_of_variant(node: &str, variant: &str) -> Option<Icon> {
     match node {
+        ADDON => source_named(variant).map(|source| addon_icon(source.addon_kind(), "", false)),
         "platform" => Icon::of_platform_named(variant),
         _ => Icon::of_format_named(variant),
     }
+}
+
+fn type_name_of(source: SourceKind) -> &'static str {
+    source.addon_kind().type_name()
+}
+
+fn source_named(type_name: &str) -> Option<SourceKind> {
+    SourceKind::ALL
+        .into_iter()
+        .find(|source| type_name_of(*source) == type_name)
 }
 
 pub(crate) fn format_logo(entry: &Entry, field: &Field, choice: &str) -> Option<Icon> {
@@ -179,7 +193,7 @@ pub(crate) fn format_logo(entry: &Entry, field: &Field, choice: &str) -> Option<
 }
 
 impl App {
-    pub(crate) fn add_at_cursor(&mut self) {
+    fn place_of_a_new_node(&self) -> (&Entry, Place) {
         let anchor = self.anchor();
         let (container, place) = match anchor {
             None => (&self.top, Place::End),
@@ -191,6 +205,12 @@ impl App {
                 (parent, Place::After(entry.id.clone()))
             }
         };
+
+        (container, place)
+    }
+
+    pub(crate) fn add_at_cursor(&mut self) {
+        let (container, place) = self.place_of_a_new_node();
         let choices: Vec<MenuChoice> = KINDS
             .iter()
             .filter(|kind| container.takes.contains(&kind.node))
@@ -198,7 +218,7 @@ impl App {
             .collect();
 
         if choices.iter().all(|kind| kind.node == ADDON) {
-            return self.start_adding();
+            return self.choose_a_source();
         }
         let container = container.id.clone();
         self.open_page(Page::AddMenu(AddMenu {
@@ -207,6 +227,14 @@ impl App {
             choices,
             selected: 0,
         }));
+    }
+
+    pub(crate) fn choose_a_source(&mut self) {
+        let (container, place) = self.place_of_a_new_node();
+        let container = container.clone();
+        if let Some((_, variants)) = variants_of(ADDON) {
+            self.ask_which_variant(ADDON_CHOICE, &variants, &container, place);
+        }
     }
 
     pub(crate) fn add_menu(&self) -> Option<&AddMenu> {
@@ -250,11 +278,12 @@ impl App {
             return;
         };
         let (container, place) = (menu.container.clone(), menu.place.clone());
+        let chosen_source = choice.variant.filter(|_| choice.node == ADDON);
+        if let Some(source) = chosen_source.and_then(source_named) {
+            return self.start_adding(source);
+        }
         self.back();
 
-        if choice.node == ADDON {
-            return self.start_adding();
-        }
         let Some(container) = self.entry_by_id(&container) else {
             return;
         };
@@ -278,9 +307,23 @@ impl App {
             "platform" => self.platforms_above_and_below(container),
             _ => HashSet::new(),
         };
-        let choices: Vec<MenuChoice> = variants
-            .iter()
-            .filter(|variant| !declared.contains(variant.name))
+        let offered: Vec<&Choice> = match node {
+            ADDON => self
+                .sources_offered()
+                .into_iter()
+                .filter_map(|source| {
+                    let name = type_name_of(source);
+
+                    variants.iter().find(|variant| variant.name == name)
+                })
+                .collect(),
+            _ => variants
+                .iter()
+                .filter(|variant| !declared.contains(variant.name))
+                .collect(),
+        };
+        let choices: Vec<MenuChoice> = offered
+            .into_iter()
             .map(|variant| MenuChoice {
                 node,
                 variant: Some(variant.name),
@@ -330,6 +373,7 @@ impl App {
         let has_a_client = self.header.targets.iter().any(|one| one.name == "client");
 
         match node {
+            ADDON => type_name_of(self.settings.add_from),
             "target" if serves_plugins || has_a_client => "server",
             "target" => "client",
             "platform" if header.minecraft.is_none() => PlatformKind::Minecraft.type_name(),

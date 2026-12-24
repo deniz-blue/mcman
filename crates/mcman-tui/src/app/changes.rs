@@ -183,15 +183,25 @@ impl App {
         self.update_entries(ids);
     }
 
-    pub(crate) fn update(&mut self) {
-        let is_on_the_pack = self.marks.is_empty()
+    pub(crate) fn is_choosing_the_pack(&self) -> bool {
+        self.marks.is_empty()
             && self
                 .current()
-                .is_some_and(|entry| self.is_the_pack(&entry.id));
-        match is_on_the_pack {
-            true => self.update_all(),
-            false => self.update_entries(self.chosen()),
+                .is_some_and(|entry| self.is_the_pack(&entry.id))
+    }
+
+    pub(crate) fn chosen_to_update(&self) -> Vec<EntryId> {
+        let mut updatable = self.updatable();
+        if !self.is_choosing_the_pack() {
+            let chosen = self.chosen();
+            updatable.retain(|id| chosen.contains(id));
         }
+
+        updatable
+    }
+
+    pub(crate) fn update(&mut self) {
+        self.update_entries(self.chosen_to_update());
     }
 
     pub(crate) fn update_entries(&mut self, ids: Vec<EntryId>) {

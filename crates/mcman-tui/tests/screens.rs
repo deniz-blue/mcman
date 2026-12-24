@@ -119,14 +119,11 @@ fn only_keys_that_work_are_offered() {
     let mut app = packwiz_app();
     let folder = render(&mut app, (80, 24));
     assert!(folder.contains("▸ 📁 config/"), "{folder}");
-    assert!(!folder.contains("del delete"), "{folder}");
+    assert!(!folder.contains("delete"), "{folder}");
 
     keys(&mut app, "ljj");
     let file = render(&mut app, (80, 24));
-    assert!(
-        !file.contains("del delete") && !file.contains("side"),
-        "{file}"
-    );
+    assert!(!file.contains("delete") && !file.contains("side"), "{file}");
 }
 
 #[test]

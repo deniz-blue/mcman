@@ -199,7 +199,7 @@ fn adding_from_config_goes_to_mods() {
 #[test]
 fn a_dependency_of_a_resource_pack_goes_to_mods() {
     let mut app = packwiz_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     let mut found = addition();
     found.addons[0].folder = "resourcepacks";
     found.addons.push(NewAddon {

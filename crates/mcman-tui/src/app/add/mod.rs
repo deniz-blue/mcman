@@ -25,24 +25,40 @@ fn pause_for(source: SourceKind) -> Duration {
     })
 }
 
+fn is_picked_from_a_list(source: SourceKind) -> bool {
+    matches!(source, SourceKind::PaperMc | SourceKind::Fabric)
+}
+
 fn search_after(add: &mut AddPage, pause: Duration) {
     add.due = Some(Instant::now() + pause);
     add.results.searching = true;
 }
 
 impl App {
-    pub(crate) fn start_adding(&mut self) {
+    pub(crate) fn sources_offered(&self) -> Vec<SourceKind> {
+        match self.is_browsing() {
+            true => SourceKind::with_project_pages().collect(),
+            false => SourceKind::offered(
+                &self.header_of(self.anchor()),
+                self.document.holds_only_downloads(),
+            ),
+        }
+    }
+
+    pub(crate) fn start_adding(&mut self, from: SourceKind) {
         let folder = self.anchor().map(Entry::inner_folder).unwrap_or_default();
         let header = self.header_of(self.anchor());
         let kind = ProjectKind::in_folder(&folder, &header.loaders);
-        let sources = match self.is_browsing() {
-            true => SourceKind::with_project_pages().collect(),
-            false => SourceKind::offered(&header, self.document.holds_only_downloads()),
-        };
+        let sources = self.sources_offered();
         let source = sources
             .iter()
-            .position(|source| *source == self.settings.add_from)
+            .position(|source| *source == from)
             .unwrap_or_default();
+        let focus = match self.is_browsing() {
+            true => AddFocus::Types,
+            false if is_picked_from_a_list(from) => AddFocus::Results,
+            false => AddFocus::Input,
+        };
         let mut add = AddPage {
             input: Input::default(),
             sources,
@@ -52,7 +68,7 @@ impl App {
             results: Results::default(),
             due: None,
             opens_the_only_result: false,
-            focus: AddFocus::Types,
+            focus,
             beside: PagesBeside::default(),
         };
         search_after(&mut add, Duration::ZERO);

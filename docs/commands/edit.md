@@ -29,7 +29,7 @@ And a few more:
 | Key | Does |
 | --- | --- |
 | `+` `d` `r` `w` | The same as `a`, `del`, `F2` and `ctrl+s` |
-| `A` | Add an addon, without the list of what can be added |
+| `A` | Add an addon: straight to [where from](#addons) |
 | `m` | Picks up a row to carry it far. Put it down with `m` or `enter` |
 | `space` | Mark several |
 | `p` | [Play](#playing-and-building) a client target |
@@ -56,7 +56,7 @@ Some have no key: **Update all**, **Check** (the same as [`mcman check`](check.m
 
 ## Adding
 
-`a` opens a small menu at the row with what can go there: an addon, a folder, a group, a target, a platform or an include. Press the underlined letter of one, move to it and press `enter`, or click it. The addon comes first, so `a` `a` or `a` `enter` gets you to the search. `esc` or a click outside closes the menu.
+`a` opens a small menu at the row with what can go there: an addon, a folder, a group, a target, a platform or an include. Press the underlined letter of one, move to it and press `enter`, or click it. An addon then asks where it's from. The addon comes first and Modrinth does too, so `a` `a` `enter` gets you to its search. `esc` or a click outside closes the menu.
 
 A folder or a group is typed into a new row of the tree, where it will be. Folder names are suggested under the row: `↑` `↓` pick one, `tab` fills it in, and `enter` creates what you typed, or the picked one if you moved to it or typed nothing. A target, platform or include first asks which kind. A target then gets its name and build folder from that, with the name open to change. An include asks for its path or URL. A platform is added without a version, so it follows the latest.
 
@@ -76,18 +76,18 @@ With unsaved edits, playing or building saves them first, the same way `ctrl+s` 
 
 ## Addons
 
-The search has the places to add from across the top, a search field under them and the results below. `↑` `↓` move between the three, and `←` `→` choose the place. Start typing wherever you are and it goes into the search field. While that's empty you get the most downloaded mods for your Minecraft version and loader.
+`a` `a`, `A` or **Add addon** open a menu of the sources your pack can use. Picking one opens its page, with a field at the top and the results below. `↑` `↓` move between the two, and typing goes into the field. `esc` goes back to the menu. While the field is empty, Modrinth, CurseForge and Hangar show the most downloaded mods for your Minecraft version and loader.
 
 | Source | What you type |
 | --- | --- |
-| Modrinth, CurseForge, Hangar | A name |
-| GitHub | `owner/repository` or some words, then pick a release and a file |
-| Maven | `group:artifact`, and a repository address if it isn't Maven Central |
-| download | A link to a file |
-| use file, use folder | A path from the pack's folder |
-| PaperMC, Fabric | Nothing, pick the server jar |
+| `modrinth`, `curseforge`, `hangar` | A name |
+| `github` | `owner/repository` or some words, then pick a release and a file |
+| `maven` | `group:artifact`, and a repository address if it isn't Maven Central |
+| `download` | A link to a file |
+| `file`, `folder` | A path from the pack's folder, or pick from the list |
+| `papermc`, `fabric` | Nothing: `enter` takes the server jar |
 
-You only see the sources your pack can use. packwiz packs can't take files or folders, Hangar and PaperMC show up for plugin servers, and CurseForge needs [a key](../guides/curseforge.md). Paste a link and it switches to the right source.
+packwiz packs can't take files or folders, `hangar` and `papermc` show up for plugin servers, `fabric` for Fabric ones, and CurseForge needs [a key](../guides/curseforge.md). Paste a link and it switches to the right source.
 
 `enter` on a result from Modrinth, CurseForge, Hangar or GitHub opens [what the site says about it](#project-pages). In a window 110 columns or wider that's already there, right of the results, for the one you're on: `enter` or a click moves into it, and `esc` or a click on the results moves back. GitHub allows sixty requests an hour without a [token](../reference/config.md), so without one its page only loads once you open it. **Add** on the page, or `a`, carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
 
@@ -150,7 +150,7 @@ Deleting or moving a line takes the comment above it, if that line stands alone.
 | images | on, off |
 | versions | The version number, or what `mcman.kdl` says |
 | sort | In file order, or by name (the file stays as it is) |
-| add from | The source the search starts on |
+| add from | The source picked first in the [menu](#addons) |
 | show changes before saving | on, off |
 | mouse | on, off |
 

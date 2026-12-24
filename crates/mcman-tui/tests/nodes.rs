@@ -337,3 +337,30 @@ fn removing_a_group_says_what_went_with_it() {
     let screen = render(&mut app, SIZE);
     assert!(screen.contains("deleted server with 1 target"), "{screen}");
 }
+
+#[test]
+fn a_platform_or_format_named_like_an_addon_source_is_still_added() {
+    let manifest = "platform minecraft version=\"1.21.1\"\nplatform neoforge\n";
+    let mut app = app_of(manifest, "mcman.kdl".as_ref());
+    press(&mut app, &[KeyCode::Home]);
+    keys(&mut app, "ap");
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(
+        changed_text(&app).contains("platform fabric"),
+        "{}",
+        render(&mut app, SIZE)
+    );
+
+    press(&mut app, &[KeyCode::Home]);
+    keys(&mut app, "at");
+    press(
+        &mut app,
+        &[KeyCode::End, KeyCode::Up, KeyCode::Up, KeyCode::Enter],
+    );
+    assert!(
+        matches!(app.page(), Page::Naming(_)),
+        "{}",
+        render(&mut app, SIZE)
+    );
+    assert!(changed_text(&app).contains("type=curseforge"));
+}

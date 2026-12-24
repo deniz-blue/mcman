@@ -38,7 +38,7 @@ impl App {
     }
 
     pub fn search_or_open(&mut self, text: &str) {
-        self.start_adding();
+        self.start_adding(self.settings.add_from);
         if let Some(add) = self.add_page_mut() {
             add.input = text.into();
             if !text.is_empty() {

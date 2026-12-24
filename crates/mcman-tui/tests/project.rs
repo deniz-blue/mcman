@@ -21,7 +21,7 @@ fn on_create() -> App {
 
 fn result_page() -> App {
     let mut app = manifest_app();
-    keys(&mut app, "Ax");
+    search(&mut app, "x");
     answer_search(&mut app, vec![hit("appleskin")]);
     press(&mut app, &[KeyCode::Enter]);
 
