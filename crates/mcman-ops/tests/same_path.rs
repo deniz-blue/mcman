@@ -100,11 +100,10 @@ target out path="./out"
         .await
         .expect_err("only one of them can be installed");
 
+    let cause = error.root_cause().to_string();
     assert!(
-        error
-            .to_string()
-            .ends_with("put different files at `options.txt`"),
-        "{error}"
+        cause.ends_with("put different files at `options.txt`"),
+        "{cause}"
     );
     assert!(!project.path("out").exists());
 }

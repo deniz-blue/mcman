@@ -20,4 +20,4 @@ A file you changed by hand is left alone (`Kept`). Removing a line from `mcman.k
 
 ## Broken entries
 
-An entry that can't be fetched only stops the targets that use it. The rest are built and updated, and every error is listed at the end. The broken entry keeps its old version in `mcman.lock`.
+An entry that can't be fetched only stops the targets that use it, and a target that can't be exported or installed only stops itself. The rest are built and updated, and every error is listed at the end. The broken entry keeps its old version in `mcman.lock`.

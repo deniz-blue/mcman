@@ -151,5 +151,7 @@ target "pack" path="./out" type=unsup
         .await
         .expect_err("the history has a hole");
 
-    assert!(error.to_string().contains("could not update"), "{error}");
+    let causes: Vec<String> = error.chain().map(ToString::to_string).collect();
+    let said = causes.join(": ");
+    assert!(said.contains("could not update"), "{said}");
 }

@@ -250,3 +250,40 @@ async fn a_save_says_why_each_entry_is_not_locked_and_what_to_set() {
     let help = curseforge.help.as_deref().expect("what to set");
     assert!(help.contains("CURSEFORGE_API_KEY"), "{help}");
 }
+
+#[tokio::test]
+async fn a_target_that_cannot_be_exported_or_installed_does_not_stop_the_others() {
+    let project = ScratchProject::new(
+        r#"
+group pack {
+    use file "./a.txt" meta:overwrite=#false
+    target "pack" path="./pack" type=unsup
+}
+group taken {
+    use file "./a.txt"
+    target "taken" path="./taken"
+}
+group good {
+    use file "./a.txt"
+    target "good" path="./good"
+}
+"#,
+    );
+    project.write("a.txt", "a");
+    project.write("taken", "a file where the folder goes");
+
+    let error = build_named(&project, &[])
+        .await
+        .expect_err("two targets fail");
+
+    assert_eq!(project.read("good/a.txt"), "a");
+    let said: Vec<String> = error
+        .related()
+        .expect("both are listed")
+        .map(|failed| failed.to_string())
+        .collect();
+    assert_eq!(
+        said,
+        ["could not export `pack`", "could not install `taken`"]
+    );
+}

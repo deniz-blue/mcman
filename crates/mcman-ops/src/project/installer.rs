@@ -8,6 +8,7 @@ use mcman_output::TaskHandle;
 use miette::Result;
 
 use crate::{
+    broken::BrokenEntries,
     context::AppContext,
     install::{self, write_installed, Blacklist, InstalledTarget, InstalledTargets},
     package_cache::ObjectFile,
@@ -23,13 +24,13 @@ pub struct TargetInstaller<'a> {
 }
 
 impl TargetInstaller<'_> {
-    pub async fn install(
-        &mut self,
-        target: InstalledTarget,
+    pub async fn place_files(
+        &self,
+        target: &InstalledTarget,
         overwritten: &HashSet<RelativePath>,
     ) -> Result<()> {
         let previous = self.installed.get(&target.name);
-        self.blacklist.check(&target).await?;
+        self.blacklist.check(target).await?;
         if let Some(previous) = previous {
             self.blacklist.check(previous).await?;
         }
@@ -41,7 +42,7 @@ impl TargetInstaller<'_> {
             }
             Some(previous) => {
                 let root = self.root_path(&previous.root);
-                let stale = previous.files_not_in(&target);
+                let stale = previous.files_not_in(target);
                 install::remove_files(&previous.name, &root, &stale, &self.task).await?;
                 &previous.files
             }
@@ -58,12 +59,10 @@ impl TargetInstaller<'_> {
             overwritten,
             &self.task,
         )
-        .await?;
-
-        self.record(target).await
+        .await
     }
 
-    pub async fn uninstall_undeclared_targets(&mut self) -> Result<()> {
+    pub async fn uninstall_undeclared_targets(&mut self, broken: &mut BrokenEntries) -> Result<()> {
         let declared = &self.project.flat.targets;
         let undeclared: Vec<InstalledTarget> = self
             .installed
@@ -78,7 +77,10 @@ impl TargetInstaller<'_> {
             .collect();
 
         for installed in undeclared {
-            self.uninstall(&installed).await?;
+            if let Err(error) = self.uninstall(&installed).await {
+                broken.push_target(&installed.name, "remove", error);
+                continue;
+            }
             self.installed.remove(&installed.name);
             write_installed(&self.project.manifest_path, &self.installed).await?;
         }
@@ -96,7 +98,7 @@ impl TargetInstaller<'_> {
         Ok(())
     }
 
-    async fn record(&mut self, installed: InstalledTarget) -> Result<()> {
+    pub async fn record(&mut self, installed: InstalledTarget) -> Result<()> {
         self.installed.set(installed);
         write_installed(&self.project.manifest_path, &self.installed).await?;
 

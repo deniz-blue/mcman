@@ -22,7 +22,7 @@ pub struct UnlockedEntry {
 }
 
 #[derive(Debug, Error, Diagnostic)]
-#[error("{} entries are broken", .0.len())]
+#[error("{} things failed", .0.len())]
 #[diagnostic(code(mcman::broken_entries))]
 struct SeveralBroken(#[related] Vec<Report>);
 
@@ -75,6 +75,14 @@ impl BrokenEntries {
 
     pub(crate) fn push(&mut self, entry: BrokenEntry) {
         self.0.push(entry);
+    }
+
+    pub(crate) fn push_target(&mut self, target: &str, failed_to: &str, error: Report) {
+        self.push(BrokenEntry {
+            name: target.to_owned(),
+            targets: vec![target.to_owned()],
+            error: error.wrap_err(format!("could not {failed_to} `{target}`")),
+        });
     }
 
     pub(crate) fn take_unasked(&mut self, asked_for: &TargetSelection) -> Vec<BrokenEntry> {
