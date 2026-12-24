@@ -2331,11 +2331,13 @@ dependencies = [
  "miette 7.6.0",
  "rust-ini",
  "sanitize-filename",
+ "serde",
  "serde_json",
  "sysinfo",
  "tempfile",
  "thiserror 2.0.17",
  "tokio",
+ "toml 0.9.5",
  "which",
 ]
 

@@ -13,10 +13,12 @@ mcman-io.workspace = true
 miette.workspace = true
 rust-ini = "0.21"
 sanitize-filename = "0.6"
+serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["process", "time"] }
+toml.workspace = true
 which = "8"
 
 [dev-dependencies]

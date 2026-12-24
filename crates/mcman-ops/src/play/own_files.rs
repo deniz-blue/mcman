@@ -12,7 +12,12 @@ use mcman_io::{
 use mcman_store::ObjectKey;
 use miette::Result;
 
-use crate::{install, package_cache::ObjectFile, play::MODS, pull::files_of_the_pack};
+use crate::{
+    install,
+    package_cache::ObjectFile,
+    play::{Instance, MODS},
+    pull::files_of_the_pack,
+};
 
 const ASKED_ABOUT: [&str; 2] = [MODS, "config"];
 const NEVER_TOUCHED: [&str; 2] = ["resourcepacks", "shaderpacks"];
@@ -75,13 +80,16 @@ impl OwnFiles {
         self.mods.contains(path) || self.other.contains(path)
     }
 
-    pub(super) async fn move_to_backup(&self, game: &Path, instance: &Path) -> Result<PathBuf> {
-        let backup = new_backup_folder(instance).await?;
+    pub(super) async fn move_to_backup(&self, game: &Path, instance: &Instance) -> Result<PathBuf> {
+        let backup = new_backup_folder(&instance.folder).await?;
 
         for path in self.mods.iter().chain(&self.other) {
             let destination = backup.join(path);
             create_parent(&destination).await?;
             move_file(&game.join(path), &destination).await?;
+        }
+        for entry in instance.index_entries_of_gone_mods(&self.mods)? {
+            move_file(&game.join(&entry), &backup.join(&entry)).await?;
         }
         for path in self.mods.iter().chain(&self.other) {
             if let Some(folder) = path.as_path().parent() {

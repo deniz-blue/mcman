@@ -438,6 +438,71 @@ async fn what_was_in_the_instance_before_is_picked_only_once_it_changes() {
     assert_eq!(picked(&found), Vec::<String>::new());
 }
 
+fn index_entry(game: &Path, slug: &str, filename: &str) -> PathBuf {
+    let path = game.join(format!("mods/.index/{slug}.pw.toml"));
+    let metafile = format!(
+        "name = '{slug}'\nfilename = '{filename}'\nside = 'both'\n\
+         x-prismlauncher-loaders = ['neoforge']\n\
+         [download]\nmode = 'url'\nurl = ''\nhash-format = 'sha512'\nhash = ''\n"
+    );
+    put(&path, metafile.as_bytes());
+
+    path
+}
+
+#[tokio::test]
+async fn replacing_takes_the_index_entries_of_the_mods_it_takes() {
+    let playground = Playground::new();
+    let instance = playground.instance("theirs").await;
+    let game = instance.game_folder();
+    put(&game.join("mods/extra.jar"), &jar("extra", "1"));
+    put(&game.join("mods/off.jar.disabled"), &jar("off", "1"));
+    put(&game.join("mods/both.jar"), &jar("both", "1"));
+    put(&game.join("mods/both.jar.disabled"), &jar("both", "0"));
+    put(&game.join("mods/own.jar"), &jar("own", "2"));
+    let taken = index_entry(&game, "extra", "extra.jar");
+    let kept = [
+        index_entry(&game, "off", "off.jar"),
+        index_entry(&game, "both", "both.jar"),
+        index_entry(&game, "own", "own.jar"),
+        index_entry(&game, "gone-before", "gone.jar"),
+    ];
+
+    let replace = PlayAnswers {
+        own_files: Some(OwnFilesAnswer::Replace),
+        ..PlayAnswers::default()
+    };
+    let PlayOutcome::Launched {
+        backup: Some(backup),
+        ..
+    } = playground.play(&instance, replace).await
+    else {
+        panic!("their files go to a backup");
+    };
+
+    assert!(!taken.exists());
+    assert!(backup.join("mods/.index/extra.pw.toml").is_file());
+    for entry in &kept {
+        assert!(entry.is_file(), "{}", entry.display());
+    }
+
+    std::fs::remove_file(playground.project.path("jars/own.jar")).expect("removed");
+    playground.project.write(
+        "mcman.kdl",
+        &MANIFEST.replace("use file \"jars/own.jar\"", ""),
+    );
+    assert!(is_launched(
+        &playground.play(&instance, PlayAnswers::default()).await
+    ));
+
+    assert!(!game.join("mods/own.jar").exists());
+    let [off, both, own, gone_before] = kept;
+    assert!(!own.exists());
+    for entry in [off, both, gone_before] {
+        assert!(entry.is_file(), "{}", entry.display());
+    }
+}
+
 #[tokio::test]
 async fn replacing_moves_their_files_to_a_backup() {
     let playground = Playground::new();

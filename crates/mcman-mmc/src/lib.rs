@@ -3,6 +3,7 @@ mod error;
 mod instance;
 mod launch;
 mod launcher;
+mod mod_index;
 mod process;
 
 pub use error::MmcError;

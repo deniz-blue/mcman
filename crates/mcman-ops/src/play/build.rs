@@ -4,7 +4,7 @@ use std::{
 };
 
 use mcman_io::{
-    fs::{canonicalize_if_exists, create_directory, metadata_if_exists},
+    fs::{canonicalize_if_exists, create_directory, metadata_if_exists, remove_file_if_exists},
     location::Location,
     relative_path::RelativePath,
 };
@@ -63,7 +63,7 @@ pub async fn build_into_instance(
                 None => return Ok(BuildOutcome::AskAboutOwnFiles(own)),
                 Some(OwnFilesAnswer::Keep) => overwritten.retain(|path| !own.contains(path)),
                 Some(OwnFilesAnswer::Replace) => {
-                    backup = Some(own.move_to_backup(&game, &instance.folder).await?);
+                    backup = Some(own.move_to_backup(&game, instance).await?);
                 }
             }
         }
@@ -95,7 +95,11 @@ pub async fn build_into_instance(
         .await?;
     let task = reporter.task("Installing");
     if let Some(previous) = &previous {
-        install::remove_files(target, &game, &previous.files_not_in(&build), &task).await?;
+        let stale = previous.files_not_in(&build);
+        install::remove_files(target, &game, &stale, &task).await?;
+        for entry in instance.index_entries_of_gone_mods(stale.iter().map(|file| &file.path))? {
+            remove_file_if_exists(&game.join(entry)).await?;
+        }
     }
     install::copy_files(
         ctx,
