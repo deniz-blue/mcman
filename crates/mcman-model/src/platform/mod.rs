@@ -78,4 +78,47 @@ impl Platform {
     pub fn accepts(&self) -> &'static [&'static str] {
         platform_constant!(self, ACCEPTS)
     }
+
+    pub fn title(&self) -> &'static str {
+        match self {
+            Self::Minecraft(_) => "Minecraft",
+            Self::Bukkit(_) => "Bukkit",
+            Self::Spigot(_) => "Spigot",
+            Self::Paper(_) => "Paper",
+            Self::Purpur(_) => "Purpur",
+            Self::Folia(_) => "Folia",
+            Self::Sponge(_) => "Sponge",
+            Self::Velocity(_) => "Velocity",
+            Self::BungeeCord(_) => "BungeeCord",
+            Self::Fabric(_) => "Fabric Loader",
+            Self::Quilt(_) => "Quilt Loader",
+            Self::NeoForge(_) => "NeoForge",
+            Self::Forge(_) => "Forge",
+        }
+    }
+
+    pub fn pinned_version(&self) -> Option<String> {
+        let (version, build) = match self {
+            Self::Minecraft(platform) => (platform.version.as_ref(), None),
+            Self::Bukkit(platform) => (None, platform.build.as_ref()),
+            Self::Spigot(platform) => (None, platform.build.as_ref()),
+            Self::Paper(platform) => (None, platform.build.as_ref()),
+            Self::Purpur(platform) => (None, platform.build.as_ref()),
+            Self::Folia(platform) => (None, platform.build.as_ref()),
+            Self::Sponge(platform) => (platform.api.as_ref(), None),
+            Self::Velocity(platform) => (platform.version.as_ref(), platform.build.as_ref()),
+            Self::BungeeCord(platform) => (platform.version.as_ref(), platform.build.as_ref()),
+            Self::Fabric(platform) => (platform.loader.as_ref(), None),
+            Self::Quilt(platform) => (platform.loader.as_ref(), None),
+            Self::NeoForge(platform) => (platform.loader.as_ref(), None),
+            Self::Forge(platform) => (platform.loader.as_ref(), None),
+        };
+        let build = build.map(|build| format!("build {build}"));
+
+        match (version, build) {
+            (Some(version), Some(build)) => Some(format!("{version} {build}")),
+            (Some(version), None) => Some(version.clone()),
+            (None, build) => build,
+        }
+    }
 }

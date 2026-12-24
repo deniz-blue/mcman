@@ -2092,6 +2092,7 @@ dependencies = [
  "mcman-output",
  "mcman-store",
  "mcman-tui",
+ "mcman-types",
  "miette 7.6.0",
  "reqwest-middleware",
  "serde",

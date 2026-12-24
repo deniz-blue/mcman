@@ -14,6 +14,7 @@ mod api;
 mod browse;
 mod build;
 mod completions;
+mod diff;
 mod edit;
 mod explain;
 mod init;
@@ -27,6 +28,7 @@ pub use api::ApiArgs;
 pub use browse::BrowseArgs;
 pub use build::BuildArgs;
 pub use completions::CompletionsArgs;
+pub use diff::DiffArgs;
 pub use edit::EditArgs;
 pub use explain::ExplainArgs;
 pub use init::InitArgs;
@@ -58,6 +60,8 @@ pub enum Command {
     Browse(BrowseArgs),
     /// Show what goes into each target
     Explain(ExplainArgs),
+    /// Show what changed in the pack
+    Diff(DiffArgs),
     /// Start a new project or launcher instance
     Init(InitArgs),
     /// Check and complete mcman.kdl in an editor
@@ -103,6 +107,7 @@ impl Cli {
             Command::Edit(args) => args.run(self.store.as_deref()).await,
             Command::Browse(args) => args.run(self.store.as_deref()).await,
             Command::Explain(args) => args.run().await,
+            Command::Diff(args) => args.run().await,
             Command::Init(args) => args.run(self.store.as_deref()).await,
             Command::Lsp(args) => args.run(self.store.as_deref()).await,
             Command::Api(args) => args.run().await,

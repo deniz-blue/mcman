@@ -1,5 +1,6 @@
 pub mod broken;
 pub mod context;
+pub mod diff;
 pub mod editing;
 pub mod export;
 pub mod install;

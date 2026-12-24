@@ -118,7 +118,11 @@ pub async fn files_in_commit(
         .collect()
 }
 
-async fn run_git(command: &'static str, url: &str, arguments: &[&str]) -> Result<String, GitError> {
+pub(crate) async fn run_git(
+    command: &'static str,
+    url: &str,
+    arguments: &[&str],
+) -> Result<String, GitError> {
     let output = noninteractive_command("git")
         .args(arguments)
         .output()

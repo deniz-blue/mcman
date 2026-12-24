@@ -1,0 +1,213 @@
+use mcman_model::{
+    lockfile::{LockedTarget, Lockfile},
+    platform::Platform,
+};
+
+mod addon;
+mod file_name;
+mod files;
+mod platform;
+mod revision;
+
+pub use addon::{AddonChange, AddonState};
+pub use files::FileChange;
+pub use platform::PlatformChange;
+pub use revision::{LockfileVersion, LockfileVersionError};
+
+use files::OwnFile;
+
+#[derive(Debug, PartialEq)]
+pub struct TargetedChange<T> {
+    pub change: T,
+    pub only_in: Vec<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct LockfileDiff {
+    pub added_targets: Vec<String>,
+    pub removed_targets: Vec<String>,
+    pub platforms: Vec<TargetedChange<PlatformChange>>,
+    pub addons: Vec<TargetedChange<AddonChange>>,
+    pub files: Vec<TargetedChange<FileChange>>,
+}
+
+impl LockfileDiff {
+    pub fn between(before: &Lockfile, after: &Lockfile) -> Self {
+        let targets_missing_from = |lockfile: &Lockfile, other: &Lockfile| -> Vec<String> {
+            lockfile
+                .targets
+                .iter()
+                .filter(|target| other.target(&target.name).is_none())
+                .map(|target| target.name.clone())
+                .collect()
+        };
+        let (added_targets, removed_targets) = match before.targets.is_empty() {
+            true => (Vec::new(), Vec::new()),
+            false => (
+                targets_missing_from(after, before),
+                targets_missing_from(before, after),
+            ),
+        };
+
+        Self {
+            added_targets,
+            removed_targets,
+            platforms: targeted_changes::<Platform>(before, after),
+            addons: targeted_changes::<addon::AddonState>(before, after),
+            files: targeted_changes::<OwnFile>(before, after),
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.added_targets.is_empty()
+            && self.removed_targets.is_empty()
+            && self.platforms.is_empty()
+            && self.addons.is_empty()
+            && self.files.is_empty()
+    }
+}
+
+trait Compared: Sized + Clone + PartialEq {
+    type Change: Clone + PartialEq;
+
+    fn all_in(target: &LockedTarget) -> Vec<Self>;
+
+    fn changes(before: Vec<Self>, after: Vec<Self>) -> Vec<Self::Change>;
+
+    fn is_subject_of(&self, change: &Self::Change) -> bool;
+
+    fn absorb_implied(_found: &mut Vec<Found<'_, Self::Change>>) {}
+}
+
+struct Found<'a, T> {
+    change: T,
+    targets: Vec<&'a LockedTarget>,
+}
+
+impl<'a, T: PartialEq> Found<'a, T> {
+    fn record(found: &mut Vec<Self>, change: T, target: &'a LockedTarget) {
+        match found.iter_mut().find(|known| known.change == change) {
+            Some(known) => {
+                if !known.targets.iter().any(|held| held.name == target.name) {
+                    known.targets.push(target);
+                }
+            }
+            None => found.push(Self {
+                change,
+                targets: vec![target],
+            }),
+        }
+    }
+}
+
+struct TargetItems<'a, I> {
+    target: &'a LockedTarget,
+    items: Vec<I>,
+}
+
+impl<'a, I: Compared> TargetItems<'a, I> {
+    fn of(lockfile: &'a Lockfile) -> Vec<Self> {
+        lockfile
+            .targets
+            .iter()
+            .map(|target| Self {
+                target,
+                items: I::all_in(target),
+            })
+            .collect()
+    }
+
+    fn named<'s>(among: &'s [Self], name: &str) -> Option<&'s Self> {
+        among.iter().find(|held| held.target.name == name)
+    }
+
+    fn has_subject_of(&self, change: &I::Change) -> bool {
+        self.items.iter().any(|item| item.is_subject_of(change))
+    }
+}
+
+fn targeted_changes<I: Compared>(
+    before: &Lockfile,
+    after: &Lockfile,
+) -> Vec<TargetedChange<I::Change>> {
+    let before = TargetItems::<I>::of(before);
+    let after = TargetItems::<I>::of(after);
+    let shared: Vec<(&TargetItems<I>, &TargetItems<I>)> = after
+        .iter()
+        .filter_map(|new| Some((TargetItems::named(&before, &new.target.name)?, new)))
+        .collect();
+    let mut found = Vec::new();
+
+    for (old, new) in &shared {
+        for change in I::changes(old.items.clone(), new.items.clone()) {
+            Found::record(&mut found, change, new.target);
+        }
+    }
+    record_unshared(&before, &after, &mut found);
+    I::absorb_implied(&mut found);
+
+    found
+        .into_iter()
+        .filter(|found| !found.targets.is_empty())
+        .map(|Found { change, targets }| {
+            let names: Vec<String> = targets.iter().map(|target| target.name.clone()).collect();
+            let left_out = shared.iter().any(|(old, new)| {
+                !names.contains(&new.target.name)
+                    && (old.has_subject_of(&change) || new.has_subject_of(&change))
+            });
+
+            TargetedChange {
+                change,
+                only_in: if left_out { names } else { Vec::new() },
+            }
+        })
+        .collect()
+}
+
+fn record_unshared<'a, I: Compared>(
+    before: &[TargetItems<'a, I>],
+    after: &[TargetItems<'a, I>],
+    found: &mut Vec<Found<'a, I::Change>>,
+) {
+    let unshared = |held: &'_ [TargetItems<'a, I>], other: &[TargetItems<'a, I>]| {
+        held.iter()
+            .filter(|held| TargetItems::named(other, &held.target.name).is_none())
+            .map(|held| (held.target, held.items.clone()))
+            .collect::<Vec<(&'a LockedTarget, Vec<I>)>>()
+    };
+    let removed = unshared(before, after);
+    let added = unshared(after, before);
+    let all_of = |targets: &[(&LockedTarget, Vec<I>)]| -> Vec<I> {
+        let mut items = Vec::new();
+        for item in targets.iter().flat_map(|(_, items)| items) {
+            if !items.contains(item) {
+                items.push(item.clone());
+            }
+        }
+
+        items
+    };
+
+    for change in I::changes(all_of(&removed), all_of(&added)) {
+        let having = |targets: &[(&'a LockedTarget, Vec<I>)]| -> Vec<&'a LockedTarget> {
+            targets
+                .iter()
+                .filter(|(_, items)| items.iter().any(|item| item.is_subject_of(&change)))
+                .map(|(target, _)| *target)
+                .collect()
+        };
+        let is_anywhere =
+            |held: &[TargetItems<I>]| held.iter().any(|target| target.has_subject_of(&change));
+        let (in_removed, in_added) = (having(&removed), having(&added));
+        let targets = match (in_removed.is_empty(), in_added.is_empty()) {
+            (false, false) => in_added,
+            (true, false) if !is_anywhere(before) => in_added,
+            (false, true) if !is_anywhere(after) => in_removed,
+            _ => continue,
+        };
+
+        for target in targets {
+            Found::record(found, change.clone(), target);
+        }
+    }
+}

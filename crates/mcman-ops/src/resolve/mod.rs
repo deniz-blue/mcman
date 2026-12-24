@@ -29,6 +29,8 @@ pub(crate) use curseforge_projects::mod_with_slug;
 pub use curseforge_projects::CurseForgeProjects;
 pub use error::{ProviderError, ResolveError};
 pub use fetched_this_run::FetchedThisRun;
+pub(crate) use git::run_git;
+pub use git::GitError;
 pub use modrinth_projects::ModrinthProjects;
 pub(crate) use modrinth_projects::{fetch_projects, IDS_PER_REQUEST};
 pub(crate) use reuse::has_entry_named;

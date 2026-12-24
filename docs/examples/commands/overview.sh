@@ -3,6 +3,7 @@ mcman build                    # build everything
 mcman update                   # newer versions
 mcman update sodium            # only Sodium
 mcman explain                  # what goes where
+mcman diff                     # what changed
 mcman edit                     # terminal editor
 mcman browse                   # mods without a pack
 mcman lsp                      # your editor starts this one
