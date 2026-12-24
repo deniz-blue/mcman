@@ -19,13 +19,6 @@ use crate::{
     },
 };
 
-fn shown_folder(folder: &str) -> String {
-    match folder {
-        "" => "./".to_owned(),
-        folder => format!("{folder}/"),
-    }
-}
-
 fn yes_or_no(yes: bool) -> &'static str {
     if yes {
         "yes"
@@ -149,7 +142,6 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
             labelled(app, "minecraft", version, true)
         }
         PageRow::Side => labelled(app, "side", Line::raw(side_of(entry)), true),
-        PageRow::Folder => labelled(app, "folder", Line::raw(shown_folder(&entry.folder)), true),
         PageRow::Field(field) => field_row(app, entry, field),
         PageRow::Overwrite => labelled(app, "overwrite", Line::raw(overwrite_of(entry)), true),
         PageRow::Info(label @ "minecraft", value) => {
@@ -159,6 +151,7 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
         }
         PageRow::Info(label, value) => labelled(app, label, Line::raw(value.clone()), false),
         PageRow::NeededBy(_, name) => labelled(app, "needed by", Line::raw(name.clone()), false),
+        PageRow::Move => alone(Line::raw("Move"), false),
         PageRow::Remove => remove_row(app, entry),
         PageRow::OpenInEditor => alone(Line::raw("open in editor"), true),
         PageRow::Update(version) => labelled(app, "update to", Line::raw(version.clone()), true),
@@ -170,7 +163,8 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
 }
 
 fn has_a_gap_above(rows: &[PageRow], at: usize) -> bool {
-    let is_last_group = |row: &PageRow| matches!(row, PageRow::Info(..) | PageRow::Remove);
+    let is_last_group =
+        |row: &PageRow| matches!(row, PageRow::Info(..) | PageRow::Move | PageRow::Remove);
     let is_button = matches!(rows[at], PageRow::Play | PageRow::Build);
 
     at > 0 && (is_button || is_last_group(&rows[at]) && !is_last_group(&rows[at - 1]))

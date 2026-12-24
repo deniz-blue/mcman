@@ -54,13 +54,43 @@ fn a_mod_has_a_row_for_each_thing_that_is_yours() {
                 "source 🟢 Modrinth ›",
                 "version 6.0.10 ›",
                 "side both ›",
-                "folder mods/ ›",
                 "needed by Create: Aeronautics",
+                "Move",
                 "Remove",
             ],
             "{screen}"
         );
     }
+}
+
+#[test]
+fn a_downloaded_mod_can_be_carried_to_another_folder_in_the_tree() {
+    let mut app = manifest_app();
+    keys(&mut app, "jm");
+
+    press(&mut app, &[KeyCode::End, KeyCode::Enter]);
+
+    let changed = changed_text(&app);
+    assert!(
+        changed.contains("use modrinth spark\n\t\tuse modrinth create version=\"6.0.10\""),
+        "{changed}"
+    );
+}
+
+#[test]
+fn a_mod_with_nowhere_else_to_go_has_no_move_row() {
+    let manifest = "platform minecraft version=\"1.21.1\"\nuse modrinth sodium\n";
+    let mut app = app_of(manifest, "mcman.kdl".as_ref());
+    keys(&mut app, "j");
+    press(&mut app, &[KeyCode::Enter]);
+    assert!(is_on_an_addon_page(&app));
+
+    let screen = render(&mut app, SIZE);
+    assert!(menu_of(&screen).contains(&"Remove".to_owned()), "{screen}");
+    assert!(!menu_of(&screen).contains(&"Move".to_owned()), "{screen}");
+
+    keys(&mut app, "m");
+    assert!(is_on_an_addon_page(&app));
 }
 
 #[test]
@@ -90,9 +120,9 @@ fn a_click_on_a_row_acts_on_it() {
 }
 
 #[test]
-fn the_folder_row_moves_the_mod_and_stays_on_its_page() {
+fn the_move_row_moves_the_mod_and_stays_on_its_page() {
     let mut app = on_create();
-    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
     assert!(matches!(app.page(), Page::Destination { .. }));
     press(&mut app, &[KeyCode::Down, KeyCode::Enter]);
 
@@ -107,7 +137,7 @@ fn the_folder_row_moves_the_mod_and_stays_on_its_page() {
 #[test]
 fn needed_by_opens_that_mod() {
     let mut app = on_create();
-    press(&mut app, &[KeyCode::Down; 3]);
+    press(&mut app, &[KeyCode::Down; 2]);
     press(&mut app, &[KeyCode::Enter]);
     let screen = render(&mut app, SIZE);
     assert!(screen.contains("› Create: Aeronautics"), "{screen}");
@@ -175,10 +205,10 @@ fn a_file_of_your_own_opens_on_its_from_row() {
             "source 🪛 file",
             "from a.txt ›",
             "side both ›",
-            "folder mods/ ›",
             "path a.txt ›",
             "url not set ›",
             "overwrite yes ›",
+            "Move",
             "Remove",
         ],
         "{screen}"
@@ -193,7 +223,10 @@ fn a_file_of_your_own_opens_on_its_from_row() {
 #[test]
 fn overwrite_is_only_written_when_it_is_no() {
     let mut app = on_line("use file \"./a.txt\"");
-    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
+    press(
+        &mut app,
+        &[KeyCode::End, KeyCode::Up, KeyCode::Up, KeyCode::Enter],
+    );
     assert!(changed_text(&app).contains("meta:overwrite=#false"));
 
     press(&mut app, &[KeyCode::Enter]);
@@ -245,7 +278,7 @@ fn a_line_without_a_version_says_it_takes_the_newest() {
 #[test]
 fn a_value_is_typed_into_its_row() {
     let mut app = on_line("use github \"a/b\" tag=\"v1\"");
-    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Down]);
+    press(&mut app, &[KeyCode::Down, KeyCode::Down]);
     press(&mut app, &[KeyCode::Enter]);
     keys(&mut app, "x.jar");
     press(&mut app, &[KeyCode::Esc]);

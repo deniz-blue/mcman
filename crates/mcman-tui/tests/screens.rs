@@ -82,7 +82,7 @@ fn details_diff_side_and_help_at_every_size() {
     keys(&mut app, "j");
     press(&mut app, &[KeyCode::Enter]);
     let addon = render(&mut app, (50, 20));
-    for part in ["6.0.10", "mods/", "Modrinth", "Remove"] {
+    for part in ["6.0.10", "Modrinth", "Move", "Remove"] {
         assert!(addon.contains(part), "lacks {part}:\n{addon}");
     }
 

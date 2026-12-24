@@ -70,7 +70,7 @@ impl App {
                 }
             }
             PageRow::Side => self.cycle_side(),
-            PageRow::Folder => self.choose_new_folder(),
+            PageRow::Move => self.choose_new_folder(),
             PageRow::Field(field) => self.act_on_field(&entry, field),
             PageRow::Overwrite => self.toggle_overwrite(&entry),
             PageRow::NeededBy(id, _) => self.go_to_entry(id),

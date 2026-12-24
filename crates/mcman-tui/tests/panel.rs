@@ -78,8 +78,8 @@ fn the_panel_has_the_rows_of_the_page() {
             "source 🟢 Modrinth ›",
             "version 6.0.10 ›",
             "side both ›",
-            "folder mods/ ›",
             "needed by Create: Aeronautics",
+            "Move",
             "Remove",
         ],
         "{screen}"
@@ -192,7 +192,7 @@ fn a_folder_is_picked_beside_the_tree() {
     let mut app = on_create();
     keys(&mut app, "e");
 
-    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
+    press(&mut app, &[KeyCode::End, KeyCode::Up, KeyCode::Enter]);
 
     let screen = render(&mut app, WIDE);
     assert!(matches!(app.page(), Page::Destination { .. }));

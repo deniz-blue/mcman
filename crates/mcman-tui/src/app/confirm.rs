@@ -305,7 +305,10 @@ impl App {
     }
 
     pub(crate) fn choose_new_folder(&mut self) {
-        let Some(entry) = self.entry_on_page().filter(|entry| entry.actions.relocate) else {
+        let Some(entry) = self
+            .entry_on_page()
+            .filter(|entry| self.can_be_moved_elsewhere(entry))
+        else {
             return;
         };
         let held_by = self.folder_holding(&entry.id);
@@ -319,6 +322,14 @@ impl App {
             selected,
             moving: Some(entry.id),
         });
+    }
+
+    pub(crate) fn can_be_moved_elsewhere(&self, entry: &Entry) -> bool {
+        let held_by = self.folder_holding(&entry.id);
+        let is_elsewhere =
+            |lineage: &Vec<&Entry>| lineage.last().map(|folder| &folder.id) != held_by.as_ref();
+
+        entry.actions.relocate && self.destinations().iter().any(is_elsewhere)
     }
 
     pub(crate) fn folder_holding(&self, id: &EntryId) -> Option<EntryId> {

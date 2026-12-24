@@ -14,12 +14,12 @@ pub(crate) enum PageRow {
     Version(&'static str),
     Minecraft(Box<Entry>),
     Side,
-    Folder,
     Field(Field),
     Overwrite,
     NeededBy(EntryId, String),
     Info(&'static str, String),
     Source { kind: AddonKind, has_page: bool },
+    Move,
     Remove,
     OpenInEditor,
     Update(String),
@@ -161,7 +161,6 @@ impl App {
         let newer = self.newer(entry).filter(|_| entry.actions.update);
         rows.extend(newer.map(|release| PageRow::Update(release.version_number)));
         rows.extend(entry.actions.set_side.then_some(PageRow::Side));
-        rows.extend(entry.actions.relocate.then_some(PageRow::Folder));
         let listed = entry.fields.iter().filter(|field| is_listed(field));
         rows.extend(listed.cloned().map(PageRow::Field));
         let says_overwrite = entry.overwrite.own.or(entry.overwrite.inherited).is_some();
@@ -172,6 +171,7 @@ impl App {
         rows.extend(needing.map(|(id, name)| PageRow::NeededBy(id, name)));
         let is_local_file = path_of(entry).is_some_and(|path| path.is_file());
         rows.extend(is_local_file.then_some(PageRow::OpenInEditor));
+        rows.extend(self.can_be_moved_elsewhere(entry).then_some(PageRow::Move));
         rows.extend(remove);
 
         rows

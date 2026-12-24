@@ -100,9 +100,9 @@ A platform, target, group or folder has its own settings there, with lists to pi
 | version | Lists the versions that fit your pack, with changelogs. A dot marks yours, and `enter` uses the highlighted one |
 | update to | Takes the newer version |
 | side | Goes from client to server to both |
-| folder | Moves it |
 | needed by | Opens the mod that needs this one |
 | Modrinth page, GitHub page and so on | Opens [what the site says](#project-pages) |
+| Move | Lists the other places in the pack to move it to |
 | Remove | Takes it out of the pack |
 
 The other rows depend on where the mod gets its file: `asset` for GitHub, `job` and `artifact` for Jenkins, `from`, `path`, `url` and `overwrite` for a file of your own. A file of your own also has **open in editor**, which uses `$EDITOR`. A line with a mistake shows what's wrong, and Remove.
