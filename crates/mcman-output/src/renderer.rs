@@ -4,6 +4,8 @@ use ratatui::{
     backend::{Backend, ClearType, CrosstermBackend},
     buffer::Buffer,
     layout::{Position, Rect},
+    text::Line,
+    widgets::{Paragraph, Widget, Wrap},
     Terminal, TerminalOptions, Viewport,
 };
 
@@ -39,24 +41,21 @@ impl ProgressRenderer {
         });
     }
 
-    pub fn print(&mut self, rows: u16, paint: impl FnOnce(Rect, &mut Buffer)) {
-        if rows == 0 {
+    pub fn print(&mut self, lines: &[Line<'static>]) {
+        if lines.is_empty() {
             return;
         }
 
-        let width = self.width();
-
         let Some(terminal) = &mut self.terminal else {
-            let area = Rect::new(0, 0, width, rows);
-            let mut buffer = Buffer::empty(area);
-            paint(area, &mut buffer);
-            write_text(&buffer);
+            write_text(lines);
             return;
         };
 
-        let _ = terminal.insert_before(rows, |buffer| {
-            paint(narrow(buffer.area, width), buffer);
-        });
+        let width = terminal.size().map_or(DEFAULT_WIDTH, |size| size.width);
+        let wrapped = Paragraph::new(lines.to_vec()).wrap(Wrap { trim: false });
+        let rows = u16::try_from(wrapped.line_count(width)).unwrap_or(u16::MAX);
+
+        let _ = terminal.insert_before(rows, |buffer| wrapped.render(buffer.area, buffer));
     }
 
     fn resize_viewport(&mut self, height: u16) {
@@ -114,15 +113,11 @@ impl Drop for ProgressRenderer {
     }
 }
 
-fn write_text(buffer: &Buffer) {
+fn write_text(lines: &[Line]) {
     let mut stderr = std::io::stderr().lock();
 
-    for line in buffer.area.rows() {
-        let text: String = (0..line.width)
-            .map(|column| buffer[(column, line.y)].symbol())
-            .collect();
-
-        let _ = writeln!(stderr, "{}", text.trim_end());
+    for line in lines {
+        let _ = writeln!(stderr, "{}", line.to_string().trim_end());
     }
 }
 

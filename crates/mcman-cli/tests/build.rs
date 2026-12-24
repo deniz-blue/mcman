@@ -147,3 +147,27 @@ target bare
         }
     }
 }
+
+#[test]
+fn a_piped_line_is_written_whole() {
+    let project = TempDir::new().expect("a temp dir");
+    let folder =
+        "./a-folder-with-a-name-long-enough/to-pass-seventy-two-columns/when-it-is-printed";
+    std::fs::write(
+        project.path().join("mcman.kdl"),
+        format!("target out path=\"{folder}\"\n"),
+    )
+    .expect("writes the manifest");
+
+    let output = mcman(project.path(), |command| {
+        command.arg("build");
+    });
+
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{said}");
+    assert!(
+        said.lines()
+            .any(|line| line.trim_start() == format!("Built out 0 B  {folder}")),
+        "{said}"
+    );
+}

@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use ratatui::text::Line;
 
 use crate::{
-    finished::{self, finished_line, target_line},
+    finished::{finished_line, target_line},
     renderer::{ProgressRenderer, DEFAULT_WIDTH},
     row,
     task::Event,
@@ -35,10 +35,7 @@ pub fn run(incoming: Receiver<Event>) {
 }
 
 fn print_finished(renderer: &mut ProgressRenderer, finished: &mut Vec<Line<'static>>) {
-    renderer.print(finished.len() as u16, |area, buf| {
-        finished::draw_finished(finished, area, buf);
-    });
-
+    renderer.print(finished);
     finished.clear();
 }
 

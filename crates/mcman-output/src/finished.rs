@@ -1,9 +1,6 @@
 use ratatui::{
-    buffer::Buffer,
-    layout::Rect,
     style::{Color, Style},
     text::{Line, Span},
-    widgets::Widget,
 };
 
 use crate::{
@@ -36,12 +33,6 @@ pub fn target_line(label: &str, size: Amount, folder: &str) -> Line<'static> {
         .push(Span::styled(format!("  {folder}"), Style::new().fg(GRAY)));
 
     line
-}
-
-pub fn draw_finished(lines: &[Line], area: Rect, buf: &mut Buffer) {
-    for (row, line) in area.rows().zip(lines) {
-        line.render(row, buf);
-    }
 }
 
 fn gutter(text: &str) -> String {
