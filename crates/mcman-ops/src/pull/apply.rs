@@ -15,7 +15,7 @@ use crate::{
     pull::{
         change::{added_uses, Action, Change, FolderFile, NewUse, ProjectCopy},
         manifest::{add_use, remove_entry, replace_entry, set_version},
-        FolderChanges,
+        save_record, FolderChanges,
     },
 };
 
@@ -24,7 +24,7 @@ pub async fn apply_changes(
     project: &Project,
     found: &FolderChanges,
     taken: &[Change],
-) -> Result<InstalledTarget> {
+) -> Result<()> {
     if let Some(change) = taken.iter().find(|change| !change.can_be_taken()) {
         bail!("mcman can't take {change}");
     }
@@ -44,7 +44,7 @@ pub async fn apply_changes(
         write_atomically(&project.manifest_path, manifest.as_bytes()).await?;
     }
 
-    Ok(record_after(found, taken))
+    save_record(project, record_after(found, taken), found.is_instance).await
 }
 
 fn copies_of(change: &Change) -> Vec<&ProjectCopy> {

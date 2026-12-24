@@ -15,8 +15,8 @@ mod path_content;
 
 pub use blacklist::Blacklist;
 pub use installed::{
-    load_installed, write_installed, InstalledTarget, InstalledTargets, StateFileError,
-    STATE_FILE_NAME,
+    load_installed, write_installed, InstalledTarget, InstalledTargets, PickedInstance,
+    StateFileError, STATE_FILE_NAME,
 };
 pub(crate) use path_content::PathContent;
 
@@ -114,7 +114,7 @@ fn report_kept(parent: &TaskHandle, label: &str, path: &RelativePath) {
         .finish(Outcome::Kept, None);
 }
 
-async fn prune(root: &Path, directory: &Path) {
+pub(crate) async fn prune(root: &Path, directory: &Path) {
     for parent in directory.ancestors() {
         if parent.as_os_str().is_empty() || !remove_directory_if_empty(&root.join(parent)).await {
             return;

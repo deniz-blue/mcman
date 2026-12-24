@@ -13,6 +13,9 @@ use miette::SourceSpan;
 #[derive(Clone, Debug)]
 pub struct Change {
     pub path: String,
+    pub display_name: String,
+    pub new_version: Option<String>,
+    pub changed_lines: Option<usize>,
     pub files: Vec<RelativePath>,
     pub event: Event,
     pub action: Action,
@@ -146,6 +149,13 @@ impl ProjectCopy {
 }
 
 impl Change {
+    pub fn replaced_files(&self) -> &[RelativePath] {
+        match &self.action {
+            Action::SetVersion { replaces, .. } | Action::Replace { replaces, .. } => replaces,
+            _ => &[],
+        }
+    }
+
     pub fn can_be_taken(&self) -> bool {
         !matches!(self.action, Action::ByHand { .. })
     }

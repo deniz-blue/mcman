@@ -38,14 +38,26 @@ pub enum StateFileError {
 }
 
 #[derive(Serialize, Deserialize)]
-struct StateFile<T> {
+struct StateFile {
     version: u32,
-    installed: T,
+    installed: Vec<InstalledTarget>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    instance_builds: Vec<InstalledTarget>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    picked_instances: Vec<PickedInstance>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PickedInstance {
+    pub target: String,
+    pub folder: PathBuf,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
 pub struct InstalledTargets {
     pub targets: Vec<InstalledTarget>,
+    pub instance_builds: Vec<InstalledTarget>,
+    pub picked_instances: Vec<PickedInstance>,
 }
 
 impl InstalledTargets {
@@ -67,6 +79,33 @@ impl InstalledTargets {
     pub fn remove(&mut self, name: &str) {
         self.targets.retain(|target| target.name != name);
     }
+
+    pub fn instance_build(&self, game_folder: &Path) -> Option<&InstalledTarget> {
+        self.instance_builds
+            .iter()
+            .find(|build| build.root == game_folder)
+    }
+
+    pub fn set_instance_build(&mut self, build: InstalledTarget) {
+        self.instance_builds.retain(|held| held.root != build.root);
+        self.instance_builds.push(build);
+    }
+
+    pub fn picked_instance(&self, target: &str) -> Option<&Path> {
+        self.picked_instances
+            .iter()
+            .find(|picked| picked.target == target)
+            .map(|picked| picked.folder.as_path())
+    }
+
+    pub fn pick_instance(&mut self, target: &str, folder: &Path) {
+        self.picked_instances
+            .retain(|picked| picked.target != target);
+        self.picked_instances.push(PickedInstance {
+            target: target.to_owned(),
+            folder: folder.to_owned(),
+        });
+    }
 }
 
 pub(super) fn state_path(manifest: &Path) -> PathBuf {
@@ -79,7 +118,7 @@ pub async fn load_installed(manifest: &Path) -> Result<InstalledTargets, StateFi
         return Ok(InstalledTargets::default());
     };
 
-    let state: StateFile<Vec<InstalledTarget>> = match serde_json::from_str(&text) {
+    let state: StateFile = match serde_json::from_str(&text) {
         Ok(state) => state,
         Err(source) => return Err(StateFileError::Parse { path, source }),
     };
@@ -93,6 +132,8 @@ pub async fn load_installed(manifest: &Path) -> Result<InstalledTargets, StateFi
 
     Ok(InstalledTargets {
         targets: state.installed,
+        instance_builds: state.instance_builds,
+        picked_instances: state.picked_instances,
     })
 }
 
@@ -103,7 +144,9 @@ pub async fn write_installed(
     let path = state_path(manifest);
     let state = StateFile {
         version: STATE_VERSION,
-        installed: installed.targets.as_slice(),
+        installed: installed.targets.clone(),
+        instance_builds: installed.instance_builds.clone(),
+        picked_instances: installed.picked_instances.clone(),
     };
 
     match serde_json::to_vec_pretty(&state) {

@@ -16,15 +16,17 @@ use mcman_model::{
 use mcman_store::{ObjectKey, StoredObject};
 use mcman_types::Side;
 use miette::Result;
+use similar::{DiffTag, TextDiff};
 
 use crate::{
     context::AppContext,
     install::{InstalledTarget, PathContent},
     project::{Project, LOOSE_FILES_FOLDERS},
     pull::{
+        cache::{open_jar, ChangeCache},
         change::{Action, Change, Event, FolderFile, NewUse, ProjectCopy, WrittenEntry},
         folder::{addon_folder, listed_under},
-        identify::{jar_contents, on_modrinth, JarContents, OnModrinth},
+        identify::{JarContents, OnModrinth},
         manifest::ManifestLayout,
         next_build::{Entry, NextBuild, Origin},
     },
@@ -40,7 +42,10 @@ pub struct Planner<'a> {
     pub record: &'a InstalledTarget,
     pub folder: PathBuf,
     pub layout: ManifestLayout,
+    pub cache: &'a ChangeCache,
 }
+
+const LARGEST_COMPARED_TEXT: u64 = 1024 * 1024;
 
 #[derive(Default)]
 struct Differences {
@@ -72,7 +77,7 @@ impl Planner<'_> {
 
         let mut claimed = Claimed::default();
         let mut changes = self.jar_changes(jars, &mut claimed).await?;
-        changes.extend(self.removals(gone, &claimed));
+        changes.extend(self.removals(gone, &claimed).await?);
         for file in edited {
             changes.push(self.edit(file).await?);
         }
@@ -96,7 +101,7 @@ impl Planner<'_> {
                 continue;
             };
             let path = self.folder.join(&recorded.path);
-            match PathContent::read(&path).await? {
+            match self.cache.content(&path).await? {
                 PathContent::Missing => {
                     let mut disabled = path.into_os_string();
                     disabled.push(".disabled");
@@ -115,7 +120,7 @@ impl Planner<'_> {
         }
         for path in new {
             let PathContent::File { key, executable } =
-                PathContent::read(&self.folder.join(&path)).await?
+                self.cache.content(&self.folder.join(&path)).await?
             else {
                 continue;
             };
@@ -164,13 +169,16 @@ impl Planner<'_> {
             .iter()
             .map(|jar| (jar.content.key.clone(), self.folder.join(&jar.path)))
             .collect();
-        let listed = on_modrinth(self.ctx, &asked).await?;
+        let listed = self.cache.on_modrinth(self.ctx, &asked).await?;
         let mut installed_ids = None;
         let mut changes = Vec::new();
 
         for jar in jars {
             let found = listed.get(&jar.content.key);
-            let contents = jar_contents(open(&self.folder.join(&jar.path))?).await?;
+            let contents = self
+                .cache
+                .jar_contents(&jar.content.key, || open_jar(&self.folder.join(&jar.path)))
+                .await?;
             let replaced = match self.installed_as(&jar.path, found) {
                 Some(path) => Some(path),
                 None => {
@@ -189,7 +197,10 @@ impl Planner<'_> {
             };
 
             changes.push(match replaced {
-                Some(old) => self.new_version(jar, &old, found, claimed).await?,
+                Some(old) => {
+                    self.new_version(jar, &old, found, &contents, claimed)
+                        .await?
+                }
                 None => self.added_jar(jar, found, &contents, claimed).await?,
             });
         }
@@ -227,11 +238,19 @@ impl Planner<'_> {
             if !is_jar || addon_folder(path).is_none() {
                 continue;
             }
-            let jar = self.ctx.store.objects().open(&file.content.key)?;
-            ids.insert(path.clone(), jar_contents(jar).await?.mod_ids);
+            ids.insert(
+                path.clone(),
+                self.stored_jar(&file.content.key).await?.mod_ids,
+            );
         }
 
         Ok(ids)
+    }
+
+    async fn stored_jar(&self, key: &ObjectKey) -> Result<JarContents> {
+        self.cache
+            .jar_contents(key, || Ok(self.ctx.store.objects().open(key)?))
+            .await
     }
 
     async fn new_version(
@@ -239,6 +258,7 @@ impl Planner<'_> {
         jar: FolderFile,
         old: &RelativePath,
         found: Option<&OnModrinth>,
+        contents: &JarContents,
         claimed: &mut Claimed,
     ) -> Result<Change> {
         let installed = &self.next_build.files[old];
@@ -334,6 +354,9 @@ impl Planner<'_> {
 
         Ok(Change {
             path: jar.path.to_string(),
+            display_name: name_of(found, contents).unwrap_or_else(|| entry.name.clone()),
+            new_version: version_of(found, contents),
+            changed_lines: None,
             files: vec![jar.path],
             event: Event::NewVersion,
             action,
@@ -389,6 +412,9 @@ impl Planner<'_> {
 
         Ok(Change {
             path: jar.path.to_string(),
+            display_name: name_of(found, contents).unwrap_or_else(|| jar.path.to_string()),
+            new_version: version_of(found, contents),
+            changed_lines: None,
             files: vec![jar.path],
             event: Event::Added,
             also_reaches: self.others_reached(&directory, side),
@@ -464,7 +490,11 @@ impl Planner<'_> {
         }))
     }
 
-    fn removals(&self, gone: Vec<(RelativePath, bool)>, claimed: &Claimed) -> Vec<Change> {
+    async fn removals(
+        &self,
+        gone: Vec<(RelativePath, bool)>,
+        claimed: &Claimed,
+    ) -> Result<Vec<Change>> {
         let mut by_entry: BTreeMap<usize, Vec<(RelativePath, bool)>> = BTreeMap::new();
         let mut changes = Vec::new();
 
@@ -495,10 +525,20 @@ impl Planner<'_> {
             }
 
             let is_conflict = self.has_changed_in_project(files.iter().map(|(path, _)| path));
+            let display_name = match addon_folder(&files[0].0) {
+                Some(_) => {
+                    let key = &self.next_build.files[&files[0].0].content.key;
+                    name_of(None, &self.stored_jar(key).await?)
+                }
+                None => None,
+            };
             let is_used_by_another_non_pack_target = self.any_non_pack_target(&entry.also_reaches);
             let disabled = files.iter().all(|(_, disabled)| *disabled);
             changes.push(Change {
                 path: files[0].0.to_string(),
+                display_name: display_name.unwrap_or_else(|| entry.name.clone()),
+                new_version: None,
+                changed_lines: None,
                 files: files.iter().map(|(path, _)| path.clone()).collect(),
                 event: gone_event(disabled),
                 action: Action::Remove {
@@ -514,7 +554,7 @@ impl Planner<'_> {
             });
         }
 
-        changes
+        Ok(changes)
     }
 
     fn any_non_pack_target(&self, names: &[String]) -> bool {
@@ -549,12 +589,19 @@ impl Planner<'_> {
 
     async fn edit(&self, file: FolderFile) -> Result<Change> {
         let path = file.path.clone();
+        let changed_lines = self.changed_lines(&path).await?;
+        let by_hand = |reason: String| {
+            Ok(Change {
+                changed_lines,
+                ..self.by_hand(&path, Event::Changed, reason)
+            })
+        };
         let is_conflict = self.has_changed_in_project([&path]);
         let Some(installed) = self.next_build.files.get(&path) else {
-            return Ok(self.by_hand(&path, Event::Changed, "mcman installed it".to_owned()));
+            return by_hand("mcman installed it".to_owned());
         };
         let Some(entry) = self.next_build.entry_of(&path) else {
-            return Ok(self.by_hand(&path, Event::Changed, "mcman installed it".to_owned()));
+            return by_hand("mcman installed it".to_owned());
         };
 
         let inside = path
@@ -596,9 +643,7 @@ impl Planner<'_> {
                 (copy, others)
             }
             _ => {
-                let reason = format!("mcman installed it for `{}`", entry.name);
-
-                return Ok(self.by_hand(&path, Event::Changed, reason));
+                return by_hand(format!("mcman installed it for `{}`", entry.name));
             }
         };
         let is_conflict = is_conflict || (!copy.is_declared && copy.overwrites());
@@ -607,6 +652,9 @@ impl Planner<'_> {
 
         Ok(Change {
             path: path.to_string(),
+            display_name: path.to_string(),
+            new_version: None,
+            changed_lines,
             files: vec![path],
             event: Event::Changed,
             action: Action::CopyToProject {
@@ -717,7 +765,10 @@ impl Planner<'_> {
         let is_conflict = copies.iter().any(ProjectCopy::overwrites);
 
         Ok(Change {
+            display_name: path.clone(),
             path,
+            new_version: None,
+            changed_lines: None,
             files: paths,
             event: Event::Added,
             action: Action::CopyToProject {
@@ -798,12 +849,39 @@ impl Planner<'_> {
     }
 
     async fn project_content(&self, path: &Path) -> Result<Option<ObjectKey>> {
-        Ok(
-            match PathContent::read(&self.project.directory().join(path)).await? {
-                PathContent::File { key, .. } => Some(key),
-                _ => None,
-            },
-        )
+        let path = self.project.directory().join(path);
+
+        Ok(match self.cache.content(&path).await? {
+            PathContent::File { key, .. } => Some(key),
+            _ => None,
+        })
+    }
+
+    async fn changed_lines(&self, path: &RelativePath) -> Result<Option<usize>> {
+        let Some(installed) = self.next_build.files.get(path) else {
+            return Ok(None);
+        };
+        let now = self.folder.join(path);
+        let size = metadata(&now).await?.len();
+        if size.max(installed.content.size) > LARGEST_COMPARED_TEXT {
+            return Ok(None);
+        }
+        let before = self.ctx.store.objects().open(&installed.content.key)?;
+        let Ok(before) = std::io::read_to_string(before) else {
+            return Ok(None);
+        };
+        let Ok(now) = std::fs::read_to_string(&now) else {
+            return Ok(None);
+        };
+
+        Ok(Some(
+            TextDiff::from_lines(&before, &now)
+                .ops()
+                .iter()
+                .filter(|op| op.tag() != DiffTag::Equal)
+                .map(|op| op.old_range().len().max(op.new_range().len()))
+                .sum(),
+        ))
     }
 
     fn others_reached(&self, directory: &RelativePath, side: Option<Side>) -> Vec<String> {
@@ -850,6 +928,9 @@ impl Planner<'_> {
     fn by_hand(&self, path: &RelativePath, event: Event, reason: String) -> Change {
         Change {
             path: path.to_string(),
+            display_name: path.to_string(),
+            new_version: None,
+            changed_lines: None,
             files: vec![path.clone()],
             event,
             action: Action::ByHand { reason },
@@ -860,15 +941,23 @@ impl Planner<'_> {
     }
 }
 
+fn name_of(found: Option<&OnModrinth>, contents: &JarContents) -> Option<String> {
+    found
+        .map(|found| found.project.title.clone())
+        .or_else(|| contents.name.clone())
+}
+
+fn version_of(found: Option<&OnModrinth>, contents: &JarContents) -> Option<String> {
+    found
+        .map(|found| found.version.version_number.clone())
+        .or_else(|| contents.version.clone())
+}
+
 fn gone_event(disabled: bool) -> Event {
     match disabled {
         true => Event::Disabled,
         false => Event::Removed,
     }
-}
-
-fn open(path: &Path) -> Result<std::fs::File> {
-    Ok(std::fs::File::open(path).map_err(mcman_io::fs::FsError::wrap("could not read", path))?)
 }
 
 fn file_of(found: &OnModrinth) -> Option<&mcman_api::modrinth::ModrinthFile> {

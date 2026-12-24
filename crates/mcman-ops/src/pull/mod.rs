@@ -6,6 +6,7 @@ use mcman_io::{
     location::Location,
     relative_path::RelativePath,
 };
+use mcman_mmc::Instance;
 use mcman_model::{
     addons::AddonSource,
     flat::FlatTarget,
@@ -24,6 +25,7 @@ use crate::{
 };
 
 mod apply;
+mod cache;
 mod change;
 mod folder;
 mod identify;
@@ -33,7 +35,10 @@ mod plan;
 mod select;
 
 pub use apply::apply_changes;
+pub(crate) use cache::open_jar;
+pub use cache::ChangeCache;
 pub use change::{Action, Change, Event, FolderFile, NewUse, ProjectCopy, WrittenEntry};
+pub(crate) use folder::{addon_folder, files_of_the_pack};
 
 use manifest::ManifestLayout;
 use next_build::NextBuild;
@@ -42,6 +47,7 @@ use plan::Planner;
 pub struct BuiltFolder {
     pub folder: PathBuf,
     pub record: InstalledTarget,
+    is_instance: bool,
 }
 
 pub struct FolderChanges {
@@ -49,6 +55,7 @@ pub struct FolderChanges {
     pub folder: PathBuf,
     pub changes: Vec<Change>,
     record: InstalledTarget,
+    is_instance: bool,
     manifest: String,
     target_side: Side,
 }
@@ -66,22 +73,48 @@ impl BuiltFolder {
         Ok(Self {
             folder: project.directory().join(&record.root),
             record,
+            is_instance: false,
         })
     }
 
-    pub async fn save_record(project: &Project, record: InstalledTarget) -> Result<()> {
-        let mut installed = load_installed(&project.manifest_path).await?;
-        installed.set(record);
-        write_installed(&project.manifest_path, &installed).await?;
+    pub async fn of_instance(
+        project: &Project,
+        target: &str,
+        instance: &Instance,
+    ) -> Result<Option<Self>> {
+        let Some(game) = canonicalize_if_exists(&instance.game_folder()).await? else {
+            return Ok(None);
+        };
+        let installed = load_installed(&project.manifest_path).await?;
+        let record = installed
+            .instance_build(&game)
+            .filter(|record| record.name == target)
+            .cloned();
 
-        Ok(())
+        Ok(record.map(|record| Self {
+            folder: record.root.clone(),
+            record,
+            is_instance: true,
+        }))
     }
+}
+
+async fn save_record(project: &Project, record: InstalledTarget, is_instance: bool) -> Result<()> {
+    let mut installed = load_installed(&project.manifest_path).await?;
+    match is_instance {
+        true => installed.set_instance_build(record),
+        false => installed.set(record),
+    }
+    write_installed(&project.manifest_path, &installed).await?;
+
+    Ok(())
 }
 
 pub async fn find_changes(
     ctx: &AppContext,
     project: &Project,
     built: &BuiltFolder,
+    cache: &ChangeCache,
     reporter: &TaskReporter,
 ) -> Result<FolderChanges> {
     let target = built.record.name.clone();
@@ -128,6 +161,7 @@ pub async fn find_changes(
             .into_diagnostic()?,
         ),
         record: &built.record,
+        cache,
         folder: canonicalize_if_exists(&built.folder)
             .await?
             .unwrap_or_else(|| built.folder.clone()),
@@ -147,6 +181,7 @@ pub async fn find_changes(
         folder: built.folder.clone(),
         changes,
         record: built.record.clone(),
+        is_instance: built.is_instance,
         manifest,
         target_side: kind.side(),
     })

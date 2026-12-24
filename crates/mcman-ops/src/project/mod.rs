@@ -13,7 +13,7 @@ mod declared;
 mod installer;
 mod manifest_from_pack;
 mod selection;
-mod target_files;
+pub(crate) mod target_files;
 mod update;
 
 pub use build::build;

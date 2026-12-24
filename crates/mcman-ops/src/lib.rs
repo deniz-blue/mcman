@@ -6,6 +6,7 @@ pub mod editing;
 pub mod export;
 pub mod install;
 pub mod package_cache;
+pub mod play;
 pub mod project;
 pub mod pull;
 pub mod resolve;

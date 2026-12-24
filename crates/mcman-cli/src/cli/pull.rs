@@ -8,7 +8,7 @@ use clap::Args;
 use inquire::{InquireError, MultiSelect};
 use mcman_ops::{
     project::Project,
-    pull::{apply_changes, find_changes, BuiltFolder, Change, FolderChanges},
+    pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
 };
 use mcman_output::TaskReporter;
 use miette::{IntoDiagnostic, Result};
@@ -46,7 +46,8 @@ impl PullArgs {
         let project = load(&self.manifest).await?;
         let ctx = open_context(store).await?;
         let built = BuiltFolder::of_target(&project, &self.target).await?;
-        let found = find_changes(&ctx, &project, &built, &TaskReporter::open()).await?;
+        let cache = ChangeCache::default();
+        let found = find_changes(&ctx, &project, &built, &cache, &TaskReporter::open()).await?;
 
         if found.changes.is_empty() {
             return print_stdout(&format!(
@@ -63,8 +64,7 @@ impl PullArgs {
             (true, _) => "Nothing taken.\n".to_owned(),
             (false, true) => section("Would take:", &taken),
             (false, false) => {
-                let record = apply_changes(&ctx, &project, &found, &taken).await?;
-                BuiltFolder::save_record(&project, record).await?;
+                apply_changes(&ctx, &project, &found, &taken).await?;
 
                 section("Taken into the project:", &taken)
             }

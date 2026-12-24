@@ -10,6 +10,7 @@ use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{check::jar::Jar, context::AppContext, resolve::fetch_projects};
 
+#[derive(Clone)]
 pub struct OnModrinth {
     pub project: ModrinthProject,
     pub version: ModrinthVersion,
@@ -31,9 +32,12 @@ impl OnModrinth {
     }
 }
 
+#[derive(Clone)]
 pub struct JarContents {
     pub mod_ids: Vec<String>,
     pub side: Option<Side>,
+    pub name: Option<String>,
+    pub version: Option<String>,
 }
 
 pub async fn on_modrinth(
@@ -91,6 +95,9 @@ pub async fn jar_contents(file: std::fs::File) -> Result<JarContents> {
     tokio::task::spawn_blocking(move || {
         let jar = Jar::read(BufReader::new(file));
         let declared = jar.declared.iter().flat_map(|(_, mods)| mods);
+        let first = declared.clone().next();
+        let name = first.map(|metadata| metadata.name.clone());
+        let version = first.map(|metadata| metadata.version.clone());
         let mut mod_ids: Vec<String> = declared
             .clone()
             .map(|metadata| metadata.id.clone())
@@ -102,7 +109,12 @@ pub async fn jar_contents(file: std::fs::File) -> Result<JarContents> {
             .next()
             .filter(|first| *first != Side::Both && sides.all(|side| side == *first));
 
-        JarContents { mod_ids, side }
+        JarContents {
+            mod_ids,
+            side,
+            name: name.filter(|name| !name.is_empty()),
+            version: version.filter(|version| !version.is_empty()),
+        }
     })
     .await
     .into_diagnostic()

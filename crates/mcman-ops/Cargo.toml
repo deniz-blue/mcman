@@ -11,10 +11,12 @@ license.workspace = true
 async-trait = "0.1"
 cacache = { version = "13", default-features = false }
 cafebabe = "0.9"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
 mcman-api.workspace = true
 mcman-edit.workspace = true
 mcman-io = { workspace = true, features = ["kdl"] }
 mcman-kdl.workspace = true
+mcman-mmc.workspace = true
 mcman-model.workspace = true
 mcman-modpack.workspace = true
 mcman-output.workspace = true
@@ -32,6 +34,7 @@ reqwest-middleware.workspace = true
 serde.workspace = true
 serde-saphyr = "3"
 serde_json.workspace = true
+similar = "2.7"
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "rt", "sync"] }
 tokio-stream.workspace = true

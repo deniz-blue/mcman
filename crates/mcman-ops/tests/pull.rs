@@ -10,7 +10,7 @@ use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     context::AppContext,
     project::Project,
-    pull::{apply_changes, find_changes, BuiltFolder, Change, FolderChanges},
+    pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
     resolve::LockfileReuse,
 };
 use mcman_output::TaskReporter;
@@ -154,6 +154,7 @@ impl Pack {
             &self.context().await,
             &project,
             &built,
+            &ChangeCache::default(),
             &TaskReporter::open(),
         )
         .await
@@ -162,12 +163,9 @@ impl Pack {
 
     async fn take(&self, found: &FolderChanges, taken: &[Change]) {
         let project = self.loaded().await;
-        let record = apply_changes(&self.context().await, &project, found, taken)
+        apply_changes(&self.context().await, &project, found, taken)
             .await
             .expect("the changes are taken");
-        BuiltFolder::save_record(&project, record)
-            .await
-            .expect("the record is saved");
     }
 
     async fn take_all(&self) -> Vec<String> {
@@ -601,6 +599,7 @@ async fn only_a_built_folder_target_can_be_pulled_from() {
         &pack.context().await,
         &project,
         &built,
+        &ChangeCache::default(),
         &TaskReporter::open(),
     )
     .await
