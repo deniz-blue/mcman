@@ -30,6 +30,14 @@ pub fn finished_line(outcome: Outcome, text: &str, amount: Option<Amount>) -> Li
     Line::from(spans)
 }
 
+pub fn target_line(label: &str, size: Amount, folder: &str) -> Line<'static> {
+    let mut line = finished_line(Outcome::Built, label, Some(size));
+    line.spans
+        .push(Span::styled(format!("  {folder}"), Style::new().fg(GRAY)));
+
+    line
+}
+
 pub fn draw_finished(lines: &[Line], area: Rect, buf: &mut Buffer) {
     for (row, line) in area.rows().zip(lines) {
         line.render(row, buf);
@@ -50,8 +58,6 @@ fn label_of(outcome: Outcome) -> &'static str {
         Outcome::Extracted => "Extracted",
         Outcome::Built => "Built",
         Outcome::Downloaded => "Downloaded",
-        Outcome::Exported => "Exported",
-        Outcome::Copied => "Copied",
         Outcome::Removed => "Removed",
         Outcome::Kept => "Kept",
     }

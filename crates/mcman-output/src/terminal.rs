@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use ratatui::text::Line;
 
 use crate::{
-    finished::{self, finished_line},
+    finished::{self, finished_line, target_line},
     renderer::{ProgressRenderer, DEFAULT_WIDTH},
     row,
     task::Event,
@@ -78,6 +78,15 @@ fn apply(tree: &mut TaskTree, finished: &mut Vec<Line<'static>>, event: Event) -
             if let Some(name) = tree.name(id) {
                 finished.push(finished_line(outcome, name, amount));
             }
+            tree.finish(id);
+        }
+        Event::FinishTarget {
+            id,
+            label,
+            size,
+            folder,
+        } => {
+            finished.push(target_line(&label, size, &folder));
             tree.finish(id);
         }
         Event::Progress { id, progress } => tree.set_progress(id, progress),

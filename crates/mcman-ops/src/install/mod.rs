@@ -29,9 +29,6 @@ pub async fn copy_files(
     overwritten: &HashSet<RelativePath>,
     parent: &TaskHandle,
 ) -> Result<()> {
-    let task = parent.task(label.to_owned());
-    let mut copied = 0;
-
     for file in files {
         let destination = root.join(&file.path);
         let found = PathContent::read(&destination).await?;
@@ -54,15 +51,9 @@ pub async fn copy_files(
             if file.executable {
                 make_executable(&destination).await?;
             }
-            copied += file.object.size;
         } else {
             report_kept(parent, label, &file.path);
         }
-    }
-
-    match copied {
-        0 => task.finish(Outcome::Skipped, None),
-        copied => task.finish(Outcome::Copied, Some(Amount::Bytes(copied))),
     }
 
     Ok(())

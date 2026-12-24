@@ -27,7 +27,7 @@ impl KdlRead for Target {
                 .required_parsed_argument::<TargetName>(&TARGET_NAME)
                 .map(|name| name.0)
                 .unwrap_or_default(),
-            path: reader.property(&OUTPUT).map(path_clean::clean),
+            path: reader.property(&OUTPUT).map(PathBuf::from),
             kind: KdlRead::read(reader),
         }
     }

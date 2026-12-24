@@ -6,7 +6,7 @@ use mcman_model::{
     flat::FlatTarget,
     lockfile::{LockedTarget, Lockfile},
 };
-use mcman_output::TaskReporter;
+use mcman_output::{Amount, TaskHandle, TaskReporter};
 use miette::{miette, Result};
 
 use crate::{
@@ -25,6 +25,14 @@ use crate::{
 };
 
 type SelectedTarget<'f, 'l> = (&'f FlatTarget, &'l LockedTarget);
+
+struct ExportedTarget {
+    installed: InstalledTarget,
+    overwritten: HashSet<RelativePath>,
+    label: String,
+    written_path: String,
+    task: TaskHandle,
+}
 
 pub async fn build(
     ctx: &AppContext,
@@ -58,13 +66,14 @@ pub async fn build(
         .filter(|(flat, _)| !broken.includes_target(&flat.target.name))
         .collect();
     let installed = load_installed(&project.manifest_path).await?;
+    let building = reporter.task("Building");
     let exported = export_targets(
         ctx,
         project,
         &targets,
         &cached,
         &installed,
-        reporter,
+        &building,
         &mut broken,
     )
     .await;
@@ -74,17 +83,28 @@ pub async fn build(
         project,
         installed,
         blacklist: Blacklist::new(project.directory(), &project.manifest_path).await?,
-        task: reporter.task("Installing"),
+        task: building,
     };
 
     if let TargetSelection::All = selection {
         installer.uninstall_undeclared_targets(&mut broken).await?;
     }
 
-    for (target, overwritten) in exported {
-        match installer.place_files(&target, &overwritten).await {
-            Ok(()) => installer.record(target).await?,
-            Err(error) => broken.push_target(&target.name, "install", error),
+    for ExportedTarget {
+        installed,
+        overwritten,
+        label,
+        written_path,
+        task,
+    } in exported
+    {
+        match installer.place_files(&installed, &overwritten).await {
+            Ok(()) => {
+                let size = installed.files.iter().map(|file| file.object.size).sum();
+                installer.record(installed).await?;
+                task.finish_target(label, Amount::Bytes(size), written_path);
+            }
+            Err(error) => broken.push_target(&installed.name, "install", error),
         }
     }
 
@@ -128,7 +148,8 @@ async fn cache_needed_packages(
         .iter()
         .flat_map(|(_, locked)| needed_packages(locked))
         .collect();
-    let (cached, failed) = cache_packages(ctx, manifest, &entries, &reporter.task("Caching")).await;
+    let (cached, failed) =
+        cache_packages(ctx, manifest, &entries, &reporter.task("Preparing")).await;
 
     for failure in failed {
         let users = targets
@@ -156,41 +177,40 @@ async fn export_targets(
     targets: &[SelectedTarget<'_, '_>],
     cached: &CachedPackages,
     previously: &InstalledTargets,
-    reporter: &TaskReporter,
+    building: &TaskHandle,
     broken: &mut BrokenEntries,
-) -> Vec<(InstalledTarget, HashSet<RelativePath>)> {
-    let task = reporter.task("Exporting");
-
+) -> Vec<ExportedTarget> {
     let exported: Vec<(&str, Result<_>)> = stream::iter(targets)
-        .then(|(flat, locked)| {
-            let task = &task;
-            async move {
-                let export = async {
-                    let files = TargetFile::of_target(locked, cached)?;
-                    let root =
-                        path_clean::clean(flat.target.path.as_deref().unwrap_or(Path::new(".")));
-                    let folder = project.directory().join(&root);
-                    let installed = InstalledTarget {
+        .then(|(flat, locked)| async move {
+            let export = async {
+                let task = building.task(locked.name.clone());
+                let files = TargetFile::of_target(locked, cached)?;
+                let written = flat.target.path.as_deref().unwrap_or(Path::new("./"));
+                let root = path_clean::clean(written);
+                let folder = project.directory().join(&root);
+                let previous = previously.get(&locked.name);
+                let exported = target_files(ctx, locked, &files, &folder, previous, &task).await?;
+                let label = match exported.unsup_version {
+                    Some(version) => format!("{} version {version}", locked.name),
+                    None => locked.name.clone(),
+                };
+
+                Ok(ExportedTarget {
+                    installed: InstalledTarget {
                         name: locked.name.clone(),
-                        files: target_files(
-                            ctx,
-                            locked,
-                            &files,
-                            &folder,
-                            previously.get(&locked.name),
-                            task,
-                        )
-                        .await?,
+                        files: exported.files,
                         root,
                         files_before_first_build: Vec::new(),
                         left_out_for_own_mods: Vec::new(),
-                    };
+                    },
+                    overwritten: overwritten_paths(locked, &files),
+                    label,
+                    written_path: written.display().to_string(),
+                    task,
+                })
+            };
 
-                    Ok((installed, overwritten_paths(locked, &files)))
-                };
-
-                (locked.name.as_str(), export.await)
-            }
+            (locked.name.as_str(), export.await)
         })
         .collect()
         .await;

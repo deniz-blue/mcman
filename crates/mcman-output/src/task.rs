@@ -24,8 +24,6 @@ pub enum Outcome {
     Extracted,
     Built,
     Downloaded,
-    Exported,
-    Copied,
     Removed,
     Kept,
 }
@@ -46,6 +44,12 @@ pub enum Event {
         id: TaskId,
         outcome: Outcome,
         amount: Option<Amount>,
+    },
+    FinishTarget {
+        id: TaskId,
+        label: String,
+        size: Amount,
+        folder: String,
     },
     Progress {
         id: TaskId,
@@ -186,6 +190,22 @@ impl TaskHandle {
             id,
             outcome,
             amount,
+        });
+        self.finished = true;
+    }
+
+    pub fn finish_target(
+        mut self,
+        label: impl Into<String>,
+        size: Amount,
+        folder: impl Into<String>,
+    ) {
+        let (label, folder) = (label.into(), folder.into());
+        self.send(|id| Event::FinishTarget {
+            id,
+            label,
+            size,
+            folder,
         });
         self.finished = true;
     }

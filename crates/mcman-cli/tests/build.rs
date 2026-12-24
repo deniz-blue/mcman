@@ -102,3 +102,48 @@ target two path="./two"
     assert!(!said.contains("Skipped one: "), "{said}");
     assert!(!said.contains("Skipped use file"), "{said}");
 }
+
+#[test]
+fn each_finished_target_gets_one_built_line_with_its_folder() {
+    let project = TempDir::new().expect("a temp dir");
+    let write = |name: &str, contents: &str| {
+        std::fs::write(project.path().join(name), contents).expect("writes the file");
+    };
+    write(
+        "mcman.kdl",
+        r#"
+use file "./options.txt"
+target copied path="./out/copied"
+target blocked path="./blocked"
+target pack path="./pack" type=unsup
+target bare
+"#,
+    );
+    write("options.txt", "fov:90");
+    write("blocked", "a file where the folder should go");
+    let build = || {
+        let output = mcman(project.path(), |command| {
+            command.arg("build");
+        });
+        let said = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(!output.status.success(), "{said}");
+        said
+    };
+
+    for said in [build(), build()] {
+        let built: Vec<&str> = said
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("Built "))
+            .collect();
+
+        assert_eq!(built.len(), 3, "{said}");
+        assert_eq!(built[0], "Built copied 6 B  ./out/copied", "{said}");
+        assert!(built[1].starts_with("Built pack version 1 "), "{said}");
+        assert!(built[1].ends_with("  ./pack"), "{said}");
+        assert_eq!(built[2], "Built bare 6 B  ./", "{said}");
+        for gone in ["Copied", "Exported", "Caching", "Skipped copied"] {
+            assert!(!said.contains(gone), "{gone}: {said}");
+        }
+    }
+}

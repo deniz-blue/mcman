@@ -143,7 +143,7 @@ pub async fn find_changes(
     let entries: Vec<_> = locked.package_entries().collect();
     let location = Location::Path(project.manifest_path.clone());
     let (cached, failed) =
-        cache_packages(ctx, &location, &entries, &reporter.task("Caching")).await;
+        cache_packages(ctx, &location, &entries, &reporter.task("Preparing")).await;
     if let Some(failure) = failed.into_iter().next() {
         return Err(failure.error);
     }
@@ -226,7 +226,7 @@ async fn excluded_paths(project: &Project, folder: &std::path::Path) -> Result<V
 
     for flat in &project.flat.targets {
         if let Some(path) = &flat.target.path {
-            paths.push(directory.join(path));
+            paths.push(directory.join(path_clean::clean(path)));
         }
         let addons = flat.scope.addons().map(|(addon, _)| &addon.value.source);
         let inputs = flat

@@ -201,7 +201,7 @@ async fn cache_jars(
         .collect();
     let manifest = Location::Path(project.manifest_path.clone());
     let (cached, failed) =
-        cache_packages(ctx, &manifest, &entries, &reporter.task("Caching")).await;
+        cache_packages(ctx, &manifest, &entries, &reporter.task("Preparing")).await;
 
     for failure in failed {
         let users = targets

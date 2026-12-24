@@ -1,11 +1,11 @@
-use std::{collections::HashSet, future::Future, path::Path};
+use std::{collections::HashSet, path::Path};
 
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
     manifest::TargetType,
 };
-use mcman_output::{Amount, Outcome, TaskHandle};
+use mcman_output::TaskHandle;
 use miette::Result;
 
 use crate::{
@@ -31,48 +31,55 @@ pub fn needed_packages(target: &LockedTarget) -> Vec<PackageEntry<'_>> {
         .collect()
 }
 
+pub struct ExportedFiles {
+    pub files: Vec<ObjectFile>,
+    pub unsup_version: Option<u32>,
+}
+
+impl ExportedFiles {
+    fn of(files: Vec<ObjectFile>) -> Self {
+        Self {
+            files,
+            unsup_version: None,
+        }
+    }
+}
+
 pub async fn target_files(
     ctx: &AppContext,
     target: &LockedTarget,
     files: &[TargetFile],
     folder: &Path,
     built_before: Option<&InstalledTarget>,
-    parent: &TaskHandle,
-) -> Result<Vec<ObjectFile>> {
+    task: &TaskHandle,
+) -> Result<ExportedFiles> {
     match target.kind {
-        TargetType::Files | TargetType::Client | TargetType::Server => {
-            files.iter().map(TargetFile::cached_at_path).collect()
-        }
-        TargetType::Packwiz { .. } => {
-            let export = packwiz::export(ctx, target, files, parent);
-
-            export_pack(target, parent, export).await
-        }
+        TargetType::Files | TargetType::Client | TargetType::Server => files
+            .iter()
+            .map(TargetFile::cached_at_path)
+            .collect::<Result<_>>()
+            .map(ExportedFiles::of),
+        TargetType::Packwiz { .. } => packwiz::export(ctx, target, files, task)
+            .await
+            .map(ExportedFiles::of),
         TargetType::Mrpack => {
-            let export = async { Ok(vec![mrpack::export(ctx, target, files).await?]) };
-            let exported = export_pack(target, parent, export).await?;
-            warn_about_player_edits(parent, target, files);
+            let archive = mrpack::export(ctx, target, files).await?;
+            warn_about_player_edits(task, target, files);
 
-            Ok(exported)
+            Ok(ExportedFiles::of(vec![archive]))
         }
         TargetType::CurseForge => {
-            let export = async {
-                let export = curseforge::export(ctx, target, files).await?;
-                warn_about(parent, target, &export.not_on_curseforge);
+            let export = curseforge::export(ctx, target, files).await?;
+            warn_about(task, target, &export.not_on_curseforge);
+            warn_about_player_edits(task, target, files);
 
-                Ok(vec![export.archive])
-            };
-            let exported = export_pack(target, parent, export).await?;
-            warn_about_player_edits(parent, target, files);
-
-            Ok(exported)
+            Ok(ExportedFiles::of(vec![export.archive]))
         }
         TargetType::Packweave => {
-            let export = packweave::export(ctx, target, files);
-            let exported = export_pack(target, parent, export).await?;
-            warn_about_player_edits(parent, target, files);
+            let exported = packweave::export(ctx, target, files).await?;
+            warn_about_player_edits(task, target, files);
 
-            Ok(exported)
+            Ok(ExportedFiles::of(exported))
         }
         TargetType::Unsup => {
             let missing = match built_before {
@@ -80,13 +87,14 @@ pub async fn target_files(
                 None => None,
             };
             let (version, files) = unsup::export(ctx, target, files, folder).await?;
-            let label = format!("{} version {}", target.name, version.code);
-            report_exported(parent, label, &files);
             if let Some(code) = missing {
-                warn_about_lost_versions(parent, target, folder, code);
+                warn_about_lost_versions(task, target, folder, code);
             }
 
-            Ok(files)
+            Ok(ExportedFiles {
+                files,
+                unsup_version: Some(version.code),
+            })
         }
     }
 }
@@ -104,18 +112,6 @@ pub fn overwritten_paths(target: &LockedTarget, files: &[TargetFile]) -> HashSet
         .filter(|file| file.overwrite == Some(true))
         .map(|file| file.path.clone())
         .collect()
-}
-
-async fn export_pack(
-    target: &LockedTarget,
-    parent: &TaskHandle,
-    export: impl Future<Output = Result<Vec<ObjectFile>>>,
-) -> Result<Vec<ObjectFile>> {
-    let task = parent.task(target.name.clone());
-    let files = export.await?;
-    task.finish(Outcome::Exported, Some(total_size(&files)));
-
-    Ok(files)
 }
 
 fn warn_about_lost_versions(parent: &TaskHandle, target: &LockedTarget, folder: &Path, code: u32) {
@@ -156,14 +152,4 @@ fn warn_about(parent: &TaskHandle, target: &LockedTarget, paths: &[RelativePath]
         "{}: not on CurseForge, so put in overrides:{list}\nCurseForge may refuse a pack with these in it",
         target.name
     ));
-}
-
-fn report_exported(parent: &TaskHandle, label: String, files: &[ObjectFile]) {
-    parent
-        .task(label)
-        .finish(Outcome::Exported, Some(total_size(files)));
-}
-
-fn total_size(files: &[ObjectFile]) -> Amount {
-    Amount::Bytes(files.iter().map(|file| file.object.size).sum())
 }

@@ -93,7 +93,7 @@ pub async fn build_into_instance(
         .await?
         .check(&build)
         .await?;
-    let task = reporter.task("Installing");
+    let task = reporter.task("Building");
     if let Some(previous) = &previous {
         let stale = previous.files_not_in(&build);
         install::remove_files(target, &game, &stale, &task).await?;
@@ -134,7 +134,7 @@ async fn files_of(
     let manifest = Location::Path(project.manifest_path.clone());
     let entries = needed_packages(locked);
     let (cached, failed) =
-        cache_packages(ctx, &manifest, &entries, &reporter.task("Caching")).await;
+        cache_packages(ctx, &manifest, &entries, &reporter.task("Preparing")).await;
     if let Some(failure) = failed.into_iter().next() {
         return Err(failure.error);
     }
