@@ -1,6 +1,5 @@
 use std::path::Path;
 
-use futures::{stream, StreamExt, TryStreamExt};
 use mcman_io::location::Location;
 use mcman_model::{
     flat::FlatManifest,
@@ -8,9 +7,9 @@ use mcman_model::{
     package::ResolvedPackage,
 };
 use mcman_output::TaskHandle;
-use miette::{bail, Result};
+use miette::{bail, Report, Result};
 
-use crate::context::AppContext;
+use crate::{context::AppContext, project::TargetSelection, with_causes};
 
 pub mod addon;
 mod artifacts;
@@ -38,6 +37,7 @@ pub async fn resolve_all(
     flat: &FlatManifest,
     held: &Lockfile,
     reuse: &LockfileReuse,
+    asked_for: &TargetSelection,
     parent: &TaskHandle,
 ) -> Result<Vec<LockedTarget>> {
     reuse.check_names(flat)?;
@@ -47,13 +47,24 @@ pub async fn resolve_all(
 
     let location = Location::Path(manifest.to_owned());
     let this_run = FetchedThisRun::default();
-    let targets: Vec<LockedTarget> = stream::iter(&flat.targets)
-        .then(|target| {
-            let locked = held.target(&target.target.name);
-            resolve_target(ctx, &location, target, locked, reuse, &this_run, parent)
-        })
-        .try_collect()
-        .await?;
+    let mut targets = Vec::with_capacity(flat.targets.len());
+    for target in &flat.targets {
+        let name = &target.target.name;
+        let locked = held.target(name);
+        match resolve_target(ctx, &location, target, locked, reuse, &this_run, parent).await {
+            Ok(resolved) => targets.push(resolved),
+            Err(error) if *reuse == LockfileReuse::Only || asked_for.includes(name) => {
+                return Err(error.into());
+            }
+            Err(error) => {
+                parent.warn(format!(
+                    "`{name}` is left as it was in mcman.lock: {}",
+                    with_causes(&Report::from(error))
+                ));
+                targets.extend(locked.cloned());
+            }
+        }
+    }
 
     if *reuse == LockfileReuse::Only && targets != held.targets {
         bail!("the lockfile does not match the manifest, and `--locked` was given");

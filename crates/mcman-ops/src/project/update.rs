@@ -11,7 +11,7 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    project::Project,
+    project::{Project, TargetSelection},
     resolve::{resolve_all, LockfileReuse},
 };
 
@@ -19,6 +19,7 @@ pub async fn update_lockfile(
     ctx: &AppContext,
     project: &Project,
     reuse: &LockfileReuse,
+    asked_for: &TargetSelection,
     reporter: &TaskReporter,
 ) -> Result<Lockfile> {
     let held = load_lockfile(&project.manifest_path).await?;
@@ -30,6 +31,7 @@ pub async fn update_lockfile(
             &project.flat,
             &held,
             reuse,
+            asked_for,
             &task,
         )
         .await

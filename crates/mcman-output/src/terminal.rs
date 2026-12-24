@@ -6,7 +6,7 @@ use ratatui::text::Line;
 
 use crate::{
     finished::{self, finished_line},
-    renderer::ProgressRenderer,
+    renderer::{ProgressRenderer, DEFAULT_WIDTH},
     row,
     task::Event,
     task_rows::visible_rows,
@@ -61,9 +61,9 @@ fn receive_events(
 }
 
 fn warning_lines(text: &str) -> Vec<Line<'static>> {
-    format!("warning: {text}")
-        .lines()
-        .map(|line| Line::from(line.to_owned()))
+    textwrap::wrap(&format!("warning: {text}"), usize::from(DEFAULT_WIDTH))
+        .into_iter()
+        .map(|line| Line::from(line.into_owned()))
         .collect()
 }
 

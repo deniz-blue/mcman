@@ -14,4 +14,5 @@ ratatui = { version = "0.30.2", default-features = false, features = [
 	"layout-cache",
 	"underline-color",
 ] }
+textwrap = "0.16"
 unicode-width = "0.2"

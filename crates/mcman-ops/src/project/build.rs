@@ -32,7 +32,7 @@ pub async fn build(
     reporter: &TaskReporter,
 ) -> Result<()> {
     let selected = selection.select(&project.flat)?;
-    let lockfile = update_lockfile(ctx, project, reuse, reporter).await?;
+    let lockfile = update_lockfile(ctx, project, reuse, selection, reporter).await?;
     let targets = locked_targets(&lockfile, selected)?;
     let manifest = Location::Path(project.manifest_path.clone());
     let cached = cache_needed_packages(ctx, &manifest, &targets, reporter).await?;

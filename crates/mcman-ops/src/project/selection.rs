@@ -24,7 +24,7 @@ impl TargetSelection {
             .collect())
     }
 
-    fn includes(&self, name: &str) -> bool {
+    pub(crate) fn includes(&self, name: &str) -> bool {
         match self {
             Self::All => true,
             Self::Named(names) => names.iter().any(|named| named == name),

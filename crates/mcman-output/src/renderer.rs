@@ -7,7 +7,7 @@ use ratatui::{
     Terminal, TerminalOptions, Viewport,
 };
 
-const DEFAULT_WIDTH: u16 = 72;
+pub(crate) const DEFAULT_WIDTH: u16 = 72;
 const MAX_WIDTH: u16 = 100;
 
 pub struct ProgressRenderer {

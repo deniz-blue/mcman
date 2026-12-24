@@ -19,7 +19,9 @@ use thiserror::Error;
 use crate::{
     context::AppContext,
     editing::{open::open_document, PackFile},
+    project::TargetSelection,
     resolve::{has_entry_named, resolve_all, LockfileReuse},
+    with_causes,
 };
 
 #[derive(Debug, Error, Diagnostic)]
@@ -48,7 +50,7 @@ pub async fn plan_save(
         if !changes.is_empty() || !again.is_empty() {
             match lock_change(ctx, path, &changes, again).await {
                 Ok(change) => changes.extend(change),
-                Err(report) => lock_problem = Some(describe(&report)),
+                Err(report) => lock_problem = Some(with_causes(&report)),
             }
         }
     }
@@ -57,14 +59,6 @@ pub async fn plan_save(
         changes,
         lock_problem,
     })
-}
-
-fn describe(report: &miette::Report) -> String {
-    report
-        .chain()
-        .map(ToString::to_string)
-        .collect::<Vec<_>>()
-        .join(": ")
 }
 
 async fn lock_change(
@@ -100,6 +94,7 @@ async fn lock_change(
         &flat,
         &held,
         &reuse,
+        &TargetSelection::All,
         &TaskHandle::silent(),
     )
     .await?;

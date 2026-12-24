@@ -6,3 +6,8 @@ pub mod package_cache;
 pub mod project;
 pub mod resolve;
 pub mod target_file;
+
+pub(crate) fn with_causes(report: &miette::Report) -> String {
+    let causes: Vec<String> = report.chain().map(ToString::to_string).collect();
+    causes.join(": ")
+}
