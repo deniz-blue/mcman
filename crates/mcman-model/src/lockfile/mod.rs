@@ -1,9 +1,9 @@
 use std::path::{Path, PathBuf};
 
-use kdl::KdlNode;
+use kdl::{KdlNode, KdlValue};
 use mcman_kdl::{
-    push_child, push_children, reject_node, EntryDescription, Errors, KdlMaybeRead, KdlNamedNode,
-    KdlRead, KdlWrite, Reader, ValueKind,
+    push_child, reject_node, EntryDescription, Errors, KdlMaybeRead, KdlNamedNode, KdlRead,
+    KdlWrite, Reader, ValueKind,
 };
 
 use crate::manifest::EntryKind;
@@ -59,6 +59,24 @@ impl Lockfile {
 
     pub fn target(&self, name: &str) -> Option<&LockedTarget> {
         self.targets.iter().find(|target| target.name == name)
+    }
+
+    pub fn has_the_same_targets_as(&self, other: &Lockfile) -> bool {
+        let written = |lockfile: &Lockfile| {
+            Lockfile::default()
+                .with_targets(lockfile.targets.clone())
+                .to_kdl_str()
+        };
+
+        written(self) == written(other)
+    }
+}
+
+impl LockedTarget {
+    pub fn has_the_same_contents_as(&self, other: &LockedTarget) -> bool {
+        let alone = |target: &LockedTarget| Lockfile::default().with_targets(vec![target.clone()]);
+
+        alone(self).has_the_same_targets_as(&alone(other))
     }
 }
 
@@ -120,13 +138,18 @@ impl KdlRead for Lockfile {
 
 impl KdlWrite for Lockfile {
     fn write(&self, node: &mut KdlNode) {
+        let mut targets: Vec<&LockedTarget> = self.targets.iter().collect();
+        targets.sort_by(|one, other| one.name.cmp(&other.name));
+
         push_child(node, self.header.to_named_kdl());
-        push_children(node, LockedTarget::NODE_NAME, &self.targets);
-        push_entries(node, EntryKind::Use, &self.targets, |target| &target.addons);
-        push_entries(node, EntryKind::Include, &self.targets, |target| {
+        for target in &targets {
+            push_child(node, target.to_named_kdl());
+        }
+        push_entries(node, EntryKind::Use, &targets, |target| &target.addons);
+        push_entries(node, EntryKind::Include, &targets, |target| {
             &target.includes
         });
-        push_entries(node, EntryKind::Package, &self.targets, |target| {
+        push_entries(node, EntryKind::Package, &targets, |target| {
             &target.packages
         });
     }
@@ -165,63 +188,51 @@ fn read_entry<D: KdlMaybeRead + Clone>(
 fn push_entries<D: KdlWrite + PartialEq>(
     node: &mut KdlNode,
     kind: EntryKind,
-    targets: &[LockedTarget],
+    targets: &[&LockedTarget],
     entries_of: impl Fn(&LockedTarget) -> &Vec<Locked<D>>,
 ) {
     let mut merged: Vec<(&Locked<D>, Vec<&str>)> = Vec::new();
-    let mut written_before: Vec<(usize, usize)> = Vec::new();
 
     for target in targets {
-        let mut previous = None;
-
         for entry in entries_of(target) {
-            let index = match merged.iter().position(|(written, _)| *written == entry) {
-                Some(index) => index,
-                None => {
-                    merged.push((entry, Vec::new()));
-                    merged.len() - 1
-                }
-            };
-
-            merged[index].1.push(&target.name);
-            written_before.extend(previous.map(|previous| (previous, index)));
-            previous = Some(index);
+            match merged.iter_mut().find(|(written, _)| *written == entry) {
+                Some((_, names)) if names.last() == Some(&target.name.as_str()) => {}
+                Some((_, names)) => names.push(&target.name),
+                None => merged.push((entry, vec![&target.name])),
+            }
         }
     }
 
-    let merged = in_every_targets_order(merged, &written_before);
+    let mut written: Vec<KdlNode> = merged
+        .into_iter()
+        .map(|(entry, names)| {
+            let mut child = entry.to_kdl(kind.node_name());
 
-    for (entry, names) in merged {
-        let mut child = entry.to_kdl(kind.node_name());
+            if names.len() != targets.len() {
+                child.push((TARGETS.name, names.join(" ")));
+            }
 
-        if names.len() != targets.len() {
-            child.push((TARGETS.name, names.join(" ")));
-        }
+            child
+        })
+        .collect();
+    written.sort_by_cached_key(identity_then_text);
 
+    for child in written {
         push_child(node, child);
     }
 }
 
-fn in_every_targets_order<T>(entries: Vec<T>, written_before: &[(usize, usize)]) -> Vec<T> {
-    let mut remaining: Vec<Option<T>> = entries.into_iter().map(Some).collect();
-    let mut ordered = Vec::with_capacity(remaining.len());
+fn identity_then_text(entry: &KdlNode) -> (Vec<String>, String, String) {
+    let text_of = |value: &KdlValue| value.as_string().unwrap_or_default().to_owned();
+    let source_and_id = entry
+        .entries()
+        .iter()
+        .filter(|argument| argument.name().is_none())
+        .map(|argument| text_of(argument.value()))
+        .collect();
+    let folder = entry.get(DIRECTORY.name).map(text_of).unwrap_or_default();
 
-    while ordered.len() < remaining.len() {
-        let waits_on_another = |index: usize| {
-            written_before
-                .iter()
-                .any(|(before, after)| *after == index && remaining[*before].is_some())
-        };
-        let left = || (0..remaining.len()).filter(|index| remaining[*index].is_some());
-        let next = left()
-            .find(|index| !waits_on_another(*index))
-            .or_else(|| left().next())
-            .expect("an entry is left while fewer are ordered than exist");
-
-        ordered.extend(remaining[next].take());
-    }
-
-    ordered
+    (source_and_id, folder, entry.to_string())
 }
 
 pub fn lockfile_path(manifest: &Path) -> PathBuf {

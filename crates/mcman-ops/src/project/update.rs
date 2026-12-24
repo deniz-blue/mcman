@@ -31,7 +31,7 @@ pub async fn update_lockfile(
     let held = load_lockfile(&project.manifest_path).await?;
     let LockUpdate { lockfile, broken } = resolve_on(ctx, project, &held, reuse, reporter).await?;
 
-    if lockfile != held {
+    if !lockfile.has_the_same_targets_as(&held) {
         write_lockfile(&project.manifest_path, &lockfile).await?;
     }
 
@@ -102,10 +102,7 @@ async fn resolve_on(
     };
     let broken = resolution.broken.with_source_code(&project.source);
 
-    let lockfile = match resolution.targets == held.targets {
-        true => held.clone(),
-        false => held.clone().with_targets(resolution.targets),
-    };
+    let lockfile = Lockfile::default().with_targets(resolution.targets);
 
     Ok(LockUpdate { lockfile, broken })
 }

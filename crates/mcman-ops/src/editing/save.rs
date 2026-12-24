@@ -116,10 +116,11 @@ async fn lock_change(
     .await?;
     let broken = resolution.broken;
     let problem = (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.unlocked()));
-    let change = (resolution.targets != held.targets).then(|| FileChange {
+    let lockfile = Lockfile::default().with_targets(resolution.targets);
+    let change = (!lockfile.has_the_same_targets_as(&held)).then(|| FileChange {
         path,
         before,
-        after: Some(held.with_targets(resolution.targets).to_kdl_str()),
+        after: Some(lockfile.to_kdl_str()),
     });
 
     Ok(LockChange { change, problem })

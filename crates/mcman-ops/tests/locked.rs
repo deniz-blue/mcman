@@ -163,3 +163,91 @@ target "files" path="./out"
     }
     assert_eq!(project.read("mcman.lock"), locked);
 }
+
+const TWO_LOCAL_FILES: &str = r#"
+use file "./a.txt"
+use file "./b.txt"
+target "files" path="./out"
+"#;
+
+async fn built_with_two_local_files() -> ScratchProject {
+    let project = ScratchProject::new(TWO_LOCAL_FILES);
+    project.write("a.txt", "a");
+    project.write("b.txt", "b");
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the first build");
+    project
+}
+
+#[tokio::test]
+async fn moving_a_line_in_the_manifest_leaves_the_lockfile_alone() {
+    let project = built_with_two_local_files().await;
+    let locked = project.read("mcman.lock");
+
+    project.write(
+        "mcman.kdl",
+        r#"
+use file "./b.txt"
+use file "./a.txt"
+target "files" path="./out"
+"#,
+    );
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the second build");
+
+    assert_eq!(project.read("mcman.lock"), locked);
+}
+
+#[tokio::test]
+async fn a_lockfile_that_differs_only_in_order_is_not_rewritten() {
+    let project = built_with_two_local_files().await;
+    let sorted = project.read("mcman.lock");
+    let at = |name: &str| sorted.find(name).expect("locked");
+    let (first, second) = (at("use file a.txt"), at("use file b.txt"));
+    let swapped = format!(
+        "{}{}{}",
+        &sorted[..first],
+        &sorted[second..],
+        &sorted[first..second]
+    );
+    project.write("mcman.lock", &swapped);
+
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the second build");
+
+    assert_eq!(project.read("mcman.lock"), swapped);
+}
+
+#[tokio::test]
+async fn a_locked_build_accepts_lines_and_targets_in_another_order() {
+    let project = built_with_two_local_files().await;
+    project.write(
+        "mcman.kdl",
+        &format!("{TWO_LOCAL_FILES}target \"also\" path=\"./also\"\n"),
+    );
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("both targets are locked");
+
+    project.write(
+        "mcman.kdl",
+        r#"
+use file "./b.txt"
+use file "./a.txt"
+target "also" path="./also"
+target "files" path="./out"
+"#,
+    );
+
+    project
+        .build(LockfileReuse::Only)
+        .await
+        .expect("the same things are locked");
+}

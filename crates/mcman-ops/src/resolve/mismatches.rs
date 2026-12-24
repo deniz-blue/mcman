@@ -62,8 +62,10 @@ impl Mismatches {
         }
 
         let is_explained = !failed.is_empty() || self.elsewhere.len() > lines_before;
-        if !is_explained && held.is_some() && held != now {
-            self.line(format!("target `{name}` is not locked as it is declared"));
+        if let (false, Some(held), Some(now)) = (is_explained, held, now) {
+            if !held.has_the_same_contents_as(now) {
+                self.line(format!("target `{name}` is not locked as it is declared"));
+            }
         }
 
         for entry in failed {
@@ -85,10 +87,6 @@ impl Mismatches {
                     locked.name
                 ));
             }
-        }
-
-        if self.declared.is_empty() && self.elsewhere.is_empty() && held != now {
-            self.line("the targets are locked in another order".to_owned());
         }
     }
 
