@@ -1,4 +1,6 @@
-use mcman_api::curseforge::{mod_loader_type, CurseForgeClient, CurseForgeSearch, MODS_CLASS};
+use mcman_api::curseforge::{
+    mod_loader_type, CurseForgeClient, CurseForgeSearch, BUKKIT_PLUGINS_CLASS, MODS_CLASS,
+};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -12,7 +14,7 @@ use crate::{
 fn class_of(kind: ProjectKind) -> u64 {
     match kind {
         ProjectKind::Mod => MODS_CLASS,
-        ProjectKind::Plugin => 5,
+        ProjectKind::Plugin => BUKKIT_PLUGINS_CLASS,
         ProjectKind::ResourcePack => 12,
         ProjectKind::Shader => 6552,
         ProjectKind::DataPack => 6945,

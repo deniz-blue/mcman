@@ -151,6 +151,33 @@ pub enum ProviderError {
         property: &'static str,
     },
 
+    #[error("`{folder}/` is for {kind}s, and no {needed} is declared here")]
+    #[diagnostic(
+        code(mcman::no_platform_for_folder),
+        help("Declare one, or move the entry.")
+    )]
+    NoPlatformForFolder {
+        folder: String,
+        kind: &'static str,
+        needed: &'static str,
+    },
+
+    #[error("`{folder}/` is for {kind}s, and `{name}` has no {kind} build to use")]
+    #[diagnostic(code(mcman::no_build_for_folder), help("{way_out}"))]
+    NoBuildForFolder {
+        folder: Box<str>,
+        kind: &'static str,
+        name: Box<str>,
+        way_out: &'static str,
+    },
+
+    #[error("`{name}` has builds for mod loaders and for plugin servers")]
+    #[diagnostic(
+        code(mcman::mod_or_plugin),
+        help("Put it in `mods/` or `plugins/`, or set `loader=`.")
+    )]
+    ModOrPlugin { name: String },
+
     #[error("`{text}` is not `owner/name`")]
     #[diagnostic(code(mcman::not_a_repository))]
     NotARepository { text: String },

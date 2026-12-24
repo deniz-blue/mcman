@@ -7,8 +7,7 @@ use std::{
 
 use mcman_edit::{Entry, EntryId, EntryKind, PackDocument, PackHeader, Place};
 use mcman_ops::editing::{
-    Candidate, EntryKey, LockProblem, LockedVersions, OpenPack, PackFile, ProjectInfo, ProjectKind,
-    Projects,
+    Candidate, EntryKey, LockProblem, LockedVersions, OpenPack, PackFile, ProjectInfo, Projects,
 };
 use ratatui::layout::Position;
 use tui_input::Input;
@@ -351,10 +350,6 @@ impl App {
             Some(info) => &info.title,
             None => &entry.name,
         }
-    }
-
-    pub(crate) fn kind_of(&self, entry: &Entry) -> ProjectKind {
-        ProjectKind::in_folder(&entry.folder, &self.header_of(Some(entry)).loaders)
     }
 
     pub(crate) fn header_of(&self, entry: Option<&Entry>) -> Arc<PackHeader> {

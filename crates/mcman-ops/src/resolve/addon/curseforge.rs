@@ -1,4 +1,6 @@
-use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeProject, MODS_CLASS};
+use mcman_api::curseforge::{
+    CurseForgeClient, CurseForgeFile, CurseForgeProject, BUKKIT_PLUGINS_CLASS, MODS_CLASS,
+};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
@@ -12,19 +14,24 @@ use mcman_model::{
         ResolvedPackage,
     },
     platform::{minecraft::MinecraftPlatform, Platform},
+    project_kind::ProjectKind,
     satisfies::LATEST,
 };
 use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{addon::modrinth::loaders_for, FetchedThisRun, ProviderError, Resolved},
+    resolve::{
+        addon::{loaders_in_folder, mod_or_plugin_folder, modrinth::loaders_for, no_build},
+        FetchedThisRun, ProviderError, Resolved,
+    },
 };
 
 pub async fn resolve(
     ctx: &AppContext,
     addon: &CurseForgeAddon,
     platforms: &[Platform],
+    folder: &RelativePath,
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<CurseForgeAddon>, ProviderError> {
@@ -39,7 +46,7 @@ pub async fn resolve(
     let request = VersionRequest::of(addon.version.as_deref());
     let file = match request.exact() {
         Some(id) => numbered_file(&client, &project, id).await?,
-        None => newest_file(&client, &project, request, platforms).await?,
+        None => newest_file(&client, &project, request, platforms, folder).await?,
     };
 
     let url = file
@@ -115,13 +122,25 @@ async fn newest_file(
     project: &CurseForgeProject,
     request: VersionRequest<'_>,
     platforms: &[Platform],
+    folder: &RelativePath,
 ) -> Result<CurseForgeFile, ProviderError> {
     let minecraft =
         MinecraftPlatform::version_in(platforms).ok_or(ProviderError::PlatformRequired)?;
+    let none_for = |kind| {
+        let way_out = "Move it to the folder its builds are for.";
+
+        no_build(folder, kind, &project.slug, way_out)
+    };
+    let declared = loaders_for(platforms);
     let loaders = match project.class_id {
-        Some(MODS_CLASS) => loaders_for(platforms),
+        Some(MODS_CLASS) => loaders_in_folder(folder, declared.clone())?,
+        Some(BUKKIT_PLUGINS_CLASS) if mod_or_plugin_folder(folder) == Some(ProjectKind::Mod) => {
+            return Err(none_for(ProjectKind::Mod));
+        }
         _ => Vec::new(),
     };
+    let narrowed_to = mod_or_plugin_folder(folder)
+        .filter(|_| !loaders.is_empty() && loaders.len() < declared.len());
     let least_stable = match request {
         VersionRequest::Beta => 2,
         VersionRequest::Alpha => 3,
@@ -142,12 +161,15 @@ async fn newest_file(
                 })
         })
         .max_by_key(|file| file.id)
-        .ok_or_else(|| ProviderError::NoMatchingVersion {
-            requested: match request {
-                VersionRequest::Beta => "beta",
-                VersionRequest::Alpha => "alpha",
-                VersionRequest::Release | VersionRequest::Exact(_) => LATEST,
-            }
-            .to_owned(),
+        .ok_or_else(|| match narrowed_to {
+            Some(kind) => none_for(kind),
+            None => ProviderError::NoMatchingVersion {
+                requested: match request {
+                    VersionRequest::Beta => "beta",
+                    VersionRequest::Alpha => "alpha",
+                    VersionRequest::Release | VersionRequest::Exact(_) => LATEST,
+                }
+                .to_owned(),
+            },
         })
 }

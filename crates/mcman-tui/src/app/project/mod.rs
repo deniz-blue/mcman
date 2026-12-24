@@ -196,7 +196,7 @@ impl App {
         let header = self.header_of(Some(entry));
         let loaders = match loader {
             Some(loader) => vec![loader],
-            None => self.kind_of(entry).loaders(&header.loaders),
+            None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
         };
         let request = self.request_for(source, project, loaders, &header);
         let mut view = ProjectView::new(request, self.title(entry).to_owned());

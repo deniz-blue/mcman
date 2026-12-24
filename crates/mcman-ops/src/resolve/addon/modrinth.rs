@@ -15,18 +15,23 @@ use mcman_model::{
         ResolvedPackage,
     },
     platform::{minecraft::MinecraftPlatform, Platform},
+    project_kind::ProjectKind,
     satisfies::LATEST,
 };
 
 use crate::{
     context::AppContext,
-    resolve::{ProviderError, Resolved},
+    resolve::{
+        addon::{loaders_in_folder, mod_or_plugin_folder, no_build},
+        ProviderError, Resolved,
+    },
 };
 
 pub async fn resolve(
     ctx: &AppContext,
     addon: &ModrinthAddon,
     platforms: &[Platform],
+    folder: &RelativePath,
 ) -> Result<Resolved<ModrinthAddon>, ProviderError> {
     if platforms.is_empty() {
         return Err(ProviderError::PlatformRequired);
@@ -34,11 +39,15 @@ pub async fn resolve(
 
     let client = ctx.modrinth();
     let request = addon.version_request();
+    let declared = loaders_for(platforms);
+    let loaders = match &addon.loader {
+        Some(loader) => vec![loader.clone()],
+        None => loaders_in_folder(folder, declared.clone())?,
+    };
+    let narrowed_to = mod_or_plugin_folder(folder)
+        .filter(|_| addon.loader.is_none() && loaders.len() < declared.len());
     let query = ModrinthVersionQuery {
-        loaders: match &addon.loader {
-            Some(loader) => vec![loader.clone()],
-            None => loaders_for(platforms),
-        },
+        loaders: loaders.clone(),
         game_versions: match request {
             VersionRequest::Exact(_) => Vec::new(),
             _ => MinecraftPlatform::version_in(platforms)
@@ -57,10 +66,27 @@ pub async fn resolve(
             name: addon.id.clone(),
         })?;
 
-    let version =
-        select_version(&versions, request).ok_or_else(|| ProviderError::NoMatchingVersion {
+    let version = select_version(&versions, request).ok_or_else(|| match narrowed_to {
+        Some(kind) => no_build(
+            folder,
+            kind,
+            &addon.id,
+            "Set `loader=` to take another build.",
+        ),
+        None => ProviderError::NoMatchingVersion {
             requested: addon.version.as_deref().unwrap_or(LATEST).to_owned(),
-        })?;
+        },
+    })?;
+
+    if addon.loader.is_none()
+        && mod_or_plugin_folder(folder).is_none()
+        && leaves_out_a_kind(version, &versions, request, &loaders)
+    {
+        return Err(ProviderError::ModOrPlugin {
+            name: addon.id.clone(),
+        });
+    }
+
     let files = select_files(version, &addon.files)?;
     let project = ctx
         .modrinth_projects
@@ -92,20 +118,43 @@ pub fn select_version<'a>(
     versions: &'a [ModrinthVersion],
     request: VersionRequest<'_>,
 ) -> Option<&'a ModrinthVersion> {
+    versions.iter().find(|version| answers(version, request))
+}
+
+fn answers(version: &ModrinthVersion, request: VersionRequest<'_>) -> bool {
     let floor = match request {
         VersionRequest::Release => ModrinthVersionType::Release,
         VersionRequest::Beta => ModrinthVersionType::Beta,
         VersionRequest::Alpha => ModrinthVersionType::Alpha,
         VersionRequest::Exact(requested) => {
-            return versions
-                .iter()
-                .find(|version| version.version_number == requested || version.id.0 == requested);
+            return version.version_number == requested || version.id.0 == requested;
         }
     };
 
+    version.version_type.is_at_least(floor)
+}
+
+fn leaves_out_a_kind(
+    chosen: &ModrinthVersion,
+    versions: &[ModrinthVersion],
+    request: VersionRequest<'_>,
+    declared: &[String],
+) -> bool {
+    let kinds_of = |version: &ModrinthVersion| -> Vec<ProjectKind> {
+        version
+            .loaders
+            .iter()
+            .filter(|loader| declared.contains(loader))
+            .filter_map(|loader| ProjectKind::of_loader(loader))
+            .collect()
+    };
+    let covered = kinds_of(chosen);
+
     versions
         .iter()
-        .find(|version| version.version_type.is_at_least(floor))
+        .filter(|version| answers(version, request))
+        .flat_map(kinds_of)
+        .any(|kind| !covered.contains(&kind))
 }
 
 pub fn select_files<'a>(

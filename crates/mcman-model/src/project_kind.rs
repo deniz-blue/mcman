@@ -1,0 +1,108 @@
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProjectKind {
+    Mod,
+    Plugin,
+    ResourcePack,
+    Shader,
+    DataPack,
+}
+
+impl ProjectKind {
+    const ALL: [Self; 5] = [
+        Self::Mod,
+        Self::Plugin,
+        Self::ResourcePack,
+        Self::Shader,
+        Self::DataPack,
+    ];
+
+    pub fn named_by_folder(folder: &str) -> Option<Self> {
+        folder
+            .rsplit('/')
+            .find_map(|segment| Self::ALL.into_iter().find(|kind| kind.folder() == segment))
+    }
+
+    pub fn mod_or_plugin_folder(folder: &str) -> Option<Self> {
+        Self::named_by_folder(folder).filter(|kind| matches!(kind, Self::Mod | Self::Plugin))
+    }
+
+    // Sponge loads plugins from `mods/` before API 8 and from `plugins/` since, so it is neither.
+    pub fn of_loader(loader: &str) -> Option<Self> {
+        match loader {
+            "fabric" | "quilt" | "neoforge" | "forge" => Some(Self::Mod),
+            "bukkit" | "spigot" | "paper" | "purpur" | "folia" | "velocity" | "bungeecord"
+            | "bungee" | "waterfall" => Some(Self::Plugin),
+            _ => None,
+        }
+    }
+
+    pub fn in_folder(folder: &str, loaders: &[String]) -> Self {
+        let serves_plugins = loaders
+            .iter()
+            .any(|loader| loader == "paper" || loader == "spigot");
+
+        Self::named_by_folder(folder).unwrap_or(match serves_plugins {
+            true => Self::Plugin,
+            false => Self::Mod,
+        })
+    }
+
+    pub fn loaders_for_folder(folder: &str, declared: &[String]) -> Vec<String> {
+        match Self::named_by_folder(folder) {
+            Some(kind) => kind.loaders(declared),
+            None => declared.to_vec(),
+        }
+    }
+
+    pub fn own_loaders(self, declared: &[String]) -> Vec<String> {
+        declared
+            .iter()
+            .filter(|loader| Self::of_loader(loader) == Some(self))
+            .cloned()
+            .collect()
+    }
+
+    pub fn folder(self) -> &'static str {
+        match self {
+            Self::Mod => "mods",
+            Self::Plugin => "plugins",
+            Self::ResourcePack => "resourcepacks",
+            Self::Shader => "shaderpacks",
+            Self::DataPack => "datapacks",
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Mod => "mod",
+            Self::Plugin => "plugin",
+            Self::ResourcePack => "resourcepack",
+            Self::Shader => "shader",
+            Self::DataPack => "datapack",
+        }
+    }
+
+    pub fn loaders(self, pack: &[String]) -> Vec<String> {
+        let fixed: &[&str] = match self {
+            Self::Mod | Self::Plugin => {
+                let own = self.own_loaders(pack);
+
+                return if own.is_empty() { pack.to_vec() } else { own };
+            }
+            Self::ResourcePack => &["minecraft"],
+            Self::Shader => &["iris", "optifine", "canvas", "vanilla"],
+            Self::DataPack => &["datapack"],
+        };
+
+        fixed.iter().map(|loader| (*loader).to_owned()).collect()
+    }
+
+    pub fn declared_loader(self) -> Option<&'static str> {
+        match self {
+            Self::Mod | Self::Plugin => None,
+            Self::ResourcePack => Some("minecraft"),
+            Self::Shader => Some("iris"),
+            Self::DataPack => Some("datapack"),
+        }
+    }
+}

@@ -10,7 +10,6 @@ mod lookup;
 mod open;
 mod picture;
 mod platform_versions;
-mod project_kind;
 mod project_page;
 mod releases;
 mod save;
@@ -25,10 +24,10 @@ pub use find::{find, open, Drill, FindRequest, Found, Then};
 pub use link::Link;
 pub use lock::{locked_versions, LockedVersions};
 pub use lookup::{look_up, EntryKey, ProjectInfo, Projects};
+pub use mcman_model::project_kind::ProjectKind;
 pub use open::{open_pack, pack_at, OpenPack, PackFile};
 pub use picture::picture_bytes;
 pub use platform_versions::{platform_versions, PlatformVersion};
-pub use project_kind::ProjectKind;
 pub use project_page::{
     has_project_page, project_page, project_summary, Dependency, Licence, Need, PageLink,
     PageRelease, PageRequest, Picture, ProjectPage, ProjectSummary, Support,

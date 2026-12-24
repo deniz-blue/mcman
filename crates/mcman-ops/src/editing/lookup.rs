@@ -13,8 +13,8 @@ use crate::{
     context::{AppContext, CONCURRENCY},
     editing::{
         additions::required_by,
-        project_kind::ProjectKind,
         releases::{compatible_versions, release_of},
+        ProjectKind,
     },
     resolve::{addon::modrinth::select_version, fetch_projects, IDS_PER_REQUEST},
 };
@@ -82,7 +82,7 @@ fn wanted<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<Wanted<
             let here = entry.header_here.as_deref().unwrap_or(header);
             let loaders = match &modrinth.loader {
                 Some(loader) => vec![loader.clone()],
-                None => ProjectKind::in_folder(&entry.folder, &here.loaders).loaders(&here.loaders),
+                None => ProjectKind::loaders_for_folder(&entry.folder, &here.loaders),
             };
 
             found.push(Wanted {

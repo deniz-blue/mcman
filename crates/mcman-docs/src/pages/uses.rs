@@ -8,6 +8,11 @@ use crate::{
 const NODE: &str = "use";
 const OVERWRITE: &str = "meta:overwrite";
 const YOUR_OWN_FILES: [&str; 2] = ["file", "folder"];
+const FOLDERS: &str = "## Mods and plugins
+
+In `mods/` you get builds for mod loaders, and in `plugins/` builds for plugin servers. \
+Anywhere else, a project that has both is refused until you move it there or set `loader=`.
+";
 
 pub fn pages(node: &NodeDescription) -> Vec<ReferencePage> {
     let common: Vec<DescribedEntry> = node
@@ -39,7 +44,7 @@ fn overview(node: &NodeDescription, common: &[DescribedEntry]) -> ReferencePage 
         title: format!("`{NODE}`"),
         lead: lead(node.meaning),
         details: format!(
-            "## Types\n\n{}\n{}",
+            "## Types\n\n{}\n{FOLDERS}\n{}",
             table(&["Type", "Description"], rows),
             options_section(common),
         ),

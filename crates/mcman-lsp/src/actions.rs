@@ -77,7 +77,7 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
     let header = entries.header();
     let loaders = match &modrinth.loader {
         Some(loader) => vec![loader.clone()],
-        None => ProjectKind::in_folder(&entry.folder, &header.loaders).loaders(&header.loaders),
+        None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
     };
     let written = modrinth.version_id.as_deref().or(entry.version.as_deref());
     let found = release_taken(

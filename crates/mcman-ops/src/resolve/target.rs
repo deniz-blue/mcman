@@ -170,6 +170,7 @@ impl TargetResolver<'_> {
                 self.manifest,
                 &addon.source,
                 self.platforms,
+                path,
                 self.this_run,
                 task,
             )
@@ -293,6 +294,7 @@ impl TargetResolver<'_> {
                 self.manifest,
                 declaration,
                 self.platforms,
+                path,
                 self.this_run,
                 task,
             )

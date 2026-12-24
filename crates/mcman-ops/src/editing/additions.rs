@@ -8,6 +8,7 @@ use mcman_edit::{Listing, NewAddon, PackHeader, PinnedDownload};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
+    relative_path::RelativePath,
 };
 use mcman_model::{
     addons::{modrinth::ModrinthAddon, AddonSource},
@@ -75,6 +76,7 @@ async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<Ne
         &Location::Path(request.manifest.clone()),
         &source,
         &request.header.platforms,
+        &RelativePath::parse(candidate.install_folder(request.kind)).into_diagnostic()?,
         &FetchedThisRun::default(),
         &TaskHandle::silent(),
     )

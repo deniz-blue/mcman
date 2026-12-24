@@ -47,8 +47,14 @@ pub async fn resolve(
         None => build_for_version(&client, &version).await?,
     };
 
-    let (_, build_tools) =
-        jenkins::resolve_download(ctx, &build_tools_job(&client), this_run, parent).await?;
+    let (_, build_tools) = jenkins::resolve_download(
+        ctx,
+        &build_tools_job(&client),
+        &RelativePath::root(),
+        this_run,
+        parent,
+    )
+    .await?;
     let package = build_tools_package(build_tools, &build, &version)?;
 
     let resolved = SpigotAddon {

@@ -13,7 +13,7 @@ use mcman_output::TaskHandle;
 use crate::{
     context::AppContext,
     resolve::{
-        addon::{exact, select::select_by_name},
+        addon::{exact, select::select_build},
         FetchedThisRun, ProviderError, Resolved,
     },
 };
@@ -21,15 +21,17 @@ use crate::{
 pub async fn resolve(
     ctx: &AppContext,
     addon: &GitHubAddon,
+    folder: &RelativePath,
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<GitHubAddon>, ProviderError> {
     let release = find_release(ctx, addon).await?;
-    let asset = select_by_name(
+    let asset = select_build(
         &release.assets,
         |asset| &asset.name,
         addon.asset.as_deref(),
         "asset",
+        folder,
     )?;
     let checksums = asset
         .sha256()

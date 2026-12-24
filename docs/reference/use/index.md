@@ -35,6 +35,10 @@ use file "./options.txt" meta:overwrite=#false  // players keep theirs
 | [`folder`](/reference/use/folder) | Use files from a local folder |
 | [`git`](/reference/use/git) | Clone git repository |
 
+## Mods and plugins
+
+In `mods/` you get builds for mod loaders, and in `plugins/` builds for plugin servers. Anywhere else, a project that has both is refused until you move it there or set `loader=`.
+
 ## Options
 
 | Option | Description | Default |

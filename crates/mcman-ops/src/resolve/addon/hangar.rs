@@ -7,22 +7,33 @@ use mcman_model::{
     addons::{download::DownloadAddon, hangar::HangarAddon},
     package::ResolvedPackage,
     platform::{minecraft::MinecraftPlatform, Platform},
+    project_kind::ProjectKind,
     satisfies::LATEST,
 };
 use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{addon::exact, FetchedThisRun, ProviderError, Resolved},
+    resolve::{
+        addon::{exact, mod_or_plugin_folder, no_build},
+        FetchedThisRun, ProviderError, Resolved,
+    },
 };
 
 pub async fn resolve(
     ctx: &AppContext,
     addon: &HangarAddon,
     platforms: &[Platform],
+    folder: &RelativePath,
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<HangarAddon>, ProviderError> {
+    if mod_or_plugin_folder(folder) == Some(ProjectKind::Mod) {
+        let way_out = "Hangar only has plugins, so move it to `plugins/`.";
+
+        return Err(no_build(folder, ProjectKind::Mod, &addon.project, way_out));
+    }
+
     let platform = hangar_platform(platforms).ok_or(ProviderError::PlatformRequired)?;
     let client = HangarClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.hangar);
     let project = addon.project.as_str();

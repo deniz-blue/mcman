@@ -1,5 +1,5 @@
 use futures::{stream, StreamExt, TryStreamExt};
-use mcman_io::location::Location;
+use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_kdl::Spanned;
 use mcman_model::{
     addons::AddonSource,
@@ -22,6 +22,7 @@ pub async fn resolve_package(
     manifest: &Location,
     declaration: &Spanned<Package>,
     platforms: &[Platform],
+    folder: &RelativePath,
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<ResolvedPackage, ResolveError> {
@@ -30,6 +31,7 @@ pub async fn resolve_package(
         manifest,
         &declaration.inputs,
         platforms,
+        folder,
         this_run,
         parent,
     )
@@ -55,7 +57,8 @@ pub async fn reread_local_files(
         .inputs
         .iter()
         .filter(|input| !input.value.is_pinned_by_lockfile());
-    let read = resolve_inputs(ctx, manifest, local, platforms, this_run, parent).await?;
+    let root = RelativePath::root();
+    let read = resolve_inputs(ctx, manifest, local, platforms, &root, this_run, parent).await?;
     let inputs = with_folder_files(&locked.inputs, read);
 
     if inputs == locked.inputs {
@@ -74,16 +77,25 @@ async fn resolve_inputs<'d>(
     manifest: &Location,
     declared: impl IntoIterator<Item = &'d Spanned<AddonSource>>,
     platforms: &[Platform],
+    folder: &RelativePath,
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Vec<PinnedInput>, ResolveError> {
     let resolved: Vec<Vec<PinnedInput>> = stream::iter(declared)
         .then(|input| async move {
-            resolve_input(ctx, manifest, &input.value, platforms, this_run, parent)
-                .await
-                .map_err(|source| {
-                    ResolveError::provider(&EntryKind::Use.label(&input.value), input.span, source)
-                })
+            resolve_input(
+                ctx,
+                manifest,
+                &input.value,
+                platforms,
+                folder,
+                this_run,
+                parent,
+            )
+            .await
+            .map_err(|source| {
+                ResolveError::provider(&EntryKind::Use.label(&input.value), input.span, source)
+            })
         })
         .try_collect()
         .await?;
@@ -161,6 +173,7 @@ async fn resolve_input(
     manifest: &Location,
     input: &AddonSource,
     platforms: &[Platform],
+    folder: &RelativePath,
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Vec<PinnedInput>, ProviderError> {
@@ -168,7 +181,7 @@ async fn resolve_input(
         return Ok(vec![PinnedInput::Git(pin_git(request).await?)]);
     }
 
-    let packages = resolve_addon(ctx, manifest, input, platforms, this_run, parent)
+    let packages = resolve_addon(ctx, manifest, input, platforms, folder, this_run, parent)
         .await?
         .packages;
 
