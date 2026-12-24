@@ -204,7 +204,7 @@ fn two_results(settings: Settings) -> App {
 #[test]
 fn a_result_is_two_lines_beside_its_icon() {
     let mut app = two_results(Settings {
-        icons: Some(IconSet::Images),
+        icons: Some(IconSet::Original),
         ..Settings::default()
     });
 
@@ -221,7 +221,7 @@ fn a_result_is_two_lines_beside_its_icon() {
 #[test]
 fn names_only_leaves_no_room_for_icons() {
     let mut app = two_results(Settings {
-        icons: Some(IconSet::Images),
+        icons: Some(IconSet::Original),
         images: false,
         ..Settings::default()
     });

@@ -1,20 +1,22 @@
 use mcman_model::platform::PlatformKind;
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum IconSet {
     #[default]
     Emoji,
     NerdFont,
     Plain,
-    Images,
+    #[serde(alias = "images")]
+    Original,
+    Stroke,
 }
 
 // U+034F draws nothing and stays in the cell of the character before it.
-macro_rules! told_apart_from_typed {
-    ($emoji:literal) => {
-        concat!($emoji, "\u{34f}")
+macro_rules! marked_for_an_image {
+    ($emoji:literal, $marks:literal) => {
+        concat!($emoji, $marks)
     };
 }
 
@@ -28,9 +30,15 @@ macro_rules! icons {
         impl Icon {
             pub const ALL: &[Icon] = &[$(Self::$icon,)*];
 
-            fn drawn(self) -> [&'static str; 4] {
+            fn drawn(self) -> [&'static str; 5] {
                 match self {
-                    $(Self::$icon => [$emoji, $nerd, $plain, told_apart_from_typed!($emoji)],)*
+                    $(Self::$icon => [
+                        $emoji,
+                        $nerd,
+                        $plain,
+                        marked_for_an_image!($emoji, "\u{34f}"),
+                        marked_for_an_image!($emoji, "\u{34f}\u{34f}"),
+                    ],)*
                 }
             }
         }
@@ -76,6 +84,7 @@ icons! {
     PrismLauncher: "🔷" "\u{f219}\u{2002}" "prism",
     Hangar: "🛫" "\u{f072}\u{2002}" "hangar",
     GitHub: "🐙" "\u{f09b}\u{2002}" "github",
+    Git: "🌿" "\u{e702}\u{2002}" "git",
     Maven: "🪶" "\u{f1b3}\u{2002}" "maven",
     Url: "🔗" "\u{f0c1}\u{2002}" "url",
     PaperMc: "📰" "\u{f1d8}\u{2002}" "papermc",
@@ -147,14 +156,21 @@ impl Icon {
 }
 
 impl IconSet {
-    pub const ALL: [IconSet; 4] = [Self::Emoji, Self::NerdFont, Self::Plain, Self::Images];
+    pub const ALL: [IconSet; 5] = [
+        Self::Emoji,
+        Self::NerdFont,
+        Self::Plain,
+        Self::Original,
+        Self::Stroke,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Self::Emoji => "Emoji",
             Self::NerdFont => "Nerd Font",
             Self::Plain => "Plain",
-            Self::Images => "Images",
+            Self::Original => "Original",
+            Self::Stroke => "Stroke",
         }
     }
 
@@ -171,6 +187,10 @@ impl IconSet {
 
     pub fn has_pictures(self) -> bool {
         self != Self::Plain
+    }
+
+    pub fn is_drawn_as_images(self) -> bool {
+        matches!(self, Self::Original | Self::Stroke)
     }
 }
 
@@ -203,13 +223,17 @@ mod tests {
     }
 
     #[test]
-    fn an_image_icon_takes_the_room_of_its_emoji() {
+    fn an_image_icon_takes_the_room_of_its_emoji_and_says_which_set_draws_it() {
         for icon in Icon::ALL {
-            let drawn = IconSet::Images.icon(*icon);
+            let original = IconSet::Original.icon(*icon);
+            let stroke = IconSet::Stroke.icon(*icon);
             let emoji = IconSet::Emoji.icon(*icon);
 
-            assert_ne!(drawn, emoji, "{icon:?}");
-            assert_eq!(drawn.width(), emoji.width(), "{icon:?}");
+            assert_ne!(original, emoji, "{icon:?}");
+            assert_ne!(stroke, emoji, "{icon:?}");
+            assert_ne!(original, stroke, "{icon:?}");
+            assert_eq!(original.width(), emoji.width(), "{icon:?}");
+            assert_eq!(stroke.width(), emoji.width(), "{icon:?}");
         }
     }
 

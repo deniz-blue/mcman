@@ -1,6 +1,6 @@
 use crate::{
     colors::{Rgb, ADDON, FILES, GROUP, INCLUDE, PLATFORM, TARGET},
-    icons::Icon,
+    icons::{Icon, IconSet},
 };
 
 mod raster;
@@ -14,10 +14,14 @@ const BLUE: Rgb = (66, 165, 245);
 const YELLOW: Rgb = (255, 202, 40);
 const PINK: Rgb = (240, 98, 146);
 
+const CURSEFORGE_BRAND: Rgb = (241, 100, 54);
+
 // Each logo's own hue at one lightness (OKLCH 0.76, chroma at most 0.15). The red ones are
 // muted further, so that only errors are red.
 const MODRINTH: Rgb = (82, 205, 134);
 const CURSEFORGE: Rgb = (255, 141, 106);
+const GIT: Rgb = (233, 153, 136);
+const MINECRAFT: Rgb = (76, 175, 80);
 const GITHUB: Rgb = (172, 178, 183);
 const HANGAR: Rgb = (131, 178, 254);
 const MAVEN: Rgb = (218, 160, 158);
@@ -44,22 +48,22 @@ enum Ink {
 }
 
 macro_rules! drawings {
-    ($($drawing:ident: $file:literal $ink:expr,)*) => {
+    ($($drawing:ident: $file:literal $ink:expr $(, stroke $stroke_file:literal $stroke_ink:expr)?;)*) => {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub(crate) enum Drawing {
             $($drawing,)*
         }
 
         impl Drawing {
-            fn svg(self) -> &'static str {
+            fn art(self, set: IconSet) -> (&'static [u8], Ink) {
                 match self {
-                    $(Self::$drawing => include_str!(concat!("../../art/", $file, ".svg")),)*
-                }
-            }
+                    $(Self::$drawing => {
+                        $(if set == IconSet::Stroke {
+                            return (include_bytes!(concat!("../../art/", $stroke_file)), $stroke_ink);
+                        })?
 
-            fn ink(self) -> Ink {
-                match self {
-                    $(Self::$drawing => $ink,)*
+                        (include_bytes!(concat!("../../art/", $file)), $ink)
+                    })*
                 }
             }
         }
@@ -67,64 +71,65 @@ macro_rules! drawings {
 }
 
 drawings! {
-    Folder: "material-icon-theme/folder" Ink::Of(FILES),
-    FolderOpen: "material-icon-theme/folder-open" Ink::Of(FILES),
-    Minecraft: "selfhst/minecraft" Ink::OwnColours,
-    Clipboard: "material-design-icons/clipboard-list-outline" Ink::OfTheText,
-    SettingsFile: "material-icon-theme/settings" Ink::Of(FILES),
-    Toml: "material-icon-theme/toml" Ink::Of(FILES),
-    Json: "material-icon-theme/json" Ink::Of(FILES),
-    Yaml: "material-icon-theme/yaml" Ink::Of(FILES),
-    Document: "material-icon-theme/document" Ink::Of(FILES),
-    Readme: "material-icon-theme/readme" Ink::Of(FILES),
-    ImageFile: "material-icon-theme/image" Ink::Of(FILES),
-    Console: "material-icon-theme/console" Ink::Of(FILES),
-    Zip: "material-icon-theme/zip" Ink::Of(FILES),
-    Jar: "material-icon-theme/jar" Ink::Of(FILES),
-    Javascript: "material-icon-theme/javascript" Ink::Of(FILES),
-    Lua: "material-icon-theme/lua" Ink::Of(FILES),
-    Log: "material-icon-theme/log" Ink::Of(FILES),
-    Braces: "material-design-icons/code-braces" Ink::Of(GROUP),
-    Import: "material-design-icons/import" Ink::Of(INCLUDE),
-    Export: "material-design-icons/export" Ink::Of(TARGET),
-    Layers: "material-design-icons/layers-triple-outline" Ink::Of(PLATFORM),
-    Box: "material-design-icons/package-variant-closed" Ink::Of(ADDON),
-    Modrinth: "simple-icons/modrinth" Ink::Of(MODRINTH),
-    CurseForge: "simple-icons/curseforge" Ink::Of(CURSEFORGE),
-    GitHub: "simple-icons/github" Ink::Of(GITHUB),
-    Maven: "simple-icons/apachemaven" Ink::Of(MAVEN),
-    Jenkins: "simple-icons/jenkins" Ink::Of(JENKINS),
-    Hangar: "hangar/hangar" Ink::Of(HANGAR),
-    Unsup: "unsup/unsup" Ink::Of(UNSUP),
-    Prism: "prism/prism" Ink::OwnColours,
-    Link: "material-design-icons/link-variant" Ink::Of(FILES),
-    Fabric: "modrinth-loaders/fabric" Ink::Of(FABRIC),
-    Quilt: "modrinth-loaders/quilt" Ink::Of(QUILT),
-    NeoForge: "modrinth-loaders/neoforge" Ink::Of(NEOFORGE),
-    Forge: "modrinth-loaders/forge" Ink::Of(FORGE),
-    Paper: "modrinth-loaders/paper" Ink::Of(PAPER),
-    Purpur: "modrinth-loaders/purpur" Ink::Of(PURPUR),
-    Spigot: "modrinth-loaders/spigot" Ink::Of(SPIGOT),
-    Bukkit: "modrinth-loaders/bukkit" Ink::Of(BUKKIT),
-    Folia: "modrinth-loaders/folia" Ink::Of(FOLIA),
-    Velocity: "modrinth-loaders/velocity" Ink::Of(VELOCITY),
-    BungeeCord: "modrinth-loaders/bungeecord" Ink::Of(BUNGEECORD),
-    Sponge: "modrinth-loaders/sponge" Ink::Of(SPONGE),
-    Overwrite: "material-design-icons/autorenew" Ink::Of(FILES),
-    Keep: "material-design-icons/lock" Ink::Of(YELLOW),
-    Newer: "material-design-icons/arrow-up-bold-circle" Ink::Of(BLUE),
-    Unsaved: "material-design-icons/content-save" Ink::Of(BLUE),
-    Error: "material-design-icons/close-circle" Ink::Of(RED),
-    Done: "material-design-icons/check-circle" Ink::Of(GREEN),
-    Downloads: "material-design-icons/download" Ink::Of(FILES),
-    Follows: "material-design-icons/heart" Ink::Of(PINK),
-    Add: "material-design-icons/plus" Ink::Of(GREEN),
-    Settings: "material-design-icons/cog" Ink::Of(FILES),
-    Quit: "material-design-icons/exit-to-app" Ink::Of(FILES),
-    Details: "material-design-icons/magnify" Ink::Of(FILES),
-    Undo: "material-design-icons/undo" Ink::Of(FILES),
-    Busy: "material-design-icons/timer-sand" Ink::Of(YELLOW),
-    Held: "material-design-icons/hand-back-right" Ink::Of(YELLOW),
+    Folder: "material-icon-theme/folder.svg" Ink::Of(FILES);
+    FolderOpen: "material-icon-theme/folder-open.svg" Ink::Of(FILES);
+    Clipboard: "material-design-icons/clipboard-list-outline.svg" Ink::OfTheText;
+    SettingsFile: "material-icon-theme/settings.svg" Ink::Of(FILES);
+    Toml: "material-icon-theme/toml.svg" Ink::Of(FILES);
+    Json: "material-icon-theme/json.svg" Ink::Of(FILES);
+    Yaml: "material-icon-theme/yaml.svg" Ink::Of(FILES);
+    Document: "material-icon-theme/document.svg" Ink::Of(FILES);
+    Readme: "material-icon-theme/readme.svg" Ink::Of(FILES);
+    ImageFile: "material-icon-theme/image.svg" Ink::Of(FILES);
+    Console: "material-icon-theme/console.svg" Ink::Of(FILES);
+    Zip: "material-icon-theme/zip.svg" Ink::Of(FILES);
+    Jar: "material-icon-theme/jar.svg" Ink::Of(FILES);
+    Javascript: "material-icon-theme/javascript.svg" Ink::Of(FILES);
+    Lua: "material-icon-theme/lua.svg" Ink::Of(FILES);
+    Log: "material-icon-theme/log.svg" Ink::Of(FILES);
+    Braces: "material-design-icons/code-braces.svg" Ink::Of(GROUP);
+    Import: "material-design-icons/import.svg" Ink::Of(INCLUDE);
+    Export: "material-design-icons/export.svg" Ink::Of(TARGET);
+    Layers: "material-design-icons/layers-triple-outline.svg" Ink::Of(PLATFORM);
+    Box: "material-design-icons/package-variant-closed.svg" Ink::Of(ADDON);
+    Minecraft: "selfhst/minecraft.svg" Ink::OwnColours, stroke "tabler/brand-minecraft.svg" Ink::Of(MINECRAFT);
+    Modrinth: "selfhst/modrinth.svg" Ink::OwnColours, stroke "simple-icons/modrinth.svg" Ink::Of(MODRINTH);
+    CurseForge: "simple-icons/curseforge.svg" Ink::Of(CURSEFORGE_BRAND), stroke "outline/curseforge.svg" Ink::Of(CURSEFORGE);
+    GitHub: "simple-icons/github.svg" Ink::OfTheText, stroke "tabler/brand-github.svg" Ink::Of(GITHUB);
+    Git: "svg-logos/git.svg" Ink::OwnColours, stroke "tabler/brand-git.svg" Ink::Of(GIT);
+    Download: "material-design-icons/download.svg" Ink::Of(FILES), stroke "tabler/download.svg" Ink::Of(FILES);
+    Maven: "devicon/maven.png" Ink::OwnColours, stroke "outline/maven.svg" Ink::Of(MAVEN);
+    Jenkins: "selfhst/jenkins.png" Ink::OwnColours, stroke "lucide-lab/tie-bow.svg" Ink::Of(JENKINS);
+    Hangar: "hangar/hangar.png" Ink::OwnColours, stroke "outline/hangar.svg" Ink::Of(HANGAR);
+    Unsup: "unsup/unsup.svg" Ink::OwnColours, stroke "outline/unsup.svg" Ink::Of(UNSUP);
+    Prism: "prism/prism.svg" Ink::OwnColours, stroke "outline/prism.svg" Ink::OfTheText;
+    Fabric: "fabric/fabric.png" Ink::OwnColours, stroke "modrinth-loaders/fabric.svg" Ink::Of(FABRIC);
+    Quilt: "quilt/quilt.svg" Ink::OwnColours, stroke "modrinth-loaders/quilt.svg" Ink::Of(QUILT);
+    NeoForge: "neoforge/neoforge.png" Ink::OwnColours, stroke "modrinth-loaders/neoforge.svg" Ink::Of(NEOFORGE);
+    Forge: "forge/forge.jpg" Ink::OwnColours, stroke "modrinth-loaders/forge.svg" Ink::Of(FORGE);
+    Paper: "selfhst/paper.svg" Ink::OwnColours, stroke "modrinth-loaders/paper.svg" Ink::Of(PAPER);
+    Purpur: "selfhst/purpur.svg" Ink::OwnColours, stroke "modrinth-loaders/purpur.svg" Ink::Of(PURPUR);
+    Spigot: "thesvg/spigot.svg" Ink::OwnColours, stroke "modrinth-loaders/spigot.svg" Ink::Of(SPIGOT);
+    Bukkit: "bukkit/bukkit.png" Ink::OwnColours, stroke "modrinth-loaders/bukkit.svg" Ink::Of(BUKKIT);
+    Folia: "selfhst/folia.svg" Ink::OwnColours, stroke "modrinth-loaders/folia.svg" Ink::Of(FOLIA);
+    Velocity: "selfhst/velocity.svg" Ink::OwnColours, stroke "outline/velocity.svg" Ink::Of(VELOCITY);
+    BungeeCord: "thesvg/spigot.svg" Ink::OwnColours, stroke "modrinth-loaders/bungeecord.svg" Ink::Of(BUNGEECORD);
+    Sponge: "sponge/sponge.svg" Ink::OwnColours, stroke "modrinth-loaders/sponge.svg" Ink::Of(SPONGE);
+    Overwrite: "material-design-icons/autorenew.svg" Ink::Of(FILES);
+    Keep: "material-design-icons/lock.svg" Ink::Of(YELLOW);
+    Newer: "material-design-icons/arrow-up-bold-circle.svg" Ink::Of(BLUE);
+    Unsaved: "material-design-icons/content-save.svg" Ink::Of(BLUE);
+    Error: "material-design-icons/close-circle.svg" Ink::Of(RED);
+    Done: "material-design-icons/check-circle.svg" Ink::Of(GREEN);
+    Downloads: "material-design-icons/download.svg" Ink::Of(FILES);
+    Follows: "material-design-icons/heart.svg" Ink::Of(PINK);
+    Add: "material-design-icons/plus.svg" Ink::Of(GREEN);
+    Settings: "material-design-icons/cog.svg" Ink::Of(FILES);
+    Quit: "material-design-icons/exit-to-app.svg" Ink::Of(FILES);
+    Details: "material-design-icons/magnify.svg" Ink::Of(FILES);
+    Undo: "material-design-icons/undo.svg" Ink::Of(FILES);
+    Busy: "material-design-icons/timer-sand.svg" Ink::Of(YELLOW);
+    Held: "material-design-icons/hand-back-right.svg" Ink::Of(YELLOW);
 }
 
 pub(crate) fn tint_of(icon: Icon) -> Option<Rgb> {
@@ -148,11 +153,10 @@ pub(crate) fn tint_of(icon: Icon) -> Option<Rgb> {
             | Drawing::Held
     );
 
-    match drawing.ink() {
+    match drawing.art(IconSet::Stroke).1 {
         _ if !marks_a_node => None,
         Ink::Of(ink) => Some(ink),
-        Ink::OfTheText => None,
-        Ink::OwnColours => None,
+        Ink::OfTheText | Ink::OwnColours => None,
     }
 }
 
@@ -189,12 +193,13 @@ impl Drawing {
             Icon::Modrinth => Self::Modrinth,
             Icon::CurseForge => Self::CurseForge,
             Icon::GitHub => Self::GitHub,
+            Icon::Git => Self::Git,
             Icon::Maven => Self::Maven,
             Icon::Jenkins => Self::Jenkins,
             Icon::Hangar => Self::Hangar,
             Icon::Unsup => Self::Unsup,
             Icon::PrismLauncher => Self::Prism,
-            Icon::Url => Self::Link,
+            Icon::Url => Self::Download,
             Icon::Overwrite => Self::Overwrite,
             Icon::Keep => Self::Keep,
             Icon::Newer | Icon::Update => Self::Newer,

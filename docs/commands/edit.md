@@ -136,7 +136,7 @@ Removing or moving a line takes the comment above it, if that line stands alone.
 
 | Setting | Choices |
 | --- | --- |
-| icons | Images, Emoji, Nerd Font, Plain (letters and words only) |
+| icons | Original, Stroke, Emoji, Nerd Font, Plain (letters and words only) |
 | images | on, off |
 | versions | The version number, or what `mcman.kdl` says |
 | sort | In file order, or by name (the file stays as it is) |
@@ -144,4 +144,4 @@ Removing or moving a line takes the comment above it, if that line stands alone.
 | show changes before saving | on, off |
 | mouse | on, off |
 
-With Images icons, each mod has its own icon after its name. That's the default in kitty and other terminals that can draw them; everywhere else it's Emoji.
+With Original or Stroke icons, each mod has its own icon after its name. Original draws each logo in its own colours and Stroke as a one-colour outline. Original is the default in kitty and other terminals that can draw them; everywhere else it's Emoji.

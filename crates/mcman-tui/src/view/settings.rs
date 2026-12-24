@@ -25,6 +25,8 @@ fn icons_in(icons: IconSet) -> String {
     let parts = [
         icons.before(Icon::FolderOpen, "mods/"),
         icons.icon(Icon::Box).to_owned(),
+        icons.icon(Icon::CurseForge).to_owned(),
+        icons.icon(Icon::Git).to_owned(),
         icons.icon(Icon::Newer).to_owned(),
     ];
     let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();

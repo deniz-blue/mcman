@@ -12,17 +12,23 @@ use crate::{
 
 #[derive(Default)]
 pub(crate) struct IconArt {
-    drawn: HashMap<Drawing, Option<SlicedProtocol>>,
+    drawn: HashMap<(Drawing, IconSet), Option<SlicedProtocol>>,
 }
 
 impl IconArt {
-    pub(crate) fn of(&mut self, painter: &Painter, drawing: Drawing) -> Option<&SlicedProtocol> {
+    pub(crate) fn of(
+        &mut self,
+        painter: &Painter,
+        drawing: Drawing,
+        set: IconSet,
+    ) -> Option<&SlicedProtocol> {
         self.drawn
-            .entry(drawing)
+            .entry((drawing, set))
             .or_insert_with(|| {
                 let (width, height) = painter.cell();
                 let pixels = (u32::from(width) * 2, u32::from(height));
-                let image = rasterize(drawing, pixels, painter.text_color(), painter.background())?;
+                let text = painter.text_color();
+                let image = rasterize(drawing, set, pixels, text, painter.background())?;
 
                 painter.paint_icon(image).ok()
             })
@@ -50,26 +56,31 @@ pub(crate) fn stamp_within(frame: &mut Frame, cells: Rect, picture: &SlicedProto
 }
 
 pub(crate) fn overlay(frame: &mut Frame, app: &mut App) {
-    let Some(painter) = app.icon_painter() else {
+    let Some(painter) = app.row_icon_painter() else {
         return;
     };
-    let drawings: HashMap<&str, Drawing> = Icon::ALL
-        .iter()
-        .filter_map(|icon| Some((IconSet::Images.icon(*icon), Drawing::of_icon(*icon)?)))
+    let drawings: HashMap<&str, (Drawing, IconSet)> = IconSet::ALL
+        .into_iter()
+        .filter(|set| set.is_drawn_as_images())
+        .flat_map(|set| {
+            Icon::ALL
+                .iter()
+                .filter_map(move |icon| Some((set.icon(*icon), (Drawing::of_icon(*icon)?, set))))
+        })
         .collect();
     let area = frame.area();
     let buffer = frame.buffer_mut();
-    let found: Vec<(u16, u16, Drawing)> = area
+    let found: Vec<(u16, u16, Drawing, IconSet)> = area
         .positions()
         .filter_map(|at| {
-            let drawing = drawings.get(buffer.cell(at)?.symbol())?;
+            let (drawing, set) = *drawings.get(buffer.cell(at)?.symbol())?;
 
-            Some((at.x, at.y, *drawing))
+            Some((at.x, at.y, drawing, set))
         })
         .collect();
 
-    for (x, y, drawing) in found {
-        if let Some(picture) = app.art.of(&painter, drawing) {
+    for (x, y, drawing, set) in found {
+        if let Some(picture) = app.art.of(&painter, drawing, set) {
             stamp(frame, x, y, picture);
         }
     }

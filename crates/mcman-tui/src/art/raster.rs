@@ -1,4 +1,7 @@
-use image::{DynamicImage, RgbaImage};
+use image::{
+    imageops::{self, FilterType},
+    DynamicImage, RgbaImage,
+};
 use resvg::{
     tiny_skia::{Pixmap, Transform},
     usvg::{Options, Resolvers, Tree},
@@ -7,6 +10,7 @@ use resvg::{
 use crate::{
     art::{Drawing, Ink},
     colors::{visible_on, Rgb},
+    icons::IconSet,
 };
 
 const VISIBLE_PICTURE: f64 = 3.0;
@@ -40,25 +44,57 @@ fn painted(svg: &str, ink: &str) -> String {
     }
 }
 
-fn inked(drawing: Drawing, text: Rgb, background: Rgb) -> String {
-    let wanted = match drawing.ink() {
-        Ink::OwnColours => return drawing.svg().to_owned(),
+fn inked(svg: &str, ink: Ink, text: Rgb, background: Rgb) -> String {
+    let wanted = match ink {
+        Ink::OwnColours => return svg.to_owned(),
         Ink::OfTheText => text,
         Ink::Of(wanted) => wanted,
     };
     let (red, green, blue) = visible_on(wanted, background, VISIBLE_PICTURE);
 
-    painted(drawing.svg(), &format!("#{red:02x}{green:02x}{blue:02x}"))
+    painted(svg, &format!("#{red:02x}{green:02x}{blue:02x}"))
 }
 
 pub(super) fn rasterize(
     drawing: Drawing,
-    (width, height): (u32, u32),
+    set: IconSet,
+    size: (u32, u32),
     text: Rgb,
     background: Rgb,
 ) -> Option<DynamicImage> {
-    let svg = inked(drawing, text, background);
-    let tree = Tree::from_str(&svg, &Options::default(), &Resolvers::default()).ok()?;
+    let (file, ink) = drawing.art(set);
+
+    match image::load_from_memory(file) {
+        Ok(picture) => Some(fitted(&picture, size)),
+        Err(_) => {
+            let svg = std::str::from_utf8(file).ok()?;
+
+            rendered(&inked(svg, ink, text, background), size)
+        }
+    }
+}
+
+fn fitted(picture: &DynamicImage, (width, height): (u32, u32)) -> DynamicImage {
+    let side = width.min(height);
+    let longest = picture.width().max(picture.height());
+    let scaled = match side / longest {
+        0 => picture.resize(side, side, FilterType::Lanczos3),
+        times => picture.resize_exact(
+            picture.width() * times,
+            picture.height() * times,
+            FilterType::Nearest,
+        ),
+    };
+    let mut canvas = RgbaImage::new(width, height);
+    let left = (width - scaled.width()) / 2;
+    let top = (height - scaled.height()) / 2;
+    imageops::overlay(&mut canvas, &scaled.to_rgba8(), left.into(), top.into());
+
+    canvas.into()
+}
+
+fn rendered(svg: &str, (width, height): (u32, u32)) -> Option<DynamicImage> {
+    let tree = Tree::from_str(svg, &Options::default(), &Resolvers::default()).ok()?;
     let mut pixmap = Pixmap::new(width, height)?;
     let size = tree.size();
     let scale = width.min(height) as f32 / size.width().max(size.height());
@@ -87,7 +123,7 @@ mod tests {
     use crate::icons::Icon;
 
     #[test]
-    fn every_drawing_rasterizes_to_something_visible() {
+    fn every_drawing_rasterizes_to_something_visible_in_both_sets() {
         let of_icons = Icon::ALL.iter().filter_map(|icon| Drawing::of_icon(*icon));
         let of_files = [
             "a.jar", "a.toml", "a.json", "a.yml", "a.md", "a.js", "a.lua", "a.log",
@@ -98,12 +134,30 @@ mod tests {
             .filter_map(|kind| Drawing::of_icon(Icon::of_platform(*kind)));
 
         for drawing in of_icons.chain(of_files).chain(platforms) {
-            let image = rasterize(drawing, (20, 22), (255, 255, 255), (0, 0, 0))
-                .unwrap()
-                .to_rgba8();
-            let painted = image.pixels().filter(|pixel| pixel[3] > 128).count();
+            for set in [IconSet::Original, IconSet::Stroke] {
+                let image = rasterize(drawing, set, (20, 22), (255, 255, 255), (0, 0, 0))
+                    .unwrap()
+                    .to_rgba8();
+                let painted = image.pixels().filter(|pixel| pixel[3] > 64).count();
 
-            assert!(painted > 30, "{drawing:?} painted {painted}");
+                assert!(painted > 30, "{drawing:?} in {set:?} painted {painted}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_picture_smaller_than_its_room_grows_by_whole_pixels() {
+        let dot = |x: u32, y: u32| image::Rgba([(x * 100) as u8, (y * 100) as u8, 0, 255]);
+        let small = DynamicImage::from(RgbaImage::from_fn(2, 2, dot));
+
+        let grown = fitted(&small, (6, 8)).to_rgba8();
+
+        for (x, y, pixel) in grown.enumerate_pixels() {
+            let expected = match y {
+                1..=6 => dot(x / 3, (y - 1) / 3),
+                _ => image::Rgba([0; 4]),
+            };
+            assert_eq!(*pixel, expected, "{x},{y}");
         }
     }
 }

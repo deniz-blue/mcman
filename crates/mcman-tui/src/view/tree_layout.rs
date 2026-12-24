@@ -174,7 +174,8 @@ fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
             let Some(painter) = app.icon_painter() else {
                 return;
             };
-            if let Some(picture) = app.art.of(&painter, *drawing) {
+            let set = app.icons();
+            if let Some(picture) = app.art.of(&painter, *drawing, set) {
                 art::stamp(frame, x, y, picture);
             }
         }

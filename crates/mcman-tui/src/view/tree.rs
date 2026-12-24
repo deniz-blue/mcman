@@ -161,7 +161,8 @@ pub(crate) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
         AddonKind::PaperMc => Icon::PaperMc,
         AddonKind::FabricLoader => Icon::Fabric,
         AddonKind::Spigot => Icon::Spigot,
-        AddonKind::Download | AddonKind::Git => Icon::Url,
+        AddonKind::Download => Icon::Url,
+        AddonKind::Git => Icon::Git,
         AddonKind::File => file_icon(name),
         AddonKind::Folder => folder_icon(is_open),
     }

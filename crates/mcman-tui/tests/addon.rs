@@ -370,7 +370,7 @@ fn every_kind_of_line_says_where_it_is_from_first() {
         ("use papermc velocity", "source 📰 PaperMC"),
         ("use fabric", "source 🧵 Fabric"),
         ("use spigot", "source 🚰 Spigot"),
-        ("use git \"https://example.com/a.git\"", "source 🔗 Git"),
+        ("use git \"https://example.com/a.git\"", "source 🌿 Git"),
         (
             "use download \"https://example.com/a.jar\"",
             "source 🔗 URL",

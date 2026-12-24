@@ -1,11 +1,12 @@
 mod common;
 
 use common::*;
-use mcman_tui::{App, IconSet, Reply};
+use mcman_tui::{App, IconSet, Painter, Reply, Settings};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     style::Modifier,
 };
+use ratatui_image::picker::{Picker, ProtocolType};
 use unicode_width::UnicodeWidthStr;
 
 #[test]
@@ -78,6 +79,39 @@ fn a_packwiz_version_is_dim_unless_its_mod_is_pinned() {
 
     assert!(!dim_on(&mut app, "held"), "{screen}");
     assert!(dim_on(&mut app, "floating"), "{screen}");
+}
+
+#[test]
+fn a_saved_images_icon_set_means_the_original_one() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("tui.toml");
+    std::fs::write(&file, "icons = \"images\"\n").unwrap();
+
+    let (settings, problem) = Settings::load(&file);
+
+    assert_eq!(problem, None);
+    assert_eq!(settings.icons, Some(IconSet::Original));
+}
+
+#[test]
+fn drawn_icon_sets_are_offered_where_the_terminal_can_draw_them() {
+    let offered = |mut app: App| {
+        keys(&mut app, ",");
+        press(&mut app, &[KeyCode::Enter]);
+
+        render(&mut app, (80, 40))
+    };
+    let mut kitty = Picker::halfblocks();
+    kitty.set_protocol_type(ProtocolType::Kitty);
+
+    let drawn = offered(manifest_app().with_painter(Some(Painter::new(kitty, (0, 0, 0)))));
+    let written = offered(manifest_app());
+
+    assert!(drawn.contains("Original"), "{drawn}");
+    assert!(drawn.contains("Stroke"), "{drawn}");
+    assert!(written.contains("Nerd Font"), "{written}");
+    assert!(!written.contains("Original"), "{written}");
+    assert!(!written.contains("Stroke"), "{written}");
 }
 
 #[test]

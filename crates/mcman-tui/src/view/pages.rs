@@ -268,7 +268,7 @@ const KEYS: [(&str, &str); 26] = [
     ("twice", "as enter"),
 ];
 
-const LEGEND: [(Icon, &str); 15] = [
+const LEGEND: [(Icon, &str); 16] = [
     (Icon::Pack, "the pack"),
     (Icon::Platform, "platform"),
     (Icon::Target, "target"),
@@ -284,6 +284,7 @@ const LEGEND: [(Icon, &str); 15] = [
     (Icon::Unsaved, "unsaved"),
     (Icon::GitHub, "use github"),
     (Icon::Url, "use download"),
+    (Icon::Git, "use git"),
 ];
 
 fn help_lines(app: &App, two_columns: bool) -> Vec<Line<'static>> {
