@@ -1,0 +1,14 @@
+{
+  "id": 9089,
+  "name": "EssentialsX",
+  "external": true,
+  "premium": false,
+  "file": {
+    "type": "external",
+    "url": "resources/essentialsx.9089/download?version=665579",
+    "externalUrl": "https://essentialsx.net/downloads?branch=stable"
+  },
+  "version": {
+    "id": 665579
+  }
+}

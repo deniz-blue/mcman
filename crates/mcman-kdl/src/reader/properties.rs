@@ -10,6 +10,11 @@ impl<'a> Reader<'a, '_> {
         self.string(entry)
     }
 
+    pub fn id_property(&mut self, described: &'static EntryDescription) -> Option<String> {
+        let entry = self.take_property(described, false)?;
+        self.id(entry)
+    }
+
     pub fn list_property(&mut self, described: &'static EntryDescription) -> Vec<String> {
         self.property(described)
             .map(|value| value.split_whitespace().map(str::to_owned).collect())

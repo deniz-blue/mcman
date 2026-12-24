@@ -1,6 +1,6 @@
 # `mcman browse`
 
-Search for mods and download them, without a pack. It searches Modrinth, CurseForge, Hangar and GitHub.
+Search for mods and download them, without a pack. It searches Modrinth, CurseForge, Hangar, SpigotMC and GitHub.
 
 <<< @/examples/commands/browse.sh{sh}
 

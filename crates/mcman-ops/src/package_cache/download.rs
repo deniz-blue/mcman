@@ -1,3 +1,5 @@
+use std::io::Read;
+
 use mcman_io::{
     checksum::{ChecksumAlgorithm, ChecksumHasher, Checksums},
     http::{DownloadBody, DownloadError},
@@ -5,14 +7,23 @@ use mcman_io::{
 };
 use mcman_model::package::{source::download::Download, ResolvedPackage, ResolvedPackageHash};
 use mcman_output::{Amount, Outcome, TaskHandle};
-use mcman_store::{Store, StoreError, StoredObject};
+use mcman_store::{ObjectKey, Store, StoreError, StoredObject};
 use miette::{Diagnostic, Result};
 use reqwest_middleware::ClientWithMiddleware;
 use thiserror::Error;
 use tokio::io::AsyncWriteExt;
 use tokio_util::io::InspectWriter;
 
-use crate::{context::AppContext, package_cache::ObjectFile};
+use crate::{context::AppContext, package_cache::ObjectFile, resolve::addon::spigot};
+
+const ZIP_START: &[u8] = b"PK";
+
+pub(crate) fn is_a_zip(ctx: &AppContext, key: &ObjectKey) -> Result<bool, StoreError> {
+    let mut start = [0; ZIP_START.len()];
+    let mut file = ctx.store.objects().open(key)?;
+
+    Ok(file.read_exact(&mut start).is_ok() && start == ZIP_START)
+}
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum StoreDownloadError {
@@ -47,7 +58,7 @@ pub async fn download_object(
         return Ok(stored);
     }
 
-    let (_, stored) = download_into_store(
+    let fetched = download_into_store(
         &ctx.http,
         &ctx.store,
         &download.url,
@@ -55,7 +66,11 @@ pub async fn download_object(
         Some(&download.checksums),
         task,
     )
-    .await?;
+    .await;
+    let (_, stored) = match fetched {
+        Ok(fetched) => fetched,
+        Err(error) => return Err(spigot::explain(ctx, download, error).await),
+    };
     record_stored_object(&ctx.store, download, &stored).await?;
 
     Ok(stored)
@@ -122,7 +137,7 @@ pub async fn copy_into_store(
     Ok((checksums, stored))
 }
 
-async fn find_stored_object(
+pub(crate) async fn find_stored_object(
     store: &Store,
     download: &Download,
 ) -> Result<Option<StoredObject>, StoreError> {

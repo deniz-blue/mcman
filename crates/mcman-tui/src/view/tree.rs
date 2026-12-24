@@ -155,6 +155,7 @@ pub(crate) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
         AddonKind::Modrinth => Icon::Modrinth,
         AddonKind::CurseForge => Icon::CurseForge,
         AddonKind::Hangar => Icon::Hangar,
+        AddonKind::Spigot => Icon::Spigot,
         AddonKind::GitHub => Icon::GitHub,
         AddonKind::Maven => Icon::Maven,
         AddonKind::Jenkins => Icon::Jenkins,

@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 async-trait = "0.1"
+base64 = "0.22"
 cacache = { version = "13", default-features = false }
 cafebabe = "0.9"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
@@ -31,6 +32,7 @@ mvn_version = "0.1"
 path-clean.workspace = true
 reqwest.workspace = true
 reqwest-middleware.workspace = true
+sanitize-filename = "0.6"
 serde.workspace = true
 serde-saphyr = "3"
 serde_json.workspace = true

@@ -25,6 +25,7 @@ use file "./options.txt" meta:overwrite=#false  // players keep theirs
 | [`papermc`](/reference/use/papermc) | PaperMC projects: Paper, Folia or Velocity |
 | [`fabric`](/reference/use/fabric) | Fabric server launcher |
 | [`hangar`](/reference/use/hangar) | Hangar plugin |
+| [`spigot`](/reference/use/spigot) | SpigotMC plugin |
 | [`curseforge`](/reference/use/curseforge) | CurseForge project |
 | [`github`](/reference/use/github) | GitHub release files |
 | [`maven`](/reference/use/maven) | Maven repository artifacts |

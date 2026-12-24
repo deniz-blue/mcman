@@ -76,20 +76,20 @@ With unsaved edits, playing or building saves them first, the same way `ctrl+s` 
 
 ## Addons
 
-`a` `a`, `A` or **Add addon** open a menu of the sources your pack can use. Picking one opens its page, with a field at the top and the results below. `↑` `↓` move between the two, and typing goes into the field. `esc` goes back to the menu. While the field is empty, Modrinth, CurseForge and Hangar show the most downloaded mods for your Minecraft version and loader.
+`a` `a`, `A` or **Add addon** open a menu of the sources your pack can use. Picking one opens its page, with a field at the top and the results below. `↑` `↓` move between the two, and typing goes into the field. `esc` goes back to the menu. While the field is empty, Modrinth, CurseForge and Hangar show the most downloaded mods for your Minecraft version and loader, and SpigotMC its most downloaded plugins.
 
 | Source | What you type |
 | --- | --- |
-| `modrinth`, `curseforge`, `hangar` | A name |
+| `modrinth`, `curseforge`, `hangar`, `spigot` | A name |
 | `github` | `owner/repository` or some words, then pick a release and a file |
 | `maven` | `group:artifact`, and a repository address if it isn't Maven Central |
 | `download` | A link to a file |
 | `file`, `folder` | A path from the pack's folder, or pick from the list |
 | `papermc`, `fabric` | Nothing: `enter` takes the server jar |
 
-packwiz packs can't take files or folders, `hangar` and `papermc` show up for plugin servers, `fabric` for Fabric ones, and CurseForge needs [a key](../guides/curseforge.md). Paste a link and it switches to the right source.
+packwiz packs can't take files or folders, `hangar`, `spigot` and `papermc` show up for plugin servers, `fabric` for Fabric ones, and CurseForge needs [a key](../guides/curseforge.md). Paste a link and it switches to the right source.
 
-`enter` on a result from Modrinth, CurseForge, Hangar or GitHub opens [what the site says about it](#project-pages). In a window 110 columns or wider that's already there, right of the results, for the one you're on: `enter` or a click moves into it, and `esc` or a click on the results moves back. GitHub allows sixty requests an hour without a [token](../reference/config.md), so without one its page only loads once you open it. **Add** on the page, or `a`, carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
+`enter` on a result from Modrinth, CurseForge, Hangar, SpigotMC or GitHub opens [what the site says about it](#project-pages). In a window 110 columns or wider that's already there, right of the results, for the one you're on: `enter` or a click moves into it, and `esc` or a click on the results moves back. GitHub allows sixty requests an hour without a [token](../reference/config.md), so without one its page only loads once you open it. **Add** on the page, or `a`, carries on to adding it. Other results skip the page and show what will be added: the version, what comes with it, the folder and the side. `enter` again adds it.
 
 `alt+enter` adds straight from the list, so you can add several in a row. On a GitHub repository it opens the releases.
 
@@ -112,7 +112,7 @@ Every row has a page. The boxes at the top are what you can write on that line, 
 | update to | Takes the newer version |
 | Move | Lists the other places in the pack to move it to |
 | Delete | Takes it out of the pack. `d` or `del` |
-| from | Opens [what the site says](#project-pages), for a mod from Modrinth, CurseForge, Hangar or GitHub |
+| from | Opens [what the site says](#project-pages), for a mod from Modrinth, CurseForge, Hangar, SpigotMC or GitHub |
 | needed by | Opens the mod that needs this one |
 
 The other boxes depend on where the mod gets its file: `asset` for GitHub, `job` and `artifact` for Jenkins, `path`, `url` and `overwrite` for a file of your own. A file of your own also has **open in editor**, which uses `$EDITOR`, and `enter` on it under **from** previews it. A line with a mistake shows what's wrong, and Delete.

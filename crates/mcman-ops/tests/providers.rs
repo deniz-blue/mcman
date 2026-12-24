@@ -9,6 +9,7 @@ use mcman_output::TaskReporter;
 use miette::{Diagnostic, Report};
 
 const JAR: &str = "jar bytes";
+const ZIPPED_JAR: &str = "PK jar bytes";
 
 async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::Result<()>) {
     let project = ScratchProject::new(manifest);
@@ -16,6 +17,7 @@ async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::
     context.api_urls.papermc = server.url.clone();
     context.api_urls.fabric_meta = server.url.clone();
     context.api_urls.hangar = server.url.clone();
+    context.api_urls.spiget = server.url.clone();
     context.api_urls.github = server.url.clone();
     context.api_urls.curseforge = server.url.clone();
     context.credentials.curseforge_api_key = Some("test-key".to_owned());
@@ -30,9 +32,13 @@ async fn built(manifest: &str, server: &FakeServer) -> ScratchProject {
     project
 }
 
-async fn refused(manifest: &str, server: &FakeServer) -> String {
+async fn report_of(manifest: &str, server: &FakeServer) -> Report {
     let (_, built) = build(manifest, server).await;
-    error_code(&built.expect_err("the build is refused"))
+    built.expect_err("the build is refused")
+}
+
+async fn refused(manifest: &str, server: &FakeServer) -> String {
+    error_code(&report_of(manifest, server).await)
 }
 
 fn error_code(report: &Report) -> String {
@@ -265,6 +271,143 @@ target "out" path="./out"
     .await;
 
     assert_eq!(project.read("out/ViaVersion-5.13.2.jar"), JAR);
+}
+
+fn spiget_service() -> FakeServer {
+    FakeServer::start([
+        (
+            "/resources/6245",
+            include_str!("fixtures/spiget-resource.json"),
+        ),
+        (
+            "/resources/6245/versions/latest",
+            include_str!("fixtures/spiget-newest-version.json"),
+        ),
+        (
+            "/resources/6245/versions/644618",
+            include_str!("fixtures/spiget-newest-version.json"),
+        ),
+        (
+            "/resources/6245/versions/625258",
+            include_str!("fixtures/spiget-older-version.json"),
+        ),
+        ("/resources/6245/download", ZIPPED_JAR),
+        (
+            "/resources/6245/versions/625258/download/proxy",
+            "error code: 1015",
+        ),
+        (
+            "/resources/9089",
+            include_str!("fixtures/spiget-external-resource.json"),
+        ),
+        (
+            "/resources/12056",
+            include_str!("fixtures/spiget-premium-resource.json"),
+        ),
+    ])
+}
+
+#[tokio::test]
+async fn spigot_takes_the_newest_version_into_plugins() {
+    let server = spiget_service();
+
+    let project = built(
+        r#"
+platform minecraft version="1.21.1"
+platform paper
+dir "plugins" {
+    use spigot placeholderapi.6245
+}
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(
+        project.read("out/plugins/placeholderapi-2.12.3.jar"),
+        ZIPPED_JAR
+    );
+    let lockfile = project.read("mcman.lock");
+    assert!(lockfile.contains(r#"version="644618""#), "{lockfile}");
+    assert!(
+        lockfile.contains("/resources/6245/download?version=644618"),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn spigot_never_swaps_a_version_it_cannot_fetch_for_the_newest_one() {
+    let server = spiget_service();
+
+    let report = report_of(
+        r#"
+platform minecraft version="1.21.1"
+platform paper
+use spigot 6245 version="625258"
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(error_code(&report), "mcman::spigot_version_unavailable");
+    let message = format!("{report:?}");
+    assert!(
+        message.contains("2.12.2") && message.contains("2.12.3"),
+        "{message}"
+    );
+}
+
+#[tokio::test]
+async fn spigot_names_both_versions_when_a_locked_file_is_gone() {
+    let server = spiget_service();
+    let manifest = r#"
+platform minecraft version="1.21.1"
+platform paper
+use spigot 6245
+target "out" path="./out"
+"#;
+    let project = built(manifest, &server).await;
+    std::fs::remove_dir_all(project.path("store")).expect("the store is removed");
+    server.stop_serving("/resources/6245/download");
+    let mut context = project.context().await;
+    context.api_urls.spiget = server.url.clone();
+
+    let report = project
+        .build_with(&context, LockfileReuse::Prefer)
+        .await
+        .expect_err("the build is refused");
+
+    assert_eq!(error_code(&report), "mcman::spigot_version_unavailable");
+}
+
+#[tokio::test]
+async fn spigot_refuses_what_it_does_not_host() {
+    let server = spiget_service();
+
+    let report = report_of(
+        "platform minecraft version=\"1.21.1\"\nplatform paper\nuse spigot 9089\ntarget \"out\" path=\"./out\"\n",
+        &server,
+    )
+    .await;
+
+    assert_eq!(error_code(&report), "mcman::spigot_external");
+    let message = format!("{report:?}");
+    assert!(message.contains("essentialsx.net"), "{message}");
+}
+
+#[tokio::test]
+async fn spigot_refuses_paid_resources() {
+    let server = spiget_service();
+
+    let code = refused(
+        "platform minecraft version=\"1.21.1\"\nplatform paper\nuse spigot 12056\ntarget \"out\" path=\"./out\"\n",
+        &server,
+    )
+    .await;
+
+    assert_eq!(code, "mcman::spigot_paid");
 }
 
 fn github_service() -> FakeServer {

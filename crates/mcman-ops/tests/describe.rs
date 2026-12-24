@@ -22,6 +22,8 @@ const MODS: &str = r#"{"data":[{"id":238222,"slug":"jei","name":"JEI","classId":
 const FILES: &str = r#"{"data":[{"id":100,"modId":238222,"fileName":"jei-1.0.jar","fileLength":1,"displayName":"JEI 1.0","releaseType":2,"fileDate":"2026-10-01T00:00:00Z"},{"id":200,"modId":32274,"fileName":"journeymap-6.jar","fileLength":1}]}"#;
 const HANGAR_PROJECT: &str = r#"{"name":"ViaVersion","namespace":{"owner":"ViaVersion","slug":"ViaVersion"},"description":"Newer clients","stats":{"downloads":1},"avatarUrl":"{server}/via.png"}"#;
 const HANGAR_VERSION: &str = r#"{"name":"5.0.0","downloads":{},"createdAt":"2026-09-01T00:00:00Z","description":"notes","channel":{"name":"Release"}}"#;
+const SPIGET_RESOURCE: &str = include_str!("fixtures/spiget-resource.json");
+const SPIGET_VERSION: &str = include_str!("fixtures/spiget-newest-version.json");
 const REPOSITORY: &str = r#"{"full_name":"owner/repo","description":"A plugin","stargazers_count":1,"license":null,"owner":{"login":"owner","avatar_url":"{server}/owner.png"},"homepage":null}"#;
 const RELEASE: &str = r#"{"tag_name":"v1","assets":[],"published_at":"2026-07-01T00:00:00Z","body":"first","html_url":"https://github.com/owner/repo/releases/tag/v1"}"#;
 
@@ -33,6 +35,8 @@ fn services() -> FakeServer {
         ("/curseforge/mods/files", FILES),
         ("/hangar/projects/ViaVersion", HANGAR_PROJECT),
         ("/hangar/projects/ViaVersion/versions/5.0.0", HANGAR_VERSION),
+        ("/spiget/resources/6245", SPIGET_RESOURCE),
+        ("/spiget/resources/6245/versions/644618", SPIGET_VERSION),
         ("/github/repos/owner/repo", REPOSITORY),
         ("/github/repos/owner/repo/releases/tags/v1", RELEASE),
     ])
@@ -43,6 +47,7 @@ async fn context_of(project: &ScratchProject, server: &FakeServer) -> AppContext
     context.api_urls.modrinth = server.url.clone();
     context.api_urls.curseforge = format!("{}/curseforge", server.url);
     context.api_urls.hangar = format!("{}/hangar", server.url);
+    context.api_urls.spiget = format!("{}/spiget", server.url);
     context.api_urls.github = format!("{}/github", server.url);
     context.credentials.curseforge_api_key = Some("a-test-key".to_owned());
 
@@ -105,6 +110,12 @@ const EVERY_TYPE: &[Expected] = &[
         "ViaVersion",
         Some("5.0.0"),
         Some("https://hangar.papermc.io/ViaVersion/ViaVersion"),
+    ),
+    expected(
+        "use spigot 6245 version=\"644618\"",
+        "PlaceholderAPI",
+        Some("2.12.3"),
+        Some("https://www.spigotmc.org/resources/6245/"),
     ),
     expected(
         "use github \"owner/repo\" tag=v1",

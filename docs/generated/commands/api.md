@@ -125,6 +125,42 @@ mcman api hangar version ViaVersion 5.0.0                                   # on
 | --- | --- |
 | `<PROJECT>` | Project name |
 
+## `mcman api spigot resource`
+
+SpigotMC resource
+
+```sh
+mcman api spigot resource 6245                                              # one plugin
+```
+
+| Option | Description |
+| --- | --- |
+| `<RESOURCE>` | Resource ID |
+
+## `mcman api spigot versions`
+
+Versions of a resource, newest first
+
+```sh
+mcman api spigot versions 6245                                              # its newest versions
+```
+
+| Option | Description |
+| --- | --- |
+| `<RESOURCE>` | Resource ID |
+
+## `mcman api spigot version`
+
+Version of a resource
+
+```sh
+mcman api spigot version 6245 625258                                        # one version
+```
+
+| Option | Description |
+| --- | --- |
+| `<RESOURCE>` | Resource ID |
+
 ## `mcman api github repository`
 
 GitHub repository

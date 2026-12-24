@@ -2,6 +2,7 @@ mod curseforge;
 mod github;
 mod hangar;
 mod modrinth;
+mod spigot;
 mod written;
 
 use std::{
@@ -99,6 +100,7 @@ fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
         AddonSource::PaperMc(addon) => addon,
         AddonSource::FabricLoader(addon) => addon,
         AddonSource::Hangar(addon) => addon,
+        AddonSource::Spigot(addon) => addon,
         AddonSource::CurseForge(addon) => addon,
         AddonSource::GitHub(addon) => addon,
         AddonSource::Maven(addon) => addon,

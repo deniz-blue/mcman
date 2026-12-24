@@ -2,7 +2,7 @@ use std::path::Path;
 
 use url::Url;
 
-use crate::editing::SourceKind;
+use crate::{editing::SourceKind, resolve::addon::spigot::resource_id};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Link {
@@ -16,6 +16,10 @@ pub enum Link {
     },
     Hangar {
         project: String,
+        version: Option<String>,
+    },
+    Spigot {
+        resource: String,
         version: Option<String>,
     },
     GitHub {
@@ -32,11 +36,12 @@ pub enum Link {
     Path(String),
 }
 
-const SITES_WRITTEN_WITHOUT_A_SCHEME: [&str; 4] = [
+const SITES_WRITTEN_WITHOUT_A_SCHEME: [&str; 5] = [
     "modrinth.com/",
     "curseforge.com/",
     "github.com/",
     "hangar.papermc.io/",
+    "spigotmc.org/",
 ];
 
 fn is_a_known_site(text: &str) -> bool {
@@ -67,17 +72,20 @@ impl Link {
         if text.contains(char::is_whitespace) {
             return None;
         }
-        let rest = rest.split(['?', '#']).next().unwrap_or_default();
+        let (rest, query) = rest.split_once('?').unwrap_or((rest, ""));
+        let rest = rest.split('#').next().unwrap_or_default();
         let mut parts = rest.split('/').filter(|part| !part.is_empty());
         let host = parts.next()?;
         let host = host.strip_prefix("www.").unwrap_or(host);
         let path: Vec<&str> = parts.collect();
 
-        of_site(host, &path).or_else(|| {
-            let has_path = host.contains('.') || host.contains(':');
+        of_spigot(host, &path, query)
+            .or_else(|| of_site(host, &path))
+            .or_else(|| {
+                let has_path = host.contains('.') || host.contains(':');
 
-            (has_scheme && has_path && !path.is_empty()).then(|| Link::Url(text.to_owned()))
-        })
+                (has_scheme && has_path && !path.is_empty()).then(|| Link::Url(text.to_owned()))
+            })
     }
 
     pub fn address(&self) -> Option<String> {
@@ -113,6 +121,7 @@ impl Link {
             Self::Modrinth { .. } => SourceKind::Modrinth,
             Self::CurseForge { .. } => SourceKind::CurseForge,
             Self::Hangar { .. } => SourceKind::Hangar,
+            Self::Spigot { .. } => SourceKind::Spigot,
             Self::GitHub { .. } => SourceKind::GitHub,
             Self::Maven { .. } => SourceKind::Maven,
             Self::Url(_) => SourceKind::Url,
@@ -120,6 +129,20 @@ impl Link {
             Self::Path(_) => SourceKind::File,
         }
     }
+}
+
+fn of_spigot(host: &str, path: &[&str], query: &str) -> Option<Link> {
+    let ("spigotmc.org", ["resources", page, ..]) = (host, path) else {
+        return None;
+    };
+    let resource = resource_id(page)?.to_string();
+    let version = query
+        .split(['&', '#'])
+        .find_map(|pair| pair.strip_prefix("version="))
+        .filter(|version| version.parse::<u64>().is_ok())
+        .map(str::to_owned);
+
+    Some(Link::Spigot { resource, version })
 }
 
 fn of_site(host: &str, path: &[&str]) -> Option<Link> {
@@ -230,6 +253,20 @@ mod tests {
             Some(Link::Hangar {
                 project: text("ViaVersion"),
                 version: None,
+            })
+        );
+        assert_eq!(
+            Link::read("https://www.spigotmc.org/resources/placeholderapi.6245/"),
+            Some(Link::Spigot {
+                resource: text("6245"),
+                version: None,
+            })
+        );
+        assert_eq!(
+            Link::read("spigotmc.org/resources/6245/download?version=644618"),
+            Some(Link::Spigot {
+                resource: text("6245"),
+                version: Some(text("644618")),
             })
         );
         assert_eq!(

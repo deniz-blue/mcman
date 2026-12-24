@@ -61,6 +61,7 @@ impl App {
                 *version = number.or(version.take());
             }
             Candidate::CurseForge { file, .. } => *file = file_id.or(file.take()),
+            Candidate::Spigot { version, .. } => *version = file_id.or(version.take()),
             _ => {}
         }
 

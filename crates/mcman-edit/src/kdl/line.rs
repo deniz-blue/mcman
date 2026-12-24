@@ -1,6 +1,6 @@
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{KdlNamedNode, NodeDescription};
+use mcman_kdl::{KdlNamedNode, NodeDescription, Position};
 use mcman_model::{
     addons::{file::FileAddon, version_request::VersionRequest, Addon, AddonKind, AddonSource},
     manifest::{Line, PackageSelection, Target, TargetMeta},
@@ -137,9 +137,9 @@ fn installed_as(file: &FileAddon) -> Option<(&'static str, String)> {
 }
 
 fn as_written(node: &KdlNode) -> String {
-    let arguments = (0..).map_while(|index| nodes::argument(node, index));
+    let arguments = (0..).map_while(|index| fields::written(node, "", Position::Argument(index)));
 
-    [node.name().value()]
+    [node.name().value().to_owned()]
         .into_iter()
         .chain(arguments)
         .collect::<Vec<_>>()

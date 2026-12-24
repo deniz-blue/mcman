@@ -27,6 +27,7 @@ pub mod maven;
 pub mod modrinth;
 pub mod papermc;
 mod select;
+pub mod spigot;
 
 pub async fn resolve_addon(
     ctx: &AppContext,
@@ -67,6 +68,9 @@ pub async fn resolve_addon(
         )
         .await?
         .map(AddonSource::Hangar)),
+        AddonSource::Spigot(inner) => Ok(spigot::resolve(ctx, inner, folder, this_run, parent)
+            .await?
+            .map(AddonSource::Spigot)),
         AddonSource::GitHub(inner) => Ok(github::resolve(ctx, inner, folder, this_run, parent)
             .await?
             .map(AddonSource::GitHub)),

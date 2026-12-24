@@ -15,6 +15,7 @@ mod local;
 mod maven;
 mod modrinth;
 mod server;
+mod spigot;
 
 const RESULTS: u32 = 20;
 
@@ -94,6 +95,7 @@ pub async fn find(ctx: &AppContext, request: &FindRequest) -> Result<Vec<Found>>
         SourceKind::Modrinth => modrinth::find(ctx, request, link).await,
         SourceKind::CurseForge => curseforge::find(ctx, request, link).await,
         SourceKind::Hangar => hangar::find(ctx, request, link).await,
+        SourceKind::Spigot => spigot::find(ctx, request, link).await,
         SourceKind::GitHub => github::find(ctx, request, link).await,
         SourceKind::Maven => maven::find(ctx, request, link).await,
         SourceKind::Url => Ok(local::url(request)),

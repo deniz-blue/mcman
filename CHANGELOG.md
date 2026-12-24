@@ -3,6 +3,7 @@
 ## Unreleased
 
 - The server jar built with BuildTools is now `use buildtools`, and `use buildtools craftbukkit` builds CraftBukkit
+- `use spigot <resource id>` adds a plugin from spigotmc.org, through Spiget. `mcman api spigot` looks one up
 
 ## 0.4.4
 

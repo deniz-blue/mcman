@@ -2,6 +2,7 @@ pub(super) mod curseforge;
 pub(super) mod github;
 pub(super) mod hangar;
 mod modrinth;
+pub(super) mod spigot;
 
 use mcman_edit::Release;
 use miette::{miette, Result};
@@ -91,6 +92,7 @@ pub async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<Pro
         SourceKind::Modrinth => modrinth::project_page(ctx, request).await,
         SourceKind::CurseForge => curseforge::project_page(ctx, request).await,
         SourceKind::Hangar => hangar::project_page(ctx, request).await,
+        SourceKind::Spigot => spigot::project_page(ctx, request).await,
         SourceKind::GitHub => github::project_page(ctx, request).await,
         source => Err(miette!("there is no page for {}", source.name())),
     }
@@ -99,6 +101,10 @@ pub async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<Pro
 pub fn has_project_page(source: SourceKind) -> bool {
     matches!(
         source,
-        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar | SourceKind::GitHub
+        SourceKind::Modrinth
+            | SourceKind::CurseForge
+            | SourceKind::Hangar
+            | SourceKind::Spigot
+            | SourceKind::GitHub
     )
 }

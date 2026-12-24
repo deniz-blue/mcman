@@ -1,0 +1,13 @@
+{
+  "id": 6245,
+  "name": "PlaceholderAPI",
+  "external": false,
+  "premium": false,
+  "file": {
+    "type": ".jar",
+    "url": "resources/placeholderapi.6245/download?version=644618"
+  },
+  "version": {
+    "id": 644618
+  }
+}

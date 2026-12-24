@@ -25,6 +25,7 @@ pub mod maven;
 mod meta;
 pub mod modrinth;
 pub mod papermc;
+pub mod spigot;
 pub mod version_request;
 
 pub use meta::{AddonMeta, OptionalInstall, PackageMeta};
@@ -77,6 +78,7 @@ kdl_variants! {
         PaperMc => papermc::PaperMcAddon,
         FabricLoader => fabric::FabricLoaderAddon,
         Hangar => hangar::HangarAddon,
+        Spigot => spigot::SpigotAddon,
         CurseForge => curseforge::CurseForgeAddon,
         GitHub => github::GitHubAddon,
         Maven => maven::MavenAddon,
@@ -95,6 +97,7 @@ impl AddonKind {
             Self::Modrinth => "Modrinth",
             Self::CurseForge => "CurseForge",
             Self::Hangar => "Hangar",
+            Self::Spigot => "SpigotMC",
             Self::GitHub => "GitHub",
             Self::Maven => "Maven",
             Self::Jenkins => "Jenkins",
@@ -119,6 +122,7 @@ impl AddonSource {
             Self::Modrinth(addon) => addon.id.clone(),
             Self::PaperMc(addon) => addon.project.clone(),
             Self::Hangar(addon) => addon.project.clone(),
+            Self::Spigot(addon) => addon.resource.clone(),
             Self::CurseForge(addon) => addon.project.clone(),
             Self::GitHub(addon) => addon.repository.clone(),
             Self::Maven(addon) => format!("{}:{}", addon.group, addon.artifact),
@@ -137,6 +141,7 @@ impl AddonSource {
             Self::PaperMc(addon) => addon.build.as_deref(),
             Self::FabricLoader(addon) => addon.loader.as_deref(),
             Self::Hangar(addon) => addon.version.as_deref(),
+            Self::Spigot(addon) => addon.version.as_deref(),
             Self::CurseForge(addon) => addon.version.as_deref(),
             Self::GitHub(addon) => addon.tag.as_deref(),
             Self::Maven(addon) => addon.version.as_deref(),
@@ -153,6 +158,7 @@ impl AddonSource {
             Self::PaperMc(_) => Some(&papermc::BUILD),
             Self::FabricLoader(_) => Some(&fabric::LOADER),
             Self::Hangar(_) => Some(&hangar::VERSION),
+            Self::Spigot(_) => Some(&spigot::VERSION),
             Self::CurseForge(_) => Some(&curseforge::VERSION),
             Self::GitHub(_) => Some(&github::TAG),
             Self::Maven(_) => Some(&maven::VERSION),

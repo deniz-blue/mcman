@@ -27,7 +27,7 @@ pub(super) fn source_icon(source: SourceKind) -> Icon {
 
 fn placeholder(source: SourceKind) -> &'static str {
     match source {
-        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar => {
+        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar | SourceKind::Spigot => {
             "a name, or paste a link"
         }
         SourceKind::GitHub => "owner/repository, words, or a link",
@@ -41,7 +41,7 @@ fn placeholder(source: SourceKind) -> &'static str {
 fn lists_popular_ones(source: SourceKind) -> bool {
     matches!(
         source,
-        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar
+        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar | SourceKind::Spigot
     )
 }
 

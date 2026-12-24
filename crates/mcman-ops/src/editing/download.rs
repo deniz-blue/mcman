@@ -1,6 +1,5 @@
 use std::{
     fs,
-    io::Read,
     path::{Path, PathBuf},
 };
 
@@ -10,13 +9,14 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_output::TaskHandle;
-use mcman_store::ObjectKey;
 use miette::{bail, miette, IntoDiagnostic, Result};
 
-use crate::{context::AppContext, package_cache::download::download_into_store};
+use crate::{
+    context::AppContext,
+    package_cache::download::{download_into_store, is_a_zip},
+};
 
 const ZIP_ENDINGS: [&str; 3] = [".jar", ".zip", ".mrpack"];
-const ZIP_START: &[u8] = b"PK";
 
 fn plain_file_name(name: &str) -> Result<String> {
     let parsed = RelativePath::parse(name)
@@ -36,13 +36,6 @@ fn expected_checksums(release: &Release) -> Result<Option<Checksums>> {
     let checksums = Checksums::new(ChecksumAlgorithm::Sha512, digest).into_diagnostic()?;
 
     Ok(Some(checksums))
-}
-
-fn is_a_zip(ctx: &AppContext, key: &ObjectKey) -> Result<bool> {
-    let mut start = [0; ZIP_START.len()];
-    let mut file = ctx.store.objects().open(key).into_diagnostic()?;
-
-    Ok(file.read_exact(&mut start).is_ok() && start == ZIP_START)
 }
 
 pub async fn download_release(

@@ -4,7 +4,7 @@ use crate::{
     addons::{
         buildtools::BuildToolsAddon, curseforge::CurseForgeAddon, download::DownloadAddon,
         fabric::FabricLoaderAddon, github::GitHubAddon, hangar::HangarAddon, jenkins::JenkinsAddon,
-        maven::MavenAddon, modrinth::ModrinthAddon, papermc::PaperMcAddon,
+        maven::MavenAddon, modrinth::ModrinthAddon, papermc::PaperMcAddon, spigot::SpigotAddon,
         version_request::VersionRequest, AddonSource,
     },
     satisfies::{is_none_or_eq, unless_latest, Satisfies},
@@ -20,6 +20,7 @@ impl Satisfies for AddonSource {
             (Self::PaperMc(pinned), Self::PaperMc(request)) => pinned.satisfies(request),
             (Self::FabricLoader(pinned), Self::FabricLoader(request)) => pinned.satisfies(request),
             (Self::Hangar(pinned), Self::Hangar(request)) => pinned.satisfies(request),
+            (Self::Spigot(pinned), Self::Spigot(request)) => pinned.satisfies(request),
             (Self::GitHub(pinned), Self::GitHub(request)) => pinned.satisfies(request),
             (Self::Maven(pinned), Self::Maven(request)) => pinned.satisfies(request),
             (Self::CurseForge(pinned), Self::CurseForge(request)) => pinned.satisfies(request),
@@ -84,6 +85,13 @@ impl Satisfies for FabricLoaderAddon {
 impl Satisfies for HangarAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.project == request.project
+            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+    }
+}
+
+impl Satisfies for SpigotAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        self.resource == request.resource
             && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
     }
 }

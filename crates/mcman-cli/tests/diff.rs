@@ -270,6 +270,31 @@ fn a_release_download_keeps_its_identity_and_shows_its_tag() {
 }
 
 #[test]
+fn a_spigot_update_is_named_and_numbered_by_its_file_not_by_ids() {
+    let plugin = |id: &str, version: &str| {
+        let url = format!("https://api.spiget.org/v2/resources/6245/versions/{id}/download/proxy");
+        let hash = sha1(&url);
+
+        lockfile(
+            &["server server paper"],
+            &[format!(
+                "use spigot 6245 version=\"{id}\" lock:dir=plugins {{\n    \
+                 download \"{url}\" path=\"placeholderapi-{version}.jar\" sha1=\"{hash}\"\n}}"
+            )],
+        )
+    };
+
+    assert_eq!(
+        diff_of(
+            &plugin("625258", "2.12.2"),
+            &plugin("644618", "2.12.3"),
+            &[]
+        ),
+        "updated\n  placeholderapi 2.12.2 to 2.12.3\n"
+    );
+}
+
+#[test]
 fn files_of_your_own_are_listed_by_where_they_go() {
     let before = lockfile(&SERVER_AND_PACK, &[own_file("options.txt", "a")]);
     let after = lockfile(

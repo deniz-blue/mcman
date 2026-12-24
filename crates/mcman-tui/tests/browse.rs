@@ -75,6 +75,7 @@ fn it_opens_on_a_search_of_every_site_with_nothing_filtered() {
         "Modrinth",
         "CurseForge",
         "Hangar",
+        "SpigotMC",
         "GitHub",
         "esc quit",
     ] {

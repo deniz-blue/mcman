@@ -23,7 +23,7 @@ pub(crate) enum ConfirmRow {
 pub(crate) fn folder_for(source: SourceKind, kind: ProjectKind) -> &'static str {
     match source {
         SourceKind::File | SourceKind::Folder | SourceKind::PaperMc | SourceKind::Fabric => "",
-        SourceKind::Hangar => ProjectKind::Plugin.folder(),
+        SourceKind::Hangar | SourceKind::Spigot => ProjectKind::Plugin.folder(),
         _ => kind.folder(),
     }
 }

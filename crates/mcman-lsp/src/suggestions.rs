@@ -6,7 +6,8 @@ use mcman_model::{
 use mcman_ops::{
     context::AppContext,
     editing::{
-        find, open, platform_versions, Candidate, Drill, FindRequest, Found, SourceKind, Then,
+        find, open, platform_versions, project_page, Candidate, DatedRelease, Drill, FindRequest,
+        Found, PageRequest, SourceKind, Then,
     },
 };
 
@@ -29,6 +30,7 @@ pub async fn for_place(
         ModelValue::AddonVersion(AddonKind::Modrinth) => {
             versions(context, place, &surroundings).await
         }
+        ModelValue::AddonVersion(AddonKind::Spigot) => spigot_versions(context, place).await,
         ModelValue::AddonVersion(AddonKind::GitHub) => github_tags(context, place).await,
         ModelValue::AddonFile(AddonKind::GitHub) => github_files(context, place).await,
         ModelValue::PlatformVersion(platform) => {
@@ -51,6 +53,7 @@ fn source_of(kind: AddonKind) -> Option<SourceKind> {
         AddonKind::Modrinth => Some(SourceKind::Modrinth),
         AddonKind::CurseForge => Some(SourceKind::CurseForge),
         AddonKind::Hangar => Some(SourceKind::Hangar),
+        AddonKind::Spigot => Some(SourceKind::Spigot),
         AddonKind::GitHub => Some(SourceKind::GitHub),
         _ => None,
     }
@@ -113,8 +116,8 @@ fn project(found: Found, typed: &str) -> Option<Suggestion> {
         detail: Some(detail),
         description: (!found.note.is_empty()).then_some(found.note),
         documentation: Some(found.description),
+        snippet: matches!(found.then, Then::Add(Candidate::Spigot { .. })).then(|| value.clone()),
         value,
-        snippet: None,
     })
 }
 
@@ -138,17 +141,39 @@ async fn versions(
     else {
         return Vec::new();
     };
-    releases
+    releases.into_iter().map(release_by_id).collect()
+}
+
+async fn spigot_versions(context: &AppContext, place: &Place) -> Vec<Suggestion> {
+    let written = lookups::written_as(&place.node, ModelValue::AddonProject(AddonKind::Spigot));
+    let Some(resource) = written else {
+        return Vec::new();
+    };
+    let request = PageRequest {
+        source: SourceKind::Spigot,
+        project: resource.text.clone(),
+        loaders: Vec::new(),
+        minecraft: None,
+    };
+    let Ok(page) = project_page(context, &request).await else {
+        return Vec::new();
+    };
+
+    page.releases
         .into_iter()
-        .map(|found| Suggestion {
-            label: found.release.version_number.clone(),
-            value: found.release.version_id,
-            kind: SuggestionKind::Version,
-            detail: Some(format!("{} · {}", found.date, found.channel)),
-            documentation: Some(found.release.file_name),
-            ..Suggestion::default()
-        })
+        .map(|release| release_by_id(release.dated))
         .collect()
+}
+
+fn release_by_id(found: DatedRelease) -> Suggestion {
+    Suggestion {
+        label: found.release.version_number.clone(),
+        value: found.release.version_id,
+        kind: SuggestionKind::Version,
+        detail: Some(format!("{} · {}", found.date, found.channel)),
+        documentation: Some(found.release.file_name),
+        ..Suggestion::default()
+    }
 }
 
 async fn github_releases(context: &AppContext, place: &Place) -> Vec<Found> {

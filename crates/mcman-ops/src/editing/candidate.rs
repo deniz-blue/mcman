@@ -5,7 +5,8 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{
     curseforge::CurseForgeAddon, download::DownloadAddon, fabric::FabricLoaderAddon,
     file::FileAddon, folder::FolderAddon, github::GitHubAddon, hangar::HangarAddon,
-    maven::MavenAddon, modrinth::ModrinthAddon, papermc::PaperMcAddon, AddonSource,
+    maven::MavenAddon, modrinth::ModrinthAddon, papermc::PaperMcAddon, spigot::SpigotAddon,
+    AddonSource,
 };
 use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result};
@@ -27,6 +28,11 @@ pub enum Candidate {
     },
     Hangar {
         project: String,
+        version: Option<String>,
+    },
+    Spigot {
+        resource: String,
+        title: String,
         version: Option<String>,
     },
     GitHub {
@@ -61,6 +67,7 @@ impl Candidate {
             Self::Modrinth { .. } => SourceKind::Modrinth,
             Self::CurseForge { .. } => SourceKind::CurseForge,
             Self::Hangar { .. } => SourceKind::Hangar,
+            Self::Spigot { .. } => SourceKind::Spigot,
             Self::GitHub { .. } => SourceKind::GitHub,
             Self::Maven { .. } => SourceKind::Maven,
             Self::Url { .. } => SourceKind::Url,
@@ -76,7 +83,7 @@ impl Candidate {
             Self::File { .. } | Self::Folder { .. } | Self::PaperMc { .. } | Self::FabricLoader => {
                 ""
             }
-            Self::Hangar { .. } => ProjectKind::Plugin.folder(),
+            Self::Hangar { .. } | Self::Spigot { .. } => ProjectKind::Plugin.folder(),
             _ => kind.folder(),
         }
     }
@@ -106,7 +113,7 @@ impl Candidate {
 
     pub fn title(&self) -> String {
         match self {
-            Self::CurseForge { title, .. } => title.clone(),
+            Self::CurseForge { title, .. } | Self::Spigot { title, .. } => title.clone(),
             Self::GitHub { repository, .. } => repository
                 .rsplit('/')
                 .next()
@@ -136,6 +143,9 @@ impl Candidate {
             Self::Hangar { project, version } => {
                 AddonSource::Hangar(HangarAddon { project, version })
             }
+            Self::Spigot {
+                resource, version, ..
+            } => AddonSource::Spigot(SpigotAddon { resource, version }),
             Self::GitHub {
                 repository,
                 tag,

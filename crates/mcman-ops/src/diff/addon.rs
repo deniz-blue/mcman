@@ -241,7 +241,7 @@ impl AddonState {
             .or_else(|| modrinth.map(|origin| origin.project_title.clone()))
             .or_else(|| curseforge.and_then(|origin| origin.project_title.clone()))
             .or_else(|| match declared {
-                Some(AddonSource::GitHub(_)) => project_in_name.clone(),
+                Some(AddonSource::GitHub(_) | AddonSource::Spigot(_)) => project_in_name.clone(),
                 declared => declared.and_then(title_of_source),
             })
             .or_else(|| project_in_name.clone())
@@ -506,6 +506,7 @@ fn identity_of_source(source: &AddonSource, project_in_name: Option<&str>) -> Ad
         AddonSource::Modrinth(addon) => identity("modrinth", &addon.id),
         AddonSource::CurseForge(addon) => identity("curseforge", &addon.project),
         AddonSource::Hangar(addon) => identity("hangar", addon.project.to_lowercase()),
+        AddonSource::Spigot(addon) => identity("spigot", &addon.resource),
         AddonSource::GitHub(addon) => identity(
             "github",
             format!("{} {file}", addon.repository.to_lowercase()),
@@ -537,6 +538,7 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
         AddonSource::Modrinth(addon) => Some(addon.id.clone()),
         AddonSource::CurseForge(addon) => Some(addon.project.clone()),
         AddonSource::Hangar(addon) => Some(addon.project.clone()),
+        AddonSource::Spigot(addon) => Some(addon.resource.clone()),
         AddonSource::GitHub(addon) => addon.repository.rsplit('/').next().map(str::to_owned),
         AddonSource::Maven(addon) => Some(FileName::read(&addon.artifact).project.to_owned()),
         AddonSource::Jenkins(addon) => addon.job.rsplit('/').next().map(str::to_owned),
@@ -562,7 +564,7 @@ fn version_of_source(source: &AddonSource, main: Option<&Download>) -> Option<St
             .and_then(|download| download.modrinth.as_ref())
             .is_none_or(|origin| origin.version_id != version)
             .then(|| version.to_owned()),
-        AddonSource::CurseForge(_) => None,
+        AddonSource::CurseForge(_) | AddonSource::Spigot(_) => None,
         AddonSource::PaperMc(addon) => Some(match &addon.version {
             Some(game) => format!("{game} build {version}"),
             None => format!("build {version}"),
@@ -608,6 +610,10 @@ fn page_of(
             "{}/job/{}",
             addon.url.trim_end_matches('/'),
             addon.job.replace('/', "/job/")
+        )),
+        (None, Some(AddonSource::Spigot(addon))) => Some(format!(
+            "https://www.spigotmc.org/resources/{}/",
+            addon.resource
         )),
         (None, Some(AddonSource::PaperMc(addon))) => {
             Some(format!("https://papermc.io/software/{}", addon.project))

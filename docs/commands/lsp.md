@@ -6,7 +6,7 @@ A language server for `mcman.kdl`, over stdio. An editor starts it; you don't ru
 | --- | --- |
 | While typing | Mistakes are underlined, all of them at once. Missing files, mods Modrinth doesn't have and versions that don't fit your Minecraft version follow a moment later. |
 | On open and save | What [`mcman check`](./check.md) finds, under the `use` or `include` line the mod came from. |
-| Completion | Node names, properties and their values, mods by name (Modrinth, CurseForge, Hangar, GitHub), versions, files. |
+| Completion | Node names, properties and their values, mods by name (Modrinth, CurseForge, Hangar, SpigotMC, GitHub), versions, files. |
 | Hover | A mod's name, icon, description, version, sides and link. What a node or property means. |
 | Beside a version | The version number behind an id, and `↑` with the newer one. |
 | Quick fixes | Update, pin or unpin a mod, update them all, add what a mod needs. |

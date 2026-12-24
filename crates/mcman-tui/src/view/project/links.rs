@@ -28,6 +28,7 @@ fn icon_of(url: &str) -> Icon {
         Some("modrinth.com") => Icon::Modrinth,
         Some("curseforge.com") => Icon::CurseForge,
         Some("hangar.papermc.io") => Icon::Hangar,
+        Some("spigotmc.org") => Icon::Spigot,
         _ => Icon::Url,
     }
 }

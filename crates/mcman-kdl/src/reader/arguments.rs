@@ -65,7 +65,18 @@ impl<'a> Reader<'a, '_> {
     pub fn required_argument_or_property(&mut self, entry: &'static EntryDescription) -> String {
         self.note(entry, Ask::ArgumentOrProperty, true);
 
-        match self.take_argument_or_property(entry.name) {
+        let value = self.take_argument_or_property(entry.name);
+        self.required(entry, value)
+    }
+
+    pub fn required_id_argument_or_property(&mut self, entry: &'static EntryDescription) -> String {
+        self.note(entry, Ask::ArgumentOrProperty, true);
+        let value = self.take_argument_or_property_as(entry.name, Self::id);
+        self.required(entry, value)
+    }
+
+    fn required(&mut self, entry: &'static EntryDescription, value: Option<String>) -> String {
+        match value {
             Some(value) => value,
             None => {
                 self.reject(format!("`{}` is required", entry.name));
@@ -90,6 +101,14 @@ impl<'a> Reader<'a, '_> {
     }
 
     fn take_argument_or_property(&mut self, name: &'static str) -> Option<String> {
+        self.take_argument_or_property_as(name, Self::string)
+    }
+
+    fn take_argument_or_property_as(
+        &mut self,
+        name: &'static str,
+        read: fn(&mut Self, &KdlEntry) -> Option<String>,
+    ) -> Option<String> {
         self.properties_read.push(name);
         let positional = self.arguments().nth(self.arguments_read);
         self.arguments_read += 1;
@@ -98,9 +117,9 @@ impl<'a> Reader<'a, '_> {
             (Some(named), Some(repeat)) => {
                 self.errors
                     .push(repeat.span(), format!("`{name}` is given twice"));
-                self.string(named)
+                read(self, named)
             }
-            (Some(entry), None) | (None, Some(entry)) => self.string(entry),
+            (Some(entry), None) | (None, Some(entry)) => read(self, entry),
             (None, None) => None,
         }
     }

@@ -154,6 +154,13 @@ impl<'a, 'e> Reader<'a, 'e> {
         }
     }
 
+    fn id(&mut self, entry: &KdlEntry) -> Option<String> {
+        match entry.value() {
+            KdlValue::Integer(number) if *number >= 0 => Some(number.to_string()),
+            _ => self.string(entry),
+        }
+    }
+
     fn string(&mut self, entry: &KdlEntry) -> Option<String> {
         match entry.value() {
             KdlValue::String(value) => Some(value.clone()),

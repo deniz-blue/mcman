@@ -1,0 +1,13 @@
+{
+  "id": 12056,
+  "name": "PetBlocks",
+  "external": true,
+  "premium": true,
+  "file": {
+    "type": ".jar",
+    "url": "resources/petblocks.12056/download?version=99936445"
+  },
+  "version": {
+    "id": 99936445
+  }
+}

@@ -90,6 +90,10 @@ async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<Ne
             PinnedInput::Download(download) => Some(download),
             _ => None,
         });
+    let version = resolved
+        .version_number
+        .clone()
+        .or_else(|| version_of(&resolved.resolved));
     let listing = match (candidate, &resolved.resolved) {
         (Candidate::CurseForge { project_id, .. }, AddonSource::CurseForge(file)) => {
             Listing::CurseForge {
@@ -110,7 +114,7 @@ async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<Ne
         source,
         side: candidate.side(),
         folder: candidate.install_folder(request.kind),
-        version: version_of(&resolved.resolved),
+        version,
         download: download.map(|download| PinnedDownload {
             file_name: download.path.to_string(),
             url: download.url.clone(),

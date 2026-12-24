@@ -14,7 +14,7 @@ pub use description::{
     NodeDescription, PathKind, Position, ValueKind,
 };
 pub use errors::{DecodeError, DecodeErrors, Errors, KdlParseError};
-pub use kdl::{KdlDocument, KdlNode};
+pub use kdl::{KdlDocument, KdlNode, KdlValue};
 pub use reader::{ChildNode, Reader};
 pub use recover::{parse_recovering, Recovered};
 pub use spanned::Spanned;
@@ -132,6 +132,13 @@ pub fn write_entries(value: &impl KdlWrite, f: &mut fmt::Formatter<'_>) -> fmt::
     }
 
     Ok(())
+}
+
+pub fn id_value(id: &str) -> KdlValue {
+    match id.parse::<u64>() {
+        Ok(number) if number.to_string() == id => KdlValue::Integer(number.into()),
+        _ => KdlValue::String(id.to_owned()),
+    }
 }
 
 pub fn push_child(node: &mut KdlNode, child: KdlNode) {

@@ -11,6 +11,7 @@ pub enum SourceKind {
     Modrinth,
     CurseForge,
     Hangar,
+    Spigot,
     GitHub,
     Maven,
     Url,
@@ -32,10 +33,11 @@ const PROXIES_AND_PLUGIN_SERVERS: [&str; 8] = [
 ];
 
 impl SourceKind {
-    pub const ALL: [SourceKind; 10] = [
+    pub const ALL: [SourceKind; 11] = [
         Self::Modrinth,
         Self::CurseForge,
         Self::Hangar,
+        Self::Spigot,
         Self::GitHub,
         Self::Maven,
         Self::Url,
@@ -56,6 +58,7 @@ impl SourceKind {
             Self::Modrinth => AddonKind::Modrinth,
             Self::CurseForge => AddonKind::CurseForge,
             Self::Hangar => AddonKind::Hangar,
+            Self::Spigot => AddonKind::Spigot,
             Self::GitHub => AddonKind::GitHub,
             Self::Maven => AddonKind::Maven,
             Self::Url => AddonKind::Download,
@@ -88,7 +91,7 @@ impl SourceKind {
         Self::ALL
             .into_iter()
             .filter(|source| match source {
-                Self::Hangar => serves_plugins,
+                Self::Hangar | Self::Spigot => serves_plugins,
                 Self::File | Self::Folder => !holds_only_downloads,
                 Self::PaperMc => !holds_only_downloads && (serves_plugins || unmodded),
                 Self::Fabric => !holds_only_downloads && (has(&["fabric"]) || unmodded),

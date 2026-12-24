@@ -137,6 +137,33 @@ pub enum ProviderError {
     )]
     HostedElsewhere { name: String, url: String },
 
+    #[error("`{name}` is paid, so it can't be downloaded")]
+    #[diagnostic(
+        code(mcman::spigot_paid),
+        help("Add the file you bought with `use file`.")
+    )]
+    SpigotPaid { name: String },
+
+    #[error("`{name}` isn't hosted on SpigotMC: {url}")]
+    #[diagnostic(code(mcman::spigot_external), help("{way_out}"))]
+    SpigotExternal {
+        name: String,
+        url: String,
+        way_out: String,
+    },
+
+    #[error("could not get {locked} from SpigotMC, where the newest is {newest}")]
+    #[diagnostic(
+        code(mcman::spigot_version_unavailable),
+        help("`mcman update` locks the newest one. A `version=` in the manifest has to change first.")
+    )]
+    SpigotVersionUnavailable {
+        locked: String,
+        newest: String,
+        #[source]
+        cause: Box<dyn std::error::Error + Send + Sync>,
+    },
+
     #[error("the chosen version has no file named `{file}`")]
     #[diagnostic(code(mcman::no_such_file))]
     NoSuchFile { file: String },

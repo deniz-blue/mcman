@@ -21,6 +21,7 @@ mod mojang;
 mod neoforge;
 mod papermc;
 mod quilt;
+mod spigot;
 
 use buildtools::BuildToolsCommand;
 use curseforge::CurseForgeCommand;
@@ -35,6 +36,7 @@ use mojang::MojangCommand;
 use neoforge::NeoForgeCommand;
 use papermc::PaperMcCommand;
 use quilt::QuiltCommand;
+use spigot::SpigotCommand;
 
 #[derive(Debug, Args)]
 pub struct ApiArgs {
@@ -53,6 +55,9 @@ pub enum ApiService {
     /// Hangar (hangar.papermc.io)
     #[command(subcommand)]
     Hangar(HangarCommand),
+    /// SpigotMC resources through Spiget (api.spiget.org)
+    #[command(subcommand)]
+    Spigot(SpigotCommand),
     /// GitHub repositories and releases (api.github.com)
     #[command(subcommand, name = "github")]
     GitHub(GitHubCommand),
@@ -110,6 +115,7 @@ impl ApiArgs {
             ApiService::Modrinth(command) => command.fetch(http).await?,
             ApiService::CurseForge(command) => command.fetch(http).await?,
             ApiService::Hangar(command) => command.fetch(http).await?,
+            ApiService::Spigot(command) => command.fetch(http).await?,
             ApiService::GitHub(command) => command.fetch(http).await?,
             ApiService::PaperMc(command) => command.fetch(http).await?,
             ApiService::Mojang(command) => command.fetch(http).await?,

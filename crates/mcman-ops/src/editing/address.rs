@@ -20,6 +20,7 @@ impl ProjectAddress {
             Link::Modrinth { project, version } => (SourceKind::Modrinth, project, version),
             Link::CurseForge { slug, file } => (SourceKind::CurseForge, slug, file),
             Link::Hangar { project, version } => (SourceKind::Hangar, project, version),
+            Link::Spigot { resource, version } => (SourceKind::Spigot, resource, version),
             Link::GitHub {
                 repository, tag, ..
             } => (SourceKind::GitHub, repository, tag),

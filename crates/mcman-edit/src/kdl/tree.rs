@@ -194,7 +194,12 @@ fn dress(
         pin: !inherited.in_package
             && matches!(
                 entry.addon_kind(),
-                Some(AddonKind::CurseForge | AddonKind::Hangar | AddonKind::GitHub)
+                Some(
+                    AddonKind::CurseForge
+                        | AddonKind::Hangar
+                        | AddonKind::Spigot
+                        | AddonKind::GitHub
+                )
             ),
     };
 }

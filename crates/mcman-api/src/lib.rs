@@ -25,6 +25,7 @@ pub mod mojang;
 pub mod neoforge;
 pub mod papermc;
 pub mod quilt;
+pub mod spiget;
 
 const NO_QUERY: &[(&str, &str)] = &[];
 const PATH_SEGMENT: &AsciiSet = &NON_ALPHANUMERIC.remove(b'.').remove(b'-').remove(b'_');

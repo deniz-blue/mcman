@@ -15,7 +15,9 @@ fn pause_for(source: SourceKind) -> Duration {
     Duration::from_millis(match source {
         // GitHub allows ten searches a minute without a token.
         SourceKind::GitHub => 800,
-        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar => 300,
+        SourceKind::Modrinth | SourceKind::CurseForge | SourceKind::Hangar | SourceKind::Spigot => {
+            300
+        }
         SourceKind::Maven => 500,
         SourceKind::Url
         | SourceKind::File

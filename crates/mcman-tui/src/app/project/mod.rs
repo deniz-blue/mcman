@@ -79,6 +79,7 @@ pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
     let source = match entry.addon_kind()? {
         AddonKind::CurseForge => SourceKind::CurseForge,
         AddonKind::Hangar => SourceKind::Hangar,
+        AddonKind::Spigot => SourceKind::Spigot,
         AddonKind::GitHub => SourceKind::GitHub,
         _ => return None,
     };
@@ -98,6 +99,7 @@ fn project_of_result(found: &Found) -> Option<(SourceKind, String)> {
             (SourceKind::CurseForge, project_id.to_string())
         }
         Then::Add(Candidate::Hangar { project, .. }) => (SourceKind::Hangar, project.clone()),
+        Then::Add(Candidate::Spigot { resource, .. }) => (SourceKind::Spigot, resource.clone()),
         Then::Open(Drill::Releases { repository }) => (SourceKind::GitHub, repository.clone()),
         _ => return None,
     })

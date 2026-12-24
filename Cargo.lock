@@ -2379,6 +2379,7 @@ name = "mcman-ops"
 version = "0.6.0"
 dependencies = [
  "async-trait",
+ "base64 0.22.1",
  "cacache",
  "cafebabe",
  "chrono",
@@ -2401,6 +2402,7 @@ dependencies = [
  "path-clean",
  "reqwest",
  "reqwest-middleware",
+ "sanitize-filename",
  "serde",
  "serde-saphyr",
  "serde_json",

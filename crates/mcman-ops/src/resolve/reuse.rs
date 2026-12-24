@@ -127,6 +127,7 @@ impl EntryName for AddonSource {
             AddonSource::Modrinth(addon) => addon.id.clone(),
             AddonSource::PaperMc(addon) => addon.project.clone(),
             AddonSource::Hangar(addon) => addon.project.clone(),
+            AddonSource::Spigot(addon) => addon.resource.clone(),
             AddonSource::CurseForge(addon) => addon.project.clone(),
             AddonSource::GitHub(addon) => addon.repository.clone(),
             AddonSource::Maven(addon) => format!("{}:{}", addon.group, addon.artifact),
