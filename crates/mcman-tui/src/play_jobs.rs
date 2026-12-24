@@ -5,7 +5,7 @@ use mcman_ops::{
     editing::{open_pack, OpenPack, PackFile},
     play::{
         list_instances, pick_instance, play, GameProcess, Instance, Launcher, LauncherPlaces,
-        ListedInstance, NewInstance, PlayAnswers, PlayOutcome, PlayTarget,
+        ListedInstance, MmcError, NewInstance, PlayAnswers, PlayOutcome, PlayTarget,
     },
     project::Project,
     pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
@@ -34,7 +34,10 @@ pub enum PlayJob {
         answers: PlayAnswers,
         cache: Arc<ChangeCache>,
     },
-    LookForTheGame(Instance),
+    LookForTheGame {
+        instance: Instance,
+        launcher_preparing_it: Option<Launcher>,
+    },
     ListChanges {
         instance: Instance,
         cache: Arc<ChangeCache>,
@@ -47,12 +50,19 @@ pub enum PlayJob {
     },
 }
 
+pub enum Sighting {
+    Game(GameProcess),
+    NoGame,
+    LauncherStillUp,
+    LauncherGone,
+}
+
 pub enum PlayReply {
     Listed(Result<Listing, String>),
     Created(Result<(), String>),
     Picked(Result<(), String>),
     Launched(Result<PlayOutcome, String>),
-    Game(Result<Option<GameProcess>, String>),
+    Game(Result<Sighting, String>),
     Changes(Result<Option<FolderChanges>, String>),
     Stopped(Result<(), String>),
     Pulled(Result<(Box<OpenPack>, usize), String>),
@@ -126,8 +136,22 @@ async fn changes(
     Ok(Some(found))
 }
 
-async fn running_game(instance: Instance) -> Result<Option<GameProcess>> {
-    let looked = spawn_blocking(move || instance.running_game());
+async fn look_for_the_game(
+    instance: Instance,
+    launcher_preparing_it: Option<Launcher>,
+) -> Result<Sighting> {
+    let looked = spawn_blocking(move || {
+        let launcher_is_up = launcher_preparing_it
+            .map(|launcher| launcher.is_running())
+            .transpose()?;
+
+        Ok::<_, MmcError>(match (instance.running_game()?, launcher_is_up) {
+            (Some(game), _) => Sighting::Game(game),
+            (None, None) => Sighting::NoGame,
+            (None, Some(true)) => Sighting::LauncherStillUp,
+            (None, Some(false)) => Sighting::LauncherGone,
+        })
+    });
 
     Ok(looked.await.into_diagnostic()??)
 }
@@ -178,8 +202,12 @@ pub async fn run(
             let outcome = launch(ctx, manifest, &target, &listed, answers, &cache).await;
             PlayReply::Launched(outcome.map_err(message))
         }
-        PlayJob::LookForTheGame(instance) => {
-            PlayReply::Game(running_game(instance).await.map_err(message))
+        PlayJob::LookForTheGame {
+            instance,
+            launcher_preparing_it,
+        } => {
+            let seen = look_for_the_game(instance, launcher_preparing_it).await;
+            PlayReply::Game(seen.map_err(message))
         }
         PlayJob::ListChanges { instance, cache } => {
             let found = changes(ctx, manifest, &target, &instance, &cache).await;

@@ -92,7 +92,10 @@ impl Playground {
         let program = programs.path().join("fake-launcher");
         put(
             &program,
-            b"#!/bin/sh\necho \"$*\" >> \"${0%/*}/launched\"\n",
+            b"#!/bin/bash\necho \"$*\" >> \"${0%/*}/launched\"\n\
+              [ -e \"${0%/*}/stays-up\" ] || exit 0\n\
+              echo $$ > \"${0%/*}/pid\"\n\
+              for i in {1..300}; do sleep 0.1; done\n",
         );
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).expect("runs");
 
@@ -200,6 +203,20 @@ impl Playground {
             assert!(log.lines().all(|line| line == "--launch neko"), "{log}");
             log.lines().count()
         })
+    }
+
+    fn launcher_stays_up(&self) {
+        put(&self.programs.path().join("stays-up"), b"");
+    }
+
+    fn close_the_launcher(&self) {
+        let pid = std::fs::read_to_string(self.programs.path().join("pid")).expect("it is up");
+        let closed = Process::new("kill")
+            .arg(pid.trim())
+            .status()
+            .expect("kill runs");
+        assert!(closed.success());
+        thread::sleep(Duration::from_millis(200));
     }
 
     fn start_a_game(&self) {
@@ -374,10 +391,7 @@ async fn changes_made_in_the_game_are_listed_and_pulled_into_the_tree() {
             "Pull 2",
         ],
     );
-    press(
-        &mut playground.app,
-        &[KeyCode::Down, KeyCode::Down, KeyCode::Down],
-    );
+    press(&mut playground.app, &[KeyCode::Down, KeyCode::Down]);
     keys(&mut playground.app, " ");
     let screen = playground.screen();
     assert_shows(&screen, &["Pull 1", "enter pull 1", "space pick"]);
@@ -438,6 +452,26 @@ async fn a_running_game_shows_its_time_and_only_capital_k_kills_it() {
     assert_shows(&playground.screen(), &["Launch"]);
     assert_hides(&playground.screen(), &["Kill"]);
     assert_eq!(playground.launched().await, 0);
+}
+
+#[tokio::test]
+async fn a_launch_is_waited_for_as_long_as_the_launcher_is_up() {
+    let mut playground = Playground::new().await;
+    playground.play_in_a_new_instance().await;
+    playground.launcher_stays_up();
+
+    playground.press(&[KeyCode::Enter]).await;
+    assert_eq!(playground.launched().await, 1);
+    playground
+        .settle_at(Instant::now() + Duration::from_secs(3600))
+        .await;
+
+    assert_hides(&playground.screen(), &["Launch", "Kill"]);
+
+    playground.close_the_launcher();
+    playground.look_again().await;
+
+    assert_shows(&playground.screen(), &["Launch"]);
 }
 
 #[tokio::test]

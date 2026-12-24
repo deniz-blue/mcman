@@ -101,6 +101,17 @@ impl GameProcess {
     }
 }
 
+pub(crate) fn any_process(is_wanted: impl Fn(&Process) -> bool) -> Result<bool, MmcError> {
+    let system = processes(ProcessesToUpdate::All)?;
+
+    Ok(system
+        .processes()
+        .values()
+        .filter(|process| process.thread_kind().is_none())
+        .filter(|process| process.status() != ProcessStatus::Zombie)
+        .any(is_wanted))
+}
+
 fn processes(which: ProcessesToUpdate<'_>) -> Result<System, MmcError> {
     let mut system = System::new().map_err(MmcError::Processes)?;
     let wanted = ProcessRefreshKind::nothing()

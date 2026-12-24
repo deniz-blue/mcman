@@ -17,7 +17,7 @@ use crate::app::play::Listing;
 pub(crate) enum Game {
     Unknown,
     Stopped,
-    Starting(Instant),
+    Starting,
     Running(GameProcess),
     Stopping(GameProcess),
 }
@@ -123,14 +123,14 @@ impl Session {
         self.is_building
             || matches!(
                 self.game,
-                Game::Unknown | Game::Starting(_) | Game::Stopping(_)
+                Game::Unknown | Game::Starting | Game::Stopping(_)
             )
     }
 
     pub fn has_something_under_way(&self) -> bool {
         self.is_building
             || self.is_pulling
-            || matches!(self.game, Game::Starting(_) | Game::Stopping(_))
+            || matches!(self.game, Game::Starting | Game::Stopping(_))
     }
 
     pub fn forget_what_was_asked_for(&mut self) {
@@ -139,7 +139,7 @@ impl Session {
         self.is_building = false;
         self.is_pulling = false;
         self.restarts = false;
-        if matches!(self.game, Game::Starting(_) | Game::Stopping(_)) {
+        if matches!(self.game, Game::Starting | Game::Stopping(_)) {
             self.game = Game::Unknown;
         }
     }

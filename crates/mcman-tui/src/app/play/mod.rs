@@ -14,7 +14,7 @@ use mcman_ops::{
 use crate::{
     app::{App, Page},
     icons::Icon,
-    play_jobs::{PlayCommand, PlayJob, PlayReply},
+    play_jobs::{PlayCommand, PlayJob, PlayReply, Sighting},
     worker::Command,
 };
 
@@ -27,7 +27,6 @@ pub(crate) use session::{holds_separate_files, Game, PlayFocus, Question, Sessio
 
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 const BETWEEN_LOOKS_WHILE_STARTING: Duration = Duration::from_millis(300);
-const LONGEST_START: Duration = Duration::from_secs(120);
 
 #[derive(Clone)]
 pub struct Listing {
@@ -226,7 +225,7 @@ impl App {
             return;
         };
         let between = match session.game {
-            Game::Starting(_) => BETWEEN_LOOKS_WHILE_STARTING,
+            Game::Starting => BETWEEN_LOOKS_WHILE_STARTING,
             _ => BETWEEN_LOOKS,
         };
         let looks_for_the_game = !matches!(session.game, Game::Stopping(_))
@@ -235,10 +234,15 @@ impl App {
             && !session.is_pulling
             && session.changes_poll.starts_if_due(now, BETWEEN_LOOKS);
         let instance = session.played_in.instance.clone();
+        let launcher_preparing_it =
+            matches!(session.game, Game::Starting).then(|| session.played_in.launcher.clone());
         let cache = Arc::clone(&session.cache);
 
         if looks_for_the_game {
-            self.send(PlayJob::LookForTheGame(instance.clone()));
+            self.send(PlayJob::LookForTheGame {
+                instance: instance.clone(),
+                launcher_preparing_it,
+            });
         }
         if lists_changes {
             self.send(PlayJob::ListChanges { instance, cache });
@@ -451,7 +455,7 @@ impl App {
                 session.cursor = None;
             }
             Ok(PlayOutcome::Launched { backup }) => {
-                session.game = Game::Starting(Instant::now());
+                session.game = Game::Starting;
                 session.answers = Default::default();
                 session.backup = backup.or(session.backup.take());
                 session.game_poll.ask_again_at_once();
@@ -461,26 +465,19 @@ impl App {
         }
     }
 
-    fn looked_for_the_game(&mut self, found: Result<Option<mcman_ops::play::GameProcess>, String>) {
+    fn looked_for_the_game(&mut self, seen: Result<Sighting, String>) {
         let Some(session) = self.session_mut() else {
             return;
         };
-        let now = Instant::now();
-        session.game_poll.ended(now);
+        session.game_poll.ended(Instant::now());
         if matches!(session.game, Game::Stopping(_)) {
             return;
         }
-        match found {
-            Ok(Some(game)) => session.game = Game::Running(game),
-            Ok(None) => {
-                let is_still_starting = matches!(
-                    session.game,
-                    Game::Starting(since) if now.duration_since(since) < LONGEST_START
-                );
-                if !is_still_starting {
-                    session.game = Game::Stopped;
-                }
-            }
+        match seen {
+            Ok(Sighting::Game(game)) => session.game = Game::Running(game),
+            Ok(Sighting::LauncherStillUp) => {}
+            Ok(Sighting::NoGame) if session.game == Game::Starting => {}
+            Ok(Sighting::NoGame | Sighting::LauncherGone) => session.game = Game::Stopped,
             Err(error) => {
                 session.game = Game::Stopped;
                 session.problem = Some(error);

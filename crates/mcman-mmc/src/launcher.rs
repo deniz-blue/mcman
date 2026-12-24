@@ -1,6 +1,6 @@
 use std::{
     collections::HashSet,
-    ffi::OsString,
+    ffi::{OsStr, OsString},
     io::ErrorKind,
     path::{Path, PathBuf},
     process::Stdio,
@@ -9,7 +9,10 @@ use std::{
 use mcman_io::fs::FsError;
 use tokio::process::Command;
 
-use crate::{config::Settings, instance::INSTANCE_CONFIG, Instance, MmcError, NewInstance};
+use crate::{
+    config::Settings, instance::INSTANCE_CONFIG, process::any_process, Instance, MmcError,
+    NewInstance,
+};
 
 const PROGRAM: &str = "prismlauncher";
 const DATA_FOLDER: &str = "PrismLauncher";
@@ -191,6 +194,31 @@ impl Launcher {
         new.write_to(&folder).await?;
 
         Instance::read(&folder)
+    }
+
+    // Prism gets a game ready in its own process, downloads included, before Java is started.
+    pub fn is_running(&self) -> Result<bool, MmcError> {
+        let Some(program) = self.command.as_deref().and_then(<[_]>::first) else {
+            return Ok(false);
+        };
+        let program = Path::new(program);
+        let (argument, name) = match self.kind {
+            LauncherKind::Prism => (
+                program.as_os_str(),
+                program.file_stem().filter(|name| *name == PROGRAM),
+            ),
+            LauncherKind::PrismFlatpak => (OsStr::new(FLATPAK_ID), Some(OsStr::new(PROGRAM))),
+        };
+
+        any_process(|process| {
+            let started_as = process.cmd().first().map(Path::new);
+            let is_named = [process.exe(), started_as]
+                .into_iter()
+                .flatten()
+                .any(|path| name.is_some() && path.file_stem() == name);
+
+            is_named || process.cmd().iter().any(|given| given == argument)
+        })
     }
 
     pub fn launch(&self, instance: &Instance) -> Result<(), MmcError> {
