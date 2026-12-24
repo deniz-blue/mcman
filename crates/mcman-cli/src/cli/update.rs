@@ -1,10 +1,7 @@
 use std::path::Path;
 
 use clap::Args;
-use mcman_ops::{
-    project::{update_lockfile, TargetSelection},
-    resolve::LockfileReuse,
-};
+use mcman_ops::{project::update_lockfile, resolve::LockfileReuse};
 use mcman_output::TaskReporter;
 use miette::Result;
 
@@ -28,9 +25,14 @@ impl UpdateArgs {
             false => LockfileReuse::Except(self.entries),
         };
 
-        let every = TargetSelection::All;
-        update_lockfile(&ctx, &project, &reuse, &every, &TaskReporter::open()).await?;
+        let reporter = TaskReporter::open();
+        let broken = update_lockfile(&ctx, &project, &reuse, &reporter)
+            .await?
+            .broken;
+        if !broken.is_empty() {
+            reporter.warn("the broken entries keep what mcman.lock had for them");
+        }
 
-        Ok(())
+        broken.into_result()
     }
 }

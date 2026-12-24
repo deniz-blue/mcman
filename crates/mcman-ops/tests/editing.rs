@@ -1,7 +1,8 @@
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Arc};
 
 use mcman_edit::{Edit, EntryId, FileChange, NewAddon, Place};
-use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
+use mcman_io::relative_path::RelativePath;
+use mcman_model::addons::{file::FileAddon, modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::{
     context::AppContext,
     editing::{open_pack, pack_at, plan_save, write_changes, PackFile},
@@ -178,6 +179,54 @@ async fn an_entry_no_target_installs_does_not_fail_the_lock() {
         .unwrap();
 
     assert_eq!(plan.lock_problem, None);
+}
+
+#[tokio::test]
+async fn a_save_locks_every_entry_that_is_not_broken() {
+    let root = TempDir::new().unwrap();
+    write(root.path(), "there.txt", "there");
+    write(
+        root.path(),
+        "mcman.kdl",
+        "use file \"./missing.txt\"\ntarget files path=\"./out\"\n",
+    );
+    let file = pack_at(root.path()).unwrap();
+    let mut open = open_pack(file.clone()).unwrap();
+    let addon = NewAddon {
+        name: "there".into(),
+        title: "There".into(),
+        source: AddonSource::File(FileAddon {
+            from: "there.txt".into(),
+            path: RelativePath::parse("there.txt").unwrap(),
+            url: None,
+        }),
+        side: None,
+        folder: "",
+        version: None,
+        download: None,
+    };
+    open.document
+        .apply(&Edit::Add {
+            place: Place::End,
+            addon,
+        })
+        .unwrap();
+    let store = TempDir::new().unwrap();
+    let context = AppContext::new(Arc::new(Store::open(store.path()).await.unwrap()));
+
+    let plan = plan_save(&context, &file, open.document.as_ref())
+        .await
+        .unwrap();
+
+    let problem = plan.lock_problem.expect("one entry is broken");
+    assert!(problem.contains("missing.txt"), "{problem}");
+    let lockfile = plan
+        .changes
+        .iter()
+        .find(|change| change.path.ends_with("mcman.lock"))
+        .and_then(|change| change.after.as_deref())
+        .expect("a lockfile change");
+    assert!(lockfile.contains("there.txt"), "{lockfile}");
 }
 
 #[tokio::test]

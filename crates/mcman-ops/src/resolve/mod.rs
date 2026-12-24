@@ -7,9 +7,9 @@ use mcman_model::{
     package::ResolvedPackage,
 };
 use mcman_output::TaskHandle;
-use miette::{bail, Report, Result};
+use miette::{bail, Result};
 
-use crate::{context::AppContext, project::TargetSelection, with_causes};
+use crate::{broken::BrokenEntries, context::AppContext};
 
 pub mod addon;
 mod artifacts;
@@ -31,15 +31,19 @@ pub(crate) use reuse::has_entry_named;
 pub use reuse::LockfileReuse;
 pub use target::resolve_target;
 
+pub struct Resolution {
+    pub targets: Vec<LockedTarget>,
+    pub broken: BrokenEntries,
+}
+
 pub async fn resolve_all(
     ctx: &AppContext,
     manifest: &Path,
     flat: &FlatManifest,
     held: &Lockfile,
     reuse: &LockfileReuse,
-    asked_for: &TargetSelection,
     parent: &TaskHandle,
-) -> Result<Vec<LockedTarget>> {
+) -> Result<Resolution> {
     reuse.check_names(flat)?;
     ctx.modrinth_projects
         .include_in_next_fetch(modrinth_projects::declared_in(flat))
@@ -48,29 +52,26 @@ pub async fn resolve_all(
     let location = Location::Path(manifest.to_owned());
     let this_run = FetchedThisRun::default();
     let mut targets = Vec::with_capacity(flat.targets.len());
+    let mut broken = BrokenEntries::default();
     for target in &flat.targets {
         let name = &target.target.name;
         let locked = held.target(name);
-        match resolve_target(ctx, &location, target, locked, reuse, &this_run, parent).await {
-            Ok(resolved) => targets.push(resolved),
-            Err(error) if *reuse == LockfileReuse::Only || asked_for.includes(name) => {
+        let resolved =
+            resolve_target(ctx, &location, target, locked, reuse, &this_run, parent).await;
+        for error in resolved.errors {
+            if *reuse == LockfileReuse::Only {
                 return Err(error.into());
             }
-            Err(error) => {
-                parent.warn(format!(
-                    "`{name}` is left as it was in mcman.lock: {}",
-                    with_causes(&Report::from(error))
-                ));
-                targets.extend(locked.cloned());
-            }
+            broken.add(name, error.into());
         }
+        targets.extend(resolved.lock);
     }
 
     if *reuse == LockfileReuse::Only && targets != held.targets {
         bail!("the lockfile does not match the manifest, and `--locked` was given");
     }
 
-    Ok(targets)
+    Ok(Resolution { targets, broken })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

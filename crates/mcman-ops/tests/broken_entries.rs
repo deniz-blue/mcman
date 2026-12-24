@@ -1,0 +1,201 @@
+mod common;
+
+use common::{fake_server::FakeServer, ScratchProject};
+use mcman_ops::{
+    project::{build, update_lockfile, Project, TargetSelection},
+    resolve::LockfileReuse,
+};
+use mcman_output::TaskReporter;
+
+async fn build_named(project: &ScratchProject, names: &[&str]) -> miette::Result<()> {
+    let loaded = Project::load(project.path("mcman.kdl"))
+        .await
+        .expect("the manifest loads");
+    let names = names.iter().map(|name| (*name).to_owned()).collect();
+
+    build(
+        &project.context().await,
+        &loaded,
+        &TargetSelection::from_names(names),
+        &LockfileReuse::Prefer,
+        &TaskReporter::open(),
+    )
+    .await
+}
+
+fn project_with_one_broken_target(server: &FakeServer) -> ScratchProject {
+    ScratchProject::new(&format!(
+        r#"
+platform minecraft version="1.21.1"
+group good {{
+    use download "{url}/there.jar"
+    target good path="./good"
+}}
+group broken {{
+    use download "{url}/gone.jar"
+    target broken path="./broken"
+}}
+"#,
+        url = server.url
+    ))
+}
+
+#[tokio::test]
+async fn a_broken_entry_does_not_stop_a_target_that_does_not_have_it() {
+    let server = FakeServer::start([("/there.jar", "there")]);
+    let project = project_with_one_broken_target(&server);
+
+    build_named(&project, &["good"])
+        .await
+        .expect("the good target builds");
+
+    assert_eq!(project.read("good/there.jar"), "there");
+    let lockfile = project.read("mcman.lock");
+    assert!(!lockfile.contains("gone.jar"), "{lockfile}");
+}
+
+#[tokio::test]
+async fn a_named_build_of_the_broken_target_fails() {
+    let server = FakeServer::start([("/there.jar", "there")]);
+    let project = project_with_one_broken_target(&server);
+
+    let error = build_named(&project, &["broken"])
+        .await
+        .expect_err("its entry is gone");
+
+    assert!(error.to_string().contains("gone.jar"), "{error}");
+}
+
+#[tokio::test]
+async fn a_plain_build_builds_the_other_targets_and_then_fails() {
+    let server = FakeServer::start([("/there.jar", "there")]);
+    let project = project_with_one_broken_target(&server);
+
+    let error = build_named(&project, &[])
+        .await
+        .expect_err("one entry is gone");
+
+    assert!(error.to_string().contains("gone.jar"), "{error}");
+    assert_eq!(project.read("good/there.jar"), "there");
+    assert!(project.read("mcman.lock").contains("there.jar"));
+}
+
+#[tokio::test]
+async fn every_broken_entry_is_listed() {
+    let server = FakeServer::start([]);
+    let project = ScratchProject::new(&format!(
+        r#"
+group one {{
+    use download "{url}/first.jar"
+    use download "{url}/second.jar"
+    target one path="./one"
+}}
+group two {{
+    use download "{url}/third.jar"
+    target two path="./two"
+}}
+"#,
+        url = server.url
+    ));
+
+    let report = build_named(&project, &[])
+        .await
+        .expect_err("nothing is served");
+
+    let listed: Vec<String> = report
+        .related()
+        .expect("several errors")
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(listed.len(), 3, "{listed:?}");
+}
+
+fn one_target_using(server: &FakeServer, files: &[&str]) -> String {
+    let uses: String = files
+        .iter()
+        .map(|file| format!("use download \"{}/{file}\"\n", server.url))
+        .collect();
+
+    format!("{uses}target files path=\"./out\"\n")
+}
+
+#[tokio::test]
+async fn an_update_keeps_the_old_lock_of_a_broken_entry_and_locks_the_rest() {
+    let server = FakeServer::start([("/a.jar", "a"), ("/b.jar", "b"), ("/c.jar", "c")]);
+    let project = ScratchProject::new(&one_target_using(&server, &["a.jar", "b.jar"]));
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the first build");
+    server.stop_serving("/b.jar");
+    project.write(
+        "mcman.kdl",
+        &one_target_using(&server, &["a.jar", "b.jar", "c.jar"]),
+    );
+    let loaded = Project::load(project.path("mcman.kdl"))
+        .await
+        .expect("the manifest loads");
+
+    let updated = update_lockfile(
+        &project.context().await,
+        &loaded,
+        &LockfileReuse::Never,
+        &TaskReporter::open(),
+    )
+    .await
+    .expect("the lockfile is written");
+
+    assert_eq!(updated.broken.targets(), ["files"]);
+    let lockfile = project.read("mcman.lock");
+    for file in ["a.jar", "b.jar", "c.jar"] {
+        assert!(lockfile.contains(file), "{file} in {lockfile}");
+    }
+}
+
+#[tokio::test]
+async fn a_download_that_dies_after_it_was_locked_stops_only_its_target() {
+    let server = FakeServer::start([("/there.jar", "there"), ("/gone.jar", "gone")]);
+    let project = project_with_one_broken_target(&server);
+    build_named(&project, &[]).await.expect("the first build");
+    std::fs::remove_dir_all(project.path("store")).expect("an empty store");
+    std::fs::remove_dir_all(project.path("good")).expect("an unbuilt target");
+    server.stop_serving("/gone.jar");
+
+    let error = build_named(&project, &[])
+        .await
+        .expect_err("the download is gone");
+
+    assert!(error.to_string().contains("could not fetch"), "{error}");
+    assert_eq!(project.read("good/there.jar"), "there");
+    assert_eq!(project.read("broken/gone.jar"), "gone");
+}
+
+#[tokio::test]
+async fn a_new_minecraft_version_keeps_the_whole_old_lock_of_a_broken_target() {
+    let server = FakeServer::start([("/a.jar", "a"), ("/b.jar", "b")]);
+    let project = ScratchProject::new(&format!(
+        "platform minecraft version=\"1.21.1\"\n{}",
+        one_target_using(&server, &["a.jar", "b.jar"])
+    ));
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the first build");
+    let before = project.read("mcman.lock");
+    server.stop_serving("/b.jar");
+    std::fs::remove_dir_all(project.path("store")).expect("an empty store");
+    project.write(
+        "mcman.kdl",
+        &format!(
+            "platform minecraft version=\"1.21.4\"\n{}",
+            one_target_using(&server, &["a.jar", "b.jar"])
+        ),
+    );
+
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect_err("one entry is gone");
+
+    assert_eq!(project.read("mcman.lock"), before);
+}

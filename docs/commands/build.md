@@ -17,3 +17,7 @@
 ## Files you changed
 
 A file you changed by hand is left alone (`Kept`). Removing a line from `mcman.kdl` deletes its files, unless you changed them.
+
+## Broken entries
+
+An entry that can't be fetched only stops the targets that use it. The rest are built and updated, and every error is listed at the end. The broken entry keeps its old version in `mcman.lock`.

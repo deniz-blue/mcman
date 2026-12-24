@@ -1,8 +1,8 @@
-use futures::{stream, StreamExt, TryFutureExt, TryStreamExt};
+use futures::{stream, StreamExt};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_kdl::Spanned;
 use mcman_model::{
-    addons::{Addon, PackageMeta},
+    addons::{Addon, AddonSource, PackageMeta},
     flat::FlatTarget,
     lockfile::{DeclaredPackage, Locked, LockedAddon, LockedInclude, LockedPackage, LockedTarget},
     manifest::{EntryKind, Include, Package, TargetType},
@@ -24,6 +24,13 @@ use crate::{
     },
 };
 
+pub struct TargetResolution {
+    pub lock: Option<LockedTarget>,
+    pub errors: Vec<ResolveError>,
+}
+
+type EntryResolution<D> = (Result<Locked<D>, ResolveError>, Option<Locked<D>>);
+
 pub async fn resolve_target(
     ctx: &AppContext,
     manifest: &Location,
@@ -32,19 +39,26 @@ pub async fn resolve_target(
     reuse: &LockfileReuse,
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
-) -> Result<LockedTarget, ResolveError> {
+) -> TargetResolution {
     let rows = TargetRows {
         phase: parent,
         target: &target.target.name,
     };
     let held = locked.filter(|locked| locked.kind == target.target.kind);
     let held_platforms = held.map_or(&[][..], |held| held.platforms.as_slice());
-    let platforms =
-        resolve_platforms(ctx, &target.scope.platforms, held_platforms, reuse, &rows).await?;
+    let requested = &target.scope.platforms;
+    let platforms = match resolve_platforms(ctx, requested, held_platforms, reuse, &rows).await {
+        Ok(platforms) => platforms,
+        Err(error) => {
+            return TargetResolution {
+                lock: locked.cloned(),
+                errors: vec![error],
+            }
+        }
+    };
     let empty = LockedTarget::default();
-    let locked = held
-        .filter(|held| held.platforms == platforms)
-        .unwrap_or(&empty);
+    let reusable = held.filter(|held| held.platforms == platforms);
+    let held = reusable.unwrap_or(&empty);
 
     let resolver = TargetResolver {
         ctx,
@@ -56,17 +70,21 @@ pub async fn resolve_target(
         rows,
     };
 
+    let mut errors = Vec::new();
     let addons = resolver
-        .resolve_addons(target.scope.addons(), &locked.addons)
-        .await?;
+        .resolve_addons(target.scope.addons(), &held.addons)
+        .await;
+    let addons = resolved_or_held(addons, &mut errors);
     let includes = resolver
-        .resolve_includes(&target.scope.includes, &locked.includes)
-        .await?;
+        .resolve_includes(&target.scope.includes, &held.includes)
+        .await;
+    let includes = resolved_or_held(includes, &mut errors);
     let packages = resolver
-        .resolve_packages(target.scope.packages(), &locked.packages)
-        .await?;
+        .resolve_packages(target.scope.packages(), &held.packages)
+        .await;
+    let packages = resolved_or_held(packages, &mut errors);
 
-    Ok(LockedTarget {
+    let resolved = LockedTarget {
         name: target.target.name.clone(),
         kind: target.target.kind,
         platforms,
@@ -74,7 +92,31 @@ pub async fn resolve_target(
         includes,
         packages,
         meta: target.scope.meta.clone(),
-    })
+    };
+    let lock = match locked {
+        Some(locked) if reusable.is_none() && !errors.is_empty() => locked.clone(),
+        _ => resolved,
+    };
+
+    TargetResolution {
+        lock: Some(lock),
+        errors,
+    }
+}
+
+fn resolved_or_held<D>(
+    entries: Vec<EntryResolution<D>>,
+    errors: &mut Vec<ResolveError>,
+) -> Vec<Locked<D>> {
+    entries
+        .into_iter()
+        .filter_map(|(resolved, held)| {
+            resolved.map(Some).unwrap_or_else(|error| {
+                errors.push(error);
+                held
+            })
+        })
+        .collect()
 }
 
 struct TargetResolver<'a> {
@@ -92,11 +134,11 @@ impl TargetResolver<'_> {
         &self,
         entries: impl IntoIterator<Item = (&'e Spanned<Addon>, &'e RelativePath)>,
         locked: &[LockedAddon],
-    ) -> Result<Vec<LockedAddon>, ResolveError> {
+    ) -> Vec<EntryResolution<AddonSource>> {
         stream::iter(entries)
             .map(|(addon, path)| self.resolve_addon_entry(addon, path, locked))
             .buffered(CONCURRENCY)
-            .try_collect()
+            .collect()
             .await
     }
 
@@ -105,7 +147,7 @@ impl TargetResolver<'_> {
         addon: &Spanned<Addon>,
         path: &RelativePath,
         locked: &[LockedAddon],
-    ) -> Result<LockedAddon, ResolveError> {
+    ) -> EntryResolution<AddonSource> {
         let meta = PackageMeta::from(&addon.meta);
         let held =
             find_locked(locked, &addon.source, path).map(|held| with_meta(held.clone(), &meta));
@@ -125,7 +167,7 @@ impl TargetResolver<'_> {
             Ok((with_meta(lock(resolved, path.clone()), &meta), size))
         };
 
-        if addon.source.is_pinned_by_lockfile() {
+        let resolved = if addon.source.is_pinned_by_lockfile() {
             self.reuse
                 .reuse_or_resolve(&self.rows, label, addon, held.as_ref(), resolve)
                 .await
@@ -133,18 +175,20 @@ impl TargetResolver<'_> {
             self.reuse
                 .resolve_local(&self.rows, label, addon, held.as_ref(), resolve)
                 .await
-        }
+        };
+
+        (resolved, held)
     }
 
     async fn resolve_includes(
         &self,
         includes: &[Spanned<Include>],
         locked: &[LockedInclude],
-    ) -> Result<Vec<LockedInclude>, ResolveError> {
+    ) -> Vec<EntryResolution<Include>> {
         let root = RelativePath::root();
 
         stream::iter(includes)
-            .then(|include| {
+            .then(async |include| {
                 let held = find_locked(locked, &include.value, &root);
                 let resolve = async |task: &TaskHandle| -> Result<_, ProviderError> {
                     let side = self.kind.side();
@@ -162,15 +206,15 @@ impl TargetResolver<'_> {
                     Ok((lock(resolved, root.clone()), size))
                 };
 
-                self.reuse.reuse_or_resolve(
-                    &self.rows,
-                    include.value.label(),
-                    include,
-                    held,
-                    resolve,
-                )
+                let label = include.value.label();
+                let resolved = self
+                    .reuse
+                    .reuse_or_resolve(&self.rows, label, include, held, resolve)
+                    .await;
+
+                (resolved, held.cloned())
             })
-            .try_collect()
+            .collect()
             .await
     }
 
@@ -178,14 +222,19 @@ impl TargetResolver<'_> {
         &self,
         declared: impl IntoIterator<Item = (&'e Spanned<Package>, &'e RelativePath)>,
         locked: &[LockedPackage],
-    ) -> Result<Vec<LockedPackage>, ResolveError> {
+    ) -> Vec<EntryResolution<DeclaredPackage>> {
         stream::iter(declared)
-            .map(|(declaration, path)| {
-                self.resolve_package_entry(declaration, path, locked)
-                    .map_ok(|locked| with_meta(locked, &PackageMeta::from(&declaration.meta)))
+            .map(async |(declaration, path)| {
+                let meta = PackageMeta::from(&declaration.meta);
+                let (resolved, held) = self.resolve_package_entry(declaration, path, locked).await;
+
+                (
+                    resolved.map(|locked| with_meta(locked, &meta)),
+                    held.map(|locked| with_meta(locked, &meta)),
+                )
             })
             .buffered(CONCURRENCY)
-            .try_collect()
+            .collect()
             .await
     }
 
@@ -194,7 +243,7 @@ impl TargetResolver<'_> {
         declaration: &Spanned<Package>,
         path: &RelativePath,
         locked: &[LockedPackage],
-    ) -> Result<LockedPackage, ResolveError> {
+    ) -> EntryResolution<DeclaredPackage> {
         let requested = DeclaredPackage {
             name: declaration.name.clone(),
             declaration_hash: declaration.content_hash(),
@@ -209,10 +258,12 @@ impl TargetResolver<'_> {
                 Ok((self.reread_package(declaration, held, task).await?, None))
             };
 
-            return self
+            let resolved = self
                 .reuse
                 .resolve_local(&self.rows, label, declaration, Some(held), resolve)
                 .await;
+
+            return (resolved, Some(held.clone()));
         }
 
         let resolve = async |task: &TaskHandle| -> Result<_, ResolveError> {
@@ -229,9 +280,12 @@ impl TargetResolver<'_> {
             Ok((lock(Resolved::new(requested, package), path.clone()), None))
         };
 
-        self.reuse
+        let resolved = self
+            .reuse
             .reuse_or_resolve(&self.rows, label, declaration, held, resolve)
-            .await
+            .await;
+
+        (resolved, held.cloned())
     }
 
     async fn reread_package(

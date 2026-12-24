@@ -96,6 +96,10 @@ impl TaskReporter {
     pub fn task(&self, name: impl Into<String>) -> TaskHandle {
         TaskHandle::open(&self.channel, None, name.into())
     }
+
+    pub fn warn(&self, text: impl Into<String>) {
+        self.channel.send(Event::Warning { text: text.into() });
+    }
 }
 
 impl Drop for TaskReporter {

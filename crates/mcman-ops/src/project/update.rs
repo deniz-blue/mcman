@@ -10,20 +10,25 @@ use mcman_output::TaskReporter;
 use miette::Result;
 
 use crate::{
+    broken::BrokenEntries,
     context::AppContext,
-    project::{Project, TargetSelection},
+    project::Project,
     resolve::{resolve_all, LockfileReuse},
 };
+
+pub struct LockUpdate {
+    pub lockfile: Lockfile,
+    pub broken: BrokenEntries,
+}
 
 pub async fn update_lockfile(
     ctx: &AppContext,
     project: &Project,
     reuse: &LockfileReuse,
-    asked_for: &TargetSelection,
     reporter: &TaskReporter,
-) -> Result<Lockfile> {
+) -> Result<LockUpdate> {
     let held = load_lockfile(&project.manifest_path).await?;
-    let targets = {
+    let resolution = {
         let task = reporter.task("Resolving");
         resolve_all(
             ctx,
@@ -31,22 +36,25 @@ pub async fn update_lockfile(
             &project.flat,
             &held,
             reuse,
-            asked_for,
             &task,
         )
         .await
         .map_err(|report| report.with_source_code(project.source.clone()))?
     };
+    let broken = resolution.broken.with_source_code(&project.source);
 
-    if targets == held.targets {
-        return Ok(held);
+    if resolution.targets == held.targets {
+        return Ok(LockUpdate {
+            lockfile: held,
+            broken,
+        });
     }
 
-    let lockfile = held.with_targets(targets);
+    let lockfile = held.with_targets(resolution.targets);
 
     write_lockfile(&project.manifest_path, &lockfile).await?;
 
-    Ok(lockfile)
+    Ok(LockUpdate { lockfile, broken })
 }
 
 async fn load_lockfile(manifest: &Path) -> Result<Lockfile, KdlFileError> {

@@ -10,16 +10,18 @@ use mcman_output::TaskReporter;
 use miette::{miette, Result};
 
 use crate::{
+    broken::{quoted, BrokenEntries, BrokenEntry},
     context::AppContext,
     install::{load_installed, Blacklist, InstalledTarget},
     package_cache::{cache_packages, CachedPackages},
     project::{
         installer::TargetInstaller,
         target_files::{needed_packages, overwritten_paths, target_files},
-        update_lockfile, Project, TargetSelection,
+        update_lockfile, LockUpdate, Project, TargetSelection,
     },
     resolve::LockfileReuse,
     target_file::TargetFile,
+    with_causes,
 };
 
 type SelectedTarget<'f, 'l> = (&'f FlatTarget, &'l LockedTarget);
@@ -32,30 +34,57 @@ pub async fn build(
     reporter: &TaskReporter,
 ) -> Result<()> {
     let selected = selection.select(&project.flat)?;
-    let lockfile = update_lockfile(ctx, project, reuse, selection, reporter).await?;
-    let targets = locked_targets(&lockfile, selected)?;
+    let LockUpdate {
+        lockfile,
+        mut broken,
+    } = update_lockfile(ctx, project, reuse, reporter).await?;
+
+    for entry in broken.take_unasked(selection) {
+        let targets = quoted(&entry.targets);
+        let causes = with_causes(&entry.error);
+        reporter.warn(format!("broken entry in {targets}: {causes}"));
+    }
+
+    let resolved = selected
+        .iter()
+        .copied()
+        .filter(|flat| !broken.includes_target(&flat.target.name))
+        .collect();
+    let targets = locked_targets(&lockfile, resolved)?;
     let manifest = Location::Path(project.manifest_path.clone());
-    let cached = cache_needed_packages(ctx, &manifest, &targets, reporter).await?;
+    let cached = cache_needed_packages(ctx, &manifest, &targets, reporter, &mut broken).await;
+    let targets: Vec<SelectedTarget<'_, '_>> = targets
+        .into_iter()
+        .filter(|(flat, _)| !broken.includes_target(&flat.target.name))
+        .collect();
     let exported = export_targets(ctx, project, &targets, &cached, reporter).await?;
 
     let mut installer = TargetInstaller {
         ctx,
         project,
-        lockfile: &lockfile,
         installed: load_installed(&project.manifest_path).await?,
         blacklist: Blacklist::new(project.directory(), &project.manifest_path).await?,
         task: reporter.task("Installing"),
     };
 
     if let TargetSelection::All = selection {
-        installer.uninstall_unlisted_targets().await?;
+        installer.uninstall_undeclared_targets().await?;
     }
 
     for (target, overwritten) in exported {
         installer.install(target, &overwritten).await?;
     }
 
-    Ok(())
+    let not_built: Vec<&str> = selected
+        .iter()
+        .map(|flat| flat.target.name.as_str())
+        .filter(|name| broken.includes_target(name))
+        .collect();
+    if !not_built.is_empty() {
+        reporter.warn(format!("not built: {}", quoted(&not_built)));
+    }
+
+    broken.into_result()
 }
 
 fn locked_targets<'f, 'l>(
@@ -80,13 +109,31 @@ async fn cache_needed_packages(
     manifest: &Location,
     targets: &[SelectedTarget<'_, '_>],
     reporter: &TaskReporter,
-) -> Result<CachedPackages> {
+    broken: &mut BrokenEntries,
+) -> CachedPackages {
     let entries: Vec<_> = targets
         .iter()
         .flat_map(|(_, locked)| needed_packages(locked))
         .collect();
+    let (cached, failed) = cache_packages(ctx, manifest, &entries, &reporter.task("Caching")).await;
 
-    cache_packages(ctx, manifest, &entries, &reporter.task("Caching")).await
+    for failure in failed {
+        let users = targets
+            .iter()
+            .filter(|(_, locked)| {
+                needed_packages(locked)
+                    .iter()
+                    .any(|entry| entry.id == failure.id)
+            })
+            .map(|(flat, _)| flat.target.name.clone())
+            .collect();
+        broken.push(BrokenEntry {
+            targets: users,
+            error: failure.error,
+        });
+    }
+
+    cached
 }
 
 async fn export_targets(

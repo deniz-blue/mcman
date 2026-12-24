@@ -259,7 +259,7 @@ fn saving_without_the_lockfile_says_so() {
             before: Some("a\n".into()),
             after: Some("b\n".into()),
         }],
-        lock_problem: Some("no network".into()),
+        lock_problem: Some("mcman.lock not updated: no network".into()),
     })));
     keys(&mut app, "y");
     app.on_reply(Reply::Saved(Ok(OpenPack {

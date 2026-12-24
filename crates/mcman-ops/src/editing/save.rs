@@ -19,7 +19,6 @@ use thiserror::Error;
 use crate::{
     context::AppContext,
     editing::{open::open_document, PackFile},
-    project::TargetSelection,
     resolve::{has_entry_named, resolve_all, LockfileReuse},
     with_causes,
 };
@@ -49,8 +48,14 @@ pub async fn plan_save(
         let again = document.entries_to_resolve_again();
         if !changes.is_empty() || !again.is_empty() {
             match lock_change(ctx, path, &changes, again).await {
-                Ok(change) => changes.extend(change),
-                Err(report) => lock_problem = Some(with_causes(&report)),
+                Ok(locked) => {
+                    changes.extend(locked.change);
+                    lock_problem = locked.problem;
+                }
+                Err(report) => {
+                    let causes = with_causes(&report);
+                    lock_problem = Some(format!("mcman.lock not updated: {causes}"));
+                }
             }
         }
     }
@@ -61,12 +66,17 @@ pub async fn plan_save(
     })
 }
 
+struct LockChange {
+    change: Option<FileChange>,
+    problem: Option<String>,
+}
+
 async fn lock_change(
     ctx: &AppContext,
     manifest_path: &Path,
     changes: &[FileChange],
     again: Vec<String>,
-) -> Result<Option<FileChange>> {
+) -> Result<LockChange> {
     let text = match changes.first().and_then(|change| change.after.clone()) {
         Some(text) => text,
         None => mcman_io::fs::read_text(manifest_path).await?,
@@ -88,27 +98,25 @@ async fn lock_change(
         true => LockfileReuse::Prefer,
         false => LockfileReuse::Except(again),
     };
-    let targets = resolve_all(
+    let resolution = resolve_all(
         ctx,
         manifest_path,
         &flat,
         &held,
         &reuse,
-        &TargetSelection::All,
         &TaskHandle::silent(),
     )
     .await?;
-
-    if targets == held.targets {
-        return Ok(None);
-    }
-    let after = held.with_targets(targets).to_kdl_str();
-
-    Ok(Some(FileChange {
+    let broken = resolution.broken;
+    let problem =
+        (!broken.is_empty()).then(|| format!("not locked in mcman.lock: {}", broken.in_one_line()));
+    let change = (resolution.targets != held.targets).then(|| FileChange {
         path,
         before,
-        after: Some(after),
-    }))
+        after: Some(held.with_targets(resolution.targets).to_kdl_str()),
+    });
+
+    Ok(LockChange { change, problem })
 }
 
 pub async fn write_changes(changes: &[FileChange]) -> Result<()> {

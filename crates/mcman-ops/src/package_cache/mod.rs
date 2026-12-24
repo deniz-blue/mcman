@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use futures::{stream, StreamExt, TryStreamExt};
+use futures::{stream, StreamExt};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     lockfile::PackageEntry,
@@ -9,7 +9,7 @@ use mcman_model::{
     },
 };
 use mcman_output::{Outcome, TaskHandle};
-use miette::{bail, miette, Result};
+use miette::{bail, miette, Report, Result};
 
 use crate::context::{AppContext, CONCURRENCY};
 
@@ -45,22 +45,43 @@ impl CachedPackages {
     }
 }
 
+pub struct FailedPackage {
+    pub id: ResolvedPackageHash,
+    pub error: Report,
+}
+
 pub async fn cache_packages(
     ctx: &AppContext,
     manifest: &Location,
     entries: &[PackageEntry<'_>],
     parent: &TaskHandle,
-) -> Result<CachedPackages> {
-    let cached = stream::iter(unique_packages(entries))
+) -> (CachedPackages, Vec<FailedPackage>) {
+    let results: Vec<_> = stream::iter(unique_packages(entries))
         .map(|entry| async move {
-            let files = cache_package(ctx, manifest, entry, parent).await?;
-            Ok::<_, miette::Report>((entry.id.clone(), files))
+            cache_package(ctx, manifest, entry, parent)
+                .await
+                .map(|files| (entry.id.clone(), files))
+                .map_err(|error| FailedPackage {
+                    id: entry.id.clone(),
+                    error: error.wrap_err(format!("could not fetch `{}`", entry.label)),
+                })
         })
         .buffered(CONCURRENCY)
-        .try_collect()
-        .await?;
+        .collect()
+        .await;
 
-    Ok(CachedPackages(cached))
+    let mut cached = HashMap::new();
+    let mut failed = Vec::new();
+    for result in results {
+        match result {
+            Ok((id, files)) => {
+                cached.insert(id, files);
+            }
+            Err(failure) => failed.push(failure),
+        }
+    }
+
+    (CachedPackages(cached), failed)
 }
 
 fn unique_packages<'e>(entries: &'e [PackageEntry<'e>]) -> Vec<&'e PackageEntry<'e>> {

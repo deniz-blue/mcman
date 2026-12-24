@@ -101,7 +101,7 @@ impl App {
             Ok(plan) if plan.changes.is_empty() => match plan.lock_problem {
                 Some(problem) => {
                     self.quits_after_saving = false;
-                    self.complain(not_locked(&problem));
+                    self.complain(problem);
                 }
                 None if self.quits_after_saving => self.quit(),
                 None => self.say(Icon::Done, "nothing to save"),
@@ -130,12 +130,8 @@ impl App {
         self.held = None;
         self.reread();
         match self.lock_problem.take() {
-            Some(problem) => self.complain(format!("saved, but {}", not_locked(&problem))),
+            Some(problem) => self.complain(format!("saved, but {problem}")),
             None => self.say(Icon::Done, "saved"),
         }
     }
-}
-
-pub(crate) fn not_locked(problem: &str) -> String {
-    format!("mcman.lock not updated: {problem}")
 }

@@ -4,7 +4,6 @@ use std::{
 };
 
 use mcman_io::{fs::remove_directory_if_empty, relative_path::RelativePath};
-use mcman_model::lockfile::Lockfile;
 use mcman_output::TaskHandle;
 use miette::Result;
 
@@ -18,7 +17,6 @@ use crate::{
 pub struct TargetInstaller<'a> {
     pub ctx: &'a AppContext,
     pub project: &'a Project,
-    pub lockfile: &'a Lockfile,
     pub installed: InstalledTargets,
     pub blacklist: Blacklist,
     pub task: TaskHandle,
@@ -65,16 +63,21 @@ impl TargetInstaller<'_> {
         self.record(target).await
     }
 
-    pub async fn uninstall_unlisted_targets(&mut self) -> Result<()> {
-        let unlisted: Vec<InstalledTarget> = self
+    pub async fn uninstall_undeclared_targets(&mut self) -> Result<()> {
+        let declared = &self.project.flat.targets;
+        let undeclared: Vec<InstalledTarget> = self
             .installed
             .targets
             .iter()
-            .filter(|installed| self.lockfile.target(&installed.name).is_none())
+            .filter(|installed| {
+                !declared
+                    .iter()
+                    .any(|flat| flat.target.name == installed.name)
+            })
             .cloned()
             .collect();
 
-        for installed in unlisted {
+        for installed in undeclared {
             self.uninstall(&installed).await?;
             self.installed.remove(&installed.name);
             write_installed(&self.project.manifest_path, &self.installed).await?;

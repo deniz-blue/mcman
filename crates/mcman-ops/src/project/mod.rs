@@ -18,7 +18,7 @@ mod update;
 pub use build::build;
 pub use manifest_from_pack::{manifest_from_pack, ManifestFromPack, LOOSE_FILES_FOLDERS};
 pub use selection::TargetSelection;
-pub use update::update_lockfile;
+pub use update::{update_lockfile, LockUpdate};
 
 pub struct Project {
     pub manifest_path: PathBuf,

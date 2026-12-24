@@ -8,6 +8,7 @@ use tiny_http::{Response, Server};
 pub struct FakeServer {
     pub url: String,
     requests: Arc<Mutex<Vec<String>>>,
+    gone: Arc<Mutex<Vec<&'static str>>>,
 }
 
 impl FakeServer {
@@ -17,12 +18,16 @@ impl FakeServer {
         let requests = Arc::new(Mutex::new(Vec::new()));
         let routes = routes.map(|(path, body)| (path, body.replace("{server}", &url)));
         let received = Arc::clone(&requests);
+        let gone: Arc<Mutex<Vec<&'static str>>> = Arc::default();
+        let removed = Arc::clone(&gone);
 
         thread::spawn(move || {
             for request in server.incoming_requests() {
                 let requested = request.url().to_owned();
                 let path = requested.split('?').next().unwrap_or_default();
-                let response = match routes.iter().find(|(route, _)| *route == path) {
+                let is_gone = removed.lock().expect("the gone list").contains(&path);
+                let found = routes.iter().find(|(route, _)| *route == path);
+                let response = match found.filter(|_| !is_gone) {
                     Some((_, body)) => Response::from_string(body),
                     None => Response::from_string("").with_status_code(404),
                 };
@@ -31,7 +36,15 @@ impl FakeServer {
             }
         });
 
-        Self { url, requests }
+        Self {
+            url,
+            requests,
+            gone,
+        }
+    }
+
+    pub fn stop_serving(&self, path: &'static str) {
+        self.gone.lock().expect("the gone list").push(path);
     }
 
     pub fn requests(&self) -> Vec<String> {
