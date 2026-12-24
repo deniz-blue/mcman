@@ -344,6 +344,54 @@ async fn files_the_instance_already_has_are_asked_about_and_can_be_kept() {
 }
 
 #[tokio::test]
+async fn their_own_copy_of_a_mod_is_a_conflict_only_once_the_pack_changes_it() {
+    let playground = Playground::new();
+    let instance = playground.instance("theirs").await;
+    put(
+        &instance.game_folder().join("mods/own-old.jar"),
+        &jar("own", "1"),
+    );
+    let kept = PlayAnswers {
+        own_files: Some(OwnFilesAnswer::Keep),
+        ..PlayAnswers::default()
+    };
+    assert!(is_launched(&playground.play(&instance, kept).await));
+    let theirs = |found: &FolderChanges| found.changes[0].clone();
+
+    let found = playground.changes(&instance, &ChangeCache::default()).await;
+    assert_eq!(
+        lines(&found.changes),
+        ["new version mods/own-old.jar: replace own.jar with `use file \"./jars/own-old.jar\"`"]
+    );
+    assert!(!theirs(&found).is_picked_by_default);
+
+    put(&playground.project.path("jars/own.jar"), &jar("own", "3"));
+    let found = playground.changes(&instance, &ChangeCache::default()).await;
+    assert!(theirs(&found).is_conflict, "{}", theirs(&found));
+
+    put(&playground.project.path("jars/own.jar"), &jar("own", "2"));
+    let found = playground.changes(&instance, &ChangeCache::default()).await;
+    apply_changes(
+        &playground.context().await,
+        &playground.loaded().await,
+        &found,
+        &[theirs(&found)],
+    )
+    .await
+    .expect("pulls");
+    assert!(playground
+        .project
+        .read("mcman.kdl")
+        .contains("jars/own-old.jar"));
+    assert!(is_launched(
+        &playground.play(&instance, PlayAnswers::default()).await
+    ));
+    let game = instance.game_folder();
+    assert!(game.join("mods/own-old.jar").is_file());
+    assert!(!game.join("mods/own.jar").exists());
+}
+
+#[tokio::test]
 async fn what_was_in_the_instance_before_is_picked_only_once_it_changes() {
     let playground = Playground::new();
     let instance = playground.instance("theirs").await;

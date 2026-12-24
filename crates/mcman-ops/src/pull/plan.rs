@@ -958,11 +958,10 @@ impl Planner<'_> {
         files: impl IntoIterator<Item = &'p RelativePath>,
     ) -> bool {
         files.into_iter().any(|path| {
-            let installed = self.next_build.files.get(path);
-            let recorded = self.record.files.iter().find(|file| file.path == *path);
+            let next = self.next_build.files.get(path);
 
-            match (installed, recorded) {
-                (Some(installed), Some(recorded)) => installed.content.key != recorded.object.key,
+            match (next, self.record.key_at_last_build(path)) {
+                (Some(next), Some(key)) => next.content.key != *key,
                 _ => true,
             }
         })

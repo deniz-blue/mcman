@@ -166,6 +166,8 @@ pub struct InstalledTarget {
     pub files: Vec<ObjectFile>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub files_before_first_build: Vec<HashedFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out_for_own_mods: Vec<HashedFile>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -175,6 +177,19 @@ pub struct HashedFile {
 }
 
 impl InstalledTarget {
+    pub fn key_at_last_build(&self, path: &RelativePath) -> Option<&ObjectKey> {
+        let written = self.files.iter().map(|file| (&file.path, &file.object.key));
+        let left_out = self
+            .left_out_for_own_mods
+            .iter()
+            .map(|file| (&file.path, &file.key));
+
+        written
+            .chain(left_out)
+            .find(|(known, _)| *known == path)
+            .map(|(_, key)| key)
+    }
+
     pub fn was_there_before_first_build(&self, path: &RelativePath, key: &ObjectKey) -> bool {
         self.files_before_first_build
             .iter()

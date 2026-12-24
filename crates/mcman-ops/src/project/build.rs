@@ -183,6 +183,7 @@ async fn export_targets(
                         .await?,
                         root,
                         files_before_first_build: Vec::new(),
+                        left_out_for_own_mods: Vec::new(),
                     };
 
                     Ok((installed, overwritten_paths(locked, &files)))

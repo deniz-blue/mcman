@@ -69,7 +69,8 @@ pub async fn build_into_instance(
         }
     }
     let recorded: &[ObjectFile] = previous.as_ref().map_or(&[], |build| &build.files);
-    leave_out_mods_the_player_has(ctx, &game, &mut files, recorded, cache).await?;
+    let left_out_for_own_mods =
+        leave_out_mods_the_player_has(ctx, &game, &mut files, recorded, cache).await?;
 
     if !answers.build_over_changes
         && would_undo_changes(ctx, &game, recorded, &files, &overwritten, cache).await?
@@ -86,6 +87,7 @@ pub async fn build_into_instance(
         root: game.clone(),
         files,
         files_before_first_build,
+        left_out_for_own_mods,
     };
     Blacklist::new(project.directory(), &project.manifest_path)
         .await?
@@ -172,7 +174,7 @@ async fn leave_out_mods_the_player_has(
     files: &mut Vec<ObjectFile>,
     recorded: &[ObjectFile],
     cache: &ChangeCache,
-) -> Result<()> {
+) -> Result<Vec<HashedFile>> {
     let known: HashSet<&RelativePath> = files
         .iter()
         .chain(recorded)
@@ -190,10 +192,11 @@ async fn leave_out_mods_the_player_has(
         theirs.extend(cache.jar_contents(&key, jar).await?.mod_ids);
     }
     if theirs.is_empty() {
-        return Ok(());
+        return Ok(Vec::new());
     }
 
     let mut kept = Vec::new();
+    let mut left_out = Vec::new();
     for file in std::mem::take(files) {
         let is_theirs = match is_mod_jar(&file.path) {
             true => {
@@ -203,13 +206,17 @@ async fn leave_out_mods_the_player_has(
             }
             false => false,
         };
-        if !is_theirs {
-            kept.push(file);
+        match is_theirs {
+            true => left_out.push(HashedFile {
+                path: file.path,
+                key: file.object.key,
+            }),
+            false => kept.push(file),
         }
     }
     *files = kept;
 
-    Ok(())
+    Ok(left_out)
 }
 
 fn jars_in_mods(game: &Path) -> Result<Vec<RelativePath>> {
