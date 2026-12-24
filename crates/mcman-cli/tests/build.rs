@@ -27,7 +27,7 @@ target pack path="./pack" type=packwiz
 
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "{said}");
-    assert!(said.contains("out: an mrpack can't say"), "{said}");
+    assert!(said.contains("an mrpack can't say"), "{said}");
     assert!(said.contains("options.txt"), "{said}");
     assert!(!said.contains("warning: pack"), "{said}");
 }
@@ -61,7 +61,7 @@ target pack path="./pack" type=unsup
 
     clean();
     let said = build("three");
-    assert!(said.contains("pack: version 2 was built before"), "{said}");
+    assert!(said.contains("version 2 was built before"), "{said}");
 
     clean();
     std::fs::remove_file(project.path().join(".mcman.state.json")).expect("removes the state");

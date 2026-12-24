@@ -5,11 +5,13 @@ use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     flat::FlatTarget,
     lockfile::{LockedTarget, Lockfile},
+    package::ResolvedPackageHash,
 };
 use mcman_output::{Amount, TaskHandle, TaskReporter};
 use miette::{miette, Result};
 
 use crate::{
+    after_a_warning, bracketed_unless_all,
     broken::{quoted, BrokenEntries, BrokenEntry},
     context::AppContext,
     install::{load_installed, Blacklist, InstalledTarget, InstalledTargets},
@@ -21,7 +23,6 @@ use crate::{
     },
     resolve::LockfileReuse,
     target_file::TargetFile,
-    with_causes,
 };
 
 type SelectedTarget<'f, 'l> = (&'f FlatTarget, &'l LockedTarget);
@@ -48,9 +49,7 @@ pub async fn build(
     } = update_lockfile(ctx, project, reuse, reporter).await?;
 
     for entry in broken.take_unasked(selection) {
-        let targets = quoted(&entry.targets);
-        let causes = with_causes(&entry.error);
-        reporter.warn(format!("broken entry in {targets}: {causes}"));
+        reporter.warn(entry.warning(project.flat.targets.len()));
     }
 
     let resolved = selected
@@ -60,7 +59,15 @@ pub async fn build(
         .collect();
     let targets = locked_targets(&lockfile, resolved)?;
     let manifest = Location::Path(project.manifest_path.clone());
-    let cached = cache_needed_packages(ctx, &manifest, &targets, reporter, &mut broken).await;
+    let cached = cache_needed_packages(
+        ctx,
+        &manifest,
+        &targets,
+        project.flat.targets.len(),
+        reporter,
+        &mut broken,
+    )
+    .await;
     let targets: Vec<SelectedTarget<'_, '_>> = targets
         .into_iter()
         .filter(|(flat, _)| !broken.includes_target(&flat.target.name))
@@ -141,6 +148,7 @@ async fn cache_needed_packages(
     ctx: &AppContext,
     manifest: &Location,
     targets: &[SelectedTarget<'_, '_>],
+    target_count: usize,
     reporter: &TaskReporter,
     broken: &mut BrokenEntries,
 ) -> CachedPackages {
@@ -148,18 +156,23 @@ async fn cache_needed_packages(
         .iter()
         .flat_map(|(_, locked)| needed_packages(locked))
         .collect();
+    let users_of = |id: &ResolvedPackageHash| -> Vec<&str> {
+        targets
+            .iter()
+            .filter(|(_, locked)| needed_packages(locked).iter().any(|entry| entry.id == *id))
+            .map(|(flat, _)| flat.target.name.as_str())
+            .collect()
+    };
     let (cached, failed) =
-        cache_packages(ctx, manifest, &entries, &reporter.task("Preparing")).await;
+        cache_packages(ctx, manifest, &entries, &reporter.task("Preparing"), |id| {
+            bracketed_unless_all(&users_of(id), target_count)
+        })
+        .await;
 
     for failure in failed {
-        let users = targets
-            .iter()
-            .filter(|(_, locked)| {
-                needed_packages(locked)
-                    .iter()
-                    .any(|entry| entry.id == failure.id)
-            })
-            .map(|(flat, _)| flat.target.name.clone())
+        let users = users_of(&failure.id)
+            .into_iter()
+            .map(str::to_owned)
             .collect();
         broken.push(BrokenEntry {
             name: failure.name,
@@ -180,6 +193,7 @@ async fn export_targets(
     building: &TaskHandle,
     broken: &mut BrokenEntries,
 ) -> Vec<ExportedTarget> {
+    let target_count = project.flat.targets.len();
     let exported: Vec<(&str, Result<_>)> = stream::iter(targets)
         .then(|(flat, locked)| async move {
             let export = async {
@@ -189,7 +203,9 @@ async fn export_targets(
                 let root = path_clean::clean(written);
                 let folder = project.directory().join(&root);
                 let previous = previously.get(&locked.name);
-                let exported = target_files(ctx, locked, &files, &folder, previous, &task).await?;
+                let only_in = after_a_warning(&[&locked.name], target_count);
+                let exported =
+                    target_files(ctx, locked, &files, &folder, previous, &task, &only_in).await?;
                 let label = match exported.unsup_version {
                     Some(version) => format!("{} version {version}", locked.name),
                     None => locked.name.clone(),

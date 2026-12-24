@@ -2,7 +2,7 @@ use std::future::Future;
 
 use mcman_output::TaskHandle;
 
-use crate::{concurrency::join_at_most, resolve::ResolveError};
+use crate::{bracketed_unless_all, concurrency::join_at_most, resolve::ResolveError};
 
 pub(super) struct Jobs<Key>(Vec<Job<Key>>);
 
@@ -134,9 +134,9 @@ pub(super) struct Rows<'a> {
 impl Rows<'_> {
     pub fn row(&self, name: impl Into<String>, targets: &[usize]) -> TaskHandle {
         let task = self.phase.task(name);
-        if targets.len() < self.targets.len() {
-            let names: Vec<&str> = targets.iter().map(|&at| self.targets[at]).collect();
-            task.annotate(format!("({})", names.join(", ")));
+        let names: Vec<&str> = targets.iter().map(|&at| self.targets[at]).collect();
+        if let Some(note) = bracketed_unless_all(&names, self.targets.len()) {
+            task.annotate(note);
         }
 
         task

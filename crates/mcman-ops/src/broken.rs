@@ -2,7 +2,7 @@ use miette::{Diagnostic, NamedSource, Report, Result};
 use reqwest::StatusCode;
 use thiserror::Error;
 
-use crate::{project::TargetSelection, with_causes};
+use crate::{after_a_warning, project::TargetSelection, with_causes};
 
 #[derive(Debug)]
 pub struct BrokenEntry {
@@ -13,6 +13,18 @@ pub struct BrokenEntry {
 
 #[derive(Debug, Default)]
 pub struct BrokenEntries(Vec<BrokenEntry>);
+
+impl BrokenEntry {
+    pub(crate) fn warning(&self, target_count: usize) -> String {
+        let users: Vec<&str> = self.targets.iter().map(String::as_str).collect();
+
+        format!(
+            "broken entry: {}{}",
+            with_causes(&self.error),
+            after_a_warning(&users, target_count)
+        )
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnlockedEntry {

@@ -58,11 +58,13 @@ pub async fn cache_packages(
     manifest: &Location,
     entries: &[PackageEntry<'_>],
     parent: &TaskHandle,
+    note_of: impl Fn(&ResolvedPackageHash) -> Option<String>,
 ) -> (CachedPackages, Vec<FailedPackage>) {
+    let note_of = &note_of;
     let tasks = unique_packages(entries)
         .into_iter()
         .map(|entry| async move {
-            cache_package(ctx, manifest, entry, parent)
+            cache_package(ctx, manifest, entry, parent, note_of(&entry.id))
                 .await
                 .map(|files| (entry.id.clone(), files))
                 .map_err(|error| FailedPackage {
@@ -117,6 +119,7 @@ pub(crate) async fn cache_package(
     manifest: &Location,
     entry: &PackageEntry<'_>,
     parent: &TaskHandle,
+    note: Option<String>,
 ) -> Result<Vec<ObjectFile>> {
     if let Some(files) = cached_files(ctx, &entry.id).await? {
         return Ok(files);
@@ -130,10 +133,10 @@ pub(crate) async fn cache_package(
             .any(|input| matches!(input, PinnedInput::Git(_)));
 
     let objects = if needs_workspace {
-        let task = parent.task(entry.label.clone());
+        let task = row_of(entry, parent, note.as_deref());
         build_in_workspace(ctx, manifest, &entry.label, &entry.id, package, task).await?
     } else {
-        store_without_workspace(ctx, manifest, entry, parent).await?
+        store_without_workspace(ctx, manifest, entry, parent, note.as_deref()).await?
     };
 
     ctx.store
@@ -142,6 +145,15 @@ pub(crate) async fn cache_package(
         .await?;
 
     Ok(objects)
+}
+
+fn row_of(entry: &PackageEntry<'_>, parent: &TaskHandle, note: Option<&str>) -> TaskHandle {
+    let task = parent.task(entry.label.clone());
+    if let Some(note) = note {
+        task.annotate(note);
+    }
+
+    task
 }
 
 async fn cached_files(
@@ -169,6 +181,7 @@ async fn store_without_workspace(
     manifest: &Location,
     entry: &PackageEntry<'_>,
     parent: &TaskHandle,
+    note: Option<&str>,
 ) -> Result<Vec<ObjectFile>> {
     let mut input_files = Vec::new();
     let mut archives = Vec::new();
@@ -211,7 +224,7 @@ async fn store_without_workspace(
     match (archives.as_slice(), in_archive.first()) {
         (_, None) => {}
         ([archive], Some(_)) => {
-            let task = parent.task(entry.label.clone());
+            let task = row_of(entry, parent, note);
             files.extend(extract_artifacts(ctx, manifest, archive, &in_archive, task).await?);
         }
         (_, Some(missing)) => bail!("`{}` has no input file `{}`", entry.label, missing.from),

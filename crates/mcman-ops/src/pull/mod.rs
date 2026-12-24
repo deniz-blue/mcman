@@ -142,8 +142,14 @@ pub async fn find_changes(
         .ok_or_else(|| miette!("`{target}` is missing from the lockfile"))?;
     let entries: Vec<_> = locked.package_entries().collect();
     let location = Location::Path(project.manifest_path.clone());
-    let (cached, failed) =
-        cache_packages(ctx, &location, &entries, &reporter.task("Preparing")).await;
+    let (cached, failed) = cache_packages(
+        ctx,
+        &location,
+        &entries,
+        &reporter.task("Preparing"),
+        |_| None,
+    )
+    .await;
     if let Some(failure) = failed.into_iter().next() {
         return Err(failure.error);
     }

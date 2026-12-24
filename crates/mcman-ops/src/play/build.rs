@@ -133,8 +133,14 @@ async fn files_of(
         .ok_or_else(|| miette!("`{target}` is missing from the lockfile"))?;
     let manifest = Location::Path(project.manifest_path.clone());
     let entries = needed_packages(locked);
-    let (cached, failed) =
-        cache_packages(ctx, &manifest, &entries, &reporter.task("Preparing")).await;
+    let (cached, failed) = cache_packages(
+        ctx,
+        &manifest,
+        &entries,
+        &reporter.task("Preparing"),
+        |_| None,
+    )
+    .await;
     if let Some(failure) = failed.into_iter().next() {
         return Err(failure.error);
     }

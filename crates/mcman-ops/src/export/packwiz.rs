@@ -36,6 +36,7 @@ pub async fn export(
     target: &LockedTarget,
     files: &[TargetFile],
     parent: &TaskHandle,
+    only_in: &str,
 ) -> Result<Vec<ObjectFile>> {
     let mut export = PackwizExport {
         ctx,
@@ -66,8 +67,7 @@ pub async fn export(
         }
         if unsup.is_none() {
             parent.warn(format!(
-                "{}: unsup only reads `unsup.toml` when the pack says which unsup it is for, so add `meta unsup=\"…\"` with the version your players run",
-                target.name
+                "unsup only reads `unsup.toml` when the pack says which unsup it is for, so add `meta unsup=\"…\"` with the version your players run{only_in}"
             ));
         }
         let missing = export
@@ -77,8 +77,7 @@ pub async fn export(
             .wrap_err("could not read `unsup.toml`")?;
         if !missing.is_empty() {
             parent.warn(format!(
-                "{}: `unsup.toml` gives flavors to metafiles the pack does not have, so they do nothing: {}",
-                target.name,
+                "`unsup.toml` gives flavors to metafiles the pack does not have, so they do nothing{only_in}: {}",
                 missing.join(", ")
             ));
         }

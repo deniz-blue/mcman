@@ -110,7 +110,7 @@ pub async fn manifest_from_pack(
                     directory: &root,
                     package,
                 };
-                let files = cache_package(ctx, manifest, &entry, parent).await?;
+                let files = cache_package(ctx, manifest, &entry, parent, None).await?;
                 loose_files.extend(files.into_iter().map(|file| LooseFile {
                     side: package.meta.side,
                     file,

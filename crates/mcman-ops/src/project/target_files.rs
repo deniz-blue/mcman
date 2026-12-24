@@ -52,6 +52,7 @@ pub async fn target_files(
     folder: &Path,
     built_before: Option<&InstalledTarget>,
     task: &TaskHandle,
+    only_in: &str,
 ) -> Result<ExportedFiles> {
     match target.kind {
         TargetType::Files | TargetType::Client | TargetType::Server => files
@@ -59,25 +60,25 @@ pub async fn target_files(
             .map(TargetFile::cached_at_path)
             .collect::<Result<_>>()
             .map(ExportedFiles::of),
-        TargetType::Packwiz { .. } => packwiz::export(ctx, target, files, task)
+        TargetType::Packwiz { .. } => packwiz::export(ctx, target, files, task, only_in)
             .await
             .map(ExportedFiles::of),
         TargetType::Mrpack => {
             let archive = mrpack::export(ctx, target, files).await?;
-            warn_about_player_edits(task, target, files);
+            warn_about_player_edits(task, target, files, only_in);
 
             Ok(ExportedFiles::of(vec![archive]))
         }
         TargetType::CurseForge => {
             let export = curseforge::export(ctx, target, files).await?;
-            warn_about(task, target, &export.not_on_curseforge);
-            warn_about_player_edits(task, target, files);
+            warn_about(task, &export.not_on_curseforge, only_in);
+            warn_about_player_edits(task, target, files, only_in);
 
             Ok(ExportedFiles::of(vec![export.archive]))
         }
         TargetType::Packweave => {
             let exported = packweave::export(ctx, target, files).await?;
-            warn_about_player_edits(task, target, files);
+            warn_about_player_edits(task, target, files, only_in);
 
             Ok(ExportedFiles::of(exported))
         }
@@ -88,7 +89,7 @@ pub async fn target_files(
             };
             let (version, files) = unsup::export(ctx, target, files, folder).await?;
             if let Some(code) = missing {
-                warn_about_lost_versions(task, target, folder, code);
+                warn_about_lost_versions(task, folder, code, only_in);
             }
 
             Ok(ExportedFiles {
@@ -114,15 +115,19 @@ pub fn overwritten_paths(target: &LockedTarget, files: &[TargetFile]) -> HashSet
         .collect()
 }
 
-fn warn_about_lost_versions(parent: &TaskHandle, target: &LockedTarget, folder: &Path, code: u32) {
+fn warn_about_lost_versions(parent: &TaskHandle, folder: &Path, code: u32, only_in: &str) {
     parent.warn(format!(
-        "{}: version {code} was built before and `{}` no longer has it, so this starts again at version 1 and people who have the pack stop getting updates. Put the old folder back and build again to carry on",
-        target.name,
+        "version {code} was built before and `{}` no longer has it, so this starts again at version 1 and people who have the pack stop getting updates. Put the old folder back and build again to carry on{only_in}",
         folder.display()
     ));
 }
 
-fn warn_about_player_edits(parent: &TaskHandle, target: &LockedTarget, files: &[TargetFile]) {
+fn warn_about_player_edits(
+    parent: &TaskHandle,
+    target: &LockedTarget,
+    files: &[TargetFile],
+    only_in: &str,
+) {
     let pack = match target.kind {
         TargetType::Mrpack => "an mrpack",
         TargetType::CurseForge => "a CurseForge pack",
@@ -137,19 +142,17 @@ fn warn_about_player_edits(parent: &TaskHandle, target: &LockedTarget, files: &[
 
     if !list.is_empty() {
         parent.warn(format!(
-            "{}: {pack} can't say `meta:overwrite=#false`, so an update may replace:{list}",
-            target.name
+            "{pack} can't say `meta:overwrite=#false`, so an update may replace{only_in}:{list}"
         ));
     }
 }
 
-fn warn_about(parent: &TaskHandle, target: &LockedTarget, paths: &[RelativePath]) {
+fn warn_about(parent: &TaskHandle, paths: &[RelativePath], only_in: &str) {
     if paths.is_empty() {
         return;
     }
     let list: String = paths.iter().map(|path| format!("\n  {path}")).collect();
     parent.warn(format!(
-        "{}: not on CurseForge, so put in overrides:{list}\nCurseForge may refuse a pack with these in it",
-        target.name
+        "not on CurseForge, so put in overrides{only_in}:{list}\nCurseForge may refuse a pack with these in it"
     ));
 }
