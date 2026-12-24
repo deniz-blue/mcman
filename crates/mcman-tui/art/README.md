@@ -14,7 +14,7 @@ Icons drawn by the "Original" and "Stroke" icon sets.
 | `svg-logos/git.svg` | `logos/git-icon.svg` in https://github.com/gilbarbara/logos | 875d71c | CC0 1.0 |
 | `thesvg/spigot.svg` | `spigotmc` in https://github.com/glincker/thesvg | b309e04 | MIT |
 | `sponge/sponge.svg` | `ore/public/images/spongie-mark.svg` in https://github.com/SpongePowered/Ore | 1d922a0 | MIT |
-| `fabric/fabric.png` | `media/unascribed/png/fabric.png` in https://github.com/FabricMC/community, at its 16×16 pixel grid | b377e74 | CC BY 4.0 |
+| `fabric/fabric.png` | `media/unascribed/png/fabric.png` in https://github.com/FabricMC/community | b377e74 | CC BY 4.0 |
 | `neoforge/neoforge.png` | `static/img/authors/neoforged.png` in https://github.com/neoforged/websites, at its 18×17 pixel grid | 4d38126 | CC BY 4.0 |
 | `hangar/hangar.png` | `frontend/public/favicon/android-chrome-192x192.png` in https://github.com/HangarMC/Hangar, at 64px | b422841 | MIT |
 | `quilt/quilt.svg` | `public/assets/img/logo.svg` in https://github.com/QuiltMC/quiltmc.org | ddb7b0b | Apache 2.0 |
@@ -25,7 +25,7 @@ Icons drawn by the "Original" and "Stroke" icon sets.
 | `outline/curseforge.svg` | the outline of `simple-icons/curseforge.svg` | | CC0 1.0 |
 | `outline/hangar.svg` | the outline of `frontend/app/assets/hangar-icon.svg` in https://github.com/HangarMC/Hangar | 2b59424 | MIT |
 | `outline/maven.svg` | the outline of simple-icons' `apachemaven.svg` | | CC0 1.0 |
-| `outline/prism.svg` | the outline of `prism/prism.svg` | | CC BY-SA 4.0 |
+| `outline/prism.svg` | the outer hexagon of `prism/prism.svg` and the edges of its inner cube | | CC BY-SA 4.0 |
 | `outline/unsup.svg` | the outline of `unsup/unsup.svg` | | LGPL 3.0 |
 | `outline/velocity.svg` | the outline of `packages/assets/icons/tags/loaders/velocity.svg` in https://github.com/modrinth/code | 40db6f5 | GPL 3.0 |
 

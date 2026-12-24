@@ -74,7 +74,30 @@ pub(super) fn rasterize(
     }
 }
 
+fn without_empty_margin(picture: &DynamicImage) -> DynamicImage {
+    let (columns, rows): (Vec<u32>, Vec<u32>) = picture
+        .to_rgba8()
+        .enumerate_pixels()
+        .filter(|(.., pixel)| pixel[3] > 0)
+        .map(|(column, row, _)| (column, row))
+        .unzip();
+    let bounds = (
+        columns.iter().min(),
+        columns.iter().max(),
+        rows.first(),
+        rows.last(),
+    );
+
+    match bounds {
+        (Some(&left), Some(&right), Some(&top), Some(&bottom)) => {
+            picture.crop_imm(left, top, right - left + 1, bottom - top + 1)
+        }
+        _ => picture.clone(),
+    }
+}
+
 fn fitted(picture: &DynamicImage, (width, height): (u32, u32)) -> DynamicImage {
+    let picture = without_empty_margin(picture);
     let side = width.min(height);
     let longest = picture.width().max(picture.height());
     let scaled = match side / longest {
@@ -159,5 +182,24 @@ mod tests {
             };
             assert_eq!(*pixel, expected, "{x},{y}");
         }
+    }
+
+    #[test]
+    fn the_empty_margin_of_a_picture_takes_no_room() {
+        let dot = image::Rgba([200, 0, 0, 255]);
+        let framed = DynamicImage::from(RgbaImage::from_fn(12, 12, |x, y| match (x, y) {
+            (5, 4..=7) => dot,
+            _ => image::Rgba([0; 4]),
+        }));
+
+        let grown = fitted(&framed, (8, 8)).to_rgba8();
+
+        let painted: Vec<(u32, u32)> = grown
+            .enumerate_pixels()
+            .filter(|(.., pixel)| **pixel == dot)
+            .map(|(x, y, _)| (x, y))
+            .collect();
+        let whole_height = (0..8).flat_map(|y| [(3, y), (4, y)]).collect::<Vec<_>>();
+        assert_eq!(painted, whole_height);
     }
 }
