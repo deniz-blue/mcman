@@ -3,10 +3,10 @@ use std::{
     sync::Arc,
 };
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, CommandFactory, Parser, Subcommand};
 use mcman_ops::context::AppContext;
 use mcman_store::Store;
-use miette::Result;
+use miette::{IntoDiagnostic, Result};
 
 use crate::config::Config;
 
@@ -49,7 +49,7 @@ pub struct Cli {
     pub store: Option<PathBuf>,
 
     #[command(subcommand)]
-    pub command: Command,
+    pub command: Option<Command>,
 }
 
 #[derive(Debug, Subcommand)]
@@ -105,7 +105,12 @@ async fn open_context(store: Option<&Path>) -> Result<AppContext> {
 
 impl Cli {
     pub async fn run(self) -> Result<()> {
-        match self.command {
+        let Some(command) = self.command else {
+            Cli::command().print_help().into_diagnostic()?;
+            std::process::exit(2);
+        };
+
+        match command {
             Command::Build(args) => args.run(self.store.as_deref()).await,
             Command::Update(args) => args.run(self.store.as_deref()).await,
             Command::Pull(args) => args.run(self.store.as_deref()).await,
