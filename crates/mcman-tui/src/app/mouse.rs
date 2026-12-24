@@ -27,7 +27,16 @@ impl App {
     }
 
     fn click(&mut self, position: Position, now: Instant) {
-        let Some((_, target)) = self.hits.at(position).cloned() else {
+        let target = self.hits.at(position).map(|(_, target)| target.clone());
+        let is_outside_the_menu = self.add_menu().is_some()
+            && !matches!(
+                target,
+                Some(Target::MenuItem(_) | Target::Popup | Target::Key(_) | Target::Crumb(_))
+            );
+        if is_outside_the_menu {
+            return self.back();
+        }
+        let Some(target) = target else {
             return;
         };
         let is_second = self.last_click.take().is_some_and(|(at, clicked)| {
@@ -80,6 +89,11 @@ impl App {
                 }
             }
             Target::Item(index) => self.click_item(index),
+            Target::MenuItem(index) => {
+                self.select(index);
+                self.add_chosen();
+            }
+            Target::Popup => {}
             Target::Link(url) => self.open_link(url),
             Target::QuickAdd(index) => {
                 self.select(index);

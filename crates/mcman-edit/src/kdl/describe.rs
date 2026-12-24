@@ -17,10 +17,6 @@ pub fn blank_fields(node: &str) -> Vec<Field> {
     })
 }
 
-pub fn node_meaning(node: &str) -> Option<&'static str> {
-    MANIFEST.child(node).map(|description| description.meaning)
-}
-
 pub fn of_the_file() -> &'static NodeDescription {
     &MANIFEST
 }

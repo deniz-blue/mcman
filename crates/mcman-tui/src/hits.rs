@@ -13,6 +13,8 @@ pub(crate) enum Target {
     Crumb(Go),
     Source(usize),
     Item(usize),
+    MenuItem(usize),
+    Popup,
     QuickAdd(usize),
     Link(String),
     Input,

@@ -44,7 +44,7 @@ A `mcman.kdl` with mistakes still opens. Lines that can't be read are marked ❌
 
 ## Adding
 
-`a` lists what can go where the cursor is: an addon, a folder, a group, a target, a platform or an include. On a mod or in a mods folder the addon comes first, so `a` then `enter` gets you to the search.
+`a` opens a small menu at the row with what can go there: an addon, a folder, a group, a target, a platform or an include. Press the letter at the end of a line, move to it and press `enter`, or click it. The addon comes first, so `a` `a` or `a` `enter` gets you to the search. `esc` or a click outside closes the menu.
 
 Everything but an addon opens its page with a name and a folder already filled in. Change what you like, then **Add**. `esc` leaves without adding it.
 

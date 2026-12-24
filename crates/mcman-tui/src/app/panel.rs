@@ -17,6 +17,7 @@ pub(crate) struct CursorRest {
 fn fits_in_the_panel(depth: usize, page: &Page) -> bool {
     match page {
         Page::Entry(page) => depth == 0 && page.draft.is_none(),
+        Page::AddMenu(_) => depth == 0,
         Page::Pick(_) | Page::Side(_) => depth > 0,
         Page::Destination { moving, .. } => depth > 0 && moving.is_some(),
         Page::Project(view) => depth > 0 && view.picks_a_version,
@@ -34,7 +35,7 @@ impl App {
     }
 
     pub(crate) fn shows_the_tree(&self) -> bool {
-        self.is_on_tree() || self.has_panel()
+        self.is_on_tree() || self.has_panel() || self.add_menu().is_some()
     }
 
     pub(crate) fn panel_columns(&self) -> u16 {
@@ -70,7 +71,7 @@ impl App {
     }
 
     pub(super) fn leave_the_panel(&mut self) {
-        if self.has_panel() && !self.is_on_tree() {
+        if self.has_panel() && !self.is_on_tree() && self.add_menu().is_none() {
             self.back_to(0);
         }
     }

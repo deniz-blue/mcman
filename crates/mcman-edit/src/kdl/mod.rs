@@ -23,7 +23,7 @@ mod properties;
 mod reach;
 mod tree;
 
-pub use describe::{blank_fields, node_meaning};
+pub use describe::blank_fields;
 
 #[derive(Clone)]
 pub struct KdlPack {

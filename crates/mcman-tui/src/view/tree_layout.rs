@@ -10,8 +10,9 @@ use crate::{
     app::App,
     art,
     hits::Target,
+    icons::Icon,
     view::{
-        draw_beside_a_name,
+        add_menu, draw_beside_a_name,
         tree::{cells, format_icon, Cells, RowArt},
     },
 };
@@ -19,6 +20,7 @@ use crate::{
 const NARROW: u16 = 60;
 const GAPS: u16 = 4;
 const SECOND_LINE_INDENT: usize = 6;
+const UNDER_THE_NAME: usize = 6;
 
 struct Columns {
     version: u16,
@@ -183,6 +185,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let filtering = !app.filter.value().is_empty();
     let rows = app.rows();
     let has_formats = rows.iter().any(|row| format_icon(row.entry).is_some());
+    let depths: Vec<usize> = rows.iter().map(|row| row.depth).collect();
     let all: Vec<Cells> = rows
         .iter()
         .skip(1)
@@ -201,6 +204,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
 
     let mut table = Vec::new();
     let mut shown_art = Vec::new();
+    let mut selected_row = None;
     let mut y = area.y;
 
     let under_the_title = (1..).zip(rows);
@@ -211,6 +215,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         let place = Rect::new(area.x, y, area.width, heights[index]).intersection(area);
         y += heights[index];
         app.hits.add(place, Target::Row(index));
+        if index == app.cursor {
+            selected_row = Some(place);
+        }
         if let Some((offset, width)) = folds[index - 1] {
             let arrow = Rect::new(area.x + offset, place.y, width, 1);
             app.hits.add(arrow.intersection(area), Target::Fold(index));
@@ -229,8 +236,23 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         });
     }
 
+    let menu = app.add_menu().is_some().then(|| {
+        let depth = depths.get(app.cursor).copied().unwrap_or(0);
+        let mark = app.icons().icon(Icon::Marked).width();
+        let indent = mark + 2 * depth + UNDER_THE_NAME;
+        let row = selected_row.unwrap_or(Rect { height: 0, ..area });
+
+        add_menu::place(app, area, row, indent as u16)
+    });
+
     frame.render_widget(Table::new(table, columns.widths()).column_spacing(1), area);
     for (x, y, art) in shown_art {
-        draw_art(frame, x, y, app, art);
+        let is_covered = menu.is_some_and(|menu| menu.intersects(Rect::new(x, y, 2, 1)));
+        if !is_covered {
+            draw_art(frame, x, y, app, art);
+        }
+    }
+    if let Some(menu) = menu {
+        add_menu::draw(frame, menu, app);
     }
 }

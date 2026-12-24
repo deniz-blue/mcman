@@ -2,9 +2,8 @@ mod common;
 
 use common::modrinth_addon;
 use mcman_edit::{
-    kdl::KdlPack,
-    kdl::{blank_fields, node_meaning},
-    Edit, EditError, EntryId, FieldValue, NewAddon, PackDocument, Place, Release,
+    kdl::blank_fields, kdl::KdlPack, Edit, EditError, EntryId, FieldValue, NewAddon, PackDocument,
+    Place, Release,
 };
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
@@ -935,7 +934,6 @@ fn blank_fields_start_with_what_the_node_is_named_by() {
     assert_eq!(first("platform").as_deref(), Some("platform"));
     assert_eq!(first("include").as_deref(), Some("pack format"));
     assert_eq!(first("dir").as_deref(), Some("folder"));
-    assert!(node_meaning("group").is_some());
 }
 
 #[test]

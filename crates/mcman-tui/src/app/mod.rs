@@ -52,7 +52,7 @@ pub(crate) use disk::path_of as disk_path;
 pub use disk::Disk;
 pub use entry_page::EntryPage;
 pub(crate) use entry_page::{contents_summary, PageRow, OVERWRITE_PROPERTY};
-pub(crate) use new_node::{AddMenu, Draft};
+pub(crate) use new_node::{AddMenu, Draft, NewKind};
 pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
 };

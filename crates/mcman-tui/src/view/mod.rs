@@ -167,11 +167,10 @@ fn upright_rule(frame: &mut Frame, area: Rect, app: &App) {
 
 fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
     match app.page() {
-        Page::Tree => tree_layout::draw(frame, body, app),
+        Page::Tree | Page::AddMenu(_) => tree_layout::draw(frame, body, app),
         Page::Details(_) => pages::details(frame, body, app),
         Page::Entry(_) => entry_page::draw(frame, body, app),
         Page::Pick(_) => pick::draw(frame, body, app),
-        Page::AddMenu(_) => add_menu::draw(frame, body, app),
         Page::Gets(_) => target_gets::draw(frame, body, app),
         Page::Project(_) => project::draw(frame, body, app),
         Page::Preview(_) => pages::preview(frame, body, app),

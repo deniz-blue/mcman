@@ -20,19 +20,63 @@ pub struct NewKind {
     pub node: &'static str,
     pub label: &'static str,
     pub icon: Icon,
+    pub letter: char,
+    pub words: &'static str,
 }
 
-const fn kind(node: &'static str, label: &'static str, icon: Icon) -> NewKind {
-    NewKind { node, label, icon }
+const fn kind(
+    node: &'static str,
+    label: &'static str,
+    icon: Icon,
+    letter: char,
+    words: &'static str,
+) -> NewKind {
+    NewKind {
+        node,
+        label,
+        icon,
+        letter,
+        words,
+    }
 }
 
 const KINDS: [NewKind; 6] = [
-    kind(ADDON, "addon", Icon::Box),
-    kind("dir", "folder", Icon::FolderClosed),
-    kind("group", "group", Icon::Group),
-    kind("target", "target", Icon::Target),
-    kind("platform", "platform", Icon::Platform),
-    kind("include", "include", Icon::Include),
+    kind(
+        ADDON,
+        "addon",
+        Icon::Box,
+        'a',
+        "mod, plugin, resource pack, config…",
+    ),
+    kind(
+        "dir",
+        "folder",
+        Icon::FolderClosed,
+        'f',
+        "mods, config, resourcepacks…",
+    ),
+    kind(
+        "group",
+        "group",
+        Icon::Group,
+        'g',
+        "its own targets and platforms",
+    ),
+    kind(
+        "target",
+        "target",
+        Icon::Target,
+        't',
+        "server, client, mrpack, packwiz…",
+    ),
+    kind(
+        "platform",
+        "platform",
+        Icon::Platform,
+        'p',
+        "NeoForge, Fabric, Paper…",
+    ),
+    kind("include", "include", Icon::Include, 'i', "another modpack"),
 ];
 
 pub struct AddMenu {
@@ -137,7 +181,19 @@ impl App {
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l' | ' ') => self.add_chosen(),
             code => {
                 if let Some(Page::AddMenu(menu)) = self.page_mut() {
-                    menu.selected = moved(menu.selected, code, menu.kinds.len(), page_rows);
+                    let lettered = menu
+                        .kinds
+                        .iter()
+                        .position(|kind| code == KeyCode::Char(kind.letter));
+                    match lettered {
+                        Some(index) => {
+                            menu.selected = index;
+                            self.add_chosen();
+                        }
+                        None => {
+                            menu.selected = moved(menu.selected, code, menu.kinds.len(), page_rows);
+                        }
+                    }
                 }
             }
         }

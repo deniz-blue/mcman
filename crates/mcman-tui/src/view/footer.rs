@@ -197,7 +197,11 @@ fn page_hints(app: &App, hints: &mut Hints) {
             hints.save(app);
             hints.word("?", "keys", KeyCode::Char('?'));
         }
-        Page::AddMenu(_) => hints.word("enter", "choose", KeyCode::Enter),
+        Page::AddMenu(_) => {
+            hints.word("enter", "choose", KeyCode::Enter);
+            hints.word("esc", "close", KeyCode::Esc);
+            return;
+        }
         Page::Gets(_) => hints.word("enter", "open", KeyCode::Enter),
         Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
         Page::Preview(_) => hints.word("?", "keys", KeyCode::Char('?')),

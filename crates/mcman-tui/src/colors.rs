@@ -21,6 +21,7 @@ pub struct Colors {
     pub bad: Style,
     pub selected: Style,
     pub hover: Style,
+    pub raised: Style,
     pub button: Style,
     text_on: Option<TextOn>,
 }
@@ -67,6 +68,7 @@ impl Colors {
             bad: bold,
             selected: plain.add_modifier(Modifier::REVERSED),
             hover: plain.add_modifier(Modifier::UNDERLINED),
+            raised: plain,
             button: plain.add_modifier(Modifier::REVERSED),
             text_on: None,
         }
@@ -111,6 +113,7 @@ impl Colors {
             bad: either((255, 135, 150), (176, 24, 45)),
             selected: Style::new().bg(rgb(selected)),
             hover: Style::new().bg(rgb(hover)),
+            raised: Style::new().bg(rgb(mix(background, foreground, 0.04))),
             button: Style {
                 bg: good.fg,
                 ..Style::new().fg(rgb(background))
