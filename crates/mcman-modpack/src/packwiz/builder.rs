@@ -10,8 +10,8 @@ use crate::{
         error::PackwizError,
         metafile::PackwizListedMetafile,
         pack::{
-            PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACK_FORMAT,
-            PACK_TOML,
+            PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML,
+            PACKWIZ_IGNORE, PACK_FORMAT, PACK_TOML,
         },
     },
 };
@@ -39,6 +39,7 @@ pub struct PackwizPackBuilder {
     texts: Vec<PackwizTextFile>,
     installed: FilesByInstallPath,
     metafile_paths: BTreeSet<RelativePath>,
+    kept_out_of_index: BTreeSet<RelativePath>,
 }
 
 impl PackwizPackBuilder {
@@ -133,6 +134,10 @@ impl PackwizPackBuilder {
         Ok(directory.join(&after_file_name))
     }
 
+    pub fn keep_out_of_index(&mut self, path: RelativePath) {
+        self.kept_out_of_index.insert(path);
+    }
+
     pub fn metafiles_missing_from(&self, unsup_toml: &str) -> Result<Vec<String>, toml::de::Error> {
         let unsup: toml::Table = toml::from_str(unsup_toml)?;
         let named = unsup.get("metafile").and_then(toml::Value::as_table);
@@ -182,6 +187,17 @@ impl PackwizPackBuilder {
         };
         let pack = to_toml(RelativePath::parse(PACK_TOML)?, &pack)?;
 
+        if !self.kept_out_of_index.is_empty() {
+            let text = self
+                .kept_out_of_index
+                .iter()
+                .map(|path| format!("{path}\n"))
+                .collect();
+            self.texts.push(PackwizTextFile {
+                path: RelativePath::parse(PACKWIZ_IGNORE)?,
+                text,
+            });
+        }
         self.texts.push(index);
         self.texts.push(pack);
 

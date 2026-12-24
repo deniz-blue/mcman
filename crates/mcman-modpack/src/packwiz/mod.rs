@@ -12,7 +12,7 @@ pub use metafile::{
     PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizOption, CURSEFORGE_DOWNLOAD_MODE,
 };
 pub use pack::{
-    PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACK_FORMAT,
-    PACK_TOML, UNSUP_TOML, UNSUP_VERSION,
+    PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACKWIZ_IGNORE,
+    PACK_FORMAT, PACK_TOML, UNSUP_TOML, UNSUP_VERSION,
 };
 pub use reader::{metafile_name, PackwizEntry, PackwizIndexReader, PackwizPackReader};

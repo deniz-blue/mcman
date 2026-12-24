@@ -147,6 +147,7 @@ fn assert_is_for_unsup(project: &ScratchProject) {
     let pack = project.read("out/pack.toml");
     assert!(pack.contains("unsup = \"1.2.7\""), "{pack}");
     assert_eq!(project.read("out/unsup.toml"), FLAVORS);
+    assert_eq!(project.read("out/.packwizignore"), "unsup.toml\n");
     let index = project.read("out/index.toml");
     assert!(!index.contains("unsup.toml"), "{index}");
 }

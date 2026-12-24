@@ -14,7 +14,7 @@ use mcman_modpack::{
         PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
         PackwizCurseForgeUpdates, PackwizListedMetafile, PackwizMetafile, PackwizMetafileUpdate,
         PackwizModrinthUpdate, PackwizOption, PackwizPackBuilder, PackwizPackHeader,
-        CURSEFORGE_DOWNLOAD_MODE, HASH_FORMAT, UNSUP_TOML, UNSUP_VERSION,
+        CURSEFORGE_DOWNLOAD_MODE, HASH_FORMAT, PACKWIZ_IGNORE, UNSUP_TOML, UNSUP_VERSION,
     },
     Insertion, PackFormat,
 };
@@ -60,6 +60,10 @@ pub async fn export(
     versions.extend(unsup.map(|version| (UNSUP_VERSION.to_owned(), version.clone())));
 
     if let Some(flavors) = flavors {
+        let packwiz_ignore = RelativePath::parse(PACKWIZ_IGNORE).into_diagnostic()?;
+        if !files.iter().any(|file| file.path == packwiz_ignore) {
+            export.builder.keep_out_of_index(unsup_toml);
+        }
         if unsup.is_none() {
             parent.warn(format!(
                 "{}: unsup only reads `unsup.toml` when the pack says which unsup it is for, so add `meta unsup=\"…\"` with the version your players run",
