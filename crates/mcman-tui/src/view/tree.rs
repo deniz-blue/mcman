@@ -27,6 +27,7 @@ pub(super) struct Cells {
     pub source: String,
     pub keeps_source_when_narrow: bool,
     pub art: Option<(u16, RowArt)>,
+    pub typed_at: Option<u16>,
 }
 
 const ROOM_WITHOUT_A_FORMAT: &str = "   ";
@@ -150,12 +151,7 @@ pub(super) fn format_icon(entry: &Entry) -> Option<Icon> {
         _ => return None,
     };
 
-    match format.as_str() {
-        "mrpack" => Some(Icon::Modrinth),
-        "curseforge" => Some(Icon::CurseForge),
-        "unsup" => Some(Icon::Unsup),
-        _ => None,
-    }
+    Icon::of_format_named(&format)
 }
 
 pub(super) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
@@ -244,7 +240,8 @@ fn name(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Name 
         }
         None => spans.push(Span::raw("  ".repeat(row.depth))),
     }
-    let holds = entry.holds_entries();
+    let is_being_named = app.naming().is_some_and(|naming| naming.id == entry.id);
+    let holds = entry.holds_entries() && !is_being_named;
     let arrow = match holds {
         true if app.folded.contains(&entry.id) && !filtering => icons.icon(Icon::Closed),
         true => icons.icon(Icon::Opened),
@@ -254,6 +251,11 @@ fn name(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Name 
     spans.push(Span::raw(format!("{arrow} ")));
 
     let (icon, label) = icon_and_name(app, entry);
+    let (icon, label) = match is_being_named {
+        true if entry.kind == EntryKind::Directory => (Icon::FolderClosed, String::new()),
+        true => (icon, String::new()),
+        false => (icon, label),
+    };
     let style = match row.copied_at_depth {
         Some(_) => app.colors.from_disk,
         None => Style::new(),
@@ -466,6 +468,20 @@ fn source(app: &App, entry: &Entry) -> String {
 pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Cells {
     let mut name = name(app, row, filtering, has_formats);
     let entry = row.entry;
+    if app.naming().is_some_and(|naming| naming.id == entry.id) {
+        return Cells {
+            typed_at: Some(name.line.width() as u16),
+            name: name.line,
+            fold: None,
+            is_copied: false,
+            version: Line::default(),
+            newer: "",
+            settings: Line::default(),
+            source: String::new(),
+            keeps_source_when_narrow: false,
+            art: None,
+        };
+    }
     let is_own_file = entry.addon_kind() == Some(AddonKind::File);
     let mut art = drawn_for_the_file(app, entry).map(|art| match is_own_file {
         true => (name.source_at, art),
@@ -490,5 +506,6 @@ pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool, has_formats: bo
         settings: settings(app, entry),
         source: source(app, entry),
         keeps_source_when_narrow: matches!(entry.kind, EntryKind::Target | EntryKind::Include),
+        typed_at: None,
     }
 }

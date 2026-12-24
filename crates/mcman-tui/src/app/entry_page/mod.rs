@@ -11,7 +11,7 @@ pub(crate) use keys::OVERWRITE_PROPERTY;
 pub(crate) use rows::PageRow;
 
 use crate::{
-    app::{App, Draft, Lookup, Page},
+    app::{App, Lookup, Page},
     worker::Command,
 };
 
@@ -25,7 +25,6 @@ pub struct EntryPage {
     pub id: EntryId,
     pub selected: usize,
     pub typing: Option<Typing>,
-    pub draft: Option<Draft>,
 }
 
 fn name_field(entry: &Entry) -> Option<&Field> {
@@ -46,7 +45,6 @@ impl App {
             id,
             selected: 0,
             typing: None,
-            draft: None,
         }));
         let selected = self.row_selected_on_opening();
         if let Some(page) = self.entry_page_mut() {
@@ -120,9 +118,6 @@ impl App {
     }
 
     pub(crate) fn remove_on_page(&mut self) {
-        if self.draft().is_some() {
-            return self.back();
-        }
         if let Some(PageRow::Minecraft(platform)) = self.selected_page_row() {
             return self.remove_entries(vec![platform.id]);
         }

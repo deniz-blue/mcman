@@ -1,18 +1,18 @@
 use ratatui::{
     layout::{Constraint, Rect},
     text::{Line, Span, Text},
-    widgets::{Row, Table},
+    widgets::{Paragraph, Row, Table},
     Frame,
 };
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::App,
+    app::{App, Page},
     art,
     hits::Target,
     icons::Icon,
     view::{
-        add_menu, draw_beside_a_name,
+        add_menu, draw_beside_a_name, suggestions,
         tree::{cells, format_icon, Cells, RowArt},
     },
 };
@@ -181,6 +181,49 @@ fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
     }
 }
 
+type DrawPopup = fn(&mut Frame, Rect, &mut App);
+
+fn popup_under_the_cursor(
+    app: &App,
+    area: Rect,
+    row: Rect,
+    indent: u16,
+) -> Option<(Rect, DrawPopup)> {
+    match app.page() {
+        Page::AddMenu(_) => Some((add_menu::place(app, area, row, indent), add_menu::draw)),
+        Page::Naming(naming) if !naming.suggestions().is_empty() => Some((
+            suggestions::place(app, area, row, indent),
+            suggestions::draw,
+        )),
+        _ => None,
+    }
+}
+
+fn draw_the_name_being_typed(frame: &mut Frame, row: Rect, typed_at: u16, app: &App) {
+    let Some(naming) = app.naming() else {
+        return;
+    };
+    let field = Rect {
+        x: row.x + typed_at,
+        width: row.width.saturating_sub(typed_at),
+        height: 1,
+        ..row
+    };
+    let room = usize::from(field.width).saturating_sub(1);
+    let scroll = naming.input.visual_scroll(room);
+    let shown = match naming.input.value() {
+        "" => Line::styled(naming.hint().to_owned(), app.colors.dim),
+        value => Line::styled(value.to_owned(), app.colors.accent),
+    };
+    let across = u16::try_from(scroll).unwrap_or(u16::MAX);
+    frame.render_widget(Paragraph::new(shown).scroll((0, across)), field);
+
+    let cursor = naming.input.visual_cursor().saturating_sub(scroll) as u16;
+    if field.width > 0 {
+        frame.set_cursor_position((field.x + cursor, field.y));
+    }
+}
+
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let filtering = !app.filter.value().is_empty();
     let rows = app.rows();
@@ -193,6 +236,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .collect();
     let columns = Columns::fitting(&all, area.width);
     let folds: Vec<Option<(u16, u16)>> = all.iter().map(|cells| cells.fold).collect();
+    let typed: Vec<Option<u16>> = all.iter().map(|cells| cells.typed_at).collect();
     let mut all = all;
     let arts: Vec<Option<(u16, RowArt)>> = all.iter_mut().map(|cells| cells.art.take()).collect();
     let (rows, row_heights): (Vec<Row>, Vec<u16>) = all
@@ -236,23 +280,23 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         });
     }
 
-    let menu = app.add_menu().is_some().then(|| {
-        let depth = depths.get(app.cursor).copied().unwrap_or(0);
-        let mark = app.icons().icon(Icon::Marked).width();
-        let indent = mark + 2 * depth + UNDER_THE_NAME;
-        let row = selected_row.unwrap_or(Rect { height: 0, ..area });
-
-        add_menu::place(app, area, row, indent as u16)
-    });
+    let depth = depths.get(app.cursor).copied().unwrap_or(0);
+    let indent = app.icons().icon(Icon::Marked).width() + 2 * depth + UNDER_THE_NAME;
+    let row = selected_row.unwrap_or(Rect { height: 0, ..area });
+    let popup = popup_under_the_cursor(app, area, row, indent as u16);
 
     frame.render_widget(Table::new(table, columns.widths()).column_spacing(1), area);
     for (x, y, art) in shown_art {
-        let is_covered = menu.is_some_and(|menu| menu.intersects(Rect::new(x, y, 2, 1)));
+        let is_covered = popup.is_some_and(|(popup, _)| popup.intersects(Rect::new(x, y, 2, 1)));
         if !is_covered {
             draw_art(frame, x, y, app, art);
         }
     }
-    if let Some(menu) = menu {
-        add_menu::draw(frame, menu, app);
+    let typed_at = app.cursor.checked_sub(1).and_then(|at| *typed.get(at)?);
+    if let Some((row, typed_at)) = selected_row.zip(typed_at) {
+        draw_the_name_being_typed(frame, row, typed_at, app);
+    }
+    if let Some((place, draw_popup)) = popup {
+        draw_popup(frame, place, app);
     }
 }

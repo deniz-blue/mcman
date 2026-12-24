@@ -127,54 +127,6 @@ fn moving_into_an_open_folder_goes_inside_it() {
 }
 
 #[test]
-fn a_group_is_added_as_a_draft_and_kept_with_add() {
-    let mut app = app();
-    on_row(&mut app, GROUP);
-    keys(&mut app, "a");
-    assert!(matches!(app.page(), Page::AddMenu(_)));
-    let screen = render(&mut app, SIZE);
-    for wanted in ["addon", "folder", "group", "target", "platform"] {
-        assert!(screen.contains(wanted), "{wanted}: {screen}");
-    }
-    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
-    assert!(matches!(app.page(), Page::Entry(_)));
-    assert!(render(&mut app, SIZE).contains("Add"));
-
-    press(&mut app, &[KeyCode::End, KeyCode::Enter]);
-
-    assert!(matches!(app.page(), Page::Tree));
-    let text = changed_text(&app);
-    assert!(text.contains("group group {"), "{text}");
-}
-
-#[test]
-fn a_draft_that_is_left_is_not_added() {
-    let mut app = app();
-    on_row(&mut app, GROUP);
-    keys(&mut app, "a");
-    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
-    press(&mut app, &[KeyCode::Esc, KeyCode::Esc]);
-
-    assert!(matches!(app.page(), Page::Tree));
-    assert!(app.document().changes().is_empty());
-}
-
-#[test]
-fn a_new_target_has_a_name_and_a_folder_to_build_into() {
-    let mut app = app();
-    on_row(&mut app, GROUP);
-    keys(&mut app, "a");
-    press(&mut app, &[KeyCode::Down; 3]);
-    press(&mut app, &[KeyCode::Enter, KeyCode::End, KeyCode::Enter]);
-
-    let text = changed_text(&app);
-    assert!(
-        text.contains("target client path=\"./build/client\" type=client"),
-        "{text}"
-    );
-}
-
-#[test]
 fn addon_is_first_on_a_mod_and_enter_goes_to_the_search() {
     let mut app = app();
     on_row(&mut app, SODIUM);
@@ -241,19 +193,6 @@ fn a_reply_that_fails_to_save_does_not_quit() {
 
     assert!(!app.has_quit());
     assert!(render(&mut app, SIZE).contains("no disk"));
-}
-
-#[test]
-fn a_draft_is_not_shown_as_unsaved() {
-    let mut app = app();
-    on_row(&mut app, GROUP);
-    keys(&mut app, "a");
-    press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
-
-    keys(&mut app, "w");
-    assert!(!planned(&mut app));
-    with_modifier(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL);
-    assert!(app.has_quit());
 }
 
 #[test]

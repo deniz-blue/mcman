@@ -148,7 +148,7 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
-    let Some(entry) = app.entry_in_panel() else {
+    let Some(entry) = app.entry_in_panel().filter(|_| app.naming().is_none()) else {
         return;
     };
     let inner = area.inner(Margin::new(1, 0));

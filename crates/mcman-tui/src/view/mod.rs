@@ -23,9 +23,11 @@ mod menu;
 mod pages;
 mod panel;
 mod pick;
+mod popup;
 mod project;
 mod results;
 mod settings;
+mod suggestions;
 mod tab_strip;
 mod target_gets;
 mod thumbnail;
@@ -167,7 +169,7 @@ fn upright_rule(frame: &mut Frame, area: Rect, app: &App) {
 
 fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
     match app.page() {
-        Page::Tree | Page::AddMenu(_) => tree_layout::draw(frame, body, app),
+        Page::Tree | Page::AddMenu(_) | Page::Naming(_) => tree_layout::draw(frame, body, app),
         Page::Details(_) => pages::details(frame, body, app),
         Page::Entry(_) => entry_page::draw(frame, body, app),
         Page::Pick(_) => pick::draw(frame, body, app),

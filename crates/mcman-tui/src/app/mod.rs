@@ -35,6 +35,7 @@ mod disk;
 mod entry_page;
 mod keys;
 mod mouse;
+mod naming;
 mod new_node;
 mod nudge;
 mod pages;
@@ -52,7 +53,9 @@ pub(crate) use disk::path_of as disk_path;
 pub use disk::Disk;
 pub use entry_page::EntryPage;
 pub(crate) use entry_page::{contents_summary, PageRow, OVERWRITE_PROPERTY};
-pub(crate) use new_node::{AddMenu, Draft, NewKind};
+pub(crate) use naming::NameToType;
+pub use naming::{Folder, Naming};
+pub(crate) use new_node::{AddMenu, MenuChoice};
 pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
 };
@@ -350,7 +353,7 @@ impl App {
     }
 
     pub(crate) fn is_unsaved(&self) -> bool {
-        let document = self.document_without_draft();
+        let document = self.document_as_kept();
 
         !document.changes().is_empty() || !document.entries_to_resolve_again().is_empty()
     }

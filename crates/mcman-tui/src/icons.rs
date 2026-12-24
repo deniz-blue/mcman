@@ -136,6 +136,15 @@ impl Icon {
             .find(|kind| kind.type_name() == name)
             .map(|kind| Self::of_platform(*kind))
     }
+
+    pub fn of_format_named(name: &str) -> Option<Icon> {
+        match name {
+            "mrpack" => Some(Icon::Modrinth),
+            "curseforge" => Some(Icon::CurseForge),
+            "unsup" => Some(Icon::Unsup),
+            _ => None,
+        }
+    }
 }
 
 impl IconSet {

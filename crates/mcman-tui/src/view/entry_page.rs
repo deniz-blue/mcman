@@ -149,11 +149,6 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
         PageRow::Info(label, value) => labelled(app, label, Line::raw(value.clone()), false),
         PageRow::NeededBy(_, name) => labelled(app, "needed by", Line::raw(name.clone()), false),
         PageRow::Remove => remove_row(app, entry),
-        PageRow::Add => {
-            let add = app.icons().before(Icon::Add, "Add");
-
-            alone(Line::styled(add, app.colors.good), false)
-        }
         PageRow::OpenInEditor => alone(Line::raw("open in editor"), true),
         PageRow::Update(version) => labelled(app, "update to", Line::raw(version.clone()), true),
         PageRow::Gets(summary) => labelled(app, "gets", Line::raw(summary.clone()), true),
@@ -162,8 +157,7 @@ fn menu_row(app: &App, entry: &Entry, row: &PageRow) -> MenuRow {
 }
 
 fn starts_the_last_group(rows: &[PageRow], at: usize) -> bool {
-    let is_last_group =
-        |row: &PageRow| matches!(row, PageRow::Info(..) | PageRow::Remove | PageRow::Add);
+    let is_last_group = |row: &PageRow| matches!(row, PageRow::Info(..) | PageRow::Remove);
 
     at > 0 && is_last_group(&rows[at]) && !is_last_group(&rows[at - 1])
 }

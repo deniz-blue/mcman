@@ -28,13 +28,19 @@ impl App {
 
     fn click(&mut self, position: Position, now: Instant) {
         let target = self.hits.at(position).map(|(_, target)| target.clone());
-        let is_outside_the_menu = self.add_menu().is_some()
-            && !matches!(
+        if self.has_a_popup_on_the_tree() {
+            let is_the_row_being_named =
+                self.naming().is_some() && target == Some(Target::Row(self.cursor));
+            if is_the_row_being_named {
+                return;
+            }
+            let is_outside_the_popup = !matches!(
                 target,
                 Some(Target::MenuItem(_) | Target::Popup | Target::Key(_) | Target::Crumb(_))
             );
-        if is_outside_the_menu {
-            return self.back();
+            if is_outside_the_popup {
+                return self.back();
+            }
         }
         let Some(target) = target else {
             return;
@@ -89,6 +95,7 @@ impl App {
                 }
             }
             Target::Item(index) => self.click_item(index),
+            Target::MenuItem(index) if self.naming().is_some() => self.create_suggested(index),
             Target::MenuItem(index) => {
                 self.select(index);
                 self.add_chosen();
@@ -159,6 +166,7 @@ impl App {
             Some(Page::Preview(preview)) => preview.scroll = shifted(preview.scroll),
             Some(Page::Help { scroll }) => *scroll = shifted(*scroll),
             Some(Page::Diff { scroll, .. }) => *scroll = scroll.saturating_add_signed(by),
+            Some(Page::Naming(_)) => {}
             Some(Page::Project(_)) => self.wheel_project(by),
             Some(Page::Add(add)) if !add.results.found.is_empty() => {
                 add.focus = AddFocus::Results;

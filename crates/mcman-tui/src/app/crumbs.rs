@@ -49,7 +49,7 @@ impl App {
         let here = Go::Depth(depth);
 
         match page {
-            Page::Tree | Page::AddMenu(_) => {}
+            Page::Tree | Page::AddMenu(_) | Page::Naming(_) => {}
             Page::Details(details) => self.add_crumbs_down_to(&details.id, here, crumbs),
             Page::Preview(preview) => match self.entry_page_under(depth) {
                 Some(_) => crumbs.push(crumb(None, "file", here)),
@@ -60,9 +60,6 @@ impl App {
             }
             Page::Entry(page) => {
                 self.add_crumbs_down_to(&page.id, here, crumbs);
-                if let (Some(draft), Some(last)) = (&page.draft, crumbs.last_mut()) {
-                    last.label = format!("new {}", draft.kind.label);
-                }
             }
             Page::Gets(_) => crumbs.push(crumb(None, "gets", here)),
             Page::Pick(pick) => {

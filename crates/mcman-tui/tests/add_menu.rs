@@ -56,7 +56,7 @@ fn the_add_menu_opens_above_a_row_near_the_bottom() {
     let screen = render(&mut app, SIZE);
 
     assert_eq!(
-        line_of(&screen, "another modpack") + 3,
+        line_of(&screen, "another modpack") + 2,
         line_of(&screen, "./server"),
         "{screen}"
     );
@@ -68,8 +68,7 @@ fn a_letter_picks_its_kind_at_once() {
 
     keys(&mut app, "g");
 
-    assert!(matches!(app.page(), Page::Entry(_)));
-    assert!(changed_text(&app).contains("group group {"));
+    assert!(matches!(app.page(), Page::Naming(_)));
 }
 
 #[test]
@@ -78,7 +77,7 @@ fn a_click_on_a_line_of_the_add_menu_picks_it() {
 
     click(&mut app, SIZE, "its own targets");
 
-    assert!(changed_text(&app).contains("group group {"));
+    assert!(matches!(app.page(), Page::Naming(_)));
 }
 
 #[test]

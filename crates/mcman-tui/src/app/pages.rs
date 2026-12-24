@@ -8,7 +8,7 @@ use mcman_types::Side;
 use tui_input::Input;
 
 use crate::{
-    app::{AddMenu, App, EntryPage, PickPage, ProjectView, TargetGets},
+    app::{AddMenu, App, EntryPage, Naming, PickPage, ProjectView, TargetGets},
     settings::Setting,
 };
 
@@ -17,6 +17,7 @@ pub enum Page {
     Details(Details),
     Entry(EntryPage),
     AddMenu(AddMenu),
+    Naming(Box<Naming>),
     Gets(TargetGets),
     Pick(Box<PickPage>),
     Project(Box<ProjectView>),
@@ -174,7 +175,7 @@ impl App {
     fn page_closed(&mut self, closed: Page) {
         match closed {
             Page::Diff { .. } => self.quits_after_saving = false,
-            closed => self.drop_if_draft(closed),
+            closed => self.take_back_if_unnamed(closed),
         }
     }
 

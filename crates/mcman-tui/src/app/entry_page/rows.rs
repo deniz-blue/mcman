@@ -21,7 +21,6 @@ pub(crate) enum PageRow {
     Info(&'static str, String),
     Source { kind: AddonKind, has_page: bool },
     Remove,
-    Add,
     OpenInEditor,
     Update(String),
     UpdateAll(usize),
@@ -173,7 +172,6 @@ impl App {
 
     pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
         match entry.kind {
-            _ if self.draft().is_some() => field_rows(entry).chain(Some(PageRow::Add)).collect(),
             EntryKind::Pack => self.pack_rows(entry),
             EntryKind::Target => self.target_rows(entry),
             _ if is_an_addon(entry) => self.addon_rows(entry),

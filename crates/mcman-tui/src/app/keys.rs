@@ -54,8 +54,9 @@ impl App {
         if self.typing_filter {
             return self.on_filter_key(key);
         }
-        let is_typing = self.entry_page().is_some_and(|page| page.typing.is_some());
-        if control && key.code == KeyCode::Char('s') && !is_typing && self.draft().is_none() {
+        let is_typing =
+            self.naming().is_some() || self.entry_page().is_some_and(|page| page.typing.is_some());
+        if control && key.code == KeyCode::Char('s') && !is_typing {
             return self.save_from_anywhere();
         }
 
@@ -82,6 +83,7 @@ impl App {
             }
             Page::Pick(_) => self.on_pick_key(key),
             Page::AddMenu(_) => self.on_add_menu_key(key),
+            Page::Naming(_) => self.on_naming_key(key),
             Page::Gets(_) => self.on_list_key(key.code),
         }
     }
@@ -93,6 +95,9 @@ impl App {
         if self.typing_filter {
             typed(&mut self.filter, text);
             self.cursor = self.first_entry_row();
+            return;
+        }
+        if self.paste_into_the_name(text) {
             return;
         }
         if let Some(typing) = self.entry_page_mut().and_then(|page| page.typing.as_mut()) {
@@ -187,7 +192,7 @@ impl App {
         self.marks.clear();
     }
 
-    fn clear_filter(&mut self) {
+    pub(crate) fn clear_filter(&mut self) {
         let current = self.current().map(|entry| entry.id.clone());
         self.filter.reset();
         self.typing_filter = false;
@@ -270,7 +275,7 @@ impl App {
             Page::Add(add) => add.results.found.len(),
             Page::Choose(choose) => choose.results.found.len(),
             Page::Pick(pick) => pick.shown().len(),
-            Page::AddMenu(menu) => menu.kinds.len(),
+            Page::AddMenu(menu) => menu.choices.len(),
             Page::Gets(page) => self.document.entries_in_target(&page.target).len(),
             _ => 0,
         }

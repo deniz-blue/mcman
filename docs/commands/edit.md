@@ -46,7 +46,9 @@ A `mcman.kdl` with mistakes still opens. Lines that can't be read are marked ❌
 
 `a` opens a small menu at the row with what can go there: an addon, a folder, a group, a target, a platform or an include. Press the letter at the end of a line, move to it and press `enter`, or click it. The addon comes first, so `a` `a` or `a` `enter` gets you to the search. `esc` or a click outside closes the menu.
 
-Everything but an addon opens its page with a name and a folder already filled in. Change what you like, then **Add**. `esc` leaves without adding it.
+A folder or a group is typed into a new row of the tree, where it will be. Folder names are suggested under the row: `↑` `↓` pick one, `tab` fills it in, and `enter` creates what you typed, or the picked one if you moved to it or typed nothing. A target, platform or include first asks which kind. A target then gets its name and build folder from that, with the name open to change. An include asks for its path or URL. A platform is added without a version, so it follows the newest.
+
+Everything else about the new row is set on its page. `esc` or a click outside leaves without adding it, and one `ctrl+z` takes an addition back.
 
 ## Addons
 

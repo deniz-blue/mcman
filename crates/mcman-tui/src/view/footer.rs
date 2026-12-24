@@ -182,10 +182,6 @@ fn page_hints(app: &App, hints: &mut Hints) {
             hints.word("esc", "cancel", KeyCode::Esc);
             return;
         }
-        Page::Entry(page) if page.draft.is_some() => {
-            hints.word("esc", "cancel", KeyCode::Esc);
-            return;
-        }
         Page::Entry(_) => {
             let removes_the_row = matches!(app.selected_page_row(), Some(PageRow::Minecraft(_)));
             let removes_the_page = app
@@ -200,6 +196,14 @@ fn page_hints(app: &App, hints: &mut Hints) {
         Page::AddMenu(_) => {
             hints.word("enter", "choose", KeyCode::Enter);
             hints.word("esc", "close", KeyCode::Esc);
+            return;
+        }
+        Page::Naming(naming) => {
+            hints.word("enter", "create", KeyCode::Enter);
+            if !naming.suggestions().is_empty() {
+                hints.word("tab", "complete", KeyCode::Tab);
+            }
+            hints.word("esc", "cancel", KeyCode::Esc);
             return;
         }
         Page::Gets(_) => hints.word("enter", "open", KeyCode::Enter),
