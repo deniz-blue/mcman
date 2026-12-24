@@ -45,6 +45,18 @@ fn search_waits_for_a_pause_and_shows_results() {
 }
 
 #[test]
+fn a_search_with_nothing_to_open_does_not_offer_to() {
+    let mut app = manifest_app();
+    app.take_commands(Instant::now());
+    keys(&mut app, "Aio");
+
+    answer_search(&mut app, Vec::new());
+
+    let screen = render(&mut app, (80, 24));
+    assert!(!screen.contains("enter open"), "{screen}");
+}
+
+#[test]
 fn tab_goes_round_the_sources_and_keeps_the_text() {
     let mut app = manifest_app();
     keys(&mut app, "Asodium");

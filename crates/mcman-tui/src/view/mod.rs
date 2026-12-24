@@ -68,10 +68,15 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     app.hits.clear();
     let width = frame.area().width;
     app.fit_to(width);
-    let status = footer::status(app).map(|line| Paragraph::new(line).wrap(Wrap { trim: false }));
+    let status = footer::status(app);
+    let most_status_rows = match status.as_ref().map(|text| text.lines.len()) {
+        Some(2..) => usize::from(frame.area().height) / 2,
+        _ => STATUS_ROWS,
+    };
+    let status = status.map(|text| Paragraph::new(text).wrap(Wrap { trim: false }));
     let status_height = status
         .as_ref()
-        .map_or(0, |status| status.line_count(width).min(STATUS_ROWS));
+        .map_or(0, |status| status.line_count(width).min(most_status_rows));
     let hints = footer::rows(app, width);
     let [header, under_header, body, message, keys] = Layout::vertical([
         Constraint::Length(1),

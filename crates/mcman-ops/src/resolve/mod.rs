@@ -58,11 +58,11 @@ pub async fn resolve_all(
         let locked = held.target(name);
         let resolved =
             resolve_target(ctx, &location, target, locked, reuse, &this_run, parent).await;
-        for error in resolved.errors {
+        for failed in resolved.errors {
             if *reuse == LockfileReuse::Only {
-                return Err(error.into());
+                return Err(failed.error.into());
             }
-            broken.add(name, error.into());
+            broken.add(failed.name, name, failed.error.into());
         }
         targets.extend(resolved.lock);
     }

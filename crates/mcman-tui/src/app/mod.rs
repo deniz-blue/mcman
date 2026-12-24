@@ -7,7 +7,8 @@ use std::{
 
 use mcman_edit::{Entry, EntryId, EntryKind, PackDocument, PackHeader, Place};
 use mcman_ops::editing::{
-    Candidate, EntryKey, LockedVersions, OpenPack, PackFile, ProjectInfo, ProjectKind, Projects,
+    Candidate, EntryKey, LockProblem, LockedVersions, OpenPack, PackFile, ProjectInfo, ProjectKind,
+    Projects,
 };
 use ratatui::layout::Position;
 use tui_input::Input;
@@ -102,7 +103,7 @@ pub struct App {
     pub(crate) quick_add: Option<QuickAdd>,
     pub(crate) browsing: Option<Browsing>,
     pub(crate) added: Vec<Candidate>,
-    pub(crate) lock_problem: Option<String>,
+    pub(crate) lock_problem: Option<LockProblem>,
     pub(crate) settings: Settings,
     settings_file: Option<PathBuf>,
     pub(crate) colors: Colors,

@@ -5,7 +5,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::{
     context::AppContext,
-    editing::{open_pack, pack_at, plan_save, write_changes, PackFile},
+    editing::{open_pack, pack_at, plan_save, write_changes, LockProblem, PackFile},
 };
 use mcman_store::Store;
 use mcman_types::Side;
@@ -218,8 +218,14 @@ async fn a_save_locks_every_entry_that_is_not_broken() {
         .await
         .unwrap();
 
-    let problem = plan.lock_problem.expect("one entry is broken");
-    assert!(problem.contains("missing.txt"), "{problem}");
+    let Some(LockProblem::EntriesNotLocked(entries)) = plan.lock_problem else {
+        panic!("one entry is broken");
+    };
+    let listed: Vec<(&str, &str)> = entries
+        .iter()
+        .map(|entry| (entry.name.as_str(), entry.reason.as_str()))
+        .collect();
+    assert_eq!(listed, [("missing.txt", "No such file or directory")]);
     let lockfile = plan
         .changes
         .iter()

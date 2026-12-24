@@ -17,6 +17,7 @@ use miette::{Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
 
 use crate::{
+    broken::UnlockedEntry,
     context::AppContext,
     editing::{open::open_document, PackFile},
     resolve::{has_entry_named, resolve_all, LockfileReuse},
@@ -31,7 +32,13 @@ pub enum SaveError {
 
 pub struct SavePlan {
     pub changes: Vec<FileChange>,
-    pub lock_problem: Option<String>,
+    pub lock_problem: Option<LockProblem>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LockProblem {
+    LockfileNotUpdated(String),
+    EntriesNotLocked(Vec<UnlockedEntry>),
 }
 
 pub async fn plan_save(
@@ -54,7 +61,7 @@ pub async fn plan_save(
                 }
                 Err(report) => {
                     let causes = with_causes(&report);
-                    lock_problem = Some(format!("mcman.lock not updated: {causes}"));
+                    lock_problem = Some(LockProblem::LockfileNotUpdated(causes));
                 }
             }
         }
@@ -68,7 +75,7 @@ pub async fn plan_save(
 
 struct LockChange {
     change: Option<FileChange>,
-    problem: Option<String>,
+    problem: Option<LockProblem>,
 }
 
 async fn lock_change(
@@ -108,8 +115,7 @@ async fn lock_change(
     )
     .await?;
     let broken = resolution.broken;
-    let problem =
-        (!broken.is_empty()).then(|| format!("not locked in mcman.lock: {}", broken.in_one_line()));
+    let problem = (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.unlocked()));
     let change = (resolution.targets != held.targets).then(|| FileChange {
         path,
         before,

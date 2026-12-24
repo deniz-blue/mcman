@@ -1,7 +1,11 @@
 mod common;
 
 use common::{fake_server::FakeServer, ScratchProject};
+use mcman_edit::{Edit, NewAddon, Place};
+use mcman_io::relative_path::RelativePath;
+use mcman_model::addons::{file::FileAddon, AddonSource};
 use mcman_ops::{
+    editing::{open_pack, pack_at, plan_save, LockProblem},
     project::{build, update_lockfile, Project, TargetSelection},
     resolve::LockfileReuse,
 };
@@ -198,4 +202,51 @@ async fn a_new_minecraft_version_keeps_the_whole_old_lock_of_a_broken_target() {
         .expect_err("one entry is gone");
 
     assert_eq!(project.read("mcman.lock"), before);
+}
+
+#[tokio::test]
+async fn a_save_says_why_each_entry_is_not_locked_and_what_to_set() {
+    let server = FakeServer::start([]);
+    let project = ScratchProject::new(&format!(
+        "platform minecraft version=\"1.21.1\"\nuse download \"{}/gone.jar\"\nuse curseforge jei\ntarget files path=\"./out\"\n",
+        server.url
+    ));
+    project.write("there.txt", "there");
+    let file = pack_at(&project.path("")).expect("a manifest");
+    let mut open = open_pack(file.clone()).expect("the manifest opens");
+    let added = NewAddon {
+        name: "there".into(),
+        title: "There".into(),
+        source: AddonSource::File(FileAddon {
+            from: "there.txt".into(),
+            path: RelativePath::parse("there.txt").expect("a relative path"),
+            url: None,
+        }),
+        side: None,
+        folder: "",
+        version: None,
+        download: None,
+    };
+    open.document
+        .apply(&Edit::Add {
+            place: Place::End,
+            addon: added,
+        })
+        .expect("the file is added");
+
+    let plan = plan_save(&project.context().await, &file, open.document.as_ref())
+        .await
+        .expect("a plan");
+
+    let Some(LockProblem::EntriesNotLocked(entries)) = plan.lock_problem else {
+        panic!("two entries are broken");
+    };
+    let [download, curseforge] = entries.as_slice() else {
+        panic!("{entries:?}");
+    };
+    assert_eq!(download.name, "gone.jar");
+    assert_eq!(download.reason, "404 Not Found");
+    assert_eq!(curseforge.name, "jei");
+    let help = curseforge.help.as_deref().expect("what to set");
+    assert!(help.contains("CURSEFORGE_API_KEY"), "{help}");
 }

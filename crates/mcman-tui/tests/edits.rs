@@ -2,7 +2,8 @@ mod common;
 
 use common::*;
 use mcman_edit::NewAddon;
-use mcman_ops::editing::{LockedVersions, OpenPack, PackFile, SavePlan};
+use mcman_ops::broken::UnlockedEntry;
+use mcman_ops::editing::{LockProblem, LockedVersions, OpenPack, PackFile, SavePlan};
 use mcman_tui::{App, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -259,7 +260,7 @@ fn saving_without_the_lockfile_says_so() {
             before: Some("a\n".into()),
             after: Some("b\n".into()),
         }],
-        lock_problem: Some("mcman.lock not updated: no network".into()),
+        lock_problem: Some(LockProblem::LockfileNotUpdated("no network".into())),
     })));
     keys(&mut app, "y");
     app.on_reply(Reply::Saved(Ok(OpenPack {
@@ -273,4 +274,41 @@ fn saving_without_the_lockfile_says_so() {
         screen.contains("saved, but mcman.lock not updated: no network"),
         "{screen}"
     );
+}
+
+#[test]
+fn every_entry_that_was_not_locked_is_named_with_its_reason() {
+    let names = ["sodium", "lithium", "iris", "chunky", "spark", "create"];
+    let unlocked = names.map(|name| UnlockedEntry {
+        name: name.to_owned(),
+        reason: format!("404 Not Found for {name}"),
+        help: Some("Try again later.".to_owned()),
+    });
+    let mut app = manifest_app();
+    keys(&mut app, "jdw");
+    app.on_reply(Reply::SavePlanned(Ok(SavePlan {
+        changes: vec![mcman_edit::FileChange {
+            path: "mcman.kdl".into(),
+            before: Some("a\n".into()),
+            after: Some("b\n".into()),
+        }],
+        lock_problem: Some(LockProblem::EntriesNotLocked(unlocked.to_vec())),
+    })));
+
+    let changes = render(&mut app, (80, 24));
+    keys(&mut app, "y");
+    app.on_reply(Reply::Saved(Ok(OpenPack {
+        file: PackFile::Manifest("mcman.kdl".into()),
+        document: app.document().duplicate(),
+        locked: LockedVersions::default(),
+    })));
+    let saved = render(&mut app, (80, 24));
+
+    for screen in [changes, saved] {
+        for name in names {
+            let line = format!("{name}: 404 Not Found for {name}");
+            assert!(screen.contains(&line), "{line} in\n{screen}");
+        }
+        assert_eq!(screen.matches("Try again later.").count(), 1, "{screen}");
+    }
 }

@@ -2248,6 +2248,7 @@ dependencies = [
  "mcman-types",
  "miette 7.6.0",
  "path-clean",
+ "reqwest",
  "reqwest-middleware",
  "serde",
  "serde_json",

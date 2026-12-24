@@ -4,7 +4,7 @@ use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     layout::Rect,
     style::Style,
-    text::{Line, Span},
+    text::{Line, Span, Text},
     Frame,
 };
 use unicode_width::UnicodeWidthStr;
@@ -94,12 +94,15 @@ fn result_hints(app: &App, hints: &mut Hints) {
         Page::Choose(choose) => choose.results.current(),
         _ => None,
     };
-    let opens = match adds.map(|found| &found.then) {
-        Some(Then::Download(_)) => "download",
+    let Some(found) = adds else {
+        return;
+    };
+    let opens = match found.then {
+        Then::Download(_) => "download",
         _ => "open",
     };
     hints.word("enter", opens, KeyCode::Enter);
-    if adds.is_some_and(|found| matches!(found.then, Then::Add(_))) && !app.is_browsing() {
+    if matches!(found.then, Then::Add(_)) && !app.is_browsing() {
         let press = KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT);
         hints.key("alt+enter", "add", press);
     }
@@ -225,11 +228,11 @@ fn hints(app: &App) -> Vec<Hint> {
     hints.0
 }
 
-pub fn status(app: &App) -> Option<Line<'static>> {
+pub fn status(app: &App) -> Option<Text<'static>> {
     let icons = app.icons();
 
     if app.asking_to_quit {
-        return Some(Line::styled(" unsaved changes", bold()));
+        return Some(Text::styled(" unsaved changes", bold()));
     }
     if app.is_on_tree() && (app.typing_filter || !app.filter.value().is_empty()) {
         let sign = match icons {
@@ -237,12 +240,12 @@ pub fn status(app: &App) -> Option<Line<'static>> {
             _ => icons.icon(Icon::Details),
         };
 
-        return Some(Line::from(format!(" {sign} {}", app.filter.value())));
+        return Some(Text::from(format!(" {sign} {}", app.filter.value())));
     }
     if let Some(busy) = app.busy {
         let busy = icons.before(Icon::Busy, busy);
 
-        return Some(Line::styled(format!(" {busy}"), app.colors.dim));
+        return Some(Text::styled(format!(" {busy}"), app.colors.dim));
     }
 
     app.notice.as_ref().map(|notice| {
@@ -251,7 +254,7 @@ pub fn status(app: &App) -> Option<Line<'static>> {
             false => bold(),
         };
 
-        Line::styled(format!(" {}", notice.text), style)
+        Text::styled(format!(" {}", notice.text), style)
     })
 }
 

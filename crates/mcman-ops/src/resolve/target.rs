@@ -19,17 +19,26 @@ use crate::{
         include::resolve_include,
         package::{reread_local_files, resolve_package},
         platform::resolve_platforms,
-        reuse::TargetRows,
+        reuse::{EntryName, TargetRows},
         FetchedThisRun, LockfileReuse, ProviderError, ResolveError, Resolved,
     },
 };
 
 pub struct TargetResolution {
     pub lock: Option<LockedTarget>,
-    pub errors: Vec<ResolveError>,
+    pub errors: Vec<FailedEntry>,
 }
 
-type EntryResolution<D> = (Result<Locked<D>, ResolveError>, Option<Locked<D>>);
+pub struct FailedEntry {
+    pub name: String,
+    pub error: ResolveError,
+}
+
+struct EntryResolution<D> {
+    name: String,
+    resolved: Result<Locked<D>, ResolveError>,
+    held: Option<Locked<D>>,
+}
 
 pub async fn resolve_target(
     ctx: &AppContext,
@@ -50,10 +59,12 @@ pub async fn resolve_target(
     let platforms = match resolve_platforms(ctx, requested, held_platforms, reuse, &rows).await {
         Ok(platforms) => platforms,
         Err(error) => {
+            let name = "platform".to_owned();
+
             return TargetResolution {
                 lock: locked.cloned(),
-                errors: vec![error],
-            }
+                errors: vec![FailedEntry { name, error }],
+            };
         }
     };
     let empty = LockedTarget::default();
@@ -106,14 +117,15 @@ pub async fn resolve_target(
 
 fn resolved_or_held<D>(
     entries: Vec<EntryResolution<D>>,
-    errors: &mut Vec<ResolveError>,
+    errors: &mut Vec<FailedEntry>,
 ) -> Vec<Locked<D>> {
     entries
         .into_iter()
-        .filter_map(|(resolved, held)| {
-            resolved.map(Some).unwrap_or_else(|error| {
-                errors.push(error);
-                held
+        .filter_map(|entry| {
+            entry.resolved.map(Some).unwrap_or_else(|error| {
+                let name = entry.name;
+                errors.push(FailedEntry { name, error });
+                entry.held
             })
         })
         .collect()
@@ -177,7 +189,11 @@ impl TargetResolver<'_> {
                 .await
         };
 
-        (resolved, held)
+        EntryResolution {
+            name: addon.value.entry_name(),
+            resolved,
+            held,
+        }
     }
 
     async fn resolve_includes(
@@ -212,7 +228,11 @@ impl TargetResolver<'_> {
                     .reuse_or_resolve(&self.rows, label, include, held, resolve)
                     .await;
 
-                (resolved, held.cloned())
+                EntryResolution {
+                    name: include.value.entry_name(),
+                    resolved,
+                    held: held.cloned(),
+                }
             })
             .collect()
             .await
@@ -228,10 +248,11 @@ impl TargetResolver<'_> {
                 let meta = PackageMeta::from(&declaration.meta);
                 let (resolved, held) = self.resolve_package_entry(declaration, path, locked).await;
 
-                (
-                    resolved.map(|locked| with_meta(locked, &meta)),
-                    held.map(|locked| with_meta(locked, &meta)),
-                )
+                EntryResolution {
+                    name: declaration.value.entry_name(),
+                    resolved: resolved.map(|locked| with_meta(locked, &meta)),
+                    held: held.map(|locked| with_meta(locked, &meta)),
+                }
             })
             .buffered(CONCURRENCY)
             .collect()
@@ -243,7 +264,7 @@ impl TargetResolver<'_> {
         declaration: &Spanned<Package>,
         path: &RelativePath,
         locked: &[LockedPackage],
-    ) -> EntryResolution<DeclaredPackage> {
+    ) -> (Result<LockedPackage, ResolveError>, Option<LockedPackage>) {
         let requested = DeclaredPackage {
             name: declaration.name.clone(),
             declaration_hash: declaration.content_hash(),

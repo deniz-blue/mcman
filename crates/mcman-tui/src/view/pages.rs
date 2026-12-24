@@ -11,7 +11,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{App, Page, Preview},
+    app::{replies::lines_about, App, Page, Preview},
     diff::{self, LineKind},
     hits::Target,
     icons::Icon,
@@ -184,7 +184,11 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
     let mut lines: Vec<(LineKind, String)> = plan
         .lock_problem
         .iter()
-        .map(|problem| (LineKind::Removed, problem.to_owned()))
+        .flat_map(|problem| {
+            let about = lines_about(problem, usize::MAX);
+            about.into_iter().chain([String::new()])
+        })
+        .map(|line| (LineKind::Removed, line))
         .collect();
     lines.extend(diff::lines(&plan.changes, &root));
     let text: Vec<Line> = lines

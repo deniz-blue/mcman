@@ -1,4 +1,7 @@
-use mcman_ops::editing::{FilePreview, Found, OpenPack, SavePlan};
+use mcman_ops::{
+    broken::UnlockedEntry,
+    editing::{FilePreview, Found, LockProblem, OpenPack, SavePlan},
+};
 
 use crate::{
     app::{App, Page},
@@ -101,7 +104,8 @@ impl App {
             Ok(plan) if plan.changes.is_empty() => match plan.lock_problem {
                 Some(problem) => {
                     self.quits_after_saving = false;
-                    self.complain(problem);
+                    let lines = lines_about(&problem, self.most_entries_in_a_notice());
+                    self.complain(lines.join("\n"));
                 }
                 None if self.quits_after_saving => self.quit(),
                 None => self.say(Icon::Done, "nothing to save"),
@@ -130,8 +134,48 @@ impl App {
         self.held = None;
         self.reread();
         match self.lock_problem.take() {
-            Some(problem) => self.complain(format!("saved, but {problem}")),
+            Some(problem) => {
+                let lines = lines_about(&problem, self.most_entries_in_a_notice());
+                self.complain(format!("saved, but {}", lines.join("\n")));
+            }
             None => self.say(Icon::Done, "saved"),
         }
+    }
+
+    fn most_entries_in_a_notice(&self) -> usize {
+        (self.page_rows / 2).saturating_sub(3).max(3)
+    }
+}
+
+pub(crate) fn lines_about(problem: &LockProblem, most_entries: usize) -> Vec<String> {
+    let entries = match problem {
+        LockProblem::LockfileNotUpdated(reason) => {
+            return vec![format!("mcman.lock not updated: {reason}")]
+        }
+        LockProblem::EntriesNotLocked(entries) => entries,
+    };
+
+    let mut lines = vec!["not in mcman.lock:".to_owned()];
+    let listed = entries.iter().take(most_entries);
+    lines.extend(listed.map(|entry| format!("  {}", described(entry))));
+    if entries.len() > most_entries {
+        lines.push(format!("  and {} more", entries.len() - most_entries));
+    }
+
+    let mut helps: Vec<&str> = Vec::new();
+    for help in entries.iter().filter_map(|entry| entry.help.as_deref()) {
+        if !helps.contains(&help) {
+            helps.push(help);
+        }
+    }
+    lines.extend(helps.into_iter().map(|help| format!("  {help}")));
+
+    lines
+}
+
+fn described(entry: &UnlockedEntry) -> String {
+    match entry.reason.starts_with(&format!("`{}`", entry.name)) {
+        true => entry.reason.clone(),
+        false => format!("{}: {}", entry.name, entry.reason),
     }
 }

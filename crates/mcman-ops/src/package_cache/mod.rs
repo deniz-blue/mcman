@@ -47,6 +47,7 @@ impl CachedPackages {
 
 pub struct FailedPackage {
     pub id: ResolvedPackageHash,
+    pub name: String,
     pub error: Report,
 }
 
@@ -63,6 +64,7 @@ pub async fn cache_packages(
                 .map(|files| (entry.id.clone(), files))
                 .map_err(|error| FailedPackage {
                     id: entry.id.clone(),
+                    name: entry.label.clone(),
                     error: error.wrap_err(format!("could not fetch `{}`", entry.label)),
                 })
         })

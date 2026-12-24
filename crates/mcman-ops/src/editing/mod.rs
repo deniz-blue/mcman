@@ -34,5 +34,5 @@ pub use project_page::{
     PageRelease, PageRequest, Picture, ProjectPage, ProjectSummary, Support,
 };
 pub use releases::{release_taken, releases_of, DatedRelease};
-pub use save::{plan_save, write_changes, SaveError, SavePlan};
+pub use save::{plan_save, write_changes, LockProblem, SaveError, SavePlan};
 pub use source_kind::SourceKind;

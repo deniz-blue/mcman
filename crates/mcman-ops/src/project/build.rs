@@ -128,6 +128,7 @@ async fn cache_needed_packages(
             .map(|(flat, _)| flat.target.name.clone())
             .collect();
         broken.push(BrokenEntry {
+            name: failure.name,
             targets: users,
             error: failure.error,
         });

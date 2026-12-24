@@ -1,16 +1,25 @@
 use miette::{Diagnostic, NamedSource, Report, Result};
+use reqwest::StatusCode;
 use thiserror::Error;
 
 use crate::{project::TargetSelection, with_causes};
 
 #[derive(Debug)]
 pub struct BrokenEntry {
+    pub name: String,
     pub targets: Vec<String>,
     pub error: Report,
 }
 
 #[derive(Debug, Default)]
 pub struct BrokenEntries(Vec<BrokenEntry>);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnlockedEntry {
+    pub name: String,
+    pub reason: String,
+    pub help: Option<String>,
+}
 
 #[derive(Debug, Error, Diagnostic)]
 #[error("{} entries are broken", .0.len())]
@@ -39,7 +48,7 @@ impl BrokenEntries {
         targets
     }
 
-    pub(crate) fn add(&mut self, target: &str, error: Report) {
+    pub(crate) fn add(&mut self, name: String, target: &str, error: Report) {
         let same = self
             .0
             .iter_mut()
@@ -48,6 +57,7 @@ impl BrokenEntries {
         match same {
             Some(held) => held.targets.push(target.to_owned()),
             None => self.0.push(BrokenEntry {
+                name,
                 targets: vec![target.to_owned()],
                 error,
             }),
@@ -76,9 +86,15 @@ impl BrokenEntries {
         unasked
     }
 
-    pub(crate) fn in_one_line(&self) -> String {
-        let entries: Vec<String> = self.0.iter().map(|e| with_causes(&e.error)).collect();
-        entries.join("; ")
+    pub(crate) fn unlocked(&self) -> Vec<UnlockedEntry> {
+        self.0
+            .iter()
+            .map(|entry| UnlockedEntry {
+                name: entry.name.clone(),
+                reason: root_cause(&entry.error),
+                help: deepest_help(&entry.error),
+            })
+            .collect()
     }
 
     pub fn into_result(self) -> Result<()> {
@@ -90,6 +106,35 @@ impl BrokenEntries {
             _ => Err(SeveralBroken(errors).into()),
         }
     }
+}
+
+fn root_cause(error: &Report) -> String {
+    if let Some(status) = error.chain().find_map(http_status) {
+        return status.to_string();
+    }
+    let root = error.chain().last().map(ToString::to_string);
+    let root = root.unwrap_or_default();
+
+    match root.split_once(" (os error ") {
+        Some((described, _)) => described.to_owned(),
+        None => root,
+    }
+}
+
+fn http_status(cause: &(dyn std::error::Error + 'static)) -> Option<StatusCode> {
+    match cause.downcast_ref::<reqwest_middleware::Error>() {
+        Some(error) => error.status(),
+        None => cause.downcast_ref::<reqwest::Error>()?.status(),
+    }
+}
+
+fn deepest_help(error: &Report) -> Option<String> {
+    let outermost: &dyn Diagnostic = error.as_ref();
+
+    std::iter::successors(Some(outermost), |held| held.diagnostic_source())
+        .filter_map(|held| held.help())
+        .map(|help| help.to_string())
+        .last()
 }
 
 pub(crate) fn quoted(targets: &[impl std::fmt::Display]) -> String {
