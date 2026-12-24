@@ -67,7 +67,13 @@ fn end_the_wide_characters_left_of(frame: &mut Frame, place: Rect) {
     }
 }
 
-pub fn draw(frame: &mut Frame, place: Rect, app: &mut App, lines: Vec<Line>, selected: usize) {
+pub fn draw(
+    frame: &mut Frame,
+    place: Rect,
+    app: &mut App,
+    lines: Vec<Line>,
+    selected: Option<usize>,
+) {
     let set = match app.icons() {
         IconSet::Plain => ASCII_BORDER,
         _ => border::PLAIN,
@@ -83,12 +89,13 @@ pub fn draw(frame: &mut Frame, place: Rect, app: &mut App, lines: Vec<Line>, sel
     frame.render_widget(block, place);
     app.hits.add(place, Target::Popup);
 
-    let first = (selected + 1).saturating_sub(usize::from(inner.height));
+    let past_the_selected = selected.map_or(0, |at| at + 1);
+    let first = past_the_selected.saturating_sub(usize::from(inner.height));
     let shown = lines.into_iter().enumerate().skip(first);
     for (y, (index, line)) in (inner.y..inner.bottom()).zip(shown) {
         let row = Rect::new(inner.x, y, inner.width, 1);
         let hovered = app.pointer.is_some_and(|pointer| row.contains(pointer));
-        let style = match (index == selected, hovered) {
+        let style = match (selected == Some(index), hovered) {
             (true, _) => app.colors.selected,
             (_, true) => app.colors.hover,
             _ => Default::default(),

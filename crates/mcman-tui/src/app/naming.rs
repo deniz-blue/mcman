@@ -20,11 +20,10 @@ pub struct Naming {
     pub id: EntryId,
     pub node: &'static str,
     pub input: Input,
-    pub highlighted: usize,
     pub folders: Vec<Folder>,
     field: String,
     when_empty: Option<String>,
-    has_moved_through_suggestions: bool,
+    moved_to: Option<usize>,
     undo_to: usize,
 }
 
@@ -50,26 +49,32 @@ impl Naming {
         self.when_empty.as_deref().unwrap_or(location)
     }
 
-    fn name(&self) -> Option<String> {
+    pub fn highlighted(&self) -> Option<usize> {
+        let taken_untyped = || self.typed().is_empty().then_some(0);
+
+        self.moved_to
+            .or_else(taken_untyped)
+            .filter(|at| *at < self.suggestions().len())
+    }
+
+    fn typed(&self) -> &str {
         let typed = self.input.value().trim();
-        let typed = match self.node {
+
+        match self.node {
             "dir" => typed.trim_end_matches('/'),
             _ => typed,
-        };
+        }
+    }
+
+    fn name(&self) -> Option<String> {
         let suggestions = self.suggestions();
-        let highlighted = suggestions
-            .get(self.highlighted)
-            .filter(|_| typed.is_empty() || self.has_moved_through_suggestions);
+        let highlighted = self.highlighted().and_then(|at| suggestions.get(at));
+        let typed = self.typed();
 
         highlighted
             .map(|folder| folder.path.clone())
             .or_else(|| (!typed.is_empty()).then(|| typed.to_owned()))
             .or_else(|| self.when_empty.clone())
-    }
-
-    fn start_over_in_the_suggestions(&mut self) {
-        self.highlighted = 0;
-        self.has_moved_through_suggestions = false;
     }
 }
 
@@ -99,11 +104,10 @@ impl App {
             id,
             node,
             input: Input::new(wanted.already_typed),
-            highlighted: 0,
             folders: wanted.folders,
             field: wanted.field,
             when_empty: wanted.when_empty,
-            has_moved_through_suggestions: false,
+            moved_to: None,
             undo_to,
         })));
     }
@@ -126,23 +130,27 @@ impl App {
         let count = naming.suggestions().len();
         match key.code {
             KeyCode::Up | KeyCode::Down if count > 0 => {
-                naming.highlighted = moved(naming.highlighted, key.code, count, 1);
-                naming.has_moved_through_suggestions = true;
+                let next = match (naming.highlighted(), key.code) {
+                    (Some(at), code) => moved(at, code, count, 1),
+                    (None, KeyCode::Up) => count - 1,
+                    (None, _) => 0,
+                };
+                naming.moved_to = Some(next);
             }
             KeyCode::Tab => {
                 let completed = naming
                     .suggestions()
-                    .get(naming.highlighted)
+                    .get(naming.highlighted().unwrap_or(0))
                     .map(|folder| folder.path.clone());
                 if let Some(path) = completed {
                     naming.input = Input::new(path);
-                    naming.start_over_in_the_suggestions();
+                    naming.moved_to = None;
                 }
             }
             _ => {
                 let changed = naming.input.handle_event(&Event::Key(key));
                 if changed.is_some_and(|changed| changed.value) {
-                    naming.start_over_in_the_suggestions();
+                    naming.moved_to = None;
                 }
             }
         }
@@ -157,7 +165,7 @@ impl App {
                 .input
                 .handle(tui_input::InputRequest::InsertChar(character));
         }
-        naming.start_over_in_the_suggestions();
+        naming.moved_to = None;
 
         true
     }

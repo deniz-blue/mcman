@@ -5,6 +5,7 @@ use mcman_tui::{draw, App, Page};
 use ratatui::{
     backend::TestBackend,
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind},
+    style::Modifier,
     Terminal,
 };
 
@@ -66,14 +67,75 @@ fn enter_on_an_empty_folder_name_takes_the_highlighted_suggestion() {
 fn a_suggestion_moved_to_is_the_one_created() {
     let mut app = adding("server", "f");
     keys(&mut app, "con");
-    press(&mut app, &[KeyCode::Down]);
+    press(&mut app, &[KeyCode::Down, KeyCode::Down]);
 
     enter(&mut app);
 
     let text = changed_text(&app);
+    assert!(text.contains("dir defaultconfigs {"), "{text}");
+}
+
+fn highlighted_suggestion(app: &mut App) -> Option<String> {
+    let buffer = drawn(app, WIDE);
+    let (left, top) = place_of(app, WIDE, "┌");
+    let screen = render(app, WIDE);
+
+    (top + 1..buffer.area.height)
+        .take_while(|row| buffer[(left, *row)].symbol() == "│")
+        .find(|row| {
+            buffer[(left + 1, *row)]
+                .modifier
+                .contains(Modifier::REVERSED)
+        })
+        .and_then(|row| screen.lines().nth(usize::from(row)).map(str::to_owned))
+}
+
+#[test]
+fn nothing_is_highlighted_once_something_is_typed_until_it_is_moved_to() {
+    let mut app = adding("server", "f");
+    assert!(highlighted_suggestion(&mut app).is_some());
+
+    keys(&mut app, "con");
+    assert_eq!(highlighted_suggestion(&mut app), None);
+
+    press(&mut app, &[KeyCode::Down]);
+    let highlighted = highlighted_suggestion(&mut app).unwrap();
+    assert!(highlighted.contains("config/"), "{highlighted}");
+
+    enter(&mut app);
     assert!(
-        text.contains("defaultconfigs") || text.contains("kubejs/config"),
-        "{text}"
+        changed_text(&app).contains("\tdir config {"),
+        "{}",
+        changed_text(&app)
+    );
+}
+
+#[test]
+fn enter_creates_what_was_typed_while_nothing_is_highlighted() {
+    let mut app = adding("server", "f");
+    keys(&mut app, "con");
+
+    enter(&mut app);
+
+    assert!(
+        changed_text(&app).contains("\tdir con {"),
+        "{}",
+        changed_text(&app)
+    );
+}
+
+#[test]
+fn up_from_the_typed_name_goes_to_the_last_suggestion() {
+    let mut app = adding("server", "f");
+    keys(&mut app, "con");
+    press(&mut app, &[KeyCode::Up]);
+
+    enter(&mut app);
+
+    assert!(
+        changed_text(&app).contains("dir \"kubejs/config\""),
+        "{}",
+        changed_text(&app)
     );
 }
 

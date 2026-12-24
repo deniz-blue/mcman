@@ -86,7 +86,7 @@ pub fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
     let columns = Columns::of(app, &naming.folders);
     let width = usize::from(place.width.saturating_sub(popup::BORDERS));
     let typed = naming.input.value().trim();
-    let selected = naming.highlighted;
+    let selected = naming.highlighted();
     let lines = naming
         .suggestions()
         .into_iter()

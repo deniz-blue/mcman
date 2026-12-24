@@ -100,5 +100,5 @@ pub fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
         .map(|choice| columns.row(app, *choice, width))
         .collect();
 
-    popup::draw(frame, place, app, lines, selected);
+    popup::draw(frame, place, app, lines, Some(selected));
 }
