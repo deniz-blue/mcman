@@ -20,7 +20,7 @@ pub use build::build;
 pub(crate) use declared::{declared_entries, DeclaredEntry, DeclaredSource};
 pub use manifest_from_pack::{manifest_from_pack, ManifestFromPack, LOOSE_FILES_FOLDERS};
 pub use selection::TargetSelection;
-pub(crate) use update::resolve_lockfile;
+pub(crate) use update::{locked_as_declared, resolve_lockfile};
 pub use update::{update_lockfile, LockUpdate};
 
 pub struct Project {
@@ -32,6 +32,11 @@ pub struct Project {
 impl Project {
     pub async fn load(manifest_path: PathBuf) -> Result<Project> {
         let text = read_text(&manifest_path).await?;
+
+        Project::from_text(manifest_path, text)
+    }
+
+    pub fn from_text(manifest_path: PathBuf, text: String) -> Result<Project> {
         let name = manifest_path.to_string_lossy().into_owned();
         let manifest = Manifest::parse_from_str(&name, &text)?;
         let source = NamedSource::new(name, text).with_language("kdl");

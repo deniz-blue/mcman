@@ -17,12 +17,14 @@ mcman-model.workspace = true
 mcman-ops.workspace = true
 mcman-types.workspace = true
 miette.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["rt"] }
 url = "2"
 
 [dev-dependencies]
 lsp-server = "0.10"
+mcman-output.workspace = true
 mcman-store.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
 tiny_http = "0.12"
+zip.workspace = true

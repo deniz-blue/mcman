@@ -3,17 +3,18 @@ use std::path::Path;
 use mcman_io::{
     fs::{write_atomically, FsError},
     kdl_file::{read_kdl_file_or_default, KdlFileError},
+    location::Location,
 };
 use mcman_kdl::KdlWrite;
-use mcman_model::lockfile::{lockfile_path, Lockfile};
-use mcman_output::TaskReporter;
+use mcman_model::lockfile::{lockfile_path, LockedTarget, Lockfile};
+use mcman_output::{TaskHandle, TaskReporter};
 use miette::Result;
 
 use crate::{
     broken::BrokenEntries,
     context::AppContext,
     project::Project,
-    resolve::{resolve_all, LockfileReuse},
+    resolve::{resolve_all, resolve_target, FetchedThisRun, LockfileReuse},
 };
 
 pub struct LockUpdate {
@@ -45,6 +46,38 @@ pub(crate) async fn resolve_lockfile(
     let held = load_lockfile(&project.manifest_path).await?;
 
     resolve_on(ctx, project, &held, &LockfileReuse::Prefer, reporter).await
+}
+
+pub(crate) async fn locked_as_declared(
+    ctx: &AppContext,
+    project: &Project,
+) -> Result<Option<Vec<LockedTarget>>> {
+    let held = load_lockfile(&project.manifest_path).await?;
+    let manifest = Location::Path(project.manifest_path.clone());
+    let this_run = FetchedThisRun::default();
+    let mut targets = Vec::with_capacity(project.flat.targets.len());
+
+    for target in &project.flat.targets {
+        let Some(locked) = held.target(&target.target.name) else {
+            return Ok(None);
+        };
+        let resolved = resolve_target(
+            ctx,
+            &manifest,
+            target,
+            Some(locked),
+            &LockfileReuse::Only,
+            &this_run,
+            &TaskHandle::silent(),
+        )
+        .await;
+        if !resolved.errors.is_empty() {
+            return Ok(None);
+        }
+        targets.extend(resolved.lock);
+    }
+
+    Ok(Some(targets))
 }
 
 async fn resolve_on(

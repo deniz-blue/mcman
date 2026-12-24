@@ -86,6 +86,22 @@ pub async fn cache_packages(
     (CachedPackages(cached), failed)
 }
 
+pub(crate) async fn packages_in_store(
+    ctx: &AppContext,
+    entries: &[PackageEntry<'_>],
+) -> Result<Option<CachedPackages>> {
+    let mut cached = HashMap::new();
+
+    for entry in unique_packages(entries) {
+        let Some(files) = cached_files(ctx, &entry.id).await? else {
+            return Ok(None);
+        };
+        cached.insert(entry.id.clone(), files);
+    }
+
+    Ok(Some(CachedPackages(cached)))
+}
+
 fn unique_packages<'e>(entries: &'e [PackageEntry<'e>]) -> Vec<&'e PackageEntry<'e>> {
     let mut seen = HashSet::new();
 

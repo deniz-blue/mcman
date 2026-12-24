@@ -19,7 +19,7 @@ use crate::{
     resolve::{
         addon::resolve_addon,
         include::resolve_include,
-        package::{reread_local_files, resolve_package},
+        package::{recipe_of, reread_local_inputs, resolve_package},
         platform::resolve_platforms,
         reuse::{EntryName, TargetRows},
         FetchedThisRun, LockfileReuse, ProviderError, ResolveError, Resolved,
@@ -333,18 +333,25 @@ impl TargetResolver<'_> {
         let mut packages = Vec::with_capacity(held.packages.len());
 
         for package in &held.packages {
-            packages.push(
-                reread_local_files(
-                    self.ctx,
-                    self.manifest,
-                    declaration,
-                    package,
-                    self.platforms,
-                    self.this_run,
-                    task,
-                )
-                .await?,
-            );
+            let inputs = reread_local_inputs(
+                self.ctx,
+                self.manifest,
+                declaration,
+                package,
+                self.platforms,
+                self.this_run,
+                task,
+            )
+            .await?;
+            let recipe = match inputs != package.inputs && self.reuse.resolves() {
+                true => recipe_of(self.ctx, declaration, &inputs).await?,
+                false => package.recipe.clone(),
+            };
+            packages.push(ResolvedPackage {
+                inputs,
+                recipe,
+                meta: package.meta.clone(),
+            });
         }
 
         Ok(Locked {

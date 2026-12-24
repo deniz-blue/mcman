@@ -44,7 +44,7 @@ pub async fn resolve_package(
     })
 }
 
-pub async fn reread_local_files(
+pub async fn reread_local_inputs(
     ctx: &AppContext,
     manifest: &Location,
     declaration: &Spanned<Package>,
@@ -52,24 +52,15 @@ pub async fn reread_local_files(
     platforms: &[Platform],
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
-) -> Result<ResolvedPackage, ResolveError> {
+) -> Result<Vec<PinnedInput>, ResolveError> {
     let local = declaration
         .inputs
         .iter()
         .filter(|input| !input.value.is_pinned_by_lockfile());
     let root = RelativePath::root();
     let read = resolve_inputs(ctx, manifest, local, platforms, &root, this_run, parent).await?;
-    let inputs = with_folder_files(&locked.inputs, read);
 
-    if inputs == locked.inputs {
-        return Ok(locked.clone());
-    }
-
-    Ok(ResolvedPackage {
-        recipe: recipe_of(ctx, declaration, &inputs).await?,
-        inputs,
-        meta: locked.meta.clone(),
-    })
+    Ok(with_folder_files(&locked.inputs, read))
 }
 
 async fn resolve_inputs<'d>(
@@ -108,7 +99,7 @@ async fn resolve_inputs<'d>(
     Ok(inputs)
 }
 
-async fn recipe_of(
+pub async fn recipe_of(
     ctx: &AppContext,
     declaration: &Spanned<Package>,
     inputs: &[PinnedInput],

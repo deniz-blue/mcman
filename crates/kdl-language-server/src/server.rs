@@ -3,12 +3,13 @@ use std::sync::Arc;
 use lsp_server::{Connection, Message, Notification, ProtocolError};
 use lsp_types::{
     notification::{
-        Cancel, DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument, Notification as _,
+        Cancel, DidChangeTextDocument, DidCloseTextDocument, DidOpenTextDocument,
+        DidSaveTextDocument, Notification as _,
     },
     CodeActionProviderCapability, CompletionOptions, DocumentLinkOptions,
     FoldingRangeProviderCapability, HoverProviderCapability, InitializeParams, NumberOrString,
     OneOf, PositionEncodingKind, ServerCapabilities, TextDocumentSyncCapability,
-    TextDocumentSyncKind,
+    TextDocumentSyncKind, TextDocumentSyncOptions, TextDocumentSyncSaveOptions,
 };
 use thiserror::Error;
 use tokio::runtime::Handle;
@@ -95,7 +96,9 @@ impl<D: Dialect> Server<D> {
             DidOpenTextDocument::METHOD => {
                 if let Ok(params) = read::<DidOpenTextDocument>(params) {
                     let file = params.text_document;
-                    self.changed(file.uri, file.text, file.version);
+                    self.changed(file.uri.clone(), file.text, file.version);
+                    self.publisher
+                        .publish_from_saved_file(&file.uri, self.dialect.clone());
                 }
             }
             DidChangeTextDocument::METHOD => {
@@ -104,6 +107,13 @@ impl<D: Dialect> Server<D> {
                     if let Some(change) = params.content_changes.pop() {
                         self.changed(file.uri, change.text, file.version);
                     }
+                }
+            }
+            DidSaveTextDocument::METHOD => {
+                if let Ok(params) = read::<DidSaveTextDocument>(params) {
+                    let uri = params.text_document.uri;
+                    self.publisher
+                        .publish_from_saved_file(&uri, self.dialect.clone());
                 }
             }
             DidCloseTextDocument::METHOD => {
@@ -158,7 +168,14 @@ fn capabilities(encoding: Encoding) -> ServerCapabilities {
 
     ServerCapabilities {
         position_encoding: Some(position_encoding),
-        text_document_sync: Some(TextDocumentSyncCapability::Kind(TextDocumentSyncKind::FULL)),
+        text_document_sync: Some(TextDocumentSyncCapability::Options(
+            TextDocumentSyncOptions {
+                open_close: Some(true),
+                change: Some(TextDocumentSyncKind::FULL),
+                save: Some(TextDocumentSyncSaveOptions::Supported(true)),
+                ..TextDocumentSyncOptions::default()
+            },
+        )),
         completion_provider: Some(CompletionOptions {
             trigger_characters: Some([" ", "=", "\"", "/"].map(str::to_owned).to_vec()),
             ..CompletionOptions::default()

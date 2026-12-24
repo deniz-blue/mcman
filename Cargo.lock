@@ -2001,6 +2001,7 @@ dependencies = [
  "miette 7.6.0",
  "serde",
  "serde_json",
+ "similar",
  "thiserror 2.0.17",
  "tokio",
  "url",
@@ -2309,6 +2310,7 @@ dependencies = [
  "mcman-kdl",
  "mcman-model",
  "mcman-ops",
+ "mcman-output",
  "mcman-store",
  "mcman-types",
  "miette 7.6.0",
@@ -2317,6 +2319,7 @@ dependencies = [
  "tiny_http",
  "tokio",
  "url",
+ "zip",
 ]
 
 [[package]]

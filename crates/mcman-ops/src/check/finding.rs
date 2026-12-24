@@ -21,11 +21,13 @@ pub struct Finding {
     pub severity: Severity,
     pub problem: Problem,
     pub fix: Option<Fix>,
-    pub entry: Option<ManifestEntry>,
+    pub manifest_entries: Vec<ManifestEntry>,
 }
 
 impl Finding {
     pub(crate) fn absorb(&mut self, other: &Finding) -> bool {
+        let manifest_entries = &mut self.manifest_entries;
+
         match (&mut self.problem, &other.problem) {
             (
                 Problem::MissingDependency {
@@ -45,6 +47,11 @@ impl Finding {
                     .cloned()
                     .collect();
                 needed_by.extend(new);
+                for entry in &other.manifest_entries {
+                    if !manifest_entries.contains(entry) {
+                        manifest_entries.push(entry.clone());
+                    }
+                }
                 if versions != other_versions {
                     *versions = None;
                 }
@@ -52,6 +59,16 @@ impl Finding {
                 true
             }
             _ => self == other,
+        }
+    }
+}
+
+impl fmt::Display for Finding {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.problem)?;
+        match &self.fix {
+            Some(fix) => write!(f, " ({fix})"),
+            None => Ok(()),
         }
     }
 }

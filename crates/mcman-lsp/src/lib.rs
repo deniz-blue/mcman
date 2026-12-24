@@ -6,6 +6,7 @@ use kdl_language_server::{
 use mcman_kdl::NodeDescription;
 use mcman_model::manifest::Manifest;
 use mcman_ops::context::AppContext;
+use tokio::{runtime::Handle, task::spawn_blocking};
 
 mod actions;
 mod entries;
@@ -46,6 +47,15 @@ impl Dialect for McmanDialect {
 
     async fn slow_diagnostics(&self, document: &Document) -> Vec<Finding> {
         findings::from_services(&self.context, document).await
+    }
+
+    async fn saved_file_diagnostics(&self, document: &Document) -> Vec<Finding> {
+        let (context, document) = (self.context.clone(), document.clone());
+        let runtime = Handle::current();
+        let checked =
+            spawn_blocking(move || runtime.block_on(findings::from_lockfile(&context, &document)));
+
+        checked.await.unwrap_or_default()
     }
 
     async fn suggestions(&self, document: &Document, place: &Place) -> Vec<Suggestion> {

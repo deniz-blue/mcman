@@ -68,7 +68,7 @@ enum DependencyState<'a> {
 struct MissingMod {
     needed_by: Vec<String>,
     versions: Vec<Option<String>>,
-    jar: usize,
+    jars: Vec<usize>,
 }
 
 struct LoaderCheck<'a> {
@@ -154,7 +154,7 @@ impl<'a> LoaderCheck<'a> {
                         reason: reason.clone(),
                     },
                     None,
-                    index,
+                    &[index],
                 );
             }
             self.load_jar(index, jar, chosen, has_connector, true);
@@ -238,7 +238,7 @@ impl<'a> LoaderCheck<'a> {
             loader: self.runtime.loader.title(),
         };
 
-        self.report(Severity::Warning, problem, None, index);
+        self.report(Severity::Warning, problem, None, &[index]);
     }
 
     fn check_side(&mut self, index: usize, jar: &Jar, chosen: Option<MetadataFile>) {
@@ -268,7 +268,7 @@ impl<'a> LoaderCheck<'a> {
             Severity::Warning,
             Problem::OnlyForOneSide { name, side },
             fix,
-            index,
+            &[index],
         );
     }
 
@@ -348,7 +348,9 @@ impl<'a> LoaderCheck<'a> {
                 SecondCopy::OlderIgnored | SecondCopy::OneIgnored => Severity::Warning,
             };
 
-            self.report(severity, problem, None, copies[copies.len() - 1].jar);
+            let jars: Vec<usize> = copies.iter().map(|copy| copy.jar).collect();
+
+            self.report(severity, problem, None, &jars);
         }
     }
 
@@ -458,7 +460,7 @@ impl<'a> LoaderCheck<'a> {
                 versions,
             };
 
-            self.report(Severity::Error, problem, fix, needed.jar);
+            self.report(Severity::Error, problem, fix, &needed.jars);
         }
     }
 
@@ -584,7 +586,7 @@ impl<'a> LoaderCheck<'a> {
         }
 
         if let Some((problem, fix)) = unmet {
-            self.report(Severity::Error, problem, fix, loaded.jar);
+            self.report(Severity::Error, problem, fix, &[loaded.jar]);
             return;
         }
         let is_disabled_here = relation.met_by_disabled_mods
@@ -611,8 +613,11 @@ impl<'a> LoaderCheck<'a> {
             .or_insert_with(|| MissingMod {
                 needed_by: Vec::new(),
                 versions: Vec::new(),
-                jar: loaded.jar,
+                jars: Vec::new(),
             });
+        if !needed.jars.contains(&loaded.jar) {
+            needed.jars.push(loaded.jar);
+        }
         if !needed.needed_by.contains(&needed_by) {
             needed.needed_by.push(needed_by);
             needed.versions.push(versions);
@@ -688,7 +693,7 @@ impl<'a> LoaderCheck<'a> {
                 ),
             };
 
-            self.report(severity, problem, None, loaded.jar);
+            self.report(severity, problem, None, &[loaded.jar]);
         }
     }
 
@@ -727,7 +732,7 @@ impl<'a> LoaderCheck<'a> {
             .collect();
 
         for (jar, problem) in too_new {
-            self.report(Severity::Error, problem, None, jar);
+            self.report(Severity::Error, problem, None, &[jar]);
         }
     }
 
@@ -752,16 +757,21 @@ impl<'a> LoaderCheck<'a> {
         })
     }
 
-    fn report(&mut self, severity: Severity, problem: Problem, fix: Option<Fix>, jar: usize) {
-        let entry = self.jars[jar]
-            .declared_in
-            .as_ref()
-            .map(|declaration| declaration.entry.clone());
+    fn report(&mut self, severity: Severity, problem: Problem, fix: Option<Fix>, jars: &[usize]) {
+        let mut manifest_entries: Vec<ManifestEntry> = Vec::new();
+        for declaration in jars
+            .iter()
+            .filter_map(|&jar| self.jars[jar].declared_in.as_ref())
+        {
+            if !manifest_entries.contains(&declaration.entry) {
+                manifest_entries.push(declaration.entry.clone());
+            }
+        }
         let finding = Finding {
             severity,
             problem,
             fix,
-            entry,
+            manifest_entries,
         };
 
         if !self.findings.contains(&finding) {

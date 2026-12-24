@@ -19,9 +19,10 @@ use miette::{IntoDiagnostic, Result};
 use crate::{
     broken::{quoted, BrokenEntries, BrokenEntry},
     context::{AppContext, CONCURRENCY},
-    package_cache::{cache_packages, CachedPackages},
+    package_cache::{cache_packages, packages_in_store, CachedPackages},
     project::{
-        declared_entries, update_lockfile, DeclaredSource, LockUpdate, Project, TargetSelection,
+        declared_entries, locked_as_declared, update_lockfile, DeclaredSource, LockUpdate, Project,
+        TargetSelection,
     },
     resolve::LockfileReuse,
     target_file::TargetFile,
@@ -61,7 +62,7 @@ struct ListedJar {
     file: String,
     folder: String,
     side: Side,
-    declared_by: String,
+    declaration: (RelativePath, String),
     key: ObjectKey,
 }
 
@@ -101,6 +102,44 @@ pub async fn check_targets(
         }
     }
 
+    Ok(CheckReport {
+        targets: checked_targets(ctx, listed, reporter).await?,
+        broken,
+    })
+}
+
+pub async fn check_without_downloading(
+    ctx: &AppContext,
+    project: &Project,
+) -> Result<Option<Vec<CheckedTarget>>> {
+    let Some(locked) = locked_as_declared(ctx, project).await? else {
+        return Ok(None);
+    };
+    let entries: Vec<PackageEntry<'_>> = locked
+        .iter()
+        .flat_map(|locked| locked.package_entries().filter(may_hold_jars))
+        .collect();
+    let Some(cached) = packages_in_store(ctx, &entries).await? else {
+        return Ok(None);
+    };
+    let listed = project
+        .flat
+        .targets
+        .iter()
+        .zip(&locked)
+        .map(|(flat, locked)| Ok((flat, locked, jar_files(locked, &cached)?)))
+        .collect::<Result<Vec<_>>>()?;
+
+    checked_targets(ctx, listed, &TaskReporter::silent())
+        .await
+        .map(Some)
+}
+
+async fn checked_targets(
+    ctx: &AppContext,
+    listed: Vec<(&FlatTarget, &LockedTarget, Vec<ListedJar>)>,
+    reporter: &TaskReporter,
+) -> Result<Vec<CheckedTarget>> {
     let keys = listed.iter().flat_map(|(_, _, files)| files);
     let jars = read_jars(ctx, keys.map(|file| file.key.clone()).collect(), reporter).await?;
     let targets: Vec<TargetWithJars> = listed
@@ -112,7 +151,7 @@ pub async fn check_targets(
                 .filter_map(|file| {
                     Some(TargetJar {
                         jar: jars.get(&file.key)?.clone(),
-                        declared_in: declarations.get(&file.declared_by).cloned(),
+                        declared_in: declarations.get(&file.declaration).cloned(),
                         file: file.file,
                         folder: file.folder,
                         side: file.side,
@@ -124,18 +163,13 @@ pub async fn check_targets(
         })
         .collect();
 
-    let checked = targets
+    Ok(targets
         .iter()
         .map(|target| CheckedTarget {
             name: target.locked.name.clone(),
             findings: findings_of(target, &targets),
         })
-        .collect();
-
-    Ok(CheckReport {
-        targets: checked,
-        broken,
-    })
+        .collect())
 }
 
 fn folder_of_jar(path: &RelativePath) -> Option<String> {
@@ -196,7 +230,7 @@ fn jar_files(locked: &LockedTarget, cached: &CachedPackages) -> Result<Vec<Liste
                 file: file.path.file_name()?.to_owned(),
                 side: file.side,
                 key: file.contents.cached()?.object.key.clone(),
-                declared_by: file.declared_by,
+                declaration: (file.declaring_directory, file.declared_by),
             })
         })
         .collect())
@@ -229,7 +263,10 @@ async fn read_jars(
         .await
 }
 
-fn declarations(flat: &FlatTarget, locked: &LockedTarget) -> HashMap<String, Declaration> {
+fn declarations(
+    flat: &FlatTarget,
+    locked: &LockedTarget,
+) -> HashMap<(RelativePath, String), Declaration> {
     declared_entries(flat, locked)
         .into_iter()
         .map(|declared| {
@@ -246,7 +283,7 @@ fn declarations(flat: &FlatTarget, locked: &LockedTarget) -> HashMap<String, Dec
                 takes_side: !matches!(declared.source, DeclaredSource::Include),
             };
 
-            (declared.label, declaration)
+            ((declared.directory, declared.label), declaration)
         })
         .collect()
 }

@@ -110,11 +110,5 @@ fn line(finding: &Finding) -> String {
         Severity::Error => "error",
         Severity::Warning => "warning",
     };
-    let fix = finding
-        .fix
-        .as_ref()
-        .map(|fix| format!(" ({fix})"))
-        .unwrap_or_default();
-
-    format!("  {severity:<7}  {}{fix}\n", finding.problem)
+    format!("  {severity:<7}  {finding}\n")
 }

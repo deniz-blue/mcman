@@ -2,9 +2,9 @@ mod common;
 
 use std::io::{Cursor, Write};
 
-use common::ScratchProject;
+use common::{fake_server::FakeServer, ScratchProject};
 use mcman_ops::{
-    check::{check_targets, Finding},
+    check::{check_targets, check_without_downloading, CheckedTarget, Finding},
     project::{Project, TargetSelection},
 };
 use mcman_output::TaskReporter;
@@ -515,4 +515,158 @@ fn class_with_mod_annotation(dist: &str) -> Vec<u8> {
     class.extend(annotations);
 
     class
+}
+
+async fn check_from_the_store(project: &ScratchProject) -> Option<Vec<CheckedTarget>> {
+    let loaded = Project::load(project.path("mcman.kdl"))
+        .await
+        .unwrap_or_else(|error| panic!("{error:?}"));
+
+    check_without_downloading(&project.context().await, &loaded)
+        .await
+        .expect("checks")
+}
+
+fn lines_of(targets: &[CheckedTarget]) -> Vec<String> {
+    targets
+        .iter()
+        .flat_map(|target| {
+            target
+                .findings
+                .iter()
+                .map(|finding| line(&target.name, finding))
+        })
+        .collect()
+}
+
+fn declared_lines(manifest: &str, finding: &Finding) -> Vec<String> {
+    finding
+        .manifest_entries
+        .iter()
+        .map(|entry| {
+            let written = &manifest[entry.span.offset()..entry.span.offset() + entry.span.len()];
+
+            written.trim().to_owned()
+        })
+        .collect()
+}
+
+#[tokio::test]
+async fn the_store_alone_finds_what_a_check_did() {
+    let jars = [Jar::fabric(
+        "a.jar",
+        "a",
+        "1.0",
+        r#", "depends": {"c": "*"}"#,
+    )];
+    let project = project(FABRIC, SERVER, &jars);
+    assert!(check_from_the_store(&project).await.is_none());
+
+    let checked = check(&project).await;
+    let again = check_from_the_store(&project).await.expect("all is locked");
+
+    assert_eq!(lines_of(&again), checked);
+    assert_eq!(checked, ["server Error: a needs c, which is missing"]);
+}
+
+#[tokio::test]
+async fn an_entry_the_lock_does_not_have_says_nothing() {
+    let jars = [Jar::fabric("a.jar", "a", "1.0", "")];
+    let project = project(FABRIC, SERVER, &jars);
+    check(&project).await;
+    let manifest = project.read("mcman.kdl");
+    project.write("jars/new.jar", "not locked yet");
+
+    project.write(
+        "mcman.kdl",
+        &manifest.replace(
+            "dir mods {\n",
+            "dir mods {\n    use file \"jars/new.jar\"\n",
+        ),
+    );
+    assert!(check_from_the_store(&project).await.is_none());
+
+    project.write("mcman.kdl", &manifest);
+    assert!(check_from_the_store(&project).await.is_some());
+
+    project.write("jars/a.jar", "rebuilt since it was locked");
+    assert!(check_from_the_store(&project).await.is_none());
+}
+
+#[tokio::test]
+async fn a_jar_missing_from_the_store_is_not_downloaded() {
+    let server = FakeServer::start([("/a.jar", "jar bytes")]);
+    let project = ScratchProject::new(&format!(
+        "dir mods {{\n    use download \"{}/a.jar\"\n}}\ntarget server path=\"build\"\n",
+        server.url
+    ));
+    check(&project).await;
+    let requests = server.requests();
+    assert!(check_from_the_store(&project).await.is_some());
+
+    std::fs::remove_dir_all(project.path("store")).expect("empties the store");
+
+    assert!(check_from_the_store(&project).await.is_none());
+    assert_eq!(server.requests(), requests);
+}
+
+#[tokio::test]
+async fn a_finding_names_every_entry_it_comes_from() {
+    let jars = [
+        Jar::fabric("a.jar", "a", "1.0", r#", "depends": {"c": "*"}"#),
+        Jar::fabric("b.jar", "b", "1.0", r#", "depends": {"c": "*"}"#),
+    ];
+    let project = project(FABRIC, SERVER, &jars);
+    check(&project).await;
+
+    let targets = check_from_the_store(&project).await.expect("all is locked");
+
+    assert_eq!(
+        declared_lines(&project.read("mcman.kdl"), &targets[0].findings[0]),
+        ["use file \"jars/a.jar\"", "use file \"jars/b.jar\""]
+    );
+}
+
+#[tokio::test]
+async fn one_source_in_two_folders_keeps_its_own_entry() {
+    let jar = Jar::plugin("a.jar", "name: a\nversion: '1.0'\ndepend: [c]\nmain: a.A\n");
+    let platforms = [("minecraft", "1.21.1"), ("paper", "130")];
+    let project = project(&platforms, SERVER, &[jar]);
+    let manifest = project.read("mcman.kdl").replace(
+        "target server",
+        "dir mods {\n    use file \"jars/a.jar\"  // second\n}\ntarget server",
+    );
+    project.write("mcman.kdl", &manifest);
+    check(&project).await;
+
+    let targets = check_from_the_store(&project).await.expect("all is locked");
+    let finding = &targets[0].findings[0];
+
+    assert_eq!(finding.manifest_entries.len(), 1);
+    assert!(
+        finding.manifest_entries[0].span.offset() < manifest.find("dir mods").expect("a second"),
+        "{finding:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_removed_entry_is_left_out_without_locking_again() {
+    let jars = [
+        Jar::fabric("a.jar", "a", "1.0", r#", "depends": {"c": "*"}"#),
+        Jar::fabric("c.jar", "c", "1.0", ""),
+    ];
+    let project = project(FABRIC, SERVER, &jars);
+    assert_eq!(check(&project).await, Vec::<String>::new());
+    let manifest = project.read("mcman.kdl");
+
+    project.write(
+        "mcman.kdl",
+        &manifest.replace("    use file \"jars/c.jar\" \n", ""),
+    );
+    let targets = check_from_the_store(&project).await.expect("all is locked");
+
+    assert_eq!(
+        lines_of(&targets),
+        ["server Error: a needs c, which is missing"]
+    );
 }

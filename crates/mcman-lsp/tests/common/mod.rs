@@ -100,6 +100,15 @@ impl Editor {
         self.diagnostics()
     }
 
+    pub fn save(&mut self) -> Vec<Value> {
+        self.notify(
+            "textDocument/didSave",
+            json!({ "textDocument": { "uri": self.uri() } }),
+        );
+
+        self.diagnostics()
+    }
+
     pub fn at_cursor(&mut self, method: &str, marked: &str) -> Value {
         let offset = marked.find('|').expect("a cursor in the text");
         let text = marked.replacen('|', "", 1);

@@ -6,10 +6,12 @@ use mcman_model::{
     addons::version_request::VersionRequest, flat::from_manifest_collecting, manifest::Manifest,
 };
 use mcman_ops::{
+    check::{check_without_downloading, CheckedTarget},
     context::AppContext,
     editing::{release_taken, releases_of},
+    project::Project,
 };
-use miette::Diagnostic;
+use miette::{Diagnostic, SourceSpan};
 
 use crate::{lookups, pack::Surroundings};
 
@@ -59,6 +61,72 @@ fn without_padding(text: &str, range: Range<usize>) -> Range<usize> {
     let lead = written.len() - written.trim_start().len();
 
     start + lead..start + lead + written.trim().len()
+}
+
+pub async fn from_lockfile(context: &AppContext, document: &Document) -> Vec<Finding> {
+    let Some(path) = &document.path else {
+        return Vec::new();
+    };
+    let Ok(project) = Project::from_text(path.clone(), document.text.to_string()) else {
+        return Vec::new();
+    };
+
+    match check_without_downloading(context, &project).await {
+        Ok(Some(targets)) => on_declaring_nodes(&document.text, &targets),
+        Ok(None) | Err(_) => Vec::new(),
+    }
+}
+
+fn on_declaring_nodes(text: &str, targets: &[CheckedTarget]) -> Vec<Finding> {
+    let mut found: Vec<(Finding, Vec<&str>)> = Vec::new();
+
+    for target in targets {
+        for finding in &target.findings {
+            let severity = match finding.severity {
+                mcman_ops::check::Severity::Error => Severity::Error,
+                mcman_ops::check::Severity::Warning => Severity::Warning,
+            };
+            let message = finding.to_string();
+
+            for entry in &finding.manifest_entries {
+                let range = first_line(text, entry.span);
+                let held = found.iter_mut().find(|(held, _)| {
+                    held.range == range && held.severity == severity && held.message == message
+                });
+
+                match held {
+                    Some((_, names)) => names.push(&target.name),
+                    None => {
+                        let finding = Finding {
+                            range,
+                            severity,
+                            message: message.clone(),
+                        };
+                        found.push((finding, vec![&target.name]));
+                    }
+                }
+            }
+        }
+    }
+
+    found
+        .into_iter()
+        .map(|(finding, names)| match targets.len() {
+            1 => finding,
+            _ => Finding {
+                message: format!("{}\nin {}", finding.message, names.join(", ")),
+                ..finding
+            },
+        })
+        .collect()
+}
+
+fn first_line(text: &str, node: SourceSpan) -> Range<usize> {
+    let range = without_padding(text, node.offset()..node.offset() + node.len());
+    let written = text.get(range.clone()).unwrap_or_default();
+    let line = written.lines().next().unwrap_or_default().trim_end();
+
+    range.start..range.start + line.len()
 }
 
 pub async fn from_services(context: &AppContext, document: &Document) -> Vec<Finding> {

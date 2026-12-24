@@ -105,6 +105,13 @@ pub trait Dialect: Send + Sync + 'static {
         async { Vec::new() }
     }
 
+    fn saved_file_diagnostics(
+        &self,
+        _document: &Document,
+    ) -> impl Future<Output = Vec<Finding>> + Send {
+        async { Vec::new() }
+    }
+
     fn suggestions(
         &self,
         _document: &Document,

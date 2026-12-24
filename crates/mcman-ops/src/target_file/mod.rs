@@ -24,6 +24,7 @@ pub struct TargetFile {
     pub optional: Option<OptionalInstall>,
     pub kind: EntryKind,
     pub declared_by: String,
+    pub declaring_directory: RelativePath,
     pub contents: FileContents,
 }
 
@@ -92,6 +93,7 @@ impl TargetFile {
             optional: entry.package.meta.optional.clone(),
             kind: entry.kind,
             declared_by: entry.label.clone(),
+            declaring_directory: entry.directory.clone(),
             contents,
         };
 
