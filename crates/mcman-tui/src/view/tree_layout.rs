@@ -1,3 +1,5 @@
+use std::iter;
+
 use ratatui::{
     layout::{Constraint, Rect},
     text::{Line, Span, Text},
@@ -34,7 +36,7 @@ impl Columns {
     fn fitting(all: &[Cells], width: u16) -> Self {
         let widest = |of: fn(&Cells) -> usize| all.iter().map(of).max().unwrap_or(0) as u16;
         let version = widest(|cells| cells.version.width());
-        let newer = widest(|cells| cells.newer.width()).max(1);
+        let newer = widest(|cells| cells.newer.width());
         let settings = widest(|cells| cells.settings.width());
         let source = if width < NARROW {
             0
@@ -100,29 +102,33 @@ impl Columns {
             true => app.colors.from_disk,
             false => app.colors.dim,
         };
-        let row = Row::new([
-            cells.name,
-            cells.version,
-            Line::styled(cells.newer, app.colors.accent),
-            cells.settings,
-            Line::styled(cells.source, source_style),
-        ]);
+        let tail = [
+            (self.version, cells.version.right_aligned()),
+            (self.newer, Line::styled(cells.newer, app.colors.accent)),
+            (self.settings, cells.settings),
+            (
+                self.source,
+                Line::styled(cells.source, source_style).right_aligned(),
+            ),
+        ];
+        let shown = tail
+            .into_iter()
+            .filter(|(width, _)| *width > 0)
+            .map(|(_, cell)| cell);
 
-        (row, 1)
+        (Row::new(iter::once(cells.name).chain(shown)), 1)
     }
 
     fn widths(&self) -> Vec<Constraint> {
         if !self.are_side_by_side {
             return vec![Constraint::Fill(1)];
         }
+        let tail = [self.version, self.newer, self.settings, self.source];
+        let shown = tail.into_iter().filter(|width| *width > 0);
 
-        vec![
-            Constraint::Fill(1),
-            Constraint::Length(self.version),
-            Constraint::Length(self.newer),
-            Constraint::Length(self.settings),
-            Constraint::Length(self.source),
-        ]
+        iter::once(Constraint::Fill(1))
+            .chain(shown.map(Constraint::Length))
+            .collect()
     }
 }
 

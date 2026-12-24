@@ -110,7 +110,7 @@ icons! {
     Follows: "💗" "\u{f004}\u{2002}" "follows",
     Add: "➕" "\u{f067}\u{2002}" "add",
     Update: "🆙" "\u{f0aa}\u{2002}" "update",
-    Remove: "remove" "\u{f1f8}\u{2002}" "remove",
+    Remove: "🚮" "\u{f1f8}\u{2002}" "remove",
     Details: "🔍" "\u{f002}\u{2002}" "details",
     Save: "💾" "\u{f0c7}\u{2002}" "save",
     Undo: "⏪" "\u{f0e2}\u{2002}" "undo",
@@ -225,7 +225,7 @@ mod tests {
     #[test]
     fn every_emoji_is_one_code_point_two_cells_wide() {
         for icon in Icon::ALL {
-            if DRAWN_AS_LINES.contains(icon) || *icon == Icon::Remove {
+            if DRAWN_AS_LINES.contains(icon) {
                 continue;
             }
             let emoji = IconSet::Emoji.icon(*icon);

@@ -4,8 +4,14 @@ use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
 use crate::app::{
     commands::{opens_the_palette, UserCommand},
-    AddFocus, App, Page, SAVING,
+    AddFocus, App, Page, PlayView, SAVING,
 };
+
+fn is_chorded_letter(key: KeyEvent) -> bool {
+    let chord = KeyModifiers::CONTROL | KeyModifiers::ALT;
+
+    matches!(key.code, KeyCode::Char(_)) && key.modifiers.intersects(chord)
+}
 
 fn goes_back(code: KeyCode) -> bool {
     matches!(code, KeyCode::Esc | KeyCode::Backspace)
@@ -52,7 +58,10 @@ impl App {
             return self.ask_to_quit();
         }
         if self.asking_to_quit {
-            return self.on_quit_key(key.code);
+            if !is_chorded_letter(key) {
+                self.on_quit_key(key.code);
+            }
+            return;
         }
         if self.typing_filter {
             return self.on_filter_key(key);
@@ -61,6 +70,13 @@ impl App {
             self.naming().is_some() || self.entry_page().is_some_and(|page| page.typing.is_some());
         if control && key.code == KeyCode::Char('s') && !is_typing {
             return self.save_from_anywhere();
+        }
+        let reads_its_own_chords = match self.value_menu {
+            Some(_) => false,
+            None => self.takes_text() || matches!(self.page(), Page::Tree),
+        };
+        if is_chorded_letter(key) && !reads_its_own_chords {
+            return;
         }
         if self.value_menu.is_some() {
             return self.on_value_menu_key(key);
@@ -130,6 +146,16 @@ impl App {
         }
     }
 
+    fn takes_text(&self) -> bool {
+        match self.page() {
+            Page::Add(_) | Page::Commands(_) | Page::Naming(_) => true,
+            Page::Entry(page) => page.typing.is_some(),
+            Page::Pick(pick) => pick.typed.is_some(),
+            Page::Play(page) => matches!(page.view, PlayView::Choosing(_)),
+            _ => false,
+        }
+    }
+
     pub(crate) fn ask_to_quit(&mut self) {
         if self.busy == Some(SAVING) {
             return;
@@ -162,14 +188,15 @@ impl App {
         if opens_the_palette(key) {
             return self.open_palette();
         }
-        let puts_down = matches!(key.code, KeyCode::Enter | KeyCode::Char('m'));
+        let puts_down =
+            matches!(key.code, KeyCode::Enter | KeyCode::Char('m')) && !is_chorded_letter(key);
         if puts_down && self.held.is_some() && self.busy.is_none() {
             return self.put_down();
         }
         if let Some(command) = UserCommand::on_key(key) {
             return command.run_if_allowed(self);
         }
-        if self.busy.is_some() {
+        if self.busy.is_some() || is_chorded_letter(key) {
             return;
         }
 

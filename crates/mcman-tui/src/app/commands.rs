@@ -38,7 +38,12 @@ impl Shortcut {
     }
 
     fn is_pressed_by(&self, key: KeyEvent) -> bool {
-        key.code == self.code && key.modifiers.contains(self.modifiers)
+        let held = match key.code {
+            KeyCode::Char(_) => key.modifiers - KeyModifiers::SHIFT,
+            _ => key.modifiers,
+        };
+
+        key.code == self.code && held == self.modifiers
     }
 }
 
@@ -324,10 +329,13 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
     .allowed_while(AllowedWhile::Anything),
 ];
 
-pub(crate) fn opens_the_palette(key: KeyEvent) -> bool {
-    let is_control = key.modifiers.contains(KeyModifiers::CONTROL);
+const PALETTE: [Shortcut; 2] = [
+    Shortcut::letter(":", ':'),
+    Shortcut::with("ctrl+p", KeyModifiers::CONTROL, KeyCode::Char('p')),
+];
 
-    key.code == KeyCode::Char(':') || is_control && key.code == KeyCode::Char('p')
+pub(crate) fn opens_the_palette(key: KeyEvent) -> bool {
+    PALETTE.iter().any(|shortcut| shortcut.is_pressed_by(key))
 }
 
 pub struct Palette {

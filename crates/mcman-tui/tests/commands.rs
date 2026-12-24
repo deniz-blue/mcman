@@ -219,3 +219,33 @@ fn a_packwiz_pack_has_no_check() {
 
     assert!(!screen(&mut app).contains("Check "));
 }
+
+#[test]
+fn a_letter_with_ctrl_held_is_not_that_letter() {
+    let mut app = app();
+    on_row(&mut app, SODIUM);
+    let before = screen(&mut app);
+
+    for letter in ['d', 'u', 'a', 'q', 'j', 'm'] {
+        app.on_key(KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL));
+    }
+    press(&mut app, &[KeyCode::Enter, KeyCode::Esc]);
+    assert!(screen(&mut app).contains("sodium"), "{before}");
+    keys(&mut app, "e");
+    let page = screen(&mut app);
+    app.on_key(KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL));
+
+    assert_eq!(screen(&mut app), page);
+}
+
+#[test]
+fn a_capital_letter_with_shift_still_works() {
+    let mut app = app();
+
+    app.on_key(KeyEvent::new(KeyCode::Char('A'), KeyModifiers::SHIFT));
+
+    assert!(app
+        .take_commands(later())
+        .iter()
+        .any(|command| matches!(command, Command::Find { .. })));
+}

@@ -138,6 +138,7 @@ drawings! {
     Undo: "material-design-icons/undo.svg" Ink::Of(FILES);
     Busy: "material-design-icons/timer-sand.svg" Ink::Of(YELLOW);
     Held: "material-design-icons/hand-back-right.svg" Ink::Of(YELLOW);
+    Remove: "material-design-icons/trash-can-outline.svg" Ink::Of(RED);
 }
 
 pub(crate) fn tint_of(icon: Icon) -> Option<Rgb> {
@@ -159,6 +160,7 @@ pub(crate) fn tint_of(icon: Icon) -> Option<Rgb> {
             | Drawing::Undo
             | Drawing::Busy
             | Drawing::Held
+            | Drawing::Remove
     );
 
     match drawing.art(IconSet::Stroke).1 {
@@ -228,6 +230,7 @@ impl Drawing {
             Icon::Undo => Self::Undo,
             Icon::Busy => Self::Busy,
             Icon::Held => Self::Held,
+            Icon::Remove => Self::Remove,
             _ => return None,
         })
     }
