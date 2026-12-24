@@ -43,6 +43,7 @@ fn words_of(app: &App, picture: &BodyPicture, key: &PictureKey) -> Option<u16> {
 pub fn flow<'a>(app: &mut App, blocks: &'a [Block], width: u16) -> (Vec<Item<'a>>, u16) {
     let mut items = Vec::new();
     let mut y = 0;
+    let mut last_painted = None;
 
     for block in blocks {
         let pictures = match block {
@@ -60,7 +61,11 @@ pub fn flow<'a>(app: &mut App, blocks: &'a [Block], width: u16) -> (Vec<Item<'a>
             app.pictures.want(&key);
             let (columns, rows) = match words_of(app, picture, &key) {
                 Some(columns) => (columns.min(width), 1),
-                None => picture::size(app, &key, ROWS_KEPT_FOR_A_LATE_PICTURE),
+                None if last_painted == Some(picture.nth_in_body) => continue,
+                None => {
+                    last_painted = Some(picture.nth_in_body);
+                    picture::size(app, &key, ROWS_KEPT_FOR_A_LATE_PICTURE)
+                }
             };
             if x > 0 && x + columns > width {
                 (x, y, tallest) = (0, y + tallest, 0);

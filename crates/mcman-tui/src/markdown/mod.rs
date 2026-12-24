@@ -22,6 +22,7 @@ pub struct BodyPicture {
     pub alt: String,
     pub width: Option<u32>,
     pub link: Option<String>,
+    pub nth_in_body: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -41,9 +42,11 @@ fn is_drawn_as_text(url: &str) -> bool {
     path.ends_with(".svg") || url.contains("img.shields.io") || !url.starts_with("http")
 }
 
-fn picture_in<'a>(part: &Marked<'a>) -> Option<&'a str> {
+fn picture_in<'a>(part: &Marked<'a>) -> Option<(&'a str, usize)> {
     part.tag.iter().find_map(|mark| match mark {
-        Mark::Picture(url) if !is_drawn_as_text(url) => Some(url.as_str()),
+        Mark::Picture { url, nth_in_body } if !is_drawn_as_text(url) => {
+            Some((url.as_str(), *nth_in_body))
+        }
         _ => None,
     })
 }
@@ -69,8 +72,8 @@ fn style_of(part: &Marked, colors: &Colors) -> Style {
             Mark::Link(_) => style
                 .patch(colors.accent)
                 .add_modifier(Modifier::UNDERLINED),
-            Mark::Picture(_) if is_link => style,
-            Mark::Picture(_) => style.patch(colors.dim),
+            Mark::Picture { .. } if is_link => style,
+            Mark::Picture { .. } => style.patch(colors.dim),
             Mark::Emphasis => style.add_modifier(Modifier::ITALIC),
             Mark::Strong => style.add_modifier(Modifier::BOLD),
             Mark::Strike => style.add_modifier(Modifier::CROSSED_OUT),
@@ -115,13 +118,14 @@ fn pictures_alone(parts: &[Marked], source: &Source) -> Option<Vec<BodyPicture>>
     let mut pictures: Vec<BodyPicture> = Vec::new();
 
     for part in parts.iter().filter(|part| !is_space(part.s)) {
-        let url = picture_in(part)?;
+        let (url, nth_in_body) = picture_in(part)?;
         if pictures.iter().all(|picture| picture.url != url) {
             pictures.push(BodyPicture {
                 url: url.to_owned(),
                 alt: part.s.to_owned(),
                 width: source.width_of(url),
                 link: link_in(part).map(str::to_owned),
+                nth_in_body,
             });
         }
     }
@@ -168,7 +172,11 @@ pub fn blocks(markdown: &str, bases: &Bases, width: u16, colors: &Colors) -> Vec
         html: html::from_markdown(markdown),
         bases: Arc::new(bases.clone()),
     };
-    let rendered = config::with_decorator(Marking(Arc::clone(&source.bases)))
+    let marking = Marking {
+        bases: Arc::clone(&source.bases),
+        pictures_seen: Arc::default(),
+    };
+    let rendered = config::with_decorator(marking)
         .allow_width_overflow()
         .lines_from_read(source.html.text.as_bytes(), usize::from(width.max(10)));
 

@@ -1,4 +1,7 @@
-use std::sync::Arc;
+use std::sync::{
+    atomic::{AtomicUsize, Ordering},
+    Arc,
+};
 
 use html2text::render::{TaggedLine, TextDecorator};
 use url::Url;
@@ -14,7 +17,10 @@ pub enum Mark {
     Strong,
     Strike,
     Code,
-    Picture(String),
+    Picture {
+        url: String,
+        nth_in_body: usize,
+    },
 }
 
 #[derive(Clone, Default)]
@@ -30,13 +36,16 @@ pub fn from_base(base: Option<&Url>, address: &str) -> String {
 }
 
 #[derive(Clone)]
-pub struct Marking(pub Arc<Bases>);
+pub struct Marking {
+    pub bases: Arc<Bases>,
+    pub pictures_seen: Arc<AtomicUsize>,
+}
 
 impl TextDecorator for Marking {
     type Annotation = Mark;
 
     fn decorate_link_start(&mut self, url: &str) -> (String, Mark) {
-        let url = from_base(self.0.links.as_ref(), url);
+        let url = from_base(self.bases.links.as_ref(), url);
 
         (String::new(), Mark::Link(url))
     }
@@ -86,9 +95,17 @@ impl TextDecorator for Marking {
     }
 
     fn decorate_image(&mut self, src: &str, title: &str) -> (String, Mark) {
-        let src = from_base(self.0.pictures.as_ref(), src);
+        let src = from_base(self.bases.pictures.as_ref(), src);
 
-        (title.trim().to_owned(), Mark::Picture(src))
+        let nth_in_body = self.pictures_seen.fetch_add(1, Ordering::Relaxed);
+
+        (
+            title.trim().to_owned(),
+            Mark::Picture {
+                url: src,
+                nth_in_body,
+            },
+        )
     }
 
     fn header_prefix(&self, _level: usize) -> String {

@@ -295,3 +295,18 @@ fn pictures_are_asked_for_and_the_text_does_not_wait_forever() {
         "and is asked for once"
     );
 }
+
+#[test]
+fn a_picture_with_more_words_than_the_column_is_drawn_once() {
+    let mut app = manifest_app().with_painter(Some(Painter::half_blocks((0, 0, 0))));
+    keys(&mut app, "j");
+    open_mod_page(&mut app);
+    let mut page = project_page();
+    page.body = "![a banner described in far more words than a narrow column has room for on one line](https://example.org/banner.png)".into();
+    answer_project(&mut app, page);
+    render(&mut app, (56, 32));
+    app.take_commands(later() + Duration::from_secs(5));
+
+    let screen = render(&mut app, (56, 32));
+    assert_eq!(screen.matches("⏳ ").count(), 1, "{screen}");
+}
