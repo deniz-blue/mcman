@@ -15,6 +15,7 @@ use mcman_model::{
 use mcman_output::{Amount, TaskHandle};
 
 use crate::{
+    concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
     resolve::{
         addon::resolve_addon,
@@ -160,11 +161,11 @@ impl TargetResolver<'_> {
         entries: impl IntoIterator<Item = (&'e Spanned<Addon>, &'e RelativePath)>,
         locked: &[LockedAddon],
     ) -> Vec<EntryResolution<AddonSource>> {
-        stream::iter(entries)
-            .map(|(addon, path)| self.resolve_addon_entry(addon, path, locked))
-            .buffered(CONCURRENCY)
-            .collect()
-            .await
+        let tasks = entries
+            .into_iter()
+            .map(|(addon, path)| self.resolve_addon_entry(addon, path, locked));
+
+        join_at_most(CONCURRENCY, tasks).await
     }
 
     async fn resolve_addon_entry(
@@ -257,20 +258,18 @@ impl TargetResolver<'_> {
         declared: impl IntoIterator<Item = (&'e Spanned<Package>, &'e RelativePath)>,
         locked: &[LockedPackage],
     ) -> Vec<EntryResolution<DeclaredPackage>> {
-        stream::iter(declared)
-            .map(async |(declaration, path)| {
-                let meta = PackageMeta::from(&declaration.meta);
-                let (resolved, held) = self.resolve_package_entry(declaration, path, locked).await;
+        let tasks = declared.into_iter().map(async |(declaration, path)| {
+            let meta = PackageMeta::from(&declaration.meta);
+            let (resolved, held) = self.resolve_package_entry(declaration, path, locked).await;
 
-                EntryResolution {
-                    name: declaration.value.entry_name(),
-                    resolved: resolved.map(|locked| with_meta(locked, &meta)),
-                    held: held.map(|locked| with_meta(locked, &meta)),
-                }
-            })
-            .buffered(CONCURRENCY)
-            .collect()
-            .await
+            EntryResolution {
+                name: declaration.value.entry_name(),
+                resolved: resolved.map(|locked| with_meta(locked, &meta)),
+                held: held.map(|locked| with_meta(locked, &meta)),
+            }
+        });
+
+        join_at_most(CONCURRENCY, tasks).await
     }
 
     async fn resolve_package_entry(

@@ -1,5 +1,6 @@
 pub mod broken;
 pub mod check;
+pub mod concurrency;
 pub mod context;
 pub mod diff;
 pub mod editing;

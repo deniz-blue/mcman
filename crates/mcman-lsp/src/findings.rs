@@ -1,12 +1,12 @@
 use std::ops::Range;
 
-use futures::{stream, StreamExt};
 use kdl_language_server::{nodes, Document, Finding, NodeAt, Severity};
 use mcman_model::{
     addons::version_request::VersionRequest, flat::from_manifest_collecting, manifest::Manifest,
 };
 use mcman_ops::{
     check::{check_without_downloading, CheckedTarget},
+    concurrency::join_at_most,
     context::AppContext,
     editing::{release_taken, releases_of},
     project::Project,
@@ -133,12 +133,15 @@ pub async fn from_services(context: &AppContext, document: &Document) -> Vec<Fin
     let manifest = Manifest::read_text(&document.text).manifest;
     let entries = nodes(&Manifest::describe(), &document.text);
 
-    stream::iter(entries)
-        .map(|node| check(context, &manifest, node))
-        .buffered(AT_ONCE)
-        .filter_map(|finding| async move { finding })
-        .collect()
+    let tasks = entries
+        .into_iter()
+        .map(|node| check(context, &manifest, node));
+
+    join_at_most(AT_ONCE, tasks)
         .await
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Option<Finding> {

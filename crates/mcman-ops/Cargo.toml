@@ -46,4 +46,4 @@ zip.workspace = true
 [dev-dependencies]
 tempfile.workspace = true
 tiny_http = "0.12"
-tokio = { workspace = true, features = ["macros"] }
+tokio = { workspace = true, features = ["macros", "test-util"] }

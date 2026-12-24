@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use futures::{stream, StreamExt, TryStreamExt};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
@@ -23,6 +22,7 @@ use mcman_output::{Outcome, TaskHandle};
 use mcman_types::Side;
 
 use crate::{
+    concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
     resolve::{
         include::{fetch_pack, folder_of, IncludedDownload},
@@ -46,11 +46,12 @@ pub async fn resolve(
         .iter()
         .filter_map(|file| Some((file.content_type()?, file)));
 
-    let downloads: Vec<Option<ResolvedPackage>> = stream::iter(content_files)
-        .map(|(kind, file)| resolve_content(ctx, &reader, kind, file, side, this_run, parent))
-        .buffered(CONCURRENCY)
-        .try_collect()
-        .await?;
+    let tasks = content_files
+        .map(|(kind, file)| resolve_content(ctx, &reader, kind, file, side, this_run, parent));
+    let downloads: Vec<Option<ResolvedPackage>> = join_at_most(CONCURRENCY, tasks)
+        .await
+        .into_iter()
+        .collect::<Result<_, _>>()?;
     let copied = copied_files(&folder_of(&include.location.to_string()), &index, side)?;
 
     Ok(Resolved {

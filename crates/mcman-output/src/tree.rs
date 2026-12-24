@@ -1,11 +1,12 @@
-use std::collections::VecDeque;
-use std::time::Instant;
+use std::collections::{HashSet, VecDeque};
+use std::time::{Duration, Instant};
 
 use indexmap::IndexMap;
 
 use crate::task::{Progress, TaskId};
 
 const OUTPUT_KEEP: usize = 20;
+const SHOW_AFTER: Duration = Duration::from_millis(200);
 
 pub struct TaskEntry {
     pub parent: Option<TaskId>,
@@ -14,6 +15,18 @@ pub struct TaskEntry {
     pub output: VecDeque<String>,
     pub started: Instant,
     pub done: bool,
+    pub row: usize,
+    row_is_on_screen: bool,
+}
+
+impl TaskEntry {
+    pub fn is_worth_drawing(&self, has_children: bool) -> bool {
+        self.row_is_on_screen
+            || has_children
+            || self.progress.is_some()
+            || !self.output.is_empty()
+            || self.started.elapsed() >= SHOW_AFTER
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -29,6 +42,11 @@ pub struct TaskTree {
 
 impl TaskTree {
     pub fn create(&mut self, id: TaskId, parent: Option<TaskId>, name: String) {
+        let row = self.first_free_row(parent);
+        let row_is_on_screen = self
+            .children(parent)
+            .any(|(_, sibling)| sibling.row == row && sibling.row_is_on_screen);
+
         self.entries.insert(
             id,
             TaskEntry {
@@ -38,6 +56,8 @@ impl TaskTree {
                 output: VecDeque::new(),
                 started: Instant::now(),
                 done: false,
+                row,
+                row_is_on_screen,
             },
         );
     }
@@ -62,7 +82,9 @@ impl TaskTree {
     }
 
     pub fn finish(&mut self, id: TaskId) {
+        let has_children = self.children(Some(id)).next().is_some();
         if let Some(entry) = self.at(id) {
+            entry.row_is_on_screen = entry.is_worth_drawing(has_children);
             entry.done = true;
             entry.output.clear();
         }
@@ -83,6 +105,16 @@ impl TaskTree {
         }
 
         (counts.total > 0).then_some(counts)
+    }
+
+    fn first_free_row(&self, parent: Option<TaskId>) -> usize {
+        let taken: HashSet<usize> = self
+            .children(parent)
+            .filter(|(_, sibling)| !sibling.done)
+            .map(|(_, sibling)| sibling.row)
+            .collect();
+
+        (0..).find(|row| !taken.contains(row)).unwrap_or_default()
     }
 
     fn at(&mut self, id: TaskId) -> Option<&mut TaskEntry> {

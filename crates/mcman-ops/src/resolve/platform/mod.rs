@@ -1,6 +1,5 @@
 use std::future::Future;
 
-use futures::{stream, StreamExt};
 use mcman_kdl::Spanned;
 use mcman_model::{
     manifest::EntryKind,
@@ -14,6 +13,7 @@ use mcman_output::TaskHandle;
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
+    concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
     resolve::{reuse::TargetRows, LockfileReuse, ProviderError, ResolveError},
 };
@@ -50,16 +50,16 @@ pub(super) async fn resolve_platforms(
     };
     let minecraft_version = MinecraftPlatform::version_in(minecraft.as_slice());
 
-    let locked: Vec<Result<Platform, ResolveError>> = stream::iter(requested)
-        .map(|platform| async {
-            match (&platform.value, &minecraft) {
+    let tasks = requested.iter().map(|platform| {
+        let (resolver, minecraft) = (&resolver, &minecraft);
+        async move {
+            match (&platform.value, minecraft) {
                 (Platform::Minecraft(_), Some(pinned)) => Ok(pinned.clone()),
                 _ => resolver.lock(platform, held, minecraft_version).await,
             }
-        })
-        .buffered(CONCURRENCY)
-        .collect()
-        .await;
+        }
+    });
+    let locked: Vec<Result<Platform, ResolveError>> = join_at_most(CONCURRENCY, tasks).await;
 
     let mut platforms = Vec::with_capacity(locked.len());
     let mut errors = Vec::new();

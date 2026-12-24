@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 
-use futures::{stream, StreamExt};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     lockfile::PackageEntry,
@@ -11,7 +10,10 @@ use mcman_model::{
 use mcman_output::TaskHandle;
 use miette::{bail, miette, Report, Result};
 
-use crate::context::{AppContext, CONCURRENCY};
+use crate::{
+    concurrency::join_at_most,
+    context::{AppContext, CONCURRENCY},
+};
 
 mod build;
 pub mod download;
@@ -57,7 +59,8 @@ pub async fn cache_packages(
     entries: &[PackageEntry<'_>],
     parent: &TaskHandle,
 ) -> (CachedPackages, Vec<FailedPackage>) {
-    let results: Vec<_> = stream::iter(unique_packages(entries))
+    let tasks = unique_packages(entries)
+        .into_iter()
         .map(|entry| async move {
             cache_package(ctx, manifest, entry, parent)
                 .await
@@ -67,10 +70,8 @@ pub async fn cache_packages(
                     name: entry.label.clone(),
                     error: error.wrap_err(format!("could not fetch `{}`", entry.label)),
                 })
-        })
-        .buffered(CONCURRENCY)
-        .collect()
-        .await;
+        });
+    let results = join_at_most(CONCURRENCY, tasks).await;
 
     let mut cached = HashMap::new();
     let mut failed = Vec::new();

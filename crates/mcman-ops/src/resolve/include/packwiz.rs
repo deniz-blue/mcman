@@ -1,4 +1,3 @@
-use futures::{stream, StreamExt, TryStreamExt};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
@@ -23,6 +22,7 @@ use mcman_output::{Outcome, TaskHandle};
 use mcman_types::Side;
 
 use crate::{
+    concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
     resolve::{
         include::{
@@ -46,11 +46,13 @@ pub async fn resolve(
     let is_for_unsup = reader.pack().versions.contains_key(UNSUP_VERSION);
     let index = reader.fetch_index(&ctx.cached_http).await?;
 
-    let files: Vec<Option<IncludedFile>> = stream::iter(index.entries())
-        .map(|entry| resolve_entry(ctx, entry, side, parent))
-        .buffered(CONCURRENCY)
-        .try_collect()
-        .await?;
+    let tasks = index
+        .entries()
+        .map(|entry| resolve_entry(ctx, entry, side, parent));
+    let files: Vec<Option<IncludedFile>> = join_at_most(CONCURRENCY, tasks)
+        .await
+        .into_iter()
+        .collect::<Result<_, _>>()?;
 
     let mut packages: Vec<ResolvedPackage> = Vec::new();
     let mut beside_pack = PinnedFolder {
