@@ -344,6 +344,53 @@ async fn files_the_instance_already_has_are_asked_about_and_can_be_kept() {
 }
 
 #[tokio::test]
+async fn what_was_in_the_instance_before_is_picked_only_once_it_changes() {
+    let playground = Playground::new();
+    let instance = playground.instance("theirs").await;
+    with_own_files(&instance);
+    let game = instance.game_folder();
+    let picked = |found: &FolderChanges| -> Vec<String> {
+        found
+            .changes
+            .iter()
+            .filter(|change| change.is_picked_by_default)
+            .map(|change| change.path.clone())
+            .collect()
+    };
+    let kept = PlayAnswers {
+        own_files: Some(OwnFilesAnswer::Keep),
+        ..PlayAnswers::default()
+    };
+    assert!(is_launched(&playground.play(&instance, kept).await));
+
+    let found = playground.changes(&instance, &ChangeCache::default()).await;
+    assert_eq!(picked(&found), Vec::<String>::new());
+
+    put(&game.join("mods/added.jar"), &jar("added", "1"));
+    put(&game.join("config/a.toml"), b"a=edited in game\n");
+    let cache = ChangeCache::default();
+    let found = playground.changes(&instance, &cache).await;
+    assert_eq!(picked(&found), ["mods/added.jar", "config/a.toml"]);
+
+    let taken: Vec<Change> = found
+        .changes
+        .iter()
+        .filter(|change| change.is_picked_by_default)
+        .cloned()
+        .collect();
+    apply_changes(
+        &playground.context().await,
+        &playground.loaded().await,
+        &found,
+        &taken,
+    )
+    .await
+    .expect("pulls");
+    let found = playground.changes(&instance, &cache).await;
+    assert_eq!(picked(&found), Vec::<String>::new());
+}
+
+#[tokio::test]
 async fn replacing_moves_their_files_to_a_backup() {
     let playground = Playground::new();
     let instance = playground.instance("theirs").await;

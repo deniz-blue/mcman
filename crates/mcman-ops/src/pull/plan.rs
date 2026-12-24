@@ -75,6 +75,15 @@ impl Planner<'_> {
             edited,
             added,
         } = self.differences(new).await?;
+        let untouched: HashSet<RelativePath> = edited
+            .iter()
+            .chain(&added)
+            .filter(|file| {
+                self.record
+                    .was_there_before_first_build(&file.path, &file.content.key)
+            })
+            .map(|file| file.path.clone())
+            .collect();
         let is_addon = |file: &FolderFile| addon_folder(&file.path).is_some();
         let (mut jars, edited): (Vec<_>, Vec<_>) = edited
             .into_iter()
@@ -89,6 +98,11 @@ impl Planner<'_> {
             changes.push(self.edit(file).await?);
         }
         changes.extend(self.new_files(added).await?);
+        for change in &mut changes {
+            if change.files.iter().all(|file| untouched.contains(file)) {
+                change.is_picked_by_default = false;
+            }
+        }
         changes.sort_by_key(|change| {
             (
                 !change.is_picked_by_default,

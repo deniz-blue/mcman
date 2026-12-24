@@ -13,14 +13,18 @@ use miette::{miette, Result};
 
 use crate::{
     context::AppContext,
-    install::{self, load_installed, write_installed, Blacklist, InstalledTarget, PathContent},
+    install::{
+        self, load_installed, write_installed, Blacklist, HashedFile, InstalledTarget, PathContent,
+    },
     package_cache::{cache_packages, ObjectFile},
     play::{Instance, OwnFiles, OwnFilesAnswer, PlayAnswers, MODS},
     project::{
         target_files::{needed_packages, overwritten_paths},
         update_lockfile, LockUpdate, Project,
     },
-    pull::{addon_folder, deleted_files_the_pack_renamed, open_jar, ChangeCache},
+    pull::{
+        addon_folder, deleted_files_the_pack_renamed, files_of_the_pack, open_jar, ChangeCache,
+    },
     resolve::LockfileReuse,
     target_file::TargetFile,
 };
@@ -73,10 +77,15 @@ pub async fn build_into_instance(
         return Ok(BuildOutcome::WouldUndoChanges);
     }
 
+    let files_before_first_build = match &previous {
+        Some(previous) => previous.files_before_first_build.clone(),
+        None => hashed_files(&game, cache).await?,
+    };
     let build = InstalledTarget {
         name: target.to_owned(),
         root: game.clone(),
         files,
+        files_before_first_build,
     };
     Blacklist::new(project.directory(), &project.manifest_path)
         .await?
@@ -131,6 +140,17 @@ async fn files_of(
         .collect::<Result<_>>()?;
 
     Ok((files, overwritten_paths(locked, &target_files)))
+}
+
+async fn hashed_files(game: &Path, cache: &ChangeCache) -> Result<Vec<HashedFile>> {
+    let mut files = Vec::new();
+    for path in files_of_the_pack(game, Vec::new()).await? {
+        if let PathContent::File { key, .. } = cache.content(&game.join(&path)).await? {
+            files.push(HashedFile { path, key });
+        }
+    }
+
+    Ok(files)
 }
 
 async fn is_still_there(build: &InstalledTarget) -> Result<bool> {

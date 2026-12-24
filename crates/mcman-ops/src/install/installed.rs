@@ -1,6 +1,10 @@
 use std::path::{Path, PathBuf};
 
-use mcman_io::fs::{read_text_if_exists, write_atomically, FsError};
+use mcman_io::{
+    fs::{read_text_if_exists, write_atomically, FsError},
+    relative_path::RelativePath,
+};
+use mcman_store::ObjectKey;
 use miette::Diagnostic;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
@@ -160,9 +164,23 @@ pub struct InstalledTarget {
     pub name: String,
     pub root: PathBuf,
     pub files: Vec<ObjectFile>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files_before_first_build: Vec<HashedFile>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HashedFile {
+    pub path: RelativePath,
+    pub key: ObjectKey,
 }
 
 impl InstalledTarget {
+    pub fn was_there_before_first_build(&self, path: &RelativePath, key: &ObjectKey) -> bool {
+        self.files_before_first_build
+            .iter()
+            .any(|file| file.path == *path && file.key == *key)
+    }
+
     pub fn files_not_in(&self, other: &InstalledTarget) -> Vec<ObjectFile> {
         self.files
             .iter()

@@ -60,7 +60,7 @@ A target's page has a **Build** button, and a client target also has **Play and 
 
 **Launch** builds the target into that instance and starts it, leaving the target's own build folder alone. If the instance already has mods or configs of its own, you're asked whether to keep them or replace them with the pack's. Replaced files go to `mcman-backups` inside the instance.
 
-While the game runs you can **Kill** it (`K`) or **Restart** it. Under the buttons is what changed in the instance since it was built: mods added, removed or updated, and edited files. Tick what you want with `space` or a click, and **Pull** puts it into the pack. If launching again would undo changes you haven't pulled, they're shown first, with **Pull** and **Play anyway**.
+While the game runs you can **Kill** it (`K`) or **Restart** it. Under the buttons is what changed in the instance since it was built: mods added, removed or updated, and edited files. Tick what you want with `space` or a click, and **Pull** puts it into the pack. What the instance had before you first played in it stays unticked until it changes. If launching again would undo changes you haven't pulled, they're shown first, with **Pull** and **Play anyway**.
 
 With unsaved edits, playing or building saves them first, the same way `ctrl+s` does.
 
