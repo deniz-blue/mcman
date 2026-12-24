@@ -3,10 +3,7 @@ use std::{cmp::Ordering, fmt};
 use mvn_version::ComparableVersion;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct VersionRule {
-    written: String,
-    rule: Rule,
-}
+pub struct VersionRule(Rule);
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Rule {
@@ -52,10 +49,7 @@ struct SemanticVersion {
 
 impl VersionRule {
     pub fn any() -> Self {
-        Self {
-            written: "*".to_owned(),
-            rule: Rule::Any,
-        }
+        Self(Rule::Any)
     }
 
     pub fn fabric(alternatives: &[String]) -> Result<Self, String> {
@@ -64,57 +58,83 @@ impl VersionRule {
             .map(|alternative| fabric_predicate(alternative))
             .collect::<Result<Vec<_>, _>>()?;
 
-        Ok(Self {
-            written: alternatives.join(" or "),
-            rule: any_of(rules),
-        })
+        Ok(Self(any_of(rules)))
     }
 
     pub fn quilt(value: &serde_json::Value) -> Result<Self, String> {
-        Ok(Self {
-            written: written_quilt(value),
-            rule: quilt_rule(value)?,
-        })
+        Ok(Self(quilt_rule(value)?))
     }
 
     pub fn maven(range: &str) -> Result<Self, String> {
         let compact: String = range.chars().filter(|c| !c.is_whitespace()).collect();
 
-        Ok(Self {
-            written: range.trim().to_owned(),
-            rule: maven_rule(&compact).ok_or_else(|| format!("bad version range `{range}`"))?,
-        })
+        maven_rule(&compact)
+            .map(Self)
+            .ok_or_else(|| format!("bad version range `{range}`"))
     }
 
     pub fn accepts(&self, version: &str) -> bool {
-        self.rule.accepts(version)
+        self.0.accepts(version)
     }
 
     pub fn needs_newer_than(&self, version: &str) -> bool {
-        self.rule.needs_newer_than(version)
+        self.0.needs_newer_than(version)
     }
 
     pub fn accepts_anything(&self) -> bool {
-        self.rule == Rule::Any
+        self.0 == Rule::Any
     }
 }
 
 impl fmt::Display for VersionRule {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.rule {
-            Rule::Compare(Comparison::AtLeast, reference) => {
-                write!(f, "{} or newer", reference.written().trim_end_matches('-'))
-            }
-            Rule::Interval {
-                lower: Some(lower),
-                upper: None,
-            } if lower.inclusive => write!(f, "{} or newer", lower.version),
-            _ => f.write_str(&self.written),
-        }
+        f.write_str(&self.0.in_words())
     }
 }
 
 impl Rule {
+    fn in_words(&self) -> String {
+        let each = |rules: &[Rule]| rules.iter().map(Rule::in_words).collect::<Vec<_>>();
+
+        match self {
+            Self::Any => "any version".to_owned(),
+            Self::AnyOf(rules) => {
+                let alternatives = each(rules);
+                let is_long = |alternative: &String| {
+                    alternative.contains(", ") || alternative.contains(" or ")
+                };
+                let joint = match alternatives.iter().any(is_long) {
+                    true => ", or ",
+                    false => " or ",
+                };
+
+                alternatives.join(joint)
+            }
+            Self::AllOf(rules) => each(rules).join(", "),
+            Self::Compare(comparison, reference) => comparison.in_words(reference),
+            Self::Interval {
+                lower: Some(lower),
+                upper: Some(upper),
+            } if lower == upper && lower.inclusive => format!("exactly {}", lower.version),
+            Self::Interval { lower, upper } => {
+                let lower = lower.as_ref().map(|bound| match bound.inclusive {
+                    true => format!("{} or newer", bound.version),
+                    false => format!("newer than {}", bound.version),
+                });
+                let upper = upper.as_ref().map(|bound| match bound.inclusive {
+                    true => format!("{} or older", bound.version),
+                    false => format!("below {}", bound.version),
+                });
+
+                lower
+                    .into_iter()
+                    .chain(upper)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            }
+        }
+    }
+
     fn accepts(&self, version: &str) -> bool {
         match self {
             Self::Any => true,
@@ -159,6 +179,27 @@ impl Rule {
 }
 
 impl Comparison {
+    fn in_words(self, reference: &Reference) -> String {
+        let version = reference.written().trim_end_matches('-');
+        let below_next = |index| match reference {
+            Reference::Semantic(semantic) => format!(
+                "{version} or newer, below {}",
+                semantic.raised(index).written
+            ),
+            Reference::Text(_) => format!("exactly {version}"),
+        };
+
+        match self {
+            Self::Equal => format!("exactly {version}"),
+            Self::AtLeast => format!("{version} or newer"),
+            Self::Above => format!("newer than {version}"),
+            Self::AtMost => format!("{version} or older"),
+            Self::Below => format!("below {version}"),
+            Self::SameMinor => below_next(1),
+            Self::SameMajor => below_next(0),
+        }
+    }
+
     fn holds(self, version: &str, reference: &Reference) -> bool {
         let inclusive = !matches!(self, Self::Above | Self::Below);
         let (Some(ours), Reference::Semantic(theirs)) =
@@ -388,29 +429,6 @@ fn wildcard_rule(version: &SemanticVersion) -> Rule {
     }
 }
 
-fn written_quilt(value: &serde_json::Value) -> String {
-    let joined = |values: &serde_json::Value, word: &str| {
-        let parts: Vec<String> = values
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(written_quilt)
-            .collect();
-        parts.join(word)
-    };
-
-    match value {
-        serde_json::Value::String(text) => text.clone(),
-        serde_json::Value::Array(_) => joined(value, " or "),
-        serde_json::Value::Object(fields) => match (fields.get("any"), fields.get("all")) {
-            (Some(any), _) => joined(any, " or "),
-            (None, Some(all)) => joined(all, " and "),
-            _ => "*".to_owned(),
-        },
-        _ => "*".to_owned(),
-    }
-}
-
 fn quilt_rule(value: &serde_json::Value) -> Result<Rule, String> {
     let rules = |values: &serde_json::Value| {
         values
@@ -585,6 +603,32 @@ mod tests {
         check(maven("(,1.0],[1.2,)"), &["0.9", "1.3"], &["1.1"]);
         check(maven("47"), &["1"], &[]);
         check(maven("[0.6.0-beta.2,)"), &["0.6.0"], &["0.6.0-alpha"]);
+    }
+
+    #[test]
+    fn ranges_read_as_words() {
+        let said = [
+            (maven("[21.1.265,21.2)"), "21.1.265 or newer, below 21.2"),
+            (maven("[2.0.0,3.0.0)"), "2.0.0 or newer, below 3.0.0"),
+            (maven("(1.0,2.0]"), "newer than 1.0, 2.0 or older"),
+            (maven("[1.21.1]"), "exactly 1.21.1"),
+            (maven("(,1.0],[1.2,)"), "1.0 or older, or 1.2 or newer"),
+            (maven("(,)"), "any version"),
+            (fabric(">=1.21- <1.21.2-"), "1.21 or newer, below 1.21.2"),
+            (fabric("~1.21.1"), "1.21.1 or newer, below 1.22"),
+            (fabric("^0.5"), "0.5 or newer, below 1"),
+            (fabric("1.21.x"), "1.21 or newer, below 1.22"),
+            (fabric("1.21"), "exactly 1.21"),
+            (quilt("1.21"), "1.21 or newer, below 2"),
+            (
+                VersionRule::fabric(&["1.21".to_owned(), "1.21.1".to_owned()]).unwrap(),
+                "exactly 1.21 or exactly 1.21.1",
+            ),
+        ];
+
+        for (rule, words) in said {
+            assert_eq!(rule.to_string(), words);
+        }
     }
 
     #[test]
