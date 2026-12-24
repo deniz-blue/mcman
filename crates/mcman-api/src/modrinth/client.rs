@@ -137,6 +137,17 @@ impl ModrinthClient {
         get_json_if_found(&self.http, &url, &query).await
     }
 
+    /// The answer maps each hash Modrinth knows to the version holding that file.
+    pub async fn versions_of_files(
+        &self,
+        hashes: &[String],
+        algorithm: ModrinthHashAlgorithm,
+    ) -> Result<HashMap<String, ModrinthVersion>, ApiError> {
+        let url = format!("{}/v2/version_files", self.base_url);
+        let body = serde_json::json!({ "hashes": hashes, "algorithm": algorithm.name() });
+        post_json(&self.http, &url, &body).await
+    }
+
     pub async fn search(
         &self,
         search: &ModrinthSearch,

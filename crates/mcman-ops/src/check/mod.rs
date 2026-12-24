@@ -9,7 +9,6 @@ use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     flat::FlatTarget,
     lockfile::{LockedTarget, PackageEntry},
-    manifest::EntryKind,
     platform::Platform,
 };
 use mcman_output::TaskReporter;
@@ -21,15 +20,17 @@ use crate::{
     broken::{quoted, BrokenEntries, BrokenEntry},
     context::{AppContext, CONCURRENCY},
     package_cache::{cache_packages, CachedPackages},
-    project::{update_lockfile, LockUpdate, Project, TargetSelection},
-    resolve::{find_locked, EntryName, LockfileReuse},
+    project::{
+        declared_entries, update_lockfile, DeclaredSource, LockUpdate, Project, TargetSelection,
+    },
+    resolve::LockfileReuse,
     target_file::TargetFile,
     with_causes,
 };
 
 mod evaluate;
 mod finding;
-mod jar;
+pub(crate) mod jar;
 mod loader;
 mod metadata;
 mod version;
@@ -229,48 +230,25 @@ async fn read_jars(
 }
 
 fn declarations(flat: &FlatTarget, locked: &LockedTarget) -> HashMap<String, Declaration> {
-    let scope = &flat.scope;
-    let addons = scope.addons().filter_map(|(addon, directory)| {
-        let held = find_locked(&locked.addons, &addon.value.source, directory)?;
-        let declaration = Declaration {
-            entry: ManifestEntry {
-                name: addon.value.source.entry_name(),
-                span: addon.span,
-            },
-            is_updatable: addon.value.source.is_pinned_by_lockfile(),
-            takes_side: true,
-        };
+    declared_entries(flat, locked)
+        .into_iter()
+        .map(|declared| {
+            let is_updatable = match declared.source {
+                DeclaredSource::Use(addon) => addon.source.is_pinned_by_lockfile(),
+                DeclaredSource::Include | DeclaredSource::Package => true,
+            };
+            let declaration = Declaration {
+                entry: ManifestEntry {
+                    name: declared.name,
+                    span: declared.span,
+                },
+                is_updatable,
+                takes_side: !matches!(declared.source, DeclaredSource::Include),
+            };
 
-        Some((EntryKind::Use.label(&held.resolved), declaration))
-    });
-    let root = RelativePath::root();
-    let includes = scope.includes.iter().filter_map(|include| {
-        let held = find_locked(&locked.includes, &include.value, &root)?;
-        let declaration = Declaration {
-            entry: ManifestEntry {
-                name: include.value.entry_name(),
-                span: include.span,
-            },
-            is_updatable: true,
-            takes_side: false,
-        };
-
-        Some((held.resolved.label(), declaration))
-    });
-    let packages = scope.packages().map(|(package, _)| {
-        let declaration = Declaration {
-            entry: ManifestEntry {
-                name: package.value.name.clone(),
-                span: package.span,
-            },
-            is_updatable: true,
-            takes_side: true,
-        };
-
-        (EntryKind::Package.label(&package.value.name), declaration)
-    });
-
-    addons.chain(includes).chain(packages).collect()
+            (declared.label, declaration)
+        })
+        .collect()
 }
 
 fn runtimes(target: &TargetWithJars<'_>) -> Vec<Runtime> {

@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use kdl::KdlDocument;
-use mcman_model::manifest::Manifest;
+use mcman_model::{addons::AddonSource, manifest::Manifest};
 use mcman_types::Side;
 
 use crate::{
@@ -47,6 +47,10 @@ impl KdlPack {
 
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    pub fn replace_source(&mut self, id: &EntryId, source: &AddonSource) -> Result<(), EditError> {
+        apply::replace_source(self, id, source)
     }
 
     pub fn entry_at(&self, byte_offset: usize) -> Option<EntryId> {

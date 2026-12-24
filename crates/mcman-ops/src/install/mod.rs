@@ -7,7 +7,7 @@ use mcman_io::{
 use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::Result;
 
-use crate::{context::AppContext, install::path_content::PathContent, package_cache::ObjectFile};
+use crate::{context::AppContext, package_cache::ObjectFile};
 
 mod blacklist;
 mod installed;
@@ -18,6 +18,7 @@ pub use installed::{
     load_installed, write_installed, InstalledTarget, InstalledTargets, StateFileError,
     STATE_FILE_NAME,
 };
+pub(crate) use path_content::PathContent;
 
 pub async fn copy_files(
     ctx: &AppContext,

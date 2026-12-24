@@ -1,0 +1,882 @@
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    path::{Path, PathBuf},
+};
+
+use mcman_edit::Release;
+use mcman_io::{
+    fs::{canonicalize_if_exists, metadata},
+    relative_path::RelativePath,
+};
+use mcman_model::{
+    addons::{folder::FolderAddon, modrinth::ModrinthAddon, AddonSource},
+    flat::FlatTarget,
+    platform::Platform,
+};
+use mcman_store::{ObjectKey, StoredObject};
+use mcman_types::Side;
+use miette::Result;
+
+use crate::{
+    context::AppContext,
+    install::{InstalledTarget, PathContent},
+    project::{Project, LOOSE_FILES_FOLDERS},
+    pull::{
+        change::{Action, Change, Event, FolderFile, NewUse, ProjectCopy, WrittenEntry},
+        folder::{addon_folder, listed_under},
+        identify::{jar_contents, on_modrinth, JarContents, OnModrinth},
+        manifest::ManifestLayout,
+        next_build::{Entry, NextBuild, Origin},
+    },
+    resolve::addon::{loaders_in_folder, modrinth::loaders_for},
+};
+
+pub struct Planner<'a> {
+    pub ctx: &'a AppContext,
+    pub project: &'a Project,
+    pub flat: &'a FlatTarget,
+    pub platforms: &'a [Platform],
+    pub next_build: NextBuild,
+    pub record: &'a InstalledTarget,
+    pub folder: PathBuf,
+    pub layout: ManifestLayout,
+}
+
+#[derive(Default)]
+struct Differences {
+    gone: Vec<(RelativePath, bool)>,
+    edited: Vec<FolderFile>,
+    added: Vec<FolderFile>,
+}
+
+#[derive(Default)]
+struct Claimed {
+    entries: HashSet<usize>,
+    projects: HashMap<String, RelativePath>,
+    mod_ids: HashMap<String, RelativePath>,
+}
+
+impl Planner<'_> {
+    pub async fn changes(&self, new: Vec<RelativePath>) -> Result<Vec<Change>> {
+        let Differences {
+            gone,
+            edited,
+            added,
+        } = self.differences(new).await?;
+        let is_addon = |file: &FolderFile| addon_folder(&file.path).is_some();
+        let (mut jars, edited): (Vec<_>, Vec<_>) = edited
+            .into_iter()
+            .partition(|file| is_addon(file) && !self.is_own_file(&file.path));
+        let (added_jars, added): (Vec<_>, Vec<_>) = added.into_iter().partition(is_addon);
+        jars.extend(added_jars);
+
+        let mut claimed = Claimed::default();
+        let mut changes = self.jar_changes(jars, &mut claimed).await?;
+        changes.extend(self.removals(gone, &claimed));
+        for file in edited {
+            changes.push(self.edit(file).await?);
+        }
+        changes.extend(self.new_files(added).await?);
+        changes.sort_by_key(|change| {
+            (
+                !change.is_picked_by_default,
+                change.event,
+                change.path.clone(),
+            )
+        });
+
+        Ok(changes)
+    }
+
+    async fn differences(&self, new: Vec<RelativePath>) -> Result<Differences> {
+        let mut found = Differences::default();
+
+        for recorded in &self.record.files {
+            let Some(installed) = self.next_build.files.get(&recorded.path) else {
+                continue;
+            };
+            let path = self.folder.join(&recorded.path);
+            match PathContent::read(&path).await? {
+                PathContent::Missing => {
+                    let mut disabled = path.into_os_string();
+                    disabled.push(".disabled");
+                    found
+                        .gone
+                        .push((recorded.path.clone(), Path::new(&disabled).is_file()));
+                }
+                PathContent::File { key, executable }
+                    if key != recorded.object.key && key != installed.content.key =>
+                {
+                    let file = self.folder_file(&recorded.path, key, executable).await?;
+                    found.edited.push(file);
+                }
+                _ => {}
+            }
+        }
+        for path in new {
+            let PathContent::File { key, executable } =
+                PathContent::read(&self.folder.join(&path)).await?
+            else {
+                continue;
+            };
+            let installed = self.next_build.files.get(&path);
+            if installed.is_some_and(|installed| installed.content.key == key) {
+                continue;
+            }
+            let file = self.folder_file(&path, key, executable).await?;
+            match installed {
+                Some(_) => found.edited.push(file),
+                None => found.added.push(file),
+            }
+        }
+
+        Ok(found)
+    }
+
+    async fn folder_file(
+        &self,
+        path: &RelativePath,
+        key: ObjectKey,
+        executable: bool,
+    ) -> Result<FolderFile> {
+        let size = metadata(&self.folder.join(path)).await?.len();
+
+        Ok(FolderFile {
+            path: path.clone(),
+            content: StoredObject { key, size },
+            executable,
+        })
+    }
+
+    fn is_own_file(&self, path: &RelativePath) -> bool {
+        matches!(
+            self.next_build.entry_of(path).map(|entry| &entry.origin),
+            Some(Origin::Use(AddonSource::File(_) | AddonSource::Folder(_)))
+        )
+    }
+
+    async fn jar_changes(
+        &self,
+        jars: Vec<FolderFile>,
+        claimed: &mut Claimed,
+    ) -> Result<Vec<Change>> {
+        let asked: Vec<(ObjectKey, PathBuf)> = jars
+            .iter()
+            .map(|jar| (jar.content.key.clone(), self.folder.join(&jar.path)))
+            .collect();
+        let listed = on_modrinth(self.ctx, &asked).await?;
+        let mut installed_ids = None;
+        let mut changes = Vec::new();
+
+        for jar in jars {
+            let found = listed.get(&jar.content.key);
+            let contents = jar_contents(open(&self.folder.join(&jar.path))?).await?;
+            let replaced = match self.installed_as(&jar.path, found) {
+                Some(path) => Some(path),
+                None => {
+                    if installed_ids.is_none() {
+                        installed_ids = Some(self.installed_mod_ids().await?);
+                    }
+                    installed_ids
+                        .iter()
+                        .flatten()
+                        .find(|(path, ids)| {
+                            addon_folder(path) == addon_folder(&jar.path)
+                                && ids.iter().any(|id| contents.mod_ids.contains(id))
+                        })
+                        .map(|(path, _)| path.clone())
+                }
+            };
+
+            changes.push(match replaced {
+                Some(old) => self.new_version(jar, &old, found, claimed).await?,
+                None => self.added_jar(jar, found, &contents, claimed).await?,
+            });
+        }
+
+        Ok(changes)
+    }
+
+    fn installed_as(
+        &self,
+        path: &RelativePath,
+        found: Option<&OnModrinth>,
+    ) -> Option<RelativePath> {
+        if self.next_build.files.contains_key(path) {
+            return Some(path.clone());
+        }
+        let project = &found?.project.id.0;
+
+        self.next_build
+            .files
+            .iter()
+            .filter(|(installed, _)| addon_folder(installed) == addon_folder(path))
+            .find(|(_, file)| {
+                file.modrinth
+                    .as_ref()
+                    .is_some_and(|origin| origin.project_id == *project)
+            })
+            .map(|(installed, _)| installed.clone())
+    }
+
+    async fn installed_mod_ids(&self) -> Result<BTreeMap<RelativePath, Vec<String>>> {
+        let mut ids = BTreeMap::new();
+
+        for (path, file) in &self.next_build.files {
+            let is_jar = path.file_name().is_some_and(|name| name.ends_with(".jar"));
+            if !is_jar || addon_folder(path).is_none() {
+                continue;
+            }
+            let jar = self.ctx.store.objects().open(&file.content.key)?;
+            ids.insert(path.clone(), jar_contents(jar).await?.mod_ids);
+        }
+
+        Ok(ids)
+    }
+
+    async fn new_version(
+        &self,
+        jar: FolderFile,
+        old: &RelativePath,
+        found: Option<&OnModrinth>,
+        claimed: &mut Claimed,
+    ) -> Result<Change> {
+        let installed = &self.next_build.files[old];
+        let Some(index) = installed.entry else {
+            return Ok(self.by_hand(
+                &jar.path,
+                Event::NewVersion,
+                format!("a new version of `{old}`, change it where it comes from"),
+            ));
+        };
+        let entry = &self.next_build.entries[index];
+
+        if installed.content.key == jar.content.key {
+            claimed.entries.insert(index);
+            let reason =
+                format!("the same file as `{old}`, which mcman installs, so delete this one");
+
+            return Ok(self.by_hand(&jar.path, Event::Renamed, reason));
+        }
+        if !claimed.entries.insert(index) {
+            let reason = format!("another version of `{}` is already listed", entry.name);
+
+            return Ok(self.by_hand(&jar.path, Event::Added, reason));
+        }
+
+        let is_only_file = self.next_build.files_of_entry(index).count() == 1;
+        let written = WrittenEntry {
+            name: entry.name.clone(),
+            span: entry.span,
+        };
+        let action = match &entry.origin {
+            Origin::Use(AddonSource::Folder(folder)) => Action::ByHand {
+                reason: format!(
+                    "a new version of a file in `{}`, swap it there",
+                    folder.from.display()
+                ),
+            },
+            Origin::Use(source) if is_only_file => {
+                let same_project = found.filter(|found| {
+                    installed
+                        .modrinth
+                        .as_ref()
+                        .is_some_and(|origin| origin.project_id == found.project.id.0)
+                });
+                match (source, same_project) {
+                    (AddonSource::Modrinth(addon), Some(found)) if addon.files.is_empty() => {
+                        match release_of(found) {
+                            Some(release) => Action::SetVersion {
+                                entry: written,
+                                release,
+                                file: jar.clone(),
+                                replaces: self.next_build.files_of_entry(index).cloned().collect(),
+                            },
+                            None => Action::ByHand {
+                                reason: format!("a version of `{}` with no file", entry.name),
+                            },
+                        }
+                    }
+                    _ => {
+                        let beside = match source {
+                            AddonSource::File(file) => file.from.parent().map(Path::to_path_buf),
+                            _ => None,
+                        };
+                        let directory = addon_folder(&jar.path).unwrap_or_default();
+                        let with = self.new_use(&jar, directory, found, beside).await?;
+
+                        Action::Replace {
+                            entry: written,
+                            with,
+                            replaces: self.next_build.files_of_entry(index).cloned().collect(),
+                        }
+                    }
+                }
+            }
+            Origin::Use(_) => Action::ByHand {
+                reason: format!(
+                    "a new version of one of the files of `{}`, change it there",
+                    entry.name
+                ),
+            },
+            Origin::Include => Action::ByHand {
+                reason: format!(
+                    "a new version of a file from `{}`, change it in that pack",
+                    entry.name
+                ),
+            },
+            Origin::Package => Action::ByHand {
+                reason: format!("a new version of a file package `{}` makes", entry.name),
+            },
+        };
+        let is_conflict = self.has_changed_in_project(self.next_build.files_of_entry(index));
+        let takeable = !matches!(action, Action::ByHand { .. });
+
+        Ok(Change {
+            path: jar.path.to_string(),
+            files: vec![jar.path],
+            event: Event::NewVersion,
+            action,
+            is_conflict: takeable && is_conflict,
+            also_reaches: match takeable {
+                true => entry.also_reaches.clone(),
+                false => Vec::new(),
+            },
+            is_picked_by_default: takeable && !is_conflict,
+        })
+    }
+
+    async fn added_jar(
+        &self,
+        jar: FolderFile,
+        found: Option<&OnModrinth>,
+        contents: &JarContents,
+        claimed: &mut Claimed,
+    ) -> Result<Change> {
+        let project = found.map(|found| found.project.id.0.clone());
+        let twin = project
+            .as_ref()
+            .and_then(|project| claimed.projects.get(project))
+            .or_else(|| {
+                contents
+                    .mod_ids
+                    .iter()
+                    .find_map(|id| claimed.mod_ids.get(id))
+            });
+        if let Some(twin) = twin {
+            let reason = format!("another copy of the mod in `{twin}`");
+
+            return Ok(self.by_hand(&jar.path, Event::Added, reason));
+        }
+        if let Some(project) = project {
+            claimed.projects.insert(project, jar.path.clone());
+        }
+        for id in &contents.mod_ids {
+            claimed.mod_ids.insert(id.clone(), jar.path.clone());
+        }
+
+        let directory = addon_folder(&jar.path).unwrap_or_default();
+        if found.is_none() && self.copied_folder_over(&jar.path).is_some() {
+            return self.new_file_change(vec![jar], true).await;
+        }
+        let side = match found {
+            Some(found) => found.side(),
+            None => contents.side,
+        };
+        let mut added = self.new_use(&jar, directory.clone(), found, None).await?;
+        added.side = side;
+        let is_conflict = added.copy.as_ref().is_some_and(ProjectCopy::overwrites);
+
+        Ok(Change {
+            path: jar.path.to_string(),
+            files: vec![jar.path],
+            event: Event::Added,
+            also_reaches: self.others_reached(&directory, side),
+            action: Action::Add(added),
+            is_conflict,
+            is_picked_by_default: !is_conflict,
+        })
+    }
+
+    async fn new_use(
+        &self,
+        jar: &FolderFile,
+        directory: RelativePath,
+        found: Option<&OnModrinth>,
+        beside: Option<PathBuf>,
+    ) -> Result<NewUse> {
+        let source = found.and_then(|found| self.modrinth_source(found, &directory));
+        if let Some(source) = source {
+            return Ok(NewUse {
+                source,
+                directory,
+                side: None,
+                copy: None,
+                file: Some(jar.clone()),
+            });
+        }
+
+        let (to, replaces) = match beside {
+            Some(beside) => {
+                let to = beside.join(jar.path.without_parent());
+                let replaces = self.project_content(&to).await?;
+                (to, replaces)
+            }
+            None => {
+                let base = self.loose_files_folder(&self.others_reached(&directory, None));
+                self.unused_destination(base, &jar.path, &jar.content.key)
+                    .await?
+            }
+        };
+        let mut added = NewUse::of_project_file(&jar.path, &to);
+        added.copy = Some(ProjectCopy {
+            file: jar.path.clone(),
+            to,
+            is_declared: false,
+            content: jar.clone(),
+            replaces,
+        });
+
+        Ok(added)
+    }
+
+    fn modrinth_source(&self, found: &OnModrinth, directory: &RelativePath) -> Option<AddonSource> {
+        let file = file_of(found)?;
+        let wanted = loaders_in_folder(directory, loaders_for(self.platforms)).unwrap_or_default();
+        let is_offered = wanted.is_empty()
+            || found
+                .version
+                .loaders
+                .iter()
+                .any(|loader| wanted.contains(loader));
+
+        Some(AddonSource::Modrinth(ModrinthAddon {
+            id: found.project.slug.clone(),
+            version: Some(found.version.id.to_string()),
+            loader: match is_offered {
+                true => None,
+                false => found.version.loaders.first().cloned(),
+            },
+            files: match file.primary || found.version.files.len() == 1 {
+                true => Vec::new(),
+                false => vec![file.filename.clone()],
+            },
+        }))
+    }
+
+    fn removals(&self, gone: Vec<(RelativePath, bool)>, claimed: &Claimed) -> Vec<Change> {
+        let mut by_entry: BTreeMap<usize, Vec<(RelativePath, bool)>> = BTreeMap::new();
+        let mut changes = Vec::new();
+
+        for (path, disabled) in gone {
+            match self.next_build.files[&path].entry {
+                Some(index) if claimed.entries.contains(&index) => {}
+                Some(index) => by_entry.entry(index).or_default().push((path, disabled)),
+                None => changes.push(self.by_hand(
+                    &path,
+                    gone_event(disabled),
+                    "take it out where it comes from".to_owned(),
+                )),
+            }
+        }
+
+        for (index, files) in by_entry {
+            let entry = &self.next_build.entries[index];
+            let installed = self.next_build.files_of_entry(index).count();
+            let is_whole_line = files.len() == installed
+                && matches!(&entry.origin, Origin::Use(source) if !matches!(source, AddonSource::Folder(_)));
+
+            if !is_whole_line {
+                changes.extend(files.iter().map(|(path, disabled)| {
+                    let reason = self.how_to_remove(entry, path);
+                    self.by_hand(path, gone_event(*disabled), reason)
+                }));
+                continue;
+            }
+
+            let is_conflict = self.has_changed_in_project(files.iter().map(|(path, _)| path));
+            let disabled = files.iter().all(|(_, disabled)| *disabled);
+            changes.push(Change {
+                path: files[0].0.to_string(),
+                files: files.iter().map(|(path, _)| path.clone()).collect(),
+                event: gone_event(disabled),
+                action: Action::Remove {
+                    entry: WrittenEntry {
+                        name: entry.name.clone(),
+                        span: entry.span,
+                    },
+                },
+                is_conflict,
+                also_reaches: entry.also_reaches.clone(),
+                is_picked_by_default: !is_conflict && entry.also_reaches.is_empty(),
+            });
+        }
+
+        changes
+    }
+
+    fn how_to_remove(&self, entry: &Entry, path: &RelativePath) -> String {
+        match &entry.origin {
+            Origin::Use(AddonSource::Folder(folder)) => {
+                let inside = path
+                    .as_path()
+                    .strip_prefix(entry.directory.as_path())
+                    .unwrap_or(path.as_path());
+
+                format!(
+                    "delete {} in the project",
+                    folder.from.join(inside).display()
+                )
+            }
+            Origin::Use(_) => format!(
+                "`{}` also installs other files, so change it there",
+                entry.name
+            ),
+            Origin::Include => format!("comes from `{}`, take it out of that pack", entry.name),
+            Origin::Package => format!("package `{}` makes it", entry.name),
+        }
+    }
+
+    async fn edit(&self, file: FolderFile) -> Result<Change> {
+        let path = file.path.clone();
+        let is_conflict = self.has_changed_in_project([&path]);
+        let Some(installed) = self.next_build.files.get(&path) else {
+            return Ok(self.by_hand(&path, Event::Changed, "mcman installed it".to_owned()));
+        };
+        let Some(entry) = self.next_build.entry_of(&path) else {
+            return Ok(self.by_hand(&path, Event::Changed, "mcman installed it".to_owned()));
+        };
+
+        let inside = path
+            .as_path()
+            .strip_prefix(entry.directory.as_path())
+            .unwrap_or(path.as_path());
+        let own = match &entry.origin {
+            Origin::Use(AddonSource::File(addon)) => Some(addon.from.clone()),
+            Origin::Use(AddonSource::Folder(addon)) => Some(addon.from.join(inside)),
+            _ => None,
+        };
+        let (copy, also_reaches) = match (own, &entry.origin) {
+            (Some(to), _) => {
+                let copy = ProjectCopy {
+                    file: path.clone(),
+                    to,
+                    is_declared: true,
+                    content: file,
+                    replaces: Some(installed.content.key.clone()),
+                };
+
+                (copy, entry.also_reaches.clone())
+            }
+            (None, Origin::Include) => {
+                let directory = path.parent().unwrap_or_default();
+                let others = self.others_reached(&directory, None);
+                let base = self.loose_files_folder(&others);
+                let (to, replaces) = self
+                    .unused_destination(base, &path, &file.content.key)
+                    .await?;
+                let copy = ProjectCopy {
+                    file: path.clone(),
+                    to,
+                    is_declared: false,
+                    content: file,
+                    replaces,
+                };
+
+                (copy, others)
+            }
+            _ => {
+                let reason = format!("mcman installed it for `{}`", entry.name);
+
+                return Ok(self.by_hand(&path, Event::Changed, reason));
+            }
+        };
+        let is_conflict = is_conflict || (!copy.is_declared && copy.overwrites());
+        let is_picked_by_default =
+            copy.is_declared && !is_conflict && installed.overwrite != Some(false);
+
+        Ok(Change {
+            path: path.to_string(),
+            files: vec![path],
+            event: Event::Changed,
+            action: Action::CopyToProject {
+                copies: vec![copy],
+                folder: None,
+            },
+            is_conflict,
+            also_reaches,
+            is_picked_by_default,
+        })
+    }
+
+    async fn new_files(&self, added: Vec<FolderFile>) -> Result<Vec<Change>> {
+        let mut folders: BTreeMap<RelativePath, Vec<FolderFile>> = BTreeMap::new();
+        for file in added {
+            folders
+                .entry(listed_under(&file.path))
+                .or_default()
+                .push(file);
+        }
+
+        let mut changes = Vec::new();
+        for files in folders.into_values() {
+            changes.push(self.new_file_change(files, false).await?);
+        }
+
+        Ok(changes)
+    }
+
+    fn copied_folder_over(&self, path: &RelativePath) -> Option<(&Entry, &FolderAddon)> {
+        self.next_build
+            .entries
+            .iter()
+            .rev()
+            .filter_map(|entry| match &entry.origin {
+                Origin::Use(AddonSource::Folder(folder)) => Some((entry, folder)),
+                _ => None,
+            })
+            .filter(|(entry, _)| path.as_path().starts_with(entry.directory.as_path()))
+            .max_by_key(|(entry, _)| entry.directory.as_path().components().count())
+    }
+
+    async fn new_file_change(&self, files: Vec<FolderFile>, is_picked: bool) -> Result<Change> {
+        let listed = listed_under(&files[0].path);
+        let path = match files.as_slice() {
+            [only] => only.path.to_string(),
+            _ => format!("{listed}/"),
+        };
+        let paths: Vec<RelativePath> = files.iter().map(|file| file.path.clone()).collect();
+        let none_is_covered = paths
+            .iter()
+            .all(|path| self.copied_folder_over(path).is_none());
+        let folder = match files.len() > 1 && !listed.is_root() && none_is_covered {
+            true => self.unused_folder(&listed).await?,
+            false => None,
+        };
+        let mut reached = Vec::new();
+        let mut copies = Vec::new();
+
+        for file in files {
+            let covered = self.copied_folder_over(&file.path);
+            let copy = if let Some((entry, addon)) = covered {
+                let inside = file
+                    .path
+                    .as_path()
+                    .strip_prefix(entry.directory.as_path())
+                    .unwrap_or(file.path.as_path());
+                let to = addon.from.join(inside);
+                reached.extend(entry.also_reaches.clone());
+                ProjectCopy {
+                    file: file.path.clone(),
+                    replaces: self.project_content(&to).await?,
+                    to,
+                    is_declared: true,
+                    content: file,
+                }
+            } else {
+                let directory = file.path.parent().unwrap_or_default();
+                let others = self.others_reached(&directory, None);
+                let (to, replaces) = match &folder {
+                    Some((from, _)) => {
+                        let inside = file
+                            .path
+                            .as_path()
+                            .strip_prefix(listed.as_path())
+                            .unwrap_or(file.path.as_path());
+                        (from.join(inside), None)
+                    }
+                    None => {
+                        let base = self.loose_files_folder(&others);
+                        self.unused_destination(base, &file.path, &file.content.key)
+                            .await?
+                    }
+                };
+                reached.extend(others);
+                ProjectCopy {
+                    file: file.path.clone(),
+                    to,
+                    is_declared: false,
+                    content: file,
+                    replaces,
+                }
+            };
+            copies.push(copy);
+        }
+
+        let reached = self.in_manifest_order(&reached);
+        let is_conflict = copies.iter().any(ProjectCopy::overwrites);
+
+        Ok(Change {
+            path,
+            files: paths,
+            event: Event::Added,
+            action: Action::CopyToProject {
+                copies,
+                folder: folder.map(|(_, added)| added),
+            },
+            is_conflict,
+            also_reaches: reached,
+            is_picked_by_default: is_picked && !is_conflict,
+        })
+    }
+
+    async fn unused_folder(&self, listed: &RelativePath) -> Result<Option<(PathBuf, NewUse)>> {
+        let base = self.loose_files_folder(&self.others_reached(listed, None));
+        let own = format!("{}-files", self.flat.target.name);
+
+        for base in [base, own.as_str()] {
+            let from = Path::new(base).join(listed);
+            let there = canonicalize_if_exists(&self.project.directory().join(&from)).await?;
+            if there.is_none() {
+                let added = NewUse {
+                    source: AddonSource::Folder(FolderAddon {
+                        from: PathBuf::from(format!("./{}", from.display())),
+                    }),
+                    directory: listed.clone(),
+                    side: None,
+                    copy: None,
+                    file: None,
+                };
+
+                return Ok(Some((from, added)));
+            }
+        }
+
+        Ok(None)
+    }
+
+    fn loose_files_folder(&self, others: &[String]) -> &'static str {
+        let mut sides = self
+            .project
+            .flat
+            .targets
+            .iter()
+            .filter(|flat| {
+                flat.target.name == self.flat.target.name || others.contains(&flat.target.name)
+            })
+            .map(|flat| flat.target.kind.side());
+        let only = sides
+            .next()
+            .filter(|first| sides.all(|side| side == *first));
+        let [any, client, server] = LOOSE_FILES_FOLDERS;
+
+        match only {
+            Some(Side::Client) => client,
+            Some(Side::Server) => server,
+            _ => any,
+        }
+    }
+
+    async fn unused_destination(
+        &self,
+        base: &str,
+        file: &RelativePath,
+        content: &ObjectKey,
+    ) -> Result<(PathBuf, Option<ObjectKey>)> {
+        let own = format!("{}-files", self.flat.target.name);
+        let first = Path::new(base).join(file);
+
+        for to in [first.clone(), Path::new(&own).join(file)] {
+            let there = self.project_content(&to).await?;
+            if there.as_ref().is_none_or(|key| key == content) {
+                return Ok((to, there));
+            }
+        }
+        let there = self.project_content(&first).await?;
+
+        Ok((first, there))
+    }
+
+    async fn project_content(&self, path: &Path) -> Result<Option<ObjectKey>> {
+        Ok(
+            match PathContent::read(&self.project.directory().join(path)).await? {
+                PathContent::File { key, .. } => Some(key),
+                _ => None,
+            },
+        )
+    }
+
+    fn others_reached(&self, directory: &RelativePath, side: Option<Side>) -> Vec<String> {
+        let target = &self.flat.target.name;
+        let mut reached =
+            self.layout
+                .targets_getting(target, directory, side, self.flat.target.kind.side());
+        reached.retain(|name| {
+            self.project.flat.targets.iter().any(|flat| {
+                flat.target.name == *name
+                    && side.is_none_or(|side| side.overlaps(flat.target.kind.side()))
+            })
+        });
+
+        self.in_manifest_order(&reached)
+    }
+
+    fn in_manifest_order(&self, names: &[String]) -> Vec<String> {
+        self.project
+            .flat
+            .targets
+            .iter()
+            .map(|flat| &flat.target.name)
+            .filter(|name| **name != self.flat.target.name && names.contains(name))
+            .cloned()
+            .collect()
+    }
+
+    fn has_changed_in_project<'p>(
+        &self,
+        files: impl IntoIterator<Item = &'p RelativePath>,
+    ) -> bool {
+        files.into_iter().any(|path| {
+            let installed = self.next_build.files.get(path);
+            let recorded = self.record.files.iter().find(|file| file.path == *path);
+
+            match (installed, recorded) {
+                (Some(installed), Some(recorded)) => installed.content.key != recorded.object.key,
+                _ => true,
+            }
+        })
+    }
+
+    fn by_hand(&self, path: &RelativePath, event: Event, reason: String) -> Change {
+        Change {
+            path: path.to_string(),
+            files: vec![path.clone()],
+            event,
+            action: Action::ByHand { reason },
+            is_conflict: false,
+            also_reaches: Vec::new(),
+            is_picked_by_default: false,
+        }
+    }
+}
+
+fn gone_event(disabled: bool) -> Event {
+    match disabled {
+        true => Event::Disabled,
+        false => Event::Removed,
+    }
+}
+
+fn open(path: &Path) -> Result<std::fs::File> {
+    Ok(std::fs::File::open(path).map_err(mcman_io::fs::FsError::wrap("could not read", path))?)
+}
+
+fn file_of(found: &OnModrinth) -> Option<&mcman_api::modrinth::ModrinthFile> {
+    found
+        .version
+        .files
+        .iter()
+        .find(|file| file.hashes.sha1 == found.sha1)
+}
+
+fn release_of(found: &OnModrinth) -> Option<Release> {
+    let file = file_of(found)?;
+
+    Some(Release {
+        version_id: found.version.id.to_string(),
+        version_number: found.version.version_number.clone(),
+        file_name: file.filename.clone(),
+        url: file.url.clone(),
+        sha512: file.hashes.sha512.clone(),
+    })
+}

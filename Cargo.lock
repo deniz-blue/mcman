@@ -1754,6 +1754,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "inquire"
+version = "0.9.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e8740906750ed5eebb24721bc5261928ed39ac9fb3b7ac78d2d2486f8037c8ab"
+dependencies = [
+ "bitflags 2.13.2",
+ "crossterm",
+ "dyn-clone",
+ "unicode-segmentation",
+ "unicode-width 0.2.3",
+]
+
+[[package]]
 name = "instability"
 version = "0.3.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2149,6 +2162,7 @@ dependencies = [
  "clap_complete",
  "confique",
  "dirs",
+ "inquire",
  "mcman-api",
  "mcman-io",
  "mcman-lsp",
@@ -2306,6 +2320,7 @@ dependencies = [
  "cafebabe",
  "futures",
  "glob",
+ "ignore",
  "mcman-api",
  "mcman-edit",
  "mcman-io",

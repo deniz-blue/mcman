@@ -79,6 +79,46 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
     Ok(id)
 }
 
+pub fn replace_source(
+    pack: &mut KdlPack,
+    id: &EntryId,
+    source: &AddonSource,
+) -> Result<(), EditError> {
+    let document = nodes::document(&pack.text)?;
+    let node = nodes::node(&document, id)?;
+    written_source(node)?;
+    let end = node
+        .entries()
+        .last()
+        .map(|entry| entry.span().offset() + entry.span().len())
+        .ok_or(EditError::Unsupported)?;
+    let settings: String = node
+        .entries()
+        .iter()
+        .filter(|entry| {
+            entry
+                .name()
+                .is_some_and(|name| name.value().starts_with("meta:"))
+        })
+        .map(|entry| {
+            let span = entry.span();
+            format!(" {}", &pack.text[span.offset()..span.offset() + span.len()])
+        })
+        .collect();
+    let written = source.to_kdl(Addon::NODE_NAME).to_string();
+    let start = nodes::start(node);
+    let text = format!(
+        "{}{}{settings}{}",
+        &pack.text[..start],
+        written.trim(),
+        &pack.text[end..]
+    );
+    check(&pack.text, &text).map_err(EditError::Invalid)?;
+    pack.text = text;
+
+    Ok(())
+}
+
 fn written_value(value: &FieldValue) -> KdlValue {
     match value {
         FieldValue::Text(text) => KdlValue::String(text.clone()),

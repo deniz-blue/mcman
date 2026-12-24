@@ -28,13 +28,39 @@ pub async fn update_lockfile(
     reporter: &TaskReporter,
 ) -> Result<LockUpdate> {
     let held = load_lockfile(&project.manifest_path).await?;
+    let LockUpdate { lockfile, broken } = resolve_on(ctx, project, &held, reuse, reporter).await?;
+
+    if lockfile != held {
+        write_lockfile(&project.manifest_path, &lockfile).await?;
+    }
+
+    Ok(LockUpdate { lockfile, broken })
+}
+
+pub(crate) async fn resolve_lockfile(
+    ctx: &AppContext,
+    project: &Project,
+    reporter: &TaskReporter,
+) -> Result<LockUpdate> {
+    let held = load_lockfile(&project.manifest_path).await?;
+
+    resolve_on(ctx, project, &held, &LockfileReuse::Prefer, reporter).await
+}
+
+async fn resolve_on(
+    ctx: &AppContext,
+    project: &Project,
+    held: &Lockfile,
+    reuse: &LockfileReuse,
+    reporter: &TaskReporter,
+) -> Result<LockUpdate> {
     let resolution = {
         let task = reporter.task("Resolving");
         resolve_all(
             ctx,
             &project.manifest_path,
             &project.flat,
-            &held,
+            held,
             reuse,
             &task,
         )
@@ -43,16 +69,10 @@ pub async fn update_lockfile(
     };
     let broken = resolution.broken.with_source_code(&project.source);
 
-    if resolution.targets == held.targets {
-        return Ok(LockUpdate {
-            lockfile: held,
-            broken,
-        });
-    }
-
-    let lockfile = held.with_targets(resolution.targets);
-
-    write_lockfile(&project.manifest_path, &lockfile).await?;
+    let lockfile = match resolution.targets == held.targets {
+        true => held.clone(),
+        false => held.clone().with_targets(resolution.targets),
+    };
 
     Ok(LockUpdate { lockfile, broken })
 }

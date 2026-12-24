@@ -30,6 +30,7 @@ clap = { version = "4.4", features = ["derive", "env"] }
 clap_complete = "4.5"
 confique = { version = "0.2", default-features = false, features = ["toml"] }
 dirs = "5.0"
+inquire = { version = "0.9", default-features = false, features = ["crossterm"] }
 reqwest-middleware.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }

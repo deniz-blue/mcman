@@ -9,6 +9,7 @@ use mcman_model::{
 use miette::{NamedSource, Report, Result};
 
 mod build;
+mod declared;
 mod installer;
 mod manifest_from_pack;
 mod selection;
@@ -16,8 +17,10 @@ mod target_files;
 mod update;
 
 pub use build::build;
+pub(crate) use declared::{declared_entries, DeclaredEntry, DeclaredSource};
 pub use manifest_from_pack::{manifest_from_pack, ManifestFromPack, LOOSE_FILES_FOLDERS};
 pub use selection::TargetSelection;
+pub(crate) use update::resolve_lockfile;
 pub use update::{update_lockfile, LockUpdate};
 
 pub struct Project {

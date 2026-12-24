@@ -109,7 +109,7 @@ fn mod_or_plugin_folder(folder: &RelativePath) -> Option<ProjectKind> {
     ProjectKind::mod_or_plugin_folder(&folder.to_string())
 }
 
-fn loaders_in_folder(
+pub(crate) fn loaders_in_folder(
     folder: &RelativePath,
     declared: Vec<String>,
 ) -> Result<Vec<String>, ProviderError> {

@@ -21,6 +21,7 @@ mod explain;
 mod init;
 mod lsp;
 mod manifest;
+mod pull;
 mod stdout;
 mod store;
 mod update;
@@ -35,6 +36,7 @@ pub use edit::EditArgs;
 pub use explain::ExplainArgs;
 pub use init::InitArgs;
 pub use lsp::LspArgs;
+pub use pull::PullArgs;
 pub use store::StoreArgs;
 pub use update::UpdateArgs;
 
@@ -56,6 +58,8 @@ pub enum Command {
     Build(BuildArgs),
     /// Get newer versions
     Update(UpdateArgs),
+    /// Bring changes made in a built folder back into the project
+    Pull(PullArgs),
     /// Add and change mods in the terminal
     Edit(EditArgs),
     /// Search for mods and download them, without a pack
@@ -108,6 +112,7 @@ impl Cli {
         match command {
             Command::Build(args) => args.run(self.store.as_deref()).await,
             Command::Update(args) => args.run(self.store.as_deref()).await,
+            Command::Pull(args) => args.run(self.store.as_deref()).await,
             Command::Edit(args) => args.run(self.store.as_deref()).await,
             Command::Browse(args) => args.run(self.store.as_deref()).await,
             Command::Explain(args) => args.run().await,
