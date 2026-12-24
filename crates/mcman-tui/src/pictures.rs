@@ -127,6 +127,15 @@ impl PictureKey {
         }
     }
 
+    pub fn in_the_panel(url: String, (width, height): (u16, u16)) -> Self {
+        Self {
+            url,
+            columns: (4 * height).div_ceil(width),
+            rows: 4,
+            fill: Fill::Grow,
+        }
+    }
+
     pub fn beside_a_name(url: String) -> Self {
         Self {
             url,

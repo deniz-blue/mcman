@@ -37,6 +37,7 @@ mod mouse;
 mod new_node;
 mod nudge;
 mod pages;
+mod panel;
 mod pick;
 mod project;
 pub(crate) mod replies;
@@ -54,6 +55,7 @@ pub(crate) use new_node::{AddMenu, Draft};
 pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideOf, SidePage,
 };
+pub(crate) use panel::CursorRest;
 pub use pick::{PickPage, VersionsWanted};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
 pub use project::{ProjectFocus, ProjectView, Tab};
@@ -117,6 +119,8 @@ pub struct App {
     pub(crate) art: IconArt,
     painter: Option<Painter>,
     pub(crate) frame_columns: u16,
+    pub(crate) panel_from: Option<u16>,
+    cursor_rest: CursorRest,
     quit: bool,
 }
 
@@ -167,6 +171,8 @@ impl App {
             art: IconArt::default(),
             painter: None,
             frame_columns: 80,
+            panel_from: None,
+            cursor_rest: CursorRest::default(),
             quit: false,
         };
         let entries = app.read_entries();
@@ -258,6 +264,7 @@ impl App {
     }
 
     pub fn take_commands(&mut self, now: Instant) -> Vec<Command> {
+        self.watch_the_cursor(now);
         self.search_when_due(now);
         self.show_body_when_ready(now);
         self.ask_for_pictures();
@@ -406,7 +413,7 @@ impl App {
     }
 
     pub(crate) fn is_title_selected(&self) -> bool {
-        self.is_on_tree() && self.cursor == 0
+        self.shows_the_tree() && self.cursor == 0
     }
 
     pub(crate) fn can_fold(&self, entry: &Entry) -> bool {

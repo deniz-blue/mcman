@@ -63,7 +63,7 @@ fn the_footer_says_what_works_on_the_row() {
     );
 
     on_row(&mut app, SODIUM);
-    assert_eq!(footer(&mut app), "enter open a add del remove ? keys");
+    assert_eq!(footer(&mut app), "→ edit a add del remove ? keys");
 
     keys(&mut app, "d");
     assert!(footer(&mut app).contains("ctrl+s save"));

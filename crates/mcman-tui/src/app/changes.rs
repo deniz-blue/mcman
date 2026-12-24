@@ -85,6 +85,7 @@ impl App {
         self.reread_problems();
         let rows = self.rows().len();
         self.cursor = self.cursor.min(rows.saturating_sub(1));
+        self.keep_the_panel_entry_in_the_tree();
 
         let unknown = self.any_unknown(&self.entries);
         if unknown {

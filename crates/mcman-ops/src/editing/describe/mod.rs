@@ -35,6 +35,10 @@ pub trait AddonInfo: Send + Sync {
         None
     }
 
+    fn downloads(&self) -> Option<u64> {
+        None
+    }
+
     fn page(&self) -> Option<Url> {
         None
     }

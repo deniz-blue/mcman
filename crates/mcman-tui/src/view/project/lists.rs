@@ -20,20 +20,30 @@ const LIST_COLUMNS: u16 = 40;
 const LIST_COLUMNS_WITH_LOADERS: u16 = 52;
 const MOST_ROWS_ABOVE_THE_CHANGELOG: u16 = 8;
 
-fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Line<'static>>) {
+const MARKER_COLUMNS: usize = 3;
+
+type ReleaseRow = Vec<Line<'static>>;
+
+fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>) {
     let Some(view) = app.project() else {
         return;
     };
     let selected = view.version;
     let is_focused = app.project_focus(view) == ProjectFocus::Body;
-    let first = (selected + 1).saturating_sub(usize::from(area.height));
+    let mut first = selected.min(rows.len().saturating_sub(1));
+    let mut taken = rows.get(first).map_or(0, Vec::len);
+    while first > 0 && taken + rows[first - 1].len() <= usize::from(area.height) {
+        first -= 1;
+        taken += rows[first].len();
+    }
+    let mut y = area.y;
 
-    for (index, line) in rows.into_iter().enumerate().skip(first) {
-        let y = area.y + (index - first) as u16;
+    for (index, lines) in rows.into_iter().enumerate().skip(first) {
         if y >= area.bottom() {
             break;
         }
-        let place = Rect::new(area.x, y, area.width, 1);
+        let height = lines.len() as u16;
+        let place = Rect::new(area.x, y, area.width, height).intersection(area);
         let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
         let style = match (index == selected, hovered) {
             (true, _) if is_focused => app.colors.selected,
@@ -42,24 +52,12 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Line<'stati
             _ => Default::default(),
         };
         app.hits.add(place, Target::Item(index));
-        frame.render_widget(line.style(style), place);
+        frame.render_widget(Paragraph::new(lines).style(style), place);
+        y += height;
     }
 }
 
-fn release_row(
-    app: &App,
-    release: &PageRelease,
-    held: Option<&str>,
-    number_width: usize,
-) -> Line<'static> {
-    let number = &release.dated.release.version_number;
-    let is_held =
-        held.is_some_and(|held| held == number || held == release.dated.release.version_id);
-    let marker = match (is_held, app.icons()) {
-        (true, IconSet::Plain) => "*",
-        (true, _) => "●",
-        (false, _) => " ",
-    };
+fn release_tail(app: &App, release: &PageRelease) -> String {
     let channel = match release.dated.channel {
         "release" => String::new(),
         channel => format!(" {channel}"),
@@ -69,17 +67,48 @@ fn release_row(
         false => String::new(),
     };
 
-    Line::from(vec![
-        Span::styled(format!(" {marker} "), app.colors.good),
-        Span::raw(format!(
-            "{number}{}  ",
-            " ".repeat(number_width - number.width())
-        )),
-        Span::styled(
-            format!("{}{channel}{loaders}", release.dated.date),
-            app.colors.dim,
-        ),
-    ])
+    format!("{}{channel}{loaders}", release.dated.date)
+}
+
+fn release_row(
+    app: &App,
+    release: &PageRelease,
+    held: Option<&str>,
+    number_width: usize,
+    width: u16,
+) -> ReleaseRow {
+    let number = &release.dated.release.version_number;
+    let is_held =
+        held.is_some_and(|held| held == number || held == release.dated.release.version_id);
+    let marker = match (is_held, app.icons()) {
+        (true, IconSet::Plain) => "*",
+        (true, _) => "●",
+        (false, _) => " ",
+    };
+    let tail = release_tail(app, release);
+    let room = usize::from(width).saturating_sub(MARKER_COLUMNS + tail.width());
+    let gap = match number_width + 2 <= room {
+        true => 2,
+        false => 1,
+    };
+    let marker = Span::styled(format!(" {marker} "), app.colors.good);
+    let tail = Span::styled(tail, app.colors.dim);
+    let number_column = number_width.min(room.saturating_sub(gap));
+    if number.width() > number_column {
+        let indent = Span::raw(" ".repeat(MARKER_COLUMNS));
+
+        return vec![
+            Line::from(vec![marker, Span::raw(number.clone())]),
+            Line::from(vec![indent, tail]),
+        ];
+    }
+    let padding = " ".repeat(number_column - number.width() + gap);
+
+    vec![Line::from(vec![
+        marker,
+        Span::raw(format!("{number}{padding}")),
+        tail,
+    ])]
 }
 
 fn changelog(app: &App, text: &str, bases: &Bases, width: u16) -> Vec<Line<'static>> {
@@ -112,17 +141,22 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
         .map(|release| release.dated.release.version_number.width())
         .max()
         .unwrap_or(0);
-    let rows: Vec<Line<'static>> = page
-        .releases
-        .iter()
-        .map(|release| release_row(app, release, held.as_deref(), number_width))
-        .collect();
-    let widest = rows.iter().map(Line::width).max().unwrap_or(0) as u16 + 1;
-    let (list, log) = if area.width >= SIDE_BY_SIDE_FROM {
-        let columns = widest.min(match app.is_browsing() {
-            true => LIST_COLUMNS_WITH_LOADERS,
-            false => LIST_COLUMNS,
-        });
+    let rows_within = |width: u16| -> Vec<ReleaseRow> {
+        page.releases
+            .iter()
+            .map(|release| release_row(app, release, held.as_deref(), number_width, width))
+            .collect()
+    };
+    let is_side_by_side = area.width >= SIDE_BY_SIDE_FROM;
+    let room = match (is_side_by_side, app.is_browsing()) {
+        (true, true) => LIST_COLUMNS_WITH_LOADERS,
+        (true, false) => LIST_COLUMNS,
+        (false, _) => area.width,
+    };
+    let rows = rows_within(room);
+    let widest = rows.iter().flatten().map(Line::width).max().unwrap_or(0) as u16 + 1;
+    let (list, log) = if is_side_by_side {
+        let columns = widest.min(room);
         let log = Rect {
             x: area.x + columns + 2,
             width: area.width - columns - 2,
@@ -137,7 +171,7 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App) {
             log,
         )
     } else {
-        let height = (rows.len() as u16)
+        let height = (rows.iter().map(Vec::len).sum::<usize>() as u16)
             .min(MOST_ROWS_ABOVE_THE_CHANGELOG)
             .min(area.height);
         let log = Rect {

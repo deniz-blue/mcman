@@ -21,6 +21,7 @@ mod footer;
 mod list;
 mod menu;
 mod pages;
+mod panel;
 mod pick;
 mod project;
 mod results;
@@ -35,6 +36,16 @@ pub(crate) use project::columns_of_the_body;
 pub(crate) use tree::{contents_of, icon_and_name};
 
 const STATUS_ROWS: usize = 4;
+
+pub(crate) fn below(area: Rect, rows: u16) -> Rect {
+    let rows = rows.min(area.height);
+
+    Rect {
+        y: area.y + rows,
+        height: area.height - rows,
+        ..area
+    }
+}
 
 pub(crate) fn bold() -> Style {
     Style::new().add_modifier(Modifier::BOLD)
@@ -128,6 +139,33 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
 }
 
 fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
+    app.panel_from = None;
+    if !app.has_panel() {
+        return draw_full_page(frame, body, app);
+    }
+    let width = app.panel_columns();
+    let [tree, edge, side] = Layout::horizontal([
+        Constraint::Fill(1),
+        Constraint::Length(1),
+        Constraint::Length(width),
+    ])
+    .areas(body);
+    app.panel_from = Some(edge.x);
+    tree_layout::draw(frame, tree, app);
+    upright_rule(frame, edge, app);
+    panel::draw(frame, below(side, 1), app);
+}
+
+fn upright_rule(frame: &mut Frame, area: Rect, app: &App) {
+    let line = match app.icons() {
+        IconSet::Plain => "|",
+        _ => "│",
+    };
+    let lines = vec![Line::raw(line); usize::from(area.height)];
+    frame.render_widget(Paragraph::new(lines).style(app.colors.dim), area);
+}
+
+fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
     match app.page() {
         Page::Tree => tree_layout::draw(frame, body, app),
         Page::Details(_) => pages::details(frame, body, app),

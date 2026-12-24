@@ -26,6 +26,10 @@ impl AddonInfo for CurseForgeMod {
         icon(self)
     }
 
+    fn downloads(&self) -> Option<u64> {
+        Some(self.download_count as u64).filter(|count| *count > 0)
+    }
+
     fn page(&self) -> Option<Url> {
         Url::parse(&page_url(self)).ok()
     }

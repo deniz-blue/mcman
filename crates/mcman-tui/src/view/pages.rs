@@ -81,6 +81,11 @@ fn detail_lines(app: &App, entry: &Entry) -> Vec<Line<'static>> {
     lines
 }
 
+pub fn details_without_title(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) {
+    let lines = detail_lines(app, entry).into_iter().skip(1).collect();
+    scrolled(frame, area, lines, 0);
+}
+
 pub fn details(frame: &mut Frame, area: Rect, app: &mut App) {
     let Page::Details(details) = app.page() else {
         return;
@@ -239,7 +244,7 @@ const KEYS: [(&str, &str); 24] = [
     ("up down", "move"),
     ("right left", "unfold, fold"),
     ("enter", "unfold, or open"),
-    ("e", "edit the row"),
+    ("e tab", "edit the row"),
     ("a", "add here"),
     ("del", "remove"),
     ("F2", "rename"),

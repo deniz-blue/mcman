@@ -46,6 +46,10 @@ impl AddonInfo for ModrinthProject {
         self.icon_url.as_deref().filter(|url| !url.is_empty())
     }
 
+    fn downloads(&self) -> Option<u64> {
+        self.downloads
+    }
+
     fn page(&self) -> Option<Url> {
         page_of(&self.slug, None)
     }

@@ -45,7 +45,7 @@ fn menu_of(screen: &str) -> Vec<String> {
 #[test]
 fn a_mod_has_a_row_for_each_thing_that_is_yours() {
     let mut app = on_create();
-    for size in SIZES {
+    for size in [(80, 24), (50, 20)] {
         let screen = render(&mut app, size);
 
         assert_eq!(

@@ -54,13 +54,17 @@ impl MenuColumns {
         }
     }
 
-    pub fn rows_taken(self, row: &MenuRow) -> u16 {
-        let lines = row
-            .value
-            .as_ref()
-            .map(|value| wrapped(value).line_count(self.values));
+    fn across(self) -> u16 {
+        self.labels + self.values
+    }
 
-        u16::try_from(lines.unwrap_or(1).max(1)).unwrap_or(u16::MAX)
+    pub fn rows_taken(self, row: &MenuRow) -> u16 {
+        let lines = match &row.value {
+            Some(value) => wrapped(value).line_count(self.values),
+            None => wrapped(&row.label).line_count(self.across()),
+        };
+
+        u16::try_from(lines.max(1)).unwrap_or(u16::MAX)
     }
 
     pub fn value_place(self, place: Rect) -> Rect {
@@ -82,9 +86,7 @@ impl MenuColumns {
         is_selected: bool,
     ) {
         let place = Rect {
-            width: place
-                .width
-                .min(self.labels + self.values + AROUND_THE_VALUE),
+            width: place.width.min(self.across() + AROUND_THE_VALUE),
             ..place
         };
         if let Some(index) = index {
@@ -96,19 +98,27 @@ impl MenuColumns {
             }
             app.hits.add(place, Target::Item(index));
         }
-        let label_width = match row.value {
-            Some(_) => self.labels,
-            None => self.labels + self.values,
-        };
         let label_place = Rect {
             x: place.x + 1,
-            width: label_width,
-            height: 1,
             ..place
         };
-        frame.render_widget(row.label, label_place.intersection(place));
-        if let Some(value) = &row.value {
-            frame.render_widget(wrapped(value), self.value_place(place));
+        match &row.value {
+            Some(value) => {
+                let label_place = Rect {
+                    width: self.labels,
+                    height: 1,
+                    ..label_place
+                };
+                frame.render_widget(row.label, label_place.intersection(place));
+                frame.render_widget(wrapped(value), self.value_place(place));
+            }
+            None => {
+                let label_place = Rect {
+                    width: self.across(),
+                    ..label_place
+                };
+                frame.render_widget(wrapped(&row.label), label_place.intersection(place));
+            }
         }
         if row.opens {
             let at = Rect::new(place.x + 2 + self.labels + self.values, place.y, 1, 1);

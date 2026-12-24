@@ -34,6 +34,9 @@ impl App {
             false => crumb(Icon::Pack, self.header.name.clone(), Go::Depth(0)),
         };
         let mut crumbs = vec![root];
+        if self.has_panel() {
+            return crumbs;
+        }
 
         for (index, page) in self.pages.iter().enumerate() {
             self.add_crumbs_of(page, index + 1, &mut crumbs);

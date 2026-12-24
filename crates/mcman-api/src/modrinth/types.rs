@@ -39,6 +39,8 @@ pub struct ModrinthProject {
     pub versions: Vec<ModrinthVersionId>,
     #[serde(default)]
     pub icon_url: Option<String>,
+    #[serde(default)]
+    pub downloads: Option<u64>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

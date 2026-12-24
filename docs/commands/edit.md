@@ -14,7 +14,7 @@ The pack is the top row. Under it is everything in your pack file, in the order 
 | `↑` `↓` | Move |
 | `→` `←` | Unfold, fold |
 | `enter` | Unfolds or folds a row with things inside, opens anything else |
-| `e` | Opens the row's page |
+| `e` `tab` | Edits the row, [on its page](#pages) |
 | `a` | Add here |
 | `del` | Remove |
 | `F2` | Rename |
@@ -71,7 +71,9 @@ The first line shows which folder it goes into. Change that with `ctrl+t` or by 
 
 ## Pages
 
-`e` on any row, or `enter` on a row with nothing inside, opens its page: one row for each thing you can set on it. `enter` on a row changes it or opens it, then type and `enter` again. Leave it empty to take it off the line. A dim value is what you get without writing one.
+Every row has a page with one line for each thing you can set on it. In a window 110 columns or wider, the page of the row you're on is already there, right of the tree. `e` or `tab` moves into it, as does `enter` or `→` on a row with nothing inside, and `esc` or `tab` moves back. You can click in it without moving there first. The lists for a version or a folder open in the same place, with the tree still showing. In a narrower window the page takes the whole screen.
+
+`enter` on a line of the page changes it or opens it, then type and `enter` again. Leave it empty to take it off the line. A dim value is what you get without writing one.
 
 A platform, target, group or folder has its own settings there, with lists to pick from for types, sides and versions. **Remove** is at the bottom, and says what goes with it. A target also has **gets**, which lists everything that ends up in it, including from the groups around it, and where each comes from. The pack's page has its name and version, and **update all** when something has a newer version.
 

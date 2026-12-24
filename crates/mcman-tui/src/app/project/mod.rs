@@ -46,6 +46,7 @@ pub struct ProjectView {
     pub wanted_version: Option<String>,
     pub page: Option<Result<Box<ProjectPage>, String>>,
     pub tab: Tab,
+    pub picks_a_version: bool,
     pub focus: ProjectFocus,
     pub scroll: u16,
     pub version: usize,
@@ -109,6 +110,7 @@ impl ProjectView {
             wanted_version: None,
             page: None,
             tab: Tab::About,
+            picks_a_version: false,
             focus: ProjectFocus::Button,
             scroll: 0,
             version: 0,
@@ -220,6 +222,7 @@ impl App {
     pub(crate) fn open_versions_of_entry(&mut self, entry: &Entry) {
         if let Some(mut view) = self.view_of_entry(entry) {
             view.tab = Tab::Versions;
+            view.picks_a_version = true;
             view.focus = ProjectFocus::Body;
             self.open_project(view);
         }

@@ -38,8 +38,12 @@ impl App {
         }
 
         match target {
-            Target::Row(row) => self.click_row(row, is_second),
+            Target::Row(row) => {
+                self.leave_the_panel();
+                self.click_row(row, is_second);
+            }
             Target::Fold(row) => {
+                self.leave_the_panel();
                 self.cursor = row;
                 self.toggle_fold();
             }
@@ -58,6 +62,11 @@ impl App {
             Target::TurnPicture(by) => {
                 self.focus_project(ProjectFocus::Body);
                 self.turn_gallery(by);
+            }
+            Target::Item(index) if self.is_on_tree() => {
+                self.open_row();
+                self.select(index);
+                self.act_on_page_row();
             }
             Target::Item(index) if self.entry_page().is_some() => {
                 self.select(index);
@@ -107,7 +116,18 @@ impl App {
         }
     }
 
+    fn is_pointing_beside_the_panel(&self) -> bool {
+        let pointer = self.pointer.zip(self.panel_from);
+
+        pointer.is_some_and(|(pointer, edge)| pointer.x < edge)
+    }
+
     fn wheel(&mut self, by: isize) {
+        if self.is_pointing_beside_the_panel() {
+            self.leave_the_panel();
+        } else if self.panel_from.is_some() && self.is_on_tree() {
+            return;
+        }
         let shifted = |scroll: u16| {
             u16::try_from(usize::from(scroll).saturating_add_signed(by)).unwrap_or(u16::MAX)
         };

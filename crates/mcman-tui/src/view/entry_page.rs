@@ -227,7 +227,19 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(entry) = app.entry_on_page() else {
         return;
     };
-    let rows = app.rows_of_page(&entry);
+    let selected = app.entry_page().map(|page| page.selected);
+
+    draw_entry(frame, area, app, &entry, selected);
+}
+
+pub fn draw_entry(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut App,
+    entry: &Entry,
+    selected: Option<usize>,
+) {
+    let rows = app.rows_of_page(entry);
     let problems: Vec<Line> = rows
         .iter()
         .map_while(|row| match row {
@@ -236,7 +248,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         })
         .collect();
     if problems.is_empty() {
-        return draw_menu(frame, area, app, &entry, &rows);
+        return draw_menu(frame, area, app, entry, &rows, selected);
     }
     let rest = &rows[problems.len()..];
     let problems = Paragraph::new(problems).wrap(Wrap { trim: true });
@@ -248,15 +260,21 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         ..area
     };
 
-    draw_menu(frame, below, app, &entry, rest);
+    draw_menu(frame, below, app, entry, rest, selected);
 }
 
-fn draw_menu(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry, rows: &[PageRow]) {
-    let selected = app.entry_page().map_or(0, |page| page.selected);
+fn draw_menu(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut App,
+    entry: &Entry,
+    rows: &[PageRow],
+    selected: Option<usize>,
+) {
     let (placed, columns) = placed(app, entry, rows, area.width);
     let selected_ends_at = placed
         .iter()
-        .find(|row| row.index == Some(selected))
+        .find(|row| selected.is_some() && row.index == selected)
         .map_or(0, |row| row.y + row.height);
     let scroll = selected_ends_at.saturating_sub(area.height);
 
@@ -270,7 +288,7 @@ fn draw_menu(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry, rows: 
             ..area
         }
         .intersection(area);
-        let is_selected = row.index == Some(selected);
+        let is_selected = selected.is_some() && row.index == selected;
         columns.draw(frame, place, app, row.row, row.index, is_selected);
         if is_selected {
             if let Some(cursor) = draw_typed(frame, app, columns, place) {

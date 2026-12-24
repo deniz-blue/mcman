@@ -40,7 +40,7 @@ fn shown(app: &App, crumb: Crumb) -> Shown {
 }
 
 fn made_for(app: &App) -> Vec<Span<'static>> {
-    let shows_platforms_as_rows = app.is_on_tree() && matches!(app.file, PackFile::Manifest(_));
+    let shows_platforms_as_rows = app.shows_the_tree() && matches!(app.file, PackFile::Manifest(_));
     let (minecraft, platforms) = match shows_platforms_as_rows {
         true => {
             let title = app.minecraft_in_the_title();
@@ -133,7 +133,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .top
         .version
         .as_ref()
-        .filter(|_| app.is_on_tree())
+        .filter(|_| app.shows_the_tree())
         .map(|version| format!(" {version}"))
         .unwrap_or_default();
 
@@ -161,13 +161,13 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         let width = crumb.text.width() as u16;
         let place = Rect::new(x, area.y, width, 1).intersection(area);
         let hovered =
-            !app.is_on_tree() && app.pointer.is_some_and(|pointer| place.contains(pointer));
+            !app.shows_the_tree() && app.pointer.is_some_and(|pointer| place.contains(pointer));
         let style = match (index + 1 == count, hovered) {
             (_, true) => app.colors.hover,
             (true, _) => bold(),
             _ => Style::new(),
         };
-        if !app.is_on_tree() {
+        if !app.shows_the_tree() {
             app.hits.add(place, Target::Crumb(crumb.go));
         }
         let drawn = crumb.mark.map(|icon| (icon, app.icons().icon(icon)));
@@ -190,7 +190,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let place = Rect::new(x, area.y, width, 1).intersection(area);
     frame.render_widget(Span::styled(version, app.colors.dim), place);
     x += width;
-    if app.is_on_tree() {
+    if app.shows_the_tree() {
         app.hits.add(area, Target::Row(0));
     }
 
@@ -203,7 +203,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let is_hovered = app.pointer.is_some_and(|pointer| area.contains(pointer));
     if app.is_title_selected() {
         frame.buffer_mut().set_style(area, app.colors.selected);
-    } else if app.is_on_tree() && is_hovered {
+    } else if app.shows_the_tree() && is_hovered {
         frame.buffer_mut().set_style(area, app.colors.hover);
     }
 }

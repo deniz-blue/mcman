@@ -28,6 +28,9 @@ impl App {
             return self.step(1);
         }
         if !entry.holds_entries() {
+            if self.has_panel() && self.has_its_own_page(entry) {
+                self.open_row();
+            }
             return;
         }
         let (id, is_open) = (entry.id.clone(), self.is_open(entry));

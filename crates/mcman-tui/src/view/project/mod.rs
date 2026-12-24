@@ -15,7 +15,10 @@ use ratatui::{
     Frame,
 };
 
-use crate::app::{App, ProjectView, Tab};
+use crate::{
+    app::{App, ProjectView, Tab},
+    view::below,
+};
 
 const WIDEST: u16 = 100;
 const MARGIN: u16 = 1;
@@ -52,16 +55,6 @@ fn runs_on(release: &PageRelease) -> String {
 
 pub(crate) fn columns_of_the_body(frame_width: u16) -> u16 {
     column(Rect::new(0, 0, frame_width, 1)).width
-}
-
-fn below(area: Rect, rows: u16) -> Rect {
-    let rows = rows.min(area.height);
-
-    Rect {
-        y: area.y + rows,
-        height: area.height - rows,
-        ..area
-    }
 }
 
 fn status_of(app: &App, view: &ProjectView) -> Option<Line<'static>> {

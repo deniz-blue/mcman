@@ -1,4 +1,4 @@
-use mcman_edit::{Edit, Entry, Field, FieldKind, FieldValue};
+use mcman_edit::{Edit, Entry, EntryId, Field, FieldKind, FieldValue};
 use mcman_model::addons::AddonMeta;
 use mcman_ops::editing::has_project_page;
 use mcman_types::Side;
@@ -28,7 +28,11 @@ impl App {
             return self.on_typing_key(key);
         }
         match key.code {
-            KeyCode::Esc | KeyCode::Backspace | KeyCode::Left | KeyCode::Char('h') => self.back(),
+            KeyCode::Esc
+            | KeyCode::Backspace
+            | KeyCode::Tab
+            | KeyCode::Left
+            | KeyCode::Char('h') => self.back(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => self.act_on_page_row(),
             KeyCode::Char('d') | KeyCode::Delete => self.remove_on_page(),
             KeyCode::Char('r') | KeyCode::F(2) => self.rename_on_page(),
@@ -67,7 +71,7 @@ impl App {
             PageRow::Folder => self.choose_new_folder(),
             PageRow::Field(field) => self.act_on_field(&entry, field),
             PageRow::Overwrite => self.toggle_overwrite(&entry),
-            PageRow::NeededBy(id, _) => self.open_entry(id),
+            PageRow::NeededBy(id, _) => self.go_to_entry(id),
             PageRow::Source { .. } => {
                 self.open_project_of_entry(&entry);
             }
@@ -78,6 +82,14 @@ impl App {
             PageRow::UpdateAll(_) => self.update_all(),
             PageRow::Gets(_) => self.open_target_gets(entry.id),
         }
+    }
+
+    fn go_to_entry(&mut self, id: EntryId) {
+        if self.has_panel() {
+            self.back();
+            self.reveal(&id);
+        }
+        self.open_entry(id);
     }
 
     fn act_on_field(&mut self, entry: &Entry, field: Field) {

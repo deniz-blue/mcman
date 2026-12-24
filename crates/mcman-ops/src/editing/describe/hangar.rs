@@ -25,6 +25,10 @@ impl AddonInfo for HangarProject {
         self.avatar_url.as_deref()
     }
 
+    fn downloads(&self) -> Option<u64> {
+        Some(self.stats.downloads)
+    }
+
     fn page(&self) -> Option<Url> {
         Url::parse(&page_url(self)).ok()
     }

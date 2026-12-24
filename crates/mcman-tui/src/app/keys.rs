@@ -166,7 +166,7 @@ impl App {
             KeyCode::Char('/') => self.typing_filter = true,
             _ if self.held.is_some() => {}
             KeyCode::Enter => self.enter_row(),
-            KeyCode::Char('e') => self.open_row(),
+            KeyCode::Char('e') | KeyCode::Tab => self.open_row(),
             KeyCode::Char(' ') => self.toggle_mark(),
             KeyCode::Char('a' | '+') => self.add_at_cursor(),
             KeyCode::Char('A') => self.start_adding(),

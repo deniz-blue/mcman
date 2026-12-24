@@ -62,13 +62,19 @@ fn tree_hints(app: &App, hints: &mut Hints) {
 
     if let Some(entry) = current {
         let folds = app.can_fold(entry);
+        let is_the_pack = app.is_the_pack(&entry.id);
         let enter = match (folds, app.is_open(entry)) {
-            (false, _) if app.is_the_pack(&entry.id) => "edit",
+            (false, _) if is_the_pack => "edit",
             (false, _) => "open",
             (true, true) => "fold",
             (true, false) => "unfold",
         };
-        hints.word("enter", enter, KeyCode::Enter);
+        let enters_the_panel =
+            !folds && !is_the_pack && app.has_panel() && app.has_its_own_page(entry);
+        match enters_the_panel {
+            true => hints.word("→", "edit", KeyCode::Right),
+            false => hints.word("enter", enter, KeyCode::Enter),
+        }
         if folds && app.has_its_own_page(entry) {
             hints.word("e", "edit", KeyCode::Char('e'));
         }
@@ -222,6 +228,7 @@ fn hints(app: &App) -> Vec<Hint> {
         for hint in &mut hints.0 {
             hint.key = match hint.key {
                 "↓" => "j",
+                "→" => "l",
                 key => key,
             };
         }
@@ -236,7 +243,7 @@ pub fn status(app: &App) -> Option<Text<'static>> {
     if app.asking_to_quit {
         return Some(Text::styled(" unsaved changes", bold()));
     }
-    if app.is_on_tree() && (app.typing_filter || !app.filter.value().is_empty()) {
+    if app.shows_the_tree() && (app.typing_filter || !app.filter.value().is_empty()) {
         let sign = match icons {
             IconSet::Plain => "/",
             _ => icons.icon(Icon::Details),
