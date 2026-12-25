@@ -5,7 +5,7 @@
 SpigotMC plugin
 
 ```kdl
-use spigot 6245                          // PlaceholderAPI, newest version
+use spigot 6245                          // PlaceholderAPI, latest version
 use spigot 6245 version="625258"         // pinned version id
 ```
 
@@ -14,7 +14,7 @@ use spigot 6245 version="625258"         // pinned version id
 | Option | Description | Default |
 | --- | --- | --- |
 | `<resource>` | SpigotMC resource ID | required |
-| `version=` | Version ID | Newest version |
+| `version=` | Version ID | Latest version |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
 | `meta:on-by-default=` | An optional one starts turned on |  |

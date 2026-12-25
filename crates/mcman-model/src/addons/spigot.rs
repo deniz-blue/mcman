@@ -14,7 +14,7 @@ pub(super) const VERSION: EntryDescription = EntryDescription::new(
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Spigot)),
     "Version ID",
 )
-.with_default("Newest version");
+.with_default("Latest version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SpigotAddon {

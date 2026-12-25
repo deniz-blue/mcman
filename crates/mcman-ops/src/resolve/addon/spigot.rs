@@ -124,21 +124,21 @@ async fn unavailable(
     version: u64,
     cause: Box<dyn Error + Send + Sync>,
 ) -> ProviderError {
-    let (found, locked, newest) = futures::join!(
+    let (found, locked, latest) = futures::join!(
         client.resource(resource),
         client.version(resource, version),
         client.newest_version(resource),
     );
     let name = found.ok().flatten().map(|resource| resource.name);
     let locked = locked.ok().flatten().map(|version| version.name);
-    let newest = newest.ok().flatten().map(|version| version.name);
+    let latest = latest.ok().flatten().map(|version| version.name);
 
     let name = name.unwrap_or_else(|| format!("resource {resource}"));
     let locked = locked.unwrap_or_else(|| version.to_string());
 
     ProviderError::SpigotVersionUnavailable {
         locked: format!("`{name}` {locked}"),
-        newest: newest.unwrap_or_else(|| "unknown".to_owned()),
+        latest: latest.unwrap_or_else(|| "unknown".to_owned()),
         cause,
     }
 }

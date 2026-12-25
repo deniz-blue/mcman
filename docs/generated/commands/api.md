@@ -139,10 +139,10 @@ mcman api spigot resource 6245                                              # on
 
 ## `mcman api spigot versions`
 
-Versions of a resource, newest first
+Versions of a resource, latest first
 
 ```sh
-mcman api spigot versions 6245                                              # its newest versions
+mcman api spigot versions 6245                                              # its latest versions
 ```
 
 | Option | Description |

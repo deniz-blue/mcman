@@ -152,14 +152,14 @@ pub enum ProviderError {
         way_out: String,
     },
 
-    #[error("could not get {locked} from SpigotMC, where the newest is {newest}")]
+    #[error("could not get {locked} from SpigotMC, where the latest is {latest}")]
     #[diagnostic(
         code(mcman::spigot_version_unavailable),
-        help("`mcman update` locks the newest one. A `version=` in the manifest has to change first.")
+        help("`mcman update` locks the latest one. A `version=` in the manifest has to change first.")
     )]
     SpigotVersionUnavailable {
         locked: String,
-        newest: String,
+        latest: String,
         #[source]
         cause: Box<dyn std::error::Error + Send + Sync>,
     },

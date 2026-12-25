@@ -1,2 +1,2 @@
-use spigot 6245                          // PlaceholderAPI, newest version
+use spigot 6245                          // PlaceholderAPI, latest version
 use spigot 6245 version="625258"         // pinned version id

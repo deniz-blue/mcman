@@ -14,7 +14,7 @@ pub enum SpigotCommand {
         /// Resource ID
         resource: u64,
     },
-    /// Versions of a resource, newest first
+    /// Versions of a resource, latest first
     Versions {
         /// Resource ID
         resource: u64,

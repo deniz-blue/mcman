@@ -9,7 +9,7 @@ mcman api hangar project ViaVersion                                         # on
 mcman api hangar versions ViaVersion --game-version 1.21.1                  # filtered versions
 mcman api hangar version ViaVersion 5.0.0                                   # one version
 mcman api spigot resource 6245                                              # one plugin
-mcman api spigot versions 6245                                              # its newest versions
+mcman api spigot versions 6245                                              # its latest versions
 mcman api spigot version 6245 625258                                        # one version
 mcman api github repository EssentialsX/Essentials                          # one repository
 mcman api github releases EssentialsX/Essentials                            # all releases
