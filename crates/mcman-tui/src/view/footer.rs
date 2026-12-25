@@ -187,7 +187,7 @@ fn result_hints(app: &App, hints: &mut Hints) {
         _ => "open",
     };
     hints.word("enter", opens, KeyCode::Enter);
-    if matches!(found.then, Then::Add(_)) && !app.is_browsing() {
+    if matches!(found.then, Then::Add(_)) && found.can_be_added && !app.is_browsing() {
         let press = KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT);
         hints.key("alt+enter", "add", press);
     }

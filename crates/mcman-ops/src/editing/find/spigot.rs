@@ -16,12 +16,16 @@ fn found(client: &SpigetClient, resource: SpigetResource, version: Option<String
         title: resource.name.clone(),
         version: version.clone(),
     };
-    let note = match resource.external {
-        true => "not hosted on SpigotMC".to_owned(),
-        false => version.unwrap_or_default(),
+    let refusal = match (resource.premium, resource.external) {
+        (true, _) => Some("paid"),
+        (false, true) => Some("not hosted on SpigotMC"),
+        (false, false) => None,
     };
+    let can_be_added = refusal.is_none();
+    let note = refusal.map_or_else(|| version.unwrap_or_default(), str::to_owned);
 
     Found {
+        can_be_added,
         downloads: Some(resource.downloads),
         icon: Some(client.icon_url(resource.id)),
         ..Found::new(resource.name, Then::Add(candidate))

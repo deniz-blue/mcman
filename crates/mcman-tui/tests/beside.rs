@@ -6,7 +6,7 @@ use common::*;
 use mcman_ops::editing::{Drill, Found, PageRequest, SourceKind, Then};
 use mcman_tui::{App, Command, Page, Painter, Reply, Settings};
 use ratatui::{
-    crossterm::event::{KeyCode, MouseEventKind},
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind},
     style::Modifier,
 };
 use ratatui_image::picker::{Picker, ProtocolType};
@@ -254,4 +254,27 @@ fn github_without_a_token_is_looked_up_only_once_opened() {
 
     press(&mut app, &[KeyCode::Down, KeyCode::Down, KeyCode::Enter]);
     assert_eq!(shown_beside(&mut app), "owner/tool");
+}
+
+#[test]
+fn a_result_that_cannot_be_added_offers_no_add() {
+    let mut refused = hit("jade");
+    refused.note = "not hosted on SpigotMC".into();
+    refused.can_be_added = false;
+    let mut app = searching_for(manifest_app(), NARROW, vec![refused]);
+
+    let results = render(&mut app, NARROW);
+    let row = results
+        .lines()
+        .find(|line| line.contains("not hosted on SpigotMC"))
+        .expect("the result says why");
+    assert!(!row.contains('+'), "{results}");
+    assert!(!results.contains("alt+enter"), "{results}");
+
+    app.on_key(KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT));
+    answer_project(&mut app, project_page());
+
+    let page = render(&mut app, NARROW);
+    assert!(page.contains("not hosted on SpigotMC"), "{page}");
+    assert!(!page.contains(" Add "), "{page}");
 }

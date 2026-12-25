@@ -36,6 +36,7 @@ pub struct Found {
     pub description: String,
     pub icon: Option<String>,
     pub then: Then,
+    pub can_be_added: bool,
 }
 
 impl Found {
@@ -47,6 +48,7 @@ impl Found {
             description: String::new(),
             icon: None,
             then,
+            can_be_added: true,
         }
     }
 

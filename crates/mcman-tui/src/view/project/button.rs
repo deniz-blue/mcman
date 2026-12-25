@@ -19,7 +19,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
         return 0;
     };
     let Some(action) = app.page_action(view) else {
-        return 0;
+        return why_not(frame, area, app);
     };
     let is_focused = app.project_focus(view) == ProjectFocus::Button;
     let release = app.release_to_download(view);
@@ -45,4 +45,26 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
     frame.render_widget(words, beside.intersection(area));
 
     rows
+}
+
+fn why_not(frame: &mut Frame, area: Rect, app: &App) -> u16 {
+    let refused = app
+        .project()
+        .and_then(|view| view.found.as_ref())
+        .filter(|found| !found.can_be_added && !app.is_browsing());
+    let Some(found) = refused else {
+        return 0;
+    };
+    let line = Rect {
+        x: area.x + LEFT,
+        width: area.width.saturating_sub(LEFT),
+        height: 1,
+        ..area
+    };
+    frame.render_widget(
+        Line::styled(found.note.clone(), app.colors.dim),
+        line.intersection(area),
+    );
+
+    1
 }

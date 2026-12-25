@@ -174,7 +174,7 @@ impl App {
         else {
             return;
         };
-        let is_without_asking = is_without_asking && !self.is_browsing();
+        let is_without_asking = is_without_asking && found.can_be_added && !self.is_browsing();
         match found.then.clone() {
             Then::Download(release) => self.save_file(release),
             Then::Add(candidate) => match is_without_asking {

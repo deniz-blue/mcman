@@ -26,7 +26,8 @@ impl App {
     }
 
     pub(crate) fn can_add(&self, view: &ProjectView) -> bool {
-        let is_to_add = !self.is_browsing() && view.found.is_some();
+        let is_to_add =
+            !self.is_browsing() && view.found.as_ref().is_some_and(|found| found.can_be_added);
 
         is_to_add && view.loaded().is_some() && self.entry_shown(view).is_none()
     }
