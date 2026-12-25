@@ -4,12 +4,13 @@ use lsp_server::{ErrorCode, Request, RequestId};
 use lsp_types::{
     request::{
         CodeActionRequest, Completion, DocumentLinkRequest, DocumentSymbolRequest,
-        FoldingRangeRequest, GotoDefinition, HoverRequest, InlayHintRequest, Request as _,
+        FoldingRangeRequest, Formatting, GotoDefinition, HoverRequest, InlayHintRequest,
+        Request as _,
     },
-    CodeAction, CodeActionKind, CodeActionParams, CompletionList, CompletionParams, DocumentLink,
-    GotoDefinitionParams, Hover, HoverContents, HoverParams, InlayHint, InlayHintLabel,
-    InlayHintParams, InlayHintTooltip, Location, MarkupContent, MarkupKind, TextDocumentIdentifier,
-    TextEdit, Uri, WorkspaceEdit,
+    CodeAction, CodeActionKind, CodeActionParams, CompletionList, CompletionParams,
+    DocumentFormattingParams, DocumentLink, GotoDefinitionParams, Hover, HoverContents,
+    HoverParams, InlayHint, InlayHintLabel, InlayHintParams, InlayHintTooltip, Location,
+    MarkupContent, MarkupKind, TextDocumentIdentifier, TextEdit, Uri, WorkspaceEdit,
 };
 use serde::de::DeserializeOwned;
 
@@ -31,6 +32,7 @@ impl<D: Dialect> Server<D> {
             DocumentLinkRequest::METHOD => self.handle(id, params, Self::document_links),
             DocumentSymbolRequest::METHOD => self.handle(id, params, Self::symbols),
             FoldingRangeRequest::METHOD => self.handle(id, params, Self::folding),
+            Formatting::METHOD => self.handle(id, params, Self::formatting),
             _ => self
                 .requests
                 .refuse(id, ErrorCode::MethodNotFound, "not supported"),
@@ -157,6 +159,20 @@ impl<D: Dialect> Server<D> {
         });
     }
 
+    fn formatting(&self, id: RequestId, params: DocumentFormattingParams) {
+        let Some(open) = self.open(&id, &params.text_document) else {
+            return;
+        };
+        let text = &*open.document.text;
+        let edits = mcman_kdl::format(text).ok().map(|formatted| {
+            let changed = (formatted != text).then(|| edit_into(&open, &formatted));
+
+            Vec::from_iter(changed)
+        });
+
+        self.requests.answer(id, edits);
+    }
+
     fn code_actions(&self, id: RequestId, params: CodeActionParams) {
         let Some(open) = self.open(&id, &params.text_document) else {
             return;
@@ -260,6 +276,13 @@ fn offer_all_on_a_whole_value(
 }
 
 fn replaced(open: &OpenDocument, uri: Uri, new_text: &str) -> WorkspaceEdit {
+    #[allow(clippy::mutable_key_type)]
+    let changes = HashMap::from([(uri, vec![edit_into(open, new_text)])]);
+
+    WorkspaceEdit::new(changes)
+}
+
+fn edit_into(open: &OpenDocument, new_text: &str) -> TextEdit {
     let old = &*open.document.text;
     let start = old
         .char_indices()
@@ -273,13 +296,9 @@ fn replaced(open: &OpenDocument, uri: Uri, new_text: &str) -> WorkspaceEdit {
         .take_while(|(before, after)| before == after)
         .map(|(before, _)| before.len_utf8())
         .sum::<usize>();
-    let edit = TextEdit::new(
+
+    TextEdit::new(
         open.range(&(start..old.len() - common_end)),
         new_text[start..new_text.len() - common_end].to_owned(),
-    );
-
-    #[allow(clippy::mutable_key_type)]
-    let changes = HashMap::from([(uri, vec![edit])]);
-
-    WorkspaceEdit::new(changes)
+    )
 }

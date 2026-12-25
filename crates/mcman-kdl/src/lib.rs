@@ -2,6 +2,7 @@ use std::fmt;
 
 mod description;
 mod errors;
+mod formatting;
 pub mod loose;
 mod reader;
 mod recover;
@@ -14,6 +15,7 @@ pub use description::{
     NodeDescription, PathKind, Position, ValueKind,
 };
 pub use errors::{DecodeError, DecodeErrors, Errors, KdlParseError};
+pub use formatting::{format, FormatError};
 pub use kdl::{KdlDocument, KdlNode, KdlValue};
 pub use reader::{ChildNode, Reader};
 pub use recover::{parse_recovering, Recovered};

@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, path::PathBuf};
 
 use clap::{Command, CommandFactory, Parser as _};
 use mcman_cli::cli::Cli;
@@ -66,6 +66,40 @@ fn every_kdl_block_written_in_a_page_is_read_by_mcman() {
             Manifest::parse_from_str(&page.display().to_string(), &block)
                 .unwrap_or_else(|error| panic!("{:?}", miette::Report::new(error)));
         }
+    }
+}
+
+#[test]
+fn formatting_an_example_keeps_what_it_says() {
+    let docs = docs_directory();
+    let mut written: Vec<(PathBuf, String)> = every_example(&docs)
+        .expect("examples can be read")
+        .into_iter()
+        .map(|example| (example.file, example.text))
+        .collect();
+    for page in page_files(&docs).expect("pages can be listed") {
+        let text = fs::read_to_string(&page).expect("a page can be read");
+        written.extend(
+            kdl_blocks(&text)
+                .into_iter()
+                .map(|block| (page.clone(), block)),
+        );
+    }
+
+    for (file, text) in written {
+        let name = file.display().to_string();
+        let manifest = |text: &str| {
+            Manifest::parse_from_str(&name, text)
+                .unwrap_or_else(|error| panic!("{:?}", miette::Report::new(error)))
+        };
+        let formatted = mcman_kdl::format(&text).unwrap_or_else(|error| panic!("{name}: {error}"));
+
+        assert_eq!(manifest(&formatted), manifest(&text), "{name}");
+        assert_eq!(
+            mcman_kdl::format(&formatted).expect("still KDL"),
+            formatted,
+            "{name}"
+        );
     }
 }
 

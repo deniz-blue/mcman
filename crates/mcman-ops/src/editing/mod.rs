@@ -5,6 +5,7 @@ mod describe;
 mod disk;
 mod download;
 mod find;
+mod formatting;
 mod link;
 mod lock;
 mod lookup;
@@ -26,6 +27,7 @@ pub use describe::{
 pub use disk::{count_files, list_folder, preview_file, DiskItem, FilePreview};
 pub use download::download_release;
 pub use find::{find, open, Drill, FindRequest, Found, Then};
+pub use formatting::plan_formatting;
 pub use link::Link;
 pub use lock::{locked_versions, LockedVersions};
 pub use lookup::{look_up, EntryKey, ProjectInfo, Projects};

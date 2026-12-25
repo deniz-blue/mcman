@@ -18,6 +18,7 @@ mod completions;
 mod diff;
 mod edit;
 mod explain;
+mod fmt;
 mod init;
 mod lsp;
 mod manifest;
@@ -34,6 +35,7 @@ pub use completions::CompletionsArgs;
 pub use diff::DiffArgs;
 pub use edit::EditArgs;
 pub use explain::ExplainArgs;
+pub use fmt::FmtArgs;
 pub use init::InitArgs;
 pub use lsp::LspArgs;
 pub use pull::PullArgs;
@@ -72,6 +74,8 @@ pub enum Command {
     Diff(DiffArgs),
     /// Start a new project or launcher instance
     Init(InitArgs),
+    /// Format mcman.kdl
+    Fmt(FmtArgs),
     /// Check and complete mcman.kdl in an editor
     Lsp(LspArgs),
     /// Ask Modrinth, Mojang and others, and print the answer
@@ -120,6 +124,7 @@ impl Cli {
             Command::Check(args) => args.run(self.store.as_deref()).await,
             Command::Diff(args) => args.run().await,
             Command::Init(args) => args.run(self.store.as_deref()).await,
+            Command::Fmt(args) => args.run().await,
             Command::Lsp(args) => args.run(self.store.as_deref()).await,
             Command::Api(args) => args.run().await,
             Command::Store(args) => args.run(self.store.as_deref()).await,

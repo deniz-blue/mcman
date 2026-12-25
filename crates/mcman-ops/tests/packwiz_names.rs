@@ -115,6 +115,10 @@ async fn a_project_made_from_a_pack_keeps_its_metafiles() {
     )
     .await
     .expect("the manifest");
+    assert_eq!(
+        mcman_kdl::format(&made.manifest).expect("KDL"),
+        made.manifest
+    );
     for declared in ["tool-server", "tool-client", "extra"] {
         let property = format!("meta:metafile={declared}");
         assert!(made.manifest.contains(&property), "{}", made.manifest);
@@ -335,6 +339,10 @@ async fn a_project_made_from_a_pack_writes_the_same_values() {
     )
     .await
     .expect("the manifest");
+    assert_eq!(
+        mcman_kdl::format(&made.manifest).expect("KDL"),
+        made.manifest
+    );
     for written in [
         "meta:display-name=\"The Tool\"",
         "meta:display-name=\"Known (as the pack calls it)\"",

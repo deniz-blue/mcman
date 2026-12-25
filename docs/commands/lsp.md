@@ -12,10 +12,9 @@ A language server for `mcman.kdl`, over stdio. An editor starts it; you don't ru
 | Quick fixes | Update, pin or unpin a mod, update them all, add what a mod needs. |
 | Ctrl+click | A mod's page, or the file or folder written there. |
 | Outline | Blocks as symbols, and folding. |
+| Format Document | What [`mcman fmt`](./fmt.md) does. |
 
 The editor never downloads or locks anything for the checks. If something in the file is not locked or downloaded yet, they are left out until `mcman check` or `mcman build` has run.
-
-Formatting is not offered: the KDL formatter drops comments at the end of a line.
 
 ## VS Code
 

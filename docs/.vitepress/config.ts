@@ -55,6 +55,7 @@ export default defineConfig({
 					page("pull", "/commands/pull"),
 					page("check", "/commands/check"),
 					page("diff", "/commands/diff"),
+					page("fmt", "/commands/fmt"),
 					page("edit", "/commands/edit"),
 					page("browse", "/commands/browse"),
 					page("lsp", "/commands/lsp"),

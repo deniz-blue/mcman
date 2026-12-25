@@ -4,6 +4,7 @@
 
 - The server jar built with BuildTools is now `use buildtools`, and `use buildtools craftbukkit` builds CraftBukkit
 - `use spigot <resource id>` adds a plugin from spigotmc.org, through Spiget. `mcman api spigot` looks one up
+- `mcman fmt` formats `mcman.kdl`, and `mcman lsp` offers the same as "Format Document". `--check` fails if it is not formatted
 
 ## 0.4.4
 
