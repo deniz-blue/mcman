@@ -122,6 +122,9 @@ pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         EntryKind::Group => (Icon::Group, title),
         EntryKind::Package => (Icon::Box, title),
         EntryKind::Include => (Icon::Include, title),
+        EntryKind::CopiedFolder | EntryKind::Addon if entry.is_missing_its_name => {
+            (Icon::Box, title)
+        }
         EntryKind::CopiedFolder => (Icon::Box, contents_of(&entry.name)),
         EntryKind::OnDiskFolder => (folder_icon(app.is_open(entry)), as_folder(&title)),
         EntryKind::OnDiskFile => (file_icon(&entry.name), title),

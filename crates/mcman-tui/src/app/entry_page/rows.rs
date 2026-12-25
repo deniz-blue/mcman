@@ -96,7 +96,7 @@ fn is_an_addon(entry: &Entry) -> bool {
 
 fn where_it_comes_from(entry: &Entry) -> Option<PageRow> {
     if is_of_your_own_files(entry) {
-        return Some(PageRow::From(entry.name.clone()));
+        return (!entry.is_missing_its_name).then(|| PageRow::From(entry.name.clone()));
     }
     let kind = entry.addon_kind()?;
     let has_page = project_of(entry).is_some();

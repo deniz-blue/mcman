@@ -10,6 +10,24 @@ use ratatui_image::picker::{Picker, ProtocolType};
 use unicode_width::UnicodeWidthStr;
 
 #[test]
+fn a_local_addon_without_a_path_is_shown_as_written() {
+    let mut app = app_of(
+        "platform minecraft version=\"1.21.1\"\ndir mods {\n    use file\n    use folder\n}\n",
+        std::path::Path::new("mcman.kdl"),
+    );
+    render(&mut app, (100, 30));
+    press(&mut app, &[KeyCode::Enter]);
+
+    let screen = render(&mut app, (100, 30));
+
+    assert!(
+        screen.contains("use file") && screen.contains("use folder"),
+        "{screen}"
+    );
+    assert!(!screen.contains("./use"), "{screen}");
+}
+
+#[test]
 fn the_tree_at_every_size_in_every_icon_set() {
     let expected = [
         (IconSet::Emoji, ["📂 mods/", "🧩 server", "🆙", "add"]),
