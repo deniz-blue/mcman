@@ -4,11 +4,12 @@ use std::time::Duration;
 
 use common::*;
 use mcman_ops::editing::{Drill, Found, PageRequest, SourceKind, Then};
-use mcman_tui::{App, Command, Page, Reply, Settings};
+use mcman_tui::{App, Command, Page, Painter, Reply, Settings};
 use ratatui::{
     crossterm::event::{KeyCode, MouseEventKind},
     style::Modifier,
 };
+use ratatui_image::picker::{Picker, ProtocolType};
 
 const WIDE: (u16, u16) = (150, 40);
 const NARROW: (u16, u16) = (100, 30);
@@ -23,6 +24,36 @@ fn searching_for(mut app: App, size: (u16, u16), found: Vec<Found>) -> App {
 
 fn searching(size: (u16, u16)) -> App {
     searching_for(manifest_app(), size, vec![hit("jade"), hit("balm")])
+}
+
+#[test]
+fn a_long_result_is_shortened_and_keeps_its_downloads() {
+    let mut found = hit("jade");
+    found.title = "Jade the long ".repeat(12);
+    found.description = "shows what you look at ".repeat(8);
+    found.icon = Some("https://example.invalid/icon.png".into());
+    let mut kitty = Picker::halfblocks();
+    kitty.set_protocol_type(ProtocolType::Kitty);
+    let app = manifest_app().with_painter(Some(Painter::new(kitty, (0, 0, 0))));
+    let mut app = searching_for(app, NARROW, vec![found]);
+
+    let screen = drawn(&mut app, NARROW);
+
+    let words_of_row = |y: u16| -> String {
+        (0..NARROW.0)
+            .map(|x| screen[(x, y)].symbol())
+            .filter(|symbol| !symbol.contains('\u{1b}'))
+            .collect()
+    };
+    let rows: Vec<String> = (0..NARROW.1).map(words_of_row).collect();
+    let row_with = |words: &str| rows.iter().find(|row| row.contains(words));
+    let title = row_with("Jade the long").expect("a title");
+    assert!(
+        title.contains('\u{2026}') && title.contains("1.2M"),
+        "{title}"
+    );
+    let description = row_with("shows what you look at").expect("a description");
+    assert!(description.contains('\u{2026}'), "{description}");
 }
 
 fn asked_after_resting(app: &mut App) -> Vec<PageRequest> {

@@ -4,6 +4,8 @@ use ratatui::{
     widgets::{Paragraph, Wrap},
     Frame,
 };
+use unicode_truncate::UnicodeTruncateStr;
+use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::App,
@@ -109,6 +111,21 @@ impl Item {
     }
 }
 
+fn width_beside_a_thumbnail(width: u16) -> u16 {
+    width.saturating_sub(PADDING * 2 + Thumbnail::SIZE.width + 1)
+}
+
+fn shortened(mut line: Line<'static>, width: u16) -> Line<'static> {
+    let excess = line.width().saturating_sub(width.into());
+    if let Some(first) = line.spans.first_mut().filter(|_| excess > 0) {
+        let room = first.content.width().saturating_sub(excess + 1);
+        let (kept, _) = first.content.unicode_truncate(room);
+        first.content = format!("{}…", kept.trim_end()).into();
+    }
+
+    line
+}
+
 struct Measured {
     item: Item,
     title: Paragraph<'static>,
@@ -143,16 +160,30 @@ impl Measured {
             }
             None => 1,
         };
-        let title = Paragraph::new(item.title.clone()).wrap(Wrap { trim: false });
+        let title = match has_thumbnail {
+            true => {
+                let room = width_beside_a_thumbnail(width).saturating_sub(value_width + 1);
+
+                shortened(item.title.clone(), room)
+            }
+            false => item.title.clone(),
+        };
+        let title = Paragraph::new(title).wrap(Wrap { trim: false });
         let title_rows = match has_thumbnail {
             true => 1,
             false => title.line_count(text_width).max(1) as u16,
         };
+        let below_width = match has_thumbnail {
+            true => width_beside_a_thumbnail(width),
+            false => width.saturating_sub(INDENT + 1),
+        };
         let below = item.below.as_ref().map(|(line, most)| {
-            let below = Paragraph::new(line.clone()).wrap(Wrap { trim: true });
-            let rows = below
-                .line_count(width.saturating_sub(INDENT + 1))
-                .min(*most);
+            let line = match most {
+                1 => shortened(line.clone(), below_width),
+                _ => line.clone(),
+            };
+            let below = Paragraph::new(line).wrap(Wrap { trim: true });
+            let rows = below.line_count(below_width).min(*most);
 
             (below, rows as u16)
         });
@@ -291,7 +322,7 @@ fn draw_beside_a_thumbnail(frame: &mut Frame, row: Rect, app: &mut App, sized: M
     let value_width = (sized.item.value.width() as u16).min(row.width);
     let text = Rect {
         x: row.x + PADDING + width + 1,
-        width: row.width.saturating_sub(PADDING * 2 + width + 1),
+        width: width_beside_a_thumbnail(row.width),
         ..row
     }
     .intersection(row);
