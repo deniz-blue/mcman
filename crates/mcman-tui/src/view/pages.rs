@@ -30,14 +30,22 @@ fn last_scroll(text: &Paragraph, area: Rect) -> usize {
         .saturating_sub(usize::from(area.height))
 }
 
-fn scrolled(frame: &mut Frame, area: Rect, lines: Vec<Line<'static>>, scroll: u16) -> u16 {
+struct Scrolled {
+    to: u16,
+    can_scroll: bool,
+}
+
+fn scrolled(frame: &mut Frame, area: Rect, lines: Vec<Line<'static>>, scroll: u16) -> Scrolled {
     let area = area.inner(Margin::new(1, 0));
     let text = Paragraph::new(lines).wrap(Wrap { trim: false });
     let last = u16::try_from(last_scroll(&text, area)).unwrap_or(u16::MAX);
-    let scroll = scroll.min(last);
-    frame.render_widget(text.scroll((scroll, 0)), area);
+    let to = scroll.min(last);
+    frame.render_widget(text.scroll((to, 0)), area);
 
-    scroll
+    Scrolled {
+        to,
+        can_scroll: last > 0,
+    }
 }
 
 fn problem_line(app: &App, problem: &str) -> Line<'static> {
@@ -97,7 +105,9 @@ pub fn details(frame: &mut Frame, area: Rect, app: &mut App) {
     };
     let lines = detail_lines(app, &entry);
     if let Some(Page::Details(details)) = app.page_mut() {
-        details.scroll = scrolled(frame, area, lines, details.scroll);
+        let drawn = scrolled(frame, area, lines, details.scroll);
+        details.scroll = drawn.to;
+        app.page_can_scroll = drawn.can_scroll;
     }
 }
 
@@ -180,7 +190,7 @@ pub fn preview(frame: &mut Frame, area: Rect, app: &mut App) {
         false => area,
     };
     if let Some(Page::Preview(preview)) = app.page_mut() {
-        preview.scroll = scrolled(frame, area, lines, preview.scroll);
+        preview.scroll = scrolled(frame, area, lines, preview.scroll).to;
     }
 }
 
@@ -216,10 +226,12 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
         .collect();
 
     let text = Paragraph::new(text).wrap(Wrap { trim: false });
-    *scroll = (*scroll).min(last_scroll(&text, area));
+    let last = last_scroll(&text, area);
+    *scroll = (*scroll).min(last);
     let from = u16::try_from(*scroll).unwrap_or(u16::MAX);
 
     frame.render_widget(text.scroll((from, 0)), area);
+    app.page_can_scroll = last > 0;
 }
 
 const KEYS_BEFORE_THE_COMMANDS: [(&str, &str); 5] = [
@@ -341,7 +353,9 @@ pub fn help(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(Page::Help { scroll }) = app.page_mut() else {
         return;
     };
-    *scroll = scrolled(frame, area, lines, *scroll);
+    let drawn = scrolled(frame, area, lines, *scroll);
+    *scroll = drawn.to;
+    app.page_can_scroll = drawn.can_scroll;
 }
 
 pub fn findings(frame: &mut Frame, area: Rect, app: &mut App) {
@@ -365,5 +379,7 @@ pub fn findings(frame: &mut Frame, area: Rect, app: &mut App) {
         lines.push(Line::default());
     }
     lines.push(Line::styled(summary.counts(), colors.dim));
-    *scroll = scrolled(frame, area, lines, *scroll);
+    let drawn = scrolled(frame, area, lines, *scroll);
+    *scroll = drawn.to;
+    app.page_can_scroll = drawn.can_scroll;
 }

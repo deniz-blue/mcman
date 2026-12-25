@@ -260,9 +260,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
             hints.word("esc", "close", KeyCode::Esc);
             return;
         }
-        Page::Details(_) | Page::Help { .. } | Page::Findings { .. } => {
-            hints.word("↓", "scroll", KeyCode::Down);
-        }
+        Page::Details(_) | Page::Help { .. } | Page::Findings { .. } => scroll_hint(app, hints),
         Page::Project(view) => project_hints(app, view, hints),
         Page::Entry(page) if page.typing.is_some() => {
             hints.word("enter", "set", KeyCode::Enter);
@@ -301,11 +299,17 @@ fn page_hints(app: &App, hints: &mut Hints) {
         Page::Diff { .. } => {
             hints.control("ctrl+s", "save", 's');
             hints.word("esc", "cancel", KeyCode::Esc);
-            hints.word("↓", "scroll", KeyCode::Down);
+            scroll_hint(app, hints);
             return;
         }
     }
     hints.word("esc", "back", KeyCode::Esc);
+}
+
+fn scroll_hint(app: &App, hints: &mut Hints) {
+    if app.page_can_scroll {
+        hints.word("↓", "scroll", KeyCode::Down);
+    }
 }
 
 fn hints(app: &App) -> Vec<Hint> {

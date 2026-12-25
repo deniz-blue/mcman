@@ -132,13 +132,14 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let status_height = status
         .as_ref()
         .map_or(0, |status| status.line_count(width).min(most_status_rows));
-    let hints = footer::rows(app, width);
+    app.page_can_scroll = true;
+    let most_hint_rows = footer::rows(app, width).len();
     let [header, under_header, body, message, keys] = Layout::vertical([
         Constraint::Length(1),
         Constraint::Length(1),
         Constraint::Fill(1),
         Constraint::Length(status_height as u16),
-        Constraint::Length(hints.len() as u16),
+        Constraint::Length(most_hint_rows as u16),
     ])
     .areas(frame.area());
 
@@ -156,11 +157,13 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
 
 fn draw_search_beside_a_page(frame: &mut Frame, body: Rect, app: &mut App) {
     let width = app.columns_of_the_page();
+    app.page_can_scroll = false;
     let [results, edge, page] = Layout::horizontal([
         Constraint::Fill(1),
         Constraint::Length(1),
         Constraint::Length(width.saturating_sub(1)),
     ])
+    let hints = footer::rows(app, width);
     .areas(body);
     app.sides_of_the_search = Some((results, page));
     results::add(frame, results, app);
