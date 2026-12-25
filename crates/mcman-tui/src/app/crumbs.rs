@@ -87,7 +87,12 @@ impl App {
             }
             Page::Choose(choose) => crumbs.push(crumb(None, choose.title.clone(), here)),
             Page::Confirm(confirm) => {
-                crumbs.push(crumb(None, confirm.found.title.clone(), here));
+                let title = &confirm.found.title;
+                let label = match crumbs.last().is_some_and(|last| &last.label == title) {
+                    true => "add".to_owned(),
+                    false => title.clone(),
+                };
+                crumbs.push(crumb(None, label, here));
             }
             Page::Destination { .. } => crumbs.push(crumb(None, "into", here)),
             Page::Diff { .. } => crumbs.push(crumb(Icon::Save, "changes", here)),
