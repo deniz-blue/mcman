@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use mcman_edit::{
     kdl::blank_fields, Choice, Edit, Entry, EntryId, EntryKind, Field, FieldKind, FieldValue, Place,
 };
-use mcman_model::platform::PlatformKind;
+use mcman_model::{manifest::TargetType, platform::PlatformKind};
 use mcman_ops::editing::{ProjectKind, SourceKind};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -148,17 +148,16 @@ fn text(name: &str, value: impl Into<String>) -> (String, FieldValue) {
 }
 
 fn variants_of(node: &str) -> Option<(String, Vec<Choice>)> {
-    let mut fields = blank_fields(node).into_iter();
-    let deciding = match node {
-        ADDON | "platform" | "include" => fields.next(),
-        "target" => fields.find(|field| field.name == "type"),
-        _ => None,
-    }?;
-
-    match deciding.kind {
-        FieldKind::Choice(choices) => Some((deciding.name, choices)),
-        _ => None,
+    if ![ADDON, "platform", "include", "target"].contains(&node) {
+        return None;
     }
+
+    blank_fields(node)
+        .into_iter()
+        .find_map(|field| match field.kind {
+            FieldKind::Choice(choices) => Some((field.name, choices)),
+            _ => None,
+        })
 }
 
 fn logo_of_variant(node: &str, variant: &str) -> Option<Icon> {
@@ -370,7 +369,11 @@ impl App {
     fn usual_variant(&self, node: &str, container: &Entry) -> &'static str {
         let header = self.header_of(Some(container));
         let serves_plugins = ProjectKind::in_folder("", &header.loaders) == ProjectKind::Plugin;
-        let has_a_client = self.header.targets.iter().any(|one| one.name == "client");
+        let has_a_client = self
+            .header
+            .targets
+            .iter()
+            .any(|one| one.kind == TargetType::Client);
 
         match node {
             ADDON => type_name_of(self.settings.add_from),
@@ -468,8 +471,8 @@ impl App {
             return;
         };
         self.reveal(&id);
-        let location = || {
-            let entry = self.entry_by_id(&id).filter(|_| node == "include")?;
+        let first_missing = || {
+            let entry = self.entry_by_id(&id)?;
             let missing = entry
                 .fields
                 .into_iter()
@@ -477,7 +480,7 @@ impl App {
 
             Some(typed(missing.name, "", None))
         };
-        if let Some(wanted) = to_type.or_else(location) {
+        if let Some(wanted) = to_type.or_else(first_missing) {
             self.ask_for_the_name(node, id, undo_to, wanted);
         }
     }

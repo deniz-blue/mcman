@@ -244,6 +244,24 @@ fn a_platform_row_has_its_kind_and_then_its_logo_wherever_it_is_listed() {
 }
 
 #[test]
+fn a_new_target_is_a_server_once_one_is_a_client_by_type_and_not_by_name() {
+    let added = |manifest: &str| {
+        let mut app = app_of(manifest, "mcman.kdl".as_ref());
+        press(&mut app, &[KeyCode::Home]);
+        keys(&mut app, "at");
+        press(&mut app, &[KeyCode::Enter, KeyCode::Enter]);
+
+        changed_text(&app)
+    };
+
+    let beside_a_client = added("platform neoforge\ntarget pack path=\"./p\" type=client\n");
+    assert!(beside_a_client.contains("type=server"), "{beside_a_client}");
+
+    let beside_files = added("platform neoforge\ntarget client path=\"./c\" type=files\n");
+    assert!(beside_files.contains("type=client"), "{beside_files}");
+}
+
+#[test]
 fn the_minecraft_version_is_changed_on_its_own_page() {
     let mut app = app();
     on_row(&mut app, MINECRAFT);
