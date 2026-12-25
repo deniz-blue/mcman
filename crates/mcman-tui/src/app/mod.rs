@@ -417,6 +417,12 @@ impl App {
         self.projects.get(&EntryKey::of(entry)?)
     }
 
+    pub(crate) fn problem_of(&self, entry: &Entry) -> Option<String> {
+        let nothing_matches = || self.info(entry)?.why_no_version_matches.clone();
+
+        entry.problem.clone().or_else(nothing_matches)
+    }
+
     pub(crate) fn description(&self, entry: &Entry) -> Option<&dyn AddonInfo> {
         let key = key_of(entry.addon.as_ref()?);
 

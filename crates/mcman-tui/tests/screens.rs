@@ -1,6 +1,7 @@
 mod common;
 
 use common::*;
+use mcman_ops::editing::{EntryKey, ProjectInfo, Projects};
 use mcman_tui::{App, IconSet, Painter, Reply, Settings};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
@@ -295,4 +296,38 @@ fn a_word_for_an_icon_stays_apart_from_what_it_means() {
         screen.contains("overwrite overwrites on update"),
         "{screen}"
     );
+}
+
+#[test]
+fn an_addon_no_version_matches_is_marked_and_says_why() {
+    let manifest =
+        "platform minecraft version=\"1.21.1\"\nplatform fabric\nuse modrinth incendium\n";
+    let mut app = app_of(manifest, "mcman.kdl".as_ref());
+    let entries = app.document().entries();
+    let key = entries
+        .iter()
+        .find_map(EntryKey::of)
+        .expect("a Modrinth entry");
+    let info = ProjectInfo {
+        slug: "incendium".into(),
+        project_id: "incendium".into(),
+        version_number: None,
+        latest_matching: None,
+        why_no_version_matches: Some("no version matches `latest`".into()),
+        newer: None,
+        requires: Vec::new(),
+    };
+    app.on_reply(Reply::LookedUp(Ok(Projects::from([(key, info)]))));
+
+    let tree = render(&mut app, (80, 24));
+    let row = tree
+        .lines()
+        .find(|line| line.contains("incendium"))
+        .expect("listed");
+    assert!(row.contains('❌'), "{tree}");
+
+    press(&mut app, &[KeyCode::End]);
+    keys(&mut app, "e");
+    let page = render(&mut app, (80, 24));
+    assert!(page.contains("no version matches `latest`"), "{page}");
 }

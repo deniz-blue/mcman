@@ -196,6 +196,8 @@ impl App {
         }
         let mut parts = PageParts::default();
 
+        let nothing_matches = self.problem_of(entry).map(PageRow::Problem);
+        parts.problems.extend(nothing_matches);
         parts
             .fields
             .extend(entry.version_field.map(PageRow::Version));

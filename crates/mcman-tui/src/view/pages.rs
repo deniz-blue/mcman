@@ -57,8 +57,7 @@ fn problem_line(app: &App, problem: &str) -> Line<'static> {
 fn detail_lines(app: &App, entry: &Entry) -> Vec<Line<'static>> {
     let mut lines = vec![Line::styled(app.title(entry), bold())];
     lines.extend(
-        entry
-            .problem
+        app.problem_of(entry)
             .iter()
             .map(|problem| problem_line(app, problem)),
     );
@@ -209,8 +208,8 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
         })
         .map(|line| (LineKind::Removed, line))
         .collect();
-    let width = usize::from(area.width);
     lines.extend(diff::lines(&plan.changes, &root));
+    let width = usize::from(area.width);
     let text: Vec<Line> = lines
         .into_iter()
         .flat_map(|(kind, line)| {
@@ -232,9 +231,9 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
     let last = last_scroll(&text, area);
     *scroll = (*scroll).min(last);
     let from = u16::try_from(*scroll).unwrap_or(u16::MAX);
+    app.page_can_scroll = last > 0;
 
     frame.render_widget(text.scroll((from, 0)), area);
-    app.page_can_scroll = last > 0;
 }
 
 const KEYS_BEFORE_THE_COMMANDS: [(&str, &str); 5] = [

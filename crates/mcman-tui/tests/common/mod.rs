@@ -265,6 +265,7 @@ pub fn looked_up(app: &mut App) {
                     project_id: entry.name.clone(),
                     version_number: version.map(Into::into),
                     latest_matching: version.is_none().then(|| "9.9.9".into()),
+                    why_no_version_matches: None,
                     newer: update.map(newer),
                     requires: match title {
                         "Create: Aeronautics" => vec!["create".into()],

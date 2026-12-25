@@ -498,7 +498,9 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
     let written = || Line::raw(entry.version.clone().unwrap_or_default());
 
     match entry.kind {
-        _ if entry.problem.is_some() => Line::styled(app.icons().icon(Icon::Error), app.colors.bad),
+        _ if app.problem_of(entry).is_some() => {
+            Line::styled(app.icons().icon(Icon::Error), app.colors.bad)
+        }
         EntryKind::Pack | EntryKind::Meta => written(),
         EntryKind::Platform if entry.follows_latest => Line::styled("latest", app.colors.dim),
         EntryKind::Platform => written(),

@@ -6,7 +6,7 @@ use mcman_api::modrinth::{
     ModrinthVersionId, ModrinthVersionType,
 };
 use mcman_edit::{Entry, EntryId, PackHeader, Release};
-use mcman_model::addons::version_request::VersionRequest;
+use mcman_model::{addons::version_request::VersionRequest, satisfies::LATEST};
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
@@ -16,7 +16,7 @@ use crate::{
         releases::{compatible_versions, release_of},
         ProjectKind,
     },
-    resolve::{addon::modrinth::select_version, fetch_versions},
+    resolve::{addon::modrinth::select_version, fetch_versions, ProviderError},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +25,7 @@ pub struct ProjectInfo {
     pub project_id: String,
     pub version_number: Option<String>,
     pub latest_matching: Option<String>,
+    pub why_no_version_matches: Option<String>,
     pub newer: Option<Release>,
     pub requires: Vec<String>,
 }
@@ -119,7 +120,11 @@ pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -
             let project = project_named(&projects, wanted.project)?;
             let current = current_of(wanted, &held);
             let mut info = describe(project, current, latest.get(&wanted.entry.id));
-            info.latest_matching = floating.remove(&wanted.entry.id);
+            match floating.remove(&wanted.entry.id) {
+                Some(Some(number)) => info.latest_matching = Some(number),
+                Some(None) => info.why_no_version_matches = Some(nothing_matches(wanted.entry)),
+                None => {}
+            }
 
             Some((EntryKey::of(wanted.entry)?, info))
         })
@@ -169,6 +174,7 @@ fn describe(
         project_id: project.id.to_string(),
         version_number: current.map(|version| version.version_number.clone()),
         latest_matching: None,
+        why_no_version_matches: None,
         newer,
         requires: current.into_iter().flat_map(required_by).collect(),
     }
@@ -286,11 +292,17 @@ async fn latest_by_project(
     Ok(latest)
 }
 
+fn nothing_matches(entry: &Entry) -> String {
+    let requested = entry.version.as_deref().unwrap_or(LATEST).to_owned();
+
+    ProviderError::NoMatchingVersion { requested }.to_string()
+}
+
 async fn latest_matching(
     ctx: &AppContext,
     wanted: &[Wanted<'_>],
     held: &[ModrinthVersion],
-) -> Result<HashMap<EntryId, String>> {
+) -> Result<HashMap<EntryId, Option<String>>> {
     let floating = wanted
         .iter()
         .filter(|wanted| wanted.entry.follows_latest && current_of(wanted, held).is_none());
@@ -302,16 +314,17 @@ async fn latest_matching(
             let request = VersionRequest::of(wanted.entry.version.as_deref());
             let taken = select_version(&versions, request);
 
-            Ok::<_, miette::Report>(taken.map(|version| (wanted, version.version_number.clone())))
+            let number = taken.map(|version| version.version_number.clone());
+
+            Ok::<_, miette::Report>((wanted, number))
         })
         .collect();
     let mut requests = stream::iter(asked).buffer_unordered(CONCURRENCY);
     let mut numbers = HashMap::new();
 
     while let Some(answer) = requests.next().await {
-        if let Some((wanted, number)) = answer? {
-            numbers.insert(wanted.entry.id.clone(), number);
-        }
+        let (wanted, number) = answer?;
+        numbers.insert(wanted.entry.id.clone(), number);
     }
 
     Ok(numbers)
