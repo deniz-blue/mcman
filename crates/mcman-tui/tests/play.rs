@@ -21,11 +21,11 @@ use mcman_ops::{
 use mcman_output::TaskReporter;
 use mcman_store::Store;
 use mcman_tui::{answer, App, Command, IconSet, Reply};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 use tempfile::TempDir;
 use zip::{write::FileOptions, ZipWriter};
 
-use crate::common::{click, keys, press, render, with_icons};
+use crate::common::{click, keys, mouse, press, render, with_icons};
 
 const MANIFEST: &str = r#"meta name="neko"
 platform minecraft version="1.21.1"
@@ -44,6 +44,8 @@ target client path="build/client" type=client
 
 const WIDE: (u16, u16) = (150, 40);
 const SMALL: (u16, u16) = (80, 24);
+const NARROW: (u16, u16) = (50, 20);
+const TALL: (u16, u16) = (80, 80);
 
 fn jar(mod_id: &str) -> Vec<u8> {
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
@@ -239,6 +241,25 @@ impl Playground {
         std::io::Read::read_exact(game.stdout.as_mut().expect("piped"), &mut ready)
             .expect("is ready");
         thread::spawn(move || game.wait());
+    }
+}
+
+fn without_spaces(text: &str) -> String {
+    text.split_whitespace().collect()
+}
+
+fn manifest_of_mistakes() -> String {
+    format!("{MANIFEST}{}", "platfrom paper\n".repeat(20))
+}
+
+fn assert_every_reason_was_shown(screens: &[String], whole: &str) {
+    for reason in whole.split("; ") {
+        let reason = without_spaces(reason);
+        assert!(
+            screens.iter().any(|screen| screen.contains(&reason)),
+            "`{reason}` is never whole on screen:\n{}",
+            screens.join("\n")
+        );
     }
 }
 
@@ -577,4 +598,85 @@ async fn a_manifest_that_cannot_be_read_says_why_and_where() {
         };
         assert!(message.contains(reason), "{message}");
     }
+}
+
+impl Playground {
+    fn break_the_manifest(&self) {
+        put(
+            &self.project.path().join("mcman.kdl"),
+            manifest_of_mistakes().as_bytes(),
+        );
+    }
+
+    async fn why_it_cannot_be_read(&self) -> String {
+        let command = Command::Check(self.project.path().join("mcman.kdl"));
+        let Reply::Checked(Err(reason)) = answer(&self.context, command).await else {
+            panic!("it was read");
+        };
+
+        reason
+    }
+
+    async fn screens_on_the_way(&mut self, code: KeyCode) -> Vec<String> {
+        let mut screens = vec![without_spaces(&render(&mut self.app, NARROW))];
+        for _ in 0..60 {
+            self.press(&[code]).await;
+            screens.push(without_spaces(&render(&mut self.app, NARROW)));
+        }
+
+        screens
+    }
+}
+
+#[tokio::test]
+async fn a_long_reason_for_not_opening_play_is_wrapped_and_can_be_read_to_the_end() {
+    let mut playground = Playground::new().await;
+    playground.break_the_manifest();
+    let reason = playground.why_it_cannot_be_read().await;
+
+    playground.play().await;
+    let on_the_way_down = playground.screens_on_the_way(KeyCode::Down).await;
+    let on_the_way_up = playground.screens_on_the_way(KeyCode::Up).await;
+
+    assert_every_reason_was_shown(&on_the_way_down, &reason);
+    assert_eq!(on_the_way_up.last(), on_the_way_down.first());
+    for _ in 0..60 {
+        let wheel = MouseEventKind::ScrollDown;
+        mouse(&mut playground.app, wheel, (10, 10), Instant::now());
+        render(&mut playground.app, NARROW);
+    }
+    assert_eq!(
+        Some(&without_spaces(&render(&mut playground.app, NARROW))),
+        on_the_way_down.last()
+    );
+}
+
+#[tokio::test]
+async fn a_manifest_broken_while_playing_says_why_once_until_it_is_mended() {
+    let mut playground = Playground::new().await;
+    playground.play_in_a_new_instance().await;
+    playground.break_the_manifest();
+    let reason = playground.why_it_cannot_be_read().await;
+
+    playground.press(&[KeyCode::Enter]).await;
+    playground.look_again().await;
+    let whole = without_spaces(&render(&mut playground.app, TALL));
+    assert_eq!(
+        whole.matches(&without_spaces(&reason)).count(),
+        1,
+        "{whole}"
+    );
+
+    let on_the_way_down = playground.screens_on_the_way(KeyCode::Down).await;
+    assert_every_reason_was_shown(&on_the_way_down, &reason);
+    let on_the_way_up = playground.screens_on_the_way(KeyCode::Up).await;
+    let top = on_the_way_up.last().expect("screens");
+    assert!(top.contains("prismneko"), "{top}");
+
+    put(
+        &playground.project.path().join("mcman.kdl"),
+        MANIFEST.as_bytes(),
+    );
+    playground.look_again().await;
+    assert_hides(&playground.screen(), &["could not read", "platfrom"]);
 }

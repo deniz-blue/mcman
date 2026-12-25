@@ -49,6 +49,7 @@ pub struct PlayPage {
     pub(crate) target: String,
     pub(crate) generation: u64,
     pub(crate) view: PlayView,
+    pub(crate) scrolled_past_selection: u16,
 }
 
 pub(crate) enum AfterSaving {
@@ -192,6 +193,7 @@ impl App {
             target: target.name.clone(),
             generation,
             view: PlayView::Listing,
+            scrolled_past_selection: 0,
         })));
         self.send(PlayJob::List(self.launcher_places.clone()));
     }
@@ -557,7 +559,9 @@ impl App {
         }
         match found {
             Ok(found) => {
-                session.problem_listing_changes = None;
+                if let Some(settled) = session.problem_listing_changes.take() {
+                    session.problem.take_if(|problem| *problem == settled);
+                }
                 let has_none = found.as_ref().is_none_or(|found| found.changes.is_empty());
                 if has_none && matches!(session.question, Some(Question::PlayUndoesChanges)) {
                     session.question = None;

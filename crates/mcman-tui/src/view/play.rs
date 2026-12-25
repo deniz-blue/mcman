@@ -568,8 +568,12 @@ fn session_parts(app: &App, session: &Session, width: u16) -> Vec<Part> {
         }
     }
     parts.push(launch_buttons(app, session));
-    let problems = [&session.problem, &session.problem_listing_changes];
-    for problem in problems.into_iter().flatten() {
+    let mut problems: Vec<&String> = [&session.problem, &session.problem_listing_changes]
+        .into_iter()
+        .flatten()
+        .collect();
+    problems.dedup();
+    for problem in problems {
         parts.push(Part::Gap);
         parts.push(words(width, Line::styled(problem.clone(), app.colors.bad)));
     }
@@ -692,7 +696,7 @@ fn draw_prompt(frame: &mut Frame, place: Rect, app: &App, input: &Input) {
     ));
 }
 
-fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Part) {
+fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Part, skipped: u16) {
     let inside = Rect {
         x: place.x + 1,
         width: place.width.saturating_sub(2),
@@ -704,6 +708,9 @@ fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Pa
         Part::Buttons(buttons) => {
             let places = button_places(&buttons, inside.width);
             for (one, (x, y)) in buttons.into_iter().zip(places) {
+                let Some(y) = y.checked_sub(skipped) else {
+                    continue;
+                };
                 let at = Rect {
                     x: place.x + x,
                     y: place.y + y,
@@ -744,7 +751,9 @@ fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Pa
                     continue;
                 }
                 match cell.drawn {
-                    Drawn::Words(text) => frame.render_widget(wrapped(text), at),
+                    Drawn::Words(text) => {
+                        frame.render_widget(wrapped(text).scroll((skipped, 0)), at);
+                    }
                     Drawn::Spinner => {
                         frame.render_widget(spinner(app), Rect { height: 1, ..at });
                     }
@@ -814,18 +823,30 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, has_title: bool) {
         })
         .find_map(|(is_selected, end)| is_selected.then_some(end))
         .unwrap_or(0);
-    let scroll = selected_ends_at.saturating_sub(area.height);
+    let follows_selection = selected_ends_at.saturating_sub(area.height);
+    let total = heights
+        .iter()
+        .fold(0u16, |total, height| total.saturating_add(*height));
+    let furthest = total.saturating_sub(area.height);
+    let Some(page) = app.play_page_mut() else {
+        return;
+    };
+    page.scrolled_past_selection = page
+        .scrolled_past_selection
+        .min(furthest.saturating_sub(follows_selection));
+    let scroll = follows_selection + page.scrolled_past_selection;
     let mut y = 0u16;
 
     for (part, height) in parts.into_iter().zip(heights) {
-        if y >= scroll && y - scroll < area.height {
+        let skipped = scroll.saturating_sub(y);
+        if skipped < height && y.saturating_sub(scroll) < area.height {
             let place = Rect {
-                y: area.y + y - scroll,
-                height,
+                y: area.y + y.saturating_sub(scroll),
+                height: height - skipped,
                 ..area
             }
             .intersection(area);
-            draw_part(frame, area, place, app, part);
+            draw_part(frame, area, place, app, part, skipped);
         }
         y = y.saturating_add(height);
     }

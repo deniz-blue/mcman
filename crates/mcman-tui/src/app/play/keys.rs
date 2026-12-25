@@ -2,6 +2,7 @@ use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
 use tui_input::backend::crossterm::EventHandler;
 
 use crate::app::{
+    keys::scrolled,
     play::{holds_separate_files, ChoiceRow, Chooser, PlayFocus, PlayView, Session},
     App, Page,
 };
@@ -38,11 +39,17 @@ impl App {
         match self.play_page().map(|page| &page.view) {
             Some(PlayView::Choosing(_)) => self.on_choosing_key(key),
             Some(PlayView::Playing(_)) => self.on_playing_key(key),
-            _ => {
-                if matches!(key.code, KeyCode::Esc | KeyCode::Backspace) {
-                    self.back();
-                }
-            }
+            _ => match key.code {
+                KeyCode::Esc | KeyCode::Backspace => self.back(),
+                code => self.scroll_the_play_page(code),
+            },
+        }
+    }
+
+    fn scroll_the_play_page(&mut self, code: KeyCode) {
+        let rows = self.page_rows;
+        if let Some(page) = self.play_page_mut() {
+            page.scrolled_past_selection = scrolled(page.scrolled_past_selection, code, rows);
         }
     }
 
@@ -76,10 +83,30 @@ impl App {
     }
 
     pub(crate) fn wheel_play(&mut self, by: isize) {
-        if let Some(session) = self.session_mut() {
-            session.move_down(by);
+        match self.play_page().map(|page| &page.view) {
+            Some(PlayView::Choosing(_)) => self.move_in_chooser(by),
+            Some(PlayView::Playing(_)) => self.move_or_scroll_the_session(by),
+            _ if by < 0 => self.scroll_the_play_page(KeyCode::Up),
+            _ => self.scroll_the_play_page(KeyCode::Down),
         }
-        self.move_in_chooser(by);
+    }
+
+    fn move_or_scroll_the_session(&mut self, by: isize) {
+        let Some(page) = self.play_page_mut() else {
+            return;
+        };
+        let PlayView::Playing(session) = &mut page.view else {
+            return;
+        };
+        if by < 0 && page.scrolled_past_selection > 0 {
+            page.scrolled_past_selection -= 1;
+            return;
+        }
+        let before = session.selected();
+        session.move_down(by);
+        if by > 0 && session.selected() == before {
+            page.scrolled_past_selection = page.scrolled_past_selection.saturating_add(1);
+        }
     }
 
     pub(crate) fn chooser_mut(&mut self) -> Option<&mut Chooser> {
@@ -137,14 +164,14 @@ impl App {
             KeyCode::Char('?') => return self.open_page(Page::Help { scroll: 0 }),
             KeyCode::Char('K') => return self.kill_the_game(),
             KeyCode::Enter => return self.activate_play_focus(),
+            KeyCode::Up | KeyCode::Char('k') => return self.move_or_scroll_the_session(-1),
+            KeyCode::Down | KeyCode::Char('j') => return self.move_or_scroll_the_session(1),
             _ => {}
         }
         let Some(session) = self.session_mut() else {
             return;
         };
         match key.code {
-            KeyCode::Up | KeyCode::Char('k') => session.move_down(-1),
-            KeyCode::Down | KeyCode::Char('j') => session.move_down(1),
             KeyCode::Right | KeyCode::Char('l') => {
                 if !unfold(session, true) {
                     session.move_across(1);
