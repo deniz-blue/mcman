@@ -1,10 +1,10 @@
 mod common;
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
 use common::*;
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
-use mcman_ops::editing::{key_of, AddonInfo, Descriptions};
+use mcman_ops::editing::{key_of, AddonInfo, Descriptions, DiskItem};
 use mcman_tui::{App, Page, Painter, Reply};
 use ratatui::{buffer::Buffer, crossterm::event::KeyCode, style::Style};
 
@@ -312,4 +312,26 @@ fn going_into_the_panel_makes_room_for_the_icon_being_looked_up() {
 
     let screen = render(&mut app, WIDE);
     assert_eq!(panel_of(&screen)[0], "create", "{screen}");
+}
+
+#[test]
+fn a_file_in_a_copied_folder_says_where_it_is_and_how_big() {
+    let manifest = "platform minecraft version=\"1.21.1\"\nuse folder \"./extras\"\n";
+    let mut app = app_of(manifest, Path::new("/p/mcman.kdl"));
+    click(&mut app, WIDE, "extras");
+    press(&mut app, &[KeyCode::Esc, KeyCode::Right]);
+    app.on_reply(Reply::Listed(
+        "/p/extras".into(),
+        Ok(vec![DiskItem {
+            name: "here.txt".into(),
+            path: "/p/extras/here.txt".into(),
+            is_folder: false,
+            size: 3,
+        }]),
+    ));
+
+    click(&mut app, WIDE, "here.txt");
+    let panel = panel_of(&render(&mut app, WIDE)).join("\n");
+    assert!(panel.contains("on disk /p/extras/here.txt"), "{panel}");
+    assert!(panel.contains("size 3 B"), "{panel}");
 }

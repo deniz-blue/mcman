@@ -10,7 +10,7 @@ pub use document::{FileChange, PackDocument, PackHeader, TargetName};
 pub use edit::{Edit, EditError, FieldValue, Listing, NewAddon, PinnedDownload, Place, Release};
 pub use entry::{
     entry_name, Actions, Entry, EntryId, EntryKind, EntrySource, Field, FieldKind, ModrinthRef,
-    Setting,
+    OnDisk, Setting,
 };
 pub use mcman_kdl::Choice;
 

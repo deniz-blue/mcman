@@ -59,8 +59,8 @@ pub(crate) use beside::PagesBeside;
 pub use browse::Browsing;
 pub use commands::Palette;
 pub(crate) use confirm::ConfirmRow;
-pub(crate) use disk::path_of as disk_path;
 pub use disk::Disk;
+pub(crate) use disk::{path_of as disk_path, readable_size};
 pub use entry_page::EntryPage;
 pub(crate) use entry_page::{
     can_be_renamed, contents_summary, entries_by_id, PageRow, OVERWRITE_PROPERTY,

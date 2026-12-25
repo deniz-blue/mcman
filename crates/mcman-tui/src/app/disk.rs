@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_edit::{Entry, EntryId, EntryKind};
+use mcman_edit::{Entry, EntryId, EntryKind, OnDisk};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::DiskItem;
 
@@ -43,11 +43,7 @@ pub fn readable_size(bytes: u64) -> String {
 }
 
 pub(crate) fn path_of(entry: &Entry) -> Option<PathBuf> {
-    entry
-        .details
-        .iter()
-        .find(|(label, _)| *label == "on disk")
-        .map(|(_, path)| PathBuf::from(path))
+    entry.on_disk.as_ref().map(|on_disk| on_disk.path.clone())
 }
 
 impl App {
@@ -115,8 +111,7 @@ impl App {
                 (EntryKind::CopiedFolder, _) => self.graft_copied_folder(entry, seen),
                 (EntryKind::Addon, Some(AddonKind::File)) => self.describe_file(entry),
                 (EntryKind::File, _) => {
-                    let path = self.root().join(&entry.id.0);
-                    entry.details.push(("on disk", path.display().to_string()));
+                    entry.on_disk = Some(OnDisk::at(self.root().join(&entry.id.0)));
                 }
                 _ => self.graft(&mut entry.children, seen),
             }
@@ -124,20 +119,17 @@ impl App {
     }
 
     fn describe_file(&self, entry: &mut Entry) {
-        let path = self.root().join(&entry.name);
-        let found = std::fs::metadata(&path);
-        entry.details.push(("on disk", path.display().to_string()));
-        match found {
-            Ok(found) => entry.details.push(("size", readable_size(found.len()))),
-            Err(error) => entry.details.push(("problem", error.to_string())),
+        let mut on_disk = OnDisk::at(self.root().join(&entry.name));
+        match std::fs::metadata(&on_disk.path) {
+            Ok(found) => on_disk.size = Some(found.len()),
+            Err(error) => on_disk.problem = Some(error.to_string()),
         }
+        entry.on_disk = Some(on_disk);
     }
 
     fn graft_copied_folder(&mut self, entry: &mut Entry, seen: &mut HashMap<PathBuf, usize>) {
         let folder = self.root().join(&entry.name);
-        entry
-            .details
-            .push(("on disk", folder.display().to_string()));
+        entry.on_disk = Some(OnDisk::at(folder.clone()));
 
         if !self.disk.counts.contains_key(&folder) {
             self.disk.counts.insert(folder.clone(), None);
@@ -175,21 +167,24 @@ impl App {
                 };
                 let mut entry = Entry::new(id, kind, item.name);
                 entry.folder = installs_into.to_owned();
-                entry
-                    .details
-                    .push(("on disk", item.path.display().to_string()));
+                entry.on_disk = Some(OnDisk {
+                    size: (!item.is_folder).then_some(item.size),
+                    ..OnDisk::at(item.path.clone())
+                });
 
-                if !item.is_folder {
-                    entry.details.push(("size", readable_size(item.size)));
-                } else if self.disk.opened.contains(&entry.id) {
-                    self.folded.remove(&entry.id);
-                    let inside = match installs_into {
-                        "" => entry.name.clone(),
-                        above => format!("{above}/{}", entry.name),
-                    };
-                    entry.children = self.on_disk(&item.path, &inside, seen);
-                } else {
-                    self.folded.insert(entry.id.clone());
+                match item.is_folder {
+                    false => {}
+                    true if self.disk.opened.contains(&entry.id) => {
+                        self.folded.remove(&entry.id);
+                        let inside = match installs_into {
+                            "" => entry.name.clone(),
+                            above => format!("{above}/{}", entry.name),
+                        };
+                        entry.children = self.on_disk(&item.path, &inside, seen);
+                    }
+                    true => {
+                        self.folded.insert(entry.id.clone());
+                    }
                 }
 
                 entry

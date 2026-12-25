@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
 
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::Choice;
@@ -139,6 +139,23 @@ pub struct ModrinthRef {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OnDisk {
+    pub path: PathBuf,
+    pub size: Option<u64>,
+    pub problem: Option<String>,
+}
+
+impl OnDisk {
+    pub fn at(path: PathBuf) -> Self {
+        Self {
+            path,
+            size: None,
+            problem: None,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub id: EntryId,
     pub kind: EntryKind,
@@ -155,6 +172,7 @@ pub struct Entry {
     pub modrinth: Option<ModrinthRef>,
     pub folder: String,
     pub details: Vec<(&'static str, String)>,
+    pub on_disk: Option<OnDisk>,
     pub version_field: Option<&'static str>,
     pub fields: Vec<Field>,
     pub actions: Actions,
@@ -182,6 +200,7 @@ impl Entry {
             modrinth: None,
             folder: String::new(),
             details: Vec::new(),
+            on_disk: None,
             version_field: None,
             fields: Vec::new(),
             actions: Actions::NONE,

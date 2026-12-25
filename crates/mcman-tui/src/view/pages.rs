@@ -11,7 +11,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{commands::COMMANDS, replies::lines_about, App, Page, Preview},
+    app::{commands::COMMANDS, readable_size, replies::lines_about, App, Page, Preview},
     diff::{self, LineKind},
     hits::Target,
     icons::Icon,
@@ -67,6 +67,13 @@ fn detail_lines(app: &App, entry: &Entry) -> Vec<Line<'static>> {
     }
     for (label, value) in &entry.details {
         lines.push(field(app, label, value));
+    }
+    if let Some(on_disk) = &entry.on_disk {
+        lines.push(field(app, "on disk", &on_disk.path.display().to_string()));
+        let size = on_disk.size.map(readable_size);
+        lines.extend(size.map(|size| field(app, "size", &size)));
+        let problem = on_disk.problem.as_deref();
+        lines.extend(problem.map(|problem| field(app, "problem", problem)));
     }
     let needed = app.needed_by(entry);
     if !needed.is_empty() {

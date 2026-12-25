@@ -8,7 +8,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{disk_path, App},
+    app::{disk_path, readable_size, App},
     art::Drawing,
     icons::Icon,
     pictures::PictureKey,
@@ -427,14 +427,6 @@ fn count(entry: &Entry) -> usize {
     entry.children.iter().map(count_as_child).sum()
 }
 
-fn detail<'a>(entry: &'a Entry, wanted: &str) -> Option<&'a str> {
-    entry
-        .details
-        .iter()
-        .find(|(label, _)| *label == wanted)
-        .map(|(_, value)| value.as_str())
-}
-
 fn missing(app: &App, path: Option<std::path::PathBuf>) -> Line<'static> {
     let word = match path.is_some_and(|path| path.exists()) {
         true => "unreadable",
@@ -485,11 +477,10 @@ fn written_or_dim(app: &App, entry: &Entry, field: &str, unwritten: &str) -> Lin
 }
 
 fn version(app: &App, entry: &Entry) -> Line<'static> {
+    let on_disk = entry.on_disk.as_ref();
     let size = || {
-        Line::styled(
-            detail(entry, "size").unwrap_or_default().to_owned(),
-            app.colors.dim,
-        )
+        let size = on_disk.and_then(|on_disk| on_disk.size);
+        Line::styled(size.map(readable_size).unwrap_or_default(), app.colors.dim)
     };
 
     let written = || Line::raw(entry.version.clone().unwrap_or_default());
@@ -514,9 +505,9 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
             false => Line::default(),
         },
         EntryKind::Addon if entry.addon_kind() == Some(AddonKind::File) => {
-            match detail(entry, "problem") {
-                Some(_) => missing(app, disk_path(entry)),
-                None => size(),
+            match on_disk.is_some_and(|on_disk| on_disk.problem.is_some()) {
+                true => missing(app, disk_path(entry)),
+                false => size(),
             }
         }
         _ => known_version(app, entry)
