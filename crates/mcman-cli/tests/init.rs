@@ -33,6 +33,25 @@ fn a_relative_pack_path_is_read_from_the_working_directory() {
 }
 
 #[test]
+fn a_packs_author_and_description_are_imported() {
+    let project = TempDir::new().expect("a temp dir");
+
+    let output = init_from("pack/pack.toml", project.path());
+
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let manifest =
+        std::fs::read_to_string(project.path().join("mcman.kdl")).expect("a manifest was written");
+    assert!(
+        manifest.starts_with(r#"meta name=Src author=Someone version="1" description="Two words""#),
+        "{manifest}"
+    );
+}
+
+#[test]
 fn a_curseforge_pack_without_an_api_key_says_what_to_set() {
     let project = TempDir::new().expect("a temp dir");
 

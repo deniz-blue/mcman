@@ -355,8 +355,14 @@ fn write_manifest(
 
     let mut meta = KdlNode::new("meta");
     meta.push(("name", header.name.as_str()));
-    if let Some(version) = &header.version {
-        meta.push(("version", version.as_str()));
+    for (key, value) in [
+        ("author", &header.author),
+        ("version", &header.version),
+        ("description", &header.description),
+    ] {
+        if let Some(value) = value {
+            meta.push((key, value.as_str()));
+        }
     }
     if let Some(unsup) = header.loader_versions.get(UNSUP_VERSION) {
         meta.push((UNSUP_VERSION, unsup.as_str()));

@@ -227,7 +227,7 @@ async fn a_curseforge_pack_becomes_a_manifest() {
 
     let manifest = converted.manifest;
     for wanted in [
-        "meta name=\"Made Up\" version=\"2.0\"",
+        "meta name=\"Made Up\" author=someone version=\"2.0\"",
         "platform minecraft version=\"1.21.1\"",
         "platform neoforge loader=\"21.1.77\"",
         "use curseforge jei version=\"111\"",

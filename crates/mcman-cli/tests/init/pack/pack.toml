@@ -1,5 +1,7 @@
 name = "Src"
+author = "Someone"
 version = "1"
+description = "Two words"
 pack-format = "packwiz:1.1.0"
 
 [index]

@@ -102,7 +102,9 @@ impl From<IncludedDownload> for ResolvedPackage {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackHeader {
     pub name: String,
+    pub author: Option<String>,
     pub version: Option<String>,
+    pub description: Option<String>,
     pub loader_versions: BTreeMap<String, String>,
 }
 
@@ -120,7 +122,9 @@ pub async fn read_pack_header(
 
             PackHeader {
                 name: pack.name.clone(),
+                author: pack.author.clone(),
                 version: pack.version.clone(),
+                description: pack.description.clone(),
                 loader_versions: pack.versions.clone(),
             }
         }
@@ -132,7 +136,9 @@ pub async fn read_pack_header(
 
             PackHeader {
                 name: reader.manifest.name.clone(),
+                author: Some(reader.manifest.author.clone()).filter(|author| !author.is_empty()),
                 version: Some(version).filter(|version| !version.is_empty()),
+                description: None,
                 loader_versions: reader.loader_versions(),
             }
         }
@@ -147,7 +153,9 @@ pub async fn read_pack_header(
 
             PackHeader {
                 name: index.name,
+                author: None,
                 version: Some(index.version_id),
+                description: index.summary,
                 loader_versions: index.dependencies,
             }
         }
@@ -166,7 +174,9 @@ fn packweave_header(pack: &PackweaveManifest) -> PackHeader {
 
     PackHeader {
         name: pack.name.clone(),
+        author: None,
         version: Some(pack.version.clone()),
+        description: None,
         loader_versions,
     }
 }
