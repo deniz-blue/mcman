@@ -3,6 +3,7 @@ mod common;
 use common::http;
 use mcman_api::{
     fabric::FabricMetaClient,
+    hangar::{HangarClient, HangarPlatform},
     maven::{MavenClient, MavenCoordinate},
     mojang::{MojangClient, MojangDownload},
     neoforge::{NeoForgeClient, NeoForgeInstaller},
@@ -123,4 +124,26 @@ async fn neoforge_installer_and_a_small_library_download() {
     assert_eq!(installer.profile.processors.len(), 10);
     assert_eq!(installer.version.inherits_from, "1.21.1");
     assert!(matches!(library.unwrap(), FileDownload::Downloaded(_)));
+}
+
+#[tokio::test]
+#[ignore = "requests hangar.papermc.io"]
+async fn hangar_latest_release_and_the_same_version_by_name() {
+    let client = HangarClient::new(http());
+    let latest = client
+        .latest_release("ViaVersion", HangarPlatform::Paper, Some(MINECRAFT))
+        .await
+        .unwrap()
+        .unwrap()
+        .result
+        .remove(0);
+
+    let named = client
+        .version("ViaVersion", &latest.name)
+        .await
+        .unwrap()
+        .unwrap();
+
+    let download = &named.downloads[&HangarPlatform::Paper];
+    assert!(download.download_url.is_some() && download.file_info.is_some());
 }
