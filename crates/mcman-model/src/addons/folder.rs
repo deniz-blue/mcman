@@ -3,6 +3,8 @@ use std::path::PathBuf;
 use kdl::KdlNode;
 use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind};
 
+use super::source_path;
+
 const SOURCE: EntryDescription = EntryDescription::new(
     "source path",
     ValueKind::Path(PathKind::Folder),
@@ -22,7 +24,7 @@ impl KdlVariant for FolderAddon {
 impl KdlRead for FolderAddon {
     fn read(reader: &mut Reader) -> Self {
         Self {
-            from: path_clean::clean(reader.required_argument(&SOURCE)),
+            from: source_path(reader.required_argument(&SOURCE)),
         }
     }
 }

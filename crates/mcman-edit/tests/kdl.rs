@@ -653,6 +653,13 @@ fn a_path_left_out_has_the_name_of_the_file() {
 }
 
 #[test]
+fn a_file_without_a_path_is_named_by_its_line() {
+    let pack = pack("platform minecraft version=\"1.21.1\"\nuse file\n");
+
+    assert_eq!(pack.entries()[1].name, "use file");
+}
+
+#[test]
 fn a_field_is_set_and_cleared_on_its_line() {
     let line = "platform minecraft version=\"1.21.1\"\nuse github \"a/b\" tag=\"v1\"\n";
     let set = |text: &str, name: &str, value| {

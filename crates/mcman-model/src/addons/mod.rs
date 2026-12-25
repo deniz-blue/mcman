@@ -1,4 +1,7 @@
-use std::{fmt, path::Path};
+use std::{
+    fmt,
+    path::{Path, PathBuf},
+};
 
 use kdl::KdlNode;
 use mcman_kdl::{
@@ -27,6 +30,13 @@ pub mod modrinth;
 pub mod papermc;
 pub mod spigot;
 pub mod version_request;
+
+fn source_path(written: String) -> PathBuf {
+    match written.is_empty() {
+        true => PathBuf::new(),
+        false => path_clean::clean(written),
+    }
+}
 
 pub use meta::{AddonMeta, OptionalInstall, PackageMeta};
 

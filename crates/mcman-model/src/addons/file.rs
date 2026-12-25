@@ -5,6 +5,8 @@ use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind};
 use url::Url;
 
+use super::source_path;
+
 const SOURCE: EntryDescription = EntryDescription::new(
     "source path",
     ValueKind::Path(PathKind::File),
@@ -33,12 +35,12 @@ impl KdlVariant for FileAddon {
 
 impl KdlRead for FileAddon {
     fn read(reader: &mut Reader) -> Self {
-        let from: PathBuf = path_clean::clean(reader.required_argument(&SOURCE));
+        let from = source_path(reader.required_argument(&SOURCE));
         let path = reader
             .parsed_property(&PATH)
             .or_else(|| file_name_of(&from));
 
-        if path.is_none() {
+        if path.is_none() && !from.as_os_str().is_empty() {
             reader.reject("`file` needs a `path` when its source has no file name".to_owned());
         }
 

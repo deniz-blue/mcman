@@ -79,10 +79,11 @@ pub fn entry_name(source: &AddonSource) -> String {
     match source {
         AddonSource::Download(download) => DownloadAddon::file_name_of(&download.url)
             .map_or_else(|| download.url.clone(), |name| name.to_string()),
-        _ => source.local_path().map_or_else(
-            || source.name(),
-            |path| path_clean::clean(path).display().to_string(),
-        ),
+        _ => match source.local_path() {
+            None => source.name(),
+            Some(path) if path.as_os_str().is_empty() => String::new(),
+            Some(path) => path_clean::clean(path).display().to_string(),
+        },
     }
 }
 
