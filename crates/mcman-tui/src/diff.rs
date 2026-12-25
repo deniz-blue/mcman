@@ -1,7 +1,8 @@
-use std::path::Path;
+use std::{borrow::Cow, path::Path};
 
 use mcman_edit::FileChange;
 use similar::TextDiff;
+use textwrap::{Options, WrapAlgorithm};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LineKind {
@@ -22,11 +23,29 @@ pub fn lines(changes: &[FileChange], root: &Path) -> Vec<(LineKind, String)> {
             (_, None) => " (deleted)",
             _ => "",
         };
+        if !lines.is_empty() {
+            lines.push((LineKind::Same, String::new()));
+        }
         lines.push((LineKind::File, format!("{}{note}", name.display())));
         file_lines(change, &mut lines);
     }
 
     lines
+}
+
+pub fn wrapped(line: &str, width: usize) -> Vec<String> {
+    let (marker, rest) = line.split_at(usize::from(line.starts_with(['-', '+', ' '])));
+    let words = rest.trim_start_matches(' ');
+    let before_every_row = format!("{marker}{}", &rest[..rest.len() - words.len()]);
+    let options = Options::new(width)
+        .initial_indent(&before_every_row)
+        .subsequent_indent(&before_every_row)
+        .wrap_algorithm(WrapAlgorithm::FirstFit);
+
+    textwrap::wrap(words, options)
+        .into_iter()
+        .map(Cow::into_owned)
+        .collect()
 }
 
 fn file_lines(change: &FileChange, lines: &mut Vec<(LineKind, String)>) {
@@ -45,4 +64,19 @@ fn file_lines(change: &FileChange, lines: &mut Vec<(LineKind, String)>) {
 
         (kind, line.replace('\t', "    "))
     }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wrapped;
+
+    #[test]
+    fn a_wrapped_line_keeps_its_marker_and_indent_on_every_row() {
+        assert_eq!(
+            wrapped("-    one two three", 14),
+            ["-    one two", "-    three"]
+        );
+        assert_eq!(wrapped("+  abcdefghij", 8), ["+  abcde", "+  fghij"]);
+        assert_eq!(wrapped("mcman.lock", 40), ["mcman.lock"]);
+    }
 }

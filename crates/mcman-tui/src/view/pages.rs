@@ -209,10 +209,11 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
         })
         .map(|line| (LineKind::Removed, line))
         .collect();
+    let width = usize::from(area.width);
     lines.extend(diff::lines(&plan.changes, &root));
     let text: Vec<Line> = lines
         .into_iter()
-        .map(|(kind, line)| {
+        .flat_map(|(kind, line)| {
             let style = match kind {
                 LineKind::File => bold(),
                 LineKind::Hunk => colors.dim,
@@ -221,7 +222,9 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
                 LineKind::Same => Style::new(),
             };
 
-            Line::styled(line, style)
+            diff::wrapped(&line, width)
+                .into_iter()
+                .map(move |row| Line::styled(row, style))
         })
         .collect();
 
