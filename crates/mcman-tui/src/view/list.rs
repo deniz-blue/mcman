@@ -206,6 +206,10 @@ impl Measured {
         }
     }
 
+    fn is_shown_whole_or_not_at_all(&self) -> bool {
+        self.item.thumbnail.is_some() || self.below.is_some()
+    }
+
     fn rows(&self) -> u16 {
         if self.item.thumbnail.is_some() {
             return Thumbnail::SIZE.height;
@@ -274,13 +278,10 @@ fn draw_rows(
     let mut y = area.y;
 
     for sized in items.into_iter().skip(first) {
-        let row = Rect {
-            y,
-            height: sized.rows(),
-            ..area
-        }
-        .intersection(area);
-        if row.height == 0 {
+        let height = sized.rows();
+        let row = Rect { y, height, ..area }.intersection(area);
+        let is_cut_off = row.height < height && y > area.y;
+        if row.height == 0 || (is_cut_off && sized.is_shown_whole_or_not_at_all()) {
             break;
         }
         y += row.height;

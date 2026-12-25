@@ -278,3 +278,22 @@ fn a_result_that_cannot_be_added_offers_no_add() {
     assert!(page.contains("not hosted on SpigotMC"), "{page}");
     assert!(!page.contains(" Add "), "{page}");
 }
+
+#[test]
+fn a_result_that_would_be_cut_in_half_is_left_out() {
+    let found: Vec<Found> = (0..30)
+        .map(|number| {
+            let mut found = hit(&format!("mod-{number:02}"));
+            found.description = format!("about number {number:02}");
+            found
+        })
+        .collect();
+    let mut app = searching_for(manifest_app(), NARROW, found);
+
+    for height in [20, 21] {
+        let screen = render(&mut app, (NARROW.0, height));
+        let titles = screen.matches("mod-").count();
+        let descriptions = screen.matches("about number").count();
+        assert_eq!(titles, descriptions, "{screen}");
+    }
+}
