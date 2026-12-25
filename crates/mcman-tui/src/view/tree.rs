@@ -344,6 +344,9 @@ fn art_beside(
     art
 }
 
+pub(super) const BEFORE_A_VERSION: u16 = 2;
+const LEAST_ROOM_FOR_A_NAME: usize = 12;
+
 pub(super) struct Listed {
     pub lines: Vec<Line<'static>>,
     pub indent: u16,
@@ -372,7 +375,18 @@ pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<Listed> {
             let mut after = Line::default();
             let art = art_beside(app, entry, &mut after, (0, source_at));
             let taken = before.width() + after.width();
-            let room = usize::from(width).saturating_sub(taken).max(1);
+            let mut version = version(app, entry);
+            if app.newer(entry).is_some() {
+                let newer = app.icons().icon(Icon::Newer);
+                version.push_span(Span::styled(format!(" {newer}"), app.colors.accent));
+            }
+            let across = usize::from(width).saturating_sub(taken);
+            let beside_the_version =
+                across.saturating_sub(version.width() + usize::from(BEFORE_A_VERSION));
+            let room = match version.width() > 0 && beside_the_version >= LEAST_ROOM_FOR_A_NAME {
+                true => beside_the_version,
+                false => across.max(1),
+            };
             let mut lines: Vec<Line> = textwrap::wrap(&label.content, room)
                 .into_iter()
                 .enumerate()
@@ -398,11 +412,6 @@ pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<Listed> {
             });
             if let Some(line) = lines.get_mut(last) {
                 line.spans.extend(after.spans);
-            }
-            let mut version = version(app, entry);
-            if app.newer(entry).is_some() {
-                let newer = app.icons().icon(Icon::Newer);
-                version.push_span(Span::styled(format!(" {newer}"), app.colors.accent));
             }
 
             Listed {

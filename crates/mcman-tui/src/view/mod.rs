@@ -108,6 +108,17 @@ pub(crate) fn draw_beside_a_name(
     }
 }
 
+pub(crate) fn breaking_after_slashes(mut line: Line<'static>) -> Line<'static> {
+    for span in &mut line.spans {
+        if span.content.contains('/') {
+            let breakable = span.content.replace('/', "/\u{200b}");
+            span.content = breakable.replace("/\u{200b}/", "//").into();
+        }
+    }
+
+    line
+}
+
 pub(crate) fn rule(frame: &mut Frame, area: Rect, app: &App) {
     let line = match app.icons() {
         IconSet::Plain => "-",
@@ -146,24 +157,24 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     app.page_rows = usize::from(body.height).saturating_sub(1).max(1);
     crumbs::draw(frame, header, app);
     rule(frame, under_header, app);
+    app.page_can_scroll = false;
     draw_page(frame, body, app);
     value_menu::draw(frame, body, app);
     if let Some(status) = status {
         frame.render_widget(status, message);
     }
+    let hints = footer::rows(app, width);
     footer::draw(frame, keys, app, hints);
     art::overlay(frame, app);
 }
 
 fn draw_search_beside_a_page(frame: &mut Frame, body: Rect, app: &mut App) {
     let width = app.columns_of_the_page();
-    app.page_can_scroll = false;
     let [results, edge, page] = Layout::horizontal([
         Constraint::Fill(1),
         Constraint::Length(1),
         Constraint::Length(width.saturating_sub(1)),
     ])
-    let hints = footer::rows(app, width);
     .areas(body);
     app.sides_of_the_search = Some((results, page));
     results::add(frame, results, app);

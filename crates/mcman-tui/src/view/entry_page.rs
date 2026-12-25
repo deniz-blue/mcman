@@ -17,13 +17,15 @@ use crate::{
     hits::Target,
     icons::{Icon, IconSet},
     view::{
-        after_icon,
+        after_icon, breaking_after_slashes,
         controls::{
             button, field, field_width, inside_a_field, underlining, ButtonFace, BUTTON_PADDING,
             IN_A_BOX,
         },
         minecraft_mark,
-        tree::{self, addon_icon, contents_of, known_version, source_value, Listed},
+        tree::{
+            self, addon_icon, contents_of, known_version, source_value, Listed, BEFORE_A_VERSION,
+        },
         tree_layout::draw_art,
     },
 };
@@ -32,7 +34,6 @@ const WIDEST: u16 = 100;
 const EDGE: u16 = 1;
 const AFTER_A_LABEL: u16 = 3;
 const BETWEEN_BUTTONS: u16 = 1;
-const BEFORE_A_VERSION: u16 = 2;
 
 struct FieldShown {
     label: String,
@@ -73,7 +74,7 @@ fn columns(width: usize) -> u16 {
 }
 
 fn wrapped(line: Line<'static>) -> Paragraph<'static> {
-    Paragraph::new(line).wrap(Wrap { trim: true })
+    Paragraph::new(breaking_after_slashes(line)).wrap(Wrap { trim: true })
 }
 
 fn lines_of(text: &Paragraph, width: u16) -> u16 {
@@ -379,11 +380,11 @@ fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) 
                     };
                     let version_width = columns(row.version.width());
                     let lines = columns(row.lines.len()).max(1);
-                    let end = row.lines.last().map_or(0, Line::width);
+                    let end = row.lines.first().map_or(0, Line::width);
                     let after_the_name = EDGE + columns(end) + BEFORE_A_VERSION;
                     let at_the_edge = width.saturating_sub(EDGE + version_width);
                     let version_at = match version_width == 0 || after_the_name <= at_the_edge {
-                        true => (at_the_edge, lines - 1),
+                        true => (at_the_edge, 0),
                         false => (EDGE + row.indent, lines),
                     };
                     let height = lines.max(version_at.1 + 1);

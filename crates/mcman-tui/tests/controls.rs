@@ -282,6 +282,36 @@ fn a_long_name_in_a_list_is_wrapped() {
     assert!(screen.contains("does-not-fit"), "{screen}");
 }
 
+#[test]
+fn a_version_stays_beside_the_first_line_of_a_long_name() {
+    let manifest = "platform minecraft version=\"1.21.1\"\ntarget live path=\"./live\" type=server\nuse modrinth a-mod-whose-name-goes-on-and-on version=\"4.5.6\"\n";
+    let mut app = app_of(manifest, "mcman.kdl".as_ref());
+    press(&mut app, &[KeyCode::Home, KeyCode::Down, KeyCode::Down]);
+    keys(&mut app, "e");
+
+    let screen = render(&mut app, (40, 24));
+
+    let first = screen
+        .lines()
+        .find(|row| row.contains("a-mod-whose"))
+        .expect("the addon is listed");
+    assert!(first.contains("4.5.6"), "{screen}");
+    assert!(!first.contains("and-on"), "{screen}");
+}
+
+#[test]
+fn a_long_path_is_broken_after_a_slash() {
+    let manifest =
+        "platform minecraft version=\"1.21.1\"\nuse file \"build/libs/a-long-datapack-name.zip\"\n";
+    let mut app = app_of(manifest, "mcman.kdl".as_ref());
+    press(&mut app, &[KeyCode::Home, KeyCode::Down, KeyCode::Down]);
+    keys(&mut app, "e");
+
+    let screen = render(&mut app, (34, 30));
+
+    assert!(screen.contains("a-long-datapack-name.zip"), "{screen}");
+}
+
 fn underlined_in(app: &mut App, word: &str) -> String {
     let (column, row) = place_of(app, SIZE, word);
     let buffer = drawn(app, SIZE);

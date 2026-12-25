@@ -11,8 +11,8 @@ use crate::{
     art,
     pictures::{Held, PictureKey},
     view::{
-        after_icon, after_icons, below, bold, draw_full_page, entry_page, pages, play, project,
-        tree::addon_icon, tree::icon_and_name, tree::icons_of,
+        after_icon, after_icons, below, bold, breaking_after_slashes, draw_full_page, entry_page,
+        pages, play, project, tree::addon_icon, tree::icon_and_name, tree::icons_of,
     },
 };
 
@@ -26,7 +26,7 @@ fn rows_of(paragraph: &Paragraph, width: u16) -> u16 {
 }
 
 fn wrapped(line: Line<'static>) -> Paragraph<'static> {
-    Paragraph::new(line).wrap(Wrap { trim: true })
+    Paragraph::new(breaking_after_slashes(line)).wrap(Wrap { trim: true })
 }
 
 fn title_line(app: &App, entry: &Entry) -> Line<'static> {
