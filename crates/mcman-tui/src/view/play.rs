@@ -81,6 +81,13 @@ fn words(width: u16, line: Line<'static>) -> Part {
     }
 }
 
+fn problem_rows(app: &App, width: u16, problem: &str) -> Vec<Part> {
+    problem
+        .lines()
+        .map(|line| words(width, Line::styled(line.to_owned(), app.colors.bad)))
+        .collect()
+}
+
 fn wrapped(text: Text<'static>) -> Paragraph<'static> {
     Paragraph::new(text).wrap(Wrap { trim: false })
 }
@@ -575,7 +582,7 @@ fn session_parts(app: &App, session: &Session, width: u16) -> Vec<Part> {
     problems.dedup();
     for problem in problems {
         parts.push(Part::Gap);
-        parts.push(words(width, Line::styled(problem.clone(), app.colors.bad)));
+        parts.extend(problem_rows(app, width, problem));
     }
     if let Some(backup) = backup_row(app, session, width) {
         parts.push(Part::Gap);
@@ -803,9 +810,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, has_title: bool) {
     };
     let mut parts = match &page.view {
         PlayView::Listing => vec![waiting()],
-        PlayView::Unavailable(problem) => {
-            vec![words(width, Line::styled(problem.clone(), app.colors.bad))]
-        }
+        PlayView::Unavailable(problem) => problem_rows(app, width, problem),
         PlayView::Choosing(chooser) => chooser_parts(app, chooser, width),
         PlayView::Playing(session) => session_parts(app, session, width),
     };

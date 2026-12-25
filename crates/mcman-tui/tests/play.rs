@@ -661,10 +661,12 @@ async fn a_manifest_broken_while_playing_says_why_once_until_it_is_mended() {
     playground.press(&[KeyCode::Enter]).await;
     playground.look_again().await;
     let whole = without_spaces(&render(&mut playground.app, TALL));
-    assert_eq!(
-        whole.matches(&without_spaces(&reason)).count(),
-        1,
-        "{whole}"
+    let shown = without_spaces(&reason.replace("; ", "\n"));
+    assert_eq!(whole.matches(&shown).count(), 1, "{whole}");
+    let screen = render(&mut playground.app, TALL);
+    assert!(
+        screen.lines().all(|row| row.matches("line ").count() <= 1),
+        "{screen}"
     );
 
     let on_the_way_down = playground.screens_on_the_way(KeyCode::Down).await;

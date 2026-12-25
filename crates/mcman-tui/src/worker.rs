@@ -102,14 +102,25 @@ pub enum Reply {
 }
 
 fn message(report: miette::Report) -> String {
+    message_with_reasons(&report, " ", "; ")
+}
+
+fn message_with_a_reason_per_line(report: miette::Report) -> String {
+    message_with_reasons(&report, "\n", "\n")
+}
+
+fn message_with_reasons(report: &miette::Report, before: &str, between: &str) -> String {
     let mut parts: Vec<String> = report.chain().map(ToString::to_string).collect();
     parts.dedup();
-    let reasons = reasons_of(&report);
+    let mut message = parts.join(": ");
+    let reasons = reasons_of(report);
     if !reasons.is_empty() {
-        parts.push(reasons.join("; "));
+        message.push(':');
+        message.push_str(before);
+        message.push_str(&reasons.join(between));
     }
 
-    parts.join(": ")
+    message
 }
 
 fn reasons_of(report: &miette::Report) -> Vec<String> {
@@ -226,7 +237,10 @@ pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
         }
         Command::Play(command) => {
             let generation = command.generation;
-            Reply::Play(generation, play_jobs::run(ctx, *command, message).await)
+            Reply::Play(
+                generation,
+                play_jobs::run(ctx, *command, message_with_a_reason_per_line).await,
+            )
         }
         Command::Build { manifest, target } => {
             let built = build_target(ctx, manifest, target.clone()).await;
