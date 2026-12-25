@@ -1378,7 +1378,7 @@ checksum = "31e981cc9b710410461bf2e474b54da9ccb2fa3212936295bc5c02cb09f3d3f2"
 dependencies = [
  "html5ever",
  "tendril",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "unicode-width 0.2.3",
 ]
 
@@ -1672,7 +1672,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bfb5a63225620b59df34a235d1fb56ff7b766909c3212a8ff927511a22b181d"
 dependencies = [
  "quantette",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -1973,7 +1973,7 @@ checksum = "bde5057d6143cc94e861d90f591b9303d6716c6b9602309150bd068853c10899"
 dependencies = [
  "hashbrown 0.16.1",
  "portable-atomic",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -2002,7 +2002,7 @@ dependencies = [
  "serde",
  "serde_json",
  "similar",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "tokio",
  "url",
 ]
@@ -2189,7 +2189,7 @@ dependencies = [
  "serde_json",
  "serde_with",
  "tempfile",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "tiny_http",
  "tokio",
  "zip",
@@ -2219,7 +2219,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "tokio",
  "zip",
 ]
@@ -2252,7 +2252,7 @@ dependencies = [
  "miette 7.6.0",
  "path-clean",
  "serde",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "toml 0.9.5",
  "toml_edit 0.23.10+spec-1.0.0",
 ]
@@ -2280,12 +2280,27 @@ dependencies = [
  "sha1",
  "sha2",
  "tempfile",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "tiny_http",
  "tokio",
  "tokio-stream",
  "tokio-util",
  "url",
+]
+
+[[package]]
+name = "mcman-jar"
+version = "0.6.0"
+dependencies = [
+ "mcman-types",
+ "miette 7.6.0",
+ "serde",
+ "serde-saphyr",
+ "serde_json",
+ "serde_with",
+ "thiserror 2.0.24",
+ "toml 0.9.5",
+ "zip",
 ]
 
 [[package]]
@@ -2295,7 +2310,7 @@ dependencies = [
  "kdl",
  "miette 7.6.0",
  "strsim",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -2335,7 +2350,7 @@ dependencies = [
  "serde_json",
  "sysinfo",
  "tempfile",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "tokio",
  "toml 0.9.5",
  "which",
@@ -2355,7 +2370,7 @@ dependencies = [
  "path-clean",
  "percent-encoding",
  "shell-words",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "url",
 ]
 
@@ -2369,7 +2384,7 @@ dependencies = [
  "reqwest-middleware",
  "serde",
  "serde_json",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "toml 0.9.5",
  "zip",
 ]
@@ -2408,7 +2423,7 @@ dependencies = [
  "serde_json",
  "similar",
  "tempfile",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "tiny_http",
  "tokio",
  "tokio-stream",
@@ -2438,7 +2453,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "tokio",
 ]
 
@@ -2484,7 +2499,7 @@ version = "0.6.0"
 dependencies = [
  "miette 7.6.0",
  "serde",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
 ]
 
 [[package]]
@@ -3230,7 +3245,7 @@ dependencies = [
  "rustc-hash",
  "rustls",
  "socket2",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "tokio",
  "tracing",
  "web-time",
@@ -3251,7 +3266,7 @@ dependencies = [
  "rustls",
  "rustls-pki-types",
  "slab",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "tinyvec",
  "tracing",
  "web-time",
@@ -3413,7 +3428,7 @@ dependencies = [
  "palette",
  "serde",
  "strum",
- "thiserror 2.0.17",
+ "thiserror 2.0.24",
  "unicode-segmentation",
  "unicode-truncate",
  "unicode-width 0.2.3",
@@ -3896,9 +3911,9 @@ checksum = "56e6fa9c48d24d85fb3de5ad847117517440f6beceb7798af16b4a87d616b8d0"
 
 [[package]]
 name = "serde"
-version = "1.0.228"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a8e94ea7f378bd32cbbd37198a4a91436180c5bb472411e48b5ec2e2124ae9e"
+checksum = "8437a8b4601ee770ce0c773480d21c760ee62f8fd64acfa662c4ab70a984f7a9"
 dependencies = [
  "serde_core",
  "serde_derive",
@@ -3906,9 +3921,9 @@ dependencies = [
 
 [[package]]
 name = "serde-saphyr"
-version = "3.1.0"
+version = "3.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5587fbafefea75483aab6909a20bb990d235b20b98e9d021e41c761cc9b38d02"
+checksum = "34d6267b8456f3b735f8b11b9ac358f269f18fddcc948ec588f0fa64cfc230fe"
 dependencies = [
  "annotate-snippets",
  "base64 0.23.1",
@@ -3923,22 +3938,22 @@ dependencies = [
 
 [[package]]
 name = "serde_core"
-version = "1.0.228"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "41d385c7d4ca58e59fc732af25c3983b67ac852c1a25000afe1175de458b67ad"
+checksum = "10d1b8f4d9b0d838d1d99669695e4f1624eee663c864b8082bf19e9ee97d9d28"
 dependencies = [
  "serde_derive",
 ]
 
 [[package]]
 name = "serde_derive"
-version = "1.0.228"
+version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d540f220d3187173da220f885ab66608367b6574e925011a9353e4badda91d79"
+checksum = "b0ae7ca74a3d1f19b1f0505dd53c9be96d8f4b54175516764124da7422cfb85e"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.106",
+ "syn 3.0.3",
 ]
 
 [[package]]
@@ -3978,11 +3993,11 @@ dependencies = [
 
 [[package]]
 name = "serde_spanned"
-version = "1.0.0"
+version = "1.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "40734c41988f7306bb04f0ecf60ec0f3f1caa34290e4e8ea471dcd3346483b83"
+checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
- "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -4527,11 +4542,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.17"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f63587ca0f12b72a0600bcba1d40081f830876000bb46dd2337a3051618f4fc8"
+checksum = "c21300cb2a837045128c2d4c73955e9e85128ad08d789c1b41c24ee1b116d8d6"
 dependencies = [
- "thiserror-impl 2.0.17",
+ "thiserror-impl 2.0.24",
 ]
 
 [[package]]
@@ -4547,13 +4562,13 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.17"
+version = "2.0.24"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ff15c8ecd7de3849db632e14d18d2571fa09dfc5ed93479bc4485c7a517c913"
+checksum = "a34eeede7ab47a68da2c8682932c532f95f05d48040854615b1abea0beb3f2a1"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.106",
+ "syn 3.0.3",
 ]
 
 [[package]]
@@ -4744,7 +4759,7 @@ checksum = "75129e1dc5000bfbaa9fee9d1b21f974f9fbad9daec557a521ee6e080825f6e8"
 dependencies = [
  "indexmap 2.15.0",
  "serde",
- "serde_spanned 1.0.0",
+ "serde_spanned 1.1.3",
  "toml_datetime 0.7.5+spec-1.1.0",
  "toml_parser",
  "toml_writer",
