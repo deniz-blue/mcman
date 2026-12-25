@@ -1,7 +1,10 @@
 use kdl::{KdlNode, KdlValue};
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite};
 use mcman_model::{
-    addons::{version_request::VersionRequest, Addon, AddonMeta, AddonSource},
+    addons::{
+        modrinth::looks_like_version_id, version_request::VersionRequest, Addon, AddonMeta,
+        AddonSource,
+    },
     manifest::{Directory, Manifest},
 };
 use mcman_types::Side;
@@ -9,8 +12,8 @@ use mcman_types::Side;
 use crate::{
     entry_name, introduced_problems,
     kdl::{
-        blocks, describe, field_edit::with_field, insert::insert, line::looks_like_version_id,
-        nodes, presence::inherited_side, problems, properties::set_property, tree, KdlPack,
+        blocks, describe, field_edit::with_field, insert::insert, nodes, presence::inherited_side,
+        problems, properties::set_property, tree, KdlPack,
     },
     line_endings::with_line_endings_of,
     Edit, EditError, Entry, EntryId, FieldValue, NewAddon, Place, Release,

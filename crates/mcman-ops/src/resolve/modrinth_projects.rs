@@ -1,36 +1,27 @@
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::BTreeSet;
 
 use mcman_api::{
     modrinth::{ModrinthClient, ModrinthProject, ModrinthProjectId},
     ApiError,
 };
-use mcman_model::{addons::AddonSource, flat::FlatManifest};
+use mcman_model::{
+    addons::{modrinth::ModrinthAddon, AddonSource},
+    flat::FlatManifest,
+};
 use tokio::sync::Mutex;
+
+use crate::resolve::batch::Batch;
 
 // Modrinth's limit on the length of a request url is not documented; 100 ids stay well under 8 kB.
 pub(crate) const IDS_PER_REQUEST: usize = 100;
 
 #[derive(Default)]
-pub struct ModrinthProjects(Mutex<ProjectLookups>);
-
-#[derive(Default)]
-struct ProjectLookups {
-    wanted: Vec<ModrinthProjectId>,
-    found: HashMap<ModrinthProjectId, ModrinthProject>,
-    missing: HashSet<ModrinthProjectId>,
-}
-
-impl ProjectLookups {
-    fn get(&self, id_or_slug: &ModrinthProjectId) -> Option<&ModrinthProject> {
-        self.found
-            .get(id_or_slug)
-            .or_else(|| self.found.values().find(|found| found.slug == id_or_slug.0))
-    }
-}
+pub struct ModrinthProjects(Mutex<Batch<ModrinthProject>>);
 
 impl ModrinthProjects {
     pub async fn include_in_next_fetch(&self, projects: Vec<ModrinthProjectId>) {
-        self.0.lock().await.wanted.extend(projects);
+        let names = projects.into_iter().map(|project| project.0);
+        self.0.lock().await.want(names);
     }
 
     pub async fn project(
@@ -50,42 +41,19 @@ impl ModrinthProjects {
         client: &ModrinthClient,
         ids_or_slugs: &[ModrinthProjectId],
     ) -> Result<Vec<ModrinthProject>, ApiError> {
-        let mut lookups = self.0.lock().await;
-        lookups.wanted.extend_from_slice(ids_or_slugs);
-        lookups.fetch_wanted(client).await?;
+        let mut batch = self.0.lock().await;
+        batch.want(ids_or_slugs.iter().map(|asked| asked.0.clone()));
+        let unasked: Vec<ModrinthProjectId> =
+            batch.unasked().into_iter().map(ModrinthProjectId).collect();
+        let fetched = fetch_projects(client, &unasked).await?;
+        batch.answer(fetched, |project| {
+            [project.id.to_string(), project.slug.clone()]
+        });
 
         Ok(ids_or_slugs
             .iter()
-            .filter_map(|asked| lookups.get(asked).cloned())
+            .filter_map(|asked| batch.get(&asked.0))
             .collect())
-    }
-}
-
-impl ProjectLookups {
-    async fn fetch_wanted(&mut self, client: &ModrinthClient) -> Result<(), ApiError> {
-        let unasked: BTreeSet<&str> = self
-            .wanted
-            .iter()
-            .filter(|wanted| self.get(wanted).is_none() && !self.missing.contains(wanted))
-            .map(|wanted| wanted.0.as_str())
-            .collect();
-        let unasked: Vec<ModrinthProjectId> = unasked
-            .into_iter()
-            .map(|id| ModrinthProjectId(id.to_owned()))
-            .collect();
-        if !unasked.is_empty() {
-            let fetched = fetch_projects(client, &unasked).await?;
-            self.found
-                .extend(fetched.into_iter().map(|found| (found.id.clone(), found)));
-        }
-        let missing: Vec<ModrinthProjectId> = unasked
-            .into_iter()
-            .filter(|asked| self.get(asked).is_none())
-            .collect();
-        self.missing.extend(missing);
-        self.wanted.clear();
-
-        Ok(())
     }
 }
 
@@ -102,8 +70,8 @@ pub(crate) async fn fetch_projects(
     Ok(projects)
 }
 
-pub(crate) fn declared_in(manifest: &FlatManifest) -> Vec<ModrinthProjectId> {
-    let ids: BTreeSet<&str> = manifest
+pub(super) fn declared_addons(manifest: &FlatManifest) -> impl Iterator<Item = &ModrinthAddon> {
+    manifest
         .targets
         .iter()
         .flat_map(|target| {
@@ -116,9 +84,14 @@ pub(crate) fn declared_in(manifest: &FlatManifest) -> Vec<ModrinthProjectId> {
             uses.chain(inputs)
         })
         .filter_map(|source| match source {
-            AddonSource::Modrinth(addon) => Some(addon.id.as_str()),
+            AddonSource::Modrinth(addon) => Some(addon),
             _ => None,
         })
+}
+
+pub(super) fn declared_in(manifest: &FlatManifest) -> Vec<ModrinthProjectId> {
+    let ids: BTreeSet<&str> = declared_addons(manifest)
+        .map(|addon| addon.id.as_str())
         .collect();
 
     ids.into_iter()

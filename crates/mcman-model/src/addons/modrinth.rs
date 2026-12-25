@@ -6,6 +6,12 @@ use crate::addons::version_request::VersionRequest;
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
 
+pub fn looks_like_version_id(pin: &str) -> bool {
+    pin.len() == 8
+        && pin.chars().all(|c| c.is_ascii_alphanumeric())
+        && pin.chars().any(|c| c.is_ascii_alphabetic())
+}
+
 const ID: EntryDescription = EntryDescription::new(
     "id",
     ValueKind::Domain(&ModelValue::AddonProject(AddonKind::Modrinth)),

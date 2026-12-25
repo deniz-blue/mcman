@@ -86,6 +86,10 @@ fn modrinth() -> FakeServer {
 
     FakeServer::start([
         (
+            "/v2/versions",
+            leaked(format!("[{first},{second},{other}]")),
+        ),
+        (
             "/v2/version_files",
             leaked(format!("{{{}}}", by_hash.join(","))),
         ),

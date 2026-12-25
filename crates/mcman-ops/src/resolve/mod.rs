@@ -13,6 +13,7 @@ use crate::{broken::BrokenEntries, context::AppContext, resolve::mismatches::Mis
 
 pub mod addon;
 mod artifacts;
+mod batch;
 mod curseforge_projects;
 mod error;
 mod fetched_this_run;
@@ -21,6 +22,7 @@ pub mod include;
 mod jobs;
 mod mismatches;
 mod modrinth_projects;
+mod modrinth_versions;
 mod package;
 mod platform;
 mod reuse;
@@ -32,8 +34,10 @@ pub use error::{ProviderError, ResolveError};
 pub use fetched_this_run::FetchedThisRun;
 pub(crate) use git::run_git;
 pub use git::GitError;
+pub(crate) use modrinth_projects::fetch_projects;
 pub use modrinth_projects::ModrinthProjects;
-pub(crate) use modrinth_projects::{fetch_projects, IDS_PER_REQUEST};
+pub(crate) use modrinth_versions::fetch_versions;
+pub use modrinth_versions::ModrinthVersions;
 pub use reuse::LockfileReuse;
 pub(crate) use reuse::{has_entry_named, EntryName};
 pub(crate) use target::find_locked;
@@ -55,6 +59,9 @@ pub async fn resolve_all(
     reuse.check_names(flat)?;
     ctx.modrinth_projects
         .include_in_next_fetch(modrinth_projects::declared_in(flat))
+        .await;
+    ctx.modrinth_versions
+        .include_in_next_fetch(modrinth_versions::declared_in(flat))
         .await;
 
     let location = Location::Path(manifest.to_owned());

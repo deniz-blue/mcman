@@ -1,12 +1,12 @@
 mod common;
 
-use common::{fake_server::FakeServer, ScratchProject};
+use common::{error_code, fake_server::FakeServer, ScratchProject};
 use mcman_ops::{
     project::{update_lockfile, Project},
     resolve::LockfileReuse,
 };
 use mcman_output::TaskReporter;
-use miette::{Diagnostic, Report};
+use miette::Report;
 
 const JAR: &str = "jar bytes";
 const ZIPPED_JAR: &str = "PK jar bytes";
@@ -39,20 +39,6 @@ async fn report_of(manifest: &str, server: &FakeServer) -> Report {
 
 async fn refused(manifest: &str, server: &FakeServer) -> String {
     error_code(&report_of(manifest, server).await)
-}
-
-fn error_code(report: &Report) -> String {
-    let mut diagnostic: Option<&dyn Diagnostic> = Some(report.as_ref());
-    let mut code = String::new();
-
-    while let Some(current) = diagnostic {
-        code = current
-            .code()
-            .map_or(code, |current_code| current_code.to_string());
-        diagnostic = current.diagnostic_source();
-    }
-
-    code
 }
 
 fn paper_service() -> FakeServer {

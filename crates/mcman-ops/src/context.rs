@@ -17,7 +17,7 @@ use mcman_io::{
 use mcman_store::Store;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::resolve::{CurseForgeProjects, ModrinthProjects};
+use crate::resolve::{CurseForgeProjects, ModrinthProjects, ModrinthVersions};
 
 pub const CONCURRENCY: usize = 8;
 pub const REQUESTS_IN_FLIGHT: usize = 8;
@@ -65,6 +65,7 @@ pub struct AppContext {
     pub http: ClientWithMiddleware,
     pub cached_http: ClientWithMiddleware,
     pub modrinth_projects: Arc<ModrinthProjects>,
+    pub modrinth_versions: Arc<ModrinthVersions>,
     pub curseforge_projects: Arc<CurseForgeProjects>,
     pub credentials: Credentials,
     pub api_urls: ApiUrls,
@@ -80,6 +81,7 @@ impl AppContext {
             http: create_base_http_client(limit),
             cached_http,
             modrinth_projects: Arc::default(),
+            modrinth_versions: Arc::default(),
             curseforge_projects: Arc::default(),
             credentials: Credentials::default(),
             api_urls: ApiUrls::default(),

@@ -2,7 +2,10 @@ use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{KdlNamedNode, NodeDescription, Position};
 use mcman_model::{
-    addons::{file::FileAddon, version_request::VersionRequest, Addon, AddonKind, AddonSource},
+    addons::{
+        file::FileAddon, modrinth::looks_like_version_id, version_request::VersionRequest, Addon,
+        AddonKind, AddonSource,
+    },
     manifest::{Line, PackageSelection, Target, TargetMeta},
     package::build::{steps::execute::ExecuteStep, PackageBuild},
     platform::Platform,
@@ -144,10 +147,4 @@ fn as_written(node: &KdlNode) -> String {
         .chain(arguments)
         .collect::<Vec<_>>()
         .join(" ")
-}
-
-pub fn looks_like_version_id(pin: &str) -> bool {
-    pin.len() == 8
-        && pin.chars().all(|c| c.is_ascii_alphanumeric())
-        && pin.chars().any(|c| c.is_ascii_alphabetic())
 }

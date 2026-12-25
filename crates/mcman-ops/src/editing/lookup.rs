@@ -16,7 +16,7 @@ use crate::{
         releases::{compatible_versions, release_of},
         ProjectKind,
     },
-    resolve::{addon::modrinth::select_version, IDS_PER_REQUEST},
+    resolve::{addon::modrinth::select_version, fetch_versions},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -141,13 +141,7 @@ async fn held_versions(
         .filter_map(|wanted| wanted.entry.modrinth.as_ref()?.version_id.clone())
         .map(ModrinthVersionId)
         .collect();
-    let mut versions = Vec::new();
-
-    for ids in ids.chunks(IDS_PER_REQUEST) {
-        versions.extend(client.versions_by_id(ids).await.into_diagnostic()?);
-    }
-
-    Ok(versions)
+    fetch_versions(client, &ids).await.into_diagnostic()
 }
 
 fn current_of<'a>(wanted: &Wanted, held: &'a [ModrinthVersion]) -> Option<&'a ModrinthVersion> {

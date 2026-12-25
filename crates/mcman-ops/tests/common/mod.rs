@@ -11,7 +11,22 @@ use mcman_ops::{
 };
 use mcman_output::TaskReporter;
 use mcman_store::Store;
+use miette::{Diagnostic, Report};
 use tempfile::TempDir;
+
+pub fn error_code(report: &Report) -> String {
+    let mut diagnostic: Option<&dyn Diagnostic> = Some(report.as_ref());
+    let mut code = String::new();
+
+    while let Some(current) = diagnostic {
+        code = current
+            .code()
+            .map_or(code, |current_code| current_code.to_string());
+        diagnostic = current.diagnostic_source();
+    }
+
+    code
+}
 
 pub struct ScratchProject {
     root: TempDir,

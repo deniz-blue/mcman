@@ -391,6 +391,7 @@ async fn an_unpinned_addon_is_on_the_version_in_the_lockfile() {
     let server = FakeServer::start([
         ("/v2/projects", PROJECTS),
         ("/v2/project/sodium/version", answer(format!("[{version}]"))),
+        ("/v2/versions", answer(format!("[{version}]"))),
         ("/v2/version/OldSod13", answer(version)),
         ("/sodium.jar", "jar bytes"),
     ]);
@@ -440,6 +441,7 @@ async fn describing_a_pack_leaves_the_lockfile_as_it_was() {
     let server = FakeServer::start([
         ("/v2/projects", PROJECTS),
         ("/v2/project/sodium/version", answer(format!("[{version}]"))),
+        ("/v2/versions", answer(format!("[{version}]"))),
         ("/v2/version/OldSod13", answer(version)),
         ("/sodium.jar", "jar bytes"),
     ]);

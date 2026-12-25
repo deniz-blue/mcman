@@ -1,15 +1,21 @@
 use std::collections::BTreeMap;
 
-use mcman_api::modrinth::{
-    ModrinthFile, ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionQuery,
-    ModrinthVersionType,
+use mcman_api::{
+    modrinth::{
+        ModrinthClient, ModrinthFile, ModrinthProject, ModrinthProjectId, ModrinthVersion,
+        ModrinthVersionQuery, ModrinthVersionType,
+    },
+    ApiError,
 };
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{modrinth::ModrinthAddon, version_request::VersionRequest},
+    addons::{
+        modrinth::{looks_like_version_id, ModrinthAddon},
+        version_request::VersionRequest,
+    },
     package::{
         source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
         ResolvedPackage,
@@ -58,13 +64,19 @@ pub async fn resolve(
         featured: None,
     };
 
-    let versions = client
-        .versions(&ModrinthProjectId(addon.id.clone()), &query)
-        .await?
-        .ok_or_else(|| ProviderError::NotFound {
-            kind: "Modrinth project",
-            name: addon.id.clone(),
-        })?;
+    let versions = match pinned_by_id(ctx, &client, &addon.id, request).await? {
+        Some(version) => [version]
+            .into_iter()
+            .filter(|version| runs_on_any(version, &loaders))
+            .collect(),
+        None => client
+            .versions(&ModrinthProjectId(addon.id.clone()), &query)
+            .await?
+            .ok_or_else(|| ProviderError::NotFound {
+                kind: "Modrinth project",
+                name: addon.id.clone(),
+            })?,
+    };
 
     let version = select_version(&versions, request).ok_or_else(|| match narrowed_to {
         Some(kind) => no_build(
@@ -98,6 +110,36 @@ pub async fn resolve(
         })?;
 
     to_resolved(addon, &project, version, &files)
+}
+
+async fn pinned_by_id(
+    ctx: &AppContext,
+    client: &ModrinthClient,
+    project: &str,
+    request: VersionRequest<'_>,
+) -> Result<Option<ModrinthVersion>, ApiError> {
+    let Some(id) = request.exact().filter(|pin| looks_like_version_id(pin)) else {
+        return Ok(None);
+    };
+    let Some(version) = ctx.modrinth_versions.version(client, id).await? else {
+        return Ok(None);
+    };
+    let project = ctx
+        .modrinth_projects
+        .project(client, &ModrinthProjectId(project.to_owned()))
+        .await?;
+
+    Ok(project
+        .is_some_and(|project| project.id == version.project_id)
+        .then_some(version))
+}
+
+fn runs_on_any(version: &ModrinthVersion, loaders: &[String]) -> bool {
+    loaders.is_empty()
+        || version
+            .loaders
+            .iter()
+            .any(|loader| loaders.contains(loader))
 }
 
 pub fn loaders_for(platforms: &[Platform]) -> Vec<String> {

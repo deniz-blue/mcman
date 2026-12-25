@@ -32,9 +32,9 @@ use crate::{
     package_cache::{cache_package, ObjectFile},
     resolve::{
         addon::modrinth::loaders_for,
-        fetch_projects,
+        fetch_projects, fetch_versions,
         include::{read_pack_header, resolve_include, PackHeader},
-        FetchedThisRun, IDS_PER_REQUEST,
+        FetchedThisRun,
     },
 };
 
@@ -268,10 +268,8 @@ impl ModrinthFiles {
             .collect();
 
         let mut versions = HashMap::new();
-        for ids in ids.chunks(IDS_PER_REQUEST) {
-            for version in client.versions_by_id(ids).await? {
-                versions.insert(version.id.clone(), version);
-            }
+        for version in fetch_versions(&client, &ids).await? {
+            versions.insert(version.id.clone(), version);
         }
 
         let mut project_ids: Vec<ModrinthProjectId> = versions
