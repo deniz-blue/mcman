@@ -2,7 +2,7 @@ use mcman_api::{
     fabric::FabricMetaClient,
     forge::ForgeClient,
     mojang::{MojangClient, MojangVersionType},
-    neoforge::{neoforge_version_prefix, NeoForgeClient},
+    neoforge::NeoForgeClient,
     papermc::PaperMcClient,
     quilt::QuiltMetaClient,
 };
@@ -65,13 +65,15 @@ pub async fn platform_versions(
                 marked_stable(loader.version, is_stable)
             })
             .collect(),
-        PlatformKind::NeoForge => neoforge(
-            NeoForgeClient::new(http)
-                .versions()
-                .await
-                .into_diagnostic()?,
-            minecraft,
-        ),
+        PlatformKind::NeoForge => {
+            let client = NeoForgeClient::new(http);
+            let versions = match minecraft {
+                Some(minecraft) => client.versions_for(minecraft).await,
+                None => client.versions().await,
+            };
+
+            neoforge(versions.into_diagnostic()?)
+        }
         PlatformKind::Forge => {
             let promotions = ForgeClient::new(http)
                 .promotions()
@@ -96,18 +98,13 @@ pub async fn platform_versions(
     })
 }
 
-fn neoforge(versions: Vec<String>, minecraft: Option<&str>) -> Vec<PlatformVersion> {
-    let prefix = minecraft.map(neoforge_version_prefix).unwrap_or_default();
+fn neoforge(mut found: Vec<String>) -> Vec<PlatformVersion> {
     let numbers = |version: &str| -> Vec<u64> {
         version
             .split(['.', '-'])
             .map_while(|part| part.parse().ok())
             .collect()
     };
-    let mut found: Vec<String> = versions
-        .into_iter()
-        .filter(|version| version.starts_with(&prefix))
-        .collect();
     found.sort_by_cached_key(|version| std::cmp::Reverse(numbers(version)));
 
     found

@@ -17,6 +17,9 @@ pub use installer::*;
 pub const NEOFORGE_MAVEN: &str = "https://maven.neoforged.net/releases";
 const NEOFORGE_GROUP: &str = "net.neoforged";
 const NEOFORGE_ARTIFACT: &str = "neoforge";
+// NeoForge for Minecraft 1.20.1 was published under Forge's artifact name, as `1.20.1-47.1.N`.
+const FORGE_NAMED_ARTIFACT: &str = "forge";
+const FORGE_NAMED_MINECRAFT: &str = "1.20.1";
 
 pub struct NeoForgeClient {
     http: ClientWithMiddleware,
@@ -80,6 +83,27 @@ impl NeoForgeClient {
 
     pub async fn versions(&self) -> Result<Vec<String>, ApiError> {
         Ok(self.metadata().await?.versions)
+    }
+
+    pub async fn versions_for(&self, minecraft: &str) -> Result<Vec<String>, ApiError> {
+        if minecraft != FORGE_NAMED_MINECRAFT {
+            let prefix = neoforge_version_prefix(minecraft);
+            let mut versions = self.versions().await?;
+            versions.retain(|version| version.starts_with(&prefix));
+
+            return Ok(versions);
+        }
+        let metadata = self
+            .maven
+            .metadata(NEOFORGE_GROUP, FORGE_NAMED_ARTIFACT)
+            .await?;
+        let prefix = format!("{minecraft}-");
+
+        Ok(metadata
+            .versions
+            .iter()
+            .filter_map(|version| Some(version.strip_prefix(&prefix)?.to_owned()))
+            .collect())
     }
 }
 

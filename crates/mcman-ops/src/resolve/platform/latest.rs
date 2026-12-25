@@ -2,7 +2,7 @@ use mcman_api::{
     fabric::FabricMetaClient,
     forge::ForgeClient,
     mojang::MojangClient,
-    neoforge::{neoforge_version_prefix, NeoForgeClient},
+    neoforge::NeoForgeClient,
     quilt::{QuiltLoaderVersion, QuiltMetaClient},
 };
 use mcman_model::satisfies::LATEST;
@@ -42,17 +42,19 @@ pub async fn latest_neoforge(
     http: &ClientWithMiddleware,
     minecraft: &str,
 ) -> Result<String, ProviderError> {
-    let prefix = neoforge_version_prefix(minecraft);
-
     NeoForgeClient::new(http.clone())
-        .versions()
+        .versions_for(minecraft)
         .await?
         .into_iter()
         .filter_map(|version| {
-            let build: u64 = version.strip_prefix(&prefix)?.parse().ok()?;
-            Some((build, version))
+            let numbers: Vec<u64> = version
+                .split('.')
+                .map(str::parse)
+                .collect::<Result<_, _>>()
+                .ok()?;
+            Some((numbers, version))
         })
-        .max_by_key(|(build, _)| *build)
+        .max()
         .map(|(_, version)| version)
         .ok_or_else(|| no_stable_release(minecraft))
 }
