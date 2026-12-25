@@ -310,3 +310,24 @@ fn a_picture_with_more_words_than_the_column_is_drawn_once() {
     let screen = render(&mut app, (56, 32));
     assert_eq!(screen.matches("⏳ ").count(), 1, "{screen}");
 }
+
+#[test]
+fn a_packwiz_curseforge_mod_is_asked_for_by_its_project_number() {
+    let jei = "name = \"JEI\"\nfilename = \"jei.jar\"\n[download]\nhash-format = \"sha1\"\nhash = \"h\"\nmode = \"metadata:curseforge\"\n[update.curseforge]\nfile-id = 5101366\nproject-id = 238222\n";
+    let mut app = packwiz_app_of(&[("mods/jei.pw.toml", jei)]);
+    keys(&mut app, "jj");
+    press(&mut app, &[KeyCode::Right]);
+    keys(&mut app, "j");
+    press(&mut app, &[KeyCode::Enter]);
+    click(&mut app, SIZE, "CurseForge");
+
+    let request = app
+        .take_commands(later())
+        .into_iter()
+        .find_map(|command| match command {
+            Command::ProjectPage(request) => Some(request),
+            _ => None,
+        })
+        .expect("a project page");
+    assert_eq!(request.project, "238222");
+}

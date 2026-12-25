@@ -5,7 +5,7 @@ mod keys;
 use std::{rc::Rc, time::Instant};
 
 use mcman_edit::{Entry, EntryId, PackHeader};
-use mcman_model::addons::AddonKind;
+use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_ops::editing::{
     Candidate, Drill, Found, PageRequest, ProjectAddress, ProjectKind, ProjectPage, SourceKind,
     Then,
@@ -83,11 +83,10 @@ pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
         AddonKind::GitHub => SourceKind::GitHub,
         _ => return None,
     };
-    let numbered = entry
-        .details
-        .iter()
-        .find(|(label, _)| *label == "curseforge");
-    let name = numbered.map_or(&entry.name, |(_, id)| id);
+    let name = match &entry.addon {
+        Some(AddonSource::CurseForge(addon)) => &addon.project,
+        _ => &entry.name,
+    };
 
     Some((source, name.clone()))
 }
