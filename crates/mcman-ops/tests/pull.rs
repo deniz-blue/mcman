@@ -25,8 +25,11 @@ platform neoforge loader="21.1.1"
 fn jar(mod_id: &str, version: &str) -> Vec<u8> {
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let metadata = format!("[[mods]]\nmodId = \"{mod_id}\"\nversion = \"{version}\"\n");
-    zip.start_file("META-INF/neoforge.mods.toml", FileOptions::default())
-        .expect("a file in the jar");
+    zip.start_file(
+        "META-INF/neoforge.mods.toml",
+        FileOptions::default().last_modified_time(zip::DateTime::default()),
+    )
+    .expect("a file in the jar");
     zip.write_all(metadata.as_bytes())
         .expect("writes the metadata");
 
