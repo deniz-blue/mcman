@@ -104,8 +104,33 @@ pub enum Reply {
 fn message(report: miette::Report) -> String {
     let mut parts: Vec<String> = report.chain().map(ToString::to_string).collect();
     parts.dedup();
+    let reasons = reasons_of(&report);
+    if !reasons.is_empty() {
+        parts.push(reasons.join("; "));
+    }
 
     parts.join(": ")
+}
+
+fn reasons_of(report: &miette::Report) -> Vec<String> {
+    report
+        .related()
+        .into_iter()
+        .flatten()
+        .map(|reason| {
+            let source = reason.source_code().or_else(|| report.source_code());
+            let label = reason.labels().and_then(|mut labels| labels.next());
+            let line = source
+                .zip(label)
+                .and_then(|(source, label)| source.read_span(label.inner(), 0, 0).ok())
+                .map(|found| found.line() + 1);
+
+            match line {
+                Some(line) => format!("line {line}: {reason}"),
+                None => reason.to_string(),
+            }
+        })
+        .collect()
 }
 
 fn crashed(error: JoinError) -> Reply {

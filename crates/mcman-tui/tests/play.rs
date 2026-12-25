@@ -20,7 +20,7 @@ use mcman_ops::{
 };
 use mcman_output::TaskReporter;
 use mcman_store::Store;
-use mcman_tui::{answer, App, IconSet};
+use mcman_tui::{answer, App, Command, IconSet, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tempfile::TempDir;
 use zip::{write::FileOptions, ZipWriter};
@@ -556,4 +556,25 @@ async fn building_a_target_leaves_the_launcher_alone() {
         .is_file());
     assert_shows(&playground.screen(), &["built client"]);
     assert!(!playground.prism.path().join("instances").exists());
+}
+
+#[tokio::test]
+async fn a_manifest_that_cannot_be_read_says_why_and_where() {
+    let playground = Playground::new().await;
+    let manifest = playground.project.path().join("mcman.kdl");
+
+    for (text, reason) in [
+        (
+            "platform minecraft version=\"1.21.1\"\nplatfrom paper\n",
+            "line 2: ",
+        ),
+        ("dir mods {\n", "line 1: "),
+    ] {
+        put(&manifest, text.as_bytes());
+        let command = Command::Check(manifest.clone());
+        let Reply::Checked(Err(message)) = answer(&playground.context, command).await else {
+            panic!("{text} was read");
+        };
+        assert!(message.contains(reason), "{message}");
+    }
 }
