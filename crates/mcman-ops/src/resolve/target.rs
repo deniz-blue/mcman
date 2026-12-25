@@ -11,6 +11,7 @@ use mcman_model::{
 };
 use mcman_output::{Amount, TaskHandle};
 use mcman_types::Side;
+use tokio::sync::Semaphore;
 
 use crate::{
     context::{AppContext, CONCURRENCY},
@@ -298,15 +299,6 @@ pub async fn resolve_targets(
             false => resolve_again(task, label, declared.span, resolve).await,
         }
     };
-    let addons = addon_jobs
-        .run(
-            CONCURRENCY,
-            &mut failures,
-            |key| key.declared.value.entry_name(),
-            resolve_addon_job,
-        )
-        .await;
-
     let resolve_include_job = async |job: &Job<IncludeKey<'_>>| {
         let IncludeKey { declared, side } = &job.key;
         let name = declared.value.entry_name();
@@ -327,15 +319,6 @@ pub async fn resolve_targets(
             .resolve_new(task, declared.value.label(), declared.span, resolve)
             .await
     };
-    let includes = include_jobs
-        .run(
-            1,
-            &mut failures,
-            |key| key.declared.value.entry_name(),
-            resolve_include_job,
-        )
-        .await;
-
     let resolve_package_job = async |job: &Job<PackageKey<'_>>| {
         let PackageKey {
             declared,
@@ -379,14 +362,19 @@ pub async fn resolve_targets(
             }
         }
     };
-    let packages = package_jobs
-        .run(
-            CONCURRENCY,
-            &mut failures,
-            |key| key.declared.name.clone(),
-            resolve_package_job,
-        )
-        .await;
+    let limit = Semaphore::new(CONCURRENCY);
+    let (addons, includes, packages) = tokio::join!(
+        addon_jobs.run(&limit, resolve_addon_job),
+        include_jobs.run(&limit, resolve_include_job),
+        package_jobs.run(&limit, resolve_package_job),
+    );
+    let addons =
+        addon_jobs.record_failures(addons, &mut failures, |key| key.declared.value.entry_name());
+    let includes = include_jobs.record_failures(includes, &mut failures, |key| {
+        key.declared.value.entry_name()
+    });
+    let packages =
+        package_jobs.record_failures(packages, &mut failures, |key| key.declared.name.clone());
 
     reused_entries += addon_jobs.count_never_needed()
         + include_jobs.count_never_needed()

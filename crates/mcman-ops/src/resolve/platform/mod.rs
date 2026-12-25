@@ -11,6 +11,7 @@ use mcman_model::{
 };
 use mcman_output::TaskHandle;
 use reqwest_middleware::ClientWithMiddleware;
+use tokio::sync::Semaphore;
 
 use crate::{
     context::{AppContext, CONCURRENCY},
@@ -125,9 +126,9 @@ pub(super) async fn resolve_platforms(
             Some(slot(&mut minecraft_jobs, reuse, target, key, declared.held))
         })
         .collect();
-    let minecraft_locked = minecraft_jobs
-        .run(CONCURRENCY, failures, name_of, lock)
-        .await;
+    let limit = Semaphore::new(CONCURRENCY);
+    let results = minecraft_jobs.run(&limit, lock).await;
+    let minecraft_locked = minecraft_jobs.record_failures(results, failures, name_of);
 
     let mut jobs = Jobs::new();
     let slots: Vec<Result<Vec<Slot>, usize>> = declared
@@ -166,7 +167,8 @@ pub(super) async fn resolve_platforms(
                 .collect())
         })
         .collect();
-    let locked = jobs.run(CONCURRENCY, failures, name_of, lock).await;
+    let results = jobs.run(&limit, lock).await;
+    let locked = jobs.record_failures(results, failures, name_of);
     *reused += minecraft_jobs.count_never_needed() + jobs.count_never_needed();
 
     slots

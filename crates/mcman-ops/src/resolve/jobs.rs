@@ -1,8 +1,10 @@
 use std::future::Future;
 
+use futures::future::join_all;
 use mcman_output::TaskHandle;
+use tokio::sync::Semaphore;
 
-use crate::{bracketed_unless_all, concurrency::join_at_most, resolve::ResolveError};
+use crate::{bracketed_unless_all, resolve::ResolveError};
 
 pub(super) struct Jobs<Key>(Vec<Job<Key>>);
 
@@ -96,26 +98,31 @@ impl<Key: PartialEq> Jobs<Key> {
 
     pub async fn run<'j, R, F>(
         &'j self,
-        at_once: usize,
-        failures: &mut Failures,
-        name_of: impl Fn(&Key) -> String,
+        limit: &Semaphore,
         run: impl Fn(&'j Job<Key>) -> F,
-    ) -> Outcomes<R>
+    ) -> Vec<Option<Result<R, ResolveError>>>
     where
         F: Future<Output = Result<R, ResolveError>>,
     {
         let tasks = self.0.iter().map(|job| {
             let running = job.is_needed.then(|| run(job));
             async move {
-                match running {
-                    Some(running) => Some(running.await),
-                    None => None,
-                }
+                let running = running?;
+                let _permit = limit.acquire().await.expect("never closed");
+
+                Some(running.await)
             }
         });
 
-        let results = join_at_most(at_once, tasks).await;
+        join_all(tasks).await
+    }
 
+    pub fn record_failures<R>(
+        &self,
+        results: Vec<Option<Result<R, ResolveError>>>,
+        failures: &mut Failures,
+        name_of: impl Fn(&Key) -> String,
+    ) -> Outcomes<R> {
         results
             .into_iter()
             .zip(&self.0)
