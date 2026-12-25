@@ -17,7 +17,7 @@ fn found(client: &SpigetClient, resource: SpigetResource, version: Option<String
         version: version.clone(),
     };
     let note = match resource.external {
-        true => "not on SpigotMC".to_owned(),
+        true => "not hosted on SpigotMC".to_owned(),
         false => version.unwrap_or_default(),
     };
 
