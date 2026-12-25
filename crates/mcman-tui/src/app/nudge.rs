@@ -1,5 +1,4 @@
 use mcman_edit::{Edit, Entry, Place};
-use mcman_ops::editing::PackFile;
 
 use crate::{
     app::{confirm::lineage, App},
@@ -8,7 +7,7 @@ use crate::{
 
 impl App {
     fn can_reorder(&self) -> bool {
-        matches!(self.file, PackFile::Manifest(_)) && self.filter.value().is_empty()
+        self.document.entries_can_be_reordered() && self.filter.value().is_empty()
     }
 
     pub(crate) fn can_nudge(&self, is_up: bool) -> bool {

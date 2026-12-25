@@ -1,7 +1,6 @@
 use std::{collections::HashSet, path::PathBuf};
 
 use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
-use mcman_ops::editing::PackFile;
 
 use crate::{
     app::{confirm::lineage, disk::path_of, App, Details, Page, Preview, SideOf},
@@ -212,11 +211,11 @@ impl App {
 
     pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
         let is_use_line = entry.addon_kind().is_some() || entry.kind == EntryKind::Addon;
-        let is_of_the_manifest = matches!(self.file, PackFile::Manifest(_))
-            && !entry.kind.is_on_disk()
-            && entry.kind != EntryKind::File;
+        let is_written = !entry.kind.is_on_disk() && entry.kind != EntryKind::File;
 
-        self.is_the_pack(&entry.id) || is_use_line || is_of_the_manifest
+        self.is_the_pack(&entry.id)
+            || is_use_line
+            || is_written && self.document.every_written_entry_has_a_page()
     }
 
     pub(crate) fn open_row(&mut self) {

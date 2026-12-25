@@ -129,7 +129,7 @@ fn node_parts(entry: &Entry) -> PageParts {
 impl App {
     fn target_parts(&self, target: &Entry) -> PageParts {
         let mut parts = node_parts(target);
-        if matches!(self.file, PackFile::Manifest(_)) {
+        if self.document.builds_targets() {
             parts
                 .buttons
                 .extend(is_a_client_target(target).then_some(PageRow::Play));

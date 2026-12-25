@@ -8,7 +8,7 @@ use mcman_edit::{Entry, EntryId, EntryKind};
 use mcman_model::addons::AddonKind;
 use mcman_ops::check::CheckSummary;
 use mcman_ops::{
-    editing::{LockedVersions, OpenPack, PackFile},
+    editing::{LockedVersions, OpenPack},
     play::{Launcher, LauncherPlaces, ListedInstance, OwnFilesAnswer, PlayOutcome, PlayTarget},
 };
 
@@ -729,6 +729,6 @@ impl App {
             _ => None,
         };
 
-        entry.filter(|entry| is_a_target(entry) && matches!(self.file, PackFile::Manifest(_)))
+        entry.filter(|entry| is_a_target(entry) && self.document.builds_targets())
     }
 }

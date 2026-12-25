@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 
-use mcman_ops::editing::PackFile;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use tui_input::{backend::crossterm::EventHandler, Input};
 
@@ -271,7 +270,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Check",
         Icon::Run,
         &[],
-        |app| matches!(app.file, PackFile::Manifest(_)),
+        |app| app.document.can_be_checked(),
         App::check_the_pack,
     ),
     UserCommand::new(

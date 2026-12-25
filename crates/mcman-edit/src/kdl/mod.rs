@@ -69,6 +69,22 @@ fn innermost(entries: &[Entry], document: &KdlDocument, at: usize) -> Option<Ent
 }
 
 impl PackDocument for KdlPack {
+    fn builds_targets(&self) -> bool {
+        true
+    }
+
+    fn can_be_checked(&self) -> bool {
+        true
+    }
+
+    fn entries_can_be_reordered(&self) -> bool {
+        true
+    }
+
+    fn every_written_entry_has_a_page(&self) -> bool {
+        true
+    }
+
     fn header(&self) -> PackHeader {
         header::header(&self.text, &self.name)
     }

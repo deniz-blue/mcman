@@ -63,6 +63,22 @@ pub trait PackDocument: Send + Sync {
         false
     }
 
+    fn builds_targets(&self) -> bool {
+        false
+    }
+
+    fn can_be_checked(&self) -> bool {
+        false
+    }
+
+    fn entries_can_be_reordered(&self) -> bool {
+        false
+    }
+
+    fn every_written_entry_has_a_page(&self) -> bool {
+        false
+    }
+
     fn entries_in_target(&self, _target: &EntryId) -> Vec<EntryId> {
         Vec::new()
     }
