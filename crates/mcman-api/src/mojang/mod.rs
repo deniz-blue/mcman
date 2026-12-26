@@ -42,6 +42,8 @@ pub struct MojangVersion {
     pub kind: MojangVersionType,
     pub url: String,
     pub sha1: String,
+    #[serde(rename = "releaseTime")]
+    pub release_time: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

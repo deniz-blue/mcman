@@ -86,7 +86,7 @@ impl FabricLibrary {
 }
 
 pub struct FabricProfileDocument {
-    pub json: String,
+    pub json: serde_json::Value,
     pub profile: FabricProfile,
 }
 
@@ -148,9 +148,13 @@ impl FabricMetaClient {
         loader_version: &str,
     ) -> Result<FabricProfileDocument, ApiError> {
         let url = self.profile_url(game_version, loader_version, "profile");
-        let json = get_text(&self.http, &url).await?;
-        let profile =
-            serde_json::from_str(&json).map_err(|source| ApiError::InvalidJson { url, source })?;
+        let text = get_text(&self.http, &url).await?;
+        let invalid = |source| ApiError::InvalidJson {
+            url: url.clone(),
+            source,
+        };
+        let json: serde_json::Value = serde_json::from_str(&text).map_err(invalid)?;
+        let profile = FabricProfile::deserialize(&json).map_err(invalid)?;
 
         Ok(FabricProfileDocument { json, profile })
     }

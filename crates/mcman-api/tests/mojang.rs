@@ -186,6 +186,7 @@ fn listed_version(body: &[u8], server: &TestServer) -> MojangVersion {
         kind: MojangVersionType::Release,
         url: format!("{}/1.21.1.json", server.url),
         sha1: ChecksumAlgorithm::Sha1.digest(body),
+        release_time: "2024-08-08T12:24:45+00:00".to_owned(),
     }
 }
 

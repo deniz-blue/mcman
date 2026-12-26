@@ -20,6 +20,7 @@ async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::
     let mut context = project.context().await;
     context.api_urls.papermc = server.url.clone();
     context.api_urls.fabric_meta = server.url.clone();
+    context.api_urls.mojang_meta = server.url.clone();
     context.api_urls.forge_files = server.url.clone();
     context.api_urls.forge_maven = server.url.clone();
     context.api_urls.neoforge_maven = server.url.clone();
@@ -952,9 +953,16 @@ target smp path="./smp" type=server
 
 const FABRIC_CLIENT_PROFILE: &str = r#"{"id":"fabric-loader-0.16.10-1.21.1","inheritsFrom":"1.21.1","releaseTime":"2026-01-01T00:00:00+0000","time":"2026-01-01T00:00:00+0000","type":"release","mainClass":"net.fabricmc.loader.impl.launch.knot.KnotClient","arguments":{"game":[],"jvm":[]},"libraries":[{"name":"net.fabricmc:intermediary:1.21.1","url":"{server}/maven/"}]}"#;
 
-#[tokio::test]
-async fn a_fabric_client_is_a_version_and_its_libraries_in_a_game_folder() {
-    let server = FakeServer::start([
+const MINECRAFT_VERSIONS: &str = r#"{"latest":{"release":"1.21.1","snapshot":"1.21.1"},"versions":[{"id":"1.21.1","type":"release","url":"{server}/1.21.1.json","sha1":"0","releaseTime":"2024-08-08T12:24:45+00:00"}]}"#;
+
+const FABRIC_CLIENT: &str = r#"
+platform minecraft version="1.21.1"
+use fabric client loader="0.16.10"
+target game path="./game" type=client
+"#;
+
+fn fabric_client_service() -> FakeServer {
+    FakeServer::start([
         (
             "/v2/versions/loader/1.21.1/0.16.10/profile/json",
             FABRIC_CLIENT_PROFILE,
@@ -963,22 +971,22 @@ async fn a_fabric_client_is_a_version_and_its_libraries_in_a_game_folder() {
             "/maven/net/fabricmc/intermediary/1.21.1/intermediary-1.21.1.jar",
             JAR,
         ),
-    ]);
+        ("/mc/game/version_manifest_v2.json", MINECRAFT_VERSIONS),
+    ])
+}
 
-    let project = built(
-        r#"
-platform minecraft version="1.21.1"
-use fabric client loader="0.16.10"
-target game path="./game" type=client
-"#,
-        &server,
-    )
-    .await;
+#[tokio::test]
+async fn a_fabric_client_is_a_version_and_its_libraries_in_a_game_folder() {
+    let server = fabric_client_service();
+
+    let project = built(FABRIC_CLIENT, &server).await;
 
     assert_eq!(
         project
             .read("game/versions/fabric-loader-0.16.10-1.21.1/fabric-loader-0.16.10-1.21.1.json"),
-        FABRIC_CLIENT_PROFILE.replace("{server}", &server.url)
+        FABRIC_CLIENT_PROFILE
+            .replace("{server}", &server.url)
+            .replace("2026-01-01T00:00:00+0000", "2024-08-08T12:24:45+00:00")
     );
     assert_eq!(
         project.read("game/libraries/net/fabricmc/intermediary/1.21.1/intermediary-1.21.1.jar"),
@@ -989,6 +997,40 @@ target game path="./game" type=client
         lockfile.contains(r#"use fabric client loader="0.16.10""#),
         "{lockfile}"
     );
+}
+
+#[tokio::test]
+async fn updating_a_fabric_client_with_nothing_new_leaves_the_lockfile_as_it_was() {
+    let server = fabric_client_service();
+    let project = built(FABRIC_CLIENT, &server).await;
+    let locked = project.read("mcman.lock");
+    let served_later = FABRIC_CLIENT_PROFILE
+        .replace("{server}", &server.url)
+        .replace("2026-01-01T00:00:00+0000", "2026-01-01T00:00:07+0000");
+    let later = FakeServer::start_with_files(
+        [],
+        [(
+            "/v2/versions/loader/1.21.1/0.16.10/profile/json",
+            served_later.into_bytes(),
+        )],
+    );
+    let mut context = project.context().await;
+    context.api_urls.fabric_meta = later.url.clone();
+    context.api_urls.mojang_meta = server.url.clone();
+    let loaded = Project::load(project.path("mcman.kdl"))
+        .await
+        .expect("the manifest loads");
+
+    update_lockfile(
+        &context,
+        &loaded,
+        &LockfileReuse::Never,
+        &TaskReporter::open(),
+    )
+    .await
+    .expect("the update");
+
+    assert_eq!(project.read("mcman.lock"), locked);
 }
 
 #[tokio::test]
