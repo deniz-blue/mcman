@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use clap::{Args, Subcommand};
 use miette::Result;
 
@@ -24,9 +22,9 @@ enum InitCommand {
 }
 
 impl InitArgs {
-    pub async fn run(self, store: Option<&Path>) -> Result<()> {
+    pub async fn run(self) -> Result<()> {
         match self.command {
-            InitCommand::Project(args) => args.run(store).await,
+            InitCommand::Project(args) => args.run().await,
             InitCommand::Mmc(args) => args.run().await,
         }
     }

@@ -10,14 +10,11 @@ Start a new mcman.kdl
 
 ```sh
 mcman init project my-server                                           # new project
-mcman init project --from ../my-pack/pack.toml                         # from a pack
-mcman init project my-server --from https://example.com/pack.mrpack    # from a URL
 ```
 
 | Option | Description |
 | --- | --- |
 | `<PATH>` | Folder or .kdl file to create the manifest in [default: .] |
-| `--from <FROM>` | Path or URL of a packwiz, packweave, mrpack or CurseForge modpack to start from |
 
 ## `mcman init mmc`
 

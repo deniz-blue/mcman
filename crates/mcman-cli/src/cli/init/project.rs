@@ -1,19 +1,12 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use clap::Args;
-use mcman_io::{
-    fs::{read_text_if_exists, write_atomically, FsError},
-    location::Location,
-};
-use mcman_ops::{
-    install::STATE_FILE_NAME,
-    project::{manifest_from_pack, LOOSE_FILES_FOLDERS},
-};
-use mcman_output::TaskReporter;
-use miette::{Diagnostic, IntoDiagnostic, Result};
+use mcman_io::fs::write_atomically;
+use mcman_ops::install::{ignore_state_file, STATE_FILE_NAME};
+use miette::{Diagnostic, Result};
 use thiserror::Error;
 
-use crate::cli::{manifest::MANIFEST_NAME, open_context};
+use crate::cli::manifest::MANIFEST_NAME;
 
 const INIT_TEMPLATE: &str = r#"target smp
 
@@ -36,26 +29,17 @@ struct ManifestExists {
 pub struct InitProjectArgs {
     /// Folder or .kdl file to create the manifest in [default: .]
     pub path: Option<PathBuf>,
-
-    /// Path or URL of a packwiz, packweave, mrpack or CurseForge modpack to start from
-    #[arg(long)]
-    pub from: Option<String>,
 }
 
 impl InitProjectArgs {
-    pub async fn run(self, store: Option<&Path>) -> Result<()> {
+    pub async fn run(self) -> Result<()> {
         let path = manifest_path_for(self.path);
 
         if path.exists() {
             return Err(ManifestExists { path }.into());
         }
 
-        let contents = match &self.from {
-            Some(pack) => manifest_of_pack(store, &path, pack).await?,
-            None => INIT_TEMPLATE.to_owned(),
-        };
-
-        write_atomically(&path, contents.as_bytes()).await?;
+        write_atomically(&path, INIT_TEMPLATE.as_bytes()).await?;
 
         println!("wrote {}", path.display());
 
@@ -74,51 +58,4 @@ fn manifest_path_for(argument: Option<PathBuf>) -> PathBuf {
         Some(folder) => folder.join(MANIFEST_NAME),
         None => PathBuf::from(MANIFEST_NAME),
     }
-}
-
-async fn manifest_of_pack(store: Option<&Path>, manifest: &Path, pack: &str) -> Result<String> {
-    for folder in LOOSE_FILES_FOLDERS {
-        let path = manifest.with_file_name(folder);
-        if path.exists() {
-            return Err(ManifestExists { path }.into());
-        }
-    }
-
-    let ctx = open_context(store).await?;
-    let manifest_location = Location::Path(std::path::absolute(manifest).into_diagnostic()?);
-    let pack = Location::relative_to_working_directory(pack)?;
-    let reporter = TaskReporter::open();
-    let converted =
-        manifest_from_pack(&ctx, &manifest_location, &pack, &reporter.task("Reading")).await?;
-
-    for file in &converted.loose_files {
-        let destination = manifest.with_file_name(file.path.as_path());
-        ctx.store
-            .objects()
-            .copy(&file.object.key, &destination)
-            .await?;
-    }
-
-    Ok(converted.manifest)
-}
-
-async fn ignore_state_file(gitignore: &Path) -> Result<bool, FsError> {
-    let existing = read_text_if_exists(gitignore).await?.unwrap_or_default();
-    let already_ignored = existing
-        .lines()
-        .any(|line| line.trim().trim_start_matches('/') == STATE_FILE_NAME);
-
-    if already_ignored {
-        return Ok(false);
-    }
-
-    let separator = if existing.is_empty() || existing.ends_with('\n') {
-        ""
-    } else {
-        "\n"
-    };
-    let contents = format!("{existing}{separator}{STATE_FILE_NAME}\n");
-    write_atomically(gitignore, contents.as_bytes()).await?;
-
-    Ok(true)
 }

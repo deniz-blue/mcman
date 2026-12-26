@@ -128,7 +128,7 @@ impl Cli {
             Command::Explain(args) => args.run().await,
             Command::Check(args) => args.run(self.store.as_deref()).await,
             Command::Diff(args) => args.run().await,
-            Command::Init(args) => args.run(self.store.as_deref()).await,
+            Command::Init(args) => args.run().await,
             Command::Fmt(args) => args.run().await,
             Command::Lsp(args) => args.run(self.store.as_deref()).await,
             Command::Api(args) => args.run().await,
