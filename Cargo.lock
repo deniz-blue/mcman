@@ -1989,25 +1989,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kdl-language-server"
-version = "0.6.0"
-dependencies = [
- "crossbeam-channel",
- "kdl",
- "line-index",
- "lsp-server",
- "lsp-types",
- "mcman-kdl",
- "miette 7.6.0",
- "serde",
- "serde_json",
- "similar",
- "thiserror 2.0.24",
- "tokio",
- "url",
-]
-
-[[package]]
 name = "kurbo"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2314,15 +2295,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcman-kdl-lsp"
+version = "0.6.0"
+dependencies = [
+ "crossbeam-channel",
+ "kdl",
+ "line-index",
+ "lsp-server",
+ "lsp-types",
+ "mcman-kdl",
+ "miette 7.6.0",
+ "serde",
+ "serde_json",
+ "similar",
+ "thiserror 2.0.24",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "mcman-lsp"
 version = "0.6.0"
 dependencies = [
  "futures",
- "kdl-language-server",
  "lsp-server",
  "mcman-api",
  "mcman-edit",
  "mcman-kdl",
+ "mcman-kdl-lsp",
  "mcman-model",
  "mcman-ops",
  "mcman-output",

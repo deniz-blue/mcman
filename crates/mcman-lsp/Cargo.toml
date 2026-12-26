@@ -9,7 +9,7 @@ license.workspace = true
 
 [dependencies]
 futures = "0.3"
-kdl-language-server.workspace = true
+mcman-kdl-lsp.workspace = true
 mcman-api.workspace = true
 mcman-edit.workspace = true
 mcman-kdl.workspace = true

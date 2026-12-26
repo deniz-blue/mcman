@@ -4,8 +4,8 @@ mod modrinth;
 
 use std::{path::Path, sync::Arc, thread, time::Duration};
 
-use kdl_language_server::serve;
 use lsp_server::{Connection, Message, Notification, Request, RequestId};
+use mcman_kdl_lsp::serve;
 use mcman_lsp::McmanDialect;
 use mcman_ops::context::AppContext;
 use mcman_store::Store;

@@ -1,4 +1,4 @@
-use kdl_language_server::{nodes, Document, Hint, NodeAt};
+use mcman_kdl_lsp::{nodes, Document, Hint, NodeAt};
 use mcman_model::manifest::Manifest;
 use mcman_ops::context::AppContext;
 

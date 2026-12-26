@@ -1,9 +1,9 @@
 use std::ops::Range;
 
-use kdl_language_server::{
+use mcman_kdl::NodeDescription;
+use mcman_kdl_lsp::{
     serve_stdio, Action, Dialect, Document, Finding, Hint, Link, Place, ServeError, Suggestion,
 };
-use mcman_kdl::NodeDescription;
 use mcman_model::manifest::Manifest;
 use mcman_ops::context::AppContext;
 use tokio::{runtime::Handle, task::spawn_blocking};

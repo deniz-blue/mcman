@@ -1,5 +1,5 @@
-use kdl_language_server::{nodes, Document, Link as Clickable, NodeAt};
 use mcman_kdl::KdlNode;
+use mcman_kdl_lsp::{nodes, Document, Link as Clickable, NodeAt};
 use mcman_model::{
     addons::{version_request::VersionRequest, AddonSource},
     manifest::{Line, Manifest},

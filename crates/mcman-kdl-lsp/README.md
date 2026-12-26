@@ -1,4 +1,4 @@
-# kdl-language-server
+# mcman-kdl-lsp
 
 A language server for any KDL format that describes its nodes with `mcman-kdl`. From the description alone it gives syntax errors, completion, hover, symbols, folding and file links. A `Dialect` adds what only its own format knows.
 

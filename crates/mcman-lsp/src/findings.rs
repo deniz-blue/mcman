@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use kdl_language_server::{nodes, Document, Finding, NodeAt, Severity};
+use mcman_kdl_lsp::{nodes, Document, Finding, NodeAt, Severity};
 use mcman_model::{
     addons::version_request::VersionRequest, flat::from_manifest_collecting, manifest::Manifest,
 };

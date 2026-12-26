@@ -1,5 +1,5 @@
-use kdl_language_server::{NodeAt, Written};
 use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId};
+use mcman_kdl_lsp::{NodeAt, Written};
 use mcman_model::{addons::AddonKind, value::ModelValue};
 use mcman_ops::{
     context::AppContext,

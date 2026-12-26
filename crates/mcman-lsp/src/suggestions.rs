@@ -1,5 +1,5 @@
-use kdl_language_server::{Document, Place, Suggestion, SuggestionKind};
 use mcman_edit::PackHeader;
+use mcman_kdl_lsp::{Document, Place, Suggestion, SuggestionKind};
 use mcman_model::{
     addons::AddonKind, manifest::Manifest, platform::PlatformKind, value::ModelValue,
 };

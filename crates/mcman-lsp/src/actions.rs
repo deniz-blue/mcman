@@ -1,7 +1,7 @@
 use std::ops::Range;
 
-use kdl_language_server::{Action, Document};
 use mcman_edit::{Edit, Entry, PackDocument, Place};
+use mcman_kdl_lsp::{Action, Document};
 use mcman_ops::{
     context::AppContext,
     editing::{plan_addition, release_taken, AdditionRequest, Candidate, Present, ProjectKind},

@@ -1,6 +1,6 @@
-use kdl_language_server::{Document, Place};
 use mcman_edit::Release;
 use mcman_kdl::{EntryDescription, KdlNamedNode, ValueKind};
+use mcman_kdl_lsp::{Document, Place};
 use mcman_model::{addons::Addon, manifest::Manifest, value::ModelValue};
 use mcman_ops::{
     context::AppContext,
