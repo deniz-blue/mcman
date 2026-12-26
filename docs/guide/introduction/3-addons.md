@@ -14,13 +14,13 @@ use hangar ViaVersion version="5.13.2"
 
 Usually, each addon will produce a single file, but some addons may produce multiple files.
 
-You can view the [reference for all the addons](../../reference/use/index.md) that are currently supported by `mcman`.
-
 <OutputPicture picture="addons" />
+
+You can view the [reference for all the addons](../../reference/use/index.md) that are currently supported by `mcman`.
 
 ## Folders
 
-As usual, mods go into the mods folder, and resourse packs go into the resourcepacks folder. Addons themselves do not define where the files go. You will need to use the `dir` node to create directories to put addons in.
+As usual, mods go into the mods folder, and resource packs go into the resourcepacks folder. Addons themselves do not define where the files go. You will need to use the `dir` node to create directories to put addons in.
 
 ```kdl
 dir "mods" {

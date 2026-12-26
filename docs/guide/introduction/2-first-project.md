@@ -7,16 +7,20 @@ The manifest file is named `mcman.kdl` and is written in [KDL](https://kdl.dev/)
 You can either start by making an empty `mcman.kdl` file or use the
 
 ```bash
-mcman init
+mcman init project
 ```
 
-command to create a new manifest interactively.
+command to create one in the current folder.
 
 ## Converting existing modpacks
 
-If you want to *convert* an existing modpack into a manifest, you can use the `mcman convert` command. This command supports various formats, including Modrinth, Curseforge, Packwiz, Unsup, and Packweave.
+If you want to *convert* an existing modpack into a manifest, you can use the `mcman convert` command. This command supports various formats, including Modrinth, CurseForge, Packwiz, and Packweave.
 
-Keep in mind that you actually don't need to convert a modpack into a manifest. `mcman` supports *including* modpacks in a manifest! We will cover this later in the guide.
+```bash
+mcman convert some-modpack.mrpack my-project/mcman.kdl
+```
+
+Keep in mind that you actually don't need to convert a modpack into a manifest. `mcman` supports *including* modpacks in a manifest! We cover this in [Including a modpack](../going-further/including.md).
 
 ## What's next?
 
@@ -40,8 +44,8 @@ You can actually use `mcman edit` to edit more than just the manifest.
 
 ```bash
 mcman edit some-modpack.mrpack
-mcman edit https://example.com/packwiz/pack.toml
-mcman edit <path or url to a supported format>
+mcman edit some-packwiz-modpack/pack.toml
+mcman edit <path to a supported format>
 ```
 
 In the next parts of this guide, we will go over the main KDL nodes that you can use in your manifest and how to use them.

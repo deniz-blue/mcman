@@ -32,7 +32,7 @@ cargo install --locked --path mcman/crates/mcman-cli
 
 ## Documentation
 
-- [Guide](./docs/guide/0-installation.md)
+- [Guide](./docs/guide/introduction/1-installation.md)
 - [`mcman.kdl` reference](./docs/reference/manifest.md)
 - [Commands](./docs/reference/commands/build.md)
 

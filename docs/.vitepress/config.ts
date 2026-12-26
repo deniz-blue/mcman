@@ -5,6 +5,8 @@ import { commands, manifest } from "./reference-sidebar.json";
 
 const page = (text: string, link: string): DefaultTheme.SidebarItem => ({ text, link });
 
+const guideSections = ["introduction", "going-further", "misc"];
+
 const config = withSidebar(defineConfig({
 	title: "mcman",
 	description: "Documentation for mcman",
@@ -19,7 +21,7 @@ const config = withSidebar(defineConfig({
 		search: { provider: "local" },
 
 		nav: [
-			{ text: "Guide", link: "/guide/0-what-is-mcman", activeMatch: "^/guide/" },
+			{ text: "Guide", link: "/guide/introduction/0-what-is-mcman", activeMatch: "^/guide/" },
 			{ text: "Reference", link: "/reference/manifest", activeMatch: "^/reference/" },
 		],
 
@@ -29,12 +31,12 @@ const config = withSidebar(defineConfig({
 }), {
 	scanStartPath: "guide",
 	resolvePath: "/guide/",
-	rootGroupText: "Guide",
 	useTitleFromFileHeading: true,
 	hyphenToSpace: true,
 	capitalizeFirst: true,
-	sortMenusOrderNumericallyFromLink: true,
-	sortFolderTo: "bottom",
+	sortMenusByCustomFunction: (a, b) =>
+		guideSections.indexOf(a.fileName) - guideSections.indexOf(b.fileName) ||
+		a.fileName.localeCompare(b.fileName, undefined, { numeric: true }),
 	prefixSeparator: /^\d+-/,
 	removePrefixAfterOrdering: true,
 });

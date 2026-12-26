@@ -4,7 +4,7 @@ There's a few ways to install `mcman` depending on your OS or environment.
 
 ## Installation
 
-The only requirement for `mcman` is to have `git` installed, but it is optional unless you want to `use git` in your project.
+`mcman` has no requirements of its own. You only need `git` if you want to `use git` in your project.
 
 ### Linux / macOS
 
@@ -13,7 +13,7 @@ The only requirement for `mcman` is to have `git` installed, but it is optional 
 ### Build from source
 
 ```bash
-cargo install https://github.com/deniz-blue/mcman.git
+cargo install --locked --git https://github.com/deniz-blue/mcman --branch cardboard mcman-cli
 ```
 
 ## Setup
@@ -36,4 +36,4 @@ mcman completions <shell>
 mcman lsp
 ```
 
-We also have a [VSCode extension](../../../editors/vscode)!
+We also have a [VSCode extension](https://github.com/deniz-blue/mcman/tree/cardboard/editors/vscode)!
