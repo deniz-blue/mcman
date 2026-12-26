@@ -331,8 +331,8 @@ fn art_beside(
     name: &mut Line<'static>,
     (icon_at, source_at): (u16, u16),
 ) -> Option<(u16, RowArt)> {
-    let is_own_file = entry.addon_kind() == Some(AddonKind::File);
-    let mut art = drawn_for_the_file(app, entry).map(|art| match is_own_file {
+    let has_a_source_column = source_icon(app, entry).is_some();
+    let mut art = drawn_for_the_file(app, entry).map(|art| match has_a_source_column {
         true => (source_at, art),
         false => (icon_at, art),
     });
