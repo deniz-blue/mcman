@@ -10,6 +10,26 @@ async fn store() -> (TempDir, Store) {
 }
 
 #[tokio::test]
+async fn clearing_a_store_that_was_never_made_is_done_already() {
+    let root = TempDir::new().expect("a temp dir");
+    let never_made = root.path().join("store");
+
+    Store::clear(&never_made).await.expect("nothing to clear");
+
+    assert!(!never_made.exists());
+}
+
+#[tokio::test]
+async fn a_store_in_use_says_who_may_be_using_it() {
+    let (root, _held) = store().await;
+
+    let error = Store::clear(root.path()).await.expect_err("it is held");
+
+    let help = miette::Diagnostic::help(&error).expect("help").to_string();
+    assert!(help.contains("mcman edit"), "{help}");
+}
+
+#[tokio::test]
 async fn an_object_written_against_a_checksum_is_found_by_it() {
     let (_root, store) = store().await;
     let sha256 = Checksums::of_bytes(ChecksumAlgorithm::Sha256, b"hello world");

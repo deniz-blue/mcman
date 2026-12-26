@@ -52,6 +52,9 @@ impl Store {
 
     pub async fn clear(path: impl Into<PathBuf>) -> Result<(), StoreError> {
         let path = path.into();
+        if metadata_if_exists(&path).await?.is_none() {
+            return Ok(());
+        }
         if metadata_if_exists(&paths::lock(&path)).await?.is_none() {
             return Err(StoreError::NotAStore { path });
         }

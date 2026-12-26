@@ -14,7 +14,7 @@ pub enum StoreError {
     NotAStore { path: PathBuf },
 
     #[error("the store at `{}` is in use", .path.display())]
-    #[diagnostic(help("Another mcman is building. Wait for it to finish, or run this later."))]
+    #[diagnostic(help("Another mcman is using the downloads: a build, `mcman edit`, or the one your editor runs. Close it and run this again."))]
     InUse { path: PathBuf },
 
     #[error("`{hex}` is not a blake3 hash")]
