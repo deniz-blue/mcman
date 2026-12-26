@@ -11,6 +11,7 @@ use crate::{
 pub(crate) const INSTANCE_CONFIG: &str = "instance.cfg";
 const COMPONENTS_FILE: &str = "mmc-pack.json";
 const MINECRAFT_UID: &str = "net.minecraft";
+const UPDATERS: [&str; 2] = ["unsup", "packwiz-installer"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Loader {
@@ -105,6 +106,26 @@ impl Instance {
         let settings = Settings::read(&self.folder.join(INSTANCE_CONFIG))?;
 
         Ok(settings.and_then(|settings| settings.get("lastLaunchTime").map(str::to_owned)))
+    }
+
+    pub fn updates_from_a_pack(&self) -> Result<bool, MmcError> {
+        let settings = Settings::read(&self.folder.join(INSTANCE_CONFIG))?;
+        let setting = |key| settings.as_ref().and_then(|settings| settings.get(key));
+        let is_an_updater = |text: &str| {
+            let text = text.to_lowercase();
+
+            UPDATERS.iter().any(|updater| text.contains(updater))
+        };
+        let started_by_one = ["PreLaunchCommand", "JvmArgs"]
+            .into_iter()
+            .filter_map(setting)
+            .any(is_an_updater);
+        let has_one_as_a_component = components_of(&self.folder)
+            .iter()
+            .filter_map(|component| component["uid"].as_str())
+            .any(is_an_updater);
+
+        Ok(setting("ManagedPack") == Some("true") || started_by_one || has_one_as_a_component)
     }
 
     pub fn game_folder(&self) -> PathBuf {

@@ -28,6 +28,9 @@ impl App {
 
     fn click(&mut self, position: Position, now: Instant) {
         let target = self.hits.at(position).map(|(_, target)| target.clone());
+        if self.asking_before_editing.is_some() && !matches!(target, Some(Target::Key(_))) {
+            return;
+        }
         if self.value_menu.is_some() {
             return self.click_on_the_value_menu(target);
         }

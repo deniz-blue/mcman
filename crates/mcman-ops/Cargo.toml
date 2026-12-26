@@ -16,6 +16,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 mcman-api.workspace = true
 mcman-edit.workspace = true
 mcman-io = { workspace = true, features = ["kdl"] }
+mcman-jar.workspace = true
 mcman-kdl.workspace = true
 mcman-mmc.workspace = true
 mcman-model.workspace = true

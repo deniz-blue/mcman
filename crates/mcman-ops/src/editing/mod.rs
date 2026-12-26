@@ -6,6 +6,7 @@ mod disk;
 mod download;
 mod find;
 mod formatting;
+mod instance;
 mod link;
 mod lock;
 mod lookup;
@@ -45,5 +46,5 @@ pub use project_page::{
 };
 pub use releases::{release_taken, releases_of, DatedRelease};
 pub use save::{plan_save, write_changes, write_pack, LockProblem, SaveError, SavePlan};
-pub use save_as::{format_of, left_behind_by_saving_as, save_as};
+pub use save_as::{left_behind_by_saving_as, save_as};
 pub use source_kind::SourceKind;

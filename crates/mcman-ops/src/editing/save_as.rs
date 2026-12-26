@@ -8,7 +8,7 @@ use mcman_model::{addons::AddonSource, lockfile::lockfile_path};
 use mcman_modpack::PackFormat;
 use mcman_output::TaskReporter;
 use mcman_types::Side;
-use miette::{Context, IntoDiagnostic, Result};
+use miette::{bail, miette, Context, IntoDiagnostic, Result};
 use zip::ZipArchive;
 
 use crate::{
@@ -22,8 +22,8 @@ use crate::{
     project::local_sources,
 };
 
-pub fn format_of(file: &PackFile) -> OutputFormat {
-    match file {
+fn format_of(file: &PackFile) -> Option<OutputFormat> {
+    Some(match file {
         PackFile::Manifest(_) => OutputFormat::Project,
         PackFile::Packwiz(_) => OutputFormat::Pack(PackFormat::Packwiz),
         PackFile::Unpacked(kind, _) | PackFile::Archive(kind, _) => {
@@ -33,7 +33,8 @@ pub fn format_of(file: &PackFile) -> OutputFormat {
                 ModpackKind::Packweave => PackFormat::Packweave,
             })
         }
-    }
+        PackFile::Instance(_) => return None,
+    })
 }
 
 pub async fn save_as(
@@ -43,12 +44,15 @@ pub async fn save_as(
     output: &Path,
     reporter: &TaskReporter,
 ) -> Result<()> {
+    if !document.can_be_saved_as() {
+        bail!("this {} can't be saved as a pack", file.format_name());
+    }
     let format = OutputFormat::of_output(output)?;
     let scratch = ctx.store.tmp()?;
     let folder = scratch.path().join("pack");
     let copy = edited_copy(ctx, file, document, &folder).await?;
 
-    if format != format_of(file) {
+    if Some(format) != format_of(file) {
         convert(ctx, &PackSource::Local(copy), output, reporter).await?;
 
         return Ok(());
@@ -101,7 +105,7 @@ pub fn left_behind_by_saving_as(
             );
         }
     }
-    if format == format_of(file) {
+    if Some(format) == format_of(file) {
         return Ok(left);
     }
 
@@ -258,6 +262,7 @@ fn copy_of(file: &PackFile, folder: &Path) -> Result<PackFile> {
 
             PackFile::Archive(*kind, copy)
         }
+        PackFile::Instance(_) => return Err(miette!("an instance can't be copied as a pack")),
     })
 }
 

@@ -11,8 +11,8 @@ use crate::cli::{open_context, settings_file};
 
 #[derive(Debug, Args)]
 pub struct EditArgs {
-    /// A mcman.kdl, packwiz pack.toml, packweave modpack.json, mrpack, CurseForge zip or a
-    /// folder holding one [default: current folder]
+    /// A mcman.kdl, packwiz pack.toml, packweave modpack.json, mrpack, CurseForge zip, a folder
+    /// holding one, or a Prism or MultiMC instance [default: current folder]
     pub path: Option<PathBuf>,
 }
 

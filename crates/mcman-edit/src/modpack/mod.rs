@@ -91,7 +91,7 @@ fn file_entry(id: &str, shown_at: &str, side: Option<Side>) -> Entry {
     entry
 }
 
-fn file_name(name: &str) -> Result<&str, EditError> {
+pub(crate) fn file_name(name: &str) -> Result<&str, EditError> {
     let is_one = RelativePath::parse(name).is_ok()
         && !["", ".", ".."].contains(&name)
         && !name.contains(['/', '\\']);
@@ -102,7 +102,7 @@ fn file_name(name: &str) -> Result<&str, EditError> {
     }
 }
 
-fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Result<(), EditError> {
+pub(crate) fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Result<(), EditError> {
     let listing = addon.download.as_ref().map(|download| &download.listing);
     let Some(Listing::Modrinth { project, .. }) = listing else {
         return Ok(());
@@ -128,7 +128,7 @@ fn inside_the_pack(path: &str) -> Result<(), EditError> {
         .map_err(|error| EditError::Invalid(error.to_string()))
 }
 
-fn folder_at(entries: &[Entry], place: &Place) -> Result<String, EditError> {
+pub(crate) fn folder_at(entries: &[Entry], place: &Place) -> Result<String, EditError> {
     Ok(match place {
         Place::Into(id) if id.0.is_empty() || *id == EntryId::of_the_pack() => String::new(),
         Place::Into(id) => id.0.trim_end_matches('/').to_owned(),
@@ -141,7 +141,7 @@ fn folder_at(entries: &[Entry], place: &Place) -> Result<String, EditError> {
     })
 }
 
-fn joined(folder: &str, name: &str) -> String {
+pub(crate) fn joined(folder: &str, name: &str) -> String {
     match folder {
         "" => name.to_owned(),
         folder => format!("{folder}/{name}"),

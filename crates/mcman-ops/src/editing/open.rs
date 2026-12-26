@@ -14,11 +14,13 @@ use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use miette::{bail, Context, IntoDiagnostic, Result};
 
 use crate::editing::{
+    instance::open_instance,
     lock::{locked_versions, LockedVersions},
     modpack_files::{read_archive, read_folder, ModpackKind},
 };
 
 const MANIFEST_NAME: &str = "mcman.kdl";
+const INSTANCE_CONFIG: &str = "instance.cfg";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PackFile {
@@ -26,6 +28,7 @@ pub enum PackFile {
     Packwiz(PathBuf),
     Unpacked(ModpackKind, PathBuf),
     Archive(ModpackKind, PathBuf),
+    Instance(PathBuf),
 }
 
 impl PackFile {
@@ -34,14 +37,15 @@ impl PackFile {
             Self::Manifest(path)
             | Self::Packwiz(path)
             | Self::Unpacked(_, path)
-            | Self::Archive(_, path) => path,
+            | Self::Archive(_, path)
+            | Self::Instance(path) => path,
         }
     }
 
     pub fn archive(&self) -> Option<&Path> {
         match self {
             Self::Archive(_, path) => Some(path),
-            Self::Manifest(_) | Self::Packwiz(_) | Self::Unpacked(..) => None,
+            Self::Manifest(_) | Self::Packwiz(_) | Self::Unpacked(..) | Self::Instance(_) => None,
         }
     }
 
@@ -54,6 +58,7 @@ impl PackFile {
             Self::Manifest(_) => "mcman",
             Self::Packwiz(_) => "packwiz",
             Self::Unpacked(kind, _) | Self::Archive(kind, _) => kind.name(),
+            Self::Instance(_) => "instance",
         }
     }
 }
@@ -65,7 +70,7 @@ pub struct OpenPack {
 }
 
 pub const PACKS_THAT_OPEN: &str = "mcman.kdl, packwiz's pack.toml, packweave's modpack.json, \
-    an mrpack or a CurseForge zip, or a folder holding one";
+    an mrpack, a CurseForge zip, a folder holding one of those, or a Prism or MultiMC instance";
 
 pub fn pack_at(path: &Path) -> Option<PackFile> {
     if path.is_dir() {
@@ -76,7 +81,12 @@ pub fn pack_at(path: &Path) -> Option<PackFile> {
             (true, _) => Some(PackFile::Manifest(manifest)),
             (false, true) => Some(PackFile::Packwiz(pack)),
             (false, false) => ModpackKind::in_folder(path)
-                .map(|(kind, manifest)| PackFile::Unpacked(kind, manifest)),
+                .map(|(kind, manifest)| PackFile::Unpacked(kind, manifest))
+                .or_else(|| {
+                    let config = path.join(INSTANCE_CONFIG);
+
+                    config.is_file().then_some(PackFile::Instance(config))
+                }),
         };
     }
 
@@ -86,6 +96,7 @@ pub fn pack_at(path: &Path) -> Option<PackFile> {
         _ if !path.is_file() => None,
         _ if name.ends_with(".kdl") => Some(PackFile::Manifest(path.to_owned())),
         _ if name == PACK_TOML => Some(PackFile::Packwiz(path.to_owned())),
+        _ if name == INSTANCE_CONFIG => Some(PackFile::Instance(path.to_owned())),
         _ => ModpackKind::of_manifest_file(path)
             .map(|kind| PackFile::Unpacked(kind, path.to_owned()))
             .or_else(|| {
@@ -100,9 +111,10 @@ pub fn open_pack(file: PackFile) -> Result<OpenPack> {
     let locked = match &file {
         PackFile::Manifest(path) => locked_versions(path)
             .wrap_err_with(|| format!("could not read the lockfile of `{}`", path.display()))?,
-        PackFile::Packwiz(_) | PackFile::Unpacked(..) | PackFile::Archive(..) => {
-            LockedVersions::default()
-        }
+        PackFile::Packwiz(_)
+        | PackFile::Unpacked(..)
+        | PackFile::Archive(..)
+        | PackFile::Instance(_) => LockedVersions::default(),
     };
 
     Ok(OpenPack {
@@ -124,6 +136,7 @@ pub(super) fn open_document(file: &PackFile) -> Result<Box<dyn PackDocument>> {
         PackFile::Archive(kind, path) => {
             open_modpack(*kind, path.to_owned(), read_archive(*kind, path)?)?
         }
+        PackFile::Instance(config) => Box::new(open_instance(config)?),
     })
 }
 

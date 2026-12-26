@@ -97,7 +97,9 @@ impl Hints {
     fn save(&mut self, app: &App) {
         if app.is_unsaved() && !app.is_browsing() {
             self.control("ctrl+s", "save", 's');
-            self.command(&SAVE_AS, "save as");
+            if app.document.can_be_saved_as() {
+                self.command(&SAVE_AS, "save as");
+            }
         }
     }
 }
@@ -326,7 +328,10 @@ fn scroll_hint(app: &App, hints: &mut Hints) {
 fn hints(app: &App) -> Vec<Hint> {
     let mut hints = Hints::default();
 
-    if app.asking_to_quit {
+    if app.asking_before_editing.is_some() {
+        hints.word("y", "proceed", KeyCode::Char('y'));
+        hints.word("n", "quit", KeyCode::Char('n'));
+    } else if app.asking_to_quit {
         hints.word("s", "save", KeyCode::Char('s'));
         hints.word("d", "don't save", KeyCode::Char('d'));
         hints.word("esc", "cancel", KeyCode::Esc);
@@ -352,6 +357,9 @@ fn hints(app: &App) -> Vec<Hint> {
 pub fn status(app: &App) -> Option<Text<'static>> {
     let icons = app.icons();
 
+    if let Some(question) = app.asking_before_editing {
+        return Some(Text::styled(format!(" {question}"), bold()));
+    }
     if app.asking_to_quit {
         return Some(Text::styled(" unsaved changes", bold()));
     }

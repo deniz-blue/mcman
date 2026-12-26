@@ -168,7 +168,7 @@ impl App {
             buttons: (updatable > 0)
                 .then_some(PageRow::UpdateAll(updatable))
                 .into_iter()
-                .chain([PageRow::SaveAs])
+                .chain(self.document.can_be_saved_as().then_some(PageRow::SaveAs))
                 .collect(),
             ..PageParts::default()
         };

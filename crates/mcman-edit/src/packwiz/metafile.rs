@@ -1,4 +1,7 @@
-use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    relative_path::RelativePath,
+};
 use mcman_modpack::packwiz::{
     PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
     PackwizCurseForgeUpdates, PackwizMetafile, PackwizMetafileDownload, PackwizMetafileUpdate,
@@ -11,6 +14,28 @@ use crate::{
     line_endings::with_line_endings_of, packwiz::index::invalid, EditError, Listing, NewAddon,
     PinnedDownload, Release,
 };
+
+const PRISM_VERSION_NUMBER: &str = "x-prismlauncher-version-number";
+
+pub fn checksums_of(release: &Release) -> Result<Checksums, EditError> {
+    Checksums::new(ChecksumAlgorithm::Sha512, release.sha512.clone()).map_err(invalid)
+}
+
+pub fn of_release(project: &str, title: &str, release: &Release) -> Result<String, EditError> {
+    let filename = RelativePath::parse(&release.file_name).map_err(invalid)?;
+    let mut metafile =
+        PackwizMetafile::new(&filename, release.url.clone(), &checksums_of(release)?);
+    metafile.name = title.to_owned();
+    metafile.update = Some(PackwizMetafileUpdate {
+        modrinth: Some(PackwizModrinthUpdate {
+            mod_id: project.to_owned(),
+            version: release.version_id.clone(),
+        }),
+        curseforge: None,
+    });
+
+    toml::to_string_pretty(&metafile).map_err(invalid)
+}
 
 pub fn written(addon: &NewAddon) -> Result<String, EditError> {
     let Some(download) = &addon.download else {
@@ -127,6 +152,9 @@ pub fn with_release(text: &str, release: &Release) -> Result<String, EditError> 
         &mut metafile["update"]["modrinth"]["version"],
         &release.version_id,
     );
+    if metafile.contains_key(PRISM_VERSION_NUMBER) {
+        replace(&mut metafile[PRISM_VERSION_NUMBER], &release.version_number);
+    }
 
     Ok(with_line_endings_of(text, metafile.to_string()))
 }

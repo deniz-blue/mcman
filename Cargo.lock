@@ -2406,6 +2406,7 @@ dependencies = [
  "mcman-api",
  "mcman-edit",
  "mcman-io",
+ "mcman-jar",
  "mcman-kdl",
  "mcman-mmc",
  "mcman-model",

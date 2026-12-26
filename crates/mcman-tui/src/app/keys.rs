@@ -57,6 +57,14 @@ impl App {
         if control && key.code == KeyCode::Char('c') {
             return self.ask_to_quit();
         }
+        if self.asking_before_editing.is_some() {
+            match key.code {
+                KeyCode::Char('y') => self.asking_before_editing = None,
+                KeyCode::Char('n') | KeyCode::Esc => self.quit(),
+                _ => {}
+            }
+            return;
+        }
         if self.asking_to_quit {
             if !is_chorded_letter(key) {
                 self.on_quit_key(key.code);

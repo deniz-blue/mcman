@@ -44,6 +44,21 @@ impl PackageStore {
         Ok(write_atomically(&path, &json).await?)
     }
 
+    pub async fn read_record_of_file<T: DeserializeOwned>(
+        &self,
+        sha512: &str,
+    ) -> Result<Option<T>, StoreError> {
+        self.read_record(&of_file(sha512)).await
+    }
+
+    pub async fn write_record_of_file<T: Serialize + ?Sized>(
+        &self,
+        sha512: &str,
+        record: &T,
+    ) -> Result<(), StoreError> {
+        self.write_record(&of_file(sha512), record).await
+    }
+
     pub fn log_path(&self, package: &blake3::Hash) -> PathBuf {
         self.logs.join(format!("{}.log", package.to_hex()))
     }
@@ -51,4 +66,8 @@ impl PackageStore {
     fn record_path(&self, package: &blake3::Hash) -> PathBuf {
         self.records.join(format!("{}.json", package.to_hex()))
     }
+}
+
+fn of_file(sha512: &str) -> blake3::Hash {
+    blake3::hash(format!("file {sha512}").as_bytes())
 }

@@ -114,6 +114,12 @@ pub async fn convert(
     let readable = match source {
         PackSource::Url(location) => Readable::Pack(location.clone()),
         PackSource::OldServer(server) => Readable::OldServer(server.clone()),
+        PackSource::Local(PackFile::Instance(config)) => {
+            return Err(miette!(
+                "`{}` is a Prism or MultiMC instance, and convert reads packs",
+                config.parent().unwrap_or(Path::new(".")).display()
+            ))
+        }
         PackSource::Local(PackFile::Manifest(manifest)) => {
             let OutputFormat::Pack(format) = format else {
                 bail!("`{}` is already a mcman project", manifest.display());

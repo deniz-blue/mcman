@@ -169,6 +169,14 @@ pub async fn record_stored_object(
         object: object.clone(),
         executable: false,
     };
+    let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
+    if let (Some(origin), Some(sha512)) = (&download.modrinth, sha512) {
+        let version = (&origin.project_id, &origin.version_id);
+        store
+            .packages()
+            .write_record_of_file(sha512, &version)
+            .await?;
+    }
 
     store
         .packages()

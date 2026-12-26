@@ -131,6 +131,7 @@ pub struct App {
     pub(crate) filter: Input,
     pub(crate) typing_filter: bool,
     pub(crate) asking_to_quit: bool,
+    pub(crate) asking_before_editing: Option<&'static str>,
     pub(crate) quits_after_saving: bool,
     pub(crate) pages: Vec<Page>,
     pub(crate) notice: Option<Notice>,
@@ -165,6 +166,7 @@ pub struct App {
 impl App {
     pub fn new(pack: OpenPack) -> Self {
         let header = pack.document.header();
+        let asking_before_editing = pack.document.warning_before_editing();
         let mut app = Self {
             top: pack.document.pack_entry(),
             header,
@@ -194,6 +196,7 @@ impl App {
             filter: Input::default(),
             typing_filter: false,
             asking_to_quit: false,
+            asking_before_editing,
             quits_after_saving: false,
             pages: Vec::new(),
             notice: None,
@@ -312,6 +315,10 @@ impl App {
 
     pub fn is_asking_to_quit(&self) -> bool {
         self.asking_to_quit
+    }
+
+    pub fn is_asking_before_editing(&self) -> bool {
+        self.asking_before_editing.is_some()
     }
 
     pub fn settings(&self) -> &Settings {

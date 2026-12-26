@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_edit::{FileChange, FileContents, PackDocument};
+use mcman_edit::{instance::DISABLED_SUFFIX, FileChange, FileContents, PackDocument};
 use mcman_io::{
     fs::{canonicalize_if_exists, read_text_if_exists, remove_file_if_exists},
     kdl_file::read_kdl_file_or_default,
@@ -28,6 +28,7 @@ use crate::{
     broken::UnlockedEntry,
     context::AppContext,
     editing::{
+        instance::check_game_is_closed,
         modpack_files::{digest_in_archive, digest_of_file},
         open::open_document,
         PackFile,
@@ -153,7 +154,8 @@ async fn fetch_downloads(ctx: &AppContext, changes: &mut [FileChange]) -> Result
         };
         let location = Location::Url(Url::parse(url).into_diagnostic()?);
         let object = find_or_copy_into_store(ctx, &location, Some(checksums)).await?;
-        let is_a_jar = change.path.extension().is_some_and(|end| end == "jar");
+        let name = change.path.to_string_lossy();
+        let is_a_jar = name.trim_end_matches(DISABLED_SUFFIX).ends_with(".jar");
         if is_a_jar && !is_a_zip(ctx, &object.key)? {
             bail!("{url} gave something that isn't a jar");
         }
@@ -176,6 +178,10 @@ fn bytes_to_write(contents: &FileContents) -> Result<Vec<u8>> {
 }
 
 pub async fn write_pack(file: &PackFile, changes: &[FileChange]) -> Result<()> {
+    if let PackFile::Instance(config) = file {
+        check_game_is_closed(config)?;
+    }
+
     match file.archive() {
         Some(archive) => write_archive(archive, changes).await,
         None => write_changes(changes).await,

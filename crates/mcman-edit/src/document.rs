@@ -86,6 +86,14 @@ pub trait PackDocument: Send + Sync {
         false
     }
 
+    fn can_be_saved_as(&self) -> bool {
+        true
+    }
+
+    fn warning_before_editing(&self) -> Option<&'static str> {
+        None
+    }
+
     fn entries_in_target(&self, _target: &EntryId) -> Vec<EntryId> {
         Vec::new()
     }

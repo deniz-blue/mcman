@@ -4,6 +4,7 @@ mod edit;
 mod entry;
 mod files;
 mod header;
+pub mod instance;
 pub mod kdl;
 mod line_endings;
 pub mod modpack;

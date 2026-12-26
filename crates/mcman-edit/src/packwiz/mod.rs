@@ -13,7 +13,7 @@ use crate::{
 mod apply;
 mod ignore;
 mod index;
-mod metafile;
+pub(crate) mod metafile;
 mod tree;
 
 pub use self::ignore::PackwizIgnore;

@@ -177,7 +177,7 @@ pub(crate) const SAVE_AS: UserCommand = UserCommand::new(
     "Save as",
     Icon::Save,
     &[Shortcut::letter("S", 'S')],
-    |app| !app.is_browsing(),
+    |app| !app.is_browsing() && app.document.can_be_saved_as(),
     App::save_as,
 );
 
