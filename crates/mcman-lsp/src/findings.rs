@@ -8,7 +8,7 @@ use mcman_ops::{
     check::{check_without_downloading, CheckedTarget},
     concurrency::join_at_most,
     context::AppContext,
-    editing::{release_taken, releases_of},
+    editing::releases_of,
     project::Project,
 };
 use miette::{Diagnostic, SourceSpan};
@@ -167,40 +167,44 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
     let fitting = lookups::releases(context, &surroundings, &node, &project.text)
         .await
         .ok()?;
-    let minecraft = surroundings.minecraft().unwrap_or("any version");
-    let place = format!(
-        "Minecraft {minecraft} on {}",
-        surroundings.loaders(None).join(" or ")
-    );
+    let loaders = surroundings.loaders(None);
+    let place: Vec<String> = [
+        surroundings
+            .minecraft()
+            .map(|minecraft| format!("Minecraft {minecraft}")),
+        (!loaders.is_empty()).then(|| format!("on {}", loaders.join(" or "))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let place = place.join(" ");
+    let for_place = match place.is_empty() {
+        true => String::new(),
+        false => format!(" for {place}"),
+    };
     let pinned = lookups::modrinth_version(&node)
         .filter(|version| VersionRequest::of(Some(&version.text)).exact().is_some());
 
     let Some(pinned) = pinned else {
         let written = lookups::modrinth_version(&node).map(|version| version.text.as_str());
-        let taken = release_taken(
-            context,
-            &project.text,
-            surroundings.loaders(None),
-            surroundings.minecraft(),
-            written,
-        )
-        .await
-        .ok()?;
+        let taken = lookups::release_fitting(context, &surroundings, &node, &project.text, written)
+            .await
+            .ok()?;
         let message = match fitting.is_empty() {
+            true if place.is_empty() => format!("`{}` has no versions", project.text),
             true => format!("no version of `{}` is for {place}", project.text),
             false => format!(
-                "`{}` has only early versions for {place}; write version=\"beta\" or \"alpha\"",
+                "`{}` has only early versions{for_place}; write version=\"beta\" or \"alpha\"",
                 project.text
             ),
         };
 
         return finding(&project.range, Severity::Warning, message).filter(|_| taken.is_none());
     };
-    let is_named = |release: &mcman_edit::Release| {
-        release.version_id == pinned.text || release.version_number == pinned.text
-    };
-
-    if fitting.iter().any(|found| is_named(&found.release)) {
+    if fitting
+        .iter()
+        .any(|found| found.release.is_written_as(&pinned.text))
+    {
         return None;
     }
 
@@ -208,7 +212,10 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
         .await
         .ok()?;
 
-    match every.iter().any(|found| is_named(&found.release)) {
+    match every
+        .iter()
+        .any(|found| found.release.is_written_as(&pinned.text))
+    {
         true => {
             let message = format!("version `{}` is not for {place}", pinned.text);
             finding(&pinned.range, Severity::Warning, message)

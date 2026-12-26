@@ -3,7 +3,7 @@ use mcman_kdl_lsp::{NodeAt, Written};
 use mcman_model::{addons::AddonKind, value::ModelValue};
 use mcman_ops::{
     context::AppContext,
-    editing::{releases_of, DatedRelease},
+    editing::{release_taken, releases_of, DatedRelease},
 };
 use miette::{IntoDiagnostic, Result};
 
@@ -42,6 +42,25 @@ pub async fn releases(
         project,
         surroundings.loaders(chosen),
         surroundings.minecraft(),
+    )
+    .await
+}
+
+pub async fn release_fitting(
+    context: &AppContext,
+    surroundings: &Surroundings,
+    node: &NodeAt,
+    project: &str,
+    written: Option<&str>,
+) -> Result<Option<DatedRelease>> {
+    let chosen = written_as(node, ModelValue::ModLoader).map(|loader| loader.text.as_str());
+
+    release_taken(
+        context,
+        project,
+        surroundings.loaders(chosen),
+        surroundings.minecraft(),
+        written,
     )
     .await
 }

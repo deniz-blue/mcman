@@ -87,6 +87,49 @@ fn a_mod_with_only_betas_is_warned_about_until_betas_are_asked_for() {
 }
 
 #[test]
+fn hovering_a_mod_with_only_betas_agrees_with_its_warning() {
+    let shown = |line: &str| {
+        let mut editor = Editor::with_modrinth();
+        let found = editor.at_cursor("textDocument/hover", &format!("target out\n{line}\n"));
+
+        found["contents"]["value"]
+            .as_str()
+            .expect("markdown")
+            .to_owned()
+    };
+
+    let release_wanted = shown("use modrinth nig|htly");
+    assert!(
+        release_wanted.contains("only early versions fit this pack"),
+        "{release_wanted}"
+    );
+    let beta_wanted = shown("use modrinth nig|htly version=beta");
+    assert!(
+        beta_wanted.contains("latest that fits: `1.0-beta`"),
+        "{beta_wanted}"
+    );
+}
+
+#[test]
+fn a_warning_about_a_pack_without_a_platform_names_no_empty_one() {
+    let mut editor = Editor::with_modrinth();
+    editor.open("target out\nuse modrinth nightly\nuse modrinth nope\n");
+
+    let messages: Vec<String> = editor
+        .diagnostics()
+        .iter()
+        .filter_map(|found| found["message"].as_str().map(str::to_owned))
+        .collect();
+
+    assert!(
+        messages.contains(
+            &"`nightly` has only early versions; write version=\"beta\" or \"alpha\"".to_owned()
+        ),
+        "{messages:?}"
+    );
+}
+
+#[test]
 fn a_newer_version_is_hinted_after_a_pinned_id() {
     let mut editor = Editor::with_modrinth();
     editor.open(PACK);

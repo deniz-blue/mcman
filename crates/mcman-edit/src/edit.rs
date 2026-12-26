@@ -24,6 +24,12 @@ pub struct Release {
     pub size: Option<u64>,
 }
 
+impl Release {
+    pub fn is_written_as(&self, written: &str) -> bool {
+        self.version_id == written || self.version_number == written
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewAddon {
     pub name: String,

@@ -1,7 +1,11 @@
 use mcman_edit::Release;
 use mcman_kdl::{EntryDescription, KdlNamedNode, ValueKind};
 use mcman_kdl_lsp::{Document, Place};
-use mcman_model::{addons::Addon, manifest::Manifest, value::ModelValue};
+use mcman_model::{
+    addons::{version_request::VersionRequest, Addon},
+    manifest::Manifest,
+    value::ModelValue,
+};
 use mcman_ops::{
     context::AppContext,
     editing::{AddonInfo, AddonVersionInfo, DatedRelease, DescribeAddon, Support},
@@ -67,7 +71,12 @@ async fn newer_releases(
     let releases = lookups::releases(context, &surroundings, &place.node, project)
         .await
         .unwrap_or_default();
-    let pinned = lookups::modrinth_version(&place.node).map(|version| version.text.as_str());
+    let written = lookups::modrinth_version(&place.node).map(|version| version.text.as_str());
+    let channel = written.filter(|written| VersionRequest::of(Some(written)).exact().is_none());
+    let latest = lookups::release_fitting(context, &surroundings, &place.node, project, channel)
+        .await
+        .ok()
+        .flatten();
     let entries = PackEntries::look_up(context, document).await;
     let update = entries.as_ref().and_then(|entries| {
         let entry = entries.at(place.node.range.start)?;
@@ -75,7 +84,7 @@ async fn newer_releases(
         entries.update_for(&entry)
     });
 
-    version_line(&releases, pinned, update)
+    version_line(&releases, written, latest.as_ref(), update)
 }
 
 fn card(info: &dyn AddonInfo, version: Option<String>) -> String {
@@ -124,19 +133,13 @@ fn held_version(held: &dyn AddonVersionInfo) -> String {
 fn version_line(
     releases: &[DatedRelease],
     pinned: Option<&str>,
+    latest: Option<&DatedRelease>,
     update: Option<&Release>,
 ) -> String {
-    let is_pinned = |found: &&DatedRelease| {
-        pinned.is_some_and(|pinned| {
-            found.release.version_id == pinned || found.release.version_number == pinned
-        })
-    };
+    let is_pinned =
+        |found: &&DatedRelease| pinned.is_some_and(|pinned| found.release.is_written_as(pinned));
     let named =
         |found: &DatedRelease| format!("`{}` ({})", found.release.version_number, found.date);
-    let latest = releases
-        .iter()
-        .find(|found| found.channel == "release")
-        .or_else(|| releases.first());
 
     match (releases.iter().find(is_pinned), update) {
         (Some(held), Some(update)) => {
@@ -148,10 +151,11 @@ fn version_line(
             format!("on {} · newer: {newer}", named(held))
         }
         (Some(held), None) => format!("on {}, up to date", named(held)),
-        (None, _) => latest.map_or_else(
-            || "no version fits this pack".to_owned(),
-            |latest| format!("latest that fits: {}", named(latest)),
-        ),
+        (None, _) => match latest {
+            Some(latest) => format!("latest that fits: {}", named(latest)),
+            None if releases.is_empty() => "no version fits this pack".to_owned(),
+            None => "only early versions fit this pack".to_owned(),
+        },
     }
 }
 
