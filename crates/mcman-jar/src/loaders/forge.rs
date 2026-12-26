@@ -9,10 +9,12 @@ use crate::{DeclaredMod, Dependency, DependencyKind};
 
 const JAR_VERSION: &str = "${file.jarVersion}";
 
+#[serde_as]
 #[derive(Deserialize)]
 pub struct ModsToml {
     #[serde(default)]
     mods: Vec<ModEntry>,
+    #[serde_as(as = "DefaultOnError<BTreeMap<_, DefaultOnError>>")]
     #[serde(default)]
     dependencies: BTreeMap<String, Vec<DependencyEntry>>,
 }

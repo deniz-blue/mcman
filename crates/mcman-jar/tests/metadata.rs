@@ -217,3 +217,21 @@ fn real_jars_can_be_read() {
     }
     assert!(unread.is_empty(), "{unread:#?}");
 }
+
+#[test]
+fn mods_toml_keeps_its_mods_when_a_dependency_table_is_misshapen() {
+    let mods = "[[mods]]\nmodId=\"lamps\"\n";
+    let nested = format!(
+        "{mods}[[dependencies.1.21.5-1.12]]\nmodId=\"wires\"\n[[dependencies.lamps]]\nmodId=\"glass\"\nmandatory=true\n"
+    );
+    let unnamed = format!("{mods}[[dependencies]]\nmodId=\"wires\"\n");
+
+    for (toml, expected) in [
+        (nested, vec![("glass", DependencyKind::Required)]),
+        (unnamed, Vec::new()),
+    ] {
+        let read = read(&[("META-INF/neoforge.mods.toml", &toml)]);
+        assert_eq!(read.mods[0].id, "lamps");
+        assert_eq!(needed(&read), expected);
+    }
+}
