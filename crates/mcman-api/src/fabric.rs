@@ -9,7 +9,7 @@ use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    get_json,
+    get_json, get_text,
     maven::{MavenClient, MavenCoordinate},
     ApiError, NO_QUERY, PATH_SEGMENT,
 };
@@ -85,6 +85,11 @@ impl FabricLibrary {
     }
 }
 
+pub struct FabricProfileDocument {
+    pub json: String,
+    pub profile: FabricProfile,
+}
+
 pub struct FabricMetaClient {
     http: ClientWithMiddleware,
     base_url: String,
@@ -137,6 +142,19 @@ impl FabricMetaClient {
         self.profile(game_version, loader_version, "profile").await
     }
 
+    pub async fn client_profile_document(
+        &self,
+        game_version: &str,
+        loader_version: &str,
+    ) -> Result<FabricProfileDocument, ApiError> {
+        let url = self.profile_url(game_version, loader_version, "profile");
+        let json = get_text(&self.http, &url).await?;
+        let profile =
+            serde_json::from_str(&json).map_err(|source| ApiError::InvalidJson { url, source })?;
+
+        Ok(FabricProfileDocument { json, profile })
+    }
+
     pub async fn server_profile(
         &self,
         game_version: &str,
@@ -174,12 +192,16 @@ impl FabricMetaClient {
         loader_version: &str,
         kind: &str,
     ) -> Result<FabricProfile, ApiError> {
-        let url = format!(
+        let url = self.profile_url(game_version, loader_version, kind);
+        get_json(&self.http, &url, NO_QUERY).await
+    }
+
+    fn profile_url(&self, game_version: &str, loader_version: &str, kind: &str) -> String {
+        format!(
             "{}/v2/versions/loader/{}/{}/{kind}/json",
             self.base_url,
             utf8_percent_encode(game_version, PATH_SEGMENT),
             utf8_percent_encode(loader_version, PATH_SEGMENT),
-        );
-        get_json(&self.http, &url, NO_QUERY).await
+        )
     }
 }
