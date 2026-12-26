@@ -70,7 +70,7 @@ impl App {
     pub(crate) fn choose(&mut self, setting: Setting, choice: usize) {
         setting.choose(&mut self.settings, choice);
         self.save_settings();
-        self.reread();
+        self.keeping_the_selected_entry(Self::reread);
         self.apply_picture_setting();
     }
 }

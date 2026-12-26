@@ -8,7 +8,7 @@ use mcman_model::addons::AddonSource;
 use mcman_ops::editing::{key_of, Descriptions, EntryKey};
 
 use crate::{
-    app::{contents_summary, App, Lookup, Page, SAVING},
+    app::{contents_summary, AfterSaving, App, Lookup, Page, SAVING},
     icons::Icon,
     worker::Command,
 };
@@ -296,7 +296,7 @@ impl App {
         }
     }
 
-    pub(crate) fn save(&mut self) {
+    pub(crate) fn save(&mut self, then: Option<AfterSaving>) {
         if self.busy.is_some() {
             return;
         }
@@ -304,6 +304,7 @@ impl App {
             self.say(Icon::Done, "nothing to save");
             return;
         }
+        self.after_saving = then;
         self.busy = Some("preparing");
         self.commands.push(Command::PlanSave {
             file: self.file.clone(),
@@ -343,14 +344,14 @@ pub(crate) fn same_folders(
     ids: &HashSet<EntryId>,
 ) -> HashSet<EntryId> {
     let mut names = Vec::new();
-    name_paths(old, &[], &mut names);
+    name_paths(old, &[], Entry::holds_entries, &mut names);
     let wanted: Vec<&Vec<String>> = names
         .iter()
         .filter(|(id, _)| ids.contains(id))
         .map(|(_, path)| path)
         .collect();
     let mut now = Vec::new();
-    name_paths(new, &[], &mut now);
+    name_paths(new, &[], Entry::holds_entries, &mut now);
 
     now.into_iter()
         .filter(|(_, path)| wanted.contains(&path))
@@ -358,19 +359,32 @@ pub(crate) fn same_folders(
         .collect()
 }
 
+pub(crate) fn same_entry(old: &[Entry], new: &[Entry], id: &EntryId) -> Option<EntryId> {
+    let mut before = Vec::new();
+    name_paths(old, &[], |_| true, &mut before);
+    let (_, wanted) = before.into_iter().find(|(found, _)| found == id)?;
+    let mut now = Vec::new();
+    name_paths(new, &[], |_| true, &mut now);
+
+    now.into_iter()
+        .find(|(_, path)| *path == wanted)
+        .map(|(found, _)| found)
+}
+
 pub(crate) fn name_paths(
     entries: &[Entry],
     parent: &[String],
+    is_wanted: fn(&Entry) -> bool,
     found: &mut Vec<(EntryId, Vec<String>)>,
 ) {
     let mut seen = HashMap::new();
 
-    for entry in entries.iter().filter(|entry| entry.holds_entries()) {
+    for entry in entries.iter().filter(|entry| is_wanted(entry)) {
         let nth = seen.entry(&entry.name).or_insert(0);
         let mut path = parent.to_vec();
         path.push(format!("{}#{nth}", entry.name));
         *nth += 1;
-        name_paths(&entry.children, &path, found);
+        name_paths(&entry.children, &path, is_wanted, found);
         found.push((entry.id.clone(), path));
     }
 }

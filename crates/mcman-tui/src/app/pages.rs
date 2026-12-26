@@ -182,10 +182,7 @@ impl App {
 
     fn page_closed(&mut self, closed: Page) {
         match closed {
-            Page::Diff { .. } => {
-                self.quits_after_saving = false;
-                self.after_saving = None;
-            }
+            Page::Diff { .. } => self.after_saving = None,
             Page::Project(view) => self.keep_the_closed_page(*view),
             closed => self.take_back_if_unnamed(closed),
         }

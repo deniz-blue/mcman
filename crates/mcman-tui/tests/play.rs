@@ -20,7 +20,7 @@ use mcman_ops::{
 };
 use mcman_output::TaskReporter;
 use mcman_store::Store;
-use mcman_tui::{answer, App, Command, IconSet, Reply};
+use mcman_tui::{answer, App, Command, IconSet, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 use tempfile::TempDir;
 use zip::{write::FileOptions, ZipWriter};
@@ -85,10 +85,14 @@ struct Playground {
 
 impl Playground {
     async fn new() -> Self {
+        Self::with_manifest(MANIFEST).await
+    }
+
+    async fn with_manifest(manifest_text: &str) -> Self {
         let project = TempDir::new().expect("a temp dir");
         let prism = TempDir::new().expect("a temp dir");
         let programs = TempDir::new().expect("a temp dir");
-        put(&project.path().join("mcman.kdl"), MANIFEST.as_bytes());
+        put(&project.path().join("mcman.kdl"), manifest_text.as_bytes());
         put(&project.path().join("jars/own.jar"), &jar("own"));
         put(&project.path().join("settings/a.toml"), b"a=1\n");
         let program = programs.path().join("fake-launcher");
@@ -431,6 +435,51 @@ async fn changes_made_in_the_game_are_listed_and_pulled_into_the_tree() {
         &[KeyCode::Esc, KeyCode::Up, KeyCode::Up, KeyCode::Right],
     );
     assert_shows(&render(&mut playground.app, WIDE), &["extra.jar"]);
+}
+
+#[tokio::test]
+async fn a_pull_that_lands_under_the_help_page_closes_neither_it_nor_the_game() {
+    let mut playground = Playground::new().await;
+    playground.play_in_a_new_instance().await;
+    playground.press(&[KeyCode::Enter]).await;
+    put(
+        &playground.game_folder().join("mods/extra.jar"),
+        &jar("extra"),
+    );
+    playground.look_again().await;
+
+    press(&mut playground.app, &[KeyCode::Down, KeyCode::Enter]);
+    keys(&mut playground.app, "?");
+    playground.look_again().await;
+
+    assert!(playground.file("mcman.kdl").contains("extra.jar"));
+    assert!(matches!(playground.app.page(), Page::Help { .. }));
+    press(&mut playground.app, &[KeyCode::Esc]);
+    assert!(matches!(playground.app.page(), Page::Play(_)));
+}
+
+#[tokio::test]
+async fn files_a_pull_puts_in_a_copied_folder_are_counted_again() {
+    let manifest = MANIFEST.replace("use file \"settings/a.toml\"", "use folder \"settings\"");
+    let mut playground = Playground::with_manifest(&manifest).await;
+    playground.play_in_a_new_instance().await;
+    playground.press(&[KeyCode::Enter]).await;
+    put(&playground.game_folder().join("config/b.toml"), b"b=1\n");
+    playground.look_again().await;
+
+    press(&mut playground.app, &[KeyCode::Down]);
+    keys(&mut playground.app, " ");
+    playground.press(&[KeyCode::Enter]).await;
+    playground.look_again().await;
+    playground.press(&[KeyCode::Esc]).await;
+
+    assert_eq!(playground.file("settings/b.toml"), "b=1\n");
+    let screen = render(&mut playground.app, WIDE);
+    let folder = screen
+        .lines()
+        .find(|line| line.contains("settings"))
+        .expect("the folder has a row");
+    assert!(folder.trim_end().ends_with('2'), "{screen}");
 }
 
 #[tokio::test]

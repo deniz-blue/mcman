@@ -296,7 +296,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
             Shortcut::letter("w", 'w'),
         ],
         App::is_unsaved,
-        App::save,
+        |app| app.save(None),
     ),
     SAVE_AS,
     UserCommand::new(

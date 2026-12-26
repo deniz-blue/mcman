@@ -54,10 +54,22 @@ impl App {
     }
 
     pub(crate) fn redraw_disk(&mut self) {
-        let entries = self.read_entries();
-        self.regraft(entries);
-        let rows = self.rows().len();
-        self.cursor = self.cursor.min(rows.saturating_sub(1));
+        self.keeping_the_selected_entry(|app| {
+            let entries = app.read_entries();
+            app.regraft(entries);
+        });
+    }
+
+    pub(crate) fn keeping_the_selected_entry(&mut self, rebuild_rows: impl FnOnce(&mut Self)) {
+        let selected = self.current().map(|entry| entry.id.clone());
+        rebuild_rows(self);
+        let cursor = {
+            let rows = self.rows();
+            selected
+                .and_then(|id| rows.iter().position(|row| row.entry.id == id))
+                .unwrap_or_else(|| self.cursor.min(rows.len().saturating_sub(1)))
+        };
+        self.cursor = cursor;
     }
 
     pub(crate) fn set_open(&mut self, id: &EntryId, open: bool) {

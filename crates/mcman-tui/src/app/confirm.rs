@@ -231,7 +231,7 @@ impl App {
             return Some(None);
         }
         let mut paths = Vec::new();
-        name_paths(&self.entries, &[], &mut paths);
+        name_paths(&self.entries, &[], Entry::holds_entries, &mut paths);
 
         paths
             .into_iter()
@@ -383,7 +383,7 @@ impl App {
         let (path, inner_folder) = match folder {
             Some(entry) => {
                 let mut paths = Vec::new();
-                name_paths(&self.entries, &[], &mut paths);
+                name_paths(&self.entries, &[], Entry::holds_entries, &mut paths);
                 let path = paths.into_iter().find(|(id, _)| *id == entry.id);
 
                 (path.map(|(_, path)| path), entry.inner_folder())

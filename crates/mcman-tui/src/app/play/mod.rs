@@ -13,7 +13,7 @@ use mcman_ops::{
 };
 
 use crate::{
-    app::{App, Page},
+    app::{changes::same_entry, App, Page},
     icons::Icon,
     play_jobs::{PlayCommand, PlayJob, PlayReply, Sighting},
     worker::Command,
@@ -53,6 +53,7 @@ pub struct PlayPage {
 }
 
 pub(crate) enum AfterSaving {
+    Quit,
     Play(String),
     Build(String),
     Check,
@@ -144,8 +145,7 @@ impl App {
             return false;
         }
         self.back_to(0);
-        self.after_saving = Some(then);
-        self.save();
+        self.save(Some(then));
 
         true
     }
@@ -155,6 +155,7 @@ impl App {
             return;
         };
         let name = match &then {
+            AfterSaving::Quit => return self.quit(),
             AfterSaving::Check => return self.check_the_pack(),
             AfterSaving::Play(name) | AfterSaving::Build(name) => name,
         };
@@ -165,7 +166,7 @@ impl App {
         match then {
             AfterSaving::Play(_) => self.open_play(&target),
             AfterSaving::Build(_) => self.build_target(&target),
-            AfterSaving::Check => {}
+            AfterSaving::Quit | AfterSaving::Check => {}
         }
     }
 
@@ -669,29 +670,56 @@ impl App {
         if self.is_unsaved() {
             return;
         }
-        let play = match self.pages.pop() {
-            Some(Page::Play(page)) => Some(page),
-            Some(other) => {
-                self.pages.push(other);
-                None
-            }
-            None => None,
-        };
-        self.back_to(0);
-        self.document = pack.document;
-        self.locked = pack.locked;
-        self.history.clear();
-        self.marks.clear();
-        self.held = None;
-        self.reread();
+        let entries_before = self.entries.clone();
+        let open_pages = std::mem::take(&mut self.pages);
+        self.replace_the_pack(pack);
 
-        let Some(mut play) = play else {
-            return;
+        for mut page in open_pages {
+            if !self.point_at_the_same_entries(&mut page, &entries_before) {
+                break;
+            }
+            self.pages.push(page);
+        }
+    }
+
+    fn point_at_the_same_entries(&mut self, page: &mut Page, entries_before: &[Entry]) -> bool {
+        let id = match page {
+            Page::Play(play) => {
+                let Some(target) = target_named(&self.entries, &play.target).cloned() else {
+                    return false;
+                };
+                play.entry = target.id.clone();
+                self.reveal(&target.id);
+                return true;
+            }
+            Page::AddMenu(_) | Page::Naming(_) | Page::Destination { .. } | Page::Diff { .. } => {
+                return false;
+            }
+            Page::Details(details) => Some(&mut details.id),
+            Page::Preview(preview) => Some(&mut preview.id),
+            Page::Entry(entry) => Some(&mut entry.id),
+            Page::Pick(pick) => Some(&mut pick.id),
+            Page::Project(view) => view.opened_from.as_mut(),
+            Page::Tree
+            | Page::Add(_)
+            | Page::Choose(_)
+            | Page::Confirm(_)
+            | Page::Help { .. }
+            | Page::Settings { .. }
+            | Page::Choice { .. }
+            | Page::Commands(_)
+            | Page::Findings { .. }
+            | Page::SaveAs(_) => None,
         };
-        if let Some(target) = target_named(&self.entries, &play.target).cloned() {
-            play.entry = target.id.clone();
-            self.reveal(&target.id);
-            self.pages.push(Page::Play(play));
+        let Some(id) = id else {
+            return true;
+        };
+        match same_entry(entries_before, &self.entries, id) {
+            Some(found) => {
+                *id = found;
+                true
+            }
+            None => false,
         }
     }
 

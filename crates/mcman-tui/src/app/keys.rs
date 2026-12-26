@@ -4,7 +4,7 @@ use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
 use crate::app::{
     commands::{opens_the_palette, UserCommand},
-    AddFocus, App, Page, PlayView, SAVING,
+    AddFocus, AfterSaving, App, Page, PlayView, SAVING,
 };
 
 fn is_chorded_letter(key: KeyEvent) -> bool {
@@ -189,7 +189,7 @@ impl App {
         if self.is_unsaved() {
             self.back_to(0);
         }
-        self.save();
+        self.save(None);
     }
 
     fn on_tree_key(&mut self, key: KeyEvent) {
@@ -379,11 +379,10 @@ impl App {
     fn on_quit_key(&mut self, code: KeyCode) {
         match code {
             KeyCode::Char('d' | 'n') => self.quit(),
-            KeyCode::Char('s' | 'w') => {
+            KeyCode::Char('s' | 'w') if self.busy.is_none() => {
                 self.asking_to_quit = false;
-                self.quits_after_saving = true;
                 self.back_to(0);
-                self.save();
+                self.save(Some(AfterSaving::Quit));
             }
             KeyCode::Esc | KeyCode::Backspace => self.asking_to_quit = false,
             _ => {}

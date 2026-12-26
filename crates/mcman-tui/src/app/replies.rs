@@ -6,7 +6,7 @@ use mcman_ops::{
 };
 
 use crate::{
-    app::{App, Page},
+    app::{AfterSaving, App, Page},
     icons::Icon,
     worker::Reply,
 };
@@ -17,6 +17,7 @@ impl App {
             Reply::Crashed(message) => {
                 self.busy = None;
                 self.quick_add = None;
+                self.after_saving = None;
                 if let Some(session) = self.session_mut() {
                     session.forget_what_was_asked_for();
                 }
@@ -53,13 +54,9 @@ impl App {
                 match saved {
                     Ok(pack) => {
                         self.reopened(pack);
-                        if self.quits_after_saving {
-                            self.quit();
-                        }
                         self.carry_on_after_saving();
                     }
                     Err(error) => {
-                        self.quits_after_saving = false;
                         self.after_saving = None;
                         self.complain(error);
                     }
@@ -123,15 +120,17 @@ impl App {
     fn on_save_planned(&mut self, planned: Result<SavePlan, String>) {
         self.busy = None;
         match planned {
-            Ok(plan) if plan.changes.is_empty() => match plan.lock_problem {
-                Some(problem) => {
-                    self.quits_after_saving = false;
-                    let lines = lines_about(&problem, self.most_entries_in_a_notice());
-                    self.complain(lines.join("\n"));
+            Ok(plan) if plan.changes.is_empty() => {
+                let then = self.after_saving.take();
+                match plan.lock_problem {
+                    Some(problem) => {
+                        let lines = lines_about(&problem, self.most_entries_in_a_notice());
+                        self.complain(lines.join("\n"));
+                    }
+                    None if matches!(then, Some(AfterSaving::Quit)) => self.quit(),
+                    None => self.say(Icon::Done, "nothing to save"),
                 }
-                None if self.quits_after_saving => self.quit(),
-                None => self.say(Icon::Done, "nothing to save"),
-            },
+            }
             Ok(plan) if self.is_on_tree() && !self.asking_to_quit => {
                 self.typing_filter = false;
                 self.open_page(Page::Diff { plan, scroll: 0 });
@@ -139,9 +138,9 @@ impl App {
                     self.confirm_save();
                 }
             }
-            Ok(_) => self.quits_after_saving = false,
+            Ok(_) => self.after_saving = None,
             Err(error) => {
-                self.quits_after_saving = false;
+                self.after_saving = None;
                 self.complain(error);
             }
         }
@@ -151,7 +150,6 @@ impl App {
         self.busy = None;
         match reloaded {
             Ok(pack) => {
-                self.disk.forget_what_was_read();
                 self.adopt(pack);
                 self.say(Icon::Done, "reloaded");
             }
@@ -160,12 +158,18 @@ impl App {
     }
 
     fn adopt(&mut self, pack: OpenPack) {
+        self.back_to(0);
+        self.replace_the_pack(pack);
+    }
+
+    pub(crate) fn replace_the_pack(&mut self, pack: OpenPack) {
         self.document = pack.document;
         self.locked = pack.locked;
         self.history.clear();
         self.marks.clear();
-        self.back_to(0);
         self.held = None;
+        self.value_menu = None;
+        self.disk.forget_what_was_read();
         self.identify_files();
         self.reread();
     }

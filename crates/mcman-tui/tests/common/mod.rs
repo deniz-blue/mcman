@@ -240,7 +240,7 @@ pub fn newer(number: &str) -> Release {
     }
 }
 
-struct Titled(String);
+pub struct Titled(pub String);
 
 impl AddonInfo for Titled {
     fn title(&self) -> String {

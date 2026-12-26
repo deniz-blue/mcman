@@ -376,3 +376,65 @@ fn u_on_the_pack_updates_everything_with_something_newer() {
         );
     }
 }
+
+fn saved(app: &mut App) {
+    app.on_reply(Reply::Saved(Ok(OpenPack {
+        file: PackFile::Manifest("mcman.kdl".into()),
+        document: parsed(PACK),
+        locked: LockedVersions::default(),
+    })));
+}
+
+#[test]
+fn a_save_that_is_dropped_does_not_build_after_a_later_one() {
+    let mut app = app();
+    on_row(&mut app, SODIUM);
+    keys(&mut app, "d");
+    on_row(&mut app, LIVE - 1);
+    keys(&mut app, "b?");
+    app.on_reply(plan("a\n", "b\n"));
+    press(&mut app, &[KeyCode::Esc]);
+    keys(&mut app, "w");
+    app.on_reply(plan("a\n", "b\n"));
+    keys(&mut app, "y");
+    app.take_commands(later());
+    saved(&mut app);
+
+    let asked = app.take_commands(later());
+    assert!(!asked
+        .iter()
+        .any(|command| matches!(command, Command::Build { .. })));
+}
+
+#[test]
+fn saving_at_the_quit_question_while_adding_does_not_quit_after_a_later_save() {
+    let mut app = app();
+    on_row(&mut app, SODIUM);
+    keys(&mut app, "d");
+    app.take_commands(later());
+    search(&mut app, "x");
+    answer_search(&mut app, vec![hit("appleskin")]);
+    with_modifier(&mut app, KeyCode::Enter, KeyModifiers::ALT);
+    with_modifier(&mut app, KeyCode::Char('c'), KeyModifiers::CONTROL);
+    keys(&mut app, "s");
+    answer_plan(&mut app, Ok(addition()));
+    press(&mut app, &[KeyCode::Esc]);
+    keys(&mut app, "w");
+    app.on_reply(plan("a\n", "b\n"));
+    keys(&mut app, "y");
+    saved(&mut app);
+
+    assert!(!app.has_quit());
+}
+
+#[test]
+fn a_double_click_under_the_quit_question_opens_nothing() {
+    let mut app = app();
+    on_row(&mut app, SODIUM);
+    keys(&mut app, "dq");
+    click(&mut app, SIZE, "iris");
+    click(&mut app, SIZE, "iris");
+
+    assert!(app.is_asking_to_quit());
+    assert!(matches!(app.page(), Page::Tree));
+}

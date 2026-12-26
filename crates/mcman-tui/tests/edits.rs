@@ -3,10 +3,12 @@ mod common;
 use common::*;
 use mcman_edit::NewAddon;
 use mcman_ops::broken::UnlockedEntry;
-use mcman_ops::editing::{LockProblem, LockedVersions, OpenPack, PackFile, SavePlan};
-use mcman_tui::{App, Command, Page, Reply};
+use mcman_ops::editing::{
+    key_of, AddonInfo, Descriptions, LockProblem, LockedVersions, OpenPack, PackFile, SavePlan,
+};
+use mcman_tui::{App, Command, Page, Reply, Settings, SortOrder};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::path::Path;
+use std::{path::Path, sync::Arc};
 
 fn changed_then_undone(app: &mut App, edit: impl FnOnce(&mut App)) {
     let before = app.document().entries();
@@ -359,4 +361,31 @@ fn adding_on_an_include_block_offers_what_goes_beside_it() {
 
     let screen = render(&mut app, (100, 30));
     assert!(screen.contains("another modpack"), "{screen}");
+}
+
+#[test]
+fn rows_that_change_order_leave_the_same_entry_selected() {
+    let manifest = "dir mods {\n\tuse modrinth ae2\n\tuse modrinth appleskin\n}\n";
+    let mut app = app_of(manifest, Path::new("mcman.kdl")).with_settings(
+        Settings {
+            sort: SortOrder::Name,
+            ..Settings::default()
+        },
+        None,
+    );
+    let ae2 = app.document().entries()[0].children[0]
+        .addon
+        .clone()
+        .unwrap();
+    let title: Arc<dyn AddonInfo> = Arc::new(Titled("Applied Energistics 2".into()));
+    keys(&mut app, "j");
+
+    app.on_reply(Reply::Described(Descriptions::from([(
+        key_of(&ae2),
+        Some(title),
+    )])));
+    keys(&mut app, "d");
+
+    assert!(changed_text(&app).contains("appleskin"));
+    assert!(!changed_text(&app).contains("ae2"));
 }
