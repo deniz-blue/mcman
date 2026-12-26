@@ -2,7 +2,7 @@
 
 ## Before you start the game
 
-<!-- mcman check; old/commands/check.md -->
+<!-- mcman check -->
 
 ## Where a file comes from
 
@@ -10,4 +10,4 @@
 
 ## When a build fails
 
-<!-- broken entries, kept files; old/commands/build.md -->
+<!-- broken entries, kept files -->

@@ -1,4 +1,4 @@
-use std::{io, path::Path};
+use std::io;
 
 use mcman_kdl::{DescribedEntry, NodeDescription};
 use mcman_model::manifest::Manifest;
@@ -43,14 +43,14 @@ impl ReferencePage {
         format!("/reference/{}", self.file_stem.trim_end_matches("index"))
     }
 
-    pub(crate) fn to_markdown(&self, docs: &Path, marker: &str) -> io::Result<String> {
+    pub(crate) fn to_markdown(&self, marker: &str) -> io::Result<String> {
         let mut blocks = vec![
             marker.to_owned(),
             format!("# {}", self.title),
             self.lead.clone(),
         ];
 
-        if let Some(example) = example_of(docs, &self.key)? {
+        if let Some(example) = example_of(&self.key)? {
             blocks.push(fenced("kdl", &example.text).trim_end().to_owned());
         }
 

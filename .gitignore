@@ -7,6 +7,7 @@ docs/node_modules/
 docs/.vitepress/cache/
 docs/.vitepress/dist/
 !docs/*/target/
+!crates/mcman-docs/snippets/target/
 
 # mcman: Exclude mcman build outputs
 **/server

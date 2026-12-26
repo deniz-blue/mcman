@@ -4,7 +4,7 @@ use clap::{Command, CommandFactory, Parser as _};
 use mcman_cli::cli::Cli;
 use mcman_docs::{
     command_examples, docs_directory, every_example, example_of, page_files, reference_pages,
-    words_of, ExampleUses,
+    snippets_directory, words_of, ExampleUses,
 };
 use mcman_kdl::{KdlDocument, KdlNode, KdlRead};
 use mcman_model::{flat, manifest::Manifest};
@@ -12,7 +12,7 @@ use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 
 #[test]
 fn every_example_is_a_manifest_mcman_reads() {
-    let examples = every_example(&docs_directory()).expect("examples can be read");
+    let examples = every_example().expect("examples can be read");
     assert!(!examples.is_empty());
 
     for example in examples {
@@ -26,14 +26,14 @@ fn every_example_is_a_manifest_mcman_reads() {
 #[test]
 fn every_page_has_an_example_of_what_it_documents() {
     for page in reference_pages() {
-        let example = example_of(&docs_directory(), &page.key)
+        let example = example_of(&page.key)
             .expect("examples can be read")
-            .unwrap_or_else(|| panic!("docs/examples/{}.kdl is missing", page.key));
+            .unwrap_or_else(|| panic!("crates/mcman-docs/snippets/{}.kdl is missing", page.key));
         let document: KdlDocument = example.text.parse().expect("an example is KDL");
 
         assert!(
             any_node(&document, &|node| is_use_of(node, &page.example_uses)),
-            "docs/examples/{}.kdl does not use {:?}",
+            "crates/mcman-docs/snippets/{}.kdl does not use {:?}",
             page.key,
             page.example_uses
         );
@@ -42,13 +42,13 @@ fn every_page_has_an_example_of_what_it_documents() {
 
 #[test]
 fn every_example_belongs_to_a_page() {
-    let docs = docs_directory();
+    let snippets = snippets_directory();
     let shown: Vec<_> = reference_pages()
         .iter()
-        .map(|page| docs.join(format!("examples/{}.kdl", page.key)))
+        .map(|page| snippets.join(format!("{}.kdl", page.key)))
         .collect();
 
-    for example in every_example(&docs).expect("examples can be read") {
+    for example in every_example().expect("examples can be read") {
         assert!(
             shown.contains(&example.file),
             "{} is shown on no page",
@@ -71,13 +71,12 @@ fn every_kdl_block_written_in_a_page_is_read_by_mcman() {
 
 #[test]
 fn formatting_an_example_keeps_what_it_says() {
-    let docs = docs_directory();
-    let mut written: Vec<(PathBuf, String)> = every_example(&docs)
+    let mut written: Vec<(PathBuf, String)> = every_example()
         .expect("examples can be read")
         .into_iter()
         .map(|example| (example.file, example.text))
         .collect();
-    for page in page_files(&docs).expect("pages can be listed") {
+    for page in page_files(&docs_directory()).expect("pages can be listed") {
         let text = fs::read_to_string(&page).expect("a page can be read");
         written.extend(
             kdl_blocks(&text)
@@ -127,7 +126,7 @@ fn kdl_blocks(markdown: &str) -> Vec<String> {
 
 #[test]
 fn every_command_example_is_a_command_mcman_reads() {
-    let examples = command_examples(&docs_directory()).expect("examples can be read");
+    let examples = command_examples().expect("examples can be read");
     assert!(!examples.is_empty());
 
     for line in examples {
@@ -137,7 +136,7 @@ fn every_command_example_is_a_command_mcman_reads() {
 
 #[test]
 fn every_api_command_has_an_example() {
-    let examples = command_examples(&docs_directory()).expect("examples can be read");
+    let examples = command_examples().expect("examples can be read");
     let cli = Cli::command();
     let api = cli.find_subcommand("api").expect("mcman has `api`");
 
@@ -146,7 +145,7 @@ fn every_api_command_has_an_example() {
             examples
                 .iter()
                 .any(|line| words_of(line).starts_with(&path)),
-            "no example in docs/examples/commands runs `{}`",
+            "no example in crates/mcman-docs/snippets/commands runs `{}`",
             path.join(" ")
         );
     }

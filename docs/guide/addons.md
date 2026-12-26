@@ -1,7 +1,3 @@
-<script setup>
-import OutputPicture from "../.vitepress/how-it-works/OutputPicture.vue";
-</script>
-
 # Addons
 
 An addon is a collection of files that `mcman` acquires.

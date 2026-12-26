@@ -6,8 +6,4 @@
 
 ## Build it yourself
 
-<!-- old/installation.md -->
-
 ## Shell completions
-
-<!-- old/installation.md -->

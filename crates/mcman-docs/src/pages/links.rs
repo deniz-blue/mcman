@@ -2,22 +2,22 @@ const GUIDES: [(&str, &str, &str); 4] = [
     (
         "use/curseforge",
         "Set up a CurseForge API key",
-        "/guide/curseforge",
+        "/guide/going-further/curseforge",
     ),
     (
         "target/packwiz",
         "Give players updates with packwiz",
-        "/guide/sharing-a-pack#packwiz",
+        "/guide/going-further/sharing-a-pack#packwiz",
     ),
     (
         "target/packweave",
         "Give players updates with packweave",
-        "/guide/sharing-a-pack#packweave",
+        "/guide/going-further/sharing-a-pack#packweave",
     ),
     (
         "target/unsup",
         "Give players updates with unsup",
-        "/guide/sharing-a-pack#unsup",
+        "/guide/going-further/sharing-a-pack#unsup",
     ),
 ];
 

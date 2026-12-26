@@ -6,7 +6,7 @@ The manifest describes what servers, modpacks or whatever you want to set up.
 
 ## Make a project
 
-<!-- mcman init project; old/concepts/getting-started.md -->
+<!-- mcman init project -->
 
 ## What is in mcman.kdl
 

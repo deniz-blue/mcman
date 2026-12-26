@@ -9,8 +9,12 @@ pub struct Example {
     pub text: String,
 }
 
-pub fn example_of(docs: &Path, page_key: &str) -> io::Result<Option<Example>> {
-    let file = docs.join(format!("examples/{page_key}.kdl"));
+pub fn snippets_directory() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("snippets")
+}
+
+pub fn example_of(page_key: &str) -> io::Result<Option<Example>> {
+    let file = snippets_directory().join(format!("{page_key}.kdl"));
 
     match fs::read_to_string(&file) {
         Ok(text) => Ok(Some(Example { file, text })),
@@ -19,8 +23,8 @@ pub fn example_of(docs: &Path, page_key: &str) -> io::Result<Option<Example>> {
     }
 }
 
-pub fn every_example(docs: &Path) -> io::Result<Vec<Example>> {
-    files_with_extension(&docs.join("examples"), "kdl")?
+pub fn every_example() -> io::Result<Vec<Example>> {
+    files_with_extension(&snippets_directory(), "kdl")?
         .into_iter()
         .map(|file| {
             Ok(Example {
@@ -35,10 +39,10 @@ pub fn page_files(docs: &Path) -> io::Result<Vec<PathBuf>> {
     files_with_extension(docs, "md")
 }
 
-pub fn command_examples(docs: &Path) -> io::Result<Vec<String>> {
+pub fn command_examples() -> io::Result<Vec<String>> {
     let mut lines = Vec::new();
 
-    for file in files_with_extension(&docs.join("examples"), "sh")? {
+    for file in files_with_extension(&snippets_directory(), "sh")? {
         let text = fs::read_to_string(file)?;
         lines.extend(
             text.lines()

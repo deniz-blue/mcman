@@ -1,7 +1,3 @@
-<script setup>
-import OutputPicture from "../.vitepress/how-it-works/OutputPicture.vue";
-</script>
-
 # Groups
 
 Lets say you have two servers with different modpacks, but they share some common mods. The `target` node only includes addons and packages that are defined in the same and parent scopes. So if you want to share some common mods between two servers, you can use a `group` node:

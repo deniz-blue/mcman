@@ -2,8 +2,6 @@
 
 ## Get an API key
 
-<!-- old/guides/curseforge.md -->
-
 ## Add mods
 
 ## Publish a pack

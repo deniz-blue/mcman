@@ -9,7 +9,6 @@ export default defineConfig({
 	description: "Documentation for mcman",
 	appearance: "dark",
 
-	srcExclude: ["examples/**", "old/**"],
 	markdown: { languages: kdl },
 
 	head: [["link", { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }]],
@@ -41,15 +40,15 @@ export default defineConfig({
 				{
 					text: "Going further",
 					items: [
-						page("Updating", "/guide/updating"),
-						page("Including a modpack", "/guide/including"),
-						page("Giving players updates", "/guide/sharing-a-pack"),
-						page("CurseForge", "/guide/curseforge"),
-						page("Building from source", "/guide/building-from-source"),
-						page("Playing while editing", "/guide/play-while-editing"),
-						page("Finding problems", "/guide/finding-problems"),
-						page("Building on GitHub", "/guide/automation"),
-						page("Coming from mcman 0.4", "/guide/from-0-4"),
+						page("Updating", "/guide/going-further/updating"),
+						page("Including a modpack", "/guide/going-further/including"),
+						page("Giving players updates", "/guide/going-further/sharing-a-pack"),
+						page("CurseForge", "/guide/going-further/curseforge"),
+						page("Building from source", "/guide/going-further/building-from-source"),
+						page("Playing while editing", "/guide/going-further/play-while-editing"),
+						page("Finding problems", "/guide/going-further/finding-problems"),
+						page("Building on GitHub", "/guide/going-further/automation"),
+						page("Coming from mcman 0.4", "/guide/going-further/from-0-4"),
 					],
 				},
 			],

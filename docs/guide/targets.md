@@ -1,7 +1,3 @@
-<script setup>
-import OutputPicture from "../.vitepress/how-it-works/OutputPicture.vue";
-</script>
-
 # Targets
 
 Each manifest defines one or more targets. A target is basically what `mcman` should output. `mcman` can output files for the server or the client, or it can output a modpack for distribution.

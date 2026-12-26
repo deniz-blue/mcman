@@ -2,12 +2,12 @@
 
 ## In the terminal
 
-<!-- mcman edit; old/commands/edit.md -->
+<!-- mcman edit -->
 
 ## In VS Code
 
-<!-- mistakes, completion, newer versions; old/commands/lsp.md -->
+<!-- mistakes, completion, newer versions -->
 
 ## By hand
 
-<!-- mcman fmt; old/commands/fmt.md -->
+<!-- mcman fmt -->
