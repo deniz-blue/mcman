@@ -6,7 +6,7 @@ use common::modrinth_addon;
 
 use mcman_edit::{
     packwiz::{PackwizFolderPack, PackwizIgnore},
-    Edit, EditError, EntryId, FileContents, NewAddon, PackDocument, Place, Release,
+    Edit, EditError, EntryId, FileContents, NewAddon, PackDocument, PackHeader, Place, Release,
 };
 use mcman_types::Side;
 
@@ -372,4 +372,18 @@ fn windows_line_endings_stay_in_every_file_written() {
             "{text:?}"
         );
     }
+}
+
+#[test]
+fn unsup_in_the_versions_of_a_pack_is_not_a_loader() {
+    let versions = [
+        ("minecraft", "1.21.1"),
+        ("fabric", "0.16.10"),
+        ("unsup", "1.1.0"),
+    ]
+    .map(|(key, version)| (key.to_owned(), version.to_owned()));
+
+    let header = PackHeader::of_versions("p".to_owned(), &versions.into());
+
+    assert_eq!(header.loaders, ["fabric"]);
 }

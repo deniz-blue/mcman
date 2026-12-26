@@ -822,3 +822,34 @@ fn what_holds_no_pack_is_none() {
         assert_eq!(pack_at(&path), None, "{}", path.display());
     }
 }
+
+#[tokio::test]
+async fn a_data_pack_is_added_to_a_packweave_pack_with_its_own_folder_for_them() {
+    let scratch = Scratch::new().await;
+    let folder = scratch.path("weave");
+    for (path, text) in packweave_files() {
+        let text = match path {
+            "modpack.json" => text.replacen('{', "{\"datapacks\": \"config/paxi/datapacks\",", 1),
+            _ => text,
+        };
+        write(&folder, path, &text);
+    }
+    let mut open = opened(&folder);
+    let mut datapack = downloaded(
+        "terralith",
+        "https://example.invalid/terralith.zip",
+        Listing::Url,
+    );
+    datapack.folder = "datapacks";
+
+    let edit = Edit::Add {
+        place: Place::End,
+        addon: datapack,
+    };
+    apply(&mut open, edit);
+
+    let entries = open.document.entries();
+    let added = mcman_edit::Entry::find(&entries, &id("content/datapacks/terralith.json"))
+        .expect("the data pack is in the pack");
+    assert_eq!(added.folder, "config/paxi/datapacks");
+}

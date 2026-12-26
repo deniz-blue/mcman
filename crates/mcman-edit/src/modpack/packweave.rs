@@ -190,10 +190,11 @@ impl PackweaveDocument {
         };
         let kind = PackweaveContentType::ALL
             .into_iter()
-            .find(|kind| {
-                manifest
+            .find(|kind| match place {
+                Place::End => kind.folder_in_game() == addon.folder,
+                _ => manifest
                     .folder_in_game(*kind)
-                    .is_ok_and(|of| of.to_string() == folder)
+                    .is_ok_and(|of| of.to_string() == folder),
             })
             .ok_or_else(|| {
                 let folder = match folder.as_str() {

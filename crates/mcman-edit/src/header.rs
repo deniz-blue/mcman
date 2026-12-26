@@ -33,7 +33,7 @@ impl PackHeader {
                 .collect(),
             loaders: versions
                 .keys()
-                .filter(|key| **key != "minecraft")
+                .filter(|key| !matches!(**key, "minecraft" | "unsup"))
                 .flat_map(|&key| match key {
                     "quilt" => vec!["quilt".to_owned(), "fabric".to_owned()],
                     _ => vec![key.to_owned()],
