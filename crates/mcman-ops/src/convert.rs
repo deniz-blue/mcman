@@ -120,7 +120,7 @@ pub async fn convert(
     }
 }
 
-fn check_is_free(path: &Path) -> Result<()> {
+pub(crate) fn check_is_free(path: &Path) -> Result<()> {
     match std::fs::symlink_metadata(path) {
         Ok(_) => Err(miette!("`{}` already exists", path.display())),
         Err(_) => Ok(()),
@@ -153,7 +153,7 @@ fn as_includable(file: &PackFile, scratch: &Path) -> Result<Location> {
     }))
 }
 
-fn zip_up(folder: &Path, names: &[String], archive: &Path) -> Result<()> {
+pub(crate) fn zip_up(folder: &Path, names: &[String], archive: &Path) -> Result<()> {
     let mut zip = ZipWriter::new(File::create(archive).into_diagnostic()?);
     for name in names {
         zip.start_file(name, FileOptions::default())

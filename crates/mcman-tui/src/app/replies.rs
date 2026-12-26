@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use mcman_ops::{
     broken::UnlockedEntry,
     editing::{FilePreview, Found, LockProblem, OpenPack, SavePlan},
@@ -66,6 +68,7 @@ impl App {
             Reply::Play(generation, reply) => self.play_answered(generation, reply),
             Reply::Built(target, built) => self.built(&target, built),
             Reply::Checked(checked) => self.checked(checked),
+            Reply::SavedAs(output, saved) => self.saved_as(output, saved),
             Reply::Reloaded(reloaded) => self.reloaded(reloaded),
             Reply::LockfileRead(locked) => self.lockfile_read(locked),
         }
@@ -165,6 +168,18 @@ impl App {
         self.held = None;
         self.identify_files();
         self.reread();
+    }
+
+    fn saved_as(&mut self, output: PathBuf, saved: Result<OpenPack, String>) {
+        self.busy = None;
+        match saved {
+            Ok(pack) => {
+                self.file = pack.file.clone();
+                self.adopt(pack);
+                self.say(Icon::Done, &format!("saved as {}", output.display()));
+            }
+            Err(error) => self.complain(error),
+        }
     }
 
     fn reopened(&mut self, pack: OpenPack) {

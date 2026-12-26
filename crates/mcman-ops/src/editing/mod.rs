@@ -16,6 +16,7 @@ mod platform_versions;
 mod project_page;
 mod releases;
 mod save;
+mod save_as;
 mod source_kind;
 
 pub use additions::{plan_addition, Addition, AdditionRequest, Present};
@@ -27,7 +28,7 @@ pub use describe::{
 };
 pub use disk::{count_files, list_folder, preview_file, DiskItem, FilePreview};
 pub use download::download_release;
-pub use find::{find, open, Drill, FindRequest, Found, Then};
+pub use find::{find, open, typed_path, Drill, FindRequest, Found, Then};
 pub use formatting::plan_formatting;
 pub use link::Link;
 pub use lock::{locked_versions, LockedVersions};
@@ -44,4 +45,5 @@ pub use project_page::{
 };
 pub use releases::{release_taken, releases_of, DatedRelease};
 pub use save::{plan_save, write_changes, write_pack, LockProblem, SaveError, SavePlan};
+pub use save_as::{format_of, left_behind_by_saving_as, save_as};
 pub use source_kind::SourceKind;

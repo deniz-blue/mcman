@@ -17,6 +17,8 @@ mod modrinth;
 mod server;
 mod spigot;
 
+pub use local::typed_path;
+
 const RESULTS: u32 = 20;
 
 #[derive(Clone, Debug)]

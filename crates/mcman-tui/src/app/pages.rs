@@ -9,7 +9,10 @@ use mcman_types::Side;
 use tui_input::Input;
 
 use crate::{
-    app::{AddMenu, App, EntryPage, Naming, PagesBeside, Palette, PickPage, PlayPage, ProjectView},
+    app::{
+        AddMenu, App, EntryPage, Naming, PagesBeside, Palette, PickPage, PlayPage, ProjectView,
+        SaveAsPage,
+    },
     settings::Setting,
 };
 
@@ -49,6 +52,7 @@ pub enum Page {
         summary: CheckSummary,
         scroll: u16,
     },
+    SaveAs(Box<SaveAsPage>),
 }
 
 pub struct Details {

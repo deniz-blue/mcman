@@ -1,4 +1,8 @@
-use std::{collections::HashMap, path::PathBuf, sync::mpsc::Sender};
+use std::{
+    collections::HashMap,
+    path::{Path, PathBuf},
+    sync::mpsc::Sender,
+};
 
 use mcman_edit::{Entry, ModrinthFile, PackDocument, PackHeader, Release};
 use mcman_model::addons::AddonSource;
@@ -7,15 +11,17 @@ use mcman_ops::{
     context::AppContext,
     editing::{
         count_files, describe, describe_rows, download_release, find, identify_files, list_folder,
-        locked_versions, look_up, open, open_pack, picture_bytes, plan_addition, plan_save,
-        platform_versions, preview_file, project_page, write_pack, Addition, AdditionRequest,
-        Descriptions, DiskItem, Drill, FilePreview, FindRequest, Found, LockedVersions, OpenPack,
-        PackFile, PageRequest, PlatformVersion, ProjectPage, Projects, SavePlan,
+        locked_versions, look_up, open, open_pack, pack_at, picture_bytes, plan_addition,
+        plan_save, platform_versions, preview_file, project_page, save_as, write_pack, Addition,
+        AdditionRequest, Descriptions, DiskItem, Drill, FilePreview, FindRequest, Found,
+        LockedVersions, OpenPack, PackFile, PageRequest, PlatformVersion, ProjectPage, Projects,
+        SavePlan,
     },
     project::{build, Project, TargetSelection},
     resolve::LockfileReuse,
 };
 use mcman_output::TaskReporter;
+use miette::miette;
 use ratatui_image::sliced::SlicedProtocol;
 use tokio::{
     runtime,
@@ -66,6 +72,11 @@ pub enum Command {
         file: PackFile,
         plan: SavePlan,
     },
+    SaveAs {
+        file: PackFile,
+        document: Box<dyn PackDocument>,
+        output: PathBuf,
+    },
     Download {
         release: Release,
         folder: PathBuf,
@@ -94,6 +105,7 @@ pub enum Reply {
     Previewed(PathBuf, Result<FilePreview, String>),
     SavePlanned(Result<SavePlan, String>),
     Saved(Result<OpenPack, String>),
+    SavedAs(PathBuf, Result<OpenPack, String>),
     Downloaded(Result<PathBuf, String>),
     Play(u64, PlayReply),
     Built(String, Result<(), String>),
@@ -236,6 +248,14 @@ pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
             Reply::SavePlanned(planned.map_err(message))
         }
         Command::Save { file, plan } => Reply::Saved(save(file, plan).await.map_err(message)),
+        Command::SaveAs {
+            file,
+            document,
+            output,
+        } => {
+            let saved = save_and_open_as(ctx, &file, document.as_ref(), &output).await;
+            Reply::SavedAs(output, saved.map_err(message))
+        }
         Command::Download { release, folder } => {
             let saved = download_release(ctx, &release, &folder).await;
             Reply::Downloaded(saved.map_err(message))
@@ -257,6 +277,19 @@ pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
         Command::Check(manifest) => Reply::Checked(check(ctx, manifest).await.map_err(message)),
         Command::Reload(file) => Reply::Reloaded(open_pack(file).map_err(message)),
     }
+}
+
+async fn save_and_open_as(
+    ctx: &AppContext,
+    file: &PackFile,
+    document: &dyn PackDocument,
+    output: &Path,
+) -> miette::Result<OpenPack> {
+    save_as(ctx, file, document, output, &TaskReporter::silent()).await?;
+    let saved = pack_at(output)
+        .ok_or_else(|| miette!("`{}` was written but does not open", output.display()))?;
+
+    open_pack(saved)
 }
 
 async fn build_target(ctx: &AppContext, manifest: PathBuf, target: String) -> miette::Result<()> {

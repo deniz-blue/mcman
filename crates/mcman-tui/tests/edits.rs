@@ -4,8 +4,9 @@ use common::*;
 use mcman_edit::NewAddon;
 use mcman_ops::broken::UnlockedEntry;
 use mcman_ops::editing::{LockProblem, LockedVersions, OpenPack, PackFile, SavePlan};
-use mcman_tui::{App, Page, Reply};
+use mcman_tui::{App, Command, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use std::path::Path;
 
 fn changed_then_undone(app: &mut App, edit: impl FnOnce(&mut App)) {
     let before = app.document().entries();
@@ -311,4 +312,26 @@ fn every_entry_that_was_not_locked_is_named_with_its_reason() {
         }
         assert_eq!(screen.matches("Try again later.").count(), 1, "{screen}");
     }
+}
+
+#[test]
+fn save_as_asks_for_a_path_and_lists_what_is_left_behind() {
+    let mut app = packwiz_app();
+    keys(&mut app, "S");
+    let asked = render(&mut app, (100, 30));
+    assert!(asked.contains("/p/pack.toml"), "{asked}");
+    assert!(asked.contains("x.mrpack"), "{asked}");
+
+    press(&mut app, &[KeyCode::Backspace; 30]);
+    keys(&mut app, "/nowhere/copy.zip");
+    press(&mut app, &[KeyCode::Enter]);
+    let listed = render(&mut app, (100, 30));
+    assert!(listed.contains("Not carried over"), "{listed}");
+    assert!(listed.contains("save anyway"), "{listed}");
+
+    press(&mut app, &[KeyCode::Enter]);
+    let asked_to_write = app.take_commands(later()).into_iter().any(|command| {
+        matches!(command, Command::SaveAs { output, .. } if output == Path::new("/nowhere/copy.zip"))
+    });
+    assert!(asked_to_write);
 }

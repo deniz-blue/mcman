@@ -168,13 +168,31 @@ fn open_manifest(path: &Path) -> Result<KdlPack> {
     KdlPack::parse(path.to_owned(), name, text).into_diagnostic()
 }
 
-fn open_packwiz(pack_toml: &Path) -> Result<PackwizFolderPack> {
-    let root = folder_of(pack_toml).to_owned();
-    let ignore_file = root.join(".packwizignore");
-    let ignore = match ignore_file.is_file() {
+const PACKWIZ_IGNORE: &str = ".packwizignore";
+
+fn packwiz_ignore(root: &Path) -> Result<PackwizIgnore> {
+    let ignore_file = root.join(PACKWIZ_IGNORE);
+
+    Ok(match ignore_file.is_file() {
         true => PackwizIgnore::new(&read(&ignore_file)?),
         false => PackwizIgnore::new(""),
-    };
+    })
+}
+
+pub(super) fn files_of_packwiz(root: &Path) -> Result<Vec<String>> {
+    let mut files = BTreeMap::new();
+    collect(root, "", &packwiz_ignore(root)?, &mut files)?;
+    let mut names: Vec<String> = files.into_keys().collect();
+    if root.join(PACKWIZ_IGNORE).is_file() && !names.iter().any(|name| name == PACKWIZ_IGNORE) {
+        names.push(PACKWIZ_IGNORE.to_owned());
+    }
+
+    Ok(names)
+}
+
+fn open_packwiz(pack_toml: &Path) -> Result<PackwizFolderPack> {
+    let root = folder_of(pack_toml).to_owned();
+    let ignore = packwiz_ignore(&root)?;
     let mut files = BTreeMap::new();
     collect(&root, "", &ignore, &mut files)?;
 

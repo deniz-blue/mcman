@@ -50,6 +50,7 @@ impl App {
 
         match page {
             Page::Tree | Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_) => {}
+            Page::SaveAs(_) => crumbs.push(crumb(Icon::Save, "save as", here)),
             Page::Details(details) => self.add_crumbs_down_to(&details.id, here, crumbs),
             Page::Preview(preview) => match self.entry_page_under(depth) {
                 Some(_) => crumbs.push(crumb(None, "file", here)),

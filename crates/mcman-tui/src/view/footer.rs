@@ -11,7 +11,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
-        commands::{UserCommand, ADD, BUILD, DELETE, EDIT, PLAY, QUIT, SIDE, UPDATE},
+        commands::{UserCommand, ADD, BUILD, DELETE, EDIT, PLAY, QUIT, SAVE_AS, SIDE, UPDATE},
         is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Page, PlayFocus,
         PlayView, ProjectFocus, ProjectView, Tab,
     },
@@ -97,6 +97,7 @@ impl Hints {
     fn save(&mut self, app: &App) {
         if app.is_unsaved() && !app.is_browsing() {
             self.control("ctrl+s", "save", 's');
+            self.command(&SAVE_AS, "save as");
         }
     }
 }
@@ -296,6 +297,16 @@ fn page_hints(app: &App, hints: &mut Hints) {
         }
         Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
         Page::Preview(_) => hints.word("?", "keys", KeyCode::Char('?')),
+        Page::SaveAs(page) => {
+            let words = match page.left_behind.is_empty() {
+                true => "save",
+                false => "save anyway",
+            };
+            hints.word("enter", words, KeyCode::Enter);
+            hints.word("esc", "cancel", KeyCode::Esc);
+            scroll_hint(app, hints);
+            return;
+        }
         Page::Diff { .. } => {
             hints.control("ctrl+s", "save", 's');
             hints.word("esc", "cancel", KeyCode::Esc);

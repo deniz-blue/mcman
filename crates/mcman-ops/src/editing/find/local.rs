@@ -30,7 +30,7 @@ fn split(text: &str) -> (&str, &str) {
     }
 }
 
-fn on_disk(root: &Path, typed: &str) -> PathBuf {
+pub fn typed_path(root: &Path, typed: &str) -> PathBuf {
     match (typed.strip_prefix("~/"), std::env::var_os("HOME")) {
         (Some(rest), Some(home)) => Path::new(&home).join(rest),
         _ => root.join(typed),
@@ -40,7 +40,7 @@ fn on_disk(root: &Path, typed: &str) -> PathBuf {
 pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
     let (folder, wanted) = split(request.text.trim());
     let folder = folder.strip_prefix("./").unwrap_or(folder);
-    let directory = on_disk(&request.root, folder);
+    let directory = typed_path(&request.root, folder);
     let listing = std::fs::read_dir(&directory)
         .into_diagnostic()
         .wrap_err_with(|| format!("could not list `{}`", directory.display()))?;

@@ -84,7 +84,7 @@ fn a_command_that_cannot_run_here_is_not_listed() {
         assert!(
             !open
                 .lines()
-                .any(|line| line.contains(&format!(" {hidden} "))),
+                .any(|line| line.contains(&format!(" {hidden}  "))),
             "lists {hidden}:\n{open}"
         );
     }

@@ -106,6 +106,7 @@ impl App {
             Page::Pick(_) => self.on_pick_key(key),
             Page::AddMenu(_) => self.on_add_menu_key(key),
             Page::Naming(_) => self.on_naming_key(key),
+            Page::SaveAs(_) => self.on_save_as_key(key),
             Page::Play(_) => self.on_play_key(key),
         }
     }
@@ -119,7 +120,7 @@ impl App {
             self.cursor = self.first_entry_row();
             return;
         }
-        if self.paste_into_the_name(text) {
+        if self.paste_into_the_name(text) || self.paste_into_save_as(text) {
             return;
         }
         if let Some(Page::Commands(palette)) = self.page_mut() {
@@ -148,7 +149,7 @@ impl App {
 
     fn takes_text(&self) -> bool {
         match self.page() {
-            Page::Add(_) | Page::Commands(_) | Page::Naming(_) => true,
+            Page::Add(_) | Page::Commands(_) | Page::Naming(_) | Page::SaveAs(_) => true,
             Page::Entry(page) => page.typing.is_some(),
             Page::Pick(pick) => pick.typed.is_some(),
             Page::Play(page) => matches!(page.view, PlayView::Choosing(_)),

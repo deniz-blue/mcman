@@ -125,6 +125,7 @@ impl App {
             PageRow::OpenInEditor => self.edit_file(),
             PageRow::Update(_) => self.update_entry_on_page(),
             PageRow::UpdateAll(_) => self.update_all(),
+            PageRow::SaveAs => self.save_as(),
             PageRow::Play => self.open_play(&entry),
             PageRow::Build => self.build_target(&entry),
         }

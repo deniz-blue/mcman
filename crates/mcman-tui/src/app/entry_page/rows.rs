@@ -16,6 +16,7 @@ pub(crate) enum PageRow {
     Overwrite,
     Update(String),
     UpdateAll(usize),
+    SaveAs,
     Play,
     Build,
     OpenInEditor,
@@ -43,6 +44,7 @@ impl PageRow {
             self,
             Self::Update(_)
                 | Self::UpdateAll(_)
+                | Self::SaveAs
                 | Self::Play
                 | Self::Build
                 | Self::OpenInEditor
@@ -166,6 +168,7 @@ impl App {
             buttons: (updatable > 0)
                 .then_some(PageRow::UpdateAll(updatable))
                 .into_iter()
+                .chain([PageRow::SaveAs])
                 .collect(),
             ..PageParts::default()
         };

@@ -11,7 +11,7 @@ use ratatui::{
 
 use crate::{
     app::{
-        commands::{UserCommand, BUILD, DELETE, MOVE, PLAY, UPDATE},
+        commands::{UserCommand, BUILD, DELETE, MOVE, PLAY, SAVE_AS, UPDATE},
         contents_summary, entries_by_id, yes_or_no, App, PageRow, OVERWRITE_PROPERTY,
     },
     hits::Target,
@@ -186,6 +186,7 @@ fn button_of(app: &App, entry: &Entry, row: &PageRow) -> Option<ButtonFace> {
     Some(match row {
         PageRow::Update(version) => lettered(&format!("update to {version}"), &UPDATE).into(),
         PageRow::UpdateAll(count) => lettered(&format!("update all ({count})"), &UPDATE).into(),
+        PageRow::SaveAs => lettered("Save as", &SAVE_AS).into(),
         PageRow::Play => lettered(&app.glyphed("▶", "Play and edit"), &PLAY).into(),
         PageRow::Build => lettered("Build", &BUILD).into(),
         PageRow::OpenInEditor => Line::raw("open in editor").into(),

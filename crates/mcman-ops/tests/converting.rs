@@ -7,10 +7,12 @@ use std::{
 };
 
 use common::{fake_server::FakeServer, ScratchProject};
+use mcman_edit::{Edit, EntryId};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     context::AppContext,
     convert::{convert, PackSource},
+    editing::{left_behind_by_saving_as, open_pack, pack_at, save_as, OpenPack},
 };
 use mcman_output::TaskReporter;
 use serde_json::{json, Value};
@@ -371,4 +373,96 @@ async fn a_name_that_says_no_format_is_refused() {
 
     assert!(error.to_string().contains("x.mrpack"), "{error}");
     assert!(!project.path("source.tar").exists());
+}
+
+fn opened(path: &Path) -> OpenPack {
+    open_pack(pack_at(path).expect("a pack")).expect("opens")
+}
+
+async fn saved_as(context: &AppContext, open: &OpenPack, output: &Path) -> miette::Result<()> {
+    save_as(
+        context,
+        &open.file,
+        open.document.as_ref(),
+        output,
+        &TaskReporter::silent(),
+    )
+    .await
+}
+
+fn without_the_screen_mod(open: &mut OpenPack) {
+    open.document
+        .apply(&Edit::Remove {
+            id: EntryId("mods/screen.jar".to_owned()),
+        })
+        .expect("removes");
+}
+
+#[tokio::test]
+async fn an_edited_pack_is_saved_as_a_new_file_and_the_old_one_stays() {
+    let server = fake_server();
+    let project = ScratchProject::new("");
+    let pack = project.path("source.mrpack");
+    write_zip(&pack, &[("modrinth.index.json", mrpack_index(&server.url))]);
+    let context = context_for(&project, &server).await;
+    let before = std::fs::read(&pack).expect("the pack");
+    let mut open = opened(&pack);
+    without_the_screen_mod(&mut open);
+
+    saved_as(&context, &open, &project.path("copy.mrpack"))
+        .await
+        .expect("saves a copy");
+    saved_as(&context, &open, &project.path("converted.zip"))
+        .await
+        .expect("saves another format");
+
+    let copy = json_in(&project.path("copy.mrpack"), "modrinth.index.json");
+    assert_eq!(copy["files"].as_array().expect("files").len(), 1);
+    let converted = names_in(&project.path("converted.zip"));
+    assert!(converted.contains(&"overrides/mods/everywhere.jar".to_owned()));
+    assert!(!converted.contains(&"overrides/mods/screen.jar".to_owned()));
+    assert_eq!(std::fs::read(&pack).expect("the pack"), before);
+}
+
+#[tokio::test]
+async fn a_project_saved_elsewhere_takes_its_own_files_along() {
+    let server = fake_server();
+    let project = ScratchProject::new("");
+    project.write(
+        "old/mcman.kdl",
+        "platform minecraft version=\"1.21.1\"\ndir config { use file \"./mine.toml\"; }\ndir other { use file \"../shared.toml\"; }\ntarget server type=server path=\"./out\"\n",
+    );
+    project.write("old/mine.toml", "mine = 1\n");
+    project.write("shared.toml", "shared = 1\n");
+    let context = context_for(&project, &server).await;
+    let open = opened(&project.path("old/mcman.kdl"));
+    let output = project.path("new/mcman.kdl");
+
+    let left = left_behind_by_saving_as(&open.file, open.document.as_ref(), &output)
+        .expect("a known format");
+    saved_as(&context, &open, &output).await.expect("saves");
+
+    assert_eq!(left, ["../shared.toml is outside the project"]);
+    assert_eq!(project.read("new/mine.toml"), "mine = 1\n");
+    assert_eq!(project.read("new/mcman.kdl"), project.read("old/mcman.kdl"));
+}
+
+#[tokio::test]
+async fn what_a_curseforge_pack_cannot_say_is_listed_first() {
+    let server = fake_server();
+    let project = ScratchProject::new("");
+    let pack = project.path("source.mrpack");
+    write_zip(&pack, &[("modrinth.index.json", mrpack_index(&server.url))]);
+    let open = opened(&pack);
+
+    let left = left_behind_by_saving_as(&open.file, open.document.as_ref(), &project.path("a.zip"))
+        .expect("a known format");
+
+    for line in [
+        "screen.jar is for the client only",
+        "downloads that are not from CurseForge go in as files in overrides: 2",
+    ] {
+        assert!(left.contains(&line.to_owned()), "{left:?}");
+    }
+    assert!(!project.path("a.zip").exists());
 }

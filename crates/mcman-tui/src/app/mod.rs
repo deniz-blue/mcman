@@ -51,6 +51,7 @@ mod pick;
 mod play;
 mod project;
 pub(crate) mod replies;
+mod save_as;
 mod settings;
 mod tree;
 mod value_menu;
@@ -79,6 +80,7 @@ pub(crate) use play::{
 pub use play::{Listing, PlayPage};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
 pub use project::{ProjectFocus, ProjectView, Tab};
+pub use save_as::SaveAsPage;
 pub(crate) use settings::groups as settings_groups;
 pub(crate) use value_menu::{yes_or_no, ValueMenu};
 

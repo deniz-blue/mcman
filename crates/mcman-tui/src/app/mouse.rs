@@ -225,6 +225,7 @@ impl App {
             }
             Some(Page::Details(details)) => details.scroll = shifted(details.scroll),
             Some(Page::Preview(preview)) => preview.scroll = shifted(preview.scroll),
+            Some(Page::SaveAs(page)) => page.scroll = shifted(page.scroll),
             Some(Page::Help { scroll } | Page::Findings { scroll, .. }) => {
                 *scroll = shifted(*scroll);
             }

@@ -173,6 +173,14 @@ pub(crate) const UPDATE: UserCommand = UserCommand::new(
     App::update,
 );
 
+pub(crate) const SAVE_AS: UserCommand = UserCommand::new(
+    "Save as",
+    Icon::Save,
+    &[Shortcut::letter("S", 'S')],
+    |app| !app.is_browsing(),
+    App::save_as,
+);
+
 pub(crate) const DELETE: UserCommand = UserCommand::new(
     "Delete",
     Icon::Remove,
@@ -290,6 +298,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         App::is_unsaved,
         App::save,
     ),
+    SAVE_AS,
     UserCommand::new(
         "Undo",
         Icon::Undo,

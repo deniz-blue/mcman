@@ -30,12 +30,17 @@ fn last_scroll(text: &Paragraph, area: Rect) -> usize {
         .saturating_sub(usize::from(area.height))
 }
 
-struct Scrolled {
-    to: u16,
-    can_scroll: bool,
+pub(crate) struct Scrolled {
+    pub(crate) to: u16,
+    pub(crate) can_scroll: bool,
 }
 
-fn scrolled(frame: &mut Frame, area: Rect, lines: Vec<Line<'static>>, scroll: u16) -> Scrolled {
+pub(crate) fn scrolled(
+    frame: &mut Frame,
+    area: Rect,
+    lines: Vec<Line<'static>>,
+    scroll: u16,
+) -> Scrolled {
     let area = area.inner(Margin::new(1, 0));
     let text = Paragraph::new(lines).wrap(Wrap { trim: false });
     let last = u16::try_from(last_scroll(&text, area)).unwrap_or(u16::MAX);

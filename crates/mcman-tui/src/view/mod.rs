@@ -28,6 +28,7 @@ mod play;
 mod popup;
 mod project;
 mod results;
+mod save_as;
 mod settings;
 mod suggestions;
 mod tab_strip;
@@ -235,5 +236,6 @@ fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Page::Help { .. } => pages::help(frame, body, app),
         Page::Settings { .. } => settings::draw(frame, body, app),
         Page::Choice { .. } => settings::choice(frame, body, app),
+        Page::SaveAs(_) => save_as::draw(frame, body, app),
     }
 }
