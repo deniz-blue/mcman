@@ -1,10 +1,11 @@
 import kdl from "@shikijs/langs/kdl";
 import { defineConfig, type DefaultTheme } from "vitepress";
+import { withSidebar } from "vitepress-sidebar";
 import { commands, manifest } from "./reference-sidebar.json";
 
 const page = (text: string, link: string): DefaultTheme.SidebarItem => ({ text, link });
 
-export default defineConfig({
+const config = withSidebar(defineConfig({
 	title: "mcman",
 	description: "Documentation for mcman",
 	appearance: "dark",
@@ -18,48 +19,33 @@ export default defineConfig({
 		search: { provider: "local" },
 
 		nav: [
-			{ text: "Guide", link: "/guide/installation", activeMatch: "^/guide/" },
+			{ text: "Guide", link: "/guide/0-what-is-mcman", activeMatch: "^/guide/" },
 			{ text: "Reference", link: "/reference/manifest", activeMatch: "^/reference/" },
 		],
-
-		sidebar: {
-			"/guide/": [
-				{
-					text: "Guide",
-					items: [
-						page("Installation", "/guide/installation"),
-						page("What mcman works with", "/guide/formats"),
-						page("Your first project", "/guide/first-project"),
-						page("Editing", "/guide/editing"),
-						page("Addons", "/guide/addons"),
-						page("Folders", "/guide/folders"),
-						page("Targets", "/guide/targets"),
-						page("Groups", "/guide/groups"),
-					],
-				},
-				{
-					text: "Going further",
-					items: [
-						page("Updating", "/guide/going-further/updating"),
-						page("Including a modpack", "/guide/going-further/including"),
-						page("Giving players updates", "/guide/going-further/sharing-a-pack"),
-						page("CurseForge", "/guide/going-further/curseforge"),
-						page("Building from source", "/guide/going-further/building-from-source"),
-						page("Playing while editing", "/guide/going-further/play-while-editing"),
-						page("Finding problems", "/guide/going-further/finding-problems"),
-						page("Building on GitHub", "/guide/going-further/automation"),
-						page("Coming from mcman 0.4", "/guide/going-further/from-0-4"),
-					],
-				},
-			],
-			"/reference/": [
-				{ text: "Manifest", items: manifest },
-				{ text: "Commands", items: commands },
-				page("Settings and keys", "/reference/config"),
-			],
-		},
 
 		outline: [2, 3],
 		socialLinks: [{ icon: "github", link: "https://github.com/deniz-blue/mcman" }, { icon: "discord", link: "https://discord.gg/2sbSsjZBeH" }],
 	},
+}), {
+	scanStartPath: "guide",
+	resolvePath: "/guide/",
+	rootGroupText: "Guide",
+	useTitleFromFileHeading: true,
+	hyphenToSpace: true,
+	capitalizeFirst: true,
+	sortMenusOrderNumericallyFromLink: true,
+	sortFolderTo: "bottom",
+	prefixSeparator: /^\d+-/,
+	removePrefixAfterOrdering: true,
 });
+
+config.themeConfig.sidebar = {
+	"/guide/": config.themeConfig.sidebar,
+	"/reference/": [
+		{ text: "Manifest", items: manifest },
+		{ text: "Commands", items: commands },
+		page("Settings and keys", "/reference/config"),
+	],
+};
+
+export default config;

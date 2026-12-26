@@ -17,6 +17,6 @@ target pack path="./pack" type=packwiz
 
 `mcman build` puts the server's mods in `server/` and writes a packwiz pack to `pack/`.
 
-- [Installation](./guide/installation.md)
-- [Your first project](./guide/first-project.md)
+- [Installation](./guide/0-installation.md)
+- [Your first project](./guide/introduction/2-first-project.md)
 - [`mcman.kdl` reference](./reference/manifest.md)
