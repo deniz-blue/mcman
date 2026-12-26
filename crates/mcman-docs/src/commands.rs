@@ -1,4 +1,4 @@
-use clap::{Arg, Command, CommandFactory};
+use clap::{Arg, ArgAction, Command, CommandFactory};
 use mcman_cli::cli::Cli;
 
 use crate::{
@@ -112,8 +112,10 @@ fn options_of(command: &Command) -> String {
     let options: Vec<&Arg> = command
         .get_arguments()
         .filter(|argument| {
-            !matches!(argument.get_id().as_str(), "help" | "version")
-                && !argument.is_hide_set()
+            !matches!(
+                argument.get_action(),
+                ArgAction::Help | ArgAction::HelpShort | ArgAction::HelpLong | ArgAction::Version
+            ) && !argument.is_hide_set()
                 && !argument.is_global_set()
         })
         .collect();
@@ -189,4 +191,18 @@ fn explanation(argument: &Arg) -> String {
     }
 
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::{Arg, Command};
+
+    use super::options_of;
+
+    #[test]
+    fn an_argument_called_version_is_listed() {
+        let command = Command::new("builds").arg(Arg::new("version").value_name("VERSION"));
+
+        assert!(options_of(&command).contains("<VERSION>"));
+    }
 }

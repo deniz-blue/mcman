@@ -39,6 +39,10 @@ Modrinth version
 mcman api modrinth version P6SEPTir                                         # one version
 ```
 
+| Option | Description |
+| --- | --- |
+| `<VERSION>` | Version id |
+
 ## `mcman api modrinth version-of-file`
 
 Modrinth version of a file
@@ -127,6 +131,7 @@ mcman api hangar version ViaVersion 5.0.0                                   # on
 | Option | Description |
 | --- | --- |
 | `<PROJECT>` | Project name |
+| `<VERSION>` | Version name |
 
 ## `mcman api spigot resource`
 
@@ -163,6 +168,7 @@ mcman api spigot version 6245 625258                                        # on
 | Option | Description |
 | --- | --- |
 | `<RESOURCE>` | Resource ID |
+| `<VERSION>` | Version ID |
 
 ## `mcman api github repository`
 
@@ -224,6 +230,7 @@ mcman api papermc builds paper 1.21.1                                       # bu
 | Option | Description |
 | --- | --- |
 | `<PROJECT>` | Project, such as `paper` or `velocity` |
+| `<VERSION>` | Version of the project |
 
 ## `mcman api papermc build`
 
@@ -236,6 +243,7 @@ mcman api papermc build paper 1.21.1                                        # la
 | Option | Description |
 | --- | --- |
 | `<PROJECT>` | Project, such as `paper` or `velocity` |
+| `<VERSION>` | Version of the project |
 | `<BUILD>` | Build number [default: `latest`] |
 
 ## `mcman api mojang versions`
