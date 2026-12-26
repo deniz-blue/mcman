@@ -189,6 +189,7 @@ impl AddonState {
             .flat_map(|input| match input {
                 PinnedInput::Download(download) => vec![Content::Download(download.clone())],
                 PinnedInput::Git(git) => vec![Content::Commit(git.commit.clone())],
+                PinnedInput::Text(text) => vec![Content::LocalFile(text.contents.clone())],
                 PinnedInput::Archive(archive) => {
                     vec![Content::Archive(format!("{:?}", archive.checksums))]
                 }

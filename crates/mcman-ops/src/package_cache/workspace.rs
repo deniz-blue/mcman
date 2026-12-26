@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use mcman_io::{
-    fs::{files_under, is_executable, make_executable, metadata_if_exists},
+    fs::{files_under, is_executable, make_executable, metadata_if_exists, write_atomically},
     location::Location,
     relative_path::RelativePath,
 };
@@ -106,6 +106,9 @@ async fn fetch_inputs(
                         make_executable(&destination).await?;
                     }
                 }
+            }
+            PinnedInput::Text(text) => {
+                write_atomically(&workspace.join(&text.path), text.contents.as_bytes()).await?
             }
             PinnedInput::Archive(archive) => bail!(
                 "`{label}` takes the archive {}, which a package with a `build` or a `git` cannot do",

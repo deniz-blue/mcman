@@ -91,7 +91,10 @@ fn files_of<'a>(
         .flat_map(|package| &package.inputs)
         .filter_map(|input| match input {
             PinnedInput::Folder(folder) => Some(&folder.files),
-            PinnedInput::Download(_) | PinnedInput::Git(_) | PinnedInput::Archive(_) => None,
+            PinnedInput::Download(_)
+            | PinnedInput::Git(_)
+            | PinnedInput::Archive(_)
+            | PinnedInput::Text(_) => None,
         })
         .flatten()
         .map(|file| OwnFile {

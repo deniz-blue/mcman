@@ -157,7 +157,7 @@ pub(super) async fn leave_out(
 
                 !folder.files.is_empty()
             }
-            PinnedInput::Archive(_) | PinnedInput::Git(_) => true,
+            PinnedInput::Archive(_) | PinnedInput::Git(_) | PinnedInput::Text(_) => true,
         });
 
         !lost_every_artifact && !package.inputs.is_empty()

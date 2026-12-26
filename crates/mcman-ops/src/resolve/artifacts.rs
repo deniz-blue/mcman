@@ -94,6 +94,7 @@ async fn input_files(
     for input in inputs {
         match input {
             PinnedInput::Download(download) => files.push(download.path.clone()),
+            PinnedInput::Text(text) => files.push(text.path.clone()),
             PinnedInput::Folder(folder) => {
                 files.extend(folder.files.iter().map(|file| file.destination.clone()))
             }

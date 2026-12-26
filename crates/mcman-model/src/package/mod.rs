@@ -9,7 +9,7 @@ use crate::{
         build::PackageBuild,
         folder::{PinnedFile, PinnedFolder},
         recipe::BuildRecipe,
-        source::{download::Download, git::Git, PinnedInput},
+        source::{download::Download, git::Git, text::TextInput, PinnedInput},
     },
 };
 
@@ -27,6 +27,7 @@ const PACKAGE_NODES: &[&str] = &[
     PinnedFolder::NODE_NAME,
     PinnedFile::NODE_NAME,
     Archive::NODE_NAME,
+    TextInput::NODE_NAME,
     PackageBuild::NODE_NAME,
     PackageArtifact::NODE_NAME,
 ];
@@ -65,7 +66,7 @@ impl ResolvedPackage {
                         file.url = None;
                     }
                 }
-                PinnedInput::Git(_) | PinnedInput::Archive(_) => {}
+                PinnedInput::Git(_) | PinnedInput::Archive(_) | PinnedInput::Text(_) => {}
             }
         }
 
@@ -75,7 +76,10 @@ impl ResolvedPackage {
     pub fn downloads(&self) -> impl Iterator<Item = &Download> {
         self.inputs.iter().filter_map(|input| match input {
             PinnedInput::Download(download) => Some(download),
-            PinnedInput::Git(_) | PinnedInput::Folder(_) | PinnedInput::Archive(_) => None,
+            PinnedInput::Git(_)
+            | PinnedInput::Folder(_)
+            | PinnedInput::Archive(_)
+            | PinnedInput::Text(_) => None,
         })
     }
 
@@ -113,6 +117,9 @@ impl ResolvedPackage {
                 Archive::NODE_NAME => package
                     .inputs
                     .push(PinnedInput::Archive(Archive::read_node(child, errors))),
+                TextInput::NODE_NAME => package
+                    .inputs
+                    .push(PinnedInput::Text(TextInput::read_node(child, errors))),
                 PinnedFolder::NODE_NAME => {
                     package
                         .inputs
@@ -174,6 +181,7 @@ impl KdlWrite for ResolvedPackage {
                 PinnedInput::Download(download) => push_child(node, download.to_named_kdl()),
                 PinnedInput::Git(git) => push_child(node, git.to_named_kdl()),
                 PinnedInput::Archive(archive) => push_child(node, archive.to_named_kdl()),
+                PinnedInput::Text(text) => push_child(node, text.to_named_kdl()),
                 PinnedInput::Folder(folder) => {
                     folder.write(node, follows_a_folder);
                     follows_a_folder = true;

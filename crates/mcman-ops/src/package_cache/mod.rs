@@ -197,6 +197,15 @@ async fn store_without_workspace(
                 input_files.extend(store_folder_files(ctx, manifest, folder).await?)
             }
             PinnedInput::Archive(archive) => archives.push(archive),
+            PinnedInput::Text(text) => input_files.push(ObjectFile {
+                path: text.path.clone(),
+                object: ctx
+                    .store
+                    .objects()
+                    .put_bytes(text.contents.as_bytes())
+                    .await?,
+                executable: false,
+            }),
             PinnedInput::Git(_) => bail!(
                 "`{}` has a `git` input, which needs a workspace",
                 entry.label
