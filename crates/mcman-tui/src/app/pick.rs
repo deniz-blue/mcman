@@ -1,8 +1,8 @@
 use mcman_edit::{Entry, EntryId, Field, FieldValue};
 use mcman_model::platform::PlatformKind;
 use mcman_ops::editing::PlatformVersion;
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
-use tui_input::{backend::crossterm::EventHandler, Input};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use tui_input::Input;
 
 use crate::{
     app::{keys::moved, App, Page},
@@ -172,12 +172,7 @@ impl App {
             KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Left | KeyCode::Right
                 if is_typed_into =>
             {
-                if let Some(input) = &mut pick.typed {
-                    let changed = input.handle_event(&Event::Key(key));
-                    if changed.is_some_and(|changed| changed.value) {
-                        pick.selected = 0;
-                    }
-                }
+                self.type_into_focused_input(key);
             }
             KeyCode::Left | KeyCode::Char('h') => self.back(),
             KeyCode::Char(' ') => self.take_picked(),

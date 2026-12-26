@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use mcman_ops::editing::{left_behind_by_saving_as, typed_path};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
-use tui_input::{backend::crossterm::EventHandler, Input};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use tui_input::Input;
 
 use crate::{
     app::{keys::scrolled, App, Page},
@@ -51,31 +51,8 @@ impl App {
                     page.scroll = scrolled(page.scroll, code, rows);
                 }
             }
-            _ => {
-                let Some(page) = self.save_as_page() else {
-                    return;
-                };
-                let changed = page.input.handle_event(&Event::Key(key));
-                if changed.is_some_and(|changed| changed.value) {
-                    page.problem = None;
-                    page.left_behind.clear();
-                }
-            }
+            _ => self.type_into_focused_input(key),
         }
-    }
-
-    pub(crate) fn paste_into_save_as(&mut self, text: &str) -> bool {
-        let Some(page) = self.save_as_page() else {
-            return false;
-        };
-        for character in text.chars() {
-            page.input
-                .handle(tui_input::InputRequest::InsertChar(character));
-        }
-        page.problem = None;
-        page.left_behind.clear();
-
-        true
     }
 
     fn confirm_save_as(&mut self) {

@@ -1,5 +1,4 @@
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-use tui_input::backend::crossterm::EventHandler;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use crate::app::{keys::moved, AddFocus, App, Page};
 
@@ -93,10 +92,7 @@ impl App {
         if is_typing {
             add.focus = AddFocus::Input;
         }
-        let changed = add.input.handle_event(&Event::Key(key));
-        if changed.is_some_and(|changed| changed.value) {
-            self.typed_into_add(false);
-        }
+        self.type_into_focused_input(key);
     }
 
     pub(crate) fn focus_add(&mut self, focus: AddFocus) {

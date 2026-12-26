@@ -1,6 +1,6 @@
 use mcman_edit::{introduced_problems, Edit, EntryId, FieldValue, PackDocument};
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
-use tui_input::{backend::crossterm::EventHandler, Input};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use tui_input::Input;
 
 use crate::app::{keys::moved, new_node::build_path, App, Page};
 
@@ -23,7 +23,7 @@ pub struct Naming {
     pub folders: Vec<Folder>,
     field: String,
     when_empty: Option<String>,
-    moved_to: Option<usize>,
+    pub(crate) moved_to: Option<usize>,
     undo_to: usize,
 }
 
@@ -147,27 +147,8 @@ impl App {
                     naming.moved_to = None;
                 }
             }
-            _ => {
-                let changed = naming.input.handle_event(&Event::Key(key));
-                if changed.is_some_and(|changed| changed.value) {
-                    naming.moved_to = None;
-                }
-            }
+            _ => self.type_into_focused_input(key),
         }
-    }
-
-    pub(crate) fn paste_into_the_name(&mut self, text: &str) -> bool {
-        let Some(naming) = self.naming_mut() else {
-            return false;
-        };
-        for character in text.chars() {
-            naming
-                .input
-                .handle(tui_input::InputRequest::InsertChar(character));
-        }
-        naming.moved_to = None;
-
-        true
     }
 
     pub(crate) fn create_suggested(&mut self, index: usize) {

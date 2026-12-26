@@ -1,5 +1,4 @@
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
-use tui_input::backend::crossterm::EventHandler;
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{
     keys::scrolled,
@@ -143,12 +142,7 @@ impl App {
             KeyCode::Right if matches!(chooser.current(), Some(ChoiceRow::OtherVersions(_))) => {
                 chooser.shows_others = true;
             }
-            _ => {
-                let changed = chooser.filter.handle_event(&Event::Key(key));
-                if changed.is_some_and(|changed| changed.value) {
-                    chooser.select_the_first_match();
-                }
-            }
+            _ => self.type_into_focused_input(key),
         }
     }
 

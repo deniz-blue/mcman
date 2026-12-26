@@ -4,7 +4,7 @@ use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
 use crate::app::{
     commands::{opens_the_palette, UserCommand},
-    AddFocus, AfterSaving, App, Page, PickPage, PlayView, SAVING,
+    AddFocus, AfterSaving, App, Page, PlayView, SAVING,
 };
 
 fn is_chorded_letter(key: KeyEvent) -> bool {
@@ -123,32 +123,11 @@ impl App {
         let text = text.replace(['\r', '\n'], " ");
         let text = text.trim();
 
-        if self.typing_filter {
-            typed(&mut self.filter, text);
-            self.cursor = self.first_entry_row();
-            return;
-        }
-        if self.paste_into_the_name(text) || self.paste_into_save_as(text) {
-            return;
-        }
-        if let Some(Page::Commands(palette)) = self.page_mut() {
-            palette.selected = 0;
-            return typed(&mut palette.input, text);
-        }
-        if let Some(typing) = self.entry_page_mut().and_then(|page| page.typing.as_mut()) {
-            return typed(&mut typing.input, text);
-        }
-        if let Some(PickPage {
-            typed: Some(input),
-            selected,
-            ..
-        }) = self.pick_page_mut()
-        {
-            *selected = 0;
-            return typed(input, text);
-        }
         let Some(Page::Add(add)) = self.page_mut() else {
-            return;
+            return self.edit_focused_input(|input| {
+                typed(input, text);
+                !text.is_empty()
+            });
         };
         add.focus = AddFocus::Input;
         let is_a_web_link = Link::read(text).is_some_and(|link| !matches!(link, Link::Path(_)));
@@ -158,6 +137,64 @@ impl App {
         typed(&mut add.input, text);
         if !(is_a_web_link && self.open_typed_address()) {
             self.typed_into_add(is_a_web_link);
+        }
+    }
+
+    pub(crate) fn type_into_focused_input(&mut self, key: KeyEvent) {
+        self.edit_focused_input(|input| {
+            input
+                .handle_event(&Event::Key(key))
+                .is_some_and(|changed| changed.value)
+        });
+    }
+
+    fn edit_focused_input(&mut self, edit: impl FnOnce(&mut Input) -> bool) {
+        if self.typing_filter {
+            if edit(&mut self.filter) {
+                self.cursor = self.first_entry_row();
+            }
+            return;
+        }
+        match self.page_mut() {
+            Some(Page::Add(add)) => {
+                if edit(&mut add.input) {
+                    self.typed_into_add(false);
+                }
+            }
+            Some(Page::Commands(palette)) => {
+                if edit(&mut palette.input) {
+                    palette.selected = 0;
+                }
+            }
+            Some(Page::Entry(page)) => {
+                if let Some(typing) = &mut page.typing {
+                    edit(&mut typing.input);
+                }
+            }
+            Some(Page::Naming(naming)) => {
+                if edit(&mut naming.input) {
+                    naming.moved_to = None;
+                }
+            }
+            Some(Page::Pick(pick)) => {
+                if pick.typed.as_mut().is_some_and(edit) {
+                    pick.selected = 0;
+                }
+            }
+            Some(Page::Play(page)) => {
+                if let PlayView::Choosing(chooser) = &mut page.view {
+                    if edit(&mut chooser.filter) {
+                        chooser.select_the_first_match();
+                    }
+                }
+            }
+            Some(Page::SaveAs(page)) => {
+                if edit(&mut page.input) {
+                    page.problem = None;
+                    page.left_behind.clear();
+                }
+            }
+            _ => {}
         }
     }
 
@@ -254,12 +291,7 @@ impl App {
             KeyCode::Backspace if self.filter.value().is_empty() => self.clear_filter(),
             KeyCode::Up => self.step(-1),
             KeyCode::Down => self.step(1),
-            _ => {
-                let changed = self.filter.handle_event(&Event::Key(key));
-                if changed.is_some_and(|changed| changed.value) {
-                    self.cursor = self.first_entry_row();
-                }
-            }
+            _ => self.type_into_focused_input(key),
         }
     }
 

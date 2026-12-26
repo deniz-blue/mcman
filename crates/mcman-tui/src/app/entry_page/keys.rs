@@ -1,7 +1,7 @@
 use mcman_edit::{Edit, Entry, Field, FieldKind, FieldValue};
 use mcman_model::addons::AddonMeta;
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent};
-use tui_input::{backend::crossterm::EventHandler, Input};
+use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use tui_input::Input;
 
 use crate::app::{
     disk_path,
@@ -210,11 +210,7 @@ impl App {
                 }
             }
             KeyCode::Enter => self.write_typed(),
-            _ => {
-                if let Some(typing) = self.entry_page_mut().and_then(|page| page.typing.as_mut()) {
-                    typing.input.handle_event(&Event::Key(key));
-                }
-            }
+            _ => self.type_into_focused_input(key),
         }
     }
 

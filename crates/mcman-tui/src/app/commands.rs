@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-use tui_input::{backend::crossterm::EventHandler, Input};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use tui_input::Input;
 
 use crate::{
     app::{can_be_renamed, is_a_client_target, keys::moved, App, Page},
@@ -449,14 +449,7 @@ impl App {
                     palette.selected = moved(palette.selected, key.code, count, page_rows);
                 }
             }
-            _ => {
-                if let Some(Page::Commands(palette)) = self.page_mut() {
-                    let changed = palette.input.handle_event(&Event::Key(key));
-                    if changed.is_some_and(|changed| changed.value) {
-                        palette.selected = 0;
-                    }
-                }
-            }
+            _ => self.type_into_focused_input(key),
         }
     }
 

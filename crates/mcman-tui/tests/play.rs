@@ -352,6 +352,19 @@ async fn a_long_instance_filter_keeps_its_end_on_screen() {
 }
 
 #[tokio::test]
+async fn a_pasted_instance_filter_picks_the_instance_it_names() {
+    let mut playground = Playground::new().await;
+    playground.made_by_hand("mine", "1.21.1").await;
+    playground.made_by_hand("spare", "1.21.1").await;
+    playground.play().await;
+
+    playground.app.on_paste("spare");
+    playground.press(&[KeyCode::Enter]).await;
+
+    assert_shows(&playground.screen(), &["spare", "Launch", "Open folder"]);
+}
+
+#[tokio::test]
 async fn a_new_instance_is_made_picked_and_launched_on_the_next_press() {
     let mut playground = Playground::new().await;
 
