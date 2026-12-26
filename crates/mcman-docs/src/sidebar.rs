@@ -1,9 +1,23 @@
 use serde_json::{json, Value};
 
-use crate::pages::ReferencePage;
+use crate::{commands::CommandPage, pages::ReferencePage};
 
-pub fn to_json(pages: &[ReferencePage]) -> String {
-    let groups: Vec<Value> = pages
+pub fn to_json(pages: &[ReferencePage], commands: &[CommandPage]) -> String {
+    let commands: Vec<Value> = commands
+        .iter()
+        .map(
+            |page| json!({ "text": page.name, "link": format!("/reference/{}", page.file_stem()) }),
+        )
+        .collect();
+
+    format!(
+        "{:#}\n",
+        json!({ "manifest": manifest_items(pages), "commands": commands })
+    )
+}
+
+fn manifest_items(pages: &[ReferencePage]) -> Vec<Value> {
+    pages
         .iter()
         .filter(|page| !is_inside_another(page))
         .map(|page| {
@@ -22,9 +36,7 @@ pub fn to_json(pages: &[ReferencePage]) -> String {
 
             group
         })
-        .collect();
-
-    format!("{:#}\n", Value::from(groups))
+        .collect()
 }
 
 fn is_inside_another(page: &ReferencePage) -> bool {

@@ -6,7 +6,23 @@ use crate::{
     markdown::{code, fenced, prose, table},
 };
 
-const ON_ONE_PAGE: &str = "api";
+const HELP: &str = "help";
+
+#[derive(Debug)]
+pub struct CommandPage {
+    pub name: String,
+    text: String,
+}
+
+impl CommandPage {
+    pub fn file_stem(&self) -> String {
+        format!("commands/{}", self.name)
+    }
+
+    pub fn to_markdown(&self, marker: &str) -> String {
+        format!("{marker}\n\n{}", self.text)
+    }
+}
 
 #[derive(Debug)]
 struct Leaf<'a> {
@@ -20,30 +36,36 @@ impl Leaf<'_> {
     }
 }
 
-pub fn fragments(examples: &[String]) -> Vec<(String, String)> {
+pub fn command_pages(examples: &[String]) -> Vec<CommandPage> {
     let mut cli = Cli::command();
     cli.build();
 
-    let (together, apart): (Vec<Leaf>, Vec<Leaf>) = leaves(&cli, &[cli.get_name()])
-        .into_iter()
-        .partition(|leaf| leaf.path[1] == ON_ONE_PAGE);
-    let one_page: Vec<String> = together
-        .iter()
-        .map(|leaf| section(leaf, examples))
-        .collect();
-
-    apart
-        .iter()
-        .map(|leaf| (leaf.path[1..].join("-"), options_of(leaf.command)))
-        .filter(|(_, text)| !text.is_empty())
-        .chain([(ON_ONE_PAGE.to_owned(), one_page.join("\n"))])
+    cli.get_subcommands()
+        .filter(|command| command.get_name() != HELP)
+        .map(|command| CommandPage {
+            name: command.get_name().to_owned(),
+            text: page_text(command, &[cli.get_name(), command.get_name()], examples),
+        })
         .collect()
+}
+
+fn page_text(command: &Command, path: &[&str], examples: &[String]) -> String {
+    let leaves = leaves(command, path);
+    let title = format!("# `{}`\n\n{}\n", path.join(" "), about(command));
+
+    match leaves.as_slice() {
+        [only] if only.path == path => format!("{title}\n{}", usage(only, examples)),
+        _ => {
+            let sections: Vec<String> = leaves.iter().map(|leaf| section(leaf, examples)).collect();
+            format!("{title}\n{}", sections.join("\n"))
+        }
+    }
 }
 
 fn leaves<'a>(command: &'a Command, path: &[&'a str]) -> Vec<Leaf<'a>> {
     let inner: Vec<Leaf> = command
         .get_subcommands()
-        .filter(|inner| inner.get_name() != "help")
+        .filter(|inner| inner.get_name() != HELP)
         .flat_map(|inner| leaves(inner, &[path, &[inner.get_name()]].concat()))
         .collect();
 
@@ -56,26 +78,34 @@ fn leaves<'a>(command: &'a Command, path: &[&'a str]) -> Vec<Leaf<'a>> {
     }
 }
 
-fn section(leaf: &Leaf, examples: &[String]) -> String {
-    let about = leaf
-        .command
+fn about(command: &Command) -> String {
+    command
         .get_about()
-        .map(|about| about.to_string())
-        .unwrap_or_default();
+        .map(|about| prose(&about.to_string()))
+        .unwrap_or_default()
+}
+
+fn section(leaf: &Leaf, examples: &[String]) -> String {
+    format!(
+        "## `{}`\n\n{}\n\n{}",
+        leaf.path.join(" "),
+        about(leaf.command),
+        usage(leaf, examples)
+    )
+}
+
+fn usage(leaf: &Leaf, examples: &[String]) -> String {
     let shown: Vec<&str> = examples
         .iter()
         .filter(|line| leaf.shows(line))
         .map(String::as_str)
         .collect();
-    let mut text = format!("## `{}`\n\n{}\n\n", leaf.path.join(" "), prose(&about));
+    let parts = [
+        (!shown.is_empty()).then(|| fenced("sh", &shown.join("\n"))),
+        Some(options_of(leaf.command)).filter(|options| !options.is_empty()),
+    ];
 
-    if !shown.is_empty() {
-        text.push_str(&fenced("sh", &shown.join("\n")));
-        text.push('\n');
-    }
-    text.push_str(&options_of(leaf.command));
-
-    text
+    parts.into_iter().flatten().collect::<Vec<_>>().join("\n")
 }
 
 fn options_of(command: &Command) -> String {

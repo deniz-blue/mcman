@@ -23,4 +23,4 @@ use curseforge "238222" version="5846880"   // pinned version
 | `meta:display-name=` | Name players see for this entry, in a packwiz pack |  |
 | `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |
 
-[Set up a CurseForge API key](/guides/curseforge)
+[Set up a CurseForge API key](/guide/curseforge)

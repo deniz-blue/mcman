@@ -32,9 +32,9 @@ cargo install --locked --path mcman/crates/mcman-cli
 
 ## Documentation
 
-- [Getting started](./docs/concepts/getting-started.md)
+- [Guide](./docs/guide/installation.md)
 - [`mcman.kdl` reference](./docs/reference/manifest.md)
-- [Commands](./docs/commands/index.md)
+- [Commands](./docs/reference/commands/build.md)
 
 To read it as a site:
 

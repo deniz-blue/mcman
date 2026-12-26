@@ -20,4 +20,4 @@ target pack path="./pack" type=packweave
 | --- | --- | --- |
 | `path=` | Output folder | Folder of the manifest |
 
-[Give players updates with packweave](/guides/packweave)
+[Give players updates with packweave](/guide/sharing-a-pack#packweave)

@@ -25,4 +25,4 @@ target server-pack path="./server-pack" type=packwiz side=server
 | `path=` | Output folder | Folder of the manifest |
 | `side=` | Restrict to client or server | any |
 
-[Give players updates with packwiz](/guides/packwiz)
+[Give players updates with packwiz](/guide/sharing-a-pack#packwiz)

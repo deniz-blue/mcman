@@ -1,206 +1,266 @@
-[
-  {
-    "text": "mcman.kdl",
-    "link": "/reference/manifest"
-  },
-  {
-    "text": "use",
-    "link": "/reference/use/",
-    "collapsed": true,
-    "items": [
-      {
-        "text": "modrinth",
-        "link": "/reference/use/modrinth"
-      },
-      {
-        "text": "papermc",
-        "link": "/reference/use/papermc"
-      },
-      {
-        "text": "fabric",
-        "link": "/reference/use/fabric"
-      },
-      {
-        "text": "hangar",
-        "link": "/reference/use/hangar"
-      },
-      {
-        "text": "spigot",
-        "link": "/reference/use/spigot"
-      },
-      {
-        "text": "curseforge",
-        "link": "/reference/use/curseforge"
-      },
-      {
-        "text": "github",
-        "link": "/reference/use/github"
-      },
-      {
-        "text": "maven",
-        "link": "/reference/use/maven"
-      },
-      {
-        "text": "download",
-        "link": "/reference/use/download"
-      },
-      {
-        "text": "jenkins",
-        "link": "/reference/use/jenkins"
-      },
-      {
-        "text": "buildtools",
-        "link": "/reference/use/buildtools"
-      },
-      {
-        "text": "file",
-        "link": "/reference/use/file"
-      },
-      {
-        "text": "folder",
-        "link": "/reference/use/folder"
-      },
-      {
-        "text": "git",
-        "link": "/reference/use/git"
-      }
-    ]
-  },
-  {
-    "text": "platform",
-    "link": "/reference/platform/",
-    "collapsed": true,
-    "items": [
-      {
-        "text": "minecraft",
-        "link": "/reference/platform/minecraft"
-      },
-      {
-        "text": "bukkit",
-        "link": "/reference/platform/bukkit"
-      },
-      {
-        "text": "spigot",
-        "link": "/reference/platform/spigot"
-      },
-      {
-        "text": "paper",
-        "link": "/reference/platform/paper"
-      },
-      {
-        "text": "purpur",
-        "link": "/reference/platform/purpur"
-      },
-      {
-        "text": "folia",
-        "link": "/reference/platform/folia"
-      },
-      {
-        "text": "sponge",
-        "link": "/reference/platform/sponge"
-      },
-      {
-        "text": "velocity",
-        "link": "/reference/platform/velocity"
-      },
-      {
-        "text": "bungeecord",
-        "link": "/reference/platform/bungeecord"
-      },
-      {
-        "text": "fabric",
-        "link": "/reference/platform/fabric"
-      },
-      {
-        "text": "quilt",
-        "link": "/reference/platform/quilt"
-      },
-      {
-        "text": "neoforge",
-        "link": "/reference/platform/neoforge"
-      },
-      {
-        "text": "forge",
-        "link": "/reference/platform/forge"
-      }
-    ]
-  },
-  {
-    "text": "target",
-    "link": "/reference/target/",
-    "collapsed": true,
-    "items": [
-      {
-        "text": "files",
-        "link": "/reference/target/files"
-      },
-      {
-        "text": "client",
-        "link": "/reference/target/client"
-      },
-      {
-        "text": "server",
-        "link": "/reference/target/server"
-      },
-      {
-        "text": "packwiz",
-        "link": "/reference/target/packwiz"
-      },
-      {
-        "text": "mrpack",
-        "link": "/reference/target/mrpack"
-      },
-      {
-        "text": "curseforge",
-        "link": "/reference/target/curseforge"
-      },
-      {
-        "text": "packweave",
-        "link": "/reference/target/packweave"
-      },
-      {
-        "text": "unsup",
-        "link": "/reference/target/unsup"
-      }
-    ]
-  },
-  {
-    "text": "dir",
-    "link": "/reference/dir"
-  },
-  {
-    "text": "package",
-    "link": "/reference/package"
-  },
-  {
-    "text": "include",
-    "link": "/reference/include/",
-    "collapsed": true,
-    "items": [
-      {
-        "text": "mrpack",
-        "link": "/reference/include/mrpack"
-      },
-      {
-        "text": "curseforge",
-        "link": "/reference/include/curseforge"
-      },
-      {
-        "text": "packwiz",
-        "link": "/reference/include/packwiz"
-      },
-      {
-        "text": "packweave",
-        "link": "/reference/include/packweave"
-      }
-    ]
-  },
-  {
-    "text": "group",
-    "link": "/reference/group"
-  },
-  {
-    "text": "meta",
-    "link": "/reference/meta"
-  }
-]
+{
+  "manifest": [
+    {
+      "text": "mcman.kdl",
+      "link": "/reference/manifest"
+    },
+    {
+      "text": "use",
+      "link": "/reference/use/",
+      "collapsed": true,
+      "items": [
+        {
+          "text": "modrinth",
+          "link": "/reference/use/modrinth"
+        },
+        {
+          "text": "papermc",
+          "link": "/reference/use/papermc"
+        },
+        {
+          "text": "fabric",
+          "link": "/reference/use/fabric"
+        },
+        {
+          "text": "hangar",
+          "link": "/reference/use/hangar"
+        },
+        {
+          "text": "spigot",
+          "link": "/reference/use/spigot"
+        },
+        {
+          "text": "curseforge",
+          "link": "/reference/use/curseforge"
+        },
+        {
+          "text": "github",
+          "link": "/reference/use/github"
+        },
+        {
+          "text": "maven",
+          "link": "/reference/use/maven"
+        },
+        {
+          "text": "download",
+          "link": "/reference/use/download"
+        },
+        {
+          "text": "jenkins",
+          "link": "/reference/use/jenkins"
+        },
+        {
+          "text": "buildtools",
+          "link": "/reference/use/buildtools"
+        },
+        {
+          "text": "file",
+          "link": "/reference/use/file"
+        },
+        {
+          "text": "folder",
+          "link": "/reference/use/folder"
+        },
+        {
+          "text": "git",
+          "link": "/reference/use/git"
+        }
+      ]
+    },
+    {
+      "text": "platform",
+      "link": "/reference/platform/",
+      "collapsed": true,
+      "items": [
+        {
+          "text": "minecraft",
+          "link": "/reference/platform/minecraft"
+        },
+        {
+          "text": "bukkit",
+          "link": "/reference/platform/bukkit"
+        },
+        {
+          "text": "spigot",
+          "link": "/reference/platform/spigot"
+        },
+        {
+          "text": "paper",
+          "link": "/reference/platform/paper"
+        },
+        {
+          "text": "purpur",
+          "link": "/reference/platform/purpur"
+        },
+        {
+          "text": "folia",
+          "link": "/reference/platform/folia"
+        },
+        {
+          "text": "sponge",
+          "link": "/reference/platform/sponge"
+        },
+        {
+          "text": "velocity",
+          "link": "/reference/platform/velocity"
+        },
+        {
+          "text": "bungeecord",
+          "link": "/reference/platform/bungeecord"
+        },
+        {
+          "text": "fabric",
+          "link": "/reference/platform/fabric"
+        },
+        {
+          "text": "quilt",
+          "link": "/reference/platform/quilt"
+        },
+        {
+          "text": "neoforge",
+          "link": "/reference/platform/neoforge"
+        },
+        {
+          "text": "forge",
+          "link": "/reference/platform/forge"
+        }
+      ]
+    },
+    {
+      "text": "target",
+      "link": "/reference/target/",
+      "collapsed": true,
+      "items": [
+        {
+          "text": "files",
+          "link": "/reference/target/files"
+        },
+        {
+          "text": "client",
+          "link": "/reference/target/client"
+        },
+        {
+          "text": "server",
+          "link": "/reference/target/server"
+        },
+        {
+          "text": "packwiz",
+          "link": "/reference/target/packwiz"
+        },
+        {
+          "text": "mrpack",
+          "link": "/reference/target/mrpack"
+        },
+        {
+          "text": "curseforge",
+          "link": "/reference/target/curseforge"
+        },
+        {
+          "text": "packweave",
+          "link": "/reference/target/packweave"
+        },
+        {
+          "text": "unsup",
+          "link": "/reference/target/unsup"
+        }
+      ]
+    },
+    {
+      "text": "dir",
+      "link": "/reference/dir"
+    },
+    {
+      "text": "package",
+      "link": "/reference/package"
+    },
+    {
+      "text": "include",
+      "link": "/reference/include/",
+      "collapsed": true,
+      "items": [
+        {
+          "text": "mrpack",
+          "link": "/reference/include/mrpack"
+        },
+        {
+          "text": "curseforge",
+          "link": "/reference/include/curseforge"
+        },
+        {
+          "text": "packwiz",
+          "link": "/reference/include/packwiz"
+        },
+        {
+          "text": "packweave",
+          "link": "/reference/include/packweave"
+        }
+      ]
+    },
+    {
+      "text": "group",
+      "link": "/reference/group"
+    },
+    {
+      "text": "meta",
+      "link": "/reference/meta"
+    }
+  ],
+  "commands": [
+    {
+      "text": "build",
+      "link": "/reference/commands/build"
+    },
+    {
+      "text": "update",
+      "link": "/reference/commands/update"
+    },
+    {
+      "text": "pull",
+      "link": "/reference/commands/pull"
+    },
+    {
+      "text": "edit",
+      "link": "/reference/commands/edit"
+    },
+    {
+      "text": "browse",
+      "link": "/reference/commands/browse"
+    },
+    {
+      "text": "explain",
+      "link": "/reference/commands/explain"
+    },
+    {
+      "text": "check",
+      "link": "/reference/commands/check"
+    },
+    {
+      "text": "diff",
+      "link": "/reference/commands/diff"
+    },
+    {
+      "text": "init",
+      "link": "/reference/commands/init"
+    },
+    {
+      "text": "fmt",
+      "link": "/reference/commands/fmt"
+    },
+    {
+      "text": "lsp",
+      "link": "/reference/commands/lsp"
+    },
+    {
+      "text": "api",
+      "link": "/reference/commands/api"
+    },
+    {
+      "text": "store",
+      "link": "/reference/commands/store"
+    },
+    {
+      "text": "completions",
+      "link": "/reference/commands/completions"
+    }
+  ]
+}

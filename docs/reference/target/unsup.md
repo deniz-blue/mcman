@@ -20,4 +20,4 @@ target pack path="./pack" type=unsup
 | --- | --- | --- |
 | `path=` | Output folder | Folder of the manifest |
 
-[Give players updates with unsup](/guides/unsup)
+[Give players updates with unsup](/guide/sharing-a-pack#unsup)
