@@ -1,6 +1,7 @@
 use kdl::KdlNode;
 use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
 
+use crate::addons::install::{InstallKind, INSTALL};
 use crate::platform::PlatformKind;
 use crate::value::ModelValue;
 
@@ -13,32 +14,46 @@ pub(super) const LOADER: EntryDescription = EntryDescription::new(
 const INSTALLER: EntryDescription = EntryDescription::new(
     "installer",
     ValueKind::Domain(&ModelValue::FabricInstallerVersion),
-    "Fabric installer version",
+    "Fabric installer version, for a server",
 )
 .with_default("Latest stable version");
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FabricLoaderAddon {
+pub struct FabricAddon {
+    pub install: InstallKind,
     pub loader: Option<String>,
     pub installer: Option<String>,
 }
 
-impl KdlVariant for FabricLoaderAddon {
+impl KdlVariant for FabricAddon {
     const TYPE_NAME: &'static str = "fabric";
-    const MEANING: &'static str = "Fabric server launcher";
+    const MEANING: &'static str = "Fabric, as a server or a client";
 }
 
-impl KdlRead for FabricLoaderAddon {
+impl KdlRead for FabricAddon {
     fn read(reader: &mut Reader) -> Self {
+        let install = InstallKind::read(reader, Self::TYPE_NAME);
+        let loader = reader.property(&LOADER);
+        let installer = reader
+            .only_with(
+                &INSTALL,
+                InstallKind::Server.name(),
+                install == InstallKind::Server,
+                |reader| reader.property(&INSTALLER),
+            )
+            .flatten();
+
         Self {
-            loader: reader.property(&LOADER),
-            installer: reader.property(&INSTALLER),
+            install,
+            loader,
+            installer,
         }
     }
 }
 
-impl KdlWrite for FabricLoaderAddon {
+impl KdlWrite for FabricAddon {
     fn write(&self, node: &mut KdlNode) {
+        node.push(self.install.name());
         if let Some(loader) = &self.loader {
             node.push((LOADER.name, loader.as_str()));
         }

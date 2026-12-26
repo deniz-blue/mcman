@@ -14,7 +14,7 @@ dir mods {
 }
 
 group server {
-    use fabric                              // server jar
+    use fabric server                       // server jar
     target server path="./server" type=server
 }
 

@@ -136,9 +136,9 @@ impl EntryName for AddonSource {
             AddonSource::File(addon) => addon.path.to_string(),
             AddonSource::Folder(addon) => addon.from.to_string_lossy().into_owned(),
             AddonSource::Git(addon) => addon.url.clone(),
-            source @ (AddonSource::FabricLoader(_)
-            | AddonSource::NeoForgeServer(_)
-            | AddonSource::ForgeServer(_)
+            source @ (AddonSource::Fabric(_)
+            | AddonSource::NeoForge(_)
+            | AddonSource::Forge(_)
             | AddonSource::BuildTools(_)) => source.type_name().to_owned(),
         }
     }

@@ -1,5 +1,6 @@
 platform minecraft version="1.21.1"
 
-use fabric                                      // latest loader
-use fabric loader="0.16.10" installer="1.0.1"   // pinned versions
-use fabric meta:side=server                     // server only
+use fabric server                                      // server jar, latest loader
+use fabric server loader="0.16.10" installer="1.0.1"   // pinned versions
+use fabric client                                      // for a launcher's game folder
+use fabric server meta:side=server                     // left out of client files

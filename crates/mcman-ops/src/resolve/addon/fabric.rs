@@ -1,8 +1,16 @@
-use mcman_api::fabric::FabricMetaClient;
+use futures::future::try_join_all;
+use mcman_api::{
+    fabric::{FabricLibrary, FabricMetaClient, FabricProfileDocument},
+    maven::MavenClient,
+    ApiError,
+};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{download::DownloadAddon, fabric::FabricLoaderAddon},
-    package::ResolvedPackage,
+    addons::{download::DownloadAddon, fabric::FabricAddon, install::InstallKind},
+    package::{
+        source::{download::Download, text::TextInput, PinnedInput},
+        ResolvedPackage,
+    },
     platform::{minecraft::MinecraftPlatform, Platform},
     satisfies::LATEST,
 };
@@ -15,11 +23,11 @@ use crate::{
 
 pub async fn resolve(
     ctx: &AppContext,
-    addon: &FabricLoaderAddon,
+    addon: &FabricAddon,
     platforms: &[Platform],
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
-) -> Result<Resolved<FabricLoaderAddon>, ProviderError> {
+) -> Result<Resolved<FabricAddon>, ProviderError> {
     let minecraft =
         MinecraftPlatform::version_in(platforms).ok_or(ProviderError::PlatformRequired)?;
     let client =
@@ -28,26 +36,91 @@ pub async fn resolve(
         Some(loader) => loader.to_owned(),
         None => latest_stable_loader(&client).await?,
     };
-    let installer = match exact(&addon.installer) {
-        Some(installer) => installer.to_owned(),
-        None => latest_stable_installer(&client).await?,
-    };
 
-    let request = DownloadAddon {
-        url: client.server_launcher_url(minecraft, &loader, &installer),
-        path: RelativePath::parse(&format!(
-            "fabric-server-mc.{minecraft}-loader.{loader}-launcher.{installer}.jar"
-        ))?,
-        checksums: None,
-        size: None,
+    let (installer, package) = match addon.install {
+        InstallKind::Server => {
+            let installer = match exact(&addon.installer) {
+                Some(installer) => installer.to_owned(),
+                None => latest_stable_installer(&client).await?,
+            };
+            let request = DownloadAddon {
+                url: client.server_launcher_url(minecraft, &loader, &installer),
+                path: RelativePath::parse(&format!(
+                    "fabric-server-mc.{minecraft}-loader.{loader}-launcher.{installer}.jar"
+                ))?,
+                checksums: None,
+                size: None,
+            };
+            let download = this_run.pin_download(ctx, &request, parent).await?;
+
+            (Some(installer), ResolvedPackage::from(download))
+        }
+        InstallKind::Client => {
+            let document = client.client_profile_document(minecraft, &loader).await?;
+            let package = launcher_version(ctx, document, this_run, parent).await?;
+
+            (None, package)
+        }
     };
-    let download = this_run.pin_download(ctx, &request, parent).await?;
-    let resolved = FabricLoaderAddon {
+    let resolved = FabricAddon {
+        install: addon.install,
         loader: Some(loader),
-        installer: Some(installer),
+        installer,
     };
 
-    Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    Ok(Resolved::new(resolved, package))
+}
+
+async fn launcher_version(
+    ctx: &AppContext,
+    document: FabricProfileDocument,
+    this_run: &FetchedThisRun,
+    parent: &TaskHandle,
+) -> Result<ResolvedPackage, ProviderError> {
+    let id = &document.profile.id;
+    let description = TextInput {
+        path: RelativePath::parse(&format!("versions/{id}/{id}.json"))?,
+        contents: document.json,
+    };
+    let libraries = try_join_all(
+        document
+            .profile
+            .libraries
+            .iter()
+            .map(|library| pin_library(ctx, library, this_run, parent)),
+    )
+    .await?;
+
+    let mut inputs = vec![PinnedInput::Text(description)];
+    inputs.extend(libraries.into_iter().map(PinnedInput::Download));
+
+    Ok(ResolvedPackage {
+        inputs,
+        ..ResolvedPackage::default()
+    })
+}
+
+async fn pin_library(
+    ctx: &AppContext,
+    library: &FabricLibrary,
+    this_run: &FetchedThisRun,
+    parent: &TaskHandle,
+) -> Result<Download, ProviderError> {
+    let url = MavenClient::new(ctx.cached_http.clone(), &library.url).artifact_url(&library.name);
+    let checksums = library
+        .checksums()
+        .map_err(|source| ApiError::InvalidChecksum {
+            url: url.clone(),
+            source,
+        })?;
+    let request = DownloadAddon {
+        url,
+        path: RelativePath::parse(&format!("libraries/{}", library.name.path()))?,
+        checksums,
+        size: library.size,
+    };
+
+    this_run.pin_download(ctx, &request, parent).await
 }
 
 fn platform_loader(platforms: &[Platform]) -> Option<&str> {

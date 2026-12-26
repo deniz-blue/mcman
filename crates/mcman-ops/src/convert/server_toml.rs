@@ -14,15 +14,16 @@ use mcman_model::{
         buildtools::{BuildToolsAddon, ServerSoftware},
         curseforge::CurseForgeAddon,
         download::DownloadAddon,
-        fabric::FabricLoaderAddon,
+        fabric::FabricAddon,
         folder::FolderAddon,
-        forge::ForgeServerAddon,
+        forge::ForgeAddon,
         github::GitHubAddon,
         hangar::HangarAddon,
+        install::InstallKind,
         jenkins::JenkinsAddon,
         maven::MavenAddon,
         modrinth::ModrinthAddon,
-        neoforge::NeoForgeServerAddon,
+        neoforge::NeoForgeAddon,
         papermc::PaperMcAddon,
         spigot::SpigotAddon,
         Addon, AddonMeta, AddonSource, OptionalInstall,
@@ -677,7 +678,8 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
             platform: Platform::Fabric(FabricPlatform {
                 loader: pinned(loader.as_deref()),
             }),
-            uses: vec![AddonSource::FabricLoader(FabricLoaderAddon {
+            uses: vec![AddonSource::Fabric(FabricAddon {
+                install: InstallKind::Server,
                 loader: None,
                 installer: pinned(installer.as_deref()),
             })],
@@ -696,7 +698,8 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
             platform: Platform::NeoForge(NeoForgePlatform {
                 loader: pinned(loader.as_deref()),
             }),
-            uses: vec![AddonSource::NeoForgeServer(NeoForgeServerAddon {
+            uses: vec![AddonSource::NeoForge(NeoForgeAddon {
+                install: InstallKind::Server,
                 version: None,
             })],
         },
@@ -704,7 +707,10 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
             platform: Platform::Forge(ForgePlatform {
                 loader: pinned(loader.as_deref()),
             }),
-            uses: vec![AddonSource::ForgeServer(ForgeServerAddon { version: None })],
+            uses: vec![AddonSource::Forge(ForgeAddon {
+                install: InstallKind::Server,
+                version: None,
+            })],
         },
     })
 }

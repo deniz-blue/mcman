@@ -105,9 +105,21 @@ pub enum ProviderError {
     #[diagnostic(code(mcman::no_matching_version))]
     NoMatchingVersion { requested: String },
 
-    #[error("there is no installer for {server}")]
+    #[error("there is no installer for {loader}")]
     #[diagnostic(code(mcman::no_installer))]
-    NoInstaller { server: String },
+    NoInstaller { loader: String },
+
+    #[error("the installer of {loader} can only install a client from its window")]
+    #[diagnostic(code(mcman::no_client_install))]
+    NoClientInstall { loader: String },
+
+    #[error("could not read `{installer}`")]
+    #[diagnostic(code(mcman::unreadable_installer))]
+    UnreadableInstaller {
+        installer: String,
+        #[source]
+        source: zip::result::ZipError,
+    },
 
     #[error("there is no stable release for Minecraft {minecraft}")]
     #[diagnostic(

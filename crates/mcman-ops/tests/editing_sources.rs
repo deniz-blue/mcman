@@ -268,6 +268,29 @@ async fn hangar() {
 }
 
 #[tokio::test]
+async fn a_loader_is_offered_as_a_server_and_as_a_client() {
+    for (source, name) in [
+        (SourceKind::Fabric, "Fabric"),
+        (SourceKind::NeoForge, "NeoForge"),
+        (SourceKind::Forge, "Forge"),
+    ] {
+        let pack = Pack::new(Format::Kdl, "platform neoforge");
+        let context = pack.project.context().await;
+        let found = pack.found(&context, source, ProjectKind::Mod, "").await;
+        let titles: Vec<&str> = found.iter().map(|found| found.title.as_str()).collect();
+
+        assert_eq!(titles, [format!("{name} server"), format!("{name} client")]);
+        let client = candidate(&found, &format!("{name} client"));
+        assert_eq!(client.side(), None);
+        assert_eq!(
+            client.addon_source().unwrap().name(),
+            "client",
+            "{client:?}"
+        );
+    }
+}
+
+#[tokio::test]
 #[ignore = "talks to the real services"]
 async fn server_jars() {
     for (platforms, source, title, prefix) in [

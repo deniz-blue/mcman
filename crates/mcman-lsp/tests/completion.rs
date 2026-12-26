@@ -58,6 +58,22 @@ fn closed_values_are_listed() {
 }
 
 #[test]
+fn a_loader_asks_for_server_or_client() {
+    let mut editor = Editor::start();
+
+    let kinds = editor.completions("use neoforge |\n");
+    let client = editor.completions("use fabric client |\n");
+    let server = editor.completions("use fabric server |\n");
+
+    assert!(
+        kinds.contains(&"server".to_owned()) && kinds.contains(&"client".to_owned()),
+        "{kinds:?}"
+    );
+    assert!(!client.contains(&"installer=".to_owned()), "{client:?}");
+    assert!(server.contains(&"installer=".to_owned()), "{server:?}");
+}
+
+#[test]
 fn a_side_is_only_offered_for_packwiz() {
     let mut editor = Editor::start();
 

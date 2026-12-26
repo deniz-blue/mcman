@@ -1,12 +1,16 @@
 mod common;
 
+use std::io::{Cursor, Write};
+
 use common::{error_code, fake_server::FakeServer, ScratchProject};
+use mcman_io::checksum::{ChecksumAlgorithm, ChecksumHasher};
 use mcman_ops::{
     project::{update_lockfile, Project},
     resolve::LockfileReuse,
 };
 use mcman_output::TaskReporter;
 use miette::Report;
+use zip::{write::FileOptions, ZipWriter};
 
 const JAR: &str = "jar bytes";
 const ZIPPED_JAR: &str = "PK jar bytes";
@@ -239,7 +243,7 @@ async fn fabric_takes_the_loader_of_the_platform() {
         r#"
 platform minecraft version="1.21.1"
 platform fabric loader="0.16.10"
-use fabric
+use fabric server
 target "out" path="./out"
 "#,
         &server,
@@ -252,7 +256,7 @@ target "out" path="./out"
     );
     let lockfile = project.read("mcman.lock");
     assert!(
-        lockfile.contains(r#"use fabric loader="0.16.10" installer="2.0.1""#),
+        lockfile.contains(r#"use fabric server loader="0.16.10" installer="2.0.1""#),
         "{lockfile}"
     );
 }
@@ -264,7 +268,7 @@ async fn fabric_without_a_loader_takes_the_latest_stable_one() {
     let project = built(
         r#"
 platform minecraft version="1.21.1"
-use fabric
+use fabric server
 target "out" path="./out"
 "#,
         &server,
@@ -815,7 +819,7 @@ async fn neoforge_takes_the_version_of_the_platform() {
         r#"
 platform minecraft version="1.21.1"
 platform neoforge loader="21.1.9"
-use neoforge
+use neoforge server
 target smp path="./smp" type=server
 "#,
         &server_installers(),
@@ -824,7 +828,7 @@ target smp path="./smp" type=server
     .expect("the entries resolve");
 
     assert!(
-        lockfile.contains(r#"use neoforge version="21.1.9""#),
+        lockfile.contains(r#"use neoforge server version="21.1.9""#),
         "{lockfile}"
     );
     assert!(
@@ -838,7 +842,7 @@ async fn neoforge_without_a_platform_takes_the_latest_stable_version() {
     let lockfile = lockfile_of(
         r#"
 platform minecraft version="1.21.1"
-use neoforge
+use neoforge server
 target smp path="./smp" type=server
 "#,
         &server_installers(),
@@ -847,7 +851,7 @@ target smp path="./smp" type=server
     .expect("the entries resolve");
 
     assert!(
-        lockfile.contains(r#"use neoforge version="21.1.10""#),
+        lockfile.contains(r#"use neoforge server version="21.1.10""#),
         "{lockfile}"
     );
 }
@@ -857,7 +861,7 @@ async fn forge_without_a_platform_takes_the_latest_version() {
     let lockfile = lockfile_of(
         r#"
 platform minecraft version="1.20.1"
-use forge
+use forge server
 target smp path="./smp" type=server
 "#,
         &server_installers(),
@@ -866,7 +870,7 @@ target smp path="./smp" type=server
     .expect("the entries resolve");
 
     assert!(
-        lockfile.contains(r#"use forge version="47.4.32""#),
+        lockfile.contains(r#"use forge server version="47.4.32""#),
         "{lockfile}"
     );
 }
@@ -876,7 +880,7 @@ async fn forge_finds_the_old_versions_named_with_minecraft_twice() {
     let lockfile = lockfile_of(
         r#"
 platform minecraft version="1.7.10"
-use forge version="10.13.4.1614"
+use forge server version="10.13.4.1614"
 target smp path="./smp" type=server
 "#,
         &server_installers(),
@@ -895,7 +899,7 @@ async fn forge_refuses_a_version_that_was_never_published() {
     let report = report_of(
         r#"
 platform minecraft version="1.20.1"
-use forge version="47.9.9"
+use forge server version="47.9.9"
 target smp path="./smp" type=server
 "#,
         &server_installers(),
@@ -910,7 +914,7 @@ async fn a_forge_version_from_before_the_installers_is_said_to_have_none() {
     let report = report_of(
         r#"
 platform minecraft version="1.4.7"
-use forge version="6.6.2.534"
+use forge server version="6.6.2.534"
 target smp path="./smp" type=server
 "#,
         &server_installers(),
@@ -944,4 +948,149 @@ target smp path="./smp" type=server
     assert_eq!(project.read("smp/run.sh"), "run\n");
     assert_eq!(project.read("smp/libraries/a.jar"), JAR);
     assert!(!project.path("smp/tool.jar.log").exists());
+}
+
+const FABRIC_CLIENT_PROFILE: &str = r#"{"id":"fabric-loader-0.16.10-1.21.1","inheritsFrom":"1.21.1","releaseTime":"2026-01-01T00:00:00+0000","time":"2026-01-01T00:00:00+0000","type":"release","mainClass":"net.fabricmc.loader.impl.launch.knot.KnotClient","arguments":{"game":[],"jvm":[]},"libraries":[{"name":"net.fabricmc:intermediary:1.21.1","url":"{server}/maven/"}]}"#;
+
+#[tokio::test]
+async fn a_fabric_client_is_a_version_and_its_libraries_in_a_game_folder() {
+    let server = FakeServer::start([
+        (
+            "/v2/versions/loader/1.21.1/0.16.10/profile/json",
+            FABRIC_CLIENT_PROFILE,
+        ),
+        (
+            "/maven/net/fabricmc/intermediary/1.21.1/intermediary-1.21.1.jar",
+            JAR,
+        ),
+    ]);
+
+    let project = built(
+        r#"
+platform minecraft version="1.21.1"
+use fabric client loader="0.16.10"
+target game path="./game" type=client
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(
+        project
+            .read("game/versions/fabric-loader-0.16.10-1.21.1/fabric-loader-0.16.10-1.21.1.json"),
+        FABRIC_CLIENT_PROFILE.replace("{server}", &server.url)
+    );
+    assert_eq!(
+        project.read("game/libraries/net/fabricmc/intermediary/1.21.1/intermediary-1.21.1.jar"),
+        JAR
+    );
+    let lockfile = project.read("mcman.lock");
+    assert!(
+        lockfile.contains(r#"use fabric client loader="0.16.10""#),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn neoforge_and_forge_clients_are_installed_by_their_installers() {
+    let installer = forge_installer("installServer installClient");
+    let server = forge_publishing(installer);
+
+    let lockfile = lockfile_of(
+        r#"
+platform minecraft version="1.20.1"
+use forge client
+target game path="./game" type=client
+"#,
+        &server,
+    )
+    .await
+    .expect("the entries resolve");
+
+    for wanted in [
+        r#"use forge client version="47.4.32""#,
+        "--installClient",
+        "launcher_profiles.json",
+    ] {
+        assert!(lockfile.contains(wanted), "{wanted}: {lockfile}");
+    }
+
+    let lockfile = lockfile_of(
+        r#"
+platform minecraft version="1.21.1"
+use neoforge client
+target game path="./game" type=client
+"#,
+        &server_installers(),
+    )
+    .await
+    .expect("the entries resolve");
+
+    assert!(lockfile.contains("--installClient"), "{lockfile}");
+}
+
+#[tokio::test]
+async fn a_forge_installer_without_a_client_install_on_the_command_line_is_refused() {
+    let server = forge_publishing(forge_installer("installServer"));
+
+    let report = report_of(
+        r#"
+platform minecraft version="1.20.1"
+use forge client
+target game path="./game" type=client
+"#,
+        &server,
+    )
+    .await;
+
+    let report = format!("{report:?}");
+    assert!(
+        report.contains("Forge 47.4.32") && report.contains("from its window"),
+        "{report}"
+    );
+}
+
+fn forge_installer(command_line: &str) -> Vec<u8> {
+    let mut installer = ZipWriter::new(Cursor::new(Vec::new()));
+    installer
+        .start_file(
+            "net/minecraftforge/installer/SimpleInstaller.class",
+            FileOptions::default(),
+        )
+        .expect("an entry");
+    installer
+        .write_all(command_line.as_bytes())
+        .expect("the entry's bytes");
+
+    installer.finish().expect("a jar").into_inner()
+}
+
+fn forge_publishing(installer: Vec<u8>) -> FakeServer {
+    let mut sha1 = ChecksumHasher::new([ChecksumAlgorithm::Sha1]);
+    sha1.update(&installer);
+    let sha1 = sha1.finish();
+    let (_, digest) = sha1.strongest();
+
+    FakeServer::start_with_files(
+        [
+            (
+                "/net/minecraftforge/forge/maven-metadata.xml",
+                FORGE_METADATA,
+            ),
+            (
+                "/net/minecraftforge/forge/promotions_slim.json",
+                FORGE_PROMOTIONS,
+            ),
+        ],
+        [
+            (
+                "/net/minecraftforge/forge/1.20.1-47.4.32/forge-1.20.1-47.4.32-installer.jar",
+                installer,
+            ),
+            (
+                "/net/minecraftforge/forge/1.20.1-47.4.32/forge-1.20.1-47.4.32-installer.jar.sha1",
+                digest.to_owned().into_bytes(),
+            ),
+        ],
+    )
 }

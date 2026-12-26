@@ -113,3 +113,26 @@ fn a_misspelt_name_is_met_with_the_closest_one() {
         ["unexpected node `dirr`, did you mean `dir`?"]
     );
 }
+
+#[test]
+fn a_loader_is_used_as_a_server_or_as_a_client() {
+    for loader in ["fabric", "neoforge", "forge"] {
+        let read = Manifest::read_text(&format!("use {loader}\n"));
+        let messages: Vec<_> = read.errors.iter().map(|error| &error.message).collect();
+
+        assert_eq!(
+            messages,
+            [&format!(
+                "write `use {loader} server` or `use {loader} client`"
+            )]
+        );
+    }
+}
+
+#[test]
+fn only_a_fabric_server_has_an_installer_to_pick() {
+    let read = Manifest::read_text("use fabric client installer=\"1.0.1\"\n");
+    let messages: Vec<_> = read.errors.iter().map(|error| &error.message).collect();
+
+    assert_eq!(messages, ["`installer` is only for `server`"]);
+}

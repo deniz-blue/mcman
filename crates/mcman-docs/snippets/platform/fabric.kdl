@@ -2,4 +2,4 @@ platform minecraft version="1.21.1"
 platform fabric loader="0.16.10"   // pinned loader
 
 use modrinth lithium               // Fabric file
-use fabric meta:side=server        // server jar
+use fabric server meta:side=server // server jar

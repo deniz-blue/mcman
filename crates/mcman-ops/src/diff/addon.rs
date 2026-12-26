@@ -1,6 +1,6 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::AddonSource,
+    addons::{install::InstallKind, AddonSource},
     lockfile::LockedTarget,
     package::{
         source::{
@@ -528,9 +528,9 @@ fn identity_of_source(source: &AddonSource, project_in_name: Option<&str>) -> Ad
             identity("jenkins", format!("{} {} {file}", addon.url, addon.job))
         }
         AddonSource::PaperMc(addon) => identity("papermc", &addon.project),
-        AddonSource::FabricLoader(_) => identity("fabric", "server"),
-        AddonSource::NeoForgeServer(_) => identity("neoforge", "server"),
-        AddonSource::ForgeServer(_) => identity("forge", "server"),
+        AddonSource::Fabric(addon) => identity("fabric", addon.install.name()),
+        AddonSource::NeoForge(addon) => identity("neoforge", addon.install.name()),
+        AddonSource::Forge(addon) => identity("forge", addon.install.name()),
         AddonSource::BuildTools(_) => identity("buildtools", "server"),
         AddonSource::Git(addon) => identity("git", format!("{} {}", addon.url, addon.path)),
         AddonSource::Download(_) | AddonSource::File(_) | AddonSource::Folder(_) => {
@@ -549,9 +549,12 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
         AddonSource::Maven(addon) => Some(FileName::read(&addon.artifact).project.to_owned()),
         AddonSource::Jenkins(addon) => addon.job.rsplit('/').next().map(str::to_owned),
         AddonSource::PaperMc(addon) => Some(capitalized(&addon.project)),
-        AddonSource::FabricLoader(_) => Some("Fabric server launcher".to_owned()),
-        AddonSource::NeoForgeServer(_) => Some("NeoForge server".to_owned()),
-        AddonSource::ForgeServer(_) => Some("Forge server".to_owned()),
+        AddonSource::Fabric(addon) => Some(match addon.install {
+            InstallKind::Server => "Fabric server launcher".to_owned(),
+            InstallKind::Client => "Fabric client".to_owned(),
+        }),
+        AddonSource::NeoForge(addon) => Some(format!("NeoForge {}", addon.install.name())),
+        AddonSource::Forge(addon) => Some(format!("Forge {}", addon.install.name())),
         AddonSource::BuildTools(addon) => Some(addon.software.title().to_owned()),
         AddonSource::Git(addon) => addon
             .url

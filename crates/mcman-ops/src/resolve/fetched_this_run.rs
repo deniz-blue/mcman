@@ -63,6 +63,15 @@ impl FetchedThisRun {
             });
         }
 
+        Ok(self.fetch_download(ctx, request, parent).await?.0)
+    }
+
+    pub async fn fetch_download(
+        &self,
+        ctx: &AppContext,
+        request: &DownloadAddon,
+        parent: &TaskHandle,
+    ) -> Result<(Download, StoredObject), ProviderError> {
         let key = (request.url.clone(), request.checksums.clone(), request.size);
         let cell = cell_of(&self.downloads, key);
         let (checksums, object) = cell
@@ -78,7 +87,7 @@ impl FetchedThisRun {
         };
         record_stored_object(&ctx.store, &download, object).await?;
 
-        Ok(download)
+        Ok((download, object.clone()))
     }
 }
 

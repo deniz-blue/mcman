@@ -34,9 +34,8 @@ fn placeholder(source: SourceKind) -> &'static str {
         SourceKind::Maven => "group:artifact, then a repository if not Maven Central",
         SourceKind::Url => "paste a link to a file",
         SourceKind::File | SourceKind::Folder => "a path from the pack's folder",
-        SourceKind::PaperMc | SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge => {
-            "server jar"
-        }
+        SourceKind::PaperMc => "server jar",
+        SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge => "server or client",
     }
 }
 

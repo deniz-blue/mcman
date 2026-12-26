@@ -22,7 +22,7 @@ pub mod fabric;
 pub mod forge;
 pub mod github;
 pub mod hangar;
-mod installed_server;
+mod installer;
 pub mod jenkins;
 pub mod local;
 pub mod maven;
@@ -61,21 +61,17 @@ pub async fn resolve_addon(
                 .await?
                 .map(AddonSource::PaperMc))
         }
-        AddonSource::FabricLoader(inner) => {
-            Ok(fabric::resolve(ctx, inner, platforms, this_run, parent)
-                .await?
-                .map(AddonSource::FabricLoader))
-        }
-        AddonSource::NeoForgeServer(inner) => {
+        AddonSource::Fabric(inner) => Ok(fabric::resolve(ctx, inner, platforms, this_run, parent)
+            .await?
+            .map(AddonSource::Fabric)),
+        AddonSource::NeoForge(inner) => {
             Ok(neoforge::resolve(ctx, inner, platforms, this_run, parent)
                 .await?
-                .map(AddonSource::NeoForgeServer))
+                .map(AddonSource::NeoForge))
         }
-        AddonSource::ForgeServer(inner) => {
-            Ok(forge::resolve(ctx, inner, platforms, this_run, parent)
-                .await?
-                .map(AddonSource::ForgeServer))
-        }
+        AddonSource::Forge(inner) => Ok(forge::resolve(ctx, inner, platforms, this_run, parent)
+            .await?
+            .map(AddonSource::Forge)),
         AddonSource::Hangar(inner) => Ok(hangar::resolve(
             ctx, inner, platforms, folder, this_run, parent,
         )

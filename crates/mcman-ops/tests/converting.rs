@@ -550,7 +550,7 @@ async fn an_old_server_toml_becomes_a_project() {
         "meta name=smp",
         "platform minecraft version=\"1.21.1\"",
         "platform fabric loader=\"0.16.10\"",
-        "use fabric meta:side=server",
+        "use fabric server meta:side=server",
         "use modrinth lithium",
         "use modrinth ferritecore",
         "use download \"https://example.com/own.jar\"",
@@ -607,7 +607,7 @@ async fn old_neoforge_and_forge_servers_keep_their_server() {
         let manifest = project.read("new/mcman.kdl");
         for line in [
             format!("platform {kind} loader=\"{loader}\""),
-            format!("use {kind} meta:side=server"),
+            format!("use {kind} server meta:side=server"),
         ] {
             assert!(manifest.contains(&line), "no {line:?} in:\n{manifest}");
         }

@@ -98,9 +98,9 @@ fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
     match addon {
         AddonSource::Modrinth(addon) => addon,
         AddonSource::PaperMc(addon) => addon,
-        AddonSource::FabricLoader(addon) => addon,
-        AddonSource::NeoForgeServer(addon) => addon,
-        AddonSource::ForgeServer(addon) => addon,
+        AddonSource::Fabric(addon) => addon,
+        AddonSource::NeoForge(addon) => addon,
+        AddonSource::Forge(addon) => addon,
         AddonSource::Hangar(addon) => addon,
         AddonSource::Spigot(addon) => addon,
         AddonSource::CurseForge(addon) => addon,

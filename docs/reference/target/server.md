@@ -8,7 +8,7 @@ Server files
 platform minecraft version="1.21.1"
 platform fabric
 
-use fabric meta:side=server                 // server only
+use fabric server meta:side=server          // server only
 use modrinth lithium                        // both sides
 
 target server path="./server" type=server   // server folder

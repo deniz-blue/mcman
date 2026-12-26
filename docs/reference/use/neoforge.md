@@ -2,7 +2,7 @@
 
 # `use neoforge`
 
-NeoForge server, set up by its installer
+NeoForge, set up by its installer as a server or a client
 
 ```kdl
 platform minecraft version="1.21.1"
@@ -11,8 +11,13 @@ platform neoforge
 use modrinth lithium                              // server and players
 
 group server {
-    use neoforge                                  // platform's version, else latest stable
+    use neoforge server                           // platform's version, else latest stable
     target server path="./server" type=server     // server folder
+}
+
+group client {
+    use neoforge client                           // for a launcher's game folder
+    target game path="./game" type=client         // game folder
 }
 
 target pack path="./pack" type=packwiz            // packwiz pack
@@ -22,6 +27,7 @@ target pack path="./pack" type=packwiz            // packwiz pack
 
 | Option | Description | Default |
 | --- | --- | --- |
+| `<install>` | Install a server or a client | required |
 | `version=` | NeoForge version | Version from `platform neoforge`, or latest stable |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |

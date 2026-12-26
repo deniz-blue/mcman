@@ -2,9 +2,9 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use mcman_model::addons::{
-    buildtools::BuildToolsAddon, download::DownloadAddon, fabric::FabricLoaderAddon,
-    file::FileAddon, folder::FolderAddon, forge::ForgeServerAddon, git::GitAddon,
-    jenkins::JenkinsAddon, maven::MavenAddon, neoforge::NeoForgeServerAddon, papermc::PaperMcAddon,
+    buildtools::BuildToolsAddon, download::DownloadAddon, fabric::FabricAddon, file::FileAddon,
+    folder::FolderAddon, forge::ForgeAddon, git::GitAddon, jenkins::JenkinsAddon,
+    maven::MavenAddon, neoforge::NeoForgeAddon, papermc::PaperMcAddon,
     version_request::VersionRequest,
 };
 use miette::Result;
@@ -152,7 +152,7 @@ impl DescribeAddon for BuildToolsAddon {
 }
 
 #[async_trait]
-impl DescribeAddon for FabricLoaderAddon {
+impl DescribeAddon for FabricAddon {
     async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
         titled("Fabric", None)
     }
@@ -163,7 +163,7 @@ impl DescribeAddon for FabricLoaderAddon {
 }
 
 #[async_trait]
-impl DescribeAddon for NeoForgeServerAddon {
+impl DescribeAddon for NeoForgeAddon {
     async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
         titled("NeoForge", None)
     }
@@ -174,7 +174,7 @@ impl DescribeAddon for NeoForgeServerAddon {
 }
 
 #[async_trait]
-impl DescribeAddon for ForgeServerAddon {
+impl DescribeAddon for ForgeAddon {
     async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
         titled("Forge", None)
     }

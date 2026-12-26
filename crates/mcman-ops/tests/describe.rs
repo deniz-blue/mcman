@@ -143,7 +143,7 @@ const EVERY_TYPE: &[Expected] = &[
     ),
     expected("use buildtools craftbukkit", "CraftBukkit", None, None),
     expected(
-        "use fabric loader=\"0.16.0\"",
+        "use fabric server loader=\"0.16.0\"",
         "Fabric",
         Some("0.16.0"),
         None,
@@ -174,12 +174,12 @@ const EVERY_TYPE: &[Expected] = &[
     ),
     expected("use folder \"./config\"", "config", None, None),
     expected(
-        "use neoforge version=\"21.1.9\"",
+        "use neoforge server version=\"21.1.9\"",
         "NeoForge",
         Some("21.1.9"),
         None,
     ),
-    expected("use forge version=\"47.4.0\"", "Forge", Some("47.4.0"), None),
+    expected("use forge server version=\"47.4.0\"", "Forge", Some("47.4.0"), None),
 ];
 
 #[tokio::test]
@@ -257,7 +257,7 @@ async fn an_addon_without_an_exact_version_is_not_on_one() {
         "use maven org.slf4j slf4j-api",
         "use papermc paper",
         "use buildtools",
-        "use fabric",
+        "use fabric server",
         "use jenkins \"https://ci.example.com\" job=Thing",
         "use git \"https://example.com/o/tool.git\"",
     ] {

@@ -380,7 +380,7 @@ fn every_kind_of_line_says_where_it_is_from() {
             "🤵 Jenkins",
         ),
         ("use papermc velocity", "📰 PaperMC"),
-        ("use fabric", "🧵 Fabric"),
+        ("use fabric server", "🧵 Fabric"),
         ("use buildtools", "🚰 BuildTools"),
         ("use git \"https://example.com/a.git\"", "🌿 Git"),
         ("use download \"https://example.com/a.jar\"", "🔗 URL"),

@@ -2,22 +2,24 @@
 
 # `use fabric`
 
-Fabric server launcher
+Fabric, as a server or a client
 
 ```kdl
 platform minecraft version="1.21.1"
 
-use fabric                                      // latest loader
-use fabric loader="0.16.10" installer="1.0.1"   // pinned versions
-use fabric meta:side=server                     // server only
+use fabric server                                      // server jar, latest loader
+use fabric server loader="0.16.10" installer="1.0.1"   // pinned versions
+use fabric client                                      // for a launcher's game folder
+use fabric server meta:side=server                     // left out of client files
 ```
 
 ## Options
 
 | Option | Description | Default |
 | --- | --- | --- |
+| `<install>` | Install a server or a client | required |
 | `loader=` | Fabric loader version | Version from `platform fabric`, or latest stable |
-| `installer=` | Fabric installer version | Latest stable version |
+| `installer=` | Fabric installer version, for a server | Latest stable version |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
 | `meta:on-by-default=` | An optional one starts turned on |  |

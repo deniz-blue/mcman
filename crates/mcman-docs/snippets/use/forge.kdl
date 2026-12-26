@@ -4,7 +4,7 @@ platform forge
 use modrinth ferrite-core                         // server and players
 
 group server {
-    use forge version="47.4.0"                    // pinned; without it, platform's or latest
+    use forge server version="47.4.0"             // pinned; without it, platform's or latest
     target server path="./server" type=server     // server folder
 }
 

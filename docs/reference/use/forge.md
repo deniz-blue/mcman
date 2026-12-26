@@ -2,7 +2,7 @@
 
 # `use forge`
 
-Forge server, set up by its installer
+Forge, set up by its installer as a server or a client
 
 ```kdl
 platform minecraft version="1.20.1"
@@ -11,7 +11,7 @@ platform forge
 use modrinth ferrite-core                         // server and players
 
 group server {
-    use forge version="47.4.0"                    // pinned; without it, platform's or latest
+    use forge server version="47.4.0"             // pinned; without it, platform's or latest
     target server path="./server" type=server     // server folder
 }
 
@@ -22,6 +22,7 @@ target pack path="./pack" type=packwiz            // packwiz pack
 
 | Option | Description | Default |
 | --- | --- | --- |
+| `<install>` | Install a server or a client | required |
 | `version=` | Forge version | Version from `platform forge`, or Forge's latest |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |

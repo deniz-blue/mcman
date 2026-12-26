@@ -173,9 +173,9 @@ pub(super) fn version_of(resolved: &AddonSource) -> Option<String> {
         AddonSource::Hangar(addon) => addon.version.clone(),
         AddonSource::GitHub(addon) => addon.tag.clone(),
         AddonSource::Maven(addon) => addon.version.clone(),
-        AddonSource::FabricLoader(addon) => addon.loader.clone(),
-        AddonSource::NeoForgeServer(addon) => addon.version.clone(),
-        AddonSource::ForgeServer(addon) => addon.version.clone(),
+        AddonSource::Fabric(addon) => addon.loader.clone(),
+        AddonSource::NeoForge(addon) => addon.version.clone(),
+        AddonSource::Forge(addon) => addon.version.clone(),
         AddonSource::PaperMc(addon) => match (&addon.version, &addon.build) {
             (Some(version), Some(build)) => Some(format!("{version} #{build}")),
             _ => None,

@@ -70,9 +70,9 @@ impl SourceKind {
             Self::File => AddonKind::File,
             Self::Folder => AddonKind::Folder,
             Self::PaperMc => AddonKind::PaperMc,
-            Self::Fabric => AddonKind::FabricLoader,
-            Self::NeoForge => AddonKind::NeoForgeServer,
-            Self::Forge => AddonKind::ForgeServer,
+            Self::Fabric => AddonKind::Fabric,
+            Self::NeoForge => AddonKind::NeoForge,
+            Self::Forge => AddonKind::Forge,
         }
     }
 
