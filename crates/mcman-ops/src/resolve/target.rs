@@ -4,7 +4,7 @@ use mcman_model::{
     addons::{Addon, AddonSource, PackageMeta},
     flat::FlatTarget,
     lockfile::{DeclaredPackage, Locked, LockedAddon, LockedInclude, LockedPackage, LockedTarget},
-    manifest::{EntryKind, Include, Package},
+    manifest::{EntryKind, Include, IncludedFrom, IncludedPack, Package},
     package::ResolvedPackage,
     platform::Platform,
     satisfies::Satisfies,
@@ -55,11 +55,16 @@ impl PartialEq for AddonKey<'_> {
 struct IncludeKey<'a> {
     declared: &'a Spanned<Include>,
     side: Side,
+    platforms: Vec<Platform>,
+    locked_use: Option<AddonSource>,
 }
 
 impl PartialEq for IncludeKey<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.declared.value == other.declared.value && self.side == other.side
+        self.declared.value == other.declared.value
+            && self.side == other.side
+            && self.platforms == other.platforms
+            && self.locked_use == other.locked_use
     }
 }
 
@@ -198,10 +203,18 @@ pub async fn resolve_targets(
         }
 
         for include in &target.scope.includes {
+            let locked_use = locked_use_of(&held.includes, &include.value)
+                .filter(|_| reuse.reuses(&include.value.entry_name()));
             let held = find_locked(&held.includes, &include.value, &root).cloned();
+            let platforms = match include.value.pack().from {
+                IncludedFrom::Use(_) => platforms.clone(),
+                IncludedFrom::Location(_) => Vec::new(),
+            };
             let key = IncludeKey {
                 declared: include,
                 side: target.target.kind.side(),
+                platforms,
+                locked_use,
             };
             let source = match reuse.held(&include.value, held.as_ref()) {
                 Some(reused) => {
@@ -300,12 +313,21 @@ pub async fn resolve_targets(
         }
     };
     let resolve_include_job = async |job: &Job<IncludeKey<'_>>| {
-        let IncludeKey { declared, side } = &job.key;
+        let IncludeKey {
+            declared,
+            side,
+            platforms,
+            locked_use,
+        } = &job.key;
         let name = declared.value.entry_name();
         let task = rows.row(name.clone(), &job.targets);
         let resolve = async |task: &TaskHandle| -> Result<_, ProviderError> {
+            let include = match locked_use {
+                Some(source) => using(&declared.value, source.clone()),
+                None => declared.value.clone(),
+            };
             let resolved =
-                resolve_include(ctx, manifest, &declared.value, *side, this_run, task).await?;
+                resolve_include(ctx, manifest, &include, platforms, *side, this_run, task).await?;
             let size = total_size(&resolved);
 
             Ok(Found {
@@ -565,6 +587,26 @@ fn total_size<D>(resolved: &Resolved<D>) -> Option<Amount> {
         .sum();
 
     (total > 0).then_some(Amount::Bytes(total))
+}
+
+fn locked_use_of(locked: &[LockedInclude], requested: &Include) -> Option<AddonSource> {
+    locked.iter().find_map(|entry| {
+        let pinned = &entry.resolved;
+        let is_the_same_use = pinned.kind() == requested.kind()
+            && pinned.pack().from.satisfies(&requested.pack().from);
+
+        match &pinned.pack().from {
+            IncludedFrom::Use(source) if is_the_same_use => Some(source.as_ref().clone()),
+            _ => None,
+        }
+    })
+}
+
+fn using(include: &Include, source: AddonSource) -> Include {
+    include.kind().holding(IncludedPack {
+        from: IncludedFrom::Use(Box::new(source)),
+        ..include.pack().clone()
+    })
 }
 
 pub(crate) fn find_locked<'a, D: Satisfies>(

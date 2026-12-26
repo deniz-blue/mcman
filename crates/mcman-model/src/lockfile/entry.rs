@@ -1,13 +1,15 @@
-use kdl::KdlNode;
+use kdl::{KdlDocument, KdlNode};
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{push_children, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader};
+use mcman_kdl::{push_child, push_children, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader};
 
 use crate::{
     addons::{AddonSource, PackageMeta},
     lockfile::DIRECTORY,
-    manifest::Include,
+    manifest::{Exclude, Include},
     package::ResolvedPackage,
 };
+
+const DECLARATION_CHILDREN: [&str; 2] = [AddonSource::NODE_NAME, Exclude::NODE_NAME];
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Locked<D> {
@@ -35,9 +37,14 @@ impl<D> Locked<D> {
 
 impl<D: KdlMaybeRead> KdlMaybeRead for Locked<D> {
     fn read_with(reader: &mut Reader) -> Option<Self> {
+        reader.skip_children_except(&DECLARATION_CHILDREN);
         let resolved = D::read_with(reader)?;
         let directory = reader.parsed_property(&DIRECTORY).unwrap_or_default();
-        let children: Vec<&KdlNode> = reader.children().iter().collect();
+        let children: Vec<&KdlNode> = reader
+            .children()
+            .iter()
+            .filter(|child| !DECLARATION_CHILDREN.contains(&child.name().value()))
+            .collect();
         let lists_packages = children
             .iter()
             .any(|child| child.name().value() == ResolvedPackage::NODE_NAME);
@@ -89,7 +96,13 @@ impl<D: KdlWrite> KdlWrite for Locked<D> {
         match self.only_package_with_children() {
             Some((package, written)) => {
                 package.meta.write(node);
-                node.set_children(written.children().cloned().unwrap_or_default());
+                for child in written
+                    .children()
+                    .map(KdlDocument::nodes)
+                    .unwrap_or_default()
+                {
+                    push_child(node, child.clone());
+                }
             }
             None => push_children(node, ResolvedPackage::NODE_NAME, &self.packages),
         }

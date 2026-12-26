@@ -22,6 +22,7 @@ pub struct Reader<'a, 'e> {
     arguments_read: usize,
     properties_read: Vec<&'a str>,
     children_read: bool,
+    only_children: Option<&'static [&'static str]>,
     describing: bool,
     asked: Asked,
 }
@@ -34,6 +35,7 @@ impl<'a, 'e> Reader<'a, 'e> {
             arguments_read: 0,
             properties_read: Vec::new(),
             children_read: false,
+            only_children: None,
             describing: false,
             asked: Asked::default(),
         }
@@ -45,6 +47,10 @@ impl<'a, 'e> Reader<'a, 'e> {
 
     pub fn span(&self) -> SourceSpan {
         self.node.span()
+    }
+
+    pub fn skip_children_except(&mut self, names: &'static [&'static str]) {
+        self.only_children = Some(names);
     }
 
     pub fn unknown_type(&mut self, label: &str, found: &str, expected: &[&str]) {
@@ -100,6 +106,7 @@ impl<'a, 'e> Reader<'a, 'e> {
             arguments_read,
             properties_read,
             children_read,
+            only_children: _,
             describing: _,
             asked: _,
         } = self;

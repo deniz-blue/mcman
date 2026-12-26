@@ -335,3 +335,28 @@ fn save_as_asks_for_a_path_and_lists_what_is_left_behind() {
     });
     assert!(asked_to_write);
 }
+
+const INCLUDE_BLOCK: &str = "platform minecraft version=\"1.21.1\"\nuse modrinth lithium\n\
+    include mrpack {\n    use modrinth season\n    exclude modrinth sodium\n}\n";
+
+#[test]
+fn what_is_put_down_on_an_include_block_goes_after_it() {
+    let mut app = app_of(INCLUDE_BLOCK, Path::new("mcman.kdl"));
+
+    keys(&mut app, "m");
+    press(&mut app, &[KeyCode::End, KeyCode::Enter]);
+
+    let text = changed_text(&app);
+    assert!(text.ends_with("}\nuse modrinth lithium\n"), "{text}");
+}
+
+#[test]
+fn adding_on_an_include_block_offers_what_goes_beside_it() {
+    let mut app = app_of(INCLUDE_BLOCK, Path::new("mcman.kdl"));
+
+    press(&mut app, &[KeyCode::End]);
+    keys(&mut app, "a");
+
+    let screen = render(&mut app, (100, 30));
+    assert!(screen.contains("another modpack"), "{screen}");
+}

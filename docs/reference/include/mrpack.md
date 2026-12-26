@@ -12,7 +12,7 @@ include mrpack "./my-pack.mrpack"   // from disk
 
 | Option | Description | Default |
 | --- | --- | --- |
-| `<pack location>` | Modpack path or URL | required |
+| `<pack location>` | Modpack path or URL, unless a `use` inside names the pack | required |
 | `sha1=` | Expected SHA-1 hash |  |
 | `sha256=` | Expected SHA-256 hash |  |
 | `sha512=` | Expected SHA-512 hash |  |

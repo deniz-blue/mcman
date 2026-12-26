@@ -247,9 +247,11 @@ async fn excluded_paths(project: &Project, folder: &std::path::Path) -> Result<V
             }
         }
         for include in &flat.scope.includes {
-            let location = include.value.location().to_string();
+            let Some(location) = include.value.pack().location() else {
+                continue;
+            };
             if let Location::Path(path) =
-                Location::Path(project.manifest_path.clone()).join(&location)?
+                Location::Path(project.manifest_path.clone()).join(&location.to_string())?
             {
                 if let Include::Packwiz(_) = include.value {
                     paths.extend(path.parent().map(PathBuf::from));

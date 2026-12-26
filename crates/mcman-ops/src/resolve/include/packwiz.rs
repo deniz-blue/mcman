@@ -5,7 +5,6 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::OptionalInstall,
-    manifest::PackwizInclude,
     package::{
         folder::{PinnedFile, PinnedFolder},
         source::{
@@ -27,20 +26,21 @@ use crate::{
     resolve::{
         include::{
             curseforge::{downloads_from_curseforge, CurseForgeEntry},
-            fetch_pack, folder_of, IncludedDownload,
+            fetch_pack, folder_of, IncludedDownload, ReadPack,
         },
-        ProviderError, Resolved,
+        ProviderError,
     },
 };
 
-pub async fn resolve(
+pub(super) async fn read(
     ctx: &AppContext,
     manifest: &Location,
-    include: &PackwizInclude,
+    named: &Location,
+    expected: Option<&Checksums>,
     side: Side,
     parent: &TaskHandle,
-) -> Result<Resolved<PackwizInclude>, ProviderError> {
-    let fetched = fetch_pack(ctx, manifest, &include.location, include.checksums.as_ref()).await?;
+) -> Result<ReadPack, ProviderError> {
+    let fetched = fetch_pack(ctx, manifest, named, expected).await?;
     let pack_location = fetched.location.clone();
     let reader = PackwizPackReader::parse(fetched.location, &fetched.bytes)?;
     let is_for_unsup = reader.pack().versions.contains_key(UNSUP_VERSION);
@@ -56,7 +56,7 @@ pub async fn resolve(
 
     let mut packages: Vec<ResolvedPackage> = Vec::new();
     let mut beside_pack = PinnedFolder {
-        location: folder_of(&include.location.to_string()),
+        location: folder_of(&named.to_string()),
         files: Vec::new(),
     };
 
@@ -99,10 +99,9 @@ pub async fn resolve(
         )]));
     }
 
-    Ok(Resolved {
-        resolved: include.clone(),
+    Ok(ReadPack {
+        checksums: expected.cloned(),
         packages,
-        version_number: None,
     })
 }
 

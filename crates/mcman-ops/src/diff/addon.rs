@@ -12,9 +12,12 @@ use mcman_model::{
 use mcman_types::Side;
 use url::Url;
 
-use crate::diff::{
-    file_name::{differing_parts, FileName},
-    Compared, Found,
+use crate::{
+    diff::{
+        file_name::{differing_parts, FileName},
+        Compared, Found,
+    },
+    resolve::EntryName,
 };
 
 #[derive(Clone, Debug)]
@@ -314,7 +317,7 @@ impl AddonState {
                     .any(|input| matches!(input, PinnedInput::Archive(_)));
 
                 if is_archive {
-                    let location = include.resolved.location().to_string();
+                    let location = include.resolved.entry_name();
                     Some(Self::bundled_with(&location, &include.directory, package))
                 } else if package.downloads().next().is_some() {
                     Self::of_packages(None, &include.directory, &[package])

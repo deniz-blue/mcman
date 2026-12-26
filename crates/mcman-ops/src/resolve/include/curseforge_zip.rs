@@ -1,14 +1,11 @@
 use std::collections::HashMap;
 
 use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeMod};
-use mcman_io::{location::Location, relative_path::RelativePath};
-use mcman_model::{
-    manifest::CurseForgeInclude,
-    package::{
-        archive::Archive,
-        source::{curseforge::CurseForgeOrigin, download::Download},
-        ResolvedPackage,
-    },
+use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
+use mcman_model::package::{
+    archive::Archive,
+    source::{curseforge::CurseForgeOrigin, download::Download},
+    ResolvedPackage,
 };
 use mcman_modpack::curseforge::{
     CurseForgeManifestFile, CurseForgeOverrideEntry, CurseForgePackError, CurseForgeReader,
@@ -20,8 +17,8 @@ use zip::ZipArchive;
 use crate::{
     context::AppContext,
     resolve::{
-        include::{curseforge::sha1_of, extracted, IncludedDownload},
-        FetchedThisRun, ProviderError, Resolved,
+        include::{curseforge::sha1_of, extracted, IncludedDownload, ReadPack},
+        FetchedThisRun, ProviderError,
     },
 };
 
@@ -32,28 +29,27 @@ const FOLDERS_BY_CLASS: [(u64, &str); 3] = [
     (6945, "datapacks"),
 ];
 
-pub async fn resolve(
+pub(super) async fn read(
     ctx: &AppContext,
     manifest: &Location,
-    include: &CurseForgeInclude,
+    named: &Location,
+    expected: Option<&Checksums>,
     this_run: &FetchedThisRun,
-) -> Result<Resolved<CurseForgeInclude>, ProviderError> {
-    let location = manifest.join(&include.location.to_string())?;
-    let (sha512, pack) = this_run
-        .copy_into_store(ctx, &location, include.checksums.as_ref())
-        .await?;
+) -> Result<ReadPack, ProviderError> {
+    let location = manifest.join(&named.to_string())?;
+    let (sha512, pack) = this_run.copy_into_store(ctx, &location, expected).await?;
     let objects = ctx.store.objects().clone();
     let (files, overrides) = tokio::task::spawn_blocking(move || read_pack(&objects, &pack.key))
         .await
         .expect("reading a pack should not panic")?;
-    let downloads = downloads_of(ctx, &include.location, &files).await?;
-    let checksums = match include.checksums.clone() {
+    let downloads = downloads_of(ctx, named, &files).await?;
+    let checksums = match expected.cloned() {
         Some(requested) => requested.merge(sha512),
         None => sha512,
     };
 
     let archive = Archive {
-        location: include.location.clone(),
+        location: named.clone(),
         checksums: checksums.clone(),
     };
     let overrides = overrides.into_iter().map(|entry| (entry.name, entry.path));
@@ -63,13 +59,9 @@ pub async fn resolve(
         .chain(extracted(&archive, Side::Both, overrides))
         .collect();
 
-    Ok(Resolved {
-        resolved: CurseForgeInclude {
-            location: include.location.clone(),
-            checksums: Some(checksums),
-        },
+    Ok(ReadPack {
+        checksums: Some(checksums),
         packages,
-        version_number: None,
     })
 }
 

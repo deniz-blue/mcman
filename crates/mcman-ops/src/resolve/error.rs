@@ -241,6 +241,32 @@ pub enum ProviderError {
     #[diagnostic(transparent)]
     Fs(#[from] FsError),
 
+    #[error("this is {found}, not {declared}")]
+    #[diagnostic(code(mcman::another_pack_format))]
+    AnotherPackFormat {
+        found: &'static str,
+        declared: &'static str,
+    },
+
+    #[error("`{name}` is not a modpack")]
+    #[diagnostic(code(mcman::not_a_modpack))]
+    NotAModpack { name: String },
+
+    #[error("`{used}` doesn't give a pack file to download")]
+    #[diagnostic(code(mcman::no_pack_file))]
+    NoPackFile { used: String },
+
+    #[error("`{used}` gives several files")]
+    #[diagnostic(
+        code(mcman::several_pack_files),
+        help("Name the pack's file with `files=`.")
+    )]
+    SeveralPackFiles { used: String },
+
+    #[error("`{exclude}` matches nothing in the pack")]
+    #[diagnostic(code(mcman::excluded_nothing))]
+    ExcludedNothing { exclude: String },
+
     #[error("`{pattern}` is not a valid file pattern")]
     #[diagnostic(code(mcman::invalid_pattern))]
     InvalidPattern {

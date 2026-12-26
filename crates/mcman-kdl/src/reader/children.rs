@@ -50,6 +50,9 @@ impl Reader<'_, '_> {
 
         for node in child_nodes(self.node) {
             let name = node.name().value();
+            if self.only_children.is_some_and(|only| !only.contains(&name)) {
+                continue;
+            }
 
             match allowed.iter().find(|child| child.name == name) {
                 Some(child) => (child.read)(parent, node, self.errors),

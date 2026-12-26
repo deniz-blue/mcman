@@ -130,7 +130,10 @@ impl Reading<'_> {
                 dress(&mut entry, node, description.as_ref(), inherited);
                 let inner = inside(&entry, node, inherited);
                 entry.header_here = inner.header_here.clone();
-                entry.children = self.list(children(node), description.as_ref(), &indices, &inner);
+                let of_its_variant =
+                    description.map(|found| found.as_variant(nodes::argument(node, 0)));
+                entry.children =
+                    self.list(children(node), of_its_variant.as_ref(), &indices, &inner);
                 entry.problem = self.problem_of(node, &entry);
 
                 entry

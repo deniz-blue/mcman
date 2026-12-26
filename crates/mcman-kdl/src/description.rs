@@ -180,6 +180,16 @@ impl NodeDescription {
         self.variants.iter().find(|variant| variant.name == name)
     }
 
+    pub fn as_variant(mut self, name: Option<&str>) -> Self {
+        let added = name
+            .and_then(|name| self.variant(name))
+            .map(|variant| variant.children.clone())
+            .unwrap_or_default();
+        self.children.extend(added);
+
+        self
+    }
+
     pub fn entries_with(&self, variant: Option<&str>) -> Vec<DescribedEntry> {
         let selectors = self
             .entries

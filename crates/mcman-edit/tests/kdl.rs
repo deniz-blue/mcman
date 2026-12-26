@@ -2,8 +2,8 @@ mod common;
 
 use common::modrinth_addon;
 use mcman_edit::{
-    kdl::blank_fields, kdl::KdlPack, Edit, EditError, EntryId, FieldValue, FileContents, NewAddon,
-    PackDocument, Place, Release,
+    kdl::blank_fields, kdl::KdlPack, Edit, EditError, EntryId, EntryKind, FieldValue, FileContents,
+    NewAddon, PackDocument, Place, Release,
 };
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
@@ -1006,5 +1006,25 @@ fn a_block_on_one_line_opens_when_it_changes() {
             }
         ),
         "dir mods {\n\tuse modrinth a\n\tuse modrinth b\n}\ndir config {\n}\n"
+    );
+}
+
+#[test]
+fn the_lines_of_an_include_block_are_what_they_say() {
+    let pack = pack("include mrpack {\n    use modrinth season\n    exclude modrinth sodium\n}\n");
+
+    let include = &pack.entries()[0];
+    let inside: Vec<(EntryKind, &str)> = include
+        .children
+        .iter()
+        .map(|entry| (entry.kind, entry.name.as_str()))
+        .collect();
+
+    assert_eq!(
+        inside,
+        [
+            (EntryKind::Addon, "season"),
+            (EntryKind::Exclude, "exclude modrinth sodium"),
+        ]
     );
 }

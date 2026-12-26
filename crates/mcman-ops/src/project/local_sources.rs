@@ -51,7 +51,7 @@ fn collect(group: &Group, named: &mut BTreeSet<PathBuf>) {
         }
     }
     for include in &group.includes {
-        let Location::Path(path) = include.value.location() else {
+        let Some(Location::Path(path)) = include.value.pack().location() else {
             continue;
         };
         let is_a_folder_pack = path

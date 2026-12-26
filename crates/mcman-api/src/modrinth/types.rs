@@ -30,6 +30,8 @@ impl Display for ModrinthVersionId {
 pub struct ModrinthProject {
     pub id: ModrinthProjectId,
     pub slug: String,
+    #[serde(default)]
+    pub project_type: Option<String>,
     pub title: String,
     pub description: String,
     pub client_side: ModrinthSideSupport,

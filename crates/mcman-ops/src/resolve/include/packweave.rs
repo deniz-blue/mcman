@@ -7,10 +7,11 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{download::DownloadAddon, PackageMeta},
-    manifest::PackweaveInclude,
     package::{
         folder::{PinnedFile, PinnedFolder},
-        source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
+        source::{
+            curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin, PinnedInput,
+        },
         ResolvedPackage,
     },
 };
@@ -25,20 +26,21 @@ use crate::{
     concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
     resolve::{
-        include::{fetch_pack, folder_of, IncludedDownload},
-        FetchedThisRun, ProviderError, Resolved,
+        include::{fetch_pack, folder_of, IncludedDownload, ReadPack},
+        FetchedThisRun, ProviderError,
     },
 };
 
-pub async fn resolve(
+pub(super) async fn read(
     ctx: &AppContext,
     manifest: &Location,
-    include: &PackweaveInclude,
+    named: &Location,
+    expected: Option<&Checksums>,
     side: Side,
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
-) -> Result<Resolved<PackweaveInclude>, ProviderError> {
-    let fetched = fetch_pack(ctx, manifest, &include.location, include.checksums.as_ref()).await?;
+) -> Result<ReadPack, ProviderError> {
+    let fetched = fetch_pack(ctx, manifest, named, expected).await?;
     let reader = PackweavePackReader::parse(fetched.location, &fetched.bytes)?;
     let index = reader.fetch_index(&ctx.cached_http).await?;
     let content_files = index
@@ -52,12 +54,11 @@ pub async fn resolve(
         .await
         .into_iter()
         .collect::<Result<_, _>>()?;
-    let copied = copied_files(&folder_of(&include.location.to_string()), &index, side)?;
+    let copied = copied_files(&folder_of(&named.to_string()), &index, side)?;
 
-    Ok(Resolved {
-        resolved: include.clone(),
+    Ok(ReadPack {
+        checksums: expected.cloned(),
         packages: downloads.into_iter().flatten().chain(copied).collect(),
-        version_number: None,
     })
 }
 
@@ -136,7 +137,23 @@ async fn to_download(
 
     Ok(Download {
         modrinth: modrinth_origin(content, source),
+        curseforge: curseforge_origin(content, source),
         ..download
+    })
+}
+
+fn curseforge_origin(
+    content: &PackweaveContent,
+    source: &PackweaveSource,
+) -> Option<CurseForgeOrigin> {
+    if content.preferred != PackweaveProvider::Curseforge {
+        return None;
+    }
+
+    Some(CurseForgeOrigin {
+        project_id: source.id.as_ref()?.parse().ok()?,
+        project_title: Some(content.name.clone()),
+        file_id: source.version_id.as_ref()?.parse().ok()?,
     })
 }
 

@@ -418,6 +418,15 @@ impl App {
         }
     }
 
+    pub(crate) fn anchor_for_placing(&self) -> Option<&Entry> {
+        let anchor = self.anchor()?;
+
+        lineage(&self.entries, &anchor.id)?
+            .into_iter()
+            .find(|entry| entry.kind == EntryKind::Include)
+            .or(Some(anchor))
+    }
+
     fn place_for(&self, folder: &str, source: SourceKind) -> Place {
         match source {
             SourceKind::PaperMc | SourceKind::Fabric => Place::End,
@@ -427,7 +436,7 @@ impl App {
     }
 
     fn place_beside_cursor(&self) -> Place {
-        match self.anchor() {
+        match self.anchor_for_placing() {
             None => Place::End,
             Some(entry) => match entry.kind {
                 EntryKind::Directory | EntryKind::Group => Place::Into(entry.id.clone()),
@@ -437,7 +446,7 @@ impl App {
     }
 
     fn place_in(&self, folder: &str) -> Place {
-        let current = self.anchor();
+        let current = self.anchor_for_placing();
         let lineage = current
             .and_then(|entry| lineage(&self.entries, &entry.id))
             .unwrap_or_default();

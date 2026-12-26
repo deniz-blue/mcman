@@ -117,6 +117,7 @@ pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         EntryKind::Execute => (Icon::Run, title),
         EntryKind::Select => (Icon::Selected, title),
         EntryKind::Unknown => (Icon::Unknown, title),
+        EntryKind::Exclude => (Icon::Remove, title),
         EntryKind::Directory => (folder_icon(app.is_open(entry)), as_folder(&entry.name)),
         EntryKind::Group if title.is_empty() => (Icon::Group, "group".to_owned()),
         EntryKind::Group => (Icon::Group, title),

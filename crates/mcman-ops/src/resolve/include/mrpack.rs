@@ -1,8 +1,5 @@
-use mcman_io::location::Location;
-use mcman_model::{
-    manifest::MrpackInclude,
-    package::{archive::Archive, source::download::Download, ResolvedPackage},
-};
+use mcman_io::{checksum::Checksums, location::Location};
+use mcman_model::package::{archive::Archive, source::download::Download, ResolvedPackage};
 use mcman_modpack::mrpack::{MrpackError, MrpackFile, MrpackOverrideEntry, MrpackReader};
 use mcman_store::{ObjectKey, ObjectStore};
 use mcman_types::Side;
@@ -11,34 +8,33 @@ use zip::ZipArchive;
 use crate::{
     context::AppContext,
     resolve::{
-        include::{extracted, IncludedDownload},
-        FetchedThisRun, ProviderError, Resolved,
+        include::{extracted, IncludedDownload, ReadPack},
+        FetchedThisRun, ProviderError,
     },
 };
 
-pub async fn resolve(
+pub(super) async fn read(
     ctx: &AppContext,
     manifest: &Location,
-    include: &MrpackInclude,
+    named: &Location,
+    expected: Option<&Checksums>,
     side: Side,
     this_run: &FetchedThisRun,
-) -> Result<Resolved<MrpackInclude>, ProviderError> {
-    let location = manifest.join(&include.location.to_string())?;
-    let (sha512, pack) = this_run
-        .copy_into_store(ctx, &location, include.checksums.as_ref())
-        .await?;
+) -> Result<ReadPack, ProviderError> {
+    let location = manifest.join(&named.to_string())?;
+    let (sha512, pack) = this_run.copy_into_store(ctx, &location, expected).await?;
     let objects = ctx.store.objects().clone();
     let (downloads, overrides) =
         tokio::task::spawn_blocking(move || read_pack(&objects, &pack.key, side))
             .await
             .expect("reading a pack should not panic")?;
-    let checksums = match include.checksums.clone() {
+    let checksums = match expected.cloned() {
         Some(requested) => requested.merge(sha512),
         None => sha512,
     };
 
     let archive = Archive {
-        location: include.location.clone(),
+        location: named.clone(),
         checksums: checksums.clone(),
     };
     let packages = downloads
@@ -47,13 +43,9 @@ pub async fn resolve(
         .chain(extracted_packages(&archive, &overrides))
         .collect();
 
-    Ok(Resolved {
-        resolved: MrpackInclude {
-            location: include.location.clone(),
-            checksums: Some(checksums),
-        },
+    Ok(ReadPack {
+        checksums: Some(checksums),
         packages,
-        version_number: None,
     })
 }
 

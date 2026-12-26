@@ -36,6 +36,7 @@ pub enum EntryKind {
     Addon,
     CopiedFolder,
     Include,
+    Exclude,
     File,
     OnDiskFolder,
     OnDiskFile,

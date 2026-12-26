@@ -19,9 +19,7 @@ use mcman_model::{
         modrinth::ModrinthAddon, Addon, AddonMeta, AddonSource, PackageMeta,
     },
     lockfile::PackageEntry,
-    manifest::{
-        CurseForgeInclude, EntryKind, Include, MrpackInclude, PackweaveInclude, PackwizInclude,
-    },
+    manifest::{EntryKind, Include, IncludeKind, IncludedPack},
     package::source::download::Download,
     platform::Platform,
 };
@@ -90,10 +88,11 @@ pub async fn manifest_from_pack(
     parent: &TaskHandle,
 ) -> Result<ManifestFromPack> {
     let include = include_of(pack);
-    let header = read_pack_header(ctx, manifest, &include).await?;
+    let header = read_pack_header(ctx, manifest, include.kind(), pack).await?;
     let platforms = platforms_of_loader_versions(&header.loader_versions)?;
     let this_run = FetchedThisRun::default();
-    let resolved = resolve_include(ctx, manifest, &include, Side::Both, &this_run, parent).await?;
+    let resolved =
+        resolve_include(ctx, manifest, &include, &[], Side::Both, &this_run, parent).await?;
 
     let mut downloads = Vec::new();
     let mut loose_files = Vec::new();
@@ -200,24 +199,14 @@ fn include_of(pack: &Location) -> Include {
         }
     });
 
-    match kind {
-        Some(ModpackKind::CurseForge) => Include::CurseForge(CurseForgeInclude {
-            location,
-            checksums: None,
-        }),
-        Some(ModpackKind::Mrpack) => Include::Mrpack(MrpackInclude {
-            location,
-            checksums: None,
-        }),
-        Some(ModpackKind::Packweave) => Include::Packweave(PackweaveInclude {
-            location,
-            checksums: None,
-        }),
-        None => Include::Packwiz(PackwizInclude {
-            location,
-            checksums: None,
-        }),
-    }
+    let kind = match kind {
+        Some(ModpackKind::CurseForge) => IncludeKind::CurseForge,
+        Some(ModpackKind::Mrpack) => IncludeKind::Mrpack,
+        Some(ModpackKind::Packweave) => IncludeKind::Packweave,
+        None => IncludeKind::Packwiz,
+    };
+
+    kind.holding(IncludedPack::at(location))
 }
 
 struct CurseForgeFiles {

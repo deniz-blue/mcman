@@ -63,7 +63,7 @@ impl<'a> Cursor<'a> {
     pub fn enclosing(&self, root: NodeDescription) -> Option<NodeDescription> {
         self.ancestors
             .iter()
-            .try_fold(root, |parent, node| parent.child(&node.name.text))
+            .try_fold(root, |parent, node| Some(described_in(&parent, node)?.0))
     }
 }
 
@@ -134,12 +134,21 @@ fn is_in_comment(text: &str, offset: usize) -> bool {
     })
 }
 
-pub fn node_at(parent: &NodeDescription, node: &LooseNode) -> Option<(NodeDescription, NodeAt)> {
-    let description = parent.child(&node.name.text)?;
-    let variant = (!description.variants.is_empty())
+fn described_in(
+    parent: &NodeDescription,
+    node: &LooseNode,
+) -> Option<(NodeDescription, Option<String>)> {
+    let described = parent.child(&node.name.text)?;
+    let variant = (!described.variants.is_empty())
         .then(|| node.argument(0))
         .flatten()
         .map(|word| word.text.clone());
+
+    Some((described.as_variant(variant.as_deref()), variant))
+}
+
+pub fn node_at(parent: &NodeDescription, node: &LooseNode) -> Option<(NodeDescription, NodeAt)> {
+    let (description, variant) = described_in(parent, node)?;
     let entries = description.entries_with(variant.as_deref());
     let mut arguments = 0;
     let mut written = Vec::new();

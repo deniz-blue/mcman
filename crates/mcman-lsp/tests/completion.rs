@@ -114,3 +114,12 @@ fn every_choice_stays_listed_on_a_whole_value() {
         .collect();
     assert_eq!(filtered_by, ["server"; 8]);
 }
+
+#[test]
+fn an_include_block_completes_what_goes_in_it() {
+    let mut editor = Editor::start();
+
+    let found = editor.completions("include mrpack {\n    |\n}\n");
+
+    assert_eq!(found, ["use", "exclude"]);
+}

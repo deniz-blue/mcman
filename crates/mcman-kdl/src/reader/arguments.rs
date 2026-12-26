@@ -10,6 +10,15 @@ impl<'a> Reader<'a, '_> {
         self.take_argument()
     }
 
+    pub fn argument_needed_when(
+        &mut self,
+        entry: &'static EntryDescription,
+        is_needed: bool,
+    ) -> Option<String> {
+        self.note(entry, Ask::Argument, is_needed);
+        self.take_argument()
+    }
+
     pub fn next_argument_is(&self, value: &str) -> bool {
         self.arguments()
             .nth(self.arguments_read)

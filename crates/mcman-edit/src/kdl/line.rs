@@ -6,7 +6,7 @@ use mcman_model::{
         file::FileAddon, modrinth::looks_like_version_id, version_request::VersionRequest, Addon,
         AddonKind, AddonSource,
     },
-    manifest::{Line, PackageSelection, Target, TargetMeta},
+    manifest::{Exclude, IncludedFrom, Line, PackageSelection, Target, TargetMeta},
     package::build::{steps::execute::ExecuteStep, PackageBuild},
     platform::Platform,
 };
@@ -29,7 +29,11 @@ pub fn entry_of(node: &KdlNode, id: EntryId, description: Option<&NodeDescriptio
         Some(Line::Package(package)) => Entry::new(id, EntryKind::Package, package.name),
         Some(Line::Use(addon)) => used(id, &addon.source, node, description),
         Some(Line::Include(include)) => {
-            let mut entry = Entry::new(id, EntryKind::Include, include.location().to_string());
+            let name = match &include.pack().from {
+                IncludedFrom::Location(location) => location.to_string(),
+                IncludedFrom::Use(source) => entry_name(source),
+            };
+            let mut entry = Entry::new(id, EntryKind::Include, name);
             entry.source = Some(EntrySource::Include(include.kind()));
             entry
         }
@@ -41,10 +45,12 @@ pub fn entry_of(node: &KdlNode, id: EntryId, description: Option<&NodeDescriptio
         describe(&mut entry, node, description);
     }
     entry.node = description.name;
+    let already_has_its_source = entry.kind == EntryKind::Include;
     entry.takes = description
         .children
         .iter()
         .map(|child| child.name)
+        .filter(|child| !(already_has_its_source && *child == Addon::NODE_NAME))
         .collect();
 
     entry
@@ -59,6 +65,7 @@ fn kind_of(node_name: &str) -> EntryKind {
         PackageBuild::NODE_NAME => EntryKind::Build,
         ExecuteStep::NODE_NAME => EntryKind::Execute,
         PackageSelection::NODE_NAME => EntryKind::Select,
+        Exclude::NODE_NAME => EntryKind::Exclude,
         _ => EntryKind::Unknown,
     }
 }
@@ -71,7 +78,7 @@ fn is_a_version(field: &Field) -> bool {
 fn by_name(node: &KdlNode, id: EntryId, description: &NodeDescription) -> Entry {
     let kind = kind_of(description.name);
     let name = match kind {
-        EntryKind::Addon | EntryKind::Unknown => as_written(node),
+        EntryKind::Addon | EntryKind::Exclude | EntryKind::Unknown => as_written(node),
         _ => nodes::argument(node, 0)
             .unwrap_or(description.name)
             .to_owned(),

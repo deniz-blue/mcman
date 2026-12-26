@@ -1,7 +1,7 @@
 use std::{
     collections::BTreeMap,
     fs::File,
-    io::Read,
+    io::{Read, Seek},
     path::{Path, PathBuf},
 };
 
@@ -88,7 +88,11 @@ impl ModpackKind {
     }
 
     pub(crate) fn of_archive(path: &Path) -> Option<Self> {
-        let mut archive = ZipArchive::new(File::open(path).ok()?).ok()?;
+        Self::of_zip(File::open(path).ok()?)
+    }
+
+    pub(crate) fn of_zip(reader: impl Read + Seek) -> Option<Self> {
+        let mut archive = ZipArchive::new(reader).ok()?;
 
         PREFERENCE.into_iter().find(|kind| {
             let mut bytes = Vec::new();

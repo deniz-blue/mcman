@@ -158,7 +158,7 @@ impl App {
     }
 
     fn place_at_cursor(&self, held: &str) -> Place {
-        match self.anchor() {
+        match self.anchor_for_placing() {
             None => Place::End,
             Some(entry) => match entry.takes.contains(&held) {
                 true => Place::Into(entry.id.clone()),

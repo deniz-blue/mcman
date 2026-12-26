@@ -14,6 +14,7 @@ const MINECRAFT_GAME_ID: &str = "432";
 /// Plugins and so on.
 pub const MODS_CLASS: u64 = 6;
 pub const BUKKIT_PLUGINS_CLASS: u64 = 5;
+pub const MODPACKS_CLASS: u64 = 4471;
 
 // CurseForge names mod loaders by number.
 pub fn mod_loader_type(loader: &str) -> Option<u8> {

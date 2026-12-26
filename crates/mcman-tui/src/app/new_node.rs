@@ -193,10 +193,12 @@ pub(crate) fn format_logo(entry: &Entry, field: &Field, choice: &str) -> Option<
 
 impl App {
     fn place_of_a_new_node(&self) -> (&Entry, Place) {
-        let anchor = self.anchor();
+        let anchor = self.anchor_for_placing();
         let (container, place) = match anchor {
             None => (&self.top, Place::End),
-            Some(entry) if entry.holds_entries() => (entry, Place::Into(entry.id.clone())),
+            Some(entry) if entry.holds_entries() && entry.kind != EntryKind::Include => {
+                (entry, Place::Into(entry.id.clone()))
+            }
             Some(entry) => {
                 let above = lineage(&self.entries, &entry.id).unwrap_or_default();
                 let parent = above.iter().rev().nth(1).copied().unwrap_or(&self.top);
