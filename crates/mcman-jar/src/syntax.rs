@@ -11,6 +11,21 @@ pub enum SyntaxError {
     Yaml(#[from] Box<serde_saphyr::Error>),
 }
 
+impl SyntaxError {
+    pub fn explanation(&self) -> String {
+        match self {
+            Self::Json(error) => error.to_string(),
+            Self::Toml(error) => error.message().to_owned(),
+            Self::Yaml(error) => error
+                .to_string()
+                .lines()
+                .next()
+                .unwrap_or_default()
+                .to_owned(),
+        }
+    }
+}
+
 /// Fabric and Forge allow line breaks inside JSON strings. YAML allows them too, and reads the rest of JSON.
 pub fn json<T: DeserializeOwned>(text: &str) -> Result<T, SyntaxError> {
     serde_json::from_str(text).or_else(|error| yaml(text).map_err(|_| error.into()))

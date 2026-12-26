@@ -453,6 +453,54 @@ async fn plugins() {
 }
 
 #[tokio::test]
+async fn a_line_break_inside_a_json_string_does_not_hide_a_mod() {
+    let broken_across_lines =
+        "{\"schemaVersion\":1,\"id\":\"b\",\"version\":\"1.0\",\"description\":\"two\nlines\"}";
+    let jars = [
+        Jar::fabric("a.jar", "a", "1.0", r#", "depends": {"b": "*"}"#),
+        Jar::with(
+            "b.jar",
+            &[("fabric.mod.json", broken_across_lines.as_bytes())],
+        ),
+    ];
+
+    assert_findings(project(FABRIC, SERVER, &jars), &[]).await;
+}
+
+#[tokio::test]
+async fn a_repeated_key_does_not_hide_a_plugin() {
+    let jars = [
+        Jar::plugin("a.jar", "name: A\nversion: 1\ndepend: [B]\n"),
+        Jar::plugin("b.jar", "name: B\nversion: 1\nauthor: x\nauthor: y\n"),
+    ];
+
+    assert_findings(project(PAPER, SERVER, &jars), &[]).await;
+}
+
+#[tokio::test]
+async fn a_dependency_written_oddly_does_not_hide_a_mod() {
+    let needs_both = [
+        needs("a", "b", "[1,)", "required"),
+        needs("a", "c", "[1,)", "required"),
+    ]
+    .concat();
+    let a = neoforge_toml("a", "1.0", &needs_both);
+    let b = neoforge_toml("b", "1.0", "[[dependencies]]\nmodId = \"minecraft\"\n");
+    let c = neoforge_toml(
+        "c",
+        "1.0",
+        "[[dependencies.c]]\nmodId = \"minecraft\"\nmandatory = \"true\"\n",
+    );
+    let jars = [
+        Jar::with("a.jar", &[("META-INF/neoforge.mods.toml", a.as_bytes())]),
+        Jar::with("b.jar", &[("META-INF/neoforge.mods.toml", b.as_bytes())]),
+        Jar::with("c.jar", &[("META-INF/neoforge.mods.toml", c.as_bytes())]),
+    ];
+
+    assert_findings(project(NEOFORGE, SERVER, &jars), &[]).await;
+}
+
+#[tokio::test]
 async fn jars_that_cannot_be_read() {
     let jars = [
         Jar {

@@ -4,14 +4,16 @@ use mcman_types::Side;
 use serde::Deserialize;
 use serde_with::{serde_as, DefaultOnError, DisplayFromStr, PickFirst};
 
-use super::{dependency, Loader};
-use crate::{DeclaredMod, Dependency, DependencyKind};
+use super::{declared_mod, Loader};
+use crate::{DeclaredMod, Dependency, DependencyKind, VersionRange};
 
 const JAR_VERSION: &str = "${file.jarVersion}";
 
 #[serde_as]
 #[derive(Deserialize)]
 pub struct ModsToml {
+    #[serde(default, rename = "clientSideOnly")]
+    client_side_only: bool,
     #[serde(default)]
     mods: Vec<ModEntry>,
     #[serde_as(as = "DefaultOnError<BTreeMap<_, DefaultOnError>>")]
@@ -65,12 +67,14 @@ impl ModsToml {
                 }
             });
             DeclaredMod {
-                loader,
-                id: entry.mod_id,
                 name: entry.display_name,
                 version,
-                provides: Vec::new(),
                 dependencies: needed.into_iter().map(Dependency::from).collect(),
+                runs_on: match self.client_side_only {
+                    true => Side::Client,
+                    false => Side::Both,
+                },
+                ..declared_mod(loader, entry.mod_id)
             }
         });
 
@@ -89,7 +93,8 @@ impl From<DependencyEntry> for Dependency {
             None => DependencyKind::required_if(entry.mandatory.unwrap_or(true)),
         };
         let side = entry.side.map(|side| side.to_ascii_lowercase());
-        let ranges = entry.version_range.filter(|range| !range.is_empty());
+        let range = entry.version_range.filter(|range| !range.trim().is_empty());
+        let versions = range.map_or_else(VersionRange::every_version, VersionRange::Written);
 
         Self {
             side: match side.as_deref() {
@@ -97,7 +102,7 @@ impl From<DependencyEntry> for Dependency {
                 Some("server") => Side::Server,
                 _ => Side::Both,
             },
-            ..dependency(entry.mod_id, kind, ranges.into_iter().collect())
+            ..Dependency::on(entry.mod_id, kind, versions)
         }
     }
 }
@@ -132,20 +137,18 @@ impl From<McmodInfo> for Vec<DeclaredMod> {
 impl From<McmodEntry> for DeclaredMod {
     fn from(entry: McmodEntry) -> Self {
         let needed = entry.required_mods.into_iter().map(|needed| {
-            let (id, ranges) = match needed.split_once('@') {
-                Some((id, range)) => (id.to_owned(), vec![range.to_owned()]),
-                None => (needed, Vec::new()),
+            let (id, versions) = match needed.split_once('@') {
+                Some((id, range)) => (id.to_owned(), VersionRange::Written(range.to_owned())),
+                None => (needed, VersionRange::every_version()),
             };
-            dependency(id, DependencyKind::Required, ranges)
+            Dependency::on(id, DependencyKind::Required, versions)
         });
 
         Self {
-            loader: Loader::Forge,
-            id: entry.modid,
             name: entry.name,
             version: entry.version,
-            provides: Vec::new(),
             dependencies: needed.collect(),
+            ..declared_mod(Loader::Forge, entry.modid)
         }
     }
 }

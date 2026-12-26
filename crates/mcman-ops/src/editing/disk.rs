@@ -5,8 +5,8 @@ use std::{
 };
 
 use mcman_io::fs::{entries_in, files_under, GIT_DIRECTORY};
+use mcman_jar::{JarMetadata, Loader};
 use miette::{IntoDiagnostic, Result};
-use serde_json::Value;
 use zip::ZipArchive;
 
 const PREVIEWED_BYTES: u64 = 64 * 1024;
@@ -102,76 +102,30 @@ fn preview(mut contents: impl Read + Seek, is_a_jar: bool, size: u64) -> Result<
 }
 
 fn jar_metadata(contents: impl Read + Seek) -> Option<Vec<(&'static str, String)>> {
-    let mut jar = ZipArchive::new(contents).ok()?;
-    let mut read = |name: &str| {
-        let mut text = String::new();
-        jar.by_name(name)
-            .ok()?
-            .take(PREVIEWED_BYTES)
-            .read_to_string(&mut text)
-            .ok()?;
-
-        Some(text)
-    };
-
-    let found = read("META-INF/neoforge.mods.toml")
-        .or_else(|| read("META-INF/mods.toml"))
-        .and_then(|text| forge_mod(&text))
-        .or_else(|| fabric_mod(&read("fabric.mod.json")?))
-        .or_else(|| plugin(&read("paper-plugin.yml").or_else(|| read("plugin.yml"))?))?;
-    let (loader, name, version) = found;
-    let version = match version.starts_with("${") {
-        true => read("META-INF/MANIFEST.MF")
-            .and_then(|manifest| {
-                value_after(&manifest, "Implementation-Version:").map(str::to_owned)
-            })
-            .unwrap_or_default(),
-        false => version,
+    let metadata = JarMetadata::read(contents).ok()?;
+    let declared = metadata.mods().next()?;
+    let version = declared.version.clone();
+    let version = version.filter(|version| !version.starts_with("${"));
+    let made_for = match declared.loader {
+        Loader::Paper | Loader::Bukkit => "Bukkit plugin",
+        Loader::BungeeCord => "BungeeCord plugin",
+        Loader::Velocity => "Velocity plugin",
+        Loader::Sponge => "Sponge plugin",
+        Loader::NeoForge => "NeoForge",
+        Loader::Forge => "Forge",
+        Loader::Fabric => "Fabric",
+        Loader::Quilt => "Quilt",
     };
 
     Some(
         [
-            ("name", name),
+            ("name", declared.name.clone()),
             ("version", version),
-            ("for", loader.to_owned()),
+            ("for", Some(made_for.to_owned())),
         ]
         .into_iter()
+        .filter_map(|(field, value)| Some((field, value?)))
         .filter(|(_, value)| !value.is_empty())
         .collect(),
     )
-}
-
-type Described = (&'static str, String, String);
-
-fn forge_mod(text: &str) -> Option<Described> {
-    let table: toml::Table = text.parse().ok()?;
-    let first = table.get("mods")?.as_array()?.first()?;
-    let of = |key: &str| {
-        first
-            .get(key)
-            .and_then(toml::Value::as_str)
-            .unwrap_or_default()
-            .to_owned()
-    };
-
-    Some(("Forge or NeoForge", of("displayName"), of("version")))
-}
-
-fn fabric_mod(text: &str) -> Option<Described> {
-    let json: Value = serde_json::from_str(text).ok()?;
-    let of = |key: &str| json[key].as_str().unwrap_or_default().to_owned();
-
-    Some(("Fabric", of("name"), of("version")))
-}
-
-fn value_after<'a>(text: &'a str, key: &str) -> Option<&'a str> {
-    text.lines()
-        .find_map(|line| line.strip_prefix(key))
-        .map(|value| value.trim().trim_matches(['"', '\'']))
-}
-
-fn plugin(text: &str) -> Option<Described> {
-    let of = |key: &str| value_after(text, key).unwrap_or_default().to_owned();
-
-    Some(("Bukkit plugin", of("name:"), of("version:")))
 }

@@ -3,13 +3,14 @@ use std::{
     sync::Arc,
 };
 
+use mcman_jar::{DependencyKind, MetadataFile};
 use mcman_types::Side;
 use mvn_version::ComparableVersion;
 
 use crate::check::{
     jar::Jar,
     loader::{JarLoader, SecondCopy},
-    metadata::{MetadataFile, ModMetadata, Relation, RelationKind, WantedMod, UNKNOWN_VERSION},
+    metadata::{ModMetadata, Relation, WantedMod, UNKNOWN_VERSION},
     version::VersionRule,
     Finding, Fix, ManifestEntry, Problem, Severity,
 };
@@ -437,12 +438,13 @@ impl<'a> LoaderCheck<'a> {
                     continue;
                 }
                 match relation.kind {
-                    RelationKind::Requires | RelationKind::WorksOnlyWith => {
+                    DependencyKind::Required | DependencyKind::Optional => {
                         self.check_dependency(&mut missing, loaded, relation)
                     }
-                    RelationKind::Breaks | RelationKind::ConflictsWith => {
+                    DependencyKind::Incompatible | DependencyKind::Discouraged => {
                         self.check_conflict(loaded, relation)
                     }
+                    DependencyKind::Suggested => {}
                 }
             }
         }
@@ -539,7 +541,7 @@ impl<'a> LoaderCheck<'a> {
             return;
         }
         let needed_by = loaded.metadata.name.clone();
-        let is_optional = relation.kind == RelationKind::WorksOnlyWith;
+        let is_optional = relation.kind == DependencyKind::Optional;
         let mut unmet = None;
 
         for (wanted, outcome) in outcomes {
@@ -675,7 +677,7 @@ impl<'a> LoaderCheck<'a> {
             };
             let declared_by = loaded.metadata.name.clone();
             let (severity, problem) = match relation.kind {
-                RelationKind::Breaks => (
+                DependencyKind::Incompatible => (
                     Severity::Error,
                     Problem::Incompatible {
                         declared_by,

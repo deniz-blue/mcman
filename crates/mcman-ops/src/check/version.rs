@@ -1,5 +1,6 @@
 use std::{cmp::Ordering, fmt};
 
+use mcman_jar::{MetadataFile, VersionRange};
 use mvn_version::ComparableVersion;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,21 +49,8 @@ struct SemanticVersion {
 }
 
 impl VersionRule {
-    pub fn any() -> Self {
-        Self(Rule::Any)
-    }
-
-    pub fn fabric(alternatives: &[String]) -> Result<Self, String> {
-        let rules = alternatives
-            .iter()
-            .map(|alternative| fabric_predicate(alternative))
-            .collect::<Result<Vec<_>, _>>()?;
-
-        Ok(Self(any_of(rules)))
-    }
-
-    pub fn quilt(value: &serde_json::Value) -> Result<Self, String> {
-        Ok(Self(quilt_rule(value)?))
+    pub fn written_in(file: MetadataFile, range: &VersionRange) -> Result<Self, String> {
+        Ok(Self(written_rule(file, range)?))
     }
 
     pub fn maven(range: &str) -> Result<Self, String> {
@@ -429,26 +417,26 @@ fn wildcard_rule(version: &SemanticVersion) -> Rule {
     }
 }
 
-fn quilt_rule(value: &serde_json::Value) -> Result<Rule, String> {
-    let rules = |values: &serde_json::Value| {
-        values
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(quilt_rule)
+fn written_rule(file: MetadataFile, range: &VersionRange) -> Result<Rule, String> {
+    let each = |ranges: &[VersionRange]| {
+        ranges
+            .iter()
+            .map(|range| written_rule(file, range))
             .collect::<Result<Vec<_>, _>>()
     };
 
-    match value {
-        serde_json::Value::String(text) => quilt_specifier(text),
-        serde_json::Value::Array(_) => Ok(any_of(rules(value)?)),
-        serde_json::Value::Object(fields) => match (fields.get("any"), fields.get("all")) {
-            (Some(any), _) => Ok(any_of(rules(any)?)),
-            (None, Some(all)) => Ok(all_of(rules(all)?)),
-            _ => Err("bad `versions`".to_owned()),
+    Ok(match range {
+        VersionRange::Written(written) => match file {
+            MetadataFile::FabricModJson => fabric_predicate(written)?,
+            MetadataFile::QuiltModJson => quilt_specifier(written)?,
+            MetadataFile::NeoForgeModsToml | MetadataFile::ForgeModsToml => {
+                VersionRule::maven(written)?.0
+            }
+            _ => Rule::Any,
         },
-        _ => Ok(Rule::Any),
-    }
+        VersionRange::AnyOf(ranges) => any_of(each(ranges)?),
+        VersionRange::AllOf(ranges) => all_of(each(ranges)?),
+    })
 }
 
 fn quilt_specifier(specifier: &str) -> Result<Rule, String> {
@@ -539,16 +527,21 @@ fn maven_rule(range: &str) -> Option<Rule> {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
+    fn read(file: MetadataFile, predicates: &[&str]) -> VersionRule {
+        let written = predicates.iter();
+        let written = written.map(|predicate| VersionRange::Written((*predicate).to_owned()));
+
+        VersionRule::written_in(file, &VersionRange::AnyOf(written.collect())).unwrap()
+    }
+
     fn fabric(predicate: &str) -> VersionRule {
-        VersionRule::fabric(&[predicate.to_owned()]).unwrap()
+        read(MetadataFile::FabricModJson, &[predicate])
     }
 
     fn quilt(specifier: &str) -> VersionRule {
-        VersionRule::quilt(&json!(specifier)).unwrap()
+        read(MetadataFile::QuiltModJson, &[specifier])
     }
 
     fn maven(range: &str) -> VersionRule {
@@ -621,7 +614,7 @@ mod tests {
             (fabric("1.21"), "exactly 1.21"),
             (quilt("1.21"), "1.21 or newer, below 2"),
             (
-                VersionRule::fabric(&["1.21".to_owned(), "1.21.1".to_owned()]).unwrap(),
+                read(MetadataFile::FabricModJson, &["1.21", "1.21.1"]),
                 "exactly 1.21 or exactly 1.21.1",
             ),
         ];

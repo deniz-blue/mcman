@@ -1,20 +1,23 @@
 //! What a mod or plugin jar says about itself, for every loader it supports.
 
+mod entry_points;
 mod loaders;
 mod syntax;
 
-use std::io::{self, Read, Seek};
+use std::io::{self, Cursor, Read, Seek};
 
 use mcman_types::Side;
 use miette::Diagnostic;
 use thiserror::Error;
 use zip::{result::ZipError, ZipArchive};
 
-pub use loaders::Loader;
+pub use loaders::{Loader, MetadataFile};
 pub use syntax::SyntaxError;
 
 const MAX_FILE_BYTES: u64 = 1 << 20;
+const DEEPEST_NESTING: u32 = 8;
 const MANIFEST: &str = "META-INF/MANIFEST.MF";
+const JARJAR: &str = "META-INF/jarjar/metadata.json";
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum JarError {
@@ -40,6 +43,7 @@ pub struct UnreadableMetadata {
 pub enum DependencyKind {
     Required,
     Optional,
+    Suggested,
     Discouraged,
     Incompatible,
 }
@@ -55,12 +59,49 @@ impl DependencyKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Dependency {
+pub enum VersionRange {
+    Written(String),
+    AnyOf(Vec<VersionRange>),
+    AllOf(Vec<VersionRange>),
+}
+
+impl VersionRange {
+    pub const fn every_version() -> Self {
+        Self::AnyOf(Vec::new())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WantedMod {
     pub id: String,
+    pub versions: VersionRange,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Dependency {
+    pub any_of: Vec<WantedMod>,
     pub kind: DependencyKind,
-    /// Ranges as the loader writes them. Any one of them is enough, and none means every version.
-    pub version_ranges: Vec<String>,
     pub side: Side,
+    pub unless: Vec<String>,
+    pub met_by_disabled_mods: bool,
+}
+
+impl Dependency {
+    fn on(id: String, kind: DependencyKind, versions: VersionRange) -> Self {
+        Self {
+            any_of: vec![WantedMod { id, versions }],
+            kind,
+            side: Side::Both,
+            unless: Vec::new(),
+            met_by_disabled_mods: false,
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProvidedMod {
+    pub id: String,
+    pub version: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,44 +111,167 @@ pub struct DeclaredMod {
     pub id: String,
     pub name: Option<String>,
     pub version: Option<String>,
-    pub provides: Vec<String>,
+    pub provides: Vec<ProvidedMod>,
     pub dependencies: Vec<Dependency>,
+    pub runs_on: Side,
+    pub api_version: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub struct Declared {
+    pub mods: Vec<DeclaredMod>,
+    pub nested_jars: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Nesting {
+    Fabric,
+    Quilt,
+    JarJar,
 }
 
 #[derive(Debug, Default)]
 pub struct JarMetadata {
-    pub mods: Vec<DeclaredMod>,
+    pub files: Vec<(MetadataFile, Vec<DeclaredMod>)>,
+    pub nested: Vec<(Nesting, JarMetadata)>,
+    pub is_library: bool,
     pub unreadable: Vec<UnreadableMetadata>,
 }
 
 impl JarMetadata {
     pub fn read(jar: impl Read + Seek) -> Result<Self, JarError> {
-        let mut jar = ZipArchive::new(jar)?;
-        let manifest = read_text(&mut jar, MANIFEST)?;
-        let jar_version = manifest.as_deref().and_then(implementation_version);
-        let mut metadata = Self::default();
+        Self::read_at_depth(&mut ZipArchive::new(jar)?, 0)
+    }
 
-        for (path, read_mods) in loaders::METADATA_FILES {
-            let Some(text) = read_text(&mut jar, path)? else {
+    pub fn mods(&self) -> impl Iterator<Item = &DeclaredMod> + Clone {
+        self.files.iter().flat_map(|(_, mods)| mods)
+    }
+
+    fn read_at_depth(jar: &mut ZipArchive<impl Read + Seek>, depth: u32) -> Result<Self, JarError> {
+        let manifest = read_text(jar, MANIFEST)?.unwrap_or_default();
+        let jar_version = manifest_value(&manifest, "Implementation-Version");
+        let mut metadata = Self {
+            is_library: manifest_value(&manifest, "FMLModType").is_some()
+                || jar.file_names().any(|name| {
+                    name.starts_with("META-INF/services/net.neoforged")
+                        || name.starts_with("META-INF/services/net.minecraftforge")
+                }),
+            ..Self::default()
+        };
+        let mut nested: Vec<(Nesting, String)> = Vec::new();
+
+        for file in MetadataFile::ALL {
+            let Some(text) = read_text(jar, file.path())? else {
                 continue;
             };
-            match read_mods(&text, jar_version) {
-                Ok(mods) => metadata.mods.extend(mods),
-                Err(source) => metadata
-                    .unreadable
-                    .push(UnreadableMetadata { path, source }),
+            let declared = file
+                .read(&text, jar_version.as_deref())
+                .unwrap_or_else(|source| {
+                    metadata.unreadable.push(UnreadableMetadata {
+                        path: file.path(),
+                        source,
+                    });
+                    Declared::default()
+                });
+            let listed_by = match file {
+                MetadataFile::QuiltModJson => Nesting::Quilt,
+                _ => Nesting::Fabric,
+            };
+            let listed = declared.nested_jars.into_iter();
+            nested.extend(listed.map(|path| (listed_by, path)));
+            metadata.files.push((file, declared.mods));
+        }
+
+        if let Some(listed) = read_text(jar, JARJAR)? {
+            match jarjar_paths(&listed) {
+                Ok(paths) => nested.extend(paths.into_iter().map(|path| (Nesting::JarJar, path))),
+                Err(source) => metadata.unreadable.push(UnreadableMetadata {
+                    path: JARJAR,
+                    source,
+                }),
+            }
+        }
+
+        if depth == 0 {
+            metadata.read_neoforge_side(jar);
+        }
+
+        if depth < DEEPEST_NESTING {
+            for (nesting, path) in nested {
+                let Some(contents) = read_bytes(jar, path.trim_start_matches('/'))? else {
+                    continue;
+                };
+                let Ok(mut inner) = ZipArchive::new(Cursor::new(contents)) else {
+                    continue;
+                };
+                let inner = Self::read_at_depth(&mut inner, depth + 1)?;
+                metadata.nested.push((nesting, inner));
             }
         }
 
         Ok(metadata)
     }
+
+    fn read_neoforge_side(&mut self, jar: &mut ZipArchive<impl Read + Seek>) {
+        let mut undecided = self
+            .files
+            .iter_mut()
+            .filter(|(file, _)| *file == MetadataFile::NeoForgeModsToml)
+            .flat_map(|(_, mods)| mods)
+            .filter(|declared| declared.runs_on == Side::Both)
+            .peekable();
+        if undecided.peek().is_none() {
+            return;
+        }
+        let side = entry_points::side(jar);
+
+        for declared in undecided {
+            declared.runs_on = side;
+        }
+    }
 }
 
-fn implementation_version(manifest: &str) -> Option<&str> {
-    let mut lines = manifest.lines();
-    let version = lines.find_map(|line| line.strip_prefix("Implementation-Version:"))?;
+fn jarjar_paths(text: &str) -> Result<Vec<String>, SyntaxError> {
+    #[derive(serde::Deserialize)]
+    struct Listed {
+        jars: Vec<Contained>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Contained {
+        path: String,
+    }
 
-    Some(version.trim())
+    let listed: Listed = syntax::json(text)?;
+
+    Ok(listed.jars.into_iter().map(|jar| jar.path).collect())
+}
+
+fn manifest_value(manifest: &str, key: &str) -> Option<String> {
+    let unwrapped = manifest.replace("\r\n", "\n").replace("\n ", "");
+
+    unwrapped
+        .lines()
+        .take_while(|line| !line.is_empty())
+        .find_map(|line| {
+            let value = line.strip_prefix(key)?.strip_prefix(':')?;
+
+            Some(value.trim().to_owned())
+        })
+}
+
+fn read_bytes(
+    jar: &mut ZipArchive<impl Read + Seek>,
+    path: &str,
+) -> Result<Option<Vec<u8>>, JarError> {
+    let mut file = match jar.by_name(path) {
+        Ok(file) => file,
+        Err(ZipError::FileNotFound) => return Ok(None),
+        Err(error) => return Err(error.into()),
+    };
+    let mut bytes = Vec::new();
+    file.read_to_end(&mut bytes)?;
+
+    Ok(Some(bytes))
 }
 
 fn read_text(

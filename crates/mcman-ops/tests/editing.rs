@@ -5,7 +5,10 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::{
     context::AppContext,
-    editing::{open_pack, pack_at, plan_save, write_changes, LockProblem, PackFile},
+    editing::{
+        open_pack, pack_at, plan_save, preview_file, write_changes, FilePreview, LockProblem,
+        PackFile,
+    },
 };
 use mcman_store::Store;
 use mcman_types::Side;
@@ -298,4 +301,21 @@ fn a_line_shows_the_version_locked_for_its_own_targets() {
 
     assert_eq!(lithium_of(1), Some("1-neoforge"));
     assert_eq!(lithium_of(2), Some("1-fabric"));
+}
+
+#[test]
+fn a_jar_preview_reads_its_metadata_as_the_loader_does() {
+    let folder = TempDir::new().unwrap();
+    let path = folder.path().join("a.jar");
+    let mut jar = zip::ZipWriter::new(fs::File::create(&path).unwrap());
+    jar.start_file("plugin.yml", zip::write::FileOptions::default())
+        .unwrap();
+    std::io::Write::write_all(&mut jar, b"name: A\nversion: 2.1 # bumped\n").unwrap();
+    jar.finish().unwrap();
+
+    let preview = preview_file(&path).unwrap();
+
+    let expected = [("name", "A"), ("version", "2.1"), ("for", "Bukkit plugin")]
+        .map(|(name, value)| (name, value.to_owned()));
+    assert_eq!(preview, FilePreview::Jar(expected.to_vec()));
 }

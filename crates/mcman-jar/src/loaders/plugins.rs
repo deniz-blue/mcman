@@ -1,10 +1,10 @@
 use std::collections::BTreeMap;
 
 use serde::Deserialize;
-use serde_with::{serde_as, OneOrMany};
+use serde_with::{serde_as, DefaultOnNull, OneOrMany};
 
-use super::{dependency, Loader};
-use crate::{DeclaredMod, Dependency, DependencyKind};
+use super::{declared_mod, Loader};
+use crate::{DeclaredMod, Dependency, DependencyKind, ProvidedMod, VersionRange};
 
 /// `plugin.yml`, `paper-plugin.yml` and `bungee.yml`.
 #[serde_as]
@@ -12,23 +12,29 @@ use crate::{DeclaredMod, Dependency, DependencyKind};
 pub struct NamedPlugin {
     name: String,
     version: Option<String>,
-    #[serde_as(as = "OneOrMany<_>")]
+    #[serde(rename = "api-version")]
+    api_version: Option<String>,
+    #[serde_as(as = "DefaultOnNull<OneOrMany<_>>")]
     #[serde(default)]
     provides: Vec<String>,
-    #[serde_as(as = "OneOrMany<_>")]
+    #[serde_as(as = "DefaultOnNull<OneOrMany<_>>")]
     #[serde(default, alias = "depends")]
     depend: Vec<String>,
-    #[serde_as(as = "OneOrMany<_>")]
+    #[serde_as(as = "DefaultOnNull<OneOrMany<_>>")]
     #[serde(default, alias = "softDepends")]
     softdepend: Vec<String>,
+    #[serde_as(as = "DefaultOnNull")]
     #[serde(default)]
     dependencies: PaperDependencies,
 }
 
+#[serde_as]
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct PaperDependencies {
+    #[serde_as(as = "DefaultOnNull")]
     bootstrap: BTreeMap<String, Option<PaperDependency>>,
+    #[serde_as(as = "DefaultOnNull")]
     server: BTreeMap<String, Option<PaperDependency>>,
 }
 
@@ -46,20 +52,25 @@ impl NamedPlugin {
             let is_required = options.and_then(|options| options.required);
             (id, is_required.unwrap_or(true))
         });
+        let provides = self.provides.into_iter();
 
         DeclaredMod {
-            loader,
             name: Some(self.name.clone()),
-            id: self.name,
             version: self.version,
-            provides: self.provides,
+            provides: provides
+                .map(|id| ProvidedMod { id, version: None })
+                .collect(),
             dependencies: required
                 .chain(optional)
                 .chain(paper)
                 .map(|(id, is_required)| {
-                    dependency(id, DependencyKind::required_if(is_required), Vec::new())
+                    let kind = DependencyKind::required_if(is_required);
+
+                    Dependency::on(id, kind, VersionRange::every_version())
                 })
                 .collect(),
+            api_version: self.api_version,
+            ..declared_mod(loader, self.name)
         }
     }
 }
@@ -87,12 +98,10 @@ impl IdentifiedPlugin {
         let dependencies = self.dependencies.into_iter().map(Dependency::from);
 
         DeclaredMod {
-            loader,
-            id: self.id,
             name: self.name,
             version: self.version,
-            provides: Vec::new(),
             dependencies: dependencies.collect(),
+            ..declared_mod(loader, self.id)
         }
     }
 }
@@ -100,8 +109,10 @@ impl IdentifiedPlugin {
 impl From<PluginDependency> for Dependency {
     fn from(entry: PluginDependency) -> Self {
         let kind = DependencyKind::required_if(!entry.optional);
+        let written = entry.version.map(VersionRange::Written);
+        let versions = written.unwrap_or_else(VersionRange::every_version);
 
-        dependency(entry.id, kind, entry.version.into_iter().collect())
+        Dependency::on(entry.id, kind, versions)
     }
 }
 

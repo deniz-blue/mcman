@@ -8,7 +8,9 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
+cafebabe = "0.9"
 mcman-types.workspace = true
+memchr = "2"
 miette.workspace = true
 serde.workspace = true
 serde-saphyr.workspace = true

@@ -1,14 +1,21 @@
-use std::collections::BTreeMap;
-
+use mcman_types::Side;
 use serde::Deserialize;
-use serde_with::{serde_as, OneOrMany};
 
-use super::{dependency, Loader};
-use crate::{DeclaredMod, Dependency, DependencyKind};
+use super::{declared_mod, Loader};
+use crate::{
+    Declared, DeclaredMod, Dependency, DependencyKind, ProvidedMod, VersionRange, WantedMod,
+};
 
 #[derive(Deserialize)]
 pub struct QuiltMod {
     quilt_loader: QuiltLoader,
+    #[serde(default)]
+    minecraft: Minecraft,
+}
+
+#[derive(Deserialize, Default)]
+struct Minecraft {
+    environment: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -23,6 +30,8 @@ struct QuiltLoader {
     depends: Vec<References>,
     #[serde(default)]
     breaks: Vec<References>,
+    #[serde(default)]
+    jars: Vec<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -43,97 +52,157 @@ enum Reference {
     Id(String),
     Detailed {
         id: String,
-        #[serde(default)]
-        versions: Versions,
+        #[serde(alias = "version")]
+        versions: Option<Versions>,
         #[serde(default)]
         optional: bool,
+        unless: Option<Box<References>>,
     },
 }
 
-#[serde_as]
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Versions {
-    Listed(#[serde_as(as = "OneOrMany<_>")] Vec<String>),
-    Grouped(#[serde_as(as = "BTreeMap<_, OneOrMany<_>>")] BTreeMap<String, Vec<String>>),
+    One(String),
+    Listed(Vec<Versions>),
+    Any { any: Vec<Versions> },
+    All { all: Vec<Versions> },
 }
 
-impl Default for Versions {
-    fn default() -> Self {
-        Self::Listed(Vec::new())
-    }
-}
-
-impl From<Versions> for Vec<String> {
+impl From<Versions> for VersionRange {
     fn from(versions: Versions) -> Self {
+        let each = |list: Vec<Versions>| list.into_iter().map(VersionRange::from).collect();
+
         match versions {
-            Versions::Listed(ranges) => ranges,
-            Versions::Grouped(groups) => groups.into_values().flatten().collect(),
+            Versions::One(written) => Self::Written(written),
+            Versions::Listed(any) | Versions::Any { any } => Self::AnyOf(each(any)),
+            Versions::All { all } => Self::AllOf(each(all)),
         }
     }
+}
+
+fn without_group(id: String) -> String {
+    match id.rsplit_once(':') {
+        Some((_, id)) => id.to_owned(),
+        None => id,
+    }
+}
+
+struct Mentioned {
+    wanted: WantedMod,
+    is_optional: bool,
+    unless: Vec<String>,
 }
 
 impl Reference {
-    fn id(self) -> String {
-        match self {
-            Self::Id(id) | Self::Detailed { id, .. } => id,
-        }
-    }
-
-    fn dependency(self, kind: DependencyKind) -> Dependency {
-        match self {
-            Self::Id(id) => dependency(id, kind, Vec::new()),
+    fn mentioned(self) -> Mentioned {
+        let (id, versions, is_optional, unless) = match self {
+            Self::Id(id) => (id, None, false, None),
             Self::Detailed {
                 id,
                 versions,
                 optional,
-            } => {
-                let kind = if optional { kind.optional() } else { kind };
-                dependency(id, kind, versions.into())
-            }
+                unless,
+            } => (id, versions, optional, unless),
+        };
+
+        Mentioned {
+            wanted: WantedMod {
+                id: without_group(id),
+                versions: versions.map_or_else(VersionRange::every_version, VersionRange::from),
+            },
+            is_optional,
+            unless: unless.map_or_else(Vec::new, |unless| unless.ids()),
         }
     }
 }
 
 impl References {
-    fn dependencies(self, kind: DependencyKind) -> Vec<Dependency> {
-        match self {
-            Self::One(reference) => vec![reference.dependency(kind)],
-            Self::AnyOf(references) => {
-                let references = references.into_iter();
-                references
-                    .map(|reference| reference.dependency(kind.optional()))
-                    .collect()
+    fn ids(self) -> Vec<String> {
+        let listed = match self {
+            Self::AnyOf(listed) => listed,
+            Self::One(one) => vec![one],
+        };
+
+        listed
+            .into_iter()
+            .map(|reference| reference.mentioned().wanted.id)
+            .collect()
+    }
+
+    fn needed(self) -> Dependency {
+        let (mentioned, is_optional) = match self {
+            Self::One(reference) => {
+                let mentioned = reference.mentioned();
+                let is_optional = mentioned.is_optional;
+
+                (vec![mentioned], is_optional)
             }
+            Self::AnyOf(listed) => (
+                listed.into_iter().map(Reference::mentioned).collect(),
+                false,
+            ),
+        };
+        let mut any_of = Vec::new();
+        let mut unless = Vec::new();
+        for one in mentioned {
+            any_of.push(one.wanted);
+            unless.extend(one.unless);
         }
+
+        Dependency {
+            any_of,
+            kind: DependencyKind::required_if(!is_optional),
+            side: Side::Both,
+            unless,
+            met_by_disabled_mods: true,
+        }
+    }
+
+    fn broken(self) -> Option<Dependency> {
+        let Self::One(reference) = self else {
+            return None;
+        };
+        let Mentioned { wanted, unless, .. } = reference.mentioned();
+
+        Some(Dependency {
+            unless,
+            ..Dependency::on(wanted.id, DependencyKind::Incompatible, wanted.versions)
+        })
     }
 }
 
-impl DependencyKind {
-    const fn optional(self) -> Self {
-        match self {
-            Self::Required => Self::Optional,
-            kind => kind,
-        }
-    }
-}
-
-impl From<QuiltMod> for DeclaredMod {
+impl From<QuiltMod> for Declared {
     fn from(file: QuiltMod) -> Self {
         let loader = file.quilt_loader;
-        let depends = loader.depends.into_iter();
-        let breaks = loader.breaks.into_iter();
+        let needed = loader.depends.into_iter().map(References::needed);
+        let broken = loader.breaks.into_iter().filter_map(References::broken);
+        let provides = loader.provides.into_iter().map(|provided| {
+            let WantedMod { id, versions } = provided.mentioned().wanted;
+            let version = match versions {
+                VersionRange::Written(version) => Some(version),
+                _ => None,
+            };
 
-        Self {
-            loader: Loader::Quilt,
-            id: loader.id,
+            ProvidedMod { id, version }
+        });
+
+        let declared = DeclaredMod {
             name: loader.metadata.name,
             version: loader.version,
-            provides: loader.provides.into_iter().map(Reference::id).collect(),
-            dependencies: depends
-                .flat_map(|found| found.dependencies(DependencyKind::Required))
-                .chain(breaks.flat_map(|found| found.dependencies(DependencyKind::Incompatible)))
-                .collect(),
+            provides: provides.collect(),
+            dependencies: needed.chain(broken).collect(),
+            runs_on: match file.minecraft.environment.as_deref() {
+                Some("client") => Side::Client,
+                Some("dedicated_server") => Side::Server,
+                _ => Side::Both,
+            },
+            ..declared_mod(Loader::Quilt, loader.id)
+        };
+
+        Self {
+            mods: vec![declared],
+            nested_jars: loader.jars,
         }
     }
 }

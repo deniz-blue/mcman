@@ -120,7 +120,7 @@ fn installed_jar(name: &str, bytes: &[u8]) -> InstalledJar {
         .ends_with(".jar")
         .then(|| JarMetadata::read(Cursor::new(bytes)).ok())
         .flatten()
-        .and_then(|metadata| metadata.mods.into_iter().next());
+        .and_then(|metadata| metadata.mods().next().cloned());
 
     InstalledJar {
         sha512: ChecksumAlgorithm::Sha512.digest(bytes),

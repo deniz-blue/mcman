@@ -1,61 +1,90 @@
 use std::collections::BTreeMap;
 
+use mcman_types::Side;
 use serde::Deserialize;
 use serde_with::{serde_as, DefaultOnError, OneOrMany};
 
-use super::{dependency, Loader};
-use crate::{DeclaredMod, DependencyKind};
+use super::{declared_mod, Loader};
+use crate::{Declared, DeclaredMod, Dependency, DependencyKind, ProvidedMod, VersionRange};
 
 #[serde_as]
 #[derive(Deserialize, Default)]
 #[serde(transparent)]
-struct VersionRanges(#[serde_as(as = "BTreeMap<_, OneOrMany<_>>")] BTreeMap<String, Vec<String>>);
+struct Wanted(#[serde_as(as = "BTreeMap<_, OneOrMany<_>>")] BTreeMap<String, Vec<String>>);
 
 #[serde_as]
 #[derive(Deserialize)]
 pub struct FabricMod {
+    #[serde(default, rename = "schemaVersion")]
+    schema_version: u32,
     id: String,
     #[serde_as(as = "DefaultOnError")]
     #[serde(default)]
     name: Option<String>,
     version: Option<String>,
+    environment: Option<String>,
     #[serde(default)]
     provides: Vec<String>,
     #[serde(default)]
-    depends: VersionRanges,
+    depends: Wanted,
     #[serde(default)]
-    recommends: VersionRanges,
+    recommends: Wanted,
     #[serde(default)]
-    suggests: VersionRanges,
+    suggests: Wanted,
     #[serde(default)]
-    conflicts: VersionRanges,
+    breaks: Wanted,
     #[serde(default)]
-    breaks: VersionRanges,
+    conflicts: Wanted,
+    #[serde(default)]
+    jars: Vec<NestedJar>,
 }
 
-impl From<FabricMod> for DeclaredMod {
+#[derive(Deserialize)]
+struct NestedJar {
+    file: String,
+}
+
+impl From<FabricMod> for Declared {
     fn from(file: FabricMod) -> Self {
         let dependencies = [
             (file.depends, DependencyKind::Required),
-            (file.recommends, DependencyKind::Optional),
-            (file.suggests, DependencyKind::Optional),
-            (file.conflicts, DependencyKind::Discouraged),
+            (file.recommends, DependencyKind::Suggested),
+            (file.suggests, DependencyKind::Suggested),
             (file.breaks, DependencyKind::Incompatible),
+            (file.conflicts, DependencyKind::Discouraged),
         ];
+        let dependencies = dependencies.into_iter().flat_map(|(wanted, kind)| {
+            wanted.0.into_iter().map(move |(id, predicates)| {
+                let predicates = predicates.into_iter().map(VersionRange::Written);
+                let versions = VersionRange::AnyOf(predicates.collect());
 
-        Self {
-            loader: Loader::Fabric,
-            id: file.id,
+                Dependency {
+                    met_by_disabled_mods: kind == DependencyKind::Required
+                        && file.schema_version < 2,
+                    ..Dependency::on(id, kind, versions)
+                }
+            })
+        });
+        let provides = file.provides.into_iter();
+
+        let declared = DeclaredMod {
             name: file.name,
             version: file.version,
-            provides: file.provides,
-            dependencies: dependencies
-                .into_iter()
-                .flat_map(|(found, kind)| {
-                    let found = found.0.into_iter();
-                    found.map(move |(id, ranges)| dependency(id, kind, ranges))
-                })
+            provides: provides
+                .map(|id| ProvidedMod { id, version: None })
                 .collect(),
+            dependencies: dependencies.collect(),
+            runs_on: match file.environment.as_deref() {
+                Some("client") => Side::Client,
+                Some("server") => Side::Server,
+                _ => Side::Both,
+            },
+            ..declared_mod(Loader::Fabric, file.id)
+        };
+
+        Self {
+            mods: vec![declared],
+            nested_jars: file.jars.into_iter().map(|jar| jar.file).collect(),
         }
     }
 }

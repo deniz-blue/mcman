@@ -1,7 +1,6 @@
+use mcman_jar::{MetadataFile, Nesting};
 use mcman_model::platform::Platform;
 use mvn_version::ComparableVersion;
-
-use crate::check::{jar::Nesting, metadata::MetadataFile};
 
 const FIRST_GAME_WITH_NEOFORGE_TOML: &str = "1.20.5";
 
