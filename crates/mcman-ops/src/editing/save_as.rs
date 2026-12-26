@@ -16,7 +16,7 @@ use crate::{
     convert::{check_is_free, convert, zip_up, OutputFormat, PackSource},
     editing::{
         modpack_files::{files_of_unpacked, ModpackKind},
-        open::{files_of_packwiz, open_document, PackFile},
+        open::{files_of_packwiz, folder_of, open_document, PackFile},
         plan_save, write_pack,
     },
     project::local_sources,
@@ -62,6 +62,9 @@ pub async fn save_as(
         OutputFormat::Pack(PackFormat::Mrpack | PackFormat::CurseForge) => {
             copy_new(copy.path(), output)
         }
+        OutputFormat::Project if is_in_the_same_folder(file.path(), output)? => {
+            copy_new(copy.path(), output)
+        }
         _ => {
             let target = output.parent().unwrap_or(Path::new(""));
             let moves: Vec<(PathBuf, PathBuf)> = files_under(&folder)?
@@ -94,9 +97,7 @@ pub fn left_behind_by_saving_as(
     let mut left = Vec::new();
 
     if let PackFile::Manifest(manifest) = file {
-        let moves_away = std::path::absolute(output).into_diagnostic()?.parent()
-            != std::path::absolute(manifest).into_diagnostic()?.parent();
-        if format == OutputFormat::Project && moves_away {
+        if format == OutputFormat::Project && !is_in_the_same_folder(manifest, output)? {
             let outside = local_sources(manifest)?.outside;
             left.extend(
                 outside
@@ -151,6 +152,12 @@ pub fn left_behind_by_saving_as(
     Ok(left)
 }
 
+fn is_in_the_same_folder(one: &Path, other: &Path) -> Result<bool> {
+    let folder = |path: &Path| std::path::absolute(folder_of(path)).into_diagnostic();
+
+    Ok(folder(one)? == folder(other)?)
+}
+
 fn every_entry(entries: Vec<Entry>) -> Vec<Entry> {
     entries
         .into_iter()
@@ -200,7 +207,7 @@ async fn edited_copy(
 }
 
 fn copy_of(file: &PackFile, folder: &Path) -> Result<PackFile> {
-    let root = file.path().parent().unwrap_or(Path::new(""));
+    let root = folder_of(file.path());
     let copy_files = |names: &[String]| {
         names
             .iter()

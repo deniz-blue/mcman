@@ -36,19 +36,23 @@ pub(crate) fn local_sources(manifest_path: &Path) -> Result<LocalSources> {
     Ok(sources)
 }
 
+pub(crate) fn path_read_by(source: &AddonSource) -> Option<&Path> {
+    match source {
+        AddonSource::File(file) => Some(&file.from),
+        AddonSource::Folder(folder) => Some(&folder.from),
+        _ => None,
+    }
+}
+
 fn collect(group: &Group, named: &mut BTreeSet<PathBuf>) {
     for directory in &group.directories {
-        for addon in &directory.addons {
-            match &addon.value.source {
-                AddonSource::File(file) => {
-                    named.insert(file.from.clone());
-                }
-                AddonSource::Folder(folder) => {
-                    named.insert(folder.from.clone());
-                }
-                _ => {}
-            }
-        }
+        let addons = directory.addons.iter().map(|addon| &addon.value.source);
+        let inputs = directory
+            .packages
+            .iter()
+            .flat_map(|package| package.value.inputs.iter().map(|input| &input.value));
+        let read = addons.chain(inputs).filter_map(path_read_by);
+        named.extend(read.map(Path::to_owned));
     }
     for include in &group.includes {
         let Some(Location::Path(path)) = include.value.pack().location() else {

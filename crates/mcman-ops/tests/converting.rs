@@ -449,6 +449,47 @@ async fn a_project_saved_elsewhere_takes_its_own_files_along() {
 }
 
 #[tokio::test]
+async fn a_project_saved_elsewhere_takes_the_files_of_its_packages_along() {
+    let server = fake_server();
+    let project = ScratchProject::new("");
+    project.write(
+        "old/mcman.kdl",
+        "platform minecraft version=\"1.21.1\"\npackage settings { use folder \"./src\"; use file \"../shared.toml\"; }\n",
+    );
+    project.write("old/src/a.toml", "a = 1\n");
+    project.write("shared.toml", "shared = 1\n");
+    let context = context_for(&project, &server).await;
+    let open = opened(&project.path("old/mcman.kdl"));
+    let output = project.path("new/mcman.kdl");
+
+    let left = left_behind_by_saving_as(&open.file, open.document.as_ref(), &output)
+        .expect("a known format");
+    saved_as(&context, &open, &output).await.expect("saves");
+
+    assert_eq!(left, ["../shared.toml is outside the project"]);
+    assert_eq!(project.read("new/src/a.toml"), "a = 1\n");
+}
+
+#[tokio::test]
+async fn a_project_is_saved_under_another_name_beside_itself() {
+    let server = fake_server();
+    let project = ScratchProject::new("");
+    let manifest =
+        "platform minecraft version=\"1.21.1\"\ndir config { use file \"./mine.toml\"; }\n";
+    project.write("mcman.kdl", manifest);
+    project.write("mine.toml", "mine = 1\n");
+    let context = context_for(&project, &server).await;
+    let open = opened(&project.path("mcman.kdl"));
+
+    saved_as(&context, &open, &project.path("second.kdl"))
+        .await
+        .expect("saves beside the old one");
+
+    assert_eq!(project.read("second.kdl"), manifest);
+    assert_eq!(project.read("mcman.kdl"), manifest);
+}
+
+#[tokio::test]
 async fn what_a_curseforge_pack_cannot_say_is_listed_first() {
     let server = fake_server();
     let project = ScratchProject::new("");

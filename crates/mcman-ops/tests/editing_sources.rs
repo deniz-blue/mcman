@@ -188,6 +188,34 @@ async fn a_url() {
 }
 
 #[tokio::test]
+async fn a_release_link_names_the_jar_beside_its_checksum() {
+    let server = FakeServer::start([(
+        "/repos/o/r/releases/tags/v1",
+        r#"{"tag_name":"v1","published_at":null,"body":null,"assets":[
+            {"name":"mod.jar","size":1,"browser_download_url":"{server}/mod.jar","digest":null},
+            {"name":"mod.jar.sha256","size":1,"browser_download_url":"{server}/mod.jar.sha256","digest":null}
+        ]}"#,
+    )]);
+    let pack = Pack::new(Format::Kdl, NEOFORGE);
+    let mut context = pack.project.context().await;
+    context.api_urls.github = server.url.clone();
+
+    let found = pack
+        .found(
+            &context,
+            SourceKind::GitHub,
+            ProjectKind::Mod,
+            "https://github.com/o/r/releases/tag/v1",
+        )
+        .await;
+
+    let Then::Add(Candidate::GitHub { asset, .. }) = &found[0].then else {
+        panic!("{found:?}")
+    };
+    assert_eq!(asset.as_deref(), Some("mod.jar"));
+}
+
+#[tokio::test]
 #[ignore = "talks to the real services"]
 async fn github() {
     for format in [Format::Kdl, Format::Packwiz] {

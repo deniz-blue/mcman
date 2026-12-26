@@ -13,13 +13,13 @@ use mcman_jar::JarMetadata;
 use mcman_mmc::Instance;
 use miette::{bail, Context, IntoDiagnostic, Result};
 
-use crate::editing::modpack_files::digest_of_file;
+use crate::editing::{modpack_files::digest_of_file, open::folder_of};
 
 const CONNECTED_TO_A_MODPACK: &str =
     "This instance is connected to a modpack. Are you sure you want to proceed?";
 
 pub(super) fn instance_folder(instance_config: &Path) -> &Path {
-    instance_config.parent().unwrap_or(Path::new("."))
+    folder_of(instance_config)
 }
 
 pub(super) fn open_instance(instance_config: &Path) -> Result<InstanceDocument> {

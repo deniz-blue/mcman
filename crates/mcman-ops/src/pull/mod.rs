@@ -8,7 +8,6 @@ use mcman_io::{
 };
 use mcman_mmc::Instance;
 use mcman_model::{
-    addons::AddonSource,
     flat::FlatTarget,
     lockfile::lockfile_path,
     manifest::{Include, TargetType},
@@ -21,7 +20,7 @@ use crate::{
     context::AppContext,
     install::{load_installed, write_installed, InstalledTarget, STATE_FILE_NAME},
     package_cache::cache_packages,
-    project::{resolve_lockfile, LockUpdate, Project, TargetSelection},
+    project::{path_read_by, resolve_lockfile, LockUpdate, Project, TargetSelection},
 };
 
 mod apply;
@@ -239,13 +238,8 @@ async fn excluded_paths(project: &Project, folder: &std::path::Path) -> Result<V
             .scope
             .packages()
             .flat_map(|(package, _)| package.value.inputs.iter().map(|input| &input.value));
-        for source in addons.chain(inputs) {
-            match source {
-                AddonSource::File(file) => paths.push(directory.join(&file.from)),
-                AddonSource::Folder(copied) => paths.push(directory.join(&copied.from)),
-                _ => {}
-            }
-        }
+        let read = addons.chain(inputs).filter_map(path_read_by);
+        paths.extend(read.map(|path| directory.join(path)));
         for include in &flat.scope.includes {
             let Some(location) = include.value.pack().location() else {
                 continue;
@@ -253,7 +247,7 @@ async fn excluded_paths(project: &Project, folder: &std::path::Path) -> Result<V
             if let Location::Path(path) =
                 Location::Path(project.manifest_path.clone()).join(&location.to_string())?
             {
-                if let Include::Packwiz(_) = include.value {
+                if matches!(include.value, Include::Packwiz(_) | Include::Packweave(_)) {
                     paths.extend(path.parent().map(PathBuf::from));
                 }
                 paths.push(path);

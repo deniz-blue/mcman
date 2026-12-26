@@ -98,23 +98,33 @@ async fn tagged(
         .await
         .into_diagnostic()?
         .ok_or_else(|| miette!("{repository} has no release `{tag}`"))?;
-    let names = installable(&release);
+    let names = asset_names(&release);
 
     Ok(match asset {
-        Some(asset) if names.contains(&asset) => {
+        Some(asset) if installable(&release).contains(&asset) => {
             vec![picked(repository, tag, false, &names, &asset)]
         }
         _ => assets(repository, tag, false, &names),
     })
 }
 
-pub(in crate::editing) fn installable(release: &GitHubRelease) -> Vec<String> {
+fn asset_names(release: &GitHubRelease) -> Vec<String> {
     release
         .assets
         .iter()
         .map(|asset| asset.name.clone())
-        .filter(|name| !CHECKSUM_FILES.iter().any(|end| name.ends_with(end)))
         .collect()
+}
+
+fn is_installable(asset_name: &str) -> bool {
+    !CHECKSUM_FILES.iter().any(|end| asset_name.ends_with(end))
+}
+
+pub(in crate::editing) fn installable(release: &GitHubRelease) -> Vec<String> {
+    let mut names = asset_names(release);
+    names.retain(|name| is_installable(name));
+
+    names
 }
 
 pub async fn releases(ctx: &AppContext, repository: &str) -> Result<Vec<Found>> {
@@ -156,11 +166,7 @@ fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<Found> {
                     repository: repository.to_owned(),
                     tag: tag.clone(),
                     is_latest,
-                    assets: release
-                        .assets
-                        .iter()
-                        .map(|asset| asset.name.clone())
-                        .collect(),
+                    assets: asset_names(release),
                 }),
             };
             let date: String = release
@@ -181,7 +187,7 @@ fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<Found> {
 
 pub fn assets(repository: &str, tag: &str, is_latest: bool, all: &[String]) -> Vec<Found> {
     all.iter()
-        .filter(|name| !CHECKSUM_FILES.iter().any(|end| name.ends_with(end)))
+        .filter(|name| is_installable(name))
         .map(|name| picked(repository, tag, is_latest, all, name))
         .collect()
 }

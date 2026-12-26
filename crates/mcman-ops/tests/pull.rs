@@ -606,6 +606,33 @@ async fn a_changed_file_of_an_included_pack_is_covered_by_a_use_of_its_own() {
 }
 
 #[tokio::test]
+async fn the_folder_of_an_included_packweave_pack_is_not_listed_as_new() {
+    let pack = Pack::new(
+        "include packweave \"theirs/modpack.json\"\ntarget client path=\".\" type=client\n",
+    );
+    let config = "theirs=1\n";
+    let sha1 = ChecksumAlgorithm::Sha1.digest(config.as_bytes());
+    pack.project.write(
+        "theirs/modpack.json",
+        r#"{"name":"theirs","version":"1","minecraft":"1.21.1","loader":"neoforge","loaderVersion":"21.1.1","formatVersion":1}"#,
+    );
+    pack.project.write(
+        "theirs/index.json",
+        &format!(r#"{{"files":[{{"path":"overrides/config/theirs.toml","sha1":"{sha1}"}}]}}"#),
+    );
+    pack.project
+        .write("theirs/overrides/config/theirs.toml", config);
+    pack.build().await;
+
+    let listed = lines(&pack.changes().await.changes);
+
+    assert!(
+        !listed.iter().any(|line| line.contains("theirs/")),
+        "{listed:?}"
+    );
+}
+
+#[tokio::test]
 async fn an_edit_of_the_manifest_after_listing_stops_the_pull() {
     let pack = Pack::new(&format!("dir mods {{\n}}\n{CLIENT}"));
     pack.build().await;

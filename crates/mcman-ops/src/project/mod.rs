@@ -20,7 +20,7 @@ mod update;
 pub use build::build;
 pub(crate) use build::exported_files;
 pub(crate) use declared::{declared_entries, DeclaredEntry, DeclaredSource};
-pub(crate) use local_sources::local_sources;
+pub(crate) use local_sources::{local_sources, path_read_by};
 pub(crate) use manifest_from_pack::{in_directory, manifest_text, LOOSE_FILES_FOLDERS};
 pub use manifest_from_pack::{manifest_from_pack, ManifestFromPack};
 pub use selection::TargetSelection;
