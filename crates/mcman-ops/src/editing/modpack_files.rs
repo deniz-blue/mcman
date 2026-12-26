@@ -209,7 +209,7 @@ pub(super) fn read_folder(
     Ok(files)
 }
 
-fn names_under(root: &Path, inside: &str) -> Result<Vec<String>> {
+pub(crate) fn names_under(root: &Path, inside: &str) -> Result<Vec<String>> {
     let folder = root.join(inside);
     if inside.split('/').any(|part| part == "..") || !folder.is_dir() {
         return Ok(Vec::new());

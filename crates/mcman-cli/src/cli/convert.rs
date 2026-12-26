@@ -12,8 +12,8 @@ use crate::cli::open_context;
 
 #[derive(Debug, Args)]
 pub struct ConvertArgs {
-    /// Path or URL of a mcman.kdl, packwiz, packweave, mrpack or CurseForge pack, or a folder
-    /// holding one
+    /// Path or URL of a mcman.kdl, packwiz, packweave, mrpack or CurseForge pack, or an old
+    /// server.toml, or a folder holding one
     pub pack: String,
 
     /// What to write: x.mrpack, x.zip (CurseForge), folder/pack.toml, folder/modpack.json or
@@ -35,6 +35,17 @@ impl ConvertArgs {
         println!("wrote {}", self.output.display());
         if let Some(gitignore) = converted.ignored_state_file_in {
             println!("added {STATE_FILE_NAME} to {}", gitignore.display());
+        }
+        for (heading, lines) in [
+            ("variables filled in", converted.filled_in),
+            ("not carried over", converted.not_carried),
+        ] {
+            if !lines.is_empty() {
+                println!("{heading}:");
+                for line in lines {
+                    println!("  {line}");
+                }
+            }
         }
 
         Ok(())

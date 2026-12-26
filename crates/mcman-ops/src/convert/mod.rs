@@ -13,6 +13,10 @@ use mcman_output::TaskReporter;
 use miette::{bail, miette, Context, IntoDiagnostic, Result};
 use zip::{write::FileOptions, ZipArchive, ZipWriter};
 
+mod server_toml;
+
+use server_toml::{is_a_network, server_toml_at, OldServer};
+
 use crate::{
     context::AppContext,
     editing::{files_of_unpacked, pack_at, ModpackKind, PackFile, PACKS_THAT_OPEN},
@@ -54,6 +58,7 @@ impl OutputFormat {
 
 pub enum PackSource {
     Local(PackFile),
+    OldServer(PathBuf),
     Url(Location),
 }
 
@@ -64,10 +69,15 @@ impl PackSource {
             return Ok(Self::Url(location));
         };
 
-        match pack_at(path) {
-            Some(file) => Ok(Self::Local(file)),
-            None => Err(miette!(
-                "no pack at `{}`: it can be {PACKS_THAT_OPEN}",
+        match (pack_at(path), server_toml_at(path)) {
+            (Some(file), _) => Ok(Self::Local(file)),
+            (None, Some(server)) => Ok(Self::OldServer(server)),
+            (None, None) if is_a_network(path) => Err(miette!(
+                "`{}` is a network: convert each server in it on its own",
+                path.display()
+            )),
+            (None, None) => Err(miette!(
+                "no pack at `{}`: it can be {PACKS_THAT_OPEN}, or an old server.toml",
                 path.display()
             )),
         }
@@ -77,6 +87,13 @@ impl PackSource {
 #[derive(Debug, Default)]
 pub struct Converted {
     pub ignored_state_file_in: Option<PathBuf>,
+    pub not_carried: Vec<String>,
+    pub filled_in: Vec<String>,
+}
+
+enum Readable {
+    Pack(Location),
+    OldServer(PathBuf),
 }
 
 pub async fn convert(
@@ -94,8 +111,9 @@ pub async fn convert(
     }
     let scratch = ctx.store.tmp()?;
 
-    let location = match source {
-        PackSource::Url(location) => location.clone(),
+    let readable = match source {
+        PackSource::Url(location) => Readable::Pack(location.clone()),
+        PackSource::OldServer(server) => Readable::OldServer(server.clone()),
         PackSource::Local(PackFile::Manifest(manifest)) => {
             let OutputFormat::Pack(format) = format else {
                 bail!("`{}` is already a mcman project", manifest.display());
@@ -105,17 +123,21 @@ pub async fn convert(
 
             return export(ctx, project, format, output, reporter).await;
         }
-        PackSource::Local(file) => as_includable(file, scratch.path())?,
+        PackSource::Local(file) => Readable::Pack(as_includable(file, scratch.path())?),
     };
 
     match format {
-        OutputFormat::Project => write_project(ctx, &location, output, reporter).await,
+        OutputFormat::Project => write_project(ctx, &readable, output, reporter).await,
         OutputFormat::Pack(format) => {
             let manifest = scratch.path().join(PROJECT_MANIFEST);
-            write_project(ctx, &location, &manifest, reporter).await?;
+            let written = write_project(ctx, &readable, &manifest, reporter).await?;
             let project = Project::load(manifest).await?;
+            export(ctx, project, format, output, reporter).await?;
 
-            export(ctx, project, format, output, reporter).await
+            Ok(Converted {
+                ignored_state_file_in: None,
+                ..written
+            })
         }
     }
 }
@@ -168,7 +190,7 @@ pub(crate) fn zip_up(folder: &Path, names: &[String], archive: &Path) -> Result<
 
 async fn write_project(
     ctx: &AppContext,
-    pack: &Location,
+    source: &Readable,
     manifest: &Path,
     reporter: &TaskReporter,
 ) -> Result<Converted> {
@@ -177,25 +199,45 @@ async fn write_project(
         check_is_free(&manifest.with_file_name(folder))?;
     }
 
-    let ManifestFromPack {
-        manifest: text,
-        loose_files,
-    } = manifest_from_pack(
-        ctx,
-        &Location::Path(manifest.clone()),
-        pack,
-        &reporter.task("Reading"),
-    )
-    .await?;
-
-    for file in &loose_files {
-        let destination = manifest.with_file_name(file.path.as_path());
-        create_parent(&destination).await?;
-        ctx.store
-            .objects()
-            .copy_new(&file.object.key, &destination)
+    let (text, converted) = match source {
+        Readable::Pack(pack) => {
+            let ManifestFromPack {
+                manifest: text,
+                loose_files,
+            } = manifest_from_pack(
+                ctx,
+                &Location::Path(manifest.clone()),
+                pack,
+                &reporter.task("Reading"),
+            )
             .await?;
-    }
+            for file in &loose_files {
+                let destination = manifest.with_file_name(file.path.as_path());
+                create_parent(&destination).await?;
+                ctx.store
+                    .objects()
+                    .copy_new(&file.object.key, &destination)
+                    .await?;
+            }
+
+            (text, Converted::default())
+        }
+        Readable::OldServer(server) => {
+            let server = OldServer::read(ctx, server).await?;
+            for (path, bytes) in &server.files {
+                let destination = manifest.with_file_name(path.as_path());
+                create_parent(&destination).await?;
+                write_atomically(&destination, bytes).await?;
+            }
+            let converted = Converted {
+                not_carried: server.not_carried,
+                filled_in: server.filled_in,
+                ..Converted::default()
+            };
+
+            (server.manifest, converted)
+        }
+    };
     create_parent(&manifest).await?;
     write_atomically(&manifest, text.as_bytes()).await?;
     let gitignore = manifest.with_file_name(".gitignore");
@@ -203,6 +245,7 @@ async fn write_project(
 
     Ok(Converted {
         ignored_state_file_in: ignored.then_some(gitignore),
+        ..converted
     })
 }
 

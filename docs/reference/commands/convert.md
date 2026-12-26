@@ -14,5 +14,5 @@ mcman convert old-server/server.toml new-server/mcman.kdl          # an old serv
 
 | Option | Description |
 | --- | --- |
-| `<PACK>` | Path or URL of a mcman.kdl, packwiz, packweave, mrpack or CurseForge pack, or a folder holding one |
+| `<PACK>` | Path or URL of a mcman.kdl, packwiz, packweave, mrpack or CurseForge pack, or an old server.toml, or a folder holding one |
 | `<OUTPUT>` | What to write: x.mrpack, x.zip (CurseForge), folder/pack.toml, folder/modpack.json or folder/mcman.kdl |

@@ -476,6 +476,10 @@ fn write_manifest(
     target.push(("type", include.type_name()));
     sections.push(vec![target]);
 
+    manifest_text(sections)
+}
+
+pub(crate) fn manifest_text(sections: Vec<Vec<KdlNode>>) -> String {
     sections
         .into_iter()
         .filter(|section| !section.is_empty())
@@ -553,7 +557,7 @@ fn use_of(source: AddonSource) -> KdlNode {
     .to_kdl("use")
 }
 
-fn in_directory(directory: &str, is_root: bool, uses: Vec<KdlNode>) -> Vec<KdlNode> {
+pub(crate) fn in_directory(directory: &str, is_root: bool, uses: Vec<KdlNode>) -> Vec<KdlNode> {
     if is_root {
         return uses;
     }

@@ -13,6 +13,7 @@ use mcman_ops::{
     context::AppContext,
     convert::{convert, PackSource},
     editing::{left_behind_by_saving_as, open_pack, pack_at, save_as, OpenPack},
+    project::Project,
 };
 use mcman_output::TaskReporter;
 use serde_json::{json, Value};
@@ -465,4 +466,72 @@ async fn what_a_curseforge_pack_cannot_say_is_listed_first() {
         assert!(left.contains(&line.to_owned()), "{left:?}");
     }
     assert!(!project.path("a.zip").exists());
+}
+
+#[tokio::test]
+async fn an_old_server_toml_becomes_a_project() {
+    let project = ScratchProject::new("");
+    let server = fake_server();
+    let context = context_for(&project, &server).await;
+    project.write(
+        "old/network.toml",
+        "name = 'Net'\nport = 25577\n\n[servers.smp]\nport = 25566\ngroups = ['backend']\n\n\
+         [variables]\nSECRET = 'nw'\n\n[[groups.backend.mods]]\ntype = 'mr'\nid = 'ferritecore'\n",
+    );
+    project.write(
+        "old/smp/server.toml",
+        "name = 'smp'\nmc_version = '1.21.1'\n\n[jar]\ntype = 'fabric'\nloader = '0.16.10'\n\n\
+         [variables]\nMOTD = 'hello'\n\n[launcher]\nmemory = '4G'\n\n\
+         [hooks.backup]\nwhen = 'prebuild'\nlinux = 'true'\n\n\
+         [[mods]]\ntype = 'modrinth'\nid = 'lithium'\nversion = 'latest'\n\n\
+         [[mods]]\ntype = 'url'\nurl = 'https://example.com/own.jar'\n\n\
+         [[clientsidemods]]\ntype = 'modrinth'\nid = 'sodium'\nversion = 'abc'\noptional = true\ndesc = 'faster'\n\n\
+         [[worlds.world.datapacks]]\ntype = 'modrinth'\nid = 'terralith'\n",
+    );
+    project.write(
+        "old/smp/config/server.properties",
+        "server-port=${SERVER_PORT}\nmotd=${MOTD} ${NW_SECRET}\nlevel-seed=${SEED}\nview=${VIEW:8}\n",
+    );
+    let source =
+        PackSource::parse(&project.path("old/smp").display().to_string()).expect("a server folder");
+
+    let converted = convert(
+        &context,
+        &source,
+        &project.path("new/mcman.kdl"),
+        &TaskReporter::open(),
+    )
+    .await
+    .expect("converts");
+
+    let manifest = project.read("new/mcman.kdl");
+    for line in [
+        "meta name=smp",
+        "platform minecraft version=\"1.21.1\"",
+        "platform fabric loader=\"0.16.10\"",
+        "use fabric meta:side=server",
+        "use modrinth lithium",
+        "use modrinth ferritecore",
+        "use download \"https://example.com/own.jar\"",
+        "use modrinth sodium version=abc meta:side=client meta:optional=#true meta:optional-description=faster",
+        "dir \"world/datapacks\"",
+        "use modrinth terralith",
+        "use folder \"./files\" meta:overwrite=#true",
+        "target server path=\"./server\" type=server",
+    ] {
+        assert!(manifest.contains(line), "no {line:?} in:\n{manifest}");
+    }
+    assert_eq!(
+        project.read("new/files/server.properties"),
+        "server-port=25566\nmotd=hello nw\nlevel-seed=${SEED}\nview=${VIEW:8}\n"
+    );
+    assert_eq!(
+        converted.filled_in,
+        ["server.properties: MOTD, NW_SECRET, SERVER_PORT"]
+    );
+    let listed = converted.not_carried.join("\n");
+    for named in ["memory", "`backup`", "the network `Net`", "SEED, VIEW"] {
+        assert!(listed.contains(named), "no {named:?} in:\n{listed}");
+    }
+    assert!(Project::load(project.path("new/mcman.kdl")).await.is_ok());
 }
