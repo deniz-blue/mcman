@@ -165,6 +165,8 @@ pub(crate) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
         AddonKind::Jenkins => Icon::Jenkins,
         AddonKind::PaperMc => Icon::PaperMc,
         AddonKind::FabricLoader => Icon::Fabric,
+        AddonKind::NeoForgeServer => Icon::NeoForgePlatform,
+        AddonKind::ForgeServer => Icon::ForgePlatform,
         AddonKind::BuildTools => Icon::Spigot,
         AddonKind::Download => Icon::Url,
         AddonKind::Git => Icon::Git,

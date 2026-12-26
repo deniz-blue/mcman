@@ -19,12 +19,15 @@ pub mod buildtools;
 pub mod curseforge;
 pub mod download;
 pub mod fabric;
+pub mod forge;
 pub mod github;
 pub mod hangar;
+mod installed_server;
 pub mod jenkins;
 pub mod local;
 pub mod maven;
 pub mod modrinth;
+pub mod neoforge;
 pub mod papermc;
 mod select;
 pub mod spigot;
@@ -62,6 +65,16 @@ pub async fn resolve_addon(
             Ok(fabric::resolve(ctx, inner, platforms, this_run, parent)
                 .await?
                 .map(AddonSource::FabricLoader))
+        }
+        AddonSource::NeoForgeServer(inner) => {
+            Ok(neoforge::resolve(ctx, inner, platforms, this_run, parent)
+                .await?
+                .map(AddonSource::NeoForgeServer))
+        }
+        AddonSource::ForgeServer(inner) => {
+            Ok(forge::resolve(ctx, inner, platforms, this_run, parent)
+                .await?
+                .map(AddonSource::ForgeServer))
         }
         AddonSource::Hangar(inner) => Ok(hangar::resolve(
             ctx, inner, platforms, folder, this_run, parent,

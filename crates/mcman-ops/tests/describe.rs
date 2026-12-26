@@ -173,6 +173,13 @@ const EVERY_TYPE: &[Expected] = &[
         None,
     ),
     expected("use folder \"./config\"", "config", None, None),
+    expected(
+        "use neoforge version=\"21.1.9\"",
+        "NeoForge",
+        Some("21.1.9"),
+        None,
+    ),
+    expected("use forge version=\"47.4.0\"", "Forge", Some("47.4.0"), None),
 ];
 
 #[tokio::test]

@@ -104,7 +104,9 @@ pub async fn find(ctx: &AppContext, request: &FindRequest) -> Result<Vec<Found>>
         SourceKind::Maven => maven::find(ctx, request, link).await,
         SourceKind::Url => Ok(local::url(request)),
         SourceKind::File | SourceKind::Folder => local::browse(request),
-        SourceKind::PaperMc | SourceKind::Fabric => Ok(server::find(request)),
+        SourceKind::PaperMc | SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge => {
+            Ok(server::find(request))
+        }
     }
 }
 

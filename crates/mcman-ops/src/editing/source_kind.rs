@@ -19,6 +19,9 @@ pub enum SourceKind {
     Folder,
     PaperMc,
     Fabric,
+    #[serde(rename = "neoforge")]
+    NeoForge,
+    Forge,
 }
 
 const PROXIES_AND_PLUGIN_SERVERS: [&str; 8] = [
@@ -33,7 +36,7 @@ const PROXIES_AND_PLUGIN_SERVERS: [&str; 8] = [
 ];
 
 impl SourceKind {
-    pub const ALL: [SourceKind; 11] = [
+    pub const ALL: [SourceKind; 13] = [
         Self::Modrinth,
         Self::CurseForge,
         Self::Hangar,
@@ -45,6 +48,8 @@ impl SourceKind {
         Self::Folder,
         Self::PaperMc,
         Self::Fabric,
+        Self::NeoForge,
+        Self::Forge,
     ];
 
     pub fn with_project_pages() -> impl Iterator<Item = SourceKind> {
@@ -66,6 +71,8 @@ impl SourceKind {
             Self::Folder => AddonKind::Folder,
             Self::PaperMc => AddonKind::PaperMc,
             Self::Fabric => AddonKind::FabricLoader,
+            Self::NeoForge => AddonKind::NeoForgeServer,
+            Self::Forge => AddonKind::ForgeServer,
         }
     }
 
@@ -95,6 +102,8 @@ impl SourceKind {
                 Self::File | Self::Folder => !holds_only_downloads,
                 Self::PaperMc => !holds_only_downloads && (serves_plugins || unmodded),
                 Self::Fabric => !holds_only_downloads && (has(&["fabric"]) || unmodded),
+                Self::NeoForge => !holds_only_downloads && (has(&["neoforge"]) || unmodded),
+                Self::Forge => !holds_only_downloads && (has(&["forge"]) || unmodded),
                 _ => true,
             })
             .collect()

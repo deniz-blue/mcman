@@ -10,7 +10,6 @@ use mcman_model::{
     satisfies::{Satisfies, LATEST},
 };
 use mcman_output::TaskHandle;
-use reqwest_middleware::ClientWithMiddleware;
 use tokio::sync::Semaphore;
 
 use crate::{
@@ -22,10 +21,8 @@ use crate::{
     },
 };
 
-use latest::{
-    latest_fabric_loader, latest_forge, latest_minecraft_release, latest_neoforge,
-    latest_quilt_loader,
-};
+use latest::{latest_fabric_loader, latest_minecraft_release, latest_quilt_loader};
+pub(super) use latest::{latest_forge, latest_neoforge};
 
 mod latest;
 
@@ -90,7 +87,7 @@ pub(super) async fn resolve_platforms(
         let label = EntryKind::Platform.label(platform);
         let resolve = async |_: &TaskHandle| -> Result<_, ProviderError> {
             let minecraft = job.key.minecraft.as_deref();
-            let resolved = resolve_platform(&ctx.http, platform, minecraft).await?;
+            let resolved = resolve_platform(ctx, platform, minecraft).await?;
             let row = match resolved.pinned_version() {
                 Some(version) => format!("{} {version}", resolved.type_name()),
                 None => resolved.type_name().to_owned(),
@@ -201,11 +198,12 @@ pub(super) async fn resolve_platforms(
 }
 
 async fn resolve_platform(
-    http: &ClientWithMiddleware,
+    ctx: &AppContext,
     platform: &Platform,
     minecraft: Option<&str>,
 ) -> Result<Platform, ProviderError> {
     let required_minecraft = || minecraft.ok_or(ProviderError::PlatformRequired);
+    let http = &ctx.http;
 
     Ok(match platform {
         Platform::Minecraft(requested) => Platform::Minecraft(MinecraftPlatform {
@@ -229,7 +227,7 @@ async fn resolve_platform(
         Platform::NeoForge(requested) => Platform::NeoForge(NeoForgePlatform {
             loader: Some(
                 pin_version(requested.loader.as_deref(), || async {
-                    latest_neoforge(http, required_minecraft()?).await
+                    latest_neoforge(ctx, required_minecraft()?).await
                 })
                 .await?,
             ),
@@ -237,7 +235,7 @@ async fn resolve_platform(
         Platform::Forge(requested) => Platform::Forge(ForgePlatform {
             loader: Some(
                 pin_version(requested.loader.as_deref(), || async {
-                    latest_forge(http, required_minecraft()?).await
+                    latest_forge(ctx, required_minecraft()?).await
                 })
                 .await?,
             ),

@@ -22,6 +22,14 @@
           "link": "/reference/use/fabric"
         },
         {
+          "text": "neoforge",
+          "link": "/reference/use/neoforge"
+        },
+        {
+          "text": "forge",
+          "link": "/reference/use/forge"
+        },
+        {
           "text": "hangar",
           "link": "/reference/use/hangar"
         },

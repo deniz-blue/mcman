@@ -193,11 +193,21 @@ async fn a_file_that_is_not_a_zip_is_an_error() {
 
 #[test]
 fn installer_is_the_installer_classifier_of_the_neoforge_artifact() {
-    let coordinate = NeoForgeClient::installer_coordinate(VERSION);
+    let coordinate = NeoForgeClient::installer_coordinate("1.21.1", VERSION);
 
     assert_eq!(
         coordinate.path(),
         "net/neoforged/neoforge/21.1.265/neoforge-21.1.265-installer.jar"
+    );
+}
+
+#[test]
+fn neoforge_for_1_20_1_is_published_under_forges_artifact_name() {
+    let coordinate = NeoForgeClient::installer_coordinate("1.20.1", "47.1.106");
+
+    assert_eq!(
+        coordinate.path(),
+        "net/neoforged/forge/1.20.1-47.1.106/forge-1.20.1-47.1.106-installer.jar"
     );
 }
 
@@ -212,7 +222,7 @@ async fn installer_download_is_checked_against_the_sha1_sidecar() {
     let destination = directory.path().join("installer.jar");
 
     let result = NeoForgeClient::with_base_url(http(), &server.url)
-        .download_installer(VERSION, &destination)
+        .download_installer("1.21.1", VERSION, &destination)
         .await;
 
     assert!(matches!(result.unwrap(), FileDownload::Downloaded(_)));

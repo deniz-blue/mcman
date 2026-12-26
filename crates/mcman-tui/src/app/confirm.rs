@@ -22,7 +22,12 @@ pub(crate) enum ConfirmRow {
 
 pub(crate) fn folder_for(source: SourceKind, kind: ProjectKind) -> &'static str {
     match source {
-        SourceKind::File | SourceKind::Folder | SourceKind::PaperMc | SourceKind::Fabric => "",
+        SourceKind::File
+        | SourceKind::Folder
+        | SourceKind::PaperMc
+        | SourceKind::Fabric
+        | SourceKind::NeoForge
+        | SourceKind::Forge => "",
         SourceKind::Hangar | SourceKind::Spigot => ProjectKind::Plugin.folder(),
         _ => kind.folder(),
     }
@@ -429,7 +434,9 @@ impl App {
 
     fn place_for(&self, folder: &str, source: SourceKind) -> Place {
         match source {
-            SourceKind::PaperMc | SourceKind::Fabric => Place::End,
+            SourceKind::PaperMc | SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge => {
+                Place::End
+            }
             SourceKind::File | SourceKind::Folder => self.place_beside_cursor(),
             _ => self.place_in(folder),
         }

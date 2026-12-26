@@ -4,9 +4,9 @@ use mcman_edit::entry_name;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{
     curseforge::CurseForgeAddon, download::DownloadAddon, fabric::FabricLoaderAddon,
-    file::FileAddon, folder::FolderAddon, github::GitHubAddon, hangar::HangarAddon,
-    maven::MavenAddon, modrinth::ModrinthAddon, papermc::PaperMcAddon, spigot::SpigotAddon,
-    AddonSource,
+    file::FileAddon, folder::FolderAddon, forge::ForgeServerAddon, github::GitHubAddon,
+    hangar::HangarAddon, maven::MavenAddon, modrinth::ModrinthAddon, neoforge::NeoForgeServerAddon,
+    papermc::PaperMcAddon, spigot::SpigotAddon, AddonSource,
 };
 use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result};
@@ -59,6 +59,8 @@ pub enum Candidate {
         project: String,
     },
     FabricLoader,
+    NeoForgeServer,
+    ForgeServer,
 }
 
 impl Candidate {
@@ -75,14 +77,19 @@ impl Candidate {
             Self::Folder { .. } => SourceKind::Folder,
             Self::PaperMc { .. } => SourceKind::PaperMc,
             Self::FabricLoader => SourceKind::Fabric,
+            Self::NeoForgeServer => SourceKind::NeoForge,
+            Self::ForgeServer => SourceKind::Forge,
         }
     }
 
     pub fn install_folder(&self, kind: ProjectKind) -> &'static str {
         match self {
-            Self::File { .. } | Self::Folder { .. } | Self::PaperMc { .. } | Self::FabricLoader => {
-                ""
-            }
+            Self::File { .. }
+            | Self::Folder { .. }
+            | Self::PaperMc { .. }
+            | Self::FabricLoader
+            | Self::NeoForgeServer
+            | Self::ForgeServer => "",
             Self::Hangar { .. } | Self::Spigot { .. } => ProjectKind::Plugin.folder(),
             _ => kind.folder(),
         }
@@ -90,7 +97,10 @@ impl Candidate {
 
     pub fn side(&self) -> Option<Side> {
         match self {
-            Self::PaperMc { .. } | Self::FabricLoader => Some(Side::Server),
+            Self::PaperMc { .. }
+            | Self::FabricLoader
+            | Self::NeoForgeServer
+            | Self::ForgeServer => Some(Side::Server),
             _ => None,
         }
     }
@@ -122,6 +132,8 @@ impl Candidate {
             Self::Maven { artifact, .. } => artifact.clone(),
             Self::PaperMc { project } => project.clone(),
             Self::FabricLoader => "Fabric server".to_owned(),
+            Self::NeoForgeServer => "NeoForge server".to_owned(),
+            Self::ForgeServer => "Forge server".to_owned(),
             _ => self.entry_name(),
         }
     }
@@ -203,6 +215,10 @@ impl Candidate {
                 loader: None,
                 installer: None,
             }),
+            Self::NeoForgeServer => {
+                AddonSource::NeoForgeServer(NeoForgeServerAddon { version: None })
+            }
+            Self::ForgeServer => AddonSource::ForgeServer(ForgeServerAddon { version: None }),
         })
     }
 }

@@ -20,6 +20,7 @@ pub mod download;
 pub mod fabric;
 pub mod file;
 pub mod folder;
+pub mod forge;
 pub mod git;
 pub mod github;
 pub mod hangar;
@@ -27,6 +28,7 @@ pub mod jenkins;
 pub mod maven;
 mod meta;
 pub mod modrinth;
+pub mod neoforge;
 pub mod papermc;
 pub mod spigot;
 pub mod version_request;
@@ -87,6 +89,8 @@ kdl_variants! {
         Modrinth => modrinth::ModrinthAddon,
         PaperMc => papermc::PaperMcAddon,
         FabricLoader => fabric::FabricLoaderAddon,
+        NeoForgeServer => neoforge::NeoForgeServerAddon,
+        ForgeServer => forge::ForgeServerAddon,
         Hangar => hangar::HangarAddon,
         Spigot => spigot::SpigotAddon,
         CurseForge => curseforge::CurseForgeAddon,
@@ -113,6 +117,8 @@ impl AddonKind {
             Self::Jenkins => "Jenkins",
             Self::PaperMc => "PaperMC",
             Self::FabricLoader => "Fabric",
+            Self::NeoForgeServer => "NeoForge",
+            Self::ForgeServer => "Forge",
             Self::BuildTools => "BuildTools",
             Self::Git => "Git",
             Self::Download => "URL",
@@ -141,7 +147,10 @@ impl AddonSource {
             Self::Git(addon) => addon.url.clone(),
             Self::File(addon) => addon.from.display().to_string(),
             Self::Folder(addon) => addon.from.display().to_string(),
-            Self::FabricLoader(_) | Self::BuildTools(_) => self.type_name().to_owned(),
+            Self::FabricLoader(_)
+            | Self::NeoForgeServer(_)
+            | Self::ForgeServer(_)
+            | Self::BuildTools(_) => self.type_name().to_owned(),
         }
     }
 
@@ -150,6 +159,8 @@ impl AddonSource {
             Self::Modrinth(addon) => addon.version.as_deref(),
             Self::PaperMc(addon) => addon.build.as_deref(),
             Self::FabricLoader(addon) => addon.loader.as_deref(),
+            Self::NeoForgeServer(addon) => addon.version.as_deref(),
+            Self::ForgeServer(addon) => addon.version.as_deref(),
             Self::Hangar(addon) => addon.version.as_deref(),
             Self::Spigot(addon) => addon.version.as_deref(),
             Self::CurseForge(addon) => addon.version.as_deref(),
@@ -167,6 +178,8 @@ impl AddonSource {
             Self::Modrinth(_) => Some(&modrinth::VERSION),
             Self::PaperMc(_) => Some(&papermc::BUILD),
             Self::FabricLoader(_) => Some(&fabric::LOADER),
+            Self::NeoForgeServer(_) => Some(&neoforge::VERSION),
+            Self::ForgeServer(_) => Some(&forge::VERSION),
             Self::Hangar(_) => Some(&hangar::VERSION),
             Self::Spigot(_) => Some(&spigot::VERSION),
             Self::CurseForge(_) => Some(&curseforge::VERSION),

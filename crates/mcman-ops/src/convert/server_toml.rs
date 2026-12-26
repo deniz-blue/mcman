@@ -16,11 +16,13 @@ use mcman_model::{
         download::DownloadAddon,
         fabric::FabricLoaderAddon,
         folder::FolderAddon,
+        forge::ForgeServerAddon,
         github::GitHubAddon,
         hangar::HangarAddon,
         jenkins::JenkinsAddon,
         maven::MavenAddon,
         modrinth::ModrinthAddon,
+        neoforge::NeoForgeServerAddon,
         papermc::PaperMcAddon,
         spigot::SpigotAddon,
         Addon, AddonMeta, AddonSource, OptionalInstall,
@@ -690,26 +692,20 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
                 uses: Vec::new(),
             }
         }
-        Software::NeoForge { loader } => {
-            no_installer("NeoForge");
-
-            Jar {
-                platform: Platform::NeoForge(NeoForgePlatform {
-                    loader: pinned(loader.as_deref()),
-                }),
-                uses: Vec::new(),
-            }
-        }
-        Software::Forge { loader } => {
-            no_installer("Forge");
-
-            Jar {
-                platform: Platform::Forge(ForgePlatform {
-                    loader: pinned(loader.as_deref()),
-                }),
-                uses: Vec::new(),
-            }
-        }
+        Software::NeoForge { loader } => Jar {
+            platform: Platform::NeoForge(NeoForgePlatform {
+                loader: pinned(loader.as_deref()),
+            }),
+            uses: vec![AddonSource::NeoForgeServer(NeoForgeServerAddon {
+                version: None,
+            })],
+        },
+        Software::Forge { loader } => Jar {
+            platform: Platform::Forge(ForgePlatform {
+                loader: pinned(loader.as_deref()),
+            }),
+            uses: vec![AddonSource::ForgeServer(ForgeServerAddon { version: None })],
+        },
     })
 }
 

@@ -535,3 +535,41 @@ async fn an_old_server_toml_becomes_a_project() {
     }
     assert!(Project::load(project.path("new/mcman.kdl")).await.is_ok());
 }
+
+#[tokio::test]
+async fn old_neoforge_and_forge_servers_keep_their_server() {
+    for (kind, minecraft, loader) in [
+        ("neoforge", "1.21.1", "21.1.9"),
+        ("forge", "1.20.1", "47.4.0"),
+    ] {
+        let project = ScratchProject::new("");
+        let server = fake_server();
+        let context = context_for(&project, &server).await;
+        project.write(
+            "old/server.toml",
+            &format!(
+                "name = 'smp'\nmc_version = '{minecraft}'\n\n[jar]\ntype = '{kind}'\nloader = '{loader}'\n"
+            ),
+        );
+        let source =
+            PackSource::parse(&project.path("old").display().to_string()).expect("a server folder");
+
+        let converted = convert(
+            &context,
+            &source,
+            &project.path("new/mcman.kdl"),
+            &TaskReporter::open(),
+        )
+        .await
+        .expect("converts");
+
+        let manifest = project.read("new/mcman.kdl");
+        for line in [
+            format!("platform {kind} loader=\"{loader}\""),
+            format!("use {kind} meta:side=server"),
+        ] {
+            assert!(manifest.contains(&line), "no {line:?} in:\n{manifest}");
+        }
+        assert_eq!(converted.not_carried, Vec::<String>::new());
+    }
+}

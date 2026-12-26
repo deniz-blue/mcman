@@ -4,7 +4,7 @@ use mcman_io::download::FileDownload;
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
-    maven::{MavenClient, MavenCoordinate, MavenMetadata},
+    maven::{MavenClient, MavenCoordinate, MavenMetadata, PublishedFile},
     mojang::download_listed,
     ApiError,
 };
@@ -48,23 +48,39 @@ impl NeoForgeClient {
             .await
     }
 
-    pub fn installer_coordinate(version: &str) -> MavenCoordinate {
+    pub fn installer_coordinate(minecraft: &str, version: &str) -> MavenCoordinate {
+        let (artifact, version) = match minecraft == FORGE_NAMED_MINECRAFT {
+            true => (FORGE_NAMED_ARTIFACT, format!("{minecraft}-{version}")),
+            false => (NEOFORGE_ARTIFACT, version.to_owned()),
+        };
+
         MavenCoordinate {
             group: NEOFORGE_GROUP.to_owned(),
-            artifact: NEOFORGE_ARTIFACT.to_owned(),
-            version: version.to_owned(),
+            artifact: artifact.to_owned(),
+            version,
             classifier: Some("installer".to_owned()),
             extension: None,
         }
     }
 
+    pub async fn published_installer(
+        &self,
+        minecraft: &str,
+        version: &str,
+    ) -> Result<PublishedFile, ApiError> {
+        self.maven
+            .published(&Self::installer_coordinate(minecraft, version))
+            .await
+    }
+
     pub async fn download_installer(
         &self,
+        minecraft: &str,
         version: &str,
         destination: &Path,
     ) -> Result<FileDownload, ApiError> {
         self.maven
-            .download(&Self::installer_coordinate(version), destination)
+            .download(&Self::installer_coordinate(minecraft, version), destination)
             .await
     }
 

@@ -528,6 +528,8 @@ fn identity_of_source(source: &AddonSource, project_in_name: Option<&str>) -> Ad
         }
         AddonSource::PaperMc(addon) => identity("papermc", &addon.project),
         AddonSource::FabricLoader(_) => identity("fabric", "server"),
+        AddonSource::NeoForgeServer(_) => identity("neoforge", "server"),
+        AddonSource::ForgeServer(_) => identity("forge", "server"),
         AddonSource::BuildTools(_) => identity("buildtools", "server"),
         AddonSource::Git(addon) => identity("git", format!("{} {}", addon.url, addon.path)),
         AddonSource::Download(_) | AddonSource::File(_) | AddonSource::Folder(_) => {
@@ -547,6 +549,8 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
         AddonSource::Jenkins(addon) => addon.job.rsplit('/').next().map(str::to_owned),
         AddonSource::PaperMc(addon) => Some(capitalized(&addon.project)),
         AddonSource::FabricLoader(_) => Some("Fabric server launcher".to_owned()),
+        AddonSource::NeoForgeServer(_) => Some("NeoForge server".to_owned()),
+        AddonSource::ForgeServer(_) => Some("Forge server".to_owned()),
         AddonSource::BuildTools(addon) => Some(addon.software.title().to_owned()),
         AddonSource::Git(addon) => addon
             .url

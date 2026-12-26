@@ -86,6 +86,7 @@ fn only_sources_the_pack_can_hold_are_offered() {
             SourceKind::Url,
             SourceKind::File,
             SourceKind::Folder,
+            SourceKind::NeoForge,
         ]
     );
 

@@ -23,12 +23,17 @@ fn pause_for(source: SourceKind) -> Duration {
         | SourceKind::File
         | SourceKind::Folder
         | SourceKind::PaperMc
-        | SourceKind::Fabric => 0,
+        | SourceKind::Fabric
+        | SourceKind::NeoForge
+        | SourceKind::Forge => 0,
     })
 }
 
 fn is_picked_from_a_list(source: SourceKind) -> bool {
-    matches!(source, SourceKind::PaperMc | SourceKind::Fabric)
+    matches!(
+        source,
+        SourceKind::PaperMc | SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge
+    )
 }
 
 fn search_after(add: &mut AddPage, pause: Duration) {

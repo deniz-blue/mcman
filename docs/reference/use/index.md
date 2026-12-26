@@ -24,6 +24,8 @@ use file "./options.txt" meta:overwrite=#false  // players keep theirs
 | [`modrinth`](/reference/use/modrinth) | A Modrinth project |
 | [`papermc`](/reference/use/papermc) | PaperMC projects: Paper, Folia or Velocity |
 | [`fabric`](/reference/use/fabric) | Fabric server launcher |
+| [`neoforge`](/reference/use/neoforge) | NeoForge server, set up by its installer |
+| [`forge`](/reference/use/forge) | Forge server, set up by its installer |
 | [`hangar`](/reference/use/hangar) | Hangar plugin |
 | [`spigot`](/reference/use/spigot) | SpigotMC plugin |
 | [`curseforge`](/reference/use/curseforge) | CurseForge project |

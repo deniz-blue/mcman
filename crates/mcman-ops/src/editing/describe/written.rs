@@ -3,8 +3,9 @@ use std::path::Path;
 use async_trait::async_trait;
 use mcman_model::addons::{
     buildtools::BuildToolsAddon, download::DownloadAddon, fabric::FabricLoaderAddon,
-    file::FileAddon, folder::FolderAddon, git::GitAddon, jenkins::JenkinsAddon, maven::MavenAddon,
-    papermc::PaperMcAddon, version_request::VersionRequest,
+    file::FileAddon, folder::FolderAddon, forge::ForgeServerAddon, git::GitAddon,
+    jenkins::JenkinsAddon, maven::MavenAddon, neoforge::NeoForgeServerAddon, papermc::PaperMcAddon,
+    version_request::VersionRequest,
 };
 use miette::Result;
 use url::Url;
@@ -158,6 +159,28 @@ impl DescribeAddon for FabricLoaderAddon {
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
         on_version(exact(&self.loader).map(str::to_owned), None)
+    }
+}
+
+#[async_trait]
+impl DescribeAddon for NeoForgeServerAddon {
+    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+        titled("NeoForge", None)
+    }
+
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+        on_version(exact(&self.version).map(str::to_owned), None)
+    }
+}
+
+#[async_trait]
+impl DescribeAddon for ForgeServerAddon {
+    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+        titled("Forge", None)
+    }
+
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+        on_version(exact(&self.version).map(str::to_owned), None)
     }
 }
 

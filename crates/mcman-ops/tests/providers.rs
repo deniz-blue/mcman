@@ -16,6 +16,9 @@ async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::
     let mut context = project.context().await;
     context.api_urls.papermc = server.url.clone();
     context.api_urls.fabric_meta = server.url.clone();
+    context.api_urls.forge_files = server.url.clone();
+    context.api_urls.forge_maven = server.url.clone();
+    context.api_urls.neoforge_maven = server.url.clone();
     context.api_urls.hangar = server.url.clone();
     context.api_urls.spiget = server.url.clone();
     context.api_urls.github = server.url.clone();
@@ -729,6 +732,176 @@ target smp path="./smp" type=server
     .await;
 
     assert!(locked.contains("use buildtools craftbukkit"), "{locked}");
+}
+
+const NEOFORGE_METADATA: &str = r#"<metadata><versioning><versions>
+    <version>21.1.9</version>
+    <version>21.1.10</version>
+    <version>21.1.11-beta</version>
+    <version>21.4.1</version>
+</versions></versioning></metadata>"#;
+
+const FORGE_METADATA: &str = r#"<metadata><versioning><versions>
+    <version>1.7.10-10.13.4.1614-1.7.10</version>
+    <version>1.20.1-47.4.0</version>
+    <version>1.20.1-47.4.32</version>
+</versions></versioning></metadata>"#;
+
+const FORGE_PROMOTIONS: &str = r#"{ "promos": { "1.20.1-latest": "47.4.32" } }"#;
+
+fn server_installers() -> FakeServer {
+    FakeServer::start([
+        ("/net/neoforged/neoforge/maven-metadata.xml", NEOFORGE_METADATA),
+        ("/net/neoforged/neoforge/21.1.10/neoforge-21.1.10-installer.jar", JAR),
+        (
+            "/net/neoforged/neoforge/21.1.10/neoforge-21.1.10-installer.jar.sha1",
+            JAR_SHA1,
+        ),
+        (
+            "/net/neoforged/neoforge/21.1.9/neoforge-21.1.9-installer.jar",
+            JAR,
+        ),
+        (
+            "/net/neoforged/neoforge/21.1.9/neoforge-21.1.9-installer.jar.sha1",
+            JAR_SHA1,
+        ),
+        ("/net/minecraftforge/forge/maven-metadata.xml", FORGE_METADATA),
+        (
+            "/net/minecraftforge/forge/promotions_slim.json",
+            FORGE_PROMOTIONS,
+        ),
+        (
+            "/net/minecraftforge/forge/1.20.1-47.4.32/forge-1.20.1-47.4.32-installer.jar",
+            JAR,
+        ),
+        (
+            "/net/minecraftforge/forge/1.20.1-47.4.32/forge-1.20.1-47.4.32-installer.jar.sha1",
+            JAR_SHA1,
+        ),
+        (
+            "/net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/forge-1.7.10-10.13.4.1614-1.7.10-installer.jar",
+            JAR,
+        ),
+        (
+            "/net/minecraftforge/forge/1.7.10-10.13.4.1614-1.7.10/forge-1.7.10-10.13.4.1614-1.7.10-installer.jar.sha1",
+            JAR_SHA1,
+        ),
+    ])
+}
+
+async fn lockfile_of(manifest: &str, server: &FakeServer) -> miette::Result<String> {
+    let project = ScratchProject::new(manifest);
+    let mut context = project.context().await;
+    context.api_urls.forge_files = server.url.clone();
+    context.api_urls.forge_maven = server.url.clone();
+    context.api_urls.neoforge_maven = server.url.clone();
+    let loaded = Project::load(project.path("mcman.kdl")).await?;
+
+    update_lockfile(
+        &context,
+        &loaded,
+        &LockfileReuse::Prefer,
+        &TaskReporter::open(),
+    )
+    .await?;
+
+    Ok(project.read("mcman.lock"))
+}
+
+#[tokio::test]
+async fn neoforge_takes_the_version_of_the_platform() {
+    let lockfile = lockfile_of(
+        r#"
+platform minecraft version="1.21.1"
+platform neoforge loader="21.1.9"
+use neoforge
+target smp path="./smp" type=server
+"#,
+        &server_installers(),
+    )
+    .await
+    .expect("the entries resolve");
+
+    assert!(
+        lockfile.contains(r#"use neoforge version="21.1.9""#),
+        "{lockfile}"
+    );
+    assert!(
+        lockfile.contains("neoforge-21.1.9-installer.jar"),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn neoforge_without_a_platform_takes_the_latest_stable_version() {
+    let lockfile = lockfile_of(
+        r#"
+platform minecraft version="1.21.1"
+use neoforge
+target smp path="./smp" type=server
+"#,
+        &server_installers(),
+    )
+    .await
+    .expect("the entries resolve");
+
+    assert!(
+        lockfile.contains(r#"use neoforge version="21.1.10""#),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn forge_without_a_platform_takes_the_latest_version() {
+    let lockfile = lockfile_of(
+        r#"
+platform minecraft version="1.20.1"
+use forge
+target smp path="./smp" type=server
+"#,
+        &server_installers(),
+    )
+    .await
+    .expect("the entries resolve");
+
+    assert!(
+        lockfile.contains(r#"use forge version="47.4.32""#),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn forge_finds_the_old_versions_named_with_minecraft_twice() {
+    let lockfile = lockfile_of(
+        r#"
+platform minecraft version="1.7.10"
+use forge version="10.13.4.1614"
+target smp path="./smp" type=server
+"#,
+        &server_installers(),
+    )
+    .await
+    .expect("the entries resolve");
+
+    assert!(
+        lockfile.contains("forge-1.7.10-10.13.4.1614-1.7.10-installer.jar"),
+        "{lockfile}"
+    );
+}
+
+#[tokio::test]
+async fn forge_refuses_a_version_that_was_never_published() {
+    let report = report_of(
+        r#"
+platform minecraft version="1.20.1"
+use forge version="47.9.9"
+target smp path="./smp" type=server
+"#,
+        &server_installers(),
+    )
+    .await;
+
+    assert!(format!("{report:?}").contains("Forge 47.9.9"), "{report:?}");
 }
 
 #[cfg(unix)]

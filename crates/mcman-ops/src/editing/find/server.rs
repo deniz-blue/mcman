@@ -14,11 +14,21 @@ pub fn find(request: &FindRequest) -> Vec<Found> {
     let wanted = request.text.trim().to_lowercase();
     let in_pack = |name: &str| request.header.loaders.iter().any(|loader| loader == name);
 
-    if request.source == SourceKind::Fabric {
-        return vec![
-            Found::new("Fabric server", Then::Add(Candidate::FabricLoader))
-                .described("the launcher jar for this Minecraft version"),
-        ];
+    let installed = |title: &str, candidate| {
+        vec![Found::new(title, Then::Add(candidate))
+            .described("set up by its installer for this Minecraft version")]
+    };
+
+    match request.source {
+        SourceKind::Fabric => {
+            return vec![
+                Found::new("Fabric server", Then::Add(Candidate::FabricLoader))
+                    .described("the launcher jar for this Minecraft version"),
+            ];
+        }
+        SourceKind::NeoForge => return installed("NeoForge server", Candidate::NeoForgeServer),
+        SourceKind::Forge => return installed("Forge server", Candidate::ForgeServer),
+        _ => {}
     }
 
     let mut projects: Vec<_> = PAPERMC_PROJECTS

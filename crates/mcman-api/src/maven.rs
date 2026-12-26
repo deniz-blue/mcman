@@ -19,6 +19,13 @@ pub struct MavenMetadata {
     pub versions: Vec<String>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PublishedFile {
+    pub url: String,
+    pub file_name: String,
+    pub checksums: Checksums,
+}
+
 pub struct MavenClient {
     http: ClientWithMiddleware,
     repository: String,
@@ -99,6 +106,14 @@ impl MavenClient {
         let text = get_text(&self.http, &url).await?;
 
         parse_sha1(&text, url)
+    }
+
+    pub async fn published(&self, coordinate: &MavenCoordinate) -> Result<PublishedFile, ApiError> {
+        Ok(PublishedFile {
+            checksums: self.sha1_sidecar(coordinate).await?,
+            file_name: coordinate.file_name(),
+            url: self.artifact_url(coordinate),
+        })
     }
 
     pub async fn sha1_of_file(&self, file_url: &str) -> Result<Option<Checksums>, ApiError> {

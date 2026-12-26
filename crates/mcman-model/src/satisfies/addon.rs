@@ -3,8 +3,9 @@ use glob::Pattern;
 use crate::{
     addons::{
         buildtools::BuildToolsAddon, curseforge::CurseForgeAddon, download::DownloadAddon,
-        fabric::FabricLoaderAddon, github::GitHubAddon, hangar::HangarAddon, jenkins::JenkinsAddon,
-        maven::MavenAddon, modrinth::ModrinthAddon, papermc::PaperMcAddon, spigot::SpigotAddon,
+        fabric::FabricLoaderAddon, forge::ForgeServerAddon, github::GitHubAddon,
+        hangar::HangarAddon, jenkins::JenkinsAddon, maven::MavenAddon, modrinth::ModrinthAddon,
+        neoforge::NeoForgeServerAddon, papermc::PaperMcAddon, spigot::SpigotAddon,
         version_request::VersionRequest, AddonSource,
     },
     satisfies::{is_none_or_eq, unless_latest, Satisfies},
@@ -19,6 +20,10 @@ impl Satisfies for AddonSource {
             (Self::BuildTools(pinned), Self::BuildTools(request)) => pinned.satisfies(request),
             (Self::PaperMc(pinned), Self::PaperMc(request)) => pinned.satisfies(request),
             (Self::FabricLoader(pinned), Self::FabricLoader(request)) => pinned.satisfies(request),
+            (Self::NeoForgeServer(pinned), Self::NeoForgeServer(request)) => {
+                pinned.satisfies(request)
+            }
+            (Self::ForgeServer(pinned), Self::ForgeServer(request)) => pinned.satisfies(request),
             (Self::Hangar(pinned), Self::Hangar(request)) => pinned.satisfies(request),
             (Self::Spigot(pinned), Self::Spigot(request)) => pinned.satisfies(request),
             (Self::GitHub(pinned), Self::GitHub(request)) => pinned.satisfies(request),
@@ -79,6 +84,18 @@ impl Satisfies for FabricLoaderAddon {
     fn satisfies(&self, request: &Self) -> bool {
         is_none_or_eq(unless_latest(&request.loader), self.loader.as_ref())
             && is_none_or_eq(unless_latest(&request.installer), self.installer.as_ref())
+    }
+}
+
+impl Satisfies for NeoForgeServerAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+    }
+}
+
+impl Satisfies for ForgeServerAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
     }
 }
 

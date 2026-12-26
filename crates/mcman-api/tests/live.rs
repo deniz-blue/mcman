@@ -105,7 +105,7 @@ async fn neoforge_installer_and_a_small_library_download() {
     let installer_path = directory.path().join("installer.jar");
 
     let downloaded = client
-        .download_installer("21.1.265", &installer_path)
+        .download_installer("1.21.1", "21.1.265", &installer_path)
         .await
         .unwrap();
     let installer = NeoForgeInstaller::read(&installer_path).await.unwrap();

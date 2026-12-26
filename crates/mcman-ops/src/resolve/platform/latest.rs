@@ -8,7 +8,7 @@ use mcman_api::{
 use mcman_model::satisfies::LATEST;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::resolve::ProviderError;
+use crate::{context::AppContext, resolve::ProviderError};
 
 pub async fn latest_minecraft_release(
     http: &ClientWithMiddleware,
@@ -38,11 +38,8 @@ pub async fn latest_quilt_loader(http: &ClientWithMiddleware) -> Result<String, 
         .ok_or_else(no_stable_loader)
 }
 
-pub async fn latest_neoforge(
-    http: &ClientWithMiddleware,
-    minecraft: &str,
-) -> Result<String, ProviderError> {
-    NeoForgeClient::new(http.clone())
+pub async fn latest_neoforge(ctx: &AppContext, minecraft: &str) -> Result<String, ProviderError> {
+    NeoForgeClient::with_base_url(ctx.http.clone(), &ctx.api_urls.neoforge_maven)
         .versions_for(minecraft)
         .await?
         .into_iter()
@@ -59,11 +56,8 @@ pub async fn latest_neoforge(
         .ok_or_else(|| no_stable_release(minecraft))
 }
 
-pub async fn latest_forge(
-    http: &ClientWithMiddleware,
-    minecraft: &str,
-) -> Result<String, ProviderError> {
-    ForgeClient::new(http.clone())
+pub async fn latest_forge(ctx: &AppContext, minecraft: &str) -> Result<String, ProviderError> {
+    ForgeClient::with_base_url(ctx.http.clone(), &ctx.api_urls.forge_files)
         .promotions()
         .await?
         .latest_for(minecraft)
