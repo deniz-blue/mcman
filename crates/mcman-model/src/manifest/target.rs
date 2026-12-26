@@ -153,6 +153,13 @@ impl TargetType {
         )
     }
 
+    pub fn names_minecraft_version(&self) -> bool {
+        matches!(
+            self,
+            Self::Packwiz { .. } | Self::Mrpack | Self::CurseForge | Self::Packweave
+        )
+    }
+
     pub fn side(&self) -> Side {
         match self {
             Self::Server => Side::Server,

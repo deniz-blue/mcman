@@ -39,7 +39,7 @@ impl ProjectKind {
     pub fn in_folder(folder: &str, loaders: &[String]) -> Self {
         let serves_plugins = loaders
             .iter()
-            .any(|loader| loader == "paper" || loader == "spigot");
+            .any(|loader| Self::of_loader(loader) == Some(Self::Plugin));
 
         Self::named_by_folder(folder).unwrap_or(match serves_plugins {
             true => Self::Plugin,
@@ -103,6 +103,24 @@ impl ProjectKind {
             Self::ResourcePack => Some("minecraft"),
             Self::Shader => Some("iris"),
             Self::DataPack => Some("datapack"),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ProjectKind;
+
+    #[test]
+    fn every_plugin_loader_makes_an_unnamed_folder_hold_plugins() {
+        for loader in ["bukkit", "folia", "velocity", "bungeecord", "paper"] {
+            let loaders = [loader.to_owned()];
+
+            assert_eq!(
+                ProjectKind::in_folder("config", &loaders),
+                ProjectKind::Plugin,
+                "{loader}"
+            );
         }
     }
 }

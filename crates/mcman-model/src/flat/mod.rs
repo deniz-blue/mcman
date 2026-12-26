@@ -52,20 +52,18 @@ impl FlattenWarning {
 impl FlatTarget {
     fn missing_minecraft_warning(&self) -> Option<FlattenWarning> {
         let kind = self.target.value.kind;
-        let is_pack = matches!(
-            kind,
-            TargetType::Packwiz { .. } | TargetType::Mrpack | TargetType::CurseForge
-        );
         let has_minecraft = self
             .scope
             .platforms
             .iter()
             .any(|platform| matches!(platform.value, Platform::Minecraft(_)));
 
-        (is_pack && !has_minecraft).then(|| FlattenWarning::PackWithoutMinecraft {
-            target: self.target.value.name.clone(),
-            kind,
-            at: self.target.span,
+        (kind.names_minecraft_version() && !has_minecraft).then(|| {
+            FlattenWarning::PackWithoutMinecraft {
+                target: self.target.value.name.clone(),
+                kind,
+                at: self.target.span,
+            }
         })
     }
 }

@@ -88,6 +88,8 @@ async fn a_pack_without_a_minecraft_version_is_warned_about() {
     let project = ScratchProject::new(
         r#"
 target "pack" path="./pack" type="packwiz"
+target "weave" path="./weave" type="packweave"
+target "unsup" path="./unsup" type="unsup"
 target "folder" path="./folder"
 "#,
     );
@@ -104,7 +106,10 @@ target "folder" path="./folder"
         .collect();
     assert_eq!(
         warnings,
-        ["target `pack` has no `platform minecraft`, so its packwiz pack names no Minecraft version"]
+        [
+            "target `pack` has no `platform minecraft`, so its packwiz pack names no Minecraft version",
+            "target `weave` has no `platform minecraft`, so its packweave pack names no Minecraft version",
+        ]
     );
 }
 
