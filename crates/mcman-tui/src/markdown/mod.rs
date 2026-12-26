@@ -282,4 +282,16 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn html_written_with_single_quotes_keeps_its_videos_and_descriptions() {
+        let body = "<p><img src='https://i.example/a.png' alt='Requires Fabric'> to run</p>\n\n<iframe src='https://www.youtube.com/embed/x'></iframe>";
+        let shown = read(body);
+
+        assert_eq!(shown[0], "Requires Fabric to run");
+        assert!(
+            shown.contains(&"<https://img.youtube.com/vi/x/mqdefault.jpg>".to_owned()),
+            "{shown:?}"
+        );
+    }
 }

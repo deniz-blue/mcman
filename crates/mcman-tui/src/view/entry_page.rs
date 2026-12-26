@@ -455,6 +455,7 @@ fn draw_item(
     content: Content,
     index: Option<usize>,
     is_selected: bool,
+    skipped: u16,
 ) {
     let target = index.map(Target::Item);
     let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
@@ -473,7 +474,7 @@ fn draw_item(
         .intersection(place)
     };
     match content {
-        Content::Problem(text) => frame.render_widget(text, place),
+        Content::Problem(text) => frame.render_widget(text.scroll((skipped, 0)), place),
         Content::Button(face) => {
             let before = Rect {
                 x: place.x.saturating_sub(1),
@@ -511,17 +512,19 @@ fn draw_item(
                 app.hits.add(place, target.clone());
                 app.hits.add(boxed, target);
             }
-            let label = Line::from(Span::styled(label, app.colors.dim));
-            frame.render_widget(label, from(EDGE, 0));
+            if skipped == 0 {
+                let label = Line::from(Span::styled(label, app.colors.dim));
+                frame.render_widget(label, from(EDGE, 0));
+            }
             field(
                 frame,
                 app,
                 boxed,
-                value,
+                value.scroll((skipped, 0)),
                 picks.then_some(Icon::Opened),
                 marked,
             );
-            if is_selected {
+            if is_selected && skipped == 0 {
                 let typed_into = Rect {
                     height: 1,
                     ..inside_a_field(boxed)
@@ -538,14 +541,19 @@ fn draw_item(
             if let Some(style) = marked {
                 frame.buffer_mut().set_style(place, style);
             }
-            for (down, line) in row.lines.into_iter().enumerate() {
+            let shown_lines = row.lines.into_iter().skip(usize::from(skipped));
+            for (down, line) in shown_lines.enumerate() {
                 frame.render_widget(line, from(EDGE, columns(down)));
             }
-            frame.render_widget(row.version, from(version_at.0, version_at.1));
+            if let Some(down) = version_at.1.checked_sub(skipped) {
+                frame.render_widget(row.version, from(version_at.0, down));
+            }
             if let Some(beside) = &row.art {
-                if EDGE + beside.column + 2 <= place.width && beside.line < place.height {
-                    let (x, y) = (place.x + EDGE + beside.column, place.y + beside.line);
-                    draw_art(frame, x, y, app, &beside.art);
+                if let Some(down) = beside.line.checked_sub(skipped) {
+                    if EDGE + beside.column + 2 <= place.width && down < place.height {
+                        let (x, y) = (place.x + EDGE + beside.column, place.y + down);
+                        draw_art(frame, x, y, app, &beside.art);
+                    }
                 }
             }
         }
@@ -560,8 +568,10 @@ fn draw_item(
                     frame.buffer_mut().set_style(place, style);
                 }
             }
-            frame.render_widget(label, from(EDGE, 0));
-            frame.render_widget(value, from(value_x, 0));
+            if skipped == 0 {
+                frame.render_widget(label, from(EDGE, 0));
+            }
+            frame.render_widget(value.scroll((skipped, 0)), from(value_x, 0));
         }
     }
 }
@@ -599,16 +609,26 @@ pub fn draw_entry(
     }
 
     for item in placed {
-        if item.area.y < scroll || item.area.y - scroll >= area.height {
+        let skipped = scroll.saturating_sub(item.area.y);
+        if skipped >= item.area.height || item.area.y.saturating_sub(scroll) >= area.height {
             continue;
         }
         let place = Rect {
             x: area.x + item.area.x,
-            y: area.y + item.area.y - scroll,
+            y: area.y + item.area.y.saturating_sub(scroll),
+            height: item.area.height - skipped,
             ..item.area
         }
         .intersection(area);
         let is_selected = selected.is_some() && item.index == selected;
-        draw_item(frame, place, app, item.content, item.index, is_selected);
+        draw_item(
+            frame,
+            place,
+            app,
+            item.content,
+            item.index,
+            is_selected,
+            skipped,
+        );
     }
 }

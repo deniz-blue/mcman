@@ -15,7 +15,9 @@ mcman-ops.workspace = true
 mcman-output.workspace = true
 mcman-api.workspace = true
 mcman-types.workspace = true
+shell-words = "1.1"
 html2text = "0.17"
+lol_html = "3"
 open = "5"
 image = { version = "0.25", default-features = false, features = [
 	"gif",

@@ -160,6 +160,19 @@ fn a_version_that_is_not_listed_can_be_typed() {
 }
 
 #[test]
+fn a_pasted_version_is_the_one_that_gets_picked() {
+    let mut app = app();
+    on_row(&mut app, NEOFORGE);
+    press(&mut app, &[KeyCode::Enter, KeyCode::Down, KeyCode::Enter]);
+    versions(&mut app, &["21.1.251", "21.1.200", "21.1.100"]);
+    press(&mut app, &[KeyCode::End]);
+    app.on_paste("21.1.251");
+    press(&mut app, &[KeyCode::Enter]);
+
+    assert!(changed_text(&app).contains("platform neoforge loader=\"21.1.251\""));
+}
+
+#[test]
 fn r_renames_the_row_under_the_cursor() {
     let mut app = app();
     on_row(&mut app, GROUP);

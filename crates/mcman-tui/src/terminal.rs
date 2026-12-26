@@ -120,16 +120,23 @@ fn only_panics_here_leave_the_screen() {
     }));
 }
 
+fn editor_words(visual: Option<String>, editor: Option<String>) -> io::Result<Vec<String>> {
+    let written = [visual, editor]
+        .into_iter()
+        .flatten()
+        .find(|command| !command.trim().is_empty())
+        .ok_or_else(|| io::Error::other("set EDITOR to the editor you want"))?;
+
+    shell_words::split(&written).map_err(io::Error::other)
+}
+
 fn run_editor(file: &Path) -> io::Result<()> {
-    let editor = std::env::var("VISUAL")
-        .or_else(|_| std::env::var("EDITOR"))
-        .map_err(|_| io::Error::other("set EDITOR to the editor you want"))?;
-    let mut words = editor.split_whitespace();
-    let program = words
-        .next()
-        .ok_or_else(|| io::Error::other("EDITOR is empty"))?;
+    let words = editor_words(std::env::var("VISUAL").ok(), std::env::var("EDITOR").ok())?;
+    let (program, arguments) = words
+        .split_first()
+        .ok_or_else(|| io::Error::other("set EDITOR to the editor you want"))?;
     let status = process::Command::new(program)
-        .args(words)
+        .args(arguments)
         .arg(file)
         .status()?;
 
@@ -275,4 +282,23 @@ fn show(
     ratatui::restore();
 
     outcome.into_diagnostic().map(|()| app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::editor_words;
+
+    #[test]
+    fn an_empty_visual_leaves_the_choice_to_editor() {
+        let words = editor_words(Some(String::new()), Some("vim -p".to_owned()));
+
+        assert_eq!(words.unwrap(), ["vim", "-p"]);
+    }
+
+    #[test]
+    fn a_quoted_editor_path_stays_one_word() {
+        let words = editor_words(None, Some("'/opt/my editor/run' --wait".to_owned()));
+
+        assert_eq!(words.unwrap(), ["/opt/my editor/run", "--wait"]);
+    }
 }

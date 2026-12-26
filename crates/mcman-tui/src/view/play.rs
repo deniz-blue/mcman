@@ -691,16 +691,18 @@ fn holds_the_selection(part: &Part) -> bool {
 fn draw_prompt(frame: &mut Frame, place: Rect, app: &App, input: &Input) {
     let prompt = format!("{} ", app.icons().icon(Icon::Prompt));
     let before = prompt.width() as u16;
-    let line = Line::from(vec![
-        Span::styled(prompt, app.colors.accent),
-        Span::raw(input.value().to_owned()),
-    ]);
-    frame.render_widget(line, place);
-    let cursor = place.x + before + input.visual_cursor() as u16;
-    frame.set_cursor_position(Position::new(
-        cursor.min(place.right().saturating_sub(1)),
-        place.y,
-    ));
+    let typed = Rect {
+        x: place.x + before,
+        width: place.width.saturating_sub(before),
+        ..place
+    }
+    .intersection(place);
+    let skipped = input.visual_scroll(usize::from(typed.width.saturating_sub(1)));
+    frame.render_widget(Line::styled(prompt, app.colors.accent), place);
+    let text = Paragraph::new(input.value()).scroll((0, skipped as u16));
+    frame.render_widget(text, typed);
+    let cursor = typed.x + input.visual_cursor().saturating_sub(skipped) as u16;
+    frame.set_cursor_position(Position::new(cursor, place.y));
 }
 
 fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Part, skipped: u16) {

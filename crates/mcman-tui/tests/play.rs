@@ -340,6 +340,18 @@ async fn the_first_play_asks_for_an_instance_and_launches_nothing() {
 }
 
 #[tokio::test]
+async fn a_long_instance_filter_keeps_its_end_on_screen() {
+    let mut playground = Playground::new().await;
+    playground.play().await;
+
+    keys(&mut playground.app, &"x".repeat(100));
+    keys(&mut playground.app, "zzz");
+
+    let screen = playground.screen();
+    assert!(screen.contains("xzzz"), "{screen}");
+}
+
+#[tokio::test]
 async fn a_new_instance_is_made_picked_and_launched_on_the_next_press() {
     let mut playground = Playground::new().await;
 

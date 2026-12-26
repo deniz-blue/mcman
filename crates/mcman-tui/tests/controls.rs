@@ -438,3 +438,36 @@ fn a_double_click_under_the_quit_question_opens_nothing() {
     assert!(app.is_asking_to_quit());
     assert!(matches!(app.page(), Page::Tree));
 }
+
+#[test]
+fn a_tall_problem_scrolled_into_keeps_its_last_rows_on_screen() {
+    let manifest = "platform minecraft version=\"1.21.1\"\nuse modrinth create \"one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen ENDOFIT\"=1\n";
+    let mut app = app_of(manifest, "mcman.kdl".as_ref());
+    keys(&mut app, "j");
+    press(&mut app, &[KeyCode::Enter]);
+    press(&mut app, &[KeyCode::Down; 30]);
+    let tall = (60, 60);
+    let above_the_link =
+        place_of(&mut app, tall, "Modrinth").1 - place_of(&mut app, tall, "ENDOFIT").1;
+
+    for height in 8..30 {
+        let screen = render(&mut app, (60, height));
+        let Some(link) = screen.lines().position(|line| line.contains("Modrinth")) else {
+            continue;
+        };
+        let Some(wanted) = link
+            .checked_sub(usize::from(above_the_link))
+            .filter(|row| *row >= 2)
+        else {
+            continue;
+        };
+
+        assert!(
+            screen
+                .lines()
+                .nth(wanted)
+                .is_some_and(|line| line.contains("ENDOFIT")),
+            "{height}: {screen}"
+        );
+    }
+}

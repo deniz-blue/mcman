@@ -4,7 +4,7 @@ use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
 use crate::app::{
     commands::{opens_the_palette, UserCommand},
-    AddFocus, AfterSaving, App, Page, PlayView, SAVING,
+    AddFocus, AfterSaving, App, Page, PickPage, PlayView, SAVING,
 };
 
 fn is_chorded_letter(key: KeyEvent) -> bool {
@@ -138,7 +138,13 @@ impl App {
         if let Some(typing) = self.entry_page_mut().and_then(|page| page.typing.as_mut()) {
             return typed(&mut typing.input, text);
         }
-        if let Some(input) = self.pick_page_mut().and_then(|pick| pick.typed.as_mut()) {
+        if let Some(PickPage {
+            typed: Some(input),
+            selected,
+            ..
+        }) = self.pick_page_mut()
+        {
+            *selected = 0;
             return typed(input, text);
         }
         let Some(Page::Add(add)) = self.page_mut() else {
