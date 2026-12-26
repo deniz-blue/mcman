@@ -105,6 +105,10 @@ pub enum ProviderError {
     #[diagnostic(code(mcman::no_matching_version))]
     NoMatchingVersion { requested: String },
 
+    #[error("there is no installer for {server}")]
+    #[diagnostic(code(mcman::no_installer))]
+    NoInstaller { server: String },
+
     #[error("there is no stable release for Minecraft {minecraft}")]
     #[diagnostic(
         code(mcman::no_stable_release),

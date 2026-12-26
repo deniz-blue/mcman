@@ -81,7 +81,7 @@ impl ForgeMavenClient {
             extension: None,
         };
 
-        self.maven.published(&installer).await.map(Some)
+        self.maven.published(&installer).await
     }
 }
 

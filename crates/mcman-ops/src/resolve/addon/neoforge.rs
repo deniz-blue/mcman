@@ -31,7 +31,10 @@ pub async fn resolve(
     let installer =
         NeoForgeClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.neoforge_maven)
             .published_installer(minecraft, &version)
-            .await?;
+            .await?
+            .ok_or_else(|| ProviderError::NoInstaller {
+                server: format!("NeoForge {version} for Minecraft {minecraft}"),
+            })?;
     let package = package_from_installer(ctx, installer, this_run, parent).await?;
     let resolved = NeoForgeServerAddon {
         version: Some(version),

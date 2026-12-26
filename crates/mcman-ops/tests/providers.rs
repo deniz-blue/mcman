@@ -742,6 +742,7 @@ const NEOFORGE_METADATA: &str = r#"<metadata><versioning><versions>
 </versions></versioning></metadata>"#;
 
 const FORGE_METADATA: &str = r#"<metadata><versioning><versions>
+    <version>1.4.7-6.6.2.534</version>
     <version>1.7.10-10.13.4.1614-1.7.10</version>
     <version>1.20.1-47.4.0</version>
     <version>1.20.1-47.4.32</version>
@@ -902,6 +903,24 @@ target smp path="./smp" type=server
     .await;
 
     assert!(format!("{report:?}").contains("Forge 47.9.9"), "{report:?}");
+}
+
+#[tokio::test]
+async fn a_forge_version_from_before_the_installers_is_said_to_have_none() {
+    let report = report_of(
+        r#"
+platform minecraft version="1.4.7"
+use forge version="6.6.2.534"
+target smp path="./smp" type=server
+"#,
+        &server_installers(),
+    )
+    .await;
+
+    assert!(
+        format!("{report:?}").contains("there is no installer for Forge 6.6.2.534"),
+        "{report:?}"
+    );
 }
 
 #[cfg(unix)]

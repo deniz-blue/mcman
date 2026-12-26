@@ -67,7 +67,7 @@ impl NeoForgeClient {
         &self,
         minecraft: &str,
         version: &str,
-    ) -> Result<PublishedFile, ApiError> {
+    ) -> Result<Option<PublishedFile>, ApiError> {
         self.maven
             .published(&Self::installer_coordinate(minecraft, version))
             .await

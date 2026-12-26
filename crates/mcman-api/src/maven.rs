@@ -108,12 +108,20 @@ impl MavenClient {
         parse_sha1(&text, url)
     }
 
-    pub async fn published(&self, coordinate: &MavenCoordinate) -> Result<PublishedFile, ApiError> {
-        Ok(PublishedFile {
-            checksums: self.sha1_sidecar(coordinate).await?,
-            file_name: coordinate.file_name(),
-            url: self.artifact_url(coordinate),
-        })
+    pub async fn published(
+        &self,
+        coordinate: &MavenCoordinate,
+    ) -> Result<Option<PublishedFile>, ApiError> {
+        let url = self.artifact_url(coordinate);
+
+        Ok(self
+            .sha1_of_file(&url)
+            .await?
+            .map(|checksums| PublishedFile {
+                checksums,
+                file_name: coordinate.file_name(),
+                url,
+            }))
     }
 
     pub async fn sha1_of_file(&self, file_url: &str) -> Result<Option<Checksums>, ApiError> {

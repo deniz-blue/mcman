@@ -32,8 +32,8 @@ pub async fn resolve(
         ForgeMavenClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.forge_maven)
             .published_installer(minecraft, &version)
             .await?
-            .ok_or_else(|| ProviderError::NoMatchingVersion {
-                requested: format!("Forge {version} for Minecraft {minecraft}"),
+            .ok_or_else(|| ProviderError::NoInstaller {
+                server: format!("Forge {version} for Minecraft {minecraft}"),
             })?;
     let package = package_from_installer(ctx, installer, this_run, parent).await?;
     let resolved = ForgeServerAddon {
