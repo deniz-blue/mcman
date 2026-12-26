@@ -219,6 +219,10 @@
       "link": "/reference/commands/pull"
     },
     {
+      "text": "convert",
+      "link": "/reference/commands/convert"
+    },
+    {
       "text": "edit",
       "link": "/reference/commands/edit"
     },

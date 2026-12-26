@@ -87,7 +87,7 @@ impl ModpackKind {
         })
     }
 
-    pub(super) fn of_archive(path: &Path) -> Option<Self> {
+    pub(crate) fn of_archive(path: &Path) -> Option<Self> {
         let mut archive = ZipArchive::new(File::open(path).ok()?).ok()?;
 
         PREFERENCE.into_iter().find(|kind| {
@@ -152,6 +152,10 @@ pub(super) fn read_archive(
     }
 
     Ok(files)
+}
+
+pub(crate) fn files_of_unpacked(kind: ModpackKind, folder: &Path) -> Result<Vec<String>> {
+    Ok(read_folder(kind, folder)?.into_keys().collect())
 }
 
 pub(super) fn read_folder(

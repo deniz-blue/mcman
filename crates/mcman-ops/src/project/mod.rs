@@ -17,6 +17,7 @@ pub(crate) mod target_files;
 mod update;
 
 pub use build::build;
+pub(crate) use build::exported_files;
 pub(crate) use declared::{declared_entries, DeclaredEntry, DeclaredSource};
 pub use manifest_from_pack::{manifest_from_pack, ManifestFromPack, LOOSE_FILES_FOLDERS};
 pub use selection::TargetSelection;

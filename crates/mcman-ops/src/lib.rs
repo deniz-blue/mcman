@@ -2,6 +2,7 @@ pub mod broken;
 pub mod check;
 pub mod concurrency;
 pub mod context;
+pub mod convert;
 pub mod diff;
 pub mod editing;
 pub mod export;

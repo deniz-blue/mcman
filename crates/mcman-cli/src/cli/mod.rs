@@ -15,6 +15,7 @@ mod browse;
 mod build;
 mod check;
 mod completions;
+mod convert;
 mod diff;
 mod edit;
 mod explain;
@@ -32,6 +33,7 @@ pub use browse::BrowseArgs;
 pub use build::BuildArgs;
 pub use check::CheckArgs;
 pub use completions::CompletionsArgs;
+pub use convert::ConvertArgs;
 pub use diff::DiffArgs;
 pub use edit::EditArgs;
 pub use explain::ExplainArgs;
@@ -62,6 +64,8 @@ pub enum Command {
     Update(UpdateArgs),
     /// Bring changes made in a built folder back into the project
     Pull(PullArgs),
+    /// Write a pack out in another format
+    Convert(ConvertArgs),
     /// Add and change mods in the terminal
     Edit(EditArgs),
     /// Search for mods and download them, without a pack
@@ -118,6 +122,7 @@ impl Cli {
             Command::Build(args) => args.run(self.store.as_deref()).await,
             Command::Update(args) => args.run(self.store.as_deref()).await,
             Command::Pull(args) => args.run(self.store.as_deref()).await,
+            Command::Convert(args) => args.run(self.store.as_deref()).await,
             Command::Edit(args) => args.run(self.store.as_deref()).await,
             Command::Browse(args) => args.run(self.store.as_deref()).await,
             Command::Explain(args) => args.run().await,

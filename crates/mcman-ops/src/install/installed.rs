@@ -14,6 +14,27 @@ use crate::package_cache::ObjectFile;
 pub const STATE_FILE_NAME: &str = ".mcman.state.json";
 const STATE_VERSION: u32 = 1;
 
+pub async fn ignore_state_file(gitignore: &Path) -> Result<bool, FsError> {
+    let existing = read_text_if_exists(gitignore).await?.unwrap_or_default();
+    let already_ignored = existing
+        .lines()
+        .any(|line| line.trim().trim_start_matches('/') == STATE_FILE_NAME);
+
+    if already_ignored {
+        return Ok(false);
+    }
+
+    let separator = if existing.is_empty() || existing.ends_with('\n') {
+        ""
+    } else {
+        "\n"
+    };
+    let contents = format!("{existing}{separator}{STATE_FILE_NAME}\n");
+    write_atomically(gitignore, contents.as_bytes()).await?;
+
+    Ok(true)
+}
+
 #[derive(Debug, Error, Diagnostic)]
 pub enum StateFileError {
     #[error("could not parse `{}`", .path.display())]

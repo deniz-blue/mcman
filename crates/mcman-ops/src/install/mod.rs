@@ -15,8 +15,8 @@ mod path_content;
 
 pub use blacklist::Blacklist;
 pub use installed::{
-    load_installed, write_installed, HashedFile, InstalledTarget, InstalledTargets, PickedInstance,
-    StateFileError, STATE_FILE_NAME,
+    ignore_state_file, load_installed, write_installed, HashedFile, InstalledTarget,
+    InstalledTargets, PickedInstance, StateFileError, STATE_FILE_NAME,
 };
 pub(crate) use path_content::PathContent;
 

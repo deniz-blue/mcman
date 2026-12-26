@@ -32,6 +32,7 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
+    editing::ModpackKind,
     export::loaders::platforms_of_loader_versions,
     package_cache::{cache_package, ObjectFile},
     resolve::{
@@ -183,27 +184,39 @@ fn loose_files_folder(side: Side) -> &'static str {
 
 fn include_of(pack: &Location) -> Include {
     let location = pack.clone();
+    let inside = match pack {
+        Location::Path(path) => ModpackKind::of_archive(path),
+        Location::Url(_) => None,
+    };
+    let kind = inside.or_else(|| {
+        let name = pack.to_string();
+        if name.ends_with(".zip") {
+            Some(ModpackKind::CurseForge)
+        } else if name.ends_with(".mrpack") {
+            Some(ModpackKind::Mrpack)
+        } else {
+            name.ends_with(MODPACK_JSON)
+                .then_some(ModpackKind::Packweave)
+        }
+    });
 
-    if pack.to_string().ends_with(".zip") {
-        Include::CurseForge(CurseForgeInclude {
+    match kind {
+        Some(ModpackKind::CurseForge) => Include::CurseForge(CurseForgeInclude {
             location,
             checksums: None,
-        })
-    } else if pack.to_string().ends_with(".mrpack") {
-        Include::Mrpack(MrpackInclude {
+        }),
+        Some(ModpackKind::Mrpack) => Include::Mrpack(MrpackInclude {
             location,
             checksums: None,
-        })
-    } else if pack.to_string().ends_with(MODPACK_JSON) {
-        Include::Packweave(PackweaveInclude {
+        }),
+        Some(ModpackKind::Packweave) => Include::Packweave(PackweaveInclude {
             location,
             checksums: None,
-        })
-    } else {
-        Include::Packwiz(PackwizInclude {
+        }),
+        None => Include::Packwiz(PackwizInclude {
             location,
             checksums: None,
-        })
+        }),
     }
 }
 

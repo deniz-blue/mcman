@@ -15,9 +15,10 @@ use crate::{
     broken::{quoted, BrokenEntries, BrokenEntry},
     context::AppContext,
     install::{load_installed, Blacklist, InstalledTarget, InstalledTargets},
-    package_cache::{cache_packages, CachedPackages},
+    package_cache::{cache_packages, CachedPackages, ObjectFile},
     project::{
         installer::TargetInstaller,
+        resolve_lockfile,
         target_files::{needed_packages, overwritten_paths, target_files},
         update_lockfile, LockUpdate, Project, TargetSelection,
     },
@@ -125,6 +126,45 @@ pub async fn build(
     }
 
     broken.into_result()
+}
+
+pub(crate) async fn exported_files(
+    ctx: &AppContext,
+    project: &Project,
+    target: &str,
+    reporter: &TaskReporter,
+) -> Result<Vec<ObjectFile>> {
+    let selection = TargetSelection::Named(vec![target.to_owned()]);
+    let selected = selection.select(&project.flat)?;
+    let LockUpdate {
+        lockfile,
+        mut broken,
+    } = resolve_lockfile(ctx, project, reporter).await?;
+    broken.take_unasked(&selection);
+    broken.into_result()?;
+
+    let targets = locked_targets(&lockfile, selected)?;
+    let manifest = Location::Path(project.manifest_path.clone());
+    let mut uncached = BrokenEntries::default();
+    let cached = cache_needed_packages(
+        ctx,
+        &manifest,
+        &targets,
+        project.flat.targets.len(),
+        reporter,
+        &mut uncached,
+    )
+    .await;
+    uncached.into_result()?;
+
+    let [(_, locked)] = targets[..] else {
+        return Err(miette!("there is no target named `{target}`"));
+    };
+    let files = TargetFile::of_target(locked, &cached)?;
+    let task = reporter.task("Exporting");
+    let exported = target_files(ctx, locked, &files, project.directory(), None, &task, "").await?;
+
+    Ok(exported.files)
 }
 
 fn locked_targets<'f, 'l>(
