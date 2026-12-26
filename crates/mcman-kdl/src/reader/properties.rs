@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, fmt::Display, str::FromStr};
 
 use kdl::KdlEntry;
 
-use crate::{reader::describing::Ask, EntryDescription, Reader, ValueKind};
+use crate::{reader::describing::Ask, EntryDescription, Position, Reader, ValueKind};
 
 impl<'a> Reader<'a, '_> {
     pub fn property(&mut self, described: &'static EntryDescription) -> Option<String> {
@@ -138,16 +138,25 @@ impl<'a> Reader<'a, '_> {
         };
 
         if let Some(entry) = entry {
-            let value = match (deciding.values, value) {
-                (ValueKind::Boolean, "yes") => "#true",
-                _ => value,
+            let property = described.name;
+            let message = if self.is_asked_positionally(deciding) {
+                format!("`{property}` is only for `{value}`")
+            } else {
+                let value = match (deciding.values, value) {
+                    (ValueKind::Boolean, "yes") => "#true",
+                    _ => value,
+                };
+                format!("`{property}` needs `{}={value}`", deciding.name)
             };
-            self.errors.push(
-                entry.span(),
-                format!("`{}` needs `{}={value}`", described.name, deciding.name),
-            );
+            self.errors.push(entry.span(), message);
         }
 
         None
+    }
+
+    fn is_asked_positionally(&self, wanted: &EntryDescription) -> bool {
+        self.asked().entries.iter().any(|asked| {
+            asked.entry.name == wanted.name && matches!(asked.position, Position::Argument(_))
+        })
     }
 }
