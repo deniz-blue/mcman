@@ -107,3 +107,11 @@ fn line_endings_and_a_byte_order_mark_are_kept() {
 fn text_that_is_not_kdl_is_refused() {
     assert!(matches!(format("a {\n"), Err(FormatError::Syntax(_))));
 }
+
+#[test]
+fn a_block_written_on_one_line_with_one_node_stays_there() {
+    formats(
+        "dir mods   {use modrinth lithium;}\ndir a{ b c=1 }\ndir two { x; y }\ndir nested { a {} }\ndir broken {\n x }\ndir remark { x /* why */ }\n",
+        "dir mods { use modrinth lithium }\ndir a { b c=1 }\ndir two {\n    x\n    y\n}\ndir nested {\n    a {}\n}\ndir broken {\n    x\n}\ndir remark {\n    x /* why */\n}\n",
+    );
+}

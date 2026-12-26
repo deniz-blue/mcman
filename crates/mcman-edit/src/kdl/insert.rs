@@ -11,6 +11,11 @@ pub fn insert(
     block: &str,
     from: &str,
 ) -> Result<(String, EntryId), EditError> {
+    let text = &match place {
+        Place::Into(id) => blocks::opened(text, id)?,
+        Place::Before(id) | Place::After(id) => blocks::opened_around(text, id)?,
+        Place::End => text.to_owned(),
+    };
     let document = nodes::document(text)?;
 
     match place {

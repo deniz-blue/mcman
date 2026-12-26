@@ -210,6 +210,7 @@ fn directory_for(text: &str, addon: &NewAddon) -> Option<EntryId> {
 }
 
 fn without(text: &str, id: &EntryId) -> Result<String, EditError> {
+    let text = &blocks::opened_around(text, id)?;
     let document = nodes::document(text)?;
     let lines = blocks::block(text, nodes::node(&document, id)?)?;
 
@@ -217,6 +218,7 @@ fn without(text: &str, id: &EntryId) -> Result<String, EditError> {
 }
 
 fn moved(text: &str, id: &EntryId, place: &Place) -> Result<(String, Option<EntryId>), EditError> {
+    let text = &blocks::opened_around(text, id)?;
     let document = nodes::document(text)?;
     let node = nodes::node(&document, id)?;
     let lines = blocks::block(text, node)?;

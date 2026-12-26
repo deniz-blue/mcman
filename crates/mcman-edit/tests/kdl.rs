@@ -984,3 +984,27 @@ fn a_target_gets_what_its_groups_give_it_on_its_side() {
 
     assert_eq!(reached, ["everywhere", "both"]);
 }
+
+#[test]
+fn a_block_on_one_line_opens_when_it_changes() {
+    let pack = "dir mods { use modrinth a }\ndir config { use modrinth b; }\n";
+
+    assert_eq!(
+        add(pack, Place::Into(id("0"))),
+        "dir mods {\n\tuse modrinth a\n\tuse modrinth iris\n}\ndir config { use modrinth b; }\n"
+    );
+    assert_eq!(
+        add(pack, Place::Before(id("0/0"))),
+        "dir mods {\n\tuse modrinth iris\n\tuse modrinth a\n}\ndir config { use modrinth b; }\n"
+    );
+    assert_eq!(
+        edited(
+            pack,
+            Edit::Move {
+                id: id("1/0"),
+                place: Place::Into(id("0"))
+            }
+        ),
+        "dir mods {\n\tuse modrinth a\n\tuse modrinth b\n}\ndir config {\n}\n"
+    );
+}

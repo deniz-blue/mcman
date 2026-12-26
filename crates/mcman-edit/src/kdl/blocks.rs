@@ -1,9 +1,9 @@
 use std::{ops::Range, sync::LazyLock};
 
-use kdl::KdlNode;
+use kdl::{KdlDocument, KdlNode};
 use mcman_model::manifest::Manifest;
 
-use crate::{kdl::nodes, EditError};
+use crate::{kdl::nodes, EditError, EntryId};
 
 pub fn line_start(text: &str, at: usize) -> usize {
     text[..at].rfind('\n').map_or(0, |newline| newline + 1)
@@ -117,6 +117,43 @@ pub fn block(text: &str, node: &KdlNode) -> Result<Range<usize>, EditError> {
     }
 
     Ok(start..lines.end)
+}
+
+pub fn opened(text: &str, id: &EntryId) -> Result<String, EditError> {
+    let document = nodes::document(text)?;
+    let node = nodes::node(&document, id)?;
+    let unchanged = || Ok(text.to_owned());
+    let Some([child]) = node.children().map(KdlDocument::nodes) else {
+        return unchanged();
+    };
+    let (start, end) = (nodes::start(child), nodes::end(child));
+    let (Some(open), Some(close)) = (text[..start].rfind('{'), text[end..].find('}')) else {
+        return unchanged();
+    };
+    let close = end + close;
+    let is_alone_on_the_line = !text[open..close].contains('\n')
+        && text[open + 1..start].trim().is_empty()
+        && text[end..close].trim_matches([' ', '\t', ';']).is_empty();
+    if !is_alone_on_the_line {
+        return unchanged();
+    }
+
+    let indent = indent_of(text, nodes::start(node));
+    let inner = format!("{indent}{}", indent_unit(text));
+    let child = text[start..end].trim_end_matches([' ', '\t', ';']);
+
+    Ok(format!(
+        "{}{{\n{inner}{child}\n{indent}{}",
+        &text[..open],
+        &text[close..]
+    ))
+}
+
+pub fn opened_around(text: &str, id: &EntryId) -> Result<String, EditError> {
+    match nodes::indices(id)?.split_last() {
+        Some((_, parent)) if !parent.is_empty() => opened(text, &nodes::id_of(parent)),
+        _ => Ok(text.to_owned()),
+    }
 }
 
 pub fn indent_unit(text: &str) -> &str {

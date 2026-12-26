@@ -68,12 +68,19 @@ fn lay_out(text: &str) -> String {
     let mut previous = None;
     let mut is_continued = false;
 
-    for token in placed_tokens(text) {
+    let tokens: Vec<Placed> = placed_tokens(text).collect();
+    let on_a_one_line_block = on_a_one_line_block(&tokens);
+
+    for (token, stays_on_the_line) in tokens.iter().zip(on_a_one_line_block) {
         if token.kind == TokenKind::Close {
             depth = depth.saturating_sub(1);
         }
         if let Some(previous) = previous {
-            match newlines_between(previous, &token) {
+            let newlines = match stays_on_the_line {
+                true => 0,
+                false => newlines_between(previous, token),
+            };
+            match newlines {
                 0 if is_joined(previous, token.kind) => {}
                 0 => laid_out.push(' '),
                 newlines => {
@@ -98,6 +105,40 @@ fn lay_out(text: &str) -> String {
     }
 
     laid_out
+}
+
+fn on_a_one_line_block(tokens: &[Placed]) -> Vec<bool> {
+    let mut staying = vec![false; tokens.len()];
+
+    for (open, _) in tokens
+        .iter()
+        .enumerate()
+        .filter(|(_, token)| token.kind == TokenKind::Open)
+    {
+        let inside = &tokens[open + 1..];
+        let ending = inside.iter().position(|token| {
+            use TokenKind::{BlockComment, Close, LineComment, Open, Slashdash};
+
+            token.newlines_before > 0
+                || matches!(
+                    token.kind,
+                    Close | Open | LineComment | BlockComment | Slashdash
+                )
+        });
+        let Some(length) = ending.filter(|length| *length > 0) else {
+            continue;
+        };
+        let close = &inside[length];
+        let is_one_node = inside[1..length]
+            .iter()
+            .all(|token| !token.follows_semicolon);
+        if close.kind == TokenKind::Close && close.newlines_before == 0 && is_one_node {
+            staying[open + 1] = true;
+            staying[open + 1 + length] = true;
+        }
+    }
+
+    staying
 }
 
 fn newlines_between(previous: TokenKind, next: &Placed) -> usize {
