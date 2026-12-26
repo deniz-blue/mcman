@@ -1,12 +1,13 @@
 use std::path::Path;
 
 use mcman_io::{
-    fs::{is_executable, make_executable, metadata_if_exists},
+    fs::{files_under, is_executable, make_executable, metadata_if_exists},
     location::Location,
+    relative_path::RelativePath,
 };
 use mcman_model::package::{source::PinnedInput, ResolvedPackage, ResolvedPackageHash};
 use mcman_output::{Amount, Outcome, TaskHandle};
-use miette::{bail, Diagnostic, Result};
+use miette::{bail, Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
 
 use crate::{
@@ -123,6 +124,15 @@ async fn store_artifacts(
     workspace: &Path,
 ) -> Result<Vec<ObjectFile>> {
     let mut files = Vec::new();
+    let input_logs: Vec<String> = package
+        .inputs
+        .iter()
+        .filter_map(|input| match input {
+            PinnedInput::Download(download) => Some(format!("{}.log", download.path.file_name()?)),
+            _ => None,
+        })
+        .collect();
+    let input_logs: Vec<&str> = input_logs.iter().map(String::as_str).collect();
 
     for artifact in &package.recipe.artifacts {
         let source = workspace.join(&artifact.from);
@@ -130,19 +140,27 @@ async fn store_artifacts(
             bail!("`{label}` left no `{}` behind", artifact.from);
         };
 
-        if metadata.is_dir() {
-            bail!(
-                "`{label}` selects the folder `{}`, but what a `build` leaves is selected file by file",
-                artifact.from
-            );
+        if !metadata.is_dir() {
+            files.push(built_file(ctx, artifact.destination(), &source).await?);
+            continue;
         }
 
-        files.push(ObjectFile {
-            path: artifact.destination(),
-            object: ctx.store.objects().put(&source).await?,
-            executable: is_executable(&metadata),
-        });
+        for file in files_under(&source, &input_logs).await? {
+            let inside = file.strip_prefix(&source).into_diagnostic()?;
+            let inside = RelativePath::parse(&inside.to_string_lossy()).into_diagnostic()?;
+            files.push(built_file(ctx, artifact.destination().join(&inside), &file).await?);
+        }
     }
 
     Ok(files)
+}
+
+async fn built_file(ctx: &AppContext, path: RelativePath, source: &Path) -> Result<ObjectFile> {
+    let metadata = tokio::fs::metadata(source).await.into_diagnostic()?;
+
+    Ok(ObjectFile {
+        path,
+        object: ctx.store.objects().put(source).await?,
+        executable: is_executable(&metadata),
+    })
 }

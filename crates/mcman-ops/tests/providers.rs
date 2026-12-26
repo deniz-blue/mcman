@@ -730,3 +730,26 @@ target smp path="./smp" type=server
 
     assert!(locked.contains("use buildtools craftbukkit"), "{locked}");
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_folder_a_build_leaves_is_installed_without_the_logs_of_its_downloads() {
+    let server = FakeServer::start([("/tool.jar", JAR)]);
+    let manifest = r#"
+package server {
+    use download "SERVER/tool.jar" path="tool.jar"
+    build {
+        execute "sh -c 'mkdir libraries && cp ../tool.jar libraries/a.jar && echo run > run.sh && echo log > tool.jar.log'" cd="out"
+    }
+    select "out" "."
+}
+target smp path="./smp" type=server
+"#
+    .replace("SERVER", &server.url);
+
+    let project = built(&manifest, &server).await;
+
+    assert_eq!(project.read("smp/run.sh"), "run\n");
+    assert_eq!(project.read("smp/libraries/a.jar"), JAR);
+    assert!(!project.path("smp/tool.jar.log").exists());
+}

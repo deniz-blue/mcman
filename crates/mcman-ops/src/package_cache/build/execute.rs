@@ -90,9 +90,17 @@ pub async fn run_execute(
         source,
     };
 
+    let directory = workspace.join(&step.directory);
+    tokio::fs::create_dir_all(&directory)
+        .await
+        .map_err(|source| ExecuteError::Start {
+            command: command.clone(),
+            source,
+        })?;
+
     let mut child = noninteractive_command(&step.program)
         .args(&step.arguments)
-        .current_dir(workspace.join(&step.directory))
+        .current_dir(directory)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
