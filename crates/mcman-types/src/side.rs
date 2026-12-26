@@ -9,7 +9,9 @@ use thiserror::Error;
 pub enum Side {
     Client,
     Server,
+    // Prism writes an empty side into the metafiles in its `.index` folders.
     #[default]
+    #[serde(alias = "")]
     Both,
 }
 

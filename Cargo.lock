@@ -2344,6 +2344,7 @@ version = "0.6.0"
 dependencies = [
  "dirs",
  "mcman-io",
+ "mcman-modpack",
  "miette 7.6.0",
  "rust-ini",
  "sanitize-filename",

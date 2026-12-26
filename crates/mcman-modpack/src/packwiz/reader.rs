@@ -92,9 +92,15 @@ impl PackwizEntry<'_> {
 
         self.checksums()?.verify(&location, &bytes)?;
 
-        let method: PackwizDownloadMethod = parse_toml(&location, &bytes)?;
+        PackwizListedMetafile::parse(&location, &bytes)
+    }
+}
+
+impl PackwizListedMetafile {
+    pub fn parse(location: &Location, bytes: &[u8]) -> Result<Self, PackwizError> {
+        let method: PackwizDownloadMethod = parse_toml(location, bytes)?;
         if method.download.is_by_curseforge() {
-            return parse_toml(&location, &bytes).map(PackwizListedMetafile::OnCurseForge);
+            return parse_toml(location, bytes).map(Self::OnCurseForge);
         }
         if !method.download.is_by_url() {
             return Err(PackwizError::UnsupportedDownloadMode {
@@ -104,7 +110,14 @@ impl PackwizEntry<'_> {
             });
         }
 
-        parse_toml(&location, &bytes).map(PackwizListedMetafile::ByUrl)
+        parse_toml(location, bytes).map(Self::ByUrl)
+    }
+
+    pub fn filename(&self) -> &RelativePath {
+        match self {
+            Self::ByUrl(metafile) => &metafile.filename,
+            Self::OnCurseForge(metafile) => &metafile.filename,
+        }
     }
 }
 
