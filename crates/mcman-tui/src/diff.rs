@@ -1,6 +1,6 @@
 use std::{borrow::Cow, path::Path};
 
-use mcman_edit::FileChange;
+use mcman_edit::{FileChange, FileContents};
 use similar::TextDiff;
 use textwrap::{Options, WrapAlgorithm};
 
@@ -49,9 +49,14 @@ pub fn wrapped(line: &str, width: usize) -> Vec<String> {
 }
 
 fn file_lines(change: &FileChange, lines: &mut Vec<(LineKind, String)>) {
-    let before = change.before.as_deref().unwrap_or_default();
-    let after = change.after.as_deref().unwrap_or_default();
-    let diff = TextDiff::from_lines(before, after);
+    let text_of = |contents: &Option<FileContents>| {
+        let text = contents.as_ref().and_then(FileContents::text);
+
+        text.unwrap_or_default().to_owned()
+    };
+    let before = text_of(&change.before);
+    let after = text_of(&change.after);
+    let diff = TextDiff::from_lines(&before, &after);
     let unified = diff.unified_diff().context_radius(2).to_string();
 
     lines.extend(unified.lines().map(|line| {

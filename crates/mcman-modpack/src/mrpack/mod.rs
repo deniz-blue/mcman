@@ -40,7 +40,7 @@ pub fn override_directory(side: Side) -> &'static str {
     }
 }
 
-fn override_path(name: &str) -> Option<(Side, &str)> {
+pub fn override_path(name: &str) -> Option<(Side, &str)> {
     [Side::Both, Side::Client, Side::Server]
         .into_iter()
         .find_map(|side| Some((side, inside(name, override_directory(side))?)))

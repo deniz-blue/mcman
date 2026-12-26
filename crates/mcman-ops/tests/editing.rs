@@ -1,6 +1,6 @@
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Arc};
 
-use mcman_edit::{Edit, EntryId, FileChange, NewAddon, Place};
+use mcman_edit::{Edit, EntryId, FileChange, FileContents, NewAddon, Place};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::{
@@ -66,8 +66,8 @@ async fn an_edit_is_written_only_over_what_was_read() {
 fn change(path: &Path, before: Option<&str>, after: &str) -> FileChange {
     FileChange {
         path: path.to_owned(),
-        before: before.map(str::to_owned),
-        after: Some(after.to_owned()),
+        before: before.map(FileContents::from),
+        after: Some(after.into()),
     }
 }
 
@@ -230,7 +230,7 @@ async fn a_save_locks_every_entry_that_is_not_broken() {
         .changes
         .iter()
         .find(|change| change.path.ends_with("mcman.lock"))
-        .and_then(|change| change.after.as_deref())
+        .and_then(|change| change.after.as_ref()?.text())
         .expect("a lockfile change");
     assert!(lockfile.contains("there.txt"), "{lockfile}");
 }

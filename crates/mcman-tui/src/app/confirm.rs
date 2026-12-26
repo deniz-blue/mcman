@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, NewAddon, Place};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::{
-    Addition, AdditionRequest, Candidate, Found, PackFile, Present, ProjectKind, SourceKind,
+    Addition, AdditionRequest, Candidate, Found, Present, ProjectKind, SourceKind,
 };
 use mcman_types::Side;
 
@@ -104,7 +104,6 @@ impl App {
         }
         let place = self.destination(candidate.install_folder(kind), candidate.source_kind());
         let present = |side| self.document.projects_present(&place, side);
-        let (PackFile::Manifest(manifest) | PackFile::Packwiz(manifest)) = &self.file;
 
         self.commands.push(Command::Plan {
             generation,
@@ -116,7 +115,8 @@ impl App {
                     server: present(Side::Server),
                     both: present(Side::Both),
                 },
-                manifest: manifest.clone(),
+                manifest: self.file.path().to_owned(),
+                listed_checksums: self.document.listed_checksums(),
                 candidate,
             }),
         });

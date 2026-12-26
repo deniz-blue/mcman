@@ -2,10 +2,10 @@ use std::collections::{BTreeMap, HashMap};
 
 use futures::{stream, StreamExt};
 use mcman_api::modrinth::{
-    ModrinthClient, ModrinthFileUpdates, ModrinthProject, ModrinthProjectId, ModrinthVersion,
-    ModrinthVersionId, ModrinthVersionType,
+    ModrinthClient, ModrinthFileUpdates, ModrinthHashAlgorithm, ModrinthProject, ModrinthProjectId,
+    ModrinthVersion, ModrinthVersionId, ModrinthVersionType,
 };
-use mcman_edit::{Entry, EntryId, PackHeader, Release};
+use mcman_edit::{Entry, EntryId, ModrinthFile, PackHeader, Release};
 use mcman_model::{addons::version_request::VersionRequest, satisfies::LATEST};
 use miette::{IntoDiagnostic, Result};
 
@@ -93,6 +93,29 @@ fn wanted<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<Wanted<
         }
         wanted(&entry.children, header, found);
     }
+}
+
+pub async fn identify_files(
+    ctx: &AppContext,
+    sha512: &[String],
+) -> Result<HashMap<String, ModrinthFile>> {
+    let found = ctx
+        .modrinth()
+        .versions_of_files(sha512, ModrinthHashAlgorithm::Sha512)
+        .await
+        .into_diagnostic()?;
+
+    Ok(found
+        .into_iter()
+        .map(|(hash, version)| {
+            let file = ModrinthFile {
+                project: version.project_id.to_string(),
+                version: version.id.0,
+            };
+
+            (hash, file)
+        })
+        .collect())
 }
 
 pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -> Result<Projects> {

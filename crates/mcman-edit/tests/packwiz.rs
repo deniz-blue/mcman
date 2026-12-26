@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use common::modrinth_addon;
 
 use mcman_edit::{
-    packwiz::{PackwizContents, PackwizFolderPack, PackwizIgnore},
-    Edit, EditError, EntryId, NewAddon, PackDocument, Place, Release,
+    packwiz::{PackwizFolderPack, PackwizIgnore},
+    Edit, EditError, EntryId, FileContents, NewAddon, PackDocument, Place, Release,
 };
 use mcman_types::Side;
 
@@ -16,10 +16,10 @@ const CREATE: &str = "name = \"Create\"\nfilename = \"create-6.0.0.jar\"\nside =
 
 fn pack() -> PackwizFolderPack {
     let files = [
-        ("pack.toml", PackwizContents::Text(PACK.into())),
-        ("index.toml", PackwizContents::Text(INDEX.into())),
-        ("mods/create.pw.toml", PackwizContents::Text(CREATE.into())),
-        ("config/a.toml", PackwizContents::Sha256("aa".into())),
+        ("pack.toml", FileContents::Text(PACK.into())),
+        ("index.toml", FileContents::Text(INDEX.into())),
+        ("mods/create.pw.toml", FileContents::Text(CREATE.into())),
+        ("config/a.toml", FileContents::Digest("aa".into())),
     ];
     let files = BTreeMap::from(files.map(|(path, contents)| (path.to_owned(), contents)));
 
@@ -35,6 +35,7 @@ fn after(pack: &PackwizFolderPack, path: &str) -> Option<String> {
         .into_iter()
         .find(|change| change.path.ends_with(path))
         .and_then(|change| change.after)
+        .and_then(|contents| contents.text().map(str::to_owned))
 }
 
 fn release() -> Release {
@@ -44,6 +45,8 @@ fn release() -> Release {
         file_name: "create-6.0.10.jar".into(),
         url: "https://example.com/create-6.0.10.jar".into(),
         sha512: "dd".into(),
+        sha1: String::new(),
+        size: None,
     }
 }
 
@@ -184,10 +187,10 @@ fn with_nothing_to_point_at_packwiz_folders_apply() {
 #[test]
 fn the_first_file_of_an_index_is_listed_as_packwiz_writes_it() {
     let files = [
-        ("pack.toml", PackwizContents::Text(PACK.into())),
+        ("pack.toml", FileContents::Text(PACK.into())),
         (
             "index.toml",
-            PackwizContents::Text("hash-format = \"sha256\"\n".into()),
+            FileContents::Text("hash-format = \"sha256\"\n".into()),
         ),
     ];
     let files = BTreeMap::from(files.map(|(path, contents)| (path.to_owned(), contents)));
@@ -212,7 +215,7 @@ fn text_of(pack: &PackwizFolderPack, path: &str) -> String {
 fn built(files: &[(&str, &str)]) -> PackwizFolderPack {
     let files = files
         .iter()
-        .map(|(path, text)| (path.to_string(), PackwizContents::Text(text.to_string())))
+        .map(|(path, text)| (path.to_string(), FileContents::Text(text.to_string())))
         .collect();
 
     PackwizFolderPack::new("/pack".into(), PackwizIgnore::new(""), files).unwrap()
@@ -361,7 +364,8 @@ fn windows_line_endings_stay_in_every_file_written() {
         .unwrap();
 
     for change in pack.changes() {
-        let text = change.after.unwrap();
+        let contents = change.after.unwrap();
+        let text = contents.text().unwrap();
         assert_eq!(
             text.matches('\n').count(),
             text.matches("\r\n").count(),

@@ -27,6 +27,13 @@ impl StagedFile {
         })
     }
 
+    pub fn writer(&self) -> Result<std::fs::File, FsError> {
+        self.staged
+            .as_file()
+            .try_clone()
+            .map_err(FsError::wrap("could not write to", self.staged.path()))
+    }
+
     pub async fn write_all(&mut self, bytes: &[u8]) -> Result<(), FsError> {
         self.file
             .write_all(bytes)

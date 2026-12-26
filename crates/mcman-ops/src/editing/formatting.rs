@@ -14,8 +14,8 @@ pub async fn plan_formatting(files: Vec<PathBuf>) -> Result<Vec<FileChange>> {
         if after != before {
             changes.push(FileChange {
                 path,
-                before: Some(before),
-                after: Some(after),
+                before: Some(before.into()),
+                after: Some(after.into()),
             });
         }
     }

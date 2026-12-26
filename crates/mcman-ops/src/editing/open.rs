@@ -5,14 +5,18 @@ use std::{
 
 use mcman_edit::{
     kdl::KdlPack,
-    packwiz::{PackwizContents, PackwizFolderPack, PackwizIgnore, METAFILE_SUFFIX},
-    PackDocument,
+    modpack::{CurseForgeDocument, MrpackDocument, PackweaveDocument},
+    packwiz::{PackwizFolderPack, PackwizIgnore, METAFILE_SUFFIX},
+    EditError, FileContents, PackDocument,
 };
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use miette::{bail, Context, IntoDiagnostic, Result};
 
-use crate::editing::lock::{locked_versions, LockedVersions};
+use crate::editing::{
+    lock::{locked_versions, LockedVersions},
+    modpack_files::{read_archive, read_folder, ModpackKind},
+};
 
 const MANIFEST_NAME: &str = "mcman.kdl";
 
@@ -20,6 +24,38 @@ const MANIFEST_NAME: &str = "mcman.kdl";
 pub enum PackFile {
     Manifest(PathBuf),
     Packwiz(PathBuf),
+    Unpacked(ModpackKind, PathBuf),
+    Archive(ModpackKind, PathBuf),
+}
+
+impl PackFile {
+    pub fn path(&self) -> &Path {
+        match self {
+            Self::Manifest(path)
+            | Self::Packwiz(path)
+            | Self::Unpacked(_, path)
+            | Self::Archive(_, path) => path,
+        }
+    }
+
+    pub fn archive(&self) -> Option<&Path> {
+        match self {
+            Self::Archive(_, path) => Some(path),
+            Self::Manifest(_) | Self::Packwiz(_) | Self::Unpacked(..) => None,
+        }
+    }
+
+    pub fn contents_root(&self) -> &Path {
+        self.archive().unwrap_or_else(|| folder_of(self.path()))
+    }
+
+    pub fn format_name(&self) -> &'static str {
+        match self {
+            Self::Manifest(_) => "mcman",
+            Self::Packwiz(_) => "packwiz",
+            Self::Unpacked(kind, _) | Self::Archive(kind, _) => kind.name(),
+        }
+    }
 }
 
 pub struct OpenPack {
@@ -27,6 +63,9 @@ pub struct OpenPack {
     pub document: Box<dyn PackDocument>,
     pub locked: LockedVersions,
 }
+
+pub const PACKS_THAT_OPEN: &str = "mcman.kdl, packwiz's pack.toml, packweave's modpack.json, \
+    an mrpack or a CurseForge zip, or a folder holding one";
 
 pub fn pack_at(path: &Path) -> Option<PackFile> {
     if path.is_dir() {
@@ -36,7 +75,8 @@ pub fn pack_at(path: &Path) -> Option<PackFile> {
         return match (manifest.is_file(), pack.is_file()) {
             (true, _) => Some(PackFile::Manifest(manifest)),
             (false, true) => Some(PackFile::Packwiz(pack)),
-            (false, false) => None,
+            (false, false) => ModpackKind::in_folder(path)
+                .map(|(kind, manifest)| PackFile::Unpacked(kind, manifest)),
         };
     }
 
@@ -46,7 +86,11 @@ pub fn pack_at(path: &Path) -> Option<PackFile> {
         _ if !path.is_file() => None,
         _ if name.ends_with(".kdl") => Some(PackFile::Manifest(path.to_owned())),
         _ if name == PACK_TOML => Some(PackFile::Packwiz(path.to_owned())),
-        _ => None,
+        _ => ModpackKind::of_manifest_file(path)
+            .map(|kind| PackFile::Unpacked(kind, path.to_owned()))
+            .or_else(|| {
+                ModpackKind::of_archive(path).map(|kind| PackFile::Archive(kind, path.to_owned()))
+            }),
     }
 }
 
@@ -56,7 +100,9 @@ pub fn open_pack(file: PackFile) -> Result<OpenPack> {
     let locked = match &file {
         PackFile::Manifest(path) => locked_versions(path)
             .wrap_err_with(|| format!("could not read the lockfile of `{}`", path.display()))?,
-        PackFile::Packwiz(_) => LockedVersions::default(),
+        PackFile::Packwiz(_) | PackFile::Unpacked(..) | PackFile::Archive(..) => {
+            LockedVersions::default()
+        }
     };
 
     Ok(OpenPack {
@@ -70,7 +116,31 @@ pub(super) fn open_document(file: &PackFile) -> Result<Box<dyn PackDocument>> {
     Ok(match file {
         PackFile::Manifest(path) => Box::new(open_manifest(path)?),
         PackFile::Packwiz(path) => Box::new(open_packwiz(path)?),
+        PackFile::Unpacked(kind, path) => {
+            let root = folder_of(path);
+
+            open_modpack(*kind, root.to_owned(), read_folder(*kind, root)?)?
+        }
+        PackFile::Archive(kind, path) => {
+            open_modpack(*kind, path.to_owned(), read_archive(*kind, path)?)?
+        }
     })
+}
+
+fn open_modpack(
+    kind: ModpackKind,
+    root: PathBuf,
+    files: BTreeMap<String, FileContents>,
+) -> Result<Box<dyn PackDocument>> {
+    let opened = || -> Result<Box<dyn PackDocument>, EditError> {
+        Ok(match kind {
+            ModpackKind::Mrpack => Box::new(MrpackDocument::new(root, files)?),
+            ModpackKind::CurseForge => Box::new(CurseForgeDocument::new(root, files)?),
+            ModpackKind::Packweave => Box::new(PackweaveDocument::new(root, files)?),
+        })
+    };
+
+    opened().into_diagnostic()
 }
 
 fn folder_of(path: &Path) -> &Path {
@@ -119,7 +189,7 @@ fn collect(
     root: &Path,
     prefix: &str,
     ignore: &PackwizIgnore,
-    files: &mut BTreeMap<String, PackwizContents>,
+    files: &mut BTreeMap<String, FileContents>,
 ) -> Result<()> {
     for entry in std::fs::read_dir(root.join(prefix)).into_diagnostic()? {
         let entry = entry.into_diagnostic()?;
@@ -138,15 +208,15 @@ fn collect(
     Ok(())
 }
 
-fn contents(on_disk: &Path, path: &str) -> Result<PackwizContents> {
+fn contents(on_disk: &Path, path: &str) -> Result<FileContents> {
     let is_text = path == PACK_TOML || path == INDEX_TOML || path.ends_with(METAFILE_SUFFIX);
 
     match is_text {
-        true => Ok(PackwizContents::Text(read(on_disk)?)),
+        true => Ok(FileContents::Text(read(on_disk)?)),
         false => {
             let bytes = std::fs::read(on_disk).into_diagnostic()?;
 
-            Ok(PackwizContents::Sha256(
+            Ok(FileContents::Digest(
                 ChecksumAlgorithm::Sha256.digest(&bytes),
             ))
         }

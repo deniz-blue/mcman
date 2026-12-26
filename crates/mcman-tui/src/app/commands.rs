@@ -312,7 +312,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Open manifest in editor",
         Icon::Pack,
         &[],
-        |app| !app.is_unsaved(),
+        |app| !app.is_unsaved() && app.file.archive().is_none(),
         App::edit_the_manifest,
     ),
     UserCommand::new(

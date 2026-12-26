@@ -9,6 +9,7 @@ mod formatting;
 mod link;
 mod lock;
 mod lookup;
+mod modpack_files;
 mod open;
 mod picture;
 mod platform_versions;
@@ -30,9 +31,10 @@ pub use find::{find, open, Drill, FindRequest, Found, Then};
 pub use formatting::plan_formatting;
 pub use link::Link;
 pub use lock::{locked_versions, LockedVersions};
-pub use lookup::{look_up, EntryKey, ProjectInfo, Projects};
+pub use lookup::{identify_files, look_up, EntryKey, ProjectInfo, Projects};
 pub use mcman_model::project_kind::ProjectKind;
-pub use open::{open_pack, pack_at, OpenPack, PackFile};
+pub use modpack_files::ModpackKind;
+pub use open::{open_pack, pack_at, OpenPack, PackFile, PACKS_THAT_OPEN};
 pub use picture::picture_bytes;
 pub use platform_versions::{platform_versions, PlatformVersion};
 pub use project_page::{
@@ -40,5 +42,5 @@ pub use project_page::{
     Picture, ProjectPage,
 };
 pub use releases::{release_taken, releases_of, DatedRelease};
-pub use save::{plan_save, write_changes, LockProblem, SaveError, SavePlan};
+pub use save::{plan_save, write_changes, write_pack, LockProblem, SaveError, SavePlan};
 pub use source_kind::SourceKind;

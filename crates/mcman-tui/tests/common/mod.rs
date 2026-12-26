@@ -9,8 +9,8 @@ use std::{
 
 use mcman_edit::{
     kdl::KdlPack,
-    packwiz::{PackwizContents, PackwizFolderPack, PackwizIgnore},
-    Entry, FileChange, Listing, NewAddon, PackDocument, PinnedDownload, Release,
+    packwiz::{PackwizFolderPack, PackwizIgnore},
+    Entry, FileChange, FileContents, Listing, NewAddon, PackDocument, PinnedDownload, Release,
 };
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
@@ -78,16 +78,16 @@ pub fn packwiz_app() -> App {
 pub fn packwiz_app_of(metafiles: &[(&str, &str)]) -> App {
     let pack = "name = \"denizsmp\"\npack-format = \"packwiz:1.1.0\"\n[index]\nfile = \"index.toml\"\nhash-format = \"sha256\"\nhash = \"0\"\n[versions]\nminecraft = \"1.21.1\"\nneoforge = \"21.1.249\"\n";
     let files = [
-        ("pack.toml", PackwizContents::Text(pack.into())),
+        ("pack.toml", FileContents::Text(pack.into())),
         (
             "index.toml",
-            PackwizContents::Text("hash-format = \"sha256\"\n".into()),
+            FileContents::Text("hash-format = \"sha256\"\n".into()),
         ),
-        ("config/a.toml", PackwizContents::Sha256("aa".into())),
+        ("config/a.toml", FileContents::Digest("aa".into())),
     ];
     let metafiles = metafiles
         .iter()
-        .map(|(path, text)| (*path, PackwizContents::Text((*text).to_owned())));
+        .map(|(path, text)| (*path, FileContents::Text((*text).to_owned())));
     let files: BTreeMap<_, _> = files
         .into_iter()
         .chain(metafiles)
@@ -235,6 +235,8 @@ pub fn newer(number: &str) -> Release {
         file_name: "f.jar".into(),
         url: "u".into(),
         sha512: "s".into(),
+        sha1: String::new(),
+        size: None,
     }
 }
 
@@ -301,6 +303,7 @@ pub fn modrinth_addon(name: &str, folder: &'static str) -> NewAddon {
             file_name: format!("{name}.jar"),
             url: format!("https://example.com/{name}.jar"),
             checksums: Checksums::of_bytes(ChecksumAlgorithm::Sha512, name.as_bytes()),
+            size: None,
             listing: Listing::Modrinth {
                 project: name.into(),
                 version: "AbCdEfGh".into(),
@@ -388,7 +391,9 @@ pub fn plan(before: &str, after: &str) -> Reply {
 }
 
 pub fn changed_text(app: &App) -> String {
-    app.document().changes()[0].after.clone().unwrap()
+    let after = app.document().changes()[0].after.clone().unwrap();
+
+    after.text().unwrap().to_owned()
 }
 
 pub fn project_page() -> ProjectPage {

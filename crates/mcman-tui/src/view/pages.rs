@@ -68,7 +68,7 @@ fn detail_lines(app: &App, entry: &Entry) -> Vec<Line<'static>> {
     if let Some(page) = page {
         lines.push(field(app, "page", page.as_str()));
     }
-    if entry.problem.is_none() {
+    if entry.problem.is_none() && !app.document.side_choices().is_empty() {
         let side = entry.side.own.or(entry.side.inherited);
         lines.push(field(app, "side", side.unwrap_or(Side::Both).name()));
     }

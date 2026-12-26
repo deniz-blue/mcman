@@ -2,8 +2,8 @@ mod common;
 
 use common::modrinth_addon;
 use mcman_edit::{
-    kdl::blank_fields, kdl::KdlPack, Edit, EditError, EntryId, FieldValue, NewAddon, PackDocument,
-    Place, Release,
+    kdl::blank_fields, kdl::KdlPack, Edit, EditError, EntryId, FieldValue, FileContents, NewAddon,
+    PackDocument, Place, Release,
 };
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
@@ -46,6 +46,8 @@ fn release(number: &str) -> Release {
         file_name: "x.jar".into(),
         url: "https://example.com/x.jar".into(),
         sha512: "0".repeat(128),
+        sha1: String::new(),
+        size: None,
     }
 }
 
@@ -157,6 +159,8 @@ fn pinning_writes_the_release_onto_the_line() {
         file_name: String::new(),
         url: String::new(),
         sha512: String::new(),
+        sha1: String::new(),
+        size: None,
     };
     let pinned = edited(
         PACK,
@@ -375,7 +379,8 @@ fn a_copy_from_before_an_edit_is_the_original_file() {
     let before = pack.duplicate();
     pack.apply(&Edit::Remove { id: id("2/0") }).unwrap();
 
-    assert_eq!(pack.changes()[0].before.as_deref(), Some(PACK));
+    let before_the_edit = pack.changes()[0].before.clone();
+    assert_eq!(before_the_edit, Some(FileContents::from(PACK)));
     assert!(before.changes().is_empty());
 }
 

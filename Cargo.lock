@@ -2233,6 +2233,7 @@ dependencies = [
  "miette 7.6.0",
  "path-clean",
  "serde",
+ "serde_json",
  "thiserror 2.0.24",
  "toml 0.9.5",
  "toml_edit 0.23.10+spec-1.0.0",

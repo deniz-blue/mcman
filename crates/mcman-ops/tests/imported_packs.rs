@@ -13,7 +13,6 @@ const EVERYWHERE: &str = "a mod for both";
 const SCREEN: &str = "a mod for players";
 const LOOK: &str = "a resource pack";
 const ADVENTURE: &str = "a data pack";
-const ON_MODRINTH: &str = "https://cdn.modrinth.com/data/PROJ0001/versions/VERS0001/a.zip";
 
 fn leaked(text: String) -> &'static str {
     Box::leak(text.into_boxed_str())
@@ -43,9 +42,12 @@ fn fake_modrinth() -> FakeServer {
         }],
     });
 
+    let by_hash = json!({ hash(ChecksumAlgorithm::Sha512, ADVENTURE): version });
+
     FakeServer::start([
         ("/v2/projects", leaked(json!([project]).to_string())),
         ("/v2/versions", leaked(json!([version]).to_string())),
+        ("/v2/version_files", leaked(by_hash.to_string())),
         ("/everywhere.jar", EVERYWHERE),
         ("/screen.jar", SCREEN),
         ("/look.zip", LOOK),
@@ -71,7 +73,7 @@ fn write_mrpack(project: &ScratchProject, server: &str) {
             file("mods/everywhere.jar", format!("{server}/everywhere.jar"), EVERYWHERE, "required"),
             file("mods/screen.jar", format!("{server}/screen.jar"), SCREEN, "unsupported"),
             file("resourcepacks/look.zip", format!("{server}/look.zip"), LOOK, "unsupported"),
-            file("datapack/Adventure 1.zip", ON_MODRINTH.to_owned(), ADVENTURE, "required"),
+            file("datapack/Adventure 1.zip", format!("{server}/adventure.zip"), ADVENTURE, "required"),
         ],
     });
 

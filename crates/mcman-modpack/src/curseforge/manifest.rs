@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 pub const MANIFEST_NAME: &str = "manifest.json";
@@ -20,6 +22,19 @@ pub struct CurseForgeManifest {
     pub files: Vec<CurseForgeManifestFile>,
     #[serde(default = "default_overrides")]
     pub overrides: String,
+}
+
+impl CurseForgeManifest {
+    pub fn loader_versions(&self) -> BTreeMap<String, String> {
+        let loaders = self.minecraft.mod_loaders.iter();
+        let loaders = loaders.filter_map(|loader| loader.id.split_once('-'));
+        let minecraft = ("minecraft", self.minecraft.version.as_str());
+
+        std::iter::once(minecraft)
+            .chain(loaders)
+            .map(|(name, version)| (name.to_owned(), version.to_owned()))
+            .collect()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

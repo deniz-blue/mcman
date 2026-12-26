@@ -94,6 +94,7 @@ impl Pack {
             candidate,
             present: Present::default(),
             manifest: self.project.path("mcman.kdl"),
+            listed_checksums: &[],
         };
         let addition = plan_addition(context, &request).await.unwrap();
         let directory = pack

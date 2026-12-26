@@ -135,6 +135,7 @@ async fn add_needed(context: &AppContext, entries: &PackEntries, entry: &Entry) 
         },
         manifest: entries.manifest.clone(),
         header,
+        listed_checksums: &[],
     };
     let needed: Vec<_> = plan_addition(context, &request)
         .await

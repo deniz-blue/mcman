@@ -11,4 +11,4 @@ mcman edit ~/packs/neko/pack.toml   # another pack
 
 | Option | Description |
 | --- | --- |
-| `<PATH>` | Manifest, packwiz pack.toml or a folder with one [default: current folder] |
+| `<PATH>` | A mcman.kdl, packwiz pack.toml, packweave modpack.json, mrpack, CurseForge zip or a folder holding one [default: current folder] |

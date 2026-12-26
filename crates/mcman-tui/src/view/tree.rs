@@ -502,6 +502,7 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
             Line::styled(app.icons().icon(Icon::Error), app.colors.bad)
         }
         EntryKind::Pack | EntryKind::Meta => written(),
+        _ if entry.is_disabled => Line::styled("disabled", app.colors.dim),
         EntryKind::Platform if entry.follows_latest => Line::styled("latest", app.colors.dim),
         EntryKind::Platform => written(),
         EntryKind::Target => written_or_dim(app, entry, "path", "./"),

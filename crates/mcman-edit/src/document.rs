@@ -1,9 +1,10 @@
-use std::path::PathBuf;
+use std::{collections::HashMap, path::PathBuf};
 
+use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{manifest::TargetType, platform::Platform};
 use mcman_types::Side;
 
-use crate::{Edit, EditError, Entry, EntryId, EntryKind, Place};
+use crate::{Edit, EditError, Entry, EntryId, EntryKind, FileContents, Place};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackHeader {
@@ -44,10 +45,16 @@ pub struct TargetName {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ModrinthFile {
+    pub project: String,
+    pub version: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FileChange {
     pub path: PathBuf,
-    pub before: Option<String>,
-    pub after: Option<String>,
+    pub before: Option<FileContents>,
+    pub after: Option<FileContents>,
 }
 
 pub trait PackDocument: Send + Sync {
@@ -84,6 +91,16 @@ pub trait PackDocument: Send + Sync {
     }
 
     fn side_choices(&self) -> &'static [Option<Side>];
+
+    fn listed_checksums(&self) -> &'static [ChecksumAlgorithm] {
+        &[]
+    }
+
+    fn hashes_to_identify(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    fn identify_files(&mut self, _by_sha512: &HashMap<String, ModrinthFile>) {}
 
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError>;
 

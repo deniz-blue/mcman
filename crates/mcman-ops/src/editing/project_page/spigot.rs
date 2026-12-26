@@ -115,6 +115,8 @@ fn release(
                 version_number: version.name,
                 url,
                 sha512: String::new(),
+                sha1: String::new(),
+                size: None,
             },
             date: date_of(version.release_date).unwrap_or_default(),
             channel: "release",

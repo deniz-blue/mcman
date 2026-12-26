@@ -3,7 +3,7 @@ use std::{
     path::Path,
 };
 
-use mcman_edit::{Edit, Entry, EntryId, PackDocument, Release};
+use mcman_edit::{Edit, Entry, EntryId, ModrinthFile, PackDocument, Release};
 use mcman_model::addons::AddonSource;
 use mcman_ops::editing::{key_of, Descriptions, EntryKey};
 
@@ -41,6 +41,25 @@ impl App {
             header: self.header.clone(),
             entries: self.entries.clone(),
         });
+    }
+
+    pub(crate) fn identify_files(&mut self) {
+        self.document.identify_files(&self.identified);
+        let mut hashes = self.document.hashes_to_identify();
+        hashes.retain(|hash| self.asked_to_identify.insert(hash.clone()));
+
+        if !hashes.is_empty() {
+            self.commands.push(Command::IdentifyFiles(hashes));
+        }
+    }
+
+    pub(crate) fn files_identified(&mut self, found: HashMap<String, ModrinthFile>) {
+        self.identified.extend(found);
+        self.document.identify_files(&self.identified);
+        for (document, _) in &mut self.history {
+            document.identify_files(&self.identified);
+        }
+        self.reread();
     }
 
     pub(crate) fn edit(&mut self, edit: Edit) -> Option<EntryId> {

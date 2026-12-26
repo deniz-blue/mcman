@@ -64,15 +64,7 @@ impl PackweaveManifest {
 
 impl PackweaveIndexFile {
     pub fn content_type(&self) -> Option<PackweaveContentType> {
-        let inside = self.path.as_path().strip_prefix(CONTENT_FOLDER).ok()?;
-        if inside.extension()? != "json" {
-            return None;
-        }
-        let folder = inside.parent()?;
-
-        PackweaveContentType::ALL
-            .into_iter()
-            .find(|kind| folder.as_os_str() == kind.folder_in_pack())
+        PackweaveContentType::of_content_file(&self.path.to_string())
     }
 
     pub fn copied_to(&self) -> Option<RelativePath> {

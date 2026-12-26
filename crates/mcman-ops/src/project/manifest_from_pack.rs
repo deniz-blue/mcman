@@ -2,9 +2,13 @@ use std::collections::{BTreeMap, HashMap};
 
 use mcman_api::{
     curseforge::{CurseForgeClient, CurseForgeMod, MODS_CLASS},
-    modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId},
+    modrinth::{
+        ModrinthClient, ModrinthHashAlgorithm, ModrinthProject, ModrinthProjectId, ModrinthVersion,
+        ModrinthVersionId,
+    },
 };
 use mcman_io::{
+    checksum::ChecksumAlgorithm,
     location::Location,
     relative_path::{RelativePath, RelativePathError},
 };
@@ -39,8 +43,6 @@ use crate::{
 };
 
 pub const LOOSE_FILES_FOLDERS: [&str; 3] = ["files", "client-files", "server-files"];
-
-const MODRINTH_FILE_URL: &str = "https://cdn.modrinth.com/data/";
 
 pub struct ManifestFromPack {
     pub manifest: String,
@@ -119,8 +121,13 @@ pub async fn manifest_from_pack(
         }
     }
 
-    let on_modrinth = ModrinthFiles::fetch(ctx, &downloads, &platforms).await?;
     let on_curseforge = CurseForgeFiles::fetch(ctx, &downloads).await?;
+    let elsewhere: Vec<&Download> = downloads
+        .iter()
+        .map(|(download, _)| download)
+        .filter(|download| on_curseforge.source_of(download).is_none())
+        .collect();
+    let on_modrinth = ModrinthFiles::fetch(ctx, &elsewhere, &platforms).await?;
     let entries: Vec<PackEntry> = downloads
         .iter()
         .map(|(download, pack)| {
@@ -250,7 +257,7 @@ impl CurseForgeFiles {
 }
 
 struct ModrinthFiles {
-    versions: HashMap<ModrinthVersionId, ModrinthVersion>,
+    versions_by_url: HashMap<String, ModrinthVersion>,
     projects: HashMap<ModrinthProjectId, ModrinthProject>,
     platform_loaders: Vec<String>,
 }
@@ -258,21 +265,14 @@ struct ModrinthFiles {
 impl ModrinthFiles {
     async fn fetch(
         ctx: &AppContext,
-        downloads: &[(Download, PackageMeta)],
+        downloads: &[&Download],
         platforms: &[Platform],
     ) -> Result<Self> {
         let client = ctx.modrinth();
-        let ids: Vec<ModrinthVersionId> = downloads
-            .iter()
-            .filter_map(|(download, _)| version_in_url(&download.url))
-            .collect();
+        let mut versions_by_url = recorded_versions(&client, downloads).await?;
+        versions_by_url.extend(versions_of_contents(&client, downloads).await?);
 
-        let mut versions = HashMap::new();
-        for version in fetch_versions(&client, &ids).await? {
-            versions.insert(version.id.clone(), version);
-        }
-
-        let mut project_ids: Vec<ModrinthProjectId> = versions
+        let mut project_ids: Vec<ModrinthProjectId> = versions_by_url
             .values()
             .map(|version| version.project_id.clone())
             .collect();
@@ -286,14 +286,14 @@ impl ModrinthFiles {
             .collect();
 
         Ok(Self {
-            versions,
+            versions_by_url,
             projects,
             platform_loaders: loaders_for(platforms),
         })
     }
 
     fn title_of(&self, download: &Download) -> Option<&str> {
-        let version = self.versions.get(&version_in_url(&download.url)?)?;
+        let version = self.versions_by_url.get(&download.url)?;
 
         Some(&self.projects.get(&version.project_id)?.title)
     }
@@ -313,7 +313,7 @@ impl ModrinthFiles {
     }
 
     fn addon_of(&self, download: &Download, file_name: &RelativePath) -> Option<ModrinthAddon> {
-        let version = self.versions.get(&version_in_url(&download.url)?)?;
+        let version = self.versions_by_url.get(&download.url)?;
         let slug = &self.projects.get(&version.project_id)?.slug;
         let file_name = file_name.to_string();
         let is_primary_file = version.primary_file()?.filename == file_name;
@@ -337,11 +337,67 @@ impl ModrinthFiles {
     }
 }
 
-fn version_in_url(url: &str) -> Option<ModrinthVersionId> {
-    let mut parts = url.strip_prefix(MODRINTH_FILE_URL)?.split('/');
-    let (_project, versions, version) = (parts.next()?, parts.next()?, parts.next()?);
+async fn recorded_versions(
+    client: &ModrinthClient,
+    downloads: &[&Download],
+) -> Result<HashMap<String, ModrinthVersion>> {
+    let recorded: Vec<(&str, ModrinthVersionId)> = downloads
+        .iter()
+        .filter_map(|download| {
+            let version = download.modrinth.as_ref()?.version_id.clone();
 
-    (versions == "versions").then(|| ModrinthVersionId(version.to_owned()))
+            Some((download.url.as_str(), ModrinthVersionId(version)))
+        })
+        .collect();
+    let ids: Vec<ModrinthVersionId> = recorded.iter().map(|(_, id)| id.clone()).collect();
+    let versions = fetch_versions(client, &ids).await?;
+
+    Ok(recorded
+        .into_iter()
+        .filter_map(|(url, id)| {
+            let version = versions.iter().find(|version| version.id == id)?;
+
+            Some((url.to_owned(), version.clone()))
+        })
+        .collect())
+}
+
+async fn versions_of_contents(
+    client: &ModrinthClient,
+    downloads: &[&Download],
+) -> Result<HashMap<String, ModrinthVersion>> {
+    let mut unasked: Vec<&Download> = downloads
+        .iter()
+        .copied()
+        .filter(|download| download.modrinth.is_none())
+        .collect();
+    let mut found = HashMap::new();
+
+    for (checksum, algorithm) in [
+        (ChecksumAlgorithm::Sha512, ModrinthHashAlgorithm::Sha512),
+        (ChecksumAlgorithm::Sha1, ModrinthHashAlgorithm::Sha1),
+    ] {
+        let (asked, rest): (Vec<&Download>, Vec<&Download>) = unasked
+            .into_iter()
+            .partition(|download| download.checksums.get(checksum).is_some());
+        unasked = rest;
+        if asked.is_empty() {
+            continue;
+        }
+
+        let hashes: Vec<String> = asked
+            .iter()
+            .filter_map(|download| Some(download.checksums.get(checksum)?.to_owned()))
+            .collect();
+        let versions = client.versions_of_files(&hashes, algorithm).await?;
+        found.extend(asked.into_iter().filter_map(|download| {
+            let version = versions.get(download.checksums.get(checksum)?)?;
+
+            Some((download.url.clone(), version.clone()))
+        }));
+    }
+
+    Ok(found)
 }
 
 fn write_manifest(

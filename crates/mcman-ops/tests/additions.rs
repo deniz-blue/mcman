@@ -80,6 +80,7 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
         },
         present: Present::default(),
         manifest: scratch.path("mcman.kdl"),
+        listed_checksums: &[],
     };
 
     let addition = plan_addition(&context, &request).await.expect("planned");

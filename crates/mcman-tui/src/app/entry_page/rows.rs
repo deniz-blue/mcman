@@ -1,6 +1,6 @@
 use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
 use mcman_model::addons::AddonKind;
-use mcman_ops::editing::{has_project_page, PackFile};
+use mcman_ops::editing::has_project_page;
 
 use crate::app::{disk_path as path_of, is_a_client_target, project_of, App};
 
@@ -146,23 +146,12 @@ impl App {
     }
 
     fn pack_parts(&self, pack: &Entry) -> PageParts {
-        let (format, made_for) = match self.file {
-            PackFile::Manifest(_) => ("mcman", Vec::new()),
-            PackFile::Packwiz(_) => {
-                let minecraft = self.header.minecraft.clone();
-                let loader = self.header.loaders.join(", ");
-
-                (
-                    "packwiz",
-                    vec![("minecraft", minecraft), ("loader", Some(loader))],
-                )
-            }
-        };
-        let made_for = made_for
-            .into_iter()
-            .filter_map(|(label, value)| Some(PageRow::Info(label, value?)));
+        let made_for = pack
+            .details
+            .iter()
+            .map(|(label, value)| PageRow::Info(label, value.clone()));
         let info = [
-            PageRow::Info("format", format.to_owned()),
+            PageRow::Info("format", self.file.format_name().to_owned()),
             PageRow::Info("path", self.file_path().display().to_string()),
         ];
         let updatable = self.updatable().len();

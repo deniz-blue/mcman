@@ -1,11 +1,12 @@
 use crate::{
-    packwiz::{index, metafile, PackwizContents, PackwizFolderPack, METAFILE_SUFFIX},
-    Edit, EditError, EntryId, NewAddon, Place,
+    files::FilesByPath,
+    packwiz::{index, metafile, PackwizFolderPack, METAFILE_SUFFIX},
+    Edit, EditError, EntryId, FileContents, NewAddon, Place,
 };
 use mcman_model::addons::AddonSource;
 
 pub fn apply(pack: &mut PackwizFolderPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
-    let mut files = pack.files.clone();
+    let mut files = pack.files.current.clone();
     let id = match edit {
         Edit::Add { place, addon } => Some(add(pack, &mut files, place, addon)?),
         Edit::Remove { id } => {
@@ -16,31 +17,31 @@ pub fn apply(pack: &mut PackwizFolderPack, edit: &Edit) -> Result<Option<EntryId
         Edit::SetSide { id, side } => {
             let side = side.ok_or(EditError::Unsupported)?;
             let text = metafile::with_side(pack_text(pack, id)?, side)?;
-            files.insert(id.0.clone(), PackwizContents::Text(text));
+            files.insert(id.0.clone(), FileContents::Text(text));
             Some(id.clone())
         }
         Edit::SetVersion { id, release } => {
             let text = metafile::with_release(pack_text(pack, id)?, release)?;
-            files.insert(id.0.clone(), PackwizContents::Text(text));
+            files.insert(id.0.clone(), FileContents::Text(text));
             Some(id.clone())
         }
         Edit::Pin { id, release } => {
             let held = metafile::with_release(pack_text(pack, id)?, release)?;
             let text = metafile::with_pin(&held)?;
-            files.insert(id.0.clone(), PackwizContents::Text(text));
+            files.insert(id.0.clone(), FileContents::Text(text));
             Some(id.clone())
         }
         Edit::AddNode { .. } | Edit::SetField { .. } => return Err(EditError::Unsupported),
         Edit::ClearVersion { id } => {
             let text = metafile::without_pin(pack_text(pack, id)?)?;
-            files.insert(id.0.clone(), PackwizContents::Text(text));
+            files.insert(id.0.clone(), FileContents::Text(text));
             Some(id.clone())
         }
     };
 
-    if files != pack.files {
+    if files != pack.files.current {
         index::refresh(&mut files)?;
-        pack.files = files;
+        pack.files.current = files;
     }
 
     Ok(id)
@@ -50,9 +51,7 @@ fn pack_text<'a>(pack: &'a PackwizFolderPack, id: &EntryId) -> Result<&'a str, E
     pack.text(&id.0).ok_or(EditError::Unsupported)
 }
 
-type Files = std::collections::BTreeMap<String, PackwizContents>;
-
-fn take(files: &mut Files, id: &EntryId) -> Result<PackwizContents, EditError> {
+fn take(files: &mut FilesByPath, id: &EntryId) -> Result<FileContents, EditError> {
     if !id.0.ends_with(METAFILE_SUFFIX) {
         return Err(EditError::Unsupported);
     }
@@ -75,10 +74,10 @@ fn folder_of(place: &Place) -> &str {
 
 fn put(
     pack: &PackwizFolderPack,
-    files: &mut Files,
+    files: &mut FilesByPath,
     place: &Place,
     name: &str,
-    contents: PackwizContents,
+    contents: FileContents,
 ) -> Result<EntryId, EditError> {
     let path = match folder_of(place) {
         "" => name.to_owned(),
@@ -100,7 +99,7 @@ fn put(
 
 fn add(
     pack: &PackwizFolderPack,
-    files: &mut Files,
+    files: &mut FilesByPath,
     place: &Place,
     addon: &NewAddon,
 ) -> Result<EntryId, EditError> {
@@ -120,7 +119,7 @@ fn add(
         )));
     }
     let name = format!("{stem}{METAFILE_SUFFIX}");
-    let contents = PackwizContents::Text(metafile::written(addon)?);
+    let contents = FileContents::Text(metafile::written(addon)?);
 
     let place = match place {
         Place::End => Place::Into(EntryId(addon.folder.to_owned())),
@@ -132,7 +131,7 @@ fn add(
 
 fn relocate(
     pack: &PackwizFolderPack,
-    files: &mut Files,
+    files: &mut FilesByPath,
     id: &EntryId,
     place: &Place,
 ) -> Result<EntryId, EditError> {

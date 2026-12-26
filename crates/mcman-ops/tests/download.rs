@@ -12,6 +12,8 @@ fn release(url: String, file_name: &str, sha512: String) -> Release {
         file_name: file_name.into(),
         url,
         sha512,
+        sha1: String::new(),
+        size: None,
     }
 }
 

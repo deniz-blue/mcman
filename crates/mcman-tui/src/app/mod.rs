@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use mcman_edit::{Entry, EntryId, EntryKind, PackDocument, PackHeader, Place};
+use mcman_edit::{Entry, EntryId, EntryKind, ModrinthFile, PackDocument, PackHeader, Place};
 use mcman_model::addons::AddonKind;
 use mcman_ops::{
     editing::{
@@ -110,6 +110,8 @@ pub struct App {
     pub(crate) problems: Vec<String>,
     pub(crate) top: Entry,
     pub(crate) projects: Projects,
+    pub(crate) identified: HashMap<String, ModrinthFile>,
+    pub(crate) asked_to_identify: HashSet<String>,
     pub(crate) descriptions: Descriptions,
     pub(crate) lookups: HashMap<AddonKey, Lookup>,
     may_look_up_unasked: Box<dyn Fn(AddonKind) -> bool>,
@@ -171,6 +173,8 @@ impl App {
             locked: pack.locked,
             history: Vec::new(),
             projects: Projects::new(),
+            identified: HashMap::new(),
+            asked_to_identify: HashSet::new(),
             descriptions: Descriptions::new(),
             lookups: HashMap::new(),
             may_look_up_unasked: Box::new(|_| true),
@@ -223,6 +227,7 @@ impl App {
         app.regraft(entries);
         app.reread_problems();
         app.cursor = app.first_entry_row();
+        app.identify_files();
         app.look_up();
         app.describe_new_rows();
 
@@ -401,9 +406,7 @@ impl App {
     }
 
     pub(crate) fn file_path(&self) -> &Path {
-        match &self.file {
-            PackFile::Manifest(path) | PackFile::Packwiz(path) => path,
-        }
+        self.file.path()
     }
 
     pub(crate) fn root(&self) -> &Path {

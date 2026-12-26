@@ -120,6 +120,8 @@ fn listed(release: &GitHubRelease) -> Option<PageRelease> {
             url: asset.browser_download_url.clone(),
             file_name: file,
             sha512: String::new(),
+            sha1: String::new(),
+            size: None,
         })
     });
     let first = files.next()?;

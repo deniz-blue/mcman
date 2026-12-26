@@ -180,6 +180,7 @@ fn both_apis() -> FakeServer {
 
     FakeServer::start([
         ("/v2/versions", versions),
+        ("/v2/version_files", "{}"),
         ("/v2/version/VERS", leaked(version)),
         ("/v2/projects", projects),
         ("/v2/project/known", PROJECT),

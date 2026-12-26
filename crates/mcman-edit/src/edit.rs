@@ -20,6 +20,8 @@ pub struct Release {
     pub file_name: String,
     pub url: String,
     pub sha512: String,
+    pub sha1: String,
+    pub size: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -38,6 +40,7 @@ pub struct PinnedDownload {
     pub file_name: String,
     pub url: String,
     pub checksums: Checksums,
+    pub size: Option<u64>,
     pub listing: Listing,
 }
 

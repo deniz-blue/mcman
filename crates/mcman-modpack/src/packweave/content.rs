@@ -4,6 +4,8 @@ use mcman_io::relative_path::RelativePath;
 use mcman_types::Side;
 use serde::{Deserialize, Serialize};
 
+use crate::packweave::pack::CONTENT_FOLDER;
+
 const REQUIRED: &str = "required";
 const UNSUPPORTED: &str = "unsupported";
 
@@ -32,6 +34,18 @@ impl PackweaveContentType {
             Self::Shader => "shaderpacks",
             other => other.folder_in_pack(),
         }
+    }
+
+    pub fn of_content_file(path: &str) -> Option<Self> {
+        let inside = path.strip_prefix(CONTENT_FOLDER)?.strip_prefix('/')?;
+        let (folder, file) = inside.rsplit_once('/')?;
+        if !file.ends_with(".json") {
+            return None;
+        }
+
+        Self::ALL
+            .into_iter()
+            .find(|kind| folder == kind.folder_in_pack())
     }
 
     pub fn of_installed_file(path: &RelativePath) -> Option<Self> {

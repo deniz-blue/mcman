@@ -1019,5 +1019,7 @@ fn release_of(found: &OnModrinth) -> Option<Release> {
         file_name: file.filename.clone(),
         url: file.url.clone(),
         sha512: file.hashes.sha512.clone(),
+        sha1: file.hashes.sha1.clone(),
+        size: Some(file.size),
     })
 }

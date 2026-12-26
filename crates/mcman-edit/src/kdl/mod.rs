@@ -5,7 +5,8 @@ use mcman_model::{addons::AddonSource, manifest::Manifest};
 use mcman_types::Side;
 
 use crate::{
-    replay::replayed, Edit, EditError, Entry, EntryId, FileChange, PackDocument, PackHeader, Place,
+    replay::replayed, Edit, EditError, Entry, EntryId, FileChange, FileContents, PackDocument,
+    PackHeader, Place,
 };
 
 mod apply;
@@ -121,14 +122,20 @@ impl PackDocument for KdlPack {
 
         vec![FileChange {
             path: self.path.clone(),
-            before: Some(self.original.clone()),
-            after: Some(self.text.clone()),
+            before: Some(self.original.clone().into()),
+            after: Some(self.text.clone().into()),
         }]
     }
 
     fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
         for change in changes.iter().filter(|change| change.path == self.path) {
-            let text = replayed(change, Some(&self.text), true)?.unwrap_or_default();
+            let on_disk = FileContents::from(self.text.clone());
+            let replayed = replayed(change, Some(&on_disk))?;
+            let text = replayed
+                .as_ref()
+                .and_then(FileContents::text)
+                .unwrap_or_default()
+                .to_owned();
             apply::check(&self.text, &text).map_err(EditError::Invalid)?;
             self.text = text;
         }

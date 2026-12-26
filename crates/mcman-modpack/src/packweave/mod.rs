@@ -9,5 +9,8 @@ pub use content::{
     PackweaveContent, PackweaveContentType, PackweaveProvider, PackweaveSide, PackweaveSource,
 };
 pub use error::PackweaveError;
-pub use pack::{PackweaveIndex, PackweaveIndexFile, PackweaveManifest, INDEX_JSON, MODPACK_JSON};
+pub use pack::{
+    PackweaveIndex, PackweaveIndexFile, PackweaveManifest, CONTENT_FOLDER, INDEX_JSON,
+    MODPACK_JSON, NO_LOADER, OVERRIDES_FOLDER,
+};
 pub use reader::PackweavePackReader;

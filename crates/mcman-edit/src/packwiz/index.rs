@@ -6,33 +6,30 @@ use toml_edit::{value, ArrayOfTables, DocumentMut, Item, Table};
 
 use crate::{
     line_endings::with_line_endings_of,
-    packwiz::{metafile::replace, PackwizContents, METAFILE_SUFFIX},
-    EditError,
+    packwiz::{metafile::replace, METAFILE_SUFFIX},
+    EditError, FileContents,
 };
 
 pub fn invalid(error: impl std::fmt::Display) -> EditError {
     EditError::Invalid(error.to_string())
 }
 
-fn text<'a>(
-    files: &'a BTreeMap<String, PackwizContents>,
-    path: &str,
-) -> Result<&'a str, EditError> {
-    match files.get(path) {
-        Some(PackwizContents::Text(text)) => Ok(text),
-        _ => Err(EditError::Invalid(format!("no `{path}`"))),
+fn text<'a>(files: &'a BTreeMap<String, FileContents>, path: &str) -> Result<&'a str, EditError> {
+    match files.get(path).and_then(FileContents::text) {
+        Some(text) => Ok(text),
+        None => Err(EditError::Invalid(format!("no `{path}`"))),
     }
 }
 
 fn parsed<T: serde::de::DeserializeOwned>(
-    files: &BTreeMap<String, PackwizContents>,
+    files: &BTreeMap<String, FileContents>,
     path: &str,
 ) -> Result<T, EditError> {
     toml::from_str(text(files, path)?)
         .map_err(|error| EditError::Invalid(format!("`{path}`: {error}")))
 }
 
-pub fn check(files: &BTreeMap<String, PackwizContents>) -> Result<(), EditError> {
+pub fn check(files: &BTreeMap<String, FileContents>) -> Result<(), EditError> {
     let pack: PackwizPack = parsed(files, PACK_TOML)?;
 
     if pack.index.file.to_string() != INDEX_TOML {
@@ -45,7 +42,7 @@ pub fn check(files: &BTreeMap<String, PackwizContents>) -> Result<(), EditError>
     Ok(())
 }
 
-pub fn refresh(files: &mut BTreeMap<String, PackwizContents>) -> Result<(), EditError> {
+pub fn refresh(files: &mut BTreeMap<String, FileContents>) -> Result<(), EditError> {
     let old_index = text(files, INDEX_TOML)?;
     let mut index: DocumentMut = old_index.parse().map_err(invalid)?;
     let format: ChecksumAlgorithm = index["hash-format"]
@@ -68,15 +65,15 @@ pub fn refresh(files: &mut BTreeMap<String, PackwizContents>) -> Result<(), Edit
     replace(&mut pack["index"]["hash"], &format.digest(index.as_bytes()));
 
     let pack = with_line_endings_of(old_pack, pack.to_string());
-    files.insert(INDEX_TOML.to_owned(), PackwizContents::Text(index));
-    files.insert(PACK_TOML.to_owned(), PackwizContents::Text(pack));
+    files.insert(INDEX_TOML.to_owned(), FileContents::Text(index));
+    files.insert(PACK_TOML.to_owned(), FileContents::Text(pack));
 
     Ok(())
 }
 
 fn relisted(
     index: &DocumentMut,
-    files: &BTreeMap<String, PackwizContents>,
+    files: &BTreeMap<String, FileContents>,
     format: ChecksumAlgorithm,
 ) -> Result<ArrayOfTables, EditError> {
     let held: BTreeMap<&str, &Table> = index
@@ -93,8 +90,9 @@ fn relisted(
             continue;
         }
         let hash = match contents {
-            PackwizContents::Text(text) => format.digest(text.as_bytes()),
-            PackwizContents::Sha256(hash) => hash.clone(),
+            FileContents::Text(text) => format.digest(text.as_bytes()),
+            FileContents::Digest(hash) => hash.clone(),
+            FileContents::Download { .. } => return Err(EditError::Unsupported),
         };
         let mut table = match held.get(path.as_str()) {
             Some(table) => (*table).clone(),

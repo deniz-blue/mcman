@@ -26,6 +26,7 @@ pub fn modrinth_addon(
             file_name: release.file_name,
             url: release.url,
             checksums: Checksums::of_bytes(ChecksumAlgorithm::Sha512, release.sha512.as_bytes()),
+            size: None,
             listing: Listing::Modrinth {
                 project: project.into(),
                 version: release.version_id,

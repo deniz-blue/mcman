@@ -1,23 +1,24 @@
-use crate::{EditError, FileChange};
+use crate::{EditError, FileChange, FileContents};
 
 pub fn replayed(
     change: &FileChange,
-    disk: Option<&str>,
-    exists: bool,
-) -> Result<Option<String>, EditError> {
+    disk: Option<&FileContents>,
+) -> Result<Option<FileContents>, EditError> {
     let conflict = || EditError::ChangedOnDisk(change.path.display().to_string());
-    let (before, after) = (change.before.as_deref(), change.after.as_deref());
 
-    if exists && disk.is_none() {
-        return Err(conflict());
-    }
-    if disk == before || disk == after {
+    if disk == change.before.as_ref() || disk == change.after.as_ref() {
         return Ok(change.after.clone());
     }
-    match (before, disk, after) {
-        (Some(before), Some(disk), Some(after)) => diffy::merge(before, after, disk)
-            .map(Some)
+    let merged = change
+        .before
+        .as_ref()
+        .and_then(FileContents::text)
+        .zip(disk.and_then(FileContents::text))
+        .zip(change.after.as_ref().and_then(FileContents::text));
+    match merged {
+        Some(((before, disk), after)) => diffy::merge(before, after, disk)
+            .map(|merged| Some(merged.into()))
             .map_err(|_| conflict()),
-        _ => Err(conflict()),
+        None => Err(conflict()),
     }
 }

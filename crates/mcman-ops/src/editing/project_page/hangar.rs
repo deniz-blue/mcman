@@ -161,6 +161,8 @@ fn release(version: HangarVersion, platform: HangarPlatform) -> Option<PageRelea
                     .or_else(|| download.external_url.clone())
                     .unwrap_or_default(),
                 sha512: String::new(),
+                sha1: String::new(),
+                size: None,
             },
             date: version.created_at.chars().take(10).collect(),
             channel: match channel.unwrap_or("Release") {

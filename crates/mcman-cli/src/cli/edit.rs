@@ -4,14 +4,15 @@ use std::{
 };
 
 use clap::Args;
-use mcman_ops::editing::pack_at;
+use mcman_ops::editing::{pack_at, PACKS_THAT_OPEN};
 use miette::{bail, Result};
 
 use crate::cli::{open_context, settings_file};
 
 #[derive(Debug, Args)]
 pub struct EditArgs {
-    /// Manifest, packwiz pack.toml or a folder with one [default: current folder]
+    /// A mcman.kdl, packwiz pack.toml, packweave modpack.json, mrpack, CurseForge zip or a
+    /// folder holding one [default: current folder]
     pub path: Option<PathBuf>,
 }
 
@@ -19,7 +20,10 @@ impl EditArgs {
     pub async fn run(self, store: Option<&Path>) -> Result<()> {
         let path = self.path.unwrap_or_else(|| PathBuf::from("."));
         let Some(file) = pack_at(&path) else {
-            bail!("no mcman.kdl or pack.toml at `{}`", path.display());
+            bail!(
+                "no pack at `{}`: `mcman edit` opens {PACKS_THAT_OPEN}",
+                path.display()
+            );
         };
 
         if !(stdin().is_terminal() && stdout().is_terminal()) {

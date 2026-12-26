@@ -163,6 +163,7 @@ pub struct Entry {
     pub name: String,
     pub version: Option<String>,
     pub pinned: bool,
+    pub is_disabled: bool,
     pub follows_latest: bool,
     pub source: Option<EntrySource>,
     pub addon: Option<AddonSource>,
@@ -191,6 +192,7 @@ impl Entry {
             name: name.into(),
             version: None,
             pinned: false,
+            is_disabled: false,
             follows_latest: false,
             source: None,
             addon: None,
@@ -210,6 +212,22 @@ impl Entry {
             header_here: None,
             children: Vec::new(),
         }
+    }
+
+    pub fn modrinth_projects(entries: &[Entry], side: Side) -> Vec<String> {
+        let mut found = Vec::new();
+
+        for entry in entries {
+            let own = entry.side.own.unwrap_or_default();
+            if let Some(modrinth) = &entry.modrinth {
+                if own == Side::Both || own == side {
+                    found.push(modrinth.project.clone());
+                }
+            }
+            found.extend(Entry::modrinth_projects(&entry.children, side));
+        }
+
+        found
     }
 
     pub fn field(&self, name: &str) -> Option<&Field> {

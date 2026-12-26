@@ -1,15 +1,12 @@
-use kdl::KdlNode;
-use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode};
-use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource},
-    manifest::Directory,
-    platform::Platform,
+use mcman_kdl::KdlNamedNode;
+use mcman_model::addons::{
+    curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource,
 };
 use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
-use mcman_types::Side;
 use toml_edit::{DocumentMut, Item};
 
 use crate::{
+    directories::in_directories,
     packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
     Actions, Entry, EntryId, EntryKind, EntrySource, ModrinthRef, PackHeader, Setting,
 };
@@ -18,89 +15,23 @@ pub fn header(pack: &PackwizFolderPack) -> PackHeader {
     let parsed = pack
         .text(PACK_TOML)
         .and_then(|text| toml::from_str::<PackwizPack>(text).ok());
-    let Some(parsed) = parsed else {
-        return PackHeader::default();
-    };
 
-    PackHeader {
-        targets: Vec::new(),
-        name: parsed.name,
-        minecraft: parsed.versions.get("minecraft").cloned(),
-        platforms: parsed
-            .versions
-            .iter()
-            .filter_map(|(platform, version)| platform_named(platform, version))
-            .collect(),
-        loaders: parsed
-            .versions
-            .keys()
-            .filter(|key| *key != "minecraft")
-            .flat_map(|key| match key.as_str() {
-                "quilt" => vec!["quilt".to_owned(), "fabric".to_owned()],
-                _ => vec![key.clone()],
-            })
-            .collect(),
+    match parsed {
+        Some(parsed) => PackHeader::of_versions(parsed.name, &parsed.versions),
+        None => PackHeader::default(),
     }
-}
-
-fn platform_named(name: &str, version: &str) -> Option<Platform> {
-    let mut node = KdlNode::new("platform");
-    node.push(name);
-    let property = match name {
-        "fabric" | "quilt" | "neoforge" | "forge" => "loader",
-        _ => "version",
-    };
-    node.push((property, version));
-
-    <Platform as KdlMaybeRead>::read(&node, &mut Errors::default())
 }
 
 pub fn entries(pack: &PackwizFolderPack) -> Vec<Entry> {
-    let mut roots = Vec::new();
+    let files = pack
+        .files
+        .current
+        .keys()
+        .filter(|path| *path != PACK_TOML && *path != INDEX_TOML)
+        .map(|path| file(pack, path, path.rsplit('/').next().unwrap_or(path)))
+        .collect();
 
-    for path in pack.files.keys() {
-        if path == PACK_TOML || path == INDEX_TOML {
-            continue;
-        }
-        place(&mut roots, pack, path, 0);
-    }
-    sort(&mut roots);
-
-    roots
-}
-
-fn place(entries: &mut Vec<Entry>, pack: &PackwizFolderPack, path: &str, from: usize) {
-    let Some(slash) = path[from..].find('/').map(|slash| from + slash) else {
-        entries.push(file(pack, path, &path[from..]));
-        return;
-    };
-    let id = EntryId(path[..=slash].to_owned());
-    let index = match entries.iter().position(|entry| entry.id == id) {
-        Some(index) => index,
-        None => {
-            let mut folder = Entry::new(id, EntryKind::Directory, &path[from..slash]);
-            folder.folder = path[..from.saturating_sub(1)].to_owned();
-            folder.node = Directory::NODE_NAME;
-            folder.takes = vec![Addon::NODE_NAME];
-            entries.push(folder);
-            entries.len() - 1
-        }
-    };
-
-    place(&mut entries[index].children, pack, path, slash + 1);
-}
-
-fn sort(entries: &mut [Entry]) {
-    entries.sort_by_cached_key(|entry| {
-        (
-            entry.kind != EntryKind::Directory,
-            entry.name.to_lowercase(),
-        )
-    });
-
-    for entry in entries {
-        sort(&mut entry.children);
-    }
+    in_directories(files)
 }
 
 fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
@@ -202,24 +133,4 @@ fn updated_from(modrinth: Option<&ModrinthRef>, update: Option<&Item>) -> Option
         project: number("project-id")?.to_string(),
         version: number("file-id").map(|file| file.to_string()),
     }))
-}
-
-pub fn projects_present(pack: &PackwizFolderPack, side: Side) -> Vec<String> {
-    let mut present = Vec::new();
-    collect(&entries(pack), side, &mut present);
-
-    present
-}
-
-fn collect(entries: &[Entry], side: Side, present: &mut Vec<String>) {
-    for entry in entries {
-        let own = entry.side.own.unwrap_or_default();
-
-        if let Some(modrinth) = &entry.modrinth {
-            if own == Side::Both || own == side {
-                present.push(modrinth.project.clone());
-            }
-        }
-        collect(&entry.children, side, present);
-    }
 }

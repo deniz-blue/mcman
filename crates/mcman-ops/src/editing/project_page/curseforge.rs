@@ -193,6 +193,8 @@ fn releases(
                         file_name: file.file_name.clone(),
                         url: file.download_url.clone().unwrap_or_default(),
                         sha512: String::new(),
+                        sha1: String::new(),
+                        size: None,
                     },
                     date: file.file_date.chars().take(10).collect(),
                     channel: match file.release_type {

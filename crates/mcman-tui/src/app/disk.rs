@@ -111,7 +111,7 @@ impl App {
                 (EntryKind::CopiedFolder, _) => self.graft_copied_folder(entry, seen),
                 (EntryKind::Addon, Some(AddonKind::File)) => self.describe_file(entry),
                 (EntryKind::File, _) => {
-                    entry.on_disk = Some(OnDisk::at(self.root().join(&entry.id.0)));
+                    entry.on_disk = Some(OnDisk::at(self.file.contents_root().join(&entry.id.0)));
                 }
                 _ => self.graft(&mut entry.children, seen),
             }

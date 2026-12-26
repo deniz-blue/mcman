@@ -1,11 +1,13 @@
 use std::{
-    io::Read,
+    fs::File,
+    io::{Cursor, Read, Seek},
     path::{Path, PathBuf},
 };
 
 use mcman_io::fs::{entries_in, files_under, GIT_DIRECTORY};
 use miette::{IntoDiagnostic, Result};
 use serde_json::Value;
+use zip::ZipArchive;
 
 const PREVIEWED_BYTES: u64 = 64 * 1024;
 
@@ -49,16 +51,43 @@ pub async fn count_files(folder: &Path) -> Result<usize> {
 }
 
 pub fn preview_file(path: &Path) -> Result<FilePreview> {
+    let is_a_jar = path.extension().is_some_and(|extension| extension == "jar");
+
+    if let Some((archive, inside)) = in_an_archive(path) {
+        let file = File::open(archive).into_diagnostic()?;
+        let mut archive = ZipArchive::new(file).into_diagnostic()?;
+        let entry = archive.by_name(&inside).into_diagnostic()?;
+        let size = entry.size();
+        let read = if is_a_jar { size } else { PREVIEWED_BYTES };
+        let mut bytes = Vec::new();
+        entry.take(read).read_to_end(&mut bytes).into_diagnostic()?;
+
+        return preview(Cursor::new(bytes), is_a_jar, size);
+    }
     let size = std::fs::metadata(path).into_diagnostic()?.len();
 
-    if path.extension().is_some_and(|extension| extension == "jar") {
-        if let Some(found) = jar_metadata(path) {
+    preview(File::open(path).into_diagnostic()?, is_a_jar, size)
+}
+
+fn in_an_archive(path: &Path) -> Option<(&Path, String)> {
+    let archive = path
+        .ancestors()
+        .skip(1)
+        .find(|ancestor| ancestor.is_file())?;
+    let inside = path.strip_prefix(archive).ok()?;
+
+    Some((archive, inside.to_string_lossy().into_owned()))
+}
+
+fn preview(mut contents: impl Read + Seek, is_a_jar: bool, size: u64) -> Result<FilePreview> {
+    if is_a_jar {
+        if let Some(found) = jar_metadata(&mut contents) {
             return Ok(FilePreview::Jar(found));
         }
+        contents.rewind().into_diagnostic()?;
     }
     let mut start = Vec::new();
-    std::fs::File::open(path)
-        .into_diagnostic()?
+    contents
         .take(PREVIEWED_BYTES)
         .read_to_end(&mut start)
         .into_diagnostic()?;
@@ -72,8 +101,8 @@ pub fn preview_file(path: &Path) -> Result<FilePreview> {
     })
 }
 
-fn jar_metadata(path: &Path) -> Option<Vec<(&'static str, String)>> {
-    let mut jar = zip::ZipArchive::new(std::fs::File::open(path).ok()?).ok()?;
+fn jar_metadata(contents: impl Read + Seek) -> Option<Vec<(&'static str, String)>> {
+    let mut jar = ZipArchive::new(contents).ok()?;
     let mut read = |name: &str| {
         let mut text = String::new();
         jar.by_name(name)

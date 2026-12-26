@@ -50,14 +50,7 @@ impl<R: Read + Seek> CurseForgeReader<R> {
     }
 
     pub fn loader_versions(&self) -> BTreeMap<String, String> {
-        let loaders = self.manifest.minecraft.mod_loaders.iter();
-        let loaders = loaders.filter_map(|loader| loader.id.split_once('-'));
-        let minecraft = ("minecraft", self.manifest.minecraft.version.as_str());
-
-        std::iter::once(minecraft)
-            .chain(loaders)
-            .map(|(name, version)| (name.to_owned(), version.to_owned()))
-            .collect()
+        self.manifest.loader_versions()
     }
 
     pub fn override_entries(

@@ -21,6 +21,7 @@ use miette::{bail, miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{releases::compatible_versions, Candidate, ProjectKind},
+    package_cache::download::download_into_store,
     resolve::{addon::resolve_addon, fetch_projects, FetchedThisRun},
 };
 
@@ -48,6 +49,7 @@ pub struct AdditionRequest {
     pub candidate: Candidate,
     pub present: Present,
     pub manifest: PathBuf,
+    pub listed_checksums: &'static [ChecksumAlgorithm],
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -57,15 +59,55 @@ pub struct Addition {
 }
 
 pub async fn plan_addition(ctx: &AppContext, request: &AdditionRequest) -> Result<Addition> {
-    match &request.candidate {
+    let mut addition = match &request.candidate {
         Candidate::Modrinth {
             project, version, ..
-        } => plan_modrinth(ctx, request, project, version.as_deref()).await,
-        _ => Ok(Addition {
+        } => plan_modrinth(ctx, request, project, version.as_deref()).await?,
+        _ => Addition {
             addons: vec![resolved_once(ctx, request).await?],
             unavailable: Vec::new(),
-        }),
+        },
+    };
+    if !request.listed_checksums.is_empty() {
+        for addon in &mut addition.addons {
+            if let Some(download) = &mut addon.download {
+                complete(ctx, download, request.listed_checksums).await?;
+            }
+        }
     }
+
+    Ok(addition)
+}
+
+async fn complete(
+    ctx: &AppContext,
+    download: &mut PinnedDownload,
+    listed: &[ChecksumAlgorithm],
+) -> Result<()> {
+    let has_every_one = listed
+        .iter()
+        .all(|algorithm| download.checksums.get(*algorithm).is_some());
+    if has_every_one && download.size.is_some() {
+        return Ok(());
+    }
+    let (_, stored) = download_into_store(
+        &ctx.http,
+        &ctx.store,
+        &download.url,
+        download.size,
+        Some(&download.checksums),
+        TaskHandle::silent(),
+    )
+    .await?;
+    let found = ctx
+        .store
+        .objects()
+        .checksum(&stored.key, ChecksumAlgorithm::ALL)
+        .await?;
+    download.checksums = download.checksums.clone().merge(found);
+    download.size = Some(stored.size);
+
+    Ok(())
 }
 
 async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<NewAddon> {
@@ -119,6 +161,7 @@ async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<Ne
             file_name: download.path.to_string(),
             url: download.url.clone(),
             checksums: download.checksums.clone(),
+            size: download.size,
             listing,
         }),
     })
@@ -278,7 +321,11 @@ fn new_addon(
         ModrinthVersionType::Beta => Some("beta"),
         _ => Some("alpha"),
     };
-    let checksums = Checksums::new(ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()).ok()?;
+    let mut checksums =
+        Checksums::new(ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()).ok()?;
+    if let Ok(sha1) = Checksums::new(ChecksumAlgorithm::Sha1, file.hashes.sha1.clone()) {
+        checksums = checksums.merge(sha1);
+    }
 
     Some(NewAddon {
         name: project.slug.clone(),
@@ -296,6 +343,7 @@ fn new_addon(
             file_name: file.filename.clone(),
             url: file.url.clone(),
             checksums,
+            size: Some(file.size),
             listing: Listing::Modrinth {
                 project: project.id.to_string(),
                 version: version.id.0.clone(),
