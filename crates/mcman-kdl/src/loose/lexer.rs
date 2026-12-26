@@ -138,12 +138,13 @@ fn string(rest: &str, hashes: usize) -> (TokenKind, usize) {
             break;
         }
 
-        let escaped = here[character.len_utf8()..].chars().next();
         at += character.len_utf8();
         if character == '\\' && hashes == 0 {
-            at += escaped
-                .filter(|next| !is_newline(*next))
-                .map_or(0, char::len_utf8);
+            let after = &rest[at..];
+            at += match length_while(after, |next| is_space(next) || is_newline(next)) {
+                0 => after.chars().next().map_or(0, char::len_utf8),
+                blank => blank,
+            };
         }
     }
 

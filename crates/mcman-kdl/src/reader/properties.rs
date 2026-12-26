@@ -2,7 +2,7 @@ use std::{collections::BTreeMap, fmt::Display, str::FromStr};
 
 use kdl::KdlEntry;
 
-use crate::{reader::describing::Ask, EntryDescription, Reader};
+use crate::{reader::describing::Ask, EntryDescription, Reader, ValueKind};
 
 impl<'a> Reader<'a, '_> {
     pub fn property(&mut self, described: &'static EntryDescription) -> Option<String> {
@@ -117,7 +117,7 @@ impl<'a> Reader<'a, '_> {
     fn required_entry(&mut self, described: &'static EntryDescription) -> Option<&'a KdlEntry> {
         let entry = self.take_property(described, true);
 
-        if entry.is_none() {
+        if entry.is_none() && self.unmet.is_none() {
             self.reject(format!("property `{}` is required", described.name));
         }
 
@@ -131,6 +131,23 @@ impl<'a> Reader<'a, '_> {
     ) -> Option<&'a KdlEntry> {
         self.note(described, Ask::Property, required);
         self.properties_read.push(described.name);
-        self.node.entry(described.name)
+        let entry = self.node.entry(described.name);
+
+        let Some((deciding, value)) = self.unmet else {
+            return entry;
+        };
+
+        if let Some(entry) = entry {
+            let value = match (deciding.values, value) {
+                (ValueKind::Boolean, "yes") => "#true",
+                _ => value,
+            };
+            self.errors.push(
+                entry.span(),
+                format!("`{}` needs `{}={value}`", described.name, deciding.name),
+            );
+        }
+
+        None
     }
 }

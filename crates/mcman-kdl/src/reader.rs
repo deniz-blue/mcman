@@ -5,7 +5,7 @@ use miette::SourceSpan;
 
 use crate::{
     unknown::{closest, unknown_name},
-    Errors,
+    EntryDescription, Errors,
 };
 
 mod arguments;
@@ -25,6 +25,7 @@ pub struct Reader<'a, 'e> {
     only_children: Option<&'static [&'static str]>,
     describing: bool,
     asked: Asked,
+    unmet: Option<(&'static EntryDescription, &'static str)>,
 }
 
 impl<'a, 'e> Reader<'a, 'e> {
@@ -38,6 +39,7 @@ impl<'a, 'e> Reader<'a, 'e> {
             only_children: None,
             describing: false,
             asked: Asked::default(),
+            unmet: None,
         }
     }
 
@@ -109,6 +111,7 @@ impl<'a, 'e> Reader<'a, 'e> {
             only_children: _,
             describing: _,
             asked: _,
+            unmet: _,
         } = self;
         let mut arguments_seen = 0;
         let mut property_seen = false;

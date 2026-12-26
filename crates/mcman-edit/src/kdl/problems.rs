@@ -1,4 +1,7 @@
-use mcman_model::{flat, manifest::ReadManifest};
+use mcman_model::{
+    flat,
+    manifest::{Manifest, ReadManifest},
+};
 use miette::Diagnostic;
 
 #[derive(Clone, Debug)]
@@ -22,4 +25,18 @@ pub fn of(read: &ReadManifest) -> Vec<Problem> {
     });
 
     written.chain(combined).collect()
+}
+
+pub fn in_text(text: &str) -> Vec<crate::Problem> {
+    of(&Manifest::read_text(text))
+        .into_iter()
+        .map(|problem| {
+            let before = &text.as_bytes()[..problem.at.min(text.len())];
+
+            crate::Problem {
+                line: before.iter().filter(|byte| **byte == b'\n').count() + 1,
+                message: problem.message,
+            }
+        })
+        .collect()
 }

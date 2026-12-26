@@ -140,7 +140,8 @@ impl App {
     }
 
     pub(crate) fn reread_problems(&mut self) {
-        self.problems = self.document.problems();
+        let problems = self.document.problems();
+        self.problems = problems.iter().map(ToString::to_string).collect();
         self.top.problem = self.problems.first().cloned();
     }
 

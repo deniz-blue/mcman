@@ -134,17 +134,17 @@ impl AddonMeta {
         let side = reader.parsed_property(&SIDE);
         let overwrite = reader.bool_property(&OVERWRITE);
         let is_optional = reader.flag_property(&OPTIONAL);
-        let choice = OptionalInstall {
+        let choice = reader.only_with(&OPTIONAL, "yes", is_optional, |reader| OptionalInstall {
             on_by_default: reader.flag_property(&ON_BY_DEFAULT),
             description: reader.property(&OPTIONAL_DESCRIPTION),
-        };
+        });
 
         Self {
             side,
             overwrite,
             display_name: None,
             metafile: None,
-            optional: is_optional.then_some(choice),
+            optional: choice.filter(|_| is_optional),
         }
     }
 }

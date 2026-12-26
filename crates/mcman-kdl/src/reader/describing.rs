@@ -62,6 +62,10 @@ impl<'a, 'e> Reader<'a, 'e> {
         read: impl FnOnce(&mut Self) -> T,
     ) -> Option<T> {
         if !applies && !self.describing {
+            self.unmet = Some((entry, value));
+            read(self);
+            self.unmet = None;
+
             return None;
         }
 

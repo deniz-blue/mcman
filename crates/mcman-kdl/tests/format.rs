@@ -1,4 +1,4 @@
-use mcman_kdl::{format, FormatError};
+use mcman_kdl::{format, parse_recovering, FormatError};
 
 fn formats(written: &str, expected: &str) {
     let formatted = format(written).expect("the text is KDL");
@@ -114,4 +114,16 @@ fn a_block_written_on_one_line_with_one_node_stays_there() {
         "dir mods   {use modrinth lithium;}\ndir a{ b c=1 }\ndir two { x; y }\ndir nested { a {} }\ndir broken {\n x }\ndir remark { x /* why */ }\n",
         "dir mods { use modrinth lithium }\ndir a { b c=1 }\ndir two {\n    x\n    y\n}\ndir nested {\n    a {}\n}\ndir broken {\n    x\n}\ndir remark {\n    x /* why */\n}\n",
     );
+}
+
+#[test]
+fn a_string_carried_over_a_line_by_a_backslash_is_not_reported_as_open() {
+    let recovered = parse_recovering("meta description=\"one \\\n    two\"\n}\n");
+
+    let messages: Vec<&str> = recovered
+        .errors
+        .iter()
+        .map(|error| error.message.as_str())
+        .collect();
+    assert_eq!(messages, ["this `}` closes no block"]);
 }

@@ -5,7 +5,7 @@ use mcman_model::{
         modrinth::looks_like_version_id, version_request::VersionRequest, Addon, AddonMeta,
         AddonSource,
     },
-    manifest::{Directory, Manifest},
+    manifest::Directory,
 };
 use mcman_types::Side;
 
@@ -20,17 +20,15 @@ use crate::{
 };
 
 pub fn check(before: &str, after: &str) -> Result<(), String> {
-    let messages = |text: &str| -> Vec<String> {
-        problems::of(&Manifest::read_text(text))
-            .into_iter()
-            .map(|problem| problem.message)
-            .collect()
-    };
-    let introduced = introduced_problems(messages(before), messages(after));
+    let introduced = introduced_problems(problems::in_text(before), problems::in_text(after));
 
     match introduced.is_empty() {
         true => Ok(()),
-        false => Err(introduced.join("; ")),
+        false => Err(introduced
+            .into_iter()
+            .map(|problem| problem.message)
+            .collect::<Vec<_>>()
+            .join("; ")),
     }
 }
 

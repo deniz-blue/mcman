@@ -823,14 +823,7 @@ fn every_node_has_the_fields_the_model_describes() {
     assert_eq!(fields(2)[..2], ["pack format", "pack location"]);
     assert_eq!(
         fields(3),
-        [
-            "folder",
-            "meta:side",
-            "meta:overwrite",
-            "meta:optional",
-            "meta:on-by-default",
-            "meta:optional-description"
-        ]
+        ["folder", "meta:side", "meta:overwrite", "meta:optional"]
     );
     assert_eq!(
         fields(4),
@@ -838,9 +831,7 @@ fn every_node_has_the_fields_the_model_describes() {
             "package name",
             "meta:side",
             "meta:overwrite",
-            "meta:optional",
-            "meta:on-by-default",
-            "meta:optional-description"
+            "meta:optional"
         ]
     );
     assert_eq!(fields(5), ["label"]);
@@ -1026,5 +1017,56 @@ fn the_lines_of_an_include_block_are_what_they_say() {
             (EntryKind::Addon, "season"),
             (EntryKind::Exclude, "exclude modrinth sodium"),
         ]
+    );
+}
+
+#[test]
+fn a_problem_is_on_the_line_it_starts() {
+    let manifest = pack("platform minecraft version=\"1.21.1\"\nplatfrom paper\n");
+
+    let problem = manifest.problems()[0].to_string();
+
+    assert!(problem.starts_with("line 2: "), "{problem}");
+}
+
+#[test]
+fn a_problem_that_only_moved_down_is_not_a_new_one() {
+    let before = pack("platform minecraft version=\"1.21.1\"\nplatfrom paper\n");
+    let after = pack("platform minecraft version=\"1.21.1\"\n\n\nplatfrom paper\n");
+
+    let introduced = mcman_edit::introduced_problems(before.problems(), after.problems());
+
+    assert!(introduced.is_empty());
+}
+
+#[test]
+fn a_choice_of_an_optional_entry_needs_it_to_be_optional() {
+    let pack = pack(
+        "platform minecraft version=\"1.21.1\"\nuse modrinth sodium meta:on-by-default=#true\n",
+    );
+    let problems: Vec<String> = pack.problems().iter().map(ToString::to_string).collect();
+
+    assert_eq!(
+        problems,
+        ["line 2: `meta:on-by-default` needs `meta:optional=#true`"]
+    );
+}
+
+#[test]
+fn an_entry_that_stops_being_optional_loses_the_choices_of_an_optional_one() {
+    let text = "platform minecraft version=\"1.21.1\"\nuse modrinth sodium meta:optional=#true meta:on-by-default=#true meta:optional-description=faster\n";
+
+    let edited = edited(
+        text,
+        Edit::SetField {
+            id: id("1"),
+            name: "meta:optional".to_owned(),
+            value: Some(FieldValue::YesOrNo(false)),
+        },
+    );
+
+    assert_eq!(
+        edited,
+        "platform minecraft version=\"1.21.1\"\nuse modrinth sodium meta:optional=#false\n"
     );
 }

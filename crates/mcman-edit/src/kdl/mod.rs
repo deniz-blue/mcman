@@ -6,7 +6,7 @@ use mcman_types::Side;
 
 use crate::{
     replay::replayed, Edit, EditError, Entry, EntryId, FileChange, FileContents, PackDocument,
-    PackHeader, Place,
+    PackHeader, Place, Problem,
 };
 
 mod apply;
@@ -147,15 +147,8 @@ impl PackDocument for KdlPack {
         presence::projects_present(&self.text, place, side)
     }
 
-    fn problems(&self) -> Vec<String> {
-        problems::of(&Manifest::read_text(&self.text))
-            .into_iter()
-            .map(|problem| {
-                let line = self.text[..problem.at.min(self.text.len())].lines().count();
-
-                format!("line {}: {}", line.max(1), problem.message)
-            })
-            .collect()
+    fn problems(&self) -> Vec<Problem> {
+        problems::in_text(&self.text)
     }
 
     fn entries_to_resolve_again(&self) -> Vec<String> {

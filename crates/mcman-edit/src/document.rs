@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::{collections::HashMap, fmt, path::PathBuf};
 
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{manifest::TargetType, platform::Platform};
@@ -35,6 +35,18 @@ impl PackHeader {
         });
 
         names
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Problem {
+    pub line: usize,
+    pub message: String,
+}
+
+impl fmt::Display for Problem {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "line {}: {}", self.line, self.message)
     }
 }
 
@@ -118,7 +130,7 @@ pub trait PackDocument: Send + Sync {
 
     fn projects_present(&self, place: &Place, side: Side) -> Vec<String>;
 
-    fn problems(&self) -> Vec<String> {
+    fn problems(&self) -> Vec<Problem> {
         Vec::new()
     }
 
