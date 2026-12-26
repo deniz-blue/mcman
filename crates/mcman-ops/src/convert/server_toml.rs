@@ -358,7 +358,7 @@ impl Old {
             name => match name.strip_prefix("NW_") {
                 Some(rest) => match rest.strip_prefix("SERVER_") {
                     Some(rest) => {
-                        let (server, wanted) = rest.split_once('_')?;
+                        let (server, wanted) = rest.rsplit_once('_')?;
                         let server = network?.servers.get(server)?;
 
                         match wanted.to_lowercase().as_str() {

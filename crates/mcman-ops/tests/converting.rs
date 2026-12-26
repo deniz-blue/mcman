@@ -614,3 +614,35 @@ async fn old_neoforge_and_forge_servers_keep_their_server() {
         assert_eq!(converted.not_carried, Vec::<String>::new());
     }
 }
+
+#[tokio::test]
+async fn a_network_server_with_underscores_in_its_name_is_filled_in() {
+    let project = ScratchProject::new("");
+    let server = fake_server();
+    let context = context_for(&project, &server).await;
+    project.write(
+        "old/network.toml",
+        "name = 'Net'\nport = 25577\n\n[servers.sky_block]\nport = 25570\nip_address = '10.0.0.2'\n",
+    );
+    project.write(
+        "old/sky_block/server.toml",
+        "name = 'sky_block'\nmc_version = '1.21.1'\n\n[jar]\ntype = 'fabric'\nloader = '0.16.10'\n",
+    );
+    project.write(
+        "old/sky_block/config/peers.txt",
+        "${NW_SERVER_sky_block_IP}:${NW_SERVER_sky_block_PORT}\n",
+    );
+    let source = PackSource::parse(&project.path("old/sky_block").display().to_string())
+        .expect("a server folder");
+
+    convert(
+        &context,
+        &source,
+        &project.path("new/mcman.kdl"),
+        &TaskReporter::open(),
+    )
+    .await
+    .expect("converts");
+
+    assert_eq!(project.read("new/files/peers.txt"), "10.0.0.2:25570\n");
+}

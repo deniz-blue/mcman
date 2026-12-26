@@ -251,3 +251,27 @@ target "files" path="./out"
         .await
         .expect("the same things are locked");
 }
+
+#[tokio::test]
+async fn output_that_is_not_utf_8_does_not_fail_a_build() {
+    let project = ScratchProject::new(
+        r#"
+package made {
+    use file "./noise.sh"
+    build {
+        execute "sh noise.sh"
+    }
+    select "made.txt"
+}
+target "files" path="./out"
+"#,
+    );
+    project.write("noise.sh", "printf '\\377\\n'\necho made > made.txt\n");
+
+    project
+        .build(LockfileReuse::Prefer)
+        .await
+        .expect("the build");
+
+    assert_eq!(project.read("out/made.txt"), "made\n");
+}

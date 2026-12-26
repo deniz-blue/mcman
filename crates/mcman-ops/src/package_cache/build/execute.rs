@@ -10,7 +10,7 @@ use mcman_output::TaskHandle;
 use miette::Diagnostic;
 use thiserror::Error;
 use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio_stream::wrappers::LinesStream;
+use tokio_stream::wrappers::SplitStream;
 
 use crate::package_cache::build::{
     log::BuildLog,
@@ -113,8 +113,8 @@ pub async fn run_execute(
     let stderr = child.stderr.take().expect("stderr is piped");
 
     let mut lines = futures::stream::select(
-        LinesStream::new(BufReader::new(stdout).lines()).map(|line| (Pipe::Stdout, line)),
-        LinesStream::new(BufReader::new(stderr).lines()).map(|line| (Pipe::Stderr, line)),
+        SplitStream::new(BufReader::new(stdout).split(b'\n')).map(|line| (Pipe::Stdout, line)),
+        SplitStream::new(BufReader::new(stderr).split(b'\n')).map(|line| (Pipe::Stderr, line)),
     );
 
     let mut tail = OutputTail::default();
@@ -124,6 +124,7 @@ pub async fn run_execute(
             command: command.clone(),
             source,
         })?;
+        let line = String::from_utf8_lossy(line.strip_suffix(b"\r").unwrap_or(&line)).into_owned();
 
         tail.push(pipe, &line);
         log.line(&line).await.map_err(logged)?;
