@@ -112,12 +112,21 @@ pub enum ProviderError {
     )]
     NoStableRelease { minecraft: String },
 
-    #[error("{project} {version} has no stable build")]
+    #[error("{project} {version} has no {wanted}")]
+    #[diagnostic(code(mcman::no_stable_build), help("{way_out}"))]
+    NoStableBuild {
+        project: Box<str>,
+        version: Box<str>,
+        wanted: &'static str,
+        way_out: &'static str,
+    },
+
+    #[error("`channel=` picks the latest {project} build, but build {build} is already named")]
     #[diagnostic(
-        code(mcman::no_stable_build),
-        help("Set `build=` to use an alpha or beta one.")
+        code(mcman::channel_with_build),
+        help("Take out `channel=` or `build=`.")
     )]
-    NoStableBuild { project: String, version: String },
+    ChannelWithBuild { project: String, build: String },
 
     #[error("`build=` needs `version=`, since every {project} version numbers its own builds")]
     #[diagnostic(code(mcman::build_without_version))]

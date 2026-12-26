@@ -592,6 +592,7 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
             project: project.to_owned(),
             version: None,
             build: pinned(build),
+            channel: None,
         })
     };
     let mut no_installer = |server: &str| {

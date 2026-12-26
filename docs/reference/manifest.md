@@ -13,7 +13,11 @@ dir mods {
     use file "./my-mod.jar"                 // your own
 }
 
-target server path="./server" type=server   // server folder
+group server {
+    use fabric                              // server jar
+    target server path="./server" type=server
+}
+
 target pack path="./pack" type=packwiz      // for players
 ```
 

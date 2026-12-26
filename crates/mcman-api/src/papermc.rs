@@ -35,8 +35,16 @@ pub enum PaperMcChannel {
 }
 
 impl PaperMcChannel {
-    pub fn is_stable(self) -> bool {
-        matches!(self, Self::Stable | Self::Recommended)
+    fn rank(self) -> u8 {
+        match self {
+            Self::Stable | Self::Recommended => 2,
+            Self::Beta => 1,
+            Self::Alpha | Self::Unknown => 0,
+        }
+    }
+
+    pub fn is_at_least(self, floor: Self) -> bool {
+        self.rank() >= floor.rank()
     }
 }
 

@@ -1,10 +1,13 @@
-use mcman_api::papermc::{PaperMcBuild, PaperMcClient, SERVER_DOWNLOAD};
+use mcman_api::papermc::{PaperMcBuild, PaperMcChannel, PaperMcClient, SERVER_DOWNLOAD};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{download::DownloadAddon, papermc::PaperMcAddon},
+    addons::{
+        download::DownloadAddon,
+        papermc::{BuildChannel, PaperMcAddon},
+    },
     package::ResolvedPackage,
     platform::{minecraft::MinecraftPlatform, Platform},
     satisfies::LATEST,
@@ -36,21 +39,27 @@ pub async fn resolve(
         }
     };
 
-    let (version, build) = match (version, exact(&addon.build).or(platform_build)) {
+    let named_build = exact(&addon.build).or(platform_build);
+    if let (Some(build), Some(_)) = (named_build, addon.channel) {
+        return Err(ProviderError::ChannelWithBuild {
+            project: project.to_owned(),
+            build: build.to_owned(),
+        });
+    }
+    let channel = addon.channel.unwrap_or_default();
+
+    let (version, build) = match (version, named_build) {
         (Some(version), Some(build)) => (
             version.to_owned(),
             numbered_build(&client, project, version, build).await?,
         ),
         (Some(version), None) => {
-            let build = latest_stable_build(&client, project, version)
+            let build = latest_build(&client, project, version, channel)
                 .await?
-                .ok_or_else(|| ProviderError::NoStableBuild {
-                    project: project.to_owned(),
-                    version: version.to_owned(),
-                })?;
+                .ok_or_else(|| no_build(project, version, channel))?;
             (version.to_owned(), build)
         }
-        (None, None) => latest_stable_version(&client, project).await?,
+        (None, None) => latest_version_with_a_build(&client, project, channel).await?,
         (None, Some(_)) => {
             return Err(ProviderError::BuildWithoutVersion {
                 project: project.to_owned(),
@@ -78,6 +87,7 @@ pub async fn resolve(
         project: addon.project.clone(),
         version: Some(version),
         build: Some(build.id.to_string()),
+        channel: None,
     };
 
     Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
@@ -115,11 +125,38 @@ async fn numbered_build(
         })
 }
 
-async fn latest_stable_build(
+fn no_build(project: &str, version: &str, channel: BuildChannel) -> ProviderError {
+    let (wanted, way_out) = match channel {
+        BuildChannel::Stable => (
+            "stable build",
+            "Set `channel=beta` or `channel=alpha`, or name a build with `build=`.",
+        ),
+        BuildChannel::Beta => (
+            "stable or beta build",
+            "Set `channel=alpha`, or name a build with `build=`.",
+        ),
+        BuildChannel::Alpha => ("build", "Set `version=` to a version that has one."),
+    };
+
+    ProviderError::NoStableBuild {
+        project: project.into(),
+        version: version.into(),
+        wanted,
+        way_out,
+    }
+}
+
+async fn latest_build(
     client: &PaperMcClient,
     project: &str,
     version: &str,
+    channel: BuildChannel,
 ) -> Result<Option<PaperMcBuild>, ProviderError> {
+    let floor = match channel {
+        BuildChannel::Stable => PaperMcChannel::Stable,
+        BuildChannel::Beta => PaperMcChannel::Beta,
+        BuildChannel::Alpha => PaperMcChannel::Alpha,
+    };
     let builds = client
         .builds(project, version)
         .await?
@@ -128,12 +165,15 @@ async fn latest_stable_build(
             name: format!("{project} {version}"),
         })?;
 
-    Ok(builds.into_iter().find(|build| build.channel.is_stable()))
+    Ok(builds
+        .into_iter()
+        .find(|build| build.channel.is_at_least(floor)))
 }
 
-async fn latest_stable_version(
+async fn latest_version_with_a_build(
     client: &PaperMcClient,
     project: &str,
+    channel: BuildChannel,
 ) -> Result<(String, PaperMcBuild), ProviderError> {
     let versions = client
         .versions(project)
@@ -145,7 +185,7 @@ async fn latest_stable_version(
 
     for listed in versions {
         let version = listed.version.id;
-        if let Some(build) = latest_stable_build(client, project, &version).await? {
+        if let Some(build) = latest_build(client, project, &version, channel).await? {
             return Ok((version, build));
         }
     }

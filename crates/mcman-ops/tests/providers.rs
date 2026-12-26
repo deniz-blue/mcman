@@ -121,6 +121,79 @@ target "out" path="./out"
 }
 
 #[tokio::test]
+async fn paper_takes_the_latest_build_its_channel_allows() {
+    let server = paper_service();
+
+    let project = built(
+        r#"
+platform minecraft version="26.4.1"
+use papermc paper channel="alpha"
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/paper-26.4.1-83.jar"), JAR);
+    let lockfile = project.read("mcman.lock");
+    assert!(
+        lockfile.contains(r#"use papermc paper version="26.4.1" build="83""#),
+        "{lockfile}"
+    );
+
+    let code = refused(
+        r#"
+platform minecraft version="26.4.1"
+use papermc paper channel="beta"
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+    assert_eq!(code, "mcman::no_stable_build");
+}
+
+#[tokio::test]
+async fn velocity_takes_a_beta_version_on_the_beta_channel() {
+    let server = paper_service();
+
+    let project = built(
+        r#"
+use papermc velocity channel="beta"
+target "out" path="./out"
+"#,
+        &server,
+    )
+    .await;
+
+    assert_eq!(project.read("out/velocity-4.4.2-SNAPSHOT-2.jar"), JAR);
+}
+
+#[tokio::test]
+async fn a_channel_and_a_build_are_refused_together() {
+    let server = paper_service();
+
+    for manifest in [
+        r#"
+platform minecraft version="26.4.1"
+use papermc paper build="82" channel="alpha"
+target "out" path="./out"
+"#,
+        r#"
+platform minecraft version="26.4.1"
+platform paper build="82"
+use papermc paper channel="alpha"
+target "out" path="./out"
+"#,
+    ] {
+        assert_eq!(
+            refused(manifest, &server).await,
+            "mcman::channel_with_build"
+        );
+    }
+}
+
+#[tokio::test]
 async fn velocity_takes_its_latest_version_that_has_a_stable_build() {
     let server = paper_service();
 

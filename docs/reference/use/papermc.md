@@ -10,6 +10,7 @@ platform minecraft version="1.21.1"
 use papermc paper                                // latest build
 use papermc paper version="1.21.1" build="132"   // pinned build
 use papermc velocity                             // a proxy
+use papermc paper version="26.4.1" channel=beta  // beta builds too
 ```
 
 ## Options
@@ -18,7 +19,8 @@ use papermc velocity                             // a proxy
 | --- | --- | --- |
 | `<project>` | PaperMC project: `paper`, `folia`, `velocity` or `waterfall` | required |
 | `version=` | Project version | Minecraft version, or latest for Velocity |
-| `build=` | Build number | Latest stable build |
+| `build=` | Build number | Latest build of the channel |
+| `channel=` | Builds to take the latest of, without `build` | stable |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
 | `meta:on-by-default=` | An optional one starts turned on |  |

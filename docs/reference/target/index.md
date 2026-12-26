@@ -8,10 +8,14 @@ Output files in a specific format
 platform minecraft version="1.21.1"
 platform fabric
 
-use modrinth lithium
+use modrinth lithium                            // server and players
 
-target server path="./server" type=server   // server folder
-target pack path="./pack" type=packwiz      // packwiz pack
+group server {
+    use fabric                                  // server jar
+    target server path="./server" type=server   // server folder
+}
+
+target pack path="./pack" type=packwiz          // packwiz pack
 ```
 
 ## Types

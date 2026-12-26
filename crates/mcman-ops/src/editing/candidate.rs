@@ -197,6 +197,7 @@ impl Candidate {
                 project,
                 version: None,
                 build: None,
+                channel: None,
             }),
             Self::FabricLoader => AddonSource::FabricLoader(FabricLoaderAddon {
                 loader: None,
