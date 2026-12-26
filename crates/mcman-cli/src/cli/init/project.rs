@@ -8,14 +8,16 @@ use thiserror::Error;
 
 use crate::cli::manifest::MANIFEST_NAME;
 
-const INIT_TEMPLATE: &str = r#"target smp
-
-platform minecraft version="1.21.1"
+const INIT_TEMPLATE: &str = r#"platform minecraft version="1.21.1"
 platform paper
+
+use papermc paper
 
 dir plugins {
     use modrinth luckperms
 }
+
+target server path="./server" type=server
 "#;
 
 #[derive(Debug, Error, Diagnostic)]
