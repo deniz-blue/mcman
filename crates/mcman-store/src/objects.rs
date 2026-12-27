@@ -40,6 +40,12 @@ impl ObjectStore {
     }
 
     pub async fn put_bytes(&self, bytes: &[u8]) -> Result<StoredObject, StoreError> {
+        let key = ObjectKey(blake3::hash(bytes));
+        if self.exists(&key).await? {
+            let size = bytes.len() as u64;
+            return Ok(StoredObject { key, size });
+        }
+
         let mut object = self.write()?;
         object.write_all(bytes).await.map_err(StoreError::Write)?;
         object.finish().await

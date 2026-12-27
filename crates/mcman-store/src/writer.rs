@@ -60,20 +60,22 @@ impl ObjectWriter {
     pub async fn finish(mut self) -> Result<StoredObject, StoreError> {
         let verified = self.expected.map(ExpectedChecksums::check).transpose()?;
 
-        let path = self.staged.path();
-        self.file
-            .flush()
-            .await
-            .map_err(FsError::wrap("could not write to", path))?;
-        self.file
-            .sync_all()
-            .await
-            .map_err(FsError::wrap("could not write to", path))?;
-        drop(self.file);
-
         let key = ObjectKey(self.hasher.finalize());
-        let staged = self.staged.into_temp_path();
-        self.objects.adopt(&staged, &key).await?;
+        if !self.objects.exists(&key).await? {
+            let path = self.staged.path();
+            self.file
+                .flush()
+                .await
+                .map_err(FsError::wrap("could not write to", path))?;
+            self.file
+                .sync_all()
+                .await
+                .map_err(FsError::wrap("could not write to", path))?;
+            drop(self.file);
+
+            let staged = self.staged.into_temp_path();
+            self.objects.adopt(&staged, &key).await?;
+        }
 
         let stored = StoredObject {
             key,
