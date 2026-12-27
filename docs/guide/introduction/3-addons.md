@@ -8,7 +8,7 @@ Addons are defined in the manifest using the `use` node. The first argument is t
 use modrinth create
 use download "https://example.com/plugin.jar"
 use jenkins "https://ci.example.com" job="MyPlugin" artifact="MyPlugin-*.jar"
-use fabric loader="0.16.10" installer="1.0.1"
+use fabric server loader="0.16.10" installer="1.0.1"
 use hangar ViaVersion version="5.13.2"
 ```
 

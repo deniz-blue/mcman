@@ -5,7 +5,7 @@ A manifest can have multiple targets. But let's say you are trying to have a tar
 ```kdl
 platform minecraft version="1.21.1"
 platform fabric
-use fabric
+use fabric server
 
 dir "mods" {
 	use modrinth lithium
@@ -15,7 +15,7 @@ target "my-server" path="./server" type="server"
 target "my-modpack" path="./modpack" type="packwiz"
 ```
 
-In this case, both the modpack and server will include the Fabric server jar (`use fabric`) - we don't want that. We want the server to include the server jar, and the modpack to not include the server jar. This is where **groups** come in.
+In this case, both the modpack and server will include the Fabric server jar (`use fabric server`) - we don't want that. We want the server to include the server jar, and the modpack to not include the server jar. This is where **groups** come in.
 
 Groups allow setting boundaries for nodes in a manifest.
 
@@ -28,14 +28,14 @@ dir "mods" {
 }
 
 group "server" {
-	use fabric
+	use fabric server
 	target "my-server" path="./server" type="server"
 }
 
 target "my-modpack" path="./modpack" type="packwiz"
 ```
 
-A `target` will only include nodes that are in the same group and all parent groups. In this case, the `my-server` target will include the `use fabric` node, but the `my-modpack` target will not include it.
+A `target` will only include nodes that are in the same group and all parent groups. In this case, the `my-server` target will include the `use fabric server` node, but the `my-modpack` target will not include it.
 
 With groups you can achieve more complex setups:
 
