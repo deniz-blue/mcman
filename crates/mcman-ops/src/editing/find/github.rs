@@ -1,5 +1,5 @@
 use glob::Pattern;
-use mcman_api::github::{GitHubClient, GitHubRelease};
+use mcman_api::github::GitHubRelease;
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -11,16 +11,6 @@ use crate::{
 };
 
 const CHECKSUM_FILES: [&str; 5] = [".asc", ".md5", ".sha1", ".sha256", ".sha512"];
-
-pub(in crate::editing) fn client(ctx: &AppContext) -> GitHubClient {
-    let token = ctx.credentials.github_token.clone();
-    let http = match token {
-        Some(_) => ctx.http.clone(),
-        None => ctx.cached_http.clone(),
-    };
-
-    GitHubClient::with_base_url(http, &ctx.api_urls.github, token)
-}
 
 fn is_repository(text: &str) -> bool {
     let is_name = |part: &str| {
@@ -64,7 +54,8 @@ pub async fn find(
         _ => {}
     }
 
-    let found = client(ctx)
+    let found = ctx
+        .github()
         .search_repositories(text, RESULTS)
         .await
         .into_diagnostic()?;
@@ -93,7 +84,8 @@ async fn tagged(
     asset: Option<String>,
 ) -> Result<Vec<Found>> {
     let (owner, name) = split(repository)?;
-    let release = client(ctx)
+    let release = ctx
+        .github()
         .release_by_tag(owner, name, tag)
         .await
         .into_diagnostic()?
@@ -129,7 +121,8 @@ pub(in crate::editing) fn installable(release: &GitHubRelease) -> Vec<String> {
 
 pub async fn releases(ctx: &AppContext, repository: &str) -> Result<Vec<Found>> {
     let (owner, name) = split(repository)?;
-    let releases = client(ctx)
+    let releases = ctx
+        .github()
         .releases(owner, name)
         .await
         .into_diagnostic()?

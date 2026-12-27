@@ -7,7 +7,7 @@ use miette::Diagnostic;
 use neoforge::NeoForgeInstallerError;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 use reqwest::{Response, StatusCode};
-use reqwest_middleware::ClientWithMiddleware;
+use reqwest_middleware::{ClientWithMiddleware, RequestBuilder};
 use serde::{de::DeserializeOwned, Serialize};
 use thiserror::Error;
 
@@ -111,16 +111,7 @@ async fn post_json<T: DeserializeOwned>(
     url: &str,
     body: &(impl Serialize + ?Sized),
 ) -> Result<T, ApiError> {
-    let response = http
-        .post(url)
-        .json(body)
-        .send()
-        .await
-        .and_then(|response| Ok(response.error_for_status()?))
-        .map_err(|source| ApiError::Request {
-            url: url.to_owned(),
-            source,
-        })?;
+    let response = send_successfully(http.post(url).json(body), url).await?;
 
     read_json(response, url).await
 }
@@ -130,12 +121,9 @@ async fn get_json_if_found<T: DeserializeOwned>(
     url: &str,
     query: &(impl Serialize + ?Sized),
 ) -> Result<Option<T>, ApiError> {
-    match get(http, url, query).await {
-        Ok(response) => Ok(Some(read_json(response, url).await?)),
-        Err(ApiError::Request { source, .. }) if source.status() == Some(StatusCode::NOT_FOUND) => {
-            Ok(None)
-        }
-        Err(error) => Err(error),
+    match send_if_found(http.get(url).query(query), url).await? {
+        Some(response) => read_json(response, url).await.map(Some),
+        None => Ok(None),
     }
 }
 
@@ -143,31 +131,30 @@ async fn get_text_if_found(
     http: &ClientWithMiddleware,
     url: &str,
 ) -> Result<Option<String>, ApiError> {
-    match get_text(http, url).await {
-        Ok(text) => Ok(Some(text)),
-        Err(ApiError::Request { source, .. }) if source.status() == Some(StatusCode::NOT_FOUND) => {
-            Ok(None)
-        }
-        Err(error) => Err(error),
+    match send_if_found(http.get(url), url).await? {
+        Some(response) => read_text(response, url).await.map(Some),
+        None => Ok(None),
     }
 }
 
 async fn get_text(http: &ClientWithMiddleware, url: &str) -> Result<String, ApiError> {
-    let response = get(http, url, NO_QUERY).await?;
+    read_text(get(http, url, NO_QUERY).await?, url).await
+}
 
-    response.text().await.map_err(|source| ApiError::Request {
-        url: url.to_owned(),
-        source: source.into(),
-    })
+async fn read_text(response: Response, url: &str) -> Result<String, ApiError> {
+    response
+        .text()
+        .await
+        .map_err(|source| request_failed(url, source))
 }
 
 async fn get_bytes(http: &ClientWithMiddleware, url: &str) -> Result<Bytes, ApiError> {
     let response = get(http, url, NO_QUERY).await?;
 
-    response.bytes().await.map_err(|source| ApiError::Request {
-        url: url.to_owned(),
-        source: source.into(),
-    })
+    response
+        .bytes()
+        .await
+        .map_err(|source| request_failed(url, source))
 }
 
 async fn get(
@@ -175,15 +162,39 @@ async fn get(
     url: &str,
     query: &(impl Serialize + ?Sized),
 ) -> Result<Response, ApiError> {
-    http.get(url)
-        .query(query)
+    send_successfully(http.get(url).query(query), url).await
+}
+
+async fn send(request: RequestBuilder, url: &str) -> Result<Response, ApiError> {
+    request
         .send()
         .await
-        .and_then(|response| Ok(response.error_for_status()?))
-        .map_err(|source| ApiError::Request {
-            url: url.to_owned(),
-            source,
-        })
+        .map_err(|source| request_failed(url, source))
+}
+
+fn successful(response: Response, url: &str) -> Result<Response, ApiError> {
+    response
+        .error_for_status()
+        .map_err(|source| request_failed(url, source))
+}
+
+async fn send_successfully(request: RequestBuilder, url: &str) -> Result<Response, ApiError> {
+    successful(send(request, url).await?, url)
+}
+
+async fn send_if_found(request: RequestBuilder, url: &str) -> Result<Option<Response>, ApiError> {
+    let response = send(request, url).await?;
+    match response.status() {
+        StatusCode::NOT_FOUND => Ok(None),
+        _ => successful(response, url).map(Some),
+    }
+}
+
+fn request_failed(url: &str, source: impl Into<reqwest_middleware::Error>) -> ApiError {
+    ApiError::Request {
+        url: url.to_owned(),
+        source: source.into(),
+    }
 }
 
 async fn read_json<T: DeserializeOwned>(response: Response, url: &str) -> Result<T, ApiError> {

@@ -14,7 +14,6 @@ use crate::{
         },
         DatedRelease,
     },
-    resolve::mod_with_slug,
 };
 
 const CHANGELOGS_FETCHED: usize = 10;
@@ -42,10 +41,7 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
 }
 
 async fn mod_named(client: &CurseForgeClient, project: &str) -> Result<CurseForgeMod> {
-    let found = match project.parse() {
-        Ok(id) => client.mod_by_id(id).await.into_diagnostic()?,
-        Err(_) => mod_with_slug(client, project).await.into_diagnostic()?,
-    };
+    let found = client.mod_by_id_or_slug(project).await.into_diagnostic()?;
 
     found.ok_or_else(|| miette!("CurseForge has no project `{project}`"))
 }

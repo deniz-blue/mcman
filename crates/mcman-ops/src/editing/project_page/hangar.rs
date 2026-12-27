@@ -14,7 +14,7 @@ use crate::{
 };
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
-    let client = client(ctx);
+    let client = ctx.hangar();
     let project = named(&client, &request.project).await?;
     let slug = &project.namespace.slug;
     let platform = platform_of(&request.loaders);
@@ -37,10 +37,6 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
         body: body.into_diagnostic()?.unwrap_or_default(),
         ..described(project)
     })
-}
-
-pub(in crate::editing) fn client(ctx: &AppContext) -> HangarClient {
-    HangarClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.hangar)
 }
 
 pub(in crate::editing) async fn named(

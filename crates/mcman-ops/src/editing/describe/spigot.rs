@@ -9,13 +9,13 @@ use crate::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
         project_page::spigot::{date_of, page_url},
     },
-    resolve::addon::spigot::{client, find_resource, resource_id},
+    resolve::addon::spigot::{find_resource, resource_id},
 };
 
 #[async_trait]
 impl DescribeAddon for SpigotAddon {
     async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
-        let client = client(ctx);
+        let client = ctx.spiget();
         let resource = find_resource(&client, &self.resource)
             .await
             .into_diagnostic()?;
@@ -37,7 +37,8 @@ impl DescribeAddon for SpigotAddon {
         let (Some(resource), Some(version)) = (resource_id(&self.resource), pinned) else {
             return Ok(None);
         };
-        let found = client(ctx)
+        let found = ctx
+            .spiget()
             .version(resource, version)
             .await
             .into_diagnostic()?;

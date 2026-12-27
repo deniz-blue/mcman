@@ -3,7 +3,7 @@ use reqwest::{Response, StatusCode};
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::{read_json, ApiError, PATH_SEGMENT};
+use crate::{read_json, read_text, send, successful, ApiError, PATH_SEGMENT};
 
 pub const GITHUB_API: &str = "https://api.github.com";
 
@@ -154,14 +154,7 @@ impl GitHubClient {
             return Ok(None);
         };
 
-        response
-            .text()
-            .await
-            .map(Some)
-            .map_err(|source| ApiError::Request {
-                url,
-                source: source.into(),
-            })
+        read_text(response, &url).await.map(Some)
     }
 
     pub async fn search_repositories(
@@ -211,10 +204,7 @@ impl GitHubClient {
             request = request.header("authorization", format!("Bearer {token}"));
         }
 
-        let response = request.send().await.map_err(|source| ApiError::Request {
-            url: url.to_owned(),
-            source,
-        })?;
+        let response = send(request, url).await?;
         let status = response.status();
         let out_of_requests = response
             .headers()
@@ -239,12 +229,6 @@ impl GitHubClient {
             });
         }
 
-        response
-            .error_for_status()
-            .map(Some)
-            .map_err(|source| ApiError::Request {
-                url: url.to_owned(),
-                source: source.into(),
-            })
+        successful(response, url).map(Some)
     }
 }

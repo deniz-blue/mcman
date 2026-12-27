@@ -5,7 +5,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::github::{client, installable, split},
+        find::github::{installable, split},
         project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage},
         DatedRelease,
     },
@@ -15,7 +15,7 @@ const RELEASES_LISTED: usize = 30;
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     let (owner, name) = split(&request.project)?;
-    let client = client(ctx);
+    let client = ctx.github();
     let repository = repository(ctx, &request.project).await?;
     let (readme, releases) =
         futures::join!(client.readme(owner, name), client.releases(owner, name));
@@ -42,7 +42,7 @@ pub(in crate::editing) async fn repository(
 ) -> Result<GitHubRepository> {
     let (owner, name) = split(project)?;
 
-    client(ctx)
+    ctx.github()
         .repository(owner, name)
         .await
         .into_diagnostic()?

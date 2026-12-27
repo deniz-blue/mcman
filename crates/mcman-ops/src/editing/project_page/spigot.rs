@@ -11,7 +11,7 @@ use crate::{
         project_page::{PageLink, PageRelease, PageRequest, ProjectPage},
         DatedRelease,
     },
-    resolve::addon::spigot::{client, file_name, find_resource},
+    resolve::addon::spigot::{file_name, find_resource},
 };
 
 const SITE: &str = "https://www.spigotmc.org/";
@@ -28,7 +28,7 @@ pub(in crate::editing) fn date_of(seconds: i64) -> Option<String> {
 }
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
-    let client = client(ctx);
+    let client = ctx.spiget();
     let resource = find_resource(&client, &request.project)
         .await
         .into_diagnostic()?;

@@ -28,7 +28,6 @@ mod platform;
 mod reuse;
 mod target;
 
-pub(crate) use curseforge_projects::mod_with_slug;
 pub use curseforge_projects::CurseForgeProjects;
 pub use error::{ProviderError, ResolveError};
 pub use fetched_this_run::FetchedThisRun;

@@ -2,16 +2,16 @@ use std::sync::Arc;
 
 use mcman_api::{
     buildtools::SPIGOT_HUB,
-    curseforge::CURSEFORGE_API,
+    curseforge::{CurseForgeClient, CURSEFORGE_API},
     fabric::FABRIC_META,
     forge::{FORGE_FILES, FORGE_MAVEN},
-    github::GITHUB_API,
-    hangar::HANGAR_API,
+    github::{GitHubClient, GITHUB_API},
+    hangar::{HangarClient, HANGAR_API},
     modrinth::{ModrinthClient, MODRINTH_API},
     mojang::MOJANG_PISTON_META,
     neoforge::NEOFORGE_MAVEN,
     papermc::FILL_API,
-    spiget::SPIGET_API,
+    spiget::{SpigetClient, SPIGET_API},
 };
 use mcman_io::{
     http::{create_base_http_client, create_cached_http_client},
@@ -101,5 +101,33 @@ impl AppContext {
 
     pub fn modrinth(&self) -> ModrinthClient {
         ModrinthClient::with_base_url(self.cached_http.clone(), &self.api_urls.modrinth)
+    }
+
+    pub fn curseforge(&self) -> Option<CurseForgeClient> {
+        let key = self.credentials.curseforge_api_key.as_ref()?;
+
+        Some(CurseForgeClient::with_base_url(
+            self.http.clone(),
+            &self.api_urls.curseforge,
+            key,
+        ))
+    }
+
+    pub fn github(&self) -> GitHubClient {
+        let token = self.credentials.github_token.clone();
+        let http = match token {
+            Some(_) => &self.http,
+            None => &self.cached_http,
+        };
+
+        GitHubClient::with_base_url(http.clone(), &self.api_urls.github, token)
+    }
+
+    pub fn hangar(&self) -> HangarClient {
+        HangarClient::with_base_url(self.cached_http.clone(), &self.api_urls.hangar)
+    }
+
+    pub fn spiget(&self) -> SpigetClient {
+        SpigetClient::with_base_url(self.cached_http.clone(), &self.api_urls.spiget)
     }
 }

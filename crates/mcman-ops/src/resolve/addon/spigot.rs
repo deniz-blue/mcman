@@ -33,7 +33,7 @@ pub async fn resolve(
         return Err(no_build(folder, ProjectKind::Mod, &addon.resource, way_out));
     }
 
-    let client = client(ctx);
+    let client = ctx.spiget();
     let resource = find_resource(&client, &addon.resource).await?;
     refuse_what_cannot_be_downloaded(&resource)?;
     let version =
@@ -80,10 +80,6 @@ pub async fn resolve(
     })
 }
 
-pub fn client(ctx: &AppContext) -> SpigetClient {
-    SpigetClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.spiget)
-}
-
 pub fn resource_id(written: &str) -> Option<u64> {
     written.rsplit('.').next()?.parse().ok()
 }
@@ -108,7 +104,7 @@ pub(crate) async fn explain(
     download: &Download,
     error: StoreDownloadError,
 ) -> Report {
-    let client = client(ctx);
+    let client = ctx.spiget();
 
     match client.version_behind(&download.url) {
         Some((resource, version)) => {

@@ -1,8 +1,7 @@
-use reqwest::StatusCode;
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::{read_json, ApiError};
+use crate::{read_json, send_if_found, send_successfully, ApiError};
 
 pub const CURSEFORGE_API: &str = "https://api.curseforge.com/v1";
 
@@ -69,6 +68,7 @@ pub struct CurseForgeDependency {
 pub struct CurseForgeMod {
     pub id: u64,
     pub slug: String,
+    #[serde(default)]
     pub name: String,
     pub class_id: Option<u64>,
     #[serde(default)]
@@ -111,28 +111,6 @@ pub struct CurseForgeLinks {
     pub wiki_url: Option<String>,
     pub issues_url: Option<String>,
     pub source_url: Option<String>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CurseForgeProject {
-    pub id: u64,
-    pub slug: String,
-    pub name: Option<String>,
-    pub class_id: Option<u64>,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CurseForgeSearchHit {
-    pub id: u64,
-    pub slug: String,
-    pub name: String,
-    #[serde(default)]
-    pub summary: String,
-    #[serde(default)]
-    pub download_count: f64,
-    pub logo: Option<CurseForgeImage>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -230,13 +208,27 @@ impl CurseForgeClient {
         self.get(&url, &[]).await
     }
 
-    pub async fn mods_with_slug(&self, slug: &str) -> Result<Vec<CurseForgeMod>, ApiError> {
-        let url = format!("{}/mods/search", self.base_url);
-        let found = self
-            .get(&url, &[("gameId", MINECRAFT_GAME_ID), ("slug", slug)])
-            .await?;
+    pub async fn mod_by_id_or_slug(
+        &self,
+        id_or_slug: &str,
+    ) -> Result<Option<CurseForgeMod>, ApiError> {
+        match id_or_slug.parse() {
+            Ok(id) => self.mod_by_id(id).await,
+            Err(_) => self.mod_with_slug(id_or_slug).await,
+        }
+    }
 
-        Ok(found.unwrap_or_default())
+    /// A slug is only unique within a section, so this takes the one in Mods first.
+    pub async fn mod_with_slug(&self, slug: &str) -> Result<Option<CurseForgeMod>, ApiError> {
+        let url = format!("{}/mods/search", self.base_url);
+        let mut found: Vec<CurseForgeMod> = self
+            .get(&url, &[("gameId", MINECRAFT_GAME_ID), ("slug", slug)])
+            .await?
+            .unwrap_or_default();
+        found.retain(|found| found.slug == slug);
+        found.sort_by_key(|found| found.class_id != Some(MODS_CLASS));
+
+        Ok(found.into_iter().next())
     }
 
     /// HTML.
@@ -270,21 +262,12 @@ impl CurseForgeClient {
         Ok(found.unwrap_or_default())
     }
 
-    pub async fn projects_with_slug(&self, slug: &str) -> Result<Vec<CurseForgeProject>, ApiError> {
-        let url = format!("{}/mods/search", self.base_url);
-        let found = self
-            .get(&url, &[("gameId", MINECRAFT_GAME_ID), ("slug", slug)])
-            .await?;
-
-        Ok(found.unwrap_or_default())
-    }
-
     /// The most popular first.
     pub async fn search(
         &self,
         search: &CurseForgeSearch<'_>,
         limit: u32,
-    ) -> Result<Vec<CurseForgeSearchHit>, ApiError> {
+    ) -> Result<Vec<CurseForgeMod>, ApiError> {
         let url = format!("{}/mods/search", self.base_url);
         let (class_id, limit) = (search.class_id.to_string(), limit.to_string());
         let loader = search.mod_loader_type.map(|loader| loader.to_string());
@@ -307,30 +290,10 @@ impl CurseForgeClient {
         Ok(found.unwrap_or_default())
     }
 
-    pub async fn project(&self, id: u64) -> Result<Option<CurseForgeProject>, ApiError> {
-        let url = format!("{}/mods/{id}", self.base_url);
-
-        self.get(&url, &[]).await
-    }
-
     pub async fn file(&self, project: u64, file: u64) -> Result<Option<CurseForgeFile>, ApiError> {
         let url = format!("{}/mods/{project}/files/{file}", self.base_url);
 
         self.get(&url, &[]).await
-    }
-
-    /// One page, which is 50 files at most.
-    pub async fn files(
-        &self,
-        project: u64,
-        game_version: &str,
-    ) -> Result<Vec<CurseForgeFile>, ApiError> {
-        let url = format!("{}/mods/{project}/files", self.base_url);
-        let found = self
-            .get(&url, &[("gameVersion", game_version), ("pageSize", "50")])
-            .await?;
-
-        Ok(found.unwrap_or_default())
     }
 
     async fn post<T: DeserializeOwned>(
@@ -338,19 +301,12 @@ impl CurseForgeClient {
         url: &str,
         body: &impl Serialize,
     ) -> Result<T, ApiError> {
-        let response = self
+        let request = self
             .http
             .post(url)
             .header(API_KEY_HEADER, &self.api_key)
-            .json(body)
-            .send()
-            .await
-            .and_then(|response| Ok(response.error_for_status()?))
-            .map_err(|source| ApiError::Request {
-                url: url.to_owned(),
-                source,
-            })?;
-        let found: Data<T> = read_json(response, url).await?;
+            .json(body);
+        let found: Data<T> = read_json(send_successfully(request, url).await?, url).await?;
 
         Ok(found.data)
     }
@@ -360,26 +316,14 @@ impl CurseForgeClient {
         url: &str,
         query: &[(&str, &str)],
     ) -> Result<Option<T>, ApiError> {
-        let failed = |source| ApiError::Request {
-            url: url.to_owned(),
-            source,
-        };
-        let response = self
+        let request = self
             .http
             .get(url)
             .query(query)
-            .header(API_KEY_HEADER, &self.api_key)
-            .send()
-            .await
-            .map_err(failed)?;
-
-        if response.status() == StatusCode::NOT_FOUND {
+            .header(API_KEY_HEADER, &self.api_key);
+        let Some(response) = send_if_found(request, url).await? else {
             return Ok(None);
-        }
-
-        let response = response
-            .error_for_status()
-            .map_err(|source| failed(source.into()))?;
+        };
         let found: Data<T> = read_json(response, url).await?;
 
         Ok(Some(found.data))

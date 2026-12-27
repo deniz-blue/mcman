@@ -8,7 +8,7 @@ use crate::{
     context::AppContext,
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-        find::github::{client, split},
+        find::github::split,
         project_page::github::repository,
         Link,
     },
@@ -63,7 +63,8 @@ impl DescribeAddon for GitHubAddon {
             return Ok(None);
         };
         let (owner, name) = split(&self.repository)?;
-        let found = client(ctx)
+        let found = ctx
+            .github()
             .release_by_tag(owner, name, tag)
             .await
             .into_diagnostic()?;

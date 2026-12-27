@@ -7,6 +7,7 @@ use crate::{
     context::AppContext,
     editing::{
         find::{FindRequest, Found, Then, RESULTS},
+        project_page::curseforge::icon,
         Candidate, Link, ProjectKind,
     },
 };
@@ -26,17 +27,11 @@ pub(in crate::editing) fn loader_type(loaders: &[String]) -> Option<u8> {
 }
 
 pub(in crate::editing) fn client(ctx: &AppContext) -> Result<CurseForgeClient> {
-    let key = ctx.credentials.curseforge_api_key.as_ref().ok_or_else(|| {
+    ctx.curseforge().ok_or_else(|| {
         miette!(
             "CurseForge needs an API key: set curseforge_api_key in mcman's config.toml, or CURSEFORGE_API_KEY"
         )
-    })?;
-
-    Ok(CurseForgeClient::with_base_url(
-        ctx.http.clone(),
-        &ctx.api_urls.curseforge,
-        key,
-    ))
+    })
 }
 
 pub async fn find(
@@ -74,14 +69,13 @@ pub async fn find(
     Ok(hits
         .into_iter()
         .map(|hit| {
+            let logo = icon(&hit).map(str::to_owned);
             let candidate = Candidate::CurseForge {
                 project_id: hit.id,
                 slug: hit.slug,
                 title: hit.name.clone(),
                 file: file.clone(),
             };
-
-            let logo = hit.logo.map(|logo| logo.thumbnail_url.unwrap_or(logo.url));
 
             Found {
                 downloads: Some(hit.download_count as u64),

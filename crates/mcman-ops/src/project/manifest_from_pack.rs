@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use mcman_api::{
-    curseforge::{CurseForgeClient, CurseForgeMod, MODS_CLASS},
+    curseforge::{CurseForgeMod, MODS_CLASS},
     modrinth::{
         ModrinthClient, ModrinthHashAlgorithm, ModrinthProject, ModrinthProjectId, ModrinthVersion,
         ModrinthVersionId,
@@ -219,14 +219,11 @@ impl CurseForgeFiles {
             .iter()
             .filter_map(|(download, _)| Some(download.curseforge.as_ref()?.project_id))
             .collect();
-        let api_key = ctx.credentials.curseforge_api_key.as_ref();
-        let Some(api_key) = api_key.filter(|_| !ids.is_empty()) else {
+        let Some(client) = ctx.curseforge().filter(|_| !ids.is_empty()) else {
             return Ok(Self {
                 projects: HashMap::new(),
             });
         };
-        let client =
-            CurseForgeClient::with_base_url(ctx.http.clone(), &ctx.api_urls.curseforge, api_key);
         let projects = client
             .mods(&ids)
             .await?

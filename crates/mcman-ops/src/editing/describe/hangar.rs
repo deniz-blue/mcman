@@ -8,7 +8,7 @@ use crate::{
     context::AppContext,
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-        project_page::hangar::{client, named, page_url},
+        project_page::hangar::{named, page_url},
     },
 };
 
@@ -48,7 +48,7 @@ impl From<HangarVersion> for AddonVersionInfo {
 #[async_trait]
 impl DescribeAddon for HangarAddon {
     async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
-        let project = named(&client(ctx), &self.project).await?;
+        let project = named(&ctx.hangar(), &self.project).await?;
 
         Ok(project.into())
     }
@@ -57,7 +57,8 @@ impl DescribeAddon for HangarAddon {
         let Some(version) = VersionRequest::of(self.version.as_deref()).exact() else {
             return Ok(None);
         };
-        let found = client(ctx)
+        let found = ctx
+            .hangar()
             .version(&self.project, version)
             .await
             .into_diagnostic()?;

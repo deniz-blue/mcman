@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeMod};
+use mcman_api::curseforge::{CurseForgeFile, CurseForgeMod};
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::package::{
     archive::Archive,
@@ -84,13 +84,11 @@ async fn downloads_of(
     if listed.is_empty() {
         return Ok(Vec::new());
     }
-    let api_key = ctx.credentials.curseforge_api_key.as_ref().ok_or_else(|| {
-        ProviderError::NoCurseForgeKeyForPack {
+    let client = ctx
+        .curseforge()
+        .ok_or_else(|| ProviderError::NoCurseForgeKeyForPack {
             pack: pack.to_string(),
-        }
-    })?;
-    let client =
-        CurseForgeClient::with_base_url(ctx.http.clone(), &ctx.api_urls.curseforge, api_key);
+        })?;
 
     let file_ids: Vec<u64> = listed.iter().map(|file| file.file_id).collect();
     let files: HashMap<u64, CurseForgeFile> = client

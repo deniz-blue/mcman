@@ -1,9 +1,6 @@
 use std::{collections::BTreeMap, io::Cursor};
 
-use mcman_api::{
-    curseforge::{CurseForgeClient, MODPACKS_CLASS},
-    modrinth::ModrinthProjectId,
-};
+use mcman_api::{curseforge::MODPACKS_CLASS, modrinth::ModrinthProjectId};
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::{AddonSource, PackageMeta},
@@ -183,16 +180,11 @@ async fn check_is_a_modpack(ctx: &AppContext, source: &AddonSource) -> Result<()
             )
         }
         AddonSource::CurseForge(addon) => {
-            let api_key = ctx.credentials.curseforge_api_key.as_ref().ok_or_else(|| {
-                ProviderError::NoCurseForgeKey {
+            let client = ctx
+                .curseforge()
+                .ok_or_else(|| ProviderError::NoCurseForgeKey {
                     name: addon.project.clone(),
-                }
-            })?;
-            let client = CurseForgeClient::with_base_url(
-                ctx.http.clone(),
-                &ctx.api_urls.curseforge,
-                api_key,
-            );
+                })?;
             let project = find_project(&client, &addon.project).await?;
 
             (&addon.project, project.class_id == Some(MODPACKS_CLASS))

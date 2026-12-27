@@ -35,7 +35,7 @@ pub async fn resolve(
     }
 
     let platform = hangar_platform(platforms).ok_or(ProviderError::PlatformRequired)?;
-    let client = HangarClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.hangar);
+    let client = ctx.hangar();
     let project = addon.project.as_str();
     let version = match exact(&addon.version) {
         Some(version) => numbered_version(&client, project, version).await?,

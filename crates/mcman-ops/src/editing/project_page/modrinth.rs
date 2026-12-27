@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use mcman_api::modrinth::{
     ModrinthClient, ModrinthDependencyType, ModrinthProjectDetails, ModrinthProjectId,
-    ModrinthSideSupport, ModrinthVersionDetails, ModrinthVersionQuery,
+    ModrinthSideSupport, ModrinthVersion, ModrinthVersionQuery,
 };
 use miette::{miette, IntoDiagnostic, Result};
 
@@ -29,10 +29,10 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
     let (project, members, versions) = futures::join!(
         details(&client, &request.project),
         client.members(&id),
-        client.version_details(&id, &query),
+        client.versions(&id, &query),
     );
     let project = project?;
-    let versions = versions.into_diagnostic()?;
+    let versions = versions.into_diagnostic()?.unwrap_or_default();
     let titles = dependency_titles(&client, &versions).await?;
     let mut members = members.unwrap_or_default();
     members.sort_by_key(|member| member.role != "Owner");
@@ -64,11 +64,11 @@ fn page_url(project: &ModrinthProjectDetails) -> String {
 
 async fn dependency_titles(
     client: &ModrinthClient,
-    versions: &[ModrinthVersionDetails],
+    versions: &[ModrinthVersion],
 ) -> Result<HashMap<String, String>> {
     let mut ids: Vec<ModrinthProjectId> = versions
         .iter()
-        .flat_map(|details| &details.version.dependencies)
+        .flat_map(|version| &version.dependencies)
         .filter_map(|dependency| dependency.project_id.clone())
         .collect();
     ids.sort_by(|a, b| a.0.cmp(&b.0));
@@ -81,14 +81,11 @@ async fn dependency_titles(
         .collect())
 }
 
-fn releases(
-    versions: &[ModrinthVersionDetails],
-    titles: &HashMap<String, String>,
-) -> Vec<PageRelease> {
+fn releases(versions: &[ModrinthVersion], titles: &HashMap<String, String>) -> Vec<PageRelease> {
     versions
         .iter()
-        .filter_map(|details| {
-            let dependencies = details.version.dependencies.iter().filter_map(|wanted| {
+        .filter_map(|version| {
+            let dependencies = version.dependencies.iter().filter_map(|wanted| {
                 let project = wanted.project_id.as_ref()?.0.clone();
                 let need = need(wanted.dependency_type)?;
                 let title = titles.get(&project).unwrap_or(&project).clone();
@@ -101,11 +98,11 @@ fn releases(
             });
 
             Some(PageRelease {
-                dated: dated_release(&details.version)?,
-                changelog: details.changelog.clone().unwrap_or_default(),
+                dated: dated_release(version)?,
+                changelog: version.changelog.clone().unwrap_or_default(),
                 dependencies: dependencies.collect(),
-                minecraft: details.version.game_versions.clone(),
-                loaders: details.version.loaders.clone(),
+                minecraft: version.game_versions.clone(),
+                loaders: version.loaders.clone(),
                 other_files: Vec::new(),
             })
         })

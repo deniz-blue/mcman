@@ -1,5 +1,5 @@
 use mcman_api::curseforge::{
-    CurseForgeClient, CurseForgeFile, CurseForgeProject, BUKKIT_PLUGINS_CLASS, MODS_CLASS,
+    CurseForgeClient, CurseForgeFile, CurseForgeMod, BUKKIT_PLUGINS_CLASS, MODS_CLASS,
 };
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
@@ -35,13 +35,11 @@ pub async fn resolve(
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Result<Resolved<CurseForgeAddon>, ProviderError> {
-    let api_key = ctx.credentials.curseforge_api_key.as_ref().ok_or_else(|| {
-        ProviderError::NoCurseForgeKey {
+    let client = ctx
+        .curseforge()
+        .ok_or_else(|| ProviderError::NoCurseForgeKey {
             name: addon.project.clone(),
-        }
-    })?;
-    let client =
-        CurseForgeClient::with_base_url(ctx.http.clone(), &ctx.api_urls.curseforge, api_key);
+        })?;
     let project = find_project(&client, &addon.project).await?;
     let request = VersionRequest::of(addon.version.as_deref());
     let file = match request.exact() {
@@ -69,7 +67,7 @@ pub async fn resolve(
     let download = Download {
         curseforge: Some(CurseForgeOrigin {
             project_id: project.id,
-            project_title: project.name,
+            project_title: Some(project.name).filter(|name| !name.is_empty()),
             file_id: file.id,
         }),
         ..this_run.pin_download(ctx, &download, parent).await?
@@ -85,16 +83,8 @@ pub async fn resolve(
 pub async fn find_project(
     client: &CurseForgeClient,
     id_or_slug: &str,
-) -> Result<CurseForgeProject, ProviderError> {
-    let found = match id_or_slug.parse() {
-        Ok(id) => client.project(id).await?,
-        Err(_) => {
-            let mut sharing_the_slug = client.projects_with_slug(id_or_slug).await?;
-            sharing_the_slug.retain(|project| project.slug == id_or_slug);
-            sharing_the_slug.sort_by_key(|project| project.class_id != Some(MODS_CLASS));
-            sharing_the_slug.into_iter().next()
-        }
-    };
+) -> Result<CurseForgeMod, ProviderError> {
+    let found = client.mod_by_id_or_slug(id_or_slug).await?;
 
     found.ok_or_else(|| ProviderError::NotFound {
         kind: "CurseForge project",
@@ -104,7 +94,7 @@ pub async fn find_project(
 
 async fn numbered_file(
     client: &CurseForgeClient,
-    project: &CurseForgeProject,
+    project: &CurseForgeMod,
     id: &str,
 ) -> Result<CurseForgeFile, ProviderError> {
     let found = match id.parse() {
@@ -120,7 +110,7 @@ async fn numbered_file(
 
 async fn latest_file(
     client: &CurseForgeClient,
-    project: &CurseForgeProject,
+    project: &CurseForgeMod,
     request: VersionRequest<'_>,
     platforms: &[Platform],
     folder: &RelativePath,
@@ -149,7 +139,7 @@ async fn latest_file(
     };
 
     client
-        .files(project.id, minecraft)
+        .latest_files(project.id, Some(minecraft), None)
         .await?
         .into_iter()
         .filter(|file| file.release_type <= least_stable)

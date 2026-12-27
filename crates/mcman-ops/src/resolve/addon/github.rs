@@ -1,4 +1,4 @@
-use mcman_api::github::{GitHubClient, GitHubRelease};
+use mcman_api::github::GitHubRelease;
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
@@ -68,12 +68,7 @@ async fn find_release(
     addon: &GitHubAddon,
 ) -> Result<GitHubRelease, ProviderError> {
     let (owner, repository) = owner_and_name(&addon.repository)?;
-    let token = ctx.credentials.github_token.clone();
-    let http = match token {
-        Some(_) => &ctx.http,
-        None => &ctx.cached_http,
-    };
-    let client = GitHubClient::with_base_url(http.clone(), &ctx.api_urls.github, token);
+    let client = ctx.github();
     let tag = exact(&addon.tag);
     let release = match tag {
         Some(tag) => client.release_by_tag(owner, repository, tag).await?,

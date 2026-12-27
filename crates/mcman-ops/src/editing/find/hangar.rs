@@ -1,4 +1,4 @@
-use mcman_api::hangar::{HangarClient, HangarPlatform, HangarProject};
+use mcman_api::hangar::{HangarPlatform, HangarProject};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -39,7 +39,7 @@ pub async fn find(
     request: &FindRequest,
     link: Option<Link>,
 ) -> Result<Vec<Found>> {
-    let client = HangarClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.hangar);
+    let client = ctx.hangar();
 
     if let Some(Link::Hangar { project, version }) = link {
         let named = client

@@ -1,10 +1,7 @@
 use std::collections::{BTreeSet, HashMap};
 
 use glob::Pattern;
-use mcman_api::{
-    curseforge::CurseForgeClient,
-    modrinth::{ModrinthHashAlgorithm, ModrinthProjectId},
-};
+use mcman_api::modrinth::{ModrinthHashAlgorithm, ModrinthProjectId};
 use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
 use mcman_model::{
     manifest::{Exclude, IncludeKind},
@@ -44,16 +41,11 @@ impl Excluded {
                 Self::Modrinth(found.id.to_string())
             }
             Exclude::CurseForge(project) => {
-                let api_key = ctx.credentials.curseforge_api_key.as_ref().ok_or_else(|| {
-                    ProviderError::NoCurseForgeKey {
+                let client = ctx
+                    .curseforge()
+                    .ok_or_else(|| ProviderError::NoCurseForgeKey {
                         name: project.clone(),
-                    }
-                })?;
-                let client = CurseForgeClient::with_base_url(
-                    ctx.http.clone(),
-                    &ctx.api_urls.curseforge,
-                    api_key,
-                );
+                    })?;
 
                 Self::CurseForge(find_project(&client, project).await?.id)
             }

@@ -6,7 +6,7 @@ mod types;
 pub use client::{ModrinthClient, ModrinthHashAlgorithm, ModrinthVersionQuery, MODRINTH_API};
 pub use details::{
     ModrinthDonationLink, ModrinthGalleryImage, ModrinthLicense, ModrinthMember,
-    ModrinthProjectDetails, ModrinthUser, ModrinthVersionDetails,
+    ModrinthProjectDetails, ModrinthUser,
 };
 pub use search::{ModrinthFileUpdates, ModrinthSearch, ModrinthSearchHit, ModrinthSearchResults};
 pub use types::{

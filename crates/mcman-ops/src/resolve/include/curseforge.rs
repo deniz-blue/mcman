@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile};
+use mcman_api::curseforge::CurseForgeFile;
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
@@ -25,13 +25,11 @@ pub(super) async fn downloads_from_curseforge(
     let Some(first) = entries.first() else {
         return Ok(Vec::new());
     };
-    let api_key = ctx.credentials.curseforge_api_key.as_ref().ok_or_else(|| {
-        ProviderError::NoCurseForgeKey {
+    let client = ctx
+        .curseforge()
+        .ok_or_else(|| ProviderError::NoCurseForgeKey {
             name: first.metafile.name.clone(),
-        }
-    })?;
-    let client =
-        CurseForgeClient::with_base_url(ctx.http.clone(), &ctx.api_urls.curseforge, api_key);
+        })?;
 
     let ids: Vec<u64> = entries
         .iter()

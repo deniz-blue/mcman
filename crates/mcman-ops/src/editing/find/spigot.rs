@@ -7,7 +7,7 @@ use crate::{
         find::{FindRequest, Found, Then, RESULTS},
         Candidate, Link,
     },
-    resolve::addon::spigot::{client, find_resource},
+    resolve::addon::spigot::find_resource,
 };
 
 fn found(client: &SpigetClient, resource: SpigetResource, version: Option<String>) -> Found {
@@ -39,7 +39,7 @@ pub async fn find(
     request: &FindRequest,
     link: Option<Link>,
 ) -> Result<Vec<Found>> {
-    let client = client(ctx);
+    let client = ctx.spiget();
 
     if let Some(Link::Spigot { resource, version }) = link {
         let named = find_resource(&client, &resource).await.into_diagnostic()?;
