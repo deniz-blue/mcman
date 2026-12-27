@@ -5,16 +5,9 @@ use mcman_edit::{Entry, EntryId, EntryKind};
 use crate::app::App;
 
 pub(crate) fn entries_by_id(entries: &[Entry]) -> HashMap<&EntryId, &Entry> {
-    fn collect<'a>(entries: &'a [Entry], found: &mut HashMap<&'a EntryId, &'a Entry>) {
-        for entry in entries {
-            found.insert(&entry.id, entry);
-            collect(&entry.children, found);
-        }
-    }
-    let mut found = HashMap::new();
-    collect(entries, &mut found);
-
-    found
+    Entry::walk(entries)
+        .map(|entry| (&entry.id, entry))
+        .collect()
 }
 
 fn counted(count: usize, noun: &str) -> String {

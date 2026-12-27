@@ -549,19 +549,17 @@ impl App {
 }
 
 fn holds_modrinth(entries: &[Entry], names: [&str; 2]) -> bool {
-    entries.iter().any(|entry| {
+    Entry::walk(entries).any(|entry| {
         entry
             .modrinth
             .as_ref()
             .is_some_and(|modrinth| names.contains(&modrinth.project.as_str()))
-            || holds_modrinth(&entry.children, names)
     })
 }
 
 fn holds(entries: &[Entry], kind: AddonKind, name: &str) -> bool {
-    entries.iter().any(|entry| {
+    Entry::walk(entries).any(|entry| {
         !entry.kind.is_on_disk() && entry.addon_kind() == Some(kind) && entry.name == name
-            || holds(&entry.children, kind, name)
     })
 }
 

@@ -1,12 +1,11 @@
 use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{
-    curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource,
-};
+use mcman_model::addons::{curseforge::CurseForgeAddon, Addon, AddonKind, AddonSource};
 use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
 use toml_edit::{DocumentMut, Item};
 
 use crate::{
     directories::in_directories,
+    entry::modrinth_source,
     packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
     Actions, Entry, EntryId, EntryKind, EntrySource, ModrinthRef, PackHeader, Setting,
 };
@@ -119,12 +118,10 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
 
 fn updated_from(modrinth: Option<&ModrinthRef>, update: Option<&Item>) -> Option<AddonSource> {
     if let Some(modrinth) = modrinth {
-        return Some(AddonSource::Modrinth(ModrinthAddon {
-            id: modrinth.project.clone(),
-            version: modrinth.version_id.clone(),
-            loader: None,
-            files: Vec::new(),
-        }));
+        return Some(modrinth_source(
+            &modrinth.project,
+            modrinth.version_id.clone(),
+        ));
     }
     let curseforge = update?.get("curseforge")?;
     let number = |key| curseforge.get(key).and_then(Item::as_integer);

@@ -5,8 +5,8 @@ use mcman_model::{addons::AddonSource, manifest::Manifest};
 use mcman_types::Side;
 
 use crate::{
-    replay::replayed, Edit, EditError, Entry, EntryId, FileChange, FileContents, PackDocument,
-    PackHeader, Place, Problem,
+    replay::replayed, DocumentKind, Edit, EditError, Entry, EntryId, FileChange, FileContents,
+    PackDocument, PackHeader, Place, Problem,
 };
 
 mod apply;
@@ -70,20 +70,8 @@ fn innermost(entries: &[Entry], document: &KdlDocument, at: usize) -> Option<Ent
 }
 
 impl PackDocument for KdlPack {
-    fn builds_targets(&self) -> bool {
-        true
-    }
-
-    fn can_be_checked(&self) -> bool {
-        true
-    }
-
-    fn entries_can_be_reordered(&self) -> bool {
-        true
-    }
-
-    fn every_written_entry_has_a_page(&self) -> bool {
-        true
+    fn kind(&self) -> DocumentKind {
+        DocumentKind::Manifest
     }
 
     fn header(&self) -> PackHeader {
@@ -159,9 +147,5 @@ impl PackDocument for KdlPack {
             .filter(|name| tree::has_project(&entries, name))
             .cloned()
             .collect()
-    }
-
-    fn duplicate(&self) -> Box<dyn PackDocument> {
-        Box::new(self.clone())
     }
 }

@@ -3,13 +3,22 @@ use std::{path::PathBuf, sync::Arc};
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::Choice;
 use mcman_model::{
-    addons::{download::DownloadAddon, AddonKind, AddonSource},
+    addons::{download::DownloadAddon, modrinth::ModrinthAddon, AddonKind, AddonSource},
     manifest::IncludeKind,
     platform::PlatformKind,
 };
 use mcman_types::Side;
 
 use crate::PackHeader;
+
+pub(crate) fn modrinth_source(project: &str, version: Option<String>) -> AddonSource {
+    AddonSource::Modrinth(ModrinthAddon {
+        id: project.to_owned(),
+        version,
+        loader: None,
+        files: Vec::new(),
+    })
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct EntryId(pub String);
@@ -215,20 +224,26 @@ impl Entry {
         }
     }
 
+    pub fn walk(entries: &[Entry]) -> impl Iterator<Item = &Entry> {
+        let mut waiting: Vec<&Entry> = entries.iter().rev().collect();
+
+        std::iter::from_fn(move || {
+            let entry = waiting.pop()?;
+            waiting.extend(entry.children.iter().rev());
+
+            Some(entry)
+        })
+    }
+
     pub fn modrinth_projects(entries: &[Entry], side: Side) -> Vec<String> {
-        let mut found = Vec::new();
+        Entry::walk(entries)
+            .filter(|entry| {
+                let own = entry.side.own.unwrap_or_default();
 
-        for entry in entries {
-            let own = entry.side.own.unwrap_or_default();
-            if let Some(modrinth) = &entry.modrinth {
-                if own == Side::Both || own == side {
-                    found.push(modrinth.project.clone());
-                }
-            }
-            found.extend(Entry::modrinth_projects(&entry.children, side));
-        }
-
-        found
+                own == Side::Both || own == side
+            })
+            .filter_map(|entry| Some(entry.modrinth.as_ref()?.project.clone()))
+            .collect()
     }
 
     pub fn field(&self, name: &str) -> Option<&Field> {
@@ -276,9 +291,6 @@ impl Entry {
     }
 
     pub fn find(entries: &[Entry], id: &EntryId) -> Option<Entry> {
-        entries.iter().find_map(|entry| match entry.id == *id {
-            true => Some(entry.clone()),
-            false => Entry::find(&entry.children, id),
-        })
+        Entry::walk(entries).find(|entry| entry.id == *id).cloned()
     }
 }

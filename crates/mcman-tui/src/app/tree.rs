@@ -76,18 +76,10 @@ impl App {
     }
 
     pub(crate) fn folders(&self) -> Vec<EntryId> {
-        fn walk(app: &App, entries: &[Entry], found: &mut Vec<EntryId>) {
-            for entry in entries {
-                if app.can_fold(entry) {
-                    found.push(entry.id.clone());
-                }
-                walk(app, &entry.children, found);
-            }
-        }
-        let mut found = Vec::new();
-        walk(self, &self.entries, &mut found);
-
-        found
+        Entry::walk(&self.entries)
+            .filter(|entry| self.can_fold(entry))
+            .map(|entry| entry.id.clone())
+            .collect()
     }
 
     fn line_to_the_cursor(&self) -> Vec<EntryId> {
@@ -292,14 +284,13 @@ impl App {
         project: &str,
         needing: &mut Vec<(EntryId, String)>,
     ) {
-        for entry in entries {
+        for entry in Entry::walk(entries) {
             let needs = self
                 .info(entry)
                 .is_some_and(|info| info.requires.iter().any(|id| id == project));
             if needs && !needing.iter().any(|(_, name)| *name == self.title(entry)) {
                 needing.push((entry.id.clone(), self.title(entry)));
             }
-            self.collect_needing(&entry.children, project, needing);
         }
     }
 }

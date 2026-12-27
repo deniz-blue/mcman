@@ -25,9 +25,7 @@ struct PackField {
 }
 
 fn pack_entry_of(header: &PackHeader, manifest: &serde_json::Value, fields: &[PackField]) -> Entry {
-    let mut entry = Entry::new(EntryId::of_the_pack(), EntryKind::Pack, header.name.clone());
-    entry.takes = vec![Addon::NODE_NAME];
-    entry.details = header.version_details();
+    let mut entry = header.pack_entry();
     entry.fields = fields
         .iter()
         .map(|field| Field {
@@ -128,7 +126,11 @@ fn inside_the_pack(path: &str) -> Result<(), EditError> {
         .map_err(|error| EditError::Invalid(error.to_string()))
 }
 
-pub(crate) fn folder_at(entries: &[Entry], place: &Place) -> Result<String, EditError> {
+pub(crate) fn folder_at(
+    entries: &[Entry],
+    place: &Place,
+    unplaced: &str,
+) -> Result<String, EditError> {
     Ok(match place {
         Place::Into(id) if id.0.is_empty() || *id == EntryId::of_the_pack() => String::new(),
         Place::Into(id) => id.0.trim_end_matches('/').to_owned(),
@@ -137,7 +139,7 @@ pub(crate) fn folder_at(entries: &[Entry], place: &Place) -> Result<String, Edit
                 .ok_or(EditError::NoSuchEntry)?
                 .folder
         }
-        Place::End => String::new(),
+        Place::End => unplaced.to_owned(),
     })
 }
 

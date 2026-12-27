@@ -11,7 +11,9 @@ pub mod modpack;
 pub mod packwiz;
 mod replay;
 
-pub use document::{FileChange, ModrinthFile, PackDocument, PackHeader, Problem, TargetName};
+pub use document::{
+    DocumentKind, FileChange, ModrinthFile, PackDocument, PackHeader, Problem, TargetName,
+};
 pub use edit::{Edit, EditError, FieldValue, Listing, NewAddon, PinnedDownload, Place, Release};
 pub use entry::{
     entry_name, Actions, Entry, EntryId, EntryKind, EntrySource, Field, FieldKind, ModrinthRef,

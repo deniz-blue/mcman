@@ -5,19 +5,18 @@ use std::{
 
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
 use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{
-    curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource,
-};
+use mcman_model::addons::{curseforge::CurseForgeAddon, Addon, AddonKind, AddonSource};
 use mcman_modpack::packwiz::PackwizListedMetafile;
 use mcman_types::Side;
 
 use crate::{
     directories::in_directories,
+    entry::modrinth_source,
     files::PackFiles,
     modpack::{check_project_is_new, file_name, folder_at, joined},
     packwiz::metafile,
-    Actions, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange, FileContents,
-    ModrinthFile, ModrinthRef, NewAddon, PackDocument, PackHeader, Place, Release,
+    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange,
+    FileContents, ModrinthFile, ModrinthRef, NewAddon, PackDocument, PackHeader, Place, Release,
 };
 
 pub const CONTENT_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -142,7 +141,7 @@ impl InstanceDocument {
             .or_else(|| {
                 let found = self.identified.get(self.sha512_of(path)?)?;
 
-                Some(modrinth_source(&found.project, &found.version))
+                Some(modrinth_source(&found.project, Some(found.version.clone())))
             });
 
         let declared = installed.and_then(|jar| jar.name.clone());
@@ -236,10 +235,7 @@ impl InstanceDocument {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
         let name = file_name(&download.file_name)?;
-        let folder = match place {
-            Place::End => addon.folder.to_owned(),
-            place => folder_at(&self.entries(), place)?,
-        };
+        let folder = folder_at(&self.entries(), place, addon.folder)?;
         if !CONTENT_FOLDERS.contains(&folder.as_str()) {
             return Err(EditError::Invalid(format!(
                 "an instance keeps what you add in {}",
@@ -330,21 +326,12 @@ impl InstanceDocument {
     }
 }
 
-fn modrinth_source(project: &str, version: &str) -> AddonSource {
-    AddonSource::Modrinth(ModrinthAddon {
-        id: project.to_owned(),
-        version: Some(version.to_owned()),
-        loader: None,
-        files: Vec::new(),
-    })
-}
-
 fn source_of(metafile: &PackwizListedMetafile) -> Option<AddonSource> {
     Some(match metafile {
         PackwizListedMetafile::ByUrl(metafile) => {
             let found = metafile.update.as_ref()?.modrinth.as_ref()?;
 
-            modrinth_source(&found.mod_id, &found.version)
+            modrinth_source(&found.mod_id, Some(found.version.clone()))
         }
         PackwizListedMetafile::OnCurseForge(metafile) => AddonSource::CurseForge(CurseForgeAddon {
             project: metafile.update.curseforge.project_id.to_string(),
@@ -354,6 +341,10 @@ fn source_of(metafile: &PackwizListedMetafile) -> Option<AddonSource> {
 }
 
 impl PackDocument for InstanceDocument {
+    fn kind(&self) -> DocumentKind {
+        DocumentKind::Instance
+    }
+
     fn header(&self) -> PackHeader {
         self.header.clone()
     }
@@ -376,26 +367,6 @@ impl PackDocument for InstanceDocument {
             .collect();
 
         in_directories(files)
-    }
-
-    fn pack_entry(&self) -> Entry {
-        let mut entry = Entry::new(
-            EntryId::of_the_pack(),
-            EntryKind::Pack,
-            self.header.name.clone(),
-        );
-        entry.takes = vec![Addon::NODE_NAME];
-        entry.details = self.header.version_details();
-
-        entry
-    }
-
-    fn holds_only_downloads(&self) -> bool {
-        true
-    }
-
-    fn can_be_saved_as(&self) -> bool {
-        false
     }
 
     fn warning_before_editing(&self) -> Option<&'static str> {
@@ -465,13 +436,5 @@ impl PackDocument for InstanceDocument {
         self.files.current = self.files.replayed(changes, &[])?;
 
         Ok(())
-    }
-
-    fn projects_present(&self, _place: &Place, side: Side) -> Vec<String> {
-        Entry::modrinth_projects(&self.entries(), side)
-    }
-
-    fn duplicate(&self) -> Box<dyn PackDocument> {
-        Box::new(self.clone())
     }
 }

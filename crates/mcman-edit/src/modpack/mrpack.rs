@@ -2,7 +2,7 @@ use std::{collections::HashMap, path::PathBuf};
 
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{modrinth::ModrinthAddon, Addon, AddonKind, AddonSource};
+use mcman_model::addons::{Addon, AddonKind};
 use mcman_modpack::mrpack::{
     override_path, MrpackEnv, MrpackFile, MrpackIndex, MrpackSupport, FORMAT_VERSION, GAME,
     INDEX_CHECKSUMS, INDEX_NAME,
@@ -12,13 +12,15 @@ use serde_json::{json, Map, Value};
 
 use crate::{
     directories::in_directories,
+    entry::modrinth_source,
     files::{FilesByPath, PackFiles},
     modpack::{
         check_project_is_new, file_entry, file_name, folder_at, inside_the_pack, joined, json,
         pack_entry_of, set_pack_field, PackField,
     },
-    Actions, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange, Listing,
-    ModrinthFile, ModrinthRef, NewAddon, PackDocument, PackHeader, Place, Release, Setting,
+    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange,
+    Listing, ModrinthFile, ModrinthRef, NewAddon, PackDocument, PackHeader, Place, Release,
+    Setting,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -105,10 +107,7 @@ impl MrpackDocument {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
         let name = file_name(&download.file_name)?;
-        let folder = match place {
-            Place::End => addon.folder.to_owned(),
-            place => folder_at(&self.entries(), place)?,
-        };
+        let folder = folder_at(&self.entries(), place, addon.folder)?;
         let path = joined(&folder, name);
         self.check_free(&path)?;
         let hashes = hashes(
@@ -164,7 +163,7 @@ impl MrpackDocument {
 
     fn relocate(&mut self, id: &EntryId, place: &Place) -> Result<EntryId, EditError> {
         let file = self.listed_file(id).ok_or(EditError::Unsupported)?;
-        let folder = folder_at(&self.entries(), place)?;
+        let folder = folder_at(&self.entries(), place, "")?;
         let path = joined(&folder, file.path.file_name().unwrap_or_default());
         if path == id.0 {
             return Ok(id.clone());
@@ -295,14 +294,7 @@ fn download_entry(file: &MrpackFile, found: Option<&ModrinthFile>) -> Entry {
         None => AddonKind::Download,
     };
     entry.source = Some(EntrySource::Addon(kind));
-    entry.addon = found.map(|found| {
-        AddonSource::Modrinth(ModrinthAddon {
-            id: found.project.clone(),
-            version: Some(found.version.clone()),
-            loader: None,
-            files: Vec::new(),
-        })
-    });
+    entry.addon = found.map(|found| modrinth_source(&found.project, Some(found.version.clone())));
     entry.modrinth = found.map(|found| ModrinthRef {
         project: found.project.clone(),
         version_id: Some(found.version.clone()),
@@ -356,6 +348,10 @@ fn entry_of_file(name: &str) -> Entry {
 }
 
 impl PackDocument for MrpackDocument {
+    fn kind(&self) -> DocumentKind {
+        DocumentKind::Modpack
+    }
+
     fn header(&self) -> PackHeader {
         match json::parsed::<MrpackIndex>(&self.files.current, INDEX_NAME) {
             Ok(index) => PackHeader::of_versions(index.name, &index.dependencies),
@@ -380,10 +376,6 @@ impl PackDocument for MrpackDocument {
         let index = json::parsed(&self.files.current, INDEX_NAME).unwrap_or_default();
 
         pack_entry_of(&self.header(), &index, &FIELDS)
-    }
-
-    fn holds_only_downloads(&self) -> bool {
-        true
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {
@@ -449,13 +441,5 @@ impl PackDocument for MrpackDocument {
         self.files.current = self.files.replayed(changes, &[])?;
 
         Ok(())
-    }
-
-    fn projects_present(&self, _place: &Place, side: Side) -> Vec<String> {
-        Entry::modrinth_projects(&self.entries(), side)
-    }
-
-    fn duplicate(&self) -> Box<dyn PackDocument> {
-        Box::new(self.clone())
     }
 }

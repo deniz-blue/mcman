@@ -1,5 +1,6 @@
 use crate::{
     files::FilesByPath,
+    modpack::joined,
     packwiz::{index, metafile, PackwizFolderPack, METAFILE_SUFFIX},
     Edit, EditError, EntryId, FileContents, NewAddon, Place,
 };
@@ -79,10 +80,7 @@ fn put(
     name: &str,
     contents: FileContents,
 ) -> Result<EntryId, EditError> {
-    let path = match folder_of(place) {
-        "" => name.to_owned(),
-        folder => format!("{folder}/{name}"),
-    };
+    let path = joined(folder_of(place), name);
 
     if files.contains_key(&path) {
         return Err(EditError::AlreadyExists(path));

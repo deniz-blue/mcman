@@ -76,7 +76,7 @@ struct Wanted<'a> {
 }
 
 fn wanted<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<Wanted<'a>>) {
-    for entry in entries {
+    for entry in Entry::walk(entries) {
         if let Some(modrinth) = &entry.modrinth {
             let here = entry.header_here.as_deref().unwrap_or(header);
             let loaders = match &modrinth.loader {
@@ -91,7 +91,6 @@ fn wanted<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<Wanted<
                 minecraft: here.minecraft.clone(),
             });
         }
-        wanted(&entry.children, header, found);
     }
 }
 

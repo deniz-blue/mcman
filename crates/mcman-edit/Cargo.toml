@@ -18,6 +18,7 @@ path-clean.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["preserve_order"] }
 diffy = "0.5"
+dyn-clone = "1"
 ignore = "0.4"
 kdl.workspace = true
 thiserror.workspace = true

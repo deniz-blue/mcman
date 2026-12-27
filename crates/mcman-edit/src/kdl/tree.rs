@@ -95,9 +95,7 @@ fn overlay(fields: &mut Vec<Field>, over: Vec<Field>) {
 }
 
 pub fn has_project(entries: &[Entry], name: &str) -> bool {
-    entries.iter().any(|entry| {
-        entry.name == name && entry.modrinth.is_some() || has_project(&entry.children, name)
-    })
+    Entry::walk(entries).any(|entry| entry.name == name && entry.modrinth.is_some())
 }
 
 fn children(node: &KdlNode) -> &[KdlNode] {

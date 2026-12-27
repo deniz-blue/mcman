@@ -110,12 +110,8 @@ pub fn left_behind_by_saving_as(
         return Ok(left);
     }
 
-    let entries = every_entry(document.entries());
-    let addons = || {
-        entries
-            .iter()
-            .filter(|entry| entry.kind == EntryKind::Addon)
-    };
+    let entries = document.entries();
+    let addons = || Entry::walk(&entries).filter(|entry| entry.kind == EntryKind::Addon);
     if matches!(file, PackFile::Manifest(_)) {
         let targets = document.header().targets;
         if targets.len() > 1 {
@@ -156,17 +152,6 @@ fn is_in_the_same_folder(one: &Path, other: &Path) -> Result<bool> {
     let folder = |path: &Path| std::path::absolute(folder_of(path)).into_diagnostic();
 
     Ok(folder(one)? == folder(other)?)
-}
-
-fn every_entry(entries: Vec<Entry>) -> Vec<Entry> {
-    entries
-        .into_iter()
-        .flat_map(|mut entry| {
-            let children = std::mem::take(&mut entry.children);
-
-            std::iter::once(entry).chain(every_entry(children))
-        })
-        .collect()
 }
 
 async fn edited_copy(

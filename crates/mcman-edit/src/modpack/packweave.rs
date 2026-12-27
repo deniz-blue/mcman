@@ -2,9 +2,7 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{
-    curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource,
-};
+use mcman_model::addons::{curseforge::CurseForgeAddon, Addon, AddonKind, AddonSource};
 use mcman_modpack::packweave::{
     PackweaveContent, PackweaveContentType, PackweaveIndex, PackweaveManifest, PackweaveProvider,
     PackweaveSide, PackweaveSource, CONTENT_FOLDER, INDEX_JSON, MODPACK_JSON, NO_LOADER,
@@ -15,13 +13,15 @@ use serde_json::{json, Map, Value};
 
 use crate::{
     directories::in_directories,
+    entry::modrinth_source,
     files::{FilesByPath, PackFiles},
     modpack::{
         check_project_is_new, file_entry, file_name, folder_at, joined, json, pack_entry_of,
         set_pack_field, PackField,
     },
-    Actions, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange, FileContents,
-    Listing, ModrinthRef, NewAddon, PackDocument, PackHeader, Place, Release, Setting,
+    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange,
+    FileContents, Listing, ModrinthRef, NewAddon, PackDocument, PackHeader, Place, Release,
+    Setting,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -103,12 +103,7 @@ impl PackweaveDocument {
                     loader: None,
                 });
 
-                Some(AddonSource::Modrinth(ModrinthAddon {
-                    id: id.clone(),
-                    version: source.version_id.clone(),
-                    loader: None,
-                    files: Vec::new(),
-                }))
+                Some(modrinth_source(id, source.version_id.clone()))
             }
             (PackweaveProvider::Curseforge, Some(id)) => {
                 entry.version = source.version_id.clone();
@@ -184,10 +179,7 @@ impl PackweaveDocument {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
         let manifest = self.manifest().ok_or(EditError::Unsupported)?;
-        let folder = match place {
-            Place::End => addon.folder.to_owned(),
-            place => folder_at(&self.entries(), place)?,
-        };
+        let folder = folder_at(&self.entries(), place, addon.folder)?;
         let kind = PackweaveContentType::ALL
             .into_iter()
             .find(|kind| match place {
@@ -466,6 +458,10 @@ fn refresh_index(before: &FilesByPath, after: &mut FilesByPath) -> Result<(), Ed
 }
 
 impl PackDocument for PackweaveDocument {
+    fn kind(&self) -> DocumentKind {
+        DocumentKind::Modpack
+    }
+
     fn header(&self) -> PackHeader {
         let Some(manifest) = self.manifest() else {
             return PackHeader::default();
@@ -514,10 +510,6 @@ impl PackDocument for PackweaveDocument {
         let manifest = json::parsed(&self.files.current, MODPACK_JSON).unwrap_or_default();
 
         pack_entry_of(&self.header(), &manifest, &FIELDS)
-    }
-
-    fn holds_only_downloads(&self) -> bool {
-        true
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {
@@ -586,13 +578,5 @@ impl PackDocument for PackweaveDocument {
         self.files.current = files;
 
         Ok(())
-    }
-
-    fn projects_present(&self, _place: &Place, side: Side) -> Vec<String> {
-        Entry::modrinth_projects(&self.entries(), side)
-    }
-
-    fn duplicate(&self) -> Box<dyn PackDocument> {
-        Box::new(self.clone())
     }
 }

@@ -126,20 +126,17 @@ pub(crate) fn build_path(name: &str) -> String {
 }
 
 fn any_named(entries: &[Entry], kind: EntryKind, name: &str) -> bool {
-    entries.iter().any(|entry| {
-        entry.kind == kind && entry.name == name || any_named(&entry.children, kind, name)
-    })
+    Entry::walk(entries).any(|entry| entry.kind == kind && entry.name == name)
 }
 
 fn folders_in_use(entries: &[Entry], found: &mut Vec<String>) {
-    for entry in entries {
+    for entry in Entry::walk(entries) {
         if entry.kind == EntryKind::Directory {
             let folder = entry.inner_folder();
             if !folder.is_empty() && !found.contains(&folder) {
                 found.push(folder);
             }
         }
-        folders_in_use(&entry.children, found);
     }
 }
 
@@ -359,7 +356,7 @@ impl App {
         let inside = above
             .last()
             .map_or(&self.entries, |holder| &holder.children);
-        everything_in(inside, &mut found);
+        found.extend(Entry::walk(inside));
 
         found
             .into_iter()
@@ -485,12 +482,5 @@ impl App {
         if let Some(wanted) = to_type.or_else(first_missing) {
             self.ask_for_the_name(node, id, undo_to, wanted);
         }
-    }
-}
-
-fn everything_in<'a>(entries: &'a [Entry], found: &mut Vec<&'a Entry>) {
-    for entry in entries {
-        found.push(entry);
-        everything_in(&entry.children, found);
     }
 }

@@ -4,8 +4,7 @@ use std::{
 };
 
 use mcman_edit::{Edit, Entry, EntryId, ModrinthFile, PackDocument, Release};
-use mcman_model::addons::AddonSource;
-use mcman_ops::editing::{key_of, Descriptions, EntryKey};
+use mcman_ops::editing::{key_of, EntryKey};
 
 use crate::{
     app::{contents_summary, AfterSaving, App, Lookup, Page, SAVING},
@@ -118,19 +117,13 @@ impl App {
     }
 
     pub(crate) fn describe_new_rows(&mut self) {
-        fn collect(known: &mut Descriptions, entries: &[Entry], new: &mut Vec<AddonSource>) {
-            for entry in entries {
-                if let Some(addon) = &entry.addon {
-                    if let Slot::Vacant(slot) = known.entry(key_of(addon)) {
-                        slot.insert(None);
-                        new.push(addon.clone());
-                    }
-                }
-                collect(known, &entry.children, new);
+        let mut new = Vec::new();
+        for addon in Entry::walk(&self.entries).filter_map(|entry| entry.addon.as_ref()) {
+            if let Slot::Vacant(slot) = self.descriptions.entry(key_of(addon)) {
+                slot.insert(None);
+                new.push(addon.clone());
             }
         }
-        let mut new = Vec::new();
-        collect(&mut self.descriptions, &self.entries, &mut new);
         let asked = new.iter().map(|addon| (key_of(addon), Lookup::WithTheRows));
         self.lookups.extend(asked);
 
@@ -146,10 +139,8 @@ impl App {
     }
 
     fn any_unknown(&self, entries: &[Entry]) -> bool {
-        entries.iter().any(|entry| {
-            EntryKey::of(entry).is_some_and(|key| !self.projects.contains_key(&key))
-                || self.any_unknown(&entry.children)
-        })
+        Entry::walk(entries)
+            .any(|entry| EntryKey::of(entry).is_some_and(|key| !self.projects.contains_key(&key)))
     }
 
     pub(crate) fn undo(&mut self) {
@@ -184,18 +175,10 @@ impl App {
     }
 
     pub(crate) fn updatable(&self) -> Vec<EntryId> {
-        fn walk(app: &App, entries: &[Entry], found: &mut Vec<EntryId>) {
-            for entry in entries {
-                if entry.actions.update && app.newer(entry).is_some() {
-                    found.push(entry.id.clone());
-                }
-                walk(app, &entry.children, found);
-            }
-        }
-        let mut found = Vec::new();
-        walk(self, &self.entries, &mut found);
-
-        found
+        Entry::walk(&self.entries)
+            .filter(|entry| entry.actions.update && self.newer(entry).is_some())
+            .map(|entry| entry.id.clone())
+            .collect()
     }
 
     pub(crate) fn update_all(&mut self) {

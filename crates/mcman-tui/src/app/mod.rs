@@ -323,7 +323,7 @@ impl App {
         &self.settings
     }
 
-    pub fn document(&self) -> &dyn PackDocument {
+    pub fn document(&self) -> &(dyn PackDocument + 'static) {
         self.document.as_ref()
     }
 

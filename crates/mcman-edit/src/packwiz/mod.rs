@@ -1,13 +1,11 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
-use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::Addon;
 use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 
 use crate::{
-    files::PackFiles, Edit, EditError, Entry, EntryId, EntryKind, FileChange, FileContents,
-    PackDocument, PackHeader, Place,
+    files::PackFiles, DocumentKind, Edit, EditError, Entry, EntryId, FileChange, FileContents,
+    PackDocument, PackHeader,
 };
 
 mod apply;
@@ -46,14 +44,8 @@ impl PackwizFolderPack {
 }
 
 impl PackDocument for PackwizFolderPack {
-    fn pack_entry(&self) -> Entry {
-        let header = self.header();
-        let details = header.version_details();
-        let mut entry = Entry::new(EntryId::of_the_pack(), EntryKind::Pack, header.name);
-        entry.takes = vec![Addon::NODE_NAME];
-        entry.details = details;
-
-        entry
+    fn kind(&self) -> DocumentKind {
+        DocumentKind::Modpack
     }
 
     fn header(&self) -> PackHeader {
@@ -62,10 +54,6 @@ impl PackDocument for PackwizFolderPack {
 
     fn entries(&self) -> Vec<Entry> {
         tree::entries(self)
-    }
-
-    fn holds_only_downloads(&self) -> bool {
-        true
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {
@@ -88,13 +76,5 @@ impl PackDocument for PackwizFolderPack {
         self.files.current = files;
 
         Ok(())
-    }
-
-    fn projects_present(&self, _place: &Place, side: Side) -> Vec<String> {
-        Entry::modrinth_projects(&self.entries(), side)
-    }
-
-    fn duplicate(&self) -> Box<dyn PackDocument> {
-        Box::new(self.clone())
     }
 }

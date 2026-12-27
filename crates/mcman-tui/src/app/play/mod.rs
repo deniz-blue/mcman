@@ -72,23 +72,11 @@ pub(crate) fn is_a_client_target(entry: &Entry) -> bool {
 }
 
 fn target_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
-    entries.iter().find_map(|entry| {
-        if is_a_target(entry) && entry.name == name {
-            return Some(entry);
-        }
-
-        target_named(&entry.children, name)
-    })
+    Entry::walk(entries).find(|entry| is_a_target(entry) && entry.name == name)
 }
 
 fn addon_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
-    entries.iter().find_map(|entry| {
-        if entry.kind == EntryKind::Addon && entry.name == name {
-            return Some(entry);
-        }
-
-        addon_named(&entry.children, name)
-    })
+    Entry::walk(entries).find(|entry| entry.kind == EntryKind::Addon && entry.name == name)
 }
 
 impl App {

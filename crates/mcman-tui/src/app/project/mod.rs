@@ -346,12 +346,7 @@ impl App {
         source: SourceKind,
         names: &[&str],
     ) -> Option<&'a Entry> {
-        entries
-            .iter()
-            .find_map(|entry| match self.is_project(entry, source, names) {
-                true => Some(entry),
-                false => self.entry_of(&entry.children, source, names),
-            })
+        Entry::walk(entries).find(|entry| self.is_project(entry, source, names))
     }
 
     pub(crate) fn version_held(&self, entry: &Entry) -> Option<String> {

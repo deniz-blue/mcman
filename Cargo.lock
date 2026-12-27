@@ -2280,6 +2280,7 @@ name = "mcman-edit"
 version = "0.6.0"
 dependencies = [
  "diffy",
+ "dyn-clone",
  "ignore",
  "kdl",
  "mcman-io",

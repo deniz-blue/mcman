@@ -55,15 +55,7 @@ impl PackEntries {
     }
 
     pub fn all(&self) -> Vec<&Entry> {
-        let mut found = Vec::new();
-        let mut waiting: Vec<&Entry> = self.entries.iter().rev().collect();
-
-        while let Some(entry) = waiting.pop() {
-            waiting.extend(entry.children.iter().rev());
-            found.push(entry);
-        }
-
-        found
+        Entry::walk(&self.entries).collect()
     }
 
     pub fn info(&self, entry: &Entry) -> Option<&ProjectInfo> {

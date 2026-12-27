@@ -15,8 +15,8 @@ use crate::{
         file_entry, file_name, folder_at, inside_the_pack, joined, json, pack_entry_of,
         set_pack_field, PackField,
     },
-    Actions, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange, FileContents,
-    Listing, NewAddon, PackDocument, PackHeader, Place, Release,
+    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange,
+    FileContents, Listing, NewAddon, PackDocument, PackHeader, Place, Release,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -100,10 +100,7 @@ impl CurseForgeDocument {
             return Ok(listed_id(project));
         }
 
-        let folder = match place {
-            Place::End => addon.folder.to_owned(),
-            place => folder_at(&self.entries(), place)?,
-        };
+        let folder = folder_at(&self.entries(), place, addon.folder)?;
         let inside = joined(&folder, file_name(&download.file_name)?);
         let path = joined(&self.overrides(), &inside);
         inside_the_pack(&path)?;
@@ -203,6 +200,10 @@ fn listed_entry(file: &CurseForgeManifestFile) -> Entry {
 }
 
 impl PackDocument for CurseForgeDocument {
+    fn kind(&self) -> DocumentKind {
+        DocumentKind::Modpack
+    }
+
     fn header(&self) -> PackHeader {
         match self.manifest() {
             Some(manifest) => {
@@ -237,10 +238,6 @@ impl PackDocument for CurseForgeDocument {
         let manifest = json::parsed(&self.files.current, MANIFEST_NAME).unwrap_or_default();
 
         pack_entry_of(&self.header(), &manifest, &FIELDS)
-    }
-
-    fn holds_only_downloads(&self) -> bool {
-        true
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {
@@ -285,13 +282,5 @@ impl PackDocument for CurseForgeDocument {
         self.files.current = self.files.replayed(changes, &[])?;
 
         Ok(())
-    }
-
-    fn projects_present(&self, _place: &Place, side: Side) -> Vec<String> {
-        Entry::modrinth_projects(&self.entries(), side)
-    }
-
-    fn duplicate(&self) -> Box<dyn PackDocument> {
-        Box::new(self.clone())
     }
 }

@@ -1,5 +1,6 @@
 use std::{collections::HashMap, fmt, path::PathBuf};
 
+use dyn_clone::DynClone;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{
     manifest::TargetType,
@@ -7,7 +8,7 @@ use mcman_model::{
 };
 use mcman_types::Side;
 
-use crate::{Edit, EditError, Entry, EntryId, EntryKind, FileContents, Place};
+use crate::{Edit, EditError, Entry, EntryId, FileContents, Place};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackHeader {
@@ -72,37 +73,46 @@ pub struct FileChange {
     pub after: Option<FileContents>,
 }
 
-pub trait PackDocument: Send + Sync {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DocumentKind {
+    Manifest,
+    Modpack,
+    Instance,
+}
+
+pub trait PackDocument: DynClone + Send + Sync {
+    fn kind(&self) -> DocumentKind;
+
     fn header(&self) -> PackHeader;
 
     fn entries(&self) -> Vec<Entry>;
 
     fn pack_entry(&self) -> Entry {
-        Entry::new(EntryId::of_the_pack(), EntryKind::Pack, self.header().name)
+        self.header().pack_entry()
     }
 
     fn holds_only_downloads(&self) -> bool {
-        false
+        self.kind() != DocumentKind::Manifest
     }
 
     fn builds_targets(&self) -> bool {
-        false
+        self.kind() == DocumentKind::Manifest
     }
 
     fn can_be_checked(&self) -> bool {
-        false
+        self.kind() == DocumentKind::Manifest
     }
 
     fn entries_can_be_reordered(&self) -> bool {
-        false
+        self.kind() == DocumentKind::Manifest
     }
 
     fn every_written_entry_has_a_page(&self) -> bool {
-        false
+        self.kind() == DocumentKind::Manifest
     }
 
     fn can_be_saved_as(&self) -> bool {
-        true
+        self.kind() != DocumentKind::Instance
     }
 
     fn warning_before_editing(&self) -> Option<&'static str> {
@@ -131,7 +141,9 @@ pub trait PackDocument: Send + Sync {
 
     fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError>;
 
-    fn projects_present(&self, place: &Place, side: Side) -> Vec<String>;
+    fn projects_present(&self, _place: &Place, side: Side) -> Vec<String> {
+        Entry::modrinth_projects(&self.entries(), side)
+    }
 
     fn problems(&self) -> Vec<Problem> {
         Vec::new()
@@ -140,6 +152,10 @@ pub trait PackDocument: Send + Sync {
     fn entries_to_resolve_again(&self) -> Vec<String> {
         Vec::new()
     }
+}
 
-    fn duplicate(&self) -> Box<dyn PackDocument>;
+impl dyn PackDocument {
+    pub fn duplicate(&self) -> Box<dyn PackDocument> {
+        dyn_clone::clone_box(self)
+    }
 }
