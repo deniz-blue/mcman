@@ -12,7 +12,7 @@ use tokio::sync::Semaphore;
 use crate::{
     context::{AppContext, CONCURRENCY},
     resolve::{
-        jobs::{Failures, Job, Jobs, Rows},
+        jobs::{Failures, Job, Jobs, Planned, Rows},
         reuse::Found,
         LockfileReuse, ProviderError,
     },
@@ -45,29 +45,19 @@ impl PartialEq for PlatformKey<'_> {
     }
 }
 
-enum Slot {
-    Held(Platform),
-    Job(usize),
-}
-
 fn slot<'a>(
     jobs: &mut Jobs<PlatformKey<'a>>,
     reuse: &LockfileReuse,
     target: usize,
     key: PlatformKey<'a>,
     held: &[Platform],
-) -> Slot {
+) -> Planned<Platform> {
     let held = held
         .iter()
         .find(|pinned| pinned.satisfies(&key.declared.value));
+    let reused = reuse.held(&key.declared.value, held);
 
-    match reuse.held(&key.declared.value, held) {
-        Some(held) => {
-            jobs.locked_for(target, key);
-            Slot::Held(held)
-        }
-        None => Slot::Job(jobs.needed_by(target, key)),
-    }
+    jobs.plan(target, key, reused)
 }
 
 pub(super) async fn resolve_platforms(
@@ -104,7 +94,7 @@ pub(super) async fn resolve_platforms(
     let name_of = |_: &PlatformKey| "platform".to_owned();
 
     let mut minecraft_jobs = Jobs::new();
-    let minecraft_slots: Vec<Option<Slot>> = declared
+    let minecraft_slots: Vec<Option<Planned<Platform>>> = declared
         .iter()
         .enumerate()
         .map(|(target, declared)| {
@@ -125,14 +115,14 @@ pub(super) async fn resolve_platforms(
     let minecraft_locked = minecraft_jobs.record_failures(results, failures, name_of);
 
     let mut jobs = Jobs::new();
-    let slots: Vec<Result<Vec<Slot>, usize>> = declared
+    let slots: Vec<Result<Vec<Planned<Platform>>, usize>> = declared
         .iter()
         .zip(minecraft_slots)
         .enumerate()
         .map(|(target, (declared, minecraft))| {
             let minecraft = match minecraft {
-                Some(Slot::Held(held)) => Some(held),
-                Some(Slot::Job(job)) => match &minecraft_locked[job] {
+                Some(Planned::Locked(held)) => Some(held),
+                Some(Planned::Job(job)) => match &minecraft_locked[job] {
                     Some(Ok(pinned)) => Some(pinned.clone()),
                     Some(Err(failure)) if reuse.resolves() => return Err(*failure),
                     _ => None,
@@ -149,7 +139,7 @@ pub(super) async fn resolve_platforms(
                 .requested
                 .iter()
                 .map(|platform| match (platform.value.kind, &minecraft) {
-                    (PlatformKind::Minecraft, Some(pinned)) => Slot::Held(pinned.clone()),
+                    (PlatformKind::Minecraft, Some(pinned)) => Planned::Locked(pinned.clone()),
                     _ => {
                         let key = PlatformKey {
                             declared: platform,
@@ -175,8 +165,8 @@ pub(super) async fn resolve_platforms(
                 Ok(slots) => {
                     for slot in slots {
                         match slot {
-                            Slot::Held(platform) => resolved.platforms.push(platform),
-                            Slot::Job(job) => match &locked[job] {
+                            Planned::Locked(platform) => resolved.platforms.push(platform),
+                            Planned::Job(job) => match &locked[job] {
                                 Some(Ok(platform)) => resolved.platforms.push(platform.clone()),
                                 Some(Err(failure)) => resolved.failed.push(*failure),
                                 None => {}

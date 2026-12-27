@@ -16,6 +16,11 @@ pub(super) struct Job<Key> {
 
 pub(super) type Outcomes<R> = Vec<Option<Result<R, usize>>>;
 
+pub(super) enum Planned<L> {
+    Locked(L),
+    Job(usize),
+}
+
 pub struct Failure {
     pub name: String,
     pub error: ResolveError,
@@ -61,7 +66,19 @@ impl<Key: PartialEq> Jobs<Key> {
         Self(Vec::new())
     }
 
-    pub fn locked_for(&mut self, target: usize, key: Key) -> usize {
+    pub fn plan<L>(&mut self, target: usize, key: Key, locked: Option<L>) -> Planned<L> {
+        let at = self.index_of(target, key);
+
+        match locked {
+            Some(locked) => Planned::Locked(locked),
+            None => {
+                self.0[at].is_needed = true;
+                Planned::Job(at)
+            }
+        }
+    }
+
+    fn index_of(&mut self, target: usize, key: Key) -> usize {
         let at = match self.0.iter().position(|job| job.key == key) {
             Some(at) => at,
             None => {
@@ -77,13 +94,6 @@ impl<Key: PartialEq> Jobs<Key> {
         if !targets.contains(&target) {
             targets.push(target);
         }
-
-        at
-    }
-
-    pub fn needed_by(&mut self, target: usize, key: Key) -> usize {
-        let at = self.locked_for(target, key);
-        self.0[at].is_needed = true;
 
         at
     }

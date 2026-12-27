@@ -7,7 +7,7 @@ use miette::{bail, miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     install::{load_installed, write_installed},
-    project::{resolve_lockfile, LockUpdate, Project, TargetSelection},
+    project::{declared_target, locked_target, resolve_lockfile, Project},
     pull::{find_changes, BuiltFolder, ChangeCache, FolderChanges},
 };
 
@@ -64,13 +64,10 @@ impl PlayTarget {
         reporter: &TaskReporter,
     ) -> Result<Self> {
         client_target(project, target)?;
-        let LockUpdate { lockfile, broken } = resolve_lockfile(ctx, project, reporter).await?;
-        if broken.includes_target(target) {
-            broken.into_result()?;
-        }
-        let locked = lockfile
-            .target(target)
-            .ok_or_else(|| miette!("`{target}` is missing from the lockfile"))?;
+        let lockfile = resolve_lockfile(ctx, project, reporter)
+            .await?
+            .lockfile_unless_broken(target)?;
+        let locked = locked_target(&lockfile, target)?;
 
         let mut minecraft = None;
         let mut loader = None;
@@ -207,13 +204,7 @@ pub async fn play(
 }
 
 fn client_target(project: &Project, target: &str) -> Result<()> {
-    let selection = TargetSelection::from_names(vec![target.to_owned()]);
-    let flat = selection
-        .select(&project.flat)?
-        .first()
-        .copied()
-        .ok_or_else(|| miette!("there is no target named `{target}`"))?;
-    let kind = flat.target.kind;
+    let kind = declared_target(&project.flat, target)?.target.kind;
     if kind != TargetType::Client {
         bail!("`{target}` is a {kind} target. Only client targets are played");
     }

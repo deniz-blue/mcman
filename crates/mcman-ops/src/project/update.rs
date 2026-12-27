@@ -8,7 +8,7 @@ use mcman_io::{
 use mcman_kdl::KdlWrite;
 use mcman_model::lockfile::{lockfile_path, LockedTarget, Lockfile};
 use mcman_output::{TaskHandle, TaskReporter};
-use miette::Result;
+use miette::{miette, Result};
 
 use crate::{
     broken::BrokenEntries,
@@ -20,6 +20,22 @@ use crate::{
 pub struct LockUpdate {
     pub lockfile: Lockfile,
     pub broken: BrokenEntries,
+}
+
+impl LockUpdate {
+    pub(crate) fn lockfile_unless_broken(self, target: &str) -> Result<Lockfile> {
+        if self.broken.includes_target(target) {
+            self.broken.into_result()?;
+        }
+
+        Ok(self.lockfile)
+    }
+}
+
+pub(crate) fn locked_target<'l>(lockfile: &'l Lockfile, name: &str) -> Result<&'l LockedTarget> {
+    lockfile
+        .target(name)
+        .ok_or_else(|| miette!("`{name}` is missing from the lockfile"))
 }
 
 pub async fn update_lockfile(

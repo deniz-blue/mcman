@@ -117,6 +117,13 @@ impl BrokenEntries {
             .collect()
     }
 
+    pub(crate) fn into_first_result(self) -> Result<()> {
+        match self.0.into_iter().next() {
+            Some(entry) => Err(entry.error),
+            None => Ok(()),
+        }
+    }
+
     pub fn into_result(self) -> Result<()> {
         let mut errors: Vec<Report> = self.0.into_iter().map(|entry| entry.error).collect();
 

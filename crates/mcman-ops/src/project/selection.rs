@@ -1,5 +1,5 @@
 use mcman_model::flat::{FlatManifest, FlatTarget};
-use miette::{bail, Result};
+use miette::{miette, Result};
 
 pub enum TargetSelection {
     All,
@@ -37,15 +37,16 @@ impl TargetSelection {
         };
 
         for name in names {
-            if !flat
-                .targets
-                .iter()
-                .any(|target| &target.target.name == name)
-            {
-                bail!("there is no target named `{name}`");
-            }
+            declared_target(flat, name)?;
         }
 
         Ok(())
     }
+}
+
+pub(crate) fn declared_target<'f>(flat: &'f FlatManifest, name: &str) -> Result<&'f FlatTarget> {
+    flat.targets
+        .iter()
+        .find(|target| target.target.name == name)
+        .ok_or_else(|| miette!("there is no target named `{name}`"))
 }

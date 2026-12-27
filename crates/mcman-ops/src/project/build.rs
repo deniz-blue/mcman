@@ -5,20 +5,20 @@ use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     flat::FlatTarget,
     lockfile::{LockedTarget, Lockfile},
-    package::ResolvedPackageHash,
 };
 use mcman_output::{Amount, TaskHandle, TaskReporter};
-use miette::{miette, Result};
+use miette::Result;
 
 use crate::{
-    after_a_warning, bracketed_unless_all,
-    broken::{quoted, BrokenEntries, BrokenEntry},
+    after_a_warning,
+    broken::{quoted, BrokenEntries},
     context::AppContext,
     install::{load_installed, Blacklist, InstalledTarget, InstalledTargets},
-    package_cache::{cache_packages, CachedPackages, ObjectFile},
+    package_cache::{cache_target_packages, CachedPackages, ObjectFile},
     project::{
+        declared_target,
         installer::TargetInstaller,
-        resolve_lockfile,
+        locked_target, resolve_lockfile,
         target_files::{needed_packages, overwritten_paths, target_files},
         update_lockfile, LockUpdate, Project, TargetSelection,
     },
@@ -60,11 +60,16 @@ pub async fn build(
         .collect();
     let targets = locked_targets(&lockfile, resolved)?;
     let manifest = Location::Path(project.manifest_path.clone());
-    let cached = cache_needed_packages(
+    let needed: Vec<_> = targets
+        .iter()
+        .map(|(flat, locked)| (flat.target.name.as_str(), needed_packages(locked)))
+        .collect();
+    let cached = cache_target_packages(
         ctx,
         &manifest,
-        &targets,
+        &needed,
         project.flat.targets.len(),
+        |_| true,
         reporter,
         &mut broken,
     )
@@ -134,8 +139,8 @@ pub(crate) async fn exported_files(
     target: &str,
     reporter: &TaskReporter,
 ) -> Result<Vec<ObjectFile>> {
+    declared_target(&project.flat, target)?;
     let selection = TargetSelection::Named(vec![target.to_owned()]);
-    let selected = selection.select(&project.flat)?;
     let LockUpdate {
         lockfile,
         mut broken,
@@ -143,23 +148,21 @@ pub(crate) async fn exported_files(
     broken.take_unasked(&selection);
     broken.into_result()?;
 
-    let targets = locked_targets(&lockfile, selected)?;
+    let locked = locked_target(&lockfile, target)?;
     let manifest = Location::Path(project.manifest_path.clone());
     let mut uncached = BrokenEntries::default();
-    let cached = cache_needed_packages(
+    let cached = cache_target_packages(
         ctx,
         &manifest,
-        &targets,
+        &[(target, needed_packages(locked))],
         project.flat.targets.len(),
+        |_| true,
         reporter,
         &mut uncached,
     )
     .await;
     uncached.into_result()?;
 
-    let [(_, locked)] = targets[..] else {
-        return Err(miette!("there is no target named `{target}`"));
-    };
     let files = TargetFile::of_target(locked, &cached)?;
     let task = reporter.task("Exporting");
     let exported = target_files(ctx, locked, &files, project.directory(), None, &task, "").await?;
@@ -173,55 +176,8 @@ fn locked_targets<'f, 'l>(
 ) -> Result<Vec<SelectedTarget<'f, 'l>>> {
     selected
         .into_iter()
-        .map(|flat| {
-            let name = &flat.target.name;
-            let locked = lockfile
-                .target(name)
-                .ok_or_else(|| miette!("`{name}` is missing from the lockfile"))?;
-
-            Ok((flat, locked))
-        })
+        .map(|flat| Ok((flat, locked_target(lockfile, &flat.target.name)?)))
         .collect()
-}
-
-async fn cache_needed_packages(
-    ctx: &AppContext,
-    manifest: &Location,
-    targets: &[SelectedTarget<'_, '_>],
-    target_count: usize,
-    reporter: &TaskReporter,
-    broken: &mut BrokenEntries,
-) -> CachedPackages {
-    let entries: Vec<_> = targets
-        .iter()
-        .flat_map(|(_, locked)| needed_packages(locked))
-        .collect();
-    let users_of = |id: &ResolvedPackageHash| -> Vec<&str> {
-        targets
-            .iter()
-            .filter(|(_, locked)| needed_packages(locked).iter().any(|entry| entry.id == *id))
-            .map(|(flat, _)| flat.target.name.as_str())
-            .collect()
-    };
-    let (cached, failed) =
-        cache_packages(ctx, manifest, &entries, &reporter.task("Preparing"), |id| {
-            bracketed_unless_all(&users_of(id), target_count)
-        })
-        .await;
-
-    for failure in failed {
-        let users = users_of(&failure.id)
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
-        broken.push(BrokenEntry {
-            name: failure.name,
-            targets: users,
-            error: failure.error,
-        });
-    }
-
-    cached
 }
 
 async fn export_targets(

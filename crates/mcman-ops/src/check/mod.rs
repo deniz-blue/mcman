@@ -9,7 +9,6 @@ use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     flat::FlatTarget,
     lockfile::{LockedTarget, PackageEntry},
-    package::ResolvedPackageHash,
     platform::{Platform, PlatformKind},
 };
 use mcman_output::TaskReporter;
@@ -18,10 +17,9 @@ use mcman_types::Side;
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
-    bracketed_unless_all,
-    broken::{BrokenEntries, BrokenEntry},
+    broken::BrokenEntries,
     context::{AppContext, CONCURRENCY},
-    package_cache::{cache_packages, packages_in_store, CachedPackages},
+    package_cache::{cache_target_packages, packages_in_store, CachedPackages},
     project::{
         declared_entries, locked_as_declared, update_lockfile, DeclaredSource, LockUpdate, Project,
         TargetSelection,
@@ -196,40 +194,26 @@ async fn cache_jars(
     reporter: &TaskReporter,
     broken: &mut BrokenEntries,
 ) -> CachedPackages {
-    let entries: Vec<PackageEntry<'_>> = targets
+    let listed: Vec<_> = targets
         .iter()
-        .flat_map(|(_, locked)| locked.package_entries().filter(may_hold_jars))
+        .map(|(flat, locked)| {
+            let entries = locked.package_entries().collect();
+
+            (flat.target.name.as_str(), entries)
+        })
         .collect();
     let manifest = Location::Path(project.manifest_path.clone());
-    let users_of = |id: &ResolvedPackageHash| -> Vec<&str> {
-        targets
-            .iter()
-            .filter(|(_, locked)| locked.package_entries().any(|entry| entry.id == *id))
-            .map(|(flat, _)| flat.target.name.as_str())
-            .collect()
-    };
-    let (cached, failed) = cache_packages(
+
+    cache_target_packages(
         ctx,
         &manifest,
-        &entries,
-        &reporter.task("Preparing"),
-        |id| bracketed_unless_all(&users_of(id), project.flat.targets.len()),
+        &listed,
+        project.flat.targets.len(),
+        may_hold_jars,
+        reporter,
+        broken,
     )
-    .await;
-
-    for failure in failed {
-        let users = users_of(&failure.id)
-            .into_iter()
-            .map(str::to_owned)
-            .collect();
-        broken.push(BrokenEntry {
-            name: failure.name,
-            targets: users,
-            error: failure.error,
-        });
-    }
-
-    cached
+    .await
 }
 
 fn jar_files(locked: &LockedTarget, cached: &CachedPackages) -> Result<Vec<ListedJar>> {

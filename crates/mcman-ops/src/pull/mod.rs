@@ -8,19 +8,19 @@ use mcman_io::{
 };
 use mcman_mmc::Instance;
 use mcman_model::{
-    flat::FlatTarget,
     lockfile::lockfile_path,
     manifest::{Include, TargetType},
 };
 use mcman_output::TaskReporter;
 use mcman_types::Side;
-use miette::{bail, miette, IntoDiagnostic, Result};
+use miette::{bail, IntoDiagnostic, Result};
 
 use crate::{
+    broken::BrokenEntries,
     context::AppContext,
     install::{load_installed, write_installed, InstalledTarget, STATE_FILE_NAME},
-    package_cache::cache_packages,
-    project::{path_read_by, resolve_lockfile, LockUpdate, Project, TargetSelection},
+    package_cache::cache_target_packages,
+    project::{declared_target, locked_target, path_read_by, resolve_lockfile, Project},
 };
 
 mod apply;
@@ -63,7 +63,7 @@ pub struct FolderChanges {
 
 impl BuiltFolder {
     pub async fn of_target(project: &Project, target: &str) -> Result<Self> {
-        flat_target(project, target)?;
+        declared_target(&project.flat, target)?;
         let installed = load_installed(&project.manifest_path).await?;
         let Some(record) = installed.get(target).cloned() else {
             bail!(
@@ -119,7 +119,7 @@ pub async fn find_changes(
     reporter: &TaskReporter,
 ) -> Result<FolderChanges> {
     let target = built.record.name.clone();
-    let flat = flat_target(project, &target)?;
+    let flat = declared_target(&project.flat, &target)?;
     let kind = flat.target.kind;
     if !matches!(
         kind,
@@ -132,26 +132,23 @@ pub async fn find_changes(
     }
 
     let manifest = read_text(&project.manifest_path).await?;
-    let LockUpdate { lockfile, broken } = resolve_lockfile(ctx, project, reporter).await?;
-    if broken.includes_target(&target) {
-        broken.into_result()?;
-    }
-    let locked = lockfile
-        .target(&target)
-        .ok_or_else(|| miette!("`{target}` is missing from the lockfile"))?;
-    let entries: Vec<_> = locked.package_entries().collect();
+    let lockfile = resolve_lockfile(ctx, project, reporter)
+        .await?
+        .lockfile_unless_broken(&target)?;
+    let locked = locked_target(&lockfile, &target)?;
     let location = Location::Path(project.manifest_path.clone());
-    let (cached, failed) = cache_packages(
+    let mut broken = BrokenEntries::default();
+    let cached = cache_target_packages(
         ctx,
         &location,
-        &entries,
-        &reporter.task("Preparing"),
-        |_| None,
+        &[(&target, locked.package_entries().collect())],
+        1,
+        |_| true,
+        reporter,
+        &mut broken,
     )
     .await;
-    if let Some(failure) = failed.into_iter().next() {
-        return Err(failure.error);
-    }
+    broken.into_first_result()?;
 
     let planner = Planner {
         ctx,
@@ -192,16 +189,6 @@ pub async fn find_changes(
         manifest,
         target_side: kind.side(),
     })
-}
-
-fn flat_target<'a>(project: &'a Project, target: &str) -> Result<&'a FlatTarget> {
-    let selection = TargetSelection::from_names(vec![target.to_owned()]);
-
-    selection
-        .select(&project.flat)?
-        .first()
-        .copied()
-        .ok_or_else(|| miette!("there is no target named `{target}`"))
 }
 
 async fn recorded_paths(project: &Project, built: &BuiltFolder) -> Result<HashSet<PathBuf>> {

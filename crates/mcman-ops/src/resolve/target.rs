@@ -11,6 +11,7 @@ use mcman_model::{
 };
 use mcman_output::{Amount, TaskHandle};
 use mcman_types::Side;
+use miette::SourceSpan;
 use tokio::sync::Semaphore;
 
 use crate::{
@@ -19,7 +20,7 @@ use crate::{
     resolve::{
         addon::resolve_addon,
         include::resolve_include,
-        jobs::{Failure, Failures, Job, Jobs, Rows},
+        jobs::{Failure, Failures, Job, Jobs, Planned, Rows},
         package::{recipe_of, reread_local_inputs, resolve_package},
         platform::{resolve_platforms, DeclaredPlatforms},
         reuse::{resolve_again, EntryName, Found},
@@ -85,19 +86,14 @@ impl PartialEq for PackageKey<'_> {
     }
 }
 
-enum Source<D> {
-    Held(Locked<D>),
-    Job(usize),
-}
-
 struct Wanted<'a, D> {
     held: Option<Locked<D>>,
-    source: Source<D>,
+    source: Planned<Locked<D>>,
     folder: &'a RelativePath,
     meta: PackageMeta,
 }
 
-struct Planned<'a> {
+struct TargetPlan<'a> {
     platforms: Vec<Platform>,
     is_reusable: bool,
     failed: Vec<usize>,
@@ -164,7 +160,7 @@ pub async fn resolve_targets(
         };
         let reusable = held[index].filter(|held| !reuse.resolves() || held.platforms == platforms);
         let held = reusable.unwrap_or(&empty);
-        let mut plan = Planned {
+        let mut plan = TargetPlan {
             platforms: platforms.clone(),
             is_reusable: reusable.is_some(),
             failed: resolved.failed.clone(),
@@ -187,16 +183,9 @@ pub async fn resolve_targets(
                 .is_pinned_by_lockfile()
                 .then(|| reuse.held(&addon.value, held.as_ref()))
                 .flatten();
-            let source = match reused {
-                Some(reused) => {
-                    addon_jobs.locked_for(index, key);
-                    Source::Held(reused)
-                }
-                None => Source::Job(addon_jobs.needed_by(index, key)),
-            };
             plan.addons.push(Wanted {
                 held,
-                source,
+                source: addon_jobs.plan(index, key, reused),
                 folder,
                 meta,
             });
@@ -216,16 +205,10 @@ pub async fn resolve_targets(
                 platforms,
                 locked_use,
             };
-            let source = match reuse.held(&include.value, held.as_ref()) {
-                Some(reused) => {
-                    include_jobs.locked_for(index, key);
-                    Source::Held(reused)
-                }
-                None => Source::Job(include_jobs.needed_by(index, key)),
-            };
+            let reused = reuse.held(&include.value, held.as_ref());
             plan.includes.push(Wanted {
                 held,
-                source,
+                source: include_jobs.plan(index, key, reused),
                 folder: &root,
                 meta: PackageMeta::default(),
             });
@@ -251,16 +234,9 @@ pub async fn resolve_targets(
             let reused = (!is_reread)
                 .then(|| reuse.held(&declaration.value, held.as_ref()))
                 .flatten();
-            let source = match reused {
-                Some(reused) => {
-                    package_jobs.locked_for(index, key);
-                    Source::Held(reused)
-                }
-                None => Source::Job(package_jobs.needed_by(index, key)),
-            };
             plan.packages.push(Wanted {
                 held,
-                source,
+                source: package_jobs.plan(index, key, reused),
                 folder,
                 meta: PackageMeta::from(&declaration.meta),
             });
@@ -414,83 +390,58 @@ pub async fn resolve_targets(
                 };
             };
 
+            let mut settling = Settling {
+                failures: &mut failures,
+                failed: &mut plan.failed,
+                target: index,
+            };
             let addons: Vec<LockedAddon> = plan
                 .addons
                 .into_iter()
-                .filter_map(|wanted| match wanted.source {
-                    Source::Held(held) => Some(held),
-                    Source::Job(job) => match &addons[job] {
-                        Some(Ok(resolved)) => {
-                            let locked = lock(resolved.clone(), wanted.folder.clone());
-                            let locked = with_meta(locked, &wanted.meta);
-                            let declared = &addon_jobs.get(job).key.declared;
-                            if !declared.source.is_pinned_by_lockfile()
-                                && !is_kept(reuse, &wanted.held, &locked)
-                            {
-                                let label = EntryKind::Use.label(&declared.source);
-                                let error = ResolveError::not_locked(&label, declared.span);
-                                let name = declared.value.entry_name();
-                                let failure = failures.add(name, error);
-                                failures.hit(failure, index);
-                                plan.failed.push(failure);
-                                return wanted.held;
-                            }
-                            Some(locked)
+                .filter_map(|wanted| {
+                    settling.entry(wanted.source, wanted.held, &addons, |job, found, held| {
+                        let locked = lock(found.clone(), wanted.folder.clone());
+                        let locked = with_meta(locked, &wanted.meta);
+                        let declared = &addon_jobs.get(job).key.declared;
+                        if declared.source.is_pinned_by_lockfile() || is_kept(reuse, held, &locked)
+                        {
+                            return Ok(locked);
                         }
-                        Some(Err(failure)) => {
-                            failures.hit(*failure, index);
-                            plan.failed.push(*failure);
-                            wanted.held
-                        }
-                        None => wanted.held,
-                    },
+
+                        Err(NotLocked {
+                            name: declared.value.entry_name(),
+                            label: EntryKind::Use.label(&declared.source),
+                            at: declared.span,
+                        })
+                    })
                 })
                 .collect();
             let includes: Vec<LockedInclude> = plan
                 .includes
                 .into_iter()
-                .filter_map(|wanted| match wanted.source {
-                    Source::Held(held) => Some(held),
-                    Source::Job(job) => match &includes[job] {
-                        Some(Ok(resolved)) => Some(lock(resolved.clone(), wanted.folder.clone())),
-                        Some(Err(failure)) => {
-                            failures.hit(*failure, index);
-                            plan.failed.push(*failure);
-                            wanted.held
-                        }
-                        None => wanted.held,
-                    },
+                .filter_map(|wanted| {
+                    settling.entry(wanted.source, wanted.held, &includes, |_, resolved, _| {
+                        Ok(lock(resolved.clone(), wanted.folder.clone()))
+                    })
                 })
                 .collect();
             let packages: Vec<LockedPackage> = plan
                 .packages
                 .into_iter()
                 .filter_map(|wanted| {
-                    let locked = match wanted.source {
-                        Source::Held(held) => Some(held),
-                        Source::Job(job) => match &packages[job] {
-                            Some(Ok(resolved)) => {
-                                let key = &package_jobs.get(job).key;
-                                if key.reread.is_some() && !is_kept(reuse, &wanted.held, resolved) {
-                                    let declared = key.declared;
-                                    let label = EntryKind::Package.label(&declared.name);
-                                    let error = ResolveError::not_locked(&label, declared.span);
-                                    let failure = failures.add(declared.name.clone(), error);
-                                    failures.hit(failure, index);
-                                    plan.failed.push(failure);
-                                    wanted.held
-                                } else {
-                                    Some(resolved.clone())
-                                }
+                    let locked =
+                        settling.entry(wanted.source, wanted.held, &packages, |job, now, held| {
+                            let key = &package_jobs.get(job).key;
+                            if key.reread.is_none() || is_kept(reuse, held, now) {
+                                return Ok(now.clone());
                             }
-                            Some(Err(failure)) => {
-                                failures.hit(*failure, index);
-                                plan.failed.push(*failure);
-                                wanted.held
-                            }
-                            None => wanted.held,
-                        },
-                    };
+
+                            Err(NotLocked {
+                                name: key.declared.name.clone(),
+                                label: EntryKind::Package.label(&key.declared.name),
+                                at: key.declared.span,
+                            })
+                        });
 
                     locked.map(|locked| with_meta(locked, &wanted.meta))
                 })
@@ -522,6 +473,48 @@ pub async fn resolve_targets(
         targets,
         failures: failures.into_hit(),
         reused_entries,
+    }
+}
+
+struct NotLocked {
+    name: String,
+    label: String,
+    at: SourceSpan,
+}
+
+struct Settling<'a> {
+    failures: &'a mut Failures,
+    failed: &'a mut Vec<usize>,
+    target: usize,
+}
+
+impl Settling<'_> {
+    fn entry<D, R>(
+        &mut self,
+        planned: Planned<Locked<D>>,
+        held: Option<Locked<D>>,
+        outcomes: &[Option<Result<R, usize>>],
+        accept: impl FnOnce(usize, &R, &Option<Locked<D>>) -> Result<Locked<D>, NotLocked>,
+    ) -> Option<Locked<D>> {
+        let job = match planned {
+            Planned::Locked(locked) => return Some(locked),
+            Planned::Job(job) => job,
+        };
+        let failure = match &outcomes[job] {
+            Some(Ok(resolved)) => match accept(job, resolved, &held) {
+                Ok(locked) => return Some(locked),
+                Err(NotLocked { name, label, at }) => {
+                    let error = ResolveError::not_locked(&label, at);
+                    self.failures.add(name, error)
+                }
+            },
+            Some(Err(failure)) => *failure,
+            None => return held,
+        };
+        self.failures.hit(failure, self.target);
+        self.failed.push(failure);
+
+        held
     }
 }
 

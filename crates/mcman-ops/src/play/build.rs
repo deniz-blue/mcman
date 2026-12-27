@@ -9,18 +9,20 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_output::TaskReporter;
-use miette::{miette, Result};
+use miette::Result;
 
 use crate::{
+    broken::BrokenEntries,
     context::AppContext,
     install::{
         self, load_installed, write_installed, Blacklist, HashedFile, InstalledTarget, PathContent,
     },
-    package_cache::{cache_packages, ObjectFile},
+    package_cache::{cache_target_packages, ObjectFile},
     play::{Instance, OwnFiles, OwnFilesAnswer, PlayAnswers, MODS},
     project::{
+        locked_target,
         target_files::{needed_packages, overwritten_paths},
-        update_lockfile, LockUpdate, Project,
+        update_lockfile, Project,
     },
     pull::{
         addon_folder, deleted_files_the_pack_renamed, files_of_the_pack, open_jar, ChangeCache,
@@ -123,27 +125,23 @@ async fn files_of(
     target: &str,
     reporter: &TaskReporter,
 ) -> Result<(Vec<ObjectFile>, HashSet<RelativePath>)> {
-    let LockUpdate { lockfile, broken } =
-        update_lockfile(ctx, project, &LockfileReuse::Prefer, reporter).await?;
-    if broken.includes_target(target) {
-        broken.into_result()?;
-    }
-    let locked = lockfile
-        .target(target)
-        .ok_or_else(|| miette!("`{target}` is missing from the lockfile"))?;
+    let lockfile = update_lockfile(ctx, project, &LockfileReuse::Prefer, reporter)
+        .await?
+        .lockfile_unless_broken(target)?;
+    let locked = locked_target(&lockfile, target)?;
     let manifest = Location::Path(project.manifest_path.clone());
-    let entries = needed_packages(locked);
-    let (cached, failed) = cache_packages(
+    let mut broken = BrokenEntries::default();
+    let cached = cache_target_packages(
         ctx,
         &manifest,
-        &entries,
-        &reporter.task("Preparing"),
-        |_| None,
+        &[(target, needed_packages(locked))],
+        1,
+        |_| true,
+        reporter,
+        &mut broken,
     )
     .await;
-    if let Some(failure) = failed.into_iter().next() {
-        return Err(failure.error);
-    }
+    broken.into_first_result()?;
 
     let target_files = TargetFile::of_target(locked, &cached)?;
     let files = target_files

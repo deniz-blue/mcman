@@ -7,10 +7,12 @@ use mcman_model::{
         artifact::PackageArtifact, folder::PinnedFolder, source::PinnedInput, ResolvedPackageHash,
     },
 };
-use mcman_output::TaskHandle;
-use miette::{bail, miette, Report, Result};
+use mcman_output::{TaskHandle, TaskReporter};
+use miette::{bail, miette, Result};
 
 use crate::{
+    bracketed_unless_all,
+    broken::{BrokenEntries, BrokenEntry},
     concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
 };
@@ -47,46 +49,54 @@ impl CachedPackages {
     }
 }
 
-pub struct FailedPackage {
-    pub id: ResolvedPackageHash,
-    pub name: String,
-    pub error: Report,
-}
-
-pub async fn cache_packages(
+pub(crate) async fn cache_target_packages(
     ctx: &AppContext,
     manifest: &Location,
-    entries: &[PackageEntry<'_>],
-    parent: &TaskHandle,
-    note_of: impl Fn(&ResolvedPackageHash) -> Option<String>,
-) -> (CachedPackages, Vec<FailedPackage>) {
-    let note_of = &note_of;
-    let tasks = unique_packages(entries)
-        .into_iter()
-        .map(|entry| async move {
-            cache_package(ctx, manifest, entry, parent, note_of(&entry.id))
-                .await
-                .map(|files| (entry.id.clone(), files))
-                .map_err(|error| FailedPackage {
-                    id: entry.id.clone(),
-                    name: entry.label.clone(),
-                    error: error.wrap_err(format!("could not fetch `{}`", entry.label)),
-                })
-        });
+    targets: &[(&str, Vec<PackageEntry<'_>>)],
+    target_count: usize,
+    is_wanted: impl Fn(&PackageEntry<'_>) -> bool,
+    reporter: &TaskReporter,
+    broken: &mut BrokenEntries,
+) -> CachedPackages {
+    let users_of = |id: &ResolvedPackageHash| -> Vec<&str> {
+        targets
+            .iter()
+            .filter(|(_, entries)| entries.iter().any(|entry| entry.id == *id))
+            .map(|(target, _)| *target)
+            .collect()
+    };
+    let parent = &reporter.task("Preparing");
+    let wanted = targets
+        .iter()
+        .flat_map(|(_, entries)| entries)
+        .filter(|entry| is_wanted(entry));
+    let tasks = unique_packages(wanted).into_iter().map(|entry| {
+        let note = bracketed_unless_all(&users_of(&entry.id), target_count);
+
+        async move {
+            (
+                entry,
+                cache_package(ctx, manifest, entry, parent, note).await,
+            )
+        }
+    });
     let results = join_at_most(CONCURRENCY, tasks).await;
 
     let mut cached = HashMap::new();
-    let mut failed = Vec::new();
-    for result in results {
+    for (entry, result) in results {
         match result {
-            Ok((id, files)) => {
-                cached.insert(id, files);
+            Ok(files) => {
+                cached.insert(entry.id.clone(), files);
             }
-            Err(failure) => failed.push(failure),
+            Err(error) => broken.push(BrokenEntry {
+                name: entry.label.clone(),
+                targets: users_of(&entry.id).into_iter().map(str::to_owned).collect(),
+                error: error.wrap_err(format!("could not fetch `{}`", entry.label)),
+            }),
         }
     }
 
-    (CachedPackages(cached), failed)
+    CachedPackages(cached)
 }
 
 pub(crate) async fn packages_in_store(
@@ -105,11 +115,13 @@ pub(crate) async fn packages_in_store(
     Ok(Some(CachedPackages(cached)))
 }
 
-fn unique_packages<'e>(entries: &'e [PackageEntry<'e>]) -> Vec<&'e PackageEntry<'e>> {
+fn unique_packages<'a, 'e: 'a>(
+    entries: impl IntoIterator<Item = &'a PackageEntry<'e>>,
+) -> Vec<&'a PackageEntry<'e>> {
     let mut seen = HashSet::new();
 
     entries
-        .iter()
+        .into_iter()
         .filter(|entry| seen.insert(&entry.id))
         .collect()
 }

@@ -23,8 +23,9 @@ pub(crate) use declared::{declared_entries, DeclaredEntry, DeclaredSource};
 pub(crate) use local_sources::{local_sources, path_read_by};
 pub(crate) use manifest_from_pack::{in_directory, manifest_text, LOOSE_FILES_FOLDERS};
 pub use manifest_from_pack::{manifest_from_pack, ManifestFromPack};
+pub(crate) use selection::declared_target;
 pub use selection::TargetSelection;
-pub(crate) use update::{locked_as_declared, resolve_lockfile};
+pub(crate) use update::{locked_as_declared, locked_target, resolve_lockfile};
 pub use update::{update_lockfile, LockUpdate};
 
 pub struct Project {
