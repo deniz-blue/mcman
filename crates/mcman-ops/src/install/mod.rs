@@ -12,6 +12,7 @@ use crate::{context::AppContext, package_cache::ObjectFile};
 mod blacklist;
 mod installed;
 mod path_content;
+mod seen_files;
 
 pub use blacklist::Blacklist;
 pub use installed::{
@@ -19,19 +20,25 @@ pub use installed::{
     InstalledTargets, PickedInstance, StateFileError, STATE_FILE_NAME,
 };
 pub(crate) use path_content::PathContent;
+pub use seen_files::{SeenFile, SeenFiles};
+
+pub struct LocalFolder<'a> {
+    pub root: &'a Path,
+    pub seen: &'a SeenFiles,
+}
 
 pub async fn copy_files(
     ctx: &AppContext,
     label: &str,
-    root: &Path,
+    folder: &LocalFolder<'_>,
     files: &[ObjectFile],
     recorded: &[ObjectFile],
     overwritten: &HashSet<RelativePath>,
     parent: &TaskHandle,
 ) -> Result<()> {
     for file in files {
-        let destination = root.join(&file.path);
-        let found = PathContent::read(&destination).await?;
+        let destination = folder.root.join(&file.path);
+        let found = folder.seen.content(&destination).await?;
 
         if found.is_installed(file) {
             continue;
@@ -51,6 +58,10 @@ pub async fn copy_files(
             if file.executable {
                 make_executable(&destination).await?;
             }
+            folder
+                .seen
+                .remember(&destination, file.object.key.clone())
+                .await?;
         } else {
             report_kept(parent, label, &file.path);
         }

@@ -10,7 +10,9 @@ use miette::Result;
 use crate::{
     broken::BrokenEntries,
     context::AppContext,
-    install::{self, write_installed, Blacklist, InstalledTarget, InstalledTargets},
+    install::{
+        self, write_installed, Blacklist, InstalledTarget, InstalledTargets, LocalFolder, SeenFiles,
+    },
     package_cache::ObjectFile,
     project::Project,
 };
@@ -21,6 +23,7 @@ pub struct TargetInstaller<'a> {
     pub installed: InstalledTargets,
     pub blacklist: Blacklist,
     pub task: TaskHandle,
+    pub seen: SeenFiles,
 }
 
 impl TargetInstaller<'_> {
@@ -50,10 +53,14 @@ impl TargetInstaller<'_> {
         };
 
         let root = self.root_path(&target.root);
+        let folder = LocalFolder {
+            root: &root,
+            seen: &self.seen,
+        };
         install::copy_files(
             self.ctx,
             &target.name,
-            &root,
+            &folder,
             &target.files,
             recorded,
             overwritten,

@@ -2,58 +2,28 @@ use std::{
     collections::HashMap,
     path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, PoisonError},
-    time::SystemTime,
 };
 
-use mcman_io::fs::{is_executable, metadata_if_exists, FsError};
+use mcman_io::fs::FsError;
 use mcman_store::ObjectKey;
-use miette::{IntoDiagnostic, Result};
+use miette::Result;
 
 use crate::{
     context::AppContext,
-    install::PathContent,
+    install::{PathContent, SeenFiles},
     pull::identify::{jar_contents, on_modrinth, JarContents, OnModrinth},
 };
 
 #[derive(Default)]
 pub struct ChangeCache {
-    files: Mutex<HashMap<PathBuf, SeenFile>>,
+    pub(crate) files: SeenFiles,
     on_modrinth: Mutex<HashMap<ObjectKey, Option<OnModrinth>>>,
     jars: Mutex<HashMap<ObjectKey, JarContents>>,
 }
 
-#[derive(Clone)]
-struct SeenFile {
-    length: u64,
-    modified: SystemTime,
-    key: ObjectKey,
-}
-
 impl ChangeCache {
     pub(crate) async fn content(&self, path: &Path) -> Result<PathContent> {
-        let Some(found) = metadata_if_exists(path).await? else {
-            return Ok(PathContent::Missing);
-        };
-        if !found.is_file() {
-            return Ok(PathContent::NotAFile);
-        }
-        let length = found.len();
-        let modified = found.modified().into_diagnostic()?;
-        let executable = is_executable(&found);
-
-        let seen = locked(&self.files).get(path).cloned();
-        let key = match seen {
-            Some(seen) if seen.length == length && seen.modified == modified => seen.key,
-            _ => ObjectKey::of_file(path).await?,
-        };
-        let seen = SeenFile {
-            length,
-            modified,
-            key: key.clone(),
-        };
-        locked(&self.files).insert(path.to_owned(), seen);
-
-        Ok(PathContent::File { key, executable })
+        self.files.content(path).await
     }
 
     pub(crate) async fn on_modrinth(

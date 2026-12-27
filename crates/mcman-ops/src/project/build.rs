@@ -13,7 +13,7 @@ use crate::{
     after_a_warning,
     broken::{quoted, BrokenEntries},
     context::AppContext,
-    install::{load_installed, Blacklist, InstalledTarget, InstalledTargets},
+    install::{load_installed, Blacklist, InstalledTarget, InstalledTargets, SeenFiles},
     package_cache::{cache_target_packages, CachedPackages, ObjectFile},
     project::{
         declared_target,
@@ -91,7 +91,9 @@ pub async fn build(
     )
     .await;
 
+    let record = ctx.store.seen_files_path(&project.manifest_path);
     let mut installer = TargetInstaller {
+        seen: SeenFiles::load(&record).await,
         ctx,
         project,
         installed,
@@ -120,6 +122,8 @@ pub async fn build(
             Err(error) => broken.push_target(&installed.name, "install", error),
         }
     }
+
+    installer.seen.save(&record).await;
 
     let not_built: Vec<&str> = selected
         .iter()

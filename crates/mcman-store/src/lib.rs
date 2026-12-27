@@ -88,6 +88,13 @@ impl Store {
         paths::http(&self.path)
     }
 
+    pub fn seen_files_path(&self, manifest: &Path) -> PathBuf {
+        let manifest = std::path::absolute(manifest).unwrap_or_else(|_| manifest.to_owned());
+        let name = blake3::hash(manifest.as_os_str().as_encoded_bytes()).to_hex();
+
+        paths::seen(&self.path).join(format!("{name}.json"))
+    }
+
     pub fn objects(&self) -> &ObjectStore {
         &self.objects
     }

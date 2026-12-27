@@ -15,7 +15,8 @@ use crate::{
     broken::BrokenEntries,
     context::AppContext,
     install::{
-        self, load_installed, write_installed, Blacklist, HashedFile, InstalledTarget, PathContent,
+        self, load_installed, write_installed, Blacklist, HashedFile, InstalledTarget, LocalFolder,
+        PathContent,
     },
     package_cache::{cache_target_packages, ObjectFile},
     play::{Instance, OwnFiles, OwnFilesAnswer, PlayAnswers, MODS},
@@ -103,10 +104,14 @@ pub async fn build_into_instance(
             remove_file_if_exists(&game.join(entry)).await?;
         }
     }
+    let folder = LocalFolder {
+        root: &game,
+        seen: &cache.files,
+    };
     install::copy_files(
         ctx,
         target,
-        &game,
+        &folder,
         &build.files,
         recorded,
         &overwritten,

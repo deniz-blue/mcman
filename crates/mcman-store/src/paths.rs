@@ -24,13 +24,18 @@ pub(super) fn http(store: &Path) -> PathBuf {
     store.join("http")
 }
 
-pub(super) fn directories(store: &Path) -> [PathBuf; 6] {
+pub(super) fn seen(store: &Path) -> PathBuf {
+    store.join("seen")
+}
+
+pub(super) fn directories(store: &Path) -> [PathBuf; 7] {
     [
         objects(store),
         checksums(store),
         packages(store),
         logs(store),
         http(store),
+        seen(store),
         tmp(store),
     ]
 }

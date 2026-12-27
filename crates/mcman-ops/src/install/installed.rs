@@ -174,9 +174,16 @@ pub async fn write_installed(
         picked_instances: installed.picked_instances.clone(),
     };
 
-    match serde_json::to_vec_pretty(&state) {
-        Ok(json) => Ok(write_atomically(&path, &json).await?),
+    match serde_json::to_string_pretty(&state) {
+        Ok(json) => Ok(write_unless_same(&path, &json).await?),
         Err(source) => Err(StateFileError::Encode { path, source }),
+    }
+}
+
+async fn write_unless_same(path: &Path, text: &str) -> Result<(), FsError> {
+    match read_text_if_exists(path).await?.as_deref() == Some(text) {
+        true => Ok(()),
+        false => write_atomically(path, text.as_bytes()).await,
     }
 }
 

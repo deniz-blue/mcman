@@ -1,6 +1,7 @@
 pub mod checksum;
 pub mod download;
 pub mod file_lock;
+pub mod file_stamp;
 pub mod fs;
 pub mod http;
 #[cfg(feature = "kdl")]
