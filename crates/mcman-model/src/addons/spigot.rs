@@ -1,5 +1,7 @@
 use kdl::KdlNode;
-use mcman_kdl::{id_value, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    id_value, push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
@@ -39,8 +41,6 @@ impl KdlRead for SpigotAddon {
 impl KdlWrite for SpigotAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(id_value(&self.resource));
-        if let Some(version) = &self.version {
-            node.push((VERSION.name, version.as_str()));
-        }
+        push_property(node, &VERSION, self.version.as_deref());
     }
 }

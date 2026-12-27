@@ -6,8 +6,8 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_kdl::{
-    push_child, push_children, EntryDescription, Errors, KdlMaybeRead, KdlNamedNode, KdlRead,
-    KdlWrite, Reader, ValueKind,
+    push_child, push_children, push_property, EntryDescription, Errors, KdlMaybeRead, KdlNamedNode,
+    KdlRead, KdlWrite, Reader, ValueKind,
 };
 use url::Url;
 
@@ -131,8 +131,6 @@ impl KdlWrite for PinnedFile {
         if self.executable {
             node.push((EXECUTABLE.name, true));
         }
-        if let Some(url) = &self.url {
-            node.push((URL.name, url.as_str()));
-        }
+        push_property(node, &URL, self.url.as_ref().map(Url::as_str));
     }
 }

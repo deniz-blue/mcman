@@ -1,5 +1,7 @@
 use kdl::KdlNode;
-use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 
 use crate::addons::version_request::VersionRequest;
 
@@ -69,12 +71,8 @@ impl KdlRead for ModrinthAddon {
 impl KdlWrite for ModrinthAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.id.as_str());
-        if let Some(version) = &self.version {
-            node.push((VERSION.name, version.as_str()));
-        }
-        if let Some(loader) = &self.loader {
-            node.push((LOADER.name, loader.as_str()));
-        }
+        push_property(node, &VERSION, self.version.as_deref());
+        push_property(node, &LOADER, self.loader.as_deref());
         if !self.files.is_empty() {
             node.push((FILES.name, self.files.join(" ")));
         }

@@ -1,5 +1,5 @@
 use kdl::KdlNode;
-use mcman_kdl::{EntryDescription, KdlMaybeRead, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{push_property, EntryDescription, KdlMaybeRead, KdlWrite, Reader, ValueKind};
 
 const PROJECT_ID: EntryDescription = EntryDescription::new(
     "modrinth:project",
@@ -37,9 +37,7 @@ impl KdlMaybeRead for ModrinthOrigin {
 impl KdlWrite for ModrinthOrigin {
     fn write(&self, node: &mut KdlNode) {
         node.push((PROJECT_ID.name, self.project_id.as_str()));
-        if let Some(slug) = &self.project_slug {
-            node.push((PROJECT_SLUG.name, slug.as_str()));
-        }
+        push_property(node, &PROJECT_SLUG, self.project_slug.as_deref());
         node.push((PROJECT_TITLE.name, self.project_title.as_str()));
         node.push((VERSION_ID.name, self.version_id.as_str()));
     }

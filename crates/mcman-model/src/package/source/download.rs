@@ -4,7 +4,8 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_kdl::{
-    EntryDescription, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader, ValueKind,
+    push_property, EntryDescription, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader,
+    ValueKind,
 };
 use percent_encoding::percent_decode_str;
 
@@ -77,9 +78,7 @@ impl KdlWrite for Download {
         node.push(self.url.as_str());
         write_download_path(node, &self.url, &self.path);
         self.checksums.write(node);
-        if let Some(size) = self.size {
-            node.push((SIZE.name, i128::from(size)));
-        }
+        push_property(node, &SIZE, self.size.map(i128::from));
         if let Some(modrinth) = &self.modrinth {
             modrinth.write(node);
         }

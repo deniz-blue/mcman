@@ -1,5 +1,7 @@
 use kdl::KdlNode;
-use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
@@ -47,11 +49,7 @@ impl KdlRead for GitHubAddon {
 impl KdlWrite for GitHubAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.repository.as_str());
-        if let Some(tag) = &self.tag {
-            node.push((TAG.name, tag.as_str()));
-        }
-        if let Some(asset) = &self.asset {
-            node.push((ASSET.name, asset.as_str()));
-        }
+        push_property(node, &TAG, self.tag.as_deref());
+        push_property(node, &ASSET, self.asset.as_deref());
     }
 }

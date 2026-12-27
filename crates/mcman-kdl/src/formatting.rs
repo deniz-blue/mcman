@@ -7,6 +7,8 @@ use kdl::{KdlDocument, KdlEntry, KdlError, KdlIdentifier};
 use miette::Diagnostic;
 use thiserror::Error;
 
+use crate::loose::{tokens, TokenKind};
+
 const SPACES: &str = "    ";
 const TAB: &str = "\t";
 const BYTE_ORDER_MARK: char = '\u{feff}';
@@ -34,23 +36,6 @@ pub fn format(text: &str) -> Result<String, FormatError> {
         true => Ok(formatted),
         false => Err(FormatError::WouldChangeMeaning),
     }
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum TokenKind {
-    Word,
-    LineComment,
-    BlockComment,
-    Slashdash,
-    Continuation,
-    Open,
-    Close,
-    Equals,
-    OpenParen,
-    CloseParen,
-    Semicolon,
-    Newline,
-    Space,
 }
 
 struct Placed<'a> {
@@ -92,12 +77,14 @@ fn lay_out(text: &str) -> String {
             }
         }
         match token.kind {
-            TokenKind::Word => laid_out.push_str(&quoted_only_if_needed(token.text)),
+            TokenKind::Word | TokenKind::QuotedString { .. } => {
+                laid_out.push_str(&quoted_only_if_needed(token.text))
+            }
             TokenKind::LineComment => laid_out.push_str(token.text.trim_end()),
             _ => laid_out.push_str(token.text),
         }
         depth += usize::from(token.kind == TokenKind::Open);
-        is_continued |= token.kind == TokenKind::Continuation;
+        is_continued |= token.kind == TokenKind::LineContinuation;
         previous = Some(token.kind);
     }
     if previous.is_some() {
@@ -122,7 +109,7 @@ fn on_a_one_line_block(tokens: &[Placed]) -> Vec<bool> {
             token.newlines_before > 0
                 || matches!(
                     token.kind,
-                    Close | Open | LineComment | BlockComment | Slashdash
+                    Close | Open | LineComment | BlockComment { .. } | Slashdash
                 )
         });
         let Some(length) = ending.filter(|length| *length > 0) else {
@@ -142,12 +129,12 @@ fn on_a_one_line_block(tokens: &[Placed]) -> Vec<bool> {
 }
 
 fn newlines_between(previous: TokenKind, next: &Placed) -> usize {
-    use TokenKind::{Close, LineComment, Open, OpenParen, Word};
+    use TokenKind::{Close, LineComment, Open, OpenParen, QuotedString, Word};
 
     let must_break = match (previous, next.kind) {
         (Open, Close) => return 0,
         (Open, LineComment) => false,
-        (Open, _) | (_, Close) | (Close, Word | OpenParen) => true,
+        (Open, _) | (_, Close) | (Close, Word | QuotedString { .. } | OpenParen) => true,
         (_, LineComment) => false,
         _ => next.follows_semicolon,
     };
@@ -156,13 +143,13 @@ fn newlines_between(previous: TokenKind, next: &Placed) -> usize {
 }
 
 fn is_joined(previous: TokenKind, next: TokenKind) -> bool {
-    use TokenKind::{Close, CloseParen, Equals, Open, OpenParen, Slashdash, Word};
+    use TokenKind::{Close, CloseParen, Equals, Open, OpenParen, QuotedString, Slashdash, Word};
 
     matches!(previous, Equals | OpenParen | CloseParen)
         || matches!(next, Equals | CloseParen)
         || matches!(
             (previous, next),
-            (Open, Close) | (Slashdash, Word | Open | OpenParen)
+            (Open, Close) | (Slashdash, Word | QuotedString { .. } | Open | OpenParen)
         )
 }
 
@@ -180,128 +167,26 @@ fn indent_of(text: &str) -> &'static str {
 }
 
 fn placed_tokens(text: &str) -> impl Iterator<Item = Placed<'_>> {
-    let mut rest = text;
     let mut newlines_before = 0;
     let mut follows_semicolon = false;
 
-    std::iter::from_fn(move || {
-        while let Some((kind, length)) = first_token(rest) {
-            let (text, after) = rest.split_at(length);
-            rest = after;
-
-            match kind {
-                TokenKind::Space => {}
-                TokenKind::Newline => newlines_before += 1,
-                TokenKind::Semicolon => follows_semicolon = true,
-                _ => {
-                    return Some(Placed {
-                        kind,
-                        text,
-                        newlines_before: std::mem::take(&mut newlines_before),
-                        follows_semicolon: std::mem::take(&mut follows_semicolon),
-                    })
-                }
+    tokens(text).into_iter().filter_map(move |token| {
+        match token.kind {
+            TokenKind::Space => {}
+            TokenKind::Newline => newlines_before += 1,
+            TokenKind::Semicolon => follows_semicolon = true,
+            kind => {
+                return Some(Placed {
+                    kind,
+                    text: &text[token.range],
+                    newlines_before: std::mem::take(&mut newlines_before),
+                    follows_semicolon: std::mem::take(&mut follows_semicolon),
+                })
             }
         }
 
         None
     })
-}
-
-fn is_newline(c: char) -> bool {
-    matches!(
-        c,
-        '\r' | '\n' | '\u{85}' | '\u{b}' | '\u{c}' | '\u{2028}' | '\u{2029}'
-    )
-}
-
-fn is_space(c: char) -> bool {
-    c.is_whitespace() && !is_newline(c)
-}
-
-fn length_while(text: &str, wanted: impl Fn(char) -> bool) -> usize {
-    text.find(|c| !wanted(c)).unwrap_or(text.len())
-}
-
-fn first_token(text: &str) -> Option<(TokenKind, usize)> {
-    let first = text.chars().next()?;
-    let alone = |kind| (kind, first.len_utf8());
-
-    Some(match first {
-        '\r' if text.starts_with("\r\n") => (TokenKind::Newline, 2),
-        _ if is_newline(first) => alone(TokenKind::Newline),
-        _ if is_space(first) => (TokenKind::Space, length_while(text, is_space)),
-        '/' if text.starts_with("//") => (
-            TokenKind::LineComment,
-            length_while(text, |c| !is_newline(c)),
-        ),
-        '/' if text.starts_with("/*") => (TokenKind::BlockComment, block_comment_length(text)),
-        '/' if text.starts_with("/-") => (TokenKind::Slashdash, 2),
-        '\\' => alone(TokenKind::Continuation),
-        '{' => alone(TokenKind::Open),
-        '}' => alone(TokenKind::Close),
-        '=' => alone(TokenKind::Equals),
-        '(' => alone(TokenKind::OpenParen),
-        ')' => alone(TokenKind::CloseParen),
-        ';' => alone(TokenKind::Semicolon),
-        _ => (TokenKind::Word, word_length(text).max(first.len_utf8())),
-    })
-}
-
-fn block_comment_length(text: &str) -> usize {
-    let mut depth = 0usize;
-    let mut at = 0;
-
-    while let Some(next) = text[at..].chars().next() {
-        if text[at..].starts_with("/*") {
-            depth += 1;
-            at += 2;
-        } else if text[at..].starts_with("*/") {
-            depth -= 1;
-            at += 2;
-            if depth == 0 {
-                return at;
-            }
-        } else {
-            at += next.len_utf8();
-        }
-    }
-
-    text.len()
-}
-
-fn word_length(text: &str) -> usize {
-    let hashes = text.len() - text.trim_start_matches('#').len();
-    if text[hashes..].starts_with('"') {
-        return string_length(text, hashes);
-    }
-
-    hashes
-        + length_while(&text[hashes..], |c| {
-            !c.is_whitespace() && !is_newline(c) && !"{}()=;\\/\"#".contains(c)
-        })
-}
-
-fn string_length(text: &str, hashes: usize) -> usize {
-    let quote = match text[hashes..].starts_with("\"\"\"") {
-        true => "\"\"\"",
-        false => "\"",
-    };
-    let closing = format!("{quote}{}", &text[..hashes]);
-    let mut at = hashes + quote.len();
-
-    while !text[at..].starts_with(&closing) {
-        let mut rest = text[at..].chars();
-        let Some(next) = rest.next() else {
-            return text.len();
-        };
-        at += next.len_utf8();
-        if next == '\\' && hashes == 0 {
-            at += rest.next().map_or(0, char::len_utf8);
-        }
-    }
-
-    at + closing.len()
 }
 
 fn quoted_only_if_needed(word: &str) -> Cow<'_, str> {

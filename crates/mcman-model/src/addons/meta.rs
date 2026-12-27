@@ -1,7 +1,9 @@
 use std::fmt;
 
 use kdl::KdlNode;
-use mcman_kdl::{write_entries, EntryDescription, KdlRead, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, write_entries, EntryDescription, KdlRead, KdlWrite, Reader, ValueKind,
+};
 use mcman_types::Side;
 
 use crate::value::SIDES;
@@ -151,18 +153,10 @@ impl AddonMeta {
 
 impl KdlWrite for AddonMeta {
     fn write(&self, node: &mut KdlNode) {
-        if let Some(side) = self.side {
-            node.push((SIDE.name, side.name()));
-        }
-        if let Some(overwrite) = self.overwrite {
-            node.push((OVERWRITE.name, overwrite));
-        }
-        if let Some(display_name) = &self.display_name {
-            node.push((DISPLAY_NAME.name, display_name.as_str()));
-        }
-        if let Some(metafile) = &self.metafile {
-            node.push((METAFILE.name, metafile.as_str()));
-        }
+        push_property(node, &SIDE, self.side.map(|side| side.name()));
+        push_property(node, &OVERWRITE, self.overwrite);
+        push_property(node, &DISPLAY_NAME, self.display_name.as_deref());
+        push_property(node, &METAFILE, self.metafile.as_deref());
         if let Some(choice) = &self.optional {
             node.push((OPTIONAL.name, true));
             if choice.on_by_default {

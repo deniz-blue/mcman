@@ -1,7 +1,9 @@
 use std::{fmt, str::FromStr};
 
 use kdl::KdlNode;
-use mcman_kdl::{Choice, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, Choice, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 use thiserror::Error;
 
 use crate::addons::AddonKind;
@@ -107,11 +109,7 @@ impl KdlWrite for BuildToolsAddon {
         if self.software != ServerSoftware::default() {
             node.push(self.software.name());
         }
-        if let Some(version) = &self.version {
-            node.push((VERSION.name, version.as_str()));
-        }
-        if let Some(build) = &self.build {
-            node.push((BUILD.name, build.as_str()));
-        }
+        push_property(node, &VERSION, self.version.as_deref());
+        push_property(node, &BUILD, self.build.as_deref());
     }
 }

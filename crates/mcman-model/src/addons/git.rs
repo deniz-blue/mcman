@@ -1,6 +1,8 @@
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 
 const URL: EntryDescription =
     EntryDescription::new("repository url", ValueKind::Url, "Git repository URL");
@@ -38,8 +40,6 @@ impl KdlWrite for GitAddon {
         if !self.path.is_root() {
             node.push((PATH.name, self.path.to_string()));
         }
-        if let Some(rev) = &self.rev {
-            node.push((REV.name, rev.as_str()));
-        }
+        push_property(node, &REV, self.rev.as_deref());
     }
 }

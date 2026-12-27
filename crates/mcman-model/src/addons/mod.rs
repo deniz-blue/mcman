@@ -156,41 +156,32 @@ impl AddonSource {
     }
 
     pub fn version(&self) -> Option<&str> {
-        match self {
-            Self::Modrinth(addon) => addon.version.as_deref(),
-            Self::PaperMc(addon) => addon.build.as_deref(),
-            Self::Fabric(addon) => addon.loader.as_deref(),
-            Self::NeoForge(addon) => addon.version.as_deref(),
-            Self::Forge(addon) => addon.version.as_deref(),
-            Self::Hangar(addon) => addon.version.as_deref(),
-            Self::Spigot(addon) => addon.version.as_deref(),
-            Self::CurseForge(addon) => addon.version.as_deref(),
-            Self::GitHub(addon) => addon.tag.as_deref(),
-            Self::Maven(addon) => addon.version.as_deref(),
-            Self::Jenkins(addon) => addon.build.as_deref(),
-            Self::BuildTools(addon) => addon.build.as_deref(),
-            Self::Git(addon) => addon.rev.as_deref(),
-            Self::Download(_) | Self::File(_) | Self::Folder(_) => None,
-        }
+        self.version_property()?.1
     }
 
     pub fn version_entry(&self) -> Option<&'static EntryDescription> {
-        match self {
-            Self::Modrinth(_) => Some(&modrinth::VERSION),
-            Self::PaperMc(_) => Some(&papermc::BUILD),
-            Self::Fabric(_) => Some(&fabric::LOADER),
-            Self::NeoForge(_) => Some(&neoforge::VERSION),
-            Self::Forge(_) => Some(&forge::VERSION),
-            Self::Hangar(_) => Some(&hangar::VERSION),
-            Self::Spigot(_) => Some(&spigot::VERSION),
-            Self::CurseForge(_) => Some(&curseforge::VERSION),
-            Self::GitHub(_) => Some(&github::TAG),
-            Self::Maven(_) => Some(&maven::VERSION),
-            Self::Jenkins(_) => Some(&jenkins::BUILD),
-            Self::BuildTools(_) => Some(&buildtools::BUILD),
-            Self::Git(_) => Some(&git::REV),
-            Self::Download(_) | Self::File(_) | Self::Folder(_) => None,
-        }
+        Some(self.version_property()?.0)
+    }
+
+    fn version_property(&self) -> Option<(&'static EntryDescription, Option<&str>)> {
+        let (entry, written) = match self {
+            Self::Modrinth(addon) => (&modrinth::VERSION, &addon.version),
+            Self::PaperMc(addon) => (&papermc::BUILD, &addon.build),
+            Self::Fabric(addon) => (&fabric::LOADER, &addon.loader),
+            Self::NeoForge(addon) => (&neoforge::VERSION, &addon.version),
+            Self::Forge(addon) => (&forge::VERSION, &addon.version),
+            Self::Hangar(addon) => (&hangar::VERSION, &addon.version),
+            Self::Spigot(addon) => (&spigot::VERSION, &addon.version),
+            Self::CurseForge(addon) => (&curseforge::VERSION, &addon.version),
+            Self::GitHub(addon) => (&github::TAG, &addon.tag),
+            Self::Maven(addon) => (&maven::VERSION, &addon.version),
+            Self::Jenkins(addon) => (&jenkins::BUILD, &addon.build),
+            Self::BuildTools(addon) => (&buildtools::BUILD, &addon.build),
+            Self::Git(addon) => (&git::REV, &addon.rev),
+            Self::Download(_) | Self::File(_) | Self::Folder(_) => return None,
+        };
+
+        Some((entry, written.as_deref()))
     }
 
     pub fn follows_latest(&self) -> bool {

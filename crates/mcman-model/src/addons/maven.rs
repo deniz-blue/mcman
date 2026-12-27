@@ -1,5 +1,7 @@
 use kdl::KdlNode;
-use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
@@ -56,17 +58,9 @@ impl KdlWrite for MavenAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.group.as_str());
         node.push(self.artifact.as_str());
-        if let Some(repository) = &self.repository {
-            node.push((REPOSITORY.name, repository.as_str()));
-        }
-        if let Some(version) = &self.version {
-            node.push((VERSION.name, version.as_str()));
-        }
-        if let Some(classifier) = &self.classifier {
-            node.push((CLASSIFIER.name, classifier.as_str()));
-        }
-        if let Some(extension) = &self.extension {
-            node.push((EXTENSION.name, extension.as_str()));
-        }
+        push_property(node, &REPOSITORY, self.repository.as_deref());
+        push_property(node, &VERSION, self.version.as_deref());
+        push_property(node, &CLASSIFIER, self.classifier.as_deref());
+        push_property(node, &EXTENSION, self.extension.as_deref());
     }
 }

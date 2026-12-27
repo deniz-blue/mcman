@@ -1,7 +1,9 @@
 use std::str::FromStr;
 
 use kdl::KdlNode;
-use mcman_kdl::{Choice, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, Choice, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 use thiserror::Error;
 
 use crate::addons::AddonKind;
@@ -101,14 +103,8 @@ impl KdlRead for PaperMcAddon {
 impl KdlWrite for PaperMcAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.project.as_str());
-        if let Some(version) = &self.version {
-            node.push((VERSION.name, version.as_str()));
-        }
-        if let Some(build) = &self.build {
-            node.push((BUILD.name, build.as_str()));
-        }
-        if let Some(channel) = self.channel {
-            node.push((CHANNEL.name, channel.name()));
-        }
+        push_property(node, &VERSION, self.version.as_deref());
+        push_property(node, &BUILD, self.build.as_deref());
+        push_property(node, &CHANNEL, self.channel.map(|channel| channel.name()));
     }
 }

@@ -147,6 +147,16 @@ pub fn push_child(node: &mut KdlNode, child: KdlNode) {
     node.ensure_children().nodes_mut().push(child);
 }
 
+pub fn push_property(
+    node: &mut KdlNode,
+    property: &EntryDescription,
+    value: Option<impl Into<KdlValue>>,
+) {
+    if let Some(value) = value {
+        node.push((property.name, value.into()));
+    }
+}
+
 pub fn push_children<T: KdlWrite>(node: &mut KdlNode, name: &str, items: &[T]) {
     for item in items {
         push_child(node, item.to_kdl(name));

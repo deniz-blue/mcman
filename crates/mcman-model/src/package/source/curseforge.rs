@@ -1,5 +1,5 @@
 use kdl::KdlNode;
-use mcman_kdl::{EntryDescription, KdlMaybeRead, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{push_property, EntryDescription, KdlMaybeRead, KdlWrite, Reader, ValueKind};
 
 const PROJECT_ID: EntryDescription = EntryDescription::new(
     "curseforge:project",
@@ -37,8 +37,6 @@ impl KdlWrite for CurseForgeOrigin {
     fn write(&self, node: &mut KdlNode) {
         node.push((PROJECT_ID.name, i128::from(self.project_id)));
         node.push((FILE_ID.name, i128::from(self.file_id)));
-        if let Some(title) = &self.project_title {
-            node.push((PROJECT_TITLE.name, title.as_str()));
-        }
+        push_property(node, &PROJECT_TITLE, self.project_title.as_deref());
     }
 }

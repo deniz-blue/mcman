@@ -12,7 +12,8 @@ pub enum TokenKind {
     Open,
     Close,
     Equals,
-    TypeAnnotation,
+    OpenParen,
+    CloseParen,
     Word,
     QuotedString { terminated: bool },
 }
@@ -54,7 +55,8 @@ fn next(rest: &str) -> (TokenKind, usize) {
         '/' if rest.starts_with("//") => (TokenKind::LineComment, line_length(rest)),
         '/' if rest.starts_with("/*") => block_comment(rest),
         '/' if rest.starts_with("/-") => (TokenKind::Slashdash, 2),
-        '(' => (TokenKind::TypeAnnotation, annotation_length(rest)),
+        '(' => (TokenKind::OpenParen, 1),
+        ')' => (TokenKind::CloseParen, 1),
         '"' => string(rest, 0),
         '#' if opens_raw_string(rest) => {
             string(rest, length_while(rest, |character| character == '#'))
@@ -105,12 +107,6 @@ fn block_comment(rest: &str) -> (TokenKind, usize) {
     }
 
     (TokenKind::BlockComment { terminated: false }, rest.len())
-}
-
-fn annotation_length(rest: &str) -> usize {
-    let line = &rest[..line_length(rest)];
-
-    line.find(')').map_or(line.len(), |close| close + 1)
 }
 
 fn opens_raw_string(rest: &str) -> bool {

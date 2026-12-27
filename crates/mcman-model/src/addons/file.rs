@@ -2,7 +2,9 @@ use std::path::{Path, PathBuf};
 
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind,
+};
 use url::Url;
 
 use super::source_path;
@@ -58,9 +60,7 @@ impl KdlWrite for FileAddon {
         if file_name_of(&self.from).as_ref() != Some(&self.path) {
             node.push((PATH.name, self.path.to_string()));
         }
-        if let Some(url) = &self.url {
-            node.push((WEB_URL.name, url.as_str()));
-        }
+        push_property(node, &WEB_URL, self.url.as_ref().map(Url::as_str));
     }
 }
 

@@ -60,6 +60,7 @@ impl Parser<'_> {
                     return (nodes, Some(token.range.start));
                 }
                 TokenKind::Close => self.stray_closes.push(token.range.clone()),
+                TokenKind::OpenParen => self.skip_annotation(),
                 TokenKind::Open => {
                     self.at += 1;
                     nodes.extend(self.nodes(true).0);
@@ -122,10 +123,26 @@ impl Parser<'_> {
                 }
                 TokenKind::Slashdash => disabled = true,
                 TokenKind::LineContinuation => self.skip_line(),
+                TokenKind::OpenParen => self.skip_annotation(),
                 _ => {}
             }
             self.at += 1;
         }
+    }
+
+    fn skip_annotation(&mut self) {
+        while let Some((at, kind)) = self.next_on_the_line() {
+            self.at = at;
+            if kind == TokenKind::CloseParen {
+                return;
+            }
+        }
+    }
+
+    fn next_on_the_line(&self) -> Option<(usize, TokenKind)> {
+        let next = self.tokens.get(self.at + 1)?;
+
+        (next.kind != TokenKind::Newline).then_some((self.at + 1, next.kind))
     }
 
     fn skip_line(&mut self) {

@@ -1,5 +1,7 @@
 use kdl::KdlNode;
-use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
@@ -51,11 +53,7 @@ impl KdlWrite for JenkinsAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.url.as_str());
         node.push((JOB.name, self.job.as_str()));
-        if let Some(build) = &self.build {
-            node.push((BUILD.name, build.as_str()));
-        }
-        if let Some(artifact) = &self.artifact {
-            node.push((ARTIFACT.name, artifact.as_str()));
-        }
+        push_property(node, &BUILD, self.build.as_deref());
+        push_property(node, &ARTIFACT, self.artifact.as_deref());
     }
 }

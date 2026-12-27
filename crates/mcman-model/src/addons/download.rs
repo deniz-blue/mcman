@@ -1,6 +1,8 @@
 use kdl::KdlNode;
 use mcman_io::{checksum::Checksums, relative_path::RelativePath};
-use mcman_kdl::{EntryDescription, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, EntryDescription, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 
 use crate::package::source::download::{file_name_in_url, read_download_path, write_download_path};
 
@@ -48,8 +50,6 @@ impl KdlWrite for DownloadAddon {
         if let Some(checksums) = &self.checksums {
             checksums.write(node);
         }
-        if let Some(size) = self.size {
-            node.push((SIZE.name, i128::from(size)));
-        }
+        push_property(node, &SIZE, self.size.map(i128::from));
     }
 }

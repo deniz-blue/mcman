@@ -1,5 +1,7 @@
 use kdl::KdlNode;
-use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 
 use crate::addons::install::InstallKind;
 use crate::platform::PlatformKind;
@@ -35,8 +37,6 @@ impl KdlRead for NeoForgeAddon {
 impl KdlWrite for NeoForgeAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.install.name());
-        if let Some(version) = &self.version {
-            node.push((VERSION.name, version.as_str()));
-        }
+        push_property(node, &VERSION, self.version.as_deref());
     }
 }

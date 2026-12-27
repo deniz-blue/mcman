@@ -1,5 +1,7 @@
 use kdl::KdlNode;
-use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+};
 
 use crate::addons::install::{InstallKind, INSTALL};
 use crate::platform::PlatformKind;
@@ -54,11 +56,7 @@ impl KdlRead for FabricAddon {
 impl KdlWrite for FabricAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.install.name());
-        if let Some(loader) = &self.loader {
-            node.push((LOADER.name, loader.as_str()));
-        }
-        if let Some(installer) = &self.installer {
-            node.push((INSTALLER.name, installer.as_str()));
-        }
+        push_property(node, &LOADER, self.loader.as_deref());
+        push_property(node, &INSTALLER, self.installer.as_deref());
     }
 }
