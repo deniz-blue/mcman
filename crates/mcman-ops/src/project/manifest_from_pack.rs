@@ -19,7 +19,7 @@ use mcman_model::{
         modrinth::ModrinthAddon, Addon, AddonMeta, AddonSource, PackageMeta,
     },
     lockfile::PackageEntry,
-    manifest::{EntryKind, Include, IncludeKind, IncludedPack},
+    manifest::{EntryKind, Include, IncludedPack, PackFormat},
     package::source::download::Download,
     platform::Platform,
 };
@@ -199,14 +199,8 @@ fn include_of(pack: &Location) -> Include {
         }
     });
 
-    let kind = match kind {
-        Some(ModpackKind::CurseForge) => IncludeKind::CurseForge,
-        Some(ModpackKind::Mrpack) => IncludeKind::Mrpack,
-        Some(ModpackKind::Packweave) => IncludeKind::Packweave,
-        None => IncludeKind::Packwiz,
-    };
-
-    kind.holding(IncludedPack::at(location))
+    kind.map_or(PackFormat::Packwiz, ModpackKind::format)
+        .holding(IncludedPack::at(location))
 }
 
 struct CurseForgeFiles {

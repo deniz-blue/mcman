@@ -7,6 +7,7 @@ use std::{
 
 use mcman_edit::FileContents;
 use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_model::manifest::PackFormat;
 use mcman_modpack::{
     curseforge::{CurseForgeManifest, MANIFEST_NAME, MANIFEST_TYPE},
     mrpack::{override_directory, INDEX_NAME},
@@ -33,11 +34,11 @@ const PREFERENCE: [ModpackKind; 3] = [
 ];
 
 impl ModpackKind {
-    pub fn name(self) -> &'static str {
+    pub fn format(self) -> PackFormat {
         match self {
-            Self::Packweave => "packweave",
-            Self::Mrpack => "mrpack",
-            Self::CurseForge => "curseforge",
+            Self::Packweave => PackFormat::Packweave,
+            Self::Mrpack => PackFormat::Mrpack,
+            Self::CurseForge => PackFormat::CurseForge,
         }
     }
 

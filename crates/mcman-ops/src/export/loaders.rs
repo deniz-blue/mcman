@@ -1,19 +1,17 @@
 use std::collections::BTreeMap;
 
-use mcman_model::platform::{Platform, PlatformKind};
-use mcman_modpack::{packwiz::UNSUP_VERSION, PackFormat};
+use mcman_model::{
+    manifest::PackFormat,
+    platform::{Platform, PlatformKind},
+};
+use mcman_modpack::packwiz::UNSUP_VERSION;
 use miette::{bail, Result};
 
 pub(super) fn loader_versions(
     platforms: &[Platform],
     format: PackFormat,
 ) -> Result<BTreeMap<String, String>> {
-    let pack = match format {
-        PackFormat::Mrpack => "an mrpack",
-        PackFormat::Packwiz => "a packwiz pack",
-        PackFormat::Packweave => "a packweave pack",
-        PackFormat::CurseForge => "a CurseForge pack",
-    };
+    let pack = format.pack_with_article();
     let loader = |name: &str| match format {
         PackFormat::Mrpack => format!("{name}-loader"),
         PackFormat::Packwiz | PackFormat::Packweave | PackFormat::CurseForge => name.to_owned(),

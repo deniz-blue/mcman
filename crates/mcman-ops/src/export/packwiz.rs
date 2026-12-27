@@ -4,6 +4,7 @@ use mcman_io::{
 };
 use mcman_model::{
     lockfile::LockedTarget,
+    manifest::PackFormat,
     package::{
         source::{curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin},
         ResolvedPackage,
@@ -16,7 +17,7 @@ use mcman_modpack::{
         PackwizModrinthUpdate, PackwizOption, PackwizPackBuilder, PackwizPackHeader,
         CURSEFORGE_DOWNLOAD_MODE, HASH_FORMAT, PACKWIZ_IGNORE, UNSUP_TOML, UNSUP_VERSION,
     },
-    Insertion, PackFormat,
+    Insertion,
 };
 use mcman_output::TaskHandle;
 use mcman_types::Side;

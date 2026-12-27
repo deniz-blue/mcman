@@ -57,7 +57,7 @@ impl PackFile {
         match self {
             Self::Manifest(_) => "mcman",
             Self::Packwiz(_) => "packwiz",
-            Self::Unpacked(kind, _) | Self::Archive(kind, _) => kind.name(),
+            Self::Unpacked(kind, _) | Self::Archive(kind, _) => kind.format().type_name(),
             Self::Instance(_) => "instance",
         }
     }

@@ -4,7 +4,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_kdl::Choice;
 use mcman_model::{
     addons::{download::DownloadAddon, modrinth::ModrinthAddon, AddonKind, AddonSource},
-    manifest::IncludeKind,
+    manifest::PackFormat,
     platform::PlatformKind,
 };
 use mcman_types::Side;
@@ -73,7 +73,7 @@ impl EntryKind {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EntrySource {
     Addon(AddonKind),
-    Include(IncludeKind),
+    Include(PackFormat),
 }
 
 impl EntrySource {

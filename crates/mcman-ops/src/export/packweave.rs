@@ -1,14 +1,12 @@
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
+    manifest::PackFormat,
     package::source::download::Download,
 };
-use mcman_modpack::{
-    packweave::{
-        PackweaveContent, PackweaveContentType, PackweavePackBuilder, PackweavePackHeader,
-        PackweaveProvider, PackweaveSource,
-    },
-    PackFormat,
+use mcman_modpack::packweave::{
+    PackweaveContent, PackweaveContentType, PackweavePackBuilder, PackweavePackHeader,
+    PackweaveProvider, PackweaveSource,
 };
 use mcman_types::Side;
 use miette::{bail, Result};

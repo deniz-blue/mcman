@@ -7,12 +7,10 @@ use std::{
 use mcman_io::{fs::FsError, relative_path::RelativePath};
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
+    manifest::PackFormat,
     package::source::{curseforge::CurseForgeOrigin, download::Download},
 };
-use mcman_modpack::{
-    curseforge::{CurseForgeHeader, CurseForgeOverride, CurseForgeWriter},
-    PackFormat,
-};
+use mcman_modpack::curseforge::{CurseForgeHeader, CurseForgeOverride, CurseForgeWriter};
 use mcman_store::{ObjectStore, StoredObject};
 use miette::{bail, Result};
 

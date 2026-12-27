@@ -4,7 +4,7 @@ use glob::Pattern;
 use mcman_api::modrinth::{ModrinthHashAlgorithm, ModrinthProjectId};
 use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
 use mcman_model::{
-    manifest::{Exclude, IncludeKind},
+    manifest::{Exclude, PackFormat},
     package::{source::PinnedInput, ResolvedPackage},
 };
 
@@ -89,7 +89,7 @@ impl Exclusion {
 
 pub(super) async fn leave_out(
     ctx: &AppContext,
-    kind: IncludeKind,
+    kind: PackFormat,
     mut packages: Vec<ResolvedPackage>,
     excludes: &[Exclude],
 ) -> Result<Vec<ResolvedPackage>, ProviderError> {
@@ -101,7 +101,7 @@ pub(super) async fn leave_out(
     let names_modrinth_projects = excluded
         .iter()
         .any(|excluded| matches!(excluded, Excluded::Modrinth(_)));
-    let projects_by_hash = match kind == IncludeKind::Mrpack && names_modrinth_projects {
+    let projects_by_hash = match kind == PackFormat::Mrpack && names_modrinth_projects {
         true => modrinth_projects_by_hash(ctx, &packages).await?,
         false => HashMap::new(),
     };

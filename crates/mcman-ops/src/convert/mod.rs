@@ -8,7 +8,8 @@ use mcman_io::{
     fs::{create_parent, write_atomically},
     location::Location,
 };
-use mcman_modpack::{packweave::MODPACK_JSON, packwiz::PACK_TOML, PackFormat};
+use mcman_model::manifest::PackFormat;
+use mcman_modpack::{packweave::MODPACK_JSON, packwiz::PACK_TOML};
 use mcman_output::TaskReporter;
 use miette::{bail, miette, Context, IntoDiagnostic, Result};
 use zip::{write::FileOptions, ZipArchive, ZipWriter};
@@ -291,17 +292,8 @@ async fn export(
     Ok(Converted::default())
 }
 
-fn type_name(format: PackFormat) -> &'static str {
-    match format {
-        PackFormat::Mrpack => "mrpack",
-        PackFormat::CurseForge => "curseforge",
-        PackFormat::Packwiz => "packwiz",
-        PackFormat::Packweave => "packweave",
-    }
-}
-
 fn with_target(project: Project, format: PackFormat, output: &Path) -> Result<(Project, String)> {
-    let kind = type_name(format);
+    let kind = format.type_name();
     let targets: BTreeMap<&str, bool> = project
         .flat
         .targets

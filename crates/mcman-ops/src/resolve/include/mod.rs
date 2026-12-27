@@ -4,7 +4,7 @@ use mcman_api::{curseforge::MODPACKS_CLASS, modrinth::ModrinthProjectId};
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::{AddonSource, PackageMeta},
-    manifest::{EntryKind, Include, IncludeKind, IncludedFrom, IncludedPack},
+    manifest::{EntryKind, Include, IncludedFrom, IncludedPack, PackFormat},
     package::{
         archive::Archive,
         artifact::PackageArtifact,
@@ -70,16 +70,16 @@ pub async fn resolve_include(
     let location = &named.location;
     let expected = named.checksums.as_ref();
     let read = match kind {
-        IncludeKind::Mrpack => {
+        PackFormat::Mrpack => {
             mrpack::read(ctx, manifest, location, expected, read_side, this_run).await
         }
-        IncludeKind::CurseForge => {
+        PackFormat::CurseForge => {
             curseforge_zip::read(ctx, manifest, location, expected, this_run).await
         }
-        IncludeKind::Packwiz => {
+        PackFormat::Packwiz => {
             packwiz::read(ctx, manifest, location, expected, read_side, parent).await
         }
-        IncludeKind::Packweave => {
+        PackFormat::Packweave => {
             packweave::read(
                 ctx, manifest, location, expected, read_side, this_run, parent,
             )
@@ -202,34 +202,23 @@ async fn another_format(
     ctx: &AppContext,
     manifest: &Location,
     location: &Location,
-    declared: IncludeKind,
+    declared: PackFormat,
 ) -> Option<ProviderError> {
     let fetched = fetch_pack(ctx, manifest, location, None).await.ok()?;
     let found = match ModpackKind::of_zip(Cursor::new(&fetched.bytes)) {
-        Some(ModpackKind::Mrpack) => IncludeKind::Mrpack,
-        Some(ModpackKind::CurseForge) => IncludeKind::CurseForge,
-        Some(ModpackKind::Packweave) => IncludeKind::Packweave,
+        Some(kind) => kind.format(),
         None if serde_json::from_slice::<PackweaveManifest>(&fetched.bytes).is_ok() => {
-            IncludeKind::Packweave
+            PackFormat::Packweave
         }
         None => PackwizPackReader::parse(fetched.location, &fetched.bytes)
             .is_ok()
-            .then_some(IncludeKind::Packwiz)?,
+            .then_some(PackFormat::Packwiz)?,
     };
 
     (found != declared).then(|| ProviderError::AnotherPackFormat {
-        found: a_pack_of(found),
-        declared: a_pack_of(declared),
+        found: found.pack_with_article(),
+        declared: declared.pack_with_article(),
     })
-}
-
-fn a_pack_of(kind: IncludeKind) -> &'static str {
-    match kind {
-        IncludeKind::Mrpack => "an mrpack",
-        IncludeKind::CurseForge => "a CurseForge pack",
-        IncludeKind::Packwiz => "a packwiz pack",
-        IncludeKind::Packweave => "a packweave pack",
-    }
 }
 
 fn extracted(
@@ -283,13 +272,13 @@ pub struct PackHeader {
 pub async fn read_pack_header(
     ctx: &AppContext,
     manifest: &Location,
-    kind: IncludeKind,
+    kind: PackFormat,
     pack: &Location,
 ) -> Result<PackHeader, ProviderError> {
     let fetched = fetch_pack(ctx, manifest, pack, None).await?;
 
     Ok(match kind {
-        IncludeKind::Packwiz => {
+        PackFormat::Packwiz => {
             let reader = PackwizPackReader::parse(fetched.location, &fetched.bytes)?;
             let pack = reader.pack();
 
@@ -301,7 +290,7 @@ pub async fn read_pack_header(
                 loader_versions: pack.versions.clone(),
             }
         }
-        IncludeKind::CurseForge => {
+        PackFormat::CurseForge => {
             let archive =
                 ZipArchive::new(Cursor::new(fetched.bytes)).map_err(CurseForgePackError::Zip)?;
             let reader = CurseForgeReader::open(archive)?;
@@ -315,12 +304,12 @@ pub async fn read_pack_header(
                 loader_versions: reader.loader_versions(),
             }
         }
-        IncludeKind::Packweave => {
+        PackFormat::Packweave => {
             let reader = PackweavePackReader::parse(fetched.location, &fetched.bytes)?;
 
             packweave_header(reader.manifest())
         }
-        IncludeKind::Mrpack => {
+        PackFormat::Mrpack => {
             let archive = ZipArchive::new(Cursor::new(fetched.bytes)).map_err(MrpackError::Zip)?;
             let index = MrpackReader::open(archive)?.index;
 

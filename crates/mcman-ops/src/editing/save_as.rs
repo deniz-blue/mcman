@@ -4,8 +4,7 @@ use std::{
 };
 
 use mcman_edit::{Entry, EntryKind, FileChange, PackDocument};
-use mcman_model::{addons::AddonSource, lockfile::lockfile_path};
-use mcman_modpack::PackFormat;
+use mcman_model::{addons::AddonSource, lockfile::lockfile_path, manifest::PackFormat};
 use mcman_output::TaskReporter;
 use mcman_types::Side;
 use miette::{bail, miette, Context, IntoDiagnostic, Result};
@@ -27,11 +26,7 @@ fn format_of(file: &PackFile) -> Option<OutputFormat> {
         PackFile::Manifest(_) => OutputFormat::Project,
         PackFile::Packwiz(_) => OutputFormat::Pack(PackFormat::Packwiz),
         PackFile::Unpacked(kind, _) | PackFile::Archive(kind, _) => {
-            OutputFormat::Pack(match kind {
-                ModpackKind::Mrpack => PackFormat::Mrpack,
-                ModpackKind::CurseForge => PackFormat::CurseForge,
-                ModpackKind::Packweave => PackFormat::Packweave,
-            })
+            OutputFormat::Pack(kind.format())
         }
         PackFile::Instance(_) => return None,
     })

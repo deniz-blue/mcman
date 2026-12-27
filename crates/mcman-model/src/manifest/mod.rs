@@ -15,7 +15,7 @@ pub use directory::Directory;
 pub use entry::EntryKind;
 pub use group::Group;
 pub use include::{
-    CurseForgeInclude, Exclude, Include, IncludeKind, IncludedFrom, IncludedPack, MrpackInclude,
+    CurseForgeInclude, Exclude, Include, IncludedFrom, IncludedPack, MrpackInclude, PackFormat,
     PackweaveInclude, PackwizInclude,
 };
 pub use line::Line;

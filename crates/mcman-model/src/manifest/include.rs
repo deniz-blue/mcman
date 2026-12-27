@@ -32,7 +32,7 @@ const EXCLUDED: EntryDescription = EntryDescription::new(
 );
 
 kdl_variants! {
-    Include(IncludeKind) reads PACK_FORMAT {
+    Include(PackFormat) reads PACK_FORMAT {
         Mrpack => MrpackInclude,
         CurseForge => CurseForgeInclude,
         Packwiz => PackwizInclude,
@@ -45,13 +45,22 @@ impl KdlNamedNode for Include {
     const MEANING: &'static str = "Include a modpack";
 }
 
-impl IncludeKind {
+impl PackFormat {
     pub fn holding(self, pack: IncludedPack) -> Include {
         match self {
             Self::Mrpack => Include::Mrpack(MrpackInclude(pack)),
             Self::CurseForge => Include::CurseForge(CurseForgeInclude(pack)),
             Self::Packwiz => Include::Packwiz(PackwizInclude(pack)),
             Self::Packweave => Include::Packweave(PackweaveInclude(pack)),
+        }
+    }
+
+    pub const fn pack_with_article(self) -> &'static str {
+        match self {
+            Self::Mrpack => "an mrpack",
+            Self::CurseForge => "a CurseForge pack",
+            Self::Packwiz => "a packwiz pack",
+            Self::Packweave => "a packweave pack",
         }
     }
 }

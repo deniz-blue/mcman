@@ -7,11 +7,11 @@ use std::{
 use mcman_io::{checksum::Checksums, fs::FsError, relative_path::RelativePath};
 use mcman_model::{
     lockfile::LockedTarget,
+    manifest::PackFormat,
     package::{source::download::Download, ResolvedPackage},
 };
-use mcman_modpack::{
-    mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackOverride, MrpackWriter, INDEX_CHECKSUMS},
-    PackFormat,
+use mcman_modpack::mrpack::{
+    MrpackEnv, MrpackFile, MrpackHeader, MrpackOverride, MrpackWriter, INDEX_CHECKSUMS,
 };
 use mcman_store::{ObjectStore, StoredObject};
 use mcman_types::Side;
