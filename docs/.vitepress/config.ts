@@ -30,7 +30,6 @@ const config = withSidebar(defineConfig({
 	},
 }), {
 	scanStartPath: "guide",
-	resolvePath: "/guide/",
 	useTitleFromFileHeading: true,
 	hyphenToSpace: true,
 	capitalizeFirst: true,
@@ -42,7 +41,7 @@ const config = withSidebar(defineConfig({
 });
 
 config.themeConfig.sidebar = {
-	"/guide/": config.themeConfig.sidebar,
+	"/guide/": { base: "/guide/", items: config.themeConfig.sidebar },
 	"/reference/": [
 		{ text: "Manifest", items: manifest },
 		{ text: "Commands", items: commands },
