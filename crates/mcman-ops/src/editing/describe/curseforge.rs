@@ -9,51 +9,38 @@ use crate::{
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
         find::curseforge::client,
-        project_page::curseforge::{icon, page_url},
+        project_page::curseforge::{icon, page_url, version_name},
     },
 };
 
-impl AddonInfo for CurseForgeMod {
-    fn title(&self) -> String {
-        self.name.clone()
-    }
-
-    fn summary(&self) -> Option<&str> {
-        Some(self.summary.as_str()).filter(|summary| !summary.is_empty())
-    }
-
-    fn icon(&self) -> Option<&str> {
-        icon(self)
-    }
-
-    fn downloads(&self) -> Option<u64> {
-        Some(self.download_count as u64).filter(|count| *count > 0)
-    }
-
-    fn page(&self) -> Option<Url> {
-        Url::parse(&page_url(self)).ok()
+impl From<CurseForgeMod> for AddonInfo {
+    fn from(found: CurseForgeMod) -> Self {
+        Self {
+            icon: icon(&found).map(str::to_owned),
+            page: Url::parse(&page_url(&found)).ok(),
+            downloads: Some(found.download_count as u64).filter(|count| *count > 0),
+            title: found.name,
+            summary: Some(found.summary).filter(|summary| !summary.is_empty()),
+            ..Self::default()
+        }
     }
 }
 
-impl AddonVersionInfo for CurseForgeFile {
-    fn name(&self) -> String {
-        match self.display_name.is_empty() {
-            true => self.file_name.clone(),
-            false => self.display_name.clone(),
-        }
-    }
-
-    fn channel(&self) -> Option<&str> {
-        match self.release_type {
+impl From<CurseForgeFile> for AddonVersionInfo {
+    fn from(file: CurseForgeFile) -> Self {
+        let channel = match file.release_type {
             1 => Some("release"),
             2 => Some("beta"),
             3 => Some("alpha"),
             _ => None,
-        }
-    }
+        };
 
-    fn published(&self) -> Option<&str> {
-        Some(self.file_date.as_str()).filter(|date| !date.is_empty())
+        Self {
+            name: version_name(&file).to_owned(),
+            channel: channel.map(str::to_owned),
+            published: Some(file.file_date).filter(|date| !date.is_empty()),
+            ..Self::default()
+        }
     }
 }
 
@@ -66,7 +53,7 @@ fn file_pinned(addon: &CurseForgeAddon) -> Option<u64> {
 
 #[async_trait]
 impl DescribeAddon for CurseForgeAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
         let client = client(ctx)?;
         let found = ctx
             .curseforge_projects
@@ -76,19 +63,16 @@ impl DescribeAddon for CurseForgeAddon {
         let project =
             found.ok_or_else(|| miette!("CurseForge has no project `{}`", self.project))?;
 
-        Ok(Box::new(project))
+        Ok(project.into())
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         let Some(file) = file_pinned(self) else {
             return Ok(None);
         };
         let found = client(ctx)?.files_by_id(&[file]).await.into_diagnostic()?;
 
-        Ok(found
-            .into_iter()
-            .next()
-            .map(|file| Box::new(file) as Box<dyn AddonVersionInfo>))
+        Ok(found.into_iter().next().map(AddonVersionInfo::from))
     }
 
     async fn include_in_next_fetch(&self, ctx: &AppContext) {

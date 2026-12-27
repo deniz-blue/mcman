@@ -1,5 +1,4 @@
 use async_trait::async_trait;
-use mcman_api::spiget::SpigetResource;
 use mcman_model::addons::{spigot::SpigotAddon, version_request::VersionRequest};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
@@ -13,61 +12,25 @@ use crate::{
     resolve::addon::spigot::{client, find_resource, resource_id},
 };
 
-struct SpigotResourceInfo {
-    resource: SpigetResource,
-    icon: String,
-}
-
-impl AddonInfo for SpigotResourceInfo {
-    fn title(&self) -> String {
-        self.resource.name.clone()
-    }
-
-    fn summary(&self) -> Option<&str> {
-        Some(self.resource.tag.as_str()).filter(|summary| !summary.is_empty())
-    }
-
-    fn icon(&self) -> Option<&str> {
-        Some(&self.icon)
-    }
-
-    fn downloads(&self) -> Option<u64> {
-        Some(self.resource.downloads)
-    }
-
-    fn page(&self) -> Option<Url> {
-        page_url(self.resource.id)
-    }
-}
-
-struct SpigotVersionInfo {
-    name: String,
-    published: Option<String>,
-}
-
-impl AddonVersionInfo for SpigotVersionInfo {
-    fn name(&self) -> String {
-        self.name.clone()
-    }
-
-    fn published(&self) -> Option<&str> {
-        self.published.as_deref()
-    }
-}
-
 #[async_trait]
 impl DescribeAddon for SpigotAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
         let client = client(ctx);
         let resource = find_resource(&client, &self.resource)
             .await
             .into_diagnostic()?;
-        let icon = client.icon_url(resource.id);
 
-        Ok(Box::new(SpigotResourceInfo { resource, icon }))
+        Ok(AddonInfo {
+            icon: Some(client.icon_url(resource.id)),
+            page: page_url(resource.id),
+            downloads: Some(resource.downloads),
+            title: resource.name,
+            summary: Some(resource.tag).filter(|summary| !summary.is_empty()),
+            ..AddonInfo::default()
+        })
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         let pinned = VersionRequest::of(self.version.as_deref())
             .exact()
             .and_then(|version| version.parse().ok());
@@ -79,13 +42,10 @@ impl DescribeAddon for SpigotAddon {
             .await
             .into_diagnostic()?;
 
-        Ok(found.map(|version| {
-            let info = SpigotVersionInfo {
-                published: date_of(version.release_date),
-                name: version.name,
-            };
-
-            Box::new(info) as Box<dyn AddonVersionInfo>
+        Ok(found.map(|version| AddonVersionInfo {
+            published: date_of(version.release_date),
+            name: version.name,
+            ..AddonVersionInfo::default()
         }))
     }
 

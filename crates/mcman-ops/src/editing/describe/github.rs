@@ -23,56 +23,42 @@ fn page_of(repository: &str, tag: Option<&str>) -> Option<Url> {
     .page()
 }
 
-impl AddonInfo for GitHubRepository {
-    fn title(&self) -> String {
-        self.full_name.clone()
-    }
-
-    fn summary(&self) -> Option<&str> {
-        self.description.as_deref().filter(|text| !text.is_empty())
-    }
-
-    fn icon(&self) -> Option<&str> {
-        self.owner.as_ref()?.avatar_url.as_deref()
-    }
-
-    fn page(&self) -> Option<Url> {
-        page_of(&self.full_name, None)
+impl From<GitHubRepository> for AddonInfo {
+    fn from(repository: GitHubRepository) -> Self {
+        Self {
+            page: page_of(&repository.full_name, None),
+            title: repository.full_name,
+            summary: repository.description.filter(|text| !text.is_empty()),
+            icon: repository.owner.and_then(|owner| owner.avatar_url),
+            ..Self::default()
+        }
     }
 }
 
-impl AddonVersionInfo for GitHubRelease {
-    fn name(&self) -> String {
-        self.tag_name.clone()
-    }
-
-    fn channel(&self) -> Option<&str> {
-        Some(match self.prerelease {
+impl From<GitHubRelease> for AddonVersionInfo {
+    fn from(release: GitHubRelease) -> Self {
+        let channel = match release.prerelease {
             true => "pre-release",
             false => "release",
-        })
-    }
+        };
 
-    fn published(&self) -> Option<&str> {
-        self.published_at.as_deref()
-    }
-
-    fn changelog(&self) -> Option<&str> {
-        self.body.as_deref().filter(|text| !text.is_empty())
-    }
-
-    fn page(&self) -> Option<Url> {
-        Url::parse(self.html_url.as_deref()?).ok()
+        Self {
+            name: release.tag_name,
+            channel: Some(channel.to_owned()),
+            published: release.published_at,
+            changelog: release.body.filter(|text| !text.is_empty()),
+            page: release.html_url.and_then(|url| Url::parse(&url).ok()),
+        }
     }
 }
 
 #[async_trait]
 impl DescribeAddon for GitHubAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
-        Ok(Box::new(repository(ctx, &self.repository).await?))
+    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
+        Ok(repository(ctx, &self.repository).await?.into())
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         let Some(tag) = VersionRequest::of(self.tag.as_deref()).exact() else {
             return Ok(None);
         };
@@ -82,7 +68,7 @@ impl DescribeAddon for GitHubAddon {
             .await
             .into_diagnostic()?;
 
-        Ok(found.map(|release| Box::new(release) as Box<dyn AddonVersionInfo>))
+        Ok(found.map(AddonVersionInfo::from))
     }
 
     fn offline_page(&self) -> Option<Url> {

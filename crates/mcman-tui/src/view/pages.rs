@@ -68,7 +68,7 @@ fn detail_lines(app: &App, entry: &Entry) -> Vec<Line<'static>> {
     );
     let page = app
         .description(entry)
-        .and_then(|description| description.page());
+        .and_then(|description| description.page.clone());
 
     if let Some(page) = page {
         lines.push(field(app, "page", page.as_str()));

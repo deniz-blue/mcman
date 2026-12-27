@@ -18,48 +18,20 @@ use crate::{
 const COMMIT_LENGTH: usize = 40;
 const SHORT_COMMIT_LENGTH: usize = 7;
 
-struct TitleFromTheLine {
-    title: String,
-    page: Option<Url>,
-}
-
-impl AddonInfo for TitleFromTheLine {
-    fn title(&self) -> String {
-        self.title.clone()
-    }
-
-    fn page(&self) -> Option<Url> {
-        self.page.clone()
-    }
-}
-
-struct VersionFromTheLine {
-    name: String,
-    page: Option<Url>,
-}
-
-impl AddonVersionInfo for VersionFromTheLine {
-    fn name(&self) -> String {
-        self.name.clone()
-    }
-
-    fn page(&self) -> Option<Url> {
-        self.page.clone()
-    }
-}
-
-fn titled(title: impl Into<String>, page: Option<Url>) -> Result<Box<dyn AddonInfo>> {
-    Ok(Box::new(TitleFromTheLine {
+fn titled(title: impl Into<String>, page: Option<Url>) -> Result<AddonInfo> {
+    Ok(AddonInfo {
         title: title.into(),
         page,
-    }))
+        ..AddonInfo::default()
+    })
 }
 
-fn on_version(
-    name: Option<String>,
-    page: Option<Url>,
-) -> Result<Option<Box<dyn AddonVersionInfo>>> {
-    Ok(name.map(|name| Box::new(VersionFromTheLine { name, page }) as Box<dyn AddonVersionInfo>))
+fn on_version(name: Option<String>, page: Option<Url>) -> Result<Option<AddonVersionInfo>> {
+    Ok(name.map(|name| AddonVersionInfo {
+        name,
+        page,
+        ..AddonVersionInfo::default()
+    }))
 }
 
 fn exact(written: &Option<String>) -> Option<&str> {
@@ -108,13 +80,13 @@ fn maven_page(addon: &MavenAddon, version: Option<&str>) -> Option<Url> {
 
 #[async_trait]
 impl DescribeAddon for MavenAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         let title = format!("{}:{}", self.group, self.artifact);
 
         titled(title, self.offline_page())
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         let version = exact(&self.version).map(str::to_owned);
 
         on_version(version, self.offline_version_page())
@@ -131,55 +103,55 @@ impl DescribeAddon for MavenAddon {
 
 #[async_trait]
 impl DescribeAddon for PaperMcAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         titled(capitalised(&self.project), None)
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         on_version(server_version(&self.version, &self.build), None)
     }
 }
 
 #[async_trait]
 impl DescribeAddon for BuildToolsAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         titled(self.software.title(), None)
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         on_version(server_version(&self.version, &self.build), None)
     }
 }
 
 #[async_trait]
 impl DescribeAddon for FabricAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         titled("Fabric", None)
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         on_version(exact(&self.loader).map(str::to_owned), None)
     }
 }
 
 #[async_trait]
 impl DescribeAddon for NeoForgeAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         titled("NeoForge", None)
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         on_version(exact(&self.version).map(str::to_owned), None)
     }
 }
 
 #[async_trait]
 impl DescribeAddon for ForgeAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         titled("Forge", None)
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         on_version(exact(&self.version).map(str::to_owned), None)
     }
 }
@@ -204,11 +176,11 @@ fn job_page(addon: &JenkinsAddon, build: Option<&str>) -> Option<Url> {
 
 #[async_trait]
 impl DescribeAddon for JenkinsAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         titled(&self.job, self.offline_page())
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         let build = exact(&self.build).map(|build| format!("#{build}"));
 
         on_version(build, self.offline_version_page())
@@ -241,11 +213,11 @@ fn shortened(rev: &str) -> &str {
 
 #[async_trait]
 impl DescribeAddon for GitAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         titled(repository_name(&self.url), self.offline_page())
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         let rev = self.rev.as_deref().map(shortened).map(str::to_owned);
 
         on_version(rev, None)
@@ -260,36 +232,36 @@ impl DescribeAddon for GitAddon {
 
 #[async_trait]
 impl DescribeAddon for DownloadAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         let name = DownloadAddon::file_name_of(&self.url);
         let title = name.map_or_else(|| self.url.clone(), |name| name.to_string());
 
         titled(title, None)
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         Ok(None)
     }
 }
 
 #[async_trait]
 impl DescribeAddon for FileAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         titled(path_text(&self.from), None)
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         Ok(None)
     }
 }
 
 #[async_trait]
 impl DescribeAddon for FolderAddon {
-    async fn info(&self, _ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, _ctx: &AppContext) -> Result<AddonInfo> {
         titled(path_text(&self.from), None)
     }
 
-    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         Ok(None)
     }
 }

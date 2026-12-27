@@ -433,7 +433,7 @@ impl App {
         entry.problem.clone().or_else(nothing_matches)
     }
 
-    pub(crate) fn description(&self, entry: &Entry) -> Option<&dyn AddonInfo> {
+    pub(crate) fn description(&self, entry: &Entry) -> Option<&AddonInfo> {
         let key = key_of(entry.addon.as_ref()?);
 
         self.descriptions.get(&key)?.as_deref()
@@ -453,7 +453,7 @@ impl App {
 
     pub(crate) fn title(&self, entry: &Entry) -> String {
         match self.description(entry) {
-            Some(description) => description.title(),
+            Some(description) => description.title.clone(),
             None => entry.name.clone(),
         }
     }

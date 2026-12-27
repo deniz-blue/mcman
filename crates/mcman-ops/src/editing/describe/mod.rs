@@ -25,59 +25,31 @@ pub enum Support {
     Unsupported,
 }
 
-pub trait AddonInfo: Send + Sync {
-    fn title(&self) -> String;
-
-    fn summary(&self) -> Option<&str> {
-        None
-    }
-
-    fn icon(&self) -> Option<&str> {
-        None
-    }
-
-    fn downloads(&self) -> Option<u64> {
-        None
-    }
-
-    fn page(&self) -> Option<Url> {
-        None
-    }
-
-    fn client(&self) -> Option<Support> {
-        None
-    }
-
-    fn server(&self) -> Option<Support> {
-        None
-    }
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AddonInfo {
+    pub title: String,
+    pub summary: Option<String>,
+    pub icon: Option<String>,
+    pub downloads: Option<u64>,
+    pub page: Option<Url>,
+    pub client: Option<Support>,
+    pub server: Option<Support>,
 }
 
-pub trait AddonVersionInfo: Send + Sync {
-    fn name(&self) -> String;
-
-    fn channel(&self) -> Option<&str> {
-        None
-    }
-
-    fn published(&self) -> Option<&str> {
-        None
-    }
-
-    fn changelog(&self) -> Option<&str> {
-        None
-    }
-
-    fn page(&self) -> Option<Url> {
-        None
-    }
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct AddonVersionInfo {
+    pub name: String,
+    pub channel: Option<String>,
+    pub published: Option<String>,
+    pub changelog: Option<String>,
+    pub page: Option<Url>,
 }
 
 #[async_trait]
 pub trait DescribeAddon: Send + Sync {
-    async fn info(&self, ctx: &AppContext) -> Result<Box<dyn AddonInfo>>;
+    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo>;
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>>;
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>>;
 
     fn offline_page(&self) -> Option<Url> {
         None
@@ -117,11 +89,11 @@ fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
 
 #[async_trait]
 impl DescribeAddon for AddonSource {
-    async fn info(&self, ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
         describer(self).info(ctx).await
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         describer(self).version_info(ctx).await
     }
 
@@ -149,7 +121,7 @@ pub fn may_be_looked_up_unasked(ctx: &AppContext, kind: AddonKind) -> bool {
     kind != AddonKind::GitHub || ctx.credentials.github_token.is_some()
 }
 
-pub type Descriptions = HashMap<AddonKey, Option<Arc<dyn AddonInfo>>>;
+pub type Descriptions = HashMap<AddonKey, Option<Arc<AddonInfo>>>;
 
 pub fn key_of(addon: &AddonSource) -> AddonKey {
     (addon.kind(), addon.name(), addon.offline_page())
@@ -180,7 +152,7 @@ pub async fn describe(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions 
 
             async move {
                 let info = match is_reachable {
-                    true => addon.info(ctx).await.ok().map(Arc::from),
+                    true => addon.info(ctx).await.ok().map(Arc::new),
                     false => None,
                 };
 

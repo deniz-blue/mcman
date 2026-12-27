@@ -25,11 +25,11 @@ pub async fn about(context: &AppContext, document: &Document, place: &Place) -> 
         Some(project) => Some(newer_releases(context, document, place, &project.text).await),
         None => {
             let held = addon.version_info(context).await.ok().flatten();
-            held.map(|held| held_version(held.as_ref()))
+            held.map(|held| held_version(&held))
         }
     };
 
-    Some(card(info.as_ref(), version))
+    Some(card(&info, version))
 }
 
 fn is_about_the_addon(place: &Place) -> bool {
@@ -87,20 +87,21 @@ async fn newer_releases(
     version_line(&releases, written, latest.as_ref(), update)
 }
 
-fn card(info: &dyn AddonInfo, version: Option<String>) -> String {
+fn card(info: &AddonInfo, version: Option<String>) -> String {
     let icon = info
-        .icon()
+        .icon
+        .as_ref()
         .map(|url| format!("![]({url}|width=64,height=64)"));
-    let title = format!("**{}**", info.title());
-    let summary = info.summary().map(str::to_owned);
-    let sides = (info.client().is_some() || info.server().is_some()).then(|| {
+    let title = format!("**{}**", info.title);
+    let summary = info.summary.clone();
+    let sides = (info.client.is_some() || info.server.is_some()).then(|| {
         format!(
             "client: {} · server: {}",
-            side(info.client()),
-            side(info.server())
+            side(info.client),
+            side(info.server)
         )
     });
-    let page = info.page().map(|url| {
+    let page = info.page.as_ref().map(|url| {
         let shown = url.as_str().trim_start_matches("https://");
 
         format!("[{shown}]({url})")
@@ -113,14 +114,16 @@ fn card(info: &dyn AddonInfo, version: Option<String>) -> String {
         .join("\n\n")
 }
 
-fn held_version(held: &dyn AddonVersionInfo) -> String {
-    let name = match held.page() {
-        Some(page) => format!("[`{}`]({page})", held.name()),
-        None => format!("`{}`", held.name()),
+fn held_version(held: &AddonVersionInfo) -> String {
+    let name = match &held.page {
+        Some(page) => format!("[`{}`]({page})", held.name),
+        None => format!("`{}`", held.name),
     };
-    let channel = held.channel().filter(|channel| *channel != "release");
+    let channel = held.channel.as_deref();
+    let channel = channel.filter(|channel| *channel != "release");
     let date = held
-        .published()
+        .published
+        .as_deref()
         .map(|published| published.split('T').next().unwrap_or(published));
     let about: Vec<&str> = channel.into_iter().chain(date).collect();
 

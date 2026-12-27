@@ -240,12 +240,11 @@ pub fn newer(number: &str) -> Release {
     }
 }
 
-pub struct Titled(pub String);
-
-impl AddonInfo for Titled {
-    fn title(&self) -> String {
-        self.0.clone()
-    }
+pub fn titled(title: &str) -> Arc<AddonInfo> {
+    Arc::new(AddonInfo {
+        title: title.to_owned(),
+        ..AddonInfo::default()
+    })
 }
 
 pub fn looked_up(app: &mut App) {
@@ -259,8 +258,7 @@ pub fn looked_up(app: &mut App) {
                     name => (name, Some("1.0.0"), None),
                 };
                 if let Some(addon) = &entry.addon {
-                    let info: Arc<dyn AddonInfo> = Arc::new(Titled(title.into()));
-                    descriptions.insert(key_of(addon), Some(info));
+                    descriptions.insert(key_of(addon), Some(titled(title)));
                 }
                 let info = ProjectInfo {
                     slug: entry.name.clone(),

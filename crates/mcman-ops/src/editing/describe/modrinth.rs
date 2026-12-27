@@ -1,7 +1,6 @@
 use async_trait::async_trait;
 use mcman_api::modrinth::{
-    ModrinthProject, ModrinthProjectId, ModrinthSideSupport, ModrinthVersion, ModrinthVersionId,
-    ModrinthVersionType,
+    ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId, ModrinthVersionType,
 };
 use mcman_model::addons::modrinth::ModrinthAddon;
 use miette::{miette, IntoDiagnostic, Result};
@@ -10,7 +9,8 @@ use url::Url;
 use crate::{
     context::AppContext,
     editing::{
-        describe::{AddonInfo, AddonVersionInfo, DescribeAddon, Support},
+        describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+        project_page::modrinth::support,
         releases::compatible_versions,
         Link,
     },
@@ -24,69 +24,36 @@ fn page_of(project: &str, version: Option<&str>) -> Option<Url> {
     .page()
 }
 
-fn support(side: ModrinthSideSupport) -> Option<Support> {
-    match side {
-        ModrinthSideSupport::Required => Some(Support::Required),
-        ModrinthSideSupport::Optional => Some(Support::Optional),
-        ModrinthSideSupport::Unsupported => Some(Support::Unsupported),
-        ModrinthSideSupport::Unknown => None,
+impl From<ModrinthProject> for AddonInfo {
+    fn from(project: ModrinthProject) -> Self {
+        Self {
+            page: page_of(&project.slug, None),
+            title: project.title,
+            summary: Some(project.description).filter(|summary| !summary.is_empty()),
+            icon: project.icon_url.filter(|url| !url.is_empty()),
+            downloads: project.downloads,
+            client: support(project.client_side),
+            server: support(project.server_side),
+        }
     }
 }
 
-impl AddonInfo for ModrinthProject {
-    fn title(&self) -> String {
-        self.title.clone()
-    }
-
-    fn summary(&self) -> Option<&str> {
-        Some(self.description.as_str()).filter(|summary| !summary.is_empty())
-    }
-
-    fn icon(&self) -> Option<&str> {
-        self.icon_url.as_deref().filter(|url| !url.is_empty())
-    }
-
-    fn downloads(&self) -> Option<u64> {
-        self.downloads
-    }
-
-    fn page(&self) -> Option<Url> {
-        page_of(&self.slug, None)
-    }
-
-    fn client(&self) -> Option<Support> {
-        support(self.client_side)
-    }
-
-    fn server(&self) -> Option<Support> {
-        support(self.server_side)
-    }
-}
-
-impl AddonVersionInfo for ModrinthVersion {
-    fn name(&self) -> String {
-        self.version_number.clone()
-    }
-
-    fn channel(&self) -> Option<&str> {
-        match self.version_type {
+impl From<ModrinthVersion> for AddonVersionInfo {
+    fn from(version: ModrinthVersion) -> Self {
+        let channel = match version.version_type {
             ModrinthVersionType::Release => Some("release"),
             ModrinthVersionType::Beta => Some("beta"),
             ModrinthVersionType::Alpha => Some("alpha"),
             ModrinthVersionType::Unknown => None,
+        };
+
+        Self {
+            page: page_of(&version.project_id.0, Some(&version.id.0)),
+            name: version.version_number,
+            channel: channel.map(str::to_owned),
+            published: Some(version.date_published),
+            changelog: version.changelog.filter(|text| !text.is_empty()),
         }
-    }
-
-    fn published(&self) -> Option<&str> {
-        Some(&self.date_published)
-    }
-
-    fn changelog(&self) -> Option<&str> {
-        self.changelog.as_deref().filter(|text| !text.is_empty())
-    }
-
-    fn page(&self) -> Option<Url> {
-        page_of(&self.project_id.0, Some(&self.id.0))
     }
 }
 
@@ -111,7 +78,7 @@ async fn version_pinned(
 
 #[async_trait]
 impl DescribeAddon for ModrinthAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
         let id = ModrinthProjectId(self.id.clone());
         let found = ctx
             .modrinth_projects
@@ -120,16 +87,16 @@ impl DescribeAddon for ModrinthAddon {
             .into_diagnostic()?;
         let project = found.ok_or_else(|| miette!("Modrinth has no project `{}`", self.id))?;
 
-        Ok(Box::new(project))
+        Ok(project.into())
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         let Some(pin) = self.version_request().exact() else {
             return Ok(None);
         };
         let found = version_pinned(ctx, self, pin).await?;
 
-        Ok(found.map(|version| Box::new(version) as Box<dyn AddonVersionInfo>))
+        Ok(found.map(AddonVersionInfo::from))
     }
 
     fn offline_page(&self) -> Option<Url> {

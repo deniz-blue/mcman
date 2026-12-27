@@ -122,7 +122,7 @@ fn need(kind: ModrinthDependencyType) -> Option<Need> {
     }
 }
 
-fn support(side: ModrinthSideSupport) -> Option<Support> {
+pub(in crate::editing) fn support(side: ModrinthSideSupport) -> Option<Support> {
     match side {
         ModrinthSideSupport::Required => Some(Support::Required),
         ModrinthSideSupport::Optional => Some(Support::Optional),

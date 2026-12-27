@@ -12,63 +12,48 @@ use crate::{
     },
 };
 
-impl AddonInfo for HangarProject {
-    fn title(&self) -> String {
-        self.name.clone()
-    }
-
-    fn summary(&self) -> Option<&str> {
-        Some(self.description.as_str()).filter(|summary| !summary.is_empty())
-    }
-
-    fn icon(&self) -> Option<&str> {
-        self.avatar_url.as_deref()
-    }
-
-    fn downloads(&self) -> Option<u64> {
-        Some(self.stats.downloads)
-    }
-
-    fn page(&self) -> Option<Url> {
-        Url::parse(&page_url(self)).ok()
+impl From<HangarProject> for AddonInfo {
+    fn from(project: HangarProject) -> Self {
+        Self {
+            page: Url::parse(&page_url(&project)).ok(),
+            title: project.name,
+            summary: Some(project.description).filter(|summary| !summary.is_empty()),
+            icon: project.avatar_url,
+            downloads: Some(project.stats.downloads),
+            ..Self::default()
+        }
     }
 }
 
-impl AddonVersionInfo for HangarVersion {
-    fn name(&self) -> String {
-        self.name.clone()
-    }
+impl From<HangarVersion> for AddonVersionInfo {
+    fn from(version: HangarVersion) -> Self {
+        let channel = version.channel.map(|channel| match channel.name.as_str() {
+            "Release" => "release".to_owned(),
+            "Beta" => "beta".to_owned(),
+            "Alpha" => "alpha".to_owned(),
+            "Snapshot" => "snapshot".to_owned(),
+            _ => channel.name,
+        });
 
-    fn channel(&self) -> Option<&str> {
-        let name = self.channel.as_ref()?.name.as_str();
-
-        Some(match name {
-            "Release" => "release",
-            "Beta" => "beta",
-            "Alpha" => "alpha",
-            "Snapshot" => "snapshot",
-            own => own,
-        })
-    }
-
-    fn published(&self) -> Option<&str> {
-        Some(self.created_at.as_str()).filter(|date| !date.is_empty())
-    }
-
-    fn changelog(&self) -> Option<&str> {
-        self.description.as_deref().filter(|text| !text.is_empty())
+        Self {
+            name: version.name,
+            channel,
+            published: Some(version.created_at).filter(|date| !date.is_empty()),
+            changelog: version.description.filter(|text| !text.is_empty()),
+            ..Self::default()
+        }
     }
 }
 
 #[async_trait]
 impl DescribeAddon for HangarAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<Box<dyn AddonInfo>> {
+    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
         let project = named(&client(ctx), &self.project).await?;
 
-        Ok(Box::new(project))
+        Ok(project.into())
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Box<dyn AddonVersionInfo>>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
         let Some(version) = VersionRequest::of(self.version.as_deref()).exact() else {
             return Ok(None);
         };
@@ -77,6 +62,6 @@ impl DescribeAddon for HangarAddon {
             .await
             .into_diagnostic()?;
 
-        Ok(found.map(|version| Box::new(version) as Box<dyn AddonVersionInfo>))
+        Ok(found.map(AddonVersionInfo::from))
     }
 }

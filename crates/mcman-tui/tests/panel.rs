@@ -44,26 +44,19 @@ fn describe_create(app: &mut App) {
         loader: None,
         files: Vec::new(),
     });
-    let info: Arc<dyn AddonInfo> = Arc::new(Described);
+    let info = Arc::new(sodium_described());
     app.on_reply(Reply::Described(Descriptions::from([(
         key_of(&create),
         Some(info),
     )])));
 }
 
-struct Described;
-
-impl AddonInfo for Described {
-    fn title(&self) -> String {
-        "Sodium".into()
-    }
-
-    fn summary(&self) -> Option<&str> {
-        Some("A rendering engine")
-    }
-
-    fn downloads(&self) -> Option<u64> {
-        Some(1_200_000)
+fn sodium_described() -> AddonInfo {
+    AddonInfo {
+        title: "Sodium".to_owned(),
+        summary: Some("A rendering engine".to_owned()),
+        downloads: Some(1_200_000),
+        ..AddonInfo::default()
     }
 }
 
@@ -113,7 +106,7 @@ fn the_panel_says_what_a_looked_up_addon_is() {
         loader: None,
         files: Vec::new(),
     });
-    let info: Arc<dyn AddonInfo> = Arc::new(Described);
+    let info = Arc::new(sodium_described());
     app.on_reply(Reply::Described(Descriptions::from([(
         key_of(&sodium),
         Some(info),

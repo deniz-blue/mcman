@@ -193,15 +193,15 @@ async fn every_type_of_addon_has_a_title_and_the_version_it_is_on() {
         let info = addon.info(&context).await.expect(wanted.line);
         let held = addon.version_info(&context).await.expect(wanted.line);
 
-        assert_eq!(info.title(), wanted.title, "{}", wanted.line);
+        assert_eq!(info.title, wanted.title, "{}", wanted.line);
         assert_eq!(
-            info.page().as_ref().map(|page| page.as_str()),
+            info.page.as_ref().map(|page| page.as_str()),
             wanted.page,
             "{}",
             wanted.line
         );
         assert_eq!(
-            held.map(|held| held.name()).as_deref(),
+            held.map(|held| held.name).as_deref(),
             wanted.version,
             "{}",
             wanted.line
@@ -225,12 +225,12 @@ async fn what_a_service_says_about_a_project_and_a_version_is_passed_on() {
     let info = sodium.info(&context).await.unwrap();
     let held = sodium.version_info(&context).await.unwrap().unwrap();
 
-    assert_eq!(info.summary(), Some("Fast rendering"));
-    assert_eq!(info.client(), Some(Support::Required));
-    assert_eq!(info.server(), Some(Support::Unsupported));
-    assert_eq!(held.channel(), Some("beta"));
-    assert_eq!(held.published(), Some("2026-08-28T10:00:00Z"));
-    assert_eq!(held.changelog(), Some("faster"));
+    assert_eq!(info.summary.as_deref(), Some("Fast rendering"));
+    assert_eq!(info.client, Some(Support::Required));
+    assert_eq!(info.server, Some(Support::Unsupported));
+    assert_eq!(held.channel.as_deref(), Some("beta"));
+    assert_eq!(held.published.as_deref(), Some("2026-08-28T10:00:00Z"));
+    assert_eq!(held.changelog.as_deref(), Some("faster"));
 
     for line in [
         "use curseforge \"238222\"",
@@ -239,7 +239,7 @@ async fn what_a_service_says_about_a_project_and_a_version_is_passed_on() {
     ] {
         let info = addon(line).info(&context).await.unwrap();
 
-        assert!(info.summary().is_some() && info.icon().is_some(), "{line}");
+        assert!(info.summary.is_some() && info.icon.is_some(), "{line}");
     }
 }
 
@@ -304,7 +304,7 @@ async fn a_pack_is_described_in_one_request_per_service_that_takes_many() {
             "/v2/projects",
         ]
     );
-    let title = |line: &str| Some(found.get(&key_of(&addon(line)))?.as_ref()?.title());
+    let title = |line: &str| Some(found.get(&key_of(&addon(line)))?.as_ref()?.title.clone());
     assert_eq!(
         title("use modrinth fabric-api").as_deref(),
         Some("Fabric API")
@@ -423,7 +423,7 @@ async fn an_unpinned_addon_is_on_the_version_in_the_lockfile() {
     let mut on = Vec::new();
     for addon in &addons {
         let held = addon.version_info(&context).await.unwrap();
-        on.push(held.map(|held| held.name()));
+        on.push(held.map(|held| held.name));
     }
 
     assert_eq!(

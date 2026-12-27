@@ -64,6 +64,13 @@ pub(in crate::editing) fn page_url(found: &CurseForgeMod) -> String {
     })
 }
 
+pub(in crate::editing) fn version_name(file: &CurseForgeFile) -> &str {
+    match file.display_name.is_empty() {
+        true => &file.file_name,
+        false => &file.display_name,
+    }
+}
+
 pub(in crate::editing) fn icon(found: &CurseForgeMod) -> Option<&str> {
     let logo = found.logo.as_ref()?;
 
@@ -180,16 +187,11 @@ fn releases(
                     title,
                 })
             });
-            let number = match file.display_name.is_empty() {
-                true => file.file_name.clone(),
-                false => file.display_name.clone(),
-            };
-
             PageRelease {
                 dated: DatedRelease {
                     release: Release {
                         version_id: file.id.to_string(),
-                        version_number: number,
+                        version_number: version_name(file).to_owned(),
                         file_name: file.file_name.clone(),
                         url: file.download_url.clone().unwrap_or_default(),
                         sha512: String::new(),

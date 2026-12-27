@@ -49,7 +49,11 @@ fn drawn_for_the_file(app: &App, entry: &Entry) -> Option<RowArt> {
 
 fn icon_of_the_mod(app: &App, entry: &Entry) -> Option<PictureKey> {
     let is_shown = app.icon_painter().is_some() && app.pictures.are_shown();
-    let url = app.description(entry).filter(|_| is_shown)?.icon()?;
+    let url = app
+        .description(entry)
+        .filter(|_| is_shown)?
+        .icon
+        .as_deref()?;
 
     Some(PictureKey::beside_a_name(url.to_owned()))
 }

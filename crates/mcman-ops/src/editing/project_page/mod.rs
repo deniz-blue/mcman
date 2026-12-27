@@ -1,7 +1,7 @@
 pub(super) mod curseforge;
 pub(super) mod github;
 pub(super) mod hangar;
-mod modrinth;
+pub(super) mod modrinth;
 pub(super) mod spigot;
 
 use mcman_edit::Release;

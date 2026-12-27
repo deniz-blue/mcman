@@ -4,11 +4,11 @@ use common::*;
 use mcman_edit::NewAddon;
 use mcman_ops::broken::UnlockedEntry;
 use mcman_ops::editing::{
-    key_of, AddonInfo, Descriptions, LockProblem, LockedVersions, OpenPack, PackFile, SavePlan,
+    key_of, Descriptions, LockProblem, LockedVersions, OpenPack, PackFile, SavePlan,
 };
 use mcman_tui::{App, Command, Page, Reply, Settings, SortOrder};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use std::{path::Path, sync::Arc};
+use std::path::Path;
 
 fn changed_then_undone(app: &mut App, edit: impl FnOnce(&mut App)) {
     let before = app.document().entries();
@@ -377,7 +377,7 @@ fn rows_that_change_order_leave_the_same_entry_selected() {
         .addon
         .clone()
         .unwrap();
-    let title: Arc<dyn AddonInfo> = Arc::new(Titled("Applied Energistics 2".into()));
+    let title = titled("Applied Energistics 2");
     keys(&mut app, "j");
 
     app.on_reply(Reply::Described(Descriptions::from([(

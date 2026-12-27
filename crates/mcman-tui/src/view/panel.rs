@@ -61,8 +61,9 @@ fn header_icon(app: &App, entry: &Entry) -> HeaderIcon {
     };
     let cell = app.pictures.cell();
     let key = description
-        .icon()
-        .map(|url| PictureKey::in_the_panel(url.to_owned(), cell));
+        .icon
+        .clone()
+        .map(|url| PictureKey::in_the_panel(url, cell));
     match key {
         Some(key) if !matches!(app.pictures.get(&key), Some(Held::Failed)) => {
             HeaderIcon::Large(key)
@@ -102,11 +103,11 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
         false => title_line(app, entry),
     };
     let summary = description
-        .and_then(|description| description.summary())
+        .and_then(|description| description.summary.as_deref())
         .map(str::to_owned)
         .or_else(|| contents_summary(entry));
     let downloads = description
-        .and_then(|description| description.downloads())
+        .and_then(|description| description.downloads)
         .map(|count| format!("{} downloads", project::count_of(count)));
 
     let title = wrapped(title);
