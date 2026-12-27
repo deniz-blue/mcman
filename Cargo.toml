@@ -49,6 +49,13 @@ zip = "0.6"
 opt-level = "s"
 strip = true
 
+# kdl reads a lockfile three times slower at "s".
+[profile.release.package.kdl]
+opt-level = 3
+
+[profile.release.package.winnow]
+opt-level = 3
+
 [profile.release-lto]
 inherits = "release"
 lto = true
