@@ -1,7 +1,10 @@
 use std::{collections::HashMap, fmt, path::PathBuf};
 
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_model::{manifest::TargetType, platform::Platform};
+use mcman_model::{
+    manifest::TargetType,
+    platform::{Platform, PlatformKind},
+};
 use mcman_types::Side;
 
 use crate::{Edit, EditError, Entry, EntryId, EntryKind, FileContents, Place};
@@ -20,7 +23,7 @@ impl PackHeader {
         let mut names: Vec<&str> = self
             .platforms
             .iter()
-            .filter(|platform| !matches!(platform, Platform::Minecraft(_)))
+            .filter(|platform| platform.kind != PlatformKind::Minecraft)
             .map(Platform::type_name)
             .collect();
         if self.platforms.is_empty() {

@@ -7,7 +7,7 @@ use miette::SourceSpan;
 
 use crate::{
     manifest::{Group, Manifest, Target, TargetType},
-    platform::Platform,
+    platform::PlatformKind,
 };
 
 mod error;
@@ -56,7 +56,7 @@ impl FlatTarget {
             .scope
             .platforms
             .iter()
-            .any(|platform| matches!(platform.value, Platform::Minecraft(_)));
+            .any(|platform| platform.value.kind == PlatformKind::Minecraft);
 
         (kind.names_minecraft_version() && !has_minecraft).then(|| {
             FlattenWarning::PackWithoutMinecraft {

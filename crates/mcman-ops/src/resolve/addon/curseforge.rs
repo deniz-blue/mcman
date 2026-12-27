@@ -13,7 +13,7 @@ use mcman_model::{
         source::{curseforge::CurseForgeOrigin, download::Download},
         ResolvedPackage,
     },
-    platform::{minecraft::MinecraftPlatform, Platform},
+    platform::Platform,
     project_kind::ProjectKind,
     satisfies::LATEST,
 };
@@ -126,7 +126,7 @@ async fn latest_file(
     folder: &RelativePath,
 ) -> Result<CurseForgeFile, ProviderError> {
     let minecraft =
-        MinecraftPlatform::version_in(platforms).ok_or(ProviderError::PlatformRequired)?;
+        Platform::minecraft_version(platforms).ok_or(ProviderError::PlatformRequired)?;
     let none_for = |kind| {
         let way_out = "Move it to the folder its builds are for.";
 

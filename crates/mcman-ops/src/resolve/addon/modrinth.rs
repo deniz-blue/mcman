@@ -20,7 +20,7 @@ use mcman_model::{
         source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
         ResolvedPackage,
     },
-    platform::{minecraft::MinecraftPlatform, Platform},
+    platform::Platform,
     project_kind::ProjectKind,
     satisfies::LATEST,
 };
@@ -56,7 +56,7 @@ pub async fn resolve(
         loaders: loaders.clone(),
         game_versions: match request {
             VersionRequest::Exact(_) => Vec::new(),
-            _ => MinecraftPlatform::version_in(platforms)
+            _ => Platform::minecraft_version(platforms)
                 .map(str::to_owned)
                 .into_iter()
                 .collect(),

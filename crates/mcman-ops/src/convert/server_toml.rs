@@ -28,12 +28,7 @@ use mcman_model::{
         spigot::SpigotAddon,
         Addon, AddonMeta, AddonSource, OptionalInstall,
     },
-    platform::{
-        bukkit::BukkitPlatform, bungeecord::BungeeCordPlatform, fabric::FabricPlatform,
-        folia::FoliaPlatform, forge::ForgePlatform, minecraft::MinecraftPlatform,
-        neoforge::NeoForgePlatform, paper::PaperPlatform, purpur::PurpurPlatform,
-        quilt::QuiltPlatform, spigot::SpigotPlatform, velocity::VelocityPlatform, Platform,
-    },
+    platform::{Platform, PlatformKind},
 };
 use mcman_types::Side;
 use miette::{miette, Context, IntoDiagnostic, Result};
@@ -583,7 +578,7 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
         let download = Downloadable::deserialize(written.clone())
             .into_diagnostic()
             .wrap_err("could not read `[jar]`")?;
-        let platform = Platform::Bukkit(BukkitPlatform { build: None });
+        let platform = Platform::unpinned(PlatformKind::Bukkit);
 
         return Ok(Jar {
             platform,
@@ -608,42 +603,27 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
         Software::Vanilla {} => return vanilla(ctx, old).await,
         Software::PaperMC { project, build } => Jar {
             platform: match project.as_str() {
-                "velocity" => Platform::Velocity(VelocityPlatform {
-                    version: None,
-                    build: None,
-                }),
-                "waterfall" => Platform::BungeeCord(BungeeCordPlatform {
-                    version: None,
-                    build: None,
-                }),
-                "folia" => Platform::Folia(FoliaPlatform { build: None }),
-                _ => Platform::Paper(PaperPlatform { build: None }),
+                "velocity" => Platform::unpinned(PlatformKind::Velocity),
+                "waterfall" => Platform::unpinned(PlatformKind::BungeeCord),
+                "folia" => Platform::unpinned(PlatformKind::Folia),
+                _ => Platform::unpinned(PlatformKind::Paper),
             },
             uses: vec![papermc(&project, build.as_deref())],
         },
         Software::Paper {} => Jar {
-            platform: Platform::Paper(PaperPlatform { build: None }),
+            platform: Platform::unpinned(PlatformKind::Paper),
             uses: vec![papermc("paper", None)],
         },
         Software::Velocity {} => Jar {
-            platform: Platform::Velocity(VelocityPlatform {
-                version: None,
-                build: None,
-            }),
+            platform: Platform::unpinned(PlatformKind::Velocity),
             uses: vec![papermc("velocity", None)],
         },
         Software::Waterfall {} => Jar {
-            platform: Platform::BungeeCord(BungeeCordPlatform {
-                version: None,
-                build: None,
-            }),
+            platform: Platform::unpinned(PlatformKind::BungeeCord),
             uses: vec![papermc("waterfall", None)],
         },
         Software::BungeeCord {} => Jar {
-            platform: Platform::BungeeCord(BungeeCordPlatform {
-                version: None,
-                build: None,
-            }),
+            platform: Platform::unpinned(PlatformKind::BungeeCord),
             uses: vec![AddonSource::Jenkins(JenkinsAddon {
                 url: BUNGEECORD_JENKINS.to_owned(),
                 job: "BungeeCord".to_owned(),
@@ -652,7 +632,7 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
             })],
         },
         Software::Purpur { build } => Jar {
-            platform: Platform::Purpur(PurpurPlatform { build: None }),
+            platform: Platform::unpinned(PlatformKind::Purpur),
             uses: vec![purpur(ctx, old, build.as_deref()).await?],
         },
         Software::BuildTools { software, args } => {
@@ -664,8 +644,8 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
 
             Jar {
                 platform: match software.name() {
-                    "craftbukkit" => Platform::Bukkit(BukkitPlatform { build: None }),
-                    _ => Platform::Spigot(SpigotPlatform { build: None }),
+                    "craftbukkit" => Platform::unpinned(PlatformKind::Bukkit),
+                    _ => Platform::unpinned(PlatformKind::Spigot),
                 },
                 uses: vec![AddonSource::BuildTools(BuildToolsAddon {
                     software,
@@ -675,9 +655,10 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
             }
         }
         Software::Fabric { loader, installer } => Jar {
-            platform: Platform::Fabric(FabricPlatform {
-                loader: pinned(loader.as_deref()),
-            }),
+            platform: Platform {
+                version: pinned(loader.as_deref()),
+                ..Platform::unpinned(PlatformKind::Fabric)
+            },
             uses: vec![AddonSource::Fabric(FabricAddon {
                 install: InstallKind::Server,
                 loader: None,
@@ -688,25 +669,28 @@ async fn jar_of(ctx: &AppContext, old: &Old, not_carried: &mut Vec<String>) -> R
             no_installer("Quilt");
 
             Jar {
-                platform: Platform::Quilt(QuiltPlatform {
-                    loader: pinned(loader.as_deref()),
-                }),
+                platform: Platform {
+                    version: pinned(loader.as_deref()),
+                    ..Platform::unpinned(PlatformKind::Quilt)
+                },
                 uses: Vec::new(),
             }
         }
         Software::NeoForge { loader } => Jar {
-            platform: Platform::NeoForge(NeoForgePlatform {
-                loader: pinned(loader.as_deref()),
-            }),
+            platform: Platform {
+                version: pinned(loader.as_deref()),
+                ..Platform::unpinned(PlatformKind::NeoForge)
+            },
             uses: vec![AddonSource::NeoForge(NeoForgeAddon {
                 install: InstallKind::Server,
                 version: None,
             })],
         },
         Software::Forge { loader } => Jar {
-            platform: Platform::Forge(ForgePlatform {
-                loader: pinned(loader.as_deref()),
-            }),
+            platform: Platform {
+                version: pinned(loader.as_deref()),
+                ..Platform::unpinned(PlatformKind::Forge)
+            },
             uses: vec![AddonSource::Forge(ForgeAddon {
                 install: InstallKind::Server,
                 version: None,
@@ -732,7 +716,7 @@ async fn vanilla(ctx: &AppContext, old: &Old) -> Result<Jar> {
         .ok_or_else(|| miette!("Minecraft {wanted} has no server jar"))?;
 
     Ok(Jar {
-        platform: Platform::Minecraft(MinecraftPlatform { version: None }),
+        platform: Platform::unpinned(PlatformKind::Minecraft),
         uses: vec![AddonSource::Download(DownloadAddon {
             url: server.url,
             path: RelativePath::parse(SERVER_JAR).into_diagnostic()?,
@@ -886,10 +870,11 @@ impl OldServer {
         let mut not_carried = not_carried_settings(&old);
 
         let jar = jar_of(ctx, &old, &mut not_carried).await?;
-        let mut platforms = vec![Platform::Minecraft(MinecraftPlatform {
+        let mut platforms = vec![Platform {
             version: old.pinned_minecraft(),
-        })];
-        if !matches!(jar.platform, Platform::Minecraft(_)) {
+            ..Platform::unpinned(PlatformKind::Minecraft)
+        }];
+        if jar.platform.kind != PlatformKind::Minecraft {
             platforms.push(jar.platform);
         }
 

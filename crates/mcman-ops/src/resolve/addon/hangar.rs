@@ -6,7 +6,7 @@ use mcman_io::{
 use mcman_model::{
     addons::{download::DownloadAddon, hangar::HangarAddon},
     package::ResolvedPackage,
-    platform::{minecraft::MinecraftPlatform, Platform},
+    platform::{Platform, PlatformKind},
     project_kind::ProjectKind,
     satisfies::LATEST,
 };
@@ -40,7 +40,7 @@ pub async fn resolve(
     let version = match exact(&addon.version) {
         Some(version) => numbered_version(&client, project, version).await?,
         None => {
-            let minecraft = MinecraftPlatform::version_in(platforms)
+            let minecraft = Platform::minecraft_version(platforms)
                 .filter(|_| platform == HangarPlatform::Paper);
             latest_release(&client, project, platform, minecraft).await?
         }
@@ -81,14 +81,14 @@ pub async fn resolve(
 }
 
 fn hangar_platform(platforms: &[Platform]) -> Option<HangarPlatform> {
-    platforms.iter().find_map(|platform| match platform {
-        Platform::Velocity(_) => Some(HangarPlatform::Velocity),
-        Platform::BungeeCord(_) => Some(HangarPlatform::Waterfall),
-        Platform::Paper(_)
-        | Platform::Purpur(_)
-        | Platform::Folia(_)
-        | Platform::Spigot(_)
-        | Platform::Bukkit(_) => Some(HangarPlatform::Paper),
+    platforms.iter().find_map(|platform| match platform.kind {
+        PlatformKind::Velocity => Some(HangarPlatform::Velocity),
+        PlatformKind::BungeeCord => Some(HangarPlatform::Waterfall),
+        PlatformKind::Paper
+        | PlatformKind::Purpur
+        | PlatformKind::Folia
+        | PlatformKind::Spigot
+        | PlatformKind::Bukkit => Some(HangarPlatform::Paper),
         _ => None,
     })
 }

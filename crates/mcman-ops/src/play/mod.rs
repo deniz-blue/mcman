@@ -1,6 +1,6 @@
 use std::{cmp::Reverse, path::PathBuf};
 
-use mcman_model::{manifest::TargetType, platform::Platform};
+use mcman_model::{manifest::TargetType, platform::PlatformKind};
 use mcman_output::TaskReporter;
 use miette::{bail, miette, IntoDiagnostic, Result};
 
@@ -75,18 +75,18 @@ impl PlayTarget {
         let mut minecraft = None;
         let mut loader = None;
         for platform in &locked.platforms {
-            let (kind, version) = match platform {
-                Platform::Minecraft(platform) => {
+            let kind = match platform.kind {
+                PlatformKind::Minecraft => {
                     minecraft = platform.version.clone();
                     continue;
                 }
-                Platform::NeoForge(platform) => (Loader::NeoForge, &platform.loader),
-                Platform::Forge(platform) => (Loader::Forge, &platform.loader),
-                Platform::Fabric(platform) => (Loader::Fabric, &platform.loader),
-                Platform::Quilt(platform) => (Loader::Quilt, &platform.loader),
+                PlatformKind::NeoForge => Loader::NeoForge,
+                PlatformKind::Forge => Loader::Forge,
+                PlatformKind::Fabric => Loader::Fabric,
+                PlatformKind::Quilt => Loader::Quilt,
                 _ => continue,
             };
-            let Some(version) = version.clone() else {
+            let Some(version) = platform.version.clone() else {
                 bail!("`{}` needs a version to play", platform.type_name());
             };
             loader = Some(LoaderVersion {

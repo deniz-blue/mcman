@@ -1,9 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcman_model::platform::{
-    fabric::FabricPlatform, forge::ForgePlatform, minecraft::MinecraftPlatform,
-    neoforge::NeoForgePlatform, quilt::QuiltPlatform, Platform,
-};
+use mcman_model::platform::{Platform, PlatformKind};
 use mcman_modpack::{packwiz::UNSUP_VERSION, PackFormat};
 use miette::{bail, Result};
 
@@ -25,25 +22,15 @@ pub(super) fn loader_versions(
     let mut versions = BTreeMap::new();
 
     for platform in platforms {
-        let (name, version) = match platform {
-            Platform::Minecraft(minecraft) => ("minecraft".to_owned(), minecraft.version.clone()),
-            Platform::Fabric(fabric) => (loader("fabric"), fabric.loader.clone()),
-            Platform::Quilt(quilt) => (loader("quilt"), quilt.loader.clone()),
-            Platform::NeoForge(neoforge) => ("neoforge".to_owned(), neoforge.loader.clone()),
-            Platform::Forge(forge) => ("forge".to_owned(), forge.loader.clone()),
-            Platform::Bukkit(_)
-            | Platform::Spigot(_)
-            | Platform::Paper(_)
-            | Platform::Purpur(_)
-            | Platform::Folia(_)
-            | Platform::Sponge(_)
-            | Platform::Velocity(_)
-            | Platform::BungeeCord(_) => {
-                bail!("{pack} has no place for `{}`", platform.type_name())
+        let name = match platform.kind {
+            PlatformKind::Fabric | PlatformKind::Quilt => loader(platform.type_name()),
+            PlatformKind::Minecraft | PlatformKind::NeoForge | PlatformKind::Forge => {
+                platform.type_name().to_owned()
             }
+            _ => bail!("{pack} has no place for `{}`", platform.type_name()),
         };
 
-        let Some(version) = version else {
+        let Some(version) = platform.version.clone() else {
             bail!("`{}` needs a version to go in {pack}", platform.type_name());
         };
 
@@ -62,18 +49,21 @@ pub(crate) fn platforms_of_loader_versions(
         if name == UNSUP_VERSION {
             continue;
         }
-        let version = Some(version.clone());
-        let platform = match name.as_str() {
-            "minecraft" => Platform::Minecraft(MinecraftPlatform { version }),
-            "fabric" | "fabric-loader" => Platform::Fabric(FabricPlatform { loader: version }),
-            "quilt" | "quilt-loader" => Platform::Quilt(QuiltPlatform { loader: version }),
-            "neoforge" => Platform::NeoForge(NeoForgePlatform { loader: version }),
-            "forge" => Platform::Forge(ForgePlatform { loader: version }),
+        let kind = match name.as_str() {
+            "minecraft" => PlatformKind::Minecraft,
+            "fabric" | "fabric-loader" => PlatformKind::Fabric,
+            "quilt" | "quilt-loader" => PlatformKind::Quilt,
+            "neoforge" => PlatformKind::NeoForge,
+            "forge" => PlatformKind::Forge,
             _ => bail!("the pack needs `{name}`, which is not a platform mcman knows"),
         };
+        let platform = Platform {
+            version: Some(version.clone()),
+            ..Platform::unpinned(kind)
+        };
 
-        match platform {
-            Platform::Minecraft(_) => platforms.insert(0, platform),
+        match kind {
+            PlatformKind::Minecraft => platforms.insert(0, platform),
             _ => platforms.push(platform),
         }
     }

@@ -1,5 +1,5 @@
 use mcman_jar::{MetadataFile, Nesting};
-use mcman_model::platform::Platform;
+use mcman_model::platform::{Platform, PlatformKind};
 use mvn_version::ComparableVersion;
 
 const FIRST_GAME_WITH_NEOFORGE_TOML: &str = "1.20.5";
@@ -25,16 +25,16 @@ pub enum SecondCopy {
 
 impl JarLoader {
     pub fn of_platform(platform: &Platform) -> Option<Self> {
-        match platform {
-            Platform::Fabric(_) => Some(Self::Fabric),
-            Platform::Quilt(_) => Some(Self::Quilt),
-            Platform::NeoForge(_) => Some(Self::NeoForge),
-            Platform::Forge(_) => Some(Self::Forge),
-            Platform::Bukkit(_) | Platform::Spigot(_) => Some(Self::Bukkit),
-            Platform::Paper(_) | Platform::Purpur(_) | Platform::Folia(_) => Some(Self::Paper),
-            Platform::Velocity(_) => Some(Self::Velocity),
-            Platform::BungeeCord(_) => Some(Self::BungeeCord),
-            Platform::Minecraft(_) | Platform::Sponge(_) => None,
+        match platform.kind {
+            PlatformKind::Fabric => Some(Self::Fabric),
+            PlatformKind::Quilt => Some(Self::Quilt),
+            PlatformKind::NeoForge => Some(Self::NeoForge),
+            PlatformKind::Forge => Some(Self::Forge),
+            PlatformKind::Bukkit | PlatformKind::Spigot => Some(Self::Bukkit),
+            PlatformKind::Paper | PlatformKind::Purpur | PlatformKind::Folia => Some(Self::Paper),
+            PlatformKind::Velocity => Some(Self::Velocity),
+            PlatformKind::BungeeCord => Some(Self::BungeeCord),
+            PlatformKind::Minecraft | PlatformKind::Sponge => None,
         }
     }
 

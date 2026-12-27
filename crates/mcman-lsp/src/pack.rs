@@ -1,6 +1,6 @@
 use mcman_model::{
     manifest::{Group, Manifest},
-    platform::{minecraft::MinecraftPlatform, Platform},
+    platform::Platform,
 };
 use mcman_ops::{editing::ProjectKind, resolve::addon::modrinth::loaders_for};
 
@@ -29,7 +29,7 @@ impl Surroundings {
                 .map(|subgroup| &subgroup.value);
         }
 
-        if MinecraftPlatform::version_in(&platforms).is_none() {
+        if Platform::minecraft_version(&platforms).is_none() {
             platforms.extend(declared_below(&manifest.root));
         }
 
@@ -42,7 +42,7 @@ impl Surroundings {
     }
 
     pub fn minecraft(&self) -> Option<&str> {
-        MinecraftPlatform::version_in(&self.platforms)
+        Platform::minecraft_version(&self.platforms)
     }
 
     pub fn project_kind(&self) -> ProjectKind {

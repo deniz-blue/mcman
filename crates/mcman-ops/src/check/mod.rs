@@ -10,7 +10,7 @@ use mcman_model::{
     flat::FlatTarget,
     lockfile::{LockedTarget, PackageEntry},
     package::ResolvedPackageHash,
-    platform::Platform,
+    platform::{Platform, PlatformKind},
 };
 use mcman_output::TaskReporter;
 use mcman_store::ObjectKey;
@@ -303,10 +303,8 @@ fn declarations(
 
 fn runtimes(target: &TargetWithJars<'_>) -> Vec<Runtime> {
     let platforms = &target.locked.platforms;
-    let game = platforms.iter().find_map(|platform| match platform {
-        Platform::Minecraft(_) => platform.pinned_version(),
-        _ => None,
-    });
+    let game =
+        Platform::of_kind(platforms, PlatformKind::Minecraft).and_then(Platform::pinned_version);
     let target_side = target.locked.kind.side();
     let mut runtimes = Vec::new();
 

@@ -25,7 +25,7 @@ impl Compared for Platform {
         let mut added = after.clone();
 
         for old in before {
-            match added.iter().position(|new| new.kind() == old.kind()) {
+            match added.iter().position(|new| new.kind == old.kind) {
                 Some(index) => {
                     let new = added.remove(index);
                     if new.pinned_version() != old.pinned_version() {
@@ -39,7 +39,7 @@ impl Compared for Platform {
             }
         }
 
-        let is_loader = |platform: &Platform| platform.kind() != PlatformKind::Minecraft;
+        let is_loader = |platform: &Platform| platform.kind != PlatformKind::Minecraft;
         if let ([old], [new]) = (removed.as_slice(), added.as_slice()) {
             if is_loader(old) && is_loader(new) {
                 changes.push(PlatformChange::Changed {
@@ -58,10 +58,10 @@ impl Compared for Platform {
     fn is_subject_of(&self, change: &PlatformChange) -> bool {
         match change {
             PlatformChange::Added(platform) | PlatformChange::Removed(platform) => {
-                self.kind() == platform.kind()
+                self.kind == platform.kind
             }
             PlatformChange::Changed { before, after } => {
-                self.kind() == before.kind() || self.kind() == after.kind()
+                self.kind == before.kind || self.kind == after.kind
             }
         }
     }

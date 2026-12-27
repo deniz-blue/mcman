@@ -1,6 +1,6 @@
 use mcman_model::{
     manifest::{Group, Manifest},
-    platform::Platform,
+    platform::{Platform, PlatformKind},
 };
 
 use crate::{PackHeader, TargetName};
@@ -47,15 +47,12 @@ fn collect_header(group: &Group, header: &mut PackHeader) {
 }
 
 fn add_platform(platform: &Platform, header: &mut PackHeader) {
-    match platform {
-        Platform::Minecraft(minecraft) => {
-            header.minecraft = header
-                .minecraft
-                .take()
-                .or_else(|| minecraft.version.clone());
+    match platform.kind {
+        PlatformKind::Minecraft => {
+            header.minecraft = header.minecraft.take().or_else(|| platform.version.clone());
         }
-        loader => {
-            for accepted in loader.accepts() {
+        _ => {
+            for accepted in platform.accepts() {
                 if !header.loaders.iter().any(|known| known == accepted) {
                     header.loaders.push((*accepted).to_owned());
                 }

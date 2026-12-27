@@ -9,7 +9,7 @@ use mcman_model::{
         papermc::{BuildChannel, PaperMcAddon},
     },
     package::ResolvedPackage,
-    platform::{minecraft::MinecraftPlatform, Platform},
+    platform::{Platform, PlatformKind},
     satisfies::LATEST,
 };
 use mcman_output::TaskHandle;
@@ -35,7 +35,7 @@ pub async fn resolve(
         Some(version) => Some(version),
         None if project == VELOCITY => None,
         None => {
-            Some(MinecraftPlatform::version_in(platforms).ok_or(ProviderError::PlatformRequired)?)
+            Some(Platform::minecraft_version(platforms).ok_or(ProviderError::PlatformRequired)?)
         }
     };
 
@@ -99,11 +99,11 @@ fn declared_by_platform<'p>(
 ) -> (Option<&'p str>, Option<&'p str>) {
     platforms
         .iter()
-        .find_map(|platform| match platform {
-            Platform::Paper(paper) if project == "paper" => Some((None, exact(&paper.build))),
-            Platform::Folia(folia) if project == "folia" => Some((None, exact(&folia.build))),
-            Platform::Velocity(velocity) if project == VELOCITY => {
-                Some((exact(&velocity.version), exact(&velocity.build)))
+        .find_map(|platform| match platform.kind {
+            PlatformKind::Paper if project == "paper" => Some((None, exact(&platform.build))),
+            PlatformKind::Folia if project == "folia" => Some((None, exact(&platform.build))),
+            PlatformKind::Velocity if project == VELOCITY => {
+                Some((exact(&platform.version), exact(&platform.build)))
             }
             _ => None,
         })

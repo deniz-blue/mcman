@@ -194,7 +194,7 @@ impl Format {
             PlatformChange::Removed(platform) => format!("removed {}", named(platform)),
             PlatformChange::Changed { before, after } => {
                 match (
-                    before.kind() == after.kind(),
+                    before.kind == after.kind,
                     before.pinned_version(),
                     after.pinned_version(),
                 ) {

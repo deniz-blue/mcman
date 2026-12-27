@@ -17,7 +17,7 @@ use mcman_model::{
         source::{download::Download, PinnedInput},
         ResolvedPackage,
     },
-    platform::{minecraft::MinecraftPlatform, Platform},
+    platform::{Platform, PlatformKind},
 };
 use mcman_output::TaskHandle;
 
@@ -40,7 +40,7 @@ pub async fn resolve(
     let version = addon
         .version
         .clone()
-        .or_else(|| MinecraftPlatform::version_in(platforms).map(str::to_owned))
+        .or_else(|| Platform::minecraft_version(platforms).map(str::to_owned))
         .ok_or(ProviderError::PlatformRequired)?;
 
     let declared = addon
@@ -76,10 +76,7 @@ fn declared_by_platform<'p>(addon: &BuildToolsAddon, platforms: &'p [Platform]) 
         return None;
     }
 
-    platforms.iter().find_map(|platform| match platform {
-        Platform::Spigot(spigot) => exact(&spigot.build),
-        _ => None,
-    })
+    exact(&Platform::of_kind(platforms, PlatformKind::Spigot)?.build)
 }
 
 async fn build_for_version(

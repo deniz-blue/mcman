@@ -12,7 +12,7 @@ use mcman_model::{
         source::{download::Download, text::TextInput, PinnedInput},
         ResolvedPackage,
     },
-    platform::{minecraft::MinecraftPlatform, Platform},
+    platform::{Platform, PlatformKind},
     satisfies::LATEST,
 };
 use mcman_output::TaskHandle;
@@ -30,7 +30,7 @@ pub async fn resolve(
     parent: &TaskHandle,
 ) -> Result<Resolved<FabricAddon>, ProviderError> {
     let minecraft =
-        MinecraftPlatform::version_in(platforms).ok_or(ProviderError::PlatformRequired)?;
+        Platform::minecraft_version(platforms).ok_or(ProviderError::PlatformRequired)?;
     let client =
         FabricMetaClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.fabric_meta);
     let loader = match exact(&addon.loader).or_else(|| platform_loader(platforms)) {
@@ -146,10 +146,7 @@ async fn pin_library(
 }
 
 fn platform_loader(platforms: &[Platform]) -> Option<&str> {
-    platforms.iter().find_map(|platform| match platform {
-        Platform::Fabric(fabric) => exact(&fabric.loader),
-        _ => None,
-    })
+    exact(&Platform::of_kind(platforms, PlatformKind::Fabric)?.version)
 }
 
 async fn latest_stable_loader(client: &FabricMetaClient) -> Result<String, ProviderError> {

@@ -3,10 +3,7 @@ use std::future::Future;
 use mcman_kdl::Spanned;
 use mcman_model::{
     manifest::EntryKind,
-    platform::{
-        fabric::FabricPlatform, forge::ForgePlatform, minecraft::MinecraftPlatform,
-        neoforge::NeoForgePlatform, quilt::QuiltPlatform, Platform,
-    },
+    platform::{Platform, PlatformKind},
     satisfies::{Satisfies, LATEST},
 };
 use mcman_output::TaskHandle;
@@ -114,7 +111,7 @@ pub(super) async fn resolve_platforms(
             let minecraft = declared
                 .requested
                 .iter()
-                .find(|platform| matches!(platform.value, Platform::Minecraft(_)))?;
+                .find(|platform| platform.value.kind == PlatformKind::Minecraft)?;
             let key = PlatformKey {
                 declared: minecraft,
                 minecraft: None,
@@ -146,13 +143,13 @@ pub(super) async fn resolve_platforms(
                 Some(pinned) if !declared.held.contains(pinned) => &[],
                 _ => declared.held,
             };
-            let version = MinecraftPlatform::version_in(minecraft.as_slice());
+            let version = Platform::minecraft_version(minecraft.as_slice());
 
             Ok(declared
                 .requested
                 .iter()
-                .map(|platform| match (&platform.value, &minecraft) {
-                    (Platform::Minecraft(_), Some(pinned)) => Slot::Held(pinned.clone()),
+                .map(|platform| match (platform.value.kind, &minecraft) {
+                    (PlatformKind::Minecraft, Some(pinned)) => Slot::Held(pinned.clone()),
                     _ => {
                         let key = PlatformKey {
                             declared: platform,
@@ -205,50 +202,39 @@ async fn resolve_platform(
     let required_minecraft = || minecraft.ok_or(ProviderError::PlatformRequired);
     let http = &ctx.http;
 
-    Ok(match platform {
-        Platform::Minecraft(requested) => Platform::Minecraft(MinecraftPlatform {
-            version: Some(
-                pin_version(requested.version.as_deref(), || {
-                    latest_minecraft_release(http)
-                })
-                .await?,
-            ),
-        }),
-        Platform::Fabric(requested) => Platform::Fabric(FabricPlatform {
-            loader: Some(
-                pin_version(requested.loader.as_deref(), || latest_fabric_loader(http)).await?,
-            ),
-        }),
-        Platform::Quilt(requested) => Platform::Quilt(QuiltPlatform {
-            loader: Some(
-                pin_version(requested.loader.as_deref(), || latest_quilt_loader(http)).await?,
-            ),
-        }),
-        Platform::NeoForge(requested) => Platform::NeoForge(NeoForgePlatform {
-            loader: Some(
-                pin_version(requested.loader.as_deref(), || async {
-                    latest_neoforge(ctx, required_minecraft()?).await
-                })
-                .await?,
-            ),
-        }),
-        Platform::Forge(requested) => Platform::Forge(ForgePlatform {
-            loader: Some(
-                pin_version(requested.loader.as_deref(), || async {
-                    latest_forge(ctx, required_minecraft()?).await
-                })
-                .await?,
-            ),
-        }),
+    let requested = platform.version.as_deref();
+    let version = match platform.kind {
+        PlatformKind::Minecraft => {
+            pin_version(requested, || latest_minecraft_release(http)).await?
+        }
+        PlatformKind::Fabric => pin_version(requested, || latest_fabric_loader(http)).await?,
+        PlatformKind::Quilt => pin_version(requested, || latest_quilt_loader(http)).await?,
+        PlatformKind::NeoForge => {
+            pin_version(requested, || async {
+                latest_neoforge(ctx, required_minecraft()?).await
+            })
+            .await?
+        }
+        PlatformKind::Forge => {
+            pin_version(requested, || async {
+                latest_forge(ctx, required_minecraft()?).await
+            })
+            .await?
+        }
         // TODO: resolve `latest` in the build, api and proxy version fields once something reads them.
-        Platform::Bukkit(_)
-        | Platform::Spigot(_)
-        | Platform::Paper(_)
-        | Platform::Purpur(_)
-        | Platform::Folia(_)
-        | Platform::Sponge(_)
-        | Platform::Velocity(_)
-        | Platform::BungeeCord(_) => platform.clone(),
+        PlatformKind::Bukkit
+        | PlatformKind::Spigot
+        | PlatformKind::Paper
+        | PlatformKind::Purpur
+        | PlatformKind::Folia
+        | PlatformKind::Sponge
+        | PlatformKind::Velocity
+        | PlatformKind::BungeeCord => return Ok(platform.clone()),
+    };
+
+    Ok(Platform {
+        version: Some(version),
+        ..platform.clone()
     })
 }
 

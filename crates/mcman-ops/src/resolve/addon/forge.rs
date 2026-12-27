@@ -4,7 +4,7 @@ use mcman_api::forge::ForgeMavenClient;
 use mcman_model::{
     addons::{forge::ForgeAddon, install::InstallKind},
     package::source::download::Download,
-    platform::{minecraft::MinecraftPlatform, Platform},
+    platform::{Platform, PlatformKind},
 };
 use mcman_output::TaskHandle;
 use mcman_store::StoredObject;
@@ -32,7 +32,7 @@ pub async fn resolve(
     parent: &TaskHandle,
 ) -> Result<Resolved<ForgeAddon>, ProviderError> {
     let minecraft =
-        MinecraftPlatform::version_in(platforms).ok_or(ProviderError::PlatformRequired)?;
+        Platform::minecraft_version(platforms).ok_or(ProviderError::PlatformRequired)?;
     let version = match exact(&addon.version).or_else(|| platform_loader(platforms)) {
         Some(version) => version.to_owned(),
         None => latest_forge(ctx, minecraft).await?,
@@ -89,8 +89,5 @@ fn installs_a_client(
 }
 
 fn platform_loader(platforms: &[Platform]) -> Option<&str> {
-    platforms.iter().find_map(|platform| match platform {
-        Platform::Forge(forge) => exact(&forge.loader),
-        _ => None,
-    })
+    exact(&Platform::of_kind(platforms, PlatformKind::Forge)?.version)
 }
