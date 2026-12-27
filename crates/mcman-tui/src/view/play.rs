@@ -8,7 +8,8 @@ use mcman_ops::{
 };
 use mcman_output::Spinner;
 use ratatui::{
-    layout::{Position, Rect},
+    layout::Rect,
+    style::Style,
     text::{Line, Span, Text},
     widgets::{Paragraph, Wrap},
     Frame,
@@ -22,7 +23,7 @@ use crate::{
     },
     hits::Target,
     icons::{Icon, IconSet},
-    view::{addon_icon, after_icon, below, bold, controls::button, tinted},
+    view::{addon_icon, after_icon, below, bold, column, controls::button, text_field, tinted},
 };
 
 const PLAIN_SPINNER: [&str; 4] = ["-", "\\", "|", "/"];
@@ -697,12 +698,9 @@ fn draw_prompt(frame: &mut Frame, place: Rect, app: &App, input: &Input) {
         ..place
     }
     .intersection(place);
-    let skipped = input.visual_scroll(usize::from(typed.width.saturating_sub(1)));
     frame.render_widget(Line::styled(prompt, app.colors.accent), place);
-    let text = Paragraph::new(input.value()).scroll((0, skipped as u16));
-    frame.render_widget(text, typed);
-    let cursor = typed.x + input.visual_cursor().saturating_sub(skipped) as u16;
-    frame.set_cursor_position(Position::new(cursor, place.y));
+    let cursor = text_field(frame, typed, input, Span::default(), Style::new());
+    frame.set_cursor_position(cursor);
 }
 
 fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Part, skipped: u16) {
@@ -845,14 +843,13 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, has_title: bool) {
     let mut y = 0u16;
 
     for (part, height) in parts.into_iter().zip(heights) {
-        let skipped = scroll.saturating_sub(y);
-        if skipped < height && y.saturating_sub(scroll) < area.height {
-            let place = Rect {
-                y: area.y + y.saturating_sub(scroll),
-                height: height - skipped,
-                ..area
-            }
-            .intersection(area);
+        let block = Rect {
+            x: 0,
+            y,
+            width: area.width,
+            height,
+        };
+        if let Some((place, skipped)) = column::visible_part(area, block, scroll) {
             draw_part(frame, area, place, app, part, skipped);
         }
         y = y.saturating_add(height);

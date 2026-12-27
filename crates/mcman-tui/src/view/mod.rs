@@ -1,10 +1,11 @@
 use ratatui::{
-    layout::{Constraint, Layout, Rect},
+    layout::{Constraint, Layout, Position, Rect},
     style::{Modifier, Style},
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
 };
+use tui_input::Input;
 
 use crate::{
     app::{App, Page},
@@ -14,6 +15,7 @@ use crate::{
 };
 
 mod add_menu;
+mod column;
 mod commands;
 mod confirm;
 mod controls;
@@ -118,6 +120,29 @@ pub(crate) fn breaking_after_slashes(mut line: Line<'static>) -> Line<'static> {
     }
 
     line
+}
+
+pub(crate) fn text_field(
+    frame: &mut Frame,
+    area: Rect,
+    input: &Input,
+    placeholder: Span,
+    style: Style,
+) -> Position {
+    let skipped = input.visual_scroll(usize::from(area.width.saturating_sub(1)));
+    let shown = match input.value() {
+        "" => placeholder,
+        value => Span::styled(value, style),
+    };
+    let across = u16::try_from(skipped).unwrap_or(u16::MAX);
+    frame.render_widget(Paragraph::new(Line::from(shown)).scroll((0, across)), area);
+    let cursor = input.visual_cursor().saturating_sub(skipped);
+
+    Position::new(
+        area.x
+            .saturating_add(u16::try_from(cursor).unwrap_or(u16::MAX)),
+        area.y,
+    )
 }
 
 pub(crate) fn rule(frame: &mut Frame, area: Rect, app: &App) {

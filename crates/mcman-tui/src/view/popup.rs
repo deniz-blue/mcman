@@ -1,15 +1,18 @@
 use ratatui::{
     layout::Rect,
     symbols::border,
-    text::Line,
+    text::{Line, Span},
     widgets::{Block, Clear},
     Frame,
 };
 use unicode_width::UnicodeWidthStr;
 
-use crate::{app::App, hits::Target, icons::IconSet};
+use crate::{app::App, hits::Target, icons::IconSet, view::column};
 
 pub const BORDERS: u16 = 2;
+
+const EDGE: usize = 1;
+const GAP: usize = 3;
 
 const ASCII_BORDER: border::Set<'static> = border::Set {
     top_left: "+",
@@ -67,15 +70,93 @@ fn end_the_wide_characters_left_of(frame: &mut Frame, place: Rect) {
     }
 }
 
-pub fn draw(
-    frame: &mut Frame,
-    place: Rect,
-    app: &mut App,
-    lines: Vec<Line>,
-    selected: Option<usize>,
-) {
-    let inner = bordered(frame, place, app);
-    list(frame, inner, app, lines, selected);
+pub struct MenuRow {
+    pub icons: Vec<Span<'static>>,
+    pub label: Line<'static>,
+    pub note: Span<'static>,
+}
+
+pub struct MenuColumns {
+    icons: Vec<usize>,
+    label: usize,
+    note: usize,
+}
+
+impl MenuColumns {
+    pub fn fitting(rows: &[MenuRow]) -> Self {
+        let widest = |of: &dyn Fn(&MenuRow) -> usize| rows.iter().map(of).max().unwrap_or(0);
+        let icons = (0..rows.first().map_or(0, |row| row.icons.len()))
+            .map(|column| match widest(&|row| row.icons[column].width()) {
+                0 => 0,
+                width => width + 1,
+            })
+            .collect();
+
+        Self {
+            icons,
+            label: widest(&|row| row.label.width()),
+            note: widest(&|row| row.note.width()),
+        }
+    }
+
+    fn width_without_notes(&self) -> u16 {
+        let across = EDGE + self.icons.iter().sum::<usize>() + self.label + EDGE;
+
+        u16::try_from(across).map_or(u16::MAX, |across| across.saturating_add(BORDERS))
+    }
+
+    pub fn width(&self) -> u16 {
+        let notes = match self.note {
+            0 => 0,
+            note => u16::try_from(GAP + note).unwrap_or(u16::MAX),
+        };
+
+        self.width_without_notes().saturating_add(notes)
+    }
+
+    pub fn width_within(&self, at_most: u16) -> u16 {
+        match self.width() <= at_most {
+            true => self.width(),
+            false => self.width_without_notes(),
+        }
+    }
+
+    pub fn draw(
+        &self,
+        frame: &mut Frame,
+        place: Rect,
+        app: &mut App,
+        rows: Vec<MenuRow>,
+        selected: Option<usize>,
+    ) {
+        let has_room_for_notes = self.note > 0 && place.width >= self.width();
+        let lines = rows
+            .into_iter()
+            .map(|row| self.line(row, has_room_for_notes))
+            .collect();
+        let inner = bordered(frame, place, app);
+
+        list(frame, inner, app, lines, selected);
+    }
+
+    fn line(&self, row: MenuRow, with_note: bool) -> Line<'static> {
+        let mut spans = vec![Span::raw(" ".repeat(EDGE))];
+        for (icon, column) in row.icons.into_iter().zip(&self.icons) {
+            if *column > 0 {
+                let pad = column.saturating_sub(icon.width());
+                spans.push(icon);
+                spans.push(Span::raw(" ".repeat(pad)));
+            }
+        }
+        let gap = self.label.saturating_sub(row.label.width()) + GAP;
+        spans.extend(row.label.spans);
+        if with_note {
+            spans.push(Span::raw(" ".repeat(gap)));
+            spans.push(row.note);
+        }
+
+        Line::from(spans)
+    }
 }
 
 pub fn bordered(frame: &mut Frame, place: Rect, app: &mut App) -> Rect {
@@ -104,11 +185,12 @@ pub fn list(
     lines: Vec<Line>,
     selected: Option<usize>,
 ) {
-    let past_the_selected = selected.map_or(0, |at| at + 1);
-    let first = past_the_selected.saturating_sub(usize::from(inner.height));
-    let shown = lines.into_iter().enumerate().skip(first);
-    for (y, (index, line)) in (inner.y..inner.bottom()).zip(shown) {
-        let row = Rect::new(inner.x, y, inner.width, 1);
+    let heights = vec![1; lines.len()];
+    let places = column::places(inner, &heights, selected.unwrap_or(0));
+    for (index, (line, row)) in lines.into_iter().zip(places).enumerate() {
+        let Some(row) = row else {
+            continue;
+        };
         let hovered = app.pointer.is_some_and(|pointer| row.contains(pointer));
         let style = match (selected == Some(index), hovered) {
             (true, _) => app.colors.selected,

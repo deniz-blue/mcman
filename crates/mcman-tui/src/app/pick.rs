@@ -15,7 +15,7 @@ pub struct PickOption {
     pub label: String,
     pub note: String,
     pub value: Option<String>,
-    pub logo: Option<Icon>,
+    pub logos: Vec<Icon>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,7 +62,7 @@ impl PickPage {
                 label: typed.to_owned(),
                 note: "as typed".to_owned(),
                 value: Some(typed.to_owned()),
-                logo: None,
+                logos: Vec::new(),
             });
         }
 
@@ -80,7 +80,7 @@ impl App {
             label: "latest".to_owned(),
             note: String::new(),
             value: None,
-            logo: None,
+            logos: Vec::new(),
         });
         self.commands
             .push(Command::PlatformVersions(wanted.clone()));
@@ -115,7 +115,7 @@ impl App {
                         label: version.version.clone(),
                         note: version.note.to_owned(),
                         value: Some(version.version.clone()),
-                        logo: None,
+                        logos: Vec::new(),
                     });
                     pick.options.extend(listed);
                     pick.select_the_written();

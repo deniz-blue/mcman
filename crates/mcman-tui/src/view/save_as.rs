@@ -1,15 +1,15 @@
 use mcman_ops::convert::PACKS_THAT_CAN_BE_WRITTEN;
 use ratatui::{
     layout::{Constraint, Layout, Margin, Rect},
+    style::Style,
     text::{Line, Span},
-    widgets::Paragraph,
     Frame,
 };
 
 use crate::{
     app::{App, Page},
     icons::Icon,
-    view::{bold, pages},
+    view::{bold, pages, text_field},
 };
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
@@ -31,15 +31,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
 
     frame.render_widget(Line::styled("Save as", bold()), title);
     frame.render_widget(Span::styled(prompt_mark, colors.accent), prompt);
-    let scroll = page
-        .input
-        .visual_scroll(usize::from(typed.width).saturating_sub(1));
     frame.buffer_mut().set_style(field, colors.selected);
-    frame.render_widget(
-        Paragraph::new(page.input.value()).scroll((0, scroll as u16)),
-        typed,
-    );
-    let cursor = page.input.visual_cursor().saturating_sub(scroll) as u16;
+    let cursor = text_field(frame, typed, &page.input, Span::default(), Style::new());
+    frame.set_cursor_position(cursor);
 
     let mut lines = vec![
         Line::default(),
@@ -54,7 +48,6 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         lines.push(Line::styled("Not carried over as it is", bold()));
         lines.extend(page.left_behind.iter().cloned().map(Line::raw));
     }
-    frame.set_cursor_position((typed.x + cursor, typed.y));
     let drawn = pages::scrolled(frame, rest, lines, page.scroll);
     if let Some(Page::SaveAs(page)) = app.page_mut() {
         page.scroll = drawn.to;

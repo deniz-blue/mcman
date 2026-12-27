@@ -13,7 +13,7 @@ use crate::{
     hits::Target,
     icons::IconSet,
     markdown::{self, Bases, Block},
-    view::{bold, project::runs_on, version_style},
+    view::{bold, column, project::runs_on, version_style},
 };
 
 const SIDE_BY_SIDE_FROM: u16 = 76;
@@ -31,20 +31,13 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
     };
     let selected = view.version;
     let is_focused = app.project_focus(view) == ProjectFocus::Body;
-    let mut first = selected.min(rows.len().saturating_sub(1));
-    let mut taken = rows.get(first).map_or(0, Vec::len);
-    while first > 0 && taken + rows[first - 1].len() <= usize::from(area.height) {
-        first -= 1;
-        taken += rows[first].len();
-    }
-    let mut y = area.y;
+    let heights: Vec<u16> = rows.iter().map(|lines| lines.len() as u16).collect();
+    let places = column::places(area, &heights, selected);
 
-    for (index, lines) in rows.into_iter().enumerate().skip(first) {
-        if y >= area.bottom() {
-            break;
-        }
-        let height = lines.len() as u16;
-        let place = Rect::new(area.x, y, area.width, height).intersection(area);
+    for (index, (lines, place)) in rows.into_iter().zip(places).enumerate() {
+        let Some(place) = place else {
+            continue;
+        };
         let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
         let style = match (index == selected, hovered) {
             (true, _) if is_focused => app.colors.selected,
@@ -54,7 +47,6 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
         };
         app.hits.add(place, Target::Item(index));
         frame.render_widget(Paragraph::new(lines).style(style), place);
-        y += height;
     }
 }
 

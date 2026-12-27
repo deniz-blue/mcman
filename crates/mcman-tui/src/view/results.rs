@@ -1,6 +1,7 @@
 use mcman_ops::editing::{Found, SourceKind, Then};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
+    style::Style,
     text::{Line, Span},
     widgets::{Paragraph, Wrap},
     Frame,
@@ -16,6 +17,7 @@ use crate::{
         list::{self, Item},
         rule,
         tab_strip::TabStrip,
+        text_field,
         thumbnail::Thumbnail,
         tree::addon_icon,
     },
@@ -86,9 +88,6 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage, has_k
         Constraint::Length(3),
     ])
     .areas(area);
-    let scroll = add
-        .input
-        .visual_scroll(usize::from(typed.width).saturating_sub(1));
     let is_focused = has_keys && add.focused() == AddFocus::Input;
     if is_focused {
         frame.buffer_mut().set_style(area, app.colors.selected);
@@ -102,13 +101,8 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage, has_k
         ),
         prompt,
     );
-    match add.input.value() {
-        "" => frame.render_widget(
-            Span::styled(placeholder(add.source()), app.colors.dim),
-            typed,
-        ),
-        value => frame.render_widget(Paragraph::new(value).scroll((0, scroll as u16)), typed),
-    }
+    let hint = Span::styled(placeholder(add.source()), app.colors.dim);
+    let cursor = text_field(frame, typed, &add.input, hint, Style::new());
     if add.results.searching {
         frame.render_widget(
             Span::styled(app.icons().icon(Icon::Busy), app.colors.dim),
@@ -116,8 +110,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage, has_k
         );
     }
     if is_focused {
-        let cursor = add.input.visual_cursor().saturating_sub(scroll) as u16;
-        frame.set_cursor_position((typed.x + cursor, typed.y));
+        frame.set_cursor_position(cursor);
     }
 }
 

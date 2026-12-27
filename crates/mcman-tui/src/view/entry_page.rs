@@ -2,7 +2,7 @@ use mcman_edit::{Entry, EntryKind, Field, FieldKind};
 use mcman_model::addons::AddonMeta;
 use mcman_types::Side;
 use ratatui::{
-    layout::{Position, Rect},
+    layout::Rect,
     style::Style,
     text::{Line, Span},
     widgets::{Clear, Paragraph, Wrap},
@@ -17,12 +17,12 @@ use crate::{
     hits::Target,
     icons::{Icon, IconSet},
     view::{
-        after_icon, breaking_after_slashes,
+        after_icon, breaking_after_slashes, column,
         controls::{
             button, field, field_width, inside_a_field, underlining, ButtonFace, BUTTON_PADDING,
             IN_A_BOX,
         },
-        minecraft_mark,
+        minecraft_mark, text_field,
         tree::{
             self, addon_icon, contents_of, known_version, source_value, Listed, BEFORE_A_VERSION,
         },
@@ -432,20 +432,15 @@ fn scrolled_to_show(placed: &[Placed], selected: usize, height: u16, kept: u16) 
         .min(total.unwrap_or(0).saturating_sub(height))
 }
 
-fn draw_typed(frame: &mut Frame, app: &App, value: Rect) -> Option<Position> {
-    let input = &app.entry_page()?.typing.as_ref()?.input;
-    let skipped = input.visual_scroll(usize::from(value.width.saturating_sub(1)));
-    let text = Paragraph::new(input.value())
-        .style(app.colors.selected.patch(app.colors.field))
-        .scroll((0, columns(skipped)));
+fn draw_typed(frame: &mut Frame, app: &App, value: Rect) {
+    let Some(typing) = app.entry_page().and_then(|page| page.typing.as_ref()) else {
+        return;
+    };
     frame.render_widget(Clear, value);
-    frame.render_widget(text, value);
-    let cursor = input.visual_cursor().saturating_sub(skipped);
-
-    Some(Position::new(
-        value.x + u16::try_from(cursor).ok()?,
-        value.y,
-    ))
+    let style = app.colors.selected.patch(app.colors.field);
+    frame.buffer_mut().set_style(value, style);
+    let cursor = text_field(frame, value, &typing.input, Span::default(), Style::new());
+    frame.set_cursor_position(cursor);
 }
 
 fn draw_item(
@@ -529,9 +524,7 @@ fn draw_item(
                     height: 1,
                     ..inside_a_field(boxed)
                 };
-                if let Some(cursor) = draw_typed(frame, app, typed_into.intersection(boxed)) {
-                    frame.set_cursor_position(cursor);
-                }
+                draw_typed(frame, app, typed_into.intersection(boxed));
             }
         }
         Content::Listed { row, version_at } => {
@@ -609,17 +602,9 @@ pub fn draw_entry(
     }
 
     for item in placed {
-        let skipped = scroll.saturating_sub(item.area.y);
-        if skipped >= item.area.height || item.area.y.saturating_sub(scroll) >= area.height {
+        let Some((place, skipped)) = column::visible_part(area, item.area, scroll) else {
             continue;
-        }
-        let place = Rect {
-            x: area.x + item.area.x,
-            y: area.y + item.area.y.saturating_sub(scroll),
-            height: item.area.height - skipped,
-            ..item.area
-        }
-        .intersection(area);
+        };
         let is_selected = selected.is_some() && item.index == selected;
         draw_item(
             frame,

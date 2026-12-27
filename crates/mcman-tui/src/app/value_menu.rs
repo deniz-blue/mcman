@@ -40,7 +40,7 @@ fn option(name: &str, note: &str, default: Option<&str>) -> PickOption {
         label: name.to_owned(),
         note,
         value: (!is_default).then(|| name.to_owned()),
-        logo: None,
+        logos: Vec::new(),
     }
 }
 
@@ -59,8 +59,12 @@ impl App {
         let options = choices
             .iter()
             .map(|choice| PickOption {
-                logo: format_logo(entry, &field, choice.name)
-                    .or_else(|| Icon::of_platform_named(choice.name)),
+                logos: match Icon::of_platform_named(choice.name) {
+                    Some(platform) => vec![Icon::Platform, platform],
+                    None => format_logo(entry, &field, choice.name)
+                        .into_iter()
+                        .collect(),
+                },
                 ..option(choice.name, choice.meaning, default)
             })
             .collect();
@@ -102,7 +106,7 @@ impl App {
                 label: side.map_or("inherit", |side| side.name()).to_owned(),
                 note: String::new(),
                 value: side.map(|side| side.name().to_owned()),
-                logo: None,
+                logos: Vec::new(),
             })
             .collect();
         let selected = self.side_position(written);

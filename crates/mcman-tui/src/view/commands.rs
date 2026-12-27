@@ -1,7 +1,7 @@
 use ratatui::{
     layout::Rect,
+    style::Style,
     text::{Line, Span},
-    widgets::Paragraph,
     Frame,
 };
 use unicode_width::UnicodeWidthStr;
@@ -9,7 +9,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::{commands::UserCommand, App, Page},
     icons::Icon,
-    view::{below, popup, tinted},
+    view::{below, popup, text_field, tinted},
 };
 
 const WIDTH: u16 = 46;
@@ -71,19 +71,12 @@ pub(super) fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
         width: prompt_area.width.saturating_sub(typed_at),
         ..prompt_area
     };
-    let room = usize::from(field.width).saturating_sub(1);
-    let scroll = palette.input.visual_scroll(room);
-    let across = u16::try_from(scroll).unwrap_or(u16::MAX);
-    let cursor = palette.input.visual_cursor().saturating_sub(scroll) as u16;
     let selected = palette.selected;
     let shown = palette.shown();
     frame.render_widget(Line::styled(prompt, app.colors.dim), prompt_area);
-    frame.render_widget(
-        Paragraph::new(palette.input.value()).scroll((0, across)),
-        field,
-    );
+    let cursor = text_field(frame, field, &palette.input, Span::default(), Style::new());
     if field.width > 0 {
-        frame.set_cursor_position((field.x + cursor, field.y));
+        frame.set_cursor_position(cursor);
     }
     let lines = shown
         .into_iter()

@@ -3,7 +3,7 @@ use std::iter;
 use ratatui::{
     layout::{Constraint, Rect},
     text::{Line, Span, Text},
-    widgets::{Paragraph, Row, Table},
+    widgets::{Row, Table},
     Frame,
 };
 use unicode_width::UnicodeWidthStr;
@@ -14,7 +14,7 @@ use crate::{
     hits::Target,
     icons::Icon,
     view::{
-        add_menu, commands, draw_beside_a_name, suggestions,
+        add_menu, column, commands, draw_beside_a_name, suggestions, text_field,
         tree::{cells, format_icon, Cells, RowArt},
     },
 };
@@ -153,12 +153,8 @@ fn keep_in_view(app: &mut App, height: u16, heights: &[u16]) {
     app.cursor = app.cursor.min(last);
 
     if app.follows_cursor {
-        app.scroll = app.scroll.min(app.cursor);
-        while app.scroll < app.cursor
-            && heights[app.scroll..=app.cursor].iter().sum::<u16>() > height
-        {
-            app.scroll += 1;
-        }
+        let first = column::first_shown(heights, app.cursor, height);
+        app.scroll = app.scroll.min(app.cursor).max(first);
         return;
     }
     let last_page = (0..=last)
@@ -224,18 +220,10 @@ fn draw_the_name_being_typed(frame: &mut Frame, row: Rect, typed_at: u16, app: &
         height: 1,
         ..row
     };
-    let room = usize::from(field.width).saturating_sub(1);
-    let scroll = naming.input.visual_scroll(room);
-    let shown = match naming.input.value() {
-        "" => Line::styled(naming.hint().to_owned(), app.colors.dim),
-        value => Line::styled(value.to_owned(), app.colors.accent),
-    };
-    let across = u16::try_from(scroll).unwrap_or(u16::MAX);
-    frame.render_widget(Paragraph::new(shown).scroll((0, across)), field);
-
-    let cursor = naming.input.visual_cursor().saturating_sub(scroll) as u16;
+    let hint = Span::styled(naming.hint().to_owned(), app.colors.dim);
+    let cursor = text_field(frame, field, &naming.input, hint, app.colors.accent);
     if field.width > 0 {
-        frame.set_cursor_position((field.x + cursor, field.y));
+        frame.set_cursor_position(cursor);
     }
 }
 

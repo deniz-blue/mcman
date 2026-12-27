@@ -12,6 +12,7 @@ use crate::{
     hits::Target,
     icons::Icon,
     view::{
+        column,
         controls::{button, field, field_width, inside_a_field},
         thumbnail::Thumbnail,
     },
@@ -220,22 +221,6 @@ impl Measured {
     }
 }
 
-fn first_shown(items: &[Measured], selected: usize, height: u16) -> usize {
-    let Some(at) = items
-        .iter()
-        .position(|sized| sized.item.index == Some(selected))
-    else {
-        return 0;
-    };
-    let rows_through = |first: usize| -> u16 { items[first..=at].iter().map(Measured::rows).sum() };
-    let mut first = 0;
-    while first < at && rows_through(first) > height {
-        first += 1;
-    }
-
-    first
-}
-
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, selected: usize) {
     draw_rows(frame, area, app, items, selected, true);
 }
@@ -274,17 +259,20 @@ fn draw_rows(
         .into_iter()
         .map(|item| Measured::new(item, area.width, field_width))
         .collect();
-    let first = first_shown(&items, selected, area.height);
-    let mut y = area.y;
+    let heights: Vec<u16> = items.iter().map(Measured::rows).collect();
+    let at = items
+        .iter()
+        .position(|sized| sized.item.index == Some(selected));
+    let places = column::places(area, &heights, at.unwrap_or(0));
 
-    for sized in items.into_iter().skip(first) {
-        let height = sized.rows();
-        let row = Rect { y, height, ..area }.intersection(area);
-        let is_cut_off = row.height < height && y > area.y;
-        if row.height == 0 || (is_cut_off && sized.is_shown_whole_or_not_at_all()) {
-            break;
+    for (sized, row) in items.into_iter().zip(places) {
+        let Some(row) = row else {
+            continue;
+        };
+        let is_cut_off = row.height < sized.rows() && row.y > area.y;
+        if is_cut_off && sized.is_shown_whole_or_not_at_all() {
+            continue;
         }
-        y += row.height;
         let marked = is_marked.then_some(selected);
         draw_one(frame, row, app, sized, marked);
     }

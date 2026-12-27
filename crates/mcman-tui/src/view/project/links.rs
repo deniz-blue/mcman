@@ -12,6 +12,7 @@ use crate::{
     app::{App, ProjectFocus},
     hits::Target,
     icons::Icon,
+    view::column,
 };
 
 const GAP: u16 = 2;
@@ -74,23 +75,12 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             text.line_count(address_width) as u16
         })
         .collect();
-    let mut first = 0;
-    while first < selected && heights[first..=selected].iter().sum::<u16>() > area.height {
-        first += 1;
-    }
-    let mut y = area.y;
+    let places = column::places(area, &heights, selected);
 
-    for (index, (name, address, url)) in rows.into_iter().enumerate().skip(first) {
-        let row = Rect {
-            y,
-            height: heights[index],
-            ..area
-        }
-        .intersection(area);
-        if row.height == 0 {
-            break;
-        }
-        y += row.height;
+    for (index, ((name, address, url), row)) in rows.into_iter().zip(places).enumerate() {
+        let Some(row) = row else {
+            continue;
+        };
         let hovered = app.pointer.is_some_and(|pointer| row.contains(pointer));
         match (index == selected, hovered) {
             (true, _) if is_focused => frame.buffer_mut().set_style(row, app.colors.selected),
