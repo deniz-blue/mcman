@@ -27,6 +27,43 @@ pub struct LocalFolder<'a> {
     pub seen: &'a SeenFiles,
 }
 
+pub(crate) enum PutAction {
+    AlreadyThere,
+    Write,
+    Keep,
+}
+
+pub(crate) fn put_action(
+    found: &PathContent,
+    wanted: &ObjectFile,
+    recorded: &[ObjectFile],
+    overwritten: &HashSet<RelativePath>,
+) -> PutAction {
+    if found.is_installed(wanted) {
+        return PutAction::AlreadyThere;
+    }
+
+    let replaceable = *found == PathContent::Missing
+        || found.holds(&wanted.object.key)
+        || holds_recorded(found, &wanted.path, recorded)
+        || (overwritten.contains(&wanted.path) && *found != PathContent::NotAFile);
+
+    match replaceable {
+        true => PutAction::Write,
+        false => PutAction::Keep,
+    }
+}
+
+pub(crate) fn holds_recorded(
+    found: &PathContent,
+    path: &RelativePath,
+    recorded: &[ObjectFile],
+) -> bool {
+    recorded
+        .iter()
+        .any(|recorded| recorded.path == *path && found.holds(&recorded.object.key))
+}
+
 pub async fn copy_files(
     ctx: &AppContext,
     label: &str,
@@ -40,30 +77,22 @@ pub async fn copy_files(
         let destination = folder.root.join(&file.path);
         let found = folder.seen.content(&destination).await?;
 
-        if found.is_installed(file) {
-            continue;
-        }
-
-        let previous = recorded.iter().find(|recorded| recorded.path == file.path);
-        let replaceable = found == PathContent::Missing
-            || found.holds(&file.object.key)
-            || previous.is_some_and(|previous| found.holds(&previous.object.key))
-            || (overwritten.contains(&file.path) && found != PathContent::NotAFile);
-
-        if replaceable {
-            ctx.store
-                .objects()
-                .copy(&file.object.key, &destination)
-                .await?;
-            if file.executable {
-                make_executable(&destination).await?;
+        match put_action(&found, file, recorded, overwritten) {
+            PutAction::AlreadyThere => {}
+            PutAction::Keep => report_kept(parent, label, &file.path),
+            PutAction::Write => {
+                ctx.store
+                    .objects()
+                    .copy(&file.object.key, &destination)
+                    .await?;
+                if file.executable {
+                    make_executable(&destination).await?;
+                }
+                folder
+                    .seen
+                    .remember(&destination, file.object.key.clone())
+                    .await?;
             }
-            folder
-                .seen
-                .remember(&destination, file.object.key.clone())
-                .await?;
-        } else {
-            report_kept(parent, label, &file.path);
         }
     }
 

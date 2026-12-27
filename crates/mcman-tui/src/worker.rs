@@ -304,6 +304,7 @@ async fn build_target(ctx: &AppContext, manifest: PathBuf, target: String) -> mi
         &TaskReporter::silent(),
     )
     .await
+    .map(drop)
 }
 
 async fn check(

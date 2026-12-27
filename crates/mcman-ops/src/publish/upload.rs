@@ -1,0 +1,370 @@
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
+
+use mcman_io::relative_path::RelativePath;
+use mcman_output::{Amount, Outcome, TaskHandle, TaskReporter};
+use mcman_store::ObjectKey;
+use miette::{bail, IntoDiagnostic, Result, WrapErr};
+
+use crate::{
+    concurrency::join_at_most,
+    context::{AppContext, CONCURRENCY},
+    install::{
+        holds_recorded, put_action, InstalledTarget, InstalledTargets, PathContent, PutAction,
+        STATE_FILE_NAME,
+    },
+    package_cache::ObjectFile,
+    project::BuiltTarget,
+    publish::{
+        destination::Destination,
+        record::Uploaded,
+        remote::{RemoteEntry, RemoteFolder},
+        ssh::SshFolder,
+    },
+};
+
+pub struct Server {
+    folder: SshFolder,
+    destination: Destination,
+}
+
+pub struct Upload {
+    pub new: Vec<ObjectFile>,
+    pub changed: Vec<ObjectFile>,
+    pub changed_there: Vec<ObjectFile>,
+    pub left_alone: Vec<RelativePath>,
+    pub removed: Vec<RelativePath>,
+    server: Server,
+    target: String,
+    files: Vec<ObjectFile>,
+    installed: InstalledTargets,
+    state_there: Option<String>,
+    record: Uploaded,
+    record_path: PathBuf,
+}
+
+enum Standing {
+    NotThere,
+    AlreadyThere(RemoteEntry),
+    Replaceable,
+    ChangedThere,
+    NotAFile,
+}
+
+impl Server {
+    pub async fn connect(destination: Destination, may_ask: bool) -> Result<Self> {
+        let Destination::Ssh(ssh) = &destination;
+        let folder = SshFolder::connect(ssh, may_ask).await?;
+
+        Ok(Self {
+            folder,
+            destination,
+        })
+    }
+
+    pub async fn compare(
+        self,
+        ctx: &AppContext,
+        built: BuiltTarget,
+        reporter: &TaskReporter,
+    ) -> Result<Upload> {
+        let _task = reporter.task("Comparing");
+        let state_path = state_path();
+        if built.files.iter().any(|file| file.path == state_path) {
+            bail!("`{}` has a file named `{state_path}`", built.name);
+        }
+
+        let state_there = match self.folder.entry(&state_path).await? {
+            Some(_) => Some(text_of(&self.folder, &state_path).await?),
+            None => None,
+        };
+        let installed = match &state_there {
+            Some(text) => {
+                let shown = format!("{}/{state_path}", self.destination);
+                InstalledTargets::from_state_file(Path::new(&shown), text)?
+            }
+            None => InstalledTargets::default(),
+        };
+        let before = installed.get(&built.name);
+        let recorded = before.map_or(&[][..], |before| &before.files);
+        let overwritten = match before {
+            Some(_) => built.overwritten,
+            None => HashSet::new(),
+        };
+        let record_path = ctx
+            .store
+            .uploaded_files_path(&built.name, &self.destination.to_string());
+        let record = Uploaded::load(&record_path).await;
+
+        let standings = join_at_most(
+            CONCURRENCY,
+            built
+                .files
+                .iter()
+                .map(|file| standing(&self.folder, file, recorded, &overwritten, &record)),
+        )
+        .await;
+
+        let mut new = Vec::new();
+        let mut changed = Vec::new();
+        let mut changed_there = Vec::new();
+        let mut left_alone = Vec::new();
+        let mut there = Vec::new();
+        for (file, standing) in built.files.iter().zip(standings) {
+            match standing? {
+                Standing::NotThere => new.push(file.clone()),
+                Standing::AlreadyThere(entry) => there.push((file, entry)),
+                Standing::Replaceable => changed.push(file.clone()),
+                Standing::ChangedThere if built.left_to_players.contains(&file.path) => {
+                    left_alone.push(file.path.clone())
+                }
+                Standing::ChangedThere => changed_there.push(file.clone()),
+                Standing::NotAFile => left_alone.push(file.path.clone()),
+            }
+        }
+
+        let wanted: HashSet<&RelativePath> = built.files.iter().map(|file| &file.path).collect();
+        let mut stale: Vec<&RelativePath> = recorded
+            .iter()
+            .map(|file| &file.path)
+            .filter(|path| !wanted.contains(path))
+            .collect();
+        stale.sort();
+        stale.dedup();
+        let mut removed = Vec::new();
+        for path in stale {
+            match self.folder.entry(path).await? {
+                None => {}
+                Some(entry) if entry.is_file => {
+                    let found = content(&self.folder, path, entry.executable).await?;
+                    match holds_recorded(&found, path, recorded) {
+                        true => removed.push(path.clone()),
+                        false => left_alone.push(path.clone()),
+                    }
+                }
+                Some(_) => left_alone.push(path.clone()),
+            }
+        }
+
+        let mut record = record;
+        for (file, entry) in there {
+            record.remember(&file.path, entry, &file.object.key);
+        }
+
+        Ok(Upload {
+            new,
+            changed,
+            changed_there,
+            left_alone,
+            removed,
+            server: self,
+            target: built.name,
+            files: built.files,
+            installed,
+            state_there,
+            record,
+            record_path,
+        })
+    }
+}
+
+impl Upload {
+    pub fn destination(&self) -> &Destination {
+        &self.server.destination
+    }
+
+    pub fn replace_changed_there(&mut self, path: &RelativePath) {
+        if let Some(at) = self
+            .changed_there
+            .iter()
+            .position(|file| file.path == *path)
+        {
+            self.changed.push(self.changed_there.remove(at));
+        }
+    }
+
+    pub fn changes_no_files(&self) -> bool {
+        self.new.is_empty() && self.changed.is_empty() && self.removed.is_empty()
+    }
+
+    pub fn is_up_to_date(&self) -> Result<bool> {
+        Ok(self.changes_no_files() && Some(self.state_after()?) == self.state_there)
+    }
+
+    pub async fn close(self) {
+        self.server.folder.close().await;
+    }
+
+    pub async fn run(mut self, ctx: &AppContext, reporter: &TaskReporter) -> Result<()> {
+        let parent = reporter.task("Uploading");
+        let folder = &self.server.folder;
+        let writes: Vec<&ObjectFile> = self.new.iter().chain(&self.changed).collect();
+        let mut on_server = self.state_there.clone();
+
+        if !writes.is_empty() {
+            let mut either = self.recorded();
+            either.extend(writes.iter().map(|file| (*file).clone()));
+            let during = self.state_with(either)?;
+            put_state(folder, &mut on_server, during).await?;
+        }
+
+        let uploads = join_at_most(
+            CONCURRENCY,
+            writes.iter().map(|file| upload(ctx, folder, file, &parent)),
+        )
+        .await;
+        for (file, uploaded) in writes.iter().zip(uploads) {
+            if let Some(entry) = uploaded? {
+                self.record.remember(&file.path, entry, &file.object.key);
+            }
+        }
+
+        for path in &self.removed {
+            let task = parent.task(path.to_string());
+            folder.remove_file(path).await?;
+            self.record.forget(path);
+            task.finish(Outcome::Removed, None);
+        }
+        for path in &self.removed {
+            let mut emptied = path.parent();
+            while let Some(path) = emptied.filter(|path| !path.is_root()) {
+                if !folder.remove_folder_if_empty(&path).await {
+                    break;
+                }
+                emptied = path.parent();
+            }
+        }
+        for file in self.recorded() {
+            if !self.files.iter().any(|wanted| wanted.path == file.path) {
+                folder.discard_unfinished_write(&file.path).await?;
+            }
+        }
+
+        let after = self.state_after()?;
+        put_state(folder, &mut on_server, after).await?;
+        self.record.save(&self.record_path).await;
+        drop(parent);
+        self.close().await;
+
+        Ok(())
+    }
+
+    fn recorded(&self) -> Vec<ObjectFile> {
+        self.installed
+            .get(&self.target)
+            .map(|before| before.files.clone())
+            .unwrap_or_default()
+    }
+
+    fn state_after(&self) -> Result<String> {
+        self.state_with(self.files.clone())
+    }
+
+    fn state_with(&self, files: Vec<ObjectFile>) -> Result<String> {
+        let mut installed = self.installed.clone();
+        installed.set(InstalledTarget {
+            name: self.target.clone(),
+            root: PathBuf::from("."),
+            files,
+            files_before_first_build: Vec::new(),
+            left_out_for_own_mods: Vec::new(),
+        });
+
+        Ok(installed.to_state_file(state_path().as_path())?)
+    }
+}
+
+fn state_path() -> RelativePath {
+    RelativePath::parse(STATE_FILE_NAME).expect("a file name is a relative path")
+}
+
+async fn standing(
+    folder: &impl RemoteFolder,
+    file: &ObjectFile,
+    recorded: &[ObjectFile],
+    overwritten: &HashSet<RelativePath>,
+    record: &Uploaded,
+) -> Result<Standing> {
+    let Some(entry) = folder.entry(&file.path).await? else {
+        return Ok(Standing::NotThere);
+    };
+    if !entry.is_file {
+        return Ok(Standing::NotAFile);
+    }
+    let executable = file.executable && entry.executable;
+    if executable == file.executable && record.looks_unchanged(&file.path, entry, &file.object.key)
+    {
+        return Ok(Standing::AlreadyThere(entry));
+    }
+
+    let found = content(folder, &file.path, executable).await?;
+
+    Ok(match put_action(&found, file, recorded, overwritten) {
+        PutAction::AlreadyThere => Standing::AlreadyThere(entry),
+        PutAction::Write => Standing::Replaceable,
+        PutAction::Keep => Standing::ChangedThere,
+    })
+}
+
+async fn content(
+    folder: &impl RemoteFolder,
+    path: &RelativePath,
+    executable: bool,
+) -> Result<PathContent> {
+    let mut hasher = blake3::Hasher::new();
+    folder
+        .read(path, &mut |chunk| {
+            hasher.update(chunk);
+        })
+        .await?;
+
+    Ok(PathContent::File {
+        key: ObjectKey(hasher.finalize()),
+        executable,
+    })
+}
+
+async fn text_of(folder: &impl RemoteFolder, path: &RelativePath) -> Result<String> {
+    let mut bytes = Vec::new();
+    folder
+        .read(path, &mut |chunk| bytes.extend_from_slice(chunk))
+        .await?;
+
+    String::from_utf8(bytes)
+        .into_diagnostic()
+        .wrap_err_with(|| format!("`{path}` on the server is not text"))
+}
+
+async fn put_state(
+    folder: &impl RemoteFolder,
+    on_server: &mut Option<String>,
+    text: String,
+) -> Result<()> {
+    if on_server.as_ref() != Some(&text) {
+        folder.write(&state_path(), text.as_bytes(), false).await?;
+        *on_server = Some(text);
+    }
+
+    Ok(())
+}
+
+async fn upload(
+    ctx: &AppContext,
+    folder: &impl RemoteFolder,
+    file: &ObjectFile,
+    parent: &TaskHandle,
+) -> Result<Option<RemoteEntry>> {
+    let task = parent.task(file.path.to_string());
+    let source = ctx.store.objects().path(&file.object.key);
+    let contents = tokio::fs::File::open(&source)
+        .await
+        .into_diagnostic()
+        .wrap_err_with(|| format!("could not read `{}`", source.display()))?;
+    folder.write(&file.path, contents, file.executable).await?;
+    let entry = folder.entry(&file.path).await?;
+    task.finish(Outcome::Uploaded, Some(Amount::Bytes(file.object.size)));
+
+    Ok(entry)
+}

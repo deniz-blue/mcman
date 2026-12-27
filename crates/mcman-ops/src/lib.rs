@@ -10,6 +10,7 @@ pub mod install;
 pub mod package_cache;
 pub mod play;
 pub mod project;
+pub mod publish;
 pub mod pull;
 pub mod resolve;
 pub mod target_file;

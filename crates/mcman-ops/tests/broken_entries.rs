@@ -25,6 +25,7 @@ async fn build_named(project: &ScratchProject, names: &[&str]) -> miette::Result
         &TaskReporter::open(),
     )
     .await
+    .map(drop)
 }
 
 fn project_with_one_broken_target(server: &FakeServer) -> ScratchProject {

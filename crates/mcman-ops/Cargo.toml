@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 async-trait = "0.1"
 base64 = "0.22"
+blake3.workspace = true
 cacache = { version = "13", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 mcman-api.workspace = true
@@ -28,7 +29,9 @@ glob = "0.3"
 ignore = "0.4"
 miette.workspace = true
 mvn_version = "0.1"
+openssh-sftp-client = "0.15"
 path-clean.workspace = true
+percent-encoding = "2"
 reqwest.workspace = true
 reqwest-middleware.workspace = true
 sanitize-filename = "0.6"
@@ -36,7 +39,7 @@ serde.workspace = true
 serde_json.workspace = true
 similar = "2.7"
 thiserror.workspace = true
-tokio = { workspace = true, features = ["fs", "io-util", "rt", "sync"] }
+tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
 tokio-stream.workspace = true
 tokio-util = { workspace = true, features = ["io-util"] }
 toml.workspace = true

@@ -19,7 +19,7 @@ use crate::{
         declared_target,
         installer::TargetInstaller,
         locked_target, resolve_lockfile,
-        target_files::{needed_packages, overwritten_paths, target_files},
+        target_files::{needed_packages, overwritten_paths, paths_left_to_players, target_files},
         update_lockfile, LockUpdate, Project, TargetSelection,
     },
     resolve::LockfileReuse,
@@ -28,9 +28,17 @@ use crate::{
 
 type SelectedTarget<'f, 'l> = (&'f FlatTarget, &'l LockedTarget);
 
+pub struct BuiltTarget {
+    pub name: String,
+    pub files: Vec<ObjectFile>,
+    pub overwritten: HashSet<RelativePath>,
+    pub left_to_players: HashSet<RelativePath>,
+}
+
 struct ExportedTarget {
     installed: InstalledTarget,
     overwritten: HashSet<RelativePath>,
+    left_to_players: HashSet<RelativePath>,
     label: String,
     written_path: String,
     task: TaskHandle,
@@ -42,7 +50,7 @@ pub async fn build(
     selection: &TargetSelection,
     reuse: &LockfileReuse,
     reporter: &TaskReporter,
-) -> Result<()> {
+) -> Result<Vec<BuiltTarget>> {
     let selected = selection.select(&project.flat)?;
     let LockUpdate {
         lockfile,
@@ -105,9 +113,11 @@ pub async fn build(
         installer.uninstall_undeclared_targets(&mut broken).await?;
     }
 
+    let mut built = Vec::new();
     for ExportedTarget {
         installed,
         overwritten,
+        left_to_players,
         label,
         written_path,
         task,
@@ -116,6 +126,12 @@ pub async fn build(
         match installer.place_files(&installed, &overwritten).await {
             Ok(()) => {
                 let size = installed.files.iter().map(|file| file.object.size).sum();
+                built.push(BuiltTarget {
+                    name: installed.name.clone(),
+                    files: installed.files.clone(),
+                    overwritten,
+                    left_to_players,
+                });
                 installer.record(installed).await?;
                 task.finish_target(label, Amount::Bytes(size), written_path);
             }
@@ -134,7 +150,9 @@ pub async fn build(
         reporter.warn(format!("not built: {}", quoted(&not_built)));
     }
 
-    broken.into_result()
+    broken.into_result()?;
+
+    Ok(built)
 }
 
 pub(crate) async fn exported_files(
@@ -220,6 +238,7 @@ async fn export_targets(
                         left_out_for_own_mods: Vec::new(),
                     },
                     overwritten: overwritten_paths(locked, &files),
+                    left_to_players: paths_left_to_players(locked, &files),
                     label,
                     written_path: written.display().to_string(),
                     task,

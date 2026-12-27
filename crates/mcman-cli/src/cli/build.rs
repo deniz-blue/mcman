@@ -32,6 +32,8 @@ impl BuildArgs {
         };
         let selection = TargetSelection::from_names(self.targets);
 
-        build(&ctx, &project, &selection, &reuse, &TaskReporter::open()).await
+        build(&ctx, &project, &selection, &reuse, &TaskReporter::open())
+            .await
+            .map(drop)
     }
 }

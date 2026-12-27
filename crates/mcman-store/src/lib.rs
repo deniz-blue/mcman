@@ -90,7 +90,16 @@ impl Store {
 
     pub fn seen_files_path(&self, manifest: &Path) -> PathBuf {
         let manifest = std::path::absolute(manifest).unwrap_or_else(|_| manifest.to_owned());
-        let name = blake3::hash(manifest.as_os_str().as_encoded_bytes()).to_hex();
+
+        self.record_named(manifest.as_os_str().as_encoded_bytes())
+    }
+
+    pub fn uploaded_files_path(&self, target: &str, destination: &str) -> PathBuf {
+        self.record_named(format!("{target}\n{destination}").as_bytes())
+    }
+
+    fn record_named(&self, name: &[u8]) -> PathBuf {
+        let name = blake3::hash(name).to_hex();
 
         paths::seen(&self.path).join(format!("{name}.json"))
     }

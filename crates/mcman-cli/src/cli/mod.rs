@@ -23,6 +23,7 @@ mod fmt;
 mod init;
 mod lsp;
 mod manifest;
+mod publish;
 mod pull;
 mod stdout;
 mod store;
@@ -40,6 +41,7 @@ pub use explain::ExplainArgs;
 pub use fmt::FmtArgs;
 pub use init::InitArgs;
 pub use lsp::LspArgs;
+pub use publish::PublishArgs;
 pub use pull::PullArgs;
 pub use store::StoreArgs;
 pub use update::UpdateArgs;
@@ -60,6 +62,8 @@ pub struct Cli {
 pub enum Command {
     /// Build your server or pack
     Build(BuildArgs),
+    /// Build a target and upload it
+    Publish(PublishArgs),
     /// Get newer versions
     Update(UpdateArgs),
     /// Bring changes made in a built folder back into the project
@@ -120,6 +124,7 @@ impl Cli {
 
         match command {
             Command::Build(args) => args.run(self.store.as_deref()).await,
+            Command::Publish(args) => args.run(self.store.as_deref()).await,
             Command::Update(args) => args.run(self.store.as_deref()).await,
             Command::Pull(args) => args.run(self.store.as_deref()).await,
             Command::Convert(args) => args.run(self.store.as_deref()).await,

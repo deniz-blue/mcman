@@ -219,6 +219,10 @@
       "link": "/reference/commands/build"
     },
     {
+      "text": "publish",
+      "link": "/reference/commands/publish"
+    },
+    {
       "text": "update",
       "link": "/reference/commands/update"
     },

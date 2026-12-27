@@ -143,23 +143,7 @@ pub async fn load_installed(manifest: &Path) -> Result<InstalledTargets, StateFi
         return Ok(InstalledTargets::default());
     };
 
-    let state: StateFile = match serde_json::from_str(&text) {
-        Ok(state) => state,
-        Err(source) => return Err(StateFileError::Parse { path, source }),
-    };
-
-    if state.version != STATE_VERSION {
-        return Err(StateFileError::Version {
-            path,
-            found: state.version,
-        });
-    }
-
-    Ok(InstalledTargets {
-        targets: state.installed,
-        instance_builds: state.instance_builds,
-        picked_instances: state.picked_instances,
-    })
+    InstalledTargets::from_state_file(&path, &text)
 }
 
 pub async fn write_installed(
@@ -167,23 +151,54 @@ pub async fn write_installed(
     installed: &InstalledTargets,
 ) -> Result<(), StateFileError> {
     let path = state_path(manifest);
-    let state = StateFile {
-        version: STATE_VERSION,
-        installed: installed.targets.clone(),
-        instance_builds: installed.instance_builds.clone(),
-        picked_instances: installed.picked_instances.clone(),
-    };
+    let json = installed.to_state_file(&path)?;
 
-    match serde_json::to_string_pretty(&state) {
-        Ok(json) => Ok(write_unless_same(&path, &json).await?),
-        Err(source) => Err(StateFileError::Encode { path, source }),
-    }
+    Ok(write_unless_same(&path, &json).await?)
 }
 
 async fn write_unless_same(path: &Path, text: &str) -> Result<(), FsError> {
     match read_text_if_exists(path).await?.as_deref() == Some(text) {
         true => Ok(()),
         false => write_atomically(path, text.as_bytes()).await,
+    }
+}
+
+impl InstalledTargets {
+    pub(crate) fn from_state_file(path: &Path, text: &str) -> Result<Self, StateFileError> {
+        let state: StateFile = match serde_json::from_str(text) {
+            Ok(state) => state,
+            Err(source) => {
+                let path = path.to_owned();
+                return Err(StateFileError::Parse { path, source });
+            }
+        };
+
+        if state.version != STATE_VERSION {
+            return Err(StateFileError::Version {
+                path: path.to_owned(),
+                found: state.version,
+            });
+        }
+
+        Ok(InstalledTargets {
+            targets: state.installed,
+            instance_builds: state.instance_builds,
+            picked_instances: state.picked_instances,
+        })
+    }
+
+    pub(crate) fn to_state_file(&self, path: &Path) -> Result<String, StateFileError> {
+        let state = StateFile {
+            version: STATE_VERSION,
+            installed: self.targets.clone(),
+            instance_builds: self.instance_builds.clone(),
+            picked_instances: self.picked_instances.clone(),
+        };
+
+        serde_json::to_string_pretty(&state).map_err(|source| {
+            let path = path.to_owned();
+            StateFileError::Encode { path, source }
+        })
     }
 }
 

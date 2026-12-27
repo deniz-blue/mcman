@@ -53,6 +53,7 @@ fn label_of(outcome: Outcome) -> &'static str {
         Outcome::Extracted => "Extracted",
         Outcome::Built => "Built",
         Outcome::Downloaded => "Downloaded",
+        Outcome::Uploaded => "Uploaded",
         Outcome::Removed => "Removed",
         Outcome::Kept => "Kept",
     }

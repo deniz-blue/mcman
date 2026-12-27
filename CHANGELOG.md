@@ -6,6 +6,7 @@
 - `use spigot <resource id>` adds a plugin from spigotmc.org, through Spiget. `mcman api spigot` looks one up
 - `mcman fmt` formats `mcman.kdl`, and `mcman lsp` offers the same as "Format Document". `--check` fails if it is not formatted
 - Building again is much faster. A file mcman wrote is only read again if its size, times or inode differ from last time (on Windows it is still read every time)
+- `mcman publish <target> ssh://user@host/folder` builds a target and uploads it. Only files mcman put there are changed or removed
 
 ## 0.4.4
 

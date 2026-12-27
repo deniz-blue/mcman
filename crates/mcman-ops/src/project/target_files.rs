@@ -101,6 +101,18 @@ pub async fn target_files(
 }
 
 pub fn overwritten_paths(target: &LockedTarget, files: &[TargetFile]) -> HashSet<RelativePath> {
+    paths_marked(target, files, true)
+}
+
+pub fn paths_left_to_players(target: &LockedTarget, files: &[TargetFile]) -> HashSet<RelativePath> {
+    paths_marked(target, files, false)
+}
+
+fn paths_marked(
+    target: &LockedTarget,
+    files: &[TargetFile],
+    overwrite: bool,
+) -> HashSet<RelativePath> {
     if !matches!(
         target.kind,
         TargetType::Files | TargetType::Client | TargetType::Server
@@ -110,7 +122,7 @@ pub fn overwritten_paths(target: &LockedTarget, files: &[TargetFile]) -> HashSet
 
     files
         .iter()
-        .filter(|file| file.overwrite == Some(true))
+        .filter(|file| file.overwrite == Some(overwrite))
         .map(|file| file.path.clone())
         .collect()
 }

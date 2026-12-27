@@ -83,5 +83,6 @@ impl ScratchProject {
             &TaskReporter::open(),
         )
         .await
+        .map(drop)
     }
 }

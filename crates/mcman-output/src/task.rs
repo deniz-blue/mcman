@@ -24,6 +24,7 @@ pub enum Outcome {
     Extracted,
     Built,
     Downloaded,
+    Uploaded,
     Removed,
     Kept,
 }
