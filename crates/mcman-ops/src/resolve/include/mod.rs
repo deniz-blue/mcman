@@ -15,7 +15,6 @@ use mcman_model::{
         source::{download::Download, PinnedInput},
         ResolvedPackage,
     },
-    platform::Platform,
     satisfies::LATEST,
 };
 use mcman_modpack::{
@@ -24,7 +23,7 @@ use mcman_modpack::{
     packweave::{PackweaveLoader, PackweaveManifest, PackweavePackReader},
     packwiz::PackwizPackReader,
 };
-use mcman_output::TaskHandle;
+use mcman_store::ObjectKey;
 use mcman_types::Side;
 use zip::ZipArchive;
 
@@ -32,8 +31,8 @@ use crate::{
     context::AppContext,
     editing::ModpackKind,
     resolve::{
-        addon::{curseforge::find_project, resolve_addon},
-        FetchedThisRun, ProviderError, Resolved,
+        addon::{curseforge::find_project, ResolveAddon, ResolveContext},
+        ProviderError, Resolved,
     },
 };
 
@@ -45,14 +44,11 @@ pub mod packweave;
 pub mod packwiz;
 
 pub async fn resolve_include(
-    ctx: &AppContext,
-    manifest: &Location,
+    context: &ResolveContext<'_>,
     include: &Include,
-    platforms: &[Platform],
     side: Side,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
 ) -> Result<Resolved<Include>, ProviderError> {
+    let ctx = context.app;
     let pack = include.pack();
     let kind = include.kind();
     let named = match &pack.from {
@@ -61,39 +57,23 @@ pub async fn resolve_include(
             checksums: pack.checksums.clone(),
             from: pack.from.clone(),
         },
-        IncludedFrom::Use(source) => {
-            let written = pack.checksums.clone();
-            used_pack(ctx, manifest, source, written, platforms, this_run, parent).await?
-        }
+        IncludedFrom::Use(source) => used_pack(context, source, pack.checksums.clone()).await?,
     };
     let read_side = if pack.excludes.is_empty() {
         side
     } else {
         Side::Both
     };
-    let location = &named.location;
-    let expected = named.checksums.as_ref();
     let read = match kind {
-        PackFormat::Mrpack => {
-            mrpack::read(ctx, manifest, location, expected, read_side, this_run).await
-        }
-        PackFormat::CurseForge => {
-            curseforge_zip::read(ctx, manifest, location, expected, this_run).await
-        }
-        PackFormat::Packwiz => {
-            packwiz::read(ctx, manifest, location, expected, read_side, parent).await
-        }
-        PackFormat::Packweave => {
-            packweave::read(
-                ctx, manifest, location, expected, read_side, this_run, parent,
-            )
-            .await
-        }
+        PackFormat::Mrpack => mrpack::read(context, &named, read_side).await,
+        PackFormat::CurseForge => curseforge_zip::read(context, &named).await,
+        PackFormat::Packwiz => packwiz::read(context, &named, read_side).await,
+        PackFormat::Packweave => packweave::read(context, &named, read_side).await,
     };
     let mut read = match read {
         Ok(read) => read,
         Err(error) => {
-            let other = another_format(ctx, manifest, location, kind).await;
+            let other = another_format(context, &named.location, kind).await;
             return Err(other.unwrap_or(error));
         }
     };
@@ -128,13 +108,9 @@ struct NamedPack {
 }
 
 async fn used_pack(
-    ctx: &AppContext,
-    manifest: &Location,
+    context: &ResolveContext<'_>,
     source: &AddonSource,
     written: Option<Checksums>,
-    platforms: &[Platform],
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
 ) -> Result<NamedPack, ProviderError> {
     if let AddonSource::File(file) = source {
         return Ok(NamedPack {
@@ -143,10 +119,14 @@ async fn used_pack(
             from: IncludedFrom::Use(Box::new(source.clone())),
         });
     }
-    check_is_a_modpack(ctx, source).await?;
+    check_is_a_modpack(context.app, source).await?;
 
     let root = RelativePath::root();
-    let resolved = resolve_addon(ctx, manifest, source, platforms, &root, this_run, parent).await?;
+    let context = ResolveContext {
+        folder: &root,
+        ..*context
+    };
+    let resolved = source.resolve(&context).await?;
     let used = EntryKind::Use.label(source);
     let downloads: Vec<&Download> = resolved
         .packages
@@ -207,12 +187,13 @@ async fn check_is_a_modpack(ctx: &AppContext, source: &AddonSource) -> Result<()
 }
 
 async fn another_format(
-    ctx: &AppContext,
-    manifest: &Location,
+    context: &ResolveContext<'_>,
     location: &Location,
     declared: PackFormat,
 ) -> Option<ProviderError> {
-    let fetched = fetch_pack(ctx, manifest, location, None).await.ok()?;
+    let fetched = fetch_pack(context.app, context.manifest, location, None)
+        .await
+        .ok()?;
     let found = match ModpackKind::of_zip(Cursor::new(&fetched.bytes)) {
         Some(kind) => kind.format(),
         None if serde_json::from_slice::<PackweaveManifest>(&fetched.bytes).is_ok() => {
@@ -227,6 +208,28 @@ async fn another_format(
         found: found.pack_with_article(),
         declared: declared.pack_with_article(),
     })
+}
+
+async fn store_pack(
+    context: &ResolveContext<'_>,
+    pack: &NamedPack,
+) -> Result<(ObjectKey, Archive), ProviderError> {
+    let location = context.manifest.join(&pack.location.to_string())?;
+    let expected = pack.checksums.as_ref();
+    let (sha512, stored) = context
+        .this_run
+        .copy_into_store(context.app, &location, expected)
+        .await?;
+    let checksums = match pack.checksums.clone() {
+        Some(requested) => requested.merge(sha512),
+        None => sha512,
+    };
+    let archive = Archive {
+        location: pack.location.clone(),
+        checksums,
+    };
+
+    Ok((stored.key, archive))
 }
 
 fn extracted(

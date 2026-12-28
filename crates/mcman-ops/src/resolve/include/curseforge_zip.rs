@@ -1,9 +1,8 @@
 use std::collections::HashMap;
 
 use mcman_api::curseforge::{CurseForgeClass, CurseForgeFile, CurseForgeMod};
-use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
+use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::package::{
-    archive::Archive,
     source::{curseforge::CurseForgeOrigin, download::Download},
     ResolvedPackage,
 };
@@ -17,34 +16,25 @@ use zip::ZipArchive;
 use crate::{
     context::AppContext,
     resolve::{
-        include::{curseforge::sha1_of, extracted, IncludedDownload, ReadPack},
-        FetchedThisRun, ProviderError,
+        addon::ResolveContext,
+        include::{
+            curseforge::sha1_of, extracted, store_pack, IncludedDownload, NamedPack, ReadPack,
+        },
+        ProviderError,
     },
 };
 
 pub(super) async fn read(
-    ctx: &AppContext,
-    manifest: &Location,
-    named: &Location,
-    expected: Option<&Checksums>,
-    this_run: &FetchedThisRun,
+    context: &ResolveContext<'_>,
+    pack: &NamedPack,
 ) -> Result<ReadPack, ProviderError> {
-    let location = manifest.join(&named.to_string())?;
-    let (sha512, pack) = this_run.copy_into_store(ctx, &location, expected).await?;
-    let objects = ctx.store.objects().clone();
-    let (files, overrides) = tokio::task::spawn_blocking(move || read_pack(&objects, &pack.key))
+    let (key, archive) = store_pack(context, pack).await?;
+    let objects = context.app.store.objects().clone();
+    let (files, overrides) = tokio::task::spawn_blocking(move || read_pack(&objects, &key))
         .await
         .expect("reading a pack should not panic")?;
-    let downloads = downloads_of(ctx, named, &files).await?;
-    let checksums = match expected.cloned() {
-        Some(requested) => requested.merge(sha512),
-        None => sha512,
-    };
+    let downloads = downloads_of(context.app, &pack.location, &files).await?;
 
-    let archive = Archive {
-        location: named.clone(),
-        checksums: checksums.clone(),
-    };
     let overrides = overrides.into_iter().map(|entry| (entry.name, entry.path));
     let packages = downloads
         .into_iter()
@@ -53,7 +43,7 @@ pub(super) async fn read(
         .collect();
 
     Ok(ReadPack {
-        checksums: Some(checksums),
+        checksums: Some(archive.checksums),
         packages,
     })
 }

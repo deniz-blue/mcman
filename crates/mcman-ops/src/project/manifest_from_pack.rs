@@ -37,6 +37,7 @@ use crate::{
     export::loaders::platforms_of_loader_versions,
     package_cache::{cache_package, ObjectFile},
     resolve::{
+        addon::ResolveContext,
         fetch_projects, fetch_versions,
         include::{read_pack_header, resolve_include, PackHeader},
         FetchedThisRun,
@@ -101,12 +102,19 @@ pub async fn manifest_from_pack(
     let header = read_pack_header(ctx, manifest, include.kind(), pack).await?;
     let platforms = platforms_of_loader_versions(&header.loader_versions)?;
     let this_run = FetchedThisRun::default();
-    let resolved =
-        resolve_include(ctx, manifest, &include, &[], Side::Both, &this_run, parent).await?;
+    let root = RelativePath::root();
+    let context = ResolveContext {
+        app: ctx,
+        manifest,
+        platforms: &[],
+        folder: &root,
+        this_run: &this_run,
+        parent,
+    };
+    let resolved = resolve_include(&context, &include, Side::Both).await?;
 
     let mut downloads = Vec::new();
     let mut loose_files = Vec::new();
-    let root = RelativePath::root();
     for package in &resolved.packages {
         match package.plain_downloads() {
             Some(files) => downloads.extend(

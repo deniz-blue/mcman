@@ -43,7 +43,10 @@ pub struct ResolveContext<'a> {
 }
 
 impl ResolveContext<'_> {
-    async fn pin_download(&self, request: &DownloadAddon) -> Result<Download, ProviderError> {
+    pub(crate) async fn pin_download(
+        &self,
+        request: &DownloadAddon,
+    ) -> Result<Download, ProviderError> {
         self.this_run
             .pin_download(self.app, request, self.parent)
             .await

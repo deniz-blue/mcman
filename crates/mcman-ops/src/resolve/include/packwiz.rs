@@ -24,22 +24,28 @@ use crate::{
     concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
     resolve::{
+        addon::ResolveContext,
         include::{
             curseforge::{downloads_from_curseforge, CurseForgeEntry},
-            fetch_pack, folder_of, IncludedDownload, ReadPack,
+            fetch_pack, folder_of, IncludedDownload, NamedPack, ReadPack,
         },
         ProviderError,
     },
 };
 
 pub(super) async fn read(
-    ctx: &AppContext,
-    manifest: &Location,
-    named: &Location,
-    expected: Option<&Checksums>,
+    context: &ResolveContext<'_>,
+    pack: &NamedPack,
     side: Side,
-    parent: &TaskHandle,
 ) -> Result<ReadPack, ProviderError> {
+    let ResolveContext {
+        app: ctx,
+        manifest,
+        parent,
+        ..
+    } = *context;
+    let named = &pack.location;
+    let expected = pack.checksums.as_ref();
     let fetched = fetch_pack(ctx, manifest, named, expected).await?;
     let pack_location = fetched.location.clone();
     let reader = PackwizPackReader::parse(fetched.location, &fetched.bytes)?;

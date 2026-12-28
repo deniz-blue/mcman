@@ -1,42 +1,26 @@
-use mcman_io::{checksum::Checksums, location::Location};
 use mcman_model::package::{archive::Archive, source::download::Download, ResolvedPackage};
 use mcman_modpack::mrpack::{MrpackError, MrpackFile, MrpackOverrideEntry, MrpackReader};
 use mcman_store::{ObjectKey, ObjectStore};
 use mcman_types::Side;
 use zip::ZipArchive;
 
-use crate::{
-    context::AppContext,
-    resolve::{
-        include::{extracted, IncludedDownload, ReadPack},
-        FetchedThisRun, ProviderError,
-    },
+use crate::resolve::{
+    addon::ResolveContext,
+    include::{extracted, store_pack, IncludedDownload, NamedPack, ReadPack},
+    ProviderError,
 };
 
 pub(super) async fn read(
-    ctx: &AppContext,
-    manifest: &Location,
-    named: &Location,
-    expected: Option<&Checksums>,
+    context: &ResolveContext<'_>,
+    pack: &NamedPack,
     side: Side,
-    this_run: &FetchedThisRun,
 ) -> Result<ReadPack, ProviderError> {
-    let location = manifest.join(&named.to_string())?;
-    let (sha512, pack) = this_run.copy_into_store(ctx, &location, expected).await?;
-    let objects = ctx.store.objects().clone();
+    let (key, archive) = store_pack(context, pack).await?;
+    let objects = context.app.store.objects().clone();
     let (downloads, overrides) =
-        tokio::task::spawn_blocking(move || read_pack(&objects, &pack.key, side))
+        tokio::task::spawn_blocking(move || read_pack(&objects, &key, side))
             .await
             .expect("reading a pack should not panic")?;
-    let checksums = match expected.cloned() {
-        Some(requested) => requested.merge(sha512),
-        None => sha512,
-    };
-
-    let archive = Archive {
-        location: named.clone(),
-        checksums: checksums.clone(),
-    };
     let packages = downloads
         .into_iter()
         .map(Into::into)
@@ -44,7 +28,7 @@ pub(super) async fn read(
         .collect();
 
     Ok(ReadPack {
-        checksums: Some(checksums),
+        checksums: Some(archive.checksums),
         packages,
     })
 }

@@ -18,7 +18,7 @@ use crate::{
     context::{AppContext, CONCURRENCY},
     diff::AddonState,
     resolve::{
-        addon::resolve_addon,
+        addon::{resolve_addon, ResolveContext},
         include::resolve_include,
         jobs::{Failure, Failures, Job, Jobs, Planned, Rows},
         package::{recipe_of, reread_local_inputs, resolve_package},
@@ -304,8 +304,16 @@ pub async fn resolve_targets(
                 Some(source) => using(&declared.value, source.clone()),
                 None => declared.value.clone(),
             };
-            let resolved =
-                resolve_include(ctx, manifest, &include, platforms, *side, this_run, task).await?;
+            let root = RelativePath::root();
+            let context = ResolveContext {
+                app: ctx,
+                manifest,
+                platforms,
+                folder: &root,
+                this_run,
+                parent: task,
+            };
+            let resolved = resolve_include(&context, &include, *side).await?;
             let size = total_size(&resolved);
 
             Ok(Found {

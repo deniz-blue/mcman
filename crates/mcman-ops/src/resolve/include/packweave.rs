@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
-    location::Location,
     relative_path::RelativePath,
 };
 use mcman_model::{
@@ -19,37 +18,40 @@ use mcman_modpack::packweave::{
     PackweaveContent, PackweaveContentType, PackweaveError, PackweaveIndex, PackweaveIndexFile,
     PackweavePackReader, PackweaveProvider, PackweaveSource,
 };
-use mcman_output::{Outcome, TaskHandle};
+use mcman_output::Outcome;
 use mcman_types::Side;
 
 use crate::{
     concurrency::join_at_most,
-    context::{AppContext, CONCURRENCY},
+    context::CONCURRENCY,
     resolve::{
-        include::{fetch_pack, folder_of, IncludedDownload, ReadPack},
-        FetchedThisRun, ProviderError,
+        addon::ResolveContext,
+        include::{fetch_pack, folder_of, IncludedDownload, NamedPack, ReadPack},
+        ProviderError,
     },
 };
 
 pub(super) async fn read(
-    ctx: &AppContext,
-    manifest: &Location,
-    named: &Location,
-    expected: Option<&Checksums>,
+    context: &ResolveContext<'_>,
+    pack: &NamedPack,
     side: Side,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
 ) -> Result<ReadPack, ProviderError> {
-    let fetched = fetch_pack(ctx, manifest, named, expected).await?;
+    let (app, named) = (context.app, &pack.location);
+    let expected = pack.checksums.as_ref();
+    let fetched = fetch_pack(app, context.manifest, named, expected).await?;
     let reader = PackweavePackReader::parse(fetched.location, &fetched.bytes)?;
-    let index = reader.fetch_index(&ctx.cached_http).await?;
+    let index = reader.fetch_index(&app.cached_http).await?;
     let content_files = index
         .files
         .iter()
         .filter_map(|file| Some((file.content_type()?, file)));
 
-    let tasks = content_files
-        .map(|(kind, file)| resolve_content(ctx, &reader, kind, file, side, this_run, parent));
+    let contents = PackweaveContents {
+        context,
+        reader: &reader,
+        side,
+    };
+    let tasks = content_files.map(|(kind, file)| contents.resolve(kind, file));
     let downloads: Vec<Option<ResolvedPackage>> = join_at_most(CONCURRENCY, tasks)
         .await
         .into_iter()
@@ -57,89 +59,93 @@ pub(super) async fn read(
     let copied = copied_files(&folder_of(&named.to_string()), &index, side)?;
 
     Ok(ReadPack {
-        checksums: expected.cloned(),
+        checksums: pack.checksums.clone(),
         packages: downloads.into_iter().flatten().chain(copied).collect(),
     })
 }
 
-async fn resolve_content(
-    ctx: &AppContext,
-    reader: &PackweavePackReader,
-    kind: PackweaveContentType,
-    file: &PackweaveIndexFile,
+struct PackweaveContents<'a> {
+    context: &'a ResolveContext<'a>,
+    reader: &'a PackweavePackReader,
     side: Side,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Option<ResolvedPackage>, ProviderError> {
-    let task = parent.task(file.path.to_string());
-    let content = reader.read_content(&ctx.cached_http, file).await?;
-    task.finish(Outcome::Fetched, None);
-
-    if !content.runs_on().overlaps(side) {
-        return Ok(None);
-    }
-
-    let source = content
-        .preferred_source()
-        .filter(|source| !source.download_url.is_empty() && !source.filename.is_empty())
-        .ok_or_else(|| PackweaveError::NoDownload {
-            path: file.path.clone(),
-        })?;
-    let path = reader
-        .manifest()
-        .folder_in_game(kind)?
-        .join(&RelativePath::parse(&source.filename)?);
-    let download = to_download(ctx, &content, source, path, this_run, parent).await?;
-
-    Ok(Some(
-        IncludedDownload {
-            download,
-            side: content.runs_on(),
-        }
-        .into(),
-    ))
 }
 
-async fn to_download(
-    ctx: &AppContext,
-    content: &PackweaveContent,
-    source: &PackweaveSource,
-    path: RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Download, ProviderError> {
-    let hashes: BTreeMap<ChecksumAlgorithm, String> = [
-        (ChecksumAlgorithm::Sha1, &source.sha1),
-        (ChecksumAlgorithm::Sha512, &source.sha512),
-    ]
-    .into_iter()
-    .filter_map(|(algorithm, hash)| Some((algorithm, hash.clone()?)))
-    .collect();
+impl PackweaveContents<'_> {
+    async fn resolve(
+        &self,
+        kind: PackweaveContentType,
+        file: &PackweaveIndexFile,
+    ) -> Result<Option<ResolvedPackage>, ProviderError> {
+        let http = &self.context.app.cached_http;
+        let task = self.context.parent.task(file.path.to_string());
+        let content = self.reader.read_content(http, file).await?;
+        task.finish(Outcome::Fetched, None);
 
-    let download = if hashes.is_empty() {
-        let unpinned = DownloadAddon {
-            url: source.download_url.clone(),
-            path,
-            checksums: None,
-            size: None,
-        };
-        this_run.pin_download(ctx, &unpinned, parent).await?
-    } else {
-        Download {
-            url: source.download_url.clone(),
-            path,
-            checksums: Checksums::try_from(hashes)?,
-            size: source.file_size,
-            modrinth: None,
-            curseforge: None,
+        if !content.runs_on().overlaps(self.side) {
+            return Ok(None);
         }
-    };
 
-    Ok(Download {
-        modrinth: modrinth_origin(content, source),
-        curseforge: curseforge_origin(content, source),
-        ..download
-    })
+        let source = content
+            .preferred_source()
+            .filter(|source| !source.download_url.is_empty() && !source.filename.is_empty())
+            .ok_or_else(|| PackweaveError::NoDownload {
+                path: file.path.clone(),
+            })?;
+        let path = self
+            .reader
+            .manifest()
+            .folder_in_game(kind)?
+            .join(&RelativePath::parse(&source.filename)?);
+        let download = self.download(&content, source, path).await?;
+
+        Ok(Some(
+            IncludedDownload {
+                download,
+                side: content.runs_on(),
+            }
+            .into(),
+        ))
+    }
+
+    async fn download(
+        &self,
+        content: &PackweaveContent,
+        source: &PackweaveSource,
+        path: RelativePath,
+    ) -> Result<Download, ProviderError> {
+        let hashes: BTreeMap<ChecksumAlgorithm, String> = [
+            (ChecksumAlgorithm::Sha1, &source.sha1),
+            (ChecksumAlgorithm::Sha512, &source.sha512),
+        ]
+        .into_iter()
+        .filter_map(|(algorithm, hash)| Some((algorithm, hash.clone()?)))
+        .collect();
+
+        let download = if hashes.is_empty() {
+            let unpinned = DownloadAddon {
+                url: source.download_url.clone(),
+                path,
+                checksums: None,
+                size: None,
+            };
+            self.context.pin_download(&unpinned).await?
+        } else {
+            Download {
+                url: source.download_url.clone(),
+                path,
+                checksums: Checksums::try_from(hashes)?,
+                size: source.file_size,
+                modrinth: None,
+                curseforge: None,
+            }
+        };
+
+        Ok(Download {
+            modrinth: modrinth_origin(content, source),
+            curseforge: curseforge_origin(content, source),
+            ..download
+        })
+    }
 }
 
 fn curseforge_origin(
