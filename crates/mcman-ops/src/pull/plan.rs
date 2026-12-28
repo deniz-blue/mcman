@@ -29,7 +29,7 @@ use crate::{
         folder::{addon_folder, listed_under},
         identify::{JarContents, OnModrinth},
         manifest::ManifestLayout,
-        next_build::{Entry, NextBuild, Origin},
+        next_build::{BuildFile, Entry, NextBuild, Origin},
         renamed::deleted_files_the_pack_renamed,
     },
 };
@@ -59,6 +59,26 @@ struct Differences {
     gone: Vec<Gone>,
     edited: Vec<FolderFile>,
     added: Vec<FolderFile>,
+}
+
+struct NewJar<'a> {
+    file: FolderFile,
+    found: Option<&'a OnModrinth>,
+    contents: JarContents,
+}
+
+impl NewJar<'_> {
+    fn title(&self) -> Option<String> {
+        self.found
+            .map(|found| found.project.title.clone())
+            .or_else(|| self.contents.name.clone())
+    }
+
+    fn version(&self) -> Option<String> {
+        self.found
+            .map(|found| found.version.version_number.clone())
+            .or_else(|| self.contents.version.clone())
+    }
 }
 
 #[derive(Default)]
@@ -242,12 +262,14 @@ impl Planner<'_> {
                     .map(|(path, _)| path.clone())
             };
 
+            let jar = NewJar {
+                file: jar,
+                found,
+                contents,
+            };
             changes.push(match replaced {
-                Some(old) => {
-                    self.new_version(jar, &old, found, &contents, claimed)
-                        .await?
-                }
-                None => self.added_jar(jar, found, &contents, claimed).await?,
+                Some(old) => self.new_version(jar, &old, claimed).await?,
+                None => self.added_jar(jar, claimed).await?,
             });
         }
 
@@ -301,109 +323,43 @@ impl Planner<'_> {
 
     async fn new_version(
         &self,
-        jar: FolderFile,
+        jar: NewJar<'_>,
         old: &RelativePath,
-        found: Option<&OnModrinth>,
-        contents: &JarContents,
         claimed: &mut Claimed,
     ) -> Result<Change> {
         let installed = &self.next_build.files[old];
         let Some(index) = installed.entry else {
             return Ok(Change::by_hand(
-                &jar.path,
+                &jar.file.path,
                 Event::NewVersion,
                 format!("a new version of `{old}`, change it where it comes from"),
             ));
         };
         let entry = &self.next_build.entries[index];
 
-        if installed.content.key == jar.content.key {
+        if installed.content.key == jar.file.content.key {
             claimed.entries.insert(index);
             let reason =
                 format!("the same file as `{old}`, which mcman installs, so delete this one");
 
-            return Ok(Change::by_hand(&jar.path, Event::Renamed, reason));
+            return Ok(Change::by_hand(&jar.file.path, Event::Renamed, reason));
         }
         if !claimed.entries.insert(index) {
             let reason = format!("another version of `{}` is already listed", entry.name);
 
-            return Ok(Change::by_hand(&jar.path, Event::Added, reason));
+            return Ok(Change::by_hand(&jar.file.path, Event::Added, reason));
         }
 
-        let is_only_file = self.next_build.files_of_entry(index).count() == 1;
-        let written = WrittenEntry {
-            name: entry.name.clone(),
-            span: entry.span,
-        };
-        let action = match &entry.origin {
-            Origin::Use(AddonSource::Folder(folder)) => Action::ByHand {
-                reason: format!(
-                    "a new version of a file in `{}`, swap it there",
-                    folder.from.display()
-                ),
-            },
-            Origin::Use(source) if is_only_file => {
-                let same_project = found.filter(|found| {
-                    installed
-                        .modrinth
-                        .as_ref()
-                        .is_some_and(|origin| origin.project_id == found.project.id.0)
-                });
-                match (source, same_project) {
-                    (AddonSource::Modrinth(addon), Some(found)) if addon.files.is_empty() => {
-                        match release_of(found) {
-                            Some(release) => Action::SetVersion {
-                                entry: written,
-                                release,
-                                file: jar.clone(),
-                                replaces: self.next_build.files_of_entry(index).cloned().collect(),
-                            },
-                            None => Action::ByHand {
-                                reason: format!("a version of `{}` with no file", entry.name),
-                            },
-                        }
-                    }
-                    _ => {
-                        let beside = match source {
-                            AddonSource::File(file) => file.from.parent().map(Path::to_path_buf),
-                            _ => None,
-                        };
-                        let directory = addon_folder(&jar.path).unwrap_or_default();
-                        let with = self.new_use(&jar, directory, found, beside).await?;
-
-                        Action::Replace {
-                            entry: written,
-                            with,
-                            replaces: self.next_build.files_of_entry(index).cloned().collect(),
-                        }
-                    }
-                }
-            }
-            Origin::Use(_) => Action::ByHand {
-                reason: format!(
-                    "a new version of one of the files of `{}`, change it there",
-                    entry.name
-                ),
-            },
-            Origin::Include => Action::ByHand {
-                reason: format!(
-                    "a new version of a file from `{}`, change it in that pack",
-                    entry.name
-                ),
-            },
-            Origin::Package => Action::ByHand {
-                reason: format!("a new version of a file package `{}` makes", entry.name),
-            },
-        };
+        let action = self.new_version_action(&jar, installed, index).await?;
         let is_conflict = self.has_changed_in_project(self.next_build.files_of_entry(index));
         let takeable = !matches!(action, Action::ByHand { .. });
 
         Ok(Change {
-            path: jar.path.to_string(),
-            display_name: name_of(found, contents).unwrap_or_else(|| entry.name.clone()),
-            new_version: version_of(found, contents),
+            path: jar.file.path.to_string(),
+            display_name: jar.title().unwrap_or_else(|| entry.name.clone()),
+            new_version: jar.version(),
             changed_lines: None,
-            files: vec![jar.path],
+            files: vec![jar.file.path],
             event: Event::NewVersion,
             action,
             is_conflict: takeable && is_conflict,
@@ -416,13 +372,96 @@ impl Planner<'_> {
         })
     }
 
-    async fn added_jar(
+    async fn new_version_action(
         &self,
-        jar: FolderFile,
-        found: Option<&OnModrinth>,
-        contents: &JarContents,
-        claimed: &mut Claimed,
-    ) -> Result<Change> {
+        jar: &NewJar<'_>,
+        installed: &BuildFile,
+        index: usize,
+    ) -> Result<Action> {
+        let entry = &self.next_build.entries[index];
+        let reason = match &entry.origin {
+            Origin::Use(AddonSource::Folder(folder)) => format!(
+                "a new version of a file in `{}`, swap it there",
+                folder.from.display()
+            ),
+            Origin::Use(source) if self.next_build.files_of_entry(index).count() == 1 => {
+                return self.only_file_action(jar, source, installed, index).await;
+            }
+            Origin::Use(_) => format!(
+                "a new version of one of the files of `{}`, change it there",
+                entry.name
+            ),
+            Origin::Include => format!(
+                "a new version of a file from `{}`, change it in that pack",
+                entry.name
+            ),
+            Origin::Package => {
+                format!("a new version of a file package `{}` makes", entry.name)
+            }
+        };
+
+        Ok(Action::ByHand { reason })
+    }
+
+    async fn only_file_action(
+        &self,
+        jar: &NewJar<'_>,
+        source: &AddonSource,
+        installed: &BuildFile,
+        index: usize,
+    ) -> Result<Action> {
+        let entry = &self.next_build.entries[index];
+        let written = WrittenEntry {
+            name: entry.name.clone(),
+            span: entry.span,
+        };
+        let replaces = self.next_build.files_of_entry(index).cloned().collect();
+        let same_project = jar.found.filter(|found| {
+            installed
+                .modrinth
+                .as_ref()
+                .is_some_and(|origin| origin.project_id == found.project.id.0)
+        });
+
+        Ok(match (source, same_project) {
+            (AddonSource::Modrinth(addon), Some(found)) if addon.files.is_empty() => {
+                match release_of(found) {
+                    Some(release) => Action::SetVersion {
+                        entry: written,
+                        release,
+                        file: jar.file.clone(),
+                        replaces,
+                    },
+                    None => Action::ByHand {
+                        reason: format!("a version of `{}` with no file", entry.name),
+                    },
+                }
+            }
+            _ => {
+                let beside = match source {
+                    AddonSource::File(file) => file.from.parent().map(Path::to_path_buf),
+                    _ => None,
+                };
+                let directory = addon_folder(&jar.file.path).unwrap_or_default();
+                let with = self
+                    .new_use(&jar.file, directory, jar.found, beside)
+                    .await?;
+
+                Action::Replace {
+                    entry: written,
+                    with,
+                    replaces,
+                }
+            }
+        })
+    }
+
+    async fn added_jar(&self, jar: NewJar<'_>, claimed: &mut Claimed) -> Result<Change> {
+        let NewJar {
+            ref file,
+            found,
+            ref contents,
+        } = jar;
         let project = found.map(|found| found.project.id.0.clone());
         let twin = project
             .as_ref()
@@ -436,33 +475,33 @@ impl Planner<'_> {
         if let Some(twin) = twin {
             let reason = format!("another copy of the mod in `{twin}`");
 
-            return Ok(Change::by_hand(&jar.path, Event::Added, reason));
+            return Ok(Change::by_hand(&file.path, Event::Added, reason));
         }
         if let Some(project) = project {
-            claimed.projects.insert(project, jar.path.clone());
+            claimed.projects.insert(project, file.path.clone());
         }
         for id in &contents.mod_ids {
-            claimed.mod_ids.insert(id.clone(), jar.path.clone());
+            claimed.mod_ids.insert(id.clone(), file.path.clone());
         }
 
-        let directory = addon_folder(&jar.path).unwrap_or_default();
-        if found.is_none() && self.copied_folder_over(&jar.path).is_some() {
-            return self.new_file_change(vec![jar], true).await;
+        let directory = addon_folder(&file.path).unwrap_or_default();
+        if found.is_none() && self.copied_folder_over(&file.path).is_some() {
+            return self.new_file_change(vec![jar.file], true).await;
         }
         let side = match found {
             Some(found) => found.side(),
             None => contents.side,
         };
-        let mut added = self.new_use(&jar, directory.clone(), found, None).await?;
+        let mut added = self.new_use(file, directory.clone(), found, None).await?;
         added.side = side;
         let is_conflict = added.copy.as_ref().is_some_and(ProjectCopy::overwrites);
 
         Ok(Change {
-            path: jar.path.to_string(),
-            display_name: name_of(found, contents).unwrap_or_else(|| jar.path.to_string()),
-            new_version: version_of(found, contents),
+            path: file.path.to_string(),
+            display_name: jar.title().unwrap_or_else(|| file.path.to_string()),
+            new_version: jar.version(),
             changed_lines: None,
-            files: vec![jar.path],
+            files: vec![jar.file.path],
             event: Event::Added,
             also_reaches: self.others_reached(&directory, side),
             action: Action::Add(added),
@@ -573,7 +612,7 @@ impl Planner<'_> {
             let display_name = match addon_folder(&files[0].deleted) {
                 Some(_) => {
                     let key = &self.next_build.files[&files[0].in_next_build].content.key;
-                    name_of(None, &self.stored_jar(key).await?)
+                    self.stored_jar(key).await?.name
                 }
                 None => None,
             };
@@ -627,47 +666,9 @@ impl Planner<'_> {
             return by_hand("mcman installed it".to_owned());
         };
 
-        let inside = path
-            .as_path()
-            .strip_prefix(entry.directory.as_path())
-            .unwrap_or(path.as_path());
-        let own = match &entry.origin {
-            Origin::Use(AddonSource::File(addon)) => Some(addon.from.clone()),
-            Origin::Use(AddonSource::Folder(addon)) => Some(addon.from.join(inside)),
-            _ => None,
-        };
-        let (copy, also_reaches) = match (own, &entry.origin) {
-            (Some(to), _) => {
-                let copy = ProjectCopy {
-                    file: path.clone(),
-                    to,
-                    is_declared: true,
-                    content: file,
-                    replaces: Some(installed.content.key.clone()),
-                };
-
-                (copy, entry.also_reaches.clone())
-            }
-            (None, Origin::Include) => {
-                let directory = path.parent().unwrap_or_default();
-                let others = self.others_reached(&directory, None);
-                let base = self.loose_files_folder(&others);
-                let (to, replaces) = self
-                    .unused_destination(base, &path, &file.content.key)
-                    .await?;
-                let copy = ProjectCopy {
-                    file: path.clone(),
-                    to,
-                    is_declared: false,
-                    content: file,
-                    replaces,
-                };
-
-                (copy, others)
-            }
-            _ => {
-                return by_hand(format!("mcman installed it for `{}`", entry.name));
-            }
+        let Some((copy, also_reaches)) = self.copy_of_the_edit(file, entry, installed).await?
+        else {
+            return by_hand(format!("mcman installed it for `{}`", entry.name));
         };
         let is_conflict = is_conflict || (!copy.is_declared && copy.overwrites());
         let is_picked_by_default =
@@ -687,6 +688,56 @@ impl Planner<'_> {
             is_conflict,
             also_reaches,
             is_picked_by_default,
+        })
+    }
+
+    async fn copy_of_the_edit(
+        &self,
+        file: FolderFile,
+        entry: &Entry,
+        installed: &BuildFile,
+    ) -> Result<Option<(ProjectCopy, Vec<String>)>> {
+        let path = file.path.clone();
+        let inside = path
+            .as_path()
+            .strip_prefix(entry.directory.as_path())
+            .unwrap_or(path.as_path());
+        let own = match &entry.origin {
+            Origin::Use(AddonSource::File(addon)) => Some(addon.from.clone()),
+            Origin::Use(AddonSource::Folder(addon)) => Some(addon.from.join(inside)),
+            _ => None,
+        };
+
+        Ok(match (own, &entry.origin) {
+            (Some(to), _) => {
+                let copy = ProjectCopy {
+                    file: path,
+                    to,
+                    is_declared: true,
+                    content: file,
+                    replaces: Some(installed.content.key.clone()),
+                };
+
+                Some((copy, entry.also_reaches.clone()))
+            }
+            (None, Origin::Include) => {
+                let directory = path.parent().unwrap_or_default();
+                let others = self.others_reached(&directory, None);
+                let base = self.loose_files_folder(&others);
+                let (to, replaces) = self
+                    .unused_destination(base, &path, &file.content.key)
+                    .await?;
+                let copy = ProjectCopy {
+                    file: path,
+                    to,
+                    is_declared: false,
+                    content: file,
+                    replaces,
+                };
+
+                Some((copy, others))
+            }
+            _ => None,
         })
     }
 
@@ -720,6 +771,54 @@ impl Planner<'_> {
             .max_by_key(|(entry, _)| entry.directory.as_path().components().count())
     }
 
+    async fn copy_of_the_new_file(
+        &self,
+        file: FolderFile,
+        into_new_folder: Option<(&Path, &Path)>,
+    ) -> Result<(ProjectCopy, Vec<String>)> {
+        if let Some((entry, addon)) = self.copied_folder_over(&file.path) {
+            let inside = file
+                .path
+                .as_path()
+                .strip_prefix(entry.directory.as_path())
+                .unwrap_or(file.path.as_path());
+            let to = addon.from.join(inside);
+            let copy = ProjectCopy {
+                file: file.path.clone(),
+                replaces: self.project_content(&to).await?,
+                to,
+                is_declared: true,
+                content: file,
+            };
+
+            return Ok((copy, entry.also_reaches.clone()));
+        }
+
+        let directory = file.path.parent().unwrap_or_default();
+        let others = self.others_reached(&directory, None);
+        let (to, replaces) = if let Some((listed, from)) = into_new_folder {
+            let inside = file
+                .path
+                .as_path()
+                .strip_prefix(listed)
+                .unwrap_or(file.path.as_path());
+            (from.join(inside), None)
+        } else {
+            let base = self.loose_files_folder(&others);
+            self.unused_destination(base, &file.path, &file.content.key)
+                .await?
+        };
+        let copy = ProjectCopy {
+            file: file.path.clone(),
+            to,
+            is_declared: false,
+            content: file,
+            replaces,
+        };
+
+        Ok((copy, others))
+    }
+
     async fn new_file_change(&self, files: Vec<FolderFile>, is_picked: bool) -> Result<Change> {
         let listed = listed_under(&files[0].path);
         let path = match files.as_slice() {
@@ -739,46 +838,11 @@ impl Planner<'_> {
         let mut copies = Vec::new();
 
         for file in files {
-            let covered = self.copied_folder_over(&file.path);
-            let copy = if let Some((entry, addon)) = covered {
-                let inside = file
-                    .path
-                    .as_path()
-                    .strip_prefix(entry.directory.as_path())
-                    .unwrap_or(file.path.as_path());
-                let to = addon.from.join(inside);
-                reached.extend(entry.also_reaches.clone());
-                ProjectCopy {
-                    file: file.path.clone(),
-                    replaces: self.project_content(&to).await?,
-                    to,
-                    is_declared: true,
-                    content: file,
-                }
-            } else {
-                let directory = file.path.parent().unwrap_or_default();
-                let others = self.others_reached(&directory, None);
-                let (to, replaces) = if let Some((from, _)) = &folder {
-                    let inside = file
-                        .path
-                        .as_path()
-                        .strip_prefix(listed.as_path())
-                        .unwrap_or(file.path.as_path());
-                    (from.join(inside), None)
-                } else {
-                    let base = self.loose_files_folder(&others);
-                    self.unused_destination(base, &file.path, &file.content.key)
-                        .await?
-                };
-                reached.extend(others);
-                ProjectCopy {
-                    file: file.path.clone(),
-                    to,
-                    is_declared: false,
-                    content: file,
-                    replaces,
-                }
-            };
+            let into = folder
+                .as_ref()
+                .map(|(from, _)| (listed.as_path(), from.as_path()));
+            let (copy, others) = self.copy_of_the_new_file(file, into).await?;
+            reached.extend(others);
             copies.push(copy);
         }
 
@@ -944,18 +1008,6 @@ impl Planner<'_> {
             }
         })
     }
-}
-
-fn name_of(found: Option<&OnModrinth>, contents: &JarContents) -> Option<String> {
-    found
-        .map(|found| found.project.title.clone())
-        .or_else(|| contents.name.clone())
-}
-
-fn version_of(found: Option<&OnModrinth>, contents: &JarContents) -> Option<String> {
-    found
-        .map(|found| found.version.version_number.clone())
-        .or_else(|| contents.version.clone())
 }
 
 fn gone_event(disabled: bool) -> Event {
