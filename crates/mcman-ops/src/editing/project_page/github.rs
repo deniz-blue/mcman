@@ -7,7 +7,7 @@ use crate::{
     editing::{
         find::github::{installable, split},
         project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage},
-        DatedRelease,
+        DatedRelease, ListedChannel,
     },
 };
 
@@ -134,9 +134,10 @@ fn listed(release: &GitHubRelease) -> Option<PageRelease> {
                 .iter()
                 .flat_map(|at| at.chars().take(10))
                 .collect(),
-            channel: match release.prerelease {
-                true => "pre-release",
-                false => "release",
+            channel: if release.prerelease {
+                ListedChannel::PreRelease
+            } else {
+                ListedChannel::Release
             },
         },
         changelog: release.body.clone().unwrap_or_default(),

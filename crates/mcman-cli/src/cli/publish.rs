@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use clap::{Args, ValueEnum};
+use clap::Args;
 use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::lockfile::lockfile_path;
@@ -22,13 +22,6 @@ use mcman_output::{bytes, TaskReporter};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
 use crate::cli::{diff::Format, manifest::load, open_context, stdout::print_stdout, ManifestArgs};
-
-#[derive(Clone, Copy, Debug, ValueEnum)]
-pub enum ChannelArg {
-    Release,
-    Beta,
-    Alpha,
-}
 
 #[derive(Debug, Args)]
 pub struct PublishArgs {
@@ -49,7 +42,7 @@ pub struct PublishArgs {
     pub changelog: Option<PathBuf>,
     /// Kind of modpack release [default: release]
     #[arg(long)]
-    pub channel: Option<ChannelArg>,
+    pub channel: Option<Channel>,
 }
 
 struct Changelog {
@@ -135,11 +128,7 @@ impl PublishArgs {
         let built = self.built(ctx, project).await?;
         let version = built.meta.get("version").cloned().unwrap_or_default();
         let changelog = self.changelog(&project.manifest_path, &version).await?;
-        let channel = match self.channel {
-            Some(ChannelArg::Beta) => Channel::Beta,
-            Some(ChannelArg::Alpha) => Channel::Alpha,
-            Some(ChannelArg::Release) | None => Channel::Release,
-        };
+        let channel = self.channel.unwrap_or_default();
         let pending =
             PendingRelease::prepare(ctx, page, built, channel, changelog.text.clone()).await?;
         print_stdout(&release_plan(&pending, &changelog))?;
@@ -189,20 +178,16 @@ impl PublishArgs {
 
 fn release_plan(pending: &PendingRelease, changelog: &Changelog) -> String {
     let release = &pending.release;
-    let channel = match release.channel {
-        Channel::Release => "release",
-        Channel::Beta => "beta",
-        Channel::Alpha => "alpha",
-    };
     let note = pending
         .note()
         .map(|note| format!("{note}\n"))
         .unwrap_or_default();
     let mut plan = format!(
-        "To {}:\n\n{} {}, {channel}\n  {}  {}\n{note}",
+        "To {}:\n\n{} {}, {}\n  {}  {}\n{note}",
         pending.page,
         release.pack_name,
         release.version,
+        release.channel,
         release.file_name,
         bytes(release.size),
     );

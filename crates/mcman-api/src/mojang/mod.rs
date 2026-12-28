@@ -46,15 +46,15 @@ pub struct MojangVersion {
     pub release_time: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MojangVersionType {
     Release,
     Snapshot,
     OldBeta,
     OldAlpha,
-    #[serde(other)]
-    Unknown,
+    #[serde(untagged)]
+    Other(String),
 }
 
 pub struct MojangClient {

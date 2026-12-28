@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
+use mcman_api::{curseforge::CurseForgeReleaseType, modrinth::ModrinthVersionType};
 use mcman_model::manifest::PackFormat;
 use mcman_output::{Amount, Outcome, TaskReporter};
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
@@ -16,12 +17,34 @@ use crate::{
     },
 };
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::Display)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[strum(serialize_all = "lowercase")]
 pub enum Channel {
     #[default]
     Release,
     Beta,
     Alpha,
+}
+
+impl From<Channel> for ModrinthVersionType {
+    fn from(channel: Channel) -> Self {
+        match channel {
+            Channel::Release => Self::Release,
+            Channel::Beta => Self::Beta,
+            Channel::Alpha => Self::Alpha,
+        }
+    }
+}
+
+impl From<Channel> for CurseForgeReleaseType {
+    fn from(channel: Channel) -> Self {
+        match channel {
+            Channel::Release => Self::Release,
+            Channel::Beta => Self::Beta,
+            Channel::Alpha => Self::Alpha,
+        }
+    }
 }
 
 pub struct Release {

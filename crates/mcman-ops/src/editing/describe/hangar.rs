@@ -9,6 +9,7 @@ use crate::{
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
         project_page::hangar::{named, page_url},
+        ListedChannel,
     },
 };
 
@@ -27,13 +28,9 @@ impl From<HangarProject> for AddonInfo {
 
 impl From<HangarVersion> for AddonVersionInfo {
     fn from(version: HangarVersion) -> Self {
-        let channel = version.channel.map(|channel| match channel.name.as_str() {
-            "Release" => "release".to_owned(),
-            "Beta" => "beta".to_owned(),
-            "Alpha" => "alpha".to_owned(),
-            "Snapshot" => "snapshot".to_owned(),
-            _ => channel.name,
-        });
+        let channel = version
+            .channel
+            .map(|channel| ListedChannel::of_hangar(&channel.name));
 
         Self {
             name: version.name,

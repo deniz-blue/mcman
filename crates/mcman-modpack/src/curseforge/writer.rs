@@ -7,8 +7,8 @@ use crate::{
     curseforge::{
         error::CurseForgePackError,
         manifest::{
-            CurseForgeManifest, CurseForgeManifestFile, CurseForgeMinecraft, CurseForgeModLoader,
-            MANIFEST_NAME, MANIFEST_TYPE, MANIFEST_VERSION, OVERRIDES,
+            CurseForgeManifest, CurseForgeManifestFile, CurseForgeManifestType,
+            CurseForgeMinecraft, CurseForgeModLoader, MANIFEST_NAME, MANIFEST_VERSION, OVERRIDES,
         },
     },
     mrpack::writer::entry_options,
@@ -81,7 +81,7 @@ impl<W: Write + Seek> CurseForgeWriter<W> {
                 version: header.minecraft,
                 mod_loaders,
             },
-            manifest_type: MANIFEST_TYPE.to_owned(),
+            manifest_type: CurseForgeManifestType::MinecraftModpack,
             manifest_version: MANIFEST_VERSION,
             name: header.name,
             version: header.version,

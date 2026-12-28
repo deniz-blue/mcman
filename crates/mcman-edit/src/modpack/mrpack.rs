@@ -4,7 +4,7 @@ use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlNamedNode;
 use mcman_model::addons::{Addon, AddonKind};
 use mcman_modpack::mrpack::{
-    override_path, MrpackEnv, MrpackFile, MrpackIndex, MrpackSupport, FORMAT_VERSION, GAME,
+    override_path, MrpackEnv, MrpackFile, MrpackGame, MrpackIndex, MrpackSupport, FORMAT_VERSION,
     INDEX_CHECKSUMS, INDEX_NAME,
 };
 use mcman_types::Side;
@@ -50,7 +50,7 @@ pub struct MrpackDocument {
 impl MrpackDocument {
     pub fn new(root: PathBuf, files: FilesByPath) -> Result<Self, EditError> {
         let index: MrpackIndex = json::parsed(&files, INDEX_NAME)?;
-        if index.format_version != FORMAT_VERSION || index.game != GAME {
+        if index.format_version != FORMAT_VERSION || index.game != MrpackGame::Minecraft {
             return Err(EditError::Invalid(format!(
                 "only format {FORMAT_VERSION} Minecraft mrpacks can be edited"
             )));

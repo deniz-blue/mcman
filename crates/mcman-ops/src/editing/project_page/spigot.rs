@@ -9,7 +9,7 @@ use crate::{
     context::AppContext,
     editing::{
         project_page::{PageLink, PageRelease, PageRequest, ProjectPage},
-        DatedRelease,
+        DatedRelease, ListedChannel,
     },
     resolve::addon::spigot::{file_name, find_resource},
 };
@@ -119,7 +119,7 @@ fn release(
                 size: None,
             },
             date: date_of(version.release_date).unwrap_or_default(),
-            channel: "release",
+            channel: ListedChannel::Release,
         },
         changelog: String::new(),
         dependencies: Vec::new(),

@@ -1,7 +1,5 @@
 use async_trait::async_trait;
-use mcman_api::modrinth::{
-    ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId, ModrinthVersionType,
-};
+use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
 use mcman_model::addons::modrinth::ModrinthAddon;
 use miette::{miette, IntoDiagnostic, Result};
 use url::Url;
@@ -40,17 +38,10 @@ impl From<ModrinthProject> for AddonInfo {
 
 impl From<ModrinthVersion> for AddonVersionInfo {
     fn from(version: ModrinthVersion) -> Self {
-        let channel = match version.version_type {
-            ModrinthVersionType::Release => Some("release"),
-            ModrinthVersionType::Beta => Some("beta"),
-            ModrinthVersionType::Alpha => Some("alpha"),
-            ModrinthVersionType::Unknown => None,
-        };
-
         Self {
             page: page_of(&version.project_id.0, Some(&version.id.0)),
             name: version.version_number,
-            channel: channel.map(str::to_owned),
+            channel: version.version_type.try_into().ok(),
             published: Some(version.date_published),
             changelog: version.changelog.filter(|text| !text.is_empty()),
         }

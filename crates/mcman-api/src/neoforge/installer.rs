@@ -7,7 +7,7 @@ use zip::result::ZipError;
 
 use crate::{
     maven::{MavenCoordinate, MavenCoordinateError},
-    mojang::{MojangArguments, MojangLibraryArtifact, MojangRule},
+    mojang::{MojangArguments, MojangLibraryArtifact, MojangRule, MojangVersionType},
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -110,7 +110,7 @@ pub struct NeoForgeVersionJson {
     pub inherits_from: String,
     pub main_class: String,
     #[serde(rename = "type")]
-    pub kind: String,
+    pub kind: MojangVersionType,
     pub time: String,
     pub release_time: String,
     pub arguments: MojangArguments,

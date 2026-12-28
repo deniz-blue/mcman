@@ -1,5 +1,5 @@
 use clap::{Subcommand, ValueEnum};
-use mcman_api::curseforge::{mod_loader_type, CurseForgeClient};
+use mcman_api::curseforge::CurseForgeClient;
 use mcman_ops::resolve::{addon::curseforge::find_project, ProviderError};
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
@@ -87,7 +87,7 @@ impl CurseForgeCommand {
                 game_version,
                 ..
             } => {
-                let loader = loader.and_then(|loader| mod_loader_type(loader.name()));
+                let loader = loader.and_then(|loader| loader.name().parse().ok());
                 let found = client
                     .latest_files(project, game_version.as_deref(), loader)
                     .await?;

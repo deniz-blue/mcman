@@ -15,7 +15,26 @@ pub struct QuiltMod {
 
 #[derive(Deserialize, Default)]
 struct Minecraft {
-    environment: Option<String>,
+    environment: Option<QuiltEnvironment>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum QuiltEnvironment {
+    Client,
+    DedicatedServer,
+    #[serde(other)]
+    Either,
+}
+
+impl From<QuiltEnvironment> for Side {
+    fn from(environment: QuiltEnvironment) -> Self {
+        match environment {
+            QuiltEnvironment::Client => Self::Client,
+            QuiltEnvironment::DedicatedServer => Self::Server,
+            QuiltEnvironment::Either => Self::Both,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -192,11 +211,7 @@ impl From<QuiltMod> for Declared {
             version: loader.version,
             provides: provides.collect(),
             dependencies: needed.chain(broken).collect(),
-            runs_on: match file.minecraft.environment.as_deref() {
-                Some("client") => Side::Client,
-                Some("dedicated_server") => Side::Server,
-                _ => Side::Both,
-            },
+            runs_on: file.minecraft.environment.map_or(Side::Both, Side::from),
             ..declared_mod(Loader::Quilt, loader.id)
         };
 

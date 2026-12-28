@@ -4,7 +4,7 @@ use serde::de::DeserializeOwned;
 
 use crate::packwiz::{
     error::PackwizError,
-    metafile::{PackwizDownloadMethod, PackwizListedMetafile},
+    metafile::{PackwizDownloadMethod, PackwizDownloadMode, PackwizListedMetafile},
     pack::{PackwizFile, PackwizIndex, PackwizPack},
 };
 
@@ -99,18 +99,15 @@ impl PackwizEntry<'_> {
 impl PackwizListedMetafile {
     pub fn parse(location: &Location, bytes: &[u8]) -> Result<Self, PackwizError> {
         let method: PackwizDownloadMethod = parse_toml(location, bytes)?;
-        if method.download.is_by_curseforge() {
-            return parse_toml(location, bytes).map(Self::OnCurseForge);
-        }
-        if !method.download.is_by_url() {
-            return Err(PackwizError::UnsupportedDownloadMode {
+        match method.download.mode {
+            PackwizDownloadMode::CurseForge => parse_toml(location, bytes).map(Self::OnCurseForge),
+            PackwizDownloadMode::Url => parse_toml(location, bytes).map(Self::ByUrl),
+            PackwizDownloadMode::Other(mode) => Err(PackwizError::UnsupportedDownloadMode {
                 location: location.to_string(),
                 name: method.name,
-                mode: method.download.mode,
-            });
+                mode,
+            }),
         }
-
-        parse_toml(location, bytes).map(Self::ByUrl)
     }
 
     pub fn filename(&self) -> &RelativePath {

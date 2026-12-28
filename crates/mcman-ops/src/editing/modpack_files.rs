@@ -9,7 +9,7 @@ use mcman_edit::FileContents;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::manifest::PackFormat;
 use mcman_modpack::{
-    curseforge::{CurseForgeManifest, MANIFEST_NAME, MANIFEST_TYPE},
+    curseforge::{CurseForgeManifest, CurseForgeManifestType, MANIFEST_NAME},
     mrpack::{override_directory, INDEX_NAME},
     packweave::{
         PackweaveContentType, PackweaveManifest, CONTENT_FOLDER, INDEX_JSON, MODPACK_JSON,
@@ -54,8 +54,11 @@ impl ModpackKind {
         match self {
             Self::Packweave => serde_json::from_slice::<PackweaveManifest>(bytes).is_ok(),
             Self::Mrpack => true,
-            Self::CurseForge => serde_json::from_slice::<CurseForgeManifest>(bytes)
-                .is_ok_and(|manifest| manifest.manifest_type == MANIFEST_TYPE),
+            Self::CurseForge => {
+                serde_json::from_slice::<CurseForgeManifest>(bytes).is_ok_and(|manifest| {
+                    manifest.manifest_type == CurseForgeManifestType::MinecraftModpack
+                })
+            }
         }
     }
 

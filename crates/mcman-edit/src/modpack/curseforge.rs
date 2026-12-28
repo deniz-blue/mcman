@@ -3,7 +3,8 @@ use std::path::PathBuf;
 use mcman_kdl::KdlNamedNode;
 use mcman_model::addons::{curseforge::CurseForgeAddon, Addon, AddonKind, AddonSource};
 use mcman_modpack::curseforge::{
-    CurseForgeManifest, CurseForgeManifestFile, MANIFEST_NAME, MANIFEST_TYPE, MANIFEST_VERSION,
+    CurseForgeManifest, CurseForgeManifestFile, CurseForgeManifestType, MANIFEST_NAME,
+    MANIFEST_VERSION,
 };
 use mcman_types::Side;
 use serde_json::{json, Value};
@@ -47,7 +48,8 @@ pub struct CurseForgeDocument {
 impl CurseForgeDocument {
     pub fn new(root: PathBuf, files: FilesByPath) -> Result<Self, EditError> {
         let manifest: CurseForgeManifest = json::parsed(&files, MANIFEST_NAME)?;
-        if manifest.manifest_type != MANIFEST_TYPE || manifest.manifest_version != MANIFEST_VERSION
+        if manifest.manifest_type != CurseForgeManifestType::MinecraftModpack
+            || manifest.manifest_version != MANIFEST_VERSION
         {
             return Err(EditError::Invalid(format!(
                 "only version {MANIFEST_VERSION} CurseForge modpacks can be edited"

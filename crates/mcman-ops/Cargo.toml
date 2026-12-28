@@ -7,12 +7,16 @@ repository.workspace = true
 authors.workspace = true
 license.workspace = true
 
+[features]
+clap = ["dep:clap"]
+
 [dependencies]
 async-trait = "0.1"
 base64 = "0.22"
 blake3.workspace = true
 cacache = { version = "13", default-features = false }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+clap = { version = "4.4", features = ["derive"], optional = true }
 mcman-api.workspace = true
 mcman-edit.workspace = true
 mcman-io = { workspace = true, features = ["kdl"] }
@@ -41,6 +45,7 @@ sanitize-filename = "0.6"
 serde.workspace = true
 serde_json.workspace = true
 similar = "2.7"
+strum = { version = "0.28", features = ["derive"] }
 suppaftp = { version = "13", default-features = false, features = ["tokio-rustls-ring"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }

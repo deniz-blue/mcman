@@ -10,8 +10,9 @@ use crate::{
         content::{PackweaveContent, PackweaveContentType, PackweaveSide},
         error::PackweaveError,
         pack::{
-            PackweaveIndex, PackweaveIndexFile, PackweaveManifest, CONTENT_FOLDER, DEFAULT_CHANNEL,
-            DEFAULT_VERSION, FORMAT_VERSION, INDEX_JSON, MODPACK_JSON, NO_LOADER, OVERRIDES_FOLDER,
+            PackweaveChannel, PackweaveIndex, PackweaveIndexFile, PackweaveLoader,
+            PackweaveManifest, CONTENT_FOLDER, DEFAULT_VERSION, FORMAT_VERSION, INDEX_JSON,
+            MODPACK_JSON, OVERRIDES_FOLDER,
         },
     },
 };
@@ -119,8 +120,8 @@ impl PackweavePackBuilder {
         };
 
         let (loader, loader_version) = match header.loader {
-            Some((loader, version)) => (loader, Some(version)),
-            None => (NO_LOADER.to_owned(), None),
+            Some((loader, version)) => (PackweaveLoader::Named(loader), Some(version)),
+            None => (PackweaveLoader::Vanilla, None),
         };
         let manifest = PackweaveManifest {
             name: header.name,
@@ -128,7 +129,7 @@ impl PackweavePackBuilder {
             minecraft: header.minecraft,
             loader,
             loader_version,
-            channel: DEFAULT_CHANNEL.to_owned(),
+            channel: PackweaveChannel::Release,
             datapacks: None,
             override_sides: self.override_sides,
             format_version: FORMAT_VERSION,

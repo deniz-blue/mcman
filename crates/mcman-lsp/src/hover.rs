@@ -8,7 +8,7 @@ use mcman_model::{
 };
 use mcman_ops::{
     context::AppContext,
-    editing::{AddonInfo, AddonVersionInfo, DatedRelease, DescribeAddon, Support},
+    editing::{AddonInfo, AddonVersionInfo, DatedRelease, DescribeAddon, ListedChannel, Support},
 };
 
 use crate::{entries::PackEntries, lookups, pack::Surroundings};
@@ -119,13 +119,15 @@ fn held_version(held: &AddonVersionInfo) -> String {
         Some(page) => format!("[`{}`]({page})", held.name),
         None => format!("`{}`", held.name),
     };
-    let channel = held.channel.as_deref();
-    let channel = channel.filter(|channel| *channel != "release");
+    let channel = held.channel.as_ref();
+    let channel = channel
+        .filter(|channel| **channel != ListedChannel::Release)
+        .map(ToString::to_string);
     let date = held
         .published
         .as_deref()
         .map(|published| published.split('T').next().unwrap_or(published));
-    let about: Vec<&str> = channel.into_iter().chain(date).collect();
+    let about: Vec<&str> = channel.as_deref().into_iter().chain(date).collect();
 
     match about.is_empty() {
         true => format!("on {name}"),

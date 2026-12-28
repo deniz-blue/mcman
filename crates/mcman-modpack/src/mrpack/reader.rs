@@ -9,7 +9,7 @@ use zip::{result::ZipError, ZipArchive};
 
 use crate::mrpack::{
     error::MrpackError,
-    index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
+    index::{MrpackFile, MrpackGame, MrpackIndex, FORMAT_VERSION, INDEX_NAME},
     override_path, MrpackOverrideEntry, OverridesOfPath,
 };
 
@@ -34,8 +34,8 @@ impl<R: Read + Seek> MrpackReader<R> {
             });
         }
 
-        if index.game != GAME {
-            return Err(MrpackError::NotMinecraft { game: index.game });
+        if let MrpackGame::Other(game) = index.game {
+            return Err(MrpackError::NotMinecraft { game });
         }
 
         Ok(Self { index, archive })

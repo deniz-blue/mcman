@@ -5,7 +5,7 @@ use miette::Diagnostic;
 use thiserror::Error;
 use zip::result::ZipError;
 
-use crate::mrpack::index::{FORMAT_VERSION, GAME, INDEX_NAME};
+use crate::mrpack::index::{FORMAT_VERSION, INDEX_NAME};
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum MrpackError {
@@ -25,7 +25,7 @@ pub enum MrpackError {
     #[diagnostic(code(mcman::mrpack_format))]
     UnsupportedFormat { version: u32 },
 
-    #[error("the pack is for `{game}`, not {GAME}")]
+    #[error("the pack is for `{game}`, not minecraft")]
     #[diagnostic(code(mcman::mrpack_game))]
     NotMinecraft { game: String },
 

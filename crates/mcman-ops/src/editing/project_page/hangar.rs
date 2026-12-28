@@ -9,7 +9,7 @@ use crate::{
         project_page::{
             Dependency, Licence, Need, PageLink, PageRelease, PageRequest, ProjectPage,
         },
-        DatedRelease,
+        DatedRelease, ListedChannel,
     },
 };
 
@@ -161,12 +161,9 @@ fn release(version: HangarVersion, platform: HangarPlatform) -> Option<PageRelea
                 size: None,
             },
             date: version.created_at.chars().take(10).collect(),
-            channel: match channel.unwrap_or("Release") {
-                "Release" => "release",
-                "Beta" => "beta",
-                "Alpha" => "alpha",
-                "Snapshot" => "snapshot",
-                _ => "pre-release",
+            channel: match channel.map_or(ListedChannel::Release, ListedChannel::of_hangar) {
+                ListedChannel::Named(_) => ListedChannel::PreRelease,
+                known => known,
             },
         },
         changelog: version.description.unwrap_or_default(),

@@ -10,7 +10,7 @@ use crate::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
         find::github::split,
         project_page::github::repository,
-        Link,
+        Link, ListedChannel,
     },
 };
 
@@ -37,14 +37,15 @@ impl From<GitHubRepository> for AddonInfo {
 
 impl From<GitHubRelease> for AddonVersionInfo {
     fn from(release: GitHubRelease) -> Self {
-        let channel = match release.prerelease {
-            true => "pre-release",
-            false => "release",
+        let channel = if release.prerelease {
+            ListedChannel::PreRelease
+        } else {
+            ListedChannel::Release
         };
 
         Self {
             name: release.tag_name,
-            channel: Some(channel.to_owned()),
+            channel: Some(channel),
             published: release.published_at,
             changelog: release.body.filter(|text| !text.is_empty()),
             page: release.html_url.and_then(|url| Url::parse(&url).ok()),

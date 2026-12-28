@@ -9,8 +9,8 @@ use mcman_ops::{
     context::AppContext,
     editing::{
         find, open, open_pack, pack_at, plan_addition, plan_save, project_page, write_changes,
-        AdditionRequest, Candidate, FindRequest, Found, Need, PageRequest, Present, ProjectKind,
-        SourceKind, Then,
+        AdditionRequest, Candidate, FindRequest, Found, ListedChannel, Need, PageRequest, Present,
+        ProjectKind, SourceKind, Then,
     },
     resolve::LockfileReuse,
 };
@@ -433,7 +433,7 @@ async fn a_curseforge_page_against_a_stand_in() {
     assert_eq!(page.body, "<p>About X</p>");
     assert_eq!(release.dated.release.version_id, "123");
     assert_eq!(release.dated.release.version_number, "X 1.0");
-    assert_eq!(release.dated.channel, "beta");
+    assert_eq!(release.dated.channel, ListedChannel::Beta);
     assert_eq!(release.changelog, "<p>fixed</p>");
     assert_eq!(release.dependencies[0].title, "Lib");
     assert_eq!(release.dependencies[0].need, Need::Required);

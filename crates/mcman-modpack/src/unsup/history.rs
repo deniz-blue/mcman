@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use crate::unsup::pack::{
-    update_path, UnsupBootstrap, UnsupChange, UnsupEnv, UnsupFile, UnsupManifest, UnsupUpdate,
-    UnsupVersion, UnsupVersions, BOOTSTRAP_FORMAT, BOOTSTRAP_JSON, HASH_FUNCTION, MANIFEST_FORMAT,
-    MANIFEST_JSON, UPDATE_FORMAT,
+    update_path, UnsupBootstrap, UnsupChange, UnsupEnv, UnsupFile, UnsupHashFunction,
+    UnsupManifest, UnsupManifestFormat, UnsupUpdate, UnsupVersion, UnsupVersions, BOOTSTRAP_JSON,
+    MANIFEST_JSON,
 };
 
 pub struct UnsupTextFile {
@@ -42,23 +42,23 @@ impl UnsupPack {
 
         if !changes.is_empty() {
             let update = UnsupUpdate {
-                unsup_manifest: UPDATE_FORMAT.to_owned(),
-                hash_function: HASH_FUNCTION.to_owned(),
+                unsup_manifest: UnsupManifestFormat::Update,
+                hash_function: UnsupHashFunction::Sha256,
                 changes,
             };
             texts.push(json_file(update_path(code), &update)?);
         }
 
         let bootstrap = UnsupBootstrap {
-            unsup_manifest: BOOTSTRAP_FORMAT.to_owned(),
+            unsup_manifest: UnsupManifestFormat::Bootstrap,
             version: version.clone(),
-            hash_function: HASH_FUNCTION.to_owned(),
+            hash_function: UnsupHashFunction::Sha256,
             files,
         };
         texts.push(json_file(BOOTSTRAP_JSON.to_owned(), &bootstrap)?);
 
         let manifest = UnsupManifest {
-            unsup_manifest: MANIFEST_FORMAT.to_owned(),
+            unsup_manifest: UnsupManifestFormat::Root,
             name: pack_name.to_owned(),
             versions: UnsupVersions {
                 current: version.clone(),

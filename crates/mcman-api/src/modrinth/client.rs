@@ -50,7 +50,8 @@ fn json_array(values: &[String]) -> String {
     serde_json::to_string(values).expect("a list of strings is always valid JSON")
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum ModrinthHashAlgorithm {
     Sha1,
     Sha512,

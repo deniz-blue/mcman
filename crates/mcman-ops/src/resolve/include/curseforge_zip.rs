@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use mcman_api::curseforge::{CurseForgeFile, CurseForgeMod};
+use mcman_api::curseforge::{CurseForgeClass, CurseForgeFile, CurseForgeMod};
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::package::{
     archive::Archive,
@@ -21,13 +21,6 @@ use crate::{
         FetchedThisRun, ProviderError,
     },
 };
-
-// CurseForge numbers its kinds of project: 12 is resource packs, 6552 shaders, 6945 data packs.
-const FOLDERS_BY_CLASS: [(u64, &str); 3] = [
-    (12, "resourcepacks"),
-    (6552, "shaderpacks"),
-    (6945, "datapacks"),
-];
 
 pub(super) async fn read(
     ctx: &AppContext,
@@ -134,10 +127,12 @@ fn download_of(
         .clone()
         .filter(|url| !url.is_empty())
         .ok_or_else(|| ProviderError::CurseForgeDownloadNotAllowed { name: name.clone() })?;
-    let folder = FOLDERS_BY_CLASS
-        .iter()
-        .find(|(class, _)| project.class_id == Some(*class))
-        .map_or("mods", |(_, folder)| folder);
+    let folder = match project.class_id {
+        Some(CurseForgeClass::ResourcePacks) => "resourcepacks",
+        Some(CurseForgeClass::ShaderPacks) => "shaderpacks",
+        Some(CurseForgeClass::DataPacks) => "datapacks",
+        _ => "mods",
+    };
 
     Ok(IncludedDownload {
         download: Download {

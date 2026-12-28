@@ -16,7 +16,10 @@ use mcman_model::addons::{AddonKind, AddonSource};
 use miette::Result;
 use url::Url;
 
-use crate::context::{AppContext, CONCURRENCY};
+use crate::{
+    context::{AppContext, CONCURRENCY},
+    editing::ListedChannel,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Support {
@@ -39,7 +42,7 @@ pub struct AddonInfo {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AddonVersionInfo {
     pub name: String,
-    pub channel: Option<String>,
+    pub channel: Option<ListedChannel>,
     pub published: Option<String>,
     pub changelog: Option<String>,
     pub page: Option<Url>,

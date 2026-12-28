@@ -20,7 +20,7 @@ use miette::{bail, miette, IntoDiagnostic, Result};
 
 use crate::{
     context::AppContext,
-    editing::{releases::compatible_versions, Candidate, ProjectKind},
+    editing::{releases::compatible_versions, Candidate, ListedChannel, ProjectKind},
     package_cache::download::download_into_store,
     resolve::{addon::resolve_addon, fetch_projects, FetchedThisRun},
 };
@@ -318,11 +318,8 @@ fn new_addon(
     picked: Option<&str>,
 ) -> Option<NewAddon> {
     let file = version.primary_file()?;
-    let channel = match version.version_type {
-        ModrinthVersionType::Release => None,
-        ModrinthVersionType::Beta => Some("beta"),
-        _ => Some("alpha"),
-    };
+    let channel = ListedChannel::try_from(version.version_type).unwrap_or(ListedChannel::Alpha);
+    let pinned_channel = (channel != ListedChannel::Release).then(|| channel.to_string());
     let mut checksums =
         Checksums::new(ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()).ok()?;
     if let Ok(sha1) = Checksums::new(ChecksumAlgorithm::Sha1, file.hashes.sha1.clone()) {
@@ -334,7 +331,7 @@ fn new_addon(
         title: project.title.clone(),
         source: AddonSource::Modrinth(ModrinthAddon {
             id: project.slug.clone(),
-            version: picked.or(channel).map(str::to_owned),
+            version: picked.map(str::to_owned).or(pinned_channel),
             loader: kind.declared_loader().map(str::to_owned),
             files: Vec::new(),
         }),

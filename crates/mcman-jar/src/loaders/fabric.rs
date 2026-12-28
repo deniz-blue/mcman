@@ -12,6 +12,25 @@ use crate::{Declared, DeclaredMod, Dependency, DependencyKind, ProvidedMod, Vers
 #[serde(transparent)]
 struct Wanted(#[serde_as(as = "BTreeMap<_, OneOrMany<_>>")] BTreeMap<String, Vec<String>>);
 
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum FabricEnvironment {
+    Client,
+    Server,
+    #[serde(other)]
+    Either,
+}
+
+impl From<FabricEnvironment> for Side {
+    fn from(environment: FabricEnvironment) -> Self {
+        match environment {
+            FabricEnvironment::Client => Self::Client,
+            FabricEnvironment::Server => Self::Server,
+            FabricEnvironment::Either => Self::Both,
+        }
+    }
+}
+
 #[serde_as]
 #[derive(Deserialize)]
 pub struct FabricMod {
@@ -22,7 +41,7 @@ pub struct FabricMod {
     #[serde(default)]
     name: Option<String>,
     version: Option<String>,
-    environment: Option<String>,
+    environment: Option<FabricEnvironment>,
     #[serde(default)]
     provides: Vec<String>,
     #[serde(default)]
@@ -74,11 +93,7 @@ impl From<FabricMod> for Declared {
                 .map(|id| ProvidedMod { id, version: None })
                 .collect(),
             dependencies: dependencies.collect(),
-            runs_on: match file.environment.as_deref() {
-                Some("client") => Side::Client,
-                Some("server") => Side::Server,
-                _ => Side::Both,
-            },
+            runs_on: file.environment.map_or(Side::Both, Side::from),
             ..declared_mod(Loader::Fabric, file.id)
         };
 

@@ -12,7 +12,9 @@ use mcman_model::{
 };
 use mcman_ops::{
     context::AppContext,
-    editing::{describe, describe_rows, key_of, locked_versions, DescribeAddon, Support},
+    editing::{
+        describe, describe_rows, key_of, locked_versions, DescribeAddon, ListedChannel, Support,
+    },
     resolve::LockfileReuse,
 };
 
@@ -228,7 +230,7 @@ async fn what_a_service_says_about_a_project_and_a_version_is_passed_on() {
     assert_eq!(info.summary.as_deref(), Some("Fast rendering"));
     assert_eq!(info.client, Some(Support::Required));
     assert_eq!(info.server, Some(Support::Unsupported));
-    assert_eq!(held.channel.as_deref(), Some("beta"));
+    assert_eq!(held.channel, Some(ListedChannel::Beta));
     assert_eq!(held.published.as_deref(), Some("2026-08-28T10:00:00Z"));
     assert_eq!(held.changelog.as_deref(), Some("faster"));
 

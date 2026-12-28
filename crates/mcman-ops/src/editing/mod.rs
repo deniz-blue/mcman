@@ -44,7 +44,7 @@ pub use project_page::{
     has_project_page, project_page, Dependency, Licence, Need, PageLink, PageRelease, PageRequest,
     Picture, ProjectPage,
 };
-pub use releases::{release_taken, releases_of, DatedRelease};
+pub use releases::{release_taken, releases_of, DatedRelease, ListedChannel};
 pub use save::{plan_save, write_changes, write_pack, LockProblem, SaveError, SavePlan};
 pub use save_as::{left_behind_by_saving_as, save_as};
 pub use source_kind::SourceKind;

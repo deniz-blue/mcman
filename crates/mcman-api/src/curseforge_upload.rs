@@ -5,7 +5,7 @@ use reqwest::{
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::{accepted, read_json, send, ApiError};
+use crate::{accepted, curseforge::CurseForgeReleaseType, read_json, send, ApiError};
 
 // The upload API takes its own token and lives on the game's site, apart from the core API.
 pub const CURSEFORGE_UPLOAD_API: &str = "https://minecraft.curseforge.com";
@@ -26,19 +26,12 @@ pub struct CurseForgeUploadVersionType {
     pub slug: String,
 }
 
-#[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CurseForgeReleaseType {
-    Release,
-    Beta,
-    Alpha,
-}
-
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CurseForgeNewFile {
     pub display_name: String,
     pub changelog: String,
+    #[serde(serialize_with = "CurseForgeReleaseType::serialize_as_upload_name")]
     pub release_type: CurseForgeReleaseType,
     pub game_versions: Vec<u64>,
 }
@@ -48,7 +41,13 @@ pub struct CurseForgeNewFile {
 struct Metadata<'a> {
     #[serde(flatten)]
     file: &'a CurseForgeNewFile,
-    changelog_type: &'static str,
+    changelog_type: ChangelogType,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum ChangelogType {
+    Markdown,
 }
 
 #[derive(Deserialize)]
@@ -95,7 +94,7 @@ impl CurseForgeUploadClient {
         let url = format!("{}/api/projects/{project}/upload-file", self.base_url);
         let metadata = serde_json::to_string(&Metadata {
             file,
-            changelog_type: "markdown",
+            changelog_type: ChangelogType::Markdown,
         })
         .expect("a file's details are always valid JSON");
         let form = Form::new().text("metadata", metadata).part(

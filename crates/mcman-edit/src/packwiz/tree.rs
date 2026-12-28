@@ -1,3 +1,4 @@
+use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlNamedNode;
 use mcman_model::addons::{curseforge::CurseForgeAddon, Addon, AddonKind, AddonSource};
 use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
@@ -78,7 +79,7 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
             version_id: string(modrinth.get("version")),
             sha512: hash
                 .clone()
-                .filter(|_| hash_format.as_deref() == Some("sha512")),
+                .filter(|_| hash_format.as_deref() == Some(ChecksumAlgorithm::Sha512.name())),
             loader: None,
         })
     });

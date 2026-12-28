@@ -256,7 +256,7 @@ async fn latest_by_hash(
     for ((loaders, minecraft, _), files) in groups {
         let request = ModrinthFileUpdates {
             hashes: files.iter().map(|(_, hash)| (*hash).clone()).collect(),
-            algorithm: "sha512",
+            algorithm: ModrinthHashAlgorithm::Sha512,
             loaders,
             game_versions: minecraft.into_iter().collect(),
             version_types: channels_from(current_of(files[0].0, held)),

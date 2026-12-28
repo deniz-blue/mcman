@@ -3,15 +3,22 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 pub const MANIFEST_NAME: &str = "manifest.json";
-pub const MANIFEST_TYPE: &str = "minecraftModpack";
 pub const MANIFEST_VERSION: u32 = 1;
 pub const OVERRIDES: &str = "overrides";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum CurseForgeManifestType {
+    #[serde(rename = "minecraftModpack")]
+    MinecraftModpack,
+    #[serde(untagged)]
+    Other(String),
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CurseForgeManifest {
     pub minecraft: CurseForgeMinecraft,
-    pub manifest_type: String,
+    pub manifest_type: CurseForgeManifestType,
     pub manifest_version: u32,
     pub name: String,
     #[serde(default)]

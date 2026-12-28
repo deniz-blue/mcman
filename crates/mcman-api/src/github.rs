@@ -78,13 +78,23 @@ struct RepositorySearch {
     items: Vec<GitHubRepository>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum GitHubAssetState {
+    #[default]
+    Uploaded,
+    // What GitHub leaves behind after an upload that failed.
+    Starter,
+    #[serde(untagged)]
+    Other(String),
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GitHubAsset {
     #[serde(default)]
     pub id: u64,
-    /// `uploaded`, or `starter` for what a failed upload leaves behind.
     #[serde(default)]
-    pub state: String,
+    pub state: GitHubAssetState,
     pub name: String,
     pub size: u64,
     pub browser_download_url: String,

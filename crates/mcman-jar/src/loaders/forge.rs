@@ -37,12 +37,72 @@ struct ModEntry {
 #[serde(rename_all = "camelCase")]
 struct DependencyEntry {
     mod_id: String,
-    r#type: Option<String>,
+    r#type: Option<ForgeDependencyType>,
     #[serde_as(as = "Option<PickFirst<(_, DisplayFromStr)>>")]
     #[serde(default)]
     mandatory: Option<bool>,
     version_range: Option<String>,
-    side: Option<String>,
+    side: Option<ForgeSide>,
+}
+
+// Forge reads `type` and `side` without regard to case.
+#[derive(Deserialize)]
+#[serde(from = "String")]
+enum ForgeDependencyType {
+    Required,
+    Optional,
+    Discouraged,
+    Incompatible,
+}
+
+impl From<String> for ForgeDependencyType {
+    fn from(written: String) -> Self {
+        match written.to_ascii_lowercase().as_str() {
+            "optional" => Self::Optional,
+            "discouraged" => Self::Discouraged,
+            "incompatible" => Self::Incompatible,
+            _ => Self::Required,
+        }
+    }
+}
+
+impl From<ForgeDependencyType> for DependencyKind {
+    fn from(written: ForgeDependencyType) -> Self {
+        match written {
+            ForgeDependencyType::Required => Self::Required,
+            ForgeDependencyType::Optional => Self::Optional,
+            ForgeDependencyType::Discouraged => Self::Discouraged,
+            ForgeDependencyType::Incompatible => Self::Incompatible,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(from = "String")]
+enum ForgeSide {
+    Client,
+    Server,
+    Both,
+}
+
+impl From<String> for ForgeSide {
+    fn from(written: String) -> Self {
+        match written.to_ascii_lowercase().as_str() {
+            "client" => Self::Client,
+            "server" => Self::Server,
+            _ => Self::Both,
+        }
+    }
+}
+
+impl From<ForgeSide> for Side {
+    fn from(written: ForgeSide) -> Self {
+        match written {
+            ForgeSide::Client => Self::Client,
+            ForgeSide::Server => Self::Server,
+            ForgeSide::Both => Self::Both,
+        }
+    }
 }
 
 impl ModsToml {
@@ -84,24 +144,15 @@ impl ModsToml {
 
 impl From<DependencyEntry> for Dependency {
     fn from(entry: DependencyEntry) -> Self {
-        let written = entry.r#type.map(|kind| kind.to_ascii_lowercase());
-        let kind = match written.as_deref() {
-            Some("optional") => DependencyKind::Optional,
-            Some("discouraged") => DependencyKind::Discouraged,
-            Some("incompatible") => DependencyKind::Incompatible,
-            Some(_) => DependencyKind::Required,
-            None => DependencyKind::required_if(entry.mandatory.unwrap_or(true)),
-        };
-        let side = entry.side.map(|side| side.to_ascii_lowercase());
+        let kind = entry.r#type.map_or_else(
+            || DependencyKind::required_if(entry.mandatory.unwrap_or(true)),
+            DependencyKind::from,
+        );
         let range = entry.version_range.filter(|range| !range.trim().is_empty());
         let versions = range.map_or_else(VersionRange::every_version, VersionRange::Written);
 
         Self {
-            side: match side.as_deref() {
-                Some("client") => Side::Client,
-                Some("server") => Side::Server,
-                _ => Side::Both,
-            },
+            side: entry.side.map_or(Side::Both, Side::from),
             ..Dependency::on(entry.mod_id, kind, versions)
         }
     }

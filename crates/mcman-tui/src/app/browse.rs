@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use mcman_edit::{kdl::KdlPack, Release};
 use mcman_ops::editing::{
-    Found, LockedVersions, OpenPack, PackFile, PageRelease, ProjectAddress, Then,
+    Found, ListedChannel, LockedVersions, OpenPack, PackFile, PageRelease, ProjectAddress, Then,
 };
 
 use crate::{
@@ -80,7 +80,7 @@ impl App {
                 wanted == release.version_number || wanted == release.version_id
             })
         };
-        let is_stable = |release: &&PageRelease| release.dated.channel == "release";
+        let is_stable = |release: &&PageRelease| release.dated.channel == ListedChannel::Release;
 
         releases
             .iter()

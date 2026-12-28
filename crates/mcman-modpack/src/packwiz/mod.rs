@@ -8,8 +8,9 @@ pub use builder::{PackwizPackBuilder, PackwizPackHeader, PackwizTextFile, HASH_F
 pub use error::PackwizError;
 pub use metafile::{
     PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
-    PackwizCurseForgeUpdates, PackwizListedMetafile, PackwizMetafile, PackwizMetafileDownload,
-    PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizOption, CURSEFORGE_DOWNLOAD_MODE,
+    PackwizCurseForgeUpdates, PackwizDownloadMode, PackwizHashFormat, PackwizListedMetafile,
+    PackwizMetafile, PackwizMetafileDownload, PackwizMetafileUpdate, PackwizModrinthUpdate,
+    PackwizOption,
 };
 pub use pack::{
     PackwizFile, PackwizIndex, PackwizIndexReference, PackwizPack, INDEX_TOML, PACKWIZ_IGNORE,

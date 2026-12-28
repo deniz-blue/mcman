@@ -1,5 +1,5 @@
 use mcman_api::curseforge::{
-    CurseForgeClient, CurseForgeFile, CurseForgeMod, BUKKIT_PLUGINS_CLASS, MODS_CLASS,
+    CurseForgeClass, CurseForgeClient, CurseForgeFile, CurseForgeMod, CurseForgeReleaseType,
 };
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
@@ -124,8 +124,10 @@ async fn latest_file(
     };
     let declared = loaders_for(platforms);
     let loaders = match project.class_id {
-        Some(MODS_CLASS) => loaders_in_folder(folder, declared.clone())?,
-        Some(BUKKIT_PLUGINS_CLASS) if mod_or_plugin_folder(folder) == Some(ProjectKind::Mod) => {
+        Some(CurseForgeClass::Mods) => loaders_in_folder(folder, declared.clone())?,
+        Some(CurseForgeClass::BukkitPlugins)
+            if mod_or_plugin_folder(folder) == Some(ProjectKind::Mod) =>
+        {
             return Err(none_for(ProjectKind::Mod));
         }
         _ => Vec::new(),
@@ -133,16 +135,16 @@ async fn latest_file(
     let narrowed_to = mod_or_plugin_folder(folder)
         .filter(|_| !loaders.is_empty() && loaders.len() < declared.len());
     let least_stable = match request {
-        VersionRequest::Beta => 2,
-        VersionRequest::Alpha => 3,
-        VersionRequest::Release | VersionRequest::Exact(_) => 1,
+        VersionRequest::Beta => CurseForgeReleaseType::Beta,
+        VersionRequest::Alpha => CurseForgeReleaseType::Alpha,
+        VersionRequest::Release | VersionRequest::Exact(_) => CurseForgeReleaseType::Release,
     };
 
     client
         .latest_files(project.id, Some(minecraft), None)
         .await?
         .into_iter()
-        .filter(|file| file.release_type <= least_stable)
+        .filter(|file| u8::from(file.release_type) <= u8::from(least_stable))
         .filter(|file| {
             loaders.is_empty()
                 || file.game_versions.iter().any(|listed| {

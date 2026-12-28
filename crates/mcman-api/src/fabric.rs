@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     get_json, get_text,
     maven::{MavenClient, MavenCoordinate},
+    mojang::MojangVersionType,
     ApiError, NO_QUERY, PATH_SEGMENT,
 };
 
@@ -37,7 +38,7 @@ pub struct FabricProfile {
     pub inherits_from: String,
     pub main_class: String,
     #[serde(rename = "type")]
-    pub kind: String,
+    pub kind: MojangVersionType,
     pub release_time: String,
     pub time: String,
     pub arguments: FabricArguments,

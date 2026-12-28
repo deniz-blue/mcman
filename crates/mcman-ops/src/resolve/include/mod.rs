@@ -1,6 +1,9 @@
 use std::{collections::BTreeMap, io::Cursor};
 
-use mcman_api::{curseforge::MODPACKS_CLASS, modrinth::ModrinthProjectId};
+use mcman_api::{
+    curseforge::CurseForgeClass,
+    modrinth::{ModrinthProjectId, ModrinthProjectType},
+};
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::{AddonSource, PackageMeta},
@@ -18,7 +21,7 @@ use mcman_model::{
 use mcman_modpack::{
     curseforge::{CurseForgePackError, CurseForgeReader},
     mrpack::{MrpackError, MrpackReader},
-    packweave::{pack::NO_LOADER, PackweaveManifest, PackweavePackReader},
+    packweave::{PackweaveLoader, PackweaveManifest, PackweavePackReader},
     packwiz::PackwizPackReader,
 };
 use mcman_output::TaskHandle;
@@ -176,7 +179,7 @@ async fn check_is_a_modpack(ctx: &AppContext, source: &AddonSource) -> Result<()
 
             (
                 &addon.id,
-                project.project_type.as_deref() == Some("modpack"),
+                project.project_type == Some(ModrinthProjectType::Modpack),
             )
         }
         AddonSource::CurseForge(addon) => {
@@ -187,7 +190,10 @@ async fn check_is_a_modpack(ctx: &AppContext, source: &AddonSource) -> Result<()
                 })?;
             let project = find_project(&client, &addon.project).await?;
 
-            (&addon.project, project.class_id == Some(MODPACKS_CLASS))
+            (
+                &addon.project,
+                project.class_id == Some(CurseForgeClass::Modpacks),
+            )
         }
         _ => return Ok(()),
     };
@@ -326,12 +332,9 @@ pub async fn read_pack_header(
 
 fn packweave_header(pack: &PackweaveManifest) -> PackHeader {
     let mut loader_versions = BTreeMap::from([("minecraft".to_owned(), pack.minecraft.clone())]);
-    if pack.loader != NO_LOADER {
+    if let PackweaveLoader::Named(loader) = &pack.loader {
         let version = pack.loader_version.clone();
-        loader_versions.insert(
-            pack.loader.clone(),
-            version.unwrap_or_else(|| LATEST.to_owned()),
-        );
+        loader_versions.insert(loader.clone(), version.unwrap_or_else(|| LATEST.to_owned()));
     }
 
     PackHeader {

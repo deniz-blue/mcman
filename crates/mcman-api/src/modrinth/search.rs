@@ -1,11 +1,13 @@
 use serde::{Deserialize, Serialize};
 
-use crate::modrinth::{ModrinthProjectId, ModrinthVersionType};
+use crate::modrinth::{
+    ModrinthHashAlgorithm, ModrinthProjectId, ModrinthProjectType, ModrinthVersionType,
+};
 
 #[derive(Clone, Debug, Default)]
 pub struct ModrinthSearch {
     pub text: String,
-    pub project_type: Option<String>,
+    pub project_type: Option<ModrinthProjectType>,
     pub loaders: Vec<String>,
     pub game_versions: Vec<String>,
     pub limit: u32,
@@ -13,6 +15,7 @@ pub struct ModrinthSearch {
 
 impl ModrinthSearch {
     pub fn parameters(&self) -> Vec<(&'static str, String)> {
+        let project_type: Vec<String> = self.project_type.iter().map(ToString::to_string).collect();
         let any_of = |facet: &str, values: &[String]| -> Vec<String> {
             values
                 .iter()
@@ -20,7 +23,7 @@ impl ModrinthSearch {
                 .collect()
         };
         let facets: Vec<Vec<String>> = [
-            any_of("project_type", self.project_type.as_slice()),
+            any_of("project_type", &project_type),
             any_of("categories", &self.loaders),
             any_of("versions", &self.game_versions),
         ]
@@ -62,7 +65,7 @@ pub struct ModrinthSearchResults {
 #[derive(Clone, Debug, Serialize)]
 pub struct ModrinthFileUpdates {
     pub hashes: Vec<String>,
-    pub algorithm: &'static str,
+    pub algorithm: ModrinthHashAlgorithm,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub loaders: Vec<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]

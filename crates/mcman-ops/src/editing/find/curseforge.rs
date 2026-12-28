@@ -1,5 +1,5 @@
 use mcman_api::curseforge::{
-    mod_loader_type, CurseForgeClient, CurseForgeSearch, BUKKIT_PLUGINS_CLASS, MODS_CLASS,
+    CurseForgeClass, CurseForgeClient, CurseForgeModLoader, CurseForgeSearch,
 };
 use miette::{miette, IntoDiagnostic, Result};
 
@@ -12,18 +12,18 @@ use crate::{
     },
 };
 
-fn class_of(kind: ProjectKind) -> u64 {
+fn class_of(kind: ProjectKind) -> CurseForgeClass {
     match kind {
-        ProjectKind::Mod => MODS_CLASS,
-        ProjectKind::Plugin => BUKKIT_PLUGINS_CLASS,
-        ProjectKind::ResourcePack => 12,
-        ProjectKind::Shader => 6552,
-        ProjectKind::DataPack => 6945,
+        ProjectKind::Mod => CurseForgeClass::Mods,
+        ProjectKind::Plugin => CurseForgeClass::BukkitPlugins,
+        ProjectKind::ResourcePack => CurseForgeClass::ResourcePacks,
+        ProjectKind::Shader => CurseForgeClass::ShaderPacks,
+        ProjectKind::DataPack => CurseForgeClass::DataPacks,
     }
 }
 
-pub(in crate::editing) fn loader_type(loaders: &[String]) -> Option<u8> {
-    loaders.iter().find_map(|loader| mod_loader_type(loader))
+pub(in crate::editing) fn loader_type(loaders: &[String]) -> Option<CurseForgeModLoader> {
+    loaders.iter().find_map(|loader| loader.parse().ok())
 }
 
 pub(in crate::editing) fn client(ctx: &AppContext) -> Result<CurseForgeClient> {

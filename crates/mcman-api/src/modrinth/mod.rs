@@ -14,6 +14,6 @@ pub use details::{
 pub use search::{ModrinthFileUpdates, ModrinthSearch, ModrinthSearchHit, ModrinthSearchResults};
 pub use types::{
     ModrinthDependency, ModrinthDependencyType, ModrinthFile, ModrinthFileHashes, ModrinthProject,
-    ModrinthProjectId, ModrinthSideSupport, ModrinthVersion, ModrinthVersionId,
-    ModrinthVersionType,
+    ModrinthProjectId, ModrinthProjectType, ModrinthSideSupport, ModrinthVersion,
+    ModrinthVersionId, ModrinthVersionType,
 };

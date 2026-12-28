@@ -1,4 +1,4 @@
-use mcman_ops::editing::PageRelease;
+use mcman_ops::editing::{ListedChannel, PageRelease};
 use ratatui::{
     layout::{Margin, Rect},
     style::Style,
@@ -51,8 +51,8 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
 }
 
 fn release_tail(app: &App, release: &PageRelease) -> String {
-    let channel = match release.dated.channel {
-        "release" => String::new(),
+    let channel = match &release.dated.channel {
+        ListedChannel::Release => String::new(),
         channel => format!(" {channel}"),
     };
     let loaders = match app.is_browsing() {

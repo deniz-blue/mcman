@@ -13,9 +13,10 @@ use mcman_model::{
 use mcman_modpack::{
     packwiz::{
         PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
-        PackwizCurseForgeUpdates, PackwizListedMetafile, PackwizMetafile, PackwizMetafileUpdate,
-        PackwizModrinthUpdate, PackwizOption, PackwizPackBuilder, PackwizPackHeader,
-        CURSEFORGE_DOWNLOAD_MODE, HASH_FORMAT, PACKWIZ_IGNORE, UNSUP_TOML, UNSUP_VERSION,
+        PackwizCurseForgeUpdates, PackwizDownloadMode, PackwizHashFormat, PackwizListedMetafile,
+        PackwizMetafile, PackwizMetafileUpdate, PackwizModrinthUpdate, PackwizOption,
+        PackwizPackBuilder, PackwizPackHeader, HASH_FORMAT, PACKWIZ_IGNORE, UNSUP_TOML,
+        UNSUP_VERSION,
     },
     Insertion,
 };
@@ -124,9 +125,9 @@ fn as_curseforge_metafile(
         filename: metafile.filename,
         side: metafile.side,
         download: PackwizCurseForgeDownload {
-            hash_format: hash_format.name().to_owned(),
+            hash_format: PackwizHashFormat::Checksum(hash_format),
             hash: hash.to_owned(),
-            mode: CURSEFORGE_DOWNLOAD_MODE.to_owned(),
+            mode: PackwizDownloadMode::CurseForge,
         },
         update: PackwizCurseForgeUpdates {
             curseforge: PackwizCurseForgeUpdate {

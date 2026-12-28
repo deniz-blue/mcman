@@ -11,6 +11,7 @@ license.workspace = true
 bytes = "1"
 mcman-io.workspace = true
 miette.workspace = true
+num_enum = "0.7"
 percent-encoding = "2.3"
 reqwest = { workspace = true, features = ["json", "multipart", "stream"] }
 reqwest-middleware = { workspace = true, features = ["json", "multipart"] }
@@ -18,6 +19,7 @@ roxmltree.workspace = true
 serde.workspace = true
 serde_with = { version = "3", default-features = false, features = ["macros", "std"] }
 serde_json = { workspace = true, features = ["preserve_order"] }
+strum = { version = "0.28", features = ["derive"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt"] }
 zip.workspace = true

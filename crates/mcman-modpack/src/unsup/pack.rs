@@ -3,10 +3,22 @@ use serde::{Deserialize, Serialize};
 
 pub const MANIFEST_JSON: &str = "manifest.json";
 pub const BOOTSTRAP_JSON: &str = "bootstrap.json";
-pub const MANIFEST_FORMAT: &str = "root-1";
-pub const BOOTSTRAP_FORMAT: &str = "bootstrap-1";
-pub const UPDATE_FORMAT: &str = "update-1";
-pub const HASH_FUNCTION: &str = "SHA-2 256";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnsupManifestFormat {
+    #[serde(rename = "root-1")]
+    Root,
+    #[serde(rename = "bootstrap-1")]
+    Bootstrap,
+    #[serde(rename = "update-1")]
+    Update,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UnsupHashFunction {
+    #[serde(rename = "SHA-2 256")]
+    Sha256,
+}
 
 pub fn blob_path(hash: &str) -> String {
     format!("blobs/{}/{hash}", &hash[..2])
@@ -50,7 +62,7 @@ pub struct UnsupVersion {
 
 #[derive(Serialize, Deserialize)]
 pub struct UnsupManifest {
-    pub unsup_manifest: String,
+    pub unsup_manifest: UnsupManifestFormat,
     pub name: String,
     pub versions: UnsupVersions,
 }
@@ -72,9 +84,9 @@ pub struct UnsupFile {
 
 #[derive(Serialize, Deserialize)]
 pub struct UnsupBootstrap {
-    pub unsup_manifest: String,
+    pub unsup_manifest: UnsupManifestFormat,
     pub version: UnsupVersion,
-    pub hash_function: String,
+    pub hash_function: UnsupHashFunction,
     pub files: Vec<UnsupFile>,
 }
 
@@ -92,7 +104,7 @@ pub struct UnsupChange {
 
 #[derive(Serialize, Deserialize)]
 pub struct UnsupUpdate {
-    pub unsup_manifest: String,
-    pub hash_function: String,
+    pub unsup_manifest: UnsupManifestFormat,
+    pub hash_function: UnsupHashFunction,
     pub changes: Vec<UnsupChange>,
 }

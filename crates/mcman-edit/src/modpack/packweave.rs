@@ -5,8 +5,7 @@ use mcman_kdl::KdlNamedNode;
 use mcman_model::addons::{curseforge::CurseForgeAddon, Addon, AddonKind, AddonSource};
 use mcman_modpack::packweave::{
     PackweaveContent, PackweaveContentType, PackweaveIndex, PackweaveManifest, PackweaveProvider,
-    PackweaveSide, PackweaveSource, CONTENT_FOLDER, INDEX_JSON, MODPACK_JSON, NO_LOADER,
-    OVERRIDES_FOLDER,
+    PackweaveSide, PackweaveSource, CONTENT_FOLDER, INDEX_JSON, MODPACK_JSON, OVERRIDES_FOLDER,
 };
 use mcman_types::Side;
 use serde_json::{json, Map, Value};
@@ -467,8 +466,7 @@ impl PackDocument for PackweaveDocument {
             return PackHeader::default();
         };
         let mut versions = BTreeMap::from([("minecraft".to_owned(), manifest.minecraft)]);
-        let loader = Some(manifest.loader).filter(|loader| loader != NO_LOADER);
-        if let Some(loader) = loader {
+        if let Some(loader) = Option::<String>::from(manifest.loader) {
             versions.insert(loader, manifest.loader_version.unwrap_or_default());
         }
 

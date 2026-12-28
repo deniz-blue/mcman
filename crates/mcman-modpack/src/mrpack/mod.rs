@@ -8,7 +8,7 @@ pub mod writer;
 
 pub use error::MrpackError;
 pub use index::{
-    MrpackEnv, MrpackFile, MrpackIndex, MrpackSupport, FORMAT_VERSION, GAME, INDEX_CHECKSUMS,
+    MrpackEnv, MrpackFile, MrpackGame, MrpackIndex, MrpackSupport, FORMAT_VERSION, INDEX_CHECKSUMS,
     INDEX_NAME,
 };
 pub use reader::MrpackReader;

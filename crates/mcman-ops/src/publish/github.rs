@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use mcman_api::github::{GitHubClient, GitHubNewRelease, GitHubRelease};
+use mcman_api::github::{GitHubAssetState, GitHubClient, GitHubNewRelease, GitHubRelease};
 use miette::{bail, Result};
 
 use crate::{
@@ -8,7 +8,6 @@ use crate::{
 };
 
 // What GitHub leaves in a release when an upload to it fails.
-const UNFINISHED_ASSET: &str = "starter";
 
 pub(crate) struct GitHubUpload {
     ctx: AppContext,
@@ -35,10 +34,9 @@ impl GitHubUpload {
                 releases.into_iter().find(|found| found.tag_name == *tag)
             }
         };
-        let has_the_file = found
-            .iter()
-            .flat_map(|found| &found.assets)
-            .any(|asset| asset.name == release.file_name && asset.state != UNFINISHED_ASSET);
+        let has_the_file = found.iter().flat_map(|found| &found.assets).any(|asset| {
+            asset.name == release.file_name && asset.state != GitHubAssetState::Starter
+        });
         if has_the_file {
             bail!(
                 "GitHub already has `{}` in release `{tag}` of `{owner}/{repository}`",
@@ -95,7 +93,7 @@ impl ReleaseUpload for GitHubUpload {
             }
         };
         for asset in &filled.assets {
-            if asset.name == release.file_name && asset.state == UNFINISHED_ASSET {
+            if asset.name == release.file_name && asset.state == GitHubAssetState::Starter {
                 client.delete_asset(owner, repository, asset.id).await?;
             }
         }

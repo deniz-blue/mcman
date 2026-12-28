@@ -11,17 +11,24 @@ use crate::mrpack::MrpackError;
 
 pub const INDEX_NAME: &str = "modrinth.index.json";
 pub const FORMAT_VERSION: u32 = 1;
-pub const GAME: &str = "minecraft";
 
 // modrinth.index.json wants a sha1 and a sha512 for every file it lists.
 pub const INDEX_CHECKSUMS: [ChecksumAlgorithm; 2] =
     [ChecksumAlgorithm::Sha1, ChecksumAlgorithm::Sha512];
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MrpackGame {
+    Minecraft,
+    #[serde(untagged)]
+    Other(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MrpackIndex {
     pub format_version: u32,
-    pub game: String,
+    pub game: MrpackGame,
     pub version_id: String,
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

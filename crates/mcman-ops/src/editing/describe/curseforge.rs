@@ -28,16 +28,9 @@ impl From<CurseForgeMod> for AddonInfo {
 
 impl From<CurseForgeFile> for AddonVersionInfo {
     fn from(file: CurseForgeFile) -> Self {
-        let channel = match file.release_type {
-            1 => Some("release"),
-            2 => Some("beta"),
-            3 => Some("alpha"),
-            _ => None,
-        };
-
         Self {
             name: version_name(&file).to_owned(),
-            channel: channel.map(str::to_owned),
+            channel: file.release_type.try_into().ok(),
             published: Some(file.file_date).filter(|date| !date.is_empty()),
             ..Self::default()
         }

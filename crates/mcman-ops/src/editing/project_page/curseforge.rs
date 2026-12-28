@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use futures::future::join_all;
-use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeMod};
+use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeMod, CurseForgeRelation};
 use mcman_edit::Release;
 use miette::{miette, IntoDiagnostic, Result};
 
@@ -12,7 +12,7 @@ use crate::{
         project_page::{
             Dependency, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
         },
-        DatedRelease,
+        DatedRelease, ListedChannel,
     },
 };
 
@@ -195,11 +195,7 @@ fn releases(
                         size: None,
                     },
                     date: file.file_date.chars().take(10).collect(),
-                    channel: match file.release_type {
-                        1 => "release",
-                        2 => "beta",
-                        _ => "alpha",
-                    },
+                    channel: file.release_type.try_into().unwrap_or(ListedChannel::Alpha),
                 },
                 changelog: changelogs.next().unwrap_or_default(),
                 dependencies: dependencies.collect(),
@@ -230,12 +226,12 @@ fn loaders_of(file: &CurseForgeFile) -> Vec<String> {
         .collect()
 }
 
-fn need(relation: u8) -> Option<Need> {
+fn need(relation: CurseForgeRelation) -> Option<Need> {
     match relation {
-        1 | 6 => Some(Need::Included),
-        2 => Some(Need::Optional),
-        3 => Some(Need::Required),
-        5 => Some(Need::Incompatible),
-        _ => None,
+        CurseForgeRelation::Embedded | CurseForgeRelation::Include => Some(Need::Included),
+        CurseForgeRelation::Optional => Some(Need::Optional),
+        CurseForgeRelation::Required => Some(Need::Required),
+        CurseForgeRelation::Incompatible => Some(Need::Incompatible),
+        CurseForgeRelation::Tool | CurseForgeRelation::Unknown(_) => None,
     }
 }

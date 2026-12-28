@@ -8,7 +8,7 @@ use zip::{write::FileOptions, DateTime, ZipWriter};
 
 use crate::mrpack::{
     error::MrpackError,
-    index::{MrpackFile, MrpackIndex, FORMAT_VERSION, GAME, INDEX_NAME},
+    index::{MrpackFile, MrpackGame, MrpackIndex, FORMAT_VERSION, INDEX_NAME},
     override_directory, MrpackOverride,
 };
 
@@ -56,7 +56,7 @@ impl<W: Write + Seek> MrpackWriter<W> {
 
         let index = MrpackIndex {
             format_version: FORMAT_VERSION,
-            game: GAME.to_owned(),
+            game: MrpackGame::Minecraft,
             version_id: header.version_id,
             name: header.name,
             summary: header.summary,

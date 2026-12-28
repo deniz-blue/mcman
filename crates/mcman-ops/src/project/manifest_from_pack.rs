@@ -4,7 +4,7 @@ use std::{
 };
 
 use mcman_api::{
-    curseforge::{CurseForgeMod, MODS_CLASS},
+    curseforge::{CurseForgeClass, CurseForgeMod},
     modrinth::{
         ModrinthClient, ModrinthHashAlgorithm, ModrinthProject, ModrinthProjectId, ModrinthVersion,
         ModrinthVersionId,
@@ -257,7 +257,7 @@ impl CurseForgeFiles {
     fn source_of(&self, download: &Download) -> Option<AddonSource> {
         let origin = download.curseforge.as_ref()?;
         let project = self.projects.get(&origin.project_id)?;
-        let is_mod = project.class_id == Some(MODS_CLASS);
+        let is_mod = project.class_id == Some(CurseForgeClass::Mods);
 
         Some(AddonSource::CurseForge(CurseForgeAddon {
             project: match is_mod {

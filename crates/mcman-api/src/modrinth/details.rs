@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     get_json, get_json_if_found,
-    modrinth::{ModrinthClient, ModrinthProjectId, ModrinthSideSupport},
+    modrinth::{ModrinthClient, ModrinthProjectId, ModrinthProjectType, ModrinthSideSupport},
     ApiError, NO_QUERY,
 };
 
@@ -10,7 +10,7 @@ use crate::{
 pub struct ModrinthProjectDetails {
     pub id: ModrinthProjectId,
     pub slug: String,
-    pub project_type: String,
+    pub project_type: ModrinthProjectType,
     pub title: String,
     pub description: String,
     pub body: String,

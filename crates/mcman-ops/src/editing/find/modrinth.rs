@@ -1,4 +1,4 @@
-use mcman_api::modrinth::{ModrinthProjectId, ModrinthSearch};
+use mcman_api::modrinth::{ModrinthProjectId, ModrinthProjectType, ModrinthSearch};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -59,8 +59,10 @@ pub async fn find(
 fn search_of(request: &FindRequest) -> ModrinthSearch {
     let header = &request.header;
     let project_type = request.kind.map(|kind| match kind {
-        ProjectKind::DataPack => ProjectKind::Mod.name(),
-        kind => kind.name(),
+        ProjectKind::Mod | ProjectKind::DataPack => ModrinthProjectType::Mod,
+        ProjectKind::Plugin => ModrinthProjectType::Plugin,
+        ProjectKind::ResourcePack => ModrinthProjectType::ResourcePack,
+        ProjectKind::Shader => ModrinthProjectType::Shader,
     });
     let loaders = match request.kind {
         Some(ProjectKind::ResourcePack | ProjectKind::Shader) => Vec::new(),
@@ -70,7 +72,7 @@ fn search_of(request: &FindRequest) -> ModrinthSearch {
 
     ModrinthSearch {
         text: request.text.trim().to_owned(),
-        project_type: project_type.map(str::to_owned),
+        project_type,
         loaders,
         game_versions: header.minecraft.clone().into_iter().collect(),
         limit: RESULTS,

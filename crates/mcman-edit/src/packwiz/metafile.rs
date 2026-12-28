@@ -4,8 +4,8 @@ use mcman_io::{
 };
 use mcman_modpack::packwiz::{
     PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
-    PackwizCurseForgeUpdates, PackwizMetafile, PackwizMetafileDownload, PackwizMetafileUpdate,
-    PackwizModrinthUpdate, CURSEFORGE_DOWNLOAD_MODE,
+    PackwizCurseForgeUpdates, PackwizDownloadMode, PackwizHashFormat, PackwizMetafile,
+    PackwizMetafileDownload, PackwizMetafileUpdate, PackwizModrinthUpdate,
 };
 use mcman_types::Side;
 use toml_edit::{value, DocumentMut, Item, Value};
@@ -91,9 +91,9 @@ fn curseforge(
         filename,
         side,
         download: PackwizCurseForgeDownload {
-            hash_format: ChecksumAlgorithm::Sha1.name().to_owned(),
+            hash_format: PackwizHashFormat::Checksum(ChecksumAlgorithm::Sha1),
             hash: sha1.to_owned(),
-            mode: CURSEFORGE_DOWNLOAD_MODE.to_owned(),
+            mode: PackwizDownloadMode::CurseForge,
         },
         update: PackwizCurseForgeUpdates {
             curseforge: PackwizCurseForgeUpdate {

@@ -5,8 +5,6 @@ use mcman_io::{
 use mcman_types::Side;
 use serde::{Deserialize, Serialize};
 
-pub const CURSEFORGE_DOWNLOAD_MODE: &str = "metadata:curseforge";
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct PackwizMetafile {
@@ -77,10 +75,29 @@ pub struct PackwizCurseForgeMetafile {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct PackwizCurseForgeDownload {
-    pub hash_format: String,
+    pub hash_format: PackwizHashFormat,
     pub hash: String,
     #[serde(default)]
-    pub mode: String,
+    pub mode: PackwizDownloadMode,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum PackwizHashFormat {
+    Checksum(ChecksumAlgorithm),
+    Other(String),
+}
+
+// packwiz leaves `mode` out, or writes "url", when `download.url` is how to get the file.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PackwizDownloadMode {
+    #[default]
+    #[serde(rename = "url", alias = "")]
+    Url,
+    #[serde(rename = "metadata:curseforge")]
+    CurseForge,
+    #[serde(untagged)]
+    Other(String),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -108,7 +125,9 @@ impl PackwizCurseForgeMetafile {
     }
 
     pub fn checksums(&self) -> Option<Checksums> {
-        let algorithm = ChecksumAlgorithm::named(&self.download.hash_format)?;
+        let PackwizHashFormat::Checksum(algorithm) = self.download.hash_format else {
+            return None;
+        };
 
         Checksums::new(algorithm, self.download.hash.clone()).ok()
     }
@@ -117,24 +136,13 @@ impl PackwizCurseForgeMetafile {
 #[derive(Deserialize)]
 pub(crate) struct PackwizDownloadMethod {
     pub name: String,
-    pub download: PackwizDownloadMode,
+    pub download: PackwizDownloadSection,
 }
 
 #[derive(Deserialize)]
-pub(crate) struct PackwizDownloadMode {
+pub(crate) struct PackwizDownloadSection {
     #[serde(default)]
-    pub mode: String,
-}
-
-impl PackwizDownloadMode {
-    pub fn is_by_curseforge(&self) -> bool {
-        self.mode == CURSEFORGE_DOWNLOAD_MODE
-    }
-
-    pub fn is_by_url(&self) -> bool {
-        // packwiz leaves `mode` out, or writes "url", when `download.url` is how to get the file.
-        matches!(self.mode.as_str(), "" | "url")
-    }
+    pub mode: PackwizDownloadMode,
 }
 
 impl PackwizMetafile {

@@ -1,13 +1,13 @@
 use async_trait::async_trait;
 use mcman_api::{
-    curseforge::MODPACKS_CLASS,
-    curseforge_upload::{CurseForgeNewFile, CurseForgeReleaseType, CurseForgeUploadClient},
+    curseforge::CurseForgeClass,
+    curseforge_upload::{CurseForgeNewFile, CurseForgeUploadClient},
 };
 use miette::{bail, Result};
 
 use crate::{
     context::AppContext,
-    publish::release::{Channel, Release, ReleaseUpload},
+    publish::release::{Release, ReleaseUpload},
 };
 
 pub(crate) struct CurseForgeUpload {
@@ -24,7 +24,10 @@ impl CurseForgeUpload {
         let Some(found) = core.mod_by_id(project).await? else {
             bail!("CurseForge has no project {project}");
         };
-        if found.class_id.is_some_and(|class| class != MODPACKS_CLASS) {
+        if found
+            .class_id
+            .is_some_and(|class| class != CurseForgeClass::Modpacks)
+        {
             bail!("`{}` on CurseForge is not a modpack", found.slug);
         }
         let display_name = display_name(release);
@@ -92,11 +95,7 @@ impl ReleaseUpload for CurseForgeUpload {
         let file = CurseForgeNewFile {
             display_name: display_name(release),
             changelog: release.changelog.clone(),
-            release_type: match release.channel {
-                Channel::Release => CurseForgeReleaseType::Release,
-                Channel::Beta => CurseForgeReleaseType::Beta,
-                Channel::Alpha => CurseForgeReleaseType::Alpha,
-            },
+            release_type: release.channel.into(),
             game_versions: self.game_versions(&client, &release.minecraft).await?,
         };
         let id = client

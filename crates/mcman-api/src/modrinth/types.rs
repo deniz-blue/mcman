@@ -31,7 +31,7 @@ pub struct ModrinthProject {
     pub id: ModrinthProjectId,
     pub slug: String,
     #[serde(default)]
-    pub project_type: Option<String>,
+    pub project_type: Option<ModrinthProjectType>,
     pub title: String,
     pub description: String,
     pub client_side: ModrinthSideSupport,
@@ -82,6 +82,21 @@ pub struct ModrinthDependency {
     pub version_id: Option<ModrinthVersionId>,
     pub file_name: Option<String>,
     pub dependency_type: ModrinthDependencyType,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, strum::Display)]
+#[serde(rename_all = "lowercase")]
+#[strum(serialize_all = "lowercase")]
+pub enum ModrinthProjectType {
+    Mod,
+    Modpack,
+    ResourcePack,
+    Shader,
+    DataPack,
+    Plugin,
+    #[serde(untagged)]
+    #[strum(transparent)]
+    Other(String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

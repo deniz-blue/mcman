@@ -8,7 +8,7 @@ use zip::{result::ZipError, ZipArchive};
 
 use crate::curseforge::{
     error::CurseForgePackError,
-    manifest::{CurseForgeManifest, MANIFEST_NAME, MANIFEST_TYPE, MANIFEST_VERSION},
+    manifest::{CurseForgeManifest, CurseForgeManifestType, MANIFEST_NAME, MANIFEST_VERSION},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,10 +34,8 @@ impl<R: Read + Seek> CurseForgeReader<R> {
             serde_json::from_reader(entry).map_err(CurseForgePackError::ReadManifest)?
         };
 
-        if manifest.manifest_type != MANIFEST_TYPE {
-            return Err(CurseForgePackError::NotAModpack {
-                kind: manifest.manifest_type,
-            });
+        if let CurseForgeManifestType::Other(kind) = manifest.manifest_type {
+            return Err(CurseForgePackError::NotAModpack { kind });
         }
 
         if manifest.manifest_version != MANIFEST_VERSION {

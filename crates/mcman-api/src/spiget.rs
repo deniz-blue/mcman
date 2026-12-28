@@ -38,12 +38,23 @@ pub struct SpigetId {
     pub id: u64,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SpigetFileType {
+    #[serde(rename = ".jar")]
+    Jar,
+    #[serde(rename = ".zip")]
+    Zip,
+    #[serde(rename = "external")]
+    External,
+    #[serde(untagged)]
+    Other(String),
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpigetFile {
-    /// `.jar`, `.zip` or `external`.
     #[serde(rename = "type")]
-    pub kind: String,
+    pub kind: SpigetFileType,
     /// `resources/{slug}.{id}/download?version={version}`, on spigotmc.org.
     #[serde(default)]
     pub url: String,

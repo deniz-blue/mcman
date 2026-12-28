@@ -6,9 +6,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::packweave::pack::CONTENT_FOLDER;
 
-const REQUIRED: &str = "required";
-const UNSUPPORTED: &str = "unsupported";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PackweaveContentType {
     Mod,
@@ -87,6 +84,17 @@ impl From<Side> for PackweaveSide {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PackweaveSupport {
+    #[default]
+    Required,
+    Optional,
+    Unsupported,
+    #[serde(untagged)]
+    Other(String),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackweaveContent {
@@ -104,10 +112,10 @@ pub struct PackweaveContent {
     pub sources: BTreeMap<PackweaveProvider, PackweaveSource>,
     #[serde(default)]
     pub dependents: Vec<String>,
-    #[serde(default = "required")]
-    pub client_side: String,
-    #[serde(default = "required")]
-    pub server_side: String,
+    #[serde(default)]
+    pub client_side: PackweaveSupport,
+    #[serde(default)]
+    pub server_side: PackweaveSupport,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -142,9 +150,9 @@ impl PackweaveContent {
     ) -> Self {
         let support_unless = |excluded: Side| {
             if side == excluded {
-                UNSUPPORTED.to_owned()
+                PackweaveSupport::Unsupported
             } else {
-                REQUIRED.to_owned()
+                PackweaveSupport::Required
             }
         };
 
@@ -168,8 +176,8 @@ impl PackweaveContent {
             PackweaveSide::Both => Side::Both,
             PackweaveSide::Auto => {
                 match (
-                    self.client_side == UNSUPPORTED,
-                    self.server_side == UNSUPPORTED,
+                    self.client_side == PackweaveSupport::Unsupported,
+                    self.server_side == PackweaveSupport::Unsupported,
                 ) {
                     (false, true) => Side::Client,
                     (true, false) => Side::Server,
@@ -204,8 +212,4 @@ impl PackweaveContent {
             safe
         }
     }
-}
-
-fn required() -> String {
-    REQUIRED.to_owned()
 }

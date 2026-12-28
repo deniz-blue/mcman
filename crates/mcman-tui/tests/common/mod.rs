@@ -16,8 +16,9 @@ use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::editing::{
     key_of, Addition, AdditionRequest, AddonInfo, Candidate, DatedRelease, Dependency,
-    Descriptions, EntryKey, Found, Licence, LockedVersions, Need, OpenPack, PackFile, PageLink,
-    PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects, SavePlan, Support, Then,
+    Descriptions, EntryKey, Found, Licence, ListedChannel, LockedVersions, Need, OpenPack,
+    PackFile, PageLink, PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects, SavePlan,
+    Support, Then,
 };
 use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
 use mcman_types::Side;
@@ -399,7 +400,7 @@ pub fn project_page() -> ProjectPage {
         dated: DatedRelease {
             release: newer(number),
             date: "2026-04-21".into(),
-            channel: "release",
+            channel: ListedChannel::Release,
         },
         changelog: changelog.into(),
         dependencies: vec![Dependency {

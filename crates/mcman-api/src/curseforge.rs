@@ -1,5 +1,7 @@
+use num_enum::{FromPrimitive, IntoPrimitive};
 use reqwest_middleware::ClientWithMiddleware;
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize, Serializer};
+use strum::EnumString;
 
 use crate::{read_json, send_if_found, send_successfully, ApiError};
 
@@ -9,25 +11,94 @@ const API_KEY_HEADER: &str = "x-api-key";
 const FILES_PER_REQUEST: usize = 50;
 const MINECRAFT_GAME_ID: &str = "432";
 
-/// The `classId` of a project in the Mods section, as opposed to Resource Packs, Bukkit
-/// Plugins and so on.
-pub const MODS_CLASS: u64 = 6;
-pub const BUKKIT_PLUGINS_CLASS: u64 = 5;
-pub const MODPACKS_CLASS: u64 = 4471;
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, FromPrimitive, IntoPrimitive,
+)]
+#[serde(from = "u64", into = "u64")]
+#[repr(u64)]
+pub enum CurseForgeClass {
+    BukkitPlugins = 5,
+    Mods = 6,
+    ResourcePacks = 12,
+    Modpacks = 4471,
+    ShaderPacks = 6552,
+    DataPacks = 6945,
+    #[num_enum(catch_all)]
+    Unknown(u64),
+}
 
-// CurseForge names mod loaders by number.
-pub fn mod_loader_type(loader: &str) -> Option<u8> {
-    match loader {
-        "forge" => Some(1),
-        "fabric" => Some(4),
-        "quilt" => Some(5),
-        "neoforge" => Some(6),
-        _ => None,
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, FromPrimitive, IntoPrimitive,
+)]
+#[serde(from = "u8", into = "u8")]
+#[repr(u8)]
+pub enum CurseForgeReleaseType {
+    Release = 1,
+    Beta = 2,
+    Alpha = 3,
+    #[num_enum(catch_all)]
+    Unknown(u8),
+}
+
+impl Default for CurseForgeReleaseType {
+    fn default() -> Self {
+        Self::Unknown(0)
     }
 }
 
-// CurseForge names hash algorithms by number: 1 is sha1, 2 is md5.
-const SHA1_ALGORITHM: u8 = 1;
+impl CurseForgeReleaseType {
+    pub(crate) fn serialize_as_upload_name<S: Serializer>(
+        &self,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Release => serializer.serialize_str("release"),
+            Self::Beta => serializer.serialize_str("beta"),
+            Self::Alpha => serializer.serialize_str("alpha"),
+            Self::Unknown(number) => Err(serde::ser::Error::custom(format!(
+                "release type {number} has no name to upload as"
+            ))),
+        }
+    }
+}
+
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, FromPrimitive, IntoPrimitive,
+)]
+#[serde(from = "u8", into = "u8")]
+#[repr(u8)]
+pub enum CurseForgeRelation {
+    Embedded = 1,
+    Optional = 2,
+    Required = 3,
+    Tool = 4,
+    Incompatible = 5,
+    Include = 6,
+    #[num_enum(catch_all)]
+    Unknown(u8),
+}
+
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, FromPrimitive, IntoPrimitive,
+)]
+#[serde(from = "u8", into = "u8")]
+#[repr(u8)]
+pub enum CurseForgeHashAlgorithm {
+    Sha1 = 1,
+    Md5 = 2,
+    #[num_enum(catch_all)]
+    Unknown(u8),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, IntoPrimitive, EnumString)]
+#[strum(serialize_all = "lowercase")]
+#[repr(u8)]
+pub enum CurseForgeModLoader {
+    Forge = 1,
+    Fabric = 4,
+    Quilt = 5,
+    NeoForge = 6,
+}
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -41,9 +112,8 @@ pub struct CurseForgeFile {
     pub download_url: Option<String>,
     #[serde(default)]
     pub hashes: Vec<CurseForgeHash>,
-    /// 1 is a release, 2 a beta and 3 an alpha.
     #[serde(default)]
-    pub release_type: u8,
+    pub release_type: CurseForgeReleaseType,
     /// Minecraft versions and, for mods, loader names such as `NeoForge`.
     #[serde(default)]
     pub game_versions: Vec<String>,
@@ -59,8 +129,7 @@ pub struct CurseForgeFile {
 #[serde(rename_all = "camelCase")]
 pub struct CurseForgeDependency {
     pub mod_id: u64,
-    /// 1 and 6 are included, 2 optional, 3 required, 4 a tool and 5 incompatible.
-    pub relation_type: u8,
+    pub relation_type: CurseForgeRelation,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -70,7 +139,7 @@ pub struct CurseForgeMod {
     pub slug: String,
     #[serde(default)]
     pub name: String,
-    pub class_id: Option<u64>,
+    pub class_id: Option<CurseForgeClass>,
     #[serde(default)]
     pub summary: String,
     #[serde(default)]
@@ -113,26 +182,26 @@ pub struct CurseForgeLinks {
     pub source_url: Option<String>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct CurseForgeSearch<'a> {
     pub text: &'a str,
     pub slug: Option<&'a str>,
-    pub class_id: u64,
+    pub class_id: CurseForgeClass,
     pub game_version: Option<&'a str>,
-    pub mod_loader_type: Option<u8>,
+    pub mod_loader_type: Option<CurseForgeModLoader>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct CurseForgeHash {
     pub value: String,
-    pub algo: u8,
+    pub algo: CurseForgeHashAlgorithm,
 }
 
 impl CurseForgeFile {
     pub fn sha1(&self) -> Option<&str> {
         self.hashes
             .iter()
-            .find(|hash| hash.algo == SHA1_ALGORITHM)
+            .find(|hash| hash.algo == CurseForgeHashAlgorithm::Sha1)
             .map(|hash| hash.value.as_str())
     }
 }
@@ -226,7 +295,7 @@ impl CurseForgeClient {
             .await?
             .unwrap_or_default();
         found.retain(|found| found.slug == slug);
-        found.sort_by_key(|found| found.class_id != Some(MODS_CLASS));
+        found.sort_by_key(|found| found.class_id != Some(CurseForgeClass::Mods));
 
         Ok(found.into_iter().next())
     }
@@ -250,10 +319,10 @@ impl CurseForgeClient {
         &self,
         project: u64,
         game_version: Option<&str>,
-        mod_loader_type: Option<u8>,
+        mod_loader_type: Option<CurseForgeModLoader>,
     ) -> Result<Vec<CurseForgeFile>, ApiError> {
         let url = format!("{}/mods/{project}/files", self.base_url);
-        let loader = mod_loader_type.map(|loader| loader.to_string());
+        let loader = mod_loader_type.map(|loader| u8::from(loader).to_string());
         let mut query = vec![("pageSize", "50")];
         query.extend(game_version.map(|version| ("gameVersion", version)));
         query.extend(loader.as_deref().map(|loader| ("modLoaderType", loader)));
@@ -269,8 +338,11 @@ impl CurseForgeClient {
         limit: u32,
     ) -> Result<Vec<CurseForgeMod>, ApiError> {
         let url = format!("{}/mods/search", self.base_url);
-        let (class_id, limit) = (search.class_id.to_string(), limit.to_string());
-        let loader = search.mod_loader_type.map(|loader| loader.to_string());
+        let class_id = u64::from(search.class_id).to_string();
+        let limit = limit.to_string();
+        let loader = search
+            .mod_loader_type
+            .map(|loader| u8::from(loader).to_string());
         // sortField 2 is popularity.
         let mut query = vec![
             ("gameId", MINECRAFT_GAME_ID),

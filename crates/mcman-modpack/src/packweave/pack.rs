@@ -11,9 +11,35 @@ pub const INDEX_JSON: &str = "index.json";
 pub const CONTENT_FOLDER: &str = "content";
 pub const OVERRIDES_FOLDER: &str = "overrides";
 pub const FORMAT_VERSION: u32 = 1;
-pub const NO_LOADER: &str = "vanilla";
 pub const DEFAULT_VERSION: &str = "1.0.0";
-pub const DEFAULT_CHANNEL: &str = "release";
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PackweaveLoader {
+    Vanilla,
+    #[serde(untagged)]
+    Named(String),
+}
+
+impl From<PackweaveLoader> for Option<String> {
+    fn from(loader: PackweaveLoader) -> Self {
+        match loader {
+            PackweaveLoader::Vanilla => None,
+            PackweaveLoader::Named(name) => Some(name),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PackweaveChannel {
+    #[default]
+    Release,
+    Beta,
+    Alpha,
+    #[serde(untagged)]
+    Other(String),
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,11 +48,11 @@ pub struct PackweaveManifest {
     #[serde(default = "default_version")]
     pub version: String,
     pub minecraft: String,
-    pub loader: String,
+    pub loader: PackweaveLoader,
     #[serde(default)]
     pub loader_version: Option<String>,
-    #[serde(default = "default_channel")]
-    pub channel: String,
+    #[serde(default)]
+    pub channel: PackweaveChannel,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub datapacks: Option<String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -88,8 +114,4 @@ impl PackweaveIndexFile {
 
 fn default_version() -> String {
     DEFAULT_VERSION.to_owned()
-}
-
-fn default_channel() -> String {
-    DEFAULT_CHANNEL.to_owned()
 }

@@ -1,13 +1,13 @@
 use async_trait::async_trait;
 use mcman_api::modrinth::{
-    ModrinthClient, ModrinthNewVersion, ModrinthProject, ModrinthProjectId, ModrinthVersionQuery,
-    ModrinthVersionType,
+    ModrinthClient, ModrinthNewVersion, ModrinthProject, ModrinthProjectId, ModrinthProjectType,
+    ModrinthVersionQuery,
 };
 use miette::{bail, Result};
 
 use crate::{
     context::AppContext,
-    publish::release::{Channel, Release, ReleaseUpload},
+    publish::release::{Release, ReleaseUpload},
 };
 
 pub(crate) struct ModrinthUpload {
@@ -28,8 +28,8 @@ impl ModrinthUpload {
         };
         if let Some(kind) = project
             .project_type
-            .as_deref()
-            .filter(|kind| *kind != "modpack" && !project.versions.is_empty())
+            .as_ref()
+            .filter(|kind| **kind != ModrinthProjectType::Modpack && !project.versions.is_empty())
         {
             bail!("`{slug}` on Modrinth is a {kind}, not a modpack");
         }
@@ -62,11 +62,7 @@ impl ReleaseUpload for ModrinthUpload {
             name: format!("{} {}", release.pack_name, release.version),
             version_number: release.version.clone(),
             changelog: release.changelog.clone(),
-            version_type: match release.channel {
-                Channel::Release => ModrinthVersionType::Release,
-                Channel::Beta => ModrinthVersionType::Beta,
-                Channel::Alpha => ModrinthVersionType::Alpha,
-            },
+            version_type: release.channel.into(),
             game_versions: vec![release.minecraft.clone()],
             loaders: match release.loaders.is_empty() {
                 true => vec!["minecraft".to_owned()],
