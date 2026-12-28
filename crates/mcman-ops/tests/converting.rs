@@ -666,3 +666,31 @@ async fn old_server_software_maps_without_asking_anybody() {
         assert_eq!(not_carried, Vec::<String>::new());
     }
 }
+
+#[tokio::test]
+async fn a_jar_that_cannot_be_read_is_told_apart_by_what_is_wrong() {
+    for (jar, said) in [
+        ("type = 'fabrik'", "unknown variant `fabrik`"),
+        ("type = 'papermc'", "missing field `project`"),
+    ] {
+        let project = ScratchProject::new("");
+        let server = fake_server();
+        let context = context_for(&project, &server).await;
+        project.write(
+            "old/smp/server.toml",
+            &format!("mc_version = '1.21.1'\n\n[jar]\n{jar}\n"),
+        );
+
+        let refused = converted(
+            &context,
+            &project.path("old/smp"),
+            &project.path("new/mcman.kdl"),
+        )
+        .await
+        .expect_err("refused");
+
+        let causes: Vec<String> = refused.chain().map(ToString::to_string).collect();
+        let message = causes.join(": ");
+        assert!(message.contains(said), "no {said:?} in: {message}");
+    }
+}

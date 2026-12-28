@@ -9,13 +9,15 @@ use mcman_model::{
         jenkins::JenkinsAddon,
         neoforge::NeoForgeAddon,
         papermc::PaperMcAddon,
-        AddonSource,
+        AddonMeta, AddonSource,
     },
     platform::{Platform, PlatformKind},
 };
+use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result};
 
 use super::format::{Jar, Software, VersionOrLatest};
+use crate::project::ManifestEntry;
 
 const BUNGEECORD_JENKINS: &str = "https://ci.md-5.net";
 const PURPUR_API: &str = "https://api.purpurmc.org/v2/purpur";
@@ -51,32 +53,12 @@ impl Software {
             Self::BungeeCord => ServerJar::bungeecord(),
             Self::Purpur { build } => ServerJar::purpur(minecraft, build)?,
             Self::BuildTools { software, .. } => ServerJar::buildtools(software)?,
-            Self::Fabric { loader, installer } => ServerJar::new(
-                Kind::Fabric,
-                loader.into(),
-                Some(AddonSource::Fabric(FabricAddon {
-                    install: InstallKind::Server,
-                    loader: None,
-                    installer: installer.into(),
-                })),
-            ),
+            Self::Fabric { loader, installer } => {
+                ServerJar::fabric(loader.into(), installer.into())
+            }
             Self::Quilt { loader } => ServerJar::new(Kind::Quilt, loader.into(), None),
-            Self::NeoForge { loader } => ServerJar::new(
-                Kind::NeoForge,
-                loader.into(),
-                Some(AddonSource::NeoForge(NeoForgeAddon {
-                    install: InstallKind::Server,
-                    version: None,
-                })),
-            ),
-            Self::Forge { loader } => ServerJar::new(
-                Kind::Forge,
-                loader.into(),
-                Some(AddonSource::Forge(ForgeAddon {
-                    install: InstallKind::Server,
-                    version: None,
-                })),
-            ),
+            Self::NeoForge { loader } => ServerJar::neoforge(loader.into()),
+            Self::Forge { loader } => ServerJar::forge(loader.into()),
         })
     }
 }
@@ -90,6 +72,49 @@ impl ServerJar {
             },
             source,
         }
+    }
+
+    pub fn into_platforms_and_entry(
+        self,
+        minecraft: Option<String>,
+    ) -> (Vec<Platform>, Option<ManifestEntry>) {
+        let mut platforms = vec![Platform {
+            version: minecraft,
+            ..Platform::unpinned(PlatformKind::Minecraft)
+        }];
+        if self.platform.kind != PlatformKind::Minecraft {
+            platforms.push(self.platform);
+        }
+
+        (platforms, self.source.map(ManifestEntry::server_jar))
+    }
+
+    fn fabric(loader: Option<String>, installer: Option<String>) -> Self {
+        let source = AddonSource::Fabric(FabricAddon {
+            install: InstallKind::Server,
+            loader: None,
+            installer,
+        });
+
+        Self::new(PlatformKind::Fabric, loader, Some(source))
+    }
+
+    fn neoforge(loader: Option<String>) -> Self {
+        let source = AddonSource::NeoForge(NeoForgeAddon {
+            install: InstallKind::Server,
+            version: None,
+        });
+
+        Self::new(PlatformKind::NeoForge, loader, Some(source))
+    }
+
+    fn forge(loader: Option<String>) -> Self {
+        let source = AddonSource::Forge(ForgeAddon {
+            install: InstallKind::Server,
+            version: None,
+        });
+
+        Self::new(PlatformKind::Forge, loader, Some(source))
     }
 
     fn papermc(project: String, build: Option<String>) -> Self {
@@ -152,5 +177,16 @@ impl ServerJar {
         });
 
         Ok(Self::new(kind, None, Some(source)))
+    }
+}
+
+impl ManifestEntry {
+    pub fn server_jar(source: AddonSource) -> Self {
+        Self {
+            directory: RelativePath::root(),
+            side: Side::Server,
+            meta: AddonMeta::default(),
+            source,
+        }
     }
 }

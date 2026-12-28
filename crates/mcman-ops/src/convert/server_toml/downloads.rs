@@ -7,8 +7,39 @@ use mcman_model::addons::{
 use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Report, Result};
 
-use super::format::{ClientSideMod, Download, GithubRelease, Jenkins, Maven, Project, Url};
+use super::format::{
+    Addons, ClientSideMod, Download, GithubRelease, Jenkins, Maven, Project, Url, World,
+};
 use crate::project::ManifestEntry;
+
+impl Addons {
+    pub fn into_entries(self) -> Result<Vec<ManifestEntry>> {
+        let mods = self.mods.into_iter();
+        let mods = mods.map(|download| download.into_entry("mods", Side::Both));
+        let clientside = self.clientsidemods.into_iter().map(ManifestEntry::try_from);
+        let plugins = self.plugins.into_iter();
+        let plugins = plugins.map(|download| download.into_entry("plugins", Side::Both));
+        let datapacks = self
+            .worlds
+            .into_iter()
+            .flat_map(|(name, world)| world.into_datapack_entries(&name));
+
+        mods.chain(clientside)
+            .chain(plugins)
+            .chain(datapacks)
+            .collect()
+    }
+}
+
+impl World {
+    fn into_datapack_entries(self, name: &str) -> impl Iterator<Item = Result<ManifestEntry>> {
+        let directory = format!("{name}/datapacks");
+
+        self.datapacks
+            .into_iter()
+            .map(move |datapack| datapack.into_entry(&directory, Side::Both))
+    }
+}
 
 impl Download {
     pub fn into_entry(self, directory: &str, side: Side) -> Result<ManifestEntry> {

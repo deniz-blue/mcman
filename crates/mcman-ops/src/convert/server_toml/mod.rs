@@ -135,16 +135,11 @@ impl ManifestEntry {
             .ok_or_else(|| miette!("Minecraft {wanted} has no server jar"))?;
         let checksums = Checksums::new(ChecksumAlgorithm::Sha1, server.sha1).into_diagnostic()?;
 
-        Ok(Self {
-            directory: RelativePath::root(),
-            side: Side::Server,
-            meta: AddonMeta::default(),
-            source: AddonSource::Download(DownloadAddon {
-                url: server.url,
-                path: RelativePath::parse("server.jar").into_diagnostic()?,
-                checksums: Some(checksums),
-                size: Some(server.size),
-            }),
-        })
+        Ok(Self::server_jar(AddonSource::Download(DownloadAddon {
+            url: server.url,
+            path: RelativePath::parse("server.jar").into_diagnostic()?,
+            checksums: Some(checksums),
+            size: Some(server.size),
+        })))
     }
 }

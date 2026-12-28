@@ -10,16 +10,19 @@ pub(super) struct ServerToml {
     pub mc_version: VersionOrLatest,
     #[serde(default)]
     pub jar: Jar,
-    #[serde(default)]
-    pub mods: Vec<Download>,
-    #[serde(default)]
-    pub plugins: Vec<Download>,
-    #[serde(default)]
-    pub clientsidemods: Vec<ClientSideMod>,
-    #[serde(default)]
-    pub worlds: BTreeMap<String, World>,
+    #[serde(flatten)]
+    pub addons: Addons,
     #[serde(flatten)]
     pub unmapped: toml::Table,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub(super) struct Addons {
+    pub mods: Vec<Download>,
+    pub plugins: Vec<Download>,
+    pub clientsidemods: Vec<ClientSideMod>,
+    pub worlds: BTreeMap<String, World>,
 }
 
 #[derive(Default, Deserialize)]
@@ -40,7 +43,7 @@ pub(super) struct ClientSideMod {
 }
 
 #[derive(Deserialize)]
-#[serde(untagged)]
+#[serde(try_from = "toml::Table")]
 pub(super) enum Jar {
     Software(Software),
     Download(Download),
@@ -49,6 +52,25 @@ pub(super) enum Jar {
 impl Default for Jar {
     fn default() -> Self {
         Self::Software(Software::Vanilla)
+    }
+}
+
+impl TryFrom<toml::Table> for Jar {
+    type Error = String;
+
+    fn try_from(table: toml::Table) -> Result<Self, Self::Error> {
+        let software = match table.clone().try_into() {
+            Ok(software) => return Ok(Self::Software(software)),
+            Err(error) => error,
+        };
+
+        table.try_into().map(Self::Download).map_err(|download| {
+            format!(
+                "`[jar]` is neither server software ({}) nor a download ({})",
+                software.message(),
+                download.message()
+            )
+        })
     }
 }
 
