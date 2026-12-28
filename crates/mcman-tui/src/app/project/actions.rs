@@ -164,13 +164,13 @@ impl App {
             .iter()
             .any(|start| url.starts_with(start));
         if is_web {
-            self.wants_url = Some(url);
+            self.to_open.url = Some(url);
         } else {
             self.complain(format!("only web links open from here, not {url}"));
         }
     }
 
     pub fn take_url_request(&mut self) -> Option<String> {
-        self.wants_url.take()
+        self.to_open.url.take()
     }
 }

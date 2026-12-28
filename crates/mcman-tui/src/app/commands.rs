@@ -469,7 +469,7 @@ impl App {
     }
 
     pub(crate) fn edit_the_manifest(&mut self) {
-        self.wants_editor = Some(self.file_path().to_owned());
+        self.to_open.in_editor = Some(self.file_path().to_owned());
     }
 
     pub(crate) fn reload_from_disk(&mut self) {

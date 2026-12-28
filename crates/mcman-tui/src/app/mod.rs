@@ -4,17 +4,14 @@ use std::{
     path::{Path, PathBuf},
     rc::Rc,
     sync::Arc,
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 use mcman_edit::{Entry, EntryId, EntryKind, ModrinthFile, PackDocument, PackHeader, Place};
 use mcman_model::addons::AddonKind;
-use mcman_ops::{
-    editing::{
-        key_of, AddonInfo, AddonKey, Candidate, Descriptions, EntryKey, LockProblem,
-        LockedVersions, OpenPack, PackFile, ProjectInfo, Projects,
-    },
-    play::{LauncherPlaces, LAUNCHER_QUIET_LIMIT},
+use mcman_ops::editing::{
+    key_of, AddonInfo, AddonKey, Candidate, Descriptions, EntryKey, LockProblem, LockedVersions,
+    OpenPack, PackFile, ProjectInfo, Projects,
 };
 use ratatui::layout::{Position, Rect};
 use tui_input::Input;
@@ -76,6 +73,7 @@ pub use pages::{
 };
 pub(crate) use panel::CursorRest;
 pub use pick::{PickOption, PickPage, VersionsWanted};
+pub(crate) use play::LauncherSearch;
 pub(crate) use play::{
     holds_separate_files, is_a_client_target, is_a_target, AfterSaving, ChoiceRow, Chooser, Game,
     PlayFocus, PlayView, Question, Session,
@@ -92,6 +90,12 @@ pub(crate) const SAVING: &str = "saving";
 pub struct Notice {
     pub text: String,
     pub is_problem: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct ToOpen {
+    pub(crate) in_editor: Option<PathBuf>,
+    pub(crate) url: Option<String>,
 }
 
 pub(crate) struct QuickAdd {
@@ -150,10 +154,8 @@ pub struct App {
     pub(crate) hits: Hits,
     pub(crate) pointer: Option<Position>,
     pub(crate) last_click: Option<(Instant, Target)>,
-    pub(crate) wants_editor: Option<PathBuf>,
-    pub(crate) wants_url: Option<String>,
-    pub(crate) launcher_places: LauncherPlaces,
-    pub(crate) launcher_quiet_limit: Duration,
+    pub(crate) to_open: ToOpen,
+    pub(crate) launcher_search: LauncherSearch,
     pub(crate) after_saving: Option<AfterSaving>,
     pub(crate) pictures: Pictures,
     pub(crate) art: IconArt,
@@ -167,13 +169,26 @@ pub struct App {
 
 impl App {
     pub fn new(pack: OpenPack) -> Self {
-        let header = pack.document.header();
-        let asking_before_editing = pack.document.warning_before_editing();
-        let mut app = Self {
+        let mut app = Self::unread(pack);
+        let entries = app.read_entries();
+        folded_at_first(&entries, &mut app.folded);
+        app.regraft(entries);
+        app.reread_problems();
+        app.cursor = app.first_entry_row();
+        app.identify_files();
+        app.look_up();
+        app.describe_new_rows();
+
+        app
+    }
+
+    fn unread(pack: OpenPack) -> Self {
+        Self {
             top: pack.document.pack_entry(),
-            header,
+            header: pack.document.header(),
             problems: Vec::new(),
             entries: Vec::new(),
+            asking_before_editing: pack.document.warning_before_editing(),
             file: pack.file,
             document: pack.document,
             locked: pack.locked,
@@ -198,7 +213,6 @@ impl App {
             filter: Input::default(),
             typing_filter: false,
             asking_to_quit: false,
-            asking_before_editing,
             pages: Vec::new(),
             notice: None,
             busy: None,
@@ -214,10 +228,8 @@ impl App {
             hits: Hits::default(),
             pointer: None,
             last_click: None,
-            wants_editor: None,
-            wants_url: None,
-            launcher_places: LauncherPlaces::default(),
-            launcher_quiet_limit: LAUNCHER_QUIET_LIMIT,
+            to_open: ToOpen::default(),
+            launcher_search: LauncherSearch::default(),
             after_saving: None,
             pictures: Pictures::default(),
             art: IconArt::default(),
@@ -227,17 +239,7 @@ impl App {
             panel_from: None,
             cursor_rest: CursorRest::default(),
             quit: false,
-        };
-        let entries = app.read_entries();
-        folded_at_first(&entries, &mut app.folded);
-        app.regraft(entries);
-        app.reread_problems();
-        app.cursor = app.first_entry_row();
-        app.identify_files();
-        app.look_up();
-        app.describe_new_rows();
-
-        app
+        }
     }
 
     pub(crate) fn read_header(&mut self) {
@@ -356,7 +358,7 @@ impl App {
     }
 
     pub fn take_editor_request(&mut self) -> Option<PathBuf> {
-        self.wants_editor.take()
+        self.to_open.in_editor.take()
     }
 
     pub(crate) fn next_generation(&mut self) -> u64 {

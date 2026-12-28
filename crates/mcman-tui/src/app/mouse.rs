@@ -28,26 +28,14 @@ impl App {
 
     fn click(&mut self, position: Position, now: Instant) {
         let target = self.hits.at(position).map(|(_, target)| target.clone());
-        let is_answering_a_question = self.asking_before_editing.is_some() || self.asking_to_quit;
-        if is_answering_a_question && !matches!(target, Some(Target::Key(_))) {
+        if self.is_asking_a_question() && !matches!(target, Some(Target::Key(_))) {
             return;
         }
         if self.value_menu.is_some() {
             return self.click_on_the_value_menu(target.as_ref());
         }
-        if self.has_a_popup_on_the_tree() {
-            let is_the_row_being_named =
-                self.naming().is_some() && target == Some(Target::Row(self.cursor));
-            if is_the_row_being_named {
-                return;
-            }
-            let is_outside_the_popup = !matches!(
-                target,
-                Some(Target::MenuItem(_) | Target::Popup | Target::Key(_) | Target::Crumb(_))
-            );
-            if is_outside_the_popup {
-                return self.back();
-            }
+        if self.has_a_popup_on_the_tree() && self.click_beside_the_popup(target.as_ref()) {
+            return;
         }
         if !matches!(target, Some(Target::Key(_) | Target::Crumb(_))) {
             self.cross_to_the_side_clicked(position);
@@ -55,12 +43,7 @@ impl App {
         let Some(target) = target else {
             return;
         };
-        let is_second = self.last_click.take().is_some_and(|(at, clicked)| {
-            clicked == target && now.duration_since(at) < DOUBLE_CLICK
-        });
-        if !is_second {
-            self.last_click = Some((now, target.clone()));
-        }
+        let is_second = self.is_second_click(&target, now);
 
         match target {
             Target::Row(row) => {
@@ -88,32 +71,8 @@ impl App {
                 self.focus_project(ProjectFocus::Body);
                 self.turn_gallery(by);
             }
-            Target::Item(index) if self.is_on_tree() => {
-                self.open_row();
-                self.select(index);
-                self.act_on_page_row();
-            }
-            Target::Item(index) if self.entry_page().is_some() => {
-                self.select(index);
-                self.act_on_page_row();
-            }
-            Target::Item(index) if matches!(self.page(), Page::Project(_)) => {
-                self.focus_project(ProjectFocus::Body);
-                self.select(index);
-                if is_second {
-                    self.act_on_project_row();
-                }
-            }
-            Target::Item(index) => self.click_item(index),
-            Target::MenuItem(index) if self.naming().is_some() => self.create_suggested(index),
-            Target::MenuItem(index) if self.palette().is_some() => {
-                self.select(index);
-                self.run_chosen_command();
-            }
-            Target::MenuItem(index) => {
-                self.select(index);
-                self.add_chosen();
-            }
+            Target::Item(index) => self.click_page_item(index, is_second),
+            Target::MenuItem(index) => self.click_menu_item(index),
             Target::Popup => {}
             Target::Play(focus) => self.click_play_focus(&focus),
             Target::Choice(index) => self.click_choice(index),
@@ -169,6 +128,65 @@ impl App {
     fn select(&mut self, index: usize) {
         if let Some(selected) = self.selected_mut() {
             *selected = index;
+        }
+    }
+
+    fn click_beside_the_popup(&mut self, target: Option<&Target>) -> bool {
+        let is_the_row_being_named =
+            self.naming().is_some() && target == Some(&Target::Row(self.cursor));
+        if is_the_row_being_named {
+            return true;
+        }
+        let is_outside_the_popup = !matches!(
+            target,
+            Some(Target::MenuItem(_) | Target::Popup | Target::Key(_) | Target::Crumb(_))
+        );
+        if is_outside_the_popup {
+            self.back();
+        }
+
+        is_outside_the_popup
+    }
+
+    fn is_second_click(&mut self, target: &Target, now: Instant) -> bool {
+        let is_second = self.last_click.take().is_some_and(|(at, clicked)| {
+            clicked == *target && now.duration_since(at) < DOUBLE_CLICK
+        });
+        if !is_second {
+            self.last_click = Some((now, target.clone()));
+        }
+
+        is_second
+    }
+
+    fn click_page_item(&mut self, index: usize, is_second: bool) {
+        if self.is_on_tree() {
+            self.open_row();
+            self.select(index);
+            self.act_on_page_row();
+        } else if self.entry_page().is_some() {
+            self.select(index);
+            self.act_on_page_row();
+        } else if matches!(self.page(), Page::Project(_)) {
+            self.focus_project(ProjectFocus::Body);
+            self.select(index);
+            if is_second {
+                self.act_on_project_row();
+            }
+        } else {
+            self.click_item(index);
+        }
+    }
+
+    fn click_menu_item(&mut self, index: usize) {
+        if self.naming().is_some() {
+            self.create_suggested(index);
+        } else if self.palette().is_some() {
+            self.select(index);
+            self.run_chosen_command();
+        } else {
+            self.select(index);
+            self.add_chosen();
         }
     }
 

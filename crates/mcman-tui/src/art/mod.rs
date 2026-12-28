@@ -180,19 +180,9 @@ impl Drawing {
             Icon::Target => Self::Export,
             Icon::Platform => Self::Layers,
             Icon::Pack => Self::Clipboard,
-            Icon::MinecraftPlatform => Self::Minecraft,
-            Icon::Fabric | Icon::FabricPlatform => Self::Fabric,
-            Icon::QuiltPlatform => Self::Quilt,
-            Icon::NeoForgePlatform => Self::NeoForge,
-            Icon::ForgePlatform => Self::Forge,
-            Icon::PaperMc | Icon::PaperPlatform => Self::Paper,
-            Icon::PurpurPlatform => Self::Purpur,
-            Icon::Spigot | Icon::SpigotPlatform => Self::Spigot,
-            Icon::BukkitPlatform => Self::Bukkit,
-            Icon::FoliaPlatform => Self::Folia,
-            Icon::VelocityPlatform => Self::Velocity,
-            Icon::BungeeCordPlatform => Self::BungeeCord,
-            Icon::SpongePlatform => Self::Sponge,
+            Icon::Fabric => Self::Fabric,
+            Icon::PaperMc => Self::Paper,
+            Icon::Spigot => Self::Spigot,
             Icon::Config => Self::SettingsFile,
             Icon::PlainFile => Self::Document,
             Icon::Image => Self::ImageFile,
@@ -231,6 +221,25 @@ impl Drawing {
             Icon::Busy => Self::Busy,
             Icon::Held => Self::Held,
             Icon::Remove => Self::Remove,
+            _ => return Self::of_platform_icon(icon),
+        })
+    }
+
+    fn of_platform_icon(icon: Icon) -> Option<Drawing> {
+        Some(match icon {
+            Icon::MinecraftPlatform => Self::Minecraft,
+            Icon::FabricPlatform => Self::Fabric,
+            Icon::QuiltPlatform => Self::Quilt,
+            Icon::NeoForgePlatform => Self::NeoForge,
+            Icon::ForgePlatform => Self::Forge,
+            Icon::PaperPlatform => Self::Paper,
+            Icon::PurpurPlatform => Self::Purpur,
+            Icon::SpigotPlatform => Self::Spigot,
+            Icon::BukkitPlatform => Self::Bukkit,
+            Icon::FoliaPlatform => Self::Folia,
+            Icon::VelocityPlatform => Self::Velocity,
+            Icon::BungeeCordPlatform => Self::BungeeCord,
+            Icon::SpongePlatform => Self::Sponge,
             _ => return None,
         })
     }

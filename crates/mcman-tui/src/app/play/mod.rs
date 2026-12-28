@@ -11,7 +11,7 @@ use mcman_ops::{
     editing::{LockedVersions, OpenPack},
     play::{
         Launcher, LauncherPlaces, ListedInstance, OwnFilesAnswer, PlayAnswers, PlayOutcome,
-        PlayTarget,
+        PlayTarget, LAUNCHER_QUIET_LIMIT,
     },
 };
 
@@ -55,6 +55,20 @@ pub struct PlayPage {
     pub(crate) scrolled_past_selection: u16,
 }
 
+pub(crate) struct LauncherSearch {
+    pub(crate) places: LauncherPlaces,
+    pub(crate) quiet_limit: Duration,
+}
+
+impl Default for LauncherSearch {
+    fn default() -> Self {
+        Self {
+            places: LauncherPlaces::default(),
+            quiet_limit: LAUNCHER_QUIET_LIMIT,
+        }
+    }
+}
+
 pub(crate) enum AfterSaving {
     Quit,
     Play(String),
@@ -84,13 +98,13 @@ fn addon_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
 
 impl App {
     pub fn with_launcher_places(mut self, places: LauncherPlaces) -> Self {
-        self.launcher_places = places;
+        self.launcher_search.places = places;
 
         self
     }
 
     pub fn with_launcher_quiet_limit(mut self, limit: Duration) -> Self {
-        self.launcher_quiet_limit = limit;
+        self.launcher_search.quiet_limit = limit;
 
         self
     }
@@ -187,7 +201,7 @@ impl App {
             view: PlayView::Listing,
             scrolled_past_selection: 0,
         })));
-        self.send(PlayJob::List(self.launcher_places.clone()));
+        self.send(PlayJob::List(self.launcher_search.places.clone()));
     }
 
     pub(crate) fn build_target(&mut self, target: &Entry) {
@@ -254,7 +268,7 @@ impl App {
     }
 
     pub(crate) fn watch_the_game(&mut self, now: Instant) {
-        let quiet_limit = self.launcher_quiet_limit;
+        let quiet_limit = self.launcher_search.quiet_limit;
         let Some(session) = self.session_mut() else {
             return;
         };
@@ -353,7 +367,7 @@ impl App {
                 return;
             }
         };
-        self.send(PlayJob::List(self.launcher_places.clone()));
+        self.send(PlayJob::List(self.launcher_search.places.clone()));
     }
 
     pub(crate) fn keep_the_instance(&mut self) -> bool {
@@ -414,7 +428,7 @@ impl App {
 
     fn instance_created(&mut self, created: Result<(), String>) {
         match created {
-            Ok(()) => self.send(PlayJob::List(self.launcher_places.clone())),
+            Ok(()) => self.send(PlayJob::List(self.launcher_search.places.clone())),
             Err(error) => {
                 if let Some(page) = self.play_page_mut() {
                     page.view = PlayView::Unavailable(error);
@@ -727,7 +741,7 @@ impl App {
 
     pub(crate) fn open_folder(&mut self, folder: Option<PathBuf>) {
         if let Some(folder) = folder {
-            self.wants_url = Some(folder.display().to_string());
+            self.to_open.url = Some(folder.display().to_string());
         }
     }
 

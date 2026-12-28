@@ -141,6 +141,22 @@ fn folders_in_use(entries: &[Entry], found: &mut Vec<String>) {
     }
 }
 
+struct NewNode {
+    written: Vec<(String, FieldValue)>,
+    to_type: Option<NameToType>,
+}
+
+impl NameToType {
+    fn suggesting(field: String, already_typed: &str, when_empty: Option<String>) -> Self {
+        Self {
+            field,
+            already_typed: already_typed.to_owned(),
+            when_empty,
+            folders: Vec::new(),
+        }
+    }
+}
+
 fn text(name: &str, value: impl Into<String>) -> (String, FieldValue) {
     (name.to_owned(), FieldValue::Text(value.into()))
 }
@@ -408,23 +424,14 @@ impl App {
         known.chain(used).collect()
     }
 
-    fn add_node(&mut self, choice: MenuChoice, container: &Entry, place: Place) {
+    fn node_to_add(&self, choice: &MenuChoice, container: &Entry) -> Option<NewNode> {
         let node = choice.node;
-        let fields = blank_fields(node);
-        let Some(first) = fields.first().map(|field| field.name.clone()) else {
-            return;
-        };
-        let typed = |field: String, already_typed: &str, when_empty: Option<String>| NameToType {
-            field,
-            already_typed: already_typed.to_owned(),
-            when_empty,
-            folders: Vec::new(),
-        };
+        let first = blank_fields(node).first()?.name.clone();
         let (written, to_type) = match (node, choice.variant) {
             ("dir", _) => {
                 let to_type = NameToType {
                     folders: self.folders_to_suggest(container),
-                    ..typed(first.clone(), "", None)
+                    ..NameToType::suggesting(first.clone(), "", None)
                 };
 
                 (vec![text(&first, NAMELESS_FOLDER)], Some(to_type))
@@ -432,7 +439,7 @@ impl App {
             ("group", _) => {
                 let taken = |name: &str| any_named(&self.entries, EntryKind::Group, name);
                 let name = unused_name("group", taken);
-                let to_type = typed(first.clone(), "", Some(name.clone()));
+                let to_type = NameToType::suggesting(first.clone(), "", Some(name.clone()));
 
                 (vec![text(&first, name)], Some(to_type))
             }
@@ -440,7 +447,7 @@ impl App {
                 let taken =
                     |name: &str| self.header.targets.iter().any(|target| target.name == name);
                 let name = unused_name(variant, taken);
-                let to_type = typed(first.clone(), &name, Some(name.clone()));
+                let to_type = NameToType::suggesting(first.clone(), &name, Some(name.clone()));
                 let written = vec![
                     text(&first, name.clone()),
                     text("path", build_path(&name)),
@@ -450,14 +457,21 @@ impl App {
                 (written, Some(to_type))
             }
             (_, Some(variant)) => {
-                let Some((field, _)) = variants_of(node) else {
-                    return;
-                };
+                let (field, _) = variants_of(node)?;
 
                 (vec![text(&field, variant)], None)
             }
-            _ => return,
+            _ => return None,
         };
+
+        Some(NewNode { written, to_type })
+    }
+
+    fn add_node(&mut self, choice: MenuChoice, container: &Entry, place: Place) {
+        let Some(NewNode { written, to_type }) = self.node_to_add(&choice, container) else {
+            return;
+        };
+        let node = choice.node;
         if !self.filter.value().is_empty() {
             self.clear_filter();
         }
@@ -478,7 +492,7 @@ impl App {
                 .into_iter()
                 .find(|field| field.required && field.value.is_none())?;
 
-            Some(typed(missing.name, "", None))
+            Some(NameToType::suggesting(missing.name, "", None))
         };
         if let Some(wanted) = to_type.or_else(first_missing) {
             self.ask_for_the_name(node, id, undo_to, wanted);

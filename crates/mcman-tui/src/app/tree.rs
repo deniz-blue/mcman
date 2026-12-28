@@ -248,7 +248,7 @@ impl App {
                 .and_then(path_of),
         };
 
-        self.wants_editor = path.filter(|path| path.is_file());
+        self.to_open.in_editor = path.filter(|path| path.is_file());
     }
 
     pub(crate) fn pick_side(&mut self) {

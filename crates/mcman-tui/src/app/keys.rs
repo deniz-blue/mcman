@@ -58,19 +58,8 @@ impl App {
         if control && key.code == KeyCode::Char('c') {
             return self.ask_to_quit();
         }
-        if self.asking_before_editing.is_some() {
-            match key.code {
-                KeyCode::Char('y') => self.asking_before_editing = None,
-                KeyCode::Char('n') | KeyCode::Esc => self.quit(),
-                _ => {}
-            }
-            return;
-        }
-        if self.asking_to_quit {
-            if !is_chorded_letter(key) {
-                self.on_quit_key(key.code);
-            }
-            return;
+        if self.is_asking_a_question() {
+            return self.on_question_key(key);
         }
         if self.typing_filter {
             return self.on_filter_key(key);
@@ -117,6 +106,22 @@ impl App {
             Page::Naming(_) => self.on_naming_key(key),
             Page::SaveAs(_) => self.on_save_as_key(key),
             Page::Play(_) => self.on_play_key(key),
+        }
+    }
+
+    pub(crate) fn is_asking_a_question(&self) -> bool {
+        self.asking_before_editing.is_some() || self.asking_to_quit
+    }
+
+    fn on_question_key(&mut self, key: KeyEvent) {
+        if self.asking_before_editing.is_some() {
+            match key.code {
+                KeyCode::Char('y') => self.asking_before_editing = None,
+                KeyCode::Char('n') | KeyCode::Esc => self.quit(),
+                _ => {}
+            }
+        } else if !is_chorded_letter(key) {
+            self.on_quit_key(key.code);
         }
     }
 
