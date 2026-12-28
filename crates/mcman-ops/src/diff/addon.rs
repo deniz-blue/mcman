@@ -575,7 +575,7 @@ fn version_of_source(source: &AddonSource, main: Option<&Download>) -> Option<St
             .and_then(|download| download.modrinth.as_ref())
             .is_none_or(|origin| origin.version_id != version)
             .then(|| version.to_owned()),
-        AddonSource::CurseForge(_) | AddonSource::Spigot(_) => None,
+        AddonSource::CurseForge(_) | AddonSource::Spigot(_) | AddonSource::Git(_) => None,
         AddonSource::PaperMc(addon) => Some(match &addon.version {
             Some(game) => format!("{game} build {version}"),
             None => format!("build {version}"),
@@ -585,7 +585,6 @@ fn version_of_source(source: &AddonSource, main: Option<&Download>) -> Option<St
             None => format!("build {version}"),
         }),
         AddonSource::Jenkins(_) => Some(format!("build {version}")),
-        AddonSource::Git(_) => None,
         _ => Some(version.to_owned()),
     }
 }

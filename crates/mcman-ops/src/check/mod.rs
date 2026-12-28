@@ -298,10 +298,9 @@ fn runtimes(target: &TargetWithJars<'_>) -> Vec<Runtime> {
         };
         let sides: &[Side] = match (loader.runs_mods(), target_side) {
             (false, Side::Client) => &[],
-            (false, _) => &[Side::Server],
+            (false, _) | (true, Side::Server) => &[Side::Server],
             (true, Side::Both) => &[Side::Client, Side::Server],
             (true, Side::Client) => &[Side::Client],
-            (true, Side::Server) => &[Side::Server],
         };
         let loader_version = platform.pinned_version().map(|version| {
             let prefix = game.as_ref().map(|game| format!("{game}-"));

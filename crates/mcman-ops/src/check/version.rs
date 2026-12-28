@@ -154,10 +154,9 @@ impl Rule {
 
     fn needs_newer_than(&self, version: &str) -> bool {
         match self {
-            Self::Any => false,
             Self::AnyOf(rules) => rules.iter().all(|rule| rule.needs_newer_than(version)),
             Self::AllOf(rules) => rules.iter().any(|rule| rule.needs_newer_than(version)),
-            Self::Compare(Comparison::AtMost | Comparison::Below, _) => false,
+            Self::Any | Self::Compare(Comparison::AtMost | Comparison::Below, _) => false,
             Self::Compare(_, reference) => {
                 !self.accepts(version)
                     && match (SemanticVersion::parse(version), reference) {

@@ -16,11 +16,10 @@ pub(crate) struct CursorRest {
 
 fn fits_in_the_panel(depth: usize, page: &Page) -> bool {
     match page {
-        Page::Entry(_) => true,
         Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_) => depth == 0,
         Page::Pick(_) => depth > 0,
         Page::Destination { moving, .. } => depth > 0 && moving.is_some(),
-        Page::Play(_) => true,
+        Page::Entry(_) | Page::Play(_) => true,
         Page::Project(view) => depth > 0 && view.picks_a_version,
         _ => false,
     }

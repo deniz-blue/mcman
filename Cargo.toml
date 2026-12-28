@@ -13,6 +13,7 @@ license = "gpl-3"
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 assert_is_empty = "allow"
+assigning_clones = "allow"
 cast_possible_truncation = "allow"
 cast_possible_wrap = "allow"
 cast_precision_loss = "allow"

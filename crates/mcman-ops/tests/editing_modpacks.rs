@@ -491,8 +491,8 @@ fn curseforge_manifest() -> String {
         "author": "someone",
         "x-unknown": true,
         "files": [
-            {"projectID": 238222, "fileID": 100, "required": true, "x-note": "keep me"},
-            {"projectID": 306612, "fileID": 7, "required": false}
+            {"projectID": 238_222, "fileID": 100, "required": true, "x-note": "keep me"},
+            {"projectID": 306_612, "fileID": 7, "required": false}
         ],
         "overrides": "overrides"
     });
@@ -576,7 +576,7 @@ async fn a_curseforge_zip_is_edited_and_carries_other_mods_as_files() {
     assert_eq!(
         manifest["files"],
         json!([
-            {"projectID": 238222, "fileID": 200, "required": true, "x-note": "keep me"},
+            {"projectID": 238_222, "fileID": 200, "required": true, "x-note": "keep me"},
             {"projectID": 32274, "fileID": 55, "required": true}
         ])
     );

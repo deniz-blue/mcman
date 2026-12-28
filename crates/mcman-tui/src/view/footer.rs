@@ -256,8 +256,9 @@ fn page_hints(app: &App, hints: &mut Hints) {
             Some(_) => hints.word("enter", "change", KeyCode::Enter),
             None => {}
         },
-        Page::Destination { .. } => hints.word("enter", "choose", KeyCode::Enter),
-        Page::Choice { .. } => hints.word("enter", "choose", KeyCode::Enter),
+        Page::Destination { .. } | Page::Choice { .. } | Page::Pick(_) => {
+            hints.word("enter", "choose", KeyCode::Enter)
+        }
         Page::Settings { .. } => hints.word("enter", "change", KeyCode::Enter),
         Page::Commands(_) => {
             hints.word("enter", "run", KeyCode::Enter);
@@ -298,7 +299,6 @@ fn page_hints(app: &App, hints: &mut Hints) {
             hints.word("esc", "cancel", KeyCode::Esc);
             return;
         }
-        Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
         Page::Preview(_) => hints.word("?", "keys", KeyCode::Char('?')),
         Page::SaveAs(page) => {
             let words = if page.left_behind.is_empty() {

@@ -289,7 +289,7 @@ async fn to_curseforge(
     context.api_urls.curseforge_upload = server.url.clone();
     context.credentials.curseforge_api_key = key.map(str::to_owned);
     context.credentials.curseforge_upload_token = token.map(str::to_owned);
-    let page = ReleasePage::CurseForge { project: 123456 };
+    let page = ReleasePage::CurseForge { project: 123_456 };
     let built = built(project, "cf").await;
 
     PendingRelease::prepare(

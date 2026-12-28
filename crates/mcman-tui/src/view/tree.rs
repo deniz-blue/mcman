@@ -127,19 +127,17 @@ pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         EntryKind::Directory => (folder_icon(app.is_open(entry)), as_folder(&entry.name)),
         EntryKind::Group if title.is_empty() => (Icon::Group, "group".to_owned()),
         EntryKind::Group => (Icon::Group, title),
-        EntryKind::Package => (Icon::Box, title),
         EntryKind::Include => (Icon::Include, title),
         EntryKind::CopiedFolder | EntryKind::Addon if entry.is_missing_its_name => {
             (Icon::Box, title)
         }
         EntryKind::CopiedFolder => (Icon::Box, contents_of(&entry.name)),
         EntryKind::OnDiskFolder => (folder_icon(app.is_open(entry)), as_folder(&title)),
-        EntryKind::OnDiskFile => (file_icon(&entry.name), title),
-        EntryKind::File => (file_icon(&entry.name), title),
+        EntryKind::OnDiskFile | EntryKind::File => (file_icon(&entry.name), title),
         EntryKind::Addon if entry.addon_kind() == Some(AddonKind::File) => {
             (Icon::Box, as_written_path(&title))
         }
-        EntryKind::Addon => (Icon::Box, title),
+        EntryKind::Package | EntryKind::Addon => (Icon::Box, title),
     }
 }
 
@@ -165,7 +163,7 @@ pub(crate) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
         AddonKind::Modrinth => Icon::Modrinth,
         AddonKind::CurseForge => Icon::CurseForge,
         AddonKind::Hangar => Icon::Hangar,
-        AddonKind::Spigot => Icon::Spigot,
+        AddonKind::Spigot | AddonKind::BuildTools => Icon::Spigot,
         AddonKind::GitHub => Icon::GitHub,
         AddonKind::Maven => Icon::Maven,
         AddonKind::Jenkins => Icon::Jenkins,
@@ -173,7 +171,6 @@ pub(crate) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
         AddonKind::Fabric => Icon::Fabric,
         AddonKind::NeoForge => Icon::NeoForgePlatform,
         AddonKind::Forge => Icon::ForgePlatform,
-        AddonKind::BuildTools => Icon::Spigot,
         AddonKind::Download => Icon::Url,
         AddonKind::Git => Icon::Git,
         AddonKind::File => file_icon(name),

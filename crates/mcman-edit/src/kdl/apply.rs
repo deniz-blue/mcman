@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use kdl::{KdlNode, KdlValue};
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite};
 use mcman_model::{
@@ -195,7 +197,7 @@ fn with_added(
 }
 
 fn directory_for(text: &str, addon: &NewAddon) -> Option<EntryId> {
-    let entries = tree::entries(text, &Default::default());
+    let entries = tree::entries(text, &BTreeMap::default());
     let directories = Entry::directories_installing_to(&entries, addon.folder);
     let side_of = |directory: &Entry| directory.side.own.or(directory.side.inherited);
     let reaches_both = |directory: &&&Entry| matches!(side_of(directory), None | Some(Side::Both));

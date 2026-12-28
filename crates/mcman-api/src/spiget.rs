@@ -195,9 +195,9 @@ mod tests {
         let client = SpigetClient::new(http);
 
         for is_newest in [true, false] {
-            let url = client.download_url(6245, 644618, is_newest);
+            let url = client.download_url(6245, 644_618, is_newest);
 
-            assert_eq!(client.version_behind(&url), Some((6245, 644618)), "{url}");
+            assert_eq!(client.version_behind(&url), Some((6245, 644_618)), "{url}");
         }
         assert_eq!(client.version_behind("https://example.com/a.jar"), None);
     }

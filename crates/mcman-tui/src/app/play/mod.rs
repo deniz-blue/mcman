@@ -9,7 +9,10 @@ use mcman_model::addons::AddonKind;
 use mcman_ops::check::CheckSummary;
 use mcman_ops::{
     editing::{LockedVersions, OpenPack},
-    play::{Launcher, LauncherPlaces, ListedInstance, OwnFilesAnswer, PlayOutcome, PlayTarget},
+    play::{
+        Launcher, LauncherPlaces, ListedInstance, OwnFilesAnswer, PlayAnswers, PlayOutcome,
+        PlayTarget,
+    },
 };
 
 use crate::{
@@ -298,12 +301,11 @@ impl App {
             PlayReply::Listed(listing) => self.listed_instances(listing),
             PlayReply::Created(created) => self.instance_created(created),
             PlayReply::Picked(Err(error)) => self.complain(error),
-            PlayReply::Picked(Ok(())) => {}
+            PlayReply::Picked(Ok(())) | PlayReply::Pulled(_) => {}
             PlayReply::Launched(outcome) => self.launch_ended(outcome),
             PlayReply::Game(found) => self.looked_for_the_game(found),
             PlayReply::Changes(found) => self.listed_the_changes(found),
             PlayReply::Stopped(stopped) => self.stop_ended(stopped),
-            PlayReply::Pulled(_) => {}
         }
     }
 
@@ -495,7 +497,7 @@ impl App {
             }) => {
                 session.game = Game::Starting;
                 session.pending_launch = Some(Box::new(pending_launch));
-                session.answers = Default::default();
+                session.answers = PlayAnswers::default();
                 session.backup = backup.or(session.backup.take());
                 session.game_poll.ask_again_at_once();
                 self.read_the_lockfile_again();
@@ -743,9 +745,8 @@ impl App {
 
     pub(crate) fn target_under_the_cursor(&self) -> Option<Entry> {
         let entry = match self.page() {
-            Page::Tree => self.current().cloned(),
             Page::Entry(_) => self.entry_on_page(),
-            Page::Commands(_) => self.current().cloned(),
+            Page::Tree | Page::Commands(_) => self.current().cloned(),
             _ => None,
         };
 

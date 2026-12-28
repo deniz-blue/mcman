@@ -29,9 +29,10 @@ impl App {
                 self.projects.extend(projects);
                 self.redraw_disk();
             }
-            Reply::LookedUp(Err(error)) => self.complain(error),
+            Reply::LookedUp(Err(error)) | Reply::FilesIdentified(Err(error)) => {
+                self.complain(error)
+            }
             Reply::FilesIdentified(Ok(found)) => self.files_identified(found),
-            Reply::FilesIdentified(Err(error)) => self.complain(error),
             Reply::Described(descriptions) => {
                 for key in descriptions.keys() {
                     self.lookups.remove(key);

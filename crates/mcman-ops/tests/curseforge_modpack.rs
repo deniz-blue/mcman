@@ -58,7 +58,7 @@ fn write_pack(project: &ScratchProject) {
         "name": "Made Up",
         "version": "2.0",
         "author": "someone",
-        "files": [{ "projectID": 238222, "fileID": 111, "required": true }],
+        "files": [{ "projectID": 238_222, "fileID": 111, "required": true }],
         "overrides": "overrides"
     });
     let file = File::create(project.path("pack.zip")).expect("a zip file");
@@ -141,7 +141,7 @@ target pack path="./out" type=curseforge
             "name": "My Pack",
             "version": "1.2.0",
             "author": "me",
-            "files": [{ "projectID": 238222, "fileID": 111, "required": true }],
+            "files": [{ "projectID": 238_222, "fileID": 111, "required": true }],
             "overrides": "overrides"
         })
     );

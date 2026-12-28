@@ -79,7 +79,7 @@ impl<'a> ModrinthLookup<'a> {
                     .iter()
                     .any(|loader| self.loaders.contains(loader));
 
-            return Ok(Some(version).filter(|_| runs).into_iter().collect());
+            return Ok(runs.then_some(version).into_iter().collect());
         }
         let project = ModrinthProjectId(self.addon.id.clone());
         let published = self.client.versions(&project, &self.query()).await?;

@@ -73,11 +73,10 @@ fn style_of(part: &Marked, colors: &Colors) -> Style {
                 .patch(colors.accent)
                 .add_modifier(Modifier::UNDERLINED),
             Mark::Picture { .. } if is_link => style,
-            Mark::Picture { .. } => style.patch(colors.dim),
+            Mark::Picture { .. } | Mark::Code => style.patch(colors.dim),
             Mark::Emphasis => style.add_modifier(Modifier::ITALIC),
             Mark::Strong => style.add_modifier(Modifier::BOLD),
             Mark::Strike => style.add_modifier(Modifier::CROSSED_OUT),
-            Mark::Code => style.patch(colors.dim),
         })
 }
 

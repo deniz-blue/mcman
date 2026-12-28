@@ -17,7 +17,7 @@ fn client_profile_has_an_id_and_libraries() {
     let asm = &profile.libraries[0];
     assert_eq!(asm.name.to_string(), "org.ow2.asm:asm:9.10.1");
     assert_eq!(asm.url, "https://maven.fabricmc.net/");
-    assert_eq!(asm.size, Some(126151));
+    assert_eq!(asm.size, Some(126_151));
 }
 
 #[test]

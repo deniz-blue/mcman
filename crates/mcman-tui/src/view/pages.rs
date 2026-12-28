@@ -221,9 +221,8 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
         .flat_map(|(kind, line)| {
             let style = match kind {
                 LineKind::File => bold(),
-                LineKind::Hunk => colors.dim,
+                LineKind::Hunk | LineKind::Removed => colors.dim,
                 LineKind::Added => colors.good,
-                LineKind::Removed => colors.dim,
                 LineKind::Same => Style::new(),
             };
 

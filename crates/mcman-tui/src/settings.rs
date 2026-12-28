@@ -115,9 +115,7 @@ impl Setting {
             Self::Versions => vec!["numbers", "as written"],
             Self::Sort => vec!["file order", "name"],
             Self::AddFrom => SourceKind::ALL.map(SourceKind::name).to_vec(),
-            Self::Saving => vec!["on", "off"],
-            Self::Mouse => vec!["on", "off"],
-            Self::Images => vec!["on", "off"],
+            Self::Saving | Self::Mouse | Self::Images => vec!["on", "off"],
         }
     }
 

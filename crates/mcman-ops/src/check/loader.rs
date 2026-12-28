@@ -67,7 +67,10 @@ impl JarLoader {
     }
 
     pub fn metadata_files(self, game: Option<&str>) -> &'static [MetadataFile] {
-        use MetadataFile::*;
+        use MetadataFile::{
+            BungeeYml, FabricModJson, ForgeModsToml, NeoForgeModsToml, PaperPluginYml, PluginYml,
+            QuiltModJson, VelocityPluginJson,
+        };
 
         let before_neoforge_toml = game.is_some_and(|game| {
             ComparableVersion::new(game) < ComparableVersion::new(FIRST_GAME_WITH_NEOFORGE_TOML)

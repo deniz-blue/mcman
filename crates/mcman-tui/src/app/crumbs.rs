@@ -140,8 +140,7 @@ impl App {
     fn folder_crumb(&self, entry: &Entry, go: Go) -> Crumb {
         let icon = match entry.kind {
             EntryKind::Group => Icon::Group,
-            EntryKind::Package => Icon::Box,
-            EntryKind::CopiedFolder => Icon::Box,
+            EntryKind::Package | EntryKind::CopiedFolder => Icon::Box,
             EntryKind::Build => Icon::Build,
             _ => Icon::FolderOpen,
         };

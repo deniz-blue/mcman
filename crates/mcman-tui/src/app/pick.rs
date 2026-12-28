@@ -166,16 +166,14 @@ impl App {
             .is_none_or(|input| input.value().is_empty());
 
         match key.code {
-            KeyCode::Enter => self.take_picked(),
-            KeyCode::Esc => self.back(),
             KeyCode::Backspace if is_empty => self.back(),
             KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Left | KeyCode::Right
                 if is_typed_into =>
             {
                 self.type_into_focused_input(key);
             }
-            KeyCode::Left | KeyCode::Char('h') => self.back(),
-            KeyCode::Char(' ') => self.take_picked(),
+            KeyCode::Esc | KeyCode::Left | KeyCode::Char('h') => self.back(),
+            KeyCode::Enter | KeyCode::Char(' ') => self.take_picked(),
             code => pick.selected = moved(pick.selected, code, count, page_rows),
         }
     }

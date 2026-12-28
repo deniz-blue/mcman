@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use mcman_types::Side;
 
 use crate::{kdl::tree, Entry, EntryId, EntryKind, Place};
@@ -13,7 +15,7 @@ struct Found<'a> {
 }
 
 pub fn projects_present(text: &str, place: &Place, side: Side) -> Vec<String> {
-    let entries = tree::entries(text, &Default::default());
+    let entries = tree::entries(text, &BTreeMap::default());
     let mut found = Vec::new();
     walk(&entries, &[], &mut found);
     let inherited = reach_of(&found, place);
@@ -34,7 +36,7 @@ pub fn projects_present(text: &str, place: &Place, side: Side) -> Vec<String> {
 }
 
 pub fn inherited_side(text: &str, place: &Place) -> Side {
-    let entries = tree::entries(text, &Default::default());
+    let entries = tree::entries(text, &BTreeMap::default());
     let mut found = Vec::new();
     walk(&entries, &[], &mut found);
 

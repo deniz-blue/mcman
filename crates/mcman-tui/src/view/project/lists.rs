@@ -43,7 +43,7 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
             (true, _) if is_focused => app.colors.selected,
             (true, _) => bold(),
             (_, true) => app.colors.hover,
-            _ => Default::default(),
+            _ => Style::default(),
         };
         app.hits.add(place, Target::Item(index));
         frame.render_widget(Paragraph::new(lines).style(style), place);
