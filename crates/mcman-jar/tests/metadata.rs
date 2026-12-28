@@ -164,6 +164,29 @@ fn fabric_and_quilt_dependencies_are_read() {
 }
 
 #[test]
+fn fabric_and_quilt_environments_give_a_side() {
+    let fabric = |environment: &str| format!(r#"{{"id":"lamps","environment":"{environment}"}}"#);
+    let quilt = |environment: &str| {
+        format!(
+            r#"{{"quilt_loader":{{"id":"lamps"}},"minecraft":{{"environment":"{environment}"}}}}"#
+        )
+    };
+
+    for (file, text, side) in [
+        ("fabric.mod.json", fabric("client"), Side::Client),
+        ("fabric.mod.json", fabric("server"), Side::Server),
+        ("fabric.mod.json", fabric("*"), Side::Both),
+        ("quilt.mod.json", quilt("client"), Side::Client),
+        ("quilt.mod.json", quilt("dedicated_server"), Side::Server),
+        ("quilt.mod.json", quilt("*"), Side::Both),
+    ] {
+        let read = read(&[(file, &text)]);
+
+        assert_eq!(first(&read).runs_on, side, "{text}");
+    }
+}
+
+#[test]
 fn plugin_dependencies_are_read() {
     let bukkit = "name: Lamps\ndepend: [Vault]\nsoftdepend: WorldEdit\n";
     let paper = "name: Lamps\ndependencies:\n  bootstrap:\n    Registry:\n  server:\n    Vault:\n      required: false\n";

@@ -68,9 +68,10 @@ impl MrpackEnv {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MrpackSupport {
+    #[default]
     Required,
     Optional,
     Unsupported,

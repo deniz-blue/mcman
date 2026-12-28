@@ -1,5 +1,6 @@
 use mcman_types::Side;
 use serde::Deserialize;
+use serde_with::{serde_as, DefaultOnError};
 
 use super::{declared_mod, Loader};
 use crate::{
@@ -13,28 +14,12 @@ pub struct QuiltMod {
     minecraft: Minecraft,
 }
 
+#[serde_as]
 #[derive(Deserialize, Default)]
 struct Minecraft {
-    environment: Option<QuiltEnvironment>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum QuiltEnvironment {
-    Client,
-    DedicatedServer,
-    #[serde(other)]
-    Either,
-}
-
-impl From<QuiltEnvironment> for Side {
-    fn from(environment: QuiltEnvironment) -> Self {
-        match environment {
-            QuiltEnvironment::Client => Self::Client,
-            QuiltEnvironment::DedicatedServer => Self::Server,
-            QuiltEnvironment::Either => Self::Both,
-        }
-    }
+    #[serde_as(as = "DefaultOnError")]
+    #[serde(default)]
+    environment: Side,
 }
 
 #[derive(Deserialize)]
@@ -211,7 +196,7 @@ impl From<QuiltMod> for Declared {
             version: loader.version,
             provides: provides.collect(),
             dependencies: needed.chain(broken).collect(),
-            runs_on: file.minecraft.environment.map_or(Side::Both, Side::from),
+            runs_on: file.minecraft.environment,
             ..declared_mod(Loader::Quilt, loader.id)
         };
 

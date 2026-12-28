@@ -39,10 +39,12 @@ pub struct UnreadableMetadata {
     pub source: SyntaxError,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString)]
+#[strum(ascii_case_insensitive)]
 pub enum DependencyKind {
     Required,
     Optional,
+    #[strum(disabled)]
     Suggested,
     Discouraged,
     Incompatible,

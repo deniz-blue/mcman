@@ -2745,6 +2745,7 @@ dependencies = [
  "serde-saphyr",
  "serde_json",
  "serde_with",
+ "strum",
  "thiserror 2.0.24",
  "toml 0.9.5",
  "zip",

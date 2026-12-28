@@ -4,7 +4,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_types::Side;
 use serde::{Deserialize, Serialize};
 
-use crate::packweave::pack::CONTENT_FOLDER;
+use crate::{mrpack::MrpackSupport, packweave::pack::CONTENT_FOLDER};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PackweaveContentType {
@@ -84,17 +84,6 @@ impl From<Side> for PackweaveSide {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PackweaveSupport {
-    #[default]
-    Required,
-    Optional,
-    Unsupported,
-    #[serde(untagged)]
-    Other(String),
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackweaveContent {
@@ -113,9 +102,9 @@ pub struct PackweaveContent {
     #[serde(default)]
     pub dependents: Vec<String>,
     #[serde(default)]
-    pub client_side: PackweaveSupport,
+    pub client_side: MrpackSupport,
     #[serde(default)]
-    pub server_side: PackweaveSupport,
+    pub server_side: MrpackSupport,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -150,9 +139,9 @@ impl PackweaveContent {
     ) -> Self {
         let support_unless = |excluded: Side| {
             if side == excluded {
-                PackweaveSupport::Unsupported
+                MrpackSupport::Unsupported
             } else {
-                PackweaveSupport::Required
+                MrpackSupport::Required
             }
         };
 
@@ -176,8 +165,8 @@ impl PackweaveContent {
             PackweaveSide::Both => Side::Both,
             PackweaveSide::Auto => {
                 match (
-                    self.client_side == PackweaveSupport::Unsupported,
-                    self.server_side == PackweaveSupport::Unsupported,
+                    self.client_side == MrpackSupport::Unsupported,
+                    self.server_side == MrpackSupport::Unsupported,
                 ) {
                     (false, true) => Side::Client,
                     (true, false) => Side::Server,
