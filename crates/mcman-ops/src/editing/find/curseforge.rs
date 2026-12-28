@@ -6,7 +6,6 @@ use crate::{
     context::AppContext,
     editing::{
         find::{FindRequest, Found, Then, RESULTS},
-        project_page::curseforge::icon,
         Candidate, Link, ProjectKind,
     },
 };
@@ -68,7 +67,7 @@ pub async fn find(
     Ok(hits
         .into_iter()
         .map(|hit| {
-            let logo = icon(&hit).map(str::to_owned);
+            let logo = hit.icon_url().map(str::to_owned);
             let candidate = Candidate::CurseForge {
                 project_id: hit.id,
                 slug: hit.slug,

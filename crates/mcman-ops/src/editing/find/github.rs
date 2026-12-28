@@ -8,6 +8,7 @@ use crate::{
         find::{Drill, FindRequest, Found, Then, RESULTS},
         Candidate, Link,
     },
+    resolve::addon::github::owner_and_name,
 };
 
 const CHECKSUM_FILES: [&str; 5] = [".asc", ".md5", ".sha1", ".sha256", ".sha512"];
@@ -71,19 +72,13 @@ pub async fn find(
         .collect())
 }
 
-pub(in crate::editing) fn split(repository: &str) -> Result<(&str, &str)> {
-    repository
-        .split_once('/')
-        .ok_or_else(|| miette!("`{repository}` is not owner/repository"))
-}
-
 async fn tagged(
     ctx: &AppContext,
     repository: &str,
     tag: &str,
     asset: Option<String>,
 ) -> Result<Vec<Found>> {
-    let (owner, name) = split(repository)?;
+    let (owner, name) = owner_and_name(repository)?;
     let release = ctx
         .github()
         .release_by_tag(owner, name, tag)
@@ -120,7 +115,7 @@ pub(in crate::editing) fn installable(release: &GitHubRelease) -> Vec<String> {
 }
 
 pub async fn releases(ctx: &AppContext, repository: &str) -> Result<Vec<Found>> {
-    let (owner, name) = split(repository)?;
+    let (owner, name) = owner_and_name(repository)?;
     let releases = ctx
         .github()
         .releases(owner, name)

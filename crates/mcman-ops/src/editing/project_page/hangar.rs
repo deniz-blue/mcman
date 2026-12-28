@@ -35,7 +35,7 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
             .filter_map(|version| release(version, platform))
             .collect(),
         body: body.into_diagnostic()?.unwrap_or_default(),
-        ..described(project)
+        ..project.into()
     })
 }
 
@@ -50,62 +50,57 @@ pub(in crate::editing) async fn named(
         .ok_or_else(|| miette!("Hangar has no project `{project}`"))
 }
 
-pub(in crate::editing) fn page_url(project: &HangarProject) -> String {
-    format!(
-        "https://hangar.papermc.io/{}/{}",
-        project.namespace.owner, project.namespace.slug
-    )
-}
-
-fn described(project: HangarProject) -> ProjectPage {
-    let page = page_url(&project);
-    let settings = project.settings.as_ref();
-    let written = settings
-        .into_iter()
-        .flat_map(|settings| &settings.links)
-        .flat_map(|group| &group.links)
-        .filter_map(|link| {
-            Some(PageLink {
-                label: link.name.to_lowercase(),
-                url: link.url.clone().filter(|url| !url.is_empty())?,
-            })
-        });
-    let links = std::iter::once(PageLink {
-        label: "page".to_owned(),
-        url: page.clone(),
-    })
-    .chain(written)
-    .collect();
-    let licence = settings
-        .and_then(|settings| settings.license.as_ref())
-        .and_then(|license| {
-            Some(Licence {
-                name: license.name.clone().filter(|name| !name.is_empty())?,
-                url: license.url.clone(),
-            })
-        });
-
-    ProjectPage {
-        links,
-        licence,
-        id: project
-            .id
-            .map_or_else(|| project.namespace.slug.clone(), |id| id.to_string()),
-        slug: project.namespace.slug,
-        title: project.name,
-        summary: project.description,
-        authors: vec![project.namespace.owner],
-        icon: project.avatar_url,
-        downloads: Some(project.stats.downloads),
-        follows: Some(project.stats.stars),
-        categories: project
-            .category
+impl From<HangarProject> for ProjectPage {
+    fn from(project: HangarProject) -> Self {
+        let page = project.page_url();
+        let settings = project.settings.as_ref();
+        let written = settings
             .into_iter()
-            .map(|category| category.replace('_', " "))
-            .collect(),
-        relative_links_from: Some(format!("{page}/")),
-        relative_pictures_from: Some(format!("{page}/")),
-        ..ProjectPage::default()
+            .flat_map(|settings| &settings.links)
+            .flat_map(|group| &group.links)
+            .filter_map(|link| {
+                Some(PageLink {
+                    label: link.name.to_lowercase(),
+                    url: link.url.clone().filter(|url| !url.is_empty())?,
+                })
+            });
+        let links = std::iter::once(PageLink {
+            label: "page".to_owned(),
+            url: page.clone(),
+        })
+        .chain(written)
+        .collect();
+        let licence = settings
+            .and_then(|settings| settings.license.as_ref())
+            .and_then(|license| {
+                Some(Licence {
+                    name: license.name.clone().filter(|name| !name.is_empty())?,
+                    url: license.url.clone(),
+                })
+            });
+
+        ProjectPage {
+            links,
+            licence,
+            id: project
+                .id
+                .map_or_else(|| project.namespace.slug.clone(), |id| id.to_string()),
+            slug: project.namespace.slug,
+            title: project.name,
+            summary: project.description,
+            authors: vec![project.namespace.owner],
+            icon: project.avatar_url,
+            downloads: Some(project.stats.downloads),
+            follows: Some(project.stats.stars),
+            categories: project
+                .category
+                .into_iter()
+                .map(|category| category.replace('_', " "))
+                .collect(),
+            relative_links_from: Some(format!("{page}/")),
+            relative_pictures_from: Some(format!("{page}/")),
+            ..ProjectPage::default()
+        }
     }
 }
 

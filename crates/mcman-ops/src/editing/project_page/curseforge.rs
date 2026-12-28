@@ -36,7 +36,7 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
     Ok(ProjectPage {
         releases: releases(&files, changelogs, &titles?),
         body: description.into_diagnostic()?.unwrap_or_default(),
-        ..described(found)
+        ..found.into()
     })
 }
 
@@ -46,38 +46,10 @@ async fn mod_named(client: &CurseForgeClient, project: &str) -> Result<CurseForg
     found.ok_or_else(|| miette!("CurseForge has no project `{project}`"))
 }
 
-pub(in crate::editing) fn page_url(found: &CurseForgeMod) -> String {
-    let written = found
-        .links
-        .as_ref()
-        .and_then(|links| links.website_url.clone());
-
-    written.unwrap_or_else(|| {
-        format!(
-            "https://www.curseforge.com/minecraft/mc-mods/{}",
-            found.slug
-        )
-    })
-}
-
-pub(in crate::editing) fn version_name(file: &CurseForgeFile) -> &str {
-    if file.display_name.is_empty() {
-        &file.file_name
-    } else {
-        &file.display_name
-    }
-}
-
-pub(in crate::editing) fn icon(found: &CurseForgeMod) -> Option<&str> {
-    let logo = found.logo.as_ref()?;
-
-    Some(logo.thumbnail_url.as_deref().unwrap_or(&logo.url))
-}
-
 fn links(found: &CurseForgeMod) -> Vec<PageLink> {
     let written = found.links.as_ref();
     let fixed = [
-        ("page", Some(page_url(found))),
+        ("page", Some(found.page_url())),
         ("source", written.and_then(|links| links.source_url.clone())),
         ("issues", written.and_then(|links| links.issues_url.clone())),
         ("wiki", written.and_then(|links| links.wiki_url.clone())),
@@ -94,37 +66,39 @@ fn links(found: &CurseForgeMod) -> Vec<PageLink> {
         .collect()
 }
 
-fn described(found: CurseForgeMod) -> ProjectPage {
-    ProjectPage {
-        links: links(&found),
-        icon: icon(&found).map(str::to_owned),
-        id: found.id.to_string(),
-        slug: found.slug,
-        title: found.name,
-        summary: found.summary,
-        authors: found
-            .authors
-            .into_iter()
-            .map(|author| author.name)
-            .collect(),
-        downloads: Some(found.download_count as u64),
-        categories: found
-            .categories
-            .into_iter()
-            .map(|category| category.name)
-            .collect(),
-        gallery: found
-            .screenshots
-            .into_iter()
-            .map(|image| Picture {
-                url: image.url.clone(),
-                full_size_url: image.url,
-                title: image.title.unwrap_or_default(),
-                caption: image.description.unwrap_or_default(),
-            })
-            .collect(),
-        relative_links_from: Some("https://www.curseforge.com/".to_owned()),
-        ..ProjectPage::default()
+impl From<CurseForgeMod> for ProjectPage {
+    fn from(found: CurseForgeMod) -> Self {
+        ProjectPage {
+            links: links(&found),
+            icon: found.icon_url().map(str::to_owned),
+            id: found.id.to_string(),
+            slug: found.slug,
+            title: found.name,
+            summary: found.summary,
+            authors: found
+                .authors
+                .into_iter()
+                .map(|author| author.name)
+                .collect(),
+            downloads: Some(found.download_count as u64),
+            categories: found
+                .categories
+                .into_iter()
+                .map(|category| category.name)
+                .collect(),
+            gallery: found
+                .screenshots
+                .into_iter()
+                .map(|image| Picture {
+                    url: image.url.clone(),
+                    full_size_url: image.url,
+                    title: image.title.unwrap_or_default(),
+                    caption: image.description.unwrap_or_default(),
+                })
+                .collect(),
+            relative_links_from: Some("https://www.curseforge.com/".to_owned()),
+            ..ProjectPage::default()
+        }
     }
 }
 
@@ -188,7 +162,7 @@ fn releases(
                 dated: DatedRelease {
                     release: Release {
                         version_id: file.id.to_string(),
-                        version_number: version_name(file).to_owned(),
+                        version_number: file.name().to_owned(),
                         file_name: file.file_name.clone(),
                         url: file.download_url.clone().unwrap_or_default(),
                         sha512: String::new(),

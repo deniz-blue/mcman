@@ -43,7 +43,7 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
             .map(|member| member.user.username)
             .collect(),
         releases: releases(&versions, &titles),
-        ..described(project)
+        ..project.into()
     })
 }
 
@@ -53,13 +53,6 @@ async fn details(client: &ModrinthClient, project: &str) -> Result<ModrinthProje
         .await
         .into_diagnostic()?
         .ok_or_else(|| miette!("Modrinth has no project `{project}`"))
-}
-
-fn page_url(project: &ModrinthProjectDetails) -> String {
-    format!(
-        "https://modrinth.com/{}/{}",
-        project.project_type, project.slug
-    )
 }
 
 async fn dependency_titles(
@@ -130,7 +123,7 @@ pub(in crate::editing) fn support(side: ModrinthSideSupport) -> Option<Support> 
 
 fn links(project: &ModrinthProjectDetails) -> Vec<PageLink> {
     let fixed = [
-        ("page", Some(page_url(project))),
+        ("page", Some(project.page_url())),
         ("source", project.source_url.clone()),
         ("issues", project.issues_url.clone()),
         ("wiki", project.wiki_url.clone()),
@@ -170,37 +163,39 @@ fn licence(project: &ModrinthProjectDetails) -> Option<Licence> {
     })
 }
 
-fn described(project: ModrinthProjectDetails) -> ProjectPage {
-    let mut gallery = project.gallery.clone();
-    gallery.sort_by_key(|image| (!image.featured, image.ordering));
+impl From<ModrinthProjectDetails> for ProjectPage {
+    fn from(project: ModrinthProjectDetails) -> Self {
+        let mut gallery = project.gallery.clone();
+        gallery.sort_by_key(|image| (!image.featured, image.ordering));
 
-    ProjectPage {
-        links: links(&project),
-        licence: licence(&project),
-        gallery: gallery
-            .into_iter()
-            .map(|image| Picture {
-                full_size_url: image.raw_url.unwrap_or_else(|| image.url.clone()),
-                url: image.url,
-                title: image.title.unwrap_or_default(),
-                caption: image.description.unwrap_or_default(),
-            })
-            .collect(),
-        categories: project
-            .categories
-            .into_iter()
-            .chain(project.additional_categories)
-            .collect(),
-        id: project.id.0,
-        slug: project.slug,
-        title: project.title,
-        summary: project.description,
-        icon: project.icon_url,
-        downloads: Some(project.downloads),
-        follows: Some(project.followers),
-        client: support(project.client_side),
-        server: support(project.server_side),
-        body: project.body,
-        ..ProjectPage::default()
+        ProjectPage {
+            links: links(&project),
+            licence: licence(&project),
+            gallery: gallery
+                .into_iter()
+                .map(|image| Picture {
+                    full_size_url: image.raw_url.unwrap_or_else(|| image.url.clone()),
+                    url: image.url,
+                    title: image.title.unwrap_or_default(),
+                    caption: image.description.unwrap_or_default(),
+                })
+                .collect(),
+            categories: project
+                .categories
+                .into_iter()
+                .chain(project.additional_categories)
+                .collect(),
+            id: project.id.0,
+            slug: project.slug,
+            title: project.title,
+            summary: project.description,
+            icon: project.icon_url,
+            downloads: Some(project.downloads),
+            follows: Some(project.followers),
+            client: support(project.client_side),
+            server: support(project.server_side),
+            body: project.body,
+            ..ProjectPage::default()
+        }
     }
 }

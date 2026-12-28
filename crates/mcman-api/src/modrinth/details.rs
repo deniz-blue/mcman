@@ -33,6 +33,12 @@ pub struct ModrinthProjectDetails {
     pub donation_urls: Vec<ModrinthDonationLink>,
 }
 
+impl ModrinthProjectDetails {
+    pub fn page_url(&self) -> String {
+        format!("https://modrinth.com/{}/{}", self.project_type, self.slug)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct ModrinthLicense {
     pub id: String,

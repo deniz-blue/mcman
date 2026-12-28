@@ -5,16 +5,17 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::github::{installable, split},
+        find::github::installable,
         project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage},
         DatedRelease, ListedChannel,
     },
+    resolve::addon::github::owner_and_name,
 };
 
 const RELEASES_LISTED: usize = 30;
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
-    let (owner, name) = split(&request.project)?;
+    let (owner, name) = owner_and_name(&request.project)?;
     let client = ctx.github();
     let repository = repository(ctx, &request.project).await?;
     let (readme, releases) =
@@ -32,7 +33,7 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
         releases: releases.iter().filter_map(listed).collect(),
         body: readme.into_diagnostic()?.unwrap_or_default(),
         downloads,
-        ..described(repository)
+        ..repository.into()
     })
 }
 
@@ -40,7 +41,7 @@ pub(in crate::editing) async fn repository(
     ctx: &AppContext,
     project: &str,
 ) -> Result<GitHubRepository> {
-    let (owner, name) = split(project)?;
+    let (owner, name) = owner_and_name(project)?;
 
     ctx.github()
         .repository(owner, name)
@@ -49,61 +50,59 @@ pub(in crate::editing) async fn repository(
         .ok_or_else(|| miette!("GitHub has no repository `{project}`"))
 }
 
-fn page_url(repository: &GitHubRepository) -> String {
-    format!("https://github.com/{}", repository.full_name)
-}
-
-fn described(repository: GitHubRepository) -> ProjectPage {
-    let page = page_url(&repository);
-    let issues = repository.has_issues.then(|| format!("{page}/issues"));
-    let links = [
-        ("page", Some(page.clone())),
-        ("homepage", repository.homepage.clone()),
-        ("issues", issues),
-    ]
-    .into_iter()
-    .filter_map(|(label, url)| {
-        Some(PageLink {
-            label: label.to_owned(),
-            url: url.filter(|url| !url.is_empty())?,
+impl From<GitHubRepository> for ProjectPage {
+    fn from(repository: GitHubRepository) -> Self {
+        let page = repository.page_url();
+        let issues = repository.has_issues.then(|| format!("{page}/issues"));
+        let links = [
+            ("page", Some(page.clone())),
+            ("homepage", repository.homepage.clone()),
+            ("issues", issues),
+        ]
+        .into_iter()
+        .filter_map(|(label, url)| {
+            Some(PageLink {
+                label: label.to_owned(),
+                url: url.filter(|url| !url.is_empty())?,
+            })
         })
-    })
-    .collect();
-    let licence = repository.license.map(|license| Licence {
-        name: license
-            .spdx_id
-            .filter(|id| id != "NOASSERTION")
-            .unwrap_or(license.name),
-        url: None,
-    });
-    let title = repository
-        .full_name
-        .rsplit_once('/')
-        .map_or(repository.full_name.as_str(), |(_, name)| name)
-        .to_owned();
-    let (authors, icon) = match repository.owner {
-        Some(owner) => (vec![owner.login], owner.avatar_url),
-        None => (Vec::new(), None),
-    };
-    let raw = format!(
-        "https://raw.githubusercontent.com/{}/HEAD/",
-        repository.full_name
-    );
+        .collect();
+        let licence = repository.license.map(|license| Licence {
+            name: license
+                .spdx_id
+                .filter(|id| id != "NOASSERTION")
+                .unwrap_or(license.name),
+            url: None,
+        });
+        let title = repository
+            .full_name
+            .rsplit_once('/')
+            .map_or(repository.full_name.as_str(), |(_, name)| name)
+            .to_owned();
+        let (authors, icon) = match repository.owner {
+            Some(owner) => (vec![owner.login], owner.avatar_url),
+            None => (Vec::new(), None),
+        };
+        let raw = format!(
+            "https://raw.githubusercontent.com/{}/HEAD/",
+            repository.full_name
+        );
 
-    ProjectPage {
-        links,
-        licence,
-        title,
-        authors,
-        icon,
-        id: repository.full_name.clone(),
-        slug: repository.full_name,
-        summary: repository.description.unwrap_or_default(),
-        follows: Some(repository.stargazers_count),
-        categories: repository.topics,
-        relative_links_from: Some(format!("{page}/blob/HEAD/")),
-        relative_pictures_from: Some(raw),
-        ..ProjectPage::default()
+        ProjectPage {
+            links,
+            licence,
+            title,
+            authors,
+            icon,
+            id: repository.full_name.clone(),
+            slug: repository.full_name,
+            summary: repository.description.unwrap_or_default(),
+            follows: Some(repository.stargazers_count),
+            categories: repository.topics,
+            relative_links_from: Some(format!("{page}/blob/HEAD/")),
+            relative_pictures_from: Some(raw),
+            ..ProjectPage::default()
+        }
     }
 }
 

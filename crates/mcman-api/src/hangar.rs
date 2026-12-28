@@ -102,6 +102,15 @@ pub struct HangarProject {
     pub settings: Option<HangarSettings>,
 }
 
+impl HangarProject {
+    pub fn page_url(&self) -> String {
+        format!(
+            "https://hangar.papermc.io/{}/{}",
+            self.namespace.owner, self.namespace.slug
+        )
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct HangarSettings {
     #[serde(default)]

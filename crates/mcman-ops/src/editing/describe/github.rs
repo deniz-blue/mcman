@@ -8,10 +8,10 @@ use crate::{
     context::AppContext,
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-        find::github::split,
         project_page::github::repository,
         Link, ListedChannel,
     },
+    resolve::addon::github::owner_and_name,
 };
 
 fn page_of(repository: &str, tag: Option<&str>) -> Option<Url> {
@@ -63,7 +63,7 @@ impl DescribeAddon for GitHubAddon {
         let Some(tag) = VersionRequest::of(self.tag.as_deref()).exact() else {
             return Ok(None);
         };
-        let (owner, name) = split(&self.repository)?;
+        let (owner, name) = owner_and_name(&self.repository)?;
         let found = ctx
             .github()
             .release_by_tag(owner, name, tag)
@@ -74,13 +74,13 @@ impl DescribeAddon for GitHubAddon {
     }
 
     fn offline_page(&self) -> Option<Url> {
-        split(&self.repository).ok()?;
+        owner_and_name(&self.repository).ok()?;
 
         page_of(&self.repository, None)
     }
 
     fn offline_version_page(&self) -> Option<Url> {
-        split(&self.repository).ok()?;
+        owner_and_name(&self.repository).ok()?;
         let tag = VersionRequest::of(self.tag.as_deref()).exact()?;
 
         page_of(&self.repository, Some(tag))

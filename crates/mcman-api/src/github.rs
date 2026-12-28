@@ -46,6 +46,12 @@ pub struct GitHubRepository {
     pub has_issues: bool,
 }
 
+impl GitHubRepository {
+    pub fn page_url(&self) -> String {
+        format!("https://github.com/{}", self.full_name)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GitHubLicense {
     pub spdx_id: Option<String>,

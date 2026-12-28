@@ -8,7 +8,7 @@ use crate::{
     context::AppContext,
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-        project_page::hangar::{named, page_url},
+        project_page::hangar::named,
         ListedChannel,
     },
 };
@@ -16,7 +16,7 @@ use crate::{
 impl From<HangarProject> for AddonInfo {
     fn from(project: HangarProject) -> Self {
         Self {
-            page: Url::parse(&page_url(&project)).ok(),
+            page: Url::parse(&project.page_url()).ok(),
             title: project.name,
             summary: Some(project.description).filter(|summary| !summary.is_empty()),
             icon: project.avatar_url,

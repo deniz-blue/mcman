@@ -9,15 +9,14 @@ use crate::{
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
         find::curseforge::client,
-        project_page::curseforge::{icon, page_url, version_name},
     },
 };
 
 impl From<CurseForgeMod> for AddonInfo {
     fn from(found: CurseForgeMod) -> Self {
         Self {
-            icon: icon(&found).map(str::to_owned),
-            page: Url::parse(&page_url(&found)).ok(),
+            icon: found.icon_url().map(str::to_owned),
+            page: Url::parse(&found.page_url()).ok(),
             downloads: Some(found.download_count as u64).filter(|count| *count > 0),
             title: found.name,
             summary: Some(found.summary).filter(|summary| !summary.is_empty()),
@@ -29,7 +28,7 @@ impl From<CurseForgeMod> for AddonInfo {
 impl From<CurseForgeFile> for AddonVersionInfo {
     fn from(file: CurseForgeFile) -> Self {
         Self {
-            name: version_name(&file).to_owned(),
+            name: file.name().to_owned(),
             channel: file.release_type.try_into().ok(),
             published: Some(file.file_date).filter(|date| !date.is_empty()),
             ..Self::default()

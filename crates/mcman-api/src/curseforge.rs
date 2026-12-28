@@ -197,7 +197,34 @@ pub struct CurseForgeHash {
     pub algo: CurseForgeHashAlgorithm,
 }
 
+impl CurseForgeMod {
+    pub fn page_url(&self) -> String {
+        let written = self
+            .links
+            .as_ref()
+            .and_then(|links| links.website_url.clone());
+
+        written.unwrap_or_else(|| {
+            format!("https://www.curseforge.com/minecraft/mc-mods/{}", self.slug)
+        })
+    }
+
+    pub fn icon_url(&self) -> Option<&str> {
+        let logo = self.logo.as_ref()?;
+
+        Some(logo.thumbnail_url.as_deref().unwrap_or(&logo.url))
+    }
+}
+
 impl CurseForgeFile {
+    pub fn name(&self) -> &str {
+        if self.display_name.is_empty() {
+            &self.file_name
+        } else {
+            &self.display_name
+        }
+    }
+
     pub fn sha1(&self) -> Option<&str> {
         self.hashes
             .iter()
