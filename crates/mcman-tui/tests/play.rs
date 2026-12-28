@@ -20,7 +20,7 @@ use mcman_ops::{
 };
 use mcman_output::TaskReporter;
 use mcman_store::Store;
-use mcman_tui::{answer, App, Command, IconSet, Page, Reply};
+use mcman_tui::{answer, App, Command, IconSet, ManifestCommand, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind};
 use tempfile::TempDir;
 use zip::{write::FileOptions, ZipWriter};
@@ -666,7 +666,7 @@ async fn a_manifest_that_cannot_be_read_says_why_and_where() {
         ("dir mods {\n", "line 1: "),
     ] {
         put(&manifest, text.as_bytes());
-        let command = Command::Check(manifest.clone());
+        let command = Command::Manifest(ManifestCommand::Check(manifest.clone()));
         let Reply::Checked(Err(message)) = answer(&playground.context, command).await else {
             panic!("{text} was read");
         };
@@ -683,7 +683,9 @@ impl Playground {
     }
 
     async fn why_it_cannot_be_read(&self) -> String {
-        let command = Command::Check(self.project.path().join("mcman.kdl"));
+        let command = Command::Manifest(ManifestCommand::Check(
+            self.project.path().join("mcman.kdl"),
+        ));
         let Reply::Checked(Err(reason)) = answer(&self.context, command).await else {
             panic!("it was read");
         };

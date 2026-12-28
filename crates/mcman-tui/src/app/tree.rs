@@ -4,7 +4,7 @@ use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
 
 use crate::{
     app::{confirm::lineage, disk::path_of, App, Details, Page, Preview, SideOf, SideSetting},
-    worker::Command,
+    worker::{Command, DiskRead},
 };
 
 impl App {
@@ -229,7 +229,8 @@ impl App {
     }
 
     pub(crate) fn preview(&mut self, id: EntryId, path: PathBuf) {
-        self.commands.push(Command::Preview(path.clone()));
+        self.commands
+            .push(Command::Disk(DiskRead::Preview(path.clone())));
         self.open_page(Page::Preview(Preview {
             id,
             path,

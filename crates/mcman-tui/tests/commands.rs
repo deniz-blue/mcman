@@ -2,7 +2,7 @@ mod common;
 
 use common::*;
 use mcman_ops::check::{CheckSummary, Severity, TargetsWithTheSameFindings};
-use mcman_tui::{App, Command, IconSet, Page, Reply};
+use mcman_tui::{App, Command, IconSet, ManifestCommand, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const SIZE: (u16, u16) = (80, 40);
@@ -184,7 +184,7 @@ fn check_is_asked_for_and_a_clean_answer_is_said_below() {
     assert!(
         asked
             .iter()
-            .any(|command| matches!(command, Command::Check(_))),
+            .any(|command| matches!(command, Command::Manifest(ManifestCommand::Check(_)))),
         "nothing asked to check"
     );
 }

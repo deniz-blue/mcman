@@ -9,7 +9,7 @@ use mcman_ops::editing::{key_of, EntryKey};
 use crate::{
     app::{contents_summary, AfterSaving, App, Lookup, Page, SAVING},
     icons::Icon,
-    worker::Command,
+    worker::{Command, DiskRead, SaveCommand},
 };
 
 impl App {
@@ -28,7 +28,8 @@ impl App {
             }
         }
         if is_previewed {
-            self.commands.push(Command::Preview(file.to_owned()));
+            self.commands
+                .push(Command::Disk(DiskRead::Preview(file.to_owned())));
         }
         if let Some(problem) = problem {
             self.complain(problem);
@@ -290,10 +291,10 @@ impl App {
         }
         self.after_saving = then;
         self.busy = Some("preparing");
-        self.commands.push(Command::PlanSave {
+        self.commands.push(Command::Save(SaveCommand::Plan {
             file: self.file.clone(),
             document: self.document.duplicate(),
-        });
+        }));
     }
 
     pub(crate) fn confirm_save(&mut self) {
@@ -303,10 +304,10 @@ impl App {
         if let Some(Page::Diff { plan, .. }) = self.pages.pop() {
             self.busy = Some(SAVING);
             self.lock_problem = plan.lock_problem.clone();
-            self.commands.push(Command::Save {
+            self.commands.push(Command::Save(SaveCommand::Write {
                 file: self.file.clone(),
                 plan,
-            });
+            }));
         }
     }
 }

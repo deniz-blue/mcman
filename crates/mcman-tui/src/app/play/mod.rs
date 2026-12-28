@@ -19,7 +19,7 @@ use crate::{
     app::{changes::same_entry, App, Page},
     icons::Icon,
     play_jobs::{PlayCommand, PlayJob, PlayReply, Sighting},
-    worker::Command,
+    worker::{Command, ManifestCommand},
 };
 
 mod chooser;
@@ -210,10 +210,11 @@ impl App {
         }
         self.notice = None;
         self.busy = Some("building");
-        self.commands.push(Command::Build {
-            manifest: self.file_path().to_owned(),
-            target: target.name.clone(),
-        });
+        self.commands
+            .push(Command::Manifest(ManifestCommand::Build {
+                manifest: self.file_path().to_owned(),
+                target: target.name.clone(),
+            }));
     }
 
     pub(crate) fn check_the_pack(&mut self) {
@@ -222,8 +223,9 @@ impl App {
         }
         self.notice = None;
         self.busy = Some("checking");
-        self.commands
-            .push(Command::Check(self.file_path().to_owned()));
+        self.commands.push(Command::Manifest(ManifestCommand::Check(
+            self.file_path().to_owned(),
+        )));
     }
 
     pub(crate) fn checked(&mut self, checked: Result<(CheckSummary, Option<String>), String>) {
@@ -257,7 +259,9 @@ impl App {
 
     pub(crate) fn read_the_lockfile_again(&mut self) {
         self.commands
-            .push(Command::ReadLockfile(self.file_path().to_owned()));
+            .push(Command::Manifest(ManifestCommand::ReadLockfile(
+                self.file_path().to_owned(),
+            )));
     }
 
     pub(crate) fn lockfile_read(&mut self, locked: Result<LockedVersions, String>) {

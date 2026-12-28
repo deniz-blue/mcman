@@ -6,7 +6,7 @@ use mcman_ops::broken::UnlockedEntry;
 use mcman_ops::editing::{
     key_of, Descriptions, LockProblem, LockedVersions, OpenPack, PackFile, SavePlan,
 };
-use mcman_tui::{App, Command, Page, Reply, Settings, SortOrder};
+use mcman_tui::{App, Command, Page, Reply, SaveCommand, Settings, SortOrder};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
 
@@ -333,7 +333,7 @@ fn save_as_asks_for_a_path_and_lists_what_is_left_behind() {
 
     press(&mut app, &[KeyCode::Enter]);
     let asked_to_write = app.take_commands(later()).into_iter().any(|command| {
-        matches!(command, Command::SaveAs { output, .. } if output == Path::new("/nowhere/copy.zip"))
+        matches!(command, Command::Save(SaveCommand::WriteAs { output, .. }) if output == Path::new("/nowhere/copy.zip"))
     });
     assert!(asked_to_write);
 }

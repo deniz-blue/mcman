@@ -62,34 +62,97 @@ pub enum Command {
         key: PictureKey,
         painter: Painter,
     },
-    List(PathBuf),
-    Count(PathBuf),
-    Preview(PathBuf),
-    PlanSave {
-        file: PackFile,
-        document: Box<dyn PackDocument>,
-    },
-    Save {
-        file: PackFile,
-        plan: SavePlan,
-    },
-    SaveAs {
-        file: PackFile,
-        document: Box<dyn PackDocument>,
-        output: PathBuf,
-    },
+    Disk(DiskRead),
+    Save(SaveCommand),
     Download {
         release: Release,
         folder: PathBuf,
     },
     Play(Box<PlayCommand>),
-    Build {
-        manifest: PathBuf,
-        target: String,
+    Manifest(ManifestCommand),
+    Reload(PackFile),
+}
+
+pub enum DiskRead {
+    List(PathBuf),
+    Count(PathBuf),
+    Preview(PathBuf),
+}
+
+pub enum SaveCommand {
+    Plan {
+        file: PackFile,
+        document: Box<dyn PackDocument>,
     },
+    Write {
+        file: PackFile,
+        plan: SavePlan,
+    },
+    WriteAs {
+        file: PackFile,
+        document: Box<dyn PackDocument>,
+        output: PathBuf,
+    },
+}
+
+pub enum ManifestCommand {
+    Build { manifest: PathBuf, target: String },
     ReadLockfile(PathBuf),
     Check(PathBuf),
-    Reload(PackFile),
+}
+
+impl DiskRead {
+    async fn answer(self) -> Reply {
+        match self {
+            Self::List(folder) => {
+                let listed = list_folder(&folder).await.map_err(message);
+                Reply::Listed(folder, listed)
+            }
+            Self::Count(folder) => {
+                let counted = count_files(&folder).await.map_err(message);
+                Reply::Counted(folder, counted)
+            }
+            Self::Preview(path) => {
+                let preview = preview_file(&path).map_err(message);
+                Reply::Previewed(path, preview)
+            }
+        }
+    }
+}
+
+impl SaveCommand {
+    async fn answer(self, ctx: &AppContext) -> Reply {
+        match self {
+            Self::Plan { file, document } => {
+                let planned = plan_save(ctx, &file, document.as_ref()).await;
+                Reply::SavePlanned(planned.map_err(message))
+            }
+            Self::Write { file, plan } => Reply::Saved(save(file, plan).await.map_err(message)),
+            Self::WriteAs {
+                file,
+                document,
+                output,
+            } => {
+                let saved = save_and_open_as(ctx, &file, document.as_ref(), &output).await;
+                Reply::SavedAs(output, saved.map_err(message))
+            }
+        }
+    }
+}
+
+impl ManifestCommand {
+    async fn answer(self, ctx: &AppContext) -> Reply {
+        match self {
+            Self::Build { manifest, target } => {
+                let built = build_target(ctx, manifest, target.clone()).await;
+                Reply::Built(target, built.map_err(message))
+            }
+            Self::ReadLockfile(manifest) => {
+                Reply::LockfileRead(locked_versions(&manifest).map_err(message))
+            }
+            Self::Check(manifest) => Reply::Checked(check(ctx, manifest).await.map_err(message)),
+        }
+    }
 }
 
 pub enum Reply {
@@ -232,31 +295,8 @@ pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
             let painted = paint(ctx, &key, painter).await.map(Box::new);
             Reply::Picture(key, painted)
         }
-        Command::List(folder) => {
-            let listed = list_folder(&folder).await.map_err(message);
-            Reply::Listed(folder, listed)
-        }
-        Command::Count(folder) => {
-            let counted = count_files(&folder).await.map_err(message);
-            Reply::Counted(folder, counted)
-        }
-        Command::Preview(path) => {
-            let preview = preview_file(&path).map_err(message);
-            Reply::Previewed(path, preview)
-        }
-        Command::PlanSave { file, document } => {
-            let planned = plan_save(ctx, &file, document.as_ref()).await;
-            Reply::SavePlanned(planned.map_err(message))
-        }
-        Command::Save { file, plan } => Reply::Saved(save(file, plan).await.map_err(message)),
-        Command::SaveAs {
-            file,
-            document,
-            output,
-        } => {
-            let saved = save_and_open_as(ctx, &file, document.as_ref(), &output).await;
-            Reply::SavedAs(output, saved.map_err(message))
-        }
+        Command::Disk(read) => read.answer().await,
+        Command::Save(save) => save.answer(ctx).await,
         Command::Download { release, folder } => {
             let saved = download_release(ctx, &release, &folder).await;
             Reply::Downloaded(saved.map_err(message))
@@ -268,14 +308,7 @@ pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
                 play_jobs::run(ctx, *command, message_with_a_reason_per_line).await,
             )
         }
-        Command::Build { manifest, target } => {
-            let built = build_target(ctx, manifest, target.clone()).await;
-            Reply::Built(target, built.map_err(message))
-        }
-        Command::ReadLockfile(manifest) => {
-            Reply::LockfileRead(locked_versions(&manifest).map_err(message))
-        }
-        Command::Check(manifest) => Reply::Checked(check(ctx, manifest).await.map_err(message)),
+        Command::Manifest(command) => command.answer(ctx).await,
         Command::Reload(file) => Reply::Reloaded(open_pack(file).map_err(message)),
     }
 }

@@ -7,7 +7,10 @@ use mcman_edit::{Entry, EntryId, EntryKind, OnDisk};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::DiskItem;
 
-use crate::{app::App, worker::Command};
+use crate::{
+    app::App,
+    worker::{Command, DiskRead},
+};
 
 #[derive(Default)]
 pub struct Disk {
@@ -142,7 +145,8 @@ impl App {
 
         if !self.disk.counts.contains_key(&folder) {
             self.disk.counts.insert(folder.clone(), None);
-            self.commands.push(Command::Count(folder.clone()));
+            self.commands
+                .push(Command::Disk(DiskRead::Count(folder.clone())));
         }
         if !self.folded.contains(&entry.id) {
             entry.children = self.on_disk(&folder, &entry.folder, seen);
@@ -157,7 +161,8 @@ impl App {
     ) -> Vec<Entry> {
         let Some(listing) = self.disk.listings.get(folder) else {
             self.disk.listings.insert(folder.to_owned(), None);
-            self.commands.push(Command::List(folder.to_owned()));
+            self.commands
+                .push(Command::Disk(DiskRead::List(folder.to_owned())));
             return Vec::new();
         };
         let Some(Ok(items)) = listing.clone() else {
