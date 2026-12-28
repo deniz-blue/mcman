@@ -12,8 +12,8 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::{
         commands::{UserCommand, ADD, BUILD, DELETE, EDIT, PLAY, QUIT, SAVE_AS, SIDE, UPDATE},
-        is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Page, PlayFocus,
-        PlayView, ProjectFocus, ProjectView, Tab,
+        is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Naming, Page, PlayFocus,
+        PlayView, ProjectFocus, ProjectView, SaveAsPage, Tab,
     },
     hits::Target,
     icons::{Icon, IconSet},
@@ -81,6 +81,11 @@ impl Hints {
 
     fn word(&mut self, key: &'static str, label: &str, code: KeyCode) {
         self.key(key, label, KeyEvent::from(code));
+    }
+
+    fn enter_and_esc(&mut self, on_enter: &str, on_esc: &str) {
+        self.word("enter", on_enter, KeyCode::Enter);
+        self.word("esc", on_esc, KeyCode::Esc);
     }
 
     fn control(&mut self, key: &'static str, label: &str, letter: char) {
@@ -228,16 +233,47 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
     }
 }
 
+fn entry_hints(app: &App, hints: &mut Hints) {
+    if app
+        .entry_on_page()
+        .is_some_and(|entry| entry.actions.remove)
+    {
+        hints.command(&DELETE, "delete");
+    }
+    if let Some(entry) = app.entry_on_page() {
+        target_hints(&entry, hints);
+    }
+    hints.save(app);
+    hints.word("?", "keys", KeyCode::Char('?'));
+}
+
+fn naming_hints(naming: &Naming, hints: &mut Hints) {
+    hints.word("enter", "create", KeyCode::Enter);
+    if !naming.suggestions().is_empty() {
+        hints.word("tab", "complete", KeyCode::Tab);
+    }
+    hints.word("esc", "cancel", KeyCode::Esc);
+}
+
+fn save_as_hints(app: &App, page: &SaveAsPage, hints: &mut Hints) {
+    let words = if page.left_behind.is_empty() {
+        "save"
+    } else {
+        "save anyway"
+    };
+    hints.word("enter", words, KeyCode::Enter);
+    hints.word("esc", "cancel", KeyCode::Esc);
+    scroll_hint(app, hints);
+}
+
 fn page_hints(app: &App, hints: &mut Hints) {
     if app.value_menu.is_some() {
-        hints.word("enter", "choose", KeyCode::Enter);
-        hints.word("esc", "close", KeyCode::Esc);
+        hints.enter_and_esc("choose", "close");
         return;
     }
     match app.page() {
         Page::Tree if app.held.is_some() => {
-            hints.word("enter", "put down", KeyCode::Enter);
-            hints.word("esc", "cancel", KeyCode::Esc);
+            hints.enter_and_esc("put down", "cancel");
             return;
         }
         Page::Tree => return tree_hints(app, hints),
@@ -261,56 +297,24 @@ fn page_hints(app: &App, hints: &mut Hints) {
         }
         Page::Settings { .. } => hints.word("enter", "change", KeyCode::Enter),
         Page::Commands(_) => {
-            hints.word("enter", "run", KeyCode::Enter);
-            hints.word("esc", "close", KeyCode::Esc);
+            hints.enter_and_esc("run", "close");
             return;
         }
         Page::Details(_) | Page::Help { .. } | Page::Findings { .. } => scroll_hint(app, hints),
         Page::Project(view) => project_hints(app, view, hints),
         Page::Entry(page) if page.typing.is_some() => {
-            hints.word("enter", "set", KeyCode::Enter);
-            hints.word("esc", "cancel", KeyCode::Esc);
+            hints.enter_and_esc("set", "cancel");
             return;
         }
-        Page::Entry(_) => {
-            if app
-                .entry_on_page()
-                .is_some_and(|entry| entry.actions.remove)
-            {
-                hints.command(&DELETE, "delete");
-            }
-            if let Some(entry) = app.entry_on_page() {
-                target_hints(&entry, hints);
-            }
-            hints.save(app);
-            hints.word("?", "keys", KeyCode::Char('?'));
-        }
+        Page::Entry(_) => entry_hints(app, hints),
         Page::Play(_) => play_hints(app, hints),
         Page::AddMenu(_) => {
-            hints.word("enter", "choose", KeyCode::Enter);
-            hints.word("esc", "close", KeyCode::Esc);
+            hints.enter_and_esc("choose", "close");
             return;
         }
-        Page::Naming(naming) => {
-            hints.word("enter", "create", KeyCode::Enter);
-            if !naming.suggestions().is_empty() {
-                hints.word("tab", "complete", KeyCode::Tab);
-            }
-            hints.word("esc", "cancel", KeyCode::Esc);
-            return;
-        }
+        Page::Naming(naming) => return naming_hints(naming, hints),
         Page::Preview(_) => hints.word("?", "keys", KeyCode::Char('?')),
-        Page::SaveAs(page) => {
-            let words = if page.left_behind.is_empty() {
-                "save"
-            } else {
-                "save anyway"
-            };
-            hints.word("enter", words, KeyCode::Enter);
-            hints.word("esc", "cancel", KeyCode::Esc);
-            scroll_hint(app, hints);
-            return;
-        }
+        Page::SaveAs(page) => return save_as_hints(app, page, hints),
         Page::Diff { .. } => {
             hints.control("ctrl+s", "save", 's');
             hints.word("esc", "cancel", KeyCode::Esc);

@@ -139,38 +139,60 @@ fn drop_the_middle(crumbs: &mut Vec<Shown>, set: IconSet, between: usize, room: 
     }
 }
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
-    let separator = format!(" {} ", app.icons().icon(Icon::Next));
+struct TitleBar {
+    crumbs: Vec<Shown>,
+    version: String,
+    right: Line<'static>,
+}
+
+impl TitleBar {
+    fn fitting(app: &App, width: u16) -> Self {
+        let between = separator(app).width();
+        let mut crumbs: Vec<Shown> = app
+            .crumbs()
+            .into_iter()
+            .map(|crumb| shown(app, crumb))
+            .collect();
+        let mut right = right_side(app, true);
+        let room = |right: &Line| usize::from(width).saturating_sub(right.width() + 1);
+        let mut version = app
+            .top
+            .version
+            .as_ref()
+            .filter(|_| app.shows_the_tree())
+            .map(|version| format!(" {version}"))
+            .unwrap_or_default();
+
+        let set = app.icons();
+        drop_the_middle(&mut crumbs, set, between, room(&right));
+        let is_tight = width_of(&crumbs, set, between) > room(&right);
+        if is_tight && crumbs.len() > 1 && set.has_pictures() {
+            crumbs[0].icons.clear();
+            crumbs[0].label = set.icon(Icon::Pack).trim_end().to_owned();
+        }
+        if width_of(&crumbs, set, between) + version.width() > room(&right) {
+            right = right_side(app, false);
+        }
+        if width_of(&crumbs, set, between) + version.width() > room(&right) {
+            version.clear();
+        }
+
+        Self {
+            crumbs,
+            version,
+            right,
+        }
+    }
+}
+
+fn separator(app: &App) -> String {
+    format!(" {} ", app.icons().icon(Icon::Next))
+}
+
+fn draw_crumbs(frame: &mut Frame, area: Rect, app: &mut App, crumbs: Vec<Shown>) -> u16 {
+    let separator = separator(app);
     let between = separator.width();
-    let mut crumbs: Vec<Shown> = app
-        .crumbs()
-        .into_iter()
-        .map(|crumb| shown(app, crumb))
-        .collect();
-    let mut right = right_side(app, true);
-    let room = |right: &Line| usize::from(area.width).saturating_sub(right.width() + 1);
-    let mut version = app
-        .top
-        .version
-        .as_ref()
-        .filter(|_| app.shows_the_tree())
-        .map(|version| format!(" {version}"))
-        .unwrap_or_default();
-
     let set = app.icons();
-    drop_the_middle(&mut crumbs, set, between, room(&right));
-    let is_tight = width_of(&crumbs, set, between) > room(&right);
-    if is_tight && crumbs.len() > 1 && set.has_pictures() {
-        crumbs[0].icons.clear();
-        crumbs[0].label = set.icon(Icon::Pack).trim_end().to_owned();
-    }
-    if width_of(&crumbs, set, between) + version.width() > room(&right) {
-        right = right_side(app, false);
-    }
-    if width_of(&crumbs, set, between) + version.width() > room(&right) {
-        version.clear();
-    }
-
     let count = crumbs.len();
     let mut x = area.x + 1;
 
@@ -195,6 +217,17 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         frame.render_widget(crumb.line(app, style), place);
         x += width;
     }
+
+    x
+}
+
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
+    let TitleBar {
+        crumbs,
+        version,
+        right,
+    } = TitleBar::fitting(app, area.width);
+    let mut x = draw_crumbs(frame, area, app, crumbs);
 
     let width = version.width() as u16;
     let place = Rect::new(x, area.y, width, 1).intersection(area);

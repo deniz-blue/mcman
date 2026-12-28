@@ -118,6 +118,35 @@ fn changelog(app: &App, text: &str, bases: &Bases, width: u16) -> Vec<Line<'stat
         .collect()
 }
 
+fn list_and_changelog(area: Rect, rows: &[ReleaseRow], room: u16) -> (Rect, Rect) {
+    if area.width >= SIDE_BY_SIDE_FROM {
+        let widest = rows.iter().flatten().map(Line::width).max().unwrap_or(0) as u16 + 1;
+        let columns = widest.min(room);
+        let list = Rect {
+            width: columns,
+            ..area
+        };
+        let log = Rect {
+            x: area.x + columns + 2,
+            width: area.width - columns - 2,
+            ..area
+        };
+
+        (list, log)
+    } else {
+        let height = (rows.iter().map(Vec::len).sum::<usize>() as u16)
+            .min(MOST_ROWS_ABOVE_THE_CHANGELOG)
+            .min(area.height);
+        let log = Rect {
+            y: area.y + (height + 1).min(area.height),
+            height: area.height.saturating_sub(height + 1),
+            ..area
+        };
+
+        (Rect { height, ..area }, log)
+    }
+}
+
 pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: u16) {
     let Some(view) = app.project() else {
         return;
@@ -155,34 +184,7 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
         (false, _) => area.width,
     };
     let rows = rows_within(room);
-    let widest = rows.iter().flatten().map(Line::width).max().unwrap_or(0) as u16 + 1;
-    let (list, log) = if is_side_by_side {
-        let columns = widest.min(room);
-        let log = Rect {
-            x: area.x + columns + 2,
-            width: area.width - columns - 2,
-            ..area
-        };
-
-        (
-            Rect {
-                width: columns,
-                ..area
-            },
-            log,
-        )
-    } else {
-        let height = (rows.iter().map(Vec::len).sum::<usize>() as u16)
-            .min(MOST_ROWS_ABOVE_THE_CHANGELOG)
-            .min(area.height);
-        let log = Rect {
-            y: area.y + (height + 1).min(area.height),
-            height: area.height.saturating_sub(height + 1),
-            ..area
-        };
-
-        (Rect { height, ..area }, log)
-    };
+    let (list, log) = list_and_changelog(area, &rows, room);
     let log = log.inner(Margin::new(changelog_margin, 0));
     let release = page.releases.get(view.version);
     let text = release

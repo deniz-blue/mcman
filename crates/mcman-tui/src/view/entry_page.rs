@@ -46,24 +46,25 @@ struct FieldShown {
 
 enum Content {
     Problem(Paragraph<'static>),
-    Field {
-        label: String,
-        value: Paragraph<'static>,
-        box_x: u16,
-        box_width: u16,
-        picks: bool,
-    },
+    Field(FieldBox),
     Button(ButtonFace),
     Heading(String),
-    Listed {
-        row: Listed,
-        version_at: (u16, u16),
-    },
-    Fact {
-        label: Line<'static>,
-        value: Paragraph<'static>,
-        value_x: u16,
-    },
+    Listed { row: Listed, version_at: (u16, u16) },
+    Fact(Fact),
+}
+
+struct FieldBox {
+    label: String,
+    value: Paragraph<'static>,
+    x: u16,
+    width: u16,
+    picks: bool,
+}
+
+struct Fact {
+    label: Line<'static>,
+    value: Paragraph<'static>,
+    value_x: u16,
 }
 
 struct Placed {
@@ -287,6 +288,189 @@ impl Widths {
     }
 }
 
+struct Block {
+    x: u16,
+    width: u16,
+    height: u16,
+    content: Content,
+}
+
+struct Blocks<'a> {
+    app: &'a App,
+    entry: &'a Entry,
+    widths: Widths,
+    width: u16,
+    listed: std::vec::IntoIter<Listed>,
+}
+
+impl Blocks<'_> {
+    fn block_of(&mut self, row: &PageRow) -> Option<Block> {
+        if let Some(field) = field_of(self.app, self.entry, row) {
+            return Some(self.field(field));
+        }
+        if let Some(face) = button_of(self.app, self.entry, row) {
+            return Some(self.button(face));
+        }
+        if let Some((label, value)) = fact_of(self.app, self.entry, row) {
+            return Some(self.fact(label, value));
+        }
+
+        match row {
+            PageRow::Problem(problem) => Some(self.problem(problem)),
+            PageRow::Heading(heading) => Some(self.across(1, Content::Heading(heading.clone()))),
+            PageRow::Listed(_) => self.listed.next().map(|row| self.listed(row)),
+            _ => None,
+        }
+    }
+
+    fn across(&self, height: u16, content: Content) -> Block {
+        Block {
+            x: 0,
+            width: self.width,
+            height,
+            content,
+        }
+    }
+
+    fn field(&self, field: FieldShown) -> Block {
+        let value = wrapped(field.value);
+        let height = lines_of(&value, self.widths.box_width - IN_A_BOX);
+        let content = Content::Field(FieldBox {
+            label: field.label,
+            value,
+            x: self.widths.box_x,
+            width: self.widths.box_width,
+            picks: field.picks,
+        });
+
+        self.across(height, content)
+    }
+
+    fn button(&self, face: ButtonFace) -> Block {
+        let natural = columns(face.words.width()) + BUTTON_PADDING * 2;
+        let width = natural.min(self.width.saturating_sub(EDGE));
+        let inside = width.saturating_sub(BUTTON_PADDING * 2);
+        let height = lines_of(&wrapped(face.words.clone()), inside);
+
+        Block {
+            x: EDGE,
+            width,
+            height,
+            content: Content::Button(face),
+        }
+    }
+
+    fn fact(&self, label: Line<'static>, value: Line<'static>) -> Block {
+        let value_x = match label.width() {
+            0 => EDGE,
+            _ => self.widths.fact_values_x,
+        };
+        let value = wrapped(value);
+        let height = lines_of(&value, self.width.saturating_sub(value_x));
+        let content = Content::Fact(Fact {
+            label,
+            value,
+            value_x,
+        });
+
+        self.across(height, content)
+    }
+
+    fn problem(&self, problem: &str) -> Block {
+        let text = wrapped(Line::styled(problem.to_owned(), self.app.colors.bad));
+        let width = self.width.saturating_sub(EDGE * 2);
+
+        Block {
+            x: EDGE,
+            width,
+            height: lines_of(&text, width),
+            content: Content::Problem(text),
+        }
+    }
+
+    fn listed(&self, row: Listed) -> Block {
+        let version_width = columns(row.version.width());
+        let lines = columns(row.lines.len()).max(1);
+        let end = row.lines.first().map_or(0, Line::width);
+        let after_the_name = EDGE + columns(end) + BEFORE_A_VERSION;
+        let at_the_edge = self.width.saturating_sub(EDGE + version_width);
+        let version_at = if version_width == 0 || after_the_name <= at_the_edge {
+            (at_the_edge, 0)
+        } else {
+            (EDGE + row.indent, lines)
+        };
+        let height = lines.max(version_at.1 + 1);
+
+        self.across(height, Content::Listed { row, version_at })
+    }
+}
+
+struct Flow<'a> {
+    width: u16,
+    y: u16,
+    button_x: u16,
+    buttons_height: u16,
+    previous: Option<&'a PageRow>,
+    follows_a_button: bool,
+}
+
+impl<'a> Flow<'a> {
+    fn new(width: u16) -> Self {
+        Self {
+            width,
+            y: 0,
+            button_x: EDGE,
+            buttons_height: 0,
+            previous: None,
+            follows_a_button: false,
+        }
+    }
+
+    fn go_on_to(&mut self, row: &'a PageRow) {
+        let is_button = row.is_a_button();
+        self.follows_a_button = self.previous.is_some_and(PageRow::is_a_button);
+        if self.follows_a_button && !is_button {
+            self.y += self.buttons_height;
+        }
+        let starts_a_block = match row {
+            PageRow::Heading(_) => true,
+            PageRow::Problem(_) => false,
+            _ if is_button => !self.follows_a_button,
+            _ => matches!(self.previous, Some(PageRow::Problem(_))),
+        };
+        if starts_a_block && self.y > 0 {
+            self.y += 1;
+        }
+        self.previous = Some(row);
+    }
+
+    fn area_of(&mut self, block: &Block) -> Rect {
+        if self.previous.is_some_and(PageRow::is_a_button) {
+            return self.area_of_a_button(block.width, block.height);
+        }
+        let area = Rect::new(block.x, self.y, block.width, block.height);
+        self.y += area.height;
+
+        area
+    }
+
+    fn area_of_a_button(&mut self, width: u16, height: u16) -> Rect {
+        let is_past_the_edge = self.button_x + width > self.width;
+        if self.follows_a_button && is_past_the_edge {
+            self.y += self.buttons_height + 1;
+        }
+        if !self.follows_a_button || is_past_the_edge {
+            self.button_x = EDGE;
+            self.buttons_height = 0;
+        }
+        self.buttons_height = self.buttons_height.max(height);
+        let area = Rect::new(self.button_x, self.y, width, height);
+        self.button_x += width + BETWEEN_BUTTONS;
+
+        area
+    }
+}
+
 fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) -> Vec<Placed> {
     let by_id = entries_by_id(&app.entries);
     let reached: Vec<&Entry> = rows
@@ -296,115 +480,28 @@ fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) 
             _ => None,
         })
         .collect();
-    let listed = tree::listed(app, &reached, width.saturating_sub(EDGE * 2));
-    let widths = Widths::of(app, entry, rows, width, fills);
-    let mut listed = listed.into_iter();
+    let mut blocks = Blocks {
+        app,
+        entry,
+        widths: Widths::of(app, entry, rows, width, fills),
+        width,
+        listed: tree::listed(app, &reached, width.saturating_sub(EDGE * 2)).into_iter(),
+    };
+    let mut flow = Flow::new(width);
     let mut placed = Vec::with_capacity(rows.len());
-    let (mut y, mut button_x, mut selectable) = (0, EDGE, 0);
-    let mut buttons_height = 0;
-    let mut previous: Option<&PageRow> = None;
+    let mut selectable = 0;
 
     for row in rows {
-        let is_button = row.is_a_button();
-        let follows_a_button = previous.is_some_and(PageRow::is_a_button);
-        if follows_a_button && !is_button {
-            y += buttons_height;
-        }
-        let starts_a_block = match row {
-            PageRow::Heading(_) => true,
-            PageRow::Problem(_) => false,
-            _ if is_button => !follows_a_button,
-            _ => matches!(previous, Some(PageRow::Problem(_))),
+        flow.go_on_to(row);
+        let Some(block) = blocks.block_of(row) else {
+            continue;
         };
-        if starts_a_block && y > 0 {
-            y += 1;
-        }
-        previous = Some(row);
-        let across = Rect::new(0, y, width, 1);
-        let (area, content) = if let Some(field) = field_of(app, entry, row) {
-            let value = wrapped(field.value);
-            let height = lines_of(&value, widths.box_width - IN_A_BOX);
-            let content = Content::Field {
-                label: field.label,
-                value,
-                box_x: widths.box_x,
-                box_width: widths.box_width,
-                picks: field.picks,
-            };
-
-            (Rect { height, ..across }, content)
-        } else if let Some(face) = button_of(app, entry, row) {
-            let natural = columns(face.words.width()) + BUTTON_PADDING * 2;
-            let wide = natural.min(width.saturating_sub(EDGE));
-            let inside = wide.saturating_sub(BUTTON_PADDING * 2);
-            let height = lines_of(&wrapped(face.words.clone()), inside);
-            if follows_a_button && button_x + wide > width {
-                y += buttons_height + 1;
-                button_x = EDGE;
-                buttons_height = 0;
-            } else if !follows_a_button {
-                button_x = EDGE;
-                buttons_height = 0;
-            }
-            buttons_height = buttons_height.max(height);
-            let area = Rect::new(button_x, y, wide, height);
-            button_x += wide + BETWEEN_BUTTONS;
-
-            (area, Content::Button(face))
-        } else if let Some((label, value)) = fact_of(app, entry, row) {
-            let value_x = match label.width() {
-                0 => EDGE,
-                _ => widths.fact_values_x,
-            };
-            let value = wrapped(value);
-            let height = lines_of(&value, width.saturating_sub(value_x));
-            let content = Content::Fact {
-                label,
-                value,
-                value_x,
-            };
-
-            (Rect { height, ..across }, content)
-        } else {
-            match row {
-                PageRow::Problem(problem) => {
-                    let text = wrapped(Line::styled(problem.clone(), app.colors.bad));
-                    let height = lines_of(&text, width.saturating_sub(EDGE * 2));
-                    let area = Rect::new(EDGE, y, width.saturating_sub(EDGE * 2), height);
-
-                    (area, Content::Problem(text))
-                }
-                PageRow::Heading(heading) => (across, Content::Heading(heading.clone())),
-                PageRow::Listed(_) => {
-                    let Some(row) = listed.next() else {
-                        continue;
-                    };
-                    let version_width = columns(row.version.width());
-                    let lines = columns(row.lines.len()).max(1);
-                    let end = row.lines.first().map_or(0, Line::width);
-                    let after_the_name = EDGE + columns(end) + BEFORE_A_VERSION;
-                    let at_the_edge = width.saturating_sub(EDGE + version_width);
-                    let version_at = if version_width == 0 || after_the_name <= at_the_edge {
-                        (at_the_edge, 0)
-                    } else {
-                        (EDGE + row.indent, lines)
-                    };
-                    let height = lines.max(version_at.1 + 1);
-                    let content = Content::Listed { row, version_at };
-
-                    (Rect { height, ..across }, content)
-                }
-                _ => continue,
-            }
-        };
+        let area = flow.area_of(&block);
         let index = row.is_selectable(entry).then_some(selectable);
         selectable += usize::from(index.is_some());
-        if !is_button {
-            y += area.height;
-        }
         placed.push(Placed {
             area,
-            content,
+            content: block.content,
             index,
         });
     }
@@ -444,123 +541,149 @@ fn draw_typed(frame: &mut Frame, app: &App, value: Rect) {
     frame.set_cursor_position(cursor);
 }
 
+struct ItemShown {
+    place: Rect,
+    skipped: u16,
+    target: Option<Target>,
+    marked: Option<Style>,
+    is_selected: bool,
+}
+
+impl ItemShown {
+    fn inset(&self, x: u16, down: u16) -> Rect {
+        Rect {
+            x: self.place.x + x,
+            y: self.place.y + down,
+            width: self.place.width.saturating_sub(x),
+            height: self.place.height.saturating_sub(down),
+        }
+        .intersection(self.place)
+    }
+
+    fn draw_button(self, frame: &mut Frame, app: &mut App, face: ButtonFace) {
+        let before = Rect {
+            x: self.place.x.saturating_sub(1),
+            width: self.place.width + 1,
+            ..self.place
+        };
+        let face = ButtonFace {
+            is_selected: self.is_selected,
+            ..face
+        };
+        button(frame, app, before, face, self.target);
+    }
+
+    fn draw_heading(self, frame: &mut Frame, app: &App, heading: &str) {
+        let line = match app.icons() {
+            IconSet::Plain => "-",
+            _ => "─",
+        };
+        let used = columns(Line::raw(heading).width()) + EDGE * 2 + 1;
+        let rule = line.repeat(usize::from(self.place.width.saturating_sub(used)));
+        let spans = vec![
+            Span::raw(format!("{heading} ")),
+            Span::styled(rule, app.colors.dim),
+        ];
+        frame.render_widget(Line::from(spans), self.inset(EDGE, 0));
+    }
+
+    fn draw_field(self, frame: &mut Frame, app: &mut App, shown: FieldBox) {
+        let boxed = Rect {
+            width: shown.width,
+            ..self.inset(shown.x, 0)
+        }
+        .intersection(self.place);
+        if let Some(target) = &self.target {
+            app.hits.add(self.place, target.clone());
+            app.hits.add(boxed, target.clone());
+        }
+        if self.skipped == 0 {
+            let label = Line::from(Span::styled(shown.label, app.colors.dim));
+            frame.render_widget(label, self.inset(EDGE, 0));
+        }
+        if let Some(style) = self.marked {
+            frame.buffer_mut().set_style(boxed, style);
+        }
+        let value = shown.value.scroll((self.skipped, 0));
+        field(
+            frame,
+            app,
+            boxed,
+            value,
+            shown.picks.then_some(Icon::Opened),
+        );
+        if self.is_selected && self.skipped == 0 {
+            let typed_into = Rect {
+                height: 1,
+                ..inside_a_field(boxed)
+            };
+            draw_typed(frame, app, typed_into.intersection(boxed));
+        }
+    }
+
+    fn draw_listed(self, frame: &mut Frame, app: &mut App, row: Listed, version_at: (u16, u16)) {
+        let place = self.place;
+        if let Some(target) = &self.target {
+            app.hits.add(place, target.clone());
+        }
+        if let Some(style) = self.marked {
+            frame.buffer_mut().set_style(place, style);
+        }
+        let shown_lines = row.lines.into_iter().skip(usize::from(self.skipped));
+        for (down, line) in shown_lines.enumerate() {
+            frame.render_widget(line, self.inset(EDGE, columns(down)));
+        }
+        if let Some(down) = version_at.1.checked_sub(self.skipped) {
+            frame.render_widget(row.version, self.inset(version_at.0, down));
+        }
+        if let Some(beside) = &row.art {
+            if let Some(down) = beside.line.checked_sub(self.skipped) {
+                if EDGE + beside.column + 2 <= place.width && down < place.height {
+                    let (x, y) = (place.x + EDGE + beside.column, place.y + down);
+                    draw_art(frame, x, y, app, &beside.art);
+                }
+            }
+        }
+    }
+
+    fn draw_fact(self, frame: &mut Frame, app: &mut App, fact: Fact) {
+        if let Some(target) = &self.target {
+            app.hits.add(self.place, target.clone());
+            if let Some(style) = self.marked {
+                frame.buffer_mut().set_style(self.place, style);
+            }
+        }
+        if self.skipped == 0 {
+            frame.render_widget(fact.label, self.inset(EDGE, 0));
+        }
+        let value = fact.value.scroll((self.skipped, 0));
+        frame.render_widget(value, self.inset(fact.value_x, 0));
+    }
+}
+
 fn draw_item(frame: &mut Frame, app: &mut App, visible: Visible, item: Placed, is_selected: bool) {
     let Visible { place, skipped } = visible;
-    let target = item.index.map(Target::Item);
     let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
     let marked = match (is_selected, hovered) {
         (true, _) => Some(app.colors.selected),
         (_, true) => Some(app.colors.hover),
         _ => None,
     };
-    let from = |x: u16, down: u16| {
-        Rect {
-            x: place.x + x,
-            y: place.y + down,
-            width: place.width.saturating_sub(x),
-            height: place.height.saturating_sub(down),
-        }
-        .intersection(place)
+    let shown = ItemShown {
+        place,
+        skipped,
+        target: item.index.map(Target::Item),
+        marked,
+        is_selected,
     };
+
     match item.content {
         Content::Problem(text) => frame.render_widget(text.scroll((skipped, 0)), place),
-        Content::Button(face) => {
-            let before = Rect {
-                x: place.x.saturating_sub(1),
-                width: place.width + 1,
-                ..place
-            };
-            let face = ButtonFace {
-                is_selected,
-                ..face
-            };
-            button(frame, app, before, face, target);
-        }
-        Content::Heading(heading) => {
-            let line = match app.icons() {
-                IconSet::Plain => "-",
-                _ => "─",
-            };
-            let used = columns(Line::raw(heading.as_str()).width()) + EDGE * 2 + 1;
-            let rule = line.repeat(usize::from(place.width.saturating_sub(used)));
-            let spans = vec![
-                Span::raw(format!("{heading} ")),
-                Span::styled(rule, app.colors.dim),
-            ];
-            frame.render_widget(Line::from(spans), from(EDGE, 0));
-        }
-        Content::Field {
-            label,
-            value,
-            box_x,
-            box_width,
-            picks,
-        } => {
-            let boxed = Rect {
-                width: box_width,
-                ..from(box_x, 0)
-            }
-            .intersection(place);
-            if let Some(target) = target {
-                app.hits.add(place, target.clone());
-                app.hits.add(boxed, target);
-            }
-            if skipped == 0 {
-                let label = Line::from(Span::styled(label, app.colors.dim));
-                frame.render_widget(label, from(EDGE, 0));
-            }
-            if let Some(style) = marked {
-                frame.buffer_mut().set_style(boxed, style);
-            }
-            let value = value.scroll((skipped, 0));
-            field(frame, app, boxed, value, picks.then_some(Icon::Opened));
-            if is_selected && skipped == 0 {
-                let typed_into = Rect {
-                    height: 1,
-                    ..inside_a_field(boxed)
-                };
-                draw_typed(frame, app, typed_into.intersection(boxed));
-            }
-        }
-        Content::Listed { row, version_at } => {
-            if let Some(target) = target {
-                app.hits.add(place, target);
-            }
-            if let Some(style) = marked {
-                frame.buffer_mut().set_style(place, style);
-            }
-            let shown_lines = row.lines.into_iter().skip(usize::from(skipped));
-            for (down, line) in shown_lines.enumerate() {
-                frame.render_widget(line, from(EDGE, columns(down)));
-            }
-            if let Some(down) = version_at.1.checked_sub(skipped) {
-                frame.render_widget(row.version, from(version_at.0, down));
-            }
-            if let Some(beside) = &row.art {
-                if let Some(down) = beside.line.checked_sub(skipped) {
-                    if EDGE + beside.column + 2 <= place.width && down < place.height {
-                        let (x, y) = (place.x + EDGE + beside.column, place.y + down);
-                        draw_art(frame, x, y, app, &beside.art);
-                    }
-                }
-            }
-        }
-        Content::Fact {
-            label,
-            value,
-            value_x,
-        } => {
-            if let Some(target) = target {
-                app.hits.add(place, target);
-                if let Some(style) = marked {
-                    frame.buffer_mut().set_style(place, style);
-                }
-            }
-            if skipped == 0 {
-                frame.render_widget(label, from(EDGE, 0));
-            }
-            frame.render_widget(value.scroll((skipped, 0)), from(value_x, 0));
-        }
+        Content::Button(face) => shown.draw_button(frame, app, face),
+        Content::Heading(heading) => shown.draw_heading(frame, app, &heading),
+        Content::Field(field) => shown.draw_field(frame, app, field),
+        Content::Listed { row, version_at } => shown.draw_listed(frame, app, row, version_at),
+        Content::Fact(fact) => shown.draw_fact(frame, app, fact),
     }
 }
 

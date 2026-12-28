@@ -78,6 +78,36 @@ fn draw_large_icon(frame: &mut Frame, place: Rect, app: &mut App, key: &PictureK
     }
 }
 
+struct HeaderWords {
+    title: Line<'static>,
+    summary: Option<String>,
+    downloads: Option<String>,
+}
+
+impl HeaderWords {
+    fn of(app: &App, entry: &Entry, is_beside_an_icon: bool) -> Self {
+        let description = app.description(entry);
+        let title = if is_beside_an_icon {
+            Line::styled(app.title(entry), bold())
+        } else {
+            title_line(app, entry)
+        };
+        let summary = description
+            .and_then(|description| description.summary.as_deref())
+            .map(str::to_owned)
+            .or_else(|| contents_summary(entry));
+        let downloads = description
+            .and_then(|description| description.downloads)
+            .map(|count| format!("{} downloads", project::count_of(count)));
+
+        Self {
+            title,
+            summary,
+            downloads,
+        }
+    }
+}
+
 fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
     let icon = header_icon(app, entry);
     let has_room_for_an_icon = !matches!(icon, HeaderIcon::BesideTheTitle);
@@ -93,21 +123,13 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
         width: area.width.saturating_sub(indent).max(1),
         ..area
     };
-    let description = app.description(entry);
-    let expects_words =
-        project_of(entry).is_some() && (description.is_some() || app.is_being_described(entry));
-    let title = if has_room_for_an_icon {
-        Line::styled(app.title(entry), bold())
-    } else {
-        title_line(app, entry)
-    };
-    let summary = description
-        .and_then(|description| description.summary.as_deref())
-        .map(str::to_owned)
-        .or_else(|| contents_summary(entry));
-    let downloads = description
-        .and_then(|description| description.downloads)
-        .map(|count| format!("{} downloads", project::count_of(count)));
+    let expects_words = project_of(entry).is_some()
+        && (app.description(entry).is_some() || app.is_being_described(entry));
+    let HeaderWords {
+        title,
+        summary,
+        downloads,
+    } = HeaderWords::of(app, entry, has_room_for_an_icon);
 
     let title = wrapped(title);
     let title_rows = rows_of(&title, text.width);

@@ -391,16 +391,7 @@ fn checkbox(app: &App, picked: usize, of: usize) -> Line<'static> {
     }
 }
 
-fn change_row(app: &App, session: &Session, change: &Change, width: u16, column: u16) -> Part {
-    let focus = PlayFocus::Change(change.path.clone());
-    let is_selected = session.selected().as_ref() == Some(&focus);
-    let name = name_of_the_change(change);
-    let mut name = match kind_of_the_mod(app, change) {
-        Some(kind) => after_icon(app, addon_icon(kind, &change.display_name, false), &name),
-        None => vec![Span::raw(name)],
-    };
-    name.insert(0, Span::raw(" "));
-    name.insert(0, mark_of(app, change.event));
+fn notes_about(change: &Change, is_selected: bool) -> Vec<String> {
     let mut notes = Vec::new();
     if let Action::ByHand { reason } = &change.action {
         notes.push(reason.clone());
@@ -411,6 +402,21 @@ fn change_row(app: &App, session: &Session, change: &Change, width: u16, column:
     if is_selected && !change.also_reaches.is_empty() {
         notes.push(format!("also in {}", change.also_reaches.join(", ")));
     }
+
+    notes
+}
+
+fn change_row(app: &App, session: &Session, change: &Change, width: u16, column: u16) -> Part {
+    let focus = PlayFocus::Change(change.path.clone());
+    let is_selected = session.selected().as_ref() == Some(&focus);
+    let name = name_of_the_change(change);
+    let mut name = match kind_of_the_mod(app, change) {
+        Some(kind) => after_icon(app, addon_icon(kind, &change.display_name, false), &name),
+        None => vec![Span::raw(name)],
+    };
+    name.insert(0, Span::raw(" "));
+    name.insert(0, mark_of(app, change.event));
+    let notes = notes_about(change, is_selected);
 
     let mut cells = Vec::new();
     if change.can_be_taken() {
@@ -710,40 +716,79 @@ fn draw_prompt(frame: &mut Frame, place: Rect, app: &App, input: &Input) {
     frame.set_cursor_position(cursor);
 }
 
-fn draw_part(frame: &mut Frame, area: Rect, app: &mut App, part: Part, visible: Visible) {
-    let Visible { place, skipped } = visible;
-    let inside = Rect {
+fn inside_the_margins(place: Rect) -> Rect {
+    Rect {
         x: place.x + 1,
         width: place.width.saturating_sub(2),
         ..place
-    };
-    match part {
-        Part::Gap => {}
-        Part::Prompt(input) => draw_prompt(frame, inside, app, &input),
-        Part::Buttons(buttons) => {
-            let places = button_places(&buttons, inside.width);
-            for (one, (x, y)) in buttons.into_iter().zip(places) {
-                let Some(y) = y.checked_sub(skipped) else {
-                    continue;
-                };
-                let at = Rect {
-                    x: place.x + x,
-                    y: place.y + y,
-                    width: place.width.saturating_sub(x),
-                    height: 1,
-                }
-                .intersection(area);
-                if at.is_empty() {
-                    continue;
-                }
-                let target = Some(Target::Play(one.focus));
-                let face = ButtonFace {
-                    is_selected: one.is_selected,
-                    ..one.label.clone().into()
-                };
-                button(frame, app, at, face, target);
+    }
+}
+
+fn draw_buttons(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut App,
+    buttons: Vec<Button>,
+    visible: Visible,
+) {
+    let Visible { place, skipped } = visible;
+    let places = button_places(&buttons, inside_the_margins(place).width);
+    for (one, (x, y)) in buttons.into_iter().zip(places) {
+        let Some(y) = y.checked_sub(skipped) else {
+            continue;
+        };
+        let at = Rect {
+            x: place.x + x,
+            y: place.y + y,
+            width: place.width.saturating_sub(x),
+            height: 1,
+        }
+        .intersection(area);
+        if at.is_empty() {
+            continue;
+        }
+        let target = Some(Target::Play(one.focus));
+        let face = ButtonFace {
+            is_selected: one.is_selected,
+            ..one.label.clone().into()
+        };
+        button(frame, app, at, face, target);
+    }
+}
+
+fn draw_cells(frame: &mut Frame, app: &mut App, cells: Vec<Cell>, visible: Visible) {
+    let Visible { place, skipped } = visible;
+    let inside = inside_the_margins(place);
+    for cell in cells {
+        let at = Rect {
+            x: inside.x + cell.x,
+            width: cell.width,
+            ..place
+        }
+        .intersection(inside);
+        if at.is_empty() {
+            continue;
+        }
+        match cell.drawn {
+            Drawn::Words(text) => {
+                frame.render_widget(wrapped_keeping_indent(text).scroll((skipped, 0)), at);
+            }
+            Drawn::Spinner => {
+                frame.render_widget(spinner(app), Rect { height: 1, ..at });
             }
         }
+        if let Some(target) = cell.target {
+            app.hits.add(Rect { height: 1, ..at }, target);
+        }
+    }
+}
+
+fn draw_part(frame: &mut Frame, area: Rect, app: &mut App, part: Part, visible: Visible) {
+    let place = visible.place;
+    match part {
+        Part::Gap => {}
+        Part::Prompt(input) => draw_prompt(frame, inside_the_margins(place), app, &input),
+        Part::Buttons(buttons) => draw_buttons(frame, area, app, buttons, visible),
         Part::Row {
             cells,
             target,
@@ -759,28 +804,7 @@ fn draw_part(frame: &mut Frame, area: Rect, app: &mut App, part: Part, visible: 
             if let Some(target) = target {
                 app.hits.add(place, target);
             }
-            for cell in cells {
-                let at = Rect {
-                    x: inside.x + cell.x,
-                    width: cell.width,
-                    ..place
-                }
-                .intersection(inside);
-                if at.is_empty() {
-                    continue;
-                }
-                match cell.drawn {
-                    Drawn::Words(text) => {
-                        frame.render_widget(wrapped_keeping_indent(text).scroll((skipped, 0)), at);
-                    }
-                    Drawn::Spinner => {
-                        frame.render_widget(spinner(app), Rect { height: 1, ..at });
-                    }
-                }
-                if let Some(target) = cell.target {
-                    app.hits.add(Rect { height: 1, ..at }, target);
-                }
-            }
+            draw_cells(frame, app, cells, visible);
         }
     }
 }

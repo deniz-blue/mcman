@@ -16,6 +16,51 @@ const ROWS_UNDER_THE_PICTURE: u16 = 3;
 const BEFORE_THE_COUNTER: u16 = 2;
 const ARROW: u16 = 3;
 
+struct Caption {
+    title: String,
+    words: String,
+    number: usize,
+    count: usize,
+    is_focused: bool,
+}
+
+impl Caption {
+    fn draw(self, frame: &mut Frame, area: Rect, app: &mut App) {
+        if self.is_focused {
+            let band = Rect::new(area.x, area.y, area.width, 1).intersection(area);
+            frame.buffer_mut().set_style(band, app.colors.selected);
+        }
+        let counter = format!("{}/{}", self.number, self.count);
+        let mut spans = vec![
+            Span::styled("‹ ", bold()),
+            Span::styled(counter.clone(), app.colors.dim),
+            Span::styled(" › ", bold()),
+            Span::styled(format!(" {}", self.title), bold()),
+        ];
+        if self.count < 2 {
+            spans.drain(..3);
+        } else {
+            let previous = Rect::new(area.x, area.y, ARROW, 1).intersection(area);
+            let next = Rect::new(
+                area.x + BEFORE_THE_COUNTER + counter.len() as u16,
+                area.y,
+                ARROW,
+                1,
+            );
+            app.hits.add(previous, Target::TurnPicture(-1));
+            app.hits
+                .add(next.intersection(area), Target::TurnPicture(1));
+        }
+        let words = [Line::from(spans), Line::styled(self.words, app.colors.dim)];
+        let place =
+            Rect::new(area.x, area.y, area.width, ROWS_UNDER_THE_PICTURE).intersection(area);
+        frame.render_widget(
+            Paragraph::new(words.to_vec()).wrap(Wrap { trim: false }),
+            place,
+        );
+    }
+}
+
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(view) = app.project() else {
         return;
@@ -51,38 +96,17 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     picture::draw(frame, place, app, &key, &shown.title);
 
     let under = area.y + rows.min(room);
-    if is_focused {
-        let band = Rect::new(area.x, under, area.width, 1).intersection(area);
-        frame.buffer_mut().set_style(band, app.colors.selected);
-    }
-    let counter = format!("{number}/{count}");
-    let mut spans = vec![
-        Span::styled("‹ ", bold()),
-        Span::styled(counter.clone(), app.colors.dim),
-        Span::styled(" › ", bold()),
-        Span::styled(format!(" {}", shown.title), bold()),
-    ];
-    if count < 2 {
-        spans.drain(..3);
-    } else {
-        let previous = Rect::new(area.x, under, ARROW, 1).intersection(area);
-        let next = Rect::new(
-            area.x + BEFORE_THE_COUNTER + counter.len() as u16,
-            under,
-            ARROW,
-            1,
-        );
-        app.hits.add(previous, Target::TurnPicture(-1));
-        app.hits
-            .add(next.intersection(area), Target::TurnPicture(1));
-    }
-    let words = [
-        Line::from(spans),
-        Line::styled(shown.caption, app.colors.dim),
-    ];
-    let place = Rect::new(area.x, under, area.width, ROWS_UNDER_THE_PICTURE).intersection(area);
-    frame.render_widget(
-        Paragraph::new(words.to_vec()).wrap(Wrap { trim: false }),
-        place,
-    );
+    let caption = Caption {
+        title: shown.title,
+        words: shown.caption,
+        number,
+        count,
+        is_focused,
+    };
+    let below_the_picture = Rect {
+        y: under,
+        height: area.bottom().saturating_sub(under),
+        ..area
+    };
+    caption.draw(frame, below_the_picture, app);
 }

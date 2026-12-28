@@ -188,25 +188,54 @@ fn draw_the_name_being_typed(frame: &mut Frame, row: Rect, typed_at: u16, app: &
     }
 }
 
+struct TreeTable {
+    columns: Columns,
+    rows: Vec<Row<'static>>,
+    heights: Vec<u16>,
+    folds: Vec<Option<(u16, u16)>>,
+    typed: Vec<Option<u16>>,
+    arts: Vec<Option<(u16, RowArt)>>,
+}
+
+impl TreeTable {
+    fn of(app: &App, width: u16) -> Self {
+        let filtering = !app.filter.value().is_empty();
+        let rows = app.rows();
+        let has_formats = rows.iter().any(|row| format_icon(row.entry).is_some());
+        let mut all: Vec<Cells> = rows
+            .iter()
+            .skip(1)
+            .map(|row| cells(app, row, filtering, has_formats))
+            .collect();
+        let columns = Columns::fitting(&all, width);
+        let folds = all.iter().map(|cells| cells.fold).collect();
+        let typed = all.iter().map(|cells| cells.typed_at).collect();
+        let arts = all.iter_mut().map(|cells| cells.art.take()).collect();
+        let (rows, row_heights): (Vec<Row>, Vec<u16>) = all
+            .into_iter()
+            .map(|cells| columns.row(app, cells, width))
+            .unzip();
+
+        Self {
+            columns,
+            rows,
+            heights: std::iter::once(0).chain(row_heights).collect(),
+            folds,
+            typed,
+            arts,
+        }
+    }
+}
+
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
-    let filtering = !app.filter.value().is_empty();
-    let rows = app.rows();
-    let has_formats = rows.iter().any(|row| format_icon(row.entry).is_some());
-    let all: Vec<Cells> = rows
-        .iter()
-        .skip(1)
-        .map(|row| cells(app, row, filtering, has_formats))
-        .collect();
-    let columns = Columns::fitting(&all, area.width);
-    let folds: Vec<Option<(u16, u16)>> = all.iter().map(|cells| cells.fold).collect();
-    let typed: Vec<Option<u16>> = all.iter().map(|cells| cells.typed_at).collect();
-    let mut all = all;
-    let arts: Vec<Option<(u16, RowArt)>> = all.iter_mut().map(|cells| cells.art.take()).collect();
-    let (rows, row_heights): (Vec<Row>, Vec<u16>) = all
-        .into_iter()
-        .map(|cells| columns.row(app, cells, area.width))
-        .unzip();
-    let heights: Vec<u16> = std::iter::once(0).chain(row_heights).collect();
+    let TreeTable {
+        columns,
+        rows,
+        heights,
+        folds,
+        typed,
+        arts,
+    } = TreeTable::of(app, area.width);
     keep_in_view(app, area.height, &heights);
 
     let mut table = Vec::new();
