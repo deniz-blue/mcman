@@ -7,10 +7,7 @@ use miette::{bail, Result};
 
 use crate::{
     context::AppContext,
-    publish::{
-        destination::ReleasePage,
-        release::{Channel, Release, ReleaseUpload},
-    },
+    publish::release::{Channel, Release, ReleaseUpload},
 };
 
 pub(crate) struct CurseForgeUpload {
@@ -86,11 +83,7 @@ impl ReleaseUpload for CurseForgeUpload {
         Some("CurseForge reviews a new file before it shows.".to_owned())
     }
 
-    async fn send(&self, release: &Release) -> Result<String> {
-        let page = ReleasePage::CurseForge {
-            project: self.project,
-        };
-        let token = page.require_token(&self.ctx.credentials)?;
+    async fn send(&self, release: &Release, token: &str) -> Result<String> {
         let client = CurseForgeUploadClient::with_base_url(
             self.ctx.publishing_http.clone(),
             &self.ctx.api_urls.curseforge_upload,

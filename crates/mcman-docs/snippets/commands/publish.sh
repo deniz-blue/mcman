@@ -5,3 +5,4 @@ mcman publish server ssh://deniz@my-server:2222/srv/mc --yes  # without asking
 mcman publish server ftp://deniz@host/                        # the folder the FTP login starts in
 mcman publish pack modrinth:my-pack                           # release an mrpack target
 mcman publish cf curseforge:123456                            # release a curseforge target
+mcman publish pack github:owner/my-pack --channel beta        # a GitHub pre-release

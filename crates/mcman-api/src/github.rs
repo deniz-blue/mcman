@@ -1,9 +1,12 @@
 use percent_encoding::utf8_percent_encode;
-use reqwest::{Response, StatusCode};
-use reqwest_middleware::ClientWithMiddleware;
+use reqwest::{
+    header::{ACCEPT, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE},
+    Body, Response, StatusCode,
+};
+use reqwest_middleware::{ClientWithMiddleware, RequestBuilder};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::{read_json, read_text, send, successful, ApiError, PATH_SEGMENT};
+use crate::{accepted, read_json, read_text, send, successful, ApiError, PATH_SEGMENT};
 
 pub const GITHUB_API: &str = "https://api.github.com";
 
@@ -11,6 +14,11 @@ const API_VERSION: &str = "2022-11-28";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GitHubRelease {
+    #[serde(default)]
+    pub id: u64,
+    /// A URI template ending in `{?name,label}`.
+    #[serde(default)]
+    pub upload_url: String,
     pub tag_name: String,
     pub assets: Vec<GitHubAsset>,
     #[serde(default)]
@@ -50,6 +58,21 @@ pub struct GitHubOwner {
     pub avatar_url: Option<String>,
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct GitHubNewRelease {
+    pub tag_name: String,
+    pub name: String,
+    pub body: String,
+    pub prerelease: bool,
+}
+
+#[derive(Serialize)]
+struct Draft<'a> {
+    #[serde(flatten)]
+    release: &'a GitHubNewRelease,
+    draft: bool,
+}
+
 #[derive(Deserialize)]
 struct RepositorySearch {
     items: Vec<GitHubRepository>,
@@ -57,6 +80,11 @@ struct RepositorySearch {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GitHubAsset {
+    #[serde(default)]
+    pub id: u64,
+    /// `uploaded`, or `starter` for what a failed upload leaves behind.
+    #[serde(default)]
+    pub state: String,
     pub name: String,
     pub size: u64,
     pub browser_download_url: String,
@@ -134,6 +162,96 @@ impl GitHubClient {
         self.get(url, &[("per_page", "30")]).await
     }
 
+    pub async fn create_draft_release(
+        &self,
+        owner: &str,
+        repository: &str,
+        release: &GitHubNewRelease,
+    ) -> Result<GitHubRelease, ApiError> {
+        let url = format!("{}/repos/{owner}/{repository}/releases", self.base_url);
+        let request = self.http.post(&url).json(&Draft {
+            release,
+            draft: true,
+        });
+        let response = self.written(request, &url).await?;
+
+        read_json(response, &url).await
+    }
+
+    pub async fn publish_release(
+        &self,
+        owner: &str,
+        repository: &str,
+        release: u64,
+    ) -> Result<GitHubRelease, ApiError> {
+        let url = format!(
+            "{}/repos/{owner}/{repository}/releases/{release}",
+            self.base_url
+        );
+        let request = self
+            .http
+            .patch(&url)
+            .json(&serde_json::json!({ "draft": false }));
+        let response = self.written(request, &url).await?;
+
+        read_json(response, &url).await
+    }
+
+    pub async fn upload_asset(
+        &self,
+        release: &GitHubRelease,
+        name: &str,
+        contents: Body,
+        length: u64,
+    ) -> Result<(), ApiError> {
+        let url = release
+            .upload_url
+            .split_once('{')
+            .map_or(release.upload_url.as_str(), |(url, _)| url);
+        let request = self
+            .http
+            .post(url)
+            .query(&[("name", name)])
+            .header(CONTENT_TYPE, "application/zip")
+            .header(CONTENT_LENGTH, length)
+            .body(contents);
+        self.written(request, url).await?;
+
+        Ok(())
+    }
+
+    pub async fn delete_asset(
+        &self,
+        owner: &str,
+        repository: &str,
+        asset: u64,
+    ) -> Result<(), ApiError> {
+        let url = format!(
+            "{}/repos/{owner}/{repository}/releases/assets/{asset}",
+            self.base_url
+        );
+        self.written(self.http.delete(&url), &url).await?;
+
+        Ok(())
+    }
+
+    async fn written(&self, request: RequestBuilder, url: &str) -> Result<Response, ApiError> {
+        let request = self.authorized(request, "application/vnd.github+json");
+        let response = send(request, url).await?;
+
+        accepted(response, url, self.token.as_deref().unwrap_or_default()).await
+    }
+
+    fn authorized(&self, request: RequestBuilder, accept: &str) -> RequestBuilder {
+        let request = request
+            .header(ACCEPT, accept)
+            .header("x-github-api-version", API_VERSION);
+        match &self.token {
+            Some(token) => request.header(AUTHORIZATION, format!("Bearer {token}")),
+            None => request,
+        }
+    }
+
     pub async fn repository(
         &self,
         owner: &str,
@@ -194,16 +312,7 @@ impl GitHubClient {
         query: &[(&str, &str)],
         accept: &str,
     ) -> Result<Option<Response>, ApiError> {
-        let mut request = self
-            .http
-            .get(url)
-            .query(query)
-            .header("accept", accept)
-            .header("x-github-api-version", API_VERSION);
-        if let Some(token) = &self.token {
-            request = request.header("authorization", format!("Bearer {token}"));
-        }
-
+        let request = self.authorized(self.http.get(url).query(query), accept);
         let response = send(request, url).await?;
         let status = response.status();
         let out_of_requests = response

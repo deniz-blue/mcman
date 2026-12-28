@@ -8,6 +8,7 @@ use tiny_http::{Response, Server};
 #[derive(Clone, Debug)]
 pub struct Received {
     pub line: String,
+    pub url: String,
     pub headers: Vec<(String, String)>,
     pub body: Vec<u8>,
 }
@@ -39,7 +40,8 @@ impl RecordingServer {
 
         thread::spawn(move || {
             for mut request in server.incoming_requests() {
-                let path = request.url().split('?').next().unwrap_or_default();
+                let requested = request.url().to_owned();
+                let path = requested.split('?').next().unwrap_or_default();
                 let line = format!("{} {path}", request.method());
                 let headers = request
                     .headers()
@@ -54,6 +56,7 @@ impl RecordingServer {
                 let (status, answer) = answer(&line);
                 record.lock().expect("unpoisoned").push(Received {
                     line,
+                    url: requested,
                     headers,
                     body,
                 });

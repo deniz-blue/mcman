@@ -2,6 +2,7 @@ mod changelog;
 mod curseforge;
 mod destination;
 mod ftp;
+mod github;
 mod modrinth;
 mod record;
 mod release;

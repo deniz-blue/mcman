@@ -7,10 +7,13 @@ use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use reqwest::Body;
 
 use crate::{
-    context::AppContext,
+    context::{AppContext, Credentials},
     export::loaders::loader_versions,
     project::BuiltTarget,
-    publish::{curseforge::CurseForgeUpload, destination::ReleasePage, modrinth::ModrinthUpload},
+    publish::{
+        curseforge::CurseForgeUpload, destination::ReleasePage, github::GitHubUpload,
+        modrinth::ModrinthUpload,
+    },
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -39,12 +42,17 @@ pub(crate) trait ReleaseUpload: Send + Sync {
         None
     }
 
-    async fn send(&self, release: &Release) -> Result<String>;
+    fn writes_changelog(&self) -> bool {
+        true
+    }
+
+    async fn send(&self, release: &Release, token: &str) -> Result<String>;
 }
 
 pub struct PendingRelease {
     pub release: Release,
     pub page: ReleasePage,
+    credentials: Credentials,
     upload: Box<dyn ReleaseUpload>,
 }
 
@@ -113,11 +121,15 @@ impl PendingRelease {
             ReleasePage::CurseForge { project } => {
                 Box::new(CurseForgeUpload::prepare(ctx, *project, &release).await?)
             }
+            ReleasePage::GitHub { owner, repository } => {
+                Box::new(GitHubUpload::prepare(ctx, owner, repository, &release).await?)
+            }
         };
 
         Ok(Self {
             release,
             page,
+            credentials: ctx.credentials.clone(),
             upload,
         })
     }
@@ -126,9 +138,15 @@ impl PendingRelease {
         self.upload.note()
     }
 
+    pub fn writes_changelog(&self) -> bool {
+        self.upload.writes_changelog()
+    }
+
     pub async fn publish(self, reporter: &TaskReporter) -> Result<String> {
-        let task = reporter.task(format!("Publishing to {}", self.page.site()));
-        let address = self.upload.send(&self.release).await?;
+        let token = self.page.require_token(&self.credentials)?;
+        let parent = reporter.task(format!("Publishing to {}", self.page.site()));
+        let task = parent.task(self.release.file_name.clone());
+        let address = self.upload.send(&self.release, token).await?;
         task.finish(Outcome::Uploaded, Some(Amount::Bytes(self.release.size)));
 
         Ok(address)

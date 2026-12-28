@@ -16,7 +16,7 @@ pub enum DestinationError {
     #[error("that is not a place mcman can publish to")]
     #[diagnostic(
         code(mcman::destination),
-        help("use ssh://user@host/folder, ftp://user@host/folder, modrinth:project or curseforge:123456")
+        help("use ssh://user@host/folder, ftp://user@host/folder, modrinth:project, curseforge:123456 or github:owner/repository")
     )]
     Unknown,
 
@@ -48,6 +48,10 @@ pub enum DestinationError {
     )]
     CurseForgeProject,
 
+    #[error("say which repository on GitHub")]
+    #[diagnostic(code(mcman::destination_github), help("like github:owner/repository"))]
+    GitHubRepository,
+
     #[error("say which user to log in as")]
     #[diagnostic(code(mcman::destination_user), help("like ftp://user@host/"))]
     NoUser,
@@ -69,6 +73,7 @@ pub enum ServerDestination {
 pub enum ReleasePage {
     Modrinth { project: String },
     CurseForge { project: u64 },
+    GitHub { owner: String, repository: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -112,6 +117,26 @@ impl FromStr for Destination {
             return Ok(Self::Release(ReleasePage::CurseForge { project }));
         }
 
+        if let Some(named) = text.strip_prefix("github:") {
+            let is_name = |name: &str| {
+                !matches!(name, "" | "." | "..")
+                    && name.chars().all(|character| {
+                        character.is_ascii_alphanumeric() || "-_.".contains(character)
+                    })
+            };
+            let Some((owner, repository)) = named
+                .split_once('/')
+                .filter(|(owner, repository)| is_name(owner) && is_name(repository))
+            else {
+                return Err(DestinationError::GitHubRepository);
+            };
+
+            return Ok(Self::Release(ReleasePage::GitHub {
+                owner: owner.to_owned(),
+                repository: repository.to_owned(),
+            }));
+        }
+
         text.parse().map(Self::Server)
     }
 }
@@ -121,6 +146,7 @@ impl ReleasePage {
         match self {
             Self::Modrinth { .. } => "Modrinth",
             Self::CurseForge { .. } => "CurseForge",
+            Self::GitHub { .. } => "GitHub",
         }
     }
 
@@ -128,6 +154,7 @@ impl ReleasePage {
         match self {
             Self::Modrinth { .. } => &[TargetType::Mrpack],
             Self::CurseForge { .. } => &[TargetType::CurseForge],
+            Self::GitHub { .. } => &[TargetType::Mrpack, TargetType::CurseForge],
         }
     }
 
@@ -160,6 +187,12 @@ impl ReleasePage {
                 miette!(
                     help = "make one on CurseForge's authors site, under API Tokens; it is not the API key",
                     "publishing to CurseForge needs an upload token: set `CURSEFORGE_UPLOAD_TOKEN`, or `curseforge_upload_token` in the config file"
+                )
+            }),
+            Self::GitHub { .. } => credentials.github_token.as_deref().ok_or_else(|| {
+                miette!(
+                    help = "it needs to be allowed to write the repository's contents",
+                    "publishing to GitHub needs a token: set `GITHUB_TOKEN`, or `github_token` in the config file"
                 )
             }),
         }
@@ -250,6 +283,7 @@ impl Display for ReleasePage {
         match self {
             Self::Modrinth { project } => write!(f, "modrinth:{project}"),
             Self::CurseForge { project } => write!(f, "curseforge:{project}"),
+            Self::GitHub { owner, repository } => write!(f, "github:{owner}/{repository}"),
         }
     }
 }
@@ -389,6 +423,23 @@ mod tests {
             "ftp://host/mc",
             "http://host/x",
             "srv",
+        ] {
+            assert!(read(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_github_repository_is_an_owner_and_a_name() {
+        assert_eq!(
+            read("github:deniz-blue/my.pack").as_deref(),
+            Ok("github:deniz-blue/my.pack")
+        );
+        for text in [
+            "github:",
+            "github:pack",
+            "github:a/b/c",
+            "github:a/..",
+            "github:token@a/b",
         ] {
             assert!(read(text).is_err(), "{text}");
         }

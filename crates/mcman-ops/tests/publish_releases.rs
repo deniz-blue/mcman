@@ -432,6 +432,204 @@ async fn curseforge_refusals_and_wrong_projects_are_reported() {
     );
 }
 
+const GITHUB_TOKEN: &str = "not-a-real-github-token";
+
+fn release_json(draft: bool, assets: &str) -> String {
+    format!(
+        r#"{{"id":1,"tag_name":"1.2.0","upload_url":"{{server}}/uploads/1/assets{{?name,label}}","draft":{draft},"assets":[{assets}],"published_at":null,"body":"notes","html_url":"https://github.com/me/pack/releases/tag/1.2.0"}}"#
+    )
+}
+
+fn asset_json(name: &str, state: &str) -> String {
+    format!(
+        r#"{{"id":9,"name":"{name}","state":"{state}","size":1,"browser_download_url":"x","digest":null}}"#
+    )
+}
+
+fn github(
+    published: Option<String>,
+    listed: String,
+    upload: (u16, &'static str),
+) -> RecordingServer {
+    RecordingServer::start(move |line| match line {
+        "GET /repos/me/pack/releases/tags/1.2.0" => match &published {
+            Some(release) => (200, release.clone()),
+            None => (404, String::new()),
+        },
+        "GET /repos/me/pack/releases" => (200, format!("[{listed}]")),
+        "POST /repos/me/pack/releases" => (201, release_json(true, "")),
+        "POST /uploads/1/assets" => (upload.0, upload.1.to_owned()),
+        "PATCH /repos/me/pack/releases/1" => (200, release_json(false, "")),
+        "DELETE /repos/me/pack/releases/assets/9" => (204, String::new()),
+        _ => (404, String::new()),
+    })
+}
+
+async fn to_github(
+    project: &ScratchProject,
+    server: &RecordingServer,
+    token: Option<&str>,
+) -> miette::Result<PendingRelease> {
+    let mut context = project.context().await;
+    context.api_urls.github = server.url.clone();
+    context.credentials.github_token = token.map(str::to_owned);
+    let page = ReleasePage::GitHub {
+        owner: "me".to_owned(),
+        repository: "pack".to_owned(),
+    };
+    let built = built(project, "pack").await;
+
+    PendingRelease::prepare(
+        &context,
+        page,
+        built,
+        Channel::Beta,
+        "what changed".to_owned(),
+    )
+    .await
+}
+
+async fn sent_to_github(project: &ScratchProject, server: &RecordingServer) -> String {
+    to_github(project, server, Some(GITHUB_TOKEN))
+        .await
+        .expect("prepares")
+        .publish(&TaskReporter::silent())
+        .await
+        .expect("publishes")
+}
+
+fn changes(server: &RecordingServer) -> Vec<String> {
+    server
+        .lines()
+        .into_iter()
+        .filter(|line| !line.starts_with("GET"))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_new_github_release_is_a_draft_until_the_pack_is_in_it() {
+    let (project, server) = (pack(), github(None, String::new(), (201, "{}")));
+
+    let address = sent_to_github(&project, &server).await;
+
+    assert_eq!(address, "https://github.com/me/pack/releases/tag/1.2.0");
+    assert_eq!(
+        changes(&server),
+        [
+            "POST /repos/me/pack/releases",
+            "POST /uploads/1/assets",
+            "PATCH /repos/me/pack/releases/1"
+        ]
+    );
+    let requests = server.requests();
+    assert!(requests
+        .iter()
+        .all(|request| request.header("authorization") == Some("Bearer not-a-real-github-token")));
+    let [create, upload, publish] = requests
+        .into_iter()
+        .filter(|request| !request.line.starts_with("GET"))
+        .collect::<Vec<_>>()
+        .try_into()
+        .expect("three changes");
+    for part in [
+        r#""tag_name":"1.2.0""#,
+        r#""name":"Neko 1.2.0""#,
+        r#""body":"what changed""#,
+        r#""prerelease":true"#,
+        r#""draft":true"#,
+    ] {
+        assert!(create.text().contains(part), "{part} in {}", create.text());
+    }
+    assert_eq!(upload.url, "/uploads/1/assets?name=pack-1.2.0.mrpack");
+    let archive = std::fs::read(project.path("out/pack.mrpack")).expect("the mrpack");
+    assert!(upload.body == archive);
+    assert_eq!(publish.text(), r#"{"draft":false}"#);
+}
+
+#[tokio::test]
+async fn a_release_that_is_there_gets_the_file_and_keeps_its_notes() {
+    let there = release_json(false, &asset_json("cf-1.2.0.zip", "uploaded"));
+    let (project, server) = (pack(), github(Some(there), String::new(), (201, "{}")));
+
+    let pending = to_github(&project, &server, Some(GITHUB_TOKEN))
+        .await
+        .expect("prepares");
+    let keeps_notes = !pending.writes_changelog();
+    pending
+        .publish(&TaskReporter::silent())
+        .await
+        .expect("publishes");
+
+    assert!(keeps_notes);
+    assert_eq!(changes(&server), ["POST /uploads/1/assets"]);
+}
+
+#[tokio::test]
+async fn a_draft_left_by_a_failed_upload_is_finished() {
+    let draft = release_json(true, &asset_json("pack-1.2.0.mrpack", "starter"));
+    let (project, server) = (pack(), github(None, draft, (201, "{}")));
+
+    sent_to_github(&project, &server).await;
+
+    assert_eq!(
+        changes(&server),
+        [
+            "DELETE /repos/me/pack/releases/assets/9",
+            "POST /uploads/1/assets",
+            "PATCH /repos/me/pack/releases/1"
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_pack_already_in_the_release_stops_the_publish() {
+    let there = release_json(false, &asset_json("pack-1.2.0.mrpack", "uploaded"));
+    let server = github(Some(there), String::new(), (201, "{}"));
+
+    let error = to_github(&pack(), &server, Some(GITHUB_TOKEN))
+        .await
+        .err()
+        .expect("stops");
+
+    assert!(
+        said(&error).contains("already has `pack-1.2.0.mrpack`"),
+        "{error:?}"
+    );
+    assert!(changes(&server).is_empty());
+}
+
+#[tokio::test]
+async fn github_needs_a_token_and_a_repository_and_refusals_keep_the_token_out() {
+    let answer = r#"{"message":"not-a-real-github-token may not do that"}"#;
+    let (project, server) = (pack(), github(None, String::new(), (403, answer)));
+    let gone = RecordingServer::start(|_| (404, String::new()));
+
+    let no_token = to_github(&project, &server, None)
+        .await
+        .expect("looking needs no token")
+        .publish(&TaskReporter::silent())
+        .await
+        .expect_err("refused");
+    let changed_without_a_token = changes(&server);
+    let refused = to_github(&project, &server, Some(GITHUB_TOKEN))
+        .await
+        .expect("prepares")
+        .publish(&TaskReporter::silent())
+        .await
+        .expect_err("refused");
+    let missing = to_github(&project, &gone, None).await.err().expect("stops");
+
+    assert!(said(&no_token).contains("GITHUB_TOKEN"), "{no_token:?}");
+    assert!(changed_without_a_token.is_empty());
+    let refused = said(&refused);
+    assert!(refused.contains("403"), "{refused}");
+    assert!(!refused.contains(GITHUB_TOKEN), "{refused}");
+    assert!(said(&missing).contains("no repository"), "{missing:?}");
+    assert!(!changes(&server)
+        .iter()
+        .any(|line| line.starts_with("PATCH")));
+}
+
 fn git(project: &ScratchProject, date: &str, arguments: &[&str]) {
     let status = Command::new("git")
         .current_dir(project.path(""))

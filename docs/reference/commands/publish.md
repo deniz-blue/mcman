@@ -12,6 +12,8 @@ An `mrpack` target can be released as a new version of a Modrinth project, with 
 
 A `curseforge` target goes to a CurseForge project the same way, as `curseforge:` and the project's number. Uploading needs an upload token in `CURSEFORGE_UPLOAD_TOKEN`, or `curseforge_upload_token` in the config file, and the API key, which mcman uses to see what the project already has.
 
+An `mrpack` or `curseforge` target can also go to a GitHub release, as `github:owner/repository`, with `GITHUB_TOKEN` or `github_token`. The release is tagged with the version, and GitHub makes the tag on the default branch if the repository does not have it. mcman writes the release as a draft and publishes it once the file is in. A release that is already there gets the file added and keeps its notes, unless it has a file of that name, and a draft is published.
+
 ```sh
 mcman publish server ssh://deniz@my-server/srv/mc             # build the target and upload it
 mcman publish server ssh://deniz@my-server/~/minecraft        # a folder in your home there
@@ -20,13 +22,14 @@ mcman publish server ssh://deniz@my-server:2222/srv/mc --yes  # without asking
 mcman publish server ftp://deniz@host/                        # the folder the FTP login starts in
 mcman publish pack modrinth:my-pack                           # release an mrpack target
 mcman publish cf curseforge:123456                            # release a curseforge target
+mcman publish pack github:owner/my-pack --channel beta        # a GitHub pre-release
 ```
 
 | Option | Description |
 | --- | --- |
 | `-f, --manifest <MANIFEST>` | Manifest path [default: nearest in this folder or its parents] |
 | `<TARGET>` | The target to build and upload |
-| `<DESTINATION>` | Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder, modrinth:project or curseforge:123456 |
+| `<DESTINATION>` | Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder, modrinth:project, curseforge:123456 or github:owner/repository |
 | `--yes` | Upload without asking; files changed on a server are left as they are |
 | `--dry-run` | Show what would be uploaded, and stop |
 | `--changelog <FILE>` | Changelog of a modpack release [default: what changed since the previous git tag] |

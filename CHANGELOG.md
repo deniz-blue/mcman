@@ -9,6 +9,7 @@
 - `mcman publish <target> ssh://user@host/folder` (or `ftp://`) builds a target and uploads it. It removes a file from the server only if the pack dropped it and it is unchanged since mcman uploaded it or found it there identical. A file changed there is replaced only if you say so or it is marked `overwrite`
 - `mcman publish <target> modrinth:project` releases an `mrpack` target as a new Modrinth version, with what changed since the last git tag as its changelog
 - `mcman publish <target> curseforge:123456` releases a `curseforge` target to a CurseForge project
+- `mcman publish <target> github:owner/repository` puts an `mrpack` or `curseforge` target in the GitHub release tagged with its version
 
 ## 0.4.4
 

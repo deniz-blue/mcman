@@ -6,25 +6,23 @@ use mcman_api::modrinth::{
 use miette::{bail, Result};
 
 use crate::{
-    context::{AppContext, Credentials},
-    publish::{
-        destination::ReleasePage,
-        release::{Channel, Release, ReleaseUpload},
-    },
+    context::AppContext,
+    publish::release::{Channel, Release, ReleaseUpload},
 };
 
 pub(crate) struct ModrinthUpload {
-    client: ModrinthClient,
+    ctx: AppContext,
     project: ModrinthProject,
-    page: ReleasePage,
-    credentials: Credentials,
+}
+
+fn client(ctx: &AppContext, token: Option<String>) -> ModrinthClient {
+    ModrinthClient::with_base_url(ctx.publishing_http.clone(), &ctx.api_urls.modrinth)
+        .with_token(token)
 }
 
 impl ModrinthUpload {
     pub async fn prepare(ctx: &AppContext, slug: &str, release: &Release) -> Result<Self> {
-        let client =
-            ModrinthClient::with_base_url(ctx.publishing_http.clone(), &ctx.api_urls.modrinth)
-                .with_token(ctx.credentials.modrinth_token.clone());
+        let client = client(ctx, ctx.credentials.modrinth_token.clone());
         let Some(project) = client.project(&ModrinthProjectId(slug.to_owned())).await? else {
             bail!("Modrinth has no project `{slug}`, or the token cannot see it");
         };
@@ -50,20 +48,15 @@ impl ModrinthUpload {
         }
 
         Ok(Self {
-            client,
+            ctx: ctx.clone(),
             project,
-            page: ReleasePage::Modrinth {
-                project: slug.to_owned(),
-            },
-            credentials: ctx.credentials.clone(),
         })
     }
 }
 
 #[async_trait]
 impl ReleaseUpload for ModrinthUpload {
-    async fn send(&self, release: &Release) -> Result<String> {
-        self.page.require_token(&self.credentials)?;
+    async fn send(&self, release: &Release, token: &str) -> Result<String> {
         let version = ModrinthNewVersion {
             project_id: self.project.id.clone(),
             name: format!("{} {}", release.pack_name, release.version),
@@ -80,8 +73,7 @@ impl ReleaseUpload for ModrinthUpload {
                 false => release.loaders.clone(),
             },
         };
-        let created = self
-            .client
+        let created = client(&self.ctx, Some(token.to_owned()))
             .create_version(
                 &version,
                 release.file_name.clone(),

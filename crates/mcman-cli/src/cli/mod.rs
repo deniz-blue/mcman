@@ -71,6 +71,8 @@ pub enum Command {
     /// An `mrpack` target can be released as a new version of a Modrinth project, with `modrinth:` and the last part of the project's address. The version is the target's `meta version=`, and mcman stops if Modrinth already has it. The changelog is what `mcman diff --markdown` gives since the last git tag that had another version, or the file given with `--changelog`. `--channel` marks it as a beta or alpha. It needs a token with "Create versions" in `MODRINTH_TOKEN`, or `modrinth_token` in the config file.
     ///
     /// A `curseforge` target goes to a CurseForge project the same way, as `curseforge:` and the project's number. Uploading needs an upload token in `CURSEFORGE_UPLOAD_TOKEN`, or `curseforge_upload_token` in the config file, and the API key, which mcman uses to see what the project already has.
+    ///
+    /// An `mrpack` or `curseforge` target can also go to a GitHub release, as `github:owner/repository`, with `GITHUB_TOKEN` or `github_token`. The release is tagged with the version, and GitHub makes the tag on the default branch if the repository does not have it. mcman writes the release as a draft and publishes it once the file is in. A release that is already there gets the file added and keeps its notes, unless it has a file of that name, and a draft is published.
     Publish(PublishArgs),
     /// Get newer versions
     Update(UpdateArgs),

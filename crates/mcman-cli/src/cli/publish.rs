@@ -36,7 +36,7 @@ pub struct PublishArgs {
     pub manifest: ManifestArgs,
     /// The target to build and upload
     pub target: String,
-    /// Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder, modrinth:project or curseforge:123456
+    /// Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder, modrinth:project, curseforge:123456 or github:owner/repository
     pub destination: String,
     /// Upload without asking; files changed on a server are left as they are
     #[arg(long)]
@@ -199,18 +199,22 @@ fn release_plan(pending: &PendingRelease, changelog: &Changelog) -> String {
         .map(|note| format!("{note}\n"))
         .unwrap_or_default();
     let mut plan = format!(
-        "To {}:\n\n{} {}, {channel}\n  {}  {}\n{note}\n{}\n",
+        "To {}:\n\n{} {}, {channel}\n  {}  {}\n{note}",
         pending.page,
         release.pack_name,
         release.version,
         release.file_name,
         bytes(release.size),
-        changelog.heading,
     );
-    if !changelog.text.is_empty() {
+    if pending.writes_changelog() {
         plan.push('\n');
-        plan.push_str(changelog.text.trim_end());
+        plan.push_str(&changelog.heading);
         plan.push('\n');
+        if !changelog.text.is_empty() {
+            plan.push('\n');
+            plan.push_str(changelog.text.trim_end());
+            plan.push('\n');
+        }
     }
 
     plan
