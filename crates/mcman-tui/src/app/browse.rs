@@ -2,11 +2,11 @@ use std::path::PathBuf;
 
 use mcman_edit::{kdl::KdlPack, Release};
 use mcman_ops::editing::{
-    Found, ListedChannel, LockedVersions, OpenPack, PackFile, PageRelease, ProjectAddress, Then,
+    Found, LockedVersions, OpenPack, PackFile, PageRelease, ProjectAddress, Then,
 };
 
 use crate::{
-    app::{AddFocus, App, ChoosePage, Page, ProjectView, Results},
+    app::{AddFocus, App, ChoosePage, Page, Results},
     icons::Icon,
     worker::Command,
 };
@@ -68,25 +68,6 @@ impl App {
         self.open_address(address);
 
         true
-    }
-
-    pub(crate) fn release_to_download<'a>(&self, view: &'a ProjectView) -> Option<&'a PageRelease> {
-        let releases = &view.loaded()?.releases;
-        let wanted = view.wanted_version.as_deref();
-        let is_wanted = |release: &&PageRelease| {
-            let release = &release.dated.release;
-
-            wanted.is_some_and(|wanted| {
-                wanted == release.version_number || wanted == release.version_id
-            })
-        };
-        let is_stable = |release: &&PageRelease| release.dated.channel == ListedChannel::Release;
-
-        releases
-            .iter()
-            .find(is_wanted)
-            .or_else(|| releases.iter().find(is_stable))
-            .or_else(|| releases.first())
     }
 
     pub(crate) fn download(&mut self, release: &PageRelease) {

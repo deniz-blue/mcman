@@ -4,6 +4,7 @@ use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
 use crate::app::{
     commands::{opens_the_palette, UserCommand},
+    settings::setting_rows,
     AddFocus, AfterSaving, App, Page, PlayView, SAVING,
 };
 
@@ -343,7 +344,7 @@ impl App {
     pub(crate) fn list_length(&self) -> usize {
         match self.page() {
             Page::Destination { moving, .. } => self.destinations(moving.as_ref()).len(),
-            Page::Settings { .. } => self.setting_rows().len(),
+            Page::Settings { .. } => setting_rows().len(),
             Page::Choice { setting, .. } => self.offered_choices(*setting).len(),
             Page::Confirm(_) => self.confirm_rows().len(),
             Page::Add(add) => add.results.found.len(),

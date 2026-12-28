@@ -8,7 +8,7 @@ use mcman_ops::editing::{
 use mcman_types::Side;
 
 use crate::{
-    app::{changes::name_paths, App, ConfirmPage, Notice, Page, QuickAdd, SideOf},
+    app::{changes::name_paths, App, ConfirmPage, Notice, Page, QuickAdd, SideOf, SideSetting},
     icons::Icon,
     worker::Command,
 };
@@ -187,7 +187,7 @@ impl App {
             Some(ConfirmRow::Add) => self.add_confirmed(),
             Some(ConfirmRow::Into) => self.choose_destination(),
             Some(ConfirmRow::Side) => {
-                let written = Some(self.side_to_add());
+                let written = Some(SideSetting(self.side_to_add()));
                 self.choose_side(SideOf::Addition, written);
             }
             None => {}
@@ -200,10 +200,13 @@ impl App {
             _ => None,
         })?;
 
-        confirm.side.unwrap_or_else(|| match &confirm.plan {
-            Some(Ok(addition)) => addition.addons.first().and_then(|addon| addon.side),
-            _ => confirm.candidate.side(),
-        })
+        confirm.side.map_or_else(
+            || match &confirm.plan {
+                Some(Ok(addition)) => addition.addons.first().and_then(|addon| addon.side),
+                _ => confirm.candidate.side(),
+            },
+            |SideSetting(side)| side,
+        )
     }
 
     fn add_confirmed(&mut self) {
@@ -226,10 +229,10 @@ impl App {
         self.add(addition, place, side, candidate);
     }
 
-    fn chosen_destination(&self) -> Option<Option<EntryId>> {
+    fn chosen_destination(&self) -> Option<Place> {
         let wanted = self.add_page()?.destination.as_ref()?;
         if wanted.is_empty() {
-            return Some(None);
+            return Some(Place::End);
         }
         let mut paths = Vec::new();
         name_paths(&self.entries, &[], Entry::holds_entries, &mut paths);
@@ -237,15 +240,12 @@ impl App {
         paths
             .into_iter()
             .find(|(_, path)| path == wanted)
-            .map(|(id, _)| Some(id))
+            .map(|(id, _)| Place::Into(id))
     }
 
     pub(crate) fn destination(&self, folder: &str, source: SourceKind) -> Place {
-        match self.chosen_destination() {
-            Some(Some(id)) => Place::Into(id),
-            Some(None) => Place::End,
-            None => self.place_for(folder, source),
-        }
+        self.chosen_destination()
+            .unwrap_or_else(|| self.place_for(folder, source))
     }
 
     pub(crate) fn destination_lineage(&self, place: &Place, folder: &str) -> Vec<&Entry> {
@@ -484,10 +484,10 @@ impl App {
         &mut self,
         mut addition: Addition,
         chosen_place: Place,
-        side: Option<Option<Side>>,
+        side: Option<SideSetting>,
         candidate: Candidate,
     ) {
-        if let (Some(side), Some(primary)) = (side, addition.addons.first_mut()) {
+        if let (Some(SideSetting(side)), Some(primary)) = (side, addition.addons.first_mut()) {
             primary.side = side;
         }
         let before = self.document.duplicate();

@@ -65,7 +65,7 @@ impl FilesByPath {
             .map(|index| &self.files[index])
             .find(|held| !self.mergeable(held, &file) && self.sides_collide(held.side, file.side));
         if let Some(held) = conflicting {
-            return Err(self.conflict(held, &file));
+            return Err(TwoFilesAtOnePath::between(held, &file));
         }
 
         let same = self
@@ -130,23 +130,6 @@ impl FilesByPath {
     fn sides_collide(&self, first: Side, second: Side) -> bool {
         !self.holds_a_file_per_side || first.overlaps(second)
     }
-
-    fn conflict(&self, first: &TargetFile, second: &TargetFile) -> TwoFilesAtOnePath {
-        let help = if !first.side.overlaps(second.side) {
-            "This target gets both sides in one folder. Use `type=server` or `type=client`."
-        } else if is_included(first) && is_included(second) {
-            "Add a `use` for this path to say which file you want."
-        } else {
-            "Remove one of them, or put it in another directory."
-        };
-
-        TwoFilesAtOnePath {
-            path: first.path.clone(),
-            first: first.declared_by.clone(),
-            second: second.declared_by.clone(),
-            help,
-        }
-    }
 }
 
 fn is_included(file: &TargetFile) -> bool {
@@ -163,5 +146,24 @@ fn absorb(held: &mut TargetFile, added: &TargetFile) {
     held.optional = held.optional.take().filter(|_| added.optional.is_some());
     if held.side != added.side {
         held.side = Side::Both;
+    }
+}
+
+impl TwoFilesAtOnePath {
+    fn between(first: &TargetFile, second: &TargetFile) -> Self {
+        let help = if !first.side.overlaps(second.side) {
+            "This target gets both sides in one folder. Use `type=server` or `type=client`."
+        } else if is_included(first) && is_included(second) {
+            "Add a `use` for this path to say which file you want."
+        } else {
+            "Remove one of them, or put it in another directory."
+        };
+
+        Self {
+            path: first.path.clone(),
+            first: first.declared_by.clone(),
+            second: second.declared_by.clone(),
+            help,
+        }
     }
 }

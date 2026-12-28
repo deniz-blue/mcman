@@ -7,8 +7,8 @@ use std::{rc::Rc, time::Instant};
 use mcman_edit::{Entry, EntryId, PackHeader};
 use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_ops::editing::{
-    Candidate, Drill, Found, PageRequest, ProjectAddress, ProjectKind, ProjectPage, SourceKind,
-    Then,
+    Candidate, Drill, Found, ListedChannel, PageRelease, PageRequest, ProjectAddress, ProjectKind,
+    ProjectPage, SourceKind, Then,
 };
 use url::Url;
 
@@ -174,6 +174,25 @@ impl ProjectView {
             Tab::About | Tab::Gallery => None,
         }
     }
+
+    pub(crate) fn release_to_download(&self) -> Option<&PageRelease> {
+        let releases = &self.loaded()?.releases;
+        let wanted = self.wanted_version.as_deref();
+        let is_wanted = |release: &&PageRelease| {
+            let release = &release.dated.release;
+
+            wanted.is_some_and(|wanted| {
+                wanted == release.version_number || wanted == release.version_id
+            })
+        };
+        let is_stable = |release: &&PageRelease| release.dated.channel == ListedChannel::Release;
+
+        releases
+            .iter()
+            .find(is_wanted)
+            .or_else(|| releases.iter().find(is_stable))
+            .or_else(|| releases.first())
+    }
 }
 
 impl App {
@@ -209,21 +228,6 @@ impl App {
         self.open_page(Page::Project(Box::new(view)));
     }
 
-    fn request_for(
-        &self,
-        source: SourceKind,
-        project: String,
-        loaders: Vec<String>,
-        header: &PackHeader,
-    ) -> PageRequest {
-        PageRequest {
-            source,
-            project,
-            loaders,
-            minecraft: header.minecraft.clone(),
-        }
-    }
-
     fn view_of_entry(&self, entry: &Entry) -> Option<ProjectView> {
         let (source, project) = project_of(entry)?;
         let loader = entry
@@ -235,7 +239,7 @@ impl App {
             Some(loader) => vec![loader],
             None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
         };
-        let request = self.request_for(source, project, loaders, &header);
+        let request = page_request(source, project, loaders, &header);
         let mut view = ProjectView::new(request, self.title(entry).clone());
         view.opened_from = Some(entry.id.clone());
 
@@ -264,7 +268,7 @@ impl App {
         let (source, project) = project_of_result(found)?;
         let header = self.header_here();
         let loaders = self.kind_being_added().loaders(&header.loaders);
-        let request = self.request_for(source, project, loaders, &header);
+        let request = page_request(source, project, loaders, &header);
         let mut view = ProjectView::new(request, found.title.clone());
         view.found = Some(found.clone());
 
@@ -284,7 +288,7 @@ impl App {
     pub(crate) fn open_address(&mut self, address: ProjectAddress) {
         let header = self.header_here();
         let loaders = header.loaders.clone();
-        let request = self.request_for(address.source, address.project.clone(), loaders, &header);
+        let request = page_request(address.source, address.project.clone(), loaders, &header);
         let mut view = ProjectView::new(request, address.project);
         view.wanted_version = address.version;
         self.open_project(view);
@@ -353,5 +357,19 @@ impl App {
         let locked = || self.info(entry)?.version_number.clone();
 
         entry.version.clone().or_else(locked)
+    }
+}
+
+fn page_request(
+    source: SourceKind,
+    project: String,
+    loaders: Vec<String>,
+    header: &PackHeader,
+) -> PageRequest {
+    PageRequest {
+        source,
+        project,
+        loaders,
+        minecraft: header.minecraft.clone(),
     }
 }

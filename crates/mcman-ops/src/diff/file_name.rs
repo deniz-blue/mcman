@@ -123,8 +123,8 @@ mod tests {
         differing_parts(before, after)
     }
 
-    fn pair(before: &str, after: &str) -> Option<(String, String)> {
-        Some((before.to_owned(), after.to_owned()))
+    fn pair(before: &str, after: &str) -> (String, String) {
+        (before.to_owned(), after.to_owned())
     }
 
     #[test]
@@ -150,20 +150,20 @@ mod tests {
     fn only_what_differs_between_two_names_is_kept() {
         assert_eq!(
             differing("create-1.21.1-6.0.9.jar", "create-1.21.1-6.0.10.jar"),
-            pair("6.0.9", "6.0.10")
+            Some(pair("6.0.9", "6.0.10"))
         );
         assert_eq!(
             differing(
                 "architectury-13.0.9-neoforge.jar",
                 "architectury-13.0.11-neoforge.jar"
             ),
-            pair("13.0.9", "13.0.11")
+            Some(pair("13.0.9", "13.0.11"))
         );
         assert_eq!(
             differing("a-1.0.jar", "a-1.0-hotfix.jar"),
-            pair("1.0", "1.0-hotfix")
+            Some(pair("1.0", "1.0-hotfix"))
         );
         assert_eq!(differing("Vault.jar", "Vault.jar"), None);
-        assert_eq!(differing("one.jar", "two.jar"), pair("one", "two"));
+        assert_eq!(differing("one.jar", "two.jar"), Some(pair("one", "two")));
     }
 }

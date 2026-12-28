@@ -12,7 +12,8 @@ use ratatui::{
 use crate::{
     app::{
         commands::{UserCommand, BUILD, DELETE, MOVE, PLAY, SAVE_AS, UPDATE},
-        contents_summary, entries_by_id, yes_or_no, App, PageRow, OVERWRITE_PROPERTY,
+        contents_summary, entries_by_id, version_is_picked_from_a_list, yes_or_no, App, PageRow,
+        OVERWRITE_PROPERTY,
     },
     hits::Target,
     icons::{Icon, IconSet},
@@ -145,7 +146,7 @@ fn field_of(app: &App, entry: &Entry, row: &PageRow) -> Option<FieldShown> {
         PageRow::Version(field) => shown(
             field,
             version_of(app, entry),
-            app.version_is_picked_from_a_list(entry),
+            version_is_picked_from_a_list(entry),
         ),
         PageRow::Side => {
             let is_written = entry.side.own.is_some();

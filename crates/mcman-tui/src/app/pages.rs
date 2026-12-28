@@ -130,12 +130,15 @@ pub struct ChoosePage {
     pub results: Results,
 }
 
+#[derive(Clone, Copy)]
+pub struct SideSetting(pub Option<Side>);
+
 pub struct ConfirmPage {
     pub found: Found,
     pub candidate: Candidate,
     pub plan: Option<Result<Addition, String>>,
     pub generation: u64,
-    pub side: Option<Option<Side>>,
+    pub side: Option<SideSetting>,
     pub selected: usize,
     pub adds_when_planned: bool,
 }

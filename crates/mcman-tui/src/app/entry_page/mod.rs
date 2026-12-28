@@ -10,7 +10,7 @@ use tui_input::Input;
 pub(crate) use inside::contents_summary;
 pub(crate) use keys::OVERWRITE_PROPERTY;
 pub(crate) use reached::entries_by_id;
-pub(crate) use rows::PageRow;
+pub(crate) use rows::{version_is_picked_from_a_list, PageRow};
 
 use crate::{
     app::{App, Lookup, Page},

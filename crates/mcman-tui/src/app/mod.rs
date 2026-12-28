@@ -64,13 +64,16 @@ pub use disk::Disk;
 pub(crate) use disk::{path_of as disk_path, readable_size};
 pub use entry_page::EntryPage;
 pub(crate) use entry_page::{
-    can_be_renamed, contents_summary, entries_by_id, PageRow, OVERWRITE_PROPERTY,
+    can_be_renamed, contents_summary, entries_by_id, version_is_picked_from_a_list, PageRow,
+    OVERWRITE_PROPERTY,
 };
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
 pub(crate) use new_node::{AddMenu, MenuChoice};
 pub(crate) use pages::SideOf;
-pub use pages::{AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results};
+pub use pages::{
+    AddFocus, AddPage, ChoosePage, ConfirmPage, Details, Page, Preview, Results, SideSetting,
+};
 pub(crate) use panel::CursorRest;
 pub use pick::{PickOption, PickPage, VersionsWanted};
 pub(crate) use play::{

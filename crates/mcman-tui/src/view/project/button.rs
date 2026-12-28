@@ -22,7 +22,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
         return why_not(frame, area, app);
     };
     let is_focused = app.project_focus(view) == ProjectFocus::Button;
-    let release = app.release_to_download(view);
+    let release = view.release_to_download();
     let (label, words) = match (action, release) {
         (PageAction::Download, Some(release)) => (
             format!("Download {}", release.dated.release.version_number),

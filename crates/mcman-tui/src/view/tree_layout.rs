@@ -11,6 +11,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::{App, Page},
     art,
+    colors::Colors,
     hits::Target,
     icons::Icon,
     view::{
@@ -54,47 +55,9 @@ impl Columns {
         }
     }
 
-    fn lay_out(&self, app: &App, cells: Cells, width: u16) -> Vec<Line<'static>> {
-        let mut tail = cells.version.spans;
-        let newer = Span::styled(cells.newer, app.colors.accent);
-        let source = if cells.keeps_source_when_narrow {
-            cells.source
-        } else {
-            String::new()
-        };
-        let source = Span::styled(source, app.colors.dim);
-        for part in [vec![newer], cells.settings.spans, vec![source]] {
-            if part.iter().all(|span| span.content.is_empty()) {
-                continue;
-            }
-            if !tail.is_empty() {
-                tail.push(Span::raw(" "));
-            }
-            tail.extend(part);
-        }
-        let name = cells.name;
-        let tail = Line::from(tail);
-        let used = name.width() + tail.width();
-
-        if tail.width() == 0 {
-            return vec![name];
-        }
-        if used + 1 < usize::from(width) {
-            let mut line = name;
-            line.push_span(Span::raw(" ".repeat(usize::from(width) - used)));
-            line.spans.extend(tail.spans);
-
-            return vec![line];
-        }
-        let mut second = vec![Span::raw(" ".repeat(SECOND_LINE_INDENT))];
-        second.extend(tail.spans);
-
-        vec![name, Line::from(second)]
-    }
-
     fn row(&self, app: &App, cells: Cells, width: u16) -> (Row<'static>, u16) {
         if !self.are_side_by_side {
-            let lines = self.lay_out(app, cells, width);
+            let lines = cells.lay_out(&app.colors, width);
             let height = lines.len() as u16;
 
             return (Row::new([Text::from(lines)]).height(height), height);
@@ -300,5 +263,45 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     }
     if let Some((place, draw_popup)) = popup {
         draw_popup(frame, place, app);
+    }
+}
+
+impl Cells {
+    fn lay_out(self, colors: &Colors, width: u16) -> Vec<Line<'static>> {
+        let mut tail = self.version.spans;
+        let newer = Span::styled(self.newer, colors.accent);
+        let source = if self.keeps_source_when_narrow {
+            self.source
+        } else {
+            String::new()
+        };
+        let source = Span::styled(source, colors.dim);
+        for part in [vec![newer], self.settings.spans, vec![source]] {
+            if part.iter().all(|span| span.content.is_empty()) {
+                continue;
+            }
+            if !tail.is_empty() {
+                tail.push(Span::raw(" "));
+            }
+            tail.extend(part);
+        }
+        let name = self.name;
+        let tail = Line::from(tail);
+        let used = name.width() + tail.width();
+
+        if tail.width() == 0 {
+            return vec![name];
+        }
+        if used + 1 < usize::from(width) {
+            let mut line = name;
+            line.push_span(Span::raw(" ".repeat(usize::from(width) - used)));
+            line.spans.extend(tail.spans);
+
+            return vec![line];
+        }
+        let mut second = vec![Span::raw(" ".repeat(SECOND_LINE_INDENT))];
+        second.extend(tail.spans);
+
+        vec![name, Line::from(second)]
     }
 }

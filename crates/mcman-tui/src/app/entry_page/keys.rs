@@ -5,9 +5,9 @@ use tui_input::Input;
 
 use crate::app::{
     disk_path,
-    entry_page::{PageRow, Typing},
+    entry_page::{version_is_picked_from_a_list, PageRow, Typing},
     keys::moved,
-    App, Page, SideOf,
+    App, Page, SideOf, SideSetting,
 };
 
 pub(crate) const OVERWRITE_PROPERTY: &str = "meta:overwrite";
@@ -153,7 +153,7 @@ impl App {
     }
 
     fn open_version(&mut self, entry: &Entry, field: &'static str) {
-        if self.version_is_picked_from_a_list(entry) {
+        if version_is_picked_from_a_list(entry) {
             self.open_versions_of_entry(entry);
         } else {
             let written = entry.version.clone();
@@ -177,7 +177,7 @@ impl App {
             matches!(row, PageRow::Side)
                 || matches!(row, PageRow::Field(field) if field.name == AddonMeta::SIDE_PROPERTY)
         });
-        let written = Some(entry.side.own);
+        let written = Some(SideSetting(entry.side.own));
         self.choose_side(SideOf::Entries(vec![entry.id]), written);
     }
 

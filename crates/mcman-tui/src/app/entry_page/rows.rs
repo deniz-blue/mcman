@@ -236,10 +236,6 @@ impl App {
         parts.into_rows()
     }
 
-    pub(crate) fn version_is_picked_from_a_list(&self, entry: &Entry) -> bool {
-        project_of(entry).is_some_and(|(source, _)| has_project_page(source))
-    }
-
     pub(crate) fn selected_page_row(&self) -> Option<PageRow> {
         let selected = self.entry_page()?.selected;
 
@@ -255,4 +251,8 @@ impl App {
 
         rows
     }
+}
+
+pub(crate) fn version_is_picked_from_a_list(entry: &Entry) -> bool {
+    project_of(entry).is_some_and(|(source, _)| has_project_page(source))
 }

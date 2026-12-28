@@ -3,7 +3,7 @@ use std::{collections::HashSet, path::PathBuf};
 use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
 
 use crate::{
-    app::{confirm::lineage, disk::path_of, App, Details, Page, Preview, SideOf},
+    app::{confirm::lineage, disk::path_of, App, Details, Page, Preview, SideOf, SideSetting},
     worker::Command,
 };
 
@@ -259,7 +259,7 @@ impl App {
         let shared = targets
             .iter()
             .all(|target| target.side.own == first.side.own);
-        let written = shared.then_some(first.side.own);
+        let written = shared.then_some(SideSetting(first.side.own));
         let ids = targets.into_iter().map(|target| target.id).collect();
 
         self.choose_side(SideOf::Entries(ids), written);

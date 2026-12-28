@@ -309,7 +309,7 @@ impl Planner<'_> {
     ) -> Result<Change> {
         let installed = &self.next_build.files[old];
         let Some(index) = installed.entry else {
-            return Ok(self.by_hand(
+            return Ok(Change::by_hand(
                 &jar.path,
                 Event::NewVersion,
                 format!("a new version of `{old}`, change it where it comes from"),
@@ -322,12 +322,12 @@ impl Planner<'_> {
             let reason =
                 format!("the same file as `{old}`, which mcman installs, so delete this one");
 
-            return Ok(self.by_hand(&jar.path, Event::Renamed, reason));
+            return Ok(Change::by_hand(&jar.path, Event::Renamed, reason));
         }
         if !claimed.entries.insert(index) {
             let reason = format!("another version of `{}` is already listed", entry.name);
 
-            return Ok(self.by_hand(&jar.path, Event::Added, reason));
+            return Ok(Change::by_hand(&jar.path, Event::Added, reason));
         }
 
         let is_only_file = self.next_build.files_of_entry(index).count() == 1;
@@ -436,7 +436,7 @@ impl Planner<'_> {
         if let Some(twin) = twin {
             let reason = format!("another copy of the mod in `{twin}`");
 
-            return Ok(self.by_hand(&jar.path, Event::Added, reason));
+            return Ok(Change::by_hand(&jar.path, Event::Added, reason));
         }
         if let Some(project) = project {
             claimed.projects.insert(project, jar.path.clone());
@@ -547,7 +547,7 @@ impl Planner<'_> {
             match self.next_build.files[&file.in_next_build].entry {
                 Some(index) if claimed.entries.contains(&index) => {}
                 Some(index) => by_entry.entry(index).or_default().push(file),
-                None => changes.push(self.by_hand(
+                None => changes.push(Change::by_hand(
                     &file.deleted,
                     gone_event(file.is_disabled),
                     "take it out where it comes from".to_owned(),
@@ -563,8 +563,8 @@ impl Planner<'_> {
 
             if !is_whole_line {
                 changes.extend(files.iter().map(|file| {
-                    let reason = self.how_to_remove(entry, &file.in_next_build);
-                    self.by_hand(&file.deleted, gone_event(file.is_disabled), reason)
+                    let reason = entry.how_to_remove(&file.in_next_build);
+                    Change::by_hand(&file.deleted, gone_event(file.is_disabled), reason)
                 }));
                 continue;
             }
@@ -610,35 +610,13 @@ impl Planner<'_> {
             .any(|flat| !flat.target.kind.is_pack() && names.contains(&flat.target.name))
     }
 
-    fn how_to_remove(&self, entry: &Entry, path: &RelativePath) -> String {
-        match &entry.origin {
-            Origin::Use(AddonSource::Folder(folder)) => {
-                let inside = path
-                    .as_path()
-                    .strip_prefix(entry.directory.as_path())
-                    .unwrap_or(path.as_path());
-
-                format!(
-                    "delete {} in the project",
-                    folder.from.join(inside).display()
-                )
-            }
-            Origin::Use(_) => format!(
-                "`{}` also installs other files, so change it there",
-                entry.name
-            ),
-            Origin::Include => format!("comes from `{}`, take it out of that pack", entry.name),
-            Origin::Package => format!("package `{}` makes it", entry.name),
-        }
-    }
-
     async fn edit(&self, file: FolderFile) -> Result<Change> {
         let path = file.path.clone();
         let changed_lines = self.changed_lines(&path).await?;
         let by_hand = |reason: String| {
             Ok(Change {
                 changed_lines,
-                ..self.by_hand(&path, Event::Changed, reason)
+                ..Change::by_hand(&path, Event::Changed, reason)
             })
         };
         let is_conflict = self.has_changed_in_project([&path]);
@@ -966,21 +944,6 @@ impl Planner<'_> {
             }
         })
     }
-
-    fn by_hand(&self, path: &RelativePath, event: Event, reason: String) -> Change {
-        Change {
-            path: path.to_string(),
-            display_name: path.to_string(),
-            new_version: None,
-            changed_lines: None,
-            files: vec![path.clone()],
-            event,
-            action: Action::ByHand { reason },
-            is_conflict: false,
-            also_reaches: Vec::new(),
-            is_picked_by_default: false,
-        }
-    }
 }
 
 fn name_of(found: Option<&OnModrinth>, contents: &JarContents) -> Option<String> {
@@ -1023,4 +986,45 @@ fn release_of(found: &OnModrinth) -> Option<Release> {
         sha1: file.hashes.sha1.clone(),
         size: Some(file.size),
     })
+}
+
+impl Entry {
+    fn how_to_remove(&self, path: &RelativePath) -> String {
+        match &self.origin {
+            Origin::Use(AddonSource::Folder(folder)) => {
+                let inside = path
+                    .as_path()
+                    .strip_prefix(self.directory.as_path())
+                    .unwrap_or(path.as_path());
+
+                format!(
+                    "delete {} in the project",
+                    folder.from.join(inside).display()
+                )
+            }
+            Origin::Use(_) => format!(
+                "`{}` also installs other files, so change it there",
+                self.name
+            ),
+            Origin::Include => format!("comes from `{}`, take it out of that pack", self.name),
+            Origin::Package => format!("package `{}` makes it", self.name),
+        }
+    }
+}
+
+impl Change {
+    fn by_hand(path: &RelativePath, event: Event, reason: String) -> Self {
+        Self {
+            path: path.to_string(),
+            display_name: path.to_string(),
+            new_version: None,
+            changed_lines: None,
+            files: vec![path.clone()],
+            event,
+            action: Action::ByHand { reason },
+            is_conflict: false,
+            also_reaches: Vec::new(),
+            is_picked_by_default: false,
+        }
+    }
 }

@@ -3,6 +3,13 @@ use crate::{
     settings::Setting,
 };
 
+pub(crate) fn setting_rows() -> Vec<Setting> {
+    groups()
+        .into_iter()
+        .flat_map(|(_, settings)| settings.iter().copied())
+        .collect()
+}
+
 pub(crate) fn groups() -> [(&'static str, &'static [Setting]); 2] {
     [
         (
@@ -22,19 +29,12 @@ pub(crate) fn groups() -> [(&'static str, &'static [Setting]); 2] {
 }
 
 impl App {
-    pub(crate) fn setting_rows(&self) -> Vec<Setting> {
-        groups()
-            .into_iter()
-            .flat_map(|(_, settings)| settings.iter().copied())
-            .collect()
-    }
-
     fn selected_setting(&self) -> Option<Setting> {
         let Page::Settings { selected } = self.page() else {
             return None;
         };
 
-        self.setting_rows().get(*selected).copied()
+        setting_rows().get(*selected).copied()
     }
 
     pub(crate) fn activate_setting(&mut self) {

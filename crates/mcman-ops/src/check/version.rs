@@ -434,7 +434,7 @@ fn written_rule(file: MetadataFile, range: &VersionRange) -> Result<Rule, String
     Ok(match range {
         VersionRange::Written(written) => match file {
             MetadataFile::FabricModJson => fabric_predicate(written)?,
-            MetadataFile::QuiltModJson => quilt_specifier(written)?,
+            MetadataFile::QuiltModJson => quilt_specifier(written),
             MetadataFile::NeoForgeModsToml | MetadataFile::ForgeModsToml => {
                 VersionRule::maven(written)?.0
             }
@@ -445,18 +445,15 @@ fn written_rule(file: MetadataFile, range: &VersionRange) -> Result<Rule, String
     })
 }
 
-fn quilt_specifier(specifier: &str) -> Result<Rule, String> {
+fn quilt_specifier(specifier: &str) -> Rule {
     if specifier == "*" {
-        return Ok(Rule::Any);
+        return Rule::Any;
     }
 
     let (operator, written) = split_operator(specifier);
     let reference = Reference::read(written);
     let Reference::Semantic(version) = &reference else {
-        return Ok(Rule::Compare(
-            operator.unwrap_or(Comparison::Equal),
-            reference,
-        ));
+        return Rule::Compare(operator.unwrap_or(Comparison::Equal), reference);
     };
     if version.components.contains(&None) {
         let mut floor = version.clone();
@@ -464,15 +461,15 @@ fn quilt_specifier(specifier: &str) -> Result<Rule, String> {
         let ceiling = floor.raised(floor.components.len() - 1);
         floor.written = written.trim_end_matches(".x").to_owned();
 
-        return Ok(between(floor, ceiling));
+        return between(floor, ceiling);
     }
 
     let floor = version.clone();
-    Ok(match operator {
+    match operator {
         None | Some(Comparison::SameMajor) => between(floor.clone(), floor.raised(0)),
         Some(Comparison::SameMinor) => between(floor.clone(), floor.raised(1)),
         Some(comparison) => Rule::Compare(comparison, reference),
-    })
+    }
 }
 
 fn between(floor: SemanticVersion, ceiling: SemanticVersion) -> Rule {

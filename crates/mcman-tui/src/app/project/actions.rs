@@ -12,7 +12,7 @@ pub(crate) enum PageAction {
 impl App {
     pub(crate) fn page_action(&self, view: &ProjectView) -> Option<PageAction> {
         if self.is_browsing() {
-            self.release_to_download(view).map(|_| PageAction::Download)
+            view.release_to_download().map(|_| PageAction::Download)
         } else {
             self.can_add(view).then_some(PageAction::Add)
         }
@@ -133,7 +133,7 @@ impl App {
     fn download_offered_release(&mut self) {
         let release = self
             .project()
-            .and_then(|view| self.release_to_download(view).cloned());
+            .and_then(|view| view.release_to_download().cloned());
         if let Some(release) = release {
             self.download(&release);
         }

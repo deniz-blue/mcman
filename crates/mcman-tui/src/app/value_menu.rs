@@ -3,7 +3,10 @@ use mcman_types::Side;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::{
-    app::{keys::moved, new_node::format_logo, App, Page, PickOption, SideOf, OVERWRITE_PROPERTY},
+    app::{
+        keys::moved, new_node::format_logo, App, Page, PickOption, SideOf, SideSetting,
+        OVERWRITE_PROPERTY,
+    },
     icons::Icon,
 };
 
@@ -95,7 +98,7 @@ impl App {
         });
     }
 
-    pub(crate) fn choose_side(&mut self, of: SideOf, written: Option<Option<Side>>) {
+    pub(crate) fn choose_side(&mut self, of: SideOf, written: Option<SideSetting>) {
         let choices = self.document.side_choices();
         if choices.is_empty() {
             return;
@@ -119,12 +122,12 @@ impl App {
         });
     }
 
-    fn side_position(&self, wanted: Option<Option<Side>>) -> usize {
+    fn side_position(&self, wanted: Option<SideSetting>) -> usize {
         let choices = self.document.side_choices();
         let position = |wanted| choices.iter().position(|side| *side == wanted);
 
         wanted
-            .and_then(position)
+            .and_then(|SideSetting(side)| position(side))
             .or_else(|| position(Some(Side::Both)))
             .unwrap_or_default()
     }
@@ -163,7 +166,7 @@ impl App {
         match of {
             SideOf::Addition => {
                 if let Some(Page::Confirm(confirm)) = self.page_mut() {
-                    confirm.side = Some(side);
+                    confirm.side = Some(SideSetting(side));
                 }
             }
             SideOf::Entries(ids) => {
