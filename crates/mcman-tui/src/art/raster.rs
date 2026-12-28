@@ -64,13 +64,12 @@ pub(super) fn rasterize(
 ) -> Option<DynamicImage> {
     let (file, ink) = drawing.art(set);
 
-    match image::load_from_memory(file) {
-        Ok(picture) => Some(fitted(&picture, size)),
-        Err(_) => {
-            let svg = std::str::from_utf8(file).ok()?;
+    if let Ok(picture) = image::load_from_memory(file) {
+        Some(fitted(&picture, size))
+    } else {
+        let svg = std::str::from_utf8(file).ok()?;
 
-            rendered(&inked(svg, ink, text, background), size)
-        }
+        rendered(&inked(svg, ink, text, background), size)
     }
 }
 

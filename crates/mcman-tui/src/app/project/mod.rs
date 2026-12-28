@@ -236,7 +236,7 @@ impl App {
             None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
         };
         let request = self.request_for(source, project, loaders, &header);
-        let mut view = ProjectView::new(request, self.title(entry).to_owned());
+        let mut view = ProjectView::new(request, self.title(entry).clone());
         view.opened_from = Some(entry.id.clone());
 
         Some(view)

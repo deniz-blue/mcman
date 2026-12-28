@@ -323,16 +323,13 @@ fn push_title(
     } else {
         source_word(entry).map(|word| (word, Style::new()))
     };
-    match source {
-        Some((mark, tint)) => {
-            spans.push(Span::styled(mark, tint));
-            spans.push(Span::raw(" "));
-        }
-        None => {
-            let might_have_a_format = matches!(entry.kind, EntryKind::Include | EntryKind::Target);
-            if icons.has_pictures() && has_formats && might_have_a_format {
-                spans.push(Span::raw(ROOM_WITHOUT_A_FORMAT));
-            }
+    if let Some((mark, tint)) = source {
+        spans.push(Span::styled(mark, tint));
+        spans.push(Span::raw(" "));
+    } else {
+        let might_have_a_format = matches!(entry.kind, EntryKind::Include | EntryKind::Target);
+        if icons.has_pictures() && has_formats && might_have_a_format {
+            spans.push(Span::raw(ROOM_WITHOUT_A_FORMAT));
         }
     }
     spans.push(Span::styled(label.trim_end().to_owned(), style));

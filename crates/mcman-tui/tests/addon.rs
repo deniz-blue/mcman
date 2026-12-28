@@ -209,9 +209,9 @@ fn removing_goes_back_to_the_tree() {
     for by_key in [true, false] {
         let mut app = on_create();
         if by_key {
-            keys(&mut app, "d")
+            keys(&mut app, "d");
         } else {
-            click(&mut app, SIZE, "Delete")
+            click(&mut app, SIZE, "Delete");
         }
 
         assert!(matches!(app.page(), Page::Tree));

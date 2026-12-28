@@ -1,4 +1,5 @@
 use std::{
+    borrow::Cow,
     fmt::{self, Display},
     str::FromStr,
 };
@@ -265,7 +266,7 @@ fn after_tilde(path: &str) -> Option<&str> {
 fn decoded(text: &str) -> std::result::Result<String, DestinationError> {
     percent_decode_str(text)
         .decode_utf8()
-        .map(|decoded| decoded.into_owned())
+        .map(Cow::into_owned)
         .map_err(|_| DestinationError::Unknown)
 }
 
@@ -309,9 +310,9 @@ fn write_server(
         write!(f, "{user}@")?;
     }
     if host.contains(':') {
-        write!(f, "[{host}]")?
+        write!(f, "[{host}]")?;
     } else {
-        f.write_str(host)?
+        f.write_str(host)?;
     }
     match port {
         Some(port) => write!(f, ":{port}"),

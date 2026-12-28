@@ -147,9 +147,12 @@ pub(super) async fn resolve_platforms(
             Ok(declared
                 .requested
                 .iter()
-                .map(|platform| match (platform.value.kind, &minecraft) {
-                    (PlatformKind::Minecraft, Some(pinned)) => Planned::Locked(pinned.clone()),
-                    _ => {
+                .map(|platform| {
+                    if let (PlatformKind::Minecraft, Some(pinned)) =
+                        (platform.value.kind, &minecraft)
+                    {
+                        Planned::Locked(pinned.clone())
+                    } else {
                         let key = PlatformKey {
                             declared: platform,
                             minecraft: version.map(str::to_owned),

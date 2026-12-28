@@ -163,7 +163,7 @@ fn written_as(argument: &Arg) -> String {
 fn explanation(argument: &Arg) -> String {
     let help = argument
         .get_help()
-        .map(|help| help.to_string())
+        .map(ToString::to_string)
         .unwrap_or_default();
     let mut text = prose(&help);
 

@@ -17,6 +17,7 @@ use mcman_ops::{
     },
     resolve::LockfileReuse,
 };
+use url::Url;
 
 const PROJECTS: &str = r#"[{"id":"AANobbMI","slug":"sodium","title":"Sodium","description":"Fast rendering","client_side":"required","server_side":"unsupported","game_versions":[],"loaders":[],"versions":[],"icon_url":"{server}/sodium.png"},{"id":"P7dR8mSH","slug":"fabric-api","title":"Fabric API","description":"","client_side":"optional","server_side":"optional","game_versions":[],"loaders":[],"versions":[]}]"#;
 const MODRINTH_VERSION: &str = r#"{"id":"OldSod13","project_id":"AANobbMI","name":"Sodium 0.8.13","version_number":"0.8.13","version_type":"beta","date_published":"2026-08-28T10:00:00Z","game_versions":[],"loaders":[],"files":[],"dependencies":[],"changelog":"faster"}"#;
@@ -197,7 +198,7 @@ async fn every_type_of_addon_has_a_title_and_the_version_it_is_on() {
 
         assert_eq!(info.title, wanted.title, "{}", wanted.line);
         assert_eq!(
-            info.page.as_ref().map(|page| page.as_str()),
+            info.page.as_ref().map(Url::as_str),
             wanted.page,
             "{}",
             wanted.line

@@ -199,9 +199,9 @@ impl App {
 
     pub(crate) fn enter_row(&mut self) {
         if self.current().is_some_and(|entry| self.can_fold(entry)) {
-            self.toggle_fold()
+            self.toggle_fold();
         } else {
-            self.open_row()
+            self.open_row();
         }
     }
 

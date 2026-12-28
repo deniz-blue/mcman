@@ -1,4 +1,4 @@
-use kdl::{KdlNode, KdlValue};
+use kdl::{KdlEntry, KdlNode, KdlValue};
 use mcman_kdl::{DescribedEntry, NodeDescription, Position, ValueKind};
 use mcman_model::{addons::AddonSource, platform::DOES_NOTHING_YET, value::ModelValue};
 
@@ -20,7 +20,7 @@ fn positional(node: &KdlNode, index: usize) -> Option<&KdlValue> {
         .iter()
         .filter(|entry| entry.name().is_none())
         .nth(index)
-        .map(|entry| entry.value())
+        .map(KdlEntry::value)
 }
 
 pub fn written(node: &KdlNode, name: &str, position: Position) -> Option<String> {

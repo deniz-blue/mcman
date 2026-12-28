@@ -27,12 +27,11 @@ impl KdlRead for ExecuteStep {
         let command = reader.required_argument(&COMMAND);
         let directory = reader.parsed_property(&DIRECTORY).unwrap_or_default();
 
-        let words = match shell_words::split(&command) {
-            Ok(words) => words,
-            Err(_) => {
-                reader.reject(format!("`{command}` has an unbalanced quote"));
-                Vec::new()
-            }
+        let words = if let Ok(words) = shell_words::split(&command) {
+            words
+        } else {
+            reader.reject(format!("`{command}` has an unbalanced quote"));
+            Vec::new()
         };
 
         let mut words = words.into_iter();

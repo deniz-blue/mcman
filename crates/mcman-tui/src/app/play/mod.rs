@@ -217,7 +217,7 @@ impl App {
         };
         self.read_the_lockfile_again();
         if summary.groups.is_empty() {
-            self.say(Icon::Done, &summary.counts())
+            self.say(Icon::Done, &summary.counts());
         } else {
             self.back_to(0);
             self.open_page(Page::Findings { summary, scroll: 0 });

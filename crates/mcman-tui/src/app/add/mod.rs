@@ -114,21 +114,18 @@ impl App {
 
         if let Some(link) = Link::read(add.input.value()) {
             let wanted = link.source(&root);
-            match add.sources.iter().position(|source| *source == wanted) {
-                Some(position) => {
-                    add.source = position;
-                    add.opens_the_only_result = was_pasted;
-                }
-                None => {
-                    add.due = None;
-                    let problem = if is_browsing {
-                        format!("there's nothing to browse at a {} link", wanted.name())
-                    } else {
-                        format!("this pack cannot hold a {}", wanted.name())
-                    };
-                    add.results.problem = Some(problem);
-                    return;
-                }
+            if let Some(position) = add.sources.iter().position(|source| *source == wanted) {
+                add.source = position;
+                add.opens_the_only_result = was_pasted;
+            } else {
+                add.due = None;
+                let problem = if is_browsing {
+                    format!("there's nothing to browse at a {} link", wanted.name())
+                } else {
+                    format!("this pack cannot hold a {}", wanted.name())
+                };
+                add.results.problem = Some(problem);
+                return;
             }
         }
         search_after(add, pause_for(add.source()));

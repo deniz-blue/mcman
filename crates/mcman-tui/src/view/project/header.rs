@@ -52,26 +52,25 @@ fn stats(app: &App, page: &ProjectPage) -> Line<'static> {
 }
 
 fn words(app: &App, view: &ProjectView) -> Paragraph<'static> {
-    let lines = match view.loaded() {
-        Some(page) => vec![
+    let lines = if let Some(page) = view.loaded() {
+        vec![
             Line::styled(page.title.clone(), bold()),
             Line::from(page.summary.clone()),
             stats(app, page),
-        ],
-        None => {
-            let found = view.found.as_ref();
-            let summary = found.map(|found| Line::from(found.description.clone()));
-            let downloads = found
-                .and_then(|found| found.downloads)
-                .map(|count| app.icons().before(Icon::Downloads, &count_of(count)));
-            let downloads = downloads.map(|words| Line::styled(words, app.colors.dim));
-            let title = Line::styled(view.title.clone(), bold());
+        ]
+    } else {
+        let found = view.found.as_ref();
+        let summary = found.map(|found| Line::from(found.description.clone()));
+        let downloads = found
+            .and_then(|found| found.downloads)
+            .map(|count| app.icons().before(Icon::Downloads, &count_of(count)));
+        let downloads = downloads.map(|words| Line::styled(words, app.colors.dim));
+        let title = Line::styled(view.title.clone(), bold());
 
-            [Some(title), summary, downloads]
-                .into_iter()
-                .flatten()
-                .collect()
-        }
+        [Some(title), summary, downloads]
+            .into_iter()
+            .flatten()
+            .collect()
     };
 
     Paragraph::new(lines).wrap(Wrap { trim: true })

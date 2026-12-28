@@ -136,9 +136,9 @@ impl App {
         };
         if has_rested && !shown.is_asked_for {
             if (self.may_look_up_unasked)(shown.request.source.addon_kind()) {
-                self.ask_for_the_page(&mut shown)
+                self.ask_for_the_page(&mut shown);
             } else {
-                shown.waits_to_be_opened = true
+                shown.waits_to_be_opened = true;
             }
         }
         if let Some(add) = self.add_page_mut() {

@@ -126,26 +126,23 @@ impl<'a, 'e> Reader<'a, 'e> {
         }
 
         for entry in node.entries() {
-            match entry.name() {
-                Some(name) => {
-                    property_seen = true;
-                    if !properties_read.contains(&name.value()) {
-                        let read = properties_read.iter().copied();
-                        let meant = closest(name.value(), read)
-                            .map_or_else(String::new, |close| format!(", did you mean `{close}`?"));
-                        errors.push(
-                            entry.span(),
-                            format!("unexpected property `{}`{meant}", name.value()),
-                        );
-                    }
+            if let Some(name) = entry.name() {
+                property_seen = true;
+                if !properties_read.contains(&name.value()) {
+                    let read = properties_read.iter().copied();
+                    let meant = closest(name.value(), read)
+                        .map_or_else(String::new, |close| format!(", did you mean `{close}`?"));
+                    errors.push(
+                        entry.span(),
+                        format!("unexpected property `{}`{meant}", name.value()),
+                    );
                 }
-                None => {
-                    arguments_seen += 1;
-                    if property_seen {
-                        errors.push(entry.span(), "arguments must come before properties");
-                    } else if arguments_seen > arguments_read {
-                        errors.push(entry.span(), "unexpected argument");
-                    }
+            } else {
+                arguments_seen += 1;
+                if property_seen {
+                    errors.push(entry.span(), "arguments must come before properties");
+                } else if arguments_seen > arguments_read {
+                    errors.push(entry.span(), "unexpected argument");
                 }
             }
         }

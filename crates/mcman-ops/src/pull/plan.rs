@@ -226,21 +226,20 @@ impl Planner<'_> {
                 .cache
                 .jar_contents(&jar.content.key, || open_jar(&self.folder.join(&jar.path)))
                 .await?;
-            let replaced = match self.installed_as(&jar.path, found) {
-                Some(path) => Some(path),
-                None => {
-                    if installed_ids.is_none() {
-                        installed_ids = Some(self.installed_mod_ids().await?);
-                    }
-                    installed_ids
-                        .iter()
-                        .flatten()
-                        .find(|(path, ids)| {
-                            addon_folder(path) == addon_folder(&jar.path)
-                                && ids.iter().any(|id| contents.mod_ids.contains(id))
-                        })
-                        .map(|(path, _)| path.clone())
+            let replaced = if let Some(path) = self.installed_as(&jar.path, found) {
+                Some(path)
+            } else {
+                if installed_ids.is_none() {
+                    installed_ids = Some(self.installed_mod_ids().await?);
                 }
+                installed_ids
+                    .iter()
+                    .flatten()
+                    .find(|(path, ids)| {
+                        addon_folder(path) == addon_folder(&jar.path)
+                            && ids.iter().any(|id| contents.mod_ids.contains(id))
+                    })
+                    .map(|(path, _)| path.clone())
             };
 
             changes.push(match replaced {
@@ -490,17 +489,14 @@ impl Planner<'_> {
             });
         }
 
-        let (to, replaces) = match beside {
-            Some(beside) => {
-                let to = beside.join(jar.path.without_parent());
-                let replaces = self.project_content(&to).await?;
-                (to, replaces)
-            }
-            None => {
-                let base = self.loose_files_folder(&self.others_reached(&directory, None));
-                self.unused_destination(base, &jar.path, &jar.content.key)
-                    .await?
-            }
+        let (to, replaces) = if let Some(beside) = beside {
+            let to = beside.join(jar.path.without_parent());
+            let replaces = self.project_content(&to).await?;
+            (to, replaces)
+        } else {
+            let base = self.loose_files_folder(&self.others_reached(&directory, None));
+            self.unused_destination(base, &jar.path, &jar.content.key)
+                .await?
         };
         let mut added = NewUse::of_project_file(&jar.path, &to);
         added.copy = Some(ProjectCopy {
@@ -784,20 +780,17 @@ impl Planner<'_> {
             } else {
                 let directory = file.path.parent().unwrap_or_default();
                 let others = self.others_reached(&directory, None);
-                let (to, replaces) = match &folder {
-                    Some((from, _)) => {
-                        let inside = file
-                            .path
-                            .as_path()
-                            .strip_prefix(listed.as_path())
-                            .unwrap_or(file.path.as_path());
-                        (from.join(inside), None)
-                    }
-                    None => {
-                        let base = self.loose_files_folder(&others);
-                        self.unused_destination(base, &file.path, &file.content.key)
-                            .await?
-                    }
+                let (to, replaces) = if let Some((from, _)) = &folder {
+                    let inside = file
+                        .path
+                        .as_path()
+                        .strip_prefix(listed.as_path())
+                        .unwrap_or(file.path.as_path());
+                    (from.join(inside), None)
+                } else {
+                    let base = self.loose_files_folder(&others);
+                    self.unused_destination(base, &file.path, &file.content.key)
+                        .await?
                 };
                 reached.extend(others);
                 ProjectCopy {

@@ -153,7 +153,7 @@ impl AddonMeta {
 
 impl KdlWrite for AddonMeta {
     fn write(&self, node: &mut KdlNode) {
-        push_property(node, &SIDE, self.side.map(|side| side.name()));
+        push_property(node, &SIDE, self.side.map(Side::name));
         push_property(node, &OVERWRITE, self.overwrite);
         push_property(node, &DISPLAY_NAME, self.display_name.as_deref());
         push_property(node, &METAFILE, self.metafile.as_deref());

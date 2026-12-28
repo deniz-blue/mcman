@@ -172,7 +172,7 @@ fn styled(text: &str, color: Color) -> Line<'_> {
     Line::from(Span::styled(text, Style::new().fg(color)))
 }
 
-fn gauge<'a>(ratio: f64, label: &'a str) -> Gauge<'a> {
+fn gauge(ratio: f64, label: &str) -> Gauge<'_> {
     Gauge::default()
         .ratio(ratio.clamp(0.0, 1.0))
         .label(Span::styled(label, Style::new().fg(WHITE)))

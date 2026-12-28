@@ -13,9 +13,9 @@ pub(in crate::editing) fn platform_of(loaders: &[String]) -> HangarPlatform {
     let has = |name: &str| loaders.iter().any(|loader| loader == name);
 
     match () {
-        _ if has("velocity") => HangarPlatform::Velocity,
-        _ if has("bungeecord") || has("waterfall") => HangarPlatform::Waterfall,
-        _ => HangarPlatform::Paper,
+        () if has("velocity") => HangarPlatform::Velocity,
+        () if has("bungeecord") || has("waterfall") => HangarPlatform::Waterfall,
+        () => HangarPlatform::Paper,
     }
 }
 

@@ -210,9 +210,9 @@ fn draw_found(
         .collect();
 
     if is_focused {
-        list::draw(frame, area, app, items, results.selected)
+        list::draw(frame, area, app, items, results.selected);
     } else {
-        list::draw_unmarked(frame, area, app, items, results.selected)
+        list::draw_unmarked(frame, area, app, items, results.selected);
     }
 }
 

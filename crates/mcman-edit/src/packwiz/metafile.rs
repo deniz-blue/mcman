@@ -122,9 +122,9 @@ pub fn with_side(text: &str, side: Side) -> Result<String, EditError> {
     let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
 
     if metafile.contains_key("side") {
-        replace(&mut metafile["side"], side.name())
+        replace(&mut metafile["side"], side.name());
     } else {
-        insert_after_filename(&mut metafile, "side", side.name())
+        insert_after_filename(&mut metafile, "side", side.name());
     }
 
     Ok(with_line_endings_of(text, metafile.to_string()))

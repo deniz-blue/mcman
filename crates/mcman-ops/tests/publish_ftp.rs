@@ -108,7 +108,7 @@ async fn a_publish_cut_off_halfway_can_be_run_again() {
         .await
         .expect_err("cut off");
     assert_eq!(server.read("mc/mods/a.jar"), "a 2");
-    assert!(server.read("mc/mods/b.jar") == large("1"));
+    assert_eq!(server.read("mc/mods/b.jar"), large("1"));
 
     server.sabotage(None);
     change("3");
@@ -116,7 +116,7 @@ async fn a_publish_cut_off_halfway_can_be_run_again() {
 
     assert!(again.changed_there.is_empty(), "{again:?}");
     assert_eq!(server.read("mc/mods/a.jar"), "a 3");
-    assert!(server.read("mc/mods/b.jar") == large("3"));
+    assert_eq!(server.read("mc/mods/b.jar"), large("3"));
     assert_eq!(server.read("mc/world/level.dat"), "the world");
     let mods = std::fs::read_dir(server.path("mc/mods")).expect("the mods");
     assert_eq!(mods.count(), 2);

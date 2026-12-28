@@ -80,7 +80,7 @@ fn lay_out(text: &str) -> String {
         }
         match token.kind {
             TokenKind::Word | TokenKind::QuotedString { .. } => {
-                laid_out.push_str(&quoted_only_if_needed(token.text))
+                laid_out.push_str(&quoted_only_if_needed(token.text));
             }
             TokenKind::LineComment => laid_out.push_str(token.text.trim_end()),
             _ => laid_out.push_str(token.text),

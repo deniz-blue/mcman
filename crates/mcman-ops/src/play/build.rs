@@ -222,9 +222,9 @@ async fn leave_out_mods_the_player_has(
             left_out.push(HashedFile {
                 path: file.path,
                 key: file.object.key,
-            })
+            });
         } else {
-            kept.push(file)
+            kept.push(file);
         }
     }
     *files = kept;

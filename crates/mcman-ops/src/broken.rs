@@ -159,7 +159,7 @@ fn deepest_help(error: &Report) -> Option<String> {
     let outermost: &dyn Diagnostic = error.as_ref();
 
     std::iter::successors(Some(outermost), |held| held.diagnostic_source())
-        .filter_map(|held| held.help())
+        .filter_map(Diagnostic::help)
         .map(|help| help.to_string())
         .last()
 }

@@ -66,7 +66,7 @@ impl Compared for OwnFile {
             match removed.remove(&path) {
                 None => changes.push(FileChange::Added(path)),
                 Some(old) if old.checksums != new.checksums || old.executable != new.executable => {
-                    changes.push(FileChange::Changed(path))
+                    changes.push(FileChange::Changed(path));
                 }
                 Some(_) => {}
             }

@@ -60,7 +60,7 @@ fn prune_once(cache: &Path, limit: u64) {
 
 fn prune(cache: &Path, limit: u64) {
     let mut pictures: Vec<cacache::Metadata> = cacache::list_sync(cache)
-        .filter_map(|entry| entry.ok())
+        .flatten()
         .filter(|entry| entry.key.starts_with(KEY_PREFIX))
         .collect();
     pictures.sort_by_key(|entry| std::cmp::Reverse(entry.time));

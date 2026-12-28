@@ -64,14 +64,13 @@ pub async fn export(
             .download()
             .and_then(|download| listed_as(&file.path, download));
 
-        match origin {
-            Some(origin) => listed.push(origin),
-            None => {
-                if is_worth_reporting(file) {
-                    not_on_curseforge.push(file.path.clone());
-                }
-                overrides.push(file.cached_at_path()?);
+        if let Some(origin) = origin {
+            listed.push(origin);
+        } else {
+            if is_worth_reporting(file) {
+                not_on_curseforge.push(file.path.clone());
             }
+            overrides.push(file.cached_at_path()?);
         }
     }
     not_on_curseforge.sort();

@@ -47,7 +47,7 @@ pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
     let lowercase = wanted.to_lowercase();
     let only_folders = request.source == SourceKind::Folder;
     let mut names: Vec<(bool, String)> = listing
-        .filter_map(|entry| entry.ok())
+        .flatten()
         .map(|entry| {
             let name = entry.file_name().to_string_lossy().into_owned();
 

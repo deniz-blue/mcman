@@ -21,12 +21,11 @@ pub async fn about(context: &AppContext, document: &Document, place: &Place) -> 
         .at(place.node.range.start)?
         .addon?;
     let info = addon.info(context).await.ok()?;
-    let version = match lookups::modrinth_project(&place.node) {
-        Some(project) => Some(newer_releases(context, document, place, &project.text).await),
-        None => {
-            let held = addon.version_info(context).await.ok().flatten();
-            held.map(|held| held_version(&held))
-        }
+    let version = if let Some(project) = lookups::modrinth_project(&place.node) {
+        Some(newer_releases(context, document, place, &project.text).await)
+    } else {
+        let held = addon.version_info(context).await.ok().flatten();
+        held.map(|held| held_version(&held))
     };
 
     Some(card(&info, version))

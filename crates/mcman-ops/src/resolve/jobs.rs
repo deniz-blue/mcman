@@ -76,26 +76,24 @@ impl<Key: PartialEq> Jobs<Key> {
     pub fn plan<L>(&mut self, target: usize, key: Key, locked: Option<L>) -> Planned<L> {
         let at = self.index_of(target, key);
 
-        match locked {
-            Some(locked) => Planned::Locked(locked),
-            None => {
-                self.0[at].is_needed = true;
-                Planned::Job(at)
-            }
+        if let Some(locked) = locked {
+            Planned::Locked(locked)
+        } else {
+            self.0[at].is_needed = true;
+            Planned::Job(at)
         }
     }
 
     fn index_of(&mut self, target: usize, key: Key) -> usize {
-        let at = match self.0.iter().position(|job| job.key == key) {
-            Some(at) => at,
-            None => {
-                self.0.push(Job {
-                    key,
-                    targets: Vec::new(),
-                    is_needed: false,
-                });
-                self.0.len() - 1
-            }
+        let at = if let Some(at) = self.0.iter().position(|job| job.key == key) {
+            at
+        } else {
+            self.0.push(Job {
+                key,
+                targets: Vec::new(),
+                is_needed: false,
+            });
+            self.0.len() - 1
         };
         let targets = &mut self.0[at].targets;
         if !targets.contains(&target) {

@@ -71,15 +71,14 @@ impl FilesByPath {
         let same = self
             .sharing_path(&file.path)
             .find(|&index| self.mergeable(&self.files[index], &file));
-        match same {
-            Some(index) => absorb(&mut self.files[index], &file),
-            None => {
-                self.at_path
-                    .entry(file.path.clone())
-                    .or_default()
-                    .push(self.files.len());
-                self.files.push(file);
-            }
+        if let Some(index) = same {
+            absorb(&mut self.files[index], &file);
+        } else {
+            self.at_path
+                .entry(file.path.clone())
+                .or_default()
+                .push(self.files.len());
+            self.files.push(file);
         }
 
         Ok(())

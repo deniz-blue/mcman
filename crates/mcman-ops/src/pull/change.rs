@@ -223,7 +223,7 @@ impl fmt::Display for Action {
                     folder.as_ref().map(|folder| &folder.source),
                 ) {
                     (_, Some(AddonSource::Folder(folder))) => {
-                        write!(f, "copy to {}", path_clean::clean(&folder.from).display())?
+                        write!(f, "copy to {}", path_clean::clean(&folder.from).display())?;
                     }
                     ([only], _) => write!(f, "copy to {}", only.to.display())?,
                     (many, _) => match shared_folder(many) {

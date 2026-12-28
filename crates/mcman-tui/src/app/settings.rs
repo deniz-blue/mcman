@@ -45,7 +45,7 @@ impl App {
             let selected = setting.chosen(&self.settings, self.icons());
             self.open_page(Page::Choice { setting, selected });
         } else {
-            self.cycle_setting(1)
+            self.cycle_setting(1);
         }
     }
 

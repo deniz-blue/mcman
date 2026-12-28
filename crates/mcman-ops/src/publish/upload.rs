@@ -143,7 +143,7 @@ impl Server {
                 Standing::AlreadyThere(entry) => there.push((file, entry)),
                 Standing::Replaceable => changed.push(file.clone()),
                 Standing::ChangedThere if built.left_to_players.contains(&file.path) => {
-                    left_alone.push(file.path.clone())
+                    left_alone.push(file.path.clone());
                 }
                 Standing::ChangedThere => changed_there.push(file.clone()),
                 Standing::NotAFile => left_alone.push(file.path.clone()),
@@ -165,9 +165,9 @@ impl Server {
                 Some(entry) if entry.is_file => {
                     let found = content(folder, path, entry.executable).await?;
                     if holds_recorded(&found, path, recorded) {
-                        removed.push(path.clone())
+                        removed.push(path.clone());
                     } else {
-                        left_alone.push(path.clone())
+                        left_alone.push(path.clone());
                     }
                 }
                 Some(_) => left_alone.push(path.clone()),

@@ -96,7 +96,7 @@ async fn input_files(
             PinnedInput::Download(download) => files.push(download.path.clone()),
             PinnedInput::Text(text) => files.push(text.path.clone()),
             PinnedInput::Folder(folder) => {
-                files.extend(folder.files.iter().map(|file| file.destination.clone()))
+                files.extend(folder.files.iter().map(|file| file.destination.clone()));
             }
             PinnedInput::Git(git) => {
                 let scratch_repository = ctx.store.tmp()?;

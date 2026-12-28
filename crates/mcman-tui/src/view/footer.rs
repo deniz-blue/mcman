@@ -120,9 +120,9 @@ fn tree_hints(app: &App, hints: &mut Hints) {
         let enters_the_panel =
             !folds && !is_the_pack && app.has_panel() && app.has_its_own_page(entry);
         if enters_the_panel {
-            hints.word("→", "edit", KeyCode::Right)
+            hints.word("→", "edit", KeyCode::Right);
         } else {
-            hints.word("enter", enter, KeyCode::Enter)
+            hints.word("enter", enter, KeyCode::Enter);
         }
         if folds && app.has_its_own_page(entry) {
             hints.command(&EDIT, "edit");
@@ -222,9 +222,9 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
         hints.word("enter", &label, KeyCode::Enter);
     }
     if app.is_browsing() {
-        hints.command(&QUIT, "quit")
+        hints.command(&QUIT, "quit");
     } else {
-        hints.word("?", "keys", KeyCode::Char('?'))
+        hints.word("?", "keys", KeyCode::Char('?'));
     }
 }
 

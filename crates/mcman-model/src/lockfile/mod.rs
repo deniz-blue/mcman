@@ -119,13 +119,13 @@ impl KdlRead for Lockfile {
                 LockfileHeader::NODE_NAME | LockedTarget::NODE_NAME => {}
                 name => match EntryKind::from_node_name(name) {
                     Some(EntryKind::Use) => {
-                        read_entry(node, errors, targets, |target| &mut target.addons)
+                        read_entry(node, errors, targets, |target| &mut target.addons);
                     }
                     Some(EntryKind::Include) => {
-                        read_entry(node, errors, targets, |target| &mut target.includes)
+                        read_entry(node, errors, targets, |target| &mut target.includes);
                     }
                     Some(EntryKind::Package) => {
-                        read_entry(node, errors, targets, |target| &mut target.packages)
+                        read_entry(node, errors, targets, |target| &mut target.packages);
                     }
                     _ => reject_node(node, errors, LOCKFILE_NODES),
                 },

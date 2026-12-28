@@ -49,7 +49,7 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
         Edit::Remove { id } => (without(&pack.text, id)?, None),
         Edit::Move { id, place } => moved(&pack.text, id, place)?,
         Edit::SetSide { id, side } => {
-            let side = side.map(|side| side.name());
+            let side = side.map(Side::name);
             let side = side.map(|side| KdlValue::String(side.to_owned()));
 
             (

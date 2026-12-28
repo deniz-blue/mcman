@@ -27,7 +27,7 @@ pub fn run(incoming: Receiver<Event>) {
 
         print_finished(&mut renderer, &mut finished);
         renderer.draw(rows.len() as u16, |area, buf| {
-            row::draw_rows(&rows, tick, area, buf)
+            row::draw_rows(&rows, tick, area, buf);
         });
     }
 

@@ -123,12 +123,11 @@ impl PackweaveExport<'_> {
             return self.add_override(file).await;
         };
 
-        let (sha1, size) = match download.checksums.get(ChecksumAlgorithm::Sha1) {
-            Some(sha1) => (sha1.to_owned(), download.size),
-            None => {
-                let cached = file.cached_at_path()?;
-                (self.sha1_of(&cached).await?, Some(cached.object.size))
-            }
+        let (sha1, size) = if let Some(sha1) = download.checksums.get(ChecksumAlgorithm::Sha1) {
+            (sha1.to_owned(), download.size)
+        } else {
+            let cached = file.cached_at_path()?;
+            (self.sha1_of(&cached).await?, Some(cached.object.size))
         };
 
         self.builder

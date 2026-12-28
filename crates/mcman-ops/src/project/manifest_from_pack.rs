@@ -116,26 +116,25 @@ pub async fn manifest_from_pack(
     let mut downloads = Vec::new();
     let mut loose_files = Vec::new();
     for package in &resolved.packages {
-        match package.plain_downloads() {
-            Some(files) => downloads.extend(
+        if let Some(files) = package.plain_downloads() {
+            downloads.extend(
                 files
                     .into_iter()
                     .map(|download| (download.clone(), package.meta.clone())),
-            ),
-            None => {
-                let entry = PackageEntry {
-                    id: package.id(),
-                    kind: EntryKind::Include,
-                    label: loose_files_folder(package.meta.side).to_owned(),
-                    directory: &root,
-                    package,
-                };
-                let files = cache_package(ctx, manifest, &entry, parent, None).await?;
-                loose_files.extend(files.into_iter().map(|file| LooseFile {
-                    side: package.meta.side,
-                    file,
-                }));
-            }
+            );
+        } else {
+            let entry = PackageEntry {
+                id: package.id(),
+                kind: EntryKind::Include,
+                label: loose_files_folder(package.meta.side).to_owned(),
+                directory: &root,
+                package,
+            };
+            let files = cache_package(ctx, manifest, &entry, parent, None).await?;
+            loose_files.extend(files.into_iter().map(|file| LooseFile {
+                side: package.meta.side,
+                file,
+            }));
         }
     }
 

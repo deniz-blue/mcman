@@ -94,16 +94,15 @@ fn on_declaring_nodes(text: &str, targets: &[CheckedTarget]) -> Vec<Finding> {
                     held.range == range && held.severity == severity && held.message == message
                 });
 
-                match held {
-                    Some((_, names)) => names.push(&target.name),
-                    None => {
-                        let finding = Finding {
-                            range,
-                            severity,
-                            message: message.clone(),
-                        };
-                        found.push((finding, vec![&target.name]));
-                    }
+                if let Some((_, names)) = held {
+                    names.push(&target.name);
+                } else {
+                    let finding = Finding {
+                        range,
+                        severity,
+                        message: message.clone(),
+                    };
+                    found.push((finding, vec![&target.name]));
                 }
             }
         }

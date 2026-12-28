@@ -155,17 +155,16 @@ pub fn node_at(parent: &NodeDescription, node: &LooseNode) -> Option<(NodeDescri
 
     for entry in node.entries.iter().filter(|entry| !entry.disabled) {
         let Some(value) = &entry.value else { continue };
-        let described = match &entry.key {
-            Some(key) => entries
+        let described = if let Some(key) = &entry.key {
+            entries
                 .iter()
-                .find(|known| known.is_property() && known.entry.name == key.text),
-            None => {
-                let index = arguments;
-                arguments += 1;
-                entries
-                    .iter()
-                    .find(|known| known.argument_index() == Some(index))
-            }
+                .find(|known| known.is_property() && known.entry.name == key.text)
+        } else {
+            let index = arguments;
+            arguments += 1;
+            entries
+                .iter()
+                .find(|known| known.argument_index() == Some(index))
         };
 
         if let Some(described) = described {

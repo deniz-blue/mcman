@@ -125,7 +125,7 @@ impl ResolvedPackage {
                         .inputs
                         .push(PinnedInput::Folder(PinnedFolder::read_folder(
                             child, errors,
-                        )))
+                        )));
                 }
                 PinnedFile::NODE_NAME => package
                     .last_folder()

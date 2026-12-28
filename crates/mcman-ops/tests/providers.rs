@@ -739,19 +739,19 @@ target smp path="./smp" type=server
     assert!(locked.contains("use buildtools craftbukkit"), "{locked}");
 }
 
-const NEOFORGE_METADATA: &str = r#"<metadata><versioning><versions>
+const NEOFORGE_METADATA: &str = r"<metadata><versioning><versions>
     <version>21.1.9</version>
     <version>21.1.10</version>
     <version>21.1.11-beta</version>
     <version>21.4.1</version>
-</versions></versioning></metadata>"#;
+</versions></versioning></metadata>";
 
-const FORGE_METADATA: &str = r#"<metadata><versioning><versions>
+const FORGE_METADATA: &str = r"<metadata><versioning><versions>
     <version>1.4.7-6.6.2.534</version>
     <version>1.7.10-10.13.4.1614-1.7.10</version>
     <version>1.20.1-47.4.0</version>
     <version>1.20.1-47.4.32</version>
-</versions></versioning></metadata>"#;
+</versions></versioning></metadata>";
 
 const FORGE_PROMOTIONS: &str = r#"{ "promos": { "1.20.1-latest": "47.4.32" } }"#;
 

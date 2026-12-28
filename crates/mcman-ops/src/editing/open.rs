@@ -93,11 +93,11 @@ pub fn pack_at(path: &Path) -> Option<PackFile> {
     let name = path.file_name()?.to_str()?;
 
     match () {
-        _ if !path.is_file() => None,
-        _ if name.ends_with(".kdl") => Some(PackFile::Manifest(path.to_owned())),
-        _ if name == PACK_TOML => Some(PackFile::Packwiz(path.to_owned())),
-        _ if name == INSTANCE_CONFIG => Some(PackFile::Instance(path.to_owned())),
-        _ => ModpackKind::of_manifest_file(path)
+        () if !path.is_file() => None,
+        () if name.ends_with(".kdl") => Some(PackFile::Manifest(path.to_owned())),
+        () if name == PACK_TOML => Some(PackFile::Packwiz(path.to_owned())),
+        () if name == INSTANCE_CONFIG => Some(PackFile::Instance(path.to_owned())),
+        () => ModpackKind::of_manifest_file(path)
             .map(|kind| PackFile::Unpacked(kind, path.to_owned()))
             .or_else(|| {
                 ModpackKind::of_archive(path).map(|kind| PackFile::Archive(kind, path.to_owned()))

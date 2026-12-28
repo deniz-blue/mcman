@@ -85,7 +85,7 @@ impl LockedTarget {
             match EntryKind::from_node_name(name) {
                 Some(EntryKind::Platform) => target.platforms.extend(Platform::read(child, errors)),
                 _ if name == TargetMeta::NODE_NAME => {
-                    target.meta.extend(&TargetMeta::read_node(child, errors))
+                    target.meta.extend(&TargetMeta::read_node(child, errors));
                 }
                 _ => reject_node(child, errors, TARGET_NODES),
             }

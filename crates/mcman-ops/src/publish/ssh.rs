@@ -66,20 +66,19 @@ impl SshFolder {
         let input = ssh.stdin.take().expect("ssh's input is piped");
         let output = ssh.stdout.take().expect("ssh's output is piped");
 
-        match Sftp::new(input, output, SftpOptions::default()).await {
-            Ok(sftp) => Ok(Self {
+        if let Ok(sftp) = Sftp::new(input, output, SftpOptions::default()).await {
+            Ok(Self {
                 sftp,
                 ssh,
                 folder: destination.folder.clone(),
                 made_folders: Mutex::default(),
-            }),
-            Err(_) => {
-                let _ = ssh.wait().await;
-                Err(miette!(
-                    "ssh could not open a file session on `{}`",
-                    destination.host
-                ))
-            }
+            })
+        } else {
+            let _ = ssh.wait().await;
+            Err(miette!(
+                "ssh could not open a file session on `{}`",
+                destination.host
+            ))
         }
     }
 

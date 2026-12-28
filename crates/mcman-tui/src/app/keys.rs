@@ -216,7 +216,7 @@ impl App {
             self.asking_to_quit = true;
             self.typing_filter = false;
         } else {
-            self.quit()
+            self.quit();
         }
     }
 

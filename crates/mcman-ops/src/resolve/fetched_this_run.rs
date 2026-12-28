@@ -111,26 +111,23 @@ async fn find_or_download(
         None => None,
     };
 
-    Ok(match stored {
-        Some(object) => {
-            let found = ctx
-                .store
-                .objects()
-                .checksum(&object.key, ChecksumAlgorithm::ALL)
-                .await?;
-            (found, object)
-        }
-        None => {
-            let task = parent.task(request.path.to_string());
-            download_into_store(
-                &ctx.http,
-                &ctx.store,
-                &request.url,
-                request.size,
-                declared,
-                task,
-            )
-            .await?
-        }
+    Ok(if let Some(object) = stored {
+        let found = ctx
+            .store
+            .objects()
+            .checksum(&object.key, ChecksumAlgorithm::ALL)
+            .await?;
+        (found, object)
+    } else {
+        let task = parent.task(request.path.to_string());
+        download_into_store(
+            &ctx.http,
+            &ctx.store,
+            &request.url,
+            request.size,
+            declared,
+            task,
+        )
+        .await?
     })
 }

@@ -441,10 +441,10 @@ impl<'a> LoaderCheck<'a> {
                 }
                 match relation.kind {
                     DependencyKind::Required | DependencyKind::Optional => {
-                        self.check_dependency(&mut missing, loaded, relation)
+                        self.check_dependency(&mut missing, loaded, relation);
                     }
                     DependencyKind::Incompatible | DependencyKind::Discouraged => {
-                        self.check_conflict(loaded, relation)
+                        self.check_conflict(loaded, relation);
                     }
                     DependencyKind::Suggested => {}
                 }

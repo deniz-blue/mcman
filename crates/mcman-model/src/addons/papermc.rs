@@ -105,6 +105,6 @@ impl KdlWrite for PaperMcAddon {
         node.push(self.project.as_str());
         push_property(node, &VERSION, self.version.as_deref());
         push_property(node, &BUILD, self.build.as_deref());
-        push_property(node, &CHANNEL, self.channel.map(|channel| channel.name()));
+        push_property(node, &CHANNEL, self.channel.map(BuildChannel::name));
     }
 }

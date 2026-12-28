@@ -76,13 +76,12 @@ impl<'a> Reader<'a, '_> {
             return None;
         }
 
-        match u64::try_from(value) {
-            Ok(value) => Some(value),
-            Err(_) => {
-                self.errors
-                    .push(entry.span(), format!("`{name}` is too large"));
-                None
-            }
+        if let Ok(value) = u64::try_from(value) {
+            Some(value)
+        } else {
+            self.errors
+                .push(entry.span(), format!("`{name}` is too large"));
+            None
         }
     }
 

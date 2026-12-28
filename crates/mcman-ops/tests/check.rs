@@ -159,7 +159,7 @@ async fn check(project: &ScratchProject) -> Vec<String> {
 
 async fn assert_findings(project: ScratchProject, expected: &[&str]) {
     let mut found = check(&project).await;
-    let mut expected: Vec<String> = expected.iter().map(|line| line.to_string()).collect();
+    let mut expected: Vec<String> = expected.iter().map(ToString::to_string).collect();
     found.sort();
     expected.sort();
 

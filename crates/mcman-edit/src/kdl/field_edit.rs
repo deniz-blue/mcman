@@ -1,4 +1,4 @@
-use kdl::{KdlNode, KdlValue};
+use kdl::{KdlIdentifier, KdlNode, KdlValue};
 use mcman_kdl::{DescribedEntry, KdlNamedNode, Position, ValueKind};
 use mcman_model::manifest::TargetMeta;
 
@@ -89,7 +89,7 @@ fn without_properties(
             .entries()
             .iter()
             .filter_map(|entry| entry.name())
-            .map(|name| name.value())
+            .map(KdlIdentifier::value)
             .find(|name| is_dropped(node, name));
         let Some(name) = dropped else {
             return Ok(text);

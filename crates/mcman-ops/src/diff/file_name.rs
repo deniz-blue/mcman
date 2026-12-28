@@ -49,9 +49,9 @@ pub(super) fn differing_parts(before: &str, after: &str) -> Option<(String, Stri
     }
     while leading + trailing >= shortest && leading + trailing > 0 {
         if trailing > 0 {
-            trailing -= 1
+            trailing -= 1;
         } else {
-            leading -= 1
+            leading -= 1;
         }
     }
 

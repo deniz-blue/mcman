@@ -206,7 +206,7 @@ async fn store_without_workspace(
                 executable: false,
             }),
             PinnedInput::Folder(folder) => {
-                input_files.extend(store_folder_files(ctx, manifest, folder).await?)
+                input_files.extend(store_folder_files(ctx, manifest, folder).await?);
             }
             PinnedInput::Archive(archive) => archives.push(archive),
             PinnedInput::Text(text) => input_files.push(ObjectFile {

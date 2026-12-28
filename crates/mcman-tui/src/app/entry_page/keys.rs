@@ -154,7 +154,7 @@ impl App {
 
     fn open_version(&mut self, entry: &Entry, field: &'static str) {
         if self.version_is_picked_from_a_list(entry) {
-            self.open_versions_of_entry(entry)
+            self.open_versions_of_entry(entry);
         } else {
             let written = entry.version.clone();
             self.start_typing(field.to_owned(), FieldKind::Text, written);
@@ -186,9 +186,9 @@ impl App {
             return;
         };
         if self.is_the_pack(&entry.id) {
-            self.update_all()
+            self.update_all();
         } else {
-            self.update_entries(vec![entry.id])
+            self.update_entries(vec![entry.id]);
         }
     }
 

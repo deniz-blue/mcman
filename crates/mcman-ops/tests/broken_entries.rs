@@ -281,7 +281,7 @@ group good {
     let said: Vec<String> = error
         .related()
         .expect("both are listed")
-        .map(|failed| failed.to_string())
+        .map(ToString::to_string)
         .collect();
     assert_eq!(
         said,

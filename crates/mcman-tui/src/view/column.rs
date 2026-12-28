@@ -7,11 +7,11 @@ pub fn first_shown(heights: &[u16], selected: usize, height: u16) -> usize {
     (0..selected).find(fits).unwrap_or(selected)
 }
 
-pub fn places<'a>(
+pub fn places(
     area: Rect,
-    heights: &'a [u16],
+    heights: &[u16],
     selected: usize,
-) -> impl Iterator<Item = Option<Rect>> + 'a {
+) -> impl Iterator<Item = Option<Rect>> + '_ {
     let first = first_shown(heights, selected, area.height);
     let mut y = area.y;
 

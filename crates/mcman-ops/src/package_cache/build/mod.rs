@@ -23,7 +23,7 @@ pub async fn run_build(
     for step in &build.steps {
         match step {
             BuildStep::Execute(execute) => {
-                run_execute(execute, execute.command(), workspace, log, parent).await?
+                run_execute(execute, execute.command(), workspace, log, parent).await?;
             }
         }
     }

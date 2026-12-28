@@ -23,14 +23,13 @@ impl<'a> Reader<'a, '_> {
         self.note(entry, Ask::Argument, true);
         let written = self.arguments().nth(self.arguments_read).is_some();
 
-        match self.take_argument() {
-            Some(value) => value,
-            None => {
-                if !written {
-                    self.reject(format!("`{}` is required", entry.name));
-                }
-                String::new()
+        if let Some(value) = self.take_argument() {
+            value
+        } else {
+            if !written {
+                self.reject(format!("`{}` is required", entry.name));
             }
+            String::new()
         }
     }
 
@@ -73,12 +72,11 @@ impl<'a> Reader<'a, '_> {
     }
 
     fn required(&mut self, entry: &'static EntryDescription, value: Option<String>) -> String {
-        match value {
-            Some(value) => value,
-            None => {
-                self.reject(format!("`{}` is required", entry.name));
-                String::new()
-            }
+        if let Some(value) = value {
+            value
+        } else {
+            self.reject(format!("`{}` is required", entry.name));
+            String::new()
         }
     }
 

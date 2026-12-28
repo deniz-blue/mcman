@@ -28,7 +28,7 @@ const PACKAGE_CHILDREN: &[ChildNode<Package>] = &[
     ChildNode::maybe::<AddonSource>(|package, node, errors| {
         package
             .inputs
-            .extend(AddonSource::read_spanned(node, errors))
+            .extend(AddonSource::read_spanned(node, errors));
     }),
     ChildNode::of::<PackageBuild>(|package, node, errors| {
         if package.build.is_some() {
@@ -40,7 +40,7 @@ const PACKAGE_CHILDREN: &[ChildNode<Package>] = &[
     ChildNode::of::<PackageSelection>(|package, node, errors| {
         package
             .selections
-            .push(PackageSelection::read_node(node, errors))
+            .push(PackageSelection::read_node(node, errors));
     }),
 ];
 

@@ -302,25 +302,22 @@ impl InstanceDocument {
                 stored: None,
             },
         );
-        match indexed {
-            Some(indexed) => {
-                let text = self.files.text(&indexed.path).unwrap_or_default();
-                let text = metafile::with_release(text, release)?;
-                self.files
-                    .current
-                    .insert(indexed.path, FileContents::Text(text));
-            }
-            None => {
-                let title = self
-                    .installed
-                    .get(&id.0)
-                    .and_then(|jar| jar.name.as_deref())
-                    .unwrap_or(&entry.name)
-                    .to_owned();
-                let at = self.free_metafile(&folder, &title);
-                let text = metafile::of_release(&held.project, &title, release)?;
-                self.files.current.insert(at, FileContents::Text(text));
-            }
+        if let Some(indexed) = indexed {
+            let text = self.files.text(&indexed.path).unwrap_or_default();
+            let text = metafile::with_release(text, release)?;
+            self.files
+                .current
+                .insert(indexed.path, FileContents::Text(text));
+        } else {
+            let title = self
+                .installed
+                .get(&id.0)
+                .and_then(|jar| jar.name.as_deref())
+                .unwrap_or(&entry.name)
+                .to_owned();
+            let at = self.free_metafile(&folder, &title);
+            let text = metafile::of_release(&held.project, &title, release)?;
+            self.files.current.insert(at, FileContents::Text(text));
         }
 
         Ok(EntryId(path))

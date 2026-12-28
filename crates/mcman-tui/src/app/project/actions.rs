@@ -164,9 +164,9 @@ impl App {
             .iter()
             .any(|start| url.starts_with(start));
         if is_web {
-            self.wants_url = Some(url)
+            self.wants_url = Some(url);
         } else {
-            self.complain(format!("only web links open from here, not {url}"))
+            self.complain(format!("only web links open from here, not {url}"));
         }
     }
 

@@ -372,9 +372,9 @@ pub async fn publish(
         removed: upload.removed.iter().map(ToString::to_string).collect(),
     };
     if published.up_to_date {
-        upload.close().await
+        upload.close().await;
     } else {
-        upload.run(&context, &TaskReporter::silent()).await?
+        upload.run(&context, &TaskReporter::silent()).await?;
     }
 
     Ok(published)

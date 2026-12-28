@@ -25,14 +25,15 @@ impl GitHubUpload {
     ) -> Result<Self> {
         let client = client(ctx, ctx.credentials.github_token.clone());
         let tag = &release.version;
-        let found = match client.release_by_tag(owner, repository, tag).await? {
-            Some(found) => Some(found),
-            None => {
-                let Some(releases) = client.releases(owner, repository).await? else {
-                    bail!("GitHub has no repository `{owner}/{repository}`, or the token cannot see it");
-                };
-                releases.into_iter().find(|found| found.tag_name == *tag)
-            }
+        let found = if let Some(found) = client.release_by_tag(owner, repository, tag).await? {
+            Some(found)
+        } else {
+            let Some(releases) = client.releases(owner, repository).await? else {
+                bail!(
+                    "GitHub has no repository `{owner}/{repository}`, or the token cannot see it"
+                );
+            };
+            releases.into_iter().find(|found| found.tag_name == *tag)
         };
         let has_the_file = found.iter().flat_map(|found| &found.assets).any(|asset| {
             asset.name == release.file_name && asset.state != GitHubAssetState::Starter
@@ -80,17 +81,16 @@ impl ReleaseUpload for GitHubUpload {
     async fn send(&self, release: &Release, token: &str) -> Result<String> {
         let client = client(&self.ctx, Some(token.to_owned()));
         let (owner, repository) = (&self.owner, &self.repository);
-        let filled = match &self.found {
-            Some(found) => found.clone(),
-            None => {
-                let new = GitHubNewRelease {
-                    tag_name: release.version.clone(),
-                    name: format!("{} {}", release.pack_name, release.version),
-                    body: release.changelog.clone(),
-                    prerelease: release.channel != Channel::Release,
-                };
-                client.create_draft_release(owner, repository, &new).await?
-            }
+        let filled = if let Some(found) = &self.found {
+            found.clone()
+        } else {
+            let new = GitHubNewRelease {
+                tag_name: release.version.clone(),
+                name: format!("{} {}", release.pack_name, release.version),
+                body: release.changelog.clone(),
+                prerelease: release.channel != Channel::Release,
+            };
+            client.create_draft_release(owner, repository, &new).await?
         };
         for asset in &filled.assets {
             if asset.name == release.file_name && asset.state == GitHubAssetState::Starter {

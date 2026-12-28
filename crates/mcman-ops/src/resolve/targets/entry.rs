@@ -251,17 +251,14 @@ impl DeclaredEntry for PackageKey<'_> {
         &self,
         context: &ResolveContext<'_>,
     ) -> Result<Found<LockedPackage>, ResolveError> {
-        let resolved = match &self.reread {
-            Some(held) => {
-                context
-                    .reread_package(self.declared, held, self.recipe_may_change)
-                    .await?
-            }
-            None => {
-                let package = context.resolve_package(self.declared).await?;
+        let resolved = if let Some(held) = &self.reread {
+            context
+                .reread_package(self.declared, held, self.recipe_may_change)
+                .await?
+        } else {
+            let package = context.resolve_package(self.declared).await?;
 
-                Resolved::new(self.requested.clone(), package).locked_in(self.folder)
-            }
+            Resolved::new(self.requested.clone(), package).locked_in(self.folder)
         };
 
         Ok(Found {

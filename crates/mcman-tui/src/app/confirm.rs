@@ -403,9 +403,9 @@ impl App {
             }
         }
         if is_searching {
-            self.search_again()
+            self.search_again();
         } else {
-            self.plan_again()
+            self.plan_again();
         }
     }
 

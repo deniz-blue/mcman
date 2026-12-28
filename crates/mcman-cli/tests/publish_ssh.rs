@@ -379,7 +379,7 @@ fn a_publish_cut_off_halfway_can_be_run_again() {
     let cut_off = project.run(&server, &["publish", "smp", &server.address(), "--yes"]);
     assert!(!cut_off.status.success(), "{}", said(&cut_off));
     assert_eq!(server.read("mc/mods/a.jar"), "a 2", "{}", said(&cut_off));
-    assert!(server.read("mc/mods/b.jar") == large("1"));
+    assert_eq!(server.read("mc/mods/b.jar"), large("1"));
 
     server.let_uploads_end_after(1_000_000_000);
     change("3");
@@ -387,7 +387,7 @@ fn a_publish_cut_off_halfway_can_be_run_again() {
 
     assert!(!again.contains("changed on the server"), "{again}");
     assert_eq!(server.read("mc/mods/a.jar"), "a 3");
-    assert!(server.read("mc/mods/b.jar") == large("3"));
+    assert_eq!(server.read("mc/mods/b.jar"), large("3"));
     assert_eq!(server.read("mc/world/level.dat"), "the world");
     let mods = std::fs::read_dir(server.path("mc/mods")).expect("the mods");
     assert_eq!(mods.count(), 2);

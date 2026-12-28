@@ -129,19 +129,18 @@ impl Scope {
     }
 
     fn directory(&mut self, path: &RelativePath) -> &mut Directory {
-        match self
+        if let Some(index) = self
             .directories
             .iter()
             .position(|directory| directory.path == *path)
         {
-            Some(index) => &mut self.directories[index],
-            None => {
-                self.directories.push(Directory {
-                    path: path.clone(),
-                    ..Directory::default()
-                });
-                self.directories.last_mut().expect("just pushed")
-            }
+            &mut self.directories[index]
+        } else {
+            self.directories.push(Directory {
+                path: path.clone(),
+                ..Directory::default()
+            });
+            self.directories.last_mut().expect("just pushed")
         }
     }
 }
