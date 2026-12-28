@@ -1,0 +1,171 @@
+use std::collections::BTreeMap;
+
+use mcman_model::satisfies::LATEST;
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+pub(super) struct ServerToml {
+    #[serde(default)]
+    pub name: String,
+    pub mc_version: VersionOrLatest,
+    #[serde(default)]
+    pub jar: Jar,
+    #[serde(default)]
+    pub mods: Vec<Download>,
+    #[serde(default)]
+    pub plugins: Vec<Download>,
+    #[serde(default)]
+    pub clientsidemods: Vec<ClientSideMod>,
+    #[serde(default)]
+    pub worlds: BTreeMap<String, World>,
+    #[serde(flatten)]
+    pub unmapped: toml::Table,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub(super) struct World {
+    pub datapacks: Vec<Download>,
+    #[serde(flatten)]
+    pub unmapped: toml::Table,
+}
+
+#[derive(Deserialize)]
+pub(super) struct ClientSideMod {
+    #[serde(flatten)]
+    pub download: Download,
+    #[serde(default)]
+    pub optional: bool,
+    pub desc: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(super) enum Jar {
+    Software(Software),
+    Download(Download),
+}
+
+impl Default for Jar {
+    fn default() -> Self {
+        Self::Software(Software::Vanilla)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub(super) enum Software {
+    Vanilla,
+    Paper,
+    Velocity,
+    Waterfall,
+    BungeeCord,
+    PaperMC {
+        project: String,
+        build: VersionOrLatest,
+    },
+    Purpur {
+        build: VersionOrLatest,
+    },
+    Fabric {
+        loader: VersionOrLatest,
+        installer: VersionOrLatest,
+    },
+    Quilt {
+        loader: VersionOrLatest,
+    },
+    NeoForge {
+        loader: VersionOrLatest,
+    },
+    Forge {
+        loader: VersionOrLatest,
+    },
+    BuildTools {
+        software: Option<String>,
+        args: Option<Vec<String>>,
+    },
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub(super) enum Download {
+    Url(Url),
+    #[serde(alias = "mr")]
+    Modrinth(Project),
+    #[serde(alias = "cr")]
+    CurseRinth(Project),
+    #[serde(alias = "cf")]
+    CurseForge(Project),
+    Spigot(Project),
+    Hangar(Project),
+    #[serde(rename = "ghrel")]
+    GithubRelease(GithubRelease),
+    Jenkins(Jenkins),
+    Maven(Maven),
+}
+
+#[derive(Deserialize)]
+pub(super) struct Url {
+    pub url: String,
+    pub filename: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Project {
+    pub id: String,
+    pub version: VersionOrLatest,
+}
+
+#[derive(Deserialize)]
+pub(super) struct GithubRelease {
+    pub repo: String,
+    pub tag: VersionOrLatest,
+    pub asset: FilePattern,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Jenkins {
+    pub url: String,
+    pub job: String,
+    pub build: VersionOrLatest,
+    pub artifact: FilePattern,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Maven {
+    pub url: String,
+    pub group: String,
+    pub artifact: String,
+    pub version: VersionOrLatest,
+    pub filename: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+pub(super) struct VersionOrLatest(Option<String>);
+
+impl From<VersionOrLatest> for Option<String> {
+    fn from(VersionOrLatest(written): VersionOrLatest) -> Self {
+        written.filter(|version| !version.is_empty() && version != LATEST)
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(transparent)]
+pub(super) struct FilePattern(Option<String>);
+
+impl From<FilePattern> for Option<String> {
+    fn from(FilePattern(written): FilePattern) -> Self {
+        let pattern = ["${version}", "${tag}", "${release}"]
+            .into_iter()
+            .fold(written?, |pattern, placeholder| {
+                pattern.replace(placeholder, "*")
+            });
+
+        match pattern.as_str() {
+            "" | "first" | "any" => None,
+            _ if pattern.ends_with(".jar") || pattern.contains('*') => Some(pattern),
+            _ => Some(format!("*{pattern}*")),
+        }
+    }
+}

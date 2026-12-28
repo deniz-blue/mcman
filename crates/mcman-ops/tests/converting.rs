@@ -13,7 +13,8 @@ use mcman_ops::{
     context::AppContext,
     convert::{convert, PackSource},
     editing::{left_behind_by_saving_as, open_pack, pack_at, save_as, OpenPack},
-    project::Project,
+    project::{build, Project, TargetSelection},
+    resolve::LockfileReuse,
 };
 use mcman_output::TaskReporter;
 use serde_json::{json, Value};
@@ -509,131 +510,10 @@ async fn what_a_curseforge_pack_cannot_say_is_listed_first() {
     assert!(!project.path("a.zip").exists());
 }
 
-#[tokio::test]
-async fn an_old_server_toml_becomes_a_project() {
-    let project = ScratchProject::new("");
-    let server = fake_server();
-    let context = context_for(&project, &server).await;
-    project.write(
-        "old/network.toml",
-        "name = 'Net'\nport = 25577\n\n[servers.smp]\nport = 25566\ngroups = ['backend']\n\n\
-         [variables]\nSECRET = 'nw'\n\n[[groups.backend.mods]]\ntype = 'mr'\nid = 'ferritecore'\n",
-    );
-    project.write(
-        "old/smp/server.toml",
-        "name = 'smp'\nmc_version = '1.21.1'\n\n[jar]\ntype = 'fabric'\nloader = '0.16.10'\n\n\
-         [variables]\nMOTD = 'hello'\n\n[launcher]\nmemory = '4G'\n\n\
-         [hooks.backup]\nwhen = 'prebuild'\nlinux = 'true'\n\n\
-         [[mods]]\ntype = 'modrinth'\nid = 'lithium'\nversion = 'latest'\n\n\
-         [[mods]]\ntype = 'url'\nurl = 'https://example.com/own.jar'\n\n\
-         [[clientsidemods]]\ntype = 'modrinth'\nid = 'sodium'\nversion = 'abc'\noptional = true\ndesc = 'faster'\n\n\
-         [[worlds.world.datapacks]]\ntype = 'modrinth'\nid = 'terralith'\n",
-    );
-    project.write(
-        "old/smp/config/server.properties",
-        "server-port=${SERVER_PORT}\nmotd=${MOTD} ${NW_SECRET}\nlevel-seed=${SEED}\nview=${VIEW:8}\n",
-    );
+async fn convert_old_server(project: &ScratchProject, server: &FakeServer) -> Vec<String> {
+    let context = context_for(project, server).await;
     let source =
         PackSource::parse(&project.path("old/smp").display().to_string()).expect("a server folder");
-
-    let converted = convert(
-        &context,
-        &source,
-        &project.path("new/mcman.kdl"),
-        &TaskReporter::open(),
-    )
-    .await
-    .expect("converts");
-
-    let manifest = project.read("new/mcman.kdl");
-    for line in [
-        "meta name=smp",
-        "platform minecraft version=\"1.21.1\"",
-        "platform fabric loader=\"0.16.10\"",
-        "use fabric server meta:side=server",
-        "use modrinth lithium",
-        "use modrinth ferritecore",
-        "use download \"https://example.com/own.jar\"",
-        "use modrinth sodium version=abc meta:side=client meta:optional=#true meta:optional-description=faster",
-        "dir \"world/datapacks\"",
-        "use modrinth terralith",
-        "use folder \"./files\" meta:overwrite=#true",
-        "target server path=\"./server\" type=server",
-    ] {
-        assert!(manifest.contains(line), "no {line:?} in:\n{manifest}");
-    }
-    assert_eq!(
-        project.read("new/files/server.properties"),
-        "server-port=25566\nmotd=hello nw\nlevel-seed=${SEED}\nview=${VIEW:8}\n"
-    );
-    assert_eq!(
-        converted.filled_in,
-        ["server.properties: MOTD, NW_SECRET, SERVER_PORT"]
-    );
-    let listed = converted.not_carried.join("\n");
-    for named in ["memory", "`backup`", "the network `Net`", "SEED, VIEW"] {
-        assert!(listed.contains(named), "no {named:?} in:\n{listed}");
-    }
-    assert!(Project::load(project.path("new/mcman.kdl")).await.is_ok());
-}
-
-#[tokio::test]
-async fn old_neoforge_and_forge_servers_keep_their_server() {
-    for (kind, minecraft, loader) in [
-        ("neoforge", "1.21.1", "21.1.9"),
-        ("forge", "1.20.1", "47.4.0"),
-    ] {
-        let project = ScratchProject::new("");
-        let server = fake_server();
-        let context = context_for(&project, &server).await;
-        project.write(
-            "old/server.toml",
-            &format!(
-                "name = 'smp'\nmc_version = '{minecraft}'\n\n[jar]\ntype = '{kind}'\nloader = '{loader}'\n"
-            ),
-        );
-        let source =
-            PackSource::parse(&project.path("old").display().to_string()).expect("a server folder");
-
-        let converted = convert(
-            &context,
-            &source,
-            &project.path("new/mcman.kdl"),
-            &TaskReporter::open(),
-        )
-        .await
-        .expect("converts");
-
-        let manifest = project.read("new/mcman.kdl");
-        for line in [
-            format!("platform {kind} loader=\"{loader}\""),
-            format!("use {kind} server meta:side=server"),
-        ] {
-            assert!(manifest.contains(&line), "no {line:?} in:\n{manifest}");
-        }
-        assert_eq!(converted.not_carried, Vec::<String>::new());
-    }
-}
-
-#[tokio::test]
-async fn a_network_server_with_underscores_in_its_name_is_filled_in() {
-    let project = ScratchProject::new("");
-    let server = fake_server();
-    let context = context_for(&project, &server).await;
-    project.write(
-        "old/network.toml",
-        "name = 'Net'\nport = 25577\n\n[servers.sky_block]\nport = 25570\nip_address = '10.0.0.2'\n",
-    );
-    project.write(
-        "old/sky_block/server.toml",
-        "name = 'sky_block'\nmc_version = '1.21.1'\n\n[jar]\ntype = 'fabric'\nloader = '0.16.10'\n",
-    );
-    project.write(
-        "old/sky_block/config/peers.txt",
-        "${NW_SERVER_sky_block_IP}:${NW_SERVER_sky_block_PORT}\n",
-    );
-    let source = PackSource::parse(&project.path("old/sky_block").display().to_string())
-        .expect("a server folder");
 
     convert(
         &context,
@@ -642,7 +522,147 @@ async fn a_network_server_with_underscores_in_its_name_is_filled_in() {
         &TaskReporter::open(),
     )
     .await
-    .expect("converts");
+    .expect("converts")
+    .not_carried
+}
 
-    assert_eq!(project.read("new/files/peers.txt"), "10.0.0.2:25570\n");
+fn assert_lines(manifest: &str, lines: &[&str]) {
+    for line in lines {
+        assert!(manifest.contains(line), "no {line:?} in:\n{manifest}");
+    }
+}
+
+#[tokio::test]
+async fn an_old_server_toml_becomes_a_project() {
+    let project = ScratchProject::new("");
+    let server = fake_server();
+    project.write("old/network.toml", "name = 'Net'\n");
+    project.write(
+        "old/smp/server.toml",
+        "name = 'smp'\nmc_version = '1.21.1'\n\n[jar]\ntype = 'fabric'\nloader = '0.16.10'\n\n\
+         [variables]\nMOTD = 'hello'\n\n[launcher]\nmemory = '4G'\n\n\
+         [hooks.backup]\nwhen = 'prebuild'\n\n\
+         [[mods]]\ntype = 'modrinth'\nid = 'lithium'\nversion = 'latest'\n\n\
+         [[mods]]\ntype = 'url'\nurl = 'https://example.com/own.jar'\n\n\
+         [[mods]]\ntype = 'cf'\nid = 'jei'\nversion = 'beta'\n\n\
+         [[mods]]\ntype = 'ghrel'\nrepo = 'a/b'\ntag = 'latest'\nasset = 'b-${version}.jar'\n\n\
+         [[mods]]\ntype = 'maven'\nurl = 'https://maven.example'\ngroup = 'g'\nartifact = 'odd'\nfilename = 'own-name'\n\n\
+         [[clientsidemods]]\ntype = 'modrinth'\nid = 'sodium'\nversion = 'abc'\noptional = true\ndesc = 'faster'\n\n\
+         [worlds.world]\ndownload = 'https://example.com/world.zip'\n\n\
+         [[worlds.world.datapacks]]\ntype = 'modrinth'\nid = 'terralith'\n",
+    );
+    project.write("old/smp/config/server.properties", "motd=${MOTD}\n");
+
+    let not_carried = convert_old_server(&project, &server).await;
+
+    let manifest = project.read("new/mcman.kdl");
+    assert_lines(
+        &manifest,
+        &[
+            "meta name=smp",
+            "platform minecraft version=\"1.21.1\"",
+            "platform fabric loader=\"0.16.10\"",
+            "use fabric server",
+            "use modrinth lithium",
+            "use download \"https://example.com/own.jar\"",
+            "use curseforge jei version=beta",
+            "use github \"a/b\" asset=b-*.jar",
+            "use modrinth sodium version=abc meta:optional=#true meta:optional-description=faster",
+            "dir \"world/datapacks\"",
+            "use modrinth terralith",
+            "use folder \"../old/smp/config\" meta:overwrite=#true",
+            "dir . meta:side=client",
+            "dir . meta:side=server",
+            "target server path=\"./server\" type=server",
+        ],
+    );
+    assert_eq!(
+        not_carried,
+        [
+            "hooks",
+            "launcher",
+            "variables",
+            "mods.odd.filename",
+            "worlds.world.download",
+            "network.toml",
+        ]
+    );
+    assert!(!project.path("new/files").exists());
+    assert!(Project::load(project.path("new/mcman.kdl")).await.is_ok());
+}
+
+#[tokio::test]
+async fn the_old_config_folder_is_built_from_where_it_is() {
+    let project = ScratchProject::new("");
+    let server = fake_server();
+    project.write(
+        "old/smp/server.toml",
+        &format!(
+            "mc_version = '1.21.1'\n\n[jar]\ntype = 'url'\nurl = '{}/everywhere.jar'\n",
+            server.url
+        ),
+    );
+    project.write("old/smp/config/server.properties", "motd=${MOTD}\n");
+    convert_old_server(&project, &server).await;
+
+    let context = context_for(&project, &server).await;
+    let loaded = Project::load(project.path("new/mcman.kdl"))
+        .await
+        .expect("loads");
+    build(
+        &context,
+        &loaded,
+        &TargetSelection::All,
+        &LockfileReuse::Prefer,
+        &TaskReporter::open(),
+    )
+    .await
+    .expect("builds");
+
+    assert_eq!(
+        project.read("new/server/server.properties"),
+        "motd=${MOTD}\n"
+    );
+    assert_eq!(project.read("new/server/everywhere.jar"), EVERYWHERE);
+}
+
+#[tokio::test]
+async fn old_server_software_maps_without_asking_anybody() {
+    for (jar, minecraft, lines) in [
+        (
+            "type = 'neoforge'\nloader = '21.1.9'",
+            "1.21.1",
+            ["platform neoforge loader=\"21.1.9\"", "use neoforge server"],
+        ),
+        (
+            "type = 'forge'\nloader = '47.4.0'",
+            "1.20.1",
+            ["platform forge loader=\"47.4.0\"", "use forge server"],
+        ),
+        (
+            "type = 'purpur'",
+            "1.21.1",
+            [
+                "platform purpur",
+                "use download \"https://api.purpurmc.org/v2/purpur/1.21.1/latest/download\"",
+            ],
+        ),
+        (
+            "type = 'velocity'",
+            "latest",
+            ["platform velocity", "use papermc velocity"],
+        ),
+    ] {
+        let project = ScratchProject::new("");
+        let server = fake_server();
+        project.write(
+            "old/smp/server.toml",
+            &format!("mc_version = '{minecraft}'\n\n[jar]\n{jar}\n"),
+        );
+
+        let not_carried = convert_old_server(&project, &server).await;
+
+        assert_lines(&project.read("new/mcman.kdl"), &lines);
+        assert_eq!(not_carried, Vec::<String>::new());
+    }
 }

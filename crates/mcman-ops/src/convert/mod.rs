@@ -16,7 +16,7 @@ use zip::{write::FileOptions, ZipArchive, ZipWriter};
 
 mod server_toml;
 
-use server_toml::{is_a_network, server_toml_at, OldServer};
+use server_toml::OldServer;
 
 use crate::{
     context::AppContext,
@@ -70,10 +70,10 @@ impl PackSource {
             return Ok(Self::Url(location));
         };
 
-        match (pack_at(path), server_toml_at(path)) {
+        match (pack_at(path), OldServer::server_toml_at(path)) {
             (Some(file), _) => Ok(Self::Local(file)),
             (None, Some(server)) => Ok(Self::OldServer(server)),
-            (None, None) if is_a_network(path) => Err(miette!(
+            (None, None) if OldServer::is_network(path) => Err(miette!(
                 "`{}` is a network: convert each server in it on its own",
                 path.display()
             )),
@@ -89,7 +89,6 @@ impl PackSource {
 pub struct Converted {
     pub ignored_state_file_in: Option<PathBuf>,
     pub not_carried: Vec<String>,
-    pub filled_in: Vec<String>,
 }
 
 enum Readable {
@@ -230,19 +229,15 @@ async fn write_project(
             (text, Converted::default())
         }
         Readable::OldServer(server) => {
-            let server = OldServer::read(ctx, server).await?;
-            for (path, bytes) in &server.files {
-                let destination = manifest.with_file_name(path.as_path());
-                create_parent(&destination).await?;
-                write_atomically(&destination, bytes).await?;
-            }
+            let server = OldServer::read(server)?;
             let converted = Converted {
-                not_carried: server.not_carried,
-                filled_in: server.filled_in,
+                not_carried: server.unmapped(),
                 ..Converted::default()
             };
+            let folder = manifest.parent().unwrap_or(Path::new("."));
+            let text = server.into_manifest(ctx, folder).await?.to_string();
 
-            (server.manifest, converted)
+            (text, converted)
         }
     };
     create_parent(&manifest).await?;

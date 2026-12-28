@@ -32,6 +32,7 @@ miette.workspace = true
 mvn_version = "0.1"
 openssh-sftp-client = "0.15"
 path-clean.workspace = true
+pathdiff = "0.2"
 percent-encoding = "2"
 reqwest.workspace = true
 reqwest-middleware.workspace = true

@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    fmt,
+};
 
 use mcman_api::{
     curseforge::{CurseForgeMod, MODS_CLASS},
@@ -48,11 +51,19 @@ pub struct ManifestFromPack {
     pub loose_files: Vec<ObjectFile>,
 }
 
-struct PackEntry {
-    directory: RelativePath,
-    side: Side,
-    meta: AddonMeta,
-    source: AddonSource,
+pub(crate) struct ManifestEntry {
+    pub directory: RelativePath,
+    pub side: Side,
+    pub meta: AddonMeta,
+    pub source: AddonSource,
+}
+
+pub(crate) struct NewManifest {
+    pub meta: KdlNode,
+    pub platforms: Vec<Platform>,
+    pub entries: Vec<ManifestEntry>,
+    pub loose_files: Vec<LooseFile>,
+    pub target: KdlNode,
 }
 
 fn declared_meta(
@@ -128,7 +139,7 @@ pub async fn manifest_from_pack(
         .filter(|download| on_curseforge.source_of(download).is_none())
         .collect();
     let on_modrinth = ModrinthFiles::fetch(ctx, &elsewhere, &platforms).await?;
-    let entries: Vec<PackEntry> = downloads
+    let entries: Vec<ManifestEntry> = downloads
         .iter()
         .map(|(download, pack)| {
             let source = on_curseforge
@@ -140,7 +151,7 @@ pub async fn manifest_from_pack(
                 _ => None,
             };
 
-            PackEntry {
+            ManifestEntry {
                 directory: download.path.parent().unwrap_or_default(),
                 side: pack.side,
                 meta: declared_meta(&source, &download.path, pack, project_title),
@@ -149,16 +160,25 @@ pub async fn manifest_from_pack(
         })
         .collect();
 
+    let in_project = loose_files
+        .iter()
+        .map(LooseFile::in_project)
+        .collect::<Result<_, _>>()?;
+    let manifest = NewManifest {
+        meta: meta_node(&header),
+        platforms,
+        entries,
+        loose_files,
+        target: NewManifest::target("pack", "./out/pack", include.type_name()),
+    };
+
     Ok(ManifestFromPack {
-        manifest: write_manifest(&header, &include, &platforms, &entries, &loose_files),
-        loose_files: loose_files
-            .iter()
-            .map(LooseFile::in_project)
-            .collect::<Result<_, _>>()?,
+        manifest: manifest.to_string(),
+        loose_files: in_project,
     })
 }
 
-struct LooseFile {
+pub(crate) struct LooseFile {
     side: Side,
     file: ObjectFile,
 }
@@ -393,15 +413,7 @@ async fn versions_of_contents(
     Ok(found)
 }
 
-fn write_manifest(
-    header: &PackHeader,
-    include: &Include,
-    platforms: &[Platform],
-    entries: &[PackEntry],
-    loose_files: &[LooseFile],
-) -> String {
-    let mut sections: Vec<Vec<KdlNode>> = Vec::new();
-
+fn meta_node(header: &PackHeader) -> KdlNode {
     let mut meta = KdlNode::new("meta");
     meta.push(("name", header.name.as_str()));
     for (key, value) in [
@@ -416,27 +428,32 @@ fn write_manifest(
     if let Some(unsup) = header.loader_versions.get(UNSUP_VERSION) {
         meta.push((UNSUP_VERSION, unsup.as_str()));
     }
-    sections.push(vec![meta]);
-    sections.push(
-        platforms
-            .iter()
-            .map(|platform| platform.to_kdl("platform"))
-            .collect(),
-    );
 
-    let nodes_for = |side| {
-        let mut nodes = directory_nodes(entries, side);
-        nodes.extend(loose_file_nodes(loose_files, side));
+    meta
+}
+
+impl NewManifest {
+    pub fn target(name: &str, path: &str, kind: &str) -> KdlNode {
+        let mut target = KdlNode::new("target");
+        target.push(name);
+        target.push(("path", path));
+        target.push(("type", kind));
+
+        target
+    }
+
+    fn nodes_for(&self, side: Side) -> Vec<KdlNode> {
+        let mut nodes = directory_nodes(&self.entries, side);
+        nodes.extend(loose_file_nodes(&self.loose_files, side));
+
         nodes
-    };
-    sections.push(nodes_for(Side::Both));
+    }
 
-    for side in [Side::Client, Side::Server] {
-        let inside = nodes_for(side);
+    fn sided_section(&self, side: Side) -> Vec<KdlNode> {
+        let inside = self.nodes_for(side);
         if inside.is_empty() {
-            continue;
+            return Vec::new();
         }
-
         let mut directory = KdlNode::new("dir");
         directory.push(".");
         AddonMeta {
@@ -447,25 +464,34 @@ fn write_manifest(
         for node in inside {
             push_child(&mut directory, node);
         }
-        sections.push(vec![directory]);
+
+        vec![directory]
     }
-
-    let mut target = KdlNode::new("target");
-    target.push("pack");
-    target.push(("path", "./out/pack"));
-    target.push(("type", include.type_name()));
-    sections.push(vec![target]);
-
-    manifest_text(sections)
 }
 
-pub(crate) fn manifest_text(sections: Vec<Vec<KdlNode>>) -> String {
-    sections
-        .into_iter()
-        .filter(|section| !section.is_empty())
-        .map(|section| ManifestSection(section).to_kdl_str())
-        .collect::<Vec<_>>()
-        .join("\n")
+impl fmt::Display for NewManifest {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let platforms = self
+            .platforms
+            .iter()
+            .map(|platform| platform.to_kdl("platform"))
+            .collect();
+        let sections = [
+            vec![self.meta.clone()],
+            platforms,
+            self.nodes_for(Side::Both),
+            self.sided_section(Side::Client),
+            self.sided_section(Side::Server),
+            vec![self.target.clone()],
+        ];
+        let text: Vec<String> = sections
+            .into_iter()
+            .filter(|section| !section.is_empty())
+            .map(|section| ManifestSection(section).to_kdl_str())
+            .collect();
+
+        formatter.write_str(&text.join("\n"))
+    }
 }
 
 struct ManifestSection(Vec<KdlNode>);
@@ -478,7 +504,7 @@ impl KdlWrite for ManifestSection {
     }
 }
 
-fn directory_nodes(entries: &[PackEntry], side: Side) -> Vec<KdlNode> {
+fn directory_nodes(entries: &[ManifestEntry], side: Side) -> Vec<KdlNode> {
     let mut by_directory: BTreeMap<&RelativePath, Vec<KdlNode>> = BTreeMap::new();
 
     for entry in entries.iter().filter(|entry| entry.side == side) {
@@ -537,7 +563,7 @@ fn use_of(source: AddonSource) -> KdlNode {
     .to_kdl("use")
 }
 
-pub(crate) fn in_directory(directory: &str, is_root: bool, uses: Vec<KdlNode>) -> Vec<KdlNode> {
+fn in_directory(directory: &str, is_root: bool, uses: Vec<KdlNode>) -> Vec<KdlNode> {
     if is_root {
         return uses;
     }

@@ -36,16 +36,8 @@ impl ConvertArgs {
         if let Some(gitignore) = converted.ignored_state_file_in {
             println!("added {STATE_FILE_NAME} to {}", gitignore.display());
         }
-        for (heading, lines) in [
-            ("variables filled in", converted.filled_in),
-            ("not carried over", converted.not_carried),
-        ] {
-            if !lines.is_empty() {
-                println!("{heading}:");
-                for line in lines {
-                    println!("  {line}");
-                }
-            }
+        if !converted.not_carried.is_empty() {
+            println!("not carried over: {}", converted.not_carried.join(", "));
         }
 
         Ok(())
