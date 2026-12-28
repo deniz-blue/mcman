@@ -76,20 +76,7 @@ pub(super) async fn read(
         }
     }
 
-    let listings: Vec<_> = on_curseforge
-        .iter()
-        .map(|entry| {
-            (
-                entry.metafile_path.clone(),
-                entry.metafile.name.clone(),
-                entry.metafile.option.clone(),
-            )
-        })
-        .collect();
-    let from_curseforge = downloads_from_curseforge(ctx, on_curseforge).await?;
-    packages.extend(from_curseforge.into_iter().zip(listings).map(
-        |(download, (metafile, name, option))| listed_as(download.into(), &metafile, name, option),
-    ));
+    packages.extend(curseforge_packages(ctx, on_curseforge).await?);
 
     if is_for_unsup {
         let unsup = unsup_toml_beside(ctx, &pack_location).await?;
@@ -115,6 +102,31 @@ enum IncludedFile {
     Download(ResolvedPackage),
     OnCurseForge(CurseForgeEntry),
     BesidePack(PinnedFile),
+}
+
+async fn curseforge_packages(
+    ctx: &AppContext,
+    on_curseforge: Vec<CurseForgeEntry>,
+) -> Result<Vec<ResolvedPackage>, ProviderError> {
+    let listings: Vec<_> = on_curseforge
+        .iter()
+        .map(|entry| {
+            (
+                entry.metafile_path.clone(),
+                entry.metafile.name.clone(),
+                entry.metafile.option.clone(),
+            )
+        })
+        .collect();
+    let downloads = downloads_from_curseforge(ctx, on_curseforge).await?;
+
+    Ok(downloads
+        .into_iter()
+        .zip(listings)
+        .map(|(download, (metafile, name, option))| {
+            listed_as(download.into(), &metafile, name, option)
+        })
+        .collect())
 }
 
 async fn unsup_toml_beside(

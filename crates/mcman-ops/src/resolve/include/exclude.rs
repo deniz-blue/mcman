@@ -73,6 +73,43 @@ struct Exclusion {
 }
 
 impl Exclusion {
+    fn keeps(
+        &mut self,
+        input: &mut PinnedInput,
+        projects_by_hash: &HashMap<String, String>,
+    ) -> bool {
+        match input {
+            PinnedInput::Download(download) => {
+                let by_hash = download
+                    .checksums
+                    .get(ChecksumAlgorithm::Sha512)
+                    .and_then(|hash| projects_by_hash.get(hash));
+                let listed = download.modrinth.as_ref().map(|origin| &origin.project_id);
+
+                !self.leaves_out(&FileOfThePack {
+                    path: &download.path,
+                    modrinth_project: listed.or(by_hash).map(String::as_str),
+                    curseforge_project: download
+                        .curseforge
+                        .as_ref()
+                        .map(|origin| origin.project_id),
+                })
+            }
+            PinnedInput::Folder(folder) => {
+                folder.files.retain(|file| {
+                    !self.leaves_out(&FileOfThePack {
+                        path: &file.destination,
+                        modrinth_project: None,
+                        curseforge_project: None,
+                    })
+                });
+
+                !folder.files.is_empty()
+            }
+            PinnedInput::Archive(_) | PinnedInput::Git(_) | PinnedInput::Text(_) => true,
+        }
+    }
+
     fn leaves_out(&mut self, file: &FileOfThePack<'_>) -> bool {
         let mut is_left_out = false;
 
@@ -122,36 +159,9 @@ pub(super) async fn leave_out(
         });
         let lost_every_artifact = artifacts_before > 0 && package.recipe.artifacts.is_empty();
 
-        package.inputs.retain_mut(|input| match input {
-            PinnedInput::Download(download) => {
-                let by_hash = download
-                    .checksums
-                    .get(ChecksumAlgorithm::Sha512)
-                    .and_then(|hash| projects_by_hash.get(hash));
-                let listed = download.modrinth.as_ref().map(|origin| &origin.project_id);
-
-                !exclusion.leaves_out(&FileOfThePack {
-                    path: &download.path,
-                    modrinth_project: listed.or(by_hash).map(String::as_str),
-                    curseforge_project: download
-                        .curseforge
-                        .as_ref()
-                        .map(|origin| origin.project_id),
-                })
-            }
-            PinnedInput::Folder(folder) => {
-                folder.files.retain(|file| {
-                    !exclusion.leaves_out(&FileOfThePack {
-                        path: &file.destination,
-                        modrinth_project: None,
-                        curseforge_project: None,
-                    })
-                });
-
-                !folder.files.is_empty()
-            }
-            PinnedInput::Archive(_) | PinnedInput::Git(_) | PinnedInput::Text(_) => true,
-        });
+        package
+            .inputs
+            .retain_mut(|input| exclusion.keeps(input, &projects_by_hash));
 
         !lost_every_artifact && !package.inputs.is_empty()
     });

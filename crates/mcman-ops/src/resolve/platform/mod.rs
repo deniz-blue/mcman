@@ -12,10 +12,10 @@ use tokio::sync::Semaphore;
 use crate::{
     context::{AppContext, CONCURRENCY},
     resolve::{
-        jobs::{Failures, Job, Jobs, Planned},
+        jobs::{Failures, Job, Jobs, Outcomes, Planned},
         reuse::Found,
         targets::Runner,
-        LockfileReuse, ProviderError,
+        LockfileReuse, ProviderError, ResolveError,
     },
 };
 
@@ -71,55 +71,17 @@ pub(super) async fn resolve_platforms(
     declared: &[DeclaredPlatforms<'_>],
     failures: &mut Failures,
 ) -> Platforms {
-    let Runner {
-        app: ctx,
-        reuse,
-        ref rows,
-        ..
-    } = *runner;
-    let lock = async |job: &Job<PlatformKey<'_>>| {
-        let platform = &job.key.declared.value;
-        let task = rows.row(platform.type_name(), &job.targets);
-        let label = EntryKind::Platform.label(platform);
-        let resolve = async |_: &TaskHandle| -> Result<_, ProviderError> {
-            let minecraft = job.key.minecraft.as_deref();
-            let resolved = resolve_platform(ctx, platform, minecraft).await?;
-            let row = match resolved.pinned_version() {
-                Some(version) => format!("{} {version}", resolved.type_name()),
-                None => resolved.type_name().to_owned(),
-            };
-
-            Ok(Found {
-                resolved,
-                row,
-                size: None,
-            })
-        };
-
-        reuse
-            .resolve_new(task, label, job.key.declared.span, resolve)
-            .await
-    };
+    let reuse = runner.reuse;
+    let lock = |job| lock_platform(runner, job);
     let name_of = |_: &PlatformKey| "platform".to_owned();
+    let limit = Semaphore::new(CONCURRENCY);
 
     let mut minecraft_jobs = Jobs::new();
     let minecraft_slots: Vec<Option<Planned<Platform>>> = declared
         .iter()
         .enumerate()
-        .map(|(target, declared)| {
-            let minecraft = declared
-                .requested
-                .iter()
-                .find(|platform| platform.value.kind == PlatformKind::Minecraft)?;
-            let key = PlatformKey {
-                declared: minecraft,
-                minecraft: None,
-            };
-
-            Some(slot(&mut minecraft_jobs, reuse, target, key, declared.held))
-        })
+        .map(|(target, declared)| declared.minecraft_slot(&mut minecraft_jobs, reuse, target))
         .collect();
-    let limit = Semaphore::new(CONCURRENCY);
     let results = minecraft_jobs.run(&limit, lock).await;
     let minecraft_locked = minecraft_jobs.record_failures(results, failures, name_of);
 
@@ -138,29 +100,8 @@ pub(super) async fn resolve_platforms(
                 },
                 None => None,
             };
-            let held = match &minecraft {
-                Some(pinned) if !declared.held.contains(pinned) => &[],
-                _ => declared.held,
-            };
-            let version = Platform::minecraft_version(minecraft.as_slice());
 
-            Ok(declared
-                .requested
-                .iter()
-                .map(|platform| {
-                    if let (PlatformKind::Minecraft, Some(pinned)) =
-                        (platform.value.kind, &minecraft)
-                    {
-                        Planned::Locked(pinned.clone())
-                    } else {
-                        let key = PlatformKey {
-                            declared: platform,
-                            minecraft: version.map(str::to_owned),
-                        };
-                        slot(&mut jobs, reuse, target, key, held)
-                    }
-                })
-                .collect())
+            Ok(declared.slots(&mut jobs, reuse, target, minecraft.as_ref()))
         })
         .collect();
     let results = jobs.run(&limit, lock).await;
@@ -170,22 +111,7 @@ pub(super) async fn resolve_platforms(
         .into_iter()
         .enumerate()
         .map(|(target, slots)| {
-            let mut resolved = LockedPlatforms::default();
-            match slots {
-                Err(failure) => resolved.failed.push(failure),
-                Ok(slots) => {
-                    for slot in slots {
-                        match slot {
-                            Planned::Locked(platform) => resolved.platforms.push(platform),
-                            Planned::Job(job) => match &locked[job] {
-                                Some(Ok(platform)) => resolved.platforms.push(platform.clone()),
-                                Some(Err(failure)) => resolved.failed.push(*failure),
-                                None => {}
-                            },
-                        }
-                    }
-                }
-            }
+            let resolved = LockedPlatforms::of(slots, &locked);
             for failure in &resolved.failed {
                 failures.hit(*failure, target);
             }
@@ -195,6 +121,107 @@ pub(super) async fn resolve_platforms(
         .collect();
 
     Platforms { targets, reused }
+}
+
+async fn lock_platform(
+    runner: &Runner<'_>,
+    job: &Job<PlatformKey<'_>>,
+) -> Result<Platform, ResolveError> {
+    let platform = &job.key.declared.value;
+    let task = runner.rows.row(platform.type_name(), &job.targets);
+    let label = EntryKind::Platform.label(platform);
+    let resolve = async |_: &TaskHandle| -> Result<_, ProviderError> {
+        let minecraft = job.key.minecraft.as_deref();
+        let resolved = resolve_platform(runner.app, platform, minecraft).await?;
+        let row = match resolved.pinned_version() {
+            Some(version) => format!("{} {version}", resolved.type_name()),
+            None => resolved.type_name().to_owned(),
+        };
+
+        Ok(Found {
+            resolved,
+            row,
+            size: None,
+        })
+    };
+
+    runner
+        .reuse
+        .resolve_new(task, label, job.key.declared.span, resolve)
+        .await
+}
+
+impl<'a> DeclaredPlatforms<'a> {
+    fn minecraft_slot(
+        &self,
+        jobs: &mut Jobs<PlatformKey<'a>>,
+        reuse: &LockfileReuse,
+        target: usize,
+    ) -> Option<Planned<Platform>> {
+        let minecraft = self
+            .requested
+            .iter()
+            .find(|platform| platform.value.kind == PlatformKind::Minecraft)?;
+        let key = PlatformKey {
+            declared: minecraft,
+            minecraft: None,
+        };
+
+        Some(slot(jobs, reuse, target, key, self.held))
+    }
+
+    fn slots(
+        &self,
+        jobs: &mut Jobs<PlatformKey<'a>>,
+        reuse: &LockfileReuse,
+        target: usize,
+        minecraft: Option<&Platform>,
+    ) -> Vec<Planned<Platform>> {
+        let held = match minecraft {
+            Some(pinned) if !self.held.contains(pinned) => &[],
+            _ => self.held,
+        };
+        let version =
+            Platform::minecraft_version(minecraft.map(std::slice::from_ref).unwrap_or_default());
+
+        self.requested
+            .iter()
+            .map(|platform| {
+                if let (PlatformKind::Minecraft, Some(pinned)) = (platform.value.kind, minecraft) {
+                    Planned::Locked(pinned.clone())
+                } else {
+                    let key = PlatformKey {
+                        declared: platform,
+                        minecraft: version.map(str::to_owned),
+                    };
+                    slot(jobs, reuse, target, key, held)
+                }
+            })
+            .collect()
+    }
+}
+
+impl LockedPlatforms {
+    fn of(slots: Result<Vec<Planned<Platform>>, usize>, locked: &Outcomes<Platform>) -> Self {
+        let mut resolved = Self::default();
+        match slots {
+            Err(failure) => resolved.failed.push(failure),
+            Ok(slots) => {
+                for slot in slots {
+                    match slot {
+                        Planned::Locked(platform) => resolved.platforms.push(platform),
+                        Planned::Job(job) => match &locked[job] {
+                            Some(Ok(platform)) => resolved.platforms.push(platform.clone()),
+                            Some(Err(failure)) => resolved.failed.push(*failure),
+                            None => {}
+                        },
+                    }
+                }
+            }
+        }
+
+        resolved
+    }
 }
 
 async fn resolve_platform(

@@ -8,18 +8,18 @@ use mcman_io::{
     location::Location,
     relative_path::RelativePath,
 };
-use mcman_output::TaskReporter;
+use mcman_output::{TaskHandle, TaskReporter};
 use miette::Result;
 
 use crate::{
     broken::BrokenEntries,
     context::AppContext,
     install::{
-        self, load_installed, write_installed, Blacklist, HashedFile, InstalledTarget, LocalFolder,
-        PathContent, Replaceable,
+        self, load_installed, write_installed, Blacklist, HashedFile, InstalledTarget,
+        InstalledTargets, LocalFolder, PathContent, Replaceable,
     },
     package_cache::{ObjectFile, TargetPackages},
-    play::{OwnFiles, OwnFilesAnswer, PlayRequest, MODS},
+    play::{Instance, OwnFiles, OwnFilesAnswer, PlayRequest, MODS},
     project::{
         locked_target,
         target_files::{needed_packages, overwritten_paths},
@@ -57,22 +57,13 @@ pub async fn build_into_instance(
     create_directory(&game).await?;
     let game = canonicalize_if_exists(&game).await?.unwrap_or(game);
     let mut installed = load_installed(&project.manifest_path).await?;
-    let previous = match installed.instance_build(&game) {
-        Some(build) if is_still_there(build).await? => Some(build.clone()),
-        _ => None,
-    };
+    let previous = previous_build(&installed, &game).await?;
 
     let mut backup = None;
     if previous.is_none() {
-        let own = OwnFiles::find(&game, &files).await?;
-        if !own.is_empty() {
-            match answers.own_files {
-                None => return Ok(BuildOutcome::AskAboutOwnFiles(own)),
-                Some(OwnFilesAnswer::Keep) => overwritten.retain(|path| !own.contains(path)),
-                Some(OwnFilesAnswer::Replace) => {
-                    backup = Some(own.move_to_backup(&game, instance).await?);
-                }
-            }
+        match claim_own_files(&game, instance, &files, &mut overwritten, answers.own_files).await? {
+            Claim::Ask(own) => return Ok(BuildOutcome::AskAboutOwnFiles(own)),
+            Claim::Done { backed_up } => backup = backed_up,
         }
     }
     let recorded: &[ObjectFile] = previous.as_ref().map_or(&[], |build| &build.files);
@@ -106,25 +97,60 @@ pub async fn build_into_instance(
         .await?;
     let task = reporter.task("Building");
     if let Some(previous) = &previous {
-        let stale = previous.files_not_in(&build);
-        install::remove_files(target, &game, &stale, &task).await?;
-        for entry in instance.index_entries_of_gone_mods(stale.iter().map(|file| &file.path))? {
-            remove_file_if_exists(&game.join(entry)).await?;
-        }
+        remove_gone(instance, previous, &build, &task).await?;
     }
     let folder = LocalFolder {
         root: &game,
         seen: &cache.files,
-    };
-    let replaceable = Replaceable {
-        recorded,
-        overwritten: &overwritten,
     };
     install::copy_files(ctx, &build, &folder, replaceable, &task).await?;
     installed.set_instance_build(build);
     write_installed(&project.manifest_path, &installed).await?;
 
     Ok(BuildOutcome::Built { backup })
+}
+
+enum Claim {
+    Ask(OwnFiles),
+    Done { backed_up: Option<PathBuf> },
+}
+
+async fn claim_own_files(
+    game: &Path,
+    instance: &Instance,
+    files: &[ObjectFile],
+    overwritten: &mut HashSet<RelativePath>,
+    answer: Option<OwnFilesAnswer>,
+) -> Result<Claim> {
+    let own = OwnFiles::find(game, files).await?;
+    let mut backed_up = None;
+    if !own.is_empty() {
+        match answer {
+            None => return Ok(Claim::Ask(own)),
+            Some(OwnFilesAnswer::Keep) => overwritten.retain(|path| !own.contains(path)),
+            Some(OwnFilesAnswer::Replace) => {
+                backed_up = Some(own.move_to_backup(game, instance).await?);
+            }
+        }
+    }
+
+    Ok(Claim::Done { backed_up })
+}
+
+async fn remove_gone(
+    instance: &Instance,
+    previous: &InstalledTarget,
+    build: &InstalledTarget,
+    task: &TaskHandle,
+) -> Result<()> {
+    let game = &build.root;
+    let stale = previous.files_not_in(build);
+    install::remove_files(&build.name, game, &stale, task).await?;
+    for entry in instance.index_entries_of_gone_mods(stale.iter().map(|file| &file.path))? {
+        remove_file_if_exists(&game.join(entry)).await?;
+    }
+
+    Ok(())
 }
 
 async fn files_of(
@@ -167,17 +193,23 @@ async fn hashed_files(game: &Path, cache: &ChangeCache) -> Result<Vec<HashedFile
     Ok(files)
 }
 
-async fn is_still_there(build: &InstalledTarget) -> Result<bool> {
+async fn previous_build(
+    installed: &InstalledTargets,
+    game: &Path,
+) -> Result<Option<InstalledTarget>> {
+    let Some(build) = installed.instance_build(game) else {
+        return Ok(None);
+    };
     for file in &build.files {
         if metadata_if_exists(&build.root.join(&file.path))
             .await?
             .is_some()
         {
-            return Ok(true);
+            return Ok(Some(build.clone()));
         }
     }
 
-    Ok(build.files.is_empty())
+    Ok(build.files.is_empty().then(|| build.clone()))
 }
 
 async fn leave_out_mods_the_player_has(
