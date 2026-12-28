@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 bytes = "1"
 mcman-io.workspace = true
+mcman-types.workspace = true
 miette.workspace = true
 num_enum = "0.7"
 percent-encoding = "2.3"

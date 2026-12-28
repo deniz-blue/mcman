@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use mcman_io::fs::{create_parent, write_atomically};
-use mcman_mmc::{Loader, LoaderVersion, NewInstance, Patch};
+use mcman_mmc::{LoaderVersion, NewInstance, Patch};
+use mcman_types::ModLoader;
 use miette::Result;
 use serde_json::json;
 
@@ -62,10 +63,10 @@ pub struct UnsupArgs {
 impl LoaderArgs {
     fn loader_version(&self) -> Option<LoaderVersion> {
         [
-            (Loader::NeoForge, &self.neoforge),
-            (Loader::Forge, &self.forge),
-            (Loader::Fabric, &self.fabric),
-            (Loader::Quilt, &self.quilt),
+            (ModLoader::NeoForge, &self.neoforge),
+            (ModLoader::Forge, &self.forge),
+            (ModLoader::Fabric, &self.fabric),
+            (ModLoader::Quilt, &self.quilt),
         ]
         .into_iter()
         .find_map(|(loader, version)| {

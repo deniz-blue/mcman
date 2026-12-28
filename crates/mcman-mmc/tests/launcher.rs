@@ -1,8 +1,9 @@
 use std::path::{Path, PathBuf};
 
 use mcman_mmc::{
-    Instance, Launcher, LauncherKind, LauncherPlaces, Loader, LoaderVersion, MmcError, NewInstance,
+    Instance, Launcher, LauncherKind, LauncherPlaces, LoaderVersion, MmcError, NewInstance,
 };
+use mcman_types::ModLoader;
 use tempfile::TempDir;
 
 fn write(path: &Path, text: &str) {
@@ -19,7 +20,7 @@ fn neoforge(name: &str) -> NewInstance {
         name: name.to_owned(),
         minecraft: "1.21.1".to_owned(),
         loader: Some(LoaderVersion {
-            loader: Loader::NeoForge,
+            loader: ModLoader::NeoForge,
             version: "21.1.251".to_owned(),
         }),
         patches: Vec::new(),
@@ -128,7 +129,7 @@ fn instances_come_from_every_folder_the_launcher_is_set_to() {
     assert_eq!(
         instances[1].loader,
         Some(LoaderVersion {
-            loader: Loader::Fabric,
+            loader: ModLoader::Fabric,
             version: "0.16.10".to_owned()
         })
     );

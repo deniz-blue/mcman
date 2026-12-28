@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use mcman_io::fs::{create_parent, write_atomically};
+use mcman_types::ModLoader;
 use serde_json::{json, Value};
 
 use crate::{
@@ -13,39 +14,18 @@ const COMPONENTS_FILE: &str = "mmc-pack.json";
 const MINECRAFT_UID: &str = "net.minecraft";
 const UPDATERS: [&str; 2] = ["unsup", "packwiz-installer"];
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Loader {
-    NeoForge,
-    Forge,
-    Fabric,
-    Quilt,
-}
-
-impl Loader {
-    pub const ALL: [Self; 4] = [Self::NeoForge, Self::Forge, Self::Fabric, Self::Quilt];
-
-    pub fn component_uid(self) -> &'static str {
-        match self {
-            Self::NeoForge => "net.neoforged",
-            Self::Forge => "net.minecraftforge",
-            Self::Fabric => "net.fabricmc.fabric-loader",
-            Self::Quilt => "org.quiltmc.quilt-loader",
-        }
-    }
-
-    pub fn title(self) -> &'static str {
-        match self {
-            Self::NeoForge => "NeoForge",
-            Self::Forge => "Forge",
-            Self::Fabric => "Fabric",
-            Self::Quilt => "Quilt",
-        }
+fn component_uid(loader: ModLoader) -> &'static str {
+    match loader {
+        ModLoader::NeoForge => "net.neoforged",
+        ModLoader::Forge => "net.minecraftforge",
+        ModLoader::Fabric => "net.fabricmc.fabric-loader",
+        ModLoader::Quilt => "org.quiltmc.quilt-loader",
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LoaderVersion {
-    pub loader: Loader,
+    pub loader: ModLoader,
     pub version: String,
 }
 
@@ -80,8 +60,8 @@ impl Instance {
             folder: folder.to_owned(),
             name: String::new(),
             minecraft: version_of(MINECRAFT_UID),
-            loader: Loader::ALL.into_iter().find_map(|loader| {
-                let version = version_of(loader.component_uid())?;
+            loader: ModLoader::ALL.into_iter().find_map(|loader| {
+                let version = version_of(component_uid(loader))?;
 
                 Some(LoaderVersion { loader, version })
             }),
@@ -178,7 +158,7 @@ impl NewInstance {
         let mut components =
             vec![json!({ "uid": MINECRAFT_UID, "version": self.minecraft, "important": true })];
         if let Some(LoaderVersion { loader, version }) = &self.loader {
-            components.push(json!({ "uid": loader.component_uid(), "version": version }));
+            components.push(json!({ "uid": component_uid(*loader), "version": version }));
         }
         let mut files = Vec::new();
         for patch in &self.patches {

@@ -2620,6 +2620,7 @@ version = "0.6.0"
 dependencies = [
  "bytes",
  "mcman-io",
+ "mcman-types",
  "miette 7.6.0",
  "num_enum",
  "percent-encoding",
@@ -2811,6 +2812,7 @@ dependencies = [
  "dirs",
  "mcman-io",
  "mcman-modpack",
+ "mcman-types",
  "miette 7.6.0",
  "rust-ini",
  "sanitize-filename",
@@ -2977,8 +2979,10 @@ dependencies = [
 name = "mcman-types"
 version = "0.6.0"
 dependencies = [
+ "clap",
  "miette 7.6.0",
  "serde",
+ "strum",
  "thiserror 2.0.24",
 ]
 

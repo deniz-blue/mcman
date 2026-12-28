@@ -1,6 +1,7 @@
-use clap::{Subcommand, ValueEnum};
+use clap::Subcommand;
 use mcman_api::curseforge::CurseForgeClient;
 use mcman_ops::resolve::{addon::curseforge::find_project, ProviderError};
+use mcman_types::ModLoader;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
@@ -22,7 +23,7 @@ pub enum CurseForgeCommand {
         project: String,
         /// Restrict to a mod loader
         #[arg(long)]
-        loader: Option<Loader>,
+        loader: Option<ModLoader>,
         /// Restrict to a Minecraft version
         #[arg(long, value_name = "VERSION")]
         game_version: Option<String>,
@@ -34,26 +35,6 @@ pub enum CurseForgeCommand {
         /// File ID
         file: u64,
     },
-}
-
-#[derive(Clone, Copy, Debug, ValueEnum)]
-pub enum Loader {
-    Fabric,
-    Forge,
-    #[value(name = "neoforge")]
-    NeoForge,
-    Quilt,
-}
-
-impl Loader {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Fabric => "fabric",
-            Self::Forge => "forge",
-            Self::NeoForge => "neoforge",
-            Self::Quilt => "quilt",
-        }
-    }
 }
 
 impl CurseForgeCommand {
@@ -87,7 +68,6 @@ impl CurseForgeCommand {
                 game_version,
                 ..
             } => {
-                let loader = loader.and_then(|loader| loader.name().parse().ok());
                 let found = client
                     .latest_files(project, game_version.as_deref(), loader)
                     .await?;

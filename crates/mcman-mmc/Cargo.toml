@@ -11,6 +11,7 @@ license.workspace = true
 dirs = "5.0"
 mcman-io.workspace = true
 mcman-modpack.workspace = true
+mcman-types.workspace = true
 miette.workspace = true
 rust-ini = "0.21"
 sanitize-filename = "0.6"

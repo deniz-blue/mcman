@@ -1,6 +1,5 @@
-use mcman_api::curseforge::{
-    CurseForgeClass, CurseForgeClient, CurseForgeModLoader, CurseForgeSearch,
-};
+use mcman_api::curseforge::{CurseForgeClass, CurseForgeClient, CurseForgeSearch};
+use mcman_types::ModLoader;
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -22,7 +21,7 @@ fn class_of(kind: ProjectKind) -> CurseForgeClass {
     }
 }
 
-pub(in crate::editing) fn loader_type(loaders: &[String]) -> Option<CurseForgeModLoader> {
+pub(in crate::editing) fn loader_type(loaders: &[String]) -> Option<ModLoader> {
     loaders.iter().find_map(|loader| loader.parse().ok())
 }
 

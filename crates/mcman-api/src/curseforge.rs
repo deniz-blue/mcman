@@ -1,7 +1,7 @@
+use mcman_types::ModLoader;
 use num_enum::{FromPrimitive, IntoPrimitive};
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Deserialize, Serialize, Serializer};
-use strum::EnumString;
 
 use crate::{read_json, send_if_found, send_successfully, ApiError};
 
@@ -90,14 +90,14 @@ pub enum CurseForgeHashAlgorithm {
     Unknown(u8),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, IntoPrimitive, EnumString)]
-#[strum(serialize_all = "lowercase")]
-#[repr(u8)]
-pub enum CurseForgeModLoader {
-    Forge = 1,
-    Fabric = 4,
-    Quilt = 5,
-    NeoForge = 6,
+// CurseForge names mod loaders by number.
+fn mod_loader_number(loader: ModLoader) -> &'static str {
+    match loader {
+        ModLoader::Forge => "1",
+        ModLoader::Fabric => "4",
+        ModLoader::Quilt => "5",
+        ModLoader::NeoForge => "6",
+    }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -188,7 +188,7 @@ pub struct CurseForgeSearch<'a> {
     pub slug: Option<&'a str>,
     pub class_id: CurseForgeClass,
     pub game_version: Option<&'a str>,
-    pub mod_loader_type: Option<CurseForgeModLoader>,
+    pub mod_loader_type: Option<ModLoader>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -319,13 +319,13 @@ impl CurseForgeClient {
         &self,
         project: u64,
         game_version: Option<&str>,
-        mod_loader_type: Option<CurseForgeModLoader>,
+        mod_loader_type: Option<ModLoader>,
     ) -> Result<Vec<CurseForgeFile>, ApiError> {
         let url = format!("{}/mods/{project}/files", self.base_url);
-        let loader = mod_loader_type.map(|loader| u8::from(loader).to_string());
+        let loader = mod_loader_type.map(mod_loader_number);
         let mut query = vec![("pageSize", "50")];
         query.extend(game_version.map(|version| ("gameVersion", version)));
-        query.extend(loader.as_deref().map(|loader| ("modLoaderType", loader)));
+        query.extend(loader.map(|loader| ("modLoaderType", loader)));
         let found = self.get(&url, &query).await?;
 
         Ok(found.unwrap_or_default())
@@ -340,9 +340,7 @@ impl CurseForgeClient {
         let url = format!("{}/mods/search", self.base_url);
         let class_id = u64::from(search.class_id).to_string();
         let limit = limit.to_string();
-        let loader = search
-            .mod_loader_type
-            .map(|loader| u8::from(loader).to_string());
+        let loader = search.mod_loader_type.map(mod_loader_number);
         // sortField 2 is popularity.
         let mut query = vec![
             ("gameId", MINECRAFT_GAME_ID),
@@ -352,7 +350,7 @@ impl CurseForgeClient {
             ("sortOrder", "desc"),
         ];
         query.extend(search.game_version.map(|version| ("gameVersion", version)));
-        query.extend(loader.as_deref().map(|loader| ("modLoaderType", loader)));
+        query.extend(loader.map(|loader| ("modLoaderType", loader)));
         query.extend(search.slug.map(|slug| ("slug", slug)));
         if !search.text.is_empty() {
             query.push(("searchFilter", search.text));

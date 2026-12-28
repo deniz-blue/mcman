@@ -2,6 +2,7 @@ use std::{cmp::Reverse, path::PathBuf};
 
 use mcman_model::{manifest::TargetType, platform::PlatformKind};
 use mcman_output::TaskReporter;
+use mcman_types::ModLoader;
 use miette::{bail, miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -17,8 +18,8 @@ mod own_files;
 const MODS: &str = "mods";
 
 pub use mcman_mmc::{
-    GameProcess, Instance, LaunchProgress, Launcher, LauncherKind, LauncherPlaces, Loader,
-    LoaderVersion, MmcError, NewInstance, PendingLaunch, Stopped, LAUNCHER_QUIET_LIMIT,
+    GameProcess, Instance, LaunchProgress, Launcher, LauncherKind, LauncherPlaces, LoaderVersion,
+    MmcError, NewInstance, PendingLaunch, Stopped, LAUNCHER_QUIET_LIMIT,
 };
 pub use own_files::{OwnFiles, OwnFilesAnswer};
 
@@ -77,10 +78,10 @@ impl PlayTarget {
                     minecraft = platform.version.clone();
                     continue;
                 }
-                PlatformKind::NeoForge => Loader::NeoForge,
-                PlatformKind::Forge => Loader::Forge,
-                PlatformKind::Fabric => Loader::Fabric,
-                PlatformKind::Quilt => Loader::Quilt,
+                PlatformKind::NeoForge => ModLoader::NeoForge,
+                PlatformKind::Forge => ModLoader::Forge,
+                PlatformKind::Fabric => ModLoader::Fabric,
+                PlatformKind::Quilt => ModLoader::Quilt,
                 _ => continue,
             };
             let Some(version) = platform.version.clone() else {
