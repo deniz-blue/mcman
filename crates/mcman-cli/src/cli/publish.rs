@@ -36,7 +36,7 @@ pub struct PublishArgs {
     pub manifest: ManifestArgs,
     /// The target to build and upload
     pub target: String,
-    /// Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder or modrinth:project
+    /// Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder, modrinth:project or curseforge:123456
     pub destination: String,
     /// Upload without asking; files changed on a server are left as they are
     #[arg(long)]

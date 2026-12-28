@@ -10,7 +10,7 @@ use crate::{
     context::AppContext,
     export::loaders::loader_versions,
     project::BuiltTarget,
-    publish::{destination::ReleasePage, modrinth::ModrinthUpload},
+    publish::{curseforge::CurseForgeUpload, destination::ReleasePage, modrinth::ModrinthUpload},
 };
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -109,6 +109,9 @@ impl PendingRelease {
         let upload: Box<dyn ReleaseUpload> = match &page {
             ReleasePage::Modrinth { project } => {
                 Box::new(ModrinthUpload::prepare(ctx, project, &release).await?)
+            }
+            ReleasePage::CurseForge { project } => {
+                Box::new(CurseForgeUpload::prepare(ctx, *project, &release).await?)
             }
         };
 

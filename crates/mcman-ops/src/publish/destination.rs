@@ -16,7 +16,7 @@ pub enum DestinationError {
     #[error("that is not a place mcman can publish to")]
     #[diagnostic(
         code(mcman::destination),
-        help("use ssh://user@host/folder, ftp://user@host/folder or modrinth:project")
+        help("use ssh://user@host/folder, ftp://user@host/folder, modrinth:project or curseforge:123456")
     )]
     Unknown,
 
@@ -41,6 +41,13 @@ pub enum DestinationError {
     )]
     ModrinthProject,
 
+    #[error("say which project on CurseForge, by its number")]
+    #[diagnostic(
+        code(mcman::destination_curseforge),
+        help("like curseforge:123456, the Project ID on the project's page")
+    )]
+    CurseForgeProject,
+
     #[error("say which user to log in as")]
     #[diagnostic(code(mcman::destination_user), help("like ftp://user@host/"))]
     NoUser,
@@ -61,6 +68,7 @@ pub enum ServerDestination {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ReleasePage {
     Modrinth { project: String },
+    CurseForge { project: u64 },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -96,6 +104,14 @@ impl FromStr for Destination {
             }));
         }
 
+        if let Some(project) = text.strip_prefix("curseforge:") {
+            let project = project
+                .parse()
+                .map_err(|_| DestinationError::CurseForgeProject)?;
+
+            return Ok(Self::Release(ReleasePage::CurseForge { project }));
+        }
+
         text.parse().map(Self::Server)
     }
 }
@@ -104,12 +120,14 @@ impl ReleasePage {
     pub fn site(&self) -> &'static str {
         match self {
             Self::Modrinth { .. } => "Modrinth",
+            Self::CurseForge { .. } => "CurseForge",
         }
     }
 
     fn takes(&self) -> &'static [TargetType] {
         match self {
             Self::Modrinth { .. } => &[TargetType::Mrpack],
+            Self::CurseForge { .. } => &[TargetType::CurseForge],
         }
     }
 
@@ -136,6 +154,12 @@ impl ReleasePage {
                 miette!(
                     help = "make one at https://modrinth.com/settings/pats with “Create versions”",
                     "publishing to Modrinth needs a token: set `MODRINTH_TOKEN`, or `modrinth_token` in the config file"
+                )
+            }),
+            Self::CurseForge { .. } => credentials.curseforge_upload_token.as_deref().ok_or_else(|| {
+                miette!(
+                    help = "make one on CurseForge's authors site, under API Tokens; it is not the API key",
+                    "publishing to CurseForge needs an upload token: set `CURSEFORGE_UPLOAD_TOKEN`, or `curseforge_upload_token` in the config file"
                 )
             }),
         }
@@ -225,6 +249,7 @@ impl Display for ReleasePage {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Modrinth { project } => write!(f, "modrinth:{project}"),
+            Self::CurseForge { project } => write!(f, "curseforge:{project}"),
         }
     }
 }
@@ -365,6 +390,17 @@ mod tests {
             "http://host/x",
             "srv",
         ] {
+            assert!(read(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_curseforge_project_is_named_by_its_number() {
+        assert_eq!(
+            read("curseforge:123456").as_deref(),
+            Ok("curseforge:123456")
+        );
+        for text in ["curseforge:", "curseforge:my-pack", "curseforge:-1"] {
             assert!(read(text).is_err(), "{text}");
         }
     }

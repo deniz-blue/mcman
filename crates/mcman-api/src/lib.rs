@@ -13,6 +13,7 @@ use thiserror::Error;
 
 pub mod buildtools;
 pub mod curseforge;
+pub mod curseforge_upload;
 pub mod fabric;
 pub mod forge;
 pub mod github;

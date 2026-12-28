@@ -8,6 +8,7 @@
 - Building again is much faster. A file mcman wrote is only read again if its size, times or inode differ from last time (on Windows it is still read every time)
 - `mcman publish <target> ssh://user@host/folder` (or `ftp://`) builds a target and uploads it. It removes a file from the server only if the pack dropped it and it is unchanged since mcman uploaded it or found it there identical. A file changed there is replaced only if you say so or it is marked `overwrite`
 - `mcman publish <target> modrinth:project` releases an `mrpack` target as a new Modrinth version, with what changed since the last git tag as its changelog
+- `mcman publish <target> curseforge:123456` releases a `curseforge` target to a CurseForge project
 
 ## 0.4.4
 

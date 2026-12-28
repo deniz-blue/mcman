@@ -1,4 +1,5 @@
 mod changelog;
+mod curseforge;
 mod destination;
 mod ftp;
 mod modrinth;

@@ -19,6 +19,9 @@ pub struct Config {
 
     #[config(env = "MODRINTH_TOKEN")]
     pub modrinth_token: Option<String>,
+
+    #[config(env = "CURSEFORGE_UPLOAD_TOKEN")]
+    pub curseforge_upload_token: Option<String>,
 }
 
 #[derive(Debug, Error, Diagnostic)]
@@ -48,6 +51,7 @@ impl Config {
             github_token: self.github_token.clone(),
             ftp_password: self.ftp_password.clone(),
             modrinth_token: self.modrinth_token.clone(),
+            curseforge_upload_token: self.curseforge_upload_token.clone(),
         }
     }
 

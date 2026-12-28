@@ -19,6 +19,7 @@ platform fabric loader="0.16.0"
 meta name="Neko" version="1.2.0"
 use file "./options.txt"
 target pack path="./out" type=mrpack
+target cf path="./cf" type=curseforge
 "#;
 
 const MODRINTH_TOKEN: &str = "mrp_not_a_real_token";
@@ -63,7 +64,7 @@ fn empty_modrinth_project(posted: (u16, &'static str)) -> RecordingServer {
     })
 }
 
-async fn built(project: &ScratchProject) -> BuiltTarget {
+async fn built(project: &ScratchProject, target: &str) -> BuiltTarget {
     let loaded = Project::load(project.path("mcman.kdl"))
         .await
         .unwrap_or_else(|error| panic!("{}", said(&error)));
@@ -71,7 +72,7 @@ async fn built(project: &ScratchProject) -> BuiltTarget {
     build(
         &project.context().await,
         &loaded,
-        &TargetSelection::Named(vec!["pack".to_owned()]),
+        &TargetSelection::Named(vec![target.to_owned()]),
         &LockfileReuse::Prefer,
         &TaskReporter::silent(),
     )
@@ -92,7 +93,7 @@ async fn to_modrinth(
     let page = ReleasePage::Modrinth {
         project: "neko".to_owned(),
     };
-    let built = built(project).await;
+    let built = built(project, "pack").await;
 
     PendingRelease::prepare(
         &context,
@@ -251,6 +252,186 @@ async fn a_modrinth_project_that_is_missing_or_not_a_modpack_stops_the_publish()
     );
 }
 
+const CURSEFORGE_KEY: &str = "not-a-real-api-key";
+const CURSEFORGE_TOKEN: &str = "not-a-real-upload-token";
+
+fn curseforge(class: u32, files: &'static str, uploaded: (u16, &'static str)) -> RecordingServer {
+    RecordingServer::start(move |line| {
+        let answer = match line {
+            "GET /v1/mods/123456" => format!(
+                r#"{{"data":{{"id":123456,"slug":"neko","name":"Neko","classId":{class}}}}}"#
+            ),
+            "GET /v1/mods/123456/files" => format!(r#"{{"data":[{files}]}}"#),
+            "GET /api/game/version-types" => {
+                r#"[{"id":1,"name":"Bukkit","slug":"bukkit"},{"id":75125,"name":"Minecraft 1.21","slug":"minecraft-1-21"}]"#.to_owned()
+            }
+            "GET /api/game/versions" => {
+                r#"[{"id":7,"gameVersionTypeID":1,"name":"1.21.1","slug":"1-21-1"},{"id":11779,"gameVersionTypeID":75125,"name":"1.21.1","slug":"1-21-1"},{"id":8,"gameVersionTypeID":75125,"name":"1.21","slug":"1-21"}]"#.to_owned()
+            }
+            "POST /api/projects/123456/upload-file" => {
+                return (uploaded.0, uploaded.1.to_owned())
+            }
+            _ => return (404, String::new()),
+        };
+
+        (200, answer)
+    })
+}
+
+async fn to_curseforge(
+    project: &ScratchProject,
+    server: &RecordingServer,
+    key: Option<&str>,
+    token: Option<&str>,
+) -> miette::Result<PendingRelease> {
+    let mut context = project.context().await;
+    context.api_urls.curseforge = format!("{}/v1", server.url);
+    context.api_urls.curseforge_upload = server.url.clone();
+    context.credentials.curseforge_api_key = key.map(str::to_owned);
+    context.credentials.curseforge_upload_token = token.map(str::to_owned);
+    let page = ReleasePage::CurseForge { project: 123456 };
+    let built = built(project, "cf").await;
+
+    PendingRelease::prepare(
+        &context,
+        page,
+        built,
+        Channel::Alpha,
+        "what changed".to_owned(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_new_file_goes_to_curseforge_under_the_minecraft_version() {
+    let (project, server) = (pack(), curseforge(4471, "", (200, r#"{"id":999}"#)));
+
+    let pending = to_curseforge(
+        &project,
+        &server,
+        Some(CURSEFORGE_KEY),
+        Some(CURSEFORGE_TOKEN),
+    )
+    .await
+    .expect("prepares");
+    let address = pending
+        .publish(&TaskReporter::silent())
+        .await
+        .expect("publishes");
+
+    assert_eq!(
+        address,
+        "https://www.curseforge.com/minecraft/modpacks/neko/files/999"
+    );
+    for request in server.requests() {
+        match request.line.contains("/api/") {
+            true => {
+                assert_eq!(request.header("x-api-token"), Some(CURSEFORGE_TOKEN));
+                assert_eq!(request.header("x-api-key"), None);
+            }
+            false => {
+                assert_eq!(request.header("x-api-key"), Some(CURSEFORGE_KEY));
+                assert_eq!(request.header("x-api-token"), None);
+            }
+        }
+    }
+    let [upload] = posted(&server).try_into().expect("one upload");
+    let text = upload.text();
+    for part in [
+        r#""displayName":"Neko 1.2.0""#,
+        r#""changelog":"what changed""#,
+        r#""changelogType":"markdown""#,
+        r#""releaseType":"alpha""#,
+        r#""gameVersions":[11779]"#,
+        r#"filename="cf-1.2.0.zip""#,
+    ] {
+        assert!(text.contains(part), "{part} in {text}");
+    }
+    let archive = std::fs::read(project.path("cf/cf.zip")).expect("the pack");
+    assert!(holds(&upload.body, &archive));
+}
+
+#[tokio::test]
+async fn a_file_curseforge_already_has_stops_the_publish() {
+    let files = r#"{"id":5,"modId":123456,"fileName":"cf-1.2.0.zip","displayName":"Neko 1.2.0","fileLength":1}"#;
+    let server = curseforge(4471, files, (200, r#"{"id":999}"#));
+
+    let error = to_curseforge(
+        &pack(),
+        &server,
+        Some(CURSEFORGE_KEY),
+        Some(CURSEFORGE_TOKEN),
+    )
+    .await
+    .err()
+    .expect("stops");
+
+    assert!(
+        said(&error).contains("already has `Neko 1.2.0`"),
+        "{error:?}"
+    );
+    assert!(posted(&server).is_empty());
+}
+
+#[tokio::test]
+async fn curseforge_needs_the_key_to_look_and_the_token_to_upload() {
+    let (project, server) = (pack(), curseforge(4471, "", (200, r#"{"id":999}"#)));
+
+    let no_key = to_curseforge(&project, &server, None, Some(CURSEFORGE_TOKEN))
+        .await
+        .err()
+        .expect("stops");
+    let pending = to_curseforge(&project, &server, Some(CURSEFORGE_KEY), None)
+        .await
+        .expect("looking needs no upload token");
+    let no_token = pending
+        .publish(&TaskReporter::silent())
+        .await
+        .expect_err("refused");
+
+    assert!(said(&no_key).contains("CURSEFORGE_API_KEY"), "{no_key:?}");
+    assert!(
+        said(&no_token).contains("CURSEFORGE_UPLOAD_TOKEN"),
+        "{no_token:?}"
+    );
+    assert!(posted(&server).is_empty());
+}
+
+#[tokio::test]
+async fn curseforge_refusals_and_wrong_projects_are_reported() {
+    let answer = r#"{"errorCode":1001,"errorMessage":"bad token not-a-real-upload-token"}"#;
+    let (project, server) = (pack(), curseforge(4471, "", (403, answer)));
+    let a_mod = curseforge(6, "", (200, r#"{"id":999}"#));
+    let pending = to_curseforge(
+        &project,
+        &server,
+        Some(CURSEFORGE_KEY),
+        Some(CURSEFORGE_TOKEN),
+    )
+    .await
+    .expect("prepares");
+
+    let refused = pending
+        .publish(&TaskReporter::silent())
+        .await
+        .expect_err("refused");
+    let wrong_kind = to_curseforge(&project, &a_mod, Some(CURSEFORGE_KEY), None)
+        .await
+        .err()
+        .expect("stops");
+
+    let refused = said(&refused);
+    assert!(
+        refused.contains("403") && refused.contains("1001"),
+        "{refused}"
+    );
+    assert!(!refused.contains(CURSEFORGE_TOKEN), "{refused}");
+    assert!(
+        said(&wrong_kind).contains("not a modpack"),
+        "{wrong_kind:?}"
+    );
+}
+
 fn git(project: &ScratchProject, date: &str, arguments: &[&str]) {
     let status = Command::new("git")
         .current_dir(project.path(""))
@@ -265,7 +446,7 @@ fn git(project: &ScratchProject, date: &str, arguments: &[&str]) {
 
 async fn released(project: &ScratchProject, version: &str, date: &str) {
     project.write("mcman.kdl", &MANIFEST.replace("1.2.0", version));
-    built(project).await;
+    built(project, "pack").await;
     git(project, date, &["add", "mcman.kdl", "mcman.lock"]);
     git(project, date, &["commit", "-qm", version]);
     git(project, date, &["tag", &format!("v{version}")]);

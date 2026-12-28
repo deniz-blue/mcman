@@ -3,6 +3,7 @@ use std::sync::Arc;
 use mcman_api::{
     buildtools::SPIGOT_HUB,
     curseforge::{CurseForgeClient, CURSEFORGE_API},
+    curseforge_upload::CURSEFORGE_UPLOAD_API,
     fabric::FABRIC_META,
     forge::{FORGE_FILES, FORGE_MAVEN},
     github::{GitHubClient, GITHUB_API},
@@ -33,11 +34,13 @@ pub struct Credentials {
     pub github_token: Option<String>,
     pub ftp_password: Option<String>,
     pub modrinth_token: Option<String>,
+    pub curseforge_upload_token: Option<String>,
 }
 
 #[derive(Clone)]
 pub struct ApiUrls {
     pub curseforge: String,
+    pub curseforge_upload: String,
     pub fabric_meta: String,
     pub forge_files: String,
     pub forge_maven: String,
@@ -56,6 +59,7 @@ impl Default for ApiUrls {
     fn default() -> Self {
         Self {
             curseforge: CURSEFORGE_API.to_owned(),
+            curseforge_upload: CURSEFORGE_UPLOAD_API.to_owned(),
             fabric_meta: FABRIC_META.to_owned(),
             forge_files: FORGE_FILES.to_owned(),
             forge_maven: FORGE_MAVEN.to_owned(),

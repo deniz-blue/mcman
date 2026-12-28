@@ -10,6 +10,8 @@ Over FTP mcman takes the password from `FTP_PASSWORD`, or `ftp_password` in the 
 
 An `mrpack` target can be released as a new version of a Modrinth project, with `modrinth:` and the last part of the project's address. The version is the target's `meta version=`, and mcman stops if Modrinth already has it. The changelog is what `mcman diff --markdown` gives since the last git tag that had another version, or the file given with `--changelog`. `--channel` marks it as a beta or alpha. It needs a token with "Create versions" in `MODRINTH_TOKEN`, or `modrinth_token` in the config file.
 
+A `curseforge` target goes to a CurseForge project the same way, as `curseforge:` and the project's number. Uploading needs an upload token in `CURSEFORGE_UPLOAD_TOKEN`, or `curseforge_upload_token` in the config file, and the API key, which mcman uses to see what the project already has.
+
 ```sh
 mcman publish server ssh://deniz@my-server/srv/mc             # build the target and upload it
 mcman publish server ssh://deniz@my-server/~/minecraft        # a folder in your home there
@@ -17,13 +19,14 @@ mcman publish server ssh://my-server/srv/mc --dry-run         # only show what w
 mcman publish server ssh://deniz@my-server:2222/srv/mc --yes  # without asking
 mcman publish server ftp://deniz@host/                        # the folder the FTP login starts in
 mcman publish pack modrinth:my-pack                           # release an mrpack target
+mcman publish cf curseforge:123456                            # release a curseforge target
 ```
 
 | Option | Description |
 | --- | --- |
 | `-f, --manifest <MANIFEST>` | Manifest path [default: nearest in this folder or its parents] |
 | `<TARGET>` | The target to build and upload |
-| `<DESTINATION>` | Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder or modrinth:project |
+| `<DESTINATION>` | Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder, modrinth:project or curseforge:123456 |
 | `--yes` | Upload without asking; files changed on a server are left as they are |
 | `--dry-run` | Show what would be uploaded, and stop |
 | `--changelog <FILE>` | Changelog of a modpack release [default: what changed since the previous git tag] |

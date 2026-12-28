@@ -25,6 +25,7 @@ pub fn mcman_with_store(
         .env_remove("GITHUB_TOKEN")
         .env_remove("FTP_PASSWORD")
         .env_remove("MODRINTH_TOKEN")
+        .env_remove("CURSEFORGE_UPLOAD_TOKEN")
         .env("XDG_CONFIG_HOME", store)
         .arg("--store")
         .arg(store);
