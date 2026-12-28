@@ -31,7 +31,6 @@ pub struct Resolutions {
     pub reused_entries: usize,
 }
 
-/// what every job of one resolution needs
 pub(super) struct Runner<'a> {
     pub app: &'a AppContext,
     pub manifest: &'a Location,

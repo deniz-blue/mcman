@@ -503,7 +503,7 @@ impl App {
             let place = places.get(addon.folder).cloned().unwrap_or(Place::End);
             let edit = Edit::Add {
                 place,
-                addon: addon.clone(),
+                addon: Box::new(addon.clone()),
             };
 
             match self.document.apply(&edit) {

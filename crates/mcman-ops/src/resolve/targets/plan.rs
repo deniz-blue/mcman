@@ -44,7 +44,6 @@ pub(super) struct Fetched {
     pub packages: Outcomes<Locked<DeclaredPackage>>,
 }
 
-/// the jobs all targets share, and what each target waits for from them
 pub(super) struct Plan<'a> {
     pub reuse: &'a LockfileReuse,
     root: &'a RelativePath,
@@ -64,7 +63,6 @@ impl<'a> Plan<'a> {
         }
     }
 
-    /// `Err` holds the platform failures that stop the whole target
     pub fn target(
         &mut self,
         index: usize,

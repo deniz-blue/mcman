@@ -109,7 +109,12 @@ impl Pack {
                 Some(directory) => Place::Into(directory.id.clone()),
                 None => Place::End,
             };
-            pack.document.apply(&Edit::Add { place, addon }).unwrap();
+            pack.document
+                .apply(&Edit::Add {
+                    place,
+                    addon: Box::new(addon),
+                })
+                .unwrap();
         }
         let plan = plan_save(context, &file, pack.document.as_ref())
             .await

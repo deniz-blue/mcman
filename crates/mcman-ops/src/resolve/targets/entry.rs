@@ -22,7 +22,6 @@ use crate::{
     },
 };
 
-/// one declared addon, include or package, resolved once for all the targets that declare it alike
 pub(super) trait DeclaredEntry: PartialEq {
     type Resolved: Clone + PartialEq;
     type Error: IntoResolveError;
@@ -30,7 +29,6 @@ pub(super) trait DeclaredEntry: PartialEq {
     fn name(&self) -> String;
     fn label(&self) -> String;
     fn span(&self) -> SourceSpan;
-    /// read again every time, and held to the lockfile when only the lockfile may be used
     fn reads_local_files(&self) -> bool;
     fn platforms(&self) -> &[Platform];
     fn folder(&self) -> &RelativePath;

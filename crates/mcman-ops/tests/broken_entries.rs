@@ -231,7 +231,7 @@ async fn a_save_says_why_each_entry_is_not_locked_and_what_to_set() {
     open.document
         .apply(&Edit::Add {
             place: Place::End,
-            addon: added,
+            addon: Box::new(added),
         })
         .expect("the file is added");
 

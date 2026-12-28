@@ -171,7 +171,7 @@ async fn an_entry_no_target_installs_does_not_fail_the_lock() {
     open.document
         .apply(&Edit::Add {
             place: Place::End,
-            addon,
+            addon: Box::new(addon),
         })
         .unwrap();
     let store = TempDir::new().unwrap();
@@ -211,7 +211,7 @@ async fn a_save_locks_every_entry_that_is_not_broken() {
     open.document
         .apply(&Edit::Add {
             place: Place::End,
-            addon,
+            addon: Box::new(addon),
         })
         .unwrap();
     let store = TempDir::new().unwrap();

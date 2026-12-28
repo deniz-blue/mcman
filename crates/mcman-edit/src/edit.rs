@@ -65,11 +65,10 @@ pub enum FieldValue {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-#[allow(clippy::large_enum_variant)]
 pub enum Edit {
     Add {
         place: Place,
-        addon: NewAddon,
+        addon: Box<NewAddon>,
     },
     AddNode {
         place: Place,

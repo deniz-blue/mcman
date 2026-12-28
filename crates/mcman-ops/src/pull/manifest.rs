@@ -165,7 +165,7 @@ fn add(place: Place, new: &NewUse) -> Edit {
 
     Edit::Add {
         place,
-        addon: NewAddon {
+        addon: Box::new(NewAddon {
             title: name.clone(),
             name,
             source: new.source.clone(),
@@ -173,7 +173,7 @@ fn add(place: Place, new: &NewUse) -> Edit {
             folder: "",
             version: None,
             download: None,
-        },
+        }),
     }
 }
 

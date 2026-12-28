@@ -1,2 +1,3 @@
+ignore-interior-mutability = ["lsp_types::Uri"]
 too-many-arguments-threshold = 5
 too-many-lines-threshold = 60

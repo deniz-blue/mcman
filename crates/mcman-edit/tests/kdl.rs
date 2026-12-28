@@ -71,7 +71,7 @@ fn add(text: &str, place: Place) -> String {
         text,
         &Edit::Add {
             place,
-            addon: addon("iris", None),
+            addon: Box::new(addon("iris", None)),
         },
     )
 }
@@ -242,7 +242,7 @@ fn a_loader_is_written() {
         "dir resourcepacks {\n}\n",
         &Edit::Add {
             place: Place::Into(id("0")),
-            addon: addon("fresh", Some("minecraft")),
+            addon: Box::new(addon("fresh", Some("minecraft"))),
         },
     );
 
@@ -390,7 +390,7 @@ fn an_added_entry_is_resolved_until_it_is_removed_again() {
     let added = pack
         .apply(&Edit::Add {
             place: Place::Into(id("2")),
-            addon: addon("iris", None),
+            addon: Box::new(addon("iris", None)),
         })
         .unwrap()
         .unwrap();
@@ -545,7 +545,13 @@ fn add_with(text: &str, side: impl Into<Option<Side>>, place: Place) -> String {
         ..addon("iris", None)
     };
 
-    edited(text, &Edit::Add { place, addon })
+    edited(
+        text,
+        &Edit::Add {
+            place,
+            addon: Box::new(addon),
+        },
+    )
 }
 
 #[test]

@@ -376,7 +376,11 @@ async fn an_mrpack_edit_keeps_what_it_does_not_touch() {
         &mut open,
         &Edit::Add {
             place: Place::End,
-            addon: downloaded("fresh", "https://example.com/fresh.jar", Listing::Url),
+            addon: Box::new(downloaded(
+                "fresh",
+                "https://example.com/fresh.jar",
+                Listing::Url,
+            )),
         },
     );
     scratch.save(&open).await.unwrap();
@@ -541,14 +545,22 @@ fn edit_the_curseforge_pack(open: &mut OpenPack, server: &str) {
         open,
         &Edit::Add {
             place: Place::End,
-            addon: downloaded("journeymap", "https://example.com/j.jar", listing),
+            addon: Box::new(downloaded(
+                "journeymap",
+                "https://example.com/j.jar",
+                listing,
+            )),
         },
     );
     apply(
         open,
         &Edit::Add {
             place: Place::End,
-            addon: downloaded("fresh", &format!("{server}/fresh.jar"), Listing::Url),
+            addon: Box::new(downloaded(
+                "fresh",
+                &format!("{server}/fresh.jar"),
+                Listing::Url,
+            )),
         },
     );
     apply(
@@ -609,7 +621,11 @@ async fn a_download_that_fails_changes_nothing() {
         &mut open,
         &Edit::Add {
             place: Place::End,
-            addon: downloaded("fresh", &format!("{}/fresh.jar", server.url), Listing::Url),
+            addon: Box::new(downloaded(
+                "fresh",
+                &format!("{}/fresh.jar", server.url),
+                Listing::Url,
+            )),
         },
     );
 
@@ -680,7 +696,11 @@ fn edit_the_packweave_pack(open: &mut OpenPack) {
         open,
         &Edit::Add {
             place: Place::End,
-            addon: downloaded("fresh", "https://example.com/fresh.jar", Listing::Url),
+            addon: Box::new(downloaded(
+                "fresh",
+                "https://example.com/fresh.jar",
+                Listing::Url,
+            )),
         },
     );
     apply(
@@ -861,7 +881,7 @@ async fn a_data_pack_is_added_to_a_packweave_pack_with_its_own_folder_for_them()
 
     let edit = Edit::Add {
         place: Place::End,
-        addon: datapack,
+        addon: Box::new(datapack),
     };
     apply(&mut open, &edit);
 

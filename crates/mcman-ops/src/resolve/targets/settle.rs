@@ -13,7 +13,6 @@ use crate::resolve::{
     ResolveError,
 };
 
-/// puts one target's lock together from what was reused and what its jobs found
 pub(super) struct Settling<'a> {
     pub failures: &'a mut Failures,
     pub plan: &'a Plan<'a>,

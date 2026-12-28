@@ -155,7 +155,7 @@ async fn add_needed(context: &AppContext, entries: &PackEntries, entry: &Entry) 
         .rev()
         .map(|addon| Edit::Add {
             place: place.clone(),
-            addon,
+            addon: Box::new(addon),
         })
         .collect();
 

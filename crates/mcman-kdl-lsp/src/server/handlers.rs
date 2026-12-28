@@ -284,7 +284,6 @@ fn offer_all_on_a_whole_value(
 }
 
 fn replaced(open: &OpenDocument, uri: Uri, new_text: &str) -> WorkspaceEdit {
-    #[allow(clippy::mutable_key_type)]
     let changes = HashMap::from([(uri, vec![edit_into(open, new_text)])]);
 
     WorkspaceEdit::new(changes)

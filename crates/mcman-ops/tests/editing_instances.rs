@@ -191,7 +191,7 @@ async fn saving_an_instance_changes_only_what_the_edit_is_about() {
         },
         Edit::Add {
             place: Place::End,
-            addon: added(format!("{}/fresh.jar", server.url)),
+            addon: Box::new(added(format!("{}/fresh.jar", server.url))),
         },
         Edit::Remove {
             id: entry(&open, "off.jar.disabled").id,
@@ -315,7 +315,7 @@ async fn a_failed_download_changes_nothing() {
         },
         Edit::Add {
             place: Place::End,
-            addon: added(format!("{}/missing.jar", server.url)),
+            addon: Box::new(added(format!("{}/missing.jar", server.url))),
         },
     ] {
         open.document.apply(&edit).expect("applies");

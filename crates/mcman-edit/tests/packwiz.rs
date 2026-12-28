@@ -122,7 +122,13 @@ fn moving_and_adding() {
 
     let added = apply(&Edit::Add {
         place: Place::After(id("mods/create.pw.toml")),
-        addon: modrinth_addon("appleskin", "AppleSkin", "P", "mods", release()),
+        addon: Box::new(modrinth_addon(
+            "appleskin",
+            "AppleSkin",
+            "P",
+            "mods",
+            release(),
+        )),
     });
     let metafile = after(&added, "mods/appleskin.pw.toml").unwrap();
     assert!(metafile.contains("name = \"AppleSkin\""));
@@ -175,10 +181,10 @@ fn packwizignore_and_the_defaults() {
 fn with_nothing_to_point_at_packwiz_folders_apply() {
     let added = apply(&Edit::Add {
         place: Place::End,
-        addon: NewAddon {
+        addon: Box::new(NewAddon {
             side: Some(Side::Client),
             ..modrinth_addon("fresh", "Fresh", "P", "resourcepacks", release())
-        },
+        }),
     });
 
     assert!(after(&added, "resourcepacks/fresh.pw.toml").is_some());
@@ -197,7 +203,7 @@ fn the_first_file_of_an_index_is_listed_as_packwiz_writes_it() {
     let mut pack = PackwizFolderPack::new("/pack".into(), PackwizIgnore::new(""), files).unwrap();
     pack.apply(&Edit::Add {
         place: Place::End,
-        addon: modrinth_addon("first", "First", "P", "mods", release()),
+        addon: Box::new(modrinth_addon("first", "First", "P", "mods", release())),
     })
     .unwrap();
 
@@ -276,7 +282,7 @@ fn a_slug_with_a_slash_is_refused() {
     addon.name = "../../escaped".into();
     let edit = Edit::Add {
         place: Place::End,
-        addon,
+        addon: Box::new(addon),
     };
 
     assert!(matches!(pack().apply(&edit), Err(EditError::Invalid(_))));
@@ -291,7 +297,7 @@ fn index_and_pack_are_written_after_the_metafiles() {
     let mut pack = pack();
     pack.apply(&Edit::Add {
         place: Place::Into(id("resourcepacks/")),
-        addon: appleskin(),
+        addon: Box::new(appleskin()),
     })
     .unwrap();
     let written: Vec<_> = pack
