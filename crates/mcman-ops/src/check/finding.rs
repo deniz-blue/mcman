@@ -168,7 +168,7 @@ impl fmt::Display for Problem {
                     1 => "needs",
                     _ => "need",
                 };
-                write!(f, "{} {needs} {id}", shortened(needed_by))?;
+                write!(f, "{} {needs} {id}", listed_briefly(needed_by))?;
                 if let Some(versions) = versions {
                     write!(f, " {versions}")?;
                 }
@@ -271,7 +271,7 @@ impl fmt::Display for Fix {
     }
 }
 
-fn shortened(names: &[String]) -> String {
+fn listed_briefly(names: &[String]) -> String {
     match names {
         [first, second, third, rest @ ..] if rest.len() > 1 => {
             format!("{first}, {second}, {third} and {} others", rest.len())

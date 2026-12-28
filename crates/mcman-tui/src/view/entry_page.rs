@@ -5,7 +5,7 @@ use ratatui::{
     layout::Rect,
     style::Style,
     text::{Line, Span},
-    widgets::{Clear, Paragraph, Wrap},
+    widgets::{Clear, Paragraph},
     Frame,
 };
 
@@ -17,7 +17,7 @@ use crate::{
     hits::Target,
     icons::{Icon, IconSet},
     view::{
-        after_icon, breaking_after_slashes, column,
+        after_icon, column,
         controls::{
             button, field, field_width, inside_a_field, underlining, ButtonFace, BUTTON_PADDING,
             IN_A_BOX,
@@ -27,6 +27,7 @@ use crate::{
             self, addon_icon, contents_of, known_version, source_value, Listed, BEFORE_A_VERSION,
         },
         tree_layout::draw_art,
+        wrapped,
     },
 };
 
@@ -71,10 +72,6 @@ struct Placed {
 
 fn columns(width: usize) -> u16 {
     u16::try_from(width).unwrap_or(u16::MAX)
-}
-
-fn wrapped(line: Line<'static>) -> Paragraph<'static> {
-    Paragraph::new(breaking_after_slashes(line)).wrap(Wrap { trim: true })
 }
 
 fn lines_of(text: &Paragraph, width: u16) -> u16 {

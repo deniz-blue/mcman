@@ -202,7 +202,7 @@ fn repository_name(url: &str) -> &str {
     last.strip_suffix(".git").unwrap_or(last)
 }
 
-fn shortened(rev: &str) -> &str {
+fn abbreviated_commit(rev: &str) -> &str {
     let is_commit = rev.len() == COMMIT_LENGTH && rev.bytes().all(|byte| byte.is_ascii_hexdigit());
 
     if is_commit {
@@ -219,7 +219,11 @@ impl DescribeAddon for GitAddon {
     }
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        let rev = self.rev.as_deref().map(shortened).map(str::to_owned);
+        let rev = self
+            .rev
+            .as_deref()
+            .map(abbreviated_commit)
+            .map(str::to_owned);
 
         on_version(rev, None)
     }

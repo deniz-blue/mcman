@@ -2,7 +2,7 @@ use mcman_edit::Entry;
 use ratatui::{
     layout::{Margin, Rect},
     text::{Line, Span},
-    widgets::{Paragraph, Wrap},
+    widgets::Paragraph,
     Frame,
 };
 
@@ -11,8 +11,8 @@ use crate::{
     art,
     pictures::{Held, PictureKey},
     view::{
-        after_icon, after_icons, below, bold, breaking_after_slashes, draw_full_page, entry_page,
-        pages, play, project, tree::addon_icon, tree::icon_and_name, tree::icons_of,
+        after_icon, after_icons, below, bold, draw_full_page, entry_page, pages, play, project,
+        tree::addon_icon, tree::icon_and_name, tree::icons_of, wrapped,
     },
 };
 
@@ -23,10 +23,6 @@ const MOST_ROWS_KEPT_FOR_A_SUMMARY: u16 = 6;
 
 fn rows_of(paragraph: &Paragraph, width: u16) -> u16 {
     u16::try_from(paragraph.line_count(width)).unwrap_or(u16::MAX)
-}
-
-fn wrapped(line: Line<'static>) -> Paragraph<'static> {
-    Paragraph::new(breaking_after_slashes(line)).wrap(Wrap { trim: true })
 }
 
 fn title_line(app: &App, entry: &Entry) -> Line<'static> {

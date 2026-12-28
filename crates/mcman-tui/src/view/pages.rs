@@ -227,7 +227,7 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
                 LineKind::Same => Style::new(),
             };
 
-            diff::wrapped(&line, width)
+            diff::rows_repeating_marker(&line, width)
                 .into_iter()
                 .map(move |row| Line::styled(row, style))
         })

@@ -89,7 +89,7 @@ fn problem_rows(app: &App, width: u16, problem: &str) -> Vec<Part> {
         .collect()
 }
 
-fn wrapped(text: Text<'static>) -> Paragraph<'static> {
+fn wrapped_keeping_indent(text: Text<'static>) -> Paragraph<'static> {
     Paragraph::new(text).wrap(Wrap { trim: false })
 }
 
@@ -675,7 +675,7 @@ fn height_of(part: &Part, width: u16) -> u16 {
         Part::Row { cells, .. } => cells
             .iter()
             .map(|cell| match &cell.drawn {
-                Drawn::Words(text) => rows_taken(&wrapped(text.clone()), cell.width),
+                Drawn::Words(text) => rows_taken(&wrapped_keeping_indent(text.clone()), cell.width),
                 Drawn::Spinner => 1,
             })
             .max()
@@ -761,7 +761,7 @@ fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Pa
                 }
                 match cell.drawn {
                     Drawn::Words(text) => {
-                        frame.render_widget(wrapped(text).scroll((skipped, 0)), at);
+                        frame.render_widget(wrapped_keeping_indent(text).scroll((skipped, 0)), at);
                     }
                     Drawn::Spinner => {
                         frame.render_widget(spinner(app), Rect { height: 1, ..at });

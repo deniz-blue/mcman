@@ -184,7 +184,7 @@ pub async fn write_pack(file: &PackFile, changes: &[FileChange]) -> Result<()> {
     }
 
     match file.archive() {
-        Some(archive) => write_archive(archive, changes).await,
+        Some(archive) => save_into_archive(archive, changes).await,
         None => write_changes(changes).await,
     }
 }
@@ -232,7 +232,7 @@ pub async fn write_changes(changes: &[FileChange]) -> Result<()> {
     Ok(())
 }
 
-async fn write_archive(path: &Path, changes: &[FileChange]) -> Result<()> {
+async fn save_into_archive(path: &Path, changes: &[FileChange]) -> Result<()> {
     if changes.is_empty() {
         return Ok(());
     }

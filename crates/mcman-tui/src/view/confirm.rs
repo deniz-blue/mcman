@@ -17,7 +17,7 @@ use crate::{
     },
 };
 
-fn folder_name(app: &App, entry: &Entry) -> Vec<Span<'static>> {
+fn folder_label(app: &App, entry: &Entry) -> Vec<Span<'static>> {
     let icons = app.icons();
     let name = match entry.name.as_str() {
         "." => "./".to_owned(),
@@ -42,7 +42,7 @@ fn path_text(app: &App, lineage: &[&Entry], folder: &str) -> Vec<Span<'static>> 
     let icons = app.icons();
     let parts: Vec<Vec<Span>> = lineage
         .iter()
-        .map(|entry| folder_name(app, entry))
+        .map(|entry| folder_label(app, entry))
         .collect();
 
     match (parts.is_empty(), folder) {

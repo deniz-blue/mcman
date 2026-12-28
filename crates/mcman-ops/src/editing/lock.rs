@@ -61,7 +61,7 @@ pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
 }
 
 fn locked_by_name(addon: &LockedAddon) -> (Named, AddonSource) {
-    let folder = folder_name(&addon.directory.to_string());
+    let folder = root_as_empty(&addon.directory.to_string());
     let source = addon.resolved.kind().type_name();
     let name = entry_name(&addon.resolved);
 
@@ -85,7 +85,7 @@ fn at_the_locked_commit(addon: &LockedAddon) -> AddonSource {
     resolved
 }
 
-fn folder_name(path: &str) -> String {
+fn root_as_empty(path: &str) -> String {
     match path {
         "." => String::new(),
         path => path.to_owned(),
@@ -106,7 +106,7 @@ fn locked(addon: &LockedAddon) -> Option<(Key, LockedVersion)> {
         })?;
     let origin = download.modrinth.as_ref()?;
     let key = (
-        folder_name(&addon.directory.to_string()),
+        root_as_empty(&addon.directory.to_string()),
         modrinth.id.clone(),
         modrinth.loader.clone(),
     );

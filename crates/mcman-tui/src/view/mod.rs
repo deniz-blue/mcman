@@ -111,7 +111,11 @@ pub(crate) fn draw_beside_a_name(
     }
 }
 
-pub(crate) fn breaking_after_slashes(mut line: Line<'static>) -> Line<'static> {
+fn wrapped(line: Line<'static>) -> Paragraph<'static> {
+    Paragraph::new(breaking_after_slashes(line)).wrap(Wrap { trim: true })
+}
+
+fn breaking_after_slashes(mut line: Line<'static>) -> Line<'static> {
     for span in &mut line.spans {
         if span.content.contains('/') {
             let breakable = span.content.replace('/', "/\u{200b}");

@@ -116,7 +116,7 @@ fn width_beside_a_thumbnail(width: u16) -> u16 {
     width.saturating_sub(PADDING * 2 + Thumbnail::SIZE.width + 1)
 }
 
-fn shortened(mut line: Line<'static>, width: u16) -> Line<'static> {
+fn cut_to_width(mut line: Line<'static>, width: u16) -> Line<'static> {
     let excess = line.width().saturating_sub(width.into());
     if let Some(first) = line.spans.first_mut().filter(|_| excess > 0) {
         let room = first.content.width().saturating_sub(excess + 1);
@@ -164,7 +164,7 @@ impl Measured {
         let title = if has_thumbnail {
             let room = width_beside_a_thumbnail(width).saturating_sub(value_width + 1);
 
-            shortened(item.title.clone(), room)
+            cut_to_width(item.title.clone(), room)
         } else {
             item.title.clone()
         };
@@ -181,7 +181,7 @@ impl Measured {
         };
         let below = item.below.as_ref().map(|(line, most)| {
             let line = match most {
-                1 => shortened(line.clone(), below_width),
+                1 => cut_to_width(line.clone(), below_width),
                 _ => line.clone(),
             };
             let below = Paragraph::new(line).wrap(Wrap { trim: true });

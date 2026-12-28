@@ -105,7 +105,7 @@ fn project(found: Found, typed: &str) -> Option<Suggestion> {
         Then::Type(text) => text.clone(),
     };
     let detail = match found.downloads {
-        Some(downloads) => format!("{value} · {} downloads", shortened(downloads)),
+        Some(downloads) => format!("{value} · {} downloads", abbreviated_count(downloads)),
         None => value.clone(),
     };
 
@@ -121,7 +121,7 @@ fn project(found: Found, typed: &str) -> Option<Suggestion> {
     })
 }
 
-fn shortened(count: u64) -> String {
+fn abbreviated_count(count: u64) -> String {
     match count {
         1_000_000.. => format!("{:.1}M", count as f64 / 1_000_000.0),
         1_000.. => format!("{:.1}k", count as f64 / 1_000.0),

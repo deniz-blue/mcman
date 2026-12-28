@@ -174,7 +174,7 @@ impl Launcher {
         let first = folders.first().unwrap_or(&self.data_folder);
         std::fs::create_dir_all(first).map_err(FsError::wrap("could not create", first))?;
 
-        let wanted = folder_name(&new.name);
+        let wanted = safe_folder_name(&new.name);
         let mut number = 0;
         let folder = loop {
             let name = match number {
@@ -252,7 +252,7 @@ fn links_into(path: &Path, roots: &[PathBuf]) -> bool {
             .is_ok_and(|target| roots.iter().any(|root| target.starts_with(root)))
 }
 
-fn folder_name(wanted: &str) -> String {
+fn safe_folder_name(wanted: &str) -> String {
     let options = sanitize_filename::Options {
         replacement: "-",
         ..sanitize_filename::Options::default()

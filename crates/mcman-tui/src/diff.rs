@@ -33,7 +33,7 @@ pub fn lines(changes: &[FileChange], root: &Path) -> Vec<(LineKind, String)> {
     lines
 }
 
-pub fn wrapped(line: &str, width: usize) -> Vec<String> {
+pub fn rows_repeating_marker(line: &str, width: usize) -> Vec<String> {
     let (marker, rest) = line.split_at(usize::from(line.starts_with(['-', '+', ' '])));
     let words = rest.trim_start_matches(' ');
     let before_every_row = format!("{marker}{}", &rest[..rest.len() - words.len()]);
@@ -73,15 +73,18 @@ fn file_lines(change: &FileChange, lines: &mut Vec<(LineKind, String)>) {
 
 #[cfg(test)]
 mod tests {
-    use super::wrapped;
+    use super::rows_repeating_marker;
 
     #[test]
     fn a_wrapped_line_keeps_its_marker_and_indent_on_every_row() {
         assert_eq!(
-            wrapped("-    one two three", 14),
+            rows_repeating_marker("-    one two three", 14),
             ["-    one two", "-    three"]
         );
-        assert_eq!(wrapped("+  abcdefghij", 8), ["+  abcde", "+  fghij"]);
-        assert_eq!(wrapped("mcman.lock", 40), ["mcman.lock"]);
+        assert_eq!(
+            rows_repeating_marker("+  abcdefghij", 8),
+            ["+  abcde", "+  fghij"]
+        );
+        assert_eq!(rows_repeating_marker("mcman.lock", 40), ["mcman.lock"]);
     }
 }
