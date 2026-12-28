@@ -67,7 +67,6 @@ impl InstanceDocument {
         game_folder: String,
         files: BTreeMap<String, FileContents>,
         installed: BTreeMap<String, InstalledJar>,
-        warning: Option<&'static str>,
     ) -> Self {
         Self {
             header,
@@ -75,8 +74,13 @@ impl InstanceDocument {
             files: PackFiles::new(root, files),
             installed,
             identified: HashMap::new(),
-            warning,
+            warning: None,
         }
+    }
+
+    pub fn with_warning(mut self, warning: Option<&'static str>) -> Self {
+        self.warning = warning;
+        self
     }
 
     fn content_of<'a>(&self, path: &'a str) -> Option<Content<'a>> {

@@ -13,12 +13,14 @@ pub enum Target<'a> {
         node: &'a LooseNode,
         typed: Range<usize>,
     },
-    Value {
-        node: &'a LooseNode,
-        key: Option<&'a str>,
-        index: usize,
-        typed: Range<usize>,
-    },
+    Value(ValueAt<'a>),
+}
+
+pub struct ValueAt<'a> {
+    pub node: &'a LooseNode,
+    pub key: Option<&'a str>,
+    pub index: usize,
+    pub typed: Range<usize>,
 }
 
 pub struct Cursor<'a> {
@@ -89,12 +91,12 @@ fn target_in_header(node: &LooseNode, offset: usize) -> Target<'_> {
     });
 
     let Some(entry) = touching else {
-        return Target::Value {
+        return Target::Value(ValueAt {
             node,
             key: None,
             index: arguments(&before),
             typed: offset..offset,
-        };
+        });
     };
 
     match &entry.key {
@@ -102,7 +104,7 @@ fn target_in_header(node: &LooseNode, offset: usize) -> Target<'_> {
             node,
             typed: key.range.clone(),
         },
-        Some(key) => Target::Value {
+        Some(key) => Target::Value(ValueAt {
             node,
             key: Some(&key.text),
             index: 0,
@@ -110,13 +112,13 @@ fn target_in_header(node: &LooseNode, offset: usize) -> Target<'_> {
                 .value
                 .as_ref()
                 .map_or(offset..offset, |value| value.range.clone()),
-        },
-        None => Target::Value {
+        }),
+        None => Target::Value(ValueAt {
             node,
             key: None,
             index: arguments(&before[..before.len() - 1]),
             typed: entry.range.clone(),
-        },
+        }),
     }
 }
 

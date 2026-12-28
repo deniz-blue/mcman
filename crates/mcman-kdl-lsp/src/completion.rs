@@ -1,12 +1,9 @@
 use std::ops::Range;
 
-use mcman_kdl::{
-    loose::{LooseDocument, LooseNode},
-    DescribedEntry, NodeDescription, ValueKind,
-};
+use mcman_kdl::{loose::LooseDocument, DescribedEntry, NodeDescription, ValueKind};
 
 use crate::{
-    cursor::{node_at, Cursor, Target},
+    cursor::{node_at, Cursor, Target, ValueAt},
     edits::property_snippet,
     files, Document, NodeAt, Place, Suggestion, SuggestionKind,
 };
@@ -43,22 +40,19 @@ pub fn complete(root: NodeDescription, document: &Document, offset: usize) -> Op
 
             Some(Completion::of(typed, property_names(&description, &at)))
         }
-        Target::Value {
-            node,
-            key,
-            index,
-            typed,
-        } => value(&parent, document, node, key, index, typed),
+        Target::Value(at) => value(&parent, document, at),
     }
 }
 
 fn value(
     parent: &NodeDescription,
     document: &Document,
-    node: &LooseNode,
-    key: Option<&str>,
-    index: usize,
-    typed: Range<usize>,
+    ValueAt {
+        node,
+        key,
+        index,
+        typed,
+    }: ValueAt<'_>,
 ) -> Option<Completion> {
     let (description, at) = node_at(parent, node)?;
     let entries = description.entries_with(at.variant.as_deref());

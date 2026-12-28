@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use mcman_api::{
     curseforge::CurseForgeClass,
-    curseforge_upload::{CurseForgeNewFile, CurseForgeUploadClient},
+    curseforge_upload::{CurseForgeNewFile, CurseForgeUploadClient, FileUpload},
 };
 use miette::{bail, Result};
 
@@ -98,15 +98,12 @@ impl ReleaseUpload for CurseForgeUpload {
             release_type: release.channel.into(),
             game_versions: self.game_versions(&client, &release.minecraft).await?,
         };
-        let id = client
-            .upload_file(
-                self.project,
-                &file,
-                release.file_name.clone(),
-                release.contents().await?,
-                release.size,
-            )
-            .await?;
+        let upload = FileUpload {
+            file_name: release.file_name.clone(),
+            contents: release.contents().await?,
+            length: release.size,
+        };
+        let id = client.upload_file(self.project, &file, upload).await?;
 
         Ok(format!(
             "https://www.curseforge.com/minecraft/modpacks/{}/files/{id}",

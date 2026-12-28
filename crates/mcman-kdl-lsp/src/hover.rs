@@ -1,12 +1,9 @@
 use std::ops::Range;
 
-use mcman_kdl::{
-    loose::{LooseDocument, LooseNode},
-    DescribedEntry, NodeDescription, ValueKind,
-};
+use mcman_kdl::{loose::LooseDocument, DescribedEntry, NodeDescription, ValueKind};
 
 use crate::{
-    cursor::{node_at, Cursor, Target},
+    cursor::{node_at, Cursor, Target, ValueAt},
     Document, NodeAt, Place,
 };
 
@@ -49,21 +46,18 @@ pub fn hover(root: NodeDescription, document: &Document, offset: usize) -> Optio
                 ask: None,
             })
         }
-        Target::Value {
-            node,
-            key,
-            index,
-            typed,
-        } => hover_value(&parent, node, key, index, typed),
+        Target::Value(at) => hover_value(&parent, at),
     }
 }
 
 fn hover_value(
     parent: &NodeDescription,
-    node: &LooseNode,
-    key: Option<&str>,
-    index: usize,
-    typed: Range<usize>,
+    ValueAt {
+        node,
+        key,
+        index,
+        typed,
+    }: ValueAt<'_>,
 ) -> Option<Hovered> {
     let (description, at) = node_at(parent, node)?;
     let entry = described(&description, &at, key, index)?;

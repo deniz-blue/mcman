@@ -55,6 +55,12 @@ struct Uploaded {
     id: u64,
 }
 
+pub struct FileUpload {
+    pub file_name: String,
+    pub contents: Body,
+    pub length: u64,
+}
+
 pub struct CurseForgeUploadClient {
     http: ClientWithMiddleware,
     base_url: String,
@@ -87,9 +93,7 @@ impl CurseForgeUploadClient {
         &self,
         project: u64,
         file: &CurseForgeNewFile,
-        file_name: String,
-        contents: Body,
-        length: u64,
+        upload: FileUpload,
     ) -> Result<u64, ApiError> {
         let url = format!("{}/api/projects/{project}/upload-file", self.base_url);
         let metadata = serde_json::to_string(&Metadata {
@@ -99,7 +103,7 @@ impl CurseForgeUploadClient {
         .expect("a file's details are always valid JSON");
         let form = Form::new().text("metadata", metadata).part(
             "file",
-            Part::stream_with_length(contents, length).file_name(file_name),
+            Part::stream_with_length(upload.contents, upload.length).file_name(upload.file_name),
         );
         let request = self.http.post(&url).header(TOKEN_HEADER, &self.token);
         let response = send(request.multipart(form), &url).await?;

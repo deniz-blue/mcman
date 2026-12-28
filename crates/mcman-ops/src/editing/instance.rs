@@ -61,14 +61,9 @@ pub(super) fn open_instance(instance_config: &Path) -> Result<InstanceDocument> 
         .into_diagnostic()?
         .then_some(CONNECTED_TO_A_MODPACK);
 
-    Ok(InstanceDocument::new(
-        root.to_owned(),
-        header,
-        game_name,
-        files,
-        installed,
-        warning,
-    ))
+    let document = InstanceDocument::new(root.to_owned(), header, game_name, files, installed);
+
+    Ok(document.with_warning(warning))
 }
 
 pub(super) fn check_game_is_closed(instance_config: &Path) -> Result<()> {
