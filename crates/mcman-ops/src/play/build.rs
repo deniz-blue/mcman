@@ -16,10 +16,10 @@ use crate::{
     context::AppContext,
     install::{
         self, load_installed, write_installed, Blacklist, HashedFile, InstalledTarget, LocalFolder,
-        PathContent,
+        PathContent, Replaceable,
     },
-    package_cache::{cache_target_packages, ObjectFile},
-    play::{Instance, OwnFiles, OwnFilesAnswer, PlayAnswers, MODS},
+    package_cache::{ObjectFile, TargetPackages},
+    play::{OwnFiles, OwnFilesAnswer, PlayRequest, MODS},
     project::{
         locked_target,
         target_files::{needed_packages, overwritten_paths},
@@ -41,12 +41,16 @@ pub enum BuildOutcome {
 pub async fn build_into_instance(
     ctx: &AppContext,
     project: &Project,
-    target: &str,
-    instance: &Instance,
-    answers: PlayAnswers,
+    request: &PlayRequest<'_>,
     cache: &ChangeCache,
     reporter: &TaskReporter,
 ) -> Result<BuildOutcome> {
+    let PlayRequest {
+        target,
+        listed,
+        answers,
+    } = *request;
+    let instance = &listed.instance;
     let (mut files, mut overwritten) = files_of(ctx, project, target, reporter).await?;
 
     let game = instance.game_folder();
@@ -75,8 +79,12 @@ pub async fn build_into_instance(
     let left_out_for_own_mods =
         leave_out_mods_the_player_has(ctx, &game, &mut files, recorded, cache).await?;
 
+    let replaceable = Replaceable {
+        recorded,
+        overwritten: &overwritten,
+    };
     if !answers.build_over_changes
-        && would_undo_changes(ctx, &game, recorded, &files, &overwritten, cache).await?
+        && would_undo_changes(ctx, &game, &files, replaceable, cache).await?
     {
         return Ok(BuildOutcome::WouldUndoChanges);
     }
@@ -108,16 +116,11 @@ pub async fn build_into_instance(
         root: &game,
         seen: &cache.files,
     };
-    install::copy_files(
-        ctx,
-        target,
-        &folder,
-        &build.files,
+    let replaceable = Replaceable {
         recorded,
-        &overwritten,
-        &task,
-    )
-    .await?;
+        overwritten: &overwritten,
+    };
+    install::copy_files(ctx, &build, &folder, replaceable, &task).await?;
     installed.set_instance_build(build);
     write_installed(&project.manifest_path, &installed).await?;
 
@@ -134,18 +137,14 @@ async fn files_of(
         .await?
         .lockfile_unless_broken(target)?;
     let locked = locked_target(&lockfile, target)?;
-    let manifest = Location::Path(project.manifest_path.clone());
+    let listed = [(target, needed_packages(locked))];
+    let packages = TargetPackages {
+        manifest: Location::Path(project.manifest_path.clone()),
+        targets: &listed,
+        target_count: 1,
+    };
     let mut broken = BrokenEntries::default();
-    let cached = cache_target_packages(
-        ctx,
-        &manifest,
-        &[(target, needed_packages(locked))],
-        1,
-        |_| true,
-        reporter,
-        &mut broken,
-    )
-    .await;
+    let cached = packages.cache(ctx, |_| true, reporter, &mut broken).await;
     broken.into_first_result()?;
 
     let target_files = TargetFile::of_target(locked, &cached)?;
@@ -256,11 +255,14 @@ fn is_mod_jar(path: &RelativePath) -> bool {
 async fn would_undo_changes(
     ctx: &AppContext,
     game: &Path,
-    recorded: &[ObjectFile],
     files: &[ObjectFile],
-    overwritten: &HashSet<RelativePath>,
+    replaceable: Replaceable<'_>,
     cache: &ChangeCache,
 ) -> Result<bool> {
+    let Replaceable {
+        recorded,
+        overwritten,
+    } = replaceable;
     let next: HashMap<&RelativePath, &ObjectFile> =
         files.iter().map(|file| (&file.path, file)).collect();
 

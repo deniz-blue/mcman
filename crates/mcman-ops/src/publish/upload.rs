@@ -12,7 +12,7 @@ use crate::{
     concurrency::join_at_most,
     context::{AppContext, Credentials, CONCURRENCY},
     install::{
-        holds_recorded, put_action, InstalledTarget, InstalledTargets, PathContent, PutAction,
+        holds_recorded, InstalledTarget, InstalledTargets, PathContent, PutAction, Replaceable,
         STATE_FILE_NAME,
     },
     package_cache::ObjectFile,
@@ -123,12 +123,16 @@ impl Server {
             .uploaded_files_path(&built.name, &self.destination.to_string());
         let record = Uploaded::load(&record_path).await;
 
+        let replaceable = Replaceable {
+            recorded,
+            overwritten: &overwritten,
+        };
         let standings = join_at_most(
             CONCURRENCY,
             built
                 .files
                 .iter()
-                .map(|file| standing(folder, file, recorded, &overwritten, &record)),
+                .map(|file| standing(folder, file, replaceable, &record)),
         )
         .await;
 
@@ -319,8 +323,7 @@ fn state_path() -> RelativePath {
 async fn standing(
     folder: &dyn RemoteFolder,
     file: &ObjectFile,
-    recorded: &[ObjectFile],
-    overwritten: &HashSet<RelativePath>,
+    replaceable: Replaceable<'_>,
     record: &Uploaded,
 ) -> Result<Standing> {
     let Some(entry) = folder.entry(&file.path).await? else {
@@ -337,7 +340,7 @@ async fn standing(
 
     let found = content(folder, &file.path, executable).await?;
 
-    Ok(match put_action(&found, file, recorded, overwritten) {
+    Ok(match replaceable.put_action(&found, file) {
         PutAction::AlreadyThere => Standing::AlreadyThere(entry),
         PutAction::Write => Standing::Replaceable,
         PutAction::Keep => Standing::ChangedThere,

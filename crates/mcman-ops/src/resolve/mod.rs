@@ -1,16 +1,15 @@
-use std::path::Path;
-
 use mcman_io::location::Location;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    flat::FlatManifest,
     lockfile::{Locked, LockedTarget, Lockfile},
     package::ResolvedPackage,
 };
 use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::Result;
 
-use crate::{broken::BrokenEntries, context::AppContext, resolve::mismatches::Mismatches};
+use crate::{
+    broken::BrokenEntries, context::AppContext, project::Project, resolve::mismatches::Mismatches,
+};
 
 pub mod addon;
 mod artifacts;
@@ -50,12 +49,12 @@ pub struct Resolution {
 
 pub async fn resolve_all(
     ctx: &AppContext,
-    manifest: &Path,
-    flat: &FlatManifest,
+    project: &Project,
     held: &Lockfile,
     reuse: &LockfileReuse,
     parent: &TaskHandle,
 ) -> Result<Resolution> {
+    let flat = &project.flat;
     reuse.check_names(flat)?;
     ctx.modrinth_projects
         .include_in_next_fetch(modrinth_projects::declared_in(flat))
@@ -64,14 +63,13 @@ pub async fn resolve_all(
         .include_in_next_fetch(modrinth_versions::declared_in(flat))
         .await;
 
-    let location = Location::Path(manifest.to_owned());
-    let this_run = FetchedThisRun::default();
+    let location = Location::Path(project.manifest_path.clone());
     let targets: Vec<_> = flat
         .targets
         .iter()
         .map(|target| (target, held.target(&target.target.name)))
         .collect();
-    let resolutions = resolve_targets(ctx, &location, &targets, reuse, &this_run, parent).await;
+    let resolutions = resolve_targets(ctx, &location, &targets, reuse, parent).await;
     report_reused_entries(parent, resolutions.reused_entries);
 
     let mut broken = BrokenEntries::default();

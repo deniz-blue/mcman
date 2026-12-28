@@ -15,7 +15,7 @@ use mcman_ops::{
     context::AppContext,
     play::{
         list_instances, pick_instance, play, Instance, Launcher, ListedInstance, OwnFilesAnswer,
-        PlayAnswers, PlayOutcome, PlayTarget,
+        PlayAnswers, PlayOutcome, PlayRequest, PlayTarget,
     },
     project::Project,
     pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
@@ -148,12 +148,15 @@ impl Playground {
     }
 
     async fn play(&self, instance: &Instance, answers: PlayAnswers) -> PlayOutcome {
+        let request = PlayRequest {
+            target: "client",
+            listed: &self.listed(instance).await,
+            answers,
+        };
         play(
             &self.context().await,
             &self.loaded().await,
-            "client",
-            &self.listed(instance).await,
-            answers,
+            &request,
             &ChangeCache::default(),
             &TaskReporter::open(),
         )

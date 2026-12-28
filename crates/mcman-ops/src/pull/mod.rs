@@ -19,7 +19,7 @@ use crate::{
     broken::BrokenEntries,
     context::AppContext,
     install::{load_installed, write_installed, InstalledTarget, STATE_FILE_NAME},
-    package_cache::cache_target_packages,
+    package_cache::TargetPackages,
     project::{declared_target, locked_target, path_read_by, resolve_lockfile, Project},
 };
 
@@ -137,18 +137,14 @@ pub async fn find_changes(
         .await?
         .lockfile_unless_broken(&target)?;
     let locked = locked_target(&lockfile, &target)?;
-    let location = Location::Path(project.manifest_path.clone());
+    let listed = [(target.as_str(), locked.package_entries().collect())];
+    let packages = TargetPackages {
+        manifest: Location::Path(project.manifest_path.clone()),
+        targets: &listed,
+        target_count: 1,
+    };
     let mut broken = BrokenEntries::default();
-    let cached = cache_target_packages(
-        ctx,
-        &location,
-        &[(&target, locked.package_entries().collect())],
-        1,
-        |_| true,
-        reporter,
-        &mut broken,
-    )
-    .await;
+    let cached = packages.cache(ctx, |_| true, reporter, &mut broken).await;
     broken.into_first_result()?;
 
     let planner = Planner {

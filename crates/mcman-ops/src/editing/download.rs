@@ -53,15 +53,7 @@ pub async fn download_release(
     }
     let expected = expected_checksums(release)?;
     let task = TaskHandle::silent();
-    let (_, stored) = download_into_store(
-        &ctx.http,
-        &ctx.store,
-        &release.url,
-        None,
-        expected.as_ref(),
-        task,
-    )
-    .await?;
+    let (_, stored) = download_into_store(ctx, &release.url, None, expected.as_ref(), task).await?;
     let should_be_a_zip = ZIP_ENDINGS.iter().any(|end| name.ends_with(end));
     if should_be_a_zip && !is_a_zip(ctx, &stored.key)? {
         bail!("{} gave something that isn't {name}", release.url);

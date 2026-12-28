@@ -94,8 +94,7 @@ async fn complete(
         return Ok(());
     }
     let (_, stored) = download_into_store(
-        &ctx.http,
-        &ctx.store,
+        ctx,
         &download.url,
         download.size,
         Some(&download.checksums),

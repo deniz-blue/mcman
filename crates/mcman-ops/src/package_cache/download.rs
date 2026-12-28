@@ -9,7 +9,6 @@ use mcman_model::package::{source::download::Download, ResolvedPackage, Resolved
 use mcman_output::{Amount, Outcome, TaskHandle};
 use mcman_store::{ObjectKey, Store, StoreError, StoredObject};
 use miette::{Diagnostic, Result};
-use reqwest_middleware::ClientWithMiddleware;
 use thiserror::Error;
 use tokio::io::AsyncWriteExt;
 use tokio_util::io::InspectWriter;
@@ -59,8 +58,7 @@ pub async fn download_object(
     }
 
     let fetched = download_into_store(
-        &ctx.http,
-        &ctx.store,
+        ctx,
         &download.url,
         download.size,
         Some(&download.checksums),
@@ -77,15 +75,14 @@ pub async fn download_object(
 }
 
 pub async fn download_into_store(
-    http: &ClientWithMiddleware,
-    store: &Store,
+    ctx: &AppContext,
     url: &str,
     size: Option<u64>,
     expected: Option<&Checksums>,
     task: TaskHandle,
 ) -> Result<(Checksums, StoredObject), StoreDownloadError> {
-    let mut body = DownloadBody::open(http, url, size, expected).await?;
-    let mut object = store.objects().write()?;
+    let mut body = DownloadBody::open(&ctx.http, url, size, expected).await?;
+    let mut object = ctx.store.objects().write()?;
 
     while let Some(chunk) = body.next_chunk().await? {
         task.set_progress(body.received(), body.total());

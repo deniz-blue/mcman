@@ -5,7 +5,10 @@ use mcman_io::{
     location::Location,
     relative_path::RelativePath,
 };
-use mcman_model::package::{source::PinnedInput, ResolvedPackage, ResolvedPackageHash};
+use mcman_model::{
+    lockfile::PackageEntry,
+    package::{source::PinnedInput, ResolvedPackage},
+};
 use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::{bail, Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
@@ -37,89 +40,88 @@ impl BuildError {
     }
 }
 
+struct Workspace<'a> {
+    folder: &'a Path,
+    log: BuildLog,
+}
+
 pub async fn build_in_workspace(
     ctx: &AppContext,
     manifest: &Location,
-    label: &str,
-    id: &ResolvedPackageHash,
-    package: &ResolvedPackage,
+    entry: &PackageEntry<'_>,
     task: TaskHandle,
 ) -> Result<Vec<ObjectFile>> {
-    let workspace = ctx.store.tmp()?;
-    let mut log = BuildLog::new(ctx.store.packages().log_path(&id.0));
-    fetch_inputs(
-        ctx,
-        manifest,
-        label,
-        package,
-        workspace.path(),
-        &mut log,
-        &task,
-    )
-    .await?;
+    let folder = ctx.store.tmp()?;
+    let mut workspace = Workspace {
+        folder: folder.path(),
+        log: BuildLog::new(ctx.store.packages().log_path(&entry.id.0)),
+    };
+    workspace.fetch_inputs(ctx, manifest, entry, &task).await?;
 
-    if let Some(build) = &package.recipe.build {
-        run_build(build, workspace.path(), &mut log, &task)
+    if let Some(build) = &entry.package.recipe.build {
+        run_build(build, workspace.folder, &mut workspace.log, &task)
             .await
-            .map_err(|source| BuildError::of(label, source))?;
+            .map_err(|source| BuildError::of(&entry.label, source))?;
     }
 
-    let files = store_artifacts(ctx, label, package, workspace.path()).await?;
+    let files = store_artifacts(ctx, &entry.label, entry.package, workspace.folder).await?;
     let size: u64 = files.iter().map(|file| file.object.size).sum();
     task.finish(Outcome::Built, Some(Amount::Bytes(size)));
 
     Ok(files)
 }
 
-async fn fetch_inputs(
-    ctx: &AppContext,
-    manifest: &Location,
-    label: &str,
-    package: &ResolvedPackage,
-    workspace: &Path,
-    log: &mut BuildLog,
-    parent: &TaskHandle,
-) -> Result<()> {
-    for input in &package.inputs {
-        match input {
-            PinnedInput::Download(download) => {
-                let object = download_object(ctx, download, parent).await?;
-                ctx.store
-                    .objects()
-                    .copy(&object.key, &workspace.join(&download.path))
-                    .await?;
-            }
-            PinnedInput::Git(git) => {
-                fetch_git(git, workspace, log, parent)
-                    .await
-                    .map_err(|source| BuildError::of(label, source))?;
-            }
-            PinnedInput::Folder(folder) => {
-                for file in &folder.files {
-                    let source = manifest.join(&folder.location_of(file))?;
-                    let object =
-                        find_or_copy_into_store(ctx, &source, Some(&file.checksums)).await?;
-                    let destination = workspace.join(&file.destination);
-                    ctx.store.objects().copy(&object.key, &destination).await?;
+impl Workspace<'_> {
+    async fn fetch_inputs(
+        &mut self,
+        ctx: &AppContext,
+        manifest: &Location,
+        entry: &PackageEntry<'_>,
+        parent: &TaskHandle,
+    ) -> Result<()> {
+        let label = &entry.label;
+        for input in &entry.package.inputs {
+            match input {
+                PinnedInput::Download(download) => {
+                    let object = download_object(ctx, download, parent).await?;
+                    ctx.store
+                        .objects()
+                        .copy(&object.key, &self.folder.join(&download.path))
+                        .await?;
+                }
+                PinnedInput::Git(git) => {
+                    fetch_git(git, self.folder, &mut self.log, parent)
+                        .await
+                        .map_err(|source| BuildError::of(label, source))?;
+                }
+                PinnedInput::Folder(folder) => {
+                    for file in &folder.files {
+                        let source = manifest.join(&folder.location_of(file))?;
+                        let object =
+                            find_or_copy_into_store(ctx, &source, Some(&file.checksums)).await?;
+                        let destination = self.folder.join(&file.destination);
+                        ctx.store.objects().copy(&object.key, &destination).await?;
 
-                    if file.executable {
-                        make_executable(&destination).await?;
+                        if file.executable {
+                            make_executable(&destination).await?;
+                        }
                     }
                 }
-            }
-            PinnedInput::Text(text) => {
-                write_atomically(&workspace.join(&text.path), text.contents.as_bytes()).await?;
-            }
-            PinnedInput::Archive(archive) => {
-                bail!(
+                PinnedInput::Text(text) => {
+                    write_atomically(&self.folder.join(&text.path), text.contents.as_bytes())
+                        .await?;
+                }
+                PinnedInput::Archive(archive) => {
+                    bail!(
                 "`{label}` takes the archive {}, which a package with a `build` or a `git` cannot do",
                 archive.location
             );
+                }
             }
         }
-    }
 
-    Ok(())
+        Ok(())
+    }
 }
 
 async fn store_artifacts(

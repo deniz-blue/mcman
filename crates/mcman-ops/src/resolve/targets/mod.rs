@@ -45,16 +45,16 @@ pub async fn resolve_targets(
     manifest: &Location,
     targets: &[(&FlatTarget, Option<&LockedTarget>)],
     reuse: &LockfileReuse,
-    this_run: &FetchedThisRun,
     parent: &TaskHandle,
 ) -> Resolutions {
     let names = targets
         .iter()
         .map(|(target, _)| target.target.name.as_str());
+    let this_run = FetchedThisRun::default();
     let runner = Runner {
         app: ctx,
         manifest,
-        this_run,
+        this_run: &this_run,
         reuse,
         rows: Rows {
             phase: parent,

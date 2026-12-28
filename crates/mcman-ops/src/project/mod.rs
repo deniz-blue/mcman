@@ -9,8 +9,8 @@ use mcman_model::{
 use miette::{NamedSource, Report, Result};
 
 mod build;
+mod builder;
 mod declared;
-mod installer;
 mod local_sources;
 mod manifest_from_pack;
 mod selection;

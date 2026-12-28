@@ -80,15 +80,20 @@ struct LoaderCheck<'a> {
     present: HashMap<String, Vec<PresentVersion<'a>>>,
     platform_complaints: HashSet<(usize, &'static str, String)>,
     findings: Vec<Finding>,
+    has_connector: bool,
 }
 
 pub fn evaluate(runtime: &Runtime, jars: &[TargetJar]) -> Vec<Finding> {
-    let jars = jars
+    let jars: Vec<&TargetJar> = jars
         .iter()
         .filter(|jar| jar.folder == runtime.loader.folder() && jar.side.overlaps(runtime.side))
         .collect();
+    let has_connector = !matches!(runtime.loader, JarLoader::Fabric | JarLoader::Quilt)
+        && runtime.loader.runs_mods()
+        && jars.iter().any(|jar| holds_connector(&jar.jar));
     let mut mods = LoaderCheck {
         runtime,
+        has_connector,
         jars,
         loaded: Vec::new(),
         disabled: Vec::new(),
@@ -137,14 +142,10 @@ fn is_release(version: &str) -> bool {
 
 impl<'a> LoaderCheck<'a> {
     fn load(&mut self) {
-        let has_connector = !matches!(self.runtime.loader, JarLoader::Fabric | JarLoader::Quilt)
-            && self.runtime.loader.runs_mods()
-            && self.jars.iter().any(|jar| holds_connector(&jar.jar));
-
         for index in 0..self.jars.len() {
             let installed: &'a TargetJar = self.jars[index];
             let jar: &'a Jar = &installed.jar;
-            let chosen = self.chosen_file(jar, has_connector);
+            let chosen = self.chosen_file(jar);
             let held_before = self.loaded.len();
 
             if let Some(reason) = &jar.unreadable {
@@ -158,7 +159,7 @@ impl<'a> LoaderCheck<'a> {
                     &[index],
                 );
             }
-            self.load_jar(index, jar, chosen, has_connector, true);
+            self.load_jar(index, jar, chosen, true);
 
             if chosen.is_none() {
                 self.check_loader(index, jar, held_before);
@@ -168,12 +169,12 @@ impl<'a> LoaderCheck<'a> {
         }
     }
 
-    fn chosen_file(&self, jar: &Jar, has_connector: bool) -> Option<MetadataFile> {
+    fn chosen_file(&self, jar: &Jar) -> Option<MetadataFile> {
         let read = self
             .runtime
             .loader
             .metadata_files(self.runtime.game.as_deref());
-        let connected = has_connector.then_some(MetadataFile::FabricModJson);
+        let connected = self.has_connector.then_some(MetadataFile::FabricModJson);
 
         read.iter()
             .copied()
@@ -186,7 +187,6 @@ impl<'a> LoaderCheck<'a> {
         index: usize,
         jar: &'a Jar,
         chosen: Option<MetadataFile>,
-        has_connector: bool,
         is_top_level: bool,
     ) {
         let mut runs_nested = true;
@@ -217,8 +217,8 @@ impl<'a> LoaderCheck<'a> {
         }
         for (nesting, inner) in &jar.nested {
             if self.runtime.loader.loads_nested(*nesting, chosen) {
-                let chosen = self.chosen_file(inner, has_connector);
-                self.load_jar(index, inner, chosen, has_connector, false);
+                let chosen = self.chosen_file(inner);
+                self.load_jar(index, inner, chosen, false);
             }
         }
     }

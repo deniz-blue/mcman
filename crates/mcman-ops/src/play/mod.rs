@@ -47,6 +47,13 @@ pub struct PlayAnswers {
     pub build_over_changes: bool,
 }
 
+#[derive(Clone, Copy)]
+pub struct PlayRequest<'a> {
+    pub target: &'a str,
+    pub listed: &'a ListedInstance,
+    pub answers: PlayAnswers,
+}
+
 pub enum PlayOutcome {
     AlreadyRunning(GameProcess),
     AskAboutOwnFiles(OwnFiles),
@@ -170,19 +177,17 @@ pub async fn pick_instance(project: &Project, target: &str, instance: &Instance)
 pub async fn play(
     ctx: &AppContext,
     project: &Project,
-    target: &str,
-    listed: &ListedInstance,
-    answers: PlayAnswers,
+    request: &PlayRequest<'_>,
     cache: &ChangeCache,
     reporter: &TaskReporter,
 ) -> Result<PlayOutcome> {
+    let PlayRequest { target, listed, .. } = *request;
     let instance = &listed.instance;
     if let Some(game) = instance.running_game()? {
         return Ok(PlayOutcome::AlreadyRunning(game));
     }
 
-    let built =
-        build_into_instance(ctx, project, target, instance, answers, cache, reporter).await?;
+    let built = build_into_instance(ctx, project, request, cache, reporter).await?;
     match built {
         BuildOutcome::AskAboutOwnFiles(own) => Ok(PlayOutcome::AskAboutOwnFiles(own)),
         BuildOutcome::WouldUndoChanges => {

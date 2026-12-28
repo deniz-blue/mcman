@@ -120,14 +120,6 @@ async fn find_or_download(
         (found, object)
     } else {
         let task = parent.task(request.path.to_string());
-        download_into_store(
-            &ctx.http,
-            &ctx.store,
-            &request.url,
-            request.size,
-            declared,
-            task,
-        )
-        .await?
+        download_into_store(ctx, &request.url, request.size, declared, task).await?
     })
 }

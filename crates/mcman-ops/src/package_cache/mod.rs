@@ -49,54 +49,65 @@ impl CachedPackages {
     }
 }
 
-pub(crate) async fn cache_target_packages(
-    ctx: &AppContext,
-    manifest: &Location,
-    targets: &[(&str, Vec<PackageEntry<'_>>)],
-    target_count: usize,
-    is_wanted: impl Fn(&PackageEntry<'_>) -> bool,
-    reporter: &TaskReporter,
-    broken: &mut BrokenEntries,
-) -> CachedPackages {
-    let users_of = |id: &ResolvedPackageHash| -> Vec<&str> {
-        targets
+pub(crate) struct TargetPackages<'a> {
+    pub manifest: Location,
+    pub targets: &'a [(&'a str, Vec<PackageEntry<'a>>)],
+    pub target_count: usize,
+}
+
+impl TargetPackages<'_> {
+    pub async fn cache(
+        &self,
+        ctx: &AppContext,
+        is_wanted: impl Fn(&PackageEntry<'_>) -> bool,
+        reporter: &TaskReporter,
+        broken: &mut BrokenEntries,
+    ) -> CachedPackages {
+        let parent = &reporter.task("Preparing");
+        let wanted = self
+            .targets
+            .iter()
+            .flat_map(|(_, entries)| entries)
+            .filter(|entry| is_wanted(entry));
+        let tasks = unique_packages(wanted).into_iter().map(|entry| {
+            let note = bracketed_unless_all(&self.users_of(&entry.id), self.target_count);
+
+            async move {
+                let cached = cache_package(ctx, &self.manifest, entry, parent, note).await;
+
+                (entry, cached)
+            }
+        });
+        let results = join_at_most(CONCURRENCY, tasks).await;
+
+        let mut cached = HashMap::new();
+        for (entry, result) in results {
+            match result {
+                Ok(files) => {
+                    cached.insert(entry.id.clone(), files);
+                }
+                Err(error) => broken.push(BrokenEntry {
+                    name: entry.label.clone(),
+                    targets: self
+                        .users_of(&entry.id)
+                        .into_iter()
+                        .map(str::to_owned)
+                        .collect(),
+                    error: error.wrap_err(format!("could not fetch `{}`", entry.label)),
+                }),
+            }
+        }
+
+        CachedPackages(cached)
+    }
+
+    fn users_of(&self, id: &ResolvedPackageHash) -> Vec<&str> {
+        self.targets
             .iter()
             .filter(|(_, entries)| entries.iter().any(|entry| entry.id == *id))
             .map(|(target, _)| *target)
             .collect()
-    };
-    let parent = &reporter.task("Preparing");
-    let wanted = targets
-        .iter()
-        .flat_map(|(_, entries)| entries)
-        .filter(|entry| is_wanted(entry));
-    let tasks = unique_packages(wanted).into_iter().map(|entry| {
-        let note = bracketed_unless_all(&users_of(&entry.id), target_count);
-
-        async move {
-            (
-                entry,
-                cache_package(ctx, manifest, entry, parent, note).await,
-            )
-        }
-    });
-    let results = join_at_most(CONCURRENCY, tasks).await;
-
-    let mut cached = HashMap::new();
-    for (entry, result) in results {
-        match result {
-            Ok(files) => {
-                cached.insert(entry.id.clone(), files);
-            }
-            Err(error) => broken.push(BrokenEntry {
-                name: entry.label.clone(),
-                targets: users_of(&entry.id).into_iter().map(str::to_owned).collect(),
-                error: error.wrap_err(format!("could not fetch `{}`", entry.label)),
-            }),
-        }
     }
-
-    CachedPackages(cached)
 }
 
 pub(crate) async fn packages_in_store(
@@ -146,7 +157,7 @@ pub(crate) async fn cache_package(
 
     let objects = if needs_workspace {
         let task = row_of(entry, parent, note.as_deref());
-        build_in_workspace(ctx, manifest, &entry.label, &entry.id, package, task).await?
+        build_in_workspace(ctx, manifest, entry, task).await?
     } else {
         store_without_workspace(ctx, manifest, entry, parent, note.as_deref()).await?
     };

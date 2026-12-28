@@ -6,7 +6,7 @@ use mcman_ops::{
     play::{
         list_instances, pick_instance, play, GameProcess, Instance, LaunchProgress, Launcher,
         LauncherPlaces, ListedInstance, MmcError, NewInstance, PendingLaunch, PlayAnswers,
-        PlayOutcome, PlayTarget,
+        PlayOutcome, PlayRequest, PlayTarget,
     },
     project::Project,
     pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
@@ -112,15 +112,13 @@ async fn create(
 async fn launch(
     ctx: &AppContext,
     manifest: PathBuf,
-    target: &str,
-    listed: &ListedInstance,
-    answers: PlayAnswers,
+    request: PlayRequest<'_>,
     cache: &ChangeCache,
 ) -> Result<PlayOutcome> {
     let project = Project::load(manifest).await?;
     let reporter = TaskReporter::silent();
 
-    play(ctx, &project, target, listed, answers, cache, &reporter).await
+    play(ctx, &project, &request, cache, &reporter).await
 }
 
 async fn changes(
@@ -205,7 +203,12 @@ pub async fn run(
             answers,
             cache,
         } => {
-            let outcome = launch(ctx, manifest, &target, &listed, answers, &cache).await;
+            let request = PlayRequest {
+                target: &target,
+                listed: &listed,
+                answers,
+            };
+            let outcome = launch(ctx, manifest, request, &cache).await;
             PlayReply::Launched(outcome.map_err(message))
         }
         PlayJob::LookForTheGame {

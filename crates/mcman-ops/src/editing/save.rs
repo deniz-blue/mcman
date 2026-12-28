@@ -12,12 +12,8 @@ use mcman_io::{
     location::Location,
     staged_file::StagedFile,
 };
-use mcman_kdl::{KdlRead, KdlWrite};
-use mcman_model::{
-    flat,
-    lockfile::{lockfile_path, Lockfile},
-    manifest::Manifest,
-};
+use mcman_kdl::KdlWrite;
+use mcman_model::lockfile::{lockfile_path, Lockfile};
 use mcman_output::TaskHandle;
 use miette::{bail, miette, Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
@@ -34,6 +30,7 @@ use crate::{
         PackFile,
     },
     package_cache::download::{find_or_copy_into_store, is_a_zip},
+    project::Project,
     resolve::{has_entry_named, resolve_all, LockfileReuse},
     with_causes,
 };
@@ -104,12 +101,13 @@ async fn lock_change(
         Some(text) => text.to_owned(),
         None => mcman_io::fs::read_text(manifest_path).await?,
     };
-    let manifest = Manifest::parse_from_str(&manifest_path.to_string_lossy(), &text)?;
-    let flat = flat::from_manifest(&manifest).into_diagnostic()?;
+    let project = Project::from_text(manifest_path.to_owned(), text)?;
     let again: Vec<String> = again
         .into_iter()
         .filter(|name| {
-            flat.targets
+            project
+                .flat
+                .targets
                 .iter()
                 .any(|target| has_entry_named(target, name))
         })
@@ -122,15 +120,7 @@ async fn lock_change(
     } else {
         LockfileReuse::Except(again)
     };
-    let resolution = resolve_all(
-        ctx,
-        manifest_path,
-        &flat,
-        &held,
-        &reuse,
-        &TaskHandle::silent(),
-    )
-    .await?;
+    let resolution = resolve_all(ctx, &project, &held, &reuse, &TaskHandle::silent()).await?;
     let broken = resolution.broken;
     let problem = (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.unlocked()));
     let lockfile = Lockfile::default().with_targets(resolution.targets);

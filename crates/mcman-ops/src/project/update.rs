@@ -14,7 +14,7 @@ use crate::{
     broken::BrokenEntries,
     context::AppContext,
     project::Project,
-    resolve::{resolve_all, resolve_targets, FetchedThisRun, LockfileReuse},
+    resolve::{resolve_all, resolve_targets, LockfileReuse},
 };
 
 pub struct LockUpdate {
@@ -70,7 +70,6 @@ pub(crate) async fn locked_as_declared(
 ) -> Result<Option<Vec<LockedTarget>>> {
     let held = load_lockfile(&project.manifest_path).await?;
     let manifest = Location::Path(project.manifest_path.clone());
-    let this_run = FetchedThisRun::default();
     let mut targets = Vec::with_capacity(project.flat.targets.len());
     for target in &project.flat.targets {
         let Some(locked) = held.target(&target.target.name) else {
@@ -83,7 +82,6 @@ pub(crate) async fn locked_as_declared(
         &manifest,
         &targets,
         &LockfileReuse::Only,
-        &this_run,
         &TaskHandle::silent(),
     )
     .await;
@@ -104,16 +102,9 @@ async fn resolve_on(
 ) -> Result<LockUpdate> {
     let resolution = {
         let task = reporter.task("Resolving");
-        resolve_all(
-            ctx,
-            &project.manifest_path,
-            &project.flat,
-            held,
-            reuse,
-            &task,
-        )
-        .await
-        .map_err(|report| report.with_source_code(project.source.clone()))?
+        resolve_all(ctx, project, held, reuse, &task)
+            .await
+            .map_err(|report| report.with_source_code(project.source.clone()))?
     };
     let broken = resolution.broken.with_source_code(&project.source);
 

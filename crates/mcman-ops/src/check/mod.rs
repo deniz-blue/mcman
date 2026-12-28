@@ -19,7 +19,7 @@ use miette::{IntoDiagnostic, Result};
 use crate::{
     broken::BrokenEntries,
     context::{AppContext, CONCURRENCY},
-    package_cache::{cache_target_packages, packages_in_store, CachedPackages},
+    package_cache::{packages_in_store, CachedPackages, TargetPackages},
     project::{
         declared_entries, locked_as_declared, update_lockfile, DeclaredSource, LockUpdate, Project,
         TargetSelection,
@@ -202,18 +202,13 @@ async fn cache_jars(
             (flat.target.name.as_str(), entries)
         })
         .collect();
-    let manifest = Location::Path(project.manifest_path.clone());
+    let packages = TargetPackages {
+        manifest: Location::Path(project.manifest_path.clone()),
+        targets: &listed,
+        target_count: project.flat.targets.len(),
+    };
 
-    cache_target_packages(
-        ctx,
-        &manifest,
-        &listed,
-        project.flat.targets.len(),
-        may_hold_jars,
-        reporter,
-        broken,
-    )
-    .await
+    packages.cache(ctx, may_hold_jars, reporter, broken).await
 }
 
 fn jar_files(locked: &LockedTarget, cached: &CachedPackages) -> Result<Vec<ListedJar>> {

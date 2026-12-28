@@ -33,25 +33,28 @@ pub(crate) enum PutAction {
     Keep,
 }
 
-pub(crate) fn put_action(
-    found: &PathContent,
-    wanted: &ObjectFile,
-    recorded: &[ObjectFile],
-    overwritten: &HashSet<RelativePath>,
-) -> PutAction {
-    if found.is_installed(wanted) {
-        return PutAction::AlreadyThere;
-    }
+#[derive(Clone, Copy)]
+pub(crate) struct Replaceable<'a> {
+    pub recorded: &'a [ObjectFile],
+    pub overwritten: &'a HashSet<RelativePath>,
+}
 
-    let replaceable = *found == PathContent::Missing
-        || found.holds(&wanted.object.key)
-        || holds_recorded(found, &wanted.path, recorded)
-        || (overwritten.contains(&wanted.path) && *found != PathContent::NotAFile);
+impl Replaceable<'_> {
+    pub fn put_action(self, found: &PathContent, wanted: &ObjectFile) -> PutAction {
+        if found.is_installed(wanted) {
+            return PutAction::AlreadyThere;
+        }
 
-    if replaceable {
-        PutAction::Write
-    } else {
-        PutAction::Keep
+        let replaceable = *found == PathContent::Missing
+            || found.holds(&wanted.object.key)
+            || holds_recorded(found, &wanted.path, self.recorded)
+            || (self.overwritten.contains(&wanted.path) && *found != PathContent::NotAFile);
+
+        if replaceable {
+            PutAction::Write
+        } else {
+            PutAction::Keep
+        }
     }
 }
 
@@ -67,20 +70,18 @@ pub(crate) fn holds_recorded(
 
 pub(crate) async fn copy_files(
     ctx: &AppContext,
-    label: &str,
+    target: &InstalledTarget,
     folder: &LocalFolder<'_>,
-    files: &[ObjectFile],
-    recorded: &[ObjectFile],
-    overwritten: &HashSet<RelativePath>,
+    replaceable: Replaceable<'_>,
     parent: &TaskHandle,
 ) -> Result<()> {
-    for file in files {
+    for file in &target.files {
         let destination = folder.root.join(&file.path);
         let found = folder.seen.content(&destination).await?;
 
-        match put_action(&found, file, recorded, overwritten) {
+        match replaceable.put_action(&found, file) {
             PutAction::AlreadyThere => {}
-            PutAction::Keep => report_kept(parent, label, &file.path),
+            PutAction::Keep => report_kept(parent, &target.name, &file.path),
             PutAction::Write => {
                 ctx.store
                     .objects()

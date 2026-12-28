@@ -45,15 +45,24 @@ impl ExportedFiles {
     }
 }
 
+pub struct TargetFolder<'a> {
+    pub path: &'a Path,
+    pub built_before: Option<&'a InstalledTarget>,
+    pub after_warnings: &'a str,
+}
+
 pub async fn target_files(
     ctx: &AppContext,
     target: &LockedTarget,
     files: &[TargetFile],
-    folder: &Path,
-    built_before: Option<&InstalledTarget>,
+    folder: &TargetFolder<'_>,
     task: &TaskHandle,
-    only_in: &str,
 ) -> Result<ExportedFiles> {
+    let TargetFolder {
+        path: folder,
+        built_before,
+        after_warnings: only_in,
+    } = *folder;
     match target.kind {
         TargetType::Files | TargetType::Client | TargetType::Server => files
             .iter()
