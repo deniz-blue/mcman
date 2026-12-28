@@ -113,7 +113,7 @@ pub struct AddMenu {
 
 fn unused_name(wanted: &str, is_taken: impl Fn(&str) -> bool) -> String {
     if is_taken(wanted) {
-        (2..)
+        (2..=u32::MAX)
             .map(|number| format!("{wanted}-{number}"))
             .find(|name| !is_taken(name))
             .unwrap_or_default()

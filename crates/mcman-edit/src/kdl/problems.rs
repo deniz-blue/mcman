@@ -31,10 +31,10 @@ pub fn in_text(text: &str) -> Vec<crate::Problem> {
     of(&Manifest::read_text(text))
         .into_iter()
         .map(|problem| {
-            let before = &text.as_bytes()[..problem.at.min(text.len())];
+            let before = &text[..text.floor_char_boundary(problem.at)];
 
             crate::Problem {
-                line: before.iter().filter(|byte| **byte == b'\n').count() + 1,
+                line: before.matches('\n').count() + 1,
                 message: problem.message,
             }
         })

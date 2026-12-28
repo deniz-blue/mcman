@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use mcman_ops::{
     broken::UnlockedEntry,
@@ -30,7 +30,7 @@ impl App {
                 self.redraw_disk();
             }
             Reply::LookedUp(Err(error)) | Reply::FilesIdentified(Err(error)) => {
-                self.complain(error)
+                self.complain(error);
             }
             Reply::FilesIdentified(Ok(found)) => self.files_identified(found),
             Reply::Described(descriptions) => {

@@ -41,7 +41,7 @@ pub(super) trait DeclaredEntry: PartialEq {
 }
 
 impl Runner<'_> {
-    pub async fn entry<K: DeclaredEntry>(
+    pub(super) async fn entry<K: DeclaredEntry>(
         &self,
         job: &Job<K>,
     ) -> Result<Locked<K::Resolved>, ResolveError> {

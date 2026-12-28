@@ -202,7 +202,7 @@ impl<D: Dialect> Server<D> {
     }
 
     fn all_links(&self, open: &OpenDocument) -> Vec<Link> {
-        let mut links = paths::links(self.dialect.root(), &open.document);
+        let mut links = paths::links(&self.dialect.root(), &open.document);
         links.extend(self.dialect.links(&open.document));
 
         links

@@ -58,7 +58,7 @@ impl Publisher {
 
     pub fn publish<D: Dialect>(&mut self, uri: Uri, open: OpenDocument, dialect: Arc<D>) {
         let mut from_text = dialect.diagnostics(&open.document);
-        from_text.extend(paths::missing(dialect.root(), &open.document));
+        from_text.extend(paths::missing(&dialect.root(), &open.document));
 
         let published = self
             .published

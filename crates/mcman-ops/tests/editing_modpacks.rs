@@ -146,7 +146,7 @@ fn opened(path: &Path) -> OpenPack {
 }
 
 fn apply(open: &mut OpenPack, edit: &Edit) {
-    open.document.apply(&edit).expect("applies");
+    open.document.apply(edit).expect("applies");
 }
 
 fn id(id: &str) -> EntryId {

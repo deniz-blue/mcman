@@ -52,7 +52,7 @@ fn release() -> Release {
 
 fn apply(edit: &Edit) -> PackwizFolderPack {
     let mut pack = pack();
-    pack.apply(&edit).unwrap();
+    pack.apply(edit).unwrap();
     pack
 }
 

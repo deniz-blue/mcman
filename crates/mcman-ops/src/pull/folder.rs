@@ -106,7 +106,7 @@ pub async fn files_of_the_pack(folder: &Path, excluded: Vec<PathBuf>) -> Result<
 fn walk(folder: &Path, excluded: Vec<PathBuf>) -> Result<Vec<RelativePath>> {
     let made_by_playing = made_by_playing()?;
     let root = folder.to_path_buf();
-    let walker = WalkBuilder::new(&folder)
+    let walker = WalkBuilder::new(folder)
         .standard_filters(false)
         .follow_links(true)
         .filter_entry(move |entry| {
@@ -147,7 +147,7 @@ fn walk(folder: &Path, excluded: Vec<PathBuf>) -> Result<Vec<RelativePath>> {
         if !entry.file_type().is_some_and(|kind| kind.is_file()) {
             continue;
         }
-        let inside = entry.path().strip_prefix(&folder).into_diagnostic()?;
+        let inside = entry.path().strip_prefix(folder).into_diagnostic()?;
         if let Some(inside) = inside.to_str() {
             files.push(RelativePath::parse(inside)?);
         }

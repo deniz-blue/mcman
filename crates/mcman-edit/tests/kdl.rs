@@ -62,7 +62,7 @@ fn addon(slug: &str, loader: Option<&str>) -> NewAddon {
 
 fn edited(text: &str, edit: &Edit) -> String {
     let mut pack = pack(text);
-    pack.apply(&edit).unwrap();
+    pack.apply(edit).unwrap();
     pack.text().to_owned()
 }
 

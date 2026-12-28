@@ -132,7 +132,9 @@ impl TaskTree {
             .map(|(_, sibling)| sibling.row)
             .collect();
 
-        (0..).find(|row| !taken.contains(row)).unwrap_or_default()
+        (0..=taken.len())
+            .find(|row| !taken.contains(row))
+            .unwrap_or_default()
     }
 
     fn at(&mut self, id: TaskId) -> Option<&mut TaskEntry> {

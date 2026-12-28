@@ -257,7 +257,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
             None => {}
         },
         Page::Destination { .. } | Page::Choice { .. } | Page::Pick(_) => {
-            hints.word("enter", "choose", KeyCode::Enter)
+            hints.word("enter", "choose", KeyCode::Enter);
         }
         Page::Settings { .. } => hints.word("enter", "change", KeyCode::Enter),
         Page::Commands(_) => {

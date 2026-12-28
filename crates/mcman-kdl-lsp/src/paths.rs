@@ -11,8 +11,8 @@ struct PathValue {
     path: PathBuf,
 }
 
-pub fn missing(root: NodeDescription, document: &Document) -> Vec<Finding> {
-    path_values(&root, document)
+pub fn missing(root: &NodeDescription, document: &Document) -> Vec<Finding> {
+    path_values(root, document)
         .into_iter()
         .filter_map(|value| {
             let message = match value.wanted {
@@ -31,8 +31,8 @@ pub fn missing(root: NodeDescription, document: &Document) -> Vec<Finding> {
         .collect()
 }
 
-pub fn links(root: NodeDescription, document: &Document) -> Vec<Link> {
-    path_values(&root, document)
+pub fn links(root: &NodeDescription, document: &Document) -> Vec<Link> {
+    path_values(root, document)
         .into_iter()
         .filter(|value| value.path.exists())
         .filter_map(|value| {
@@ -48,7 +48,7 @@ fn path_values(root: &NodeDescription, document: &Document) -> Vec<PathValue> {
     let Some(beside) = document.path.as_deref().and_then(|path| path.parent()) else {
         return Vec::new();
     };
-    nodes(&root, &document.text)
+    nodes(root, &document.text)
         .into_iter()
         .flat_map(|node| node.written)
         .filter_map(|written| {

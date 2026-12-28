@@ -77,7 +77,7 @@ impl Exclusion {
         let mut is_left_out = false;
 
         for (index, excluded) in self.excluded.iter().enumerate() {
-            if excluded.matches(&file) {
+            if excluded.matches(file) {
                 self.matched.insert(index);
                 is_left_out = true;
             }
