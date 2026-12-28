@@ -1,19 +1,8 @@
-use std::path::Path;
-
-use mcman_io::{
-    checksum::{ChecksumAlgorithm, Checksums},
-    download::{download_file, FileDownload},
-};
+use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
 use crate::{get_bytes, get_json, ApiError, NO_QUERY};
-
-mod rules;
-mod version;
-
-pub use rules::*;
-pub use version::*;
 
 pub const MOJANG_PISTON_META: &str = "https://piston-meta.mojang.com";
 
@@ -55,6 +44,23 @@ pub enum MojangVersionType {
     OldAlpha,
     #[serde(untagged)]
     Other(String),
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct MojangVersionDetails {
+    pub downloads: MojangVersionDownloads,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct MojangVersionDownloads {
+    pub server: Option<MojangDownload>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct MojangDownload {
+    pub url: String,
+    pub sha1: String,
+    pub size: u64,
 }
 
 pub struct MojangClient {
@@ -101,34 +107,4 @@ impl MojangClient {
             source,
         })
     }
-
-    pub async fn download(
-        &self,
-        download: &MojangDownload,
-        destination: &Path,
-    ) -> Result<FileDownload, ApiError> {
-        download_listed(&self.http, download, destination).await
-    }
-}
-
-pub(crate) async fn download_listed(
-    http: &ClientWithMiddleware,
-    download: &MojangDownload,
-    destination: &Path,
-) -> Result<FileDownload, ApiError> {
-    let checksums = download
-        .checksums()
-        .map_err(|source| ApiError::InvalidChecksum {
-            url: download.url.clone(),
-            source,
-        })?;
-
-    Ok(download_file(
-        http,
-        &download.url,
-        destination,
-        Some(download.size),
-        Some(&checksums),
-    )
-    .await?)
 }

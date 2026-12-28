@@ -13,7 +13,6 @@ mcman-io.workspace = true
 mcman-model.workspace = true
 mcman-ops.workspace = true
 mcman-output.workspace = true
-mcman-api.workspace = true
 mcman-types.workspace = true
 shell-words = "1.1"
 html2text = "0.17"

@@ -1,5 +1,5 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
-use chrono::DateTime;
+use jiff::Timestamp;
 use mcman_api::spiget::{SpigetClient, SpigetResource, SpigetVersion};
 use mcman_edit::Release;
 use miette::{IntoDiagnostic, Result};
@@ -22,9 +22,11 @@ pub(in crate::editing) fn page_url(resource: u64) -> Option<Url> {
 }
 
 pub(in crate::editing) fn date_of(seconds: i64) -> Option<String> {
-    let moment = DateTime::from_timestamp(seconds, 0).filter(|_| seconds > 0)?;
+    let moment = Timestamp::from_second(seconds)
+        .ok()
+        .filter(|_| seconds > 0)?;
 
-    Some(moment.format("%Y-%m-%d").to_string())
+    Some(moment.strftime("%Y-%m-%d").to_string())
 }
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {

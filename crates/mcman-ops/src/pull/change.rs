@@ -149,13 +149,6 @@ impl ProjectCopy {
 }
 
 impl Change {
-    pub fn replaced_files(&self) -> &[RelativePath] {
-        match &self.action {
-            Action::SetVersion { replaces, .. } | Action::Replace { replaces, .. } => replaces,
-            _ => &[],
-        }
-    }
-
     pub fn can_be_taken(&self) -> bool {
         !matches!(self.action, Action::ByHand { .. })
     }

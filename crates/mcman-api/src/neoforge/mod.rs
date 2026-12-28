@@ -1,18 +1,9 @@
-use std::path::Path;
-
-use mcman_io::download::FileDownload;
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
     maven::{MavenClient, MavenCoordinate, MavenMetadata, PublishedFile},
-    mojang::download_listed,
     ApiError,
 };
-
-mod archive;
-mod installer;
-
-pub use installer::*;
 
 pub const NEOFORGE_MAVEN: &str = "https://maven.neoforged.net/releases";
 const NEOFORGE_GROUP: &str = "net.neoforged";
@@ -22,7 +13,6 @@ const FORGE_NAMED_ARTIFACT: &str = "forge";
 const FORGE_NAMED_MINECRAFT: &str = "1.20.1";
 
 pub struct NeoForgeClient {
-    http: ClientWithMiddleware,
     maven: MavenClient,
 }
 
@@ -33,8 +23,7 @@ impl NeoForgeClient {
 
     pub fn with_base_url(http: ClientWithMiddleware, base_url: impl Into<String>) -> Self {
         Self {
-            maven: MavenClient::new(http.clone(), base_url),
-            http,
+            maven: MavenClient::new(http, base_url),
         }
     }
 
@@ -72,30 +61,6 @@ impl NeoForgeClient {
         self.maven
             .published(&Self::installer_coordinate(minecraft, version))
             .await
-    }
-
-    pub async fn download_installer(
-        &self,
-        minecraft: &str,
-        version: &str,
-        destination: &Path,
-    ) -> Result<FileDownload, ApiError> {
-        self.maven
-            .download(&Self::installer_coordinate(minecraft, version), destination)
-            .await
-    }
-
-    pub async fn download_library(
-        &self,
-        library: &NeoForgeLibrary,
-        destination: &Path,
-    ) -> Result<FileDownload, ApiError> {
-        download_listed(
-            &self.http,
-            &library.downloads.artifact.download,
-            destination,
-        )
-        .await
     }
 
     pub async fn versions(&self) -> Result<Vec<String>, ApiError> {

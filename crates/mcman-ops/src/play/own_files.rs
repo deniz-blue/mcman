@@ -5,6 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use jiff::ZonedDateTime;
 use mcman_io::{
     fs::{create_directory, create_parent, move_file, FsError},
     relative_path::RelativePath,
@@ -112,12 +113,14 @@ fn top_folder(path: &RelativePath) -> Option<&OsStr> {
 async fn new_backup_folder(instance: &Path) -> Result<PathBuf> {
     let backups = instance.join(BACKUPS);
     create_directory(&backups).await?;
-    let now = chrono::Local::now().format("%Y-%m-%d %H-%M-%S");
+    let now = ZonedDateTime::now()
+        .strftime("%Y-%m-%d %H-%M-%S")
+        .to_string();
 
     let mut number = 1;
     loop {
         let folder = match number {
-            1 => backups.join(now.to_string()),
+            1 => backups.join(&now),
             number => backups.join(format!("{now} ({number})")),
         };
         match std::fs::create_dir(&folder) {

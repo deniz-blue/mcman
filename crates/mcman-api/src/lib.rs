@@ -1,10 +1,6 @@
 use bytes::Bytes;
-use mcman_io::{
-    checksum::{ChecksumMismatch, ChecksumsError},
-    download::FileDownloadError,
-};
+use mcman_io::checksum::{ChecksumMismatch, ChecksumsError};
 use miette::Diagnostic;
-use neoforge::NeoForgeInstallerError;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC};
 use reqwest::{Response, StatusCode};
 use reqwest_middleware::{ClientWithMiddleware, RequestBuilder};
@@ -96,14 +92,6 @@ pub enum ApiError {
         #[source]
         source: ChecksumsError,
     },
-
-    #[error(transparent)]
-    #[diagnostic(transparent)]
-    Download(#[from] FileDownloadError),
-
-    #[error(transparent)]
-    #[diagnostic(transparent)]
-    NeoForgeInstaller(#[from] NeoForgeInstallerError),
 }
 
 async fn get_json<T: DeserializeOwned>(

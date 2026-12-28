@@ -81,12 +81,4 @@ impl<R: Read + Seek> MrpackReader<R> {
             .filter(|entry| entry.side.overlaps(target_side))
             .collect())
     }
-
-    pub fn entry(&mut self, name: &RelativePath) -> Result<impl Read + '_, MrpackError> {
-        let name = name.to_string();
-        self.archive.by_name(&name).map_err(|error| match error {
-            ZipError::FileNotFound => MrpackError::MissingEntry { name },
-            error => MrpackError::Zip(error),
-        })
-    }
 }

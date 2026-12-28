@@ -19,13 +19,6 @@ impl<'a> Reader<'a, '_> {
         self.take_argument()
     }
 
-    pub fn next_argument_is(&self, value: &str) -> bool {
-        self.arguments()
-            .nth(self.arguments_read)
-            .and_then(|entry| entry.value().as_string())
-            == Some(value)
-    }
-
     pub fn required_argument(&mut self, entry: &'static EntryDescription) -> String {
         self.note(entry, Ask::Argument, true);
         let written = self.arguments().nth(self.arguments_read).is_some();
@@ -64,11 +57,6 @@ impl<'a> Reader<'a, '_> {
         }
 
         self.take_parsed_argument()
-    }
-
-    pub fn argument_or_property(&mut self, entry: &'static EntryDescription) -> Option<String> {
-        self.note(entry, Ask::ArgumentOrProperty, false);
-        self.take_argument_or_property(entry.name)
     }
 
     pub fn required_argument_or_property(&mut self, entry: &'static EntryDescription) -> String {

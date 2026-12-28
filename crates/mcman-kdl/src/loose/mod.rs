@@ -93,21 +93,4 @@ impl LooseNode {
     pub fn argument(&self, index: usize) -> Option<&LooseWord> {
         self.arguments().nth(index)
     }
-
-    pub fn property(&self, name: &str) -> Option<&LooseEntry> {
-        self.entries
-            .iter()
-            .find(|entry| !entry.disabled && entry.key.as_ref().is_some_and(|key| key.text == name))
-    }
-
-    pub fn property_text(&self, name: &str) -> Option<&str> {
-        let value = self.property(name)?.value.as_ref()?;
-
-        Some(&value.text)
-    }
-
-    pub fn argument_or_property_text(&self, index: usize, name: &str) -> Option<&str> {
-        self.property_text(name)
-            .or_else(|| self.argument(index).map(|word| word.text.as_str()))
-    }
 }

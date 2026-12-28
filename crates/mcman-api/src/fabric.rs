@@ -1,19 +1,9 @@
-use std::path::Path;
-
-use mcman_io::{
-    checksum::{ChecksumAlgorithm, Checksums, ChecksumsError},
-    download::FileDownload,
-};
+use mcman_io::checksum::{ChecksumAlgorithm, Checksums, ChecksumsError};
 use percent_encoding::utf8_percent_encode;
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
-use crate::{
-    get_json, get_text,
-    maven::{MavenClient, MavenCoordinate},
-    mojang::MojangVersionType,
-    ApiError, NO_QUERY, PATH_SEGMENT,
-};
+use crate::{get_json, get_text, maven::MavenCoordinate, ApiError, NO_QUERY, PATH_SEGMENT};
 
 pub const FABRIC_META: &str = "https://meta.fabricmc.net";
 
@@ -31,26 +21,10 @@ pub struct FabricInstallerVersion {
     pub stable: bool,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, Deserialize)]
 pub struct FabricProfile {
     pub id: String,
-    pub inherits_from: String,
-    pub main_class: String,
-    #[serde(rename = "type")]
-    pub kind: MojangVersionType,
-    pub release_time: String,
-    pub time: String,
-    pub arguments: FabricArguments,
     pub libraries: Vec<FabricLibrary>,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct FabricArguments {
-    #[serde(default)]
-    pub game: Vec<String>,
-    #[serde(default)]
-    pub jvm: Vec<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -58,7 +32,6 @@ pub struct FabricLibrary {
     pub name: MavenCoordinate,
     pub url: String,
     pub size: Option<u64>,
-    pub md5: Option<String>,
     pub sha1: Option<String>,
     pub sha256: Option<String>,
     pub sha512: Option<String>,
@@ -135,14 +108,6 @@ impl FabricMetaClient {
         )
     }
 
-    pub async fn client_profile(
-        &self,
-        game_version: &str,
-        loader_version: &str,
-    ) -> Result<FabricProfile, ApiError> {
-        self.profile(game_version, loader_version, "profile").await
-    }
-
     pub async fn client_profile_document(
         &self,
         game_version: &str,
@@ -158,47 +123,6 @@ impl FabricMetaClient {
         let profile = FabricProfile::deserialize(&json).map_err(invalid)?;
 
         Ok(FabricProfileDocument { json, profile })
-    }
-
-    pub async fn server_profile(
-        &self,
-        game_version: &str,
-        loader_version: &str,
-    ) -> Result<FabricProfile, ApiError> {
-        self.profile(game_version, loader_version, "server").await
-    }
-
-    pub async fn download_library(
-        &self,
-        library: &FabricLibrary,
-        destination: &Path,
-    ) -> Result<FileDownload, ApiError> {
-        let maven = MavenClient::new(self.http.clone(), &library.url);
-        let listed = library
-            .checksums()
-            .map_err(|source| ApiError::InvalidChecksum {
-                url: maven.artifact_url(&library.name),
-                source,
-            })?;
-
-        match listed {
-            Some(checksums) => {
-                maven
-                    .download_expecting(&library.name, destination, library.size, &checksums)
-                    .await
-            }
-            None => maven.download(&library.name, destination).await,
-        }
-    }
-
-    async fn profile(
-        &self,
-        game_version: &str,
-        loader_version: &str,
-        kind: &str,
-    ) -> Result<FabricProfile, ApiError> {
-        let url = self.profile_url(game_version, loader_version, kind);
-        get_json(&self.http, &url, NO_QUERY).await
     }
 
     fn profile_url(&self, game_version: &str, loader_version: &str, kind: &str) -> String {

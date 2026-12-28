@@ -37,17 +37,6 @@ impl<'a> Reader<'a, '_> {
         self.parse(entry)
     }
 
-    pub fn required_parsed_property<T: FromStr>(
-        &mut self,
-        described: &'static EntryDescription,
-    ) -> Option<T>
-    where
-        T::Err: Display,
-    {
-        let entry = self.required_entry(described)?;
-        self.parse(entry)
-    }
-
     pub fn any_properties(
         &mut self,
         well_known: &[&'static EntryDescription],

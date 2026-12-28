@@ -1,9 +1,4 @@
-use std::path::Path;
-
-use mcman_io::{
-    checksum::{ChecksumAlgorithm, Checksums},
-    download::{download_file, FileDownload},
-};
+use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use reqwest_middleware::ClientWithMiddleware;
 use roxmltree::{Document, Node};
 use serde::Serialize;
@@ -101,13 +96,6 @@ impl MavenClient {
         Ok(format!("{directory}/{}", file.file_name()))
     }
 
-    pub async fn sha1_sidecar(&self, coordinate: &MavenCoordinate) -> Result<Checksums, ApiError> {
-        let url = format!("{}.sha1", self.artifact_url(coordinate));
-        let text = get_text(&self.http, &url).await?;
-
-        parse_sha1(&text, url)
-    }
-
     pub async fn published(
         &self,
         coordinate: &MavenCoordinate,
@@ -131,34 +119,6 @@ impl MavenClient {
             .await?
             .map(|text| parse_sha1(&text, url))
             .transpose()
-    }
-
-    pub async fn download(
-        &self,
-        coordinate: &MavenCoordinate,
-        destination: &Path,
-    ) -> Result<FileDownload, ApiError> {
-        let checksums = self.sha1_sidecar(coordinate).await?;
-
-        self.download_expecting(coordinate, destination, None, &checksums)
-            .await
-    }
-
-    pub async fn download_expecting(
-        &self,
-        coordinate: &MavenCoordinate,
-        destination: &Path,
-        size: Option<u64>,
-        checksums: &Checksums,
-    ) -> Result<FileDownload, ApiError> {
-        Ok(download_file(
-            &self.http,
-            &self.artifact_url(coordinate),
-            destination,
-            size,
-            Some(checksums),
-        )
-        .await?)
     }
 }
 

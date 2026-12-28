@@ -14,7 +14,6 @@ line-index = "0.1"
 lsp-server = "0.10"
 lsp-types = "0.97"
 mcman-kdl.workspace = true
-miette.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 similar = "2.7"

@@ -203,10 +203,6 @@ impl PlatformKind {
         self.facts().type_name
     }
 
-    pub const fn meaning(self) -> &'static str {
-        self.facts().meaning
-    }
-
     fn description(self) -> NodeDescription {
         let facts = self.facts();
         let properties = [&facts.version, &facts.build].into_iter().flatten();

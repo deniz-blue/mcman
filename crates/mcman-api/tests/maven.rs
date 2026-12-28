@@ -1,8 +1,7 @@
 mod common;
 
-use common::{http, TestServer};
+use common::http;
 use mcman_api::maven::{MavenClient, MavenCoordinate};
-use mcman_io::{checksum::ChecksumAlgorithm, download::FileDownload};
 
 fn coordinate(text: &str) -> MavenCoordinate {
     text.parse().expect("a valid coordinate")
@@ -73,80 +72,4 @@ fn artifact_url_ignores_a_trailing_slash_on_the_repository() {
         client.artifact_url(&coordinate("a.b:c:1")),
         "https://repo.example/maven/a/b/c/1/c-1.jar"
     );
-}
-
-const JAR_PATH: &str = "/a/b/c/1/c-1.jar";
-
-fn sidecar_for(body: &[u8]) -> String {
-    format!("{}  c-1.jar\n", ChecksumAlgorithm::Sha1.digest(body))
-}
-
-#[tokio::test]
-async fn download_checks_the_sha1_sidecar_and_skips_a_file_already_there() {
-    let body = b"jar bytes".as_slice();
-    let sidecar = sidecar_for(body);
-    let server = TestServer::serving(&[
-        (JAR_PATH, body),
-        ("/a/b/c/1/c-1.jar.sha1", sidecar.as_bytes()),
-    ]);
-    let client = MavenClient::new(http(), &server.url);
-    let directory = tempfile::tempdir().unwrap();
-    let destination = directory.path().join("c-1.jar");
-
-    let first = client.download(&coordinate("a.b:c:1"), &destination).await;
-    let second = client.download(&coordinate("a.b:c:1"), &destination).await;
-
-    assert!(matches!(first.unwrap(), FileDownload::Downloaded(_)));
-    assert!(matches!(second.unwrap(), FileDownload::AlreadyPresent));
-    assert_eq!(std::fs::read(&destination).unwrap(), body);
-    assert_eq!(server.requests(), 3);
-}
-
-#[tokio::test]
-async fn download_fails_when_the_file_does_not_match_the_sidecar() {
-    let sidecar = sidecar_for(b"what the repository promised");
-    let server = TestServer::serving(&[
-        (JAR_PATH, b"something else".as_slice()),
-        ("/a/b/c/1/c-1.jar.sha1", sidecar.as_bytes()),
-    ]);
-    let client = MavenClient::new(http(), &server.url);
-    let directory = tempfile::tempdir().unwrap();
-    let destination = directory.path().join("c-1.jar");
-
-    let result = client.download(&coordinate("a.b:c:1"), &destination).await;
-
-    assert!(result.is_err());
-    assert!(!destination.exists());
-}
-
-#[tokio::test]
-async fn download_replaces_a_file_with_the_wrong_content() {
-    let body = b"jar bytes".as_slice();
-    let sidecar = sidecar_for(body);
-    let server = TestServer::serving(&[
-        (JAR_PATH, body),
-        ("/a/b/c/1/c-1.jar.sha1", sidecar.as_bytes()),
-    ]);
-    let client = MavenClient::new(http(), &server.url);
-    let directory = tempfile::tempdir().unwrap();
-    let destination = directory.path().join("c-1.jar");
-    std::fs::write(&destination, b"stale").unwrap();
-
-    let result = client.download(&coordinate("a.b:c:1"), &destination).await;
-
-    assert!(matches!(result.unwrap(), FileDownload::Downloaded(_)));
-    assert_eq!(std::fs::read(&destination).unwrap(), body);
-}
-
-#[tokio::test]
-async fn a_missing_sidecar_is_an_error() {
-    let server = TestServer::serving(&[(JAR_PATH, b"jar bytes".as_slice())]);
-    let client = MavenClient::new(http(), &server.url);
-    let directory = tempfile::tempdir().unwrap();
-
-    let result = client
-        .download(&coordinate("a.b:c:1"), &directory.path().join("c-1.jar"))
-        .await;
-
-    assert!(result.is_err());
 }

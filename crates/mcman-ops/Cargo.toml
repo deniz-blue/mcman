@@ -15,7 +15,6 @@ async-trait = "0.1"
 base64 = "0.22"
 blake3.workspace = true
 cacache = { version = "13", default-features = false }
-chrono = { version = "0.4", default-features = false, features = ["clock"] }
 clap = { version = "4.4", features = ["derive"], optional = true }
 mcman-api.workspace = true
 mcman-edit.workspace = true
@@ -31,7 +30,12 @@ mcman-types.workspace = true
 futures = "0.3"
 glob = "0.3"
 ignore = "0.4"
-jiff = { version = "1", default-features = false, features = ["std"] }
+jiff = { version = "1", default-features = false, features = [
+	"std",
+	"tz-system",
+	"tzdb-bundle-platform",
+	"tzdb-zoneinfo",
+] }
 miette.workspace = true
 mvn_version = "0.1"
 openssh-sftp-client = "0.15"

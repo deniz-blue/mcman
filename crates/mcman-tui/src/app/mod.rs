@@ -315,10 +315,6 @@ impl App {
         self.asking_to_quit
     }
 
-    pub fn is_asking_before_editing(&self) -> bool {
-        self.asking_before_editing.is_some()
-    }
-
     pub fn settings(&self) -> &Settings {
         &self.settings
     }
