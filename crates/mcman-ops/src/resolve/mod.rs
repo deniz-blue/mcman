@@ -131,12 +131,4 @@ impl<A> Resolved<A> {
             version_number: None,
         }
     }
-
-    pub fn map<B>(self, f: impl FnOnce(A) -> B) -> Resolved<B> {
-        Resolved {
-            resolved: f(self.resolved),
-            packages: self.packages,
-            version_number: self.version_number,
-        }
-    }
 }

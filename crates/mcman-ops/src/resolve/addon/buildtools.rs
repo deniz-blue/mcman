@@ -1,3 +1,4 @@
+use async_trait::async_trait;
 use mcman_api::buildtools::{
     BuildToolsClient, BuildToolsVersion, BUILD_TOOLS_JAR, BUILD_TOOLS_JOB,
 };
@@ -6,6 +7,7 @@ use mcman_model::{
     addons::{
         buildtools::{BuildToolsAddon, ServerSoftware},
         jenkins::JenkinsAddon,
+        AddonSource,
     },
     package::{
         artifact::PackageArtifact,
@@ -19,64 +21,49 @@ use mcman_model::{
     },
     platform::{Platform, PlatformKind},
 };
-use mcman_output::TaskHandle;
 
-use crate::{
-    context::AppContext,
-    resolve::{
-        addon::{exact, jenkins},
-        FetchedThisRun, ProviderError, Resolved,
-    },
+use crate::resolve::{
+    addon::{exact, jenkins, ResolveAddon, ResolveContext, ResolvedAddon},
+    ProviderError, Resolved,
 };
 
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &BuildToolsAddon,
-    platforms: &[Platform],
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Resolved<BuildToolsAddon>, ProviderError> {
-    let client = BuildToolsClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.buildtools);
-    let version = addon
-        .version
-        .clone()
-        .or_else(|| Platform::minecraft_version(platforms).map(str::to_owned))
-        .ok_or(ProviderError::PlatformRequired)?;
+#[async_trait]
+impl ResolveAddon for BuildToolsAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let app = context.app;
+        let client =
+            BuildToolsClient::with_base_url(app.cached_http.clone(), &app.api_urls.buildtools);
+        let version = match &self.version {
+            Some(version) => version.clone(),
+            None => context.minecraft_version()?.to_owned(),
+        };
+        let declared = self.build.as_deref();
+        let build = match declared.or_else(|| declared_by_platform(context, self)) {
+            Some(build) => build.to_owned(),
+            None => build_for_version(&client, &version).await?,
+        };
 
-    let declared = addon
-        .build
-        .as_deref()
-        .or_else(|| declared_by_platform(addon, platforms));
-    let build = match declared {
-        Some(build) => build.to_owned(),
-        None => build_for_version(&client, &version).await?,
-    };
+        let (_, jar) = jenkins::resolve_download(context, &build_tools_job(&client)).await?;
+        let package = build_tools_package(jar, self.software, &build, &version)?;
+        let resolved = AddonSource::BuildTools(Self {
+            software: self.software,
+            version: Some(version),
+            build: Some(build),
+        });
 
-    let (_, build_tools) = jenkins::resolve_download(
-        ctx,
-        &build_tools_job(&client),
-        &RelativePath::root(),
-        this_run,
-        parent,
-    )
-    .await?;
-    let package = build_tools_package(build_tools, addon.software, &build, &version)?;
-
-    let resolved = BuildToolsAddon {
-        software: addon.software,
-        version: Some(version),
-        build: Some(build),
-    };
-
-    Ok(Resolved::new(resolved, package))
+        Ok(Resolved::new(resolved, package))
+    }
 }
 
-fn declared_by_platform<'p>(addon: &BuildToolsAddon, platforms: &'p [Platform]) -> Option<&'p str> {
+fn declared_by_platform<'a>(
+    context: &ResolveContext<'a>,
+    addon: &BuildToolsAddon,
+) -> Option<&'a str> {
     if addon.version.is_some() {
         return None;
     }
 
-    exact(&Platform::of_kind(platforms, PlatformKind::Spigot)?.build)
+    exact(&Platform::of_kind(context.platforms, PlatformKind::Spigot)?.build)
 }
 
 async fn build_for_version(

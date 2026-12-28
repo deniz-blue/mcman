@@ -12,6 +12,7 @@ use mcman_model::{
     addons::{folder::FolderAddon, modrinth::ModrinthAddon, AddonSource},
     flat::FlatTarget,
     platform::Platform,
+    project_kind::ProjectKind,
 };
 use mcman_store::{ObjectKey, StoredObject};
 use mcman_types::Side;
@@ -31,7 +32,6 @@ use crate::{
         next_build::{Entry, NextBuild, Origin},
         renamed::deleted_files_the_pack_renamed,
     },
-    resolve::addon::{loaders_in_folder, modrinth::loaders_for},
 };
 
 pub struct Planner<'a> {
@@ -516,7 +516,10 @@ impl Planner<'_> {
 
     fn modrinth_source(&self, found: &OnModrinth, directory: &RelativePath) -> Option<AddonSource> {
         let file = file_of(found)?;
-        let wanted = loaders_in_folder(directory, loaders_for(self.platforms)).unwrap_or_default();
+        let wanted = ProjectKind::loaders_fitting_folder(
+            &directory.to_string(),
+            &Platform::loaders(self.platforms),
+        );
         let is_offered = wanted.is_empty()
             || found
                 .version

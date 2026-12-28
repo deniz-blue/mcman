@@ -1,42 +1,40 @@
 use glob::Pattern;
-use mcman_io::relative_path::RelativePath;
 use mcman_model::project_kind::ProjectKind;
 
-use crate::resolve::{
-    addon::{mod_or_plugin_folder, no_build},
-    ProviderError,
-};
+use crate::resolve::{addon::ResolveContext, ProviderError};
 
-pub fn select_build<'a, T>(
-    files: &'a [T],
-    name_of: impl Fn(&T) -> &str,
-    requested: Option<&str>,
-    property: &'static str,
-    folder: &RelativePath,
-) -> Result<&'a T, ProviderError> {
-    let Some(kind) = mod_or_plugin_folder(folder) else {
-        return select_by_name(files, name_of, requested, property);
-    };
-    let fitting: Vec<&T> = files
-        .iter()
-        .filter(|file| !is_named_for_another_kind(name_of(file), kind))
-        .collect();
+impl ResolveContext<'_> {
+    pub fn select_build<'a, T>(
+        &self,
+        files: &'a [T],
+        name_of: impl Fn(&T) -> &str,
+        requested: Option<&str>,
+        property: &'static str,
+    ) -> Result<&'a T, ProviderError> {
+        let Some(kind) = self.mod_or_plugin_folder() else {
+            return select_by_name(files, name_of, requested, property);
+        };
+        let fitting: Vec<&T> = files
+            .iter()
+            .filter(|file| !is_named_for_another_kind(name_of(file), kind))
+            .collect();
 
-    if fitting.is_empty() && requested.is_none() {
-        if let Some(file) = files.first() {
-            let way_out = match property {
-                "asset" => "Name one with `asset=` to take it anyway.",
-                _ => "Name one with `artifact=` to take it anyway.",
-            };
+        if fitting.is_empty() && requested.is_none() {
+            if let Some(file) = files.first() {
+                let way_out = match property {
+                    "asset" => "Name one with `asset=` to take it anyway.",
+                    _ => "Name one with `artifact=` to take it anyway.",
+                };
 
-            return Err(no_build(folder, kind, name_of(file), way_out));
+                return Err(self.no_build(kind, name_of(file), way_out));
+            }
         }
-    }
 
-    match select_by_name(&fitting, |file| name_of(file), requested, property) {
-        Ok(file) => Ok(file),
-        Err(_) if requested.is_some() => select_by_name(files, name_of, requested, property),
-        Err(error) => Err(error),
+        match select_by_name(&fitting, |file| name_of(file), requested, property) {
+            Ok(file) => Ok(file),
+            Err(_) if requested.is_some() => select_by_name(files, name_of, requested, property),
+            Err(error) => Err(error),
+        }
     }
 }
 

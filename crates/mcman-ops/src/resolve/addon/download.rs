@@ -1,21 +1,20 @@
-use mcman_model::{addons::download::DownloadAddon, package::ResolvedPackage};
-use mcman_output::TaskHandle;
-
-use crate::{
-    context::AppContext,
-    resolve::{FetchedThisRun, ProviderError, Resolved},
+use async_trait::async_trait;
+use mcman_model::{
+    addons::{download::DownloadAddon, AddonSource},
+    package::ResolvedPackage,
 };
 
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &DownloadAddon,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Resolved<DownloadAddon>, ProviderError> {
-    let download = this_run.pin_download(ctx, addon, parent).await?;
+use crate::resolve::{
+    addon::{ResolveAddon, ResolveContext, ResolvedAddon},
+    ProviderError, Resolved,
+};
 
-    Ok(Resolved::new(
-        addon.clone(),
-        ResolvedPackage::from(download),
-    ))
+#[async_trait]
+impl ResolveAddon for DownloadAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let download = context.pin_download(self).await?;
+        let resolved = AddonSource::Download(self.clone());
+
+        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    }
 }

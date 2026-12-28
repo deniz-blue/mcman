@@ -1,11 +1,23 @@
 use std::{io, path::Path};
 
+use async_trait::async_trait;
 use mcman_io::{process::noninteractive_command, relative_path::RelativePath};
-use mcman_model::{addons::git::GitAddon, package::source::git::Git};
+use mcman_model::{
+    addons::{git::GitAddon, AddonSource},
+    package::{
+        recipe::BuildRecipe,
+        source::{git::Git, PinnedInput},
+        ResolvedPackage,
+    },
+};
 use miette::Diagnostic;
 use thiserror::Error;
 
-use crate::resolve::ProviderError;
+use crate::resolve::{
+    addon::{ResolveAddon, ResolveContext, ResolvedAddon},
+    artifacts::artifacts_of_selections,
+    ProviderError, Resolved,
+};
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum GitError {
@@ -24,6 +36,24 @@ pub enum GitError {
         #[help]
         stderr: String,
     },
+}
+
+#[async_trait]
+impl ResolveAddon for GitAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let inputs = vec![PinnedInput::Git(pin_git(self).await?)];
+        let artifacts = artifacts_of_selections(context.app, &inputs, false, &[]).await?;
+        let checkout = ResolvedPackage {
+            inputs,
+            recipe: BuildRecipe {
+                build: None,
+                artifacts,
+            },
+            ..ResolvedPackage::default()
+        };
+
+        Ok(Resolved::new(AddonSource::Git(self.clone()), checkout))
+    }
 }
 
 pub async fn pin_git(request: &GitAddon) -> Result<Git, ProviderError> {

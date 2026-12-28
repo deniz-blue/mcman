@@ -1,3 +1,4 @@
+use async_trait::async_trait;
 use mcman_api::papermc::{PaperMcBuild, PaperMcChannel, PaperMcClient, SERVER_DOWNLOAD};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
@@ -7,190 +8,200 @@ use mcman_model::{
     addons::{
         download::DownloadAddon,
         papermc::{BuildChannel, PaperMcAddon},
+        AddonSource,
     },
     package::ResolvedPackage,
-    platform::{Platform, PlatformKind},
+    platform::PlatformKind,
     satisfies::LATEST,
 };
-use mcman_output::TaskHandle;
 
-use crate::{
-    context::AppContext,
-    resolve::{addon::exact, FetchedThisRun, ProviderError, Resolved},
+use crate::resolve::{
+    addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
+    ProviderError, Resolved,
 };
 
 const VELOCITY: &str = "velocity";
 
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &PaperMcAddon,
-    platforms: &[Platform],
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Resolved<PaperMcAddon>, ProviderError> {
-    let client = PaperMcClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.papermc);
-    let project = addon.project.as_str();
-    let (platform_version, platform_build) = declared_by_platform(project, platforms);
-    let version = match exact(&addon.version).or(platform_version) {
-        Some(version) => Some(version),
-        None if project == VELOCITY => None,
-        None => {
-            Some(Platform::minecraft_version(platforms).ok_or(ProviderError::PlatformRequired)?)
-        }
-    };
+#[async_trait]
+impl ResolveAddon for PaperMcAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let app = context.app;
+        let lookup = PaperMcLookup {
+            context,
+            addon: self,
+            client: PaperMcClient::with_base_url(app.cached_http.clone(), &app.api_urls.papermc),
+        };
 
-    let named_build = exact(&addon.build).or(platform_build);
-    if let (Some(build), Some(_)) = (named_build, addon.channel) {
-        return Err(ProviderError::ChannelWithBuild {
-            project: project.to_owned(),
-            build: build.to_owned(),
+        let (version, build) = lookup.version_and_build().await?;
+        let download = context.pin_download(&server_download(&build)?).await?;
+        let resolved = AddonSource::PaperMc(Self {
+            project: self.project.clone(),
+            version: Some(version),
+            build: Some(build.id.to_string()),
+            channel: None,
         });
+
+        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
     }
-    let channel = addon.channel.unwrap_or_default();
+}
 
-    let (version, build) = match (version, named_build) {
-        (Some(version), Some(build)) => (
-            version.to_owned(),
-            numbered_build(&client, project, version, build).await?,
-        ),
-        (Some(version), None) => {
-            let build = latest_build(&client, project, version, channel)
-                .await?
-                .ok_or_else(|| no_build(project, version, channel))?;
-            (version.to_owned(), build)
-        }
-        (None, None) => latest_version_with_a_build(&client, project, channel).await?,
-        (None, Some(_)) => {
-            return Err(ProviderError::BuildWithoutVersion {
-                project: project.to_owned(),
-            })
-        }
-    };
-
+fn server_download(build: &PaperMcBuild) -> Result<DownloadAddon, ProviderError> {
     let file = build
         .downloads
         .get(SERVER_DOWNLOAD)
         .ok_or_else(|| ProviderError::NoSuchFile {
             file: SERVER_DOWNLOAD.to_owned(),
         })?;
-    let request = DownloadAddon {
+    let digest = file.checksums.sha256.clone();
+
+    Ok(DownloadAddon {
         url: file.url.clone(),
         path: RelativePath::parse(&file.name)?,
-        checksums: Some(Checksums::new(
-            ChecksumAlgorithm::Sha256,
-            file.checksums.sha256.clone(),
-        )?),
+        checksums: Some(Checksums::new(ChecksumAlgorithm::Sha256, digest)?),
         size: Some(file.size),
-    };
-    let download = this_run.pin_download(ctx, &request, parent).await?;
-    let resolved = PaperMcAddon {
-        project: addon.project.clone(),
-        version: Some(version),
-        build: Some(build.id.to_string()),
-        channel: None,
-    };
-
-    Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    })
 }
 
-fn declared_by_platform<'p>(
-    project: &str,
-    platforms: &'p [Platform],
-) -> (Option<&'p str>, Option<&'p str>) {
-    platforms
-        .iter()
-        .find_map(|platform| match platform.kind {
-            PlatformKind::Paper if project == "paper" => Some((None, exact(&platform.build))),
-            PlatformKind::Folia if project == "folia" => Some((None, exact(&platform.build))),
-            PlatformKind::Velocity if project == VELOCITY => {
-                Some((exact(&platform.version), exact(&platform.build)))
+struct PaperMcLookup<'a> {
+    context: &'a ResolveContext<'a>,
+    addon: &'a PaperMcAddon,
+    client: PaperMcClient,
+}
+
+impl<'a> PaperMcLookup<'a> {
+    async fn version_and_build(&self) -> Result<(String, PaperMcBuild), ProviderError> {
+        match (self.version()?, self.build()?) {
+            (Some(version), Some(build)) => {
+                let build = self.numbered_build(version, build).await?;
+
+                Ok((version.to_owned(), build))
             }
-            _ => None,
-        })
-        .unwrap_or_default()
-}
+            (Some(version), None) => {
+                let build = self.latest_build(version).await?;
+                let build = build.ok_or_else(|| self.no_build(version))?;
 
-async fn numbered_build(
-    client: &PaperMcClient,
-    project: &str,
-    version: &str,
-    build: &str,
-) -> Result<PaperMcBuild, ProviderError> {
-    client
-        .build(project, version, build)
-        .await?
-        .ok_or_else(|| ProviderError::NotFound {
+                Ok((version.to_owned(), build))
+            }
+            (None, None) => self.latest_version_with_a_build().await,
+            (None, Some(_)) => Err(ProviderError::BuildWithoutVersion {
+                project: self.addon.project.clone(),
+            }),
+        }
+    }
+
+    fn version(&self) -> Result<Option<&'a str>, ProviderError> {
+        let (declared, _) = self.declared_by_platform();
+
+        match exact(&self.addon.version).or(declared) {
+            Some(version) => Ok(Some(version)),
+            None if self.addon.project == VELOCITY => Ok(None),
+            None => self.context.minecraft_version().map(Some),
+        }
+    }
+
+    fn build(&self) -> Result<Option<&'a str>, ProviderError> {
+        let (_, declared) = self.declared_by_platform();
+
+        match (exact(&self.addon.build).or(declared), self.addon.channel) {
+            (Some(build), Some(_)) => Err(ProviderError::ChannelWithBuild {
+                project: self.addon.project.clone(),
+                build: build.to_owned(),
+            }),
+            (build, _) => Ok(build),
+        }
+    }
+
+    fn declared_by_platform(&self) -> (Option<&'a str>, Option<&'a str>) {
+        let project = self.addon.project.as_str();
+
+        self.context
+            .platforms
+            .iter()
+            .find_map(|platform| match platform.kind {
+                PlatformKind::Paper if project == "paper" => Some((None, exact(&platform.build))),
+                PlatformKind::Folia if project == "folia" => Some((None, exact(&platform.build))),
+                PlatformKind::Velocity if project == VELOCITY => {
+                    Some((exact(&platform.version), exact(&platform.build)))
+                }
+                _ => None,
+            })
+            .unwrap_or_default()
+    }
+
+    fn channel(&self) -> BuildChannel {
+        self.addon.channel.unwrap_or_default()
+    }
+
+    async fn numbered_build(
+        &self,
+        version: &str,
+        build: &str,
+    ) -> Result<PaperMcBuild, ProviderError> {
+        let project = &self.addon.project;
+        let found = self.client.build(project, version, build).await?;
+
+        found.ok_or_else(|| ProviderError::NotFound {
             kind: "PaperMC build",
             name: format!("{project} {version} {build}"),
         })
-}
-
-fn no_build(project: &str, version: &str, channel: BuildChannel) -> ProviderError {
-    let (wanted, way_out) = match channel {
-        BuildChannel::Stable => (
-            "stable build",
-            "Set `channel=beta` or `channel=alpha`, or name a build with `build=`.",
-        ),
-        BuildChannel::Beta => (
-            "stable or beta build",
-            "Set `channel=alpha`, or name a build with `build=`.",
-        ),
-        BuildChannel::Alpha => ("build", "Set `version=` to a version that has one."),
-    };
-
-    ProviderError::NoStableBuild {
-        project: project.into(),
-        version: version.into(),
-        wanted,
-        way_out,
     }
-}
 
-async fn latest_build(
-    client: &PaperMcClient,
-    project: &str,
-    version: &str,
-    channel: BuildChannel,
-) -> Result<Option<PaperMcBuild>, ProviderError> {
-    let floor = match channel {
-        BuildChannel::Stable => PaperMcChannel::Stable,
-        BuildChannel::Beta => PaperMcChannel::Beta,
-        BuildChannel::Alpha => PaperMcChannel::Alpha,
-    };
-    let builds = client
-        .builds(project, version)
-        .await?
-        .ok_or_else(|| ProviderError::NotFound {
+    async fn latest_build(&self, version: &str) -> Result<Option<PaperMcBuild>, ProviderError> {
+        let project = &self.addon.project;
+        let floor = match self.channel() {
+            BuildChannel::Stable => PaperMcChannel::Stable,
+            BuildChannel::Beta => PaperMcChannel::Beta,
+            BuildChannel::Alpha => PaperMcChannel::Alpha,
+        };
+        let builds = self.client.builds(project, version).await?;
+        let builds = builds.ok_or_else(|| ProviderError::NotFound {
             kind: "PaperMC version",
             name: format!("{project} {version}"),
         })?;
 
-    Ok(builds
-        .into_iter()
-        .find(|build| build.channel.is_at_least(floor)))
-}
-
-async fn latest_version_with_a_build(
-    client: &PaperMcClient,
-    project: &str,
-    channel: BuildChannel,
-) -> Result<(String, PaperMcBuild), ProviderError> {
-    let versions = client
-        .versions(project)
-        .await?
-        .ok_or_else(|| ProviderError::NotFound {
-            kind: "PaperMC project",
-            name: project.to_owned(),
-        })?;
-
-    for listed in versions {
-        let version = listed.version.id;
-        if let Some(build) = latest_build(client, project, &version, channel).await? {
-            return Ok((version, build));
-        }
+        Ok(builds
+            .into_iter()
+            .find(|build| build.channel.is_at_least(floor)))
     }
 
-    Err(ProviderError::NoMatchingVersion {
-        requested: LATEST.to_owned(),
-    })
+    async fn latest_version_with_a_build(&self) -> Result<(String, PaperMcBuild), ProviderError> {
+        let project = &self.addon.project;
+        let versions = self.client.versions(project).await?;
+        let versions = versions.ok_or_else(|| ProviderError::NotFound {
+            kind: "PaperMC project",
+            name: project.clone(),
+        })?;
+
+        for listed in versions {
+            let version = listed.version.id;
+            if let Some(build) = self.latest_build(&version).await? {
+                return Ok((version, build));
+            }
+        }
+
+        Err(ProviderError::NoMatchingVersion {
+            requested: LATEST.to_owned(),
+        })
+    }
+
+    fn no_build(&self, version: &str) -> ProviderError {
+        let (wanted, way_out) = match self.channel() {
+            BuildChannel::Stable => (
+                "stable build",
+                "Set `channel=beta` or `channel=alpha`, or name a build with `build=`.",
+            ),
+            BuildChannel::Beta => (
+                "stable or beta build",
+                "Set `channel=alpha`, or name a build with `build=`.",
+            ),
+            BuildChannel::Alpha => ("build", "Set `version=` to a version that has one."),
+        };
+
+        ProviderError::NoStableBuild {
+            project: self.addon.project.as_str().into(),
+            version: version.into(),
+            wanted,
+            way_out,
+        }
+    }
 }

@@ -1,13 +1,12 @@
 use std::error::Error;
 
+use async_trait::async_trait;
 use mcman_api::spiget::{SpigetClient, SpigetResource, SpigetVersion};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{download::DownloadAddon, spigot::SpigotAddon},
+    addons::{download::DownloadAddon, spigot::SpigotAddon, AddonSource},
     package::{source::download::Download, ResolvedPackage},
-    project_kind::ProjectKind,
 };
-use mcman_output::TaskHandle;
 use miette::Report;
 use url::Url;
 
@@ -15,69 +14,112 @@ use crate::{
     context::AppContext,
     package_cache::download::{find_stored_object, is_a_zip, StoreDownloadError},
     resolve::{
-        addon::{exact, mod_or_plugin_folder, no_build},
-        FetchedThisRun, ProviderError, Resolved,
+        addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
+        ProviderError, Resolved,
     },
 };
 
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &SpigotAddon,
-    folder: &RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Resolved<SpigotAddon>, ProviderError> {
-    if mod_or_plugin_folder(folder) == Some(ProjectKind::Mod) {
+#[async_trait]
+impl ResolveAddon for SpigotAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
         let way_out = "SpigotMC only has plugins, so move it to `plugins/`.";
+        context.refuse_mods_folder(&self.resource, way_out)?;
+        let lookup = SpigotLookup::new(context, self).await?;
 
-        return Err(no_build(folder, ProjectKind::Mod, &addon.resource, way_out));
+        let version = lookup.version().await?;
+        let download = lookup.jar_of(&version).await?;
+        let resolved = AddonSource::Spigot(Self {
+            resource: self.resource.clone(),
+            version: Some(version.id.to_string()),
+        });
+
+        Ok(Resolved {
+            version_number: Some(version.name),
+            ..Resolved::new(resolved, ResolvedPackage::from(download))
+        })
+    }
+}
+
+struct SpigotLookup<'a> {
+    context: &'a ResolveContext<'a>,
+    addon: &'a SpigotAddon,
+    client: SpigetClient,
+    resource: SpigetResource,
+}
+
+impl<'a> SpigotLookup<'a> {
+    async fn new(
+        context: &'a ResolveContext<'a>,
+        addon: &'a SpigotAddon,
+    ) -> Result<Self, ProviderError> {
+        let client = context.app.spiget();
+        let resource = find_resource(&client, &addon.resource).await?;
+        refuse_what_cannot_be_downloaded(&resource)?;
+
+        Ok(Self {
+            context,
+            addon,
+            client,
+            resource,
+        })
     }
 
-    let client = ctx.spiget();
-    let resource = find_resource(&client, &addon.resource).await?;
-    refuse_what_cannot_be_downloaded(&resource)?;
-    let version =
-        match exact(&addon.version) {
-            Some(wanted) => numbered_version(&client, &resource, wanted).await?,
-            None => newest_version(&client, resource.id).await?.ok_or_else(|| {
-                ProviderError::NotFound {
-                    kind: "version of",
-                    name: resource.name.clone(),
-                }
-            })?,
-        };
-    let is_newest = version.id == resource.version.id;
-    let request = DownloadAddon {
-        url: client.download_url(resource.id, version.id, is_newest),
-        path: RelativePath::parse(&file_name(&resource, &version))?,
-        checksums: None,
-        size: None,
-    };
-    let download = match this_run.pin_download(ctx, &request, parent).await {
-        Ok(download) => download,
-        Err(error) => {
-            return Err(unavailable(&client, resource.id, version.id, error.into()).await);
+    async fn version(&self) -> Result<SpigetVersion, ProviderError> {
+        if let Some(wanted) = exact(&self.addon.version) {
+            return self.numbered_version(wanted).await;
         }
-    };
-    let stored = find_stored_object(&ctx.store, &download).await?;
-    let is_a_jar = match stored {
-        Some(object) => is_a_zip(ctx, &object.key)?,
-        None => false,
-    };
-    if !is_a_jar {
-        let cause = "SpigotMC did not send a jar".into();
+        let newest = self.client.newest_version(self.resource.id).await?;
 
-        return Err(unavailable(&client, resource.id, version.id, cause).await);
+        newest.ok_or_else(|| ProviderError::NotFound {
+            kind: "version of",
+            name: self.resource.name.clone(),
+        })
     }
-    let resolved = SpigotAddon {
-        resource: addon.resource.clone(),
-        version: Some(version.id.to_string()),
-    };
 
-    Ok(Resolved {
-        version_number: Some(version.name),
-        ..Resolved::new(resolved, ResolvedPackage::from(download))
-    })
+    async fn numbered_version(&self, wanted: &str) -> Result<SpigetVersion, ProviderError> {
+        let found = match wanted.parse() {
+            Ok(version) => self.client.version(self.resource.id, version).await?,
+            Err(_) => None,
+        };
+
+        found.ok_or_else(|| ProviderError::NotFound {
+            kind: "SpigotMC version id",
+            name: format!("{} {wanted}", self.resource.name),
+        })
+    }
+
+    async fn jar_of(&self, version: &SpigetVersion) -> Result<Download, ProviderError> {
+        let resource = self.resource.id;
+        let is_newest = version.id == self.resource.version.id;
+        let request = DownloadAddon {
+            url: self.client.download_url(resource, version.id, is_newest),
+            path: RelativePath::parse(&file_name(&self.resource, version))?,
+            checksums: None,
+            size: None,
+        };
+        let download = match self.context.pin_download(&request).await {
+            Ok(download) => download,
+            Err(error) => {
+                return Err(unavailable(&self.client, resource, version.id, error.into()).await);
+            }
+        };
+        if !self.is_a_jar(&download).await? {
+            let cause = "SpigotMC did not send a jar".into();
+
+            return Err(unavailable(&self.client, resource, version.id, cause).await);
+        }
+
+        Ok(download)
+    }
+
+    async fn is_a_jar(&self, download: &Download) -> Result<bool, ProviderError> {
+        let app = self.context.app;
+
+        Ok(match find_stored_object(&app.store, download).await? {
+            Some(object) => is_a_zip(app, &object.key)?,
+            None => false,
+        })
+    }
 }
 
 pub fn resource_id(written: &str) -> Option<u64> {
@@ -163,29 +205,6 @@ fn github_repository_with_releases(url: &str) -> Option<String> {
     let is_releases = url.host_str() == Some("github.com") && segments.next() == Some("releases");
 
     is_releases.then(|| format!("{owner}/{repository}"))
-}
-
-async fn numbered_version(
-    client: &SpigetClient,
-    resource: &SpigetResource,
-    wanted: &str,
-) -> Result<SpigetVersion, ProviderError> {
-    let found = match wanted.parse() {
-        Ok(version) => client.version(resource.id, version).await?,
-        Err(_) => None,
-    };
-
-    found.ok_or_else(|| ProviderError::NotFound {
-        kind: "SpigotMC version id",
-        name: format!("{} {wanted}", resource.name),
-    })
-}
-
-async fn newest_version(
-    client: &SpigetClient,
-    resource: u64,
-) -> Result<Option<SpigetVersion>, ProviderError> {
-    Ok(client.newest_version(resource).await?)
 }
 
 fn slug(resource: &SpigetResource) -> Option<&str> {

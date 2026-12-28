@@ -2,7 +2,7 @@ use mcman_model::{
     manifest::{Group, Manifest},
     platform::Platform,
 };
-use mcman_ops::{editing::ProjectKind, resolve::addon::modrinth::loaders_for};
+use mcman_ops::editing::ProjectKind;
 
 pub struct Surroundings {
     platforms: Vec<Platform>,
@@ -46,11 +46,11 @@ impl Surroundings {
     }
 
     pub fn project_kind(&self) -> ProjectKind {
-        ProjectKind::in_folder(&self.folder, &loaders_for(&self.platforms))
+        ProjectKind::in_folder(&self.folder, &Platform::loaders(&self.platforms))
     }
 
     pub fn platform_loaders(&self) -> Vec<String> {
-        loaders_for(&self.platforms)
+        Platform::loaders(&self.platforms)
     }
 
     pub fn loaders(&self, chosen: Option<&str>) -> Vec<String> {

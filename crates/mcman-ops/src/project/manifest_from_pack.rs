@@ -37,7 +37,6 @@ use crate::{
     export::loaders::platforms_of_loader_versions,
     package_cache::{cache_package, ObjectFile},
     resolve::{
-        addon::modrinth::loaders_for,
         fetch_projects, fetch_versions,
         include::{read_pack_header, resolve_include, PackHeader},
         FetchedThisRun,
@@ -302,7 +301,7 @@ impl ModrinthFiles {
         Ok(Self {
             versions_by_url,
             projects,
-            platform_loaders: loaders_for(platforms),
+            platform_loaders: Platform::loaders(platforms),
         })
     }
 

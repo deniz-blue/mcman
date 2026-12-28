@@ -2,12 +2,8 @@ use async_trait::async_trait;
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::{download::DownloadAddon, AddonSource},
-    package::{
-        recipe::BuildRecipe,
-        source::{download::Download, PinnedInput},
-        ResolvedPackage,
-    },
-    platform::Platform,
+    package::source::download::Download,
+    platform::{Platform, PlatformKind},
     project_kind::ProjectKind,
     satisfies::LATEST,
 };
@@ -15,9 +11,7 @@ use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{
-        artifacts::artifacts_of_selections, git::pin_git, FetchedThisRun, ProviderError, Resolved,
-    },
+    resolve::{FetchedThisRun, ProviderError, Resolved},
 };
 
 pub mod buildtools;
@@ -40,7 +34,7 @@ pub mod spigot;
 pub type ResolvedAddon = Resolved<AddonSource>;
 
 pub struct ResolveContext<'a> {
-    pub ctx: &'a AppContext,
+    pub app: &'a AppContext,
     pub manifest: &'a Location,
     pub platforms: &'a [Platform],
     pub folder: &'a RelativePath,
@@ -51,8 +45,62 @@ pub struct ResolveContext<'a> {
 impl ResolveContext<'_> {
     async fn pin_download(&self, request: &DownloadAddon) -> Result<Download, ProviderError> {
         self.this_run
-            .pin_download(self.ctx, request, self.parent)
+            .pin_download(self.app, request, self.parent)
             .await
+    }
+
+    fn minecraft_version(&self) -> Result<&str, ProviderError> {
+        Platform::minecraft_version(self.platforms).ok_or(ProviderError::PlatformRequired)
+    }
+
+    fn platform_version(&self, kind: PlatformKind) -> Option<&str> {
+        exact(&Platform::of_kind(self.platforms, kind)?.version)
+    }
+
+    fn mod_or_plugin_folder(&self) -> Option<ProjectKind> {
+        ProjectKind::mod_or_plugin_folder(&self.folder.to_string())
+    }
+
+    fn loaders_in_folder(&self) -> Result<Vec<String>, ProviderError> {
+        let declared = Platform::loaders(self.platforms);
+        let fitting = ProjectKind::loaders_fitting_folder(&self.folder.to_string(), &declared);
+
+        match self.mod_or_plugin_folder() {
+            Some(kind) if fitting.is_empty() && !declared.is_empty() => {
+                Err(ProviderError::NoPlatformForFolder {
+                    folder: self.folder.to_string(),
+                    kind: kind.name(),
+                    needed: match kind {
+                        ProjectKind::Plugin => "plugin server",
+                        _ => "mod loader",
+                    },
+                })
+            }
+            _ => Ok(fitting),
+        }
+    }
+
+    fn narrowed_by_folder(&self, loaders: &[String]) -> Option<ProjectKind> {
+        let left_some_out =
+            !loaders.is_empty() && loaders.len() < Platform::loaders(self.platforms).len();
+
+        self.mod_or_plugin_folder().filter(|_| left_some_out)
+    }
+
+    fn no_build(&self, kind: ProjectKind, name: &str, way_out: &'static str) -> ProviderError {
+        ProviderError::NoBuildForFolder {
+            folder: self.folder.to_string().into(),
+            kind: kind.name(),
+            name: name.into(),
+            way_out,
+        }
+    }
+
+    fn refuse_mods_folder(&self, name: &str, way_out: &'static str) -> Result<(), ProviderError> {
+        match self.mod_or_plugin_folder() {
+            Some(ProjectKind::Mod) => Err(self.no_build(ProjectKind::Mod, name, way_out)),
+            _ => Ok(()),
+        }
     }
 }
 
@@ -61,8 +109,34 @@ pub trait ResolveAddon: Send + Sync {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError>;
 }
 
+#[async_trait]
+impl ResolveAddon for AddonSource {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let addon: &dyn ResolveAddon = match self {
+            Self::Modrinth(inner) => inner,
+            Self::Download(inner) => inner,
+            Self::Jenkins(inner) => inner,
+            Self::BuildTools(inner) => inner,
+            Self::PaperMc(inner) => inner,
+            Self::Fabric(inner) => inner,
+            Self::NeoForge(inner) => inner,
+            Self::Forge(inner) => inner,
+            Self::Hangar(inner) => inner,
+            Self::Spigot(inner) => inner,
+            Self::GitHub(inner) => inner,
+            Self::Maven(inner) => inner,
+            Self::File(inner) => inner,
+            Self::Folder(inner) => inner,
+            Self::Git(inner) => inner,
+            Self::CurseForge(inner) => inner,
+        };
+
+        addon.resolve(context).await
+    }
+}
+
 pub async fn resolve_addon(
-    ctx: &AppContext,
+    app: &AppContext,
     manifest: &Location,
     addon: &AddonSource,
     platforms: &[Platform],
@@ -71,7 +145,7 @@ pub async fn resolve_addon(
     parent: &TaskHandle,
 ) -> Result<ResolvedAddon, ProviderError> {
     let context = ResolveContext {
-        ctx,
+        app,
         manifest,
         platforms,
         folder,
@@ -79,120 +153,11 @@ pub async fn resolve_addon(
         parent,
     };
 
-    match addon {
-        AddonSource::Modrinth(inner) => inner.resolve(&context).await,
-        AddonSource::Download(inner) => Ok(download::resolve(ctx, inner, this_run, parent)
-            .await?
-            .map(AddonSource::Download)),
-        AddonSource::Jenkins(inner) => Ok(jenkins::resolve(ctx, inner, folder, this_run, parent)
-            .await?
-            .map(AddonSource::Jenkins)),
-        AddonSource::BuildTools(inner) => {
-            Ok(buildtools::resolve(ctx, inner, platforms, this_run, parent)
-                .await?
-                .map(AddonSource::BuildTools))
-        }
-        AddonSource::PaperMc(inner) => {
-            Ok(papermc::resolve(ctx, inner, platforms, this_run, parent)
-                .await?
-                .map(AddonSource::PaperMc))
-        }
-        AddonSource::Fabric(inner) => Ok(fabric::resolve(ctx, inner, platforms, this_run, parent)
-            .await?
-            .map(AddonSource::Fabric)),
-        AddonSource::NeoForge(inner) => {
-            Ok(neoforge::resolve(ctx, inner, platforms, this_run, parent)
-                .await?
-                .map(AddonSource::NeoForge))
-        }
-        AddonSource::Forge(inner) => Ok(forge::resolve(ctx, inner, platforms, this_run, parent)
-            .await?
-            .map(AddonSource::Forge)),
-        AddonSource::Hangar(inner) => inner.resolve(&context).await,
-        AddonSource::Spigot(inner) => Ok(spigot::resolve(ctx, inner, folder, this_run, parent)
-            .await?
-            .map(AddonSource::Spigot)),
-        AddonSource::GitHub(inner) => Ok(github::resolve(ctx, inner, folder, this_run, parent)
-            .await?
-            .map(AddonSource::GitHub)),
-        AddonSource::Maven(inner) => Ok(maven::resolve(ctx, inner, this_run, parent)
-            .await?
-            .map(AddonSource::Maven)),
-        AddonSource::File(inner) => Ok(local::resolve_file(ctx, manifest, inner, this_run)
-            .await?
-            .map(AddonSource::File)),
-        AddonSource::Folder(inner) => Ok(local::resolve_folder(ctx, manifest, inner, this_run)
-            .await?
-            .map(AddonSource::Folder)),
-        AddonSource::Git(inner) => {
-            let inputs = vec![PinnedInput::Git(pin_git(inner).await?)];
-            let artifacts = artifacts_of_selections(ctx, &inputs, false, &[]).await?;
-            let checkout = ResolvedPackage {
-                inputs,
-                recipe: BuildRecipe {
-                    build: None,
-                    artifacts,
-                },
-                ..ResolvedPackage::default()
-            };
-
-            Ok(Resolved::new(addon.clone(), checkout))
-        }
-        AddonSource::CurseForge(inner) => Ok(curseforge::resolve(
-            ctx, inner, platforms, folder, this_run, parent,
-        )
-        .await?
-        .map(AddonSource::CurseForge)),
-    }
+    addon.resolve(&context).await
 }
 
 fn exact(requested: &Option<String>) -> Option<&str> {
     requested
         .as_deref()
         .filter(|requested| *requested != LATEST)
-}
-
-fn mod_or_plugin_folder(folder: &RelativePath) -> Option<ProjectKind> {
-    ProjectKind::mod_or_plugin_folder(&folder.to_string())
-}
-
-pub(crate) fn loaders_in_folder(
-    folder: &RelativePath,
-    declared: Vec<String>,
-) -> Result<Vec<String>, ProviderError> {
-    let Some(kind) = mod_or_plugin_folder(folder) else {
-        return Ok(declared);
-    };
-    let fitting: Vec<String> = declared
-        .iter()
-        .filter(|loader| ProjectKind::of_loader(loader).is_none_or(|of| of == kind))
-        .cloned()
-        .collect();
-
-    if fitting.is_empty() && !declared.is_empty() {
-        return Err(ProviderError::NoPlatformForFolder {
-            folder: folder.to_string(),
-            kind: kind.name(),
-            needed: match kind {
-                ProjectKind::Plugin => "plugin server",
-                _ => "mod loader",
-            },
-        });
-    }
-
-    Ok(fitting)
-}
-
-fn no_build(
-    folder: &RelativePath,
-    kind: ProjectKind,
-    name: &str,
-    way_out: &'static str,
-) -> ProviderError {
-    ProviderError::NoBuildForFolder {
-        folder: folder.to_string().into(),
-        kind: kind.name(),
-        name: name.into(),
-        way_out,
-    }
 }

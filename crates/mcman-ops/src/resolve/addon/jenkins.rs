@@ -1,38 +1,44 @@
+use async_trait::async_trait;
 use mcman_api::jenkins::{JenkinsClient, LAST_SUCCESSFUL_BUILD};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{download::DownloadAddon, jenkins::JenkinsAddon},
+    addons::{download::DownloadAddon, jenkins::JenkinsAddon, AddonSource},
     package::{source::download::Download, ResolvedPackage},
     satisfies::LATEST,
 };
-use mcman_output::TaskHandle;
 
-use crate::{
-    context::AppContext,
-    resolve::{addon::select::select_build, FetchedThisRun, ProviderError, Resolved},
+use crate::resolve::{
+    addon::{ResolveAddon, ResolveContext, ResolvedAddon},
+    ProviderError, Resolved,
 };
 
+#[async_trait]
+impl ResolveAddon for JenkinsAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let (resolved, download) = resolve_download(context, self).await?;
+        let resolved = AddonSource::Jenkins(resolved);
+
+        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    }
+}
+
 pub async fn resolve_download(
-    ctx: &AppContext,
+    context: &ResolveContext<'_>,
     addon: &JenkinsAddon,
-    folder: &RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
 ) -> Result<(JenkinsAddon, Download), ProviderError> {
     let selector = build_selector(addon.build.as_deref());
-    let build = JenkinsClient::new(ctx.cached_http.clone(), &addon.url)
+    let build = JenkinsClient::new(context.app.cached_http.clone(), &addon.url)
         .build(&addon.job, selector)
         .await?
         .ok_or_else(|| ProviderError::NotFound {
             kind: "Jenkins build",
             name: format!("{}/{selector}", addon.job),
         })?;
-    let artifact = select_build(
+    let artifact = context.select_build(
         &build.artifacts,
         |artifact| &artifact.file_name,
         addon.artifact.as_deref(),
         "artifact",
-        folder,
     )?;
 
     let request = DownloadAddon {
@@ -41,7 +47,7 @@ pub async fn resolve_download(
         checksums: None,
         size: None,
     };
-    let download = this_run.pin_download(ctx, &request, parent).await?;
+    let download = context.pin_download(&request).await?;
 
     let resolved = JenkinsAddon {
         build: Some(build.number.to_string()),
@@ -50,18 +56,6 @@ pub async fn resolve_download(
     };
 
     Ok((resolved, download))
-}
-
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &JenkinsAddon,
-    folder: &RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Resolved<JenkinsAddon>, ProviderError> {
-    let (resolved, download) = resolve_download(ctx, addon, folder, this_run, parent).await?;
-
-    Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
 }
 
 fn build_selector(build: Option<&str>) -> &str {

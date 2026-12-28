@@ -1,12 +1,12 @@
 use std::io::Read;
 
+use async_trait::async_trait;
 use mcman_api::forge::ForgeMavenClient;
 use mcman_model::{
-    addons::{forge::ForgeAddon, install::InstallKind},
+    addons::{forge::ForgeAddon, install::InstallKind, AddonSource},
     package::source::download::Download,
-    platform::{Platform, PlatformKind},
+    platform::PlatformKind,
 };
-use mcman_output::TaskHandle;
 use mcman_store::StoredObject;
 use zip::{result::ZipError, ZipArchive};
 
@@ -14,50 +14,46 @@ use crate::{
     context::AppContext,
     resolve::{
         addon::{
-            exact,
-            installer::{package_from_installer, pin_installer},
+            exact, installer::package_from_installer, ResolveAddon, ResolveContext, ResolvedAddon,
         },
         platform::latest_forge,
-        FetchedThisRun, ProviderError, Resolved,
+        ProviderError, Resolved,
     },
 };
 
 const INSTALLER_COMMAND_LINE: &str = "net/minecraftforge/installer/SimpleInstaller.class";
 
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &ForgeAddon,
-    platforms: &[Platform],
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Resolved<ForgeAddon>, ProviderError> {
-    let minecraft =
-        Platform::minecraft_version(platforms).ok_or(ProviderError::PlatformRequired)?;
-    let version = match exact(&addon.version).or_else(|| platform_loader(platforms)) {
-        Some(version) => version.to_owned(),
-        None => latest_forge(ctx, minecraft).await?,
-    };
-    let named = format!("Forge {version} for Minecraft {minecraft}");
+#[async_trait]
+impl ResolveAddon for ForgeAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let app = context.app;
+        let minecraft = context.minecraft_version()?;
+        let declared = exact(&self.version).or(context.platform_version(PlatformKind::Forge));
+        let version = match declared {
+            Some(version) => version.to_owned(),
+            None => latest_forge(app, minecraft).await?,
+        };
+        let named = format!("Forge {version} for Minecraft {minecraft}");
 
-    let installer =
-        ForgeMavenClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.forge_maven)
-            .published_installer(minecraft, &version)
-            .await?
-            .ok_or_else(|| ProviderError::NoInstaller {
-                loader: named.clone(),
-            })?;
-    let (installer, object) = pin_installer(ctx, installer, this_run, parent).await?;
-    if addon.install == InstallKind::Client && !installs_a_client(ctx, &installer, &object)? {
-        return Err(ProviderError::NoClientInstall { loader: named });
+        let maven =
+            ForgeMavenClient::with_base_url(app.cached_http.clone(), &app.api_urls.forge_maven);
+        let installer = maven.published_installer(minecraft, &version).await?;
+        let installer = installer.ok_or_else(|| ProviderError::NoInstaller {
+            loader: named.clone(),
+        })?;
+        let (installer, object) = context.pin_installer(installer).await?;
+        if self.install == InstallKind::Client && !installs_a_client(app, &installer, &object)? {
+            return Err(ProviderError::NoClientInstall { loader: named });
+        }
+
+        let package = package_from_installer(installer, self.install)?;
+        let resolved = AddonSource::Forge(Self {
+            install: self.install,
+            version: Some(version),
+        });
+
+        Ok(Resolved::new(resolved, package))
     }
-
-    let package = package_from_installer(installer, addon.install)?;
-    let resolved = ForgeAddon {
-        install: addon.install,
-        version: Some(version),
-    };
-
-    Ok(Resolved::new(resolved, package))
 }
 
 /// Forge installers from before the `--installClient` option can only install a client from
@@ -86,8 +82,4 @@ fn installs_a_client(
     Ok(class
         .windows(b"installClient".len())
         .any(|window| window == b"installClient"))
-}
-
-fn platform_loader(platforms: &[Platform]) -> Option<&str> {
-    exact(&Platform::of_kind(platforms, PlatformKind::Forge)?.version)
 }

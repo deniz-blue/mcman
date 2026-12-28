@@ -13,32 +13,30 @@ use mcman_model::{
         ResolvedPackage,
     },
 };
-use mcman_output::TaskHandle;
 use mcman_store::StoredObject;
 
-use crate::{
-    context::AppContext,
-    resolve::{FetchedThisRun, ProviderError},
-};
+use crate::resolve::{addon::ResolveContext, ProviderError};
 
 const SERVER_FOLDER: &str = "server";
 const GAME_FOLDER: &str = "client";
 const INSTALLED_IN_GAME_FOLDER: [&str; 2] = ["versions", "libraries"];
 
-pub async fn pin_installer(
-    ctx: &AppContext,
-    installer: PublishedFile,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<(Download, StoredObject), ProviderError> {
-    let request = DownloadAddon {
-        url: installer.url,
-        path: RelativePath::parse(&installer.file_name)?,
-        checksums: Some(installer.checksums),
-        size: None,
-    };
+impl ResolveContext<'_> {
+    pub async fn pin_installer(
+        &self,
+        installer: PublishedFile,
+    ) -> Result<(Download, StoredObject), ProviderError> {
+        let request = DownloadAddon {
+            url: installer.url,
+            path: RelativePath::parse(&installer.file_name)?,
+            checksums: Some(installer.checksums),
+            size: None,
+        };
 
-    this_run.fetch_download(ctx, &request, parent).await
+        self.this_run
+            .fetch_download(self.app, &request, self.parent)
+            .await
+    }
 }
 
 pub fn package_from_installer(

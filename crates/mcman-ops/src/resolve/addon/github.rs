@@ -1,57 +1,53 @@
+use async_trait::async_trait;
 use mcman_api::github::GitHubRelease;
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{download::DownloadAddon, github::GitHubAddon},
+    addons::{download::DownloadAddon, github::GitHubAddon, AddonSource},
     package::ResolvedPackage,
     satisfies::LATEST,
 };
-use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
     resolve::{
-        addon::{exact, select::select_build},
-        FetchedThisRun, ProviderError, Resolved,
+        addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
+        ProviderError, Resolved,
     },
 };
 
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &GitHubAddon,
-    folder: &RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Resolved<GitHubAddon>, ProviderError> {
-    let release = find_release(ctx, addon).await?;
-    let asset = select_build(
-        &release.assets,
-        |asset| &asset.name,
-        addon.asset.as_deref(),
-        "asset",
-        folder,
-    )?;
-    let checksums = asset
-        .sha256()
-        .map(|digest| Checksums::new(ChecksumAlgorithm::Sha256, digest.to_owned()))
-        .transpose()?;
+#[async_trait]
+impl ResolveAddon for GitHubAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let release = find_release(context.app, self).await?;
+        let asset = context.select_build(
+            &release.assets,
+            |asset| &asset.name,
+            self.asset.as_deref(),
+            "asset",
+        )?;
+        let checksums = asset
+            .sha256()
+            .map(|digest| Checksums::new(ChecksumAlgorithm::Sha256, digest.to_owned()))
+            .transpose()?;
 
-    let request = DownloadAddon {
-        url: asset.browser_download_url.clone(),
-        path: RelativePath::parse(&asset.name)?,
-        checksums,
-        size: Some(asset.size),
-    };
-    let download = this_run.pin_download(ctx, &request, parent).await?;
-    let resolved = GitHubAddon {
-        repository: addon.repository.clone(),
-        tag: Some(release.tag_name.clone()),
-        asset: Some(asset.name.clone()),
-    };
+        let request = DownloadAddon {
+            url: asset.browser_download_url.clone(),
+            path: RelativePath::parse(&asset.name)?,
+            checksums,
+            size: Some(asset.size),
+        };
+        let download = context.pin_download(&request).await?;
+        let resolved = AddonSource::GitHub(Self {
+            repository: self.repository.clone(),
+            tag: Some(release.tag_name.clone()),
+            asset: Some(asset.name.clone()),
+        });
 
-    Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    }
 }
 
 pub fn owner_and_name(repository: &str) -> Result<(&str, &str), ProviderError> {

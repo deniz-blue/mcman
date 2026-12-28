@@ -55,6 +55,15 @@ impl ProjectKind {
         }
     }
 
+    pub fn loaders_fitting_folder(folder: &str, declared: &[String]) -> Vec<String> {
+        let kind = Self::mod_or_plugin_folder(folder);
+        let fits = |loader: &&String| {
+            kind.is_none_or(|kind| Self::of_loader(loader).is_none_or(|of| of == kind))
+        };
+
+        declared.iter().filter(fits).cloned().collect()
+    }
+
     pub fn own_loaders(self, declared: &[String]) -> Vec<String> {
         declared
             .iter()

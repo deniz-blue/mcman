@@ -1,53 +1,42 @@
+use async_trait::async_trait;
 use mcman_api::neoforge::NeoForgeClient;
 use mcman_model::{
-    addons::neoforge::NeoForgeAddon,
-    platform::{Platform, PlatformKind},
+    addons::{neoforge::NeoForgeAddon, AddonSource},
+    platform::PlatformKind,
 };
-use mcman_output::TaskHandle;
 
-use crate::{
-    context::AppContext,
-    resolve::{
-        addon::{
-            exact,
-            installer::{package_from_installer, pin_installer},
-        },
-        platform::latest_neoforge,
-        FetchedThisRun, ProviderError, Resolved,
+use crate::resolve::{
+    addon::{
+        exact, installer::package_from_installer, ResolveAddon, ResolveContext, ResolvedAddon,
     },
+    platform::latest_neoforge,
+    ProviderError, Resolved,
 };
 
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &NeoForgeAddon,
-    platforms: &[Platform],
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Resolved<NeoForgeAddon>, ProviderError> {
-    let minecraft =
-        Platform::minecraft_version(platforms).ok_or(ProviderError::PlatformRequired)?;
-    let version = match exact(&addon.version).or_else(|| platform_loader(platforms)) {
-        Some(version) => version.to_owned(),
-        None => latest_neoforge(ctx, minecraft).await?,
-    };
+#[async_trait]
+impl ResolveAddon for NeoForgeAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let app = context.app;
+        let minecraft = context.minecraft_version()?;
+        let declared = exact(&self.version).or(context.platform_version(PlatformKind::NeoForge));
+        let version = match declared {
+            Some(version) => version.to_owned(),
+            None => latest_neoforge(app, minecraft).await?,
+        };
 
-    let installer =
-        NeoForgeClient::with_base_url(ctx.cached_http.clone(), &ctx.api_urls.neoforge_maven)
-            .published_installer(minecraft, &version)
-            .await?
-            .ok_or_else(|| ProviderError::NoInstaller {
-                loader: format!("NeoForge {version} for Minecraft {minecraft}"),
-            })?;
-    let (installer, _) = pin_installer(ctx, installer, this_run, parent).await?;
-    let package = package_from_installer(installer, addon.install)?;
-    let resolved = NeoForgeAddon {
-        install: addon.install,
-        version: Some(version),
-    };
+        let maven =
+            NeoForgeClient::with_base_url(app.cached_http.clone(), &app.api_urls.neoforge_maven);
+        let installer = maven.published_installer(minecraft, &version).await?;
+        let installer = installer.ok_or_else(|| ProviderError::NoInstaller {
+            loader: format!("NeoForge {version} for Minecraft {minecraft}"),
+        })?;
+        let (installer, _) = context.pin_installer(installer).await?;
+        let package = package_from_installer(installer, self.install)?;
+        let resolved = AddonSource::NeoForge(Self {
+            install: self.install,
+            version: Some(version),
+        });
 
-    Ok(Resolved::new(resolved, package))
-}
-
-fn platform_loader(platforms: &[Platform]) -> Option<&str> {
-    exact(&Platform::of_kind(platforms, PlatformKind::NeoForge)?.version)
+        Ok(Resolved::new(resolved, package))
+    }
 }

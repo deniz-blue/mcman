@@ -253,6 +253,18 @@ impl Platform {
             .as_deref()
     }
 
+    pub fn loaders(platforms: &[Self]) -> Vec<String> {
+        let mut loaders: Vec<String> = Vec::new();
+
+        for name in platforms.iter().flat_map(Self::accepts) {
+            if !loaders.iter().any(|loader| loader == name) {
+                loaders.push((*name).to_owned());
+            }
+        }
+
+        loaders
+    }
+
     pub fn type_name(&self) -> &'static str {
         self.kind.type_name()
     }
