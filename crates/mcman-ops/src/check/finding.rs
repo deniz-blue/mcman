@@ -3,6 +3,7 @@ use std::fmt;
 use mcman_model::addons::AddonMeta;
 use mcman_types::Side;
 use miette::SourceSpan;
+use thiserror::Error;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Severity {
@@ -82,13 +83,24 @@ impl fmt::Display for Finding {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Error)]
 pub enum Problem {
+    #[error(
+        "{} {} {id}{}, which is missing",
+        listed_briefly(.needed_by),
+        need_or_needs(.needed_by),
+        after_a_space(.versions)
+    )]
     MissingDependency {
         id: String,
         needed_by: Vec<String>,
         versions: Option<String>,
     },
+    #[error(
+        "{needed_by} {} {id} {versions}, but {} is there",
+        how_it_needs(*.is_optional),
+        listed(.found)
+    )]
     WrongVersion {
         id: String,
         needed_by: String,
@@ -96,41 +108,42 @@ pub enum Problem {
         found: Vec<String>,
         is_optional: bool,
     },
+    #[error("{needed_by} needs {platform} {versions}, but this is {found}")]
     WrongPlatformVersion {
         platform: &'static str,
         needed_by: String,
         versions: String,
         found: String,
     },
+    #[error("{declared_by} does not work with {with} {version}")]
     Incompatible {
         declared_by: String,
         with: String,
         version: String,
     },
+    #[error("{declared_by} may have problems with {with} {version}")]
     Conflicting {
         declared_by: String,
         with: String,
         version: String,
     },
+    #[error("{id} is there twice: {}{}", listed(.files), which_loads(.loads.as_deref(), *.is_refused))]
     SameModTwice {
         id: String,
         files: Vec<String>,
         loads: Option<String>,
         is_refused: bool,
     },
+    #[error("{file} is made for {}, so {loader} does not load it", listed(.made_for))]
     MadeForAnotherLoader {
         file: String,
         made_for: Vec<&'static str>,
         loader: &'static str,
     },
-    OnlyForOneSide {
-        name: String,
-        side: Side,
-    },
-    Unreadable {
-        file: String,
-        reason: String,
-    },
+    #[error("{name} only works on {}", one_of_the_side(*.side))]
+    OnlyForOneSide { name: String, side: Side },
+    #[error("{file} was not fully checked, {reason}")]
+    Unreadable { file: String, reason: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -156,94 +169,40 @@ pub enum Fix {
     },
 }
 
-impl fmt::Display for Problem {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::MissingDependency {
-                id,
-                needed_by,
-                versions,
-            } => {
-                let needs = match needed_by.len() {
-                    1 => "needs",
-                    _ => "need",
-                };
-                write!(f, "{} {needs} {id}", listed_briefly(needed_by))?;
-                if let Some(versions) = versions {
-                    write!(f, " {versions}")?;
-                }
-                f.write_str(", which is missing")
-            }
-            Self::WrongVersion {
-                id,
-                needed_by,
-                versions,
-                found,
-                is_optional,
-            } => {
-                let needs = if *is_optional {
-                    "only works with"
-                } else {
-                    "needs"
-                };
-                let found = listed(found);
-                write!(
-                    f,
-                    "{needed_by} {needs} {id} {versions}, but {found} is there"
-                )
-            }
-            Self::WrongPlatformVersion {
-                platform,
-                needed_by,
-                versions,
-                found,
-            } => write!(
-                f,
-                "{needed_by} needs {platform} {versions}, but this is {found}"
-            ),
-            Self::Incompatible {
-                declared_by,
-                with,
-                version,
-            } => write!(f, "{declared_by} does not work with {with} {version}"),
-            Self::Conflicting {
-                declared_by,
-                with,
-                version,
-            } => write!(f, "{declared_by} may have problems with {with} {version}"),
-            Self::SameModTwice {
-                id,
-                files,
-                loads,
-                is_refused,
-            } => {
-                write!(f, "{id} is there twice: {}", listed(files))?;
-                match loads {
-                    Some(loads) => write!(f, ", only {loads} loads"),
-                    None if *is_refused => Ok(()),
-                    None => f.write_str(", only one of them loads"),
-                }
-            }
-            Self::MadeForAnotherLoader {
-                file,
-                made_for,
-                loader,
-            } => write!(
-                f,
-                "{file} is made for {}, so {loader} does not load it",
-                listed(made_for)
-            ),
-            Self::OnlyForOneSide { name, side } => {
-                let side = match side {
-                    Side::Server => "a server",
-                    _ => "a client",
-                };
-                write!(f, "{name} only works on {side}")
-            }
-            Self::Unreadable { file, reason } => {
-                write!(f, "{file} was not fully checked, {reason}")
-            }
-        }
+fn need_or_needs(needed_by: &[String]) -> &'static str {
+    match needed_by.len() {
+        1 => "needs",
+        _ => "need",
+    }
+}
+
+fn how_it_needs(is_optional: bool) -> &'static str {
+    if is_optional {
+        "only works with"
+    } else {
+        "needs"
+    }
+}
+
+fn after_a_space(versions: &Option<String>) -> String {
+    versions
+        .as_ref()
+        .map(|versions| format!(" {versions}"))
+        .unwrap_or_default()
+}
+
+fn which_loads(loads: Option<&str>, is_refused: bool) -> String {
+    match loads {
+        Some(loads) => format!(", only {loads} loads"),
+        None if is_refused => String::new(),
+        None => ", only one of them loads".to_owned(),
+    }
+}
+
+fn one_of_the_side(side: Side) -> &'static str {
+    match side {
+        Side::Server => "a server",
+        _ => "a client",
     }
 }
 

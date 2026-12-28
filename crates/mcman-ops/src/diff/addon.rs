@@ -166,135 +166,31 @@ impl AddonState {
         packages: &[&ResolvedPackage],
     ) -> Option<Self> {
         let package = packages.first()?;
-        let inputs = || packages.iter().flat_map(|package| &package.inputs);
-        let downloads: Vec<&Download> = packages
-            .iter()
-            .flat_map(|package| package.downloads())
-            .collect();
-        let main = downloads
-            .iter()
-            .find(|download| download.modrinth.is_some() || download.curseforge.is_some())
-            .or_else(|| downloads.first())
-            .copied();
-        let hosted = main.and_then(|download| HostedFile::of_url(&download.url));
-        let file_names: Vec<String> = downloads
-            .iter()
-            .filter_map(|download| download.path.file_name())
-            .map(str::to_owned)
-            .collect();
-        let project_in_name = main
-            .and_then(|download| download.path.file_name())
-            .map(|name| FileName::read(name).project.to_owned());
-        let contents: Vec<Content> = inputs()
-            .flat_map(|input| match input {
-                PinnedInput::Download(download) => vec![Content::Download(download.clone())],
-                PinnedInput::Git(git) => vec![Content::Commit(git.commit.clone())],
-                PinnedInput::Text(text) => vec![Content::LocalFile(text.contents.clone())],
-                PinnedInput::Archive(archive) => {
-                    vec![Content::Archive(format!("{:?}", archive.checksums))]
-                }
-                PinnedInput::Folder(folder) => folder
-                    .files
-                    .iter()
-                    .map(|file| Content::LocalFile(format!("{:?}", file.checksums)))
-                    .collect(),
-            })
-            .collect();
-        let folder = match main {
-            Some(download) => directory.join(&download.path.parent().unwrap_or_default()),
-            None => directory.clone(),
-        };
-
-        let modrinth = main.and_then(|download| download.modrinth.as_ref());
-        let curseforge = main.and_then(|download| download.curseforge.as_ref());
-
-        let (identity, source) = match (modrinth, curseforge, &hosted, declared) {
-            (Some(origin), ..) => (identity("modrinth", &origin.project_id), "Modrinth"),
-            (None, Some(origin), ..) => (
-                identity("curseforge", origin.project_id.to_string()),
-                "CurseForge",
-            ),
-            (None, None, Some(HostedFile::Modrinth { project }), _) => {
-                (identity("modrinth", project), "Modrinth")
-            }
-            (None, None, Some(HostedFile::GitHub { repository, .. }), _) => (
-                identity(
-                    "github",
-                    format!(
-                        "{} {}",
-                        repository.to_lowercase(),
-                        project_in_name.as_deref().unwrap_or_default()
-                    ),
-                ),
-                "GitHub",
-            ),
-            (None, None, Some(HostedFile::Hangar { project, .. }), _) => {
-                (identity("hangar", project.to_lowercase()), "Hangar")
-            }
-            (None, None, None, Some(declared)) => (
-                identity_of_source(declared, project_in_name.as_deref()),
-                declared.kind().source_name(),
-            ),
-            (None, None, None, None) => (
-                identity("file", project_in_name.clone().unwrap_or_default()),
-                "URL",
-            ),
-        };
-
+        let downloads = Downloads::of(packages);
+        let (identity, source) = downloads.identity(declared);
         let title = package
             .meta
             .display_name
             .clone()
-            .or_else(|| modrinth.map(|origin| origin.project_title.clone()))
-            .or_else(|| curseforge.and_then(|origin| origin.project_title.clone()))
-            .or_else(|| match declared {
-                Some(AddonSource::GitHub(_) | AddonSource::Spigot(_)) => project_in_name.clone(),
-                declared => declared.and_then(title_of_source),
-            })
-            .or_else(|| project_in_name.clone())
-            .or_else(|| declared.map(AddonSource::name))
+            .or_else(|| downloads.title(declared))
             .unwrap_or_else(|| identity.key.clone());
 
-        let version = match declared {
-            Some(declared) => version_of_source(declared, main),
-            None => None,
-        }
-        .or_else(|| match &hosted {
-            Some(HostedFile::GitHub { tag, .. }) => Some(tag.clone()),
-            Some(HostedFile::Hangar { version, .. }) => Some(version.clone()),
-            _ => None,
-        })
-        .or_else(|| {
-            inputs().find_map(|input| match input {
-                PinnedInput::Git(git) => Some(git.commit.chars().take(7).collect()),
-                _ => None,
-            })
-        });
-
-        let page = page_of(modrinth, curseforge, hosted.as_ref(), declared);
-        let aliases = [
-            Some(title.clone()),
-            modrinth.and_then(|origin| origin.project_slug.clone()),
-            project_in_name,
-            declared.and_then(title_of_source),
-        ]
-        .into_iter()
-        .flatten()
-        .map(|alias| normalized(&alias))
-        .filter(|alias| !alias.is_empty())
-        .collect();
-
         Some(Self {
-            title,
-            version,
-            page,
+            version: downloads.version(declared).or_else(|| commit_of(packages)),
+            page: page_of(
+                downloads.modrinth(),
+                downloads.curseforge(),
+                downloads.hosted.as_ref(),
+                declared,
+            ),
             source,
-            folder,
+            folder: downloads.folder_under(directory),
             side: package.meta.side,
             identity,
-            file_names,
-            aliases,
-            contents,
+            aliases: downloads.aliases(&title, declared),
+            file_names: downloads.file_names,
+            contents: contents_of(packages),
+            title,
         })
     }
 
@@ -497,6 +393,165 @@ impl HostedFile {
             _ => None,
         }
     }
+}
+
+struct Downloads<'a> {
+    main: Option<&'a Download>,
+    hosted: Option<HostedFile>,
+    file_names: Vec<String>,
+    project_in_name: Option<String>,
+}
+
+impl<'a> Downloads<'a> {
+    fn of(packages: &[&'a ResolvedPackage]) -> Self {
+        let downloads: Vec<&Download> = packages
+            .iter()
+            .flat_map(|package| package.downloads())
+            .collect();
+        let main = downloads
+            .iter()
+            .find(|download| download.modrinth.is_some() || download.curseforge.is_some())
+            .or_else(|| downloads.first())
+            .copied();
+        let file_names = downloads
+            .iter()
+            .filter_map(|download| download.path.file_name())
+            .map(str::to_owned)
+            .collect();
+        let project_in_name = main
+            .and_then(|download| download.path.file_name())
+            .map(|name| FileName::read(name).project.to_owned());
+
+        Self {
+            main,
+            hosted: main.and_then(|download| HostedFile::of_url(&download.url)),
+            file_names,
+            project_in_name,
+        }
+    }
+
+    fn modrinth(&self) -> Option<&'a ModrinthOrigin> {
+        self.main.and_then(|download| download.modrinth.as_ref())
+    }
+
+    fn curseforge(&self) -> Option<&'a CurseForgeOrigin> {
+        self.main.and_then(|download| download.curseforge.as_ref())
+    }
+
+    fn folder_under(&self, directory: &RelativePath) -> RelativePath {
+        match self.main {
+            Some(download) => directory.join(&download.path.parent().unwrap_or_default()),
+            None => directory.clone(),
+        }
+    }
+
+    fn identity(&self, declared: Option<&AddonSource>) -> (AddonIdentity, &'static str) {
+        let project_in_name = self.project_in_name.as_deref();
+        let by_origin = (self.modrinth(), self.curseforge(), &self.hosted, declared);
+
+        match by_origin {
+            (Some(origin), ..) => (identity("modrinth", &origin.project_id), "Modrinth"),
+            (None, Some(origin), ..) => (
+                identity("curseforge", origin.project_id.to_string()),
+                "CurseForge",
+            ),
+            (None, None, Some(HostedFile::Modrinth { project }), _) => {
+                (identity("modrinth", project), "Modrinth")
+            }
+            (None, None, Some(HostedFile::GitHub { repository, .. }), _) => (
+                identity(
+                    "github",
+                    format!(
+                        "{} {}",
+                        repository.to_lowercase(),
+                        project_in_name.unwrap_or_default()
+                    ),
+                ),
+                "GitHub",
+            ),
+            (None, None, Some(HostedFile::Hangar { project, .. }), _) => {
+                (identity("hangar", project.to_lowercase()), "Hangar")
+            }
+            (None, None, None, Some(declared)) => (
+                identity_of_source(declared, project_in_name),
+                declared.kind().source_name(),
+            ),
+            (None, None, None, None) => {
+                (identity("file", project_in_name.unwrap_or_default()), "URL")
+            }
+        }
+    }
+
+    fn title(&self, declared: Option<&AddonSource>) -> Option<String> {
+        self.modrinth()
+            .map(|origin| origin.project_title.clone())
+            .or_else(|| {
+                self.curseforge()
+                    .and_then(|origin| origin.project_title.clone())
+            })
+            .or_else(|| match declared {
+                Some(AddonSource::GitHub(_) | AddonSource::Spigot(_)) => {
+                    self.project_in_name.clone()
+                }
+                declared => declared.and_then(title_of_source),
+            })
+            .or_else(|| self.project_in_name.clone())
+            .or_else(|| declared.map(AddonSource::name))
+    }
+
+    fn version(&self, declared: Option<&AddonSource>) -> Option<String> {
+        declared
+            .and_then(|declared| version_of_source(declared, self.main))
+            .or_else(|| match &self.hosted {
+                Some(HostedFile::GitHub { tag, .. }) => Some(tag.clone()),
+                Some(HostedFile::Hangar { version, .. }) => Some(version.clone()),
+                _ => None,
+            })
+    }
+
+    fn aliases(&self, title: &str, declared: Option<&AddonSource>) -> Vec<String> {
+        [
+            Some(title.to_owned()),
+            self.modrinth()
+                .and_then(|origin| origin.project_slug.clone()),
+            self.project_in_name.clone(),
+            declared.and_then(title_of_source),
+        ]
+        .into_iter()
+        .flatten()
+        .map(|alias| normalized(&alias))
+        .filter(|alias| !alias.is_empty())
+        .collect()
+    }
+}
+
+fn contents_of(packages: &[&ResolvedPackage]) -> Vec<Content> {
+    packages
+        .iter()
+        .flat_map(|package| &package.inputs)
+        .flat_map(|input| match input {
+            PinnedInput::Download(download) => vec![Content::Download(download.clone())],
+            PinnedInput::Git(git) => vec![Content::Commit(git.commit.clone())],
+            PinnedInput::Text(text) => vec![Content::LocalFile(text.contents.clone())],
+            PinnedInput::Archive(archive) => {
+                vec![Content::Archive(format!("{:?}", archive.checksums))]
+            }
+            PinnedInput::Folder(folder) => folder
+                .files
+                .iter()
+                .map(|file| Content::LocalFile(format!("{:?}", file.checksums)))
+                .collect(),
+        })
+        .collect()
+}
+
+fn commit_of(packages: &[&ResolvedPackage]) -> Option<String> {
+    let mut inputs = packages.iter().flat_map(|package| &package.inputs);
+
+    inputs.find_map(|input| match input {
+        PinnedInput::Git(git) => Some(git.commit.chars().take(7).collect()),
+        _ => None,
+    })
 }
 
 fn identity(kind: &'static str, key: impl Into<String>) -> AddonIdentity {

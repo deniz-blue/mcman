@@ -72,6 +72,51 @@ struct MissingMod {
     jars: Vec<usize>,
 }
 
+type CopiesById<'a> = BTreeMap<&'a str, Vec<Loaded<'a>>>;
+
+struct Twice<'a> {
+    id: &'a str,
+    copies: Vec<Loaded<'a>>,
+    second_copy: SecondCopy,
+}
+
+enum Complaint {
+    AlreadyMade,
+    New(Problem, Option<Fix>),
+    NothingThere,
+}
+
+fn note_missing(
+    missing: &mut BTreeMap<String, MissingMod>,
+    loaded: Loaded<'_>,
+    relation: &Relation,
+) {
+    let ids: Vec<&str> = relation
+        .any_of
+        .iter()
+        .map(|wanted| wanted.id.as_str())
+        .collect();
+    let versions = match relation.any_of.as_slice() {
+        [wanted] if !wanted.versions.accepts_anything() => Some(wanted.versions.to_string()),
+        _ => None,
+    };
+    let needed = missing
+        .entry(ids.join(" or "))
+        .or_insert_with(|| MissingMod {
+            needed_by: Vec::new(),
+            versions: Vec::new(),
+            jars: Vec::new(),
+        });
+    if !needed.jars.contains(&loaded.jar) {
+        needed.jars.push(loaded.jar);
+    }
+    let needed_by = &loaded.metadata.name;
+    if !needed.needed_by.contains(needed_by) {
+        needed.needed_by.push(needed_by.clone());
+        needed.versions.push(versions);
+    }
+}
+
 struct LoaderCheck<'a> {
     runtime: &'a Runtime,
     jars: Vec<&'a TargetJar>,
@@ -274,12 +319,22 @@ impl<'a> LoaderCheck<'a> {
     }
 
     fn find_second_copies(&mut self) {
+        let (own, provided) = self.top_level_copies();
+        let mut twice = self.installed_twice(&own);
+        twice.extend(self.provided_twice(&own, &provided));
+
+        for second in twice {
+            self.report_second_copy(second);
+        }
+    }
+
+    fn top_level_copies(&self) -> (CopiesById<'a>, CopiesById<'a>) {
         let loader = self.runtime.loader;
-        let mut own: BTreeMap<&str, Vec<Loaded<'a>>> = BTreeMap::new();
-        let mut provided: BTreeMap<&str, Vec<Loaded<'a>>> = BTreeMap::new();
+        let mut own = CopiesById::new();
+        let mut provided = CopiesById::new();
 
         for loaded in self.loaded.iter().filter(|loaded| loaded.is_top_level) {
-            let copies = own.entry(&loaded.metadata.id).or_default();
+            let copies: &mut Vec<Loaded<'a>> = own.entry(&loaded.metadata.id).or_default();
             if copies.iter().all(|held| held.jar != loaded.jar) {
                 copies.push(*loaded);
             }
@@ -290,25 +345,39 @@ impl<'a> LoaderCheck<'a> {
             }
         }
 
-        let mut problems = Vec::new();
-        for (id, copies) in &own {
-            if copies.len() < 2 {
-                continue;
-            }
-            let is_second_entry = copies.iter().any(|copy| {
-                self.loaded
-                    .iter()
-                    .find(|loaded| loaded.jar == copy.jar && loaded.is_top_level)
-                    .is_some_and(|first| first.metadata.id != *id)
-            });
-            let second_copy = if is_second_entry {
-                SecondCopy::Refused
-            } else {
-                loader.second_copy()
-            };
-            problems.push((*id, copies.clone(), second_copy));
-        }
-        for (id, providers) in &provided {
+        (own, provided)
+    }
+
+    fn installed_twice(&self, own: &CopiesById<'a>) -> Vec<Twice<'a>> {
+        let repeated = own.iter().filter(|(_, copies)| copies.len() > 1);
+
+        repeated
+            .map(|(id, copies)| {
+                let is_second_entry = copies.iter().any(|copy| {
+                    self.loaded
+                        .iter()
+                        .find(|loaded| loaded.jar == copy.jar && loaded.is_top_level)
+                        .is_some_and(|first| first.metadata.id != *id)
+                });
+                let second_copy = if is_second_entry {
+                    SecondCopy::Refused
+                } else {
+                    self.runtime.loader.second_copy()
+                };
+
+                Twice {
+                    id,
+                    copies: copies.clone(),
+                    second_copy,
+                }
+            })
+            .collect()
+    }
+
+    fn provided_twice(&self, own: &CopiesById<'a>, provided: &CopiesById<'a>) -> Vec<Twice<'a>> {
+        let mut twice = Vec::new();
+
+        for (id, providers) in provided {
             let mut copies = own.get(id).cloned().unwrap_or_default();
             let owners = copies.len();
             for provider in providers {
@@ -326,34 +395,42 @@ impl<'a> LoaderCheck<'a> {
                 .collect();
             provider_ids.sort_unstable();
             provider_ids.dedup();
-            let second_copy = match loader {
+            let second_copy = match self.runtime.loader {
                 JarLoader::Quilt => SecondCopy::Refused,
                 _ if provider_ids.len() > 1 => SecondCopy::Refused,
                 _ => SecondCopy::OneIgnored,
             };
-            problems.push((*id, copies, second_copy));
-        }
-
-        for (id, mut copies, second_copy) in problems {
-            copies.sort_by(|left, right| {
-                latest_first(&left.metadata.version, &right.metadata.version)
+            twice.push(Twice {
+                id,
+                copies,
+                second_copy,
             });
-            let file = |copy: &Loaded<'_>| self.jars[copy.jar].file.clone();
-            let problem = Problem::SameModTwice {
-                id: id.to_owned(),
-                files: copies.iter().map(file).collect(),
-                loads: (second_copy == SecondCopy::OlderIgnored).then(|| file(&copies[0])),
-                is_refused: second_copy == SecondCopy::Refused,
-            };
-            let severity = match second_copy {
-                SecondCopy::Refused => Severity::Error,
-                SecondCopy::OlderIgnored | SecondCopy::OneIgnored => Severity::Warning,
-            };
-
-            let jars: Vec<usize> = copies.iter().map(|copy| copy.jar).collect();
-
-            self.report(severity, problem, None, &jars);
         }
+
+        twice
+    }
+
+    fn report_second_copy(&mut self, second: Twice<'a>) {
+        let Twice {
+            id,
+            mut copies,
+            second_copy,
+        } = second;
+        copies.sort_by(|left, right| latest_first(&left.metadata.version, &right.metadata.version));
+        let file = |copy: &Loaded<'_>| self.jars[copy.jar].file.clone();
+        let problem = Problem::SameModTwice {
+            id: id.to_owned(),
+            files: copies.iter().map(file).collect(),
+            loads: (second_copy == SecondCopy::OlderIgnored).then(|| file(&copies[0])),
+            is_refused: second_copy == SecondCopy::Refused,
+        };
+        let severity = match second_copy {
+            SecondCopy::Refused => Severity::Error,
+            SecondCopy::OlderIgnored | SecondCopy::OneIgnored => Severity::Warning,
+        };
+        let jars: Vec<usize> = copies.iter().map(|copy| copy.jar).collect();
+
+        self.report(severity, problem, None, &jars);
     }
 
     fn key(&self, id: &str) -> String {
@@ -543,9 +620,29 @@ impl<'a> LoaderCheck<'a> {
         if is_met {
             return;
         }
-        let needed_by = loaded.metadata.name.clone();
         let is_optional = relation.kind == DependencyKind::Optional;
-        let mut unmet = None;
+
+        match self.complaint_about(loaded, outcomes, is_optional) {
+            Complaint::AlreadyMade => {}
+            Complaint::New(problem, fix) => {
+                self.report(Severity::Error, problem, fix, &[loaded.jar]);
+            }
+            Complaint::NothingThere => {
+                if !is_optional && !self.is_met_by_a_disabled_mod(relation) {
+                    note_missing(missing, loaded, relation);
+                }
+            }
+        }
+    }
+
+    fn complaint_about(
+        &mut self,
+        loaded: Loaded<'a>,
+        outcomes: Vec<(&WantedMod, DependencyState<'a>)>,
+        is_optional: bool,
+    ) -> Complaint {
+        let needed_by = &loaded.metadata.name;
+        let mut complaint = Complaint::NothingThere;
 
         for (wanted, outcome) in outcomes {
             match outcome {
@@ -554,9 +651,9 @@ impl<'a> LoaderCheck<'a> {
                     platform_entry,
                     found,
                 } => {
-                    let complaint = (loaded.jar, platform, wanted.versions.to_string());
-                    if !self.platform_complaints.insert(complaint) {
-                        return;
+                    let made = (loaded.jar, platform, wanted.versions.to_string());
+                    if !self.platform_complaints.insert(made) {
+                        return Complaint::AlreadyMade;
                     }
                     let fix = self.platform_fix(loaded.jar, wanted, platform_entry, found);
                     let problem = Problem::WrongPlatformVersion {
@@ -565,8 +662,8 @@ impl<'a> LoaderCheck<'a> {
                         versions: wanted.versions.to_string(),
                         found: found.to_owned(),
                     };
-                    unmet = Some((problem, fix));
-                    break;
+
+                    return Complaint::New(problem, fix);
                 }
                 DependencyState::WrongVersion(copies) => {
                     let fix = copies.first().and_then(|latest| {
@@ -584,49 +681,22 @@ impl<'a> LoaderCheck<'a> {
                         found: copies.iter().map(|copy| copy.version.to_owned()).collect(),
                         is_optional,
                     };
-                    unmet = Some((problem, fix));
+                    complaint = Complaint::New(problem, fix);
                 }
                 DependencyState::Met | DependencyState::Absent => {}
             }
         }
 
-        if let Some((problem, fix)) = unmet {
-            self.report(Severity::Error, problem, fix, &[loaded.jar]);
-            return;
-        }
-        let is_disabled_here = relation.met_by_disabled_mods
+        complaint
+    }
+
+    fn is_met_by_a_disabled_mod(&self, relation: &Relation) -> bool {
+        relation.met_by_disabled_mods
             && relation.any_of.iter().any(|wanted| {
                 self.disabled.iter().any(|disabled| {
                     disabled.id == wanted.id && wanted.versions.accepts(&disabled.version)
                 })
-            });
-        if is_optional || is_disabled_here {
-            return;
-        }
-
-        let ids: Vec<&str> = relation
-            .any_of
-            .iter()
-            .map(|wanted| wanted.id.as_str())
-            .collect();
-        let versions = match relation.any_of.as_slice() {
-            [wanted] if !wanted.versions.accepts_anything() => Some(wanted.versions.to_string()),
-            _ => None,
-        };
-        let needed = missing
-            .entry(ids.join(" or "))
-            .or_insert_with(|| MissingMod {
-                needed_by: Vec::new(),
-                versions: Vec::new(),
-                jars: Vec::new(),
-            });
-        if !needed.jars.contains(&loaded.jar) {
-            needed.jars.push(loaded.jar);
-        }
-        if !needed.needed_by.contains(&needed_by) {
-            needed.needed_by.push(needed_by);
-            needed.versions.push(versions);
-        }
+            })
     }
 
     fn platform_fix(
