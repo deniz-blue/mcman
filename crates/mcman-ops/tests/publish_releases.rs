@@ -324,15 +324,12 @@ async fn a_new_file_goes_to_curseforge_under_the_minecraft_version() {
         "https://www.curseforge.com/minecraft/modpacks/neko/files/999"
     );
     for request in server.requests() {
-        match request.line.contains("/api/") {
-            true => {
-                assert_eq!(request.header("x-api-token"), Some(CURSEFORGE_TOKEN));
-                assert_eq!(request.header("x-api-key"), None);
-            }
-            false => {
-                assert_eq!(request.header("x-api-key"), Some(CURSEFORGE_KEY));
-                assert_eq!(request.header("x-api-token"), None);
-            }
+        if request.line.contains("/api/") {
+            assert_eq!(request.header("x-api-token"), Some(CURSEFORGE_TOKEN));
+            assert_eq!(request.header("x-api-key"), None);
+        } else {
+            assert_eq!(request.header("x-api-key"), Some(CURSEFORGE_KEY));
+            assert_eq!(request.header("x-api-token"), None);
         }
     }
     let [upload] = posted(&server).try_into().expect("one upload");

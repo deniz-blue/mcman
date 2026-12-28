@@ -268,9 +268,10 @@ impl Entry {
         let parsed = |folder: &str| RelativePath::parse(folder).unwrap_or_default();
         let joined = parsed(&self.folder).join(&parsed(&self.name));
 
-        match joined.is_root() {
-            true => String::new(),
-            false => joined.to_string(),
+        if joined.is_root() {
+            String::new()
+        } else {
+            joined.to_string()
         }
     }
 

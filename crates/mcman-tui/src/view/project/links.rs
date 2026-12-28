@@ -37,9 +37,10 @@ fn icon_of(url: &str) -> Icon {
 fn named(app: &App, link: &PageLink) -> String {
     let icons = app.icons();
 
-    match icons.has_pictures() {
-        true => icons.before(icon_of(&link.url), &link.label),
-        false => link.label.clone(),
+    if icons.has_pictures() {
+        icons.before(icon_of(&link.url), &link.label)
+    } else {
+        link.label.clone()
     }
 }
 

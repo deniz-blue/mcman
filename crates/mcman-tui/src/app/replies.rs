@@ -229,8 +229,9 @@ pub(crate) fn lines_about(problem: &LockProblem, most_entries: usize) -> Vec<Str
 }
 
 fn described(entry: &UnlockedEntry) -> String {
-    match entry.reason.starts_with(&format!("`{}`", entry.name)) {
-        true => entry.reason.clone(),
-        false => format!("{}: {}", entry.name, entry.reason),
+    if entry.reason.starts_with(&format!("`{}`", entry.name)) {
+        entry.reason.clone()
+    } else {
+        format!("{}: {}", entry.name, entry.reason)
     }
 }

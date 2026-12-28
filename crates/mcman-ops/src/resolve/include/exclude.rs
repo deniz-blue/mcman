@@ -101,9 +101,10 @@ pub(super) async fn leave_out(
     let names_modrinth_projects = excluded
         .iter()
         .any(|excluded| matches!(excluded, Excluded::Modrinth(_)));
-    let projects_by_hash = match kind == PackFormat::Mrpack && names_modrinth_projects {
-        true => modrinth_projects_by_hash(ctx, &packages).await?,
-        false => HashMap::new(),
+    let projects_by_hash = if kind == PackFormat::Mrpack && names_modrinth_projects {
+        modrinth_projects_by_hash(ctx, &packages).await?
+    } else {
+        HashMap::new()
     };
     let mut exclusion = Exclusion {
         excluded,

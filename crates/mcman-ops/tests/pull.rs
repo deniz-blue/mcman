@@ -228,9 +228,10 @@ fn lines(changes: &[Change]) -> Vec<String> {
     changes
         .iter()
         .map(|change| {
-            let picked = match change.is_picked_by_default {
-                true => "+",
-                false => "-",
+            let picked = if change.is_picked_by_default {
+                "+"
+            } else {
+                "-"
             };
 
             format!("{picked} {} {change}", change.event)

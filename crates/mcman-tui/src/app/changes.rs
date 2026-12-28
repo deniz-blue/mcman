@@ -158,13 +158,13 @@ impl App {
     }
 
     pub(crate) fn chosen(&self) -> Vec<EntryId> {
-        match self.marks.is_empty() {
-            true => self
-                .current()
+        if self.marks.is_empty() {
+            self.current()
                 .map(|entry| entry.id.clone())
                 .into_iter()
-                .collect(),
-            false => self.marks.iter().cloned().collect(),
+                .collect()
+        } else {
+            self.marks.iter().cloned().collect()
         }
     }
 

@@ -301,9 +301,10 @@ impl<'a> LoaderCheck<'a> {
                     .find(|loaded| loaded.jar == copy.jar && loaded.is_top_level)
                     .is_some_and(|first| first.metadata.id != *id)
             });
-            let second_copy = match is_second_entry {
-                true => SecondCopy::Refused,
-                false => loader.second_copy(),
+            let second_copy = if is_second_entry {
+                SecondCopy::Refused
+            } else {
+                loader.second_copy()
             };
             problems.push((*id, copies.clone(), second_copy));
         }
@@ -356,9 +357,10 @@ impl<'a> LoaderCheck<'a> {
     }
 
     fn key(&self, id: &str) -> String {
-        match self.runtime.loader.runs_mods() {
-            true => id.to_owned(),
-            false => id.to_lowercase(),
+        if self.runtime.loader.runs_mods() {
+            id.to_owned()
+        } else {
+            id.to_lowercase()
         }
     }
 
@@ -503,9 +505,10 @@ impl<'a> LoaderCheck<'a> {
             .iter()
             .any(|copy| copy.version == UNKNOWN_VERSION || wanted.versions.accepts(copy.version));
 
-        match accepted {
-            true => DependencyState::Met,
-            false => DependencyState::WrongVersion(
+        if accepted {
+            DependencyState::Met
+        } else {
+            DependencyState::WrongVersion(
                 copies
                     .iter()
                     .map(|copy| PresentVersion {
@@ -513,7 +516,7 @@ impl<'a> LoaderCheck<'a> {
                         jar: copy.jar,
                     })
                     .collect(),
-            ),
+            )
         }
     }
 

@@ -164,9 +164,10 @@ impl Server {
                 None => {}
                 Some(entry) if entry.is_file => {
                     let found = content(folder, path, entry.executable).await?;
-                    match holds_recorded(&found, path, recorded) {
-                        true => removed.push(path.clone()),
-                        false => left_alone.push(path.clone()),
+                    if holds_recorded(&found, path, recorded) {
+                        removed.push(path.clone())
+                    } else {
+                        left_alone.push(path.clone())
                     }
                 }
                 Some(_) => left_alone.push(path.clone()),

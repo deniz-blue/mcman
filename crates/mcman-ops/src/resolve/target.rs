@@ -154,9 +154,10 @@ pub async fn resolve_targets(
             plans.push((resolved.failed, None));
             continue;
         }
-        let platforms = match resolved.failed.is_empty() {
-            true => resolved.platforms,
-            false => declared[index].held.to_vec(),
+        let platforms = if resolved.failed.is_empty() {
+            resolved.platforms
+        } else {
+            declared[index].held.to_vec()
         };
         let reusable = held[index].filter(|held| !reuse.resolves() || held.platforms == platforms);
         let held = reusable.unwrap_or(&empty);
@@ -283,9 +284,10 @@ pub async fn resolve_targets(
             })
         };
 
-        match is_pinned {
-            true => reuse.resolve_new(task, label, declared.span, resolve).await,
-            false => resolve_again(task, label, declared.span, resolve).await,
+        if is_pinned {
+            reuse.resolve_new(task, label, declared.span, resolve).await
+        } else {
+            resolve_again(task, label, declared.span, resolve).await
         }
     };
     let resolve_include_job = async |job: &Job<IncludeKey<'_>>| {
@@ -553,9 +555,10 @@ async fn reread_package(
             task,
         )
         .await?;
-        let recipe = match inputs != package.inputs && reuse.resolves() {
-            true => recipe_of(ctx, declaration, &inputs).await?,
-            false => package.recipe.clone(),
+        let recipe = if inputs != package.inputs && reuse.resolves() {
+            recipe_of(ctx, declaration, &inputs).await?
+        } else {
+            package.recipe.clone()
         };
         packages.push(ResolvedPackage {
             inputs,

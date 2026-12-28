@@ -90,9 +90,10 @@ fn text_line(parts: &[Marked], colors: &Colors) -> Line<'static> {
     });
     let line = Line::from(spans.collect::<Vec<_>>());
 
-    match is_heading {
-        true => line.style(Style::new().add_modifier(Modifier::BOLD)),
-        false => line,
+    if is_heading {
+        line.style(Style::new().add_modifier(Modifier::BOLD))
+    } else {
+        line
     }
 }
 

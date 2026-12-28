@@ -57,9 +57,10 @@ impl Columns {
     fn lay_out(&self, app: &App, cells: Cells, width: u16) -> Vec<Line<'static>> {
         let mut tail = cells.version.spans;
         let newer = Span::styled(cells.newer, app.colors.accent);
-        let source = match cells.keeps_source_when_narrow {
-            true => cells.source,
-            false => String::new(),
+        let source = if cells.keeps_source_when_narrow {
+            cells.source
+        } else {
+            String::new()
         };
         let source = Span::styled(source, app.colors.dim);
         for part in [vec![newer], cells.settings.spans, vec![source]] {
@@ -98,9 +99,10 @@ impl Columns {
 
             return (Row::new([Text::from(lines)]).height(height), height);
         }
-        let source_style = match cells.is_copied {
-            true => app.colors.from_disk,
-            false => app.colors.dim,
+        let source_style = if cells.is_copied {
+            app.colors.from_disk
+        } else {
+            app.colors.dim
         };
         let tail = [
             (self.version, cells.version.right_aligned()),

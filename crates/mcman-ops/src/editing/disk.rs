@@ -92,12 +92,13 @@ fn preview(mut contents: impl Read + Seek, is_a_jar: bool, size: u64) -> Result<
         .read_to_end(&mut start)
         .into_diagnostic()?;
 
-    Ok(match start.contains(&0) {
-        true => FilePreview::Binary { size },
-        false => FilePreview::Text {
+    Ok(if start.contains(&0) {
+        FilePreview::Binary { size }
+    } else {
+        FilePreview::Text {
             text: String::from_utf8_lossy(&start).into_owned(),
             is_cut: size > PREVIEWED_BYTES,
-        },
+        }
     })
 }
 

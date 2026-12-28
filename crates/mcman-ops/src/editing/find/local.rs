@@ -76,9 +76,10 @@ pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
     let entries = names.into_iter().map(|(is_dir, name)| {
         let path = format!("{folder}{name}");
 
-        match is_dir {
-            true => Found::new(format!("{name}/"), Then::Type(format!("{path}/"))),
-            false => Found::new(name, Then::Add(Candidate::File { path })),
+        if is_dir {
+            Found::new(format!("{name}/"), Then::Type(format!("{path}/")))
+        } else {
+            Found::new(name, Then::Add(Candidate::File { path }))
         }
     });
 

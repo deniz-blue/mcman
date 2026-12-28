@@ -55,9 +55,10 @@ fn release_tail(app: &App, release: &PageRelease) -> String {
         ListedChannel::Release => String::new(),
         channel => format!(" {channel}"),
     };
-    let loaders = match app.is_browsing() {
-        true => format!("  {}", release.loaders.join(", ")),
-        false => String::new(),
+    let loaders = if app.is_browsing() {
+        format!("  {}", release.loaders.join(", "))
+    } else {
+        String::new()
     };
 
     format!("{}{channel}{loaders}", release.dated.date)
@@ -82,10 +83,7 @@ fn release_row(
     let number_style = held_style.unwrap_or_default();
     let tail = release_tail(app, release);
     let room = usize::from(width).saturating_sub(MARKER_COLUMNS + tail.width());
-    let gap = match number_width + 2 <= room {
-        true => 2,
-        false => 1,
-    };
+    let gap = if number_width + 2 <= room { 2 } else { 1 };
     let marker = Span::styled(format!(" {marker} "), app.colors.good);
     let tail = Span::styled(tail, app.colors.dim);
     let number_column = number_width.min(room.saturating_sub(gap));

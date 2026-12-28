@@ -88,9 +88,10 @@ fn project(platforms: &[(&str, &str)], targets: &[(&str, &str)], jars: &[Jar]) -
             _ => format!("    platform {name} loader=\"{version}\"\n"),
         })
         .collect();
-    let folder = match platforms.iter().any(|(name, _)| *name == "paper") {
-        true => "plugins",
-        false => "mods",
+    let folder = if platforms.iter().any(|(name, _)| *name == "paper") {
+        "plugins"
+    } else {
+        "mods"
     };
     let entries: String = jars
         .iter()

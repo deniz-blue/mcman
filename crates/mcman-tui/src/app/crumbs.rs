@@ -29,9 +29,10 @@ fn crumb(icon: impl Into<Option<Icon>>, label: impl Into<String>, go: Go) -> Cru
 
 impl App {
     pub(crate) fn crumbs(&self) -> Vec<Crumb> {
-        let root = match self.is_browsing() {
-            true => crumb(Icon::Details, "browse", Go::Depth(1)),
-            false => crumb(Icon::Pack, self.header.name.clone(), Go::Depth(0)),
+        let root = if self.is_browsing() {
+            crumb(Icon::Details, "browse", Go::Depth(1))
+        } else {
+            crumb(Icon::Pack, self.header.name.clone(), Go::Depth(0))
         };
         let mut crumbs = vec![root];
         if self.has_panel() {
@@ -89,9 +90,10 @@ impl App {
             Page::Choose(choose) => crumbs.push(crumb(None, choose.title.clone(), here)),
             Page::Confirm(confirm) => {
                 let title = &confirm.found.title;
-                let label = match crumbs.last().is_some_and(|last| &last.label == title) {
-                    true => "add".to_owned(),
-                    false => title.clone(),
+                let label = if crumbs.last().is_some_and(|last| &last.label == title) {
+                    "add".to_owned()
+                } else {
+                    title.clone()
                 };
                 crumbs.push(crumb(None, label, here));
             }
@@ -123,9 +125,10 @@ impl App {
             entry.kind,
             EntryKind::Target | EntryKind::Include | EntryKind::Platform | EntryKind::Group
         );
-        let icons = match is_a_node_with_its_own_icon {
-            true => icons_of(self, entry).collect(),
-            false => Vec::new(),
+        let icons = if is_a_node_with_its_own_icon {
+            icons_of(self, entry).collect()
+        } else {
+            Vec::new()
         };
         crumbs.push(Crumb {
             icons,

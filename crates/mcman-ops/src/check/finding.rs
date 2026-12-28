@@ -181,9 +181,10 @@ impl fmt::Display for Problem {
                 found,
                 is_optional,
             } => {
-                let needs = match is_optional {
-                    true => "only works with",
-                    false => "needs",
+                let needs = if *is_optional {
+                    "only works with"
+                } else {
+                    "needs"
                 };
                 let found = listed(found);
                 write!(

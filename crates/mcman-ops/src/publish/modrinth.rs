@@ -64,9 +64,10 @@ impl ReleaseUpload for ModrinthUpload {
             changelog: release.changelog.clone(),
             version_type: release.channel.into(),
             game_versions: vec![release.minecraft.clone()],
-            loaders: match release.loaders.is_empty() {
-                true => vec!["minecraft".to_owned()],
-                false => release.loaders.clone(),
+            loaders: if release.loaders.is_empty() {
+                vec!["minecraft".to_owned()]
+            } else {
+                release.loaders.clone()
             },
         };
         let created = client(&self.ctx, Some(token.to_owned()))

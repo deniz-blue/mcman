@@ -23,9 +23,10 @@ fn rows(app: &App, options: &[PickOption], current: Option<usize>) -> Vec<MenuRo
         .iter()
         .enumerate()
         .map(|(index, option)| {
-            let mark = match current == Some(index) {
-                true => icons.icon(Icon::Chosen),
-                false => "",
+            let mark = if current == Some(index) {
+                icons.icon(Icon::Chosen)
+            } else {
+                ""
             };
             let logos = option.logos.iter().copied();
             let logos = logos.filter(|_| icons.has_pictures());

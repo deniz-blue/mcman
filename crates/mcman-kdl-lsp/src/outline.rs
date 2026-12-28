@@ -27,9 +27,10 @@ fn symbol(open: &OpenDocument, node: &LooseNode) -> DocumentSymbol {
         Some(_) => SymbolKind::NAMESPACE,
         None => SymbolKind::FIELD,
     };
-    let name = match arguments.is_empty() {
-        true => node.name.text.clone(),
-        false => format!("{} {}", node.name.text, arguments.join(" ")),
+    let name = if arguments.is_empty() {
+        node.name.text.clone()
+    } else {
+        format!("{} {}", node.name.text, arguments.join(" "))
     };
 
     DocumentSymbol {

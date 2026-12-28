@@ -148,9 +148,10 @@ impl App {
         let at = tabs.iter().position(|tab| *tab == view.tab)?;
         let count = tabs.len() as isize;
         let wanted = at as isize + by;
-        let wanted = match wraps {
-            true => wanted.rem_euclid(count),
-            false => wanted.clamp(0, count - 1),
+        let wanted = if wraps {
+            wanted.rem_euclid(count)
+        } else {
+            wanted.clamp(0, count - 1)
         };
 
         tabs.get(wanted as usize).copied()

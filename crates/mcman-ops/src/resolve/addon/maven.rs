@@ -33,9 +33,10 @@ pub async fn resolve(
         classifier: addon.classifier.clone(),
         extension: addon.extension.clone(),
     };
-    let url = match coordinate.version.ends_with("-SNAPSHOT") {
-        true => client.snapshot_artifact_url(&coordinate).await?,
-        false => client.artifact_url(&coordinate),
+    let url = if coordinate.version.ends_with("-SNAPSHOT") {
+        client.snapshot_artifact_url(&coordinate).await?
+    } else {
+        client.artifact_url(&coordinate)
     };
 
     let request = DownloadAddon {

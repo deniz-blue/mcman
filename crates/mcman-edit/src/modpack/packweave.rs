@@ -76,9 +76,10 @@ impl PackweaveDocument {
         let written: Value = json::parsed(&self.files.current, path).ok()?;
         let source = content.preferred_source().cloned().unwrap_or_default();
         let file_stem = path.rsplit('/').next().unwrap_or(path);
-        let name = match content.name.is_empty() {
-            true => file_stem.trim_end_matches(".json"),
-            false => &content.name,
+        let name = if content.name.is_empty() {
+            file_stem.trim_end_matches(".json")
+        } else {
+            &content.name
         };
 
         let mut entry = Entry::new(EntryId(path.to_owned()), EntryKind::Addon, name);

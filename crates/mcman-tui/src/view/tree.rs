@@ -73,9 +73,10 @@ pub(super) fn file_icon(name: &str) -> Icon {
 }
 
 fn folder_icon(is_open: bool) -> Icon {
-    match is_open {
-        true => Icon::FolderOpen,
-        false => Icon::FolderClosed,
+    if is_open {
+        Icon::FolderOpen
+    } else {
+        Icon::FolderClosed
     }
 }
 
@@ -88,9 +89,10 @@ fn as_written_path(name: &str) -> String {
         .iter()
         .any(|start| name.starts_with(start));
 
-    match is_marked {
-        true => name.to_owned(),
-        false => format!("./{name}"),
+    if is_marked {
+        name.to_owned()
+    } else {
+        format!("./{name}")
     }
 }
 
@@ -201,9 +203,10 @@ fn source_icon(app: &App, entry: &Entry) -> Option<Icon> {
 pub(super) fn source_value(app: &App, kind: AddonKind, name: &str, is_open: bool) -> Line<'static> {
     let written = kind.source_name();
 
-    match app.icons().has_pictures() {
-        true => Line::from(after_icon(app, addon_icon(kind, name, is_open), written)),
-        false => Line::raw(written),
+    if app.icons().has_pictures() {
+        Line::from(after_icon(app, addon_icon(kind, name, is_open), written))
+    } else {
+        Line::raw(written)
     }
 }
 
@@ -257,19 +260,23 @@ fn name(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Name 
     }
     let is_being_named = app.naming().is_some_and(|naming| naming.id == entry.id);
     let holds = entry.holds_entries() && !is_being_named;
-    let arrow = match holds {
-        true if app.folded.contains(&entry.id) && !filtering => icons.icon(Icon::Closed),
-        true => icons.icon(Icon::Opened),
-        false => " ",
+    let arrow = if !holds {
+        " "
+    } else if app.folded.contains(&entry.id) && !filtering {
+        icons.icon(Icon::Closed)
+    } else {
+        icons.icon(Icon::Opened)
     };
     let before_arrow: usize = spans.iter().map(Span::width).sum();
     spans.push(Span::raw(format!("{arrow} ")));
 
     let (icon, label) = icon_and_name(app, entry);
-    let (icon, label) = match is_being_named {
-        true if entry.kind == EntryKind::Directory => (Icon::FolderClosed, String::new()),
-        true => (icon, String::new()),
-        false => (icon, label),
+    let (icon, label) = if !is_being_named {
+        (icon, label)
+    } else if entry.kind == EntryKind::Directory {
+        (Icon::FolderClosed, String::new())
+    } else {
+        (icon, String::new())
     };
     let style = match row.copied_at_depth {
         Some(_) => app.colors.from_disk,
@@ -301,18 +308,20 @@ fn push_title(
 ) -> u16 {
     let icons = app.icons();
     let is_plain_disk_folder = !icons.has_pictures() && entry.kind == EntryKind::OnDiskFolder;
-    let kind = match is_plain_disk_folder {
-        true => "",
-        false => icons.icon(icon),
+    let kind = if is_plain_disk_folder {
+        ""
+    } else {
+        icons.icon(icon)
     };
     if !kind.is_empty() {
         spans.push(Span::styled(kind, tinted(app, icon)));
         spans.push(Span::raw(" "));
     }
     let source_at = spans.iter().map(Span::width).sum::<usize>() as u16;
-    let source = match icons.has_pictures() {
-        true => source_icon(app, entry).map(|source| (icons.icon(source), tinted(app, source))),
-        false => source_word(entry).map(|word| (word, Style::new())),
+    let source = if icons.has_pictures() {
+        source_icon(app, entry).map(|source| (icons.icon(source), tinted(app, source)))
+    } else {
+        source_word(entry).map(|word| (word, Style::new()))
     };
     match source {
         Some((mark, tint)) => {
@@ -338,9 +347,12 @@ fn art_beside(
     (icon_at, source_at): (u16, u16),
 ) -> Option<(u16, RowArt)> {
     let has_a_source_column = source_icon(app, entry).is_some();
-    let mut art = drawn_for_the_file(app, entry).map(|art| match has_a_source_column {
-        true => (source_at, art),
-        false => (icon_at, art),
+    let mut art = drawn_for_the_file(app, entry).map(|art| {
+        if has_a_source_column {
+            (source_at, art)
+        } else {
+            (icon_at, art)
+        }
     });
     if let Some(icon) = icon_of_the_mod(app, entry) {
         art = Some((name.width() as u16 + 1, RowArt::OfTheMod(icon)));
@@ -390,9 +402,10 @@ pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<Listed> {
             let across = usize::from(width).saturating_sub(taken);
             let beside_the_version =
                 across.saturating_sub(version.width() + usize::from(BEFORE_A_VERSION));
-            let room = match version.width() > 0 && beside_the_version >= LEAST_ROOM_FOR_A_NAME {
-                true => beside_the_version,
-                false => across.max(1),
+            let room = if version.width() > 0 && beside_the_version >= LEAST_ROOM_FOR_A_NAME {
+                beside_the_version
+            } else {
+                across.max(1)
             };
             let mut lines: Vec<Line> = textwrap::wrap(&label.content, room)
                 .into_iter()
@@ -447,9 +460,10 @@ fn count(entry: &Entry) -> usize {
 }
 
 fn missing(app: &App, path: Option<std::path::PathBuf>) -> Line<'static> {
-    let word = match path.is_some_and(|path| path.exists()) {
-        true => "unreadable",
-        false => "missing",
+    let word = if path.is_some_and(|path| path.exists()) {
+        "unreadable"
+    } else {
+        "missing"
     };
 
     Line::styled(app.icons().before(Icon::Error, word), app.colors.bad)
@@ -467,9 +481,10 @@ fn copied_count(app: &App, entry: &Entry) -> Line<'static> {
 }
 
 pub(super) fn version_style(app: &App, entry: &Entry) -> Style {
-    match entry.pinned || entry.version.is_some() {
-        true => Style::new(),
-        false => app.colors.dim,
+    if entry.pinned || entry.version.is_some() {
+        Style::new()
+    } else {
+        app.colors.dim
     }
 }
 
@@ -522,14 +537,18 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
                 None => Line::default(),
             }
         }
-        _ if entry.holds_entries() => match app.folded.contains(&entry.id) {
-            true => Line::styled(count(entry).to_string(), app.colors.dim),
-            false => Line::default(),
-        },
+        _ if entry.holds_entries() => {
+            if app.folded.contains(&entry.id) {
+                Line::styled(count(entry).to_string(), app.colors.dim)
+            } else {
+                Line::default()
+            }
+        }
         EntryKind::Addon if entry.addon_kind() == Some(AddonKind::File) => {
-            match on_disk.is_some_and(|on_disk| on_disk.problem.is_some()) {
-                true => missing(app, disk_path(entry)),
-                false => size(),
+            if on_disk.is_some_and(|on_disk| on_disk.problem.is_some()) {
+                missing(app, disk_path(entry))
+            } else {
+                size()
             }
         }
         _ => known_version(app, entry)
@@ -551,9 +570,10 @@ fn settings(app: &App, entry: &Entry) -> Line<'static> {
 fn source(app: &App, entry: &Entry) -> String {
     let icons = app.icons();
     let written = || entry.source.map(EntrySource::type_name).unwrap_or_default();
-    let is_beside_the_name = match icons.has_pictures() {
-        true => source_icon(app, entry).is_some(),
-        false => source_word(entry).is_some(),
+    let is_beside_the_name = if icons.has_pictures() {
+        source_icon(app, entry).is_some()
+    } else {
+        source_word(entry).is_some()
     };
 
     match entry.kind {

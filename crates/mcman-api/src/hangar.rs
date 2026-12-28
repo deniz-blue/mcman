@@ -168,10 +168,11 @@ impl HangarClient {
         let limit = limit.to_string();
         let mut query = vec![("platform", platform.name()), ("limit", &limit)];
         query.extend(platform_version.map(|version| ("version", version)));
-        match text.is_empty() {
+        if text.is_empty() {
             // Hangar sorts "-downloads" with the most downloaded first.
-            true => query.push(("sort", "-downloads")),
-            false => query.push(("query", text)),
+            query.push(("sort", "-downloads"))
+        } else {
+            query.push(("query", text))
         }
         let found: HangarProjectPage = get_json(&self.http, &url, &query).await?;
 

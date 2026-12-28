@@ -51,13 +51,10 @@ pub fn refresh(files: &mut BTreeMap<String, FileContents>) -> Result<(), EditErr
         .ok_or_else(|| EditError::Invalid("unknown index `hash-format`".to_owned()))?;
     let listed = relisted(&index, files, format)?;
 
-    match listed.is_empty() {
-        true => {
-            index.remove("files");
-        }
-        false => {
-            index.insert("files", Item::ArrayOfTables(listed));
-        }
+    if listed.is_empty() {
+        index.remove("files");
+    } else {
+        index.insert("files", Item::ArrayOfTables(listed));
     }
     let index = with_line_endings_of(old_index, index.to_string());
     let old_pack = text(files, PACK_TOML)?;

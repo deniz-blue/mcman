@@ -82,9 +82,10 @@ impl MrpackDocument {
             .keys()
             .any(|name| override_path(name).is_some_and(|(_, inside)| inside == path));
 
-        match is_override || self.listed_file(&EntryId(path.to_owned())).is_some() {
-            true => Err(EditError::AlreadyExists(path.to_owned())),
-            false => Ok(()),
+        if is_override || self.listed_file(&EntryId(path.to_owned())).is_some() {
+            Err(EditError::AlreadyExists(path.to_owned()))
+        } else {
+            Ok(())
         }
     }
 

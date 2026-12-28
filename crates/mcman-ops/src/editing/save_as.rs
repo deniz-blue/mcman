@@ -66,9 +66,10 @@ pub async fn save_as(
                 .into_iter()
                 .map(|name| {
                     let from = folder.join(&name);
-                    let to = match from == copy.path() {
-                        true => output.to_owned(),
-                        false => target.join(&name),
+                    let to = if from == copy.path() {
+                        output.to_owned()
+                    } else {
+                        target.join(&name)
                     };
 
                     (from, to)
@@ -285,9 +286,10 @@ fn copy_new(from: &Path, to: &Path) -> Result<()> {
 
 fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     if !from.is_dir() {
-        return match from.is_file() && !to.exists() {
-            true => copy_new(from, to),
-            false => Ok(()),
+        return if from.is_file() && !to.exists() {
+            copy_new(from, to)
+        } else {
+            Ok(())
         };
     }
     for entry in fs::read_dir(from).into_diagnostic()? {

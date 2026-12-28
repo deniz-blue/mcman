@@ -20,9 +20,10 @@ impl UpdateArgs {
         let project = load(&self.manifest).await?;
         let ctx = open_context(store).await?;
 
-        let reuse = match self.entries.is_empty() {
-            true => LockfileReuse::Never,
-            false => LockfileReuse::Except(self.entries),
+        let reuse = if self.entries.is_empty() {
+            LockfileReuse::Never
+        } else {
+            LockfileReuse::Except(self.entries)
         };
 
         let reporter = TaskReporter::open();

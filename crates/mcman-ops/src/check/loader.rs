@@ -59,9 +59,10 @@ impl JarLoader {
     }
 
     pub fn folder(self) -> &'static str {
-        match self.runs_mods() {
-            true => "mods",
-            false => "plugins",
+        if self.runs_mods() {
+            "mods"
+        } else {
+            "plugins"
         }
     }
 

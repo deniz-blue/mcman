@@ -19,12 +19,13 @@ const MOST_SHOWN: usize = 10;
 
 fn row(app: &App, folder: &Folder, typed: &str) -> MenuRow {
     let icons = app.icons();
-    let icon = match icons.has_pictures() {
-        true => Span::styled(
+    let icon = if icons.has_pictures() {
+        Span::styled(
             icons.icon(Icon::FolderClosed),
             tinted(app, Icon::FolderClosed),
-        ),
-        false => Span::default(),
+        )
+    } else {
+        Span::default()
     };
     let lower = folder.path.to_ascii_lowercase();
     let found = lower.find(&typed.to_ascii_lowercase()).unwrap_or_default();

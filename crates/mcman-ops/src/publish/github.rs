@@ -105,9 +105,10 @@ impl ReleaseUpload for GitHubUpload {
                 release.size,
             )
             .await?;
-        let shown = match filled.draft {
-            true => client.publish_release(owner, repository, filled.id).await?,
-            false => filled,
+        let shown = if filled.draft {
+            client.publish_release(owner, repository, filled.id).await?
+        } else {
+            filled
         };
 
         Ok(shown

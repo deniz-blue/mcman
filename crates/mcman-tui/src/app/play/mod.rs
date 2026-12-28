@@ -216,12 +216,11 @@ impl App {
             Err(error) => return self.complain(error),
         };
         self.read_the_lockfile_again();
-        match summary.groups.is_empty() {
-            true => self.say(Icon::Done, &summary.counts()),
-            false => {
-                self.back_to(0);
-                self.open_page(Page::Findings { summary, scroll: 0 });
-            }
+        if summary.groups.is_empty() {
+            self.say(Icon::Done, &summary.counts())
+        } else {
+            self.back_to(0);
+            self.open_page(Page::Findings { summary, scroll: 0 });
         }
         if let Some(problem) = problem {
             self.complain(problem);
@@ -266,9 +265,10 @@ impl App {
             && !session.is_pulling
             && session.changes_poll.starts_if_due(now, BETWEEN_LOOKS);
         let instance = session.played_in.instance.clone();
-        let pending_launch = match looks_for_the_game && session.game == Game::Starting {
-            true => session.pending_launch.take(),
-            false => None,
+        let pending_launch = if looks_for_the_game && session.game == Game::Starting {
+            session.pending_launch.take()
+        } else {
+            None
         };
         let cache = Arc::clone(&session.cache);
 

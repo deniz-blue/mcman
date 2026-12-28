@@ -189,9 +189,10 @@ pub fn preview(frame: &mut Frame, area: Rect, app: &mut App) {
             ..
         })
     );
-    let area = match is_text {
-        true => draw_open_in_editor(frame, area, app),
-        false => area,
+    let area = if is_text {
+        draw_open_in_editor(frame, area, app)
+    } else {
+        area
     };
     if let Some(Page::Preview(preview)) = app.page_mut() {
         preview.scroll = scrolled(frame, area, lines, preview.scroll).to;

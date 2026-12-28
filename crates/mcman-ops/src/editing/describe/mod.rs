@@ -154,9 +154,10 @@ pub async fn describe(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions 
             let is_reachable = !unreachable.contains(&addon.kind());
 
             async move {
-                let info = match is_reachable {
-                    true => addon.info(ctx).await.ok().map(Arc::new),
-                    false => None,
+                let info = if is_reachable {
+                    addon.info(ctx).await.ok().map(Arc::new)
+                } else {
+                    None
                 };
 
                 (key, info)

@@ -49,9 +49,10 @@ impl NeoForgeClient {
     }
 
     pub fn installer_coordinate(minecraft: &str, version: &str) -> MavenCoordinate {
-        let (artifact, version) = match minecraft == FORGE_NAMED_MINECRAFT {
-            true => (FORGE_NAMED_ARTIFACT, format!("{minecraft}-{version}")),
-            false => (NEOFORGE_ARTIFACT, version.to_owned()),
+        let (artifact, version) = if minecraft == FORGE_NAMED_MINECRAFT {
+            (FORGE_NAMED_ARTIFACT, format!("{minecraft}-{version}"))
+        } else {
+            (NEOFORGE_ARTIFACT, version.to_owned())
         };
 
         MavenCoordinate {

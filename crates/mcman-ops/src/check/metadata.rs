@@ -43,13 +43,13 @@ impl ModMetadata {
             file,
             MetadataFile::NeoForgeModsToml | MetadataFile::ForgeModsToml
         );
-        let version = declared
-            .version
-            .clone()
-            .unwrap_or_else(|| match is_a_forge_file {
-                true => UNKNOWN_VERSION.to_owned(),
-                false => String::new(),
-            });
+        let version = declared.version.clone().unwrap_or_else(|| {
+            if is_a_forge_file {
+                UNKNOWN_VERSION.to_owned()
+            } else {
+                String::new()
+            }
+        });
         let provides = declared.provides.iter().map(|provided| ProvidedMod {
             id: provided.id.clone(),
             version: provided.version.clone().unwrap_or_else(|| version.clone()),

@@ -38,9 +38,10 @@ fn append(text: &str, document: &KdlDocument, block: &str, from: &str) -> (Strin
 }
 
 fn splice(text: &str, at: usize, inserted: &str) -> String {
-    let newline = match at > 0 && !text[..at].ends_with('\n') {
-        true => "\n",
-        false => "",
+    let newline = if at > 0 && !text[..at].ends_with('\n') {
+        "\n"
+    } else {
+        ""
     };
 
     format!("{}{newline}{inserted}{}", &text[..at], &text[at..])
@@ -98,9 +99,10 @@ fn into(
         None => format!("{indent}{}", blocks::indent_unit(text)),
     };
     let lines = blocks::reindent(block, from, &inner);
-    let result = match children.is_empty() {
-        true => open_and_fill(text, parent, &lines, indent)?,
-        false => before_closing_brace(text, parent, &lines)?,
+    let result = if children.is_empty() {
+        open_and_fill(text, parent, &lines, indent)?
+    } else {
+        before_closing_brace(text, parent, &lines)?
     };
     let mut indices = nodes::indices(id)?;
     indices.push(children.len());
@@ -114,9 +116,10 @@ fn before_closing_brace(text: &str, parent: &KdlNode, lines: &str) -> Result<Str
         .ok_or(EditError::SharedLine)?;
     let start = blocks::line_start(text, brace);
 
-    match text[start..brace].trim().is_empty() {
-        true => Ok(splice(text, start, lines)),
-        false => Err(EditError::SharedLine),
+    if text[start..brace].trim().is_empty() {
+        Ok(splice(text, start, lines))
+    } else {
+        Err(EditError::SharedLine)
     }
 }
 

@@ -38,9 +38,10 @@ impl DiffArgs {
         };
         let (before, after) = (from.read().await?, to.read().await?);
         let diff = LockfileDiff::between(&before, &after);
-        let format = match self.markdown {
-            true => Format::Markdown,
-            false => Format::Terminal,
+        let format = if self.markdown {
+            Format::Markdown
+        } else {
+            Format::Terminal
         };
 
         print_stdout(&format.render(&diff, &after))
@@ -245,9 +246,12 @@ impl Format {
     }
 
     fn notes(self, before: &AddonState, after: &AddonState) -> Vec<String> {
-        let folder = |path: &RelativePath| match path.is_root() {
-            true => "the main folder".to_owned(),
-            false => self.path(path),
+        let folder = |path: &RelativePath| {
+            if path.is_root() {
+                "the main folder".to_owned()
+            } else {
+                self.path(path)
+            }
         };
         let source = (before.source != after.source).then(|| format!("now from {}", after.source));
         let side = (before.side != after.side).then(|| {
@@ -308,9 +312,10 @@ impl Format {
 }
 
 fn in_targets(names: &[String]) -> String {
-    match names.is_empty() {
-        true => String::new(),
-        false => format!(" (in {})", names.join(", ")),
+    if names.is_empty() {
+        String::new()
+    } else {
+        format!(" (in {})", names.join(", "))
     }
 }
 

@@ -43,9 +43,10 @@ fn column(area: Rect) -> Rect {
 pub(super) use header::count_of;
 
 fn runs_on(release: &PageRelease) -> String {
-    let minecraft = match release.minecraft.is_empty() {
-        true => String::new(),
-        false => format!("Minecraft {}", release.minecraft.join(", ")),
+    let minecraft = if release.minecraft.is_empty() {
+        String::new()
+    } else {
+        format!("Minecraft {}", release.minecraft.join(", "))
     };
     let words = [minecraft, release.loaders.join(", ")];
     let words: Vec<String> = words.into_iter().filter(|word| !word.is_empty()).collect();

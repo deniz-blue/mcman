@@ -102,17 +102,16 @@ impl SpigetClient {
     pub async fn search(&self, text: &str, limit: u32) -> Result<Vec<SpigetResource>, ApiError> {
         let limit = limit.to_string();
         let mut query = vec![("sort", "-downloads"), ("size", &limit)];
-        let url = match text.is_empty() {
-            true => format!("{}/resources/free", self.base_url),
-            false => {
-                query.push(("field", "name"));
+        let url = if text.is_empty() {
+            format!("{}/resources/free", self.base_url)
+        } else {
+            query.push(("field", "name"));
 
-                format!(
-                    "{}/search/resources/{}",
-                    self.base_url,
-                    utf8_percent_encode(text, PATH_SEGMENT)
-                )
-            }
+            format!(
+                "{}/search/resources/{}",
+                self.base_url,
+                utf8_percent_encode(text, PATH_SEGMENT)
+            )
         };
         let found = get_json_if_found(&self.http, &url, &query).await?;
 
@@ -160,15 +159,16 @@ impl SpigetClient {
     /// The newest version comes from Spiget's own copy. An older one is only on SpigotMC, which
     /// Spiget fetches on request and often refuses.
     pub fn download_url(&self, resource: u64, version: u64, is_newest: bool) -> String {
-        match is_newest {
-            true => format!(
+        if is_newest {
+            format!(
                 "{}/resources/{resource}/download?version={version}",
                 self.base_url
-            ),
-            false => format!(
+            )
+        } else {
+            format!(
                 "{}/resources/{resource}/versions/{version}/download/proxy",
                 self.base_url
-            ),
+            )
         }
     }
 

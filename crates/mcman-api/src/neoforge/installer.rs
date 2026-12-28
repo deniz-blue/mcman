@@ -59,9 +59,10 @@ impl TryFrom<String> for NeoForgeDataValue {
             return Ok(Self::Literal(literal.to_owned()));
         }
 
-        match text.starts_with('/') {
-            true => Ok(Self::InstallerFile(text)),
-            false => Ok(Self::Literal(text)),
+        if text.starts_with('/') {
+            Ok(Self::InstallerFile(text))
+        } else {
+            Ok(Self::Literal(text))
         }
     }
 }

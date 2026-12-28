@@ -205,9 +205,10 @@ impl Parser<'_> {
         self.at += 1;
         let written = &self.text[token.range.clone()];
         let quoted = matches!(token.kind, TokenKind::QuotedString { .. });
-        let text = match quoted {
-            true => unquoted(written),
-            false => written.to_owned(),
+        let text = if quoted {
+            unquoted(written)
+        } else {
+            written.to_owned()
         };
 
         LooseWord {

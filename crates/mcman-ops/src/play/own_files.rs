@@ -63,9 +63,10 @@ impl OwnFiles {
                     continue;
                 }
             }
-            match top == MODS {
-                true => own.mods.push(path),
-                false => own.other.push(path),
+            if top == MODS {
+                own.mods.push(path)
+            } else {
+                own.other.push(path)
             }
         }
 

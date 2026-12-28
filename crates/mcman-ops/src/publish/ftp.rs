@@ -66,9 +66,10 @@ impl FtpFolder {
                 " with the password from `FTP_PASSWORD` or the config file",
             ),
             Password::Asked(ask) => {
-                let question = match encrypted {
-                    true => format!("Password for {user} on {host}"),
-                    false => format!("Password for {user} on {host}, sent unencrypted"),
+                let question = if encrypted {
+                    format!("Password for {user} on {host}")
+                } else {
+                    format!("Password for {user} on {host}, sent unencrypted")
                 };
                 (ask(&question)?, "")
             }

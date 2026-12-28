@@ -117,9 +117,10 @@ async fn lock_change(
     let path = lockfile_path(manifest_path);
     let before = read_text_if_exists(&path).await?;
     let held: Lockfile = read_kdl_file_or_default(&path).await?;
-    let reuse = match again.is_empty() {
-        true => LockfileReuse::Prefer,
-        false => LockfileReuse::Except(again),
+    let reuse = if again.is_empty() {
+        LockfileReuse::Prefer
+    } else {
+        LockfileReuse::Except(again)
     };
     let resolution = resolve_all(
         ctx,

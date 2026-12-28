@@ -308,9 +308,10 @@ fn write_server(
     if let Some(user) = user {
         write!(f, "{user}@")?;
     }
-    match host.contains(':') {
-        true => write!(f, "[{host}]")?,
-        false => f.write_str(host)?,
+    if host.contains(':') {
+        write!(f, "[{host}]")?
+    } else {
+        f.write_str(host)?
     }
     match port {
         Some(port) => write!(f, ":{port}"),
@@ -334,9 +335,10 @@ impl Display for SshDestination {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write_server(f, "ssh", self.user.as_deref(), &self.host, self.port)?;
 
-        match self.folder.starts_with('/') {
-            true => f.write_str(&self.folder),
-            false => write!(f, "/~/{}", self.folder),
+        if self.folder.starts_with('/') {
+            f.write_str(&self.folder)
+        } else {
+            write!(f, "/~/{}", self.folder)
         }
     }
 }

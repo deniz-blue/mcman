@@ -129,9 +129,10 @@ fn held_version(held: &AddonVersionInfo) -> String {
         .map(|published| published.split('T').next().unwrap_or(published));
     let about: Vec<&str> = channel.as_deref().into_iter().chain(date).collect();
 
-    match about.is_empty() {
-        true => format!("on {name}"),
-        false => format!("on {name} ({})", about.join(", ")),
+    if about.is_empty() {
+        format!("on {name}")
+    } else {
+        format!("on {name} ({})", about.join(", "))
     }
 }
 

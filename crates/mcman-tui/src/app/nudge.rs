@@ -46,9 +46,10 @@ impl App {
             .filter(|sibling| !sibling.kind.is_on_disk())
             .collect();
         let at = siblings.iter().position(|sibling| sibling.id == entry.id)?;
-        let neighbour = match is_up {
-            true => at.checked_sub(1).map(|at| siblings[at]),
-            false => siblings.get(at + 1).copied(),
+        let neighbour = if is_up {
+            at.checked_sub(1).map(|at| siblings[at])
+        } else {
+            siblings.get(at + 1).copied()
         };
         let takes_it = |holder: &Entry| holder.takes.contains(&entry.node);
 
@@ -66,9 +67,10 @@ impl App {
             None => {
                 let parent = parent.filter(|_| takes_it(grandparent))?;
 
-                Some(match is_up {
-                    true => Place::Before(parent.id.clone()),
-                    false => Place::After(parent.id.clone()),
+                Some(if is_up {
+                    Place::Before(parent.id.clone())
+                } else {
+                    Place::After(parent.id.clone())
                 })
             }
         }

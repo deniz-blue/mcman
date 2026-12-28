@@ -48,9 +48,10 @@ pub(crate) fn put_action(
         || holds_recorded(found, &wanted.path, recorded)
         || (overwritten.contains(&wanted.path) && *found != PathContent::NotAFile);
 
-    match replaceable {
-        true => PutAction::Write,
-        false => PutAction::Keep,
+    if replaceable {
+        PutAction::Write
+    } else {
+        PutAction::Keep
     }
 }
 

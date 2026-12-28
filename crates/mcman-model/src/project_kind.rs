@@ -41,9 +41,10 @@ impl ProjectKind {
             .iter()
             .any(|loader| Self::of_loader(loader) == Some(Self::Plugin));
 
-        Self::named_by_folder(folder).unwrap_or(match serves_plugins {
-            true => Self::Plugin,
-            false => Self::Mod,
+        Self::named_by_folder(folder).unwrap_or(if serves_plugins {
+            Self::Plugin
+        } else {
+            Self::Mod
         })
     }
 

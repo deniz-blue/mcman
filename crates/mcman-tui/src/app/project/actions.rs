@@ -11,9 +11,10 @@ pub(crate) enum PageAction {
 
 impl App {
     pub(crate) fn page_action(&self, view: &ProjectView) -> Option<PageAction> {
-        match self.is_browsing() {
-            true => self.release_to_download(view).map(|_| PageAction::Download),
-            false => self.can_add(view).then_some(PageAction::Add),
+        if self.is_browsing() {
+            self.release_to_download(view).map(|_| PageAction::Download)
+        } else {
+            self.can_add(view).then_some(PageAction::Add)
         }
     }
 
@@ -162,9 +163,10 @@ impl App {
         let is_web = ["https://", "http://"]
             .iter()
             .any(|start| url.starts_with(start));
-        match is_web {
-            true => self.wants_url = Some(url),
-            false => self.complain(format!("only web links open from here, not {url}")),
+        if is_web {
+            self.wants_url = Some(url)
+        } else {
+            self.complain(format!("only web links open from here, not {url}"))
         }
     }
 

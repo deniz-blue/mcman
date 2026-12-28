@@ -89,8 +89,9 @@ fn lead(meaning: &str) -> String {
 }
 
 fn options_section(entries: &[DescribedEntry]) -> String {
-    match entries.is_empty() {
-        true => String::new(),
-        false => format!("## Options\n\n{}", options(entries)),
+    if entries.is_empty() {
+        String::new()
+    } else {
+        format!("## Options\n\n{}", options(entries))
     }
 }

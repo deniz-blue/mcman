@@ -70,9 +70,10 @@ impl ModsToml {
                 name: entry.display_name,
                 version,
                 dependencies: needed.into_iter().map(Dependency::from).collect(),
-                runs_on: match self.client_side_only {
-                    true => Side::Client,
-                    false => Side::Both,
+                runs_on: if self.client_side_only {
+                    Side::Client
+                } else {
+                    Side::Both
                 },
                 ..declared_mod(loader, entry.mod_id)
             }

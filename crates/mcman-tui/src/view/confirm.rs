@@ -155,9 +155,10 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
                     .with_field_after_the_title(side, Some(Icon::Opened))
             }
             ConfirmRow::Add => {
-                let add = match page.adds_when_planned {
-                    true => format!("Add {}", icons.icon(Icon::Busy)),
-                    false => "Add".to_owned(),
+                let add = if page.adds_when_planned {
+                    format!("Add {}", icons.icon(Icon::Busy))
+                } else {
+                    "Add".to_owned()
                 };
 
                 Item::button(index, add)
@@ -192,15 +193,17 @@ pub fn destinations(frame: &mut Frame, body: Rect, app: &mut App) {
         .into_iter()
         .enumerate()
         .map(|(index, lineage)| {
-            let label = match lineage.is_empty() {
-                true => after_icon(app, Icon::Pack, &format!("{}/", app.header.name)),
-                false => path_text(app, &lineage, ""),
+            let label = if lineage.is_empty() {
+                after_icon(app, Icon::Pack, &format!("{}/", app.header.name))
+            } else {
+                path_text(app, &lineage, "")
             };
             let item = Item::choice(index, Line::from(label));
 
-            match lineage.last().map(|entry| entry.id.clone()) == shown {
-                true => item.with_value(Span::styled(icons.icon(Icon::Chosen), app.colors.accent)),
-                false => item,
+            if lineage.last().map(|entry| entry.id.clone()) == shown {
+                item.with_value(Span::styled(icons.icon(Icon::Chosen), app.colors.accent))
+            } else {
+                item
             }
         })
         .collect();

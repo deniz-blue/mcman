@@ -61,9 +61,10 @@ pub(in crate::editing) fn page_url(found: &CurseForgeMod) -> String {
 }
 
 pub(in crate::editing) fn version_name(file: &CurseForgeFile) -> &str {
-    match file.display_name.is_empty() {
-        true => &file.file_name,
-        false => &file.display_name,
+    if file.display_name.is_empty() {
+        &file.file_name
+    } else {
+        &file.display_name
     }
 }
 

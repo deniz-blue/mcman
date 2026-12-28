@@ -63,9 +63,10 @@ impl App {
     }
 
     pub(crate) fn ask_to_add(&mut self, found: Found, candidate: Candidate) {
-        let selected = match self.document.side_choices().is_empty() {
-            true => 1,
-            false => 2,
+        let selected = if self.document.side_choices().is_empty() {
+            1
+        } else {
+            2
         };
         self.open_page(Page::Confirm(Box::new(ConfirmPage {
             found,
@@ -280,9 +281,10 @@ impl App {
             None => holder.kind == EntryKind::Directory,
         };
         let is_offered_at_the_top = moved_node.is_none_or(|node| self.top.takes.contains(&node));
-        let mut found = match is_offered_at_the_top {
-            true => vec![Vec::new()],
-            false => Vec::new(),
+        let mut found = if is_offered_at_the_top {
+            vec![Vec::new()]
+        } else {
+            Vec::new()
         };
         folders_below(&self.entries, &[], moving, &is_offered, &mut found);
 
@@ -400,9 +402,10 @@ impl App {
                 add.offer(SourceKind::offered(&header, holds_only_downloads));
             }
         }
-        match is_searching {
-            true => self.search_again(),
-            false => self.plan_again(),
+        if is_searching {
+            self.search_again()
+        } else {
+            self.plan_again()
         }
     }
 

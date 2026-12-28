@@ -69,9 +69,10 @@ impl App {
     }
 
     pub(crate) fn columns_of_the_page(&self) -> u16 {
-        match self.has_room_beside_the_results() {
-            true => self.frame_columns / 2,
-            false => self.frame_columns,
+        if self.has_room_beside_the_results() {
+            self.frame_columns / 2
+        } else {
+            self.frame_columns
         }
     }
 
@@ -134,9 +135,10 @@ impl App {
             return;
         };
         if has_rested && !shown.is_asked_for {
-            match (self.may_look_up_unasked)(shown.request.source.addon_kind()) {
-                true => self.ask_for_the_page(&mut shown),
-                false => shown.waits_to_be_opened = true,
+            if (self.may_look_up_unasked)(shown.request.source.addon_kind()) {
+                self.ask_for_the_page(&mut shown)
+            } else {
+                shown.waits_to_be_opened = true
             }
         }
         if let Some(add) = self.add_page_mut() {

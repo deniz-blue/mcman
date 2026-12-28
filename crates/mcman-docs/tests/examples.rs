@@ -157,9 +157,10 @@ fn leaf_paths<'a>(command: &'a Command, path: Vec<&'a str>) -> Vec<Vec<&'a str>>
         .flat_map(|inner| leaf_paths(inner, [path.clone(), vec![inner.get_name()]].concat()))
         .collect();
 
-    match inner.is_empty() {
-        true => vec![path],
-        false => inner,
+    if inner.is_empty() {
+        vec![path]
+    } else {
+        inner
     }
 }
 

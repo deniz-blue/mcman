@@ -154,9 +154,10 @@ fn chosen_encoding(params: &InitializeParams) -> Encoding {
         .and_then(|general| general.position_encodings.as_ref())
         .is_some_and(|offered| offered.contains(&PositionEncodingKind::UTF8));
 
-    match offers_utf8 {
-        true => Encoding::Utf8,
-        false => Encoding::Utf16,
+    if offers_utf8 {
+        Encoding::Utf8
+    } else {
+        Encoding::Utf16
     }
 }
 

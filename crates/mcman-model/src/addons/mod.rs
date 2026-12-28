@@ -35,9 +35,10 @@ pub mod spigot;
 pub mod version_request;
 
 fn source_path(written: String) -> PathBuf {
-    match written.is_empty() {
-        true => PathBuf::new(),
-        false => path_clean::clean(written),
+    if written.is_empty() {
+        PathBuf::new()
+    } else {
+        path_clean::clean(written)
     }
 }
 

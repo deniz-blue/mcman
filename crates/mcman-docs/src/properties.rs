@@ -28,8 +28,9 @@ fn written_as(entry: &DescribedEntry) -> String {
 }
 
 fn default_cell(entry: &DescribedEntry) -> String {
-    match entry.required {
-        true => "required".to_owned(),
-        false => prose(entry.entry.default.unwrap_or("")),
+    if entry.required {
+        "required".to_owned()
+    } else {
+        prose(entry.entry.default.unwrap_or(""))
     }
 }

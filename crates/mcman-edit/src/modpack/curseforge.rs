@@ -131,9 +131,10 @@ impl CurseForgeDocument {
         }
         let is_override = id.0.starts_with(&format!("{}/", self.overrides()));
 
-        match is_override && self.files.current.remove(&id.0).is_some() {
-            true => Ok(()),
-            false => Err(EditError::Unsupported),
+        if is_override && self.files.current.remove(&id.0).is_some() {
+            Ok(())
+        } else {
+            Err(EditError::Unsupported)
         }
     }
 

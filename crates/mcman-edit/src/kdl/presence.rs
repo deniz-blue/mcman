@@ -79,9 +79,10 @@ fn reach_of(found: &[Found], place: &Place) -> Reach {
     if into && anchor.entry.kind == EntryKind::Group {
         groups.push(anchor.entry.id.clone());
     }
-    let side = match into {
-        true => anchor.reach.side,
-        false => anchor.entry.side.inherited.unwrap_or_default(),
+    let side = if into {
+        anchor.reach.side
+    } else {
+        anchor.entry.side.inherited.unwrap_or_default()
     };
 
     Reach { groups, side }

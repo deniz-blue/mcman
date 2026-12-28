@@ -178,9 +178,10 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
     .flatten()
     .collect();
     let place = place.join(" ");
-    let for_place = match place.is_empty() {
-        true => String::new(),
-        false => format!(" for {place}"),
+    let for_place = if place.is_empty() {
+        String::new()
+    } else {
+        format!(" for {place}")
     };
     let pinned = lookups::modrinth_version(&node)
         .filter(|version| VersionRequest::of(Some(&version.text)).exact().is_some());
@@ -190,13 +191,15 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
         let taken = lookups::release_fitting(context, &surroundings, &node, &project.text, written)
             .await
             .ok()?;
-        let message = match fitting.is_empty() {
-            true if place.is_empty() => format!("`{}` has no versions", project.text),
-            true => format!("no version of `{}` is for {place}", project.text),
-            false => format!(
+        let message = if !fitting.is_empty() {
+            format!(
                 "`{}` has only early versions{for_place}; write version=\"beta\" or \"alpha\"",
                 project.text
-            ),
+            )
+        } else if place.is_empty() {
+            format!("`{}` has no versions", project.text)
+        } else {
+            format!("no version of `{}` is for {place}", project.text)
         };
 
         return finding(&project.range, Severity::Warning, message).filter(|_| taken.is_none());
@@ -212,17 +215,14 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
         .await
         .ok()?;
 
-    match every
+    if every
         .iter()
         .any(|found| found.release.is_written_as(&pinned.text))
     {
-        true => {
-            let message = format!("version `{}` is not for {place}", pinned.text);
-            finding(&pinned.range, Severity::Warning, message)
-        }
-        false => {
-            let message = format!("`{}` has no version `{}`", project.text, pinned.text);
-            finding(&pinned.range, Severity::Error, message)
-        }
+        let message = format!("version `{}` is not for {place}", pinned.text);
+        finding(&pinned.range, Severity::Warning, message)
+    } else {
+        let message = format!("`{}` has no version `{}`", project.text, pinned.text);
+        finding(&pinned.range, Severity::Error, message)
     }
 }

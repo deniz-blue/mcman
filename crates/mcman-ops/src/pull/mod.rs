@@ -102,9 +102,10 @@ impl BuiltFolder {
 
 async fn save_record(project: &Project, record: InstalledTarget, is_instance: bool) -> Result<()> {
     let mut installed = load_installed(&project.manifest_path).await?;
-    match is_instance {
-        true => installed.set_instance_build(record),
-        false => installed.set(record),
+    if is_instance {
+        installed.set_instance_build(record)
+    } else {
+        installed.set(record)
     }
     write_installed(&project.manifest_path, &installed).await?;
 

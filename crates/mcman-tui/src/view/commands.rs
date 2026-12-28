@@ -36,10 +36,7 @@ fn row(app: &App, command: &UserCommand, width: usize) -> Line<'static> {
 
     if icons.has_pictures() {
         let icon = icons.icon(command.icon);
-        let drawn = match icon.width() < ICON_COLUMN {
-            true => icon,
-            false => "",
-        };
+        let drawn = if icon.width() < ICON_COLUMN { icon } else { "" };
         spans.push(Span::styled(drawn, tinted(app, command.icon)));
         spans.push(Span::raw(" ".repeat(ICON_COLUMN - drawn.width())));
         used += ICON_COLUMN;

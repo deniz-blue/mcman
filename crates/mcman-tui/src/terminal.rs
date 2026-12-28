@@ -53,10 +53,12 @@ fn colors_of_the_terminal() -> TerminalColors {
             let text = palette.foreground.scale_to_8bit();
             let background = palette.background.scale_to_8bit();
 
-            let colors = match Colored::ansi_color_disabled() {
-                true => Colors::without_colors(),
-                false if draws_underline_colors() => Colors::on(text, background),
-                false => Colors::on(text, background).without_underline_colors(),
+            let colors = if Colored::ansi_color_disabled() {
+                Colors::without_colors()
+            } else if draws_underline_colors() {
+                Colors::on(text, background)
+            } else {
+                Colors::on(text, background).without_underline_colors()
             };
 
             TerminalColors {
@@ -98,9 +100,10 @@ fn painter_for_the_terminal(text: Rgb, background: Rgb) -> Painter {
 }
 
 fn capture_mouse(wanted: bool) -> io::Result<()> {
-    match wanted {
-        true => execute!(stdout(), EnableMouseCapture),
-        false => execute!(stdout(), DisableMouseCapture),
+    if wanted {
+        execute!(stdout(), EnableMouseCapture)
+    } else {
+        execute!(stdout(), DisableMouseCapture)
     }
 }
 
@@ -140,9 +143,10 @@ fn run_editor(file: &Path) -> io::Result<()> {
         .arg(file)
         .status()?;
 
-    match status.success() {
-        true => Ok(()),
-        false => Err(io::Error::other(format!("{program} ended with {status}"))),
+    if status.success() {
+        Ok(())
+    } else {
+        Err(io::Error::other(format!("{program} ended with {status}")))
     }
 }
 

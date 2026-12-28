@@ -142,19 +142,18 @@ pub(super) fn read_archive(
         let name = entry.name().to_owned();
         let digest = digest_in_archive(entry.crc32(), entry.size());
         drop(entry);
-        let contents = match kind.reads_as_text(&name) {
-            false => digest,
-            true => {
-                let mut text = String::new();
-                archive
-                    .by_index(index)
-                    .into_diagnostic()?
-                    .read_to_string(&mut text)
-                    .into_diagnostic()
-                    .wrap_err_with(|| format!("could not read `{name}` in the pack"))?;
+        let contents = if kind.reads_as_text(&name) {
+            let mut text = String::new();
+            archive
+                .by_index(index)
+                .into_diagnostic()?
+                .read_to_string(&mut text)
+                .into_diagnostic()
+                .wrap_err_with(|| format!("could not read `{name}` in the pack"))?;
 
-                FileContents::Text(text)
-            }
+            FileContents::Text(text)
+        } else {
+            digest
         };
         files.insert(name, contents);
     }
@@ -176,9 +175,10 @@ pub(super) fn read_folder(
         let bytes = std::fs::read(&path)
             .into_diagnostic()
             .wrap_err_with(|| format!("could not read `{}`", path.display()))?;
-        let contents = match kind.reads_as_text(&name) {
-            true => FileContents::Text(String::from_utf8(bytes).into_diagnostic()?),
-            false => digest_of_file(&bytes),
+        let contents = if kind.reads_as_text(&name) {
+            FileContents::Text(String::from_utf8(bytes).into_diagnostic()?)
+        } else {
+            digest_of_file(&bytes)
         };
         files.insert(name, contents);
 

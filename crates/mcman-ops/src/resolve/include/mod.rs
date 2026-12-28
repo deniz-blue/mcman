@@ -66,9 +66,10 @@ pub async fn resolve_include(
             used_pack(ctx, manifest, source, written, platforms, this_run, parent).await?
         }
     };
-    let read_side = match pack.excludes.is_empty() {
-        true => side,
-        false => Side::Both,
+    let read_side = if pack.excludes.is_empty() {
+        side
+    } else {
+        Side::Both
     };
     let location = &named.location;
     let expected = named.checksums.as_ref();
@@ -198,9 +199,10 @@ async fn check_is_a_modpack(ctx: &AppContext, source: &AddonSource) -> Result<()
         _ => return Ok(()),
     };
 
-    match is_a_modpack {
-        true => Ok(()),
-        false => Err(ProviderError::NotAModpack { name: name.clone() }),
+    if is_a_modpack {
+        Ok(())
+    } else {
+        Err(ProviderError::NotAModpack { name: name.clone() })
     }
 }
 

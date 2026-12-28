@@ -212,12 +212,11 @@ impl App {
         if self.busy == Some(SAVING) {
             return;
         }
-        match self.is_unsaved() && !self.asking_to_quit {
-            true => {
-                self.asking_to_quit = true;
-                self.typing_filter = false;
-            }
-            false => self.quit(),
+        if self.is_unsaved() && !self.asking_to_quit {
+            self.asking_to_quit = true;
+            self.typing_filter = false;
+        } else {
+            self.quit()
         }
     }
 

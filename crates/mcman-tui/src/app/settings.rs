@@ -41,12 +41,11 @@ impl App {
         let Some(setting) = self.selected_setting() else {
             return;
         };
-        match setting.opens_a_page() {
-            true => {
-                let selected = setting.chosen(&self.settings, self.icons());
-                self.open_page(Page::Choice { setting, selected });
-            }
-            false => self.cycle_setting(1),
+        if setting.opens_a_page() {
+            let selected = setting.chosen(&self.settings, self.icons());
+            self.open_page(Page::Choice { setting, selected });
+        } else {
+            self.cycle_setting(1)
         }
     }
 

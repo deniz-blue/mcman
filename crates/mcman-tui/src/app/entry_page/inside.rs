@@ -37,8 +37,9 @@ pub(crate) fn contents_summary(entry: &Entry) -> Option<String> {
         .collect();
     let last = parts.pop()?;
 
-    Some(match parts.is_empty() {
-        true => last,
-        false => format!("{} and {last}", parts.join(", ")),
+    Some(if parts.is_empty() {
+        last
+    } else {
+        format!("{} and {last}", parts.join(", "))
     })
 }

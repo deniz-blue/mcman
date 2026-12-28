@@ -69,12 +69,13 @@ fn leaves<'a>(command: &'a Command, path: &[&'a str]) -> Vec<Leaf<'a>> {
         .flat_map(|inner| leaves(inner, &[path, &[inner.get_name()]].concat()))
         .collect();
 
-    match inner.is_empty() {
-        true => vec![Leaf {
+    if inner.is_empty() {
+        vec![Leaf {
             path: path.to_vec(),
             command,
-        }],
-        false => inner,
+        }]
+    } else {
+        inner
     }
 }
 
@@ -152,9 +153,10 @@ fn written_as(argument: &Arg) -> String {
         .chain(argument.get_long().map(|long| format!("--{long}")))
         .collect();
 
-    match argument.get_action().takes_values() {
-        true => format!("{} {value}", flags.join(", ")),
-        false => flags.join(", "),
+    if argument.get_action().takes_values() {
+        format!("{} {value}", flags.join(", "))
+    } else {
+        flags.join(", ")
     }
 }
 

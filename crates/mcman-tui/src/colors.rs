@@ -160,9 +160,10 @@ impl Colors {
 }
 
 pub fn visible_on(wanted: Rgb, background: Rgb, at_least: f64) -> Rgb {
-    let strongest = match luminance(background) < 0.18 {
-        true => WHITE,
-        false => BLACK,
+    let strongest = if luminance(background) < 0.18 {
+        WHITE
+    } else {
+        BLACK
     };
 
     (0..=20)
@@ -192,9 +193,10 @@ fn luminance((r, g, b): Rgb) -> f64 {
     let linear = |channel: u8| {
         let channel = f64::from(channel) / 255.0;
 
-        match channel <= 0.04045 {
-            true => channel / 12.92,
-            false => ((channel + 0.055) / 1.055).powf(2.4),
+        if channel <= 0.04045 {
+            channel / 12.92
+        } else {
+            ((channel + 0.055) / 1.055).powf(2.4)
         }
     };
 

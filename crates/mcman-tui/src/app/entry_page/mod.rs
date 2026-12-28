@@ -85,9 +85,10 @@ impl App {
     }
 
     pub(crate) fn entry_by_id(&self, id: &EntryId) -> Option<Entry> {
-        match self.is_the_pack(id) {
-            true => Some(self.top.clone()),
-            false => Entry::find(&self.entries, id),
+        if self.is_the_pack(id) {
+            Some(self.top.clone())
+        } else {
+            Entry::find(&self.entries, id)
         }
     }
 

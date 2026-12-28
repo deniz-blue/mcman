@@ -250,10 +250,7 @@ impl App {
                     .min(results.found.len() - 1);
             }
             _ => {
-                let code = match by < 0 {
-                    true => KeyCode::Up,
-                    false => KeyCode::Down,
-                };
+                let code = if by < 0 { KeyCode::Up } else { KeyCode::Down };
                 if let Some(selected) = self.selected_mut() {
                     *selected = moved(*selected, code, count, 1);
                 }

@@ -205,9 +205,10 @@ fn repository_name(url: &str) -> &str {
 fn shortened(rev: &str) -> &str {
     let is_commit = rev.len() == COMMIT_LENGTH && rev.bytes().all(|byte| byte.is_ascii_hexdigit());
 
-    match is_commit {
-        true => &rev[..SHORT_COMMIT_LENGTH],
-        false => rev,
+    if is_commit {
+        &rev[..SHORT_COMMIT_LENGTH]
+    } else {
+        rev
     }
 }
 

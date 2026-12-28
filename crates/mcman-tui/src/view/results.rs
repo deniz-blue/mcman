@@ -138,9 +138,10 @@ fn item(app: &App, index: usize, found: &Found, has_thumbnail: bool) -> Item {
         spans.push(Span::styled(format!("  {extra}"), app.colors.dim));
     }
     let item = Item::choice(index, Line::from(spans));
-    let item = match has_thumbnail {
-        true => item.with_thumbnail(thumbnail(found)),
-        false => item,
+    let item = if has_thumbnail {
+        item.with_thumbnail(thumbnail(found))
+    } else {
+        item
     };
     let item = match &found.then {
         Then::Download(_) => {
@@ -160,13 +161,12 @@ fn item(app: &App, index: usize, found: &Found, has_thumbnail: bool) -> Item {
         _ => item.with_value(Span::styled(icons.icon(Icon::Next), app.colors.dim)),
     };
 
-    match found.description.is_empty() {
-        true => item,
-        false => {
-            let description = found.description.replace(['\r', '\n'], " ");
+    if found.description.is_empty() {
+        item
+    } else {
+        let description = found.description.replace(['\r', '\n'], " ");
 
-            item.with_below(Span::styled(description, app.colors.dim), 1)
-        }
+        item.with_below(Span::styled(description, app.colors.dim), 1)
     }
 }
 
@@ -209,9 +209,10 @@ fn draw_found(
         .map(|(index, found)| item(app, index, found, has_thumbnails))
         .collect();
 
-    match is_focused {
-        true => list::draw(frame, area, app, items, results.selected),
-        false => list::draw_unmarked(frame, area, app, items, results.selected),
+    if is_focused {
+        list::draw(frame, area, app, items, results.selected)
+    } else {
+        list::draw_unmarked(frame, area, app, items, results.selected)
     }
 }
 

@@ -53,13 +53,15 @@ impl Shown {
 fn shown(app: &App, crumb: Crumb) -> Shown {
     let is_a_plain_folder =
         app.icons() == IconSet::Plain && crumb.icons.first() == Some(&Icon::FolderOpen);
-    let label = match is_a_plain_folder {
-        true => format!("{}/", crumb.label),
-        false => crumb.label,
+    let label = if is_a_plain_folder {
+        format!("{}/", crumb.label)
+    } else {
+        crumb.label
     };
-    let icons = match app.icons().has_pictures() {
-        true => crumb.icons,
-        false => Vec::new(),
+    let icons = if app.icons().has_pictures() {
+        crumb.icons
+    } else {
+        Vec::new()
     };
 
     Shown {
@@ -128,14 +130,11 @@ fn drop_the_middle(crumbs: &mut Vec<Shown>, set: IconSet, between: usize, room: 
         let Some(index) = droppable else {
             break;
         };
-        match crumbs[index - 1].label == GAP {
-            true => {
-                crumbs.remove(index);
-            }
-            false => {
-                crumbs[index].label = GAP.to_owned();
-                crumbs[index].icons.clear();
-            }
+        if crumbs[index - 1].label == GAP {
+            crumbs.remove(index);
+        } else {
+            crumbs[index].label = GAP.to_owned();
+            crumbs[index].icons.clear();
         }
     }
 }

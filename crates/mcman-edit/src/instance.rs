@@ -195,12 +195,13 @@ impl InstanceDocument {
     fn check_free(&self, path: &str) -> Result<(), EditError> {
         let taken = [path.to_owned(), format!("{path}{DISABLED_SUFFIX}")];
 
-        match taken
+        if taken
             .iter()
             .any(|path| self.files.current.contains_key(path))
         {
-            true => Err(EditError::AlreadyExists(path.to_owned())),
-            false => Ok(()),
+            Err(EditError::AlreadyExists(path.to_owned()))
+        } else {
+            Ok(())
         }
     }
 

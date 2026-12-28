@@ -132,9 +132,10 @@ impl Instance {
         let plain = self.folder.join("minecraft");
         let dotted = self.folder.join(".minecraft");
 
-        match dotted.exists() && !plain.exists() {
-            true => dotted,
-            false => plain,
+        if dotted.exists() && !plain.exists() {
+            dotted
+        } else {
+            plain
         }
     }
 }

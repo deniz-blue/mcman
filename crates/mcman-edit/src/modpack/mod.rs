@@ -94,9 +94,10 @@ pub(crate) fn file_name(name: &str) -> Result<&str, EditError> {
         && !["", ".", ".."].contains(&name)
         && !name.contains(['/', '\\']);
 
-    match is_one {
-        true => Ok(name),
-        false => Err(EditError::Invalid(format!("`{name}` is not a file name"))),
+    if is_one {
+        Ok(name)
+    } else {
+        Err(EditError::Invalid(format!("`{name}` is not a file name")))
     }
 }
 
@@ -114,9 +115,10 @@ pub(crate) fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Resul
         .iter()
         .any(|side| Entry::modrinth_projects(entries, *side).contains(project));
 
-    match is_there {
-        true => Err(EditError::AlreadyExists(addon.title.clone())),
-        false => Ok(()),
+    if is_there {
+        Err(EditError::AlreadyExists(addon.title.clone()))
+    } else {
+        Ok(())
     }
 }
 

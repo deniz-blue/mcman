@@ -38,14 +38,12 @@ pub fn place(
     let rows_above = anchor.y.saturating_sub(area.y);
     let tallest = tall(rows_at_most);
     let is_below = tallest <= rows_below || tallest > rows_above && rows_below >= rows_above;
-    let room = match is_below {
-        true => rows_below,
-        false => rows_above,
-    };
+    let room = if is_below { rows_below } else { rows_above };
     let height = tall(rows).min(room).max(BORDERS + 1).min(area.height);
-    let y = match is_below {
-        true => anchor.bottom().min(area.bottom() - height),
-        false => anchor.y.saturating_sub(height).max(area.y),
+    let y = if is_below {
+        anchor.bottom().min(area.bottom() - height)
+    } else {
+        anchor.y.saturating_sub(height).max(area.y)
     };
     let width = width.min(area.width);
 
@@ -115,9 +113,10 @@ impl MenuColumns {
     }
 
     pub fn width_within(&self, at_most: u16) -> u16 {
-        match self.width() <= at_most {
-            true => self.width(),
-            false => self.width_without_notes(),
+        if self.width() <= at_most {
+            self.width()
+        } else {
+            self.width_without_notes()
         }
     }
 

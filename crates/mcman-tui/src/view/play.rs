@@ -371,9 +371,10 @@ fn detail_of(change: &Change) -> String {
 }
 
 fn name_of_the_change(change: &Change) -> String {
-    match change.files.len() > 1 && change.path.ends_with('/') {
-        true => format!("{} new files in {}", change.files.len(), change.path),
-        false => change.display_name.clone(),
+    if change.files.len() > 1 && change.path.ends_with('/') {
+        format!("{} new files in {}", change.files.len(), change.path)
+    } else {
+        change.display_name.clone()
     }
 }
 
@@ -424,9 +425,10 @@ fn change_row(app: &App, session: &Session, change: &Change, width: u16, column:
     let detail = Line::styled(detail_of(change), app.colors.dim);
     cells.push(cell(column, detail_width, detail));
     if unfolds {
-        let sign = match session.unfolded.contains(&change.path) {
-            true => Icon::Opened,
-            false => Icon::Closed,
+        let sign = if session.unfolded.contains(&change.path) {
+            Icon::Opened
+        } else {
+            Icon::Closed
         };
         let mut sign = cell(
             width.saturating_sub(1),
@@ -797,12 +799,11 @@ fn draw_title(frame: &mut Frame, area: Rect, app: &mut App) {
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, has_title: bool) {
-    let area = match has_title {
-        true => {
-            draw_title(frame, area, app);
-            below(area, 1)
-        }
-        false => area,
+    let area = if has_title {
+        draw_title(frame, area, app);
+        below(area, 1)
+    } else {
+        area
     };
     let width = area.width.saturating_sub(2);
     let Some(page) = app.play_page() else {

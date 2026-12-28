@@ -54,9 +54,10 @@ fn header_icon(app: &App, entry: &Entry) -> HeaderIcon {
         return HeaderIcon::BesideTheTitle;
     }
     let Some(description) = app.description(entry) else {
-        return match app.is_being_described(entry) {
-            true => HeaderIcon::Awaited,
-            false => HeaderIcon::BesideTheTitle,
+        return if app.is_being_described(entry) {
+            HeaderIcon::Awaited
+        } else {
+            HeaderIcon::BesideTheTitle
         };
     };
     let cell = app.pictures.cell();
@@ -86,9 +87,10 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
     let has_room_for_an_icon = !matches!(icon, HeaderIcon::BesideTheTitle);
     let (cell_width, cell_height) = app.pictures.cell();
     let icon_columns = (ICON_ROWS * cell_height).div_ceil(cell_width);
-    let indent = match has_room_for_an_icon {
-        true => icon_columns + GAP,
-        false => 0,
+    let indent = if has_room_for_an_icon {
+        icon_columns + GAP
+    } else {
+        0
     };
     let text = Rect {
         x: area.x + indent.min(area.width),
@@ -98,9 +100,10 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
     let description = app.description(entry);
     let expects_words =
         project_of(entry).is_some() && (description.is_some() || app.is_being_described(entry));
-    let title = match has_room_for_an_icon {
-        true => Line::styled(app.title(entry), bold()),
-        false => title_line(app, entry),
+    let title = if has_room_for_an_icon {
+        Line::styled(app.title(entry), bold())
+    } else {
+        title_line(app, entry)
     };
     let summary = description
         .and_then(|description| description.summary.as_deref())
@@ -116,11 +119,12 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
     let summary_rows = summary
         .as_ref()
         .map_or(0, |summary| rows_of(summary, text.width));
-    let kept_for_summary = match expects_words {
-        true => COLUMNS_KEPT_FOR_A_SUMMARY
+    let kept_for_summary = if expects_words {
+        COLUMNS_KEPT_FOR_A_SUMMARY
             .div_ceil(text.width)
-            .min(MOST_ROWS_KEPT_FOR_A_SUMMARY),
-        false => 0,
+            .min(MOST_ROWS_KEPT_FOR_A_SUMMARY)
+    } else {
+        0
     };
     let downloads_rows = u16::from(expects_words || downloads.is_some());
     let words_rows = title_rows + summary_rows.max(kept_for_summary) + downloads_rows;
@@ -142,9 +146,10 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
         draw_large_icon(frame, place.intersection(area), app, key);
     }
 
-    match has_room_for_an_icon {
-        true => words_rows.max(ICON_ROWS),
-        false => words_rows,
+    if has_room_for_an_icon {
+        words_rows.max(ICON_ROWS)
+    } else {
+        words_rows
     }
 }
 

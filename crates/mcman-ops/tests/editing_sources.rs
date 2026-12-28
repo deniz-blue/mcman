@@ -28,9 +28,10 @@ struct Pack {
 
 impl Pack {
     fn new(format: Format, platforms: &str) -> Self {
-        let folder = match platforms.contains("paper") {
-            true => "plugins",
-            false => "mods",
+        let folder = if platforms.contains("paper") {
+            "plugins"
+        } else {
+            "mods"
         };
         let manifest = match format {
             Format::Kdl => format!(

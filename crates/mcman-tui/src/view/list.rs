@@ -161,22 +161,23 @@ impl Measured {
             }
             None => 1,
         };
-        let title = match has_thumbnail {
-            true => {
-                let room = width_beside_a_thumbnail(width).saturating_sub(value_width + 1);
+        let title = if has_thumbnail {
+            let room = width_beside_a_thumbnail(width).saturating_sub(value_width + 1);
 
-                shortened(item.title.clone(), room)
-            }
-            false => item.title.clone(),
+            shortened(item.title.clone(), room)
+        } else {
+            item.title.clone()
         };
         let title = Paragraph::new(title).wrap(Wrap { trim: false });
-        let title_rows = match has_thumbnail {
-            true => 1,
-            false => title.line_count(text_width).max(1) as u16,
+        let title_rows = if has_thumbnail {
+            1
+        } else {
+            title.line_count(text_width).max(1) as u16
         };
-        let below_width = match has_thumbnail {
-            true => width_beside_a_thumbnail(width),
-            false => width.saturating_sub(INDENT + 1),
+        let below_width = if has_thumbnail {
+            width_beside_a_thumbnail(width)
+        } else {
+            width.saturating_sub(INDENT + 1)
         };
         let below = item.below.as_ref().map(|(line, most)| {
             let line = match most {
@@ -201,9 +202,10 @@ impl Measured {
     }
 
     fn rows_above_the_rest(&self) -> u16 {
-        match self.value_is_beside {
-            true => self.title_rows.max(self.value_rows),
-            false => self.title_rows + self.value_rows,
+        if self.value_is_beside {
+            self.title_rows.max(self.value_rows)
+        } else {
+            self.title_rows + self.value_rows
         }
     }
 
@@ -361,17 +363,18 @@ fn draw_text(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured) {
     let below_at = row.y + sized.rows_above_the_rest();
     frame.render_widget(sized.title, title_area);
     if value_width > 0 {
-        let value_y = match sized.value_is_beside {
-            true => row.y,
-            false => row.y + sized.title_rows,
+        let value_y = if sized.value_is_beside {
+            row.y
+        } else {
+            row.y + sized.title_rows
         };
         let follows_the_title = sized.item.field.is_some_and(|it| it.follows_the_title);
-        let x = match sized.value_is_beside {
-            true if follows_the_title => {
-                row.x + PADDING + (sized.item.title.width() as u16).saturating_sub(1)
-            }
-            true => row.right().saturating_sub(value_width + 1),
-            false => row.x + INDENT.min(row.width),
+        let x = if !sized.value_is_beside {
+            row.x + INDENT.min(row.width)
+        } else if follows_the_title {
+            row.x + PADDING + (sized.item.title.width() as u16).saturating_sub(1)
+        } else {
+            row.right().saturating_sub(value_width + 1)
         };
         let place = Rect::new(x, value_y, value_width, sized.value_rows);
         match sized.item.field {

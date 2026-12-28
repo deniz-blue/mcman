@@ -102,9 +102,10 @@ fn release(
 ) -> PageRelease {
     let is_newest = version.id == resource.version.id;
     let can_be_downloaded = !resource.external && !resource.premium;
-    let url = match can_be_downloaded {
-        true => client.download_url(resource.id, version.id, is_newest),
-        false => String::new(),
+    let url = if can_be_downloaded {
+        client.download_url(resource.id, version.id, is_newest)
+    } else {
+        String::new()
     };
 
     PageRelease {

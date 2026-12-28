@@ -48,9 +48,10 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         None => area,
         Some(typed) => {
             let prompt = Span::raw(format!(" {} ", icons.icon(Icon::Prompt)));
-            let typed = match typed.is_empty() {
-                true => Span::styled("type to find", app.colors.dim),
-                false => Span::raw(typed),
+            let typed = if typed.is_empty() {
+                Span::styled("type to find", app.colors.dim)
+            } else {
+                Span::raw(typed)
             };
             let line = Line::from(vec![prompt, typed]);
             frame.render_widget(line, Rect { height: 1, ..area });

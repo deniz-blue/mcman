@@ -176,9 +176,10 @@ impl Authenticator<DefaultUser> for OneUser {
         username: &str,
         credentials: &Credentials,
     ) -> Result<DefaultUser, AuthenticationError> {
-        match username == "me" && credentials.password.as_deref() == Some(PASSWORD) {
-            true => Ok(DefaultUser),
-            false => Err(AuthenticationError::BadPassword),
+        if username == "me" && credentials.password.as_deref() == Some(PASSWORD) {
+            Ok(DefaultUser)
+        } else {
+            Err(AuthenticationError::BadPassword)
         }
     }
 }
@@ -370,9 +371,10 @@ pub async fn publish(
         left_alone: upload.left_alone.iter().map(ToString::to_string).collect(),
         removed: upload.removed.iter().map(ToString::to_string).collect(),
     };
-    match published.up_to_date {
-        true => upload.close().await,
-        false => upload.run(&context, &TaskReporter::silent()).await?,
+    if published.up_to_date {
+        upload.close().await
+    } else {
+        upload.run(&context, &TaskReporter::silent()).await?
     }
 
     Ok(published)

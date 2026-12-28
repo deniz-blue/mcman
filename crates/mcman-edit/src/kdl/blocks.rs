@@ -35,9 +35,10 @@ pub fn own_lines(text: &str, node: &KdlNode) -> Result<Range<usize>, EditError> 
     let before = &text[start..nodes::start(node)];
     let after = &text[nodes::end(node).min(end)..end];
 
-    match before.trim().is_empty() && is_only_a_tail(after) {
-        true => Ok(start..end),
-        false => Err(EditError::SharedLine),
+    if before.trim().is_empty() && is_only_a_tail(after) {
+        Ok(start..end)
+    } else {
+        Err(EditError::SharedLine)
     }
 }
 

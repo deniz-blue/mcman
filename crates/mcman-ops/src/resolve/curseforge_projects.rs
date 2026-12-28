@@ -54,14 +54,15 @@ impl ProjectLookups {
             .filter(|(project, _)| project.parse::<u64>().is_err())
             .filter_map(|(_, file)| *file)
             .collect();
-        let project_of_file: HashMap<u64, u64> = match files_of_slugs.is_empty() {
-            true => HashMap::new(),
-            false => client
+        let project_of_file: HashMap<u64, u64> = if files_of_slugs.is_empty() {
+            HashMap::new()
+        } else {
+            client
                 .files_by_id(&files_of_slugs)
                 .await?
                 .into_iter()
                 .map(|file| (file.id, file.mod_id))
-                .collect(),
+                .collect()
         };
         let id_of = |project: &str, file: Option<u64>| {
             let of_file = || file.and_then(|file| project_of_file.get(&file).copied());
@@ -74,9 +75,10 @@ impl ProjectLookups {
             .collect();
         ids.sort_unstable();
         ids.dedup();
-        let mods = match ids.is_empty() {
-            true => Vec::new(),
-            false => client.mods(&ids).await?,
+        let mods = if ids.is_empty() {
+            Vec::new()
+        } else {
+            client.mods(&ids).await?
         };
 
         for (project, file) in &unasked {

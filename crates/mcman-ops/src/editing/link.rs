@@ -202,14 +202,13 @@ fn of_site(host: &str, path: &[&str]) -> Option<Link> {
 fn of_metadata(host: &str, path: &[&str]) -> Option<Link> {
     let (artifact, path) = path.split_last()?;
     let central = MAVEN_CENTRAL_HOSTS.contains(&host) && path.first() == Some(&"maven2");
-    let group = match central {
-        true => path.get(1..)?,
-        false => {
-            let top_level = path
-                .iter()
-                .position(|part| ["com", "org", "net", "io", "me", "dev", "de"].contains(part))?;
-            path.get(top_level..)?
-        }
+    let group = if central {
+        path.get(1..)?
+    } else {
+        let top_level = path
+            .iter()
+            .position(|part| ["com", "org", "net", "io", "me", "dev", "de"].contains(part))?;
+        path.get(top_level..)?
     };
     let repository = (!central).then(|| {
         let folder = &path[..path.len() - group.len()];

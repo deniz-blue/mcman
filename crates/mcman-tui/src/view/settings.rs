@@ -47,9 +47,10 @@ fn example(app: &App, setting: Setting) -> String {
         (Setting::Sort, _) => "create, iris, sodium".to_owned(),
         (Setting::AddFrom, choice) => {
             let source = SourceKind::ALL[choice];
-            let source = match icons.has_pictures() {
-                true => icons.before(source_icon(source), source.name()),
-                false => source.name().to_owned(),
+            let source = if icons.has_pictures() {
+                icons.before(source_icon(source), source.name())
+            } else {
+                source.name().to_owned()
             };
 
             format!("a {then} {source}")

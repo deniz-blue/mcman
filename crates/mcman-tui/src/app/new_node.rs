@@ -112,12 +112,13 @@ pub struct AddMenu {
 }
 
 fn unused_name(wanted: &str, is_taken: impl Fn(&str) -> bool) -> String {
-    match is_taken(wanted) {
-        false => wanted.to_owned(),
-        true => (2..)
+    if is_taken(wanted) {
+        (2..)
             .map(|number| format!("{wanted}-{number}"))
             .find(|name| !is_taken(name))
-            .unwrap_or_default(),
+            .unwrap_or_default()
+    } else {
+        wanted.to_owned()
     }
 }
 

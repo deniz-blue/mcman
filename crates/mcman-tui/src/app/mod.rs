@@ -369,16 +369,18 @@ impl App {
     pub(crate) fn icons(&self) -> IconSet {
         let images_by_default = self.settings.images && self.can_draw_image_icons();
 
-        self.settings.icons.unwrap_or(match images_by_default {
-            true => IconSet::Original,
-            false => IconSet::Emoji,
+        self.settings.icons.unwrap_or(if images_by_default {
+            IconSet::Original
+        } else {
+            IconSet::Emoji
         })
     }
 
     pub(crate) fn glyphed(&self, glyph: &str, text: &str) -> String {
-        match self.icons().has_pictures() {
-            true => format!("{glyph} {text}"),
-            false => text.to_owned(),
+        if self.icons().has_pictures() {
+            format!("{glyph} {text}")
+        } else {
+            text.to_owned()
         }
     }
 

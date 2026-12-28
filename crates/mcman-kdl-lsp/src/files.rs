@@ -26,9 +26,10 @@ pub fn suggestions(document: &Path, typed: &str, wanted: PathKind) -> Vec<Sugges
 }
 
 fn suggestion(folder: &str, name: &str, is_folder: bool) -> Suggestion {
-    let (kind, suffix) = match is_folder {
-        true => (SuggestionKind::Folder, "/"),
-        false => (SuggestionKind::File, ""),
+    let (kind, suffix) = if is_folder {
+        (SuggestionKind::Folder, "/")
+    } else {
+        (SuggestionKind::File, "")
     };
 
     Suggestion {

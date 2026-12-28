@@ -261,9 +261,10 @@ pub async fn files_under(folder: &Path, skipped_names: &[&str]) -> Result<Vec<Pa
         above.push(real);
 
         for listed in entries_in(&directory, skipped_names).await? {
-            match listed.is_directory {
-                true => pending.push((listed.path, above.clone())),
-                false => files.push(listed.path),
+            if listed.is_directory {
+                pending.push((listed.path, above.clone()))
+            } else {
+                files.push(listed.path)
             }
         }
     }

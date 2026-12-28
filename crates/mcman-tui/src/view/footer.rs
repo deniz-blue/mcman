@@ -119,9 +119,10 @@ fn tree_hints(app: &App, hints: &mut Hints) {
         };
         let enters_the_panel =
             !folds && !is_the_pack && app.has_panel() && app.has_its_own_page(entry);
-        match enters_the_panel {
-            true => hints.word("→", "edit", KeyCode::Right),
-            false => hints.word("enter", enter, KeyCode::Enter),
+        if enters_the_panel {
+            hints.word("→", "edit", KeyCode::Right)
+        } else {
+            hints.word("enter", enter, KeyCode::Enter)
         }
         if folds && app.has_its_own_page(entry) {
             hints.command(&EDIT, "edit");
@@ -201,13 +202,12 @@ fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a Release> {
     if !is_listed {
         return None;
     }
-    match app.is_browsing() {
-        true => {
-            let release = view.loaded()?.releases.get(view.version)?;
+    if app.is_browsing() {
+        let release = view.loaded()?.releases.get(view.version)?;
 
-            Some(&release.dated.release)
-        }
-        false => app.release_to_use(view),
+        Some(&release.dated.release)
+    } else {
+        app.release_to_use(view)
     }
 }
 
@@ -221,9 +221,10 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
         let label = format!("{verb} {}", release.version_number);
         hints.word("enter", &label, KeyCode::Enter);
     }
-    match app.is_browsing() {
-        true => hints.command(&QUIT, "quit"),
-        false => hints.word("?", "keys", KeyCode::Char('?')),
+    if app.is_browsing() {
+        hints.command(&QUIT, "quit")
+    } else {
+        hints.word("?", "keys", KeyCode::Char('?'))
     }
 }
 
@@ -300,9 +301,10 @@ fn page_hints(app: &App, hints: &mut Hints) {
         Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
         Page::Preview(_) => hints.word("?", "keys", KeyCode::Char('?')),
         Page::SaveAs(page) => {
-            let words = match page.left_behind.is_empty() {
-                true => "save",
-                false => "save anyway",
+            let words = if page.left_behind.is_empty() {
+                "save"
+            } else {
+                "save anyway"
             };
             hints.word("enter", words, KeyCode::Enter);
             hints.word("esc", "cancel", KeyCode::Esc);
@@ -378,9 +380,10 @@ pub fn status(app: &App) -> Option<Text<'static>> {
     }
 
     app.notice.as_ref().map(|notice| {
-        let style: Style = match notice.is_problem {
-            true => app.colors.bad,
-            false => bold(),
+        let style: Style = if notice.is_problem {
+            app.colors.bad
+        } else {
+            bold()
         };
 
         Text::styled(format!(" {}", notice.text), style)
@@ -417,9 +420,10 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<Hint>>) 
             let width = hint.width() as u16;
             let place = Rect::new(x, y, width, 1).intersection(area);
             let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
-            let under = match hovered {
-                true => app.colors.hover,
-                false => Style::new(),
+            let under = if hovered {
+                app.colors.hover
+            } else {
+                Style::new()
             };
             app.hits.add(place, Target::Key(hint.press));
             frame.render_widget(Line::from(hint.spans(app)).style(under), place);

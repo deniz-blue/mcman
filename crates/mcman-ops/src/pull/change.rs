@@ -205,9 +205,10 @@ impl fmt::Display for Change {
             };
             notes.push(format!("{reaches} {}", self.also_reaches.join(", ")));
         }
-        match notes.is_empty() {
-            true => Ok(()),
-            false => write!(f, " ({})", notes.join("; ")),
+        if notes.is_empty() {
+            Ok(())
+        } else {
+            write!(f, " ({})", notes.join("; "))
         }
     }
 }

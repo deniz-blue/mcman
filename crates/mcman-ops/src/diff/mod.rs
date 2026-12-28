@@ -41,12 +41,13 @@ impl LockfileDiff {
                 .map(|target| target.name.clone())
                 .collect()
         };
-        let (added_targets, removed_targets) = match before.targets.is_empty() {
-            true => (Vec::new(), Vec::new()),
-            false => (
+        let (added_targets, removed_targets) = if before.targets.is_empty() {
+            (Vec::new(), Vec::new())
+        } else {
+            (
                 targets_missing_from(after, before),
                 targets_missing_from(before, after),
-            ),
+            )
         };
 
         Self {

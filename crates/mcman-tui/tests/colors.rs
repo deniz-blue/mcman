@@ -39,9 +39,10 @@ fn luminance((r, g, b): Rgb) -> f64 {
     let linear = |channel: u8| {
         let channel = f64::from(channel) / 255.0;
 
-        match channel <= 0.04045 {
-            true => channel / 12.92,
-            false => ((channel + 0.055) / 1.055).powf(2.4),
+        if channel <= 0.04045 {
+            channel / 12.92
+        } else {
+            ((channel + 0.055) / 1.055).powf(2.4)
         }
     };
 

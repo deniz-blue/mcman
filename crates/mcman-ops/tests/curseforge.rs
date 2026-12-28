@@ -17,9 +17,10 @@ const KEY: &str = "test-key";
 fn fake_curseforge(allows_download: bool) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
     let address = format!("http://{}", listener.local_addr().expect("its address"));
-    let download_url = match allows_download {
-        true => format!(r#""{address}/x.jar""#),
-        false => "null".to_owned(),
+    let download_url = if allows_download {
+        format!(r#""{address}/x.jar""#)
+    } else {
+        "null".to_owned()
     };
     let files = format!(
         r#"{{"data":[{{"id":123,"fileName":"x.jar","fileLength":{},"downloadUrl":{download_url},"hashes":[]}}]}}"#,

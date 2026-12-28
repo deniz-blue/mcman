@@ -153,12 +153,11 @@ impl App {
     }
 
     fn open_version(&mut self, entry: &Entry, field: &'static str) {
-        match self.version_is_picked_from_a_list(entry) {
-            true => self.open_versions_of_entry(entry),
-            false => {
-                let written = entry.version.clone();
-                self.start_typing(field.to_owned(), FieldKind::Text, written);
-            }
+        if self.version_is_picked_from_a_list(entry) {
+            self.open_versions_of_entry(entry)
+        } else {
+            let written = entry.version.clone();
+            self.start_typing(field.to_owned(), FieldKind::Text, written);
         }
     }
 
@@ -186,9 +185,10 @@ impl App {
         let Some(entry) = self.entry_on_page() else {
             return;
         };
-        match self.is_the_pack(&entry.id) {
-            true => self.update_all(),
-            false => self.update_entries(vec![entry.id]),
+        if self.is_the_pack(&entry.id) {
+            self.update_all()
+        } else {
+            self.update_entries(vec![entry.id])
         }
     }
 

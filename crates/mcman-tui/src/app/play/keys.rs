@@ -21,12 +21,11 @@ fn unfold(session: &mut Session, open: bool) -> bool {
     else {
         return false;
     };
-    match open {
-        true => session.unfolded.insert(path),
-        false => {
-            session.cursor = Some(PlayFocus::Change(path.clone()));
-            session.unfolded.remove(&path)
-        }
+    if open {
+        session.unfolded.insert(path)
+    } else {
+        session.cursor = Some(PlayFocus::Change(path.clone()));
+        session.unfolded.remove(&path)
     };
 
     true

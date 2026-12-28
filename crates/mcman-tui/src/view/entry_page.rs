@@ -94,9 +94,10 @@ fn overwrite_of(entry: &Entry) -> &'static str {
 }
 
 fn written_or_dim(app: &App, text: &str, is_written: bool) -> Line<'static> {
-    match is_written {
-        true => Line::raw(text.to_owned()),
-        false => Line::styled(text.to_owned(), app.colors.dim),
+    if is_written {
+        Line::raw(text.to_owned())
+    } else {
+        Line::styled(text.to_owned(), app.colors.dim)
     }
 }
 
@@ -222,13 +223,12 @@ fn fact_of(app: &App, entry: &Entry, row: &PageRow) -> Option<(Line<'static>, Li
                 _ => written.clone(),
             };
             let kind = entry.addon_kind()?;
-            let value = match app.icons().has_pictures() {
-                true => {
-                    let icon = addon_icon(kind, &entry.name, app.is_open(entry));
+            let value = if app.icons().has_pictures() {
+                let icon = addon_icon(kind, &entry.name, app.is_open(entry));
 
-                    Line::from(after_icon(app, icon, &written))
-                }
-                false => Line::raw(written),
+                Line::from(after_icon(app, icon, &written))
+            } else {
+                Line::raw(written)
             };
 
             ("", value)
@@ -267,9 +267,10 @@ impl Widths {
         let box_x = EDGE + widest(&|field| Line::raw(field.label.as_str()).width()) + AFTER_A_LABEL;
         let room = width.saturating_sub(box_x + EDGE);
         let widest_value = usize::from(widest(&|field| field.value.width()));
-        let box_width = match fills {
-            true => room,
-            false => field_width(widest_value, room),
+        let box_width = if fills {
+            room
+        } else {
+            field_width(widest_value, room)
         };
         let fact_labels = rows
             .iter()
@@ -384,9 +385,10 @@ fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) 
                     let end = row.lines.first().map_or(0, Line::width);
                     let after_the_name = EDGE + columns(end) + BEFORE_A_VERSION;
                     let at_the_edge = width.saturating_sub(EDGE + version_width);
-                    let version_at = match version_width == 0 || after_the_name <= at_the_edge {
-                        true => (at_the_edge, 0),
-                        false => (EDGE + row.indent, lines),
+                    let version_at = if version_width == 0 || after_the_name <= at_the_edge {
+                        (at_the_edge, 0)
+                    } else {
+                        (EDGE + row.indent, lines)
                     };
                     let height = lines.max(version_at.1 + 1);
                     let content = Content::Listed { row, version_at };

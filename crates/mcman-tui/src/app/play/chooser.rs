@@ -94,9 +94,10 @@ impl Chooser {
             .iter()
             .position(|row| matches!(row, ChoiceRow::Instance(_)));
 
-        self.selected = match self.filter.value().is_empty() {
-            true => 0,
-            false => first_instance.unwrap_or(0),
+        self.selected = if self.filter.value().is_empty() {
+            0
+        } else {
+            first_instance.unwrap_or(0)
         };
     }
 }

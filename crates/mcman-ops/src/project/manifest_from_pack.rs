@@ -260,9 +260,10 @@ impl CurseForgeFiles {
         let is_mod = project.class_id == Some(CurseForgeClass::Mods);
 
         Some(AddonSource::CurseForge(CurseForgeAddon {
-            project: match is_mod {
-                true => project.slug.clone(),
-                false => project.id.to_string(),
+            project: if is_mod {
+                project.slug.clone()
+            } else {
+                project.id.to_string()
             },
             version: Some(origin.file_id.to_string()),
         }))
@@ -342,9 +343,10 @@ impl ModrinthFiles {
             id: slug.clone(),
             version: Some(version.id.to_string()),
             loader: (!runs_on_platform).then(|| first_loader.clone()),
-            files: match is_primary_file {
-                true => Vec::new(),
-                false => vec![file_name],
+            files: if is_primary_file {
+                Vec::new()
+            } else {
+                vec![file_name]
             },
         })
     }

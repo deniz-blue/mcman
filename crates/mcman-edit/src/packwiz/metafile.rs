@@ -121,9 +121,10 @@ pub fn replace(item: &mut Item, new: &str) {
 pub fn with_side(text: &str, side: Side) -> Result<String, EditError> {
     let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
 
-    match metafile.contains_key("side") {
-        true => replace(&mut metafile["side"], side.name()),
-        false => insert_after_filename(&mut metafile, "side", side.name()),
+    if metafile.contains_key("side") {
+        replace(&mut metafile["side"], side.name())
+    } else {
+        insert_after_filename(&mut metafile, "side", side.name())
     }
 
     Ok(with_line_endings_of(text, metafile.to_string()))

@@ -21,9 +21,10 @@ impl App {
                 .unwrap_or(column)
                 .min(column)
         });
-        let rows = match self.pictures.was_shown_empty(url) {
-            true => ROWS_KEPT_FOR_A_LATE_PICTURE,
-            false => PICTURE_ROWS,
+        let rows = if self.pictures.was_shown_empty(url) {
+            ROWS_KEPT_FOR_A_LATE_PICTURE
+        } else {
+            PICTURE_ROWS
         };
 
         PictureKey {
@@ -42,12 +43,13 @@ impl App {
         let Some(page) = view.loaded().filter(|_| !is_hidden) else {
             return;
         };
-        let wanted: Vec<PictureKey> = match self.pictures.are_shown() {
-            true => markdown::pictures_in(&page.body, &bases_of(page))
+        let wanted: Vec<PictureKey> = if self.pictures.are_shown() {
+            markdown::pictures_in(&page.body, &bases_of(page))
                 .into_iter()
                 .map(|picture| self.body_picture_key(&picture.url, picture.width))
-                .collect(),
-            false => Vec::new(),
+                .collect()
+        } else {
+            Vec::new()
         };
         let since = view.waiting_since.unwrap_or(now);
         for key in &wanted {

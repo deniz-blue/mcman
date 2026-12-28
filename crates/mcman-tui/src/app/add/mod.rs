@@ -43,12 +43,13 @@ fn search_after(add: &mut AddPage, pause: Duration) {
 
 impl App {
     pub(crate) fn sources_offered(&self) -> Vec<SourceKind> {
-        match self.is_browsing() {
-            true => SourceKind::with_project_pages().collect(),
-            false => SourceKind::offered(
+        if self.is_browsing() {
+            SourceKind::with_project_pages().collect()
+        } else {
+            SourceKind::offered(
                 &self.header_of(self.anchor()),
                 self.document.holds_only_downloads(),
-            ),
+            )
         }
     }
 
@@ -61,10 +62,12 @@ impl App {
             .iter()
             .position(|source| *source == from)
             .unwrap_or_default();
-        let focus = match self.is_browsing() {
-            true => AddFocus::Types,
-            false if is_picked_from_a_list(from) => AddFocus::Results,
-            false => AddFocus::Input,
+        let focus = if self.is_browsing() {
+            AddFocus::Types
+        } else if is_picked_from_a_list(from) {
+            AddFocus::Results
+        } else {
+            AddFocus::Input
         };
         let mut add = AddPage {
             input: Input::default(),
@@ -118,9 +121,10 @@ impl App {
                 }
                 None => {
                     add.due = None;
-                    let problem = match is_browsing {
-                        true => format!("there's nothing to browse at a {} link", wanted.name()),
-                        false => format!("this pack cannot hold a {}", wanted.name()),
+                    let problem = if is_browsing {
+                        format!("there's nothing to browse at a {} link", wanted.name())
+                    } else {
+                        format!("this pack cannot hold a {}", wanted.name())
                     };
                     add.results.problem = Some(problem);
                     return;
@@ -182,11 +186,13 @@ impl App {
         let is_without_asking = is_without_asking && found.can_be_added && !self.is_browsing();
         match found.then.clone() {
             Then::Download(release) => self.save_file(release),
-            Then::Add(candidate) => match is_without_asking {
-                true => self.add_straight_away(candidate),
-                false if self.open_project_of_result(&found) => {}
-                false => self.ask_to_add(found, candidate),
-            },
+            Then::Add(candidate) => {
+                if is_without_asking {
+                    self.add_straight_away(candidate);
+                } else if !self.open_project_of_result(&found) {
+                    self.ask_to_add(found, candidate);
+                }
+            }
             Then::Open(drill) => {
                 if is_without_asking || !self.open_project_of_result(&found) {
                     self.drill_into(found.title, drill);

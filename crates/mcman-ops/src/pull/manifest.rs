@@ -66,9 +66,10 @@ impl ManifestLayout {
         side: Option<Side>,
         target_side: Side,
     ) -> Option<&DirLine> {
-        let folder = match folder.is_root() {
-            true => String::new(),
-            false => folder.to_string(),
+        let folder = if folder.is_root() {
+            String::new()
+        } else {
+            folder.to_string()
         };
         let groups = self.groups_of(target);
 
@@ -143,9 +144,10 @@ pub fn set_version(pack: &mut KdlPack, span: SourceSpan, release: &Release) -> R
     let entry = entry_at(pack, span)?;
     let id = entry.id;
     let release = release.clone();
-    let edit = match entry.pinned {
-        true => Edit::SetVersion { id, release },
-        false => Edit::Pin { id, release },
+    let edit = if entry.pinned {
+        Edit::SetVersion { id, release }
+    } else {
+        Edit::Pin { id, release }
     };
     apply(pack, &edit)?;
 

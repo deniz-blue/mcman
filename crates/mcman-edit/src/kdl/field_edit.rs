@@ -40,11 +40,12 @@ pub fn with_field(
         .iter()
         .any(|entry| entry.entry.name == name && matches!(entry.entry.values, ValueKind::Variant));
 
-    match is_a_kind_of_node {
-        true => without_properties(&edited, id, |_, property| !property.starts_with("meta:")),
-        false => without_properties(&edited, id, |node, property| {
+    if is_a_kind_of_node {
+        without_properties(&edited, id, |_, property| !property.starts_with("meta:"))
+    } else {
+        without_properties(&edited, id, |node, property| {
             !still_applies(node, property, &node_entries)
-        }),
+        })
     }
 }
 

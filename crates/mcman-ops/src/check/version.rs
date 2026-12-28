@@ -91,9 +91,10 @@ impl Rule {
                 let is_long = |alternative: &String| {
                     alternative.contains(", ") || alternative.contains(" or ")
                 };
-                let joint = match alternatives.iter().any(is_long) {
-                    true => ", or ",
-                    false => " or ",
+                let joint = if alternatives.iter().any(is_long) {
+                    ", or "
+                } else {
+                    " or "
                 };
 
                 alternatives.join(joint)
@@ -105,13 +106,19 @@ impl Rule {
                 upper: Some(upper),
             } if lower == upper && lower.inclusive => format!("exactly {}", lower.version),
             Self::Interval { lower, upper } => {
-                let lower = lower.as_ref().map(|bound| match bound.inclusive {
-                    true => format!("{} or newer", bound.version),
-                    false => format!("newer than {}", bound.version),
+                let lower = lower.as_ref().map(|bound| {
+                    if bound.inclusive {
+                        format!("{} or newer", bound.version)
+                    } else {
+                        format!("newer than {}", bound.version)
+                    }
                 });
-                let upper = upper.as_ref().map(|bound| match bound.inclusive {
-                    true => format!("{} or older", bound.version),
-                    false => format!("below {}", bound.version),
+                let upper = upper.as_ref().map(|bound| {
+                    if bound.inclusive {
+                        format!("{} or older", bound.version)
+                    } else {
+                        format!("below {}", bound.version)
+                    }
                 });
 
                 lower

@@ -261,8 +261,9 @@ fn folder_name(wanted: &str) -> String {
     let name = sanitize_filename::sanitize_with_options(wanted, options).replace('!', "-");
     let name = name.trim_matches(['.', ' ']);
 
-    match name.is_empty() {
-        true => "instance".to_owned(),
-        false => name.to_owned(),
+    if name.is_empty() {
+        "instance".to_owned()
+    } else {
+        name.to_owned()
     }
 }

@@ -26,9 +26,10 @@ impl BuildArgs {
         let project = load(&self.manifest).await?;
         let ctx = open_context(store).await?;
 
-        let reuse = match self.locked {
-            true => LockfileReuse::Only,
-            false => LockfileReuse::Prefer,
+        let reuse = if self.locked {
+            LockfileReuse::Only
+        } else {
+            LockfileReuse::Prefer
         };
         let selection = TargetSelection::from_names(self.targets);
 

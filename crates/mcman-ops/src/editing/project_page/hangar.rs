@@ -124,9 +124,10 @@ fn release(version: HangarVersion, platform: HangarPlatform) -> Option<PageRelea
         .map(|wanted| Dependency {
             project: wanted.name.clone(),
             title: wanted.name.clone(),
-            need: match wanted.required {
-                true => Need::Required,
-                false => Need::Optional,
+            need: if wanted.required {
+                Need::Required
+            } else {
+                Need::Optional
             },
         })
         .collect();

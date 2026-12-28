@@ -8,9 +8,10 @@ pub enum TargetSelection {
 
 impl TargetSelection {
     pub fn from_names(names: Vec<String>) -> Self {
-        match names.is_empty() {
-            true => Self::All,
-            false => Self::Named(names),
+        if names.is_empty() {
+            Self::All
+        } else {
+            Self::Named(names)
         }
     }
 

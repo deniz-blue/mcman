@@ -29,9 +29,10 @@ struct NotFormatted(String);
 
 impl FmtArgs {
     pub async fn run(self) -> Result<()> {
-        let files = match self.files.is_empty() {
-            true => vec![find_manifest(self.manifest.manifest.as_deref())?],
-            false => self.files,
+        let files = if self.files.is_empty() {
+            vec![find_manifest(self.manifest.manifest.as_deref())?]
+        } else {
+            self.files
         };
         let changes = plan_formatting(files).await?;
 
@@ -43,9 +44,10 @@ impl FmtArgs {
             .map(|change| change.path.display().to_string())
             .collect();
 
-        match unformatted.is_empty() {
-            true => Ok(()),
-            false => Err(NotFormatted(unformatted.join(", ")).into()),
+        if unformatted.is_empty() {
+            Ok(())
+        } else {
+            Err(NotFormatted(unformatted.join(", ")).into())
         }
     }
 }

@@ -211,20 +211,20 @@ async fn leave_out_mods_the_player_has(
     let mut kept = Vec::new();
     let mut left_out = Vec::new();
     for file in std::mem::take(files) {
-        let is_theirs = match is_mod_jar(&file.path) {
-            true => {
-                let jar = || Ok(ctx.store.objects().open(&file.object.key)?);
-                let contents = cache.jar_contents(&file.object.key, jar).await?;
-                contents.mod_ids.iter().any(|id| theirs.contains(id))
-            }
-            false => false,
+        let is_theirs = if is_mod_jar(&file.path) {
+            let jar = || Ok(ctx.store.objects().open(&file.object.key)?);
+            let contents = cache.jar_contents(&file.object.key, jar).await?;
+            contents.mod_ids.iter().any(|id| theirs.contains(id))
+        } else {
+            false
         };
-        match is_theirs {
-            true => left_out.push(HashedFile {
+        if is_theirs {
+            left_out.push(HashedFile {
                 path: file.path,
                 key: file.object.key,
-            }),
-            false => kept.push(file),
+            })
+        } else {
+            kept.push(file)
         }
     }
     *files = kept;

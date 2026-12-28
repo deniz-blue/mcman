@@ -61,9 +61,10 @@ impl CheckSummary {
         .flatten()
         .collect();
 
-        match counts.is_empty() {
-            true => "Nothing wrong found.".to_owned(),
-            false => counts.join(", "),
+        if counts.is_empty() {
+            "Nothing wrong found.".to_owned()
+        } else {
+            counts.join(", ")
         }
     }
 }

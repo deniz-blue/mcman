@@ -32,9 +32,10 @@ pub fn format(text: &str) -> Result<String, FormatError> {
         .parse()
         .is_ok_and(|after| same_content(&before, &after));
 
-    match says_the_same {
-        true => Ok(formatted),
-        false => Err(FormatError::WouldChangeMeaning),
+    if says_the_same {
+        Ok(formatted)
+    } else {
+        Err(FormatError::WouldChangeMeaning)
     }
 }
 
@@ -61,9 +62,10 @@ fn lay_out(text: &str) -> String {
             depth = depth.saturating_sub(1);
         }
         if let Some(previous) = previous {
-            let newlines = match stays_on_the_line {
-                true => 0,
-                false => newlines_between(previous, token),
+            let newlines = if stays_on_the_line {
+                0
+            } else {
+                newlines_between(previous, token)
             };
             match newlines {
                 0 if is_joined(previous, token.kind) => {}
@@ -160,9 +162,10 @@ fn indent_of(text: &str) -> &'static str {
             .count()
     };
 
-    match lines_starting_with('\t') > lines_starting_with(' ') {
-        true => TAB,
-        false => SPACES,
+    if lines_starting_with('\t') > lines_starting_with(' ') {
+        TAB
+    } else {
+        SPACES
     }
 }
 

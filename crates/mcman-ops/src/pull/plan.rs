@@ -408,9 +408,10 @@ impl Planner<'_> {
             event: Event::NewVersion,
             action,
             is_conflict: takeable && is_conflict,
-            also_reaches: match takeable {
-                true => entry.also_reaches.clone(),
-                false => Vec::new(),
+            also_reaches: if takeable {
+                entry.also_reaches.clone()
+            } else {
+                Vec::new()
             },
             is_picked_by_default: takeable && !is_conflict,
         })
@@ -526,13 +527,15 @@ impl Planner<'_> {
         Some(AddonSource::Modrinth(ModrinthAddon {
             id: found.project.slug.clone(),
             version: Some(found.version.id.to_string()),
-            loader: match is_offered {
-                true => None,
-                false => found.version.loaders.first().cloned(),
+            loader: if is_offered {
+                None
+            } else {
+                found.version.loaders.first().cloned()
             },
-            files: match file.primary || found.version.files.len() == 1 {
-                true => Vec::new(),
-                false => vec![file.filename.clone()],
+            files: if file.primary || found.version.files.len() == 1 {
+                Vec::new()
+            } else {
+                vec![file.filename.clone()]
             },
         }))
     }
@@ -750,9 +753,10 @@ impl Planner<'_> {
         let none_is_covered = paths
             .iter()
             .all(|path| self.copied_folder_over(path).is_none());
-        let folder = match files.len() > 1 && !listed.is_root() && none_is_covered {
-            true => self.unused_folder(&listed).await?,
-            false => None,
+        let folder = if files.len() > 1 && !listed.is_root() && none_is_covered {
+            self.unused_folder(&listed).await?
+        } else {
+            None
         };
         let mut reached = Vec::new();
         let mut copies = Vec::new();
@@ -996,9 +1000,10 @@ fn version_of(found: Option<&OnModrinth>, contents: &JarContents) -> Option<Stri
 }
 
 fn gone_event(disabled: bool) -> Event {
-    match disabled {
-        true => Event::Disabled,
-        false => Event::Removed,
+    if disabled {
+        Event::Disabled
+    } else {
+        Event::Removed
     }
 }
 

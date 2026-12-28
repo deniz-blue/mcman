@@ -276,9 +276,10 @@ async fn an_unpacked_mrpack_and_a_zipped_packweave_pack_are_read_too() {
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(folder).expect("a folder") {
             let path = entry.expect("an entry").path();
-            match path.is_dir() {
-                true => folders.push(path),
-                false => entries.push(path),
+            if path.is_dir() {
+                folders.push(path)
+            } else {
+                entries.push(path)
             }
         }
     }

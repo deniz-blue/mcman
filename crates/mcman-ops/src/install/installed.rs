@@ -157,9 +157,10 @@ pub async fn write_installed(
 }
 
 async fn write_unless_same(path: &Path, text: &str) -> Result<(), FsError> {
-    match read_text_if_exists(path).await?.as_deref() == Some(text) {
-        true => Ok(()),
-        false => write_atomically(path, text.as_bytes()).await,
+    if read_text_if_exists(path).await?.as_deref() == Some(text) {
+        Ok(())
+    } else {
+        write_atomically(path, text.as_bytes()).await
     }
 }
 

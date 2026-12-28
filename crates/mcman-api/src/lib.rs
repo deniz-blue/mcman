@@ -212,9 +212,10 @@ async fn accepted(response: Response, url: &str, secret: &str) -> Result<Respons
         return Ok(response);
     }
     let answer = response.text().await.unwrap_or_default();
-    let answer = match secret.is_empty() {
-        true => answer,
-        false => answer.replace(secret, "…"),
+    let answer = if secret.is_empty() {
+        answer
+    } else {
+        answer.replace(secret, "…")
     };
 
     Err(ApiError::Refused {

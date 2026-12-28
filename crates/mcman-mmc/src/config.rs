@@ -68,9 +68,10 @@ fn escaped(value: &str) -> String {
 
     let needs_quotes =
         value.contains([';', ',', '=']) || value.starts_with(' ') || value.ends_with(' ');
-    match needs_quotes {
-        true => format!("\"{written}\""),
-        false => written,
+    if needs_quotes {
+        format!("\"{written}\"")
+    } else {
+        written
     }
 }
 

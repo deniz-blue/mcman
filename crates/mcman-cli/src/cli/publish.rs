@@ -101,10 +101,8 @@ impl PublishArgs {
                 .prompt()
                 .into_diagnostic()
         };
-        let ask_password: Option<&PasswordPrompt> = match terminal {
-            true => Some(&ask_password),
-            false => None,
-        };
+        let ask_password: Option<&PasswordPrompt> =
+            if terminal { Some(&ask_password) } else { None };
         let server = Server::connect(destination, &ctx.credentials, ask_password).await?;
         let mut upload = server.compare(ctx, built, &TaskReporter::open()).await?;
         print_stdout(&plan(&upload))?;
@@ -260,14 +258,16 @@ fn plan(upload: &Upload) -> String {
         })
         .collect();
 
-    let warning = match upload.is_unencrypted() {
-        true => "This server offers no TLS: the password and the files go unencrypted.\n",
-        false => "",
+    let warning = if upload.is_unencrypted() {
+        "This server offers no TLS: the password and the files go unencrypted.\n"
+    } else {
+        ""
     };
 
-    match listed.is_empty() {
-        true => format!("{warning}{} is up to date.\n", upload.destination()),
-        false => format!("{warning}To {}:\n\n{listed}", upload.destination()),
+    if listed.is_empty() {
+        format!("{warning}{} is up to date.\n", upload.destination())
+    } else {
+        format!("{warning}To {}:\n\n{listed}", upload.destination())
     }
 }
 

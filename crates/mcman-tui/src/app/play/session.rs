@@ -336,10 +336,9 @@ impl Session {
 
                     row.get(column.saturating_add_signed(by).min(row.len() - 1))
                 }),
-            None => rows.get(1).and_then(|row| match by > 0 {
-                true => row.first(),
-                false => row.last(),
-            }),
+            None => rows
+                .get(1)
+                .and_then(|row| if by > 0 { row.first() } else { row.last() }),
         };
         self.cursor = next.cloned().or(selected);
     }

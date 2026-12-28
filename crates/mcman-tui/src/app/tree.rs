@@ -34,10 +34,10 @@ impl App {
         let (id, is_open) = (entry.id.clone(), self.is_open(entry));
         let has_children = !entry.children.is_empty();
 
-        match is_open {
-            false => self.set_open(&id, true),
-            true if has_children => self.step(1),
-            true => {}
+        if !is_open {
+            self.set_open(&id, true);
+        } else if has_children {
+            self.step(1);
         }
     }
 
@@ -152,10 +152,13 @@ impl App {
     fn place_at_cursor(&self, held: &str) -> Place {
         match self.anchor_for_placing() {
             None => Place::End,
-            Some(entry) => match entry.takes.contains(&held) {
-                true => Place::Into(entry.id.clone()),
-                false => Place::After(entry.id.clone()),
-            },
+            Some(entry) => {
+                if entry.takes.contains(&held) {
+                    Place::Into(entry.id.clone())
+                } else {
+                    Place::After(entry.id.clone())
+                }
+            }
         }
     }
 
@@ -195,9 +198,10 @@ impl App {
     }
 
     pub(crate) fn enter_row(&mut self) {
-        match self.current().is_some_and(|entry| self.can_fold(entry)) {
-            true => self.toggle_fold(),
-            false => self.open_row(),
+        if self.current().is_some_and(|entry| self.can_fold(entry)) {
+            self.toggle_fold()
+        } else {
+            self.open_row()
         }
     }
 

@@ -22,13 +22,14 @@ use crate::{
 pub fn check(before: &str, after: &str) -> Result<(), String> {
     let introduced = introduced_problems(problems::in_text(before), problems::in_text(after));
 
-    match introduced.is_empty() {
-        true => Ok(()),
-        false => Err(introduced
+    if introduced.is_empty() {
+        Ok(())
+    } else {
+        Err(introduced
             .into_iter()
             .map(|problem| problem.message)
             .collect::<Vec<_>>()
-            .join("; ")),
+            .join("; "))
     }
 }
 
@@ -137,9 +138,10 @@ fn with_node(
     let takes_children = describe::of_the_file()
         .child(node)
         .is_some_and(|description| !description.children.is_empty());
-    let block = match takes_children {
-        true => format!("{node} {{\n}}"),
-        false => node.to_owned(),
+    let block = if takes_children {
+        format!("{node} {{\n}}")
+    } else {
+        node.to_owned()
     };
     let (mut text, id) = insert(text, place, &block, "")?;
 
@@ -173,14 +175,13 @@ fn with_added(
     .write(&mut node);
     let line = node.to_string();
     let line = line.trim();
-    let block = match is_new_directory {
-        true => {
-            let (folder, indent) = (addon.folder, blocks::indent_unit(text));
-            let dir = Directory::NODE_NAME;
+    let block = if is_new_directory {
+        let (folder, indent) = (addon.folder, blocks::indent_unit(text));
+        let dir = Directory::NODE_NAME;
 
-            format!("{dir} {folder} {{\n{indent}{line}\n}}")
-        }
-        false => line.to_owned(),
+        format!("{dir} {folder} {{\n{indent}{line}\n}}")
+    } else {
+        line.to_owned()
     };
     let (text, mut id) = insert(text, &place, &block, "")?;
 
@@ -301,9 +302,10 @@ fn set_version(
 
     match VersionRequest::of(source.version()).exact() {
         Some(pin) => {
-            let value = match looks_like_version_id(pin) {
-                true => &release.version_id,
-                false => &release.version_number,
+            let value = if looks_like_version_id(pin) {
+                &release.version_id
+            } else {
+                &release.version_number
             };
             let value = KdlValue::String(value.clone());
             let text = set_property(&pack.text, node, property, Some(value));

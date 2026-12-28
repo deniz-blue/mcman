@@ -80,15 +80,12 @@ impl App {
         let mut reads_disk = false;
 
         for id in ids {
-            match open {
-                true => {
-                    self.folded.remove(id);
-                    self.disk.opened.insert(id.clone());
-                }
-                false => {
-                    self.folded.insert(id.clone());
-                    self.disk.opened.remove(id);
-                }
+            if open {
+                self.folded.remove(id);
+                self.disk.opened.insert(id.clone());
+            } else {
+                self.folded.insert(id.clone());
+                self.disk.opened.remove(id);
             }
             let entry = Entry::find(&self.entries, id).filter(|entry| {
                 matches!(
@@ -173,9 +170,10 @@ impl App {
                 let nth = seen.entry(item.path.clone()).or_default();
                 let id = EntryId(format!("disk:{nth}:{}", item.path.display()));
                 *nth += 1;
-                let kind = match item.is_folder {
-                    true => EntryKind::OnDiskFolder,
-                    false => EntryKind::OnDiskFile,
+                let kind = if item.is_folder {
+                    EntryKind::OnDiskFolder
+                } else {
+                    EntryKind::OnDiskFile
                 };
                 let mut entry = Entry::new(id, kind, item.name);
                 entry.folder = installs_into.to_owned();
@@ -184,17 +182,15 @@ impl App {
                     ..OnDisk::at(item.path.clone())
                 });
 
-                match item.is_folder {
-                    false => {}
-                    true if self.disk.opened.contains(&entry.id) => {
+                if item.is_folder {
+                    if self.disk.opened.contains(&entry.id) {
                         self.folded.remove(&entry.id);
                         let inside = match installs_into {
                             "" => entry.name.clone(),
                             above => format!("{above}/{}", entry.name),
                         };
                         entry.children = self.on_disk(&item.path, &inside, seen);
-                    }
-                    true => {
+                    } else {
                         self.folded.insert(entry.id.clone());
                     }
                 }

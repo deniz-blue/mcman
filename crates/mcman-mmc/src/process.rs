@@ -95,9 +95,10 @@ impl GameProcess {
                 process.kill();
             }
         }
-        match self.ends_within(AFTER_FORCING).await? {
-            true => Ok(Stopped::Forced),
-            false => Err(MmcError::Stop { pid: self.pid }),
+        if self.ends_within(AFTER_FORCING).await? {
+            Ok(Stopped::Forced)
+        } else {
+            Err(MmcError::Stop { pid: self.pid })
         }
     }
 

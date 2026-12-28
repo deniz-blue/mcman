@@ -186,9 +186,10 @@ const PACKWIZ_IGNORE: &str = ".packwizignore";
 fn packwiz_ignore(root: &Path) -> Result<PackwizIgnore> {
     let ignore_file = root.join(PACKWIZ_IGNORE);
 
-    Ok(match ignore_file.is_file() {
-        true => PackwizIgnore::new(&read(&ignore_file)?),
-        false => PackwizIgnore::new(""),
+    Ok(if ignore_file.is_file() {
+        PackwizIgnore::new(&read(&ignore_file)?)
+    } else {
+        PackwizIgnore::new("")
     })
 }
 
@@ -242,14 +243,13 @@ fn collect(
 fn contents(on_disk: &Path, path: &str) -> Result<FileContents> {
     let is_text = path == PACK_TOML || path == INDEX_TOML || path.ends_with(METAFILE_SUFFIX);
 
-    match is_text {
-        true => Ok(FileContents::Text(read(on_disk)?)),
-        false => {
-            let bytes = std::fs::read(on_disk).into_diagnostic()?;
+    if is_text {
+        Ok(FileContents::Text(read(on_disk)?))
+    } else {
+        let bytes = std::fs::read(on_disk).into_diagnostic()?;
 
-            Ok(FileContents::Digest(
-                ChecksumAlgorithm::Sha256.digest(&bytes),
-            ))
-        }
+        Ok(FileContents::Digest(
+            ChecksumAlgorithm::Sha256.digest(&bytes),
+        ))
     }
 }
