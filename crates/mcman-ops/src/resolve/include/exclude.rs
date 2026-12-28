@@ -91,10 +91,10 @@ pub(super) async fn leave_out(
     ctx: &AppContext,
     kind: PackFormat,
     mut packages: Vec<ResolvedPackage>,
-    excludes: &[Exclude],
+    declared: &[Exclude],
 ) -> Result<Vec<ResolvedPackage>, ProviderError> {
-    let mut excluded = Vec::with_capacity(excludes.len());
-    for exclude in excludes {
+    let mut excluded = Vec::with_capacity(declared.len());
+    for exclude in declared {
         excluded.push(Excluded::of(ctx, exclude).await?);
     }
 
@@ -156,9 +156,9 @@ pub(super) async fn leave_out(
         !lost_every_artifact && !package.inputs.is_empty()
     });
 
-    match (0..excludes.len()).find(|index| !exclusion.matched.contains(index)) {
+    match (0..declared.len()).find(|index| !exclusion.matched.contains(index)) {
         Some(unmatched) => Err(ProviderError::ExcludedNothing {
-            exclude: excludes[unmatched].to_string(),
+            exclude: declared[unmatched].to_string(),
         }),
         None => Ok(packages),
     }

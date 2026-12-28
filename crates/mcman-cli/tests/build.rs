@@ -121,7 +121,7 @@ target bare
     );
     write("options.txt", "fov:90");
     write("blocked", "a file where the folder should go");
-    let build = || {
+    let failing_build = || {
         let output = mcman(project.path(), |command| {
             command.arg("build");
         });
@@ -130,7 +130,7 @@ target bare
         said
     };
 
-    for said in [build(), build()] {
+    for said in [failing_build(), failing_build()] {
         let built: Vec<&str> = said
             .lines()
             .map(str::trim)

@@ -26,8 +26,8 @@ pub fn count_of(count: u64) -> String {
 }
 
 fn authors(page: &ProjectPage) -> Option<String> {
-    let named = page.authors.iter().take(MOST_AUTHORS).cloned();
-    let names = named.collect::<Vec<_>>().join(", ");
+    let shown = page.authors.iter().take(MOST_AUTHORS).cloned();
+    let names = shown.collect::<Vec<_>>().join(", ");
 
     match page.authors.len().saturating_sub(MOST_AUTHORS) {
         0 => (!names.is_empty()).then_some(names),

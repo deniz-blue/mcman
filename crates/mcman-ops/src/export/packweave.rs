@@ -71,7 +71,7 @@ fn content_of(
     side: Side,
     download: &Download,
     sha1: String,
-    size: Option<u64>,
+    byte_count: Option<u64>,
 ) -> PackweaveContent {
     let file = PackweaveSource {
         filename: download.path.file_name().unwrap_or_default().to_owned(),
@@ -81,7 +81,7 @@ fn content_of(
             .checksums
             .get(ChecksumAlgorithm::Sha512)
             .map(str::to_owned),
-        file_size: size,
+        file_size: byte_count,
         ..PackweaveSource::default()
     };
     let (name, provider, source) = match &download.modrinth {

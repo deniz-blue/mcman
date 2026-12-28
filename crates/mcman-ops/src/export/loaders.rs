@@ -25,7 +25,9 @@ pub(crate) fn loader_versions(
             PlatformKind::Minecraft | PlatformKind::NeoForge | PlatformKind::Forge => {
                 platform.type_name().to_owned()
             }
-            _ => bail!("{pack} has no place for `{}`", platform.type_name()),
+            _ => {
+                bail!("{pack} has no place for `{}`", platform.type_name());
+            }
         };
 
         let Some(version) = platform.version.clone() else {
@@ -53,7 +55,9 @@ pub(crate) fn platforms_of_loader_versions(
             "quilt" | "quilt-loader" => PlatformKind::Quilt,
             "neoforge" => PlatformKind::NeoForge,
             "forge" => PlatformKind::Forge,
-            _ => bail!("the pack needs `{name}`, which is not a platform mcman knows"),
+            _ => {
+                bail!("the pack needs `{name}`, which is not a platform mcman knows");
+            }
         };
         let platform = Platform {
             version: Some(version.clone()),

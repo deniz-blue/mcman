@@ -106,7 +106,7 @@ pub async fn build(
     .await;
 
     let record = ctx.store.seen_files_path(&project.manifest_path);
-    let mut installer = TargetInstaller {
+    let mut target_installer = TargetInstaller {
         seen: SeenFiles::load(&record).await,
         ctx,
         project,
@@ -116,7 +116,9 @@ pub async fn build(
     };
 
     if let TargetSelection::All = selection {
-        installer.uninstall_undeclared_targets(&mut broken).await?;
+        target_installer
+            .uninstall_undeclared_targets(&mut broken)
+            .await?;
     }
 
     let mut built = Vec::new();
@@ -131,7 +133,7 @@ pub async fn build(
         task,
     } in exported
     {
-        match installer.place_files(&installed, &overwritten).await {
+        match target_installer.place_files(&installed, &overwritten).await {
             Ok(()) => {
                 let size = installed.files.iter().map(|file| file.object.size).sum();
                 built.push(BuiltTarget {
@@ -142,14 +144,14 @@ pub async fn build(
                     meta,
                     platforms,
                 });
-                installer.record(installed).await?;
+                target_installer.record(installed).await?;
                 task.finish_target(label, Amount::Bytes(size), written_path);
             }
             Err(error) => broken.push_target(&installed.name, "install", error),
         }
     }
 
-    installer.seen.save(&record).await;
+    target_installer.seen.save(&record).await;
 
     let not_built: Vec<&str> = selected
         .iter()

@@ -328,9 +328,9 @@ async fn paint(
 ) -> Result<SlicedProtocol, String> {
     let bytes = picture_bytes(ctx, &key.url).await.map_err(message)?;
     let key = key.clone();
-    let painted = spawn_blocking(move || painter.paint(&bytes, &key));
+    let picture = spawn_blocking(move || painter.paint(&bytes, &key));
 
-    painted.await.map_err(|error| error.to_string())?
+    picture.await.map_err(|error| error.to_string())?
 }
 
 async fn save(file: PackFile, plan: SavePlan) -> miette::Result<OpenPack> {

@@ -71,11 +71,11 @@ pub fn package_from_installer(
             }));
 
             let mut artifacts = Vec::new();
-            for installed in INSTALLED_IN_GAME_FOLDER {
-                let installed = RelativePath::parse(installed)?;
+            for name in INSTALLED_IN_GAME_FOLDER {
+                let path = RelativePath::parse(name)?;
                 artifacts.push(PackageArtifact {
-                    from: folder.join(&installed),
-                    to: Some(installed),
+                    from: folder.join(&path),
+                    to: Some(path),
                 });
             }
             artifacts

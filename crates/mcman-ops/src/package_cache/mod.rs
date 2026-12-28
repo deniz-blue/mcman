@@ -218,10 +218,12 @@ async fn store_without_workspace(
                     .await?,
                 executable: false,
             }),
-            PinnedInput::Git(_) => bail!(
-                "`{}` has a `git` input, which needs a workspace",
-                entry.label
-            ),
+            PinnedInput::Git(_) => {
+                bail!(
+                    "`{}` has a `git` input, which needs a workspace",
+                    entry.label
+                );
+            }
         }
     }
 
@@ -248,7 +250,9 @@ async fn store_without_workspace(
             let task = row_of(entry, parent, note);
             files.extend(extract_artifacts(ctx, manifest, archive, &in_archive, task).await?);
         }
-        (_, Some(missing)) => bail!("`{}` has no input file `{}`", entry.label, missing.from),
+        (_, Some(missing)) => {
+            bail!("`{}` has no input file `{}`", entry.label, missing.from);
+        }
     }
 
     Ok(files)

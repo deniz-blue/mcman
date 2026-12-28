@@ -226,9 +226,9 @@ impl App {
             .into_iter()
             .map(|(id, release)| Edit::SetVersion { id, release });
         self.notice = None;
-        let updated = self.edit_all(edits);
+        let changed = self.edit_all(edits);
         if self.notice.is_none() {
-            self.say(Icon::Update, &updated.to_string());
+            self.say(Icon::Update, &changed.to_string());
         }
     }
 

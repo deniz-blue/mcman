@@ -110,10 +110,12 @@ async fn fetch_inputs(
             PinnedInput::Text(text) => {
                 write_atomically(&workspace.join(&text.path), text.contents.as_bytes()).await?;
             }
-            PinnedInput::Archive(archive) => bail!(
+            PinnedInput::Archive(archive) => {
+                bail!(
                 "`{label}` takes the archive {}, which a package with a `build` or a `git` cannot do",
                 archive.location
-            ),
+            );
+            }
         }
     }
 

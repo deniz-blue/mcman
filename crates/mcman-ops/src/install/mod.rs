@@ -65,7 +65,7 @@ pub(crate) fn holds_recorded(
         .any(|recorded| recorded.path == *path && found.holds(&recorded.object.key))
 }
 
-pub async fn copy_files(
+pub(crate) async fn copy_files(
     ctx: &AppContext,
     label: &str,
     folder: &LocalFolder<'_>,

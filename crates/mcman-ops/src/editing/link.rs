@@ -146,37 +146,37 @@ fn of_spigot(host: &str, path: &[&str], query: &str) -> Option<Link> {
 }
 
 fn of_site(host: &str, path: &[&str]) -> Option<Link> {
-    let owned = |text: &&str| (*text).to_owned();
+    let copy = |text: &&str| (*text).to_owned();
 
     match (host, path) {
         (
             "modrinth.com",
             ["mod" | "plugin" | "resourcepack" | "shader" | "datapack" | "modpack" | "project", project, rest @ ..],
         ) => Some(Link::Modrinth {
-            project: owned(project),
+            project: copy(project),
             version: match rest {
-                ["version", version] => Some(owned(version)),
+                ["version", version] => Some(copy(version)),
                 _ => None,
             },
         }),
         ("curseforge.com", ["minecraft", _, slug, rest @ ..]) => Some(Link::CurseForge {
-            slug: owned(slug),
+            slug: copy(slug),
             file: match rest {
-                ["files" | "download", file] if file.parse::<u64>().is_ok() => Some(owned(file)),
+                ["files" | "download", file] if file.parse::<u64>().is_ok() => Some(copy(file)),
                 _ => None,
             },
         }),
         ("hangar.papermc.io", [_, project, rest @ ..]) => Some(Link::Hangar {
-            project: owned(project),
+            project: copy(project),
             version: match rest {
-                ["versions", version, ..] => Some(owned(version)),
+                ["versions", version, ..] => Some(copy(version)),
                 _ => None,
             },
         }),
         ("github.com", [owner, repository, rest @ ..]) => {
             let (tag, asset) = match rest {
-                ["releases", "tag", tag] => (Some(owned(tag)), None),
-                ["releases", "download", tag, asset] => (Some(owned(tag)), Some(owned(asset))),
+                ["releases", "tag", tag] => (Some(copy(tag)), None),
+                ["releases", "download", tag, asset] => (Some(copy(tag)), Some(copy(asset))),
                 [] | ["releases", ..] => (None, None),
                 _ => return None,
             };
@@ -189,8 +189,8 @@ fn of_site(host: &str, path: &[&str]) -> Option<Link> {
         }
         ("central.sonatype.com" | "mvnrepository.com", ["artifact", group, artifact, ..]) => {
             Some(Link::Maven {
-                group: owned(group),
-                artifact: owned(artifact),
+                group: copy(group),
+                artifact: copy(artifact),
                 repository: None,
             })
         }
