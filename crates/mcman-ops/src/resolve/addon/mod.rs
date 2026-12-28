@@ -1,7 +1,12 @@
+use async_trait::async_trait;
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
-    addons::AddonSource,
-    package::{recipe::BuildRecipe, source::PinnedInput, ResolvedPackage},
+    addons::{download::DownloadAddon, AddonSource},
+    package::{
+        recipe::BuildRecipe,
+        source::{download::Download, PinnedInput},
+        ResolvedPackage,
+    },
     platform::Platform,
     project_kind::ProjectKind,
     satisfies::LATEST,
@@ -21,7 +26,7 @@ pub mod download;
 pub mod fabric;
 pub mod forge;
 pub mod github;
-pub mod hangar;
+mod hangar;
 mod installer;
 pub mod jenkins;
 pub mod local;
@@ -32,6 +37,30 @@ pub mod papermc;
 mod select;
 pub mod spigot;
 
+pub type ResolvedAddon = Resolved<AddonSource>;
+
+pub struct ResolveContext<'a> {
+    pub ctx: &'a AppContext,
+    pub manifest: &'a Location,
+    pub platforms: &'a [Platform],
+    pub folder: &'a RelativePath,
+    pub this_run: &'a FetchedThisRun,
+    pub parent: &'a TaskHandle,
+}
+
+impl ResolveContext<'_> {
+    async fn pin_download(&self, request: &DownloadAddon) -> Result<Download, ProviderError> {
+        self.this_run
+            .pin_download(self.ctx, request, self.parent)
+            .await
+    }
+}
+
+#[async_trait]
+pub trait ResolveAddon: Send + Sync {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError>;
+}
+
 pub async fn resolve_addon(
     ctx: &AppContext,
     manifest: &Location,
@@ -40,11 +69,18 @@ pub async fn resolve_addon(
     folder: &RelativePath,
     this_run: &FetchedThisRun,
     parent: &TaskHandle,
-) -> Result<Resolved<AddonSource>, ProviderError> {
+) -> Result<ResolvedAddon, ProviderError> {
+    let context = ResolveContext {
+        ctx,
+        manifest,
+        platforms,
+        folder,
+        this_run,
+        parent,
+    };
+
     match addon {
-        AddonSource::Modrinth(inner) => Ok(modrinth::resolve(ctx, inner, platforms, folder)
-            .await?
-            .map(AddonSource::Modrinth)),
+        AddonSource::Modrinth(inner) => inner.resolve(&context).await,
         AddonSource::Download(inner) => Ok(download::resolve(ctx, inner, this_run, parent)
             .await?
             .map(AddonSource::Download)),
@@ -72,11 +108,7 @@ pub async fn resolve_addon(
         AddonSource::Forge(inner) => Ok(forge::resolve(ctx, inner, platforms, this_run, parent)
             .await?
             .map(AddonSource::Forge)),
-        AddonSource::Hangar(inner) => Ok(hangar::resolve(
-            ctx, inner, platforms, folder, this_run, parent,
-        )
-        .await?
-        .map(AddonSource::Hangar)),
+        AddonSource::Hangar(inner) => inner.resolve(&context).await,
         AddonSource::Spigot(inner) => Ok(spigot::resolve(ctx, inner, folder, this_run, parent)
             .await?
             .map(AddonSource::Spigot)),

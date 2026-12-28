@@ -1,83 +1,71 @@
-use mcman_api::hangar::{HangarClient, HangarPlatform, HangarVersion};
+use async_trait::async_trait;
+use mcman_api::hangar::{HangarPlatform, HangarVersion};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{download::DownloadAddon, hangar::HangarAddon},
+    addons::{download::DownloadAddon, hangar::HangarAddon, AddonSource},
     package::ResolvedPackage,
     platform::{Platform, PlatformKind},
     project_kind::ProjectKind,
     satisfies::LATEST,
 };
-use mcman_output::TaskHandle;
 
-use crate::{
-    context::AppContext,
-    resolve::{
-        addon::{exact, mod_or_plugin_folder, no_build},
-        FetchedThisRun, ProviderError, Resolved,
-    },
+use crate::resolve::{
+    addon::{exact, mod_or_plugin_folder, no_build, ResolveAddon, ResolveContext, ResolvedAddon},
+    ProviderError, Resolved,
 };
 
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &HangarAddon,
-    platforms: &[Platform],
-    folder: &RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Resolved<HangarAddon>, ProviderError> {
-    if mod_or_plugin_folder(folder) == Some(ProjectKind::Mod) {
-        let way_out = "Hangar only has plugins, so move it to `plugins/`.";
+#[async_trait]
+impl ResolveAddon for HangarAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        if mod_or_plugin_folder(context.folder) == Some(ProjectKind::Mod) {
+            let way_out = "Hangar only has plugins, so move it to `plugins/`.";
 
-        return Err(no_build(folder, ProjectKind::Mod, &addon.project, way_out));
-    }
-
-    let platform = hangar_platform(platforms).ok_or(ProviderError::PlatformRequired)?;
-    let client = ctx.hangar();
-    let project = addon.project.as_str();
-    let version = match exact(&addon.version) {
-        Some(version) => numbered_version(&client, project, version).await?,
-        None => {
-            let minecraft = Platform::minecraft_version(platforms)
-                .filter(|_| platform == HangarPlatform::Paper);
-            latest_release(&client, project, platform, minecraft).await?
+            return Err(no_build(
+                context.folder,
+                ProjectKind::Mod,
+                &self.project,
+                way_out,
+            ));
         }
-    };
 
-    let name = format!("{project} {}", version.name);
-    let download =
-        version
-            .downloads
-            .get(&platform)
-            .ok_or_else(|| ProviderError::NoPlatformDownload {
-                name: name.clone(),
-                platform: platform.name(),
-            })?;
-    let (Some(url), Some(file)) = (&download.download_url, &download.file_info) else {
-        return Err(ProviderError::HostedElsewhere {
-            name,
-            url: download.external_url.clone().unwrap_or_default(),
+        let platform = hangar_platform(context.platforms).ok_or(ProviderError::PlatformRequired)?;
+        let version = wanted_version(context, self, platform).await?;
+        let name = format!("{} {}", self.project, version.name);
+        let download =
+            version
+                .downloads
+                .get(&platform)
+                .ok_or_else(|| ProviderError::NoPlatformDownload {
+                    name: name.clone(),
+                    platform: platform.name(),
+                })?;
+        let (Some(url), Some(file)) = (&download.download_url, &download.file_info) else {
+            return Err(ProviderError::HostedElsewhere {
+                name,
+                url: download.external_url.clone().unwrap_or_default(),
+            });
+        };
+
+        let request = DownloadAddon {
+            url: url.clone(),
+            path: RelativePath::parse(&file.name)?,
+            checksums: Some(Checksums::new(
+                ChecksumAlgorithm::Sha256,
+                file.sha256_hash.clone(),
+            )?),
+            size: Some(file.size_bytes),
+        };
+        let download = context.pin_download(&request).await?;
+        let resolved = AddonSource::Hangar(Self {
+            project: self.project.clone(),
+            version: Some(version.name),
         });
-    };
 
-    let request = DownloadAddon {
-        url: url.clone(),
-        path: RelativePath::parse(&file.name)?,
-        checksums: Some(Checksums::new(
-            ChecksumAlgorithm::Sha256,
-            file.sha256_hash.clone(),
-        )?),
-        size: Some(file.size_bytes),
-    };
-    let download = this_run.pin_download(ctx, &request, parent).await?;
-    let resolved = HangarAddon {
-        project: addon.project.clone(),
-        version: Some(version.name),
-    };
-
-    Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+        Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    }
 }
 
 fn hangar_platform(platforms: &[Platform]) -> Option<HangarPlatform> {
@@ -93,33 +81,30 @@ fn hangar_platform(platforms: &[Platform]) -> Option<HangarPlatform> {
     })
 }
 
-async fn numbered_version(
-    client: &HangarClient,
-    project: &str,
-    version: &str,
+async fn wanted_version(
+    context: &ResolveContext<'_>,
+    addon: &HangarAddon,
+    platform: HangarPlatform,
 ) -> Result<HangarVersion, ProviderError> {
-    client
-        .version(project, version)
-        .await?
-        .ok_or_else(|| ProviderError::NotFound {
+    let client = context.ctx.hangar();
+    let project = addon.project.as_str();
+    if let Some(version) = exact(&addon.version) {
+        let found = client.version(project, version).await?;
+
+        return found.ok_or_else(|| ProviderError::NotFound {
             kind: "Hangar version",
             name: format!("{project} {version}"),
-        })
-}
+        });
+    }
+    let minecraft = Platform::minecraft_version(context.platforms)
+        .filter(|_| platform == HangarPlatform::Paper);
+    let releases = client.latest_release(project, platform, minecraft).await?;
+    let releases = releases.ok_or_else(|| ProviderError::NotFound {
+        kind: "Hangar project",
+        name: project.to_owned(),
+    })?;
 
-async fn latest_release(
-    client: &HangarClient,
-    project: &str,
-    platform: HangarPlatform,
-    minecraft: Option<&str>,
-) -> Result<HangarVersion, ProviderError> {
-    client
-        .latest_release(project, platform, minecraft)
-        .await?
-        .ok_or_else(|| ProviderError::NotFound {
-            kind: "Hangar project",
-            name: project.to_owned(),
-        })?
+    releases
         .result
         .into_iter()
         .next()

@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use async_trait::async_trait;
 use mcman_api::{
     modrinth::{
         ModrinthClient, ModrinthFile, ModrinthProject, ModrinthProjectId, ModrinthVersion,
@@ -15,6 +16,7 @@ use mcman_model::{
     addons::{
         modrinth::{looks_like_version_id, ModrinthAddon},
         version_request::VersionRequest,
+        AddonSource,
     },
     package::{
         source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
@@ -28,88 +30,90 @@ use mcman_model::{
 use crate::{
     context::AppContext,
     resolve::{
-        addon::{loaders_in_folder, mod_or_plugin_folder, no_build},
+        addon::{
+            loaders_in_folder, mod_or_plugin_folder, no_build, ResolveAddon, ResolveContext,
+            ResolvedAddon,
+        },
         ProviderError, Resolved,
     },
 };
 
-pub async fn resolve(
-    ctx: &AppContext,
-    addon: &ModrinthAddon,
-    platforms: &[Platform],
-    folder: &RelativePath,
-) -> Result<Resolved<ModrinthAddon>, ProviderError> {
-    if platforms.is_empty() {
-        return Err(ProviderError::PlatformRequired);
-    }
+#[async_trait]
+impl ResolveAddon for ModrinthAddon {
+    async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
+        let (ctx, platforms, folder) = (context.ctx, context.platforms, context.folder);
+        if platforms.is_empty() {
+            return Err(ProviderError::PlatformRequired);
+        }
 
-    let client = ctx.modrinth();
-    let request = addon.version_request();
-    let declared = loaders_for(platforms);
-    let loaders = match &addon.loader {
-        Some(loader) => vec![loader.clone()],
-        None => loaders_in_folder(folder, declared.clone())?,
-    };
-    let narrowed_to = mod_or_plugin_folder(folder)
-        .filter(|_| addon.loader.is_none() && loaders.len() < declared.len());
-    let query = ModrinthVersionQuery {
-        loaders: loaders.clone(),
-        game_versions: match request {
-            VersionRequest::Exact(_) => Vec::new(),
-            _ => Platform::minecraft_version(platforms)
-                .map(str::to_owned)
+        let client = ctx.modrinth();
+        let request = self.version_request();
+        let declared = loaders_for(platforms);
+        let loaders = match &self.loader {
+            Some(loader) => vec![loader.clone()],
+            None => loaders_in_folder(folder, declared.clone())?,
+        };
+        let narrowed_to = mod_or_plugin_folder(folder)
+            .filter(|_| self.loader.is_none() && loaders.len() < declared.len());
+        let query = ModrinthVersionQuery {
+            loaders: loaders.clone(),
+            game_versions: match request {
+                VersionRequest::Exact(_) => Vec::new(),
+                _ => Platform::minecraft_version(platforms)
+                    .map(str::to_owned)
+                    .into_iter()
+                    .collect(),
+            },
+            featured: None,
+        };
+
+        let versions = match pinned_by_id(ctx, &client, &self.id, request).await? {
+            Some(version) => [version]
                 .into_iter()
+                .filter(|version| runs_on_any(version, &loaders))
                 .collect(),
-        },
-        featured: None,
-    };
+            None => client
+                .versions(&ModrinthProjectId(self.id.clone()), &query)
+                .await?
+                .ok_or_else(|| ProviderError::NotFound {
+                    kind: "Modrinth project",
+                    name: self.id.clone(),
+                })?,
+        };
 
-    let versions = match pinned_by_id(ctx, &client, &addon.id, request).await? {
-        Some(version) => [version]
-            .into_iter()
-            .filter(|version| runs_on_any(version, &loaders))
-            .collect(),
-        None => client
-            .versions(&ModrinthProjectId(addon.id.clone()), &query)
+        let version = select_version(&versions, request).ok_or_else(|| match narrowed_to {
+            Some(kind) => no_build(
+                folder,
+                kind,
+                &self.id,
+                "Set `loader=` to take another build.",
+            ),
+            None => ProviderError::NoMatchingVersion {
+                requested: self.version.as_deref().unwrap_or(LATEST).to_owned(),
+            },
+        })?;
+
+        if self.loader.is_none()
+            && mod_or_plugin_folder(folder).is_none()
+            && leaves_out_a_kind(version, &versions, request, &loaders)
+        {
+            return Err(ProviderError::ModOrPlugin {
+                name: self.id.clone(),
+            });
+        }
+
+        let files = select_files(version, &self.files)?;
+        let project = ctx
+            .modrinth_projects
+            .project(&client, &version.project_id)
             .await?
             .ok_or_else(|| ProviderError::NotFound {
                 kind: "Modrinth project",
-                name: addon.id.clone(),
-            })?,
-    };
+                name: version.project_id.to_string(),
+            })?;
 
-    let version = select_version(&versions, request).ok_or_else(|| match narrowed_to {
-        Some(kind) => no_build(
-            folder,
-            kind,
-            &addon.id,
-            "Set `loader=` to take another build.",
-        ),
-        None => ProviderError::NoMatchingVersion {
-            requested: addon.version.as_deref().unwrap_or(LATEST).to_owned(),
-        },
-    })?;
-
-    if addon.loader.is_none()
-        && mod_or_plugin_folder(folder).is_none()
-        && leaves_out_a_kind(version, &versions, request, &loaders)
-    {
-        return Err(ProviderError::ModOrPlugin {
-            name: addon.id.clone(),
-        });
+        to_resolved(self, &project, version, &files)
     }
-
-    let files = select_files(version, &addon.files)?;
-    let project = ctx
-        .modrinth_projects
-        .project(&client, &version.project_id)
-        .await?
-        .ok_or_else(|| ProviderError::NotFound {
-            kind: "Modrinth project",
-            name: version.project_id.to_string(),
-        })?;
-
-    to_resolved(addon, &project, version, &files)
 }
 
 async fn pinned_by_id(
@@ -219,24 +223,24 @@ pub fn select_files<'a>(
         .collect()
 }
 
-pub fn to_resolved(
+fn to_resolved(
     addon: &ModrinthAddon,
     project: &ModrinthProject,
     version: &ModrinthVersion,
     files: &[&ModrinthFile],
-) -> Result<Resolved<ModrinthAddon>, ProviderError> {
+) -> Result<ResolvedAddon, ProviderError> {
     let locked_version = match addon.version_request() {
         VersionRequest::Exact(requested) => requested.to_owned(),
         VersionRequest::Release | VersionRequest::Beta | VersionRequest::Alpha => {
             version.version_number.clone()
         }
     };
-    let resolved = ModrinthAddon {
+    let resolved = AddonSource::Modrinth(ModrinthAddon {
         id: addon.id.clone(),
         version: Some(locked_version),
         loader: addon.loader.clone(),
         files: addon.files.clone(),
-    };
+    });
 
     let main_file = files
         .iter()
