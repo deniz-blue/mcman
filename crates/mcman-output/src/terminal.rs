@@ -15,13 +15,13 @@ use crate::{
 
 const FRAME: Duration = Duration::from_millis(80);
 
-pub fn run(incoming: Receiver<Event>) {
+pub fn run(incoming: &Receiver<Event>) {
     let mut renderer = ProgressRenderer::open();
     let mut tree = TaskTree::default();
     let mut finished = Vec::new();
     let started = Instant::now();
 
-    while receive_events(&mut tree, &mut finished, &incoming).is_continue() {
+    while receive_events(&mut tree, &mut finished, incoming).is_continue() {
         let tick = (started.elapsed().as_millis() / FRAME.as_millis()) as usize;
         let rows = visible_rows(&tree);
 
@@ -93,7 +93,7 @@ fn apply(tree: &mut TaskTree, finished: &mut Vec<Line<'static>>, event: Event) -
             tree.finish(id);
         }
         Event::Progress { id, progress } => tree.set_progress(id, progress),
-        Event::Output { id, text } => tree.append_output(id, text),
+        Event::Output { id, text } => tree.append_output(id, &text),
         Event::Abandon { id } => tree.finish(id),
         Event::Warning { text } => finished.extend(warning_lines(&text)),
         Event::Close => return ControlFlow::Break(()),

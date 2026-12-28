@@ -98,18 +98,18 @@ impl App {
 
     pub(crate) fn versions_listed(
         &mut self,
-        wanted: VersionsWanted,
-        found: Result<Vec<PlatformVersion>, String>,
+        wanted: &VersionsWanted,
+        found: &Result<Vec<PlatformVersion>, String>,
     ) {
         for page in &mut self.pages {
             let Page::Pick(pick) = page else {
                 continue;
             };
-            if pick.waiting_for.as_ref() != Some(&wanted) {
+            if pick.waiting_for.as_ref() != Some(wanted) {
                 continue;
             }
             pick.waiting_for = None;
-            match &found {
+            match found {
                 Ok(versions) => {
                     let listed = versions.iter().map(|version| PickOption {
                         label: version.version.clone(),

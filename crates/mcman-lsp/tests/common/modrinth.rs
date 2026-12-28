@@ -35,7 +35,7 @@ fn answer(path: &str) -> Option<Value> {
     let parts: Vec<&str> = url.path_segments()?.collect();
 
     match parts.as_slice() {
-        ["v2", "search"] => Some(json!({ "hits": projects().map(hit) })),
+        ["v2", "search"] => Some(json!({ "hits": projects().map(|project| hit(&project)) })),
         ["v2", "projects"] => Some(
             projects()
                 .into_iter()
@@ -101,7 +101,7 @@ fn details(mut project: Value) -> Value {
     project
 }
 
-fn hit(project: Value) -> Value {
+fn hit(project: &Value) -> Value {
     json!({
         "project_id": project["id"], "slug": project["slug"], "title": project["title"],
         "description": project["description"], "downloads": 1,

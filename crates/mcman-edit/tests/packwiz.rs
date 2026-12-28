@@ -50,7 +50,7 @@ fn release() -> Release {
     }
 }
 
-fn apply(edit: Edit) -> PackwizFolderPack {
+fn apply(edit: &Edit) -> PackwizFolderPack {
     let mut pack = pack();
     pack.apply(&edit).unwrap();
     pack
@@ -67,7 +67,7 @@ fn folders_and_names() {
 
 #[test]
 fn a_new_version_touches_only_its_values() {
-    let pack = apply(Edit::SetVersion {
+    let pack = apply(&Edit::SetVersion {
         id: id("mods/create.pw.toml"),
         release: release(),
     });
@@ -85,7 +85,7 @@ fn a_new_version_touches_only_its_values() {
 
 #[test]
 fn a_side_keeps_the_comment() {
-    let pack = apply(Edit::SetSide {
+    let pack = apply(&Edit::SetSide {
         id: id("mods/create.pw.toml"),
         side: Some(Side::Client),
     });
@@ -98,7 +98,7 @@ fn a_side_keeps_the_comment() {
 
 #[test]
 fn removing_drops_the_file_and_its_line() {
-    let pack = apply(Edit::Remove {
+    let pack = apply(&Edit::Remove {
         id: id("mods/create.pw.toml"),
     });
 
@@ -111,7 +111,7 @@ fn removing_drops_the_file_and_its_line() {
 
 #[test]
 fn moving_and_adding() {
-    let moved = apply(Edit::Move {
+    let moved = apply(&Edit::Move {
         id: id("mods/create.pw.toml"),
         place: Place::Into(id("config/")),
     });
@@ -120,7 +120,7 @@ fn moving_and_adding() {
         Some(CREATE)
     );
 
-    let added = apply(Edit::Add {
+    let added = apply(&Edit::Add {
         place: Place::After(id("mods/create.pw.toml")),
         addon: modrinth_addon("appleskin", "AppleSkin", "P", "mods", release()),
     });
@@ -173,7 +173,7 @@ fn packwizignore_and_the_defaults() {
 
 #[test]
 fn with_nothing_to_point_at_packwiz_folders_apply() {
-    let added = apply(Edit::Add {
+    let added = apply(&Edit::Add {
         place: Place::End,
         addon: NewAddon {
             side: Some(Side::Client),

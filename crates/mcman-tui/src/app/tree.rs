@@ -182,7 +182,7 @@ impl App {
         if matches!(&place, Place::Into(target) | Place::After(target) if *target == id) {
             return;
         }
-        if let Some(moved) = self.edit(Edit::Move { id, place }) {
+        if let Some(moved) = self.edit(&Edit::Move { id, place }) {
             self.reveal(&moved);
         }
     }

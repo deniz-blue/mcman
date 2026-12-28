@@ -358,7 +358,7 @@ impl App {
             return;
         }
         let place = folder.map_or(Place::End, Place::Into);
-        if let Some(moved) = self.edit(Edit::Move { id, place }) {
+        if let Some(moved) = self.edit(&Edit::Move { id, place }) {
             self.reveal(&moved);
             if let Some(page) = self.entry_page_mut() {
                 page.id = moved;
@@ -528,10 +528,10 @@ impl App {
         if let Some(id) = first {
             self.reveal(&id);
         }
-        self.report(&added, addition.unavailable, problems);
+        self.report(&added, &addition.unavailable, problems);
     }
 
-    fn report(&mut self, added: &[NewAddon], unavailable: Vec<String>, mut problems: Vec<String>) {
+    fn report(&mut self, added: &[NewAddon], unavailable: &[String], mut problems: Vec<String>) {
         let names: Vec<&str> = added.iter().map(|addon| addon.title.as_str()).collect();
         if !unavailable.is_empty() {
             problems.insert(0, format!("no version of {}", unavailable.join(", ")));

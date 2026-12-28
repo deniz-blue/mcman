@@ -118,7 +118,7 @@ impl App {
             KeyCode::Esc => return self.back(),
             KeyCode::Enter => {
                 if let Some(name) = self.naming().and_then(Naming::name) {
-                    self.write_name(name);
+                    self.write_name(&name);
                 }
                 return;
             }
@@ -159,11 +159,11 @@ impl App {
                 .map(|folder| folder.path.clone())
         });
         if let Some(path) = path {
-            self.write_name(path);
+            self.write_name(&path);
         }
     }
 
-    fn write_name(&mut self, name: String) {
+    fn write_name(&mut self, name: &str) {
         let Some(naming) = self.naming() else {
             return;
         };
@@ -174,7 +174,7 @@ impl App {
         let written = |field: &str| entry.field(field)?.value.clone();
         let old = written(&field);
 
-        if old.as_ref() != Some(&name) {
+        if old.as_deref() != Some(name) {
             let was_built_from_the_name = written("path")
                 .zip(old)
                 .is_some_and(|(path, old)| path == build_path(&old));
@@ -183,11 +183,11 @@ impl App {
                 name: field.to_owned(),
                 value: Some(FieldValue::Text(value)),
             };
-            if self.edit(set(&field, name.clone())).is_none() {
+            if self.edit(&set(&field, name.to_owned())).is_none() {
                 return;
             }
             if was_built_from_the_name {
-                self.edit(set("path", build_path(&name)));
+                self.edit(&set("path", build_path(name)));
             }
         }
         let Some((before, _)) = self.history.get(undo_to) else {

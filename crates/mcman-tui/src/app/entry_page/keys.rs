@@ -162,7 +162,7 @@ impl App {
     }
 
     pub(crate) fn set_field(&mut self, entry: &Entry, name: String, value: Option<FieldValue>) {
-        self.edit(Edit::SetField {
+        self.edit(&Edit::SetField {
             id: entry.id.clone(),
             name,
             value,

@@ -52,7 +52,7 @@ impl Software {
             Self::Waterfall => ServerJar::papermc("waterfall".to_owned(), None),
             Self::BungeeCord => ServerJar::bungeecord(),
             Self::Purpur { build } => ServerJar::purpur(minecraft, build)?,
-            Self::BuildTools { software, .. } => ServerJar::buildtools(software)?,
+            Self::BuildTools { software, .. } => ServerJar::buildtools(software.as_deref())?,
             Self::Fabric { loader, installer } => {
                 ServerJar::fabric(loader.into(), installer.into())
             }
@@ -160,12 +160,8 @@ impl ServerJar {
         Ok(Self::new(PlatformKind::Purpur, None, Some(source)))
     }
 
-    fn buildtools(software: Option<String>) -> Result<Self> {
-        let software: ServerSoftware = software
-            .as_deref()
-            .unwrap_or("spigot")
-            .parse()
-            .into_diagnostic()?;
+    fn buildtools(software: Option<&str>) -> Result<Self> {
+        let software: ServerSoftware = software.unwrap_or("spigot").parse().into_diagnostic()?;
         let kind = match software {
             ServerSoftware::CraftBukkit => PlatformKind::Bukkit,
             ServerSoftware::Spigot => PlatformKind::Spigot,

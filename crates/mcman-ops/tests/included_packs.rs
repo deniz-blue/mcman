@@ -13,7 +13,7 @@ use zip::{write::FileOptions, ZipWriter};
 const SODIUM: &str = "sodium bytes";
 const LITHIUM: &str = "lithium bytes";
 
-fn leaked(text: impl ToString) -> &'static str {
+fn leaked(text: &impl ToString) -> &'static str {
     Box::leak(text.to_string().into_boxed_str())
 }
 
@@ -48,10 +48,10 @@ fn modrinth() -> FakeServer {
     FakeServer::start([
         ("/sodium.jar", SODIUM),
         ("/lithium.jar", LITHIUM),
-        ("/v2/projects", leaked(json!([sodium]))),
+        ("/v2/projects", leaked(&json!([sodium]))),
         (
             "/v2/version_files",
-            leaked(serde_json::Value::Object(versions_by_hash)),
+            leaked(&serde_json::Value::Object(versions_by_hash)),
         ),
     ])
 }

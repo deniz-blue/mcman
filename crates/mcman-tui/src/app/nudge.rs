@@ -29,7 +29,7 @@ impl App {
         let Some(id) = self.current().map(|entry| entry.id.clone()) else {
             return;
         };
-        if let Some(moved) = self.edit(Edit::Move { id, place }) {
+        if let Some(moved) = self.edit(&Edit::Move { id, place }) {
             self.reveal(&moved);
         }
     }

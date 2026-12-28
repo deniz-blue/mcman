@@ -64,12 +64,11 @@ impl<D: Dialect> Server<D> {
     }
 
     fn completion(&self, id: RequestId, params: CompletionParams) {
-        let position = params.text_document_position.position;
-        let file = &params.text_document_position.text_document;
-        let Some(open) = self.open(&id, file) else {
+        let at = params.text_document_position;
+        let Some(open) = self.open(&id, &at.text_document) else {
             return;
         };
-        let offset = open.offset(position);
+        let offset = open.offset(at.position);
         let Some(found) = completion::complete(self.dialect.root(), &open.document, offset) else {
             return self.requests.answer(id, ());
         };
@@ -133,10 +132,15 @@ impl<D: Dialect> Server<D> {
     }
 
     fn inlay_hints(&self, id: RequestId, params: InlayHintParams) {
-        let Some(open) = self.open(&id, &params.text_document) else {
+        let InlayHintParams {
+            text_document,
+            range,
+            ..
+        } = params;
+        let Some(open) = self.open(&id, &text_document) else {
             return;
         };
-        let shown = open.offset(params.range.start)..open.offset(params.range.end);
+        let shown = open.offset(range.start)..open.offset(range.end);
         let dialect = self.dialect.clone();
 
         self.requests.answer_later(id, async move {
@@ -160,7 +164,8 @@ impl<D: Dialect> Server<D> {
     }
 
     fn formatting(&self, id: RequestId, params: DocumentFormattingParams) {
-        let Some(open) = self.open(&id, &params.text_document) else {
+        let document = params.text_document;
+        let Some(open) = self.open(&id, &document) else {
             return;
         };
         let text = &*open.document.text;
@@ -221,7 +226,8 @@ impl<D: Dialect> Server<D> {
     }
 
     fn document_links(&self, id: RequestId, params: lsp_types::DocumentLinkParams) {
-        let Some(open) = self.open(&id, &params.text_document) else {
+        let document = params.text_document;
+        let Some(open) = self.open(&id, &document) else {
             return;
         };
         let links: Vec<DocumentLink> = self
@@ -241,7 +247,8 @@ impl<D: Dialect> Server<D> {
     }
 
     fn symbols(&self, id: RequestId, params: lsp_types::DocumentSymbolParams) {
-        let Some(open) = self.open(&id, &params.text_document) else {
+        let document = params.text_document;
+        let Some(open) = self.open(&id, &document) else {
             return;
         };
 
@@ -249,7 +256,8 @@ impl<D: Dialect> Server<D> {
     }
 
     fn folding(&self, id: RequestId, params: lsp_types::FoldingRangeParams) {
-        let Some(open) = self.open(&id, &params.text_document) else {
+        let document = params.text_document;
+        let Some(open) = self.open(&id, &document) else {
             return;
         };
 

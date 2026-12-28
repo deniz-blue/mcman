@@ -7,7 +7,7 @@ use mcman_ops::editing::{
 };
 use serde_json::{json, Value};
 
-fn leaked(body: Value) -> &'static str {
+fn leaked(body: &Value) -> &'static str {
     Box::leak(body.to_string().into_boxed_str())
 }
 
@@ -45,7 +45,7 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
     let server = FakeServer::start([
         (
             "/v2/projects",
-            leaked(json!([
+            leaked(&json!([
                 project("MINER001", "veinminer"),
                 project("FABRIC01", "fabric-api"),
                 project("KOTLIN01", "fabric-language-kotlin"),
@@ -53,15 +53,15 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
         ),
         (
             "/v2/project/MINER001/version",
-            leaked(versions("MINER001", &["KOTLIN01"])),
+            leaked(&versions("MINER001", &["KOTLIN01"])),
         ),
         (
             "/v2/project/KOTLIN01/version",
-            leaked(versions("KOTLIN01", &["FABRIC01"])),
+            leaked(&versions("KOTLIN01", &["FABRIC01"])),
         ),
         (
             "/v2/project/FABRIC01/version",
-            leaked(versions("FABRIC01", &[])),
+            leaked(&versions("FABRIC01", &[])),
         ),
     ]);
     let scratch = ScratchProject::new(

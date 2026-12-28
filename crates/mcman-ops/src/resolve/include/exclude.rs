@@ -73,7 +73,7 @@ struct Exclusion {
 }
 
 impl Exclusion {
-    fn leaves_out(&mut self, file: FileOfThePack<'_>) -> bool {
+    fn leaves_out(&mut self, file: &FileOfThePack<'_>) -> bool {
         let mut is_left_out = false;
 
         for (index, excluded) in self.excluded.iter().enumerate() {
@@ -114,7 +114,7 @@ pub(super) async fn leave_out(
     packages.retain_mut(|package| {
         let artifacts_before = package.recipe.artifacts.len();
         package.recipe.artifacts.retain(|artifact| {
-            !exclusion.leaves_out(FileOfThePack {
+            !exclusion.leaves_out(&FileOfThePack {
                 path: artifact.to.as_ref().unwrap_or(&artifact.from),
                 modrinth_project: None,
                 curseforge_project: None,
@@ -130,7 +130,7 @@ pub(super) async fn leave_out(
                     .and_then(|hash| projects_by_hash.get(hash));
                 let listed = download.modrinth.as_ref().map(|origin| &origin.project_id);
 
-                !exclusion.leaves_out(FileOfThePack {
+                !exclusion.leaves_out(&FileOfThePack {
                     path: &download.path,
                     modrinth_project: listed.or(by_hash).map(String::as_str),
                     curseforge_project: download
@@ -141,7 +141,7 @@ pub(super) async fn leave_out(
             }
             PinnedInput::Folder(folder) => {
                 folder.files.retain(|file| {
-                    !exclusion.leaves_out(FileOfThePack {
+                    !exclusion.leaves_out(&FileOfThePack {
                         path: &file.destination,
                         modrinth_project: None,
                         curseforge_project: None,

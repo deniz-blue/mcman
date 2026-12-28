@@ -91,7 +91,7 @@ impl Release {
 
     fn of(
         ctx: &AppContext,
-        built: BuiltTarget,
+        built: &BuiltTarget,
         channel: Channel,
         changelog: String,
     ) -> Result<Self> {
@@ -136,7 +136,7 @@ impl PendingRelease {
         channel: Channel,
         changelog: String,
     ) -> Result<Self> {
-        let release = Release::of(ctx, built, channel, changelog)?;
+        let release = Release::of(ctx, &built, channel, changelog)?;
         let upload: Box<dyn ReleaseUpload> = match &page {
             ReleasePage::Modrinth { project } => {
                 Box::new(ModrinthUpload::prepare(ctx, project, &release).await?)

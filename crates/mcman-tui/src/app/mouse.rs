@@ -33,7 +33,7 @@ impl App {
             return;
         }
         if self.value_menu.is_some() {
-            return self.click_on_the_value_menu(target);
+            return self.click_on_the_value_menu(target.as_ref());
         }
         if self.has_a_popup_on_the_tree() {
             let is_the_row_being_named =
@@ -115,7 +115,7 @@ impl App {
                 self.add_chosen();
             }
             Target::Popup => {}
-            Target::Play(focus) => self.click_play_focus(focus),
+            Target::Play(focus) => self.click_play_focus(&focus),
             Target::Choice(index) => self.click_choice(index),
             Target::Unfold(path) => self.click_unfold(path),
             Target::Link(url) => self.open_link(url),
@@ -126,16 +126,16 @@ impl App {
         }
     }
 
-    fn click_on_the_value_menu(&mut self, target: Option<Target>) {
+    fn click_on_the_value_menu(&mut self, target: Option<&Target>) {
         match target {
             Some(Target::MenuItem(index)) => {
                 if let Some(menu) = &mut self.value_menu {
-                    menu.selected = index;
+                    menu.selected = *index;
                 }
                 self.take_value();
             }
             Some(Target::Popup) => {}
-            Some(Target::Key(key)) => self.on_key(key),
+            Some(Target::Key(key)) => self.on_key(*key),
             _ => self.value_menu = None,
         }
     }

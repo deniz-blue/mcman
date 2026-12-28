@@ -102,7 +102,7 @@ pub fn laid_out(app: &mut App, width: u16) -> Option<Rc<[Block]>> {
     Some(blocks)
 }
 
-fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: Placed, scroll: u16) {
+fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &Placed, scroll: u16) {
     let skipped = scroll.saturating_sub(placed.y);
     if skipped >= placed.rows {
         return;
@@ -171,7 +171,7 @@ fn draw_items(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, sc
             }
             Item::Picture(placed) => {
                 if placed.y < scroll.saturating_add(area.height) {
-                    draw_placed(frame, area, app, placed, scroll);
+                    draw_placed(frame, area, app, &placed, scroll);
                 }
             }
         }

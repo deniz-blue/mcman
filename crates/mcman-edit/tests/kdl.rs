@@ -60,7 +60,7 @@ fn addon(slug: &str, loader: Option<&str>) -> NewAddon {
     addon
 }
 
-fn edited(text: &str, edit: Edit) -> String {
+fn edited(text: &str, edit: &Edit) -> String {
     let mut pack = pack(text);
     pack.apply(&edit).unwrap();
     pack.text().to_owned()
@@ -69,7 +69,7 @@ fn edited(text: &str, edit: Edit) -> String {
 fn add(text: &str, place: Place) -> String {
     edited(
         text,
-        Edit::Add {
+        &Edit::Add {
             place,
             addon: addon("iris", None),
         },
@@ -146,7 +146,7 @@ fn an_offset_names_the_innermost_entry_around_it() {
 
 #[test]
 fn clearing_a_version_leaves_the_rest_of_the_line() {
-    let cleared = edited(PACK, Edit::ClearVersion { id: id("2/0") });
+    let cleared = edited(PACK, &Edit::ClearVersion { id: id("2/0") });
 
     assert_eq!(cleared, PACK.replace(" version=\"6.0.0\"", ""));
 }
@@ -164,7 +164,7 @@ fn pinning_writes_the_release_onto_the_line() {
     };
     let pinned = edited(
         PACK,
-        Edit::Pin {
+        &Edit::Pin {
             id: id("2/1"),
             release,
         },
@@ -181,7 +181,7 @@ fn pinning_writes_the_release_onto_the_line() {
 
 #[test]
 fn removing_takes_the_comment_of_a_lone_entry_only() {
-    let without_create = edited(PACK, Edit::Remove { id: id("2/0") });
+    let without_create = edited(PACK, &Edit::Remove { id: id("2/0") });
     assert_eq!(
         without_create,
         PACK.replace(
@@ -190,7 +190,7 @@ fn removing_takes_the_comment_of_a_lone_entry_only() {
         )
     );
 
-    let without_lithium = edited(PACK, Edit::Remove { id: id("2/1") });
+    let without_lithium = edited(PACK, &Edit::Remove { id: id("2/1") });
     assert_eq!(
         without_lithium,
         PACK.replace("\tuse modrinth lithium\n", "")
@@ -240,7 +240,7 @@ fn adding_keeps_spaces_and_fills_empty_blocks() {
 fn a_loader_is_written() {
     let text = edited(
         "dir resourcepacks {\n}\n",
-        Edit::Add {
+        &Edit::Add {
             place: Place::Into(id("0")),
             addon: addon("fresh", Some("minecraft")),
         },
@@ -256,7 +256,7 @@ fn a_loader_is_written() {
 fn a_moved_entry_takes_the_new_depth_and_its_comment() {
     let moved = edited(
         PACK,
-        Edit::Move {
+        &Edit::Move {
             id: id("2/0"),
             place: Place::Into(id("3/1/0")),
         },
@@ -276,7 +276,7 @@ fn a_moved_entry_takes_the_new_depth_and_its_comment() {
 fn a_block_moves_whole() {
     let moved = edited(
         PACK,
-        Edit::Move {
+        &Edit::Move {
             id: id("3/1"),
             place: Place::After(id("2")),
         },
@@ -305,19 +305,19 @@ fn sides_change_in_place() {
     };
 
     assert_eq!(
-        edited(PACK, set("2/0", Some(Side::Server))),
+        edited(PACK, &set("2/0", Some(Side::Server))),
         PACK.replace("meta:side=client", "meta:side=server")
     );
     assert_eq!(
-        edited(PACK, set("2/0", None)),
+        edited(PACK, &set("2/0", None)),
         PACK.replace(" meta:side=client", "")
     );
     assert_eq!(
-        edited(PACK, set("2/1", Some(Side::Client))),
+        edited(PACK, &set("2/1", Some(Side::Client))),
         PACK.replace("lithium\n", "lithium meta:side=client\n")
     );
     assert_eq!(
-        edited(PACK, set("2", Some(Side::Both))),
+        edited(PACK, &set("2", Some(Side::Both))),
         PACK.replace("dir mods {", "dir mods meta:side=both {")
     );
 }
@@ -329,11 +329,11 @@ fn a_pin_changes_and_an_unpinned_entry_is_only_resolved_again() {
         release: release("6.0.10"),
     };
 
-    assert_eq!(edited(PACK, set("2/0")), PACK.replace("6.0.0", "6.0.10"));
+    assert_eq!(edited(PACK, &set("2/0")), PACK.replace("6.0.0", "6.0.10"));
 
     let by_id = "use modrinth a version=\"ZzZz9999\"\n";
     assert_eq!(
-        edited(by_id, set("0")),
+        edited(by_id, &set("0")),
         "use modrinth a version=\"AbCd1234\"\n"
     );
 
@@ -406,7 +406,7 @@ fn spaces_and_comments_survive_a_move_to_another_depth() {
     let text = "dir mods {\n    // why\n    use modrinth a // beside\n\n    dir extra {\n        use modrinth b\n    }\n}\n";
     let moved = edited(
         text,
-        Edit::Move {
+        &Edit::Move {
             id: id("0/0"),
             place: Place::Into(id("0/1")),
         },
@@ -423,7 +423,7 @@ fn a_disabled_entry_stays_when_its_neighbour_goes() {
     let text = "dir mods {\n\tuse modrinth a\n\t// use modrinth off\n\t// why c is here\n\tuse modrinth c\n}\n";
 
     assert_eq!(
-        edited(text, Edit::Remove { id: id("0/1") }),
+        edited(text, &Edit::Remove { id: id("0/1") }),
         "dir mods {\n\tuse modrinth a\n\t// use modrinth off\n}\n"
     );
 }
@@ -431,7 +431,7 @@ fn a_disabled_entry_stays_when_its_neighbour_goes() {
 fn without_second(block: &str) -> String {
     let text = format!("dir mods {{\n\tuse modrinth a\n\n{block}\tuse modrinth b\n}}\n");
 
-    edited(&text, Edit::Remove { id: id("0/1") })
+    edited(&text, &Edit::Remove { id: id("0/1") })
 }
 
 const WITHOUT_B: &str = "dir mods {\n\tuse modrinth a\n\n}\n";
@@ -469,7 +469,7 @@ fn a_block_comment_above_a_run_stays() {
     let text = "dir mods {\n\t/* tech\n\t   mods */\n\tuse modrinth a\n\tuse modrinth b\n}\n";
 
     assert_eq!(
-        edited(text, Edit::Remove { id: id("0/0") }),
+        edited(text, &Edit::Remove { id: id("0/0") }),
         "dir mods {\n\t/* tech\n\t   mods */\n\tuse modrinth b\n}\n"
     );
 }
@@ -479,7 +479,7 @@ fn a_comment_beside_the_neighbour_stays() {
     let text = "dir mods {\n\tuse modrinth a /* mine */\n\tuse modrinth b\n}\n";
 
     assert_eq!(
-        edited(text, Edit::Remove { id: id("0/1") }),
+        edited(text, &Edit::Remove { id: id("0/1") }),
         "dir mods {\n\tuse modrinth a /* mine */\n}\n"
     );
 }
@@ -489,7 +489,7 @@ fn a_moved_entry_takes_its_block_comment_to_the_new_depth() {
     let text = "dir mods {\n\t/* why\n\t   really */\n\tuse modrinth a\n\n\tdir extra {\n\t\tuse modrinth b\n\t}\n}\n";
     let moved = edited(
         text,
-        Edit::Move {
+        &Edit::Move {
             id: id("0/0"),
             place: Place::Into(id("0/1")),
         },
@@ -545,7 +545,7 @@ fn add_with(text: &str, side: impl Into<Option<Side>>, place: Place) -> String {
         ..addon("iris", None)
     };
 
-    edited(text, Edit::Add { place, addon })
+    edited(text, &Edit::Add { place, addon })
 }
 
 #[test]
@@ -670,7 +670,7 @@ fn a_field_is_set_and_cleared_on_its_line() {
     let set = |text: &str, name: &str, value| {
         edited(
             text,
-            Edit::SetField {
+            &Edit::SetField {
                 id: id("1"),
                 name: name.to_owned(),
                 value,
@@ -873,7 +873,7 @@ fn added_node(text: &str, place: Place, node: &str, fields: &[(&str, &str)]) -> 
 
     edited(
         text,
-        Edit::AddNode {
+        &Edit::AddNode {
             place,
             node: node.to_owned(),
             fields,
@@ -945,7 +945,7 @@ fn a_line_moves_before_another_with_its_indent() {
         "dir mods {\n    use modrinth a\n    use modrinth b // the second\n}\nuse modrinth c\n";
     let moved = edited(
         text,
-        Edit::Move {
+        &Edit::Move {
             id: id("1"),
             place: Place::Before(id("0/0")),
         },
@@ -991,7 +991,7 @@ fn a_block_on_one_line_opens_when_it_changes() {
     assert_eq!(
         edited(
             pack,
-            Edit::Move {
+            &Edit::Move {
                 id: id("1/0"),
                 place: Place::Into(id("0"))
             }
@@ -1058,7 +1058,7 @@ fn an_entry_that_stops_being_optional_loses_the_choices_of_an_optional_one() {
 
     let edited = edited(
         text,
-        Edit::SetField {
+        &Edit::SetField {
             id: id("1"),
             name: "meta:optional".to_owned(),
             value: Some(FieldValue::YesOrNo(false)),

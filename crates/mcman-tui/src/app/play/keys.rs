@@ -51,14 +51,14 @@ impl App {
         }
     }
 
-    pub(crate) fn click_play_focus(&mut self, focus: PlayFocus) {
+    pub(crate) fn click_play_focus(&mut self, focus: &PlayFocus) {
         self.notice = None;
         let Some(session) = self.session_mut() else {
             return;
         };
         session.cursor = Some(focus.clone());
         match focus {
-            PlayFocus::Change(_) | PlayFocus::File(_) => session.toggle(&focus),
+            PlayFocus::Change(_) | PlayFocus::File(_) => session.toggle(focus),
             _ => self.activate_play_focus(),
         }
     }

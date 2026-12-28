@@ -61,10 +61,10 @@ impl App {
         self.reread();
     }
 
-    pub(crate) fn edit(&mut self, edit: Edit) -> Option<EntryId> {
+    pub(crate) fn edit(&mut self, edit: &Edit) -> Option<EntryId> {
         let before = self.document.duplicate();
 
-        match self.document.apply(&edit) {
+        match self.document.apply(edit) {
             Ok(id) => {
                 if self.differs_from(before.as_ref()) {
                     self.remember(before);

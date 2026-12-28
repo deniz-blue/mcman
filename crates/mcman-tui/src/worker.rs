@@ -1,3 +1,4 @@
+use std::borrow::Borrow;
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -115,12 +116,12 @@ pub enum Reply {
     Crashed(String),
 }
 
-fn message(report: miette::Report) -> String {
-    message_with_reasons(&report, " ", "; ")
+fn message(report: impl Borrow<miette::Report>) -> String {
+    message_with_reasons(report.borrow(), " ", "; ")
 }
 
-fn message_with_a_reason_per_line(report: miette::Report) -> String {
-    message_with_reasons(&report, "\n", "\n")
+fn message_with_a_reason_per_line(report: impl Borrow<miette::Report>) -> String {
+    message_with_reasons(report.borrow(), "\n", "\n")
 }
 
 fn message_with_reasons(report: &miette::Report, before: &str, between: &str) -> String {
@@ -174,7 +175,7 @@ fn crashed(error: JoinError) -> Reply {
     Reply::Crashed(message)
 }
 
-pub fn serve(ctx: AppContext, mut commands: UnboundedReceiver<Command>, replies: Sender<Reply>) {
+pub fn serve(ctx: &AppContext, mut commands: UnboundedReceiver<Command>, replies: &Sender<Reply>) {
     let runtime = runtime::Builder::new_current_thread().enable_all().build();
     let Ok(runtime) = runtime else {
         return;

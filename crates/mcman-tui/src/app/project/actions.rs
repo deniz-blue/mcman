@@ -104,13 +104,13 @@ impl App {
         };
         match self.entry_shown(view) {
             Some(entry) if entry.actions.update => {
-                self.edit(Edit::SetVersion {
+                self.edit(&Edit::SetVersion {
                     id: entry.id,
                     release,
                 });
             }
             Some(entry) => {
-                self.edit(Edit::Pin {
+                self.edit(&Edit::Pin {
                     id: entry.id,
                     release,
                 });

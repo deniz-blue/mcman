@@ -102,7 +102,7 @@ impl TaskReporter {
                 events,
                 next_id: AtomicUsize::new(0),
             }),
-            thread: Some(std::thread::spawn(move || terminal::run(incoming))),
+            thread: Some(std::thread::spawn(move || terminal::run(&incoming))),
         }
     }
 

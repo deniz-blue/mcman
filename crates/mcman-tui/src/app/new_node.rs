@@ -462,7 +462,7 @@ impl App {
             self.clear_filter();
         }
         let undo_to = self.history.len();
-        let added = self.edit(Edit::AddNode {
+        let added = self.edit(&Edit::AddNode {
             place,
             node: node.to_owned(),
             fields: written,

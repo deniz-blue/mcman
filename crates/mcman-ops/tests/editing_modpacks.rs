@@ -145,7 +145,7 @@ fn opened(path: &Path) -> OpenPack {
     open_pack(pack_at(path).expect("a pack")).expect("opens")
 }
 
-fn apply(open: &mut OpenPack, edit: Edit) {
+fn apply(open: &mut OpenPack, edit: &Edit) {
     open.document.apply(&edit).expect("applies");
 }
 
@@ -333,7 +333,7 @@ async fn an_mrpack_edit_keeps_what_it_does_not_touch() {
 
     apply(
         &mut open,
-        Edit::SetVersion {
+        &Edit::SetVersion {
             id: id("mods/sodium.jar"),
             release: release("2"),
         },
@@ -342,20 +342,20 @@ async fn an_mrpack_edit_keeps_what_it_does_not_touch() {
     assert_eq!(updated.version_id.as_deref(), Some("NewVers1"));
     apply(
         &mut open,
-        Edit::SetSide {
+        &Edit::SetSide {
             id: id("mods/sodium-2.jar"),
             side: Some(Side::Both),
         },
     );
     apply(
         &mut open,
-        Edit::Remove {
+        &Edit::Remove {
             id: id("mods/other.jar"),
         },
     );
     apply(
         &mut open,
-        Edit::Add {
+        &Edit::Add {
             place: Place::End,
             addon: downloaded("fresh", "https://example.com/fresh.jar", Listing::Url),
         },
@@ -398,7 +398,7 @@ async fn an_override_can_be_taken_out_of_an_mrpack() {
 
     apply(
         &mut open,
-        Edit::Remove {
+        &Edit::Remove {
             id: id("overrides/mods/local.jar"),
         },
     );
@@ -420,7 +420,7 @@ async fn an_mrpack_changed_on_disk_is_not_written_over() {
     let mut open = opened(&path);
     apply(
         &mut open,
-        Edit::Remove {
+        &Edit::Remove {
             id: id("overrides/mods/local.jar"),
         },
     );
@@ -457,13 +457,13 @@ async fn an_unpacked_mrpack_is_edited_in_its_folder() {
 
     apply(
         &mut open,
-        Edit::Remove {
+        &Edit::Remove {
             id: id("overrides/mods/local.jar"),
         },
     );
     apply(
         &mut open,
-        Edit::Remove {
+        &Edit::Remove {
             id: id("mods/other.jar"),
         },
     );
@@ -531,7 +531,7 @@ async fn a_curseforge_zip_is_edited_and_carries_other_mods_as_files() {
 
     apply(
         &mut open,
-        Edit::SetVersion {
+        &Edit::SetVersion {
             id: id("project:238222"),
             release: Release {
                 version_id: "200".into(),
@@ -541,7 +541,7 @@ async fn a_curseforge_zip_is_edited_and_carries_other_mods_as_files() {
     );
     apply(
         &mut open,
-        Edit::Remove {
+        &Edit::Remove {
             id: id("project:306612"),
         },
     );
@@ -551,21 +551,21 @@ async fn a_curseforge_zip_is_edited_and_carries_other_mods_as_files() {
     };
     apply(
         &mut open,
-        Edit::Add {
+        &Edit::Add {
             place: Place::End,
             addon: downloaded("journeymap", "https://example.com/j.jar", listing),
         },
     );
     apply(
         &mut open,
-        Edit::Add {
+        &Edit::Add {
             place: Place::End,
             addon: downloaded("fresh", &format!("{}/fresh.jar", server.url), Listing::Url),
         },
     );
     apply(
         &mut open,
-        Edit::Remove {
+        &Edit::Remove {
             id: id("overrides/mods/local.jar"),
         },
     );
@@ -599,7 +599,7 @@ async fn a_download_that_fails_changes_nothing() {
     let mut open = opened(&path);
     apply(
         &mut open,
-        Edit::Add {
+        &Edit::Add {
             place: Place::End,
             addon: downloaded("fresh", &format!("{}/fresh.jar", server.url), Listing::Url),
         },
@@ -680,21 +680,21 @@ async fn a_packweave_folder_is_edited_with_its_index() {
 
     apply(
         &mut open,
-        Edit::SetVersion {
+        &Edit::SetVersion {
             id: id("content/mods/sodium.json"),
             release: release("2"),
         },
     );
     apply(
         &mut open,
-        Edit::Add {
+        &Edit::Add {
             place: Place::End,
             addon: downloaded("fresh", "https://example.com/fresh.jar", Listing::Url),
         },
     );
     apply(
         &mut open,
-        Edit::SetSide {
+        &Edit::SetSide {
             id: id("overrides/config/client.toml"),
             side: Some(Side::Server),
         },
@@ -740,13 +740,13 @@ async fn a_packweave_folder_is_edited_with_its_index() {
     let mut open = opened(&folder);
     apply(
         &mut open,
-        Edit::Remove {
+        &Edit::Remove {
             id: id("content/mods/sodium.json"),
         },
     );
     apply(
         &mut open,
-        Edit::Remove {
+        &Edit::Remove {
             id: id("overrides/config/client.toml"),
         },
     );
@@ -771,7 +771,7 @@ async fn a_zipped_packweave_pack_opens_and_saves() {
 
     apply(
         &mut open,
-        Edit::SetSide {
+        &Edit::SetSide {
             id: id("content/mods/sodium.json"),
             side: Some(Side::Server),
         },
@@ -846,7 +846,7 @@ async fn a_data_pack_is_added_to_a_packweave_pack_with_its_own_folder_for_them()
         place: Place::End,
         addon: datapack,
     };
-    apply(&mut open, edit);
+    apply(&mut open, &edit);
 
     let entries = open.document.entries();
     let added = mcman_edit::Entry::find(&entries, &id("content/datapacks/terralith.json"))

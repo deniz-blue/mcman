@@ -98,14 +98,14 @@ pub fn listed_under(file: &RelativePath) -> RelativePath {
 pub async fn files_of_the_pack(folder: &Path, excluded: Vec<PathBuf>) -> Result<Vec<RelativePath>> {
     let folder = folder.to_owned();
 
-    tokio::task::spawn_blocking(move || walk(folder, excluded))
+    tokio::task::spawn_blocking(move || walk(&folder, excluded))
         .await
         .into_diagnostic()?
 }
 
-fn walk(folder: PathBuf, excluded: Vec<PathBuf>) -> Result<Vec<RelativePath>> {
+fn walk(folder: &Path, excluded: Vec<PathBuf>) -> Result<Vec<RelativePath>> {
     let made_by_playing = made_by_playing()?;
-    let root = folder.clone();
+    let root = folder.to_path_buf();
     let walker = WalkBuilder::new(&folder)
         .standard_filters(false)
         .follow_links(true)

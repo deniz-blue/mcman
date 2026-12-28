@@ -153,17 +153,17 @@ fn run_editor(file: &Path) -> io::Result<()> {
 fn step_aside_for_editor(
     terminal: &mut DefaultTerminal,
     app: &mut App,
-    file: PathBuf,
+    file: &Path,
 ) -> io::Result<()> {
     release_input();
     disable_raw_mode()?;
     execute!(stdout(), LeaveAlternateScreen)?;
-    let edited = run_editor(&file);
+    let edited = run_editor(file);
     enable_raw_mode()?;
     execute!(stdout(), EnterAlternateScreen, EnableBracketedPaste)?;
     capture_mouse(app.settings().mouse)?;
     terminal.clear()?;
-    app.edited(&file, edited.err().map(|error| error.to_string()));
+    app.edited(file, edited.err().map(|error| error.to_string()));
 
     Ok(())
 }
@@ -247,7 +247,7 @@ fn show(
     }
     let (commands, incoming) = unbounded_channel();
     let (replies, answers) = mpsc::channel();
-    thread::spawn(move || worker::serve(ctx, incoming, replies));
+    thread::spawn(move || worker::serve(&ctx, incoming, &replies));
 
     let mut terminal = ratatui::try_init().into_diagnostic()?;
     only_panics_here_leave_the_screen();
@@ -273,7 +273,7 @@ fn show(
             take_input(&mut app)?;
 
             if let Some(file) = app.take_editor_request() {
-                step_aside_for_editor(&mut terminal, &mut app, file)?;
+                step_aside_for_editor(&mut terminal, &mut app, &file)?;
             }
             if let Some(url) = app.take_url_request() {
                 if let Err(error) = open::that_detached(&url) {

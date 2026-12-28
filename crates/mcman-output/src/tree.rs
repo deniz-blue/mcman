@@ -82,10 +82,10 @@ impl TaskTree {
         }
     }
 
-    pub fn append_output(&mut self, id: TaskId, text: String) {
+    pub fn append_output(&mut self, id: TaskId, text: &str) {
         let Some(entry) = self.at(id) else { return };
 
-        entry.output.push_back(printable(&text));
+        entry.output.push_back(printable(text));
         while entry.output.len() > OUTPUT_KEEP {
             entry.output.pop_front();
         }

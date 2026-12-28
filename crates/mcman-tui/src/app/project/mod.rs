@@ -297,12 +297,12 @@ impl App {
     pub(crate) fn project_arrived(
         &mut self,
         request: &PageRequest,
-        page: Result<Box<ProjectPage>, String>,
+        page: &Result<Box<ProjectPage>, String>,
     ) {
         for waiting in &mut self.pages {
             match waiting {
-                Page::Project(view) => view.take_in(request, &page),
-                Page::Add(add) => add.beside.take_in(request, &page),
+                Page::Project(view) => view.take_in(request, page),
+                Page::Add(add) => add.beside.take_in(request, page),
                 _ => {}
             }
         }

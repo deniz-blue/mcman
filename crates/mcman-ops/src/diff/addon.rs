@@ -210,7 +210,10 @@ impl AddonState {
 
         let (identity, source) = match (modrinth, curseforge, &hosted, declared) {
             (Some(origin), ..) => (identity("modrinth", &origin.project_id), "Modrinth"),
-            (None, Some(origin), ..) => (identity("curseforge", origin.project_id), "CurseForge"),
+            (None, Some(origin), ..) => (
+                identity("curseforge", origin.project_id.to_string()),
+                "CurseForge",
+            ),
             (None, None, Some(HostedFile::Modrinth { project }), _) => {
                 (identity("modrinth", project), "Modrinth")
             }
@@ -496,10 +499,10 @@ impl HostedFile {
     }
 }
 
-fn identity(kind: &'static str, key: impl ToString) -> AddonIdentity {
+fn identity(kind: &'static str, key: impl Into<String>) -> AddonIdentity {
     AddonIdentity {
         kind,
-        key: key.to_string(),
+        key: key.into(),
     }
 }
 

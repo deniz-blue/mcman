@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use mcman_ops::{
     broken::UnlockedEntry,
@@ -42,9 +42,9 @@ impl App {
             }
             Reply::Found(generation, found) => self.on_found(generation, found),
             Reply::Planned(generation, planned) => self.planned(generation, planned),
-            Reply::ProjectPage(request, page) => self.project_arrived(&request, page),
+            Reply::ProjectPage(request, page) => self.project_arrived(&request, &page),
             Reply::Picture(key, painted) => self.pictures.arrived(key, painted),
-            Reply::PlatformVersions(wanted, found) => self.versions_listed(wanted, found),
+            Reply::PlatformVersions(wanted, found) => self.versions_listed(&wanted, &found),
             Reply::Listed(folder, items) => self.listed(folder, items),
             Reply::Counted(folder, count) => self.counted(folder, count),
             Reply::Previewed(path, content) => self.on_previewed(&path, content),
@@ -66,7 +66,7 @@ impl App {
             Reply::Play(generation, reply) => self.play_answered(generation, reply),
             Reply::Built(target, built) => self.built(&target, built),
             Reply::Checked(checked) => self.checked(checked),
-            Reply::SavedAs(output, saved) => self.saved_as(output, saved),
+            Reply::SavedAs(output, saved) => self.saved_as(&output, saved),
             Reply::Reloaded(reloaded) => self.reloaded(reloaded),
             Reply::LockfileRead(locked) => self.lockfile_read(locked),
         }
@@ -175,7 +175,7 @@ impl App {
         self.reread();
     }
 
-    fn saved_as(&mut self, output: PathBuf, saved: Result<OpenPack, String>) {
+    fn saved_as(&mut self, output: &Path, saved: Result<OpenPack, String>) {
         self.busy = None;
         match saved {
             Ok(pack) => {

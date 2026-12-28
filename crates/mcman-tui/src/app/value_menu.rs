@@ -143,14 +143,14 @@ impl App {
                     _ => FieldValue::Text(value),
                 });
                 let name = field.name;
-                self.edit(Edit::SetField { id, name, value });
+                self.edit(&Edit::SetField { id, name, value });
             }
             ValueOf::Overwrite(id) => {
                 let value = chosen
                     .value
                     .map(|value| FieldValue::YesOrNo(value == "yes"));
                 let name = OVERWRITE_PROPERTY.to_owned();
-                self.edit(Edit::SetField { id, name, value });
+                self.edit(&Edit::SetField { id, name, value });
             }
             ValueOf::Side(of) => {
                 let side = self.document.side_choices()[menu.selected];
