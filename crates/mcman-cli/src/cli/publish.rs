@@ -13,8 +13,8 @@ use mcman_ops::{
     package_cache::ObjectFile,
     project::{build, BuiltTarget, Project, TargetSelection},
     publish::{
-        previous_release_tag, Channel, Destination, PasswordPrompt, PendingRelease, ReleasePage,
-        Server, ServerDestination, Upload,
+        previous_release, Channel, Destination, PasswordPrompt, PendingRelease, PreviousRelease,
+        ReleasePage, Server, ServerDestination, Upload,
     },
     resolve::LockfileReuse,
 };
@@ -167,18 +167,18 @@ impl PublishArgs {
                 text,
             });
         }
-        let Some(tag) = previous_release_tag(manifest, &self.target, version).await? else {
-            return Ok(Changelog {
-                heading: "No changelog: there is no earlier git tag.".to_owned(),
-                text: String::new(),
-            });
+        let (tag, before) = match previous_release(manifest, &self.target, version).await? {
+            PreviousRelease::Tagged { tag, lockfile } => (tag, lockfile),
+            PreviousRelease::NotFound { reason } => {
+                return Ok(Changelog {
+                    heading: format!("No changelog: {reason}."),
+                    text: String::new(),
+                });
+            }
         };
-        let before = LockfileVersion::Revision {
-            name: format!("refs/tags/{tag}"),
-            manifest: manifest.to_owned(),
-        };
-        let after = LockfileVersion::File(lockfile_path(manifest));
-        let (before, after) = (before.read().await?, after.read().await?);
+        let after = LockfileVersion::File(lockfile_path(manifest))
+            .read()
+            .await?;
 
         Ok(Changelog {
             heading: format!("Changelog since `{tag}`:"),

@@ -10,7 +10,7 @@ mod remote;
 mod ssh;
 mod upload;
 
-pub use changelog::previous_release_tag;
+pub use changelog::{previous_release, PreviousRelease};
 pub use destination::{
     Destination, DestinationError, FtpDestination, ReleasePage, ServerDestination, SshDestination,
 };

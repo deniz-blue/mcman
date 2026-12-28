@@ -8,7 +8,7 @@ use common::{
 };
 use mcman_ops::{
     project::{build, BuiltTarget, Project, TargetSelection},
-    publish::{previous_release_tag, Channel, PendingRelease, ReleasePage},
+    publish::{previous_release, Channel, PendingRelease, PreviousRelease, ReleasePage},
     resolve::LockfileReuse,
 };
 use mcman_output::TaskReporter;
@@ -642,6 +642,18 @@ fn git(project: &ScratchProject, date: &str, arguments: &[&str]) {
     assert!(status.success(), "git {arguments:?}");
 }
 
+async fn previous(project: &ScratchProject) -> Result<String, String> {
+    let manifest = project.path("mcman.kdl");
+
+    match previous_release(&manifest, "pack", "1.2.0")
+        .await
+        .expect("does not stop the publish")
+    {
+        PreviousRelease::Tagged { tag, .. } => Ok(tag),
+        PreviousRelease::NotFound { reason } => Err(reason),
+    }
+}
+
 async fn released(project: &ScratchProject, version: &str, date: &str) {
     project.write("mcman.kdl", &MANIFEST.replace("1.2.0", version));
     built(project, "pack").await;
@@ -653,20 +665,67 @@ async fn released(project: &ScratchProject, version: &str, date: &str) {
 #[tokio::test]
 async fn the_changelog_starts_at_the_newest_tag_that_had_another_version() {
     let project = pack();
-    let manifest = project.path("mcman.kdl");
-    let previous = async || {
-        previous_release_tag(&manifest, "pack", "1.2.0")
-            .await
-            .expect("looks")
-    };
-    assert_eq!(previous().await, None);
+    let none = Err("there is no earlier git tag".to_owned());
+    assert_eq!(previous(&project).await, none);
     git(&project, "2020-01-01T00:00:00Z", &["init", "-q"]);
-    assert_eq!(previous().await, None);
+    assert_eq!(previous(&project).await, none);
 
     released(&project, "0.9.0", "2021-01-01T00:00:00Z").await;
     released(&project, "1.0.0", "2022-01-01T00:00:00Z").await;
-    assert_eq!(previous().await.as_deref(), Some("v1.0.0"));
+    assert_eq!(previous(&project).await, Ok("v1.0.0".to_owned()));
     released(&project, "1.2.0", "2023-01-01T00:00:00Z").await;
 
-    assert_eq!(previous().await.as_deref(), Some("v1.0.0"));
+    assert_eq!(previous(&project).await, Ok("v1.0.0".to_owned()));
+}
+
+fn tagged(project: &ScratchProject, tag: &str, date: &str, file: &str) {
+    git(project, date, &["add", file]);
+    git(project, date, &["commit", "-qm", tag]);
+    git(project, date, &["tag", tag]);
+}
+
+#[tokio::test]
+async fn a_tag_with_a_lockfile_that_cannot_be_read_means_no_changelog() {
+    let project = pack();
+    git(&project, "2020-01-01T00:00:00Z", &["init", "-q"]);
+    released(&project, "1.0.0", "2021-01-01T00:00:00Z").await;
+    project.write("mcman.lock", "from an older mcman {");
+    tagged(&project, "v1.1.0", "2022-01-01T00:00:00Z", "mcman.lock");
+
+    let why = previous(&project).await.expect_err("no changelog");
+
+    assert!(why.contains("`v1.1.0` cannot be read"), "{why}");
+}
+
+#[tokio::test]
+async fn a_tag_from_before_the_target_means_no_changelog() {
+    let project = pack();
+    git(&project, "2020-01-01T00:00:00Z", &["init", "-q"]);
+    tagged(
+        &project,
+        "before-mcman",
+        "2021-01-01T00:00:00Z",
+        "options.txt",
+    );
+    assert_eq!(
+        previous(&project).await,
+        Err("`before-mcman` has no `pack` target".to_owned())
+    );
+
+    project.write(
+        "mcman.kdl",
+        &MANIFEST.replace("target pack ", "target older "),
+    );
+    built(&project, "older").await;
+    tagged(
+        &project,
+        "before-the-target",
+        "2022-01-01T00:00:00Z",
+        "mcman.lock",
+    );
+
+    assert_eq!(
+        previous(&project).await,
+        Err("`before-the-target` has no `pack` target".to_owned())
+    );
 }

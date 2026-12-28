@@ -1,14 +1,25 @@
 use std::path::Path;
 
+use mcman_model::lockfile::Lockfile;
 use miette::{IntoDiagnostic, Result};
 
-use crate::{diff::LockfileVersion, resolve::run_git};
+use crate::{
+    diff::{LockfileVersion, LockfileVersionError},
+    resolve::run_git,
+};
 
-pub async fn previous_release_tag(
+pub enum PreviousRelease {
+    Tagged { tag: String, lockfile: Lockfile },
+    NotFound { reason: String },
+}
+
+pub async fn previous_release(
     manifest: &Path,
     target: &str,
     version: &str,
-) -> Result<Option<String>> {
+) -> Result<PreviousRelease> {
+    let not_found = |reason: String| Ok(PreviousRelease::NotFound { reason });
+    let no_earlier_tag = || not_found("there is no earlier git tag".to_owned());
     let folder = manifest
         .parent()
         .filter(|folder| !folder.as_os_str().is_empty())
@@ -16,7 +27,7 @@ pub async fn previous_release_tag(
     let at = folder.to_string_lossy();
     let newest_first = ["-C", &*at, "tag", "--merged", "HEAD", "--sort=-creatordate"];
     let Ok(tags) = run_git("tag", &at, &newest_first).await else {
-        return Ok(None);
+        return no_earlier_tag();
     };
 
     for tag in tags.lines() {
@@ -24,14 +35,28 @@ pub async fn previous_release_tag(
             name: format!("refs/tags/{tag}"),
             manifest: manifest.to_owned(),
         };
-        let lockfile = tagged.read().await.into_diagnostic()?;
-        let tagged_version = lockfile
+        let lockfile = match tagged.read().await {
+            Ok(lockfile) => lockfile,
+            Err(LockfileVersionError::Parse(_)) => {
+                return not_found(format!(
+                    "the `mcman.lock` at `{tag}` cannot be read, and `mcman diff {tag}` says why"
+                ));
+            }
+            Err(error) => return Err(error).into_diagnostic(),
+        };
+        let Some(tagged_version) = lockfile
             .target(target)
-            .and_then(|target| target.meta.get("version"));
-        if tagged_version.map(String::as_str) != Some(version) {
-            return Ok(Some(tag.to_owned()));
+            .map(|tagged| tagged.meta.get("version").cloned())
+        else {
+            return not_found(format!("`{tag}` has no `{target}` target"));
+        };
+        if tagged_version.as_deref() != Some(version) {
+            return Ok(PreviousRelease::Tagged {
+                tag: tag.to_owned(),
+                lockfile,
+            });
         }
     }
 
-    Ok(None)
+    no_earlier_tag()
 }
