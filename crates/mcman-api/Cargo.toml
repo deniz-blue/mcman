@@ -28,3 +28,6 @@ zip.workspace = true
 tempfile.workspace = true
 tiny_http = "0.12"
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

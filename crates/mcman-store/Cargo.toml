@@ -19,3 +19,6 @@ tokio = { workspace = true, features = ["fs", "io-util", "rt"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros"] }
+
+[lints]
+workspace = true

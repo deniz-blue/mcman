@@ -21,3 +21,6 @@ similar = "2.7"
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "time", "macros", "sync"] }
 url = "2"
+
+[lints]
+workspace = true

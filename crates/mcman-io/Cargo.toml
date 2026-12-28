@@ -39,3 +39,6 @@ url = "2"
 [dev-dependencies]
 tiny_http = "0.12"
 tokio = { workspace = true, features = ["macros"] }
+
+[lints]
+workspace = true

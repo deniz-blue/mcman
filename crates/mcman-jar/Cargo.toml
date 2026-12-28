@@ -20,3 +20,6 @@ strum = { version = "0.28", features = ["derive"] }
 thiserror.workspace = true
 toml.workspace = true
 zip.workspace = true
+
+[lints]
+workspace = true

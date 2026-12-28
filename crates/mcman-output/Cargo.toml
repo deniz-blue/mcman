@@ -17,3 +17,6 @@ ratatui = { version = "0.30.2", default-features = false, features = [
 ] }
 textwrap = "0.16"
 unicode-width = "0.2"
+
+[lints]
+workspace = true

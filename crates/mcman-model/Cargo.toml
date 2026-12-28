@@ -20,3 +20,6 @@ percent-encoding = "2.3"
 shell-words = "1.1"
 thiserror.workspace = true
 url = "2"
+
+[lints]
+workspace = true

@@ -64,3 +64,6 @@ tokio = { workspace = true, features = ["macros", "test-util"] }
 libunftp = { version = "=0.21.0", default-features = false, features = ["ring"] }
 rcgen = "0.14"
 unftp-sbe-fs = { version = "=0.3.0", default-features = false, features = ["ring"] }
+
+[lints]
+workspace = true
