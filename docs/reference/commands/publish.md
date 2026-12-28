@@ -4,8 +4,11 @@
 
 Build a target and upload it
 
+mcman keeps a list of the files it published in `.mcman.state.json` on the server, and a file that was already there and is identical to the built one goes on it too. A listed file nobody edited there is replaced or removed as the pack changes. An edited file is never removed. It and any other file in the way are asked about before they are replaced, and `--yes` leaves them. `meta:overwrite=#true` replaces without asking once the target has been published there, and `meta:overwrite=#false` leaves an edited file without asking. Nothing else there, such as the world, is touched.
+
 ```sh
 mcman publish server ssh://deniz@my-server/srv/mc             # build the target and upload it
+mcman publish server ssh://deniz@my-server/~/minecraft        # a folder in your home there
 mcman publish server ssh://my-server/srv/mc --dry-run         # only show what would change
 mcman publish server ssh://deniz@my-server:2222/srv/mc --yes  # without asking
 ```
@@ -14,6 +17,6 @@ mcman publish server ssh://deniz@my-server:2222/srv/mc --yes  # without asking
 | --- | --- |
 | `-f, --manifest <MANIFEST>` | Manifest path [default: nearest in this folder or its parents] |
 | `<TARGET>` | The target to build and upload |
-| `<DESTINATION>` | Where it goes: ssh://user@host/folder |
+| `<DESTINATION>` | Where it goes: ssh://user@host/folder, or ssh://user@host/~/folder for one in your home there |
 | `--yes` | Upload without asking; files changed on the server are left as they are |
 | `--dry-run` | Show what would be uploaded, and stop |

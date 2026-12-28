@@ -24,7 +24,7 @@ pub enum DestinationError {
     #[error("say which host and which folder on it")]
     #[diagnostic(
         code(mcman::destination_folder),
-        help("like ssh://user@host/srv/minecraft")
+        help("like ssh://user@host/srv/minecraft, or ssh://user@host/~/minecraft")
     )]
     Incomplete,
 }
@@ -60,7 +60,13 @@ impl FromStr for Destination {
             Some(Host::Ipv6(address)) => address.to_string(),
             None => return Err(DestinationError::Incomplete),
         };
-        let folder = decoded(url.path().trim_end_matches('/'))?;
+        let path = decoded(url.path().trim_end_matches('/'))?;
+        let folder = match path.strip_prefix("/~") {
+            Some(rest) if rest.is_empty() || rest.starts_with('/') => {
+                rest.trim_start_matches('/').to_owned()
+            }
+            _ => path,
+        };
         if host.is_empty() || folder.is_empty() {
             return Err(DestinationError::Incomplete);
         }
@@ -107,7 +113,10 @@ impl Display for SshDestination {
             write!(f, ":{port}")?;
         }
 
-        f.write_str(&self.folder)
+        match self.folder.starts_with('/') {
+            true => f.write_str(&self.folder),
+            false => write!(f, "/~/{}", self.folder),
+        }
     }
 }
 
@@ -135,6 +144,19 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_after_a_tilde_is_in_the_home_folder() {
+        let Destination::Ssh(parsed) = "ssh://host/~/minecraft/smp/".parse().expect("an address");
+
+        assert_eq!(parsed.folder, "minecraft/smp");
+        assert_eq!(
+            read("ssh://host/~/minecraft").as_deref(),
+            Ok("ssh://host/~/minecraft")
+        );
+        assert_eq!(read("ssh://host/~//etc").as_deref(), Ok("ssh://host/~/etc"));
+        assert_eq!(read("ssh://host/~mc").as_deref(), Ok("ssh://host/~mc"));
+    }
+
+    #[test]
     fn a_password_is_refused_and_not_repeated() {
         let said = read("ssh://deniz:hunter2@host/srv").expect_err("refused");
 
@@ -147,6 +169,8 @@ mod tests {
         for text in [
             "ssh://host",
             "ssh://host/",
+            "ssh://host/~",
+            "ssh://host/~/",
             "ssh:///srv",
             "http://host/x",
             "srv",

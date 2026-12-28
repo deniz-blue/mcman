@@ -23,7 +23,7 @@ pub struct PublishArgs {
     pub manifest: ManifestArgs,
     /// The target to build and upload
     pub target: String,
-    /// Where it goes: ssh://user@host/folder
+    /// Where it goes: ssh://user@host/folder, or ssh://user@host/~/folder for one in your home there
     pub destination: String,
     /// Upload without asking; files changed on the server are left as they are
     #[arg(long)]

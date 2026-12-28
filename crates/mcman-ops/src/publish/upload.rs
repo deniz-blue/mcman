@@ -89,6 +89,17 @@ impl Server {
         };
         let before = installed.get(&built.name);
         let recorded = before.map_or(&[][..], |before| &before.files);
+        if let Some(file) = built
+            .files
+            .iter()
+            .chain(recorded)
+            .find(|file| file.path.to_string().contains('\\'))
+        {
+            bail!(
+                "`{}` has a backslash in its name, which a Windows server reads as a folder separator",
+                file.path
+            );
+        }
         let overwritten = match before {
             Some(_) => built.overwritten,
             None => HashSet::new(),

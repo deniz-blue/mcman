@@ -80,7 +80,8 @@ fn leaves<'a>(command: &'a Command, path: &[&'a str]) -> Vec<Leaf<'a>> {
 
 fn about(command: &Command) -> String {
     command
-        .get_about()
+        .get_long_about()
+        .or_else(|| command.get_about())
         .map(|about| prose(&about.to_string()))
         .unwrap_or_default()
 }

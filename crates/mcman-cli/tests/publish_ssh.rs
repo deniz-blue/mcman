@@ -47,12 +47,14 @@ impl Server {
         };
 
         std::fs::create_dir(folder.path().join("bin")).expect("a folder");
+        std::fs::create_dir(folder.path().join("home")).expect("a folder");
         write("uploads_end_after", "1000000000");
         run(
             "sftp",
             &format!(
-                "#!/bin/sh\nstdbuf -o0 head -c \"$(cat {})\" | {SFTP_SERVER}\n",
-                at("uploads_end_after")
+                "#!/bin/sh\nstdbuf -o0 head -c \"$(cat {})\" | {SFTP_SERVER} -d {}\n",
+                at("uploads_end_after"),
+                at("home")
             ),
         );
         run(
@@ -223,6 +225,49 @@ fn a_first_publish_uploads_the_target_and_a_second_has_nothing_to_do() {
     assert_eq!(server.read("mc/mods/b.jar"), "b one");
     assert!(server.path("mc/.mcman.state.json").is_file());
     assert!(second.contains("is up to date"), "{second}");
+}
+
+#[test]
+#[ignore = "starts an sshd"]
+fn a_folder_after_a_tilde_is_published_into_the_home_folder() {
+    let (server, project) = (Server::start(), pack());
+    let address = "ssh://server/~/minecraft";
+
+    let first = project.run(&server, &["publish", "smp", address, "--yes"]);
+    let second = project.run(&server, &["publish", "smp", address, "--yes"]);
+
+    assert!(first.status.success(), "{}", said(&first));
+    let written = server.folder.path().join("home/minecraft/mods/a.jar");
+    assert_eq!(std::fs::read_to_string(written).expect("the mod"), "a one");
+    assert!(
+        said(&second).contains("ssh://server/~/minecraft is up to date"),
+        "{}",
+        said(&second)
+    );
+}
+
+#[test]
+#[ignore = "starts an sshd"]
+fn a_state_file_naming_a_file_outside_the_folder_is_refused() {
+    let (server, project) = (Server::start(), pack());
+    project.publish(&server);
+    server.write("outside.jar", "b one");
+    let state = server.read("mc/.mcman.state.json");
+    project.write(
+        "mcman.kdl",
+        &MANIFEST.replace("    use file \"./b.jar\"\n", ""),
+    );
+    let absolute = server.path("outside.jar").display().to_string();
+
+    for path in ["../outside.jar", &absolute, "..\\\\outside.jar"] {
+        server.write("mc/.mcman.state.json", &state.replace("mods/b.jar", path));
+
+        let output = project.run(&server, &["publish", "smp", &server.address(), "--yes"]);
+
+        assert!(!output.status.success(), "{path}: {}", said(&output));
+    }
+    assert_eq!(server.read("outside.jar"), "b one");
+    assert_eq!(server.read("mc/mods/b.jar"), "b one");
 }
 
 #[test]
