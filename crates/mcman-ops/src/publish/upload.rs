@@ -48,6 +48,111 @@ pub struct Upload {
     record_path: PathBuf,
 }
 
+#[derive(Default)]
+struct Comparison {
+    new: Vec<ObjectFile>,
+    changed: Vec<ObjectFile>,
+    changed_there: Vec<ObjectFile>,
+    left_alone: Vec<RelativePath>,
+    removed: Vec<RelativePath>,
+    record: Uploaded,
+}
+
+impl Comparison {
+    async fn sort_built_files(
+        &mut self,
+        folder: &dyn RemoteFolder,
+        built: &BuiltTarget,
+        replaceable: Replaceable<'_>,
+    ) -> Result<()> {
+        let record = &self.record;
+        let standings = join_at_most(
+            CONCURRENCY,
+            built
+                .files
+                .iter()
+                .map(|file| standing(folder, file, replaceable, record)),
+        )
+        .await;
+
+        let mut there = Vec::new();
+        for (file, standing) in built.files.iter().zip(standings) {
+            match standing? {
+                Standing::NotThere => self.new.push(file.clone()),
+                Standing::AlreadyThere(entry) => there.push((file, entry)),
+                Standing::Replaceable => self.changed.push(file.clone()),
+                Standing::ChangedThere if built.left_to_players.contains(&file.path) => {
+                    self.left_alone.push(file.path.clone());
+                }
+                Standing::ChangedThere => self.changed_there.push(file.clone()),
+                Standing::NotAFile => self.left_alone.push(file.path.clone()),
+            }
+        }
+        for (file, entry) in there {
+            self.record.remember(&file.path, entry, &file.object.key);
+        }
+
+        Ok(())
+    }
+
+    async fn sort_stale_files(
+        &mut self,
+        folder: &dyn RemoteFolder,
+        built: &[ObjectFile],
+        recorded: &[ObjectFile],
+    ) -> Result<()> {
+        let wanted: HashSet<&RelativePath> = built.iter().map(|file| &file.path).collect();
+        let mut stale: Vec<&RelativePath> = recorded
+            .iter()
+            .map(|file| &file.path)
+            .filter(|path| !wanted.contains(path))
+            .collect();
+        stale.sort();
+        stale.dedup();
+
+        for path in stale {
+            match folder.entry(path).await? {
+                None => {}
+                Some(entry) if entry.is_file => {
+                    let found = content(folder, path, entry.executable).await?;
+                    if holds_recorded(&found, path, recorded) {
+                        self.removed.push(path.clone());
+                    } else {
+                        self.left_alone.push(path.clone());
+                    }
+                }
+                Some(_) => self.left_alone.push(path.clone()),
+            }
+        }
+
+        Ok(())
+    }
+}
+
+fn installed_according_to(
+    state_there: Option<&str>,
+    destination: &ServerDestination,
+) -> Result<InstalledTargets> {
+    let Some(text) = state_there else {
+        return Ok(InstalledTargets::default());
+    };
+    let shown = format!("{destination}/{}", state_path());
+
+    Ok(InstalledTargets::from_state_file(Path::new(&shown), text)?)
+}
+
+fn refuse_backslashes(built: &[ObjectFile], recorded: &[ObjectFile]) -> Result<()> {
+    let mut files = built.iter().chain(recorded);
+    if let Some(file) = files.find(|file| file.path.to_string().contains('\\')) {
+        bail!(
+            "`{}` has a backslash in its name, which a Windows server reads as a folder separator",
+            file.path
+        );
+    }
+
+    Ok(())
+}
+
 enum Standing {
     NotThere,
     AlreadyThere(RemoteEntry),
@@ -94,94 +199,37 @@ impl Server {
             Some(_) => Some(text_of(folder, &state_path).await?),
             None => None,
         };
-        let installed = match &state_there {
-            Some(text) => {
-                let shown = format!("{}/{state_path}", self.destination);
-                InstalledTargets::from_state_file(Path::new(&shown), text)?
-            }
-            None => InstalledTargets::default(),
-        };
+        let installed = installed_according_to(state_there.as_deref(), &self.destination)?;
         let before = installed.get(&built.name);
         let recorded = before.map_or(&[][..], |before| &before.files);
-        if let Some(file) = built
-            .files
-            .iter()
-            .chain(recorded)
-            .find(|file| file.path.to_string().contains('\\'))
-        {
-            bail!(
-                "`{}` has a backslash in its name, which a Windows server reads as a folder separator",
-                file.path
-            );
-        }
+        refuse_backslashes(&built.files, recorded)?;
         let overwritten = match before {
-            Some(_) => built.overwritten,
+            Some(_) => built.overwritten.clone(),
             None => HashSet::new(),
         };
         let record_path = ctx
             .store
             .uploaded_files_path(&built.name, &self.destination.to_string());
-        let record = Uploaded::load(&record_path).await;
-
         let replaceable = Replaceable {
             recorded,
             overwritten: &overwritten,
         };
-        let standings = join_at_most(
-            CONCURRENCY,
-            built
-                .files
-                .iter()
-                .map(|file| standing(folder, file, replaceable, &record)),
-        )
-        .await;
-
-        let mut new = Vec::new();
-        let mut changed = Vec::new();
-        let mut changed_there = Vec::new();
-        let mut left_alone = Vec::new();
-        let mut there = Vec::new();
-        for (file, standing) in built.files.iter().zip(standings) {
-            match standing? {
-                Standing::NotThere => new.push(file.clone()),
-                Standing::AlreadyThere(entry) => there.push((file, entry)),
-                Standing::Replaceable => changed.push(file.clone()),
-                Standing::ChangedThere if built.left_to_players.contains(&file.path) => {
-                    left_alone.push(file.path.clone());
-                }
-                Standing::ChangedThere => changed_there.push(file.clone()),
-                Standing::NotAFile => left_alone.push(file.path.clone()),
-            }
-        }
-
-        let wanted: HashSet<&RelativePath> = built.files.iter().map(|file| &file.path).collect();
-        let mut stale: Vec<&RelativePath> = recorded
-            .iter()
-            .map(|file| &file.path)
-            .filter(|path| !wanted.contains(path))
-            .collect();
-        stale.sort();
-        stale.dedup();
-        let mut removed = Vec::new();
-        for path in stale {
-            match folder.entry(path).await? {
-                None => {}
-                Some(entry) if entry.is_file => {
-                    let found = content(folder, path, entry.executable).await?;
-                    if holds_recorded(&found, path, recorded) {
-                        removed.push(path.clone());
-                    } else {
-                        left_alone.push(path.clone());
-                    }
-                }
-                Some(_) => left_alone.push(path.clone()),
-            }
-        }
-
-        let mut record = record;
-        for (file, entry) in there {
-            record.remember(&file.path, entry, &file.object.key);
-        }
+        let mut found = Comparison {
+            record: Uploaded::load(&record_path).await,
+            ..Comparison::default()
+        };
+        found.sort_built_files(folder, &built, replaceable).await?;
+        found
+            .sort_stale_files(folder, &built.files, recorded)
+            .await?;
+        let Comparison {
+            new,
+            changed,
+            changed_there,
+            left_alone,
+            removed,
+            record,
+        } = found;
 
         Ok(Upload {
             new,
