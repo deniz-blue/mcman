@@ -64,7 +64,7 @@ impl PublishArgs {
             true => Some(&ask_password),
             false => None,
         };
-        let server = Server::connect(destination, ask_password).await?;
+        let server = Server::connect(destination, &ctx.credentials, ask_password).await?;
         let mut upload = server.compare(&ctx, built, &TaskReporter::open()).await?;
         print_stdout(&plan(&upload))?;
 

@@ -3,10 +3,11 @@
 mod common;
 
 use common::{
-    ftp::{publish, with_causes, FtpServer, Sabotage, PASSWORD},
+    ftp::{compared, publish, with_causes, FtpServer, Sabotage, PASSWORD},
     ScratchProject,
 };
-use mcman_ops::publish::Server;
+use mcman_ops::{context::Credentials, publish::Server};
+use mcman_output::TaskReporter;
 
 const MANIFEST: &str = r#"
 use file "./options.txt"
@@ -98,7 +99,7 @@ async fn a_publish_cut_off_halfway_can_be_run_again() {
     server.write("mc/world/level.dat", "the world");
 
     change("2");
-    server.sabotage(Some(Sabotage {
+    server.sabotage(Some(Sabotage::CutShort {
         file: "b.jar.mcman-upload",
         kept: 100_000,
         then_hang_up: true,
@@ -126,7 +127,7 @@ async fn a_file_that_arrives_short_is_not_put_in_place() {
     let (server, project) = (FtpServer::start(None), pack());
     published(&project, &server).await;
     project.write("b.jar", "b two");
-    server.sabotage(Some(Sabotage {
+    server.sabotage(Some(Sabotage::CutShort {
         file: "b.jar.mcman-upload",
         kept: 3,
         then_hang_up: false,
@@ -158,15 +159,40 @@ async fn a_wrong_password_is_refused_without_being_repeated() {
 }
 
 #[tokio::test]
-async fn ftp_needs_someone_to_ask_for_the_password() {
+async fn ftp_without_a_password_needs_someone_to_ask_for_it() {
     let server = FtpServer::start(None);
+    let address = server.address("ftp").parse().expect("an address");
 
-    let error = Server::connect(server.address("ftp").parse().expect("an address"), None)
+    let error = Server::connect(address, &Credentials::default(), None)
         .await
         .err()
         .expect("refused");
 
-    assert!(with_causes(&error).contains("terminal"), "{error:?}");
+    assert!(with_causes(&error).contains("FTP_PASSWORD"), "{error:?}");
+}
+
+#[tokio::test]
+async fn a_password_that_is_already_set_is_used_without_asking() {
+    let server = FtpServer::start(None);
+    let set = |password: &str| Credentials {
+        ftp_password: Some(password.to_owned()),
+        ..Credentials::default()
+    };
+    let address = || server.address("ftp").parse().expect("an address");
+    let asked = |_: &str| panic!("asked for the password");
+
+    let with_a_terminal = Server::connect(address(), &set(PASSWORD), Some(&asked)).await;
+    let without_one = Server::connect(address(), &set(PASSWORD), None).await;
+    let wrong = Server::connect(address(), &set("letmein"), None)
+        .await
+        .err()
+        .expect("refused");
+
+    assert!(with_a_terminal.is_ok());
+    assert!(without_one.is_ok());
+    let said = with_causes(&wrong);
+    assert!(said.contains("`FTP_PASSWORD`"), "{said}");
+    assert!(!said.contains("letmein"), "{said}");
 }
 
 #[tokio::test]
@@ -195,4 +221,106 @@ async fn an_address_without_a_folder_publishes_where_the_login_starts() {
 
     assert_eq!(server.read("mods/a.jar"), "a one");
     assert!(second.up_to_date, "{second:?}");
+}
+
+#[tokio::test]
+async fn a_file_the_server_will_not_size_is_not_taken_for_missing() {
+    let (server, project) = (FtpServer::start(None), pack());
+    server.write("mc/options.txt", "fov:30");
+    server.sabotage(Some(Sabotage::RefuseSize {
+        file: "options.txt",
+    }));
+
+    let error = publish(&project, &server.address("ftp"), PASSWORD)
+        .await
+        .expect_err("cannot tell what is there");
+
+    assert!(with_causes(&error).contains("gives no size"), "{error:?}");
+    assert_eq!(server.read("mc/options.txt"), "fov:30");
+    assert!(!server.path("mc/mods").exists());
+}
+
+#[tokio::test]
+async fn a_state_file_the_server_will_not_size_is_not_taken_for_a_first_publish() {
+    let (server, project) = (FtpServer::start(None), pack());
+    published(&project, &server).await;
+    project.write("a.jar", "a two");
+    server.sabotage(Some(Sabotage::RefuseSize {
+        file: ".mcman.state.json",
+    }));
+
+    let error = publish(&project, &server.address("ftp"), PASSWORD)
+        .await
+        .expect_err("cannot read the state file");
+
+    assert!(with_causes(&error).contains("gives no size"), "{error:?}");
+    assert_eq!(server.read("mc/mods/a.jar"), "a one");
+}
+
+#[tokio::test]
+async fn a_folder_that_cannot_be_listed_does_not_pass_for_an_empty_one() {
+    let (server, project) = (FtpServer::start(None), pack());
+    published(&project, &server).await;
+    project.write("c.jar", "c one");
+    project.write(
+        "mcman.kdl",
+        &MANIFEST.replace("dir mods {", "dir mods {\n    use file \"./c.jar\""),
+    );
+    server.sabotage(Some(Sabotage::RefuseListing { folder: "mods" }));
+
+    let error = publish(&project, &server.address("ftp"), PASSWORD)
+        .await
+        .expect_err("cannot tell what is there");
+
+    assert!(with_causes(&error).contains("will not list"), "{error:?}");
+    assert!(!server.path("mc/mods/c.jar").exists());
+}
+
+#[tokio::test]
+async fn a_server_that_will_not_rename_onto_a_file_still_gets_changes() {
+    let (server, project) = (FtpServer::start(None), pack());
+    published(&project, &server).await;
+    project.write("a.jar", "a two");
+    server.sabotage(Some(Sabotage::RefuseRenameOntoAFile));
+
+    published(&project, &server).await;
+
+    assert_eq!(server.read("mc/mods/a.jar"), "a two");
+    assert!(!server.path("mc/mods/a.jar.mcman-upload").exists());
+}
+
+#[tokio::test]
+async fn a_connection_lost_at_the_rename_leaves_the_old_file() {
+    let (server, project) = (FtpServer::start(None), pack());
+    published(&project, &server).await;
+    project.write("a.jar", "a two");
+    server.sabotage(Some(Sabotage::HangUpOnRename { file: "a.jar" }));
+
+    publish(&project, &server.address("ftp"), PASSWORD)
+        .await
+        .expect_err("cut off");
+
+    assert_eq!(server.read("mc/mods/a.jar"), "a one");
+    server.sabotage(None);
+    published(&project, &server).await;
+    assert_eq!(server.read("mc/mods/a.jar"), "a two");
+}
+
+#[tokio::test]
+async fn a_connection_lost_while_the_question_waits_says_to_run_it_again() {
+    let (server, project) = (FtpServer::start(None), pack());
+    let (context, upload) = compared(&project, &server.address("ftp"), PASSWORD)
+        .await
+        .expect("compares");
+    server.hang_up();
+
+    let error = upload
+        .run(&context, &TaskReporter::silent())
+        .await
+        .expect_err("the server is gone");
+
+    assert!(
+        with_causes(&error).contains("same command again"),
+        "{error:?}"
+    );
 }

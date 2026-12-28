@@ -3,19 +3,24 @@ use std::{
     io::Cursor,
     net::{TcpListener, TcpStream},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc, Mutex,
+    },
     thread,
+    time::Duration,
 };
 
 use async_trait::async_trait;
 use libunftp::{
     auth::{AuthenticationError, Authenticator, Credentials, DefaultUser},
-    storage::{Fileinfo, Result as Stored, StorageBackend},
+    storage::{ErrorKind, Fileinfo, Result as Stored, StorageBackend},
     ServerBuilder,
 };
 use mcman_ops::{
+    context::AppContext,
     project::{build, Project, TargetSelection},
-    publish::Server,
+    publish::{Server, Upload},
     resolve::LockfileReuse,
 };
 use mcman_output::TaskReporter;
@@ -31,10 +36,22 @@ use super::ScratchProject;
 pub const PASSWORD: &str = "hunter2";
 
 #[derive(Clone, Copy, Debug)]
-pub struct Sabotage {
-    pub file: &'static str,
-    pub kept: usize,
-    pub then_hang_up: bool,
+pub enum Sabotage {
+    CutShort {
+        file: &'static str,
+        kept: usize,
+        then_hang_up: bool,
+    },
+    RefuseSize {
+        file: &'static str,
+    },
+    RefuseListing {
+        folder: &'static str,
+    },
+    RefuseRenameOntoAFile,
+    HangUpOnRename {
+        file: &'static str,
+    },
 }
 
 #[derive(Clone)]
@@ -46,7 +63,14 @@ pub struct Certificate {
 pub struct FtpServer {
     files: TempDir,
     port: u16,
+    connections: Connections,
+}
+
+#[derive(Clone, Default)]
+struct Connections {
     sabotage: Arc<Mutex<Option<Sabotage>>>,
+    hang_up: Arc<Notify>,
+    open: Arc<AtomicUsize>,
 }
 
 impl FtpServer {
@@ -54,21 +78,32 @@ impl FtpServer {
         let files = TempDir::new().expect("a temp dir");
         let listener = TcpListener::bind("127.0.0.1:0").expect("a free port");
         let port = listener.local_addr().expect("a port").port();
-        let sabotage = Arc::<Mutex<Option<Sabotage>>>::default();
+        let connections = Connections::default();
         let root = files.path().to_owned();
-        let shared = sabotage.clone();
+        let shared = connections.clone();
         thread::spawn(move || {
             for connection in listener.incoming() {
                 let connection = connection.expect("a connection");
-                let (root, sabotage, tls) = (root.clone(), shared.clone(), tls.clone());
-                thread::spawn(move || serve(connection, root, sabotage, tls));
+                let (root, connections, tls) = (root.clone(), shared.clone(), tls.clone());
+                connections.open.fetch_add(1, Ordering::SeqCst);
+                thread::spawn(move || {
+                    serve(connection, root, &connections, tls);
+                    connections.open.fetch_sub(1, Ordering::SeqCst);
+                });
             }
         });
 
         Self {
             files,
             port,
-            sabotage,
+            connections,
+        }
+    }
+
+    pub fn hang_up(&self) {
+        self.connections.hang_up.notify_waiters();
+        while self.connections.open.load(Ordering::SeqCst) > 0 {
+            thread::sleep(Duration::from_millis(1));
         }
     }
 
@@ -91,31 +126,29 @@ impl FtpServer {
     }
 
     pub fn sabotage(&self, sabotage: Option<Sabotage>) {
-        *self.sabotage.lock().expect("unpoisoned") = sabotage;
+        *self.connections.sabotage.lock().expect("unpoisoned") = sabotage;
     }
 }
 
 fn serve(
     connection: TcpStream,
     root: PathBuf,
-    sabotage: Arc<Mutex<Option<Sabotage>>>,
+    connections: &Connections,
     tls: Option<Certificate>,
 ) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
         .expect("a runtime");
-    let hang_up = Arc::new(Notify::new());
 
     runtime.block_on(async {
         connection.set_nonblocking(true).expect("a socket");
         let connection = tokio::net::TcpStream::from_std(connection).expect("a socket");
         let storage = {
-            let hang_up = hang_up.clone();
+            let connections = connections.clone();
             move || Sabotaged {
                 inner: Filesystem::new(root.clone()).expect("the folder"),
-                sabotage: sabotage.clone(),
-                hang_up: hang_up.clone(),
+                connections: connections.clone(),
             }
         };
         let mut builder = ServerBuilder::with_authenticator(Box::new(storage), Arc::new(OneUser));
@@ -128,7 +161,7 @@ fn serve(
 
         tokio::select! {
             _ = server.service(connection) => {}
-            () = hang_up.notified() => {}
+            () = connections.hang_up.notified() => {}
         }
     });
 }
@@ -153,8 +186,24 @@ impl Authenticator<DefaultUser> for OneUser {
 #[derive(Debug)]
 struct Sabotaged {
     inner: Filesystem,
-    sabotage: Arc<Mutex<Option<Sabotage>>>,
-    hang_up: Arc<Notify>,
+    connections: Connections,
+}
+
+impl std::fmt::Debug for Connections {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Connections")
+    }
+}
+
+impl Sabotaged {
+    fn sabotage(&self) -> Option<Sabotage> {
+        *self.connections.sabotage.lock().expect("unpoisoned")
+    }
+
+    async fn hang_up<T>(&self) -> T {
+        self.connections.hang_up.notify_waiters();
+        std::future::pending().await
+    }
 }
 
 #[async_trait]
@@ -166,7 +215,12 @@ impl StorageBackend<DefaultUser> for Sabotaged {
         user: &DefaultUser,
         path: P,
     ) -> Stored<Meta> {
-        self.inner.metadata(user, path).await
+        match self.sabotage() {
+            Some(Sabotage::RefuseSize { file }) if path.as_ref().ends_with(file) => {
+                Err(ErrorKind::PermanentFileNotAvailable.into())
+            }
+            _ => self.inner.metadata(user, path).await,
+        }
     }
 
     async fn list<P: AsRef<Path> + Send + Debug>(
@@ -174,7 +228,12 @@ impl StorageBackend<DefaultUser> for Sabotaged {
         user: &DefaultUser,
         path: P,
     ) -> Stored<Vec<Fileinfo<PathBuf, Meta>>> {
-        self.inner.list(user, path).await
+        match self.sabotage() {
+            Some(Sabotage::RefuseListing { folder }) if path.as_ref().ends_with(folder) => {
+                Err(ErrorKind::PermanentDirectoryNotAvailable.into())
+            }
+            _ => self.inner.list(user, path).await,
+        }
     }
 
     async fn get<P: AsRef<Path> + Send + Debug>(
@@ -193,25 +252,24 @@ impl StorageBackend<DefaultUser> for Sabotaged {
         path: P,
         start: u64,
     ) -> Stored<u64> {
-        let sabotage = self
-            .sabotage
-            .lock()
-            .expect("unpoisoned")
-            .filter(|sabotage| path.as_ref().ends_with(sabotage.file));
-        let Some(sabotage) = sabotage else {
-            return self.inner.put(user, input, path, start).await;
-        };
+        match self.sabotage() {
+            Some(Sabotage::CutShort {
+                file,
+                kept,
+                then_hang_up,
+            }) if path.as_ref().ends_with(file) => {
+                let mut sent = Vec::new();
+                input.read_to_end(&mut sent).await?;
+                sent.truncate(kept);
+                let stored = self.inner.put(user, Cursor::new(sent), path, start).await?;
+                if then_hang_up {
+                    self.hang_up::<()>().await;
+                }
 
-        let mut sent = Vec::new();
-        input.read_to_end(&mut sent).await?;
-        sent.truncate(sabotage.kept);
-        let stored = self.inner.put(user, Cursor::new(sent), path, start).await?;
-        if sabotage.then_hang_up {
-            self.hang_up.notify_one();
-            std::future::pending::<()>().await;
+                Ok(stored)
+            }
+            _ => self.inner.put(user, input, path, start).await,
         }
-
-        Ok(stored)
     }
 
     async fn del<P: AsRef<Path> + Send + Debug>(&self, user: &DefaultUser, path: P) -> Stored<()> {
@@ -228,7 +286,17 @@ impl StorageBackend<DefaultUser> for Sabotaged {
         from: P,
         to: P,
     ) -> Stored<()> {
-        self.inner.rename(user, from, to).await
+        match self.sabotage() {
+            Some(Sabotage::RefuseRenameOntoAFile)
+                if self.inner.metadata(user, to.as_ref()).await.is_ok() =>
+            {
+                Err(ErrorKind::PermanentFileNotAvailable.into())
+            }
+            Some(Sabotage::HangUpOnRename { file }) if to.as_ref().ends_with(file) => {
+                self.hang_up().await
+            }
+            _ => self.inner.rename(user, from, to).await,
+        }
     }
 
     async fn rmd<P: AsRef<Path> + Send + Debug>(&self, user: &DefaultUser, path: P) -> Stored<()> {
@@ -256,11 +324,11 @@ pub struct Published {
     pub removed: Vec<String>,
 }
 
-pub async fn publish(
+pub async fn compared(
     project: &ScratchProject,
     address: &str,
     password: &str,
-) -> miette::Result<Published> {
+) -> miette::Result<(AppContext, Upload)> {
     let loaded = Project::load(project.path("mcman.kdl")).await?;
     let context = project.context().await;
     let built = build(
@@ -275,10 +343,21 @@ pub async fn publish(
     .expect("one target");
     let password = password.to_owned();
     let ask_password = move |_: &str| Ok(password.clone());
-    let server = Server::connect(address.parse()?, Some(&ask_password)).await?;
+    let server =
+        Server::connect(address.parse()?, &context.credentials, Some(&ask_password)).await?;
     let upload = server
         .compare(&context, built, &TaskReporter::silent())
         .await?;
+
+    Ok((context, upload))
+}
+
+pub async fn publish(
+    project: &ScratchProject,
+    address: &str,
+    password: &str,
+) -> miette::Result<Published> {
+    let (context, upload) = compared(project, address, password).await?;
 
     let paths = |files: &[mcman_ops::package_cache::ObjectFile]| {
         files.iter().map(|file| file.path.to_string()).collect()

@@ -10,7 +10,7 @@ use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
     concurrency::join_at_most,
-    context::{AppContext, CONCURRENCY},
+    context::{AppContext, Credentials, CONCURRENCY},
     install::{
         holds_recorded, put_action, InstalledTarget, InstalledTargets, PathContent, PutAction,
         STATE_FILE_NAME,
@@ -59,13 +59,16 @@ enum Standing {
 impl Server {
     pub async fn connect(
         destination: Destination,
+        credentials: &Credentials,
         ask_password: Option<&PasswordPrompt>,
     ) -> Result<Self> {
         let folder: Box<dyn RemoteFolder> = match &destination {
             Destination::Ssh(ssh) => {
                 Box::new(SshFolder::connect(ssh, ask_password.is_some()).await?)
             }
-            Destination::Ftp(ftp) => Box::new(FtpFolder::connect(ftp, ask_password).await?),
+            Destination::Ftp(ftp) => Box::new(
+                FtpFolder::connect(ftp, credentials.ftp_password.as_deref(), ask_password).await?,
+            ),
         };
 
         Ok(Self {
@@ -223,7 +226,13 @@ impl Upload {
         self.server.folder.close().await;
     }
 
-    pub async fn run(mut self, ctx: &AppContext, reporter: &TaskReporter) -> Result<()> {
+    pub async fn run(self, ctx: &AppContext, reporter: &TaskReporter) -> Result<()> {
+        self.upload_and_remove(ctx, reporter)
+            .await
+            .wrap_err("the upload did not finish; running the same command again carries on")
+    }
+
+    async fn upload_and_remove(mut self, ctx: &AppContext, reporter: &TaskReporter) -> Result<()> {
         let parent = reporter.task("Uploading");
         let folder = self.server.folder.as_ref();
         let writes: Vec<&ObjectFile> = self.new.iter().chain(&self.changed).collect();

@@ -31,6 +31,7 @@ const MAVEN_CENTRAL: &str = "https://repo.maven.apache.org/maven2";
 pub struct Credentials {
     pub curseforge_api_key: Option<String>,
     pub github_token: Option<String>,
+    pub ftp_password: Option<String>,
 }
 
 #[derive(Clone)]

@@ -20,7 +20,7 @@ pub enum DestinationError {
     #[error("put no password in the address")]
     #[diagnostic(
         code(mcman::destination_password),
-        help("leave it out: mcman asks for an FTP password itself, and ssh takes a key from your agent or ~/.ssh/config")
+        help("leave it out: an FTP password goes in `FTP_PASSWORD` or is asked for, and ssh takes a key from your agent or ~/.ssh/config")
     )]
     Password,
 

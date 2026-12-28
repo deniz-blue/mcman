@@ -13,6 +13,9 @@ pub struct Config {
 
     #[config(env = "GITHUB_TOKEN")]
     pub github_token: Option<String>,
+
+    #[config(env = "FTP_PASSWORD")]
+    pub ftp_password: Option<String>,
 }
 
 #[derive(Debug, Error, Diagnostic)]
@@ -40,6 +43,7 @@ impl Config {
         Credentials {
             curseforge_api_key: self.curseforge_api_key.clone(),
             github_token: self.github_token.clone(),
+            ftp_password: self.ftp_password.clone(),
         }
     }
 
