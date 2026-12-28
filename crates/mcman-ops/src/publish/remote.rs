@@ -1,6 +1,10 @@
+use async_trait::async_trait;
 use mcman_io::relative_path::RelativePath;
 use miette::Result;
 use tokio::io::AsyncRead;
+
+pub(crate) const UNFINISHED: &str = ".mcman-upload";
+pub(crate) const READ_AT_ONCE: usize = 256 * 1024;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct RemoteEntry {
@@ -10,15 +14,24 @@ pub(crate) struct RemoteEntry {
     pub executable: bool,
 }
 
-pub(crate) trait RemoteFolder {
+#[async_trait]
+pub(crate) trait RemoteFolder: Send + Sync {
+    fn transfers_at_once(&self) -> usize;
+
+    fn is_encrypted(&self) -> bool;
+
     async fn entry(&self, path: &RelativePath) -> Result<Option<RemoteEntry>>;
 
-    async fn read(&self, path: &RelativePath, chunk: &mut dyn FnMut(&[u8])) -> Result<()>;
+    async fn read(
+        &self,
+        path: &RelativePath,
+        chunk: &mut (dyn for<'a> FnMut(&'a [u8]) + Send),
+    ) -> Result<()>;
 
     async fn write(
         &self,
         path: &RelativePath,
-        contents: impl AsyncRead + Unpin,
+        contents: &mut (dyn AsyncRead + Unpin + Send),
         executable: bool,
     ) -> Result<()>;
 
@@ -27,4 +40,19 @@ pub(crate) trait RemoteFolder {
     async fn remove_file(&self, path: &RelativePath) -> Result<()>;
 
     async fn remove_folder_if_empty(&self, path: &RelativePath) -> bool;
+
+    async fn close(self: Box<Self>);
+}
+
+pub(crate) fn path_in(folder: &str, path: &RelativePath) -> String {
+    match folder {
+        "" => path.to_string(),
+        _ => format!("{}/{path}", folder.trim_end_matches('/')),
+    }
+}
+
+pub(crate) fn folders_above(path: &str) -> impl Iterator<Item = &str> {
+    path.match_indices('/')
+        .filter(|(end, _)| *end > 0)
+        .map(|(end, _)| &path[..end])
 }

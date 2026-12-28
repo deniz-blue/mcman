@@ -27,6 +27,7 @@ mcman-types.workspace = true
 futures = "0.3"
 glob = "0.3"
 ignore = "0.4"
+jiff = { version = "1", default-features = false, features = ["std"] }
 miette.workspace = true
 mvn_version = "0.1"
 openssh-sftp-client = "0.15"
@@ -34,10 +35,12 @@ path-clean.workspace = true
 percent-encoding = "2"
 reqwest.workspace = true
 reqwest-middleware.workspace = true
+rustls-platform-verifier = "0.7"
 sanitize-filename = "0.6"
 serde.workspace = true
 serde_json.workspace = true
 similar = "2.7"
+suppaftp = { version = "13", default-features = false, features = ["tokio-rustls-ring"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
 tokio-stream.workspace = true
@@ -50,3 +53,8 @@ zip.workspace = true
 tempfile.workspace = true
 tiny_http = "0.12"
 tokio = { workspace = true, features = ["macros", "test-util"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+libunftp = { version = "=0.21.0", default-features = false, features = ["ring"] }
+rcgen = "0.14"
+unftp-sbe-fs = { version = "=0.3.0", default-features = false, features = ["ring"] }

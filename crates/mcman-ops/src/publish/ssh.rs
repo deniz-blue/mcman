@@ -1,5 +1,6 @@
 use std::{collections::HashSet, pin::pin, process::Stdio, sync::Mutex};
 
+use async_trait::async_trait;
 use mcman_io::relative_path::RelativePath;
 use miette::{miette, IntoDiagnostic, Result, WrapErr};
 use openssh_sftp_client::{
@@ -11,13 +12,13 @@ use tokio::{
     process::{Child, Command},
 };
 
-use crate::publish::{
-    destination::SshDestination,
-    remote::{RemoteEntry, RemoteFolder},
+use crate::{
+    context::CONCURRENCY,
+    publish::{
+        destination::SshDestination,
+        remote::{folders_above, path_in, RemoteEntry, RemoteFolder, READ_AT_ONCE, UNFINISHED},
+    },
 };
-
-const UNFINISHED: &str = ".mcman-upload";
-const READ_AT_ONCE: usize = 256 * 1024;
 
 // What OpenSSH's own `sftp` passes to `ssh`, plus a host key check that no config file can turn off.
 const SSH_OPTIONS: &[&str] = &[
@@ -82,13 +83,8 @@ impl SshFolder {
         }
     }
 
-    pub async fn close(mut self) {
-        let _ = self.sftp.close().await;
-        let _ = self.ssh.wait().await;
-    }
-
     fn full(&self, path: &RelativePath) -> String {
-        format!("{}/{path}", self.folder)
+        path_in(&self.folder, path)
     }
 
     async fn metadata(&self, full: &str) -> Result<Option<MetaData>> {
@@ -102,13 +98,7 @@ impl SshFolder {
     }
 
     async fn make_folders(&self, full: &str) -> Result<()> {
-        let ends = full
-            .match_indices('/')
-            .map(|(at, _)| at)
-            .filter(|at| *at > 0);
-
-        for end in ends {
-            let folder = &full[..end];
+        for folder in folders_above(full) {
             if self.made_folders().contains(folder) {
                 continue;
             }
@@ -137,7 +127,7 @@ impl SshFolder {
         &self,
         full: &str,
         unfinished: &str,
-        mut contents: impl AsyncRead + Unpin,
+        contents: &mut (dyn AsyncRead + Unpin + Send),
         executable: bool,
     ) -> Result<()> {
         let file = self
@@ -150,7 +140,7 @@ impl SshFolder {
             .await
             .into_diagnostic()?;
         let mut writer = pin!(TokioCompatFile::new(file));
-        tokio::io::copy(&mut contents, &mut writer)
+        tokio::io::copy(contents, &mut writer)
             .await
             .into_diagnostic()?;
         writer.flush().await.into_diagnostic()?;
@@ -189,7 +179,16 @@ impl SshFolder {
     }
 }
 
+#[async_trait]
 impl RemoteFolder for SshFolder {
+    fn transfers_at_once(&self) -> usize {
+        CONCURRENCY
+    }
+
+    fn is_encrypted(&self) -> bool {
+        true
+    }
+
     async fn entry(&self, path: &RelativePath) -> Result<Option<RemoteEntry>> {
         let found = self.metadata(&self.full(path)).await?;
 
@@ -207,7 +206,11 @@ impl RemoteFolder for SshFolder {
         }))
     }
 
-    async fn read(&self, path: &RelativePath, chunk: &mut dyn FnMut(&[u8])) -> Result<()> {
+    async fn read(
+        &self,
+        path: &RelativePath,
+        chunk: &mut (dyn for<'a> FnMut(&'a [u8]) + Send),
+    ) -> Result<()> {
         let full = self.full(path);
         let could_not = || format!("could not read `{full}` on the server");
         let file = self
@@ -235,7 +238,7 @@ impl RemoteFolder for SshFolder {
     async fn write(
         &self,
         path: &RelativePath,
-        contents: impl AsyncRead + Unpin,
+        contents: &mut (dyn AsyncRead + Unpin + Send),
         executable: bool,
     ) -> Result<()> {
         let full = self.full(path);
@@ -270,5 +273,10 @@ impl RemoteFolder for SshFolder {
 
     async fn remove_folder_if_empty(&self, path: &RelativePath) -> bool {
         self.sftp.fs().remove_dir(self.full(path)).await.is_ok()
+    }
+
+    async fn close(mut self: Box<Self>) {
+        let _ = self.sftp.close().await;
+        let _ = self.ssh.wait().await;
     }
 }

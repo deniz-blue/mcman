@@ -1,6 +1,8 @@
 #![allow(dead_code)]
 
 pub mod fake_server;
+#[cfg(unix)]
+pub mod ftp;
 
 use std::{path::Path, sync::Arc};
 

@@ -65,6 +65,8 @@ pub enum Command {
     /// Build a target and upload it
     ///
     /// mcman keeps a list of the files it published in `.mcman.state.json` on the server, and a file that was already there and is identical to the built one goes on it too. A listed file nobody edited there is replaced or removed as the pack changes. An edited file is never removed. It and any other file in the way are asked about before they are replaced, and `--yes` leaves them. `meta:overwrite=#true` replaces without asking once the target has been published there, and `meta:overwrite=#false` leaves an edited file without asking. Nothing else there, such as the world, is touched.
+    ///
+    /// Over FTP mcman asks for the password, so it needs a terminal. Plain FTP sends the password and the files unencrypted. mcman uses TLS when the server offers it and says so when it does not, and `ftps://` refuses to go on without it.
     Publish(PublishArgs),
     /// Get newer versions
     Update(UpdateArgs),

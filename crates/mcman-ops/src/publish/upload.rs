@@ -19,14 +19,17 @@ use crate::{
     project::BuiltTarget,
     publish::{
         destination::Destination,
+        ftp::FtpFolder,
         record::Uploaded,
         remote::{RemoteEntry, RemoteFolder},
         ssh::SshFolder,
     },
 };
 
+pub type PasswordPrompt = dyn Fn(&str) -> Result<String> + Send + Sync;
+
 pub struct Server {
-    folder: SshFolder,
+    folder: Box<dyn RemoteFolder>,
     destination: Destination,
 }
 
@@ -54,9 +57,16 @@ enum Standing {
 }
 
 impl Server {
-    pub async fn connect(destination: Destination, may_ask: bool) -> Result<Self> {
-        let Destination::Ssh(ssh) = &destination;
-        let folder = SshFolder::connect(ssh, may_ask).await?;
+    pub async fn connect(
+        destination: Destination,
+        ask_password: Option<&PasswordPrompt>,
+    ) -> Result<Self> {
+        let folder: Box<dyn RemoteFolder> = match &destination {
+            Destination::Ssh(ssh) => {
+                Box::new(SshFolder::connect(ssh, ask_password.is_some()).await?)
+            }
+            Destination::Ftp(ftp) => Box::new(FtpFolder::connect(ftp, ask_password).await?),
+        };
 
         Ok(Self {
             folder,
@@ -76,8 +86,9 @@ impl Server {
             bail!("`{}` has a file named `{state_path}`", built.name);
         }
 
-        let state_there = match self.folder.entry(&state_path).await? {
-            Some(_) => Some(text_of(&self.folder, &state_path).await?),
+        let folder = self.folder.as_ref();
+        let state_there = match folder.entry(&state_path).await? {
+            Some(_) => Some(text_of(folder, &state_path).await?),
             None => None,
         };
         let installed = match &state_there {
@@ -114,7 +125,7 @@ impl Server {
             built
                 .files
                 .iter()
-                .map(|file| standing(&self.folder, file, recorded, &overwritten, &record)),
+                .map(|file| standing(folder, file, recorded, &overwritten, &record)),
         )
         .await;
 
@@ -146,10 +157,10 @@ impl Server {
         stale.dedup();
         let mut removed = Vec::new();
         for path in stale {
-            match self.folder.entry(path).await? {
+            match folder.entry(path).await? {
                 None => {}
                 Some(entry) if entry.is_file => {
-                    let found = content(&self.folder, path, entry.executable).await?;
+                    let found = content(folder, path, entry.executable).await?;
                     match holds_recorded(&found, path, recorded) {
                         true => removed.push(path.clone()),
                         false => left_alone.push(path.clone()),
@@ -204,13 +215,17 @@ impl Upload {
         Ok(self.changes_no_files() && Some(self.state_after()?) == self.state_there)
     }
 
+    pub fn is_unencrypted(&self) -> bool {
+        !self.server.folder.is_encrypted()
+    }
+
     pub async fn close(self) {
         self.server.folder.close().await;
     }
 
     pub async fn run(mut self, ctx: &AppContext, reporter: &TaskReporter) -> Result<()> {
         let parent = reporter.task("Uploading");
-        let folder = &self.server.folder;
+        let folder = self.server.folder.as_ref();
         let writes: Vec<&ObjectFile> = self.new.iter().chain(&self.changed).collect();
         let mut on_server = self.state_there.clone();
 
@@ -222,7 +237,7 @@ impl Upload {
         }
 
         let uploads = join_at_most(
-            CONCURRENCY,
+            folder.transfers_at_once(),
             writes.iter().map(|file| upload(ctx, folder, file, &parent)),
         )
         .await;
@@ -292,7 +307,7 @@ fn state_path() -> RelativePath {
 }
 
 async fn standing(
-    folder: &impl RemoteFolder,
+    folder: &dyn RemoteFolder,
     file: &ObjectFile,
     recorded: &[ObjectFile],
     overwritten: &HashSet<RelativePath>,
@@ -320,7 +335,7 @@ async fn standing(
 }
 
 async fn content(
-    folder: &impl RemoteFolder,
+    folder: &dyn RemoteFolder,
     path: &RelativePath,
     executable: bool,
 ) -> Result<PathContent> {
@@ -337,7 +352,7 @@ async fn content(
     })
 }
 
-async fn text_of(folder: &impl RemoteFolder, path: &RelativePath) -> Result<String> {
+async fn text_of(folder: &dyn RemoteFolder, path: &RelativePath) -> Result<String> {
     let mut bytes = Vec::new();
     folder
         .read(path, &mut |chunk| bytes.extend_from_slice(chunk))
@@ -349,12 +364,14 @@ async fn text_of(folder: &impl RemoteFolder, path: &RelativePath) -> Result<Stri
 }
 
 async fn put_state(
-    folder: &impl RemoteFolder,
+    folder: &dyn RemoteFolder,
     on_server: &mut Option<String>,
     text: String,
 ) -> Result<()> {
     if on_server.as_ref() != Some(&text) {
-        folder.write(&state_path(), text.as_bytes(), false).await?;
+        folder
+            .write(&state_path(), &mut text.as_bytes(), false)
+            .await?;
         *on_server = Some(text);
     }
 
@@ -363,17 +380,19 @@ async fn put_state(
 
 async fn upload(
     ctx: &AppContext,
-    folder: &impl RemoteFolder,
+    folder: &dyn RemoteFolder,
     file: &ObjectFile,
     parent: &TaskHandle,
 ) -> Result<Option<RemoteEntry>> {
     let task = parent.task(file.path.to_string());
     let source = ctx.store.objects().path(&file.object.key);
-    let contents = tokio::fs::File::open(&source)
+    let mut contents = tokio::fs::File::open(&source)
         .await
         .into_diagnostic()
         .wrap_err_with(|| format!("could not read `{}`", source.display()))?;
-    folder.write(&file.path, contents, file.executable).await?;
+    folder
+        .write(&file.path, &mut contents, file.executable)
+        .await?;
     let entry = folder.entry(&file.path).await?;
     task.finish(Outcome::Uploaded, Some(Amount::Bytes(file.object.size)));
 

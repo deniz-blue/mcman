@@ -4,12 +4,12 @@ use std::{
 };
 
 use clap::Args;
-use inquire::{Confirm, InquireError};
+use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
 use mcman_ops::{
     package_cache::ObjectFile,
     project::{build, TargetSelection},
-    publish::{Destination, Server, Upload},
+    publish::{Destination, PasswordPrompt, Server, Upload},
     resolve::LockfileReuse,
 };
 use mcman_output::{bytes, TaskReporter};
@@ -23,7 +23,7 @@ pub struct PublishArgs {
     pub manifest: ManifestArgs,
     /// The target to build and upload
     pub target: String,
-    /// Where it goes: ssh://user@host/folder, or ssh://user@host/~/folder for one in your home there
+    /// Where it goes: ssh://user@host/folder, ssh://user@host/~/folder or ftp://user@host/folder
     pub destination: String,
     /// Upload without asking; files changed on the server are left as they are
     #[arg(long)]
@@ -54,7 +54,17 @@ impl PublishArgs {
         .await?
         .pop()
         .ok_or_else(|| miette!("`{}` was not built", self.target))?;
-        let server = Server::connect(destination, terminal).await?;
+        let ask_password = |question: &str| {
+            Password::new(question)
+                .without_confirmation()
+                .prompt()
+                .into_diagnostic()
+        };
+        let ask_password: Option<&PasswordPrompt> = match terminal {
+            true => Some(&ask_password),
+            false => None,
+        };
+        let server = Server::connect(destination, ask_password).await?;
         let mut upload = server.compare(&ctx, built, &TaskReporter::open()).await?;
         print_stdout(&plan(&upload))?;
 
@@ -123,8 +133,13 @@ fn plan(upload: &Upload) -> String {
         })
         .collect();
 
+    let warning = match upload.is_unencrypted() {
+        true => "This server offers no TLS: the password and the files go unencrypted.\n",
+        false => "",
+    };
+
     match listed.is_empty() {
-        true => format!("{} is up to date.\n", upload.destination()),
-        false => format!("To {}:\n\n{listed}", upload.destination()),
+        true => format!("{warning}{} is up to date.\n", upload.destination()),
+        false => format!("{warning}To {}:\n\n{listed}", upload.destination()),
     }
 }
