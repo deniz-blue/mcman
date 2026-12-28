@@ -26,25 +26,25 @@ const ASCII_BORDER: border::Set<'static> = border::Set {
     horizontal_bottom: "-",
 };
 
-pub fn place(
-    area: Rect,
-    anchor: Rect,
-    indent: u16,
-    width: u16,
-    rows: usize,
-    rows_at_most: usize,
-) -> Rect {
+#[derive(Clone, Copy)]
+pub struct Anchor {
+    pub row: Rect,
+    pub indent: u16,
+}
+
+pub fn place(area: Rect, anchor: Anchor, width: u16, rows: usize, rows_at_most: usize) -> Rect {
+    let Anchor { row, indent } = anchor;
     let tall = |rows: usize| u16::try_from(rows).unwrap_or(u16::MAX - BORDERS) + BORDERS;
-    let rows_below = area.bottom().saturating_sub(anchor.bottom());
-    let rows_above = anchor.y.saturating_sub(area.y);
+    let rows_below = area.bottom().saturating_sub(row.bottom());
+    let rows_above = row.y.saturating_sub(area.y);
     let tallest = tall(rows_at_most);
     let is_below = tallest <= rows_below || tallest > rows_above && rows_below >= rows_above;
     let room = if is_below { rows_below } else { rows_above };
     let height = tall(rows).min(room).max(BORDERS + 1).min(area.height);
     let y = if is_below {
-        anchor.bottom().min(area.bottom() - height)
+        row.bottom().min(area.bottom() - height)
     } else {
-        anchor.y.saturating_sub(height).max(area.y)
+        row.y.saturating_sub(height).max(area.y)
     };
     let width = width.min(area.width);
 
@@ -121,24 +121,6 @@ impl MenuColumns {
         }
     }
 
-    pub fn draw(
-        &self,
-        frame: &mut Frame,
-        place: Rect,
-        app: &mut App,
-        rows: Vec<MenuRow>,
-        selected: Option<usize>,
-    ) {
-        let has_room_for_notes = self.note > 0 && place.width >= self.width();
-        let lines = rows
-            .into_iter()
-            .map(|row| self.line(row, has_room_for_notes))
-            .collect();
-        let inner = bordered(frame, place, app);
-
-        list(frame, inner, app, lines, selected);
-    }
-
     fn line(&self, row: MenuRow, with_note: bool) -> Line<'static> {
         let mut spans = vec![Span::raw(" ".repeat(EDGE))];
         for (icon, column) in row.icons.into_iter().zip(&self.icons) {
@@ -156,6 +138,26 @@ impl MenuColumns {
         }
 
         Line::from(spans)
+    }
+}
+
+pub struct Menu {
+    pub columns: MenuColumns,
+    pub rows: Vec<MenuRow>,
+    pub selected: Option<usize>,
+}
+
+impl Menu {
+    pub fn draw(self, frame: &mut Frame, place: Rect, app: &mut App) {
+        let has_room_for_notes = self.columns.note > 0 && place.width >= self.columns.width();
+        let lines = self
+            .rows
+            .into_iter()
+            .map(|row| self.columns.line(row, has_room_for_notes))
+            .collect();
+        let inner = bordered(frame, place, app);
+
+        list(frame, inner, app, lines, self.selected);
     }
 }
 

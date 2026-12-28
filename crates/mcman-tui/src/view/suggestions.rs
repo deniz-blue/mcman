@@ -9,7 +9,7 @@ use crate::{
     app::{App, Folder},
     icons::Icon,
     view::{
-        popup::{self, MenuColumns, MenuRow},
+        popup::{self, Anchor, Menu, MenuColumns, MenuRow},
         tinted,
     },
 };
@@ -49,7 +49,7 @@ fn columns(app: &App, folders: &[Folder]) -> MenuColumns {
     MenuColumns::fitting(&unmatched)
 }
 
-pub fn place(app: &App, area: Rect, named_row: Rect, indent: u16) -> Rect {
+pub fn place(app: &App, area: Rect, anchor: Anchor) -> Rect {
     let Some(naming) = app.naming() else {
         return Rect::default();
     };
@@ -57,7 +57,7 @@ pub fn place(app: &App, area: Rect, named_row: Rect, indent: u16) -> Rect {
     let shown = naming.suggestions().len().min(MOST_SHOWN);
     let at_most = naming.folders.len().min(MOST_SHOWN);
 
-    popup::place(area, named_row, indent, width, shown, at_most)
+    popup::place(area, anchor, width, shown, at_most)
 }
 
 pub fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
@@ -73,5 +73,10 @@ pub fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
         .map(|folder| row(app, folder, typed))
         .collect();
 
-    columns.draw(frame, place, app, rows, selected);
+    Menu {
+        columns,
+        rows,
+        selected,
+    }
+    .draw(frame, place, app);
 }

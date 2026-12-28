@@ -18,7 +18,8 @@ use crate::{
     hits::Target,
     icons::{Icon, IconSet},
     view::{
-        after_icon, column,
+        after_icon,
+        column::{self, Visible},
         controls::{
             button, field, field_width, inside_a_field, underlining, ButtonFace, BUTTON_PADDING,
             IN_A_BOX,
@@ -200,8 +201,8 @@ fn button_of(app: &App, entry: &Entry, row: &PageRow) -> Option<ButtonFace> {
             }
 
             ButtonFace {
-                words,
                 is_dangerous: true,
+                ..words.into()
             }
         }
         _ => return None,
@@ -443,16 +444,9 @@ fn draw_typed(frame: &mut Frame, app: &App, value: Rect) {
     frame.set_cursor_position(cursor);
 }
 
-fn draw_item(
-    frame: &mut Frame,
-    place: Rect,
-    app: &mut App,
-    content: Content,
-    index: Option<usize>,
-    is_selected: bool,
-    skipped: u16,
-) {
-    let target = index.map(Target::Item);
+fn draw_item(frame: &mut Frame, app: &mut App, visible: Visible, item: Placed, is_selected: bool) {
+    let Visible { place, skipped } = visible;
+    let target = item.index.map(Target::Item);
     let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
     let marked = match (is_selected, hovered) {
         (true, _) => Some(app.colors.selected),
@@ -468,7 +462,7 @@ fn draw_item(
         }
         .intersection(place)
     };
-    match content {
+    match item.content {
         Content::Problem(text) => frame.render_widget(text.scroll((skipped, 0)), place),
         Content::Button(face) => {
             let before = Rect {
@@ -476,7 +470,11 @@ fn draw_item(
                 width: place.width + 1,
                 ..place
             };
-            button(frame, app, before, face, is_selected, target);
+            let face = ButtonFace {
+                is_selected,
+                ..face
+            };
+            button(frame, app, before, face, target);
         }
         Content::Heading(heading) => {
             let line = match app.icons() {
@@ -511,14 +509,11 @@ fn draw_item(
                 let label = Line::from(Span::styled(label, app.colors.dim));
                 frame.render_widget(label, from(EDGE, 0));
             }
-            field(
-                frame,
-                app,
-                boxed,
-                value.scroll((skipped, 0)),
-                picks.then_some(Icon::Opened),
-                marked,
-            );
+            if let Some(style) = marked {
+                frame.buffer_mut().set_style(boxed, style);
+            }
+            let value = value.scroll((skipped, 0));
+            field(frame, app, boxed, value, picks.then_some(Icon::Opened));
             if is_selected && skipped == 0 {
                 let typed_into = Rect {
                     height: 1,
@@ -573,19 +568,12 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(entry) = app.entry_on_page() else {
         return;
     };
-    let selected = app.entry_page().map(|page| page.selected);
 
-    draw_entry(frame, area, app, &entry, selected, false);
+    draw_entry(frame, area, app, &entry, false);
 }
 
-pub fn draw_entry(
-    frame: &mut Frame,
-    area: Rect,
-    app: &mut App,
-    entry: &Entry,
-    selected: Option<usize>,
-    fills: bool,
-) {
+pub fn draw_entry(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry, fills: bool) {
+    let selected = app.entry_page().map(|page| page.selected);
     let area = Rect {
         width: area.width.min(WIDEST),
         ..area
@@ -602,18 +590,10 @@ pub fn draw_entry(
     }
 
     for item in placed {
-        let Some((place, skipped)) = column::visible_part(area, item.area, scroll) else {
+        let Some(visible) = column::visible_part(area, item.area, scroll) else {
             continue;
         };
         let is_selected = selected.is_some() && item.index == selected;
-        draw_item(
-            frame,
-            place,
-            app,
-            item.content,
-            item.index,
-            is_selected,
-            skipped,
-        );
+        draw_item(frame, app, visible, item, is_selected);
     }
 }

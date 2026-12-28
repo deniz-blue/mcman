@@ -116,7 +116,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
         height: ICON_ROWS,
         ..area
     };
-    picture::draw(frame, place.intersection(area), 0, app, &key, "");
+    picture::draw(frame, place.intersection(area), app, &key, "");
 
     word_rows.max(ICON_ROWS)
 }

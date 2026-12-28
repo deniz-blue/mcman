@@ -10,7 +10,7 @@ use crate::{
     icons::Icon,
     view::{
         after_icons,
-        popup::{self, MenuColumns, MenuRow},
+        popup::{self, Anchor, Menu, MenuColumns, MenuRow},
         tinted,
         tree_layout::indent_under_the_name,
     },
@@ -40,7 +40,7 @@ fn rows(app: &App, options: &[PickOption], current: Option<usize>) -> Vec<MenuRo
         .collect()
 }
 
-fn anchor(app: &App, area: Rect) -> (Rect, u16) {
+fn anchor(app: &App, area: Rect) -> Anchor {
     let target = match app.page() {
         Page::Tree => Some(Target::Row(app.cursor)),
         Page::Entry(page) => Some(Target::Item(page.selected)),
@@ -49,14 +49,15 @@ fn anchor(app: &App, area: Rect) -> (Rect, u16) {
     };
     let row = target.and_then(|target| app.hits.area_of(&target));
     let Some(row) = row else {
-        return (Rect { height: 0, ..area }, 0);
+        let row = Rect { height: 0, ..area };
+        return Anchor { row, indent: 0 };
     };
     let indent = match app.page() {
         Page::Tree => indent_under_the_name(app),
         _ => row.x.saturating_sub(area.x),
     };
 
-    (row, indent)
+    Anchor { row, indent }
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
@@ -66,10 +67,12 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let rows = rows(app, &menu.options, menu.current);
     let columns = MenuColumns::fitting(&rows);
     let width = columns.width_within(area.width);
-    let (row, indent) = anchor(app, area);
     let count = menu.options.len();
-    let place = popup::place(area, row, indent, width, count, count);
-    let selected = menu.selected;
-
-    columns.draw(frame, place, app, rows, Some(selected));
+    let place = popup::place(area, anchor(app, area), width, count, count);
+    Menu {
+        columns,
+        rows,
+        selected: Some(menu.selected),
+    }
+    .draw(frame, place, app);
 }

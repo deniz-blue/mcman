@@ -15,7 +15,9 @@ use crate::{
     hits::Target,
     icons::Icon,
     view::{
-        add_menu, column, commands, draw_beside_a_name, suggestions, text_field,
+        add_menu, column, commands, draw_beside_a_name,
+        popup::Anchor,
+        suggestions, text_field,
         tree::{cells, format_icon, Cells, RowArt},
     },
 };
@@ -158,19 +160,13 @@ pub(super) fn indent_under_the_name(app: &App) -> u16 {
 
 type DrawPopup = fn(&mut Frame, Rect, &mut App);
 
-fn popup_under_the_cursor(
-    app: &App,
-    area: Rect,
-    row: Rect,
-    indent: u16,
-) -> Option<(Rect, DrawPopup)> {
+fn popup_under_the_cursor(app: &App, area: Rect, anchor: Anchor) -> Option<(Rect, DrawPopup)> {
     match app.page() {
-        Page::AddMenu(_) => Some((add_menu::place(app, area, row, indent), add_menu::draw)),
+        Page::AddMenu(_) => Some((add_menu::place(app, area, anchor), add_menu::draw)),
         Page::Commands(_) => Some((commands::place(app, area), commands::draw)),
-        Page::Naming(naming) if !naming.suggestions().is_empty() => Some((
-            suggestions::place(app, area, row, indent),
-            suggestions::draw,
-        )),
+        Page::Naming(naming) if !naming.suggestions().is_empty() => {
+            Some((suggestions::place(app, area, anchor), suggestions::draw))
+        }
         _ => None,
     }
 }
@@ -248,7 +244,11 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     }
 
     let row = selected_row.unwrap_or(Rect { height: 0, ..area });
-    let popup = popup_under_the_cursor(app, area, row, indent_under_the_name(app));
+    let anchor = Anchor {
+        row,
+        indent: indent_under_the_name(app),
+    };
+    let popup = popup_under_the_cursor(app, area, anchor);
 
     frame.render_widget(Table::new(table, columns.widths()).column_spacing(1), area);
     for (x, y, art) in shown_art {

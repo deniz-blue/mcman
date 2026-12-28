@@ -181,38 +181,40 @@ fn message(app: &App, results: &Results, has_typed: bool) -> Option<Line<'static
     is_nothing.then(|| Line::styled("nothing found", app.colors.dim))
 }
 
-fn draw_found(
-    frame: &mut Frame,
-    area: Rect,
-    app: &mut App,
-    has_typed: bool,
-    results: &Results,
-    is_focused: bool,
-) {
+fn found_items(app: &App, results: &Results, has_typed: bool) -> Result<Vec<Item>, Line<'static>> {
     if let Some(message) = message(app, results, has_typed) {
-        let message = Paragraph::new(message).wrap(Wrap { trim: false });
-        let inset = Rect {
-            x: area.x + 1,
-            width: area.width.saturating_sub(2),
-            ..area
-        };
-        frame.render_widget(message, inset);
-        return;
+        return Err(message);
     }
     let has_thumbnails = app.icon_painter().is_some()
         && app.pictures.are_shown()
         && results.found.iter().any(|found| found.icon.is_some());
-    let items = results
+
+    Ok(results
         .found
         .iter()
         .enumerate()
         .map(|(index, found)| item(app, index, found, has_thumbnails))
-        .collect();
+        .collect())
+}
 
-    if is_focused {
-        list::draw(frame, area, app, items, results.selected);
-    } else {
-        list::draw_unmarked(frame, area, app, items, results.selected);
+fn draw_found(
+    frame: &mut Frame,
+    area: Rect,
+    app: &mut App,
+    found: Result<Vec<Item>, Line<'static>>,
+    at: list::At,
+) {
+    match found {
+        Ok(items) => list::draw(frame, area, app, items, at),
+        Err(message) => {
+            let message = Paragraph::new(message).wrap(Wrap { trim: false });
+            let inset = Rect {
+                x: area.x + 1,
+                width: area.width.saturating_sub(2),
+                ..area
+            };
+            frame.render_widget(message, inset);
+        }
     }
 }
 
@@ -250,8 +252,13 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     draw_input(frame, input, app, &add, has_keys);
     rule(frame, under, app);
     frame.render_widget(Line::styled(" popular", app.colors.dim), heading);
-    let is_focused = add.focused() == AddFocus::Results;
-    draw_found(frame, found, app, has_typed, &add.results, is_focused);
+    let list_at = if add.focused() == AddFocus::Results {
+        list::At::Selected(add.results.selected)
+    } else {
+        list::At::ScrolledTo(add.results.selected)
+    };
+    let items = found_items(app, &add.results, has_typed);
+    draw_found(frame, found, app, items, list_at);
     app.pages.insert(at, Page::Add(add));
 }
 
@@ -265,6 +272,8 @@ pub fn choose(frame: &mut Frame, body: Rect, app: &mut App) {
             body,
         );
     }
-    draw_found(frame, body, app, true, &choose.results, true);
+    let items = found_items(app, &choose.results, true);
+    let at = list::At::Selected(choose.results.selected);
+    draw_found(frame, body, app, items, at);
     app.pages.push(Page::Choose(choose));
 }

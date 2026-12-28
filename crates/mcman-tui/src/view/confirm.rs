@@ -174,7 +174,7 @@ pub fn draw(frame: &mut Frame, body: Rect, app: &mut App) {
     };
     let (items, selected) = (items(app, page), page.selected);
 
-    list::draw(frame, body, app, items, selected);
+    list::draw(frame, body, app, items, list::At::Selected(selected));
 }
 
 pub fn destinations(frame: &mut Frame, body: Rect, app: &mut App) {
@@ -207,5 +207,5 @@ pub fn destinations(frame: &mut Frame, body: Rect, app: &mut App) {
         })
         .collect();
 
-    list::draw(frame, body, app, items, selected);
+    list::draw(frame, body, app, items, list::At::Selected(selected));
 }

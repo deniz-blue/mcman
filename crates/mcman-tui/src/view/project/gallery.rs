@@ -48,7 +48,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         rows,
     )
     .intersection(area);
-    picture::draw(frame, place, 0, app, &key, &shown.title);
+    picture::draw(frame, place, app, &key, &shown.title);
 
     let under = area.y + rows.min(room);
     if is_focused {

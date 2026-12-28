@@ -8,7 +8,10 @@ use ratatui::{
 use crate::{
     app::{App, PageAction, ProjectFocus},
     hits::Target,
-    view::{controls::button, project::runs_on},
+    view::{
+        controls::{button, ButtonFace},
+        project::runs_on,
+    },
 };
 
 const LEFT: u16 = 1;
@@ -33,7 +36,11 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
     let words = Paragraph::new(Line::styled(words, app.colors.dim)).wrap(Wrap { trim: true });
     let line = Rect { height: 1, ..area }.intersection(area);
     let target = Some(Target::PageAction);
-    let width = button(frame, app, line, label, is_focused, target);
+    let face = ButtonFace {
+        is_selected: is_focused,
+        ..label.into()
+    };
+    let width = button(frame, app, line, face, target);
     let after_the_button = LEFT + width + GAP;
     let beside = Rect {
         x: area.x + after_the_button,

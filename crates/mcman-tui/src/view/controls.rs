@@ -15,6 +15,7 @@ const NARROWEST_BOX: u16 = 18;
 pub(crate) struct ButtonFace {
     pub words: Line<'static>,
     pub is_dangerous: bool,
+    pub is_selected: bool,
 }
 
 impl<W: Into<Line<'static>>> From<W> for ButtonFace {
@@ -22,6 +23,7 @@ impl<W: Into<Line<'static>>> From<W> for ButtonFace {
         Self {
             words: words.into(),
             is_dangerous: false,
+            is_selected: false,
         }
     }
 }
@@ -53,12 +55,12 @@ pub(crate) fn button(
     app: &mut App,
     area: Rect,
     face: impl Into<ButtonFace>,
-    is_selected: bool,
     target: Option<Target>,
 ) -> u16 {
     let ButtonFace {
         mut words,
         is_dangerous,
+        is_selected,
     } = face.into();
     let width = words.width() as u16 + BUTTON_PADDING * 2;
     let width = width.min(area.width.saturating_sub(1));
@@ -136,11 +138,7 @@ pub(crate) fn field(
     boxed: Rect,
     value: Paragraph<'static>,
     mark: Option<Icon>,
-    marked: Option<Style>,
 ) {
-    if let Some(style) = marked {
-        frame.buffer_mut().set_style(boxed, style);
-    }
     let bottom = Rect {
         y: boxed.bottom().saturating_sub(1),
         height: boxed.height.min(1),

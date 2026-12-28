@@ -23,7 +23,12 @@ use crate::{
     },
     hits::Target,
     icons::{Icon, IconSet},
-    view::{addon_icon, after_icon, below, bold, column, controls::button, text_field, tinted},
+    view::{
+        addon_icon, after_icon, below, bold,
+        column::{self, Visible},
+        controls::{button, ButtonFace},
+        text_field, tinted,
+    },
 };
 
 const PLAIN_SPINNER: [&str; 4] = ["-", "\\", "|", "/"];
@@ -705,7 +710,8 @@ fn draw_prompt(frame: &mut Frame, place: Rect, app: &App, input: &Input) {
     frame.set_cursor_position(cursor);
 }
 
-fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Part, skipped: u16) {
+fn draw_part(frame: &mut Frame, area: Rect, app: &mut App, part: Part, visible: Visible) {
+    let Visible { place, skipped } = visible;
     let inside = Rect {
         x: place.x + 1,
         width: place.width.saturating_sub(2),
@@ -731,7 +737,11 @@ fn draw_part(frame: &mut Frame, area: Rect, place: Rect, app: &mut App, part: Pa
                     continue;
                 }
                 let target = Some(Target::Play(one.focus));
-                button(frame, app, at, one.label.clone(), one.is_selected, target);
+                let face = ButtonFace {
+                    is_selected: one.is_selected,
+                    ..one.label.clone().into()
+                };
+                button(frame, app, at, face, target);
             }
         }
         Part::Row {
@@ -850,8 +860,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, has_title: bool) {
             width: area.width,
             height,
         };
-        if let Some((place, skipped)) = column::visible_part(area, block, scroll) {
-            draw_part(frame, area, place, app, part, skipped);
+        if let Some(visible) = column::visible_part(area, block, scroll) {
+            draw_part(frame, area, app, part, visible);
         }
         y = y.saturating_add(height);
     }

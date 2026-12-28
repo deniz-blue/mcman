@@ -1,5 +1,17 @@
 use ratatui::layout::Rect;
 
+#[derive(Clone, Copy)]
+pub struct Visible {
+    pub place: Rect,
+    pub skipped: u16,
+}
+
+impl From<Rect> for Visible {
+    fn from(place: Rect) -> Self {
+        Self { place, skipped: 0 }
+    }
+}
+
 pub fn first_shown(heights: &[u16], selected: usize, height: u16) -> usize {
     let selected = selected.min(heights.len().saturating_sub(1));
     let fits = |first: &usize| heights[*first..=selected].iter().sum::<u16>() <= height;
@@ -26,7 +38,7 @@ pub fn places(
     })
 }
 
-pub fn visible_part(area: Rect, block: Rect, scroll: u16) -> Option<(Rect, u16)> {
+pub fn visible_part(area: Rect, block: Rect, scroll: u16) -> Option<Visible> {
     let skipped = scroll.saturating_sub(block.y);
     let down = block.y.saturating_sub(scroll);
     if skipped >= block.height || down >= area.height {
@@ -39,5 +51,8 @@ pub fn visible_part(area: Rect, block: Rect, scroll: u16) -> Option<(Rect, u16)>
         height: block.height - skipped,
     };
 
-    Some((place.intersection(area), skipped))
+    Some(Visible {
+        place: place.intersection(area),
+        skipped,
+    })
 }

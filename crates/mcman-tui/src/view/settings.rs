@@ -88,7 +88,13 @@ pub fn draw(frame: &mut Frame, body: Rect, app: &mut App) {
         }
     }
 
-    list::draw(frame, narrowed(body), app, items, selected);
+    list::draw(
+        frame,
+        narrowed(body),
+        app,
+        items,
+        list::At::Selected(selected),
+    );
 }
 
 pub fn choice(frame: &mut Frame, body: Rect, app: &mut App) {
@@ -122,5 +128,11 @@ pub fn choice(frame: &mut Frame, body: Rect, app: &mut App) {
         })
         .collect();
 
-    list::draw(frame, narrowed(body), app, items, selected);
+    list::draw(
+        frame,
+        narrowed(body),
+        app,
+        items,
+        list::At::Selected(selected),
+    );
 }

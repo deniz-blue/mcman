@@ -10,7 +10,7 @@ use crate::{
     icons::Icon,
     view::{
         controls::underlining,
-        popup::{self, MenuColumns, MenuRow},
+        popup::{self, Anchor, Menu, MenuColumns, MenuRow},
         tinted,
     },
 };
@@ -34,14 +34,14 @@ fn rows(app: &App, choices: &[MenuChoice]) -> Vec<MenuRow> {
         .collect()
 }
 
-pub fn place(app: &App, area: Rect, selected_row: Rect, indent: u16) -> Rect {
+pub fn place(app: &App, area: Rect, anchor: Anchor) -> Rect {
     let Some(menu) = app.add_menu() else {
         return Rect::default();
     };
     let width = MenuColumns::fitting(&rows(app, &menu.choices)).width_within(area.width);
     let count = menu.choices.len();
 
-    popup::place(area, selected_row, indent, width, count, count)
+    popup::place(area, anchor, width, count, count)
 }
 
 pub fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
@@ -51,5 +51,10 @@ pub fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
     let rows = rows(app, &menu.choices);
     let selected = menu.selected;
 
-    MenuColumns::fitting(&rows).draw(frame, place, app, rows, Some(selected));
+    Menu {
+        columns: MenuColumns::fitting(&rows),
+        rows,
+        selected: Some(selected),
+    }
+    .draw(frame, place, app);
 }

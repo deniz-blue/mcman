@@ -285,7 +285,8 @@ fn name(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Name 
         (before_arrow as u16, width as u16)
     });
     let icon_at = before_arrow as u16 + 2;
-    let source_at = push_title(&mut spans, app, entry, (icon, &label), style, has_formats);
+    let label = Span::styled(label.trim_end().to_owned(), style);
+    let source_at = push_title(&mut spans, app, entry, (icon, label), has_formats);
 
     Name {
         line: Line::from(spans),
@@ -299,8 +300,7 @@ fn push_title(
     spans: &mut Vec<Span<'static>>,
     app: &App,
     entry: &Entry,
-    (icon, label): (Icon, &str),
-    style: Style,
+    (icon, label): (Icon, Span<'static>),
     has_formats: bool,
 ) -> u16 {
     let icons = app.icons();
@@ -329,7 +329,7 @@ fn push_title(
             spans.push(Span::raw(ROOM_WITHOUT_A_FORMAT));
         }
     }
-    spans.push(Span::styled(label.trim_end().to_owned(), style));
+    spans.push(label);
 
     source_at
 }
@@ -381,8 +381,8 @@ pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<Listed> {
         .map(|entry| {
             let (icon, label) = icon_and_name(app, entry);
             let mut spans = Vec::new();
-            let title = (icon, label.as_str());
-            let source_at = push_title(&mut spans, app, entry, title, Style::new(), has_formats);
+            let title = (icon, Span::raw(label.trim_end().to_owned()));
+            let source_at = push_title(&mut spans, app, entry, title, has_formats);
             let label = spans.pop().unwrap_or_default();
             let before = Line::from(spans);
             let mut after = Line::default();

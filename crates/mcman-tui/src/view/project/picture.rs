@@ -1,22 +1,23 @@
-use ratatui::{layout::Rect, text::Line, Frame};
+use ratatui::{text::Line, Frame};
 use ratatui_image::sliced::{SignedPosition, SlicedImage};
 
 use crate::{
     app::App,
     pictures::{Held, PictureKey},
+    view::column::Visible,
 };
 
 pub fn draw(
     frame: &mut Frame,
-    place: Rect,
-    skipped_rows: u16,
+    visible: impl Into<Visible>,
     app: &App,
     key: &PictureKey,
     alt: &str,
 ) {
+    let Visible { place, skipped } = visible.into();
     match app.pictures.get(key) {
         Some(Held::Ready(protocol)) => {
-            let up = i16::try_from(skipped_rows).unwrap_or(i16::MAX);
+            let up = i16::try_from(skipped).unwrap_or(i16::MAX);
             let position = SignedPosition::from((0, -up));
             frame.render_widget(SlicedImage::new(protocol, position), place);
         }

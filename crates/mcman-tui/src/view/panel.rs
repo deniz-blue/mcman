@@ -164,8 +164,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         Page::Tree | Page::AddMenu(_) | Page::Commands(_) | Page::Entry(_)
             if app.has_its_own_page(&entry) =>
         {
-            let selected = app.entry_page().map(|page| page.selected);
-            entry_page::draw_entry(frame, rest, app, &entry, selected, true);
+            entry_page::draw_entry(frame, rest, app, &entry, true);
         }
         Page::Tree | Page::AddMenu(_) | Page::Commands(_) => {
             pages::details_without_title(frame, rest, app, &entry);

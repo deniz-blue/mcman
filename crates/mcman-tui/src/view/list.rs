@@ -13,7 +13,7 @@ use crate::{
     icons::Icon,
     view::{
         column,
-        controls::{button, field, field_width, inside_a_field},
+        controls::{button, field, field_width, inside_a_field, ButtonFace},
         thumbnail::Thumbnail,
     },
 };
@@ -223,28 +223,17 @@ impl Measured {
     }
 }
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, selected: usize) {
-    draw_rows(frame, area, app, items, selected, true);
+#[derive(Clone, Copy)]
+pub enum At {
+    Selected(usize),
+    ScrolledTo(usize),
 }
 
-pub fn draw_unmarked(
-    frame: &mut Frame,
-    area: Rect,
-    app: &mut App,
-    items: Vec<Item>,
-    scrolled_to: usize,
-) {
-    draw_rows(frame, area, app, items, scrolled_to, false);
-}
-
-fn draw_rows(
-    frame: &mut Frame,
-    area: Rect,
-    app: &mut App,
-    items: Vec<Item>,
-    selected: usize,
-    is_marked: bool,
-) {
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, at: At) {
+    let (selected, marked) = match at {
+        At::Selected(index) => (index, Some(index)),
+        At::ScrolledTo(index) => (index, None),
+    };
     let area = Rect {
         width: area.width.min(WIDEST),
         ..area
@@ -262,10 +251,10 @@ fn draw_rows(
         .map(|item| Measured::new(item, area.width, field_width))
         .collect();
     let heights: Vec<u16> = items.iter().map(Measured::rows).collect();
-    let at = items
+    let selected_item = items
         .iter()
         .position(|sized| sized.item.index == Some(selected));
-    let places = column::places(area, &heights, at.unwrap_or(0));
+    let places = column::places(area, &heights, selected_item.unwrap_or(0));
 
     for (sized, row) in items.into_iter().zip(places) {
         let Some(row) = row else {
@@ -275,7 +264,6 @@ fn draw_rows(
         if is_cut_off && sized.is_shown_whole_or_not_at_all() {
             continue;
         }
-        let marked = is_marked.then_some(selected);
         draw_one(frame, row, app, sized, marked);
     }
 }
@@ -295,7 +283,11 @@ fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, marked
     }
     if sized.item.is_a_button {
         let is_selected = marked.is_some() && marked == sized.item.index;
-        button(frame, app, row, sized.item.title, is_selected, None);
+        let face = ButtonFace {
+            is_selected,
+            ..sized.item.title.into()
+        };
+        button(frame, app, row, face, None);
         return;
     }
     match sized.item.thumbnail {
@@ -381,7 +373,7 @@ fn draw_text(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured) {
             Some(boxed) => {
                 let value = Paragraph::new(sized.item.value).wrap(Wrap { trim: true });
                 let place = place.intersection(row);
-                field(frame, app, place, value, boxed.mark, None);
+                field(frame, app, place, value, boxed.mark);
             }
             None => draw_value(frame, row, app, &sized.item, place),
         }

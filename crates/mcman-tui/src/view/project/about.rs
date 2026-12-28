@@ -15,7 +15,7 @@ use crate::{
     hits::Target,
     markdown::{self, Block, BodyPicture},
     pictures::{Held, PictureKey},
-    view::project::picture,
+    view::{column::Visible, project::picture},
 };
 
 const GAP: u16 = 1;
@@ -121,7 +121,13 @@ fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &Placed, sc
     if matches!(app.pictures.get(&placed.key), Some(Held::Loading)) {
         app.pictures.mark_shown_empty(&placed.picture.url);
     }
-    picture::draw(frame, place, skipped, app, &placed.key, &placed.picture.alt);
+    picture::draw(
+        frame,
+        Visible { place, skipped },
+        app,
+        &placed.key,
+        &placed.picture.alt,
+    );
     if let Some(link) = &placed.picture.link {
         app.hits.add(place, Target::Link(link.clone()));
         if !matches!(app.pictures.get(&placed.key), Some(Held::Ready(_))) {
