@@ -113,6 +113,19 @@ impl Format {
         block
     }
 
+    fn target_lines(self, diff: &LockfileDiff) -> Vec<String> {
+        let added = diff
+            .added_targets
+            .iter()
+            .map(|name| format!("added {}", self.text(name)));
+        let removed = diff
+            .removed_targets
+            .iter()
+            .map(|name| format!("removed {}", self.text(name)));
+
+        added.chain(removed).collect()
+    }
+
     fn sections(self, diff: &LockfileDiff) -> [Section; 7] {
         let mut addons: Vec<&TargetedChange<AddonChange>> = diff.addons.iter().collect();
         addons.sort_by_key(|targeted| targeted.change.current().title.to_lowercase());
@@ -124,16 +137,6 @@ impl Format {
                 .map(|targeted| self.addon_line(&targeted.change) + &in_targets(&targeted.only_in))
                 .collect()
         };
-        let targets = diff
-            .added_targets
-            .iter()
-            .map(|name| format!("added {}", self.text(name)))
-            .chain(
-                diff.removed_targets
-                    .iter()
-                    .map(|name| format!("removed {}", self.text(name))),
-            );
-
         [
             Section {
                 title: "Platform",
@@ -179,7 +182,7 @@ impl Format {
             },
             Section {
                 title: "Targets",
-                lines: targets.collect(),
+                lines: self.target_lines(diff),
             },
         ]
     }

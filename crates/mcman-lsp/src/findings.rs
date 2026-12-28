@@ -143,6 +143,39 @@ pub async fn from_services(context: &AppContext, document: &Document) -> Vec<Fin
         .collect()
 }
 
+fn place_in_words(surroundings: &Surroundings) -> String {
+    let loaders = surroundings.loaders(None);
+    let place: Vec<String> = [
+        surroundings
+            .minecraft()
+            .map(|minecraft| format!("Minecraft {minecraft}")),
+        (!loaders.is_empty()).then(|| format!("on {}", loaders.join(" or "))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+
+    place.join(" ")
+}
+
+fn nothing_to_take(project: &str, place: &str, has_releases: bool) -> String {
+    if has_releases {
+        let for_place = if place.is_empty() {
+            String::new()
+        } else {
+            format!(" for {place}")
+        };
+
+        format!(
+            "`{project}` has only early versions{for_place}; write version=\"beta\" or \"alpha\""
+        )
+    } else if place.is_empty() {
+        format!("`{project}` has no versions")
+    } else {
+        format!("no version of `{project}` is for {place}")
+    }
+}
+
 async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Option<Finding> {
     let project = lookups::modrinth_project(&node)?;
     let surroundings = Surroundings::of(manifest, node.range.start);
@@ -166,22 +199,7 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
     let fitting = lookups::releases(context, &surroundings, &node, &project.text)
         .await
         .ok()?;
-    let loaders = surroundings.loaders(None);
-    let place: Vec<String> = [
-        surroundings
-            .minecraft()
-            .map(|minecraft| format!("Minecraft {minecraft}")),
-        (!loaders.is_empty()).then(|| format!("on {}", loaders.join(" or "))),
-    ]
-    .into_iter()
-    .flatten()
-    .collect();
-    let place = place.join(" ");
-    let for_place = if place.is_empty() {
-        String::new()
-    } else {
-        format!(" for {place}")
-    };
+    let place = place_in_words(&surroundings);
     let pinned = lookups::modrinth_version(&node)
         .filter(|version| VersionRequest::of(Some(&version.text)).exact().is_some());
 
@@ -190,16 +208,7 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
         let taken = lookups::release_fitting(context, &surroundings, &node, &project.text, written)
             .await
             .ok()?;
-        let message = if !fitting.is_empty() {
-            format!(
-                "`{}` has only early versions{for_place}; write version=\"beta\" or \"alpha\"",
-                project.text
-            )
-        } else if place.is_empty() {
-            format!("`{}` has no versions", project.text)
-        } else {
-            format!("no version of `{}` is for {place}", project.text)
-        };
+        let message = nothing_to_take(&project.text, &place, !fitting.is_empty());
 
         return finding(&project.range, Severity::Warning, message).filter(|_| taken.is_none());
     };

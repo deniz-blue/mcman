@@ -19,8 +19,8 @@ use crate::{
         set_pack_field, PackField,
     },
     Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange,
-    FileContents, Listing, ModrinthRef, NewAddon, PackDocument, PackHeader, Place, Release,
-    Setting,
+    FileContents, Listing, ModrinthRef, NewAddon, PackDocument, PackHeader, PinnedDownload, Place,
+    Release, Setting,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -35,6 +35,131 @@ const FIELDS: [PackField; 2] = [
         required: true,
     },
 ];
+
+fn addon_of(
+    provider: PackweaveProvider,
+    source: &PackweaveSource,
+    entry: &mut Entry,
+) -> Option<AddonSource> {
+    match (provider, &source.id) {
+        (PackweaveProvider::Modrinth, Some(id)) => {
+            entry.modrinth = Some(ModrinthRef {
+                project: id.clone(),
+                version_id: source.version_id.clone(),
+                sha512: source.sha512.clone(),
+                loader: None,
+            });
+
+            Some(modrinth_source(id, source.version_id.clone()))
+        }
+        (PackweaveProvider::Curseforge, Some(id)) => {
+            entry.version = source.version_id.clone();
+
+            Some(AddonSource::CurseForge(CurseForgeAddon {
+                project: id.clone(),
+                version: source.version_id.clone(),
+            }))
+        }
+        _ => None,
+    }
+}
+
+fn details_of(
+    path: &str,
+    content: &PackweaveContent,
+    source: &PackweaveSource,
+    written: &Value,
+) -> Vec<(&'static str, String)> {
+    let number = written["sources"]
+        .as_object()
+        .and_then(|sources| {
+            let preferred = json!(content.preferred);
+
+            sources.get(preferred.as_str()?)
+        })
+        .and_then(|source| source["versionNumber"].as_str());
+    let hash = source.sha512.as_ref().map(|hash| format!("sha512 {hash}"));
+
+    [
+        ("file", Some(source.filename.clone())),
+        ("url", Some(source.download_url.clone())),
+        ("hash", hash),
+        ("version", number.map(str::to_owned)),
+        ("size", source.file_size.map(|size| format!("{size} bytes"))),
+        ("disabled", content.disabled.then(|| "yes".to_owned())),
+        ("in pack", Some(path.to_owned())),
+    ]
+    .into_iter()
+    .filter_map(|(label, value)| Some((label, value.filter(|value| !value.is_empty())?)))
+    .collect()
+}
+
+fn content_type_at(
+    place: &Place,
+    manifest: &PackweaveManifest,
+    addon_folder: &str,
+    folder: &str,
+) -> Result<PackweaveContentType, EditError> {
+    PackweaveContentType::ALL
+        .into_iter()
+        .find(|kind| match place {
+            Place::End => kind.folder_in_game() == addon_folder,
+            _ => manifest
+                .folder_in_game(*kind)
+                .is_ok_and(|of| of.to_string() == folder),
+        })
+        .ok_or_else(|| {
+            let folder = match folder {
+                "" => "the top folder",
+                folder => folder,
+            };
+
+            EditError::Invalid(format!("a packweave pack has no content in {folder}"))
+        })
+}
+
+fn source_of_addition(
+    name: &str,
+    download: &PinnedDownload,
+) -> Result<(PackweaveProvider, PackweaveSource), EditError> {
+    let checksum = |algorithm| download.checksums.get(algorithm).map(str::to_owned);
+    let file = PackweaveSource {
+        slug: name.to_owned(),
+        filename: file_name(&download.file_name)?.to_owned(),
+        download_url: download.url.clone(),
+        sha1: checksum(ChecksumAlgorithm::Sha1),
+        sha512: checksum(ChecksumAlgorithm::Sha512),
+        file_size: download.size,
+        ..PackweaveSource::default()
+    };
+
+    Ok(match &download.listing {
+        Listing::Modrinth { project, version } => (
+            PackweaveProvider::Modrinth,
+            PackweaveSource {
+                id: Some(project.clone()),
+                version_id: Some(version.clone()),
+                ..file
+            },
+        ),
+        Listing::CurseForge { project, file: id } => (
+            PackweaveProvider::Curseforge,
+            PackweaveSource {
+                id: Some(project.to_string()),
+                version_id: Some(id.to_string()),
+                ..file
+            },
+        ),
+        Listing::Url => (
+            PackweaveProvider::Url,
+            PackweaveSource {
+                url: Some(download.url.clone()),
+                slug: String::new(),
+                ..file
+            },
+        ),
+    })
+}
 
 #[derive(Clone)]
 pub struct PackweaveDocument {
@@ -94,56 +219,14 @@ impl PackweaveDocument {
         };
         entry.is_disabled = content.disabled;
         entry.pinned = written["pinned"].as_bool() == Some(true);
-        entry.addon = match (content.preferred, &source.id) {
-            (PackweaveProvider::Modrinth, Some(id)) => {
-                entry.modrinth = Some(ModrinthRef {
-                    project: id.clone(),
-                    version_id: source.version_id.clone(),
-                    sha512: source.sha512.clone(),
-                    loader: None,
-                });
-
-                Some(modrinth_source(id, source.version_id.clone()))
-            }
-            (PackweaveProvider::Curseforge, Some(id)) => {
-                entry.version = source.version_id.clone();
-
-                Some(AddonSource::CurseForge(CurseForgeAddon {
-                    project: id.clone(),
-                    version: source.version_id.clone(),
-                }))
-            }
-            _ => None,
-        };
+        entry.addon = addon_of(content.preferred, &source, &mut entry);
         let kind = entry
             .addon
             .as_ref()
             .map_or(AddonKind::Download, AddonSource::kind);
         entry.source = Some(EntrySource::Addon(kind));
         entry.version_field = entry.addon.is_some().then_some("version");
-        let number = written["sources"]
-            .as_object()
-            .and_then(|sources| {
-                let preferred = json!(content.preferred);
-
-                sources.get(preferred.as_str()?)
-            })
-            .and_then(|source| source["versionNumber"].as_str());
-        entry.details = [
-            ("file", Some(source.filename.clone())),
-            ("url", Some(source.download_url.clone())),
-            (
-                "hash",
-                source.sha512.as_ref().map(|hash| format!("sha512 {hash}")),
-            ),
-            ("version", number.map(str::to_owned)),
-            ("size", source.file_size.map(|size| format!("{size} bytes"))),
-            ("disabled", content.disabled.then(|| "yes".to_owned())),
-            ("in pack", Some(path.to_owned())),
-        ]
-        .into_iter()
-        .filter_map(|(label, value)| Some((label, value.filter(|value| !value.is_empty())?)))
-        .collect();
+        entry.details = details_of(path, &content, &source, &written);
         entry.actions = Actions {
             remove: true,
             relocate: false,
@@ -180,63 +263,8 @@ impl PackweaveDocument {
         check_project_is_new(&self.entries(), addon)?;
         let manifest = self.manifest().ok_or(EditError::Unsupported)?;
         let folder = folder_at(&self.entries(), place, addon.folder)?;
-        let kind = PackweaveContentType::ALL
-            .into_iter()
-            .find(|kind| match place {
-                Place::End => kind.folder_in_game() == addon.folder,
-                _ => manifest
-                    .folder_in_game(*kind)
-                    .is_ok_and(|of| of.to_string() == folder),
-            })
-            .ok_or_else(|| {
-                let folder = match folder.as_str() {
-                    "" => "the top folder",
-                    folder => folder,
-                };
-
-                EditError::Invalid(format!("a packweave pack has no content in {folder}"))
-            })?;
-        let file = PackweaveSource {
-            slug: addon.name.clone(),
-            filename: file_name(&download.file_name)?.to_owned(),
-            download_url: download.url.clone(),
-            sha1: download
-                .checksums
-                .get(ChecksumAlgorithm::Sha1)
-                .map(str::to_owned),
-            sha512: download
-                .checksums
-                .get(ChecksumAlgorithm::Sha512)
-                .map(str::to_owned),
-            file_size: download.size,
-            ..PackweaveSource::default()
-        };
-        let (provider, source) = match &download.listing {
-            Listing::Modrinth { project, version } => (
-                PackweaveProvider::Modrinth,
-                PackweaveSource {
-                    id: Some(project.clone()),
-                    version_id: Some(version.clone()),
-                    ..file
-                },
-            ),
-            Listing::CurseForge { project, file: id } => (
-                PackweaveProvider::Curseforge,
-                PackweaveSource {
-                    id: Some(project.to_string()),
-                    version_id: Some(id.to_string()),
-                    ..file
-                },
-            ),
-            Listing::Url => (
-                PackweaveProvider::Url,
-                PackweaveSource {
-                    url: Some(download.url.clone()),
-                    slug: String::new(),
-                    ..file
-                },
-            ),
-        };
+        let kind = content_type_at(place, &manifest, addon.folder, &folder)?;
+        let (provider, source) = source_of_addition(&addon.name, download)?;
         let content = PackweaveContent::added_by_author(
             addon.title.clone(),
             addon.side.unwrap_or(Side::Both),
