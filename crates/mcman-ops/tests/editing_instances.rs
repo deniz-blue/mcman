@@ -161,6 +161,20 @@ async fn an_instance_shows_what_each_jar_is() {
     assert!(!open.document.can_be_saved_as());
 }
 
+fn assert_the_index_names_the_new_version(project: &ScratchProject) {
+    let index = project.read("instance/minecraft/mods/.index/indexed.pw.toml");
+    for line in [
+        "indexed-2.jar",
+        "NewVers1",
+        "x-prismlauncher-version-number = '2.0'",
+    ] {
+        assert!(
+            index.replace('"', "'").contains(line),
+            "no {line} in:\n{index}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn saving_an_instance_changes_only_what_the_edit_is_about() {
     let project = ScratchProject::new("");
@@ -195,17 +209,7 @@ async fn saving_an_instance_changes_only_what_the_edit_is_about() {
         NEW_JAR
     );
     assert_eq!(project.read("instance/minecraft/mods/fresh.jar"), ADDED_JAR);
-    let index = project.read("instance/minecraft/mods/.index/indexed.pw.toml");
-    for line in [
-        "indexed-2.jar",
-        "NewVers1",
-        "x-prismlauncher-version-number = '2.0'",
-    ] {
-        assert!(
-            index.replace('"', "'").contains(line),
-            "no {line} in:\n{index}"
-        );
-    }
+    assert_the_index_names_the_new_version(&project);
     assert!(project
         .read("instance/minecraft/mods/.index/fresh.pw.toml")
         .contains("P7dR8mSH"));

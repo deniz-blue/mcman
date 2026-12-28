@@ -321,6 +321,25 @@ async fn an_mrpack_saved_without_a_change_is_not_written() {
     assert_eq!(fs::read(&path).unwrap(), bytes);
 }
 
+fn assert_the_mrpack_index_was_edited(path: &Path) {
+    let index = json_in(path, "modrinth.index.json");
+    assert_eq!(index["x-unknown"], json!({"keep": [1, 2]}));
+    assert_eq!(index["files"][0]["x-note"], "keep me");
+    assert_eq!(index["files"][0]["path"], "mods/sodium-2.jar");
+    assert_eq!(index["files"][0]["hashes"]["sha1"], NEW_SHA1);
+    assert_eq!(index["files"][0]["fileSize"], 20);
+    assert_eq!(
+        index["files"][0]["env"],
+        json!({"client": "required", "server": "required"})
+    );
+    assert_eq!(index["files"][1]["path"], "mods/fresh.jar");
+    assert_eq!(
+        index["files"][1]["env"],
+        json!({"client": "required", "server": "unsupported"})
+    );
+    assert_eq!(index["files"].as_array().unwrap().len(), 2);
+}
+
 #[tokio::test]
 async fn an_mrpack_edit_keeps_what_it_does_not_touch() {
     let scratch = Scratch::new().await;
@@ -362,22 +381,7 @@ async fn an_mrpack_edit_keeps_what_it_does_not_touch() {
     );
     scratch.save(&open).await.unwrap();
 
-    let index = json_in(&path, "modrinth.index.json");
-    assert_eq!(index["x-unknown"], json!({"keep": [1, 2]}));
-    assert_eq!(index["files"][0]["x-note"], "keep me");
-    assert_eq!(index["files"][0]["path"], "mods/sodium-2.jar");
-    assert_eq!(index["files"][0]["hashes"]["sha1"], NEW_SHA1);
-    assert_eq!(index["files"][0]["fileSize"], 20);
-    assert_eq!(
-        index["files"][0]["env"],
-        json!({"client": "required", "server": "required"})
-    );
-    assert_eq!(index["files"][1]["path"], "mods/fresh.jar");
-    assert_eq!(
-        index["files"][1]["env"],
-        json!({"client": "required", "server": "unsupported"})
-    );
-    assert_eq!(index["files"].as_array().unwrap().len(), 2);
+    assert_the_mrpack_index_was_edited(&path);
     let after = stored_in(&path);
     assert_eq!(names_in(&path), order);
     for name in order.iter().filter(|name| *name != "modrinth.index.json") {
@@ -512,6 +516,49 @@ fn curseforge(path: &Path) {
     );
 }
 
+fn edit_the_curseforge_pack(open: &mut OpenPack, server: &str) {
+    apply(
+        open,
+        &Edit::SetVersion {
+            id: id("project:238222"),
+            release: Release {
+                version_id: "200".into(),
+                ..release("2")
+            },
+        },
+    );
+    apply(
+        open,
+        &Edit::Remove {
+            id: id("project:306612"),
+        },
+    );
+    let listing = Listing::CurseForge {
+        project: 32274,
+        file: 55,
+    };
+    apply(
+        open,
+        &Edit::Add {
+            place: Place::End,
+            addon: downloaded("journeymap", "https://example.com/j.jar", listing),
+        },
+    );
+    apply(
+        open,
+        &Edit::Add {
+            place: Place::End,
+            addon: downloaded("fresh", &format!("{server}/fresh.jar"), Listing::Url),
+        },
+    );
+    apply(
+        open,
+        &Edit::Remove {
+            id: id("overrides/mods/local.jar"),
+        },
+    );
+}
+
 #[tokio::test]
 async fn a_curseforge_zip_is_edited_and_carries_other_mods_as_files() {
     let server = FakeServer::start([("/fresh.jar", JAR)]);
@@ -529,46 +576,7 @@ async fn a_curseforge_zip_is_edited_and_carries_other_mods_as_files() {
     assert!(!entry(&open, "project:238222").actions.set_side);
     assert!(entry(&open, "project:238222").actions.update);
 
-    apply(
-        &mut open,
-        &Edit::SetVersion {
-            id: id("project:238222"),
-            release: Release {
-                version_id: "200".into(),
-                ..release("2")
-            },
-        },
-    );
-    apply(
-        &mut open,
-        &Edit::Remove {
-            id: id("project:306612"),
-        },
-    );
-    let listing = Listing::CurseForge {
-        project: 32274,
-        file: 55,
-    };
-    apply(
-        &mut open,
-        &Edit::Add {
-            place: Place::End,
-            addon: downloaded("journeymap", "https://example.com/j.jar", listing),
-        },
-    );
-    apply(
-        &mut open,
-        &Edit::Add {
-            place: Place::End,
-            addon: downloaded("fresh", &format!("{}/fresh.jar", server.url), Listing::Url),
-        },
-    );
-    apply(
-        &mut open,
-        &Edit::Remove {
-            id: id("overrides/mods/local.jar"),
-        },
-    );
+    edit_the_curseforge_pack(&mut open, &server.url);
     scratch.save(&open).await.unwrap();
 
     let manifest = json_in(&path, "manifest.json");
@@ -660,47 +668,31 @@ fn packweave_files() -> Vec<(&'static str, String)> {
     ]
 }
 
-#[tokio::test]
-async fn a_packweave_folder_is_edited_with_its_index() {
-    let scratch = Scratch::new().await;
-    let folder = scratch.path("weave");
-    for (path, text) in packweave_files() {
-        write(&folder, path, &text);
-    }
-    assert_eq!(
-        pack_at(&folder),
-        Some(PackFile::Unpacked(
-            ModpackKind::Packweave,
-            folder.join("modpack.json")
-        ))
-    );
-    let mut open = opened(&folder);
-    let client = entry(&open, "overrides/config/client.toml");
-    assert_eq!(client.side.own, Some(Side::Client));
-
+fn edit_the_packweave_pack(open: &mut OpenPack) {
     apply(
-        &mut open,
+        open,
         &Edit::SetVersion {
             id: id("content/mods/sodium.json"),
             release: release("2"),
         },
     );
     apply(
-        &mut open,
+        open,
         &Edit::Add {
             place: Place::End,
             addon: downloaded("fresh", "https://example.com/fresh.jar", Listing::Url),
         },
     );
     apply(
-        &mut open,
+        open,
         &Edit::SetSide {
             id: id("overrides/config/client.toml"),
             side: Some(Side::Server),
         },
     );
-    scratch.save(&open).await.unwrap();
+}
 
+fn assert_the_packweave_pack_was_edited(folder: &Path) {
     let read = |path: &str| fs::read_to_string(folder.join(path)).unwrap();
     let parsed = |path: &str| serde_json::from_str::<Value>(&read(path)).unwrap();
     let sodium = parsed("content/mods/sodium.json");
@@ -736,6 +728,30 @@ async fn a_packweave_folder_is_edited_with_its_index() {
         );
     }
     assert_eq!(index["files"][2]["side"], "server");
+}
+
+#[tokio::test]
+async fn a_packweave_folder_is_edited_with_its_index() {
+    let scratch = Scratch::new().await;
+    let folder = scratch.path("weave");
+    for (path, text) in packweave_files() {
+        write(&folder, path, &text);
+    }
+    assert_eq!(
+        pack_at(&folder),
+        Some(PackFile::Unpacked(
+            ModpackKind::Packweave,
+            folder.join("modpack.json")
+        ))
+    );
+    let mut open = opened(&folder);
+    let client = entry(&open, "overrides/config/client.toml");
+    assert_eq!(client.side.own, Some(Side::Client));
+
+    edit_the_packweave_pack(&mut open);
+    scratch.save(&open).await.unwrap();
+
+    assert_the_packweave_pack_was_edited(&folder);
 
     let mut open = opened(&folder);
     apply(
@@ -752,6 +768,7 @@ async fn a_packweave_folder_is_edited_with_its_index() {
     );
     scratch.save(&open).await.unwrap();
 
+    let read = |path: &str| fs::read_to_string(folder.join(path)).unwrap();
     assert!(!folder.join("content/mods/sodium.json").exists());
     assert!(!read("index.json").contains("sodium"));
     assert!(!read("modpack.json").contains("client.toml"));

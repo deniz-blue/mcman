@@ -243,6 +243,26 @@ const CLIENT: &str = r#"
 target client path="build/client" type=client
 "#;
 
+fn change_the_build_by_hand(project: &ScratchProject) {
+    delete(project, "build/client/mods/gone.jar");
+    std::fs::rename(
+        project.path("build/client/mods/off.jar"),
+        project.path("build/client/mods/off.jar.disabled"),
+    )
+    .expect("disables");
+    project.write("build/client/config/a.toml", "a=2\n");
+    project.write("build/client/mods/other.jar", "other mod");
+    put(
+        project,
+        "build/client/mods/homemade.jar",
+        &jar("homemade", "1"),
+    );
+    project.write("build/client/config/made/x.toml", "x");
+    project.write("build/client/config/made/y.toml", "y");
+    project.write("build/client/saves/world/level.dat", "");
+    project.write("build/client/logs/latest.log", "");
+}
+
 #[tokio::test]
 async fn taking_everything_leaves_a_build_with_nothing_to_do() {
     let pack = Pack::new(&format!(
@@ -263,24 +283,7 @@ dir "." {{
     pack.project.write("files/config/a.toml", "a=1\n");
     pack.build().await;
 
-    delete(&pack.project, "build/client/mods/gone.jar");
-    std::fs::rename(
-        pack.project.path("build/client/mods/off.jar"),
-        pack.project.path("build/client/mods/off.jar.disabled"),
-    )
-    .expect("disables");
-    pack.project.write("build/client/config/a.toml", "a=2\n");
-    pack.project
-        .write("build/client/mods/other.jar", "other mod");
-    put(
-        &pack.project,
-        "build/client/mods/homemade.jar",
-        &jar("homemade", "1"),
-    );
-    pack.project.write("build/client/config/made/x.toml", "x");
-    pack.project.write("build/client/config/made/y.toml", "y");
-    pack.project.write("build/client/saves/world/level.dat", "");
-    pack.project.write("build/client/logs/latest.log", "");
+    change_the_build_by_hand(&pack.project);
 
     let found = pack.changes().await;
     assert_eq!(

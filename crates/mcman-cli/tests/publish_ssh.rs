@@ -21,92 +21,109 @@ struct Server {
     sshd: Child,
 }
 
+fn make_keys(folder: &Path) {
+    for key in ["host_key", "key"] {
+        let made = Command::new("ssh-keygen")
+            .args(["-q", "-t", "ed25519", "-N", "", "-f"])
+            .arg(folder.join(key))
+            .status()
+            .expect("ssh-keygen runs");
+        assert!(made.success());
+    }
+}
+
+fn free_port() -> u16 {
+    TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .expect("a free port")
+        .port()
+}
+
+fn write_programs(folder: &Path) {
+    let at = |name: &str| folder.join(name).display().to_string();
+    let program = |name: &str, script: &str| {
+        write(&folder.join(name), script);
+        std::fs::set_permissions(folder.join(name), std::fs::Permissions::from_mode(0o755))
+            .expect("can run");
+    };
+
+    std::fs::create_dir(folder.join("home")).expect("a folder");
+    write(&folder.join("uploads_end_after"), "1000000000");
+    program(
+        "sftp",
+        &format!(
+            "#!/bin/sh\nstdbuf -o0 head -c \"$(cat {})\" | {SFTP_SERVER} -d {}\n",
+            at("uploads_end_after"),
+            at("home")
+        ),
+    );
+    program(
+        "bin/ssh",
+        &format!(
+            "#!/bin/sh\nexec /usr/bin/ssh -F {} \"$@\"\n",
+            at("ssh_config")
+        ),
+    );
+}
+
+fn write_settings(folder: &Path, port: u16) {
+    let at = |name: &str| folder.join(name).display().to_string();
+    let settings = |name: &str, contents: &str| write(&folder.join(name), contents);
+
+    std::fs::copy(folder.join("key.pub"), folder.join("authorized")).expect("copies the key");
+    settings(
+        "sshd_config",
+        &format!(
+            "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nAuthorizedKeysFile {}\n\
+             PidFile {}\nUsePAM no\nStrictModes no\nPasswordAuthentication no\n\
+             KbdInteractiveAuthentication no\nSubsystem sftp {}\n",
+            at("host_key"),
+            at("authorized"),
+            at("sshd.pid"),
+            at("sftp"),
+        ),
+    );
+    let host_key = std::fs::read_to_string(folder.join("host_key.pub")).expect("a key");
+    settings("known_hosts", &format!("[127.0.0.1]:{port} {host_key}"));
+    settings(
+        "ssh_config",
+        &format!(
+            "Host server\n  HostName 127.0.0.1\n  Port {port}\n  IdentityFile {}\n  \
+             IdentitiesOnly yes\n  UserKnownHostsFile {}\n  GlobalKnownHostsFile /dev/null\n  \
+             StrictHostKeyChecking no\n",
+            at("key"),
+            at("known_hosts"),
+        ),
+    );
+}
+
+fn wait_until_listening(port: u16) {
+    for _ in 0..100 {
+        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            return;
+        }
+        sleep(Duration::from_millis(50));
+    }
+    panic!("sshd did not start listening");
+}
+
 impl Server {
     fn start() -> Self {
         let folder = TempDir::new().expect("a temp dir");
+        make_keys(folder.path());
+        let port = free_port();
+        write_programs(folder.path());
+        write_settings(folder.path(), port);
         let at = |name: &str| folder.path().join(name).display().to_string();
-        for key in ["host_key", "key"] {
-            let made = Command::new("ssh-keygen")
-                .args(["-q", "-t", "ed25519", "-N", "", "-f", &at(key)])
-                .status()
-                .expect("ssh-keygen runs");
-            assert!(made.success());
-        }
-        let port = TcpListener::bind("127.0.0.1:0")
-            .and_then(|listener| listener.local_addr())
-            .expect("a free port")
-            .port();
-        let write = |name: &str, contents: &str| {
-            std::fs::write(folder.path().join(name), contents).expect("writes the file");
-        };
-        let run = |name: &str, script: &str| {
-            write(name, script);
-            let program = folder.path().join(name);
-            std::fs::set_permissions(program, std::fs::Permissions::from_mode(0o755))
-                .expect("can run");
-        };
-
-        std::fs::create_dir(folder.path().join("bin")).expect("a folder");
-        std::fs::create_dir(folder.path().join("home")).expect("a folder");
-        write("uploads_end_after", "1000000000");
-        run(
-            "sftp",
-            &format!(
-                "#!/bin/sh\nstdbuf -o0 head -c \"$(cat {})\" | {SFTP_SERVER} -d {}\n",
-                at("uploads_end_after"),
-                at("home")
-            ),
-        );
-        run(
-            "bin/ssh",
-            &format!(
-                "#!/bin/sh\nexec /usr/bin/ssh -F {} \"$@\"\n",
-                at("ssh_config")
-            ),
-        );
-        std::fs::copy(
-            folder.path().join("key.pub"),
-            folder.path().join("authorized"),
-        )
-        .expect("copies the key");
-        write(
-            "sshd_config",
-            &format!(
-                "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nAuthorizedKeysFile {}\n\
-                 PidFile {}\nUsePAM no\nStrictModes no\nPasswordAuthentication no\n\
-                 KbdInteractiveAuthentication no\nSubsystem sftp {}\n",
-                at("host_key"),
-                at("authorized"),
-                at("sshd.pid"),
-                at("sftp"),
-            ),
-        );
-        let host_key = std::fs::read_to_string(folder.path().join("host_key.pub")).expect("a key");
-        write("known_hosts", &format!("[127.0.0.1]:{port} {host_key}"));
-        write(
-            "ssh_config",
-            &format!(
-                "Host server\n  HostName 127.0.0.1\n  Port {port}\n  IdentityFile {}\n  \
-                 IdentitiesOnly yes\n  UserKnownHostsFile {}\n  GlobalKnownHostsFile /dev/null\n  \
-                 StrictHostKeyChecking no\n",
-                at("key"),
-                at("known_hosts"),
-            ),
-        );
-
         let sshd = Command::new("/usr/sbin/sshd")
             .args(["-D", "-e", "-f", &at("sshd_config")])
             .stderr(Stdio::null())
             .spawn()
             .expect("sshd starts");
         let server = Self { folder, sshd };
-        for _ in 0..100 {
-            if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-                return server;
-            }
-            sleep(Duration::from_millis(50));
-        }
-        panic!("sshd did not start listening");
+        wait_until_listening(port);
+
+        server
     }
 
     fn path(&self, relative: &str) -> PathBuf {

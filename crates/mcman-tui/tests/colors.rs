@@ -101,6 +101,79 @@ fn check(buffer: &Buffer, theme: Theme, screen: &str) {
     }
 }
 
+fn page_screens(after: &impl Fn(&str) -> App) -> Vec<(String, App)> {
+    let mut all = Vec::new();
+
+    let mut addon = after("j");
+    press(&mut addon, &[KeyCode::Enter]);
+    all.push(("addon".to_owned(), addon));
+
+    for (name, typed) in [
+        ("project", &[][..]),
+        ("project versions", &[KeyCode::Enter]),
+        ("project links", &[KeyCode::Down, KeyCode::Enter]),
+    ] {
+        let mut project = after("j");
+        open_mod_page(&mut project);
+        answer_project(&mut project, project_page());
+        press(&mut project, typed);
+        all.push((name.to_owned(), project));
+    }
+
+    let mut choice = after(",");
+    press(&mut choice, &[KeyCode::Enter]);
+    all.push(("icon choice".to_owned(), choice));
+
+    let mut pack = after("");
+    press(&mut pack, &[KeyCode::Home, KeyCode::Char('e')]);
+    all.push(("pack".to_owned(), pack));
+
+    all
+}
+
+fn search_screens(after: &impl Fn(&str) -> App) -> Vec<(String, App)> {
+    let mut all = Vec::new();
+
+    let mut add = after("");
+    search(&mut add, "x");
+    answer_search(&mut add, vec![hit("first"), hit("second")]);
+    all.push(("add".to_owned(), add));
+
+    let mut confirm = after("");
+    search(&mut confirm, "x");
+    answer_search(&mut confirm, vec![hit("first")]);
+    press(&mut confirm, &[KeyCode::Enter, KeyCode::Char('a')]);
+    answer_plan(&mut confirm, Ok(addition()));
+    all.push(("confirm".to_owned(), confirm));
+
+    let mut destination = after("");
+    search(&mut destination, "");
+    destination.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL));
+    all.push(("destination".to_owned(), destination));
+
+    let mut problem = after("");
+    search(&mut problem, "");
+    problem.on_paste("https://hangar.papermc.io/a/b");
+    all.push(("add problem".to_owned(), problem));
+
+    all
+}
+
+fn message_screens(after: &impl Fn(&str) -> App) -> Vec<(String, App)> {
+    let mut all = Vec::new();
+
+    let mut diff = after("jdw");
+    diff.on_reply(plan("a\nb\n", "a\nc\n"));
+    assert!(matches!(diff.page(), Page::Diff { .. }));
+    all.push(("diff".to_owned(), diff));
+
+    let mut complaint = after("j");
+    complaint.on_reply(Reply::Crashed("boom".into()));
+    all.push(("error".to_owned(), complaint));
+
+    all
+}
+
 fn screens(app: impl Fn() -> App) -> Vec<(String, App)> {
     let mut all = Vec::new();
     for row in 0..14 {
@@ -126,60 +199,9 @@ fn screens(app: impl Fn() -> App) -> Vec<(String, App)> {
         all.push((name.to_owned(), after(typed)));
     }
 
-    let mut addon = after("j");
-    press(&mut addon, &[KeyCode::Enter]);
-    all.push(("addon".to_owned(), addon));
-
-    for (name, typed) in [
-        ("project", &[][..]),
-        ("project versions", &[KeyCode::Enter]),
-        ("project links", &[KeyCode::Down, KeyCode::Enter]),
-    ] {
-        let mut project = after("j");
-        open_mod_page(&mut project);
-        answer_project(&mut project, project_page());
-        press(&mut project, typed);
-        all.push((name.to_owned(), project));
-    }
-
-    let mut add = after("");
-    search(&mut add, "x");
-    answer_search(&mut add, vec![hit("first"), hit("second")]);
-    all.push(("add".to_owned(), add));
-
-    let mut confirm = after("");
-    search(&mut confirm, "x");
-    answer_search(&mut confirm, vec![hit("first")]);
-    press(&mut confirm, &[KeyCode::Enter, KeyCode::Char('a')]);
-    answer_plan(&mut confirm, Ok(addition()));
-    all.push(("confirm".to_owned(), confirm));
-
-    let mut destination = after("");
-    search(&mut destination, "");
-    destination.on_key(KeyEvent::new(KeyCode::Char('t'), KeyModifiers::CONTROL));
-    all.push(("destination".to_owned(), destination));
-
-    let mut choice = after(",");
-    press(&mut choice, &[KeyCode::Enter]);
-    all.push(("icon choice".to_owned(), choice));
-
-    let mut pack = app();
-    press(&mut pack, &[KeyCode::Home, KeyCode::Char('e')]);
-    all.push(("pack".to_owned(), pack));
-
-    let mut problem = after("");
-    search(&mut problem, "");
-    problem.on_paste("https://hangar.papermc.io/a/b");
-    all.push(("add problem".to_owned(), problem));
-
-    let mut diff = after("jdw");
-    diff.on_reply(plan("a\nb\n", "a\nc\n"));
-    assert!(matches!(diff.page(), Page::Diff { .. }));
-    all.push(("diff".to_owned(), diff));
-
-    let mut complaint = after("j");
-    complaint.on_reply(Reply::Crashed("boom".into()));
-    all.push(("error".to_owned(), complaint));
+    all.extend(page_screens(&after));
+    all.extend(search_screens(&after));
+    all.extend(message_screens(&after));
 
     all
 }
