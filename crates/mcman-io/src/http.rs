@@ -31,7 +31,24 @@ pub fn create_cached_http_client(cache: PathBuf, limit: RequestLimit) -> ClientW
         .build()
 }
 
+pub fn create_publishing_http_client() -> ClientWithMiddleware {
+    let client = client_builder()
+        .build()
+        .expect("Failed to build publishing reqwest client");
+
+    ClientBuilder::new(client).build()
+}
+
 fn inner_client() -> reqwest::Client {
+    // reqwest counts a read timeout from the start of a request, which a long upload outlasts, so
+    // only the downloading clients have one.
+    client_builder()
+        .read_timeout(Duration::from_secs(30))
+        .build()
+        .expect("Failed to build base reqwest client")
+}
+
+fn client_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .user_agent(format!(
             "mcman/{} (https://github.com/deniz-blue/mcman)",
@@ -39,9 +56,6 @@ fn inner_client() -> reqwest::Client {
         ))
         .pool_max_idle_per_host(10)
         .connect_timeout(Duration::from_secs(10))
-        .read_timeout(Duration::from_secs(30))
-        .build()
-        .expect("Failed to build base reqwest client")
 }
 
 fn retry_policy() -> ExponentialBackoff {

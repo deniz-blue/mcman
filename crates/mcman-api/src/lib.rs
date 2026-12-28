@@ -60,6 +60,14 @@ pub enum ApiError {
     #[diagnostic(transparent)]
     ChecksumMismatch(Box<ChecksumMismatch>),
 
+    #[error("`{url}` answered {status}: {answer}")]
+    #[diagnostic(code(mcman::api_refused))]
+    Refused {
+        url: String,
+        status: StatusCode,
+        answer: String,
+    },
+
     #[error("`{url}` will not answer more requests for now")]
     #[diagnostic(code(mcman::api_rate_limited))]
     RateLimited {
@@ -121,7 +129,14 @@ async fn get_json_if_found<T: DeserializeOwned>(
     url: &str,
     query: &(impl Serialize + ?Sized),
 ) -> Result<Option<T>, ApiError> {
-    match send_if_found(http.get(url).query(query), url).await? {
+    read_json_if_found(http.get(url).query(query), url).await
+}
+
+async fn read_json_if_found<T: DeserializeOwned>(
+    request: RequestBuilder,
+    url: &str,
+) -> Result<Option<T>, ApiError> {
+    match send_if_found(request, url).await? {
         Some(response) => read_json(response, url).await.map(Some),
         None => Ok(None),
     }
@@ -188,6 +203,24 @@ async fn send_if_found(request: RequestBuilder, url: &str) -> Result<Option<Resp
         StatusCode::NOT_FOUND => Ok(None),
         _ => successful(response, url).map(Some),
     }
+}
+
+async fn accepted(response: Response, url: &str, secret: &str) -> Result<Response, ApiError> {
+    let status = response.status();
+    if status.is_success() {
+        return Ok(response);
+    }
+    let answer = response.text().await.unwrap_or_default();
+    let answer = match secret.is_empty() {
+        true => answer,
+        false => answer.replace(secret, "…"),
+    };
+
+    Err(ApiError::Refused {
+        url: url.to_owned(),
+        status,
+        answer: answer.chars().take(500).collect(),
+    })
 }
 
 fn request_failed(url: &str, source: impl Into<reqwest_middleware::Error>) -> ApiError {

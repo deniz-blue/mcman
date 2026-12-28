@@ -63,7 +63,7 @@ impl DiffArgs {
 }
 
 #[derive(Clone, Copy)]
-enum Format {
+pub(crate) enum Format {
     Terminal,
     Markdown,
 }
@@ -74,7 +74,7 @@ struct Section {
 }
 
 impl Format {
-    fn render(self, diff: &LockfileDiff, latest: &Lockfile) -> String {
+    pub(crate) fn render(self, diff: &LockfileDiff, latest: &Lockfile) -> String {
         if diff.is_empty() {
             return "Nothing changed.\n".to_owned();
         }

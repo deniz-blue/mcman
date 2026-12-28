@@ -14,7 +14,7 @@ use mcman_api::{
     spiget::{SpigetClient, SPIGET_API},
 };
 use mcman_io::{
-    http::{create_base_http_client, create_cached_http_client},
+    http::{create_base_http_client, create_cached_http_client, create_publishing_http_client},
     request_limit::RequestLimit,
 };
 use mcman_store::Store;
@@ -32,6 +32,7 @@ pub struct Credentials {
     pub curseforge_api_key: Option<String>,
     pub github_token: Option<String>,
     pub ftp_password: Option<String>,
+    pub modrinth_token: Option<String>,
 }
 
 #[derive(Clone)]
@@ -76,6 +77,7 @@ pub struct AppContext {
     pub store: Arc<Store>,
     pub http: ClientWithMiddleware,
     pub cached_http: ClientWithMiddleware,
+    pub publishing_http: ClientWithMiddleware,
     pub modrinth_projects: Arc<ModrinthProjects>,
     pub modrinth_versions: Arc<ModrinthVersions>,
     pub curseforge_projects: Arc<CurseForgeProjects>,
@@ -92,6 +94,7 @@ impl AppContext {
             store,
             http: create_base_http_client(limit),
             cached_http,
+            publishing_http: create_publishing_http_client(),
             modrinth_projects: Arc::default(),
             modrinth_versions: Arc::default(),
             curseforge_projects: Arc::default(),

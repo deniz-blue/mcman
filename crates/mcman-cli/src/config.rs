@@ -16,6 +16,9 @@ pub struct Config {
 
     #[config(env = "FTP_PASSWORD")]
     pub ftp_password: Option<String>,
+
+    #[config(env = "MODRINTH_TOKEN")]
+    pub modrinth_token: Option<String>,
 }
 
 #[derive(Debug, Error, Diagnostic)]
@@ -44,6 +47,7 @@ impl Config {
             curseforge_api_key: self.curseforge_api_key.clone(),
             github_token: self.github_token.clone(),
             ftp_password: self.ftp_password.clone(),
+            modrinth_token: self.modrinth_token.clone(),
         }
     }
 

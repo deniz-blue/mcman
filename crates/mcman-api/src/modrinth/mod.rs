@@ -3,7 +3,10 @@ mod details;
 mod search;
 mod types;
 
-pub use client::{ModrinthClient, ModrinthHashAlgorithm, ModrinthVersionQuery, MODRINTH_API};
+pub use client::{
+    ModrinthClient, ModrinthCreatedVersion, ModrinthHashAlgorithm, ModrinthNewVersion,
+    ModrinthVersionQuery, MODRINTH_API,
+};
 pub use details::{
     ModrinthDonationLink, ModrinthGalleryImage, ModrinthLicense, ModrinthMember,
     ModrinthProjectDetails, ModrinthUser,

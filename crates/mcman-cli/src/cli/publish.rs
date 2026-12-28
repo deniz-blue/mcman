@@ -1,21 +1,34 @@
 use std::{
     io::{stdin, stdout, IsTerminal},
-    path::Path,
+    path::{Path, PathBuf},
 };
 
-use clap::Args;
+use clap::{Args, ValueEnum};
 use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
+use mcman_model::lockfile::lockfile_path;
 use mcman_ops::{
+    context::AppContext,
+    diff::{LockfileDiff, LockfileVersion},
     package_cache::ObjectFile,
-    project::{build, TargetSelection},
-    publish::{Destination, PasswordPrompt, Server, Upload},
+    project::{build, BuiltTarget, Project, TargetSelection},
+    publish::{
+        previous_release_tag, Channel, Destination, PasswordPrompt, PendingRelease, ReleasePage,
+        Server, ServerDestination, Upload,
+    },
     resolve::LockfileReuse,
 };
 use mcman_output::{bytes, TaskReporter};
-use miette::{bail, miette, IntoDiagnostic, Result};
+use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
-use crate::cli::{manifest::load, open_context, stdout::print_stdout, ManifestArgs};
+use crate::cli::{diff::Format, manifest::load, open_context, stdout::print_stdout, ManifestArgs};
+
+#[derive(Clone, Copy, Debug, ValueEnum)]
+pub enum ChannelArg {
+    Release,
+    Beta,
+    Alpha,
+}
 
 #[derive(Debug, Args)]
 pub struct PublishArgs {
@@ -23,14 +36,25 @@ pub struct PublishArgs {
     pub manifest: ManifestArgs,
     /// The target to build and upload
     pub target: String,
-    /// Where it goes: ssh://user@host/folder, ssh://user@host/~/folder or ftp://user@host/folder
+    /// Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder or modrinth:project
     pub destination: String,
-    /// Upload without asking; files changed on the server are left as they are
+    /// Upload without asking; files changed on a server are left as they are
     #[arg(long)]
     pub yes: bool,
     /// Show what would be uploaded, and stop
     #[arg(long)]
     pub dry_run: bool,
+    /// Changelog of a modpack release [default: what changed since the previous git tag]
+    #[arg(long, value_name = "FILE")]
+    pub changelog: Option<PathBuf>,
+    /// Kind of modpack release [default: release]
+    #[arg(long)]
+    pub channel: Option<ChannelArg>,
+}
+
+struct Changelog {
+    heading: String,
+    text: String,
 }
 
 impl PublishArgs {
@@ -40,20 +64,44 @@ impl PublishArgs {
         if !(terminal || self.yes || self.dry_run) {
             bail!("publish asks before it uploads, and there is no terminal to ask in: add `--yes`, or `--dry-run` to only look");
         }
+        let for_releases_only = self.channel.is_some() || self.changelog.is_some();
+        if for_releases_only && matches!(destination, Destination::Server(_)) {
+            bail!("`--channel` and `--changelog` are for modpack releases, not for a server");
+        }
         let project = load(&self.manifest).await?;
         let ctx = open_context(store).await?;
 
-        let selection = TargetSelection::Named(vec![self.target.clone()]);
-        let built = build(
-            &ctx,
-            &project,
-            &selection,
+        match destination {
+            Destination::Server(server) => self.upload(&ctx, &project, server, terminal).await,
+            Destination::Release(page) => self.release(&ctx, &project, page).await,
+        }
+    }
+
+    async fn built(&self, ctx: &AppContext, project: &Project) -> Result<BuiltTarget> {
+        build(
+            ctx,
+            project,
+            &self.selection(),
             &LockfileReuse::Prefer,
             &TaskReporter::open(),
         )
         .await?
         .pop()
-        .ok_or_else(|| miette!("`{}` was not built", self.target))?;
+        .ok_or_else(|| miette!("`{}` was not built", self.target))
+    }
+
+    fn selection(&self) -> TargetSelection {
+        TargetSelection::Named(vec![self.target.clone()])
+    }
+
+    async fn upload(
+        &self,
+        ctx: &AppContext,
+        project: &Project,
+        destination: ServerDestination,
+        terminal: bool,
+    ) -> Result<()> {
+        let built = self.built(ctx, project).await?;
         let ask_password = |question: &str| {
             Password::new(question)
                 .without_confirmation()
@@ -65,17 +113,107 @@ impl PublishArgs {
             false => None,
         };
         let server = Server::connect(destination, &ctx.credentials, ask_password).await?;
-        let mut upload = server.compare(&ctx, built, &TaskReporter::open()).await?;
+        let mut upload = server.compare(ctx, built, &TaskReporter::open()).await?;
         print_stdout(&plan(&upload))?;
 
         let agreed = !self.dry_run && (self.yes || answered(&mut upload)?);
         if agreed && !upload.is_up_to_date()? {
-            return upload.run(&ctx, &TaskReporter::open()).await;
+            return upload.run(ctx, &TaskReporter::open()).await;
         }
         upload.close().await;
 
         Ok(())
     }
+
+    async fn release(&self, ctx: &AppContext, project: &Project, page: ReleasePage) -> Result<()> {
+        for flat in self.selection().select(&project.flat)? {
+            page.check_accepts(&self.target, flat.target.kind)?;
+        }
+        if !self.dry_run {
+            page.require_token(&ctx.credentials)?;
+        }
+        let built = self.built(ctx, project).await?;
+        let version = built.meta.get("version").cloned().unwrap_or_default();
+        let changelog = self.changelog(&project.manifest_path, &version).await?;
+        let channel = match self.channel {
+            Some(ChannelArg::Beta) => Channel::Beta,
+            Some(ChannelArg::Alpha) => Channel::Alpha,
+            Some(ChannelArg::Release) | None => Channel::Release,
+        };
+        let pending =
+            PendingRelease::prepare(ctx, page, built, channel, changelog.text.clone()).await?;
+        print_stdout(&release_plan(&pending, &changelog))?;
+        if self.dry_run {
+            return Ok(());
+        }
+        let question = format!("Publish {version} to {}?", pending.page);
+        if !(self.yes || confirm(&question)? == Some(true)) {
+            return Ok(());
+        }
+        let address = pending.publish(&TaskReporter::open()).await?;
+
+        print_stdout(&format!("{address}\n"))
+    }
+
+    async fn changelog(&self, manifest: &Path, version: &str) -> Result<Changelog> {
+        if let Some(file) = &self.changelog {
+            let text = tokio::fs::read_to_string(file)
+                .await
+                .into_diagnostic()
+                .wrap_err_with(|| format!("could not read `{}`", file.display()))?;
+
+            return Ok(Changelog {
+                heading: format!("Changelog from `{}`:", file.display()),
+                text,
+            });
+        }
+        let Some(tag) = previous_release_tag(manifest, &self.target, version).await? else {
+            return Ok(Changelog {
+                heading: "No changelog: there is no earlier git tag.".to_owned(),
+                text: String::new(),
+            });
+        };
+        let before = LockfileVersion::Revision {
+            name: format!("refs/tags/{tag}"),
+            manifest: manifest.to_owned(),
+        };
+        let after = LockfileVersion::File(lockfile_path(manifest));
+        let (before, after) = (before.read().await?, after.read().await?);
+
+        Ok(Changelog {
+            heading: format!("Changelog since `{tag}`:"),
+            text: Format::Markdown.render(&LockfileDiff::between(&before, &after), &after),
+        })
+    }
+}
+
+fn release_plan(pending: &PendingRelease, changelog: &Changelog) -> String {
+    let release = &pending.release;
+    let channel = match release.channel {
+        Channel::Release => "release",
+        Channel::Beta => "beta",
+        Channel::Alpha => "alpha",
+    };
+    let note = pending
+        .note()
+        .map(|note| format!("{note}\n"))
+        .unwrap_or_default();
+    let mut plan = format!(
+        "To {}:\n\n{} {}, {channel}\n  {}  {}\n{note}\n{}\n",
+        pending.page,
+        release.pack_name,
+        release.version,
+        release.file_name,
+        bytes(release.size),
+        changelog.heading,
+    );
+    if !changelog.text.is_empty() {
+        plan.push('\n');
+        plan.push_str(changelog.text.trim_end());
+        plan.push('\n');
+    }
+
+    plan
 }
 
 fn answered(upload: &mut Upload) -> Result<bool> {
@@ -141,5 +279,111 @@ fn plan(upload: &Upload) -> String {
     match listed.is_empty() {
         true => format!("{warning}{} is up to date.\n", upload.destination()),
         false => format!("{warning}To {}:\n\n{listed}", upload.destination()),
+    }
+}
+
+#[cfg(test)]
+#[path = "../../../mcman-ops/tests/common/recording_server.rs"]
+#[allow(dead_code)]
+mod recording_server;
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use mcman_store::Store;
+    use tempfile::TempDir;
+
+    use super::{recording_server::RecordingServer, *};
+
+    const PROJECT: &str = r#"{"id":"AAAA","slug":"neko","title":"Neko","description":"","client_side":"required","server_side":"optional","game_versions":[],"loaders":[],"versions":[]}"#;
+
+    async fn published(folder: &Path, server: &RecordingServer, dry_run: bool) {
+        let args = PublishArgs {
+            manifest: ManifestArgs {
+                manifest: Some(folder.join("mcman.kdl")),
+            },
+            target: "pack".to_owned(),
+            destination: "modrinth:neko".to_owned(),
+            yes: true,
+            dry_run,
+            changelog: None,
+            channel: None,
+        };
+        let project = load(&args.manifest).await.expect("loads");
+        let store = Store::open(folder.join("store")).await.expect("opens");
+        let mut ctx = AppContext::new(Arc::new(store));
+        ctx.api_urls.modrinth = server.url.clone();
+        ctx.credentials.modrinth_token = Some("mrp_not_a_real_token".to_owned());
+        let page = ReleasePage::Modrinth {
+            project: "neko".to_owned(),
+        };
+
+        args.release(&ctx, &project, page).await.expect("publishes");
+    }
+
+    fn git(folder: &Path, arguments: &[&str]) {
+        let status = std::process::Command::new("git")
+            .current_dir(folder)
+            .args(["-c", "user.name=test", "-c", "user.email=test@localhost"])
+            .args(["-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"])
+            .args(arguments)
+            .status()
+            .expect("git runs");
+        assert!(status.success(), "git {arguments:?}");
+    }
+
+    #[tokio::test]
+    async fn a_dry_run_sends_nothing_and_a_release_carries_what_changed_since_the_tag() {
+        let folder = TempDir::new().expect("a temp dir");
+        let write = |name: &str, contents: &str| {
+            std::fs::write(folder.path().join(name), contents).expect("writes the file");
+        };
+        let manifest = |version: &str, files: &str| {
+            format!("platform minecraft version=\"1.21.1\"\nmeta name=\"Neko\" version=\"{version}\"\n{files}target pack path=\"./out\" type=mrpack\n")
+        };
+        let server = RecordingServer::start(|line| match line {
+            "GET /v2/project/neko" => (200, PROJECT.to_owned()),
+            "GET /v2/project/AAAA/version" => (200, "[]".to_owned()),
+            "POST /v2/version" => (200, r#"{"id":"VVVV"}"#.to_owned()),
+            _ => (404, String::new()),
+        });
+        write("options.txt", "fov:90");
+        write("extra.toml", "on = true");
+        write(
+            "mcman.kdl",
+            &manifest("1.0.0", "use file \"./options.txt\"\n"),
+        );
+        git(folder.path(), &["init", "-q"]);
+        published(folder.path(), &server, true).await;
+        git(folder.path(), &["add", "mcman.kdl", "mcman.lock"]);
+        git(folder.path(), &["commit", "-qm", "one"]);
+        git(folder.path(), &["tag", "v1.0.0"]);
+        write(
+            "mcman.kdl",
+            &manifest(
+                "1.1.0",
+                "use file \"./options.txt\"\nuse file \"./extra.toml\"\n",
+            ),
+        );
+
+        published(folder.path(), &server, true).await;
+        let after_dry_runs = server.lines();
+        published(folder.path(), &server, false).await;
+
+        assert!(
+            !after_dry_runs.iter().any(|line| line.starts_with("POST")),
+            "{after_dry_runs:?}"
+        );
+        let upload = server
+            .requests()
+            .into_iter()
+            .find(|received| received.line == "POST /v2/version")
+            .expect("an upload")
+            .text();
+        assert!(upload.contains("## Neko 1.1.0"), "{upload}");
+        assert!(upload.contains("added `extra.toml`"), "{upload}");
+        assert!(upload.contains(r#""version_type":"release""#), "{upload}");
+        assert!(upload.contains(r#""loaders":["minecraft"]"#), "{upload}");
     }
 }

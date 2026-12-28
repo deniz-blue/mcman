@@ -7,7 +7,7 @@ use mcman_model::{
 use mcman_modpack::packwiz::UNSUP_VERSION;
 use miette::{bail, Result};
 
-pub(super) fn loader_versions(
+pub(crate) fn loader_versions(
     platforms: &[Platform],
     format: PackFormat,
 ) -> Result<BTreeMap<String, String>> {

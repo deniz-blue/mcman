@@ -12,8 +12,8 @@ bytes = "1"
 mcman-io.workspace = true
 miette.workspace = true
 percent-encoding = "2.3"
-reqwest = { workspace = true, features = ["json"] }
-reqwest-middleware = { workspace = true, features = ["json"] }
+reqwest = { workspace = true, features = ["json", "multipart", "stream"] }
+reqwest-middleware = { workspace = true, features = ["json", "multipart"] }
 roxmltree.workspace = true
 serde.workspace = true
 serde_with = { version = "3", default-features = false, features = ["macros", "std"] }

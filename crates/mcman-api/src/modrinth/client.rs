@@ -1,14 +1,20 @@
 use std::collections::HashMap;
 
-use reqwest_middleware::ClientWithMiddleware;
+use reqwest::{
+    header::AUTHORIZATION,
+    multipart::{Form, Part},
+    Body,
+};
+use reqwest_middleware::{ClientWithMiddleware, RequestBuilder};
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    get_json, get_json_if_found,
+    accepted, get_json, get_json_if_found,
     modrinth::{
         ModrinthFileUpdates, ModrinthProject, ModrinthProjectId, ModrinthSearch, ModrinthSearchHit,
-        ModrinthSearchResults, ModrinthVersion, ModrinthVersionId,
+        ModrinthSearchResults, ModrinthVersion, ModrinthVersionId, ModrinthVersionType,
     },
-    post_json, ApiError, NO_QUERY,
+    post_json, read_json, read_json_if_found, send, ApiError, NO_QUERY,
 };
 
 pub const MODRINTH_API: &str = "https://api.modrinth.com";
@@ -67,9 +73,36 @@ impl ModrinthHashAlgorithm {
     }
 }
 
+#[derive(Clone, Debug, Serialize)]
+pub struct ModrinthNewVersion {
+    pub project_id: ModrinthProjectId,
+    pub name: String,
+    pub version_number: String,
+    pub changelog: String,
+    pub version_type: ModrinthVersionType,
+    pub game_versions: Vec<String>,
+    pub loaders: Vec<String>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ModrinthCreatedVersion {
+    pub id: ModrinthVersionId,
+}
+
+#[derive(Serialize)]
+struct VersionUpload<'a> {
+    #[serde(flatten)]
+    version: &'a ModrinthNewVersion,
+    dependencies: [(); 0],
+    featured: bool,
+    file_parts: [&'static str; 1],
+    primary_file: &'static str,
+}
+
 pub struct ModrinthClient {
     pub(crate) http: ClientWithMiddleware,
     pub(crate) base_url: String,
+    token: Option<String>,
 }
 
 impl ModrinthClient {
@@ -81,6 +114,47 @@ impl ModrinthClient {
         Self {
             http,
             base_url: base_url.into(),
+            token: None,
+        }
+    }
+
+    /// Give a client with a token one without an HTTP cache, so the token is never written to
+    /// disk. Only reading a project, listing its versions and adding one send it.
+    pub fn with_token(mut self, token: Option<String>) -> Self {
+        self.token = token;
+        self
+    }
+
+    pub async fn create_version(
+        &self,
+        version: &ModrinthNewVersion,
+        file_name: String,
+        file: Body,
+        length: u64,
+    ) -> Result<ModrinthCreatedVersion, ApiError> {
+        let url = format!("{}/v2/version", self.base_url);
+        let data = serde_json::to_string(&VersionUpload {
+            version,
+            dependencies: [],
+            featured: false,
+            file_parts: ["file"],
+            primary_file: "file",
+        })
+        .expect("a version is always valid JSON");
+        let form = Form::new().text("data", data).part(
+            "file",
+            Part::stream_with_length(file, length).file_name(file_name),
+        );
+        let response = send(self.authorized(self.http.post(&url)).multipart(form), &url).await?;
+        let response = accepted(response, &url, self.token.as_deref().unwrap_or_default()).await?;
+
+        read_json(response, &url).await
+    }
+
+    fn authorized(&self, request: RequestBuilder) -> RequestBuilder {
+        match &self.token {
+            Some(token) => request.header(AUTHORIZATION, token),
+            None => request,
         }
     }
 
@@ -89,7 +163,7 @@ impl ModrinthClient {
         project: &ModrinthProjectId,
     ) -> Result<Option<ModrinthProject>, ApiError> {
         let url = format!("{}/v2/project/{project}", self.base_url);
-        get_json_if_found(&self.http, &url, NO_QUERY).await
+        read_json_if_found(self.authorized(self.http.get(&url)), &url).await
     }
 
     /// Modrinth returns these latest first.
@@ -99,7 +173,8 @@ impl ModrinthClient {
         query: &ModrinthVersionQuery,
     ) -> Result<Option<Vec<ModrinthVersion>>, ApiError> {
         let url = format!("{}/v2/project/{project}/version", self.base_url);
-        get_json_if_found(&self.http, &url, &query.parameters()).await
+        let request = self.http.get(&url).query(&query.parameters());
+        read_json_if_found(self.authorized(request), &url).await
     }
 
     pub async fn version(

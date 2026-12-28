@@ -3,6 +3,7 @@
 pub mod fake_server;
 #[cfg(unix)]
 pub mod ftp;
+pub mod recording_server;
 
 use std::{path::Path, sync::Arc};
 

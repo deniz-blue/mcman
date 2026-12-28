@@ -1,9 +1,16 @@
+mod changelog;
 mod destination;
 mod ftp;
+mod modrinth;
 mod record;
+mod release;
 mod remote;
 mod ssh;
 mod upload;
 
-pub use destination::{Destination, DestinationError, FtpDestination, SshDestination};
+pub use changelog::previous_release_tag;
+pub use destination::{
+    Destination, DestinationError, FtpDestination, ReleasePage, ServerDestination, SshDestination,
+};
+pub use release::{Channel, PendingRelease, Release};
 pub use upload::{PasswordPrompt, Server, Upload};

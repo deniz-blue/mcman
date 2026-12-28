@@ -3,17 +3,20 @@ use std::{
     str::FromStr,
 };
 
-use miette::Diagnostic;
+use mcman_model::manifest::TargetType;
+use miette::{miette, Diagnostic, Result};
 use percent_encoding::percent_decode_str;
 use thiserror::Error;
 use url::{Host, Url};
+
+use crate::context::Credentials;
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum DestinationError {
     #[error("that is not a place mcman can publish to")]
     #[diagnostic(
         code(mcman::destination),
-        help("use ssh://user@host/folder or ftp://user@host/folder")
+        help("use ssh://user@host/folder, ftp://user@host/folder or modrinth:project")
     )]
     Unknown,
 
@@ -31,6 +34,13 @@ pub enum DestinationError {
     )]
     Incomplete,
 
+    #[error("say which project on Modrinth")]
+    #[diagnostic(
+        code(mcman::destination_modrinth),
+        help("like modrinth:my-pack, the last part of the project's address")
+    )]
+    ModrinthProject,
+
     #[error("say which user to log in as")]
     #[diagnostic(code(mcman::destination_user), help("like ftp://user@host/"))]
     NoUser,
@@ -38,8 +48,19 @@ pub enum DestinationError {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Destination {
+    Server(ServerDestination),
+    Release(ReleasePage),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ServerDestination {
     Ssh(SshDestination),
     Ftp(FtpDestination),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReleasePage {
+    Modrinth { project: String },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -62,7 +83,69 @@ pub struct FtpDestination {
 impl FromStr for Destination {
     type Err = DestinationError;
 
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
+    fn from_str(text: &str) -> std::result::Result<Self, Self::Err> {
+        if let Some(project) = text.strip_prefix("modrinth:") {
+            let unfit =
+                |character: char| character.is_whitespace() || "/\\?#%:".contains(character);
+            if project.is_empty() || project.contains(unfit) {
+                return Err(DestinationError::ModrinthProject);
+            }
+
+            return Ok(Self::Release(ReleasePage::Modrinth {
+                project: project.to_owned(),
+            }));
+        }
+
+        text.parse().map(Self::Server)
+    }
+}
+
+impl ReleasePage {
+    pub fn site(&self) -> &'static str {
+        match self {
+            Self::Modrinth { .. } => "Modrinth",
+        }
+    }
+
+    fn takes(&self) -> &'static [TargetType] {
+        match self {
+            Self::Modrinth { .. } => &[TargetType::Mrpack],
+        }
+    }
+
+    pub fn check_accepts(&self, target: &str, kind: TargetType) -> Result<()> {
+        if self.takes().contains(&kind) {
+            return Ok(());
+        }
+        let wanted: Vec<String> = self
+            .takes()
+            .iter()
+            .map(|kind| format!("`{kind}`"))
+            .collect();
+
+        Err(miette!(
+            "`{target}` is a `{kind}` target, and {} takes {} target",
+            self.site(),
+            wanted.join(" or ")
+        ))
+    }
+
+    pub fn require_token<'a>(&self, credentials: &'a Credentials) -> Result<&'a str> {
+        match self {
+            Self::Modrinth { .. } => credentials.modrinth_token.as_deref().ok_or_else(|| {
+                miette!(
+                    help = "make one at https://modrinth.com/settings/pats with “Create versions”",
+                    "publishing to Modrinth needs a token: set `MODRINTH_TOKEN`, or `modrinth_token` in the config file"
+                )
+            }),
+        }
+    }
+}
+
+impl FromStr for ServerDestination {
+    type Err = DestinationError;
+
+    fn from_str(text: &str) -> std::result::Result<Self, Self::Err> {
         let url = Url::parse(text).map_err(|_| DestinationError::Unknown)?;
         if url.password().is_some() {
             return Err(DestinationError::Password);
@@ -122,7 +205,7 @@ fn after_tilde(path: &str) -> Option<&str> {
     (rest.is_empty() || rest.starts_with('/')).then(|| rest.trim_start_matches('/'))
 }
 
-fn decoded(text: &str) -> Result<String, DestinationError> {
+fn decoded(text: &str) -> std::result::Result<String, DestinationError> {
     percent_decode_str(text)
         .decode_utf8()
         .map(|decoded| decoded.into_owned())
@@ -130,6 +213,23 @@ fn decoded(text: &str) -> Result<String, DestinationError> {
 }
 
 impl Display for Destination {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Server(server) => server.fmt(f),
+            Self::Release(page) => page.fmt(f),
+        }
+    }
+}
+
+impl Display for ReleasePage {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Modrinth { project } => write!(f, "modrinth:{project}"),
+        }
+    }
+}
+
+impl Display for ServerDestination {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Ssh(ssh) => ssh.fmt(f),
@@ -186,7 +286,7 @@ impl Display for SshDestination {
 mod tests {
     use super::*;
 
-    fn read(text: &str) -> Result<String, String> {
+    fn read(text: &str) -> std::result::Result<String, String> {
         text.parse::<Destination>()
             .map(|destination| destination.to_string())
             .map_err(|error| error.to_string())
@@ -194,7 +294,7 @@ mod tests {
 
     #[test]
     fn an_ssh_address_names_a_host_and_a_folder() {
-        let Ok(Destination::Ssh(parsed)) = "ssh://deniz@My-Server:2200/srv/mc%20two/".parse()
+        let Ok(ServerDestination::Ssh(parsed)) = "ssh://deniz@My-Server:2200/srv/mc%20two/".parse()
         else {
             panic!("an ssh address");
         };
@@ -208,7 +308,7 @@ mod tests {
 
     #[test]
     fn a_folder_after_a_tilde_is_in_the_home_folder() {
-        let Ok(Destination::Ssh(parsed)) = "ssh://host/~/minecraft/smp/".parse() else {
+        let Ok(ServerDestination::Ssh(parsed)) = "ssh://host/~/minecraft/smp/".parse() else {
             panic!("an ssh address");
         };
 
@@ -223,8 +323,8 @@ mod tests {
 
     #[test]
     fn an_ftp_folder_starts_where_the_login_does_unless_it_says_the_root() {
-        let folder = |text: &str| match text.parse::<Destination>() {
-            Ok(Destination::Ftp(ftp)) => ftp.folder,
+        let folder = |text: &str| match text.parse::<ServerDestination>() {
+            Ok(ServerDestination::Ftp(ftp)) => ftp.folder,
             other => panic!("{text}: {other:?}"),
         };
 
@@ -264,6 +364,24 @@ mod tests {
             "ftp://host/mc",
             "http://host/x",
             "srv",
+        ] {
+            assert!(read(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn a_modrinth_project_is_named_after_the_colon() {
+        assert_eq!(
+            "modrinth:my-pack".parse::<Destination>().ok(),
+            Some(Destination::Release(ReleasePage::Modrinth {
+                project: "my-pack".to_owned()
+            }))
+        );
+        for text in [
+            "modrinth:",
+            "modrinth:a/b",
+            "modrinth:a b",
+            "modrinth://my-pack",
         ] {
             assert!(read(text).is_err(), "{text}");
         }

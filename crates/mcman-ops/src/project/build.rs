@@ -5,6 +5,8 @@ use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     flat::FlatTarget,
     lockfile::{LockedTarget, Lockfile},
+    manifest::TargetMeta,
+    platform::Platform,
 };
 use mcman_output::{Amount, TaskHandle, TaskReporter};
 use miette::Result;
@@ -33,10 +35,14 @@ pub struct BuiltTarget {
     pub files: Vec<ObjectFile>,
     pub overwritten: HashSet<RelativePath>,
     pub left_to_players: HashSet<RelativePath>,
+    pub meta: TargetMeta,
+    pub platforms: Vec<Platform>,
 }
 
 struct ExportedTarget {
     installed: InstalledTarget,
+    meta: TargetMeta,
+    platforms: Vec<Platform>,
     overwritten: HashSet<RelativePath>,
     left_to_players: HashSet<RelativePath>,
     label: String,
@@ -116,6 +122,8 @@ pub async fn build(
     let mut built = Vec::new();
     for ExportedTarget {
         installed,
+        meta,
+        platforms,
         overwritten,
         left_to_players,
         label,
@@ -131,6 +139,8 @@ pub async fn build(
                     files: installed.files.clone(),
                     overwritten,
                     left_to_players,
+                    meta,
+                    platforms,
                 });
                 installer.record(installed).await?;
                 task.finish_target(label, Amount::Bytes(size), written_path);
@@ -237,6 +247,8 @@ async fn export_targets(
                         files_before_first_build: Vec::new(),
                         left_out_for_own_mods: Vec::new(),
                     },
+                    meta: locked.meta.clone(),
+                    platforms: locked.platforms.clone(),
                     overwritten: overwritten_paths(locked, &files),
                     left_to_players: paths_left_to_players(locked, &files),
                     label,

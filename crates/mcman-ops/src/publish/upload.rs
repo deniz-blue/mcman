@@ -18,7 +18,7 @@ use crate::{
     package_cache::ObjectFile,
     project::BuiltTarget,
     publish::{
-        destination::Destination,
+        destination::ServerDestination,
         ftp::FtpFolder,
         record::Uploaded,
         remote::{RemoteEntry, RemoteFolder},
@@ -30,7 +30,7 @@ pub type PasswordPrompt = dyn Fn(&str) -> Result<String> + Send + Sync;
 
 pub struct Server {
     folder: Box<dyn RemoteFolder>,
-    destination: Destination,
+    destination: ServerDestination,
 }
 
 pub struct Upload {
@@ -58,15 +58,15 @@ enum Standing {
 
 impl Server {
     pub async fn connect(
-        destination: Destination,
+        destination: ServerDestination,
         credentials: &Credentials,
         ask_password: Option<&PasswordPrompt>,
     ) -> Result<Self> {
         let folder: Box<dyn RemoteFolder> = match &destination {
-            Destination::Ssh(ssh) => {
+            ServerDestination::Ssh(ssh) => {
                 Box::new(SshFolder::connect(ssh, ask_password.is_some()).await?)
             }
-            Destination::Ftp(ftp) => Box::new(
+            ServerDestination::Ftp(ftp) => Box::new(
                 FtpFolder::connect(ftp, credentials.ftp_password.as_deref(), ask_password).await?,
             ),
         };
@@ -196,7 +196,7 @@ impl Server {
 }
 
 impl Upload {
-    pub fn destination(&self) -> &Destination {
+    pub fn destination(&self) -> &ServerDestination {
         &self.server.destination
     }
 
