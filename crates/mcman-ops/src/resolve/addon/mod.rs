@@ -138,27 +138,6 @@ impl ResolveAddon for AddonSource {
     }
 }
 
-pub async fn resolve_addon(
-    app: &AppContext,
-    manifest: &Location,
-    addon: &AddonSource,
-    platforms: &[Platform],
-    folder: &RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<ResolvedAddon, ProviderError> {
-    let context = ResolveContext {
-        app,
-        manifest,
-        platforms,
-        folder,
-        this_run,
-        parent,
-    };
-
-    addon.resolve(&context).await
-}
-
 fn exact(requested: &Option<String>) -> Option<&str> {
     requested
         .as_deref()

@@ -22,6 +22,14 @@ pub type LockedAddon = Locked<AddonSource>;
 pub type LockedInclude = Locked<Include>;
 
 impl<D> Locked<D> {
+    pub fn with_meta(mut self, meta: &PackageMeta) -> Self {
+        for package in &mut self.packages {
+            package.meta = meta.clone();
+        }
+
+        self
+    }
+
     fn only_package_with_children(&self) -> Option<(&ResolvedPackage, KdlNode)> {
         let [package] = self.packages.as_slice() else {
             return None;

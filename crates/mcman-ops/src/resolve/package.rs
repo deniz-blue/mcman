@@ -1,102 +1,110 @@
 use futures::{stream, StreamExt, TryStreamExt};
-use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_kdl::Spanned;
 use mcman_model::{
     addons::AddonSource,
+    lockfile::{Locked, LockedPackage},
     manifest::{EntryKind, Package},
     package::{folder::PinnedFolder, recipe::BuildRecipe, source::PinnedInput, ResolvedPackage},
-    platform::Platform,
 };
-use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
     resolve::{
-        addon::resolve_addon, artifacts::artifacts_of_selections, git::pin_git, FetchedThisRun,
+        addon::{ResolveAddon, ResolveContext},
+        artifacts::artifacts_of_selections,
+        git::pin_git,
         ProviderError, ResolveError,
     },
 };
 
-pub async fn resolve_package(
-    ctx: &AppContext,
-    manifest: &Location,
-    declaration: &Spanned<Package>,
-    platforms: &[Platform],
-    folder: &RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<ResolvedPackage, ResolveError> {
-    let inputs = resolve_inputs(
-        ctx,
-        manifest,
-        &declaration.inputs,
-        platforms,
-        folder,
-        this_run,
-        parent,
-    )
-    .await?;
+impl ResolveContext<'_> {
+    pub async fn resolve_package(
+        &self,
+        declaration: &Spanned<Package>,
+    ) -> Result<ResolvedPackage, ResolveError> {
+        let inputs = self.resolve_inputs(&declaration.inputs).await?;
 
-    Ok(ResolvedPackage {
-        recipe: recipe_of(ctx, declaration, &inputs).await?,
-        inputs,
-        ..ResolvedPackage::default()
-    })
-}
-
-pub async fn reread_local_inputs(
-    ctx: &AppContext,
-    manifest: &Location,
-    declaration: &Spanned<Package>,
-    locked: &ResolvedPackage,
-    platforms: &[Platform],
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Vec<PinnedInput>, ResolveError> {
-    let local = declaration
-        .inputs
-        .iter()
-        .filter(|input| !input.value.is_pinned_by_lockfile());
-    let root = RelativePath::root();
-    let read = resolve_inputs(ctx, manifest, local, platforms, &root, this_run, parent).await?;
-
-    Ok(with_folder_files(&locked.inputs, read))
-}
-
-async fn resolve_inputs<'d>(
-    ctx: &AppContext,
-    manifest: &Location,
-    declared: impl IntoIterator<Item = &'d Spanned<AddonSource>>,
-    platforms: &[Platform],
-    folder: &RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Vec<PinnedInput>, ResolveError> {
-    let resolved: Vec<Vec<PinnedInput>> = stream::iter(declared)
-        .then(|input| async move {
-            resolve_input(
-                ctx,
-                manifest,
-                &input.value,
-                platforms,
-                folder,
-                this_run,
-                parent,
-            )
-            .await
-            .map_err(|source| {
-                ResolveError::provider(&EntryKind::Use.label(&input.value), input.span, source)
-            })
+        Ok(ResolvedPackage {
+            recipe: recipe_of(self.app, declaration, &inputs).await?,
+            inputs,
+            ..ResolvedPackage::default()
         })
-        .try_collect()
-        .await?;
-
-    let mut inputs: Vec<PinnedInput> = Vec::new();
-    for input in resolved.into_iter().flatten() {
-        add_input(&mut inputs, input);
     }
 
-    Ok(inputs)
+    pub async fn reread_package(
+        &self,
+        declaration: &Spanned<Package>,
+        held: &LockedPackage,
+        recipe_may_change: bool,
+    ) -> Result<LockedPackage, ResolveError> {
+        let mut packages = Vec::with_capacity(held.packages.len());
+
+        for package in &held.packages {
+            let inputs = declaration.inputs.iter();
+            let local = inputs.filter(|input| !input.value.is_pinned_by_lockfile());
+            let read = self.resolve_inputs(local).await?;
+            let inputs = with_folder_files(&package.inputs, read);
+            let recipe = if inputs != package.inputs && recipe_may_change {
+                recipe_of(self.app, declaration, &inputs).await?
+            } else {
+                package.recipe.clone()
+            };
+            packages.push(ResolvedPackage {
+                inputs,
+                recipe,
+                meta: package.meta.clone(),
+            });
+        }
+
+        Ok(Locked {
+            resolved: held.resolved.clone(),
+            directory: held.directory.clone(),
+            packages,
+        })
+    }
+
+    async fn resolve_inputs<'d>(
+        &self,
+        declared: impl IntoIterator<Item = &'d Spanned<AddonSource>>,
+    ) -> Result<Vec<PinnedInput>, ResolveError> {
+        let resolved: Vec<Vec<PinnedInput>> = stream::iter(declared)
+            .then(|input| async move {
+                self.resolve_input(&input.value).await.map_err(|source| {
+                    let label = EntryKind::Use.label(&input.value);
+
+                    ResolveError::provider(&label, input.span, source)
+                })
+            })
+            .try_collect()
+            .await?;
+
+        let mut inputs: Vec<PinnedInput> = Vec::new();
+        for input in resolved.into_iter().flatten() {
+            add_input(&mut inputs, input);
+        }
+
+        Ok(inputs)
+    }
+
+    async fn resolve_input(&self, input: &AddonSource) -> Result<Vec<PinnedInput>, ProviderError> {
+        if let AddonSource::Git(request) = input {
+            return Ok(vec![PinnedInput::Git(pin_git(request).await?)]);
+        }
+
+        let packages = input.resolve(self).await?.packages;
+
+        if packages
+            .iter()
+            .any(|package| package.recipe.build.is_some())
+        {
+            return Err(ProviderError::NestedBuild);
+        }
+
+        Ok(packages
+            .into_iter()
+            .flat_map(|package| package.inputs)
+            .collect())
+    }
 }
 
 pub async fn recipe_of(
@@ -157,34 +165,4 @@ fn add_input(inputs: &mut Vec<PinnedInput>, input: PinnedInput) {
     }
 
     inputs.push(input);
-}
-
-async fn resolve_input(
-    ctx: &AppContext,
-    manifest: &Location,
-    input: &AddonSource,
-    platforms: &[Platform],
-    folder: &RelativePath,
-    this_run: &FetchedThisRun,
-    parent: &TaskHandle,
-) -> Result<Vec<PinnedInput>, ProviderError> {
-    if let AddonSource::Git(request) = input {
-        return Ok(vec![PinnedInput::Git(pin_git(request).await?)]);
-    }
-
-    let packages = resolve_addon(ctx, manifest, input, platforms, folder, this_run, parent)
-        .await?
-        .packages;
-
-    if packages
-        .iter()
-        .any(|package| package.recipe.build.is_some())
-    {
-        return Err(ProviderError::NestedBuild);
-    }
-
-    Ok(packages
-        .into_iter()
-        .flat_map(|package| package.inputs)
-        .collect())
 }

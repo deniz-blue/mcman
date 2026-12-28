@@ -22,7 +22,10 @@ use crate::{
     context::AppContext,
     editing::{releases::compatible_versions, Candidate, ListedChannel, ProjectKind},
     package_cache::download::download_into_store,
-    resolve::{addon::resolve_addon, fetch_projects, FetchedThisRun},
+    resolve::{
+        addon::{ResolveAddon, ResolveContext},
+        fetch_projects, FetchedThisRun,
+    },
 };
 
 #[derive(Clone, Debug, Default)]
@@ -113,17 +116,16 @@ async fn complete(
 async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<NewAddon> {
     let candidate = &request.candidate;
     let source = candidate.addon_source()?;
-    let resolved = resolve_addon(
-        ctx,
-        &Location::Path(request.manifest.clone()),
-        &source,
-        &request.header.platforms,
-        &RelativePath::parse(candidate.install_folder(request.kind)).into_diagnostic()?,
-        &FetchedThisRun::default(),
-        &TaskHandle::silent(),
-    )
-    .await
-    .into_diagnostic()?;
+    let folder = RelativePath::parse(candidate.install_folder(request.kind)).into_diagnostic()?;
+    let context = ResolveContext {
+        app: ctx,
+        manifest: &Location::Path(request.manifest.clone()),
+        platforms: &request.header.platforms,
+        folder: &folder,
+        this_run: &FetchedThisRun::default(),
+        parent: &TaskHandle::silent(),
+    };
+    let resolved = source.resolve(&context).await.into_diagnostic()?;
     let download = resolved
         .packages
         .iter()

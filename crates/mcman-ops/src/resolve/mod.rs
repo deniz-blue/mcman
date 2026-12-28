@@ -1,12 +1,13 @@
 use std::path::Path;
 
 use mcman_io::location::Location;
+use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     flat::FlatManifest,
-    lockfile::{LockedTarget, Lockfile},
+    lockfile::{Locked, LockedTarget, Lockfile},
     package::ResolvedPackage,
 };
-use mcman_output::{Outcome, TaskHandle};
+use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::Result;
 
 use crate::{broken::BrokenEntries, context::AppContext, resolve::mismatches::Mismatches};
@@ -26,7 +27,7 @@ mod modrinth_versions;
 mod package;
 mod platform;
 mod reuse;
-mod target;
+mod targets;
 
 pub use curseforge_projects::CurseForgeProjects;
 pub use error::{ProviderError, ResolveError};
@@ -39,8 +40,8 @@ pub(crate) use modrinth_versions::fetch_versions;
 pub use modrinth_versions::ModrinthVersions;
 pub use reuse::LockfileReuse;
 pub(crate) use reuse::{has_entry_named, EntryName};
-pub(crate) use target::find_locked;
-pub(crate) use target::resolve_targets;
+pub(crate) use targets::find_locked;
+pub(crate) use targets::resolve_targets;
 
 pub struct Resolution {
     pub targets: Vec<LockedTarget>,
@@ -129,6 +130,21 @@ impl<A> Resolved<A> {
             resolved,
             packages: vec![package],
             version_number: None,
+        }
+    }
+
+    fn download_size(&self) -> Option<Amount> {
+        let downloads = self.packages.iter().flat_map(ResolvedPackage::downloads);
+        let total: u64 = downloads.filter_map(|download| download.size).sum();
+
+        (total > 0).then_some(Amount::Bytes(total))
+    }
+
+    fn locked_in(self, directory: &RelativePath) -> Locked<A> {
+        Locked {
+            resolved: self.resolved,
+            directory: directory.clone(),
+            packages: self.packages,
         }
     }
 }

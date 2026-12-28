@@ -12,8 +12,9 @@ use tokio::sync::Semaphore;
 use crate::{
     context::{AppContext, CONCURRENCY},
     resolve::{
-        jobs::{Failures, Job, Jobs, Planned, Rows},
+        jobs::{Failures, Job, Jobs, Planned},
         reuse::Found,
+        targets::Runner,
         LockfileReuse, ProviderError,
     },
 };
@@ -26,6 +27,11 @@ mod latest;
 pub(super) struct DeclaredPlatforms<'a> {
     pub requested: &'a [Spanned<Platform>],
     pub held: &'a [Platform],
+}
+
+pub(super) struct Platforms {
+    pub targets: Vec<LockedPlatforms>,
+    pub reused: usize,
 }
 
 #[derive(Default)]
@@ -61,13 +67,16 @@ fn slot<'a>(
 }
 
 pub(super) async fn resolve_platforms(
-    ctx: &AppContext,
+    runner: &Runner<'_>,
     declared: &[DeclaredPlatforms<'_>],
-    reuse: &LockfileReuse,
-    rows: &Rows<'_>,
     failures: &mut Failures,
-    reused: &mut usize,
-) -> Vec<LockedPlatforms> {
+) -> Platforms {
+    let Runner {
+        app: ctx,
+        reuse,
+        ref rows,
+        ..
+    } = *runner;
     let lock = async |job: &Job<PlatformKey<'_>>| {
         let platform = &job.key.declared.value;
         let task = rows.row(platform.type_name(), &job.targets);
@@ -153,9 +162,8 @@ pub(super) async fn resolve_platforms(
         .collect();
     let results = jobs.run(&limit, lock).await;
     let locked = jobs.record_failures(results, failures, name_of);
-    *reused += minecraft_jobs.count_never_needed() + jobs.count_never_needed();
-
-    slots
+    let reused = minecraft_jobs.count_never_needed() + jobs.count_never_needed();
+    let targets = slots
         .into_iter()
         .enumerate()
         .map(|(target, slots)| {
@@ -181,7 +189,9 @@ pub(super) async fn resolve_platforms(
 
             resolved
         })
-        .collect()
+        .collect();
+
+    Platforms { targets, reused }
 }
 
 async fn resolve_platform(
