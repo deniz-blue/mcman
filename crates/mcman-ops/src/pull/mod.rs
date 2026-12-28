@@ -1,4 +1,7 @@
-use std::{collections::HashSet, path::PathBuf};
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+};
 
 use mcman_edit::kdl::KdlPack;
 use mcman_io::{
@@ -112,6 +115,20 @@ async fn save_record(project: &Project, record: InstalledTarget, is_instance: bo
     Ok(())
 }
 
+fn check_holds_a_folder(target: &str, kind: TargetType, folder: &Path) -> Result<()> {
+    if !matches!(
+        kind,
+        TargetType::Files | TargetType::Client | TargetType::Server
+    ) {
+        bail!("`{target}` is a {kind} target. Only files, client and server targets hold a folder to pull from");
+    }
+    if !folder.is_dir() {
+        bail!("`{}` is not there", folder.display());
+    }
+
+    Ok(())
+}
+
 pub async fn find_changes(
     ctx: &AppContext,
     project: &Project,
@@ -122,15 +139,7 @@ pub async fn find_changes(
     let target = built.record.name.clone();
     let flat = declared_target(&project.flat, &target)?;
     let kind = flat.target.kind;
-    if !matches!(
-        kind,
-        TargetType::Files | TargetType::Client | TargetType::Server
-    ) {
-        bail!("`{target}` is a {kind} target. Only files, client and server targets hold a folder to pull from");
-    }
-    if !built.folder.is_dir() {
-        bail!("`{}` is not there", built.folder.display());
-    }
+    check_holds_a_folder(&target, kind, &built.folder)?;
 
     let manifest = read_text(&project.manifest_path).await?;
     let lockfile = resolve_lockfile(ctx, project, reporter)

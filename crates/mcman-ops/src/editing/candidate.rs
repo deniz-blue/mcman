@@ -63,6 +63,48 @@ pub enum Candidate {
     Forge(InstallKind),
 }
 
+fn maven_artifact(
+    group: String,
+    artifact: String,
+    repository: Option<String>,
+    version: Option<String>,
+) -> AddonSource {
+    AddonSource::Maven(MavenAddon {
+        group,
+        artifact,
+        repository,
+        version,
+        classifier: None,
+        extension: None,
+    })
+}
+
+fn download_from(url: String) -> Result<AddonSource> {
+    let path = DownloadAddon::file_name_of(&url)
+        .ok_or_else(|| miette!("that link does not end in a file name"))?;
+
+    Ok(AddonSource::Download(DownloadAddon {
+        url,
+        path,
+        checksums: None,
+        size: None,
+    }))
+}
+
+fn file_at(path: &str) -> Result<AddonSource> {
+    let from = PathBuf::from(path);
+    let name = from
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or_else(|| miette!("`{path}` has no file name"))?;
+
+    Ok(AddonSource::File(FileAddon {
+        path: RelativePath::parse(name).into_diagnostic()?,
+        from,
+        url: None,
+    }))
+}
+
 impl Candidate {
     pub fn source_kind(&self) -> SourceKind {
         match self {
@@ -169,38 +211,9 @@ impl Candidate {
                 artifact,
                 repository,
                 version,
-            } => AddonSource::Maven(MavenAddon {
-                group,
-                artifact,
-                repository,
-                version,
-                classifier: None,
-                extension: None,
-            }),
-            Self::Url { url } => {
-                let path = DownloadAddon::file_name_of(&url)
-                    .ok_or_else(|| miette!("that link does not end in a file name"))?;
-
-                AddonSource::Download(DownloadAddon {
-                    url,
-                    path,
-                    checksums: None,
-                    size: None,
-                })
-            }
-            Self::File { path } => {
-                let from = PathBuf::from(&path);
-                let name = from
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .ok_or_else(|| miette!("`{path}` has no file name"))?;
-
-                AddonSource::File(FileAddon {
-                    path: RelativePath::parse(name).into_diagnostic()?,
-                    from,
-                    url: None,
-                })
-            }
+            } => maven_artifact(group, artifact, repository, version),
+            Self::Url { url } => download_from(url)?,
+            Self::File { path } => file_at(&path)?,
             Self::Folder { path } => AddonSource::Folder(FolderAddon { from: path.into() }),
             Self::PaperMc { project } => AddonSource::PaperMc(PaperMcAddon {
                 project,

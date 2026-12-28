@@ -8,6 +8,7 @@ use mcman_api::{
 };
 use mcman_model::platform::PlatformKind;
 use miette::{IntoDiagnostic, Result};
+use reqwest_middleware::ClientWithMiddleware;
 
 use crate::context::AppContext;
 
@@ -35,19 +36,7 @@ pub async fn platform_versions(
     let http = ctx.cached_http.clone();
 
     Ok(match platform {
-        PlatformKind::Minecraft => {
-            let manifest = MojangClient::new(http)
-                .version_manifest()
-                .await
-                .into_diagnostic()?;
-
-            manifest
-                .versions
-                .into_iter()
-                .filter(|version| version.kind == MojangVersionType::Release)
-                .map(|version| plain(version.id))
-                .collect()
-        }
+        PlatformKind::Minecraft => minecraft_releases(http).await?,
         PlatformKind::Fabric => FabricMetaClient::new(http)
             .loader_versions()
             .await
@@ -114,4 +103,18 @@ fn neoforge(mut found: Vec<String>) -> Vec<PlatformVersion> {
             version,
         })
         .collect()
+}
+
+async fn minecraft_releases(http: ClientWithMiddleware) -> Result<Vec<PlatformVersion>> {
+    let manifest = MojangClient::new(http)
+        .version_manifest()
+        .await
+        .into_diagnostic()?;
+
+    Ok(manifest
+        .versions
+        .into_iter()
+        .filter(|version| version.kind == MojangVersionType::Release)
+        .map(|version| plain(version.id))
+        .collect())
 }

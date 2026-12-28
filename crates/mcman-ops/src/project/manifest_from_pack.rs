@@ -23,7 +23,7 @@ use mcman_model::{
     },
     lockfile::PackageEntry,
     manifest::{EntryKind, Include, IncludedPack, PackFormat},
-    package::source::download::Download,
+    package::{source::download::Download, ResolvedPackage},
     platform::Platform,
 };
 use mcman_modpack::{packweave::MODPACK_JSON, packwiz::UNSUP_VERSION};
@@ -113,9 +113,38 @@ pub async fn manifest_from_pack(
     };
     let resolved = resolve_include(&context, &include, Side::Both).await?;
 
+    let (downloads, loose_files) = sort_packages(ctx, manifest, &resolved.packages, parent).await?;
+    let entries = manifest_entries(ctx, &downloads, &platforms).await?;
+
+    let in_project = loose_files
+        .iter()
+        .map(LooseFile::in_project)
+        .collect::<Result<_, _>>()?;
+    let manifest = NewManifest {
+        meta: meta_node(&header),
+        platforms,
+        entries,
+        loose_files,
+        target: NewManifest::target("pack", "./out/pack", include.type_name()),
+    };
+
+    Ok(ManifestFromPack {
+        manifest: manifest.to_string(),
+        loose_files: in_project,
+    })
+}
+
+async fn sort_packages(
+    ctx: &AppContext,
+    manifest: &Location,
+    packages: &[ResolvedPackage],
+    parent: &TaskHandle,
+) -> Result<(Vec<(Download, PackageMeta)>, Vec<LooseFile>)> {
+    let root = RelativePath::root();
     let mut downloads = Vec::new();
     let mut loose_files = Vec::new();
-    for package in &resolved.packages {
+
+    for package in packages {
         if let Some(files) = package.plain_downloads() {
             downloads.extend(
                 files
@@ -138,14 +167,23 @@ pub async fn manifest_from_pack(
         }
     }
 
-    let on_curseforge = CurseForgeFiles::fetch(ctx, &downloads).await?;
+    Ok((downloads, loose_files))
+}
+
+async fn manifest_entries(
+    ctx: &AppContext,
+    downloads: &[(Download, PackageMeta)],
+    platforms: &[Platform],
+) -> Result<Vec<ManifestEntry>> {
+    let on_curseforge = CurseForgeFiles::fetch(ctx, downloads).await?;
     let elsewhere: Vec<&Download> = downloads
         .iter()
         .map(|(download, _)| download)
         .filter(|download| on_curseforge.source_of(download).is_none())
         .collect();
-    let on_modrinth = ModrinthFiles::fetch(ctx, &elsewhere, &platforms).await?;
-    let entries: Vec<ManifestEntry> = downloads
+    let on_modrinth = ModrinthFiles::fetch(ctx, &elsewhere, platforms).await?;
+
+    Ok(downloads
         .iter()
         .map(|(download, pack)| {
             let source = on_curseforge
@@ -164,24 +202,7 @@ pub async fn manifest_from_pack(
                 source,
             }
         })
-        .collect();
-
-    let in_project = loose_files
-        .iter()
-        .map(LooseFile::in_project)
-        .collect::<Result<_, _>>()?;
-    let manifest = NewManifest {
-        meta: meta_node(&header),
-        platforms,
-        entries,
-        loose_files,
-        target: NewManifest::target("pack", "./out/pack", include.type_name()),
-    };
-
-    Ok(ManifestFromPack {
-        manifest: manifest.to_string(),
-        loose_files: in_project,
-    })
+        .collect())
 }
 
 pub(crate) struct LooseFile {

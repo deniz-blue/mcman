@@ -83,27 +83,7 @@ impl FtpFolder {
                 error => miette!("could not log in to `{host}`: {error}"),
             }
         })?;
-        stream
-            .transfer_type(FileType::Binary)
-            .await
-            .into_diagnostic()?;
-        stream.set_passive_nat_workaround(true);
-        if stream
-            .get_ref()
-            .await
-            .peer_addr()
-            .into_diagnostic()?
-            .is_ipv6()
-        {
-            stream.set_mode(Mode::ExtendedPassive);
-        }
-        if stream
-            .feat()
-            .await
-            .is_ok_and(|features| features.contains_key("UTF8"))
-        {
-            let _ = stream.opts("UTF8", Some("ON")).await;
-        }
+        prepare(&mut stream).await?;
 
         Ok(Self {
             session: Mutex::new(Session {
@@ -115,6 +95,32 @@ impl FtpFolder {
             encrypted,
         })
     }
+}
+
+async fn prepare(stream: &mut AsyncRustlsFtpStream) -> Result<()> {
+    stream
+        .transfer_type(FileType::Binary)
+        .await
+        .into_diagnostic()?;
+    stream.set_passive_nat_workaround(true);
+    if stream
+        .get_ref()
+        .await
+        .peer_addr()
+        .into_diagnostic()?
+        .is_ipv6()
+    {
+        stream.set_mode(Mode::ExtendedPassive);
+    }
+    if stream
+        .feat()
+        .await
+        .is_ok_and(|features| features.contains_key("UTF8"))
+    {
+        let _ = stream.opts("UTF8", Some("ON")).await;
+    }
+
+    Ok(())
 }
 
 async fn open(destination: &FtpDestination) -> Result<(AsyncRustlsFtpStream, bool)> {
