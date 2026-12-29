@@ -6,6 +6,7 @@ use mcman_api::modrinth::{
     ModrinthVersion, ModrinthVersionId, ModrinthVersionType,
 };
 use mcman_edit::{Entry, EntryId, ModrinthFile, PackHeader, Release};
+use mcman_model::addons::{channel::Channel, version_request::VersionRequest};
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
@@ -15,7 +16,10 @@ use crate::{
         releases::{compatible_versions, release_of},
         ProjectKind,
     },
-    resolve::{addon::modrinth::select_version, fetch_versions, ProviderError},
+    resolve::{
+        addon::modrinth::{least_stable_taken_by, select_version},
+        fetch_versions, ProviderError,
+    },
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -34,6 +38,7 @@ pub struct EntryKey {
     project: String,
     version_id: Option<String>,
     version: Option<String>,
+    channel: Option<Channel>,
     loader: Option<String>,
     folder: String,
     loaders_here: Vec<String>,
@@ -49,6 +54,7 @@ impl EntryKey {
             project: modrinth.project.clone(),
             version_id: modrinth.version_id.clone(),
             version: entry.version.clone(),
+            channel: entry.channel(),
             loader: modrinth.loader.clone(),
             folder: entry.folder.clone(),
             loaders_here: here.map(|here| here.loaders.clone()).unwrap_or_default(),
@@ -219,16 +225,21 @@ struct Latest {
     is_newer_than_pin: bool,
 }
 
-fn channels_from(current: Option<&ModrinthVersion>) -> Vec<ModrinthVersionType> {
-    let floor = current.map_or(ModrinthVersionType::Release, |version| version.version_type);
+fn least_stable_to_offer(wanted: &Wanted, held: &[ModrinthVersion]) -> ModrinthVersionType {
+    match current_of(wanted, held) {
+        Some(current) if !wanted.entry.follows_latest => current.version_type,
+        _ => least_stable_taken_by(wanted.entry.channel().unwrap_or_default()),
+    }
+}
 
+fn types_from(least_stable: ModrinthVersionType) -> Vec<ModrinthVersionType> {
     [
         ModrinthVersionType::Release,
         ModrinthVersionType::Beta,
         ModrinthVersionType::Alpha,
     ]
     .into_iter()
-    .filter(|channel| channel.is_at_least(floor))
+    .filter(|version_type| version_type.is_at_least(least_stable))
     .collect()
 }
 
@@ -244,8 +255,8 @@ async fn latest_by_hash(
     for wanted in wanted {
         let modrinth = wanted.entry.modrinth.as_ref();
         if let Some(hash) = modrinth.and_then(|modrinth| modrinth.sha512.as_ref()) {
-            let channels = channels_from(current_of(wanted, held)).len();
-            let filters = (wanted.loaders.clone(), wanted.minecraft.clone(), channels);
+            let types = types_from(least_stable_to_offer(wanted, held)).len();
+            let filters = (wanted.loaders.clone(), wanted.minecraft.clone(), types);
             let group = groups.entry(filters);
             group.or_default().push((wanted, hash));
         }
@@ -258,7 +269,7 @@ async fn latest_by_hash(
             algorithm: ModrinthHashAlgorithm::Sha512,
             loaders,
             game_versions: minecraft.into_iter().collect(),
-            version_types: channels_from(current_of(files[0].0, held)),
+            version_types: types_from(least_stable_to_offer(files[0].0, held)),
         };
         let found = client
             .latest_versions_of_files(&request)
@@ -305,19 +316,20 @@ async fn latest_by_project(
     while let Some(answer) = requests.next().await {
         let (wanted, versions) = answer?;
         let pin = wanted.entry.version.as_deref();
-        let release = versions
-            .iter()
-            .position(|version| version.version_type == ModrinthVersionType::Release);
+        let channel = wanted.entry.channel().unwrap_or_default();
+        let taken = select_version(&versions, VersionRequest::Latest(channel));
         let pinned_at = versions.iter().position(|version| {
             pin.is_some_and(|pin| version.version_number == pin || version.id.0 == pin)
         });
 
-        if let Some(release) = release {
+        if let Some(taken) = taken {
+            let is_newer_than_pin = pinned_at
+                .is_some_and(|pinned| versions[..pinned].iter().any(|newer| newer.id == taken.id));
             latest.insert(
                 wanted.entry.id.clone(),
                 Latest {
-                    version: versions[release].clone(),
-                    is_newer_than_pin: pinned_at.is_some_and(|pinned| release < pinned),
+                    version: taken.clone(),
+                    is_newer_than_pin,
                 },
             );
         }

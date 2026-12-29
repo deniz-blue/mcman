@@ -1,7 +1,9 @@
 mod common;
 
 use common::{error_code, fake_server::FakeServer, help_of, ScratchProject};
+use mcman_edit::{kdl::KdlPack, PackDocument};
 use mcman_ops::{
+    editing::{look_up, open_pack, EntryKey, PackFile},
     project::{update_lockfile, Project},
     resolve::LockfileReuse,
 };
@@ -29,11 +31,14 @@ fn modrinth() -> FakeServer {
     ])
 }
 
-async fn lock(uses: &str, server: &FakeServer) -> (ScratchProject, Result<()>) {
-    let manifest = format!(
+fn manifest_using(uses: &str) -> String {
+    format!(
         "platform minecraft version=\"1.21.1\"\nplatform fabric loader=\"0.16.10\"\n{uses}\ntarget \"out\" path=\"./out\"\n"
-    );
-    let scratch = ScratchProject::new(&manifest);
+    )
+}
+
+async fn lock(uses: &str, server: &FakeServer) -> (ScratchProject, Result<()>) {
+    let scratch = ScratchProject::new(&manifest_using(uses));
     let mut context = scratch.context().await;
     context.api_urls.modrinth = server.url.clone();
     let project = Project::load(scratch.path("mcman.kdl"))
@@ -130,5 +135,69 @@ async fn beta_written_as_a_version_is_looked_up_by_that_name() {
     assert_eq!(
         help_of(&report),
         "Write `channel=beta` instead of `version=beta`."
+    );
+}
+
+async fn asked_for_newer(locked_as: &str, written_as: &str) -> String {
+    let server = FakeServer::start([
+        ("/v2/projects", PROJECTS),
+        ("/v2/versions", WITH_A_BETA),
+        ("/v2/project/sodium/version", WITH_A_BETA),
+        ("/v2/version_files/update", "{}"),
+    ]);
+    let (scratch, locked) = lock(locked_as, &server).await;
+    locked.expect("it is locked");
+    scratch.write("mcman.kdl", &manifest_using(written_as));
+    let mut context = scratch.context().await;
+    context.api_urls.modrinth = server.url.clone();
+    let open = open_pack(PackFile::Manifest(scratch.path("mcman.kdl"))).expect("it opens");
+    let mut entries = open.document.entries();
+    open.locked.fill(&mut entries);
+
+    look_up(&context, &open.document.header(), &entries)
+        .await
+        .expect("it is looked up");
+
+    server.bodies_sent_to("/v2/version_files/update").concat()
+}
+
+#[tokio::test]
+async fn newer_versions_are_asked_for_in_the_channel_that_is_written() {
+    for (locked_as, written_as, types) in [
+        (
+            "use modrinth sodium",
+            "use modrinth sodium channel=beta",
+            r#""version_types":["release","beta"]"#,
+        ),
+        (
+            "use modrinth sodium channel=beta",
+            "use modrinth sodium",
+            r#""version_types":["release"]"#,
+        ),
+        (
+            "use modrinth sodium version=SodBet14",
+            "use modrinth sodium version=SodBet14",
+            r#""version_types":["release","beta"]"#,
+        ),
+    ] {
+        let asked = asked_for_newer(locked_as, written_as).await;
+
+        assert!(asked.contains(types), "{written_as}: {asked}");
+    }
+}
+
+#[test]
+fn another_channel_is_looked_up_again() {
+    let key = |uses: &str| {
+        let pack = KdlPack::parse("mcman.kdl".into(), "pack".into(), manifest_using(uses))
+            .expect("it parses");
+        let entries = pack.entries();
+
+        entries.iter().find_map(EntryKey::of).expect("a mod")
+    };
+
+    assert_ne!(
+        key("use modrinth sodium"),
+        key("use modrinth sodium channel=beta")
     );
 }

@@ -15,7 +15,7 @@ pub(super) const CHANNEL: EntryDescription = EntryDescription::new(
 .with_default("stable")
 .instead_of("version");
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Channel {
     #[default]
     Stable,

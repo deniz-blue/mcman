@@ -4,8 +4,8 @@ use mcman_io::relative_path::RelativePath;
 use mcman_kdl::Choice;
 use mcman_model::{
     addons::{
-        download::DownloadAddon, modrinth::ModrinthAddon, version_request::VersionRequest,
-        AddonKind, AddonSource,
+        channel::Channel, download::DownloadAddon, modrinth::ModrinthAddon,
+        version_request::VersionRequest, AddonKind, AddonSource,
     },
     manifest::PackFormat,
     platform::PlatformKind,
@@ -228,10 +228,12 @@ impl Entry {
         }
     }
 
-    pub fn version_request(&self) -> VersionRequest<'_> {
-        let channel = self.addon.as_ref().and_then(AddonSource::channel);
+    pub fn channel(&self) -> Option<Channel> {
+        self.addon.as_ref().and_then(AddonSource::channel)
+    }
 
-        VersionRequest::of(self.version.as_deref(), channel)
+    pub fn version_request(&self) -> VersionRequest<'_> {
+        VersionRequest::of(self.version.as_deref(), self.channel())
     }
 
     pub fn walk(entries: &[Entry]) -> impl Iterator<Item = &Entry> {

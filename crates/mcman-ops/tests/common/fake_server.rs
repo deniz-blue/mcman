@@ -8,6 +8,7 @@ use tiny_http::{Response, Server};
 pub struct FakeServer {
     pub url: String,
     requests: Arc<Mutex<Vec<String>>>,
+    bodies: Arc<Mutex<Vec<(String, String)>>>,
     gone: Arc<Mutex<Vec<&'static str>>>,
 }
 
@@ -29,13 +30,20 @@ impl FakeServer {
             .chain(files)
             .collect();
         let received = Arc::clone(&requests);
+        let bodies: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
+        let sent = Arc::clone(&bodies);
         let gone: Arc<Mutex<Vec<&'static str>>> = Arc::default();
         let removed = Arc::clone(&gone);
 
         thread::spawn(move || {
-            for request in server.incoming_requests() {
+            for mut request in server.incoming_requests() {
                 let requested = request.url().to_owned();
                 let path = requested.split('?').next().unwrap_or_default();
+                let mut body = String::new();
+                let _ = request.as_reader().read_to_string(&mut body);
+                sent.lock()
+                    .expect("the body list")
+                    .push((path.to_owned(), body));
                 let is_gone = removed.lock().expect("the gone list").contains(&path);
                 let found = routes.iter().find(|(route, _)| *route == path);
                 let response = match found.filter(|_| !is_gone) {
@@ -50,12 +58,23 @@ impl FakeServer {
         Self {
             url,
             requests,
+            bodies,
             gone,
         }
     }
 
     pub fn stop_serving(&self, path: &'static str) {
         self.gone.lock().expect("the gone list").push(path);
+    }
+
+    pub fn bodies_sent_to(&self, path: &str) -> Vec<String> {
+        let bodies = self.bodies.lock().expect("the body list");
+
+        bodies
+            .iter()
+            .filter(|(asked, _)| asked == path)
+            .map(|(_, body)| body.clone())
+            .collect()
     }
 
     pub fn requests(&self) -> Vec<String> {

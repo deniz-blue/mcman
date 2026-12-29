@@ -201,17 +201,23 @@ pub fn select_version<'a>(
     versions.iter().find(|version| answers(version, request))
 }
 
-fn answers(version: &ModrinthVersion, request: VersionRequest<'_>) -> bool {
-    let floor = match request {
-        VersionRequest::Latest(Channel::Stable) => ModrinthVersionType::Release,
-        VersionRequest::Latest(Channel::Beta) => ModrinthVersionType::Beta,
-        VersionRequest::Latest(Channel::Alpha) => ModrinthVersionType::Alpha,
-        VersionRequest::Exact(requested) => {
-            return version.version_number == requested || version.id.0 == requested;
-        }
-    };
+pub(crate) fn least_stable_taken_by(channel: Channel) -> ModrinthVersionType {
+    match channel {
+        Channel::Stable => ModrinthVersionType::Release,
+        Channel::Beta => ModrinthVersionType::Beta,
+        Channel::Alpha => ModrinthVersionType::Alpha,
+    }
+}
 
-    version.version_type.is_at_least(floor)
+fn answers(version: &ModrinthVersion, request: VersionRequest<'_>) -> bool {
+    match request {
+        VersionRequest::Latest(channel) => version
+            .version_type
+            .is_at_least(least_stable_taken_by(channel)),
+        VersionRequest::Exact(requested) => {
+            version.version_number == requested || version.id.0 == requested
+        }
+    }
 }
 
 fn leaves_out_a_kind(
