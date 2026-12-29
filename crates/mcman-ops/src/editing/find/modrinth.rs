@@ -1,4 +1,5 @@
 use mcman_api::modrinth::{ModrinthProjectId, ModrinthProjectType, ModrinthSearch};
+use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -10,10 +11,15 @@ use crate::{
 };
 
 fn candidate(project: String, slug: String, version: Option<String>) -> Then {
-    Then::Add(Candidate::Modrinth {
-        project,
-        slug,
-        version,
+    Then::Add(Candidate {
+        slug: Some(slug),
+        ..Candidate::from(AddonSource::Modrinth(ModrinthAddon {
+            id: project,
+            version,
+            channel: None,
+            loader: None,
+            files: Vec::new(),
+        }))
     })
 }
 

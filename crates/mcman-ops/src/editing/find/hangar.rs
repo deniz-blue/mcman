@@ -1,4 +1,5 @@
 use mcman_api::hangar::{HangarPlatform, HangarProject};
+use mcman_model::addons::{hangar::HangarAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -20,10 +21,10 @@ pub(in crate::editing) fn platform_of(loaders: &[String]) -> HangarPlatform {
 }
 
 fn found(project: HangarProject, version: Option<String>) -> Found {
-    let candidate = Candidate::Hangar {
+    let candidate = Candidate::from(AddonSource::Hangar(HangarAddon {
         project: project.namespace.slug,
         version: version.clone(),
-    };
+    }));
 
     Found {
         downloads: Some(project.stats.downloads),

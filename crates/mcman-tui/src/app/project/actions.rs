@@ -1,4 +1,5 @@
 use mcman_edit::{Edit, Release};
+use mcman_model::addons::AddonSource;
 use mcman_ops::editing::{Candidate, Found, Then};
 
 use crate::app::{App, ProjectView, Tab};
@@ -58,14 +59,14 @@ impl App {
             .as_ref()
             .map(|release| release.version_number.clone());
         let file_id = picked.map(|release| release.version_id);
-        match &mut candidate {
-            Candidate::Modrinth { version, .. } | Candidate::Hangar { version, .. } => {
-                *version = number.or(version.take());
-            }
-            Candidate::CurseForge { file, .. } => *file = file_id.or(file.take()),
-            Candidate::Spigot { version, .. } => *version = file_id.or(version.take()),
-            _ => {}
-        }
+        let (version, chosen) = match &mut candidate.source {
+            AddonSource::Modrinth(addon) => (&mut addon.version, number),
+            AddonSource::Hangar(addon) => (&mut addon.version, number),
+            AddonSource::CurseForge(addon) => (&mut addon.version, file_id),
+            AddonSource::Spigot(addon) => (&mut addon.version, file_id),
+            _ => return Some((found.clone(), candidate)),
+        };
+        *version = chosen.or(version.take());
 
         Some((found.clone(), candidate))
     }
@@ -82,13 +83,14 @@ impl App {
                 return self.drill_into(found.title, drill);
             }
         }
+        let source = view.request.source;
         let Some((found, candidate)) = Self::candidate_of(view, picked) else {
             return;
         };
         if self.add_page().is_some() {
             return self.ask_to_add(found, candidate);
         }
-        self.start_adding(candidate.source_kind());
+        self.start_adding(source);
         if let Some(add) = self.add_page_mut() {
             add.due = None;
         }

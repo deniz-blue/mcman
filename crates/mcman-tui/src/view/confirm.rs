@@ -100,7 +100,7 @@ fn items(app: &App, page: &ConfirmPage) -> Vec<Item> {
         items.push(Item::text(Span::styled(downloads, app.colors.dim)));
     }
     items.push(blank());
-    let kind = page.candidate.source_kind().addon_kind();
+    let kind = page.candidate.source.kind();
     let mut source = labelled(app, "source", "");
     source
         .spans
@@ -136,7 +136,7 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
         items.push(match row {
             ConfirmRow::Into => {
                 let folder = page.candidate.install_folder(kind);
-                let place = app.destination(folder, source);
+                let place = app.destination(folder, source.addon_kind());
                 let lineage = app.destination_lineage(&place, folder);
 
                 let path = Line::from(path_text(app, &lineage, folder));

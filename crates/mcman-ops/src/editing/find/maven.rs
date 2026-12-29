@@ -1,4 +1,5 @@
 use mcman_api::maven::MavenClient;
+use mcman_model::addons::{maven::MavenAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -50,12 +51,14 @@ pub async fn find(
         });
     };
     let version_of = |version: Option<String>| {
-        Then::Add(Candidate::Maven {
+        Then::Add(Candidate::from(AddonSource::Maven(MavenAddon {
             group: group.clone(),
             artifact: artifact.clone(),
             repository: repository.clone(),
             version,
-        })
+            classifier: None,
+            extension: None,
+        })))
     };
     let latest = metadata.release.clone().or(metadata.latest.clone());
     let latest = Found::new("latest release", version_of(None)).noted(latest.unwrap_or_default());

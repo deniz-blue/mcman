@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use mcman_edit::{Edit, Entry, PackDocument, Place};
 use mcman_kdl_lsp::{Action, Document};
-use mcman_model::addons::version_request::VersionRequest;
+use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
 use mcman_ops::{
     context::AppContext,
     editing::{plan_addition, release_taken, AdditionRequest, Candidate, Present, ProjectKind},
@@ -125,10 +125,15 @@ async fn add_needed(context: &AppContext, entries: &PackEntries, entry: &Entry) 
     };
     let request = AdditionRequest {
         kind: ProjectKind::in_folder(&entry.folder, &header.loaders),
-        candidate: Candidate::Modrinth {
-            project: modrinth.project.clone(),
-            slug: info.slug.clone(),
-            version: entry.version.clone().filter(|_| entry.pinned),
+        candidate: Candidate {
+            slug: Some(info.slug.clone()),
+            ..Candidate::from(AddonSource::Modrinth(ModrinthAddon {
+                id: modrinth.project.clone(),
+                version: entry.version.clone().filter(|_| entry.pinned),
+                channel: None,
+                loader: None,
+                files: Vec::new(),
+            }))
         },
         present: Present {
             client: present(Side::Client),

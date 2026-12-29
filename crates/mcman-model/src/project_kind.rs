@@ -1,3 +1,5 @@
+use crate::addons::AddonKind;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProjectKind {
     Mod,
@@ -70,6 +72,19 @@ impl ProjectKind {
             .filter(|loader| Self::of_loader(loader) == Some(self))
             .cloned()
             .collect()
+    }
+
+    pub fn install_folder(self, source: AddonKind) -> &'static str {
+        match source {
+            AddonKind::File
+            | AddonKind::Folder
+            | AddonKind::PaperMc
+            | AddonKind::Fabric
+            | AddonKind::NeoForge
+            | AddonKind::Forge => "",
+            AddonKind::Hangar | AddonKind::Spigot => Self::Plugin.folder(),
+            _ => self.folder(),
+        }
     }
 
     pub fn folder(self) -> &'static str {

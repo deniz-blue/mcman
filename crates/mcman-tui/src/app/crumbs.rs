@@ -162,7 +162,7 @@ impl App {
         if folders.is_empty() {
             let folder = self
                 .add_page()
-                .map(|add| super::confirm::folder_for(add.source(), add.kind));
+                .map(|add| add.kind.install_folder(add.source().addon_kind()));
             let crumb = match folder {
                 Some(folder) if !folder.is_empty() => {
                     crumb(Icon::FolderOpen, folder, Go::Destination)

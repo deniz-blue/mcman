@@ -62,10 +62,10 @@ pub struct Addition {
 }
 
 pub async fn plan_addition(ctx: &AppContext, request: &AdditionRequest) -> Result<Addition> {
-    let mut addition = match &request.candidate {
-        Candidate::Modrinth {
-            project, version, ..
-        } => plan_modrinth(ctx, request, project, version.as_deref()).await?,
+    let mut addition = match &request.candidate.source {
+        AddonSource::Modrinth(modrinth) => {
+            plan_modrinth(ctx, request, &modrinth.id, modrinth.version.as_deref()).await?
+        }
         _ => Addition {
             addons: vec![resolved_once(ctx, request).await?],
             unavailable: Vec::new(),
@@ -114,7 +114,7 @@ async fn complete(
 
 async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<NewAddon> {
     let candidate = &request.candidate;
-    let source = candidate.addon_source()?;
+    let source = candidate.source.clone();
     let folder = RelativePath::parse(candidate.install_folder(request.kind)).into_diagnostic()?;
     let context = ResolveContext {
         app: ctx,
@@ -137,17 +137,15 @@ async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<Ne
         .version_number
         .clone()
         .or_else(|| version_of(&resolved.resolved));
-    let listing = match (candidate, &resolved.resolved) {
-        (Candidate::CurseForge { project_id, .. }, AddonSource::CurseForge(file)) => {
-            Listing::CurseForge {
-                project: *project_id,
-                file: file
-                    .version
-                    .as_deref()
-                    .and_then(|id| id.parse().ok())
-                    .ok_or_else(|| miette!("CurseForge named no file"))?,
-            }
-        }
+    let listing = match (candidate.curseforge_project_id, &resolved.resolved) {
+        (Some(project), AddonSource::CurseForge(file)) => Listing::CurseForge {
+            project,
+            file: file
+                .version
+                .as_deref()
+                .and_then(|id| id.parse().ok())
+                .ok_or_else(|| miette!("CurseForge named no file"))?,
+        },
         _ => Listing::Url,
     };
 

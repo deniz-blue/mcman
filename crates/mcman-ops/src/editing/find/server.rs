@@ -1,4 +1,7 @@
-use mcman_model::addons::install::InstallKind;
+use mcman_model::addons::{
+    fabric::FabricAddon, forge::ForgeAddon, install::InstallKind, neoforge::NeoForgeAddon,
+    papermc::PaperMcAddon, AddonSource,
+};
 
 use crate::editing::{
     find::{FindRequest, Found, Then},
@@ -17,12 +20,15 @@ const BY_INSTALLER: [&str; 2] = [
     "installed into a launcher's game folder by its installer",
 ];
 
-fn server_and_client(loader: fn(InstallKind) -> Candidate, descriptions: [&str; 2]) -> Vec<Found> {
+fn server_and_client(
+    loader: fn(InstallKind) -> AddonSource,
+    descriptions: [&str; 2],
+) -> Vec<Found> {
     InstallKind::ALL
         .into_iter()
         .zip(descriptions)
         .map(|(install, description)| {
-            let candidate = loader(install);
+            let candidate = Candidate::from(loader(install));
 
             Found::new(candidate.title(), Then::Add(candidate)).described(description)
         })
@@ -36,7 +42,13 @@ pub fn find(request: &FindRequest) -> Vec<Found> {
     match request.source {
         SourceKind::Fabric => {
             return server_and_client(
-                Candidate::Fabric,
+                |install| {
+                    AddonSource::Fabric(FabricAddon {
+                        install,
+                        loader: None,
+                        installer: None,
+                    })
+                },
                 [
                     "the launcher jar for this Minecraft version",
                     "Fabric in a launcher's game folder",
@@ -44,9 +56,27 @@ pub fn find(request: &FindRequest) -> Vec<Found> {
             );
         }
         SourceKind::NeoForge => {
-            return server_and_client(Candidate::NeoForge, BY_INSTALLER);
+            return server_and_client(
+                |install| {
+                    AddonSource::NeoForge(NeoForgeAddon {
+                        install,
+                        version: None,
+                    })
+                },
+                BY_INSTALLER,
+            );
         }
-        SourceKind::Forge => return server_and_client(Candidate::Forge, BY_INSTALLER),
+        SourceKind::Forge => {
+            return server_and_client(
+                |install| {
+                    AddonSource::Forge(ForgeAddon {
+                        install,
+                        version: None,
+                    })
+                },
+                BY_INSTALLER,
+            );
+        }
         _ => {}
     }
 
@@ -59,9 +89,12 @@ pub fn find(request: &FindRequest) -> Vec<Found> {
     projects
         .into_iter()
         .map(|(name, what)| {
-            let candidate = Candidate::PaperMc {
+            let candidate = Candidate::from(AddonSource::PaperMc(PaperMcAddon {
                 project: name.to_owned(),
-            };
+                version: None,
+                build: None,
+                channel: None,
+            }));
 
             Found::new(name, Then::Add(candidate)).described(what)
         })

@@ -1,12 +1,30 @@
 mod common;
 
 use common::{fake_server::FakeServer, ScratchProject};
+use expect_test::expect;
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_model::addons::{channel::Channel, AddonSource};
+use mcman_kdl::{Errors, KdlMaybeRead, KdlNode};
+use mcman_model::addons::{channel::Channel, Addon, AddonSource};
 use mcman_ops::editing::{
     open_pack, pack_at, plan_addition, AdditionRequest, Candidate, Present, ProjectKind,
 };
 use serde_json::{json, Value};
+
+fn found(line: &str) -> Candidate {
+    format!("use {line}")
+        .parse::<KdlNode>()
+        .ok()
+        .and_then(|node| Addon::read(&node, &mut Errors::default()))
+        .map(|addon| Candidate::from(addon.source))
+        .expect("an addon")
+}
+
+fn modrinth(id: &str, slug: &str) -> Candidate {
+    Candidate {
+        slug: Some(slug.to_owned()),
+        ..found(&format!("modrinth {id}"))
+    }
+}
 
 fn leaked(body: &Value) -> &'static str {
     Box::leak(body.to_string().into_boxed_str())
@@ -74,11 +92,7 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
     let request = AdditionRequest {
         header: open_pack(file).expect("opens").document.header(),
         kind: ProjectKind::Mod,
-        candidate: Candidate::Modrinth {
-            project: "veinminer".to_owned(),
-            slug: "veinminer".to_owned(),
-            version: None,
-        },
+        candidate: modrinth("veinminer", "veinminer"),
         present: Present::default(),
         manifest: scratch.path("mcman.kdl"),
         listed_checksums: &[],
@@ -114,11 +128,7 @@ async fn a_mod_with_only_betas_is_added_with_the_beta_channel() {
     let request = AdditionRequest {
         header: open_pack(file).expect("opens").document.header(),
         kind: ProjectKind::Mod,
-        candidate: Candidate::Modrinth {
-            project: "veinminer".to_owned(),
-            slug: "veinminer".to_owned(),
-            version: None,
-        },
+        candidate: modrinth("veinminer", "veinminer"),
         present: Present::default(),
         manifest: scratch.path("mcman.kdl"),
         listed_checksums: &[],
@@ -133,4 +143,60 @@ async fn a_mod_with_only_betas_is_added_with_the_beta_channel() {
         (&added.version, added.channel),
         (&None, Some(Channel::Beta))
     );
+}
+
+#[test]
+fn a_candidate_is_named_and_placed_by_its_source() {
+    let candidates = [
+        modrinth("P7dR8mSH", "fabric-api"),
+        Candidate {
+            listed_title: Some("X Mod".to_owned()),
+            curseforge_project_id: Some(456),
+            ..found("curseforge x-mod")
+        },
+        found("hangar ViaVersion"),
+        Candidate {
+            listed_title: Some("ProtocolLib".to_owned()),
+            ..found("spigot 1997")
+        },
+        found("github \"EssentialsX/Essentials\""),
+        found("maven org.slf4j slf4j-api"),
+        found("download \"https://example.com/files/some-mod-1.0.jar\""),
+        found("file \"files/options.txt\""),
+        found("folder \"files/config\""),
+        found("papermc paper"),
+        found("fabric server"),
+        found("neoforge client"),
+        found("forge server"),
+    ];
+
+    let described: String = candidates
+        .iter()
+        .map(|candidate| {
+            format!(
+                "{} | {} | {:?} | {:?}\n",
+                candidate.entry_name(),
+                candidate.title(),
+                candidate.install_folder(ProjectKind::Mod),
+                candidate.side()
+            )
+        })
+        .collect();
+
+    expect![[r#"
+        fabric-api | fabric-api | "mods" | None
+        x-mod | X Mod | "mods" | None
+        ViaVersion | ViaVersion | "plugins" | None
+        1997 | ProtocolLib | "plugins" | None
+        EssentialsX/Essentials | Essentials | "mods" | None
+        org.slf4j:slf4j-api | slf4j-api | "mods" | None
+        some-mod-1.0.jar | some-mod-1.0.jar | "mods" | None
+        files/options.txt | files/options.txt | "" | None
+        files/config | files/config | "" | None
+        paper | paper | "" | Some(Server)
+        server | Fabric server | "" | None
+        client | NeoForge client | "" | None
+        server | Forge server | "" | None
+    "#]]
+    .assert_eq(&described);
 }

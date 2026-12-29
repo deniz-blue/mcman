@@ -1,7 +1,10 @@
 use mcman_edit::PackHeader;
 use mcman_kdl_lsp::{Document, Place, Suggestion, SuggestionKind};
 use mcman_model::{
-    addons::AddonKind, manifest::Manifest, platform::PlatformKind, value::ModelValue,
+    addons::{AddonKind, AddonSource},
+    manifest::Manifest,
+    platform::PlatformKind,
+    value::ModelValue,
 };
 use mcman_ops::{
     context::AppContext,
@@ -48,17 +51,6 @@ pub async fn for_place(
     listed.chain(found).collect()
 }
 
-fn source_of(kind: AddonKind) -> Option<SourceKind> {
-    match kind {
-        AddonKind::Modrinth => Some(SourceKind::Modrinth),
-        AddonKind::CurseForge => Some(SourceKind::CurseForge),
-        AddonKind::Hangar => Some(SourceKind::Hangar),
-        AddonKind::Spigot => Some(SourceKind::Spigot),
-        AddonKind::GitHub => Some(SourceKind::GitHub),
-        _ => None,
-    }
-}
-
 async fn projects(
     context: &AppContext,
     document: &Document,
@@ -66,7 +58,8 @@ async fn projects(
     surroundings: &Surroundings,
     kind: AddonKind,
 ) -> Vec<Suggestion> {
-    let Some(source) = source_of(kind) else {
+    let Some(source) = SourceKind::with_project_pages().find(|source| source.addon_kind() == kind)
+    else {
         return Vec::new();
     };
     let header = PackHeader {
@@ -116,7 +109,8 @@ fn project(found: Found, typed: &str) -> Option<Suggestion> {
         detail: Some(detail),
         description: (!found.note.is_empty()).then_some(found.note),
         documentation: Some(found.description),
-        snippet: matches!(found.then, Then::Add(Candidate::Spigot { .. })).then(|| value.clone()),
+        snippet: matches!(&found.then, Then::Add(candidate) if candidate.source.kind() == AddonKind::Spigot)
+            .then(|| value.clone()),
         value,
     })
 }
@@ -222,9 +216,12 @@ async fn github_files(context: &AppContext, place: &Place) -> Vec<Suggestion> {
         .unwrap_or_default()
         .into_iter()
         .filter_map(|found| match found.then {
-            Then::Add(Candidate::GitHub { asset, .. }) => Some(Suggestion {
+            Then::Add(Candidate {
+                source: AddonSource::GitHub(github),
+                ..
+            }) => Some(Suggestion {
                 label: found.title,
-                value: asset?,
+                value: github.asset?,
                 kind: SuggestionKind::File,
                 ..Suggestion::default()
             }),

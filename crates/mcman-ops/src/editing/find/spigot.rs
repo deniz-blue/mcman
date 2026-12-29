@@ -1,4 +1,5 @@
 use mcman_api::spiget::{SpigetClient, SpigetResource};
+use mcman_model::addons::{spigot::SpigotAddon, AddonSource};
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
@@ -11,10 +12,12 @@ use crate::{
 };
 
 fn found(client: &SpigetClient, resource: SpigetResource, version: Option<String>) -> Found {
-    let candidate = Candidate::Spigot {
-        resource: resource.id.to_string(),
-        title: resource.name.clone(),
-        version: version.clone(),
+    let candidate = Candidate {
+        listed_title: Some(resource.name.clone()),
+        ..Candidate::from(AddonSource::Spigot(SpigotAddon {
+            resource: resource.id.to_string(),
+            version: version.clone(),
+        }))
     };
     let refusal = match (resource.premium, resource.external) {
         (true, _) => Some("paid"),

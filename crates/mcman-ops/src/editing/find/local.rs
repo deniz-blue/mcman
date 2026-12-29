@@ -1,5 +1,9 @@
 use std::path::{Path, PathBuf};
 
+use mcman_io::relative_path::RelativePath;
+use mcman_model::addons::{
+    download::DownloadAddon, file::FileAddon, folder::FolderAddon, AddonSource,
+};
 use miette::{IntoDiagnostic, Result, WrapErr};
 
 use crate::editing::{
@@ -15,12 +19,17 @@ pub fn url(request: &FindRequest) -> Vec<Found> {
         _ if request.text.trim().starts_with("http") => request.text.trim().to_owned(),
         _ => return Vec::new(),
     };
-    let candidate = Candidate::Url { url: link.clone() };
+    let Some(path) = DownloadAddon::file_name_of(&link) else {
+        return Vec::new();
+    };
+    let candidate = Candidate::from(AddonSource::Download(DownloadAddon {
+        url: link.clone(),
+        path,
+        checksums: None,
+        size: None,
+    }));
 
-    match candidate.addon_source() {
-        Ok(_) => vec![Found::new(candidate.entry_name(), Then::Add(candidate)).described(link)],
-        Err(_) => Vec::new(),
-    }
+    vec![Found::new(candidate.entry_name(), Then::Add(candidate)).described(link)]
 }
 
 fn split(text: &str) -> (&str, &str) {
@@ -67,20 +76,26 @@ pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
 
     let this_folder = (only_folders && !folder.is_empty() && wanted.is_empty()).then(|| {
         let path = folder.trim_end_matches('/').to_owned();
+        let candidate = Candidate::from(AddonSource::Folder(FolderAddon { from: path.into() }));
 
-        Found::new(
-            format!("this folder, {folder}"),
-            Then::Add(Candidate::Folder { path }),
-        )
+        Found::new(format!("this folder, {folder}"), Then::Add(candidate))
     });
-    let entries = names.into_iter().map(|(is_dir, name)| {
+    let entries = names.into_iter().filter_map(|(is_dir, name)| {
         let path = format!("{folder}{name}");
 
         if is_dir {
-            Found::new(format!("{name}/"), Then::Type(format!("{path}/")))
-        } else {
-            Found::new(name, Then::Add(Candidate::File { path }))
+            return Some(Found::new(
+                format!("{name}/"),
+                Then::Type(format!("{path}/")),
+            ));
         }
+        let candidate = Candidate::from(AddonSource::File(FileAddon {
+            path: RelativePath::parse(&name).ok()?,
+            from: path.into(),
+            url: None,
+        }));
+
+        Some(Found::new(name, Then::Add(candidate)))
     });
 
     Ok(this_folder.into_iter().chain(entries).collect())

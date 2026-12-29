@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use common::{fake_server::FakeServer, ScratchProject};
 use mcman_edit::{Edit, EntryKind, Place};
 use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_model::addons::AddonSource;
 use mcman_ops::{
     context::AppContext,
     editing::{
@@ -215,10 +216,14 @@ async fn a_release_link_names_the_jar_beside_its_checksum() {
         )
         .await;
 
-    let Then::Add(Candidate::GitHub { asset, .. }) = &found[0].then else {
+    let Then::Add(Candidate {
+        source: AddonSource::GitHub(github),
+        ..
+    }) = &found[0].then
+    else {
         panic!("{found:?}")
     };
-    assert_eq!(asset.as_deref(), Some("mod.jar"));
+    assert_eq!(github.asset.as_deref(), Some("mod.jar"));
 }
 
 #[tokio::test]
@@ -288,11 +293,7 @@ async fn a_loader_is_offered_as_a_server_and_as_a_client() {
         assert_eq!(titles, [format!("{name} server"), format!("{name} client")]);
         let client = candidate(&found, &format!("{name} client"));
         assert_eq!(client.side(), None);
-        assert_eq!(
-            client.addon_source().unwrap().name(),
-            "client",
-            "{client:?}"
-        );
+        assert_eq!(client.source.name(), "client", "{client:?}");
     }
 }
 
@@ -399,6 +400,10 @@ async fn curseforge_against_a_stand_in() {
         pack.add(&context, ProjectKind::Mod, candidate(&found, "X Mod"))
             .await;
         pack.builds_to(&context, "mods", "x.jar").await;
+        if matches!(format, Format::Packwiz) {
+            let written = std::fs::read_to_string(pack.root().join("mods/x-mod.pw.toml")).unwrap();
+            assert!(written.contains("project-id = 456"), "{written}");
+        }
     }
 }
 

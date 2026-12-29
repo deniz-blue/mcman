@@ -1,4 +1,5 @@
 use mcman_api::curseforge::{CurseForgeClass, CurseForgeClient, CurseForgeSearch};
+use mcman_model::addons::{curseforge::CurseForgeAddon, AddonSource};
 use mcman_types::ModLoader;
 use miette::{miette, IntoDiagnostic, Result};
 
@@ -68,11 +69,14 @@ pub async fn find(
         .into_iter()
         .map(|hit| {
             let logo = hit.icon_url().map(str::to_owned);
-            let candidate = Candidate::CurseForge {
-                project_id: hit.id,
-                slug: hit.slug,
-                title: hit.name.clone(),
-                file: file.clone(),
+            let candidate = Candidate {
+                listed_title: Some(hit.name.clone()),
+                curseforge_project_id: Some(hit.id),
+                ..Candidate::from(AddonSource::CurseForge(CurseForgeAddon {
+                    project: hit.slug,
+                    version: file.clone(),
+                    channel: None,
+                }))
             };
 
             Found {

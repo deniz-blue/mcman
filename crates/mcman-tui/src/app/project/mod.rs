@@ -7,7 +7,7 @@ use std::{rc::Rc, time::Instant};
 use mcman_edit::{Entry, EntryId, PackHeader};
 use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_ops::editing::{
-    Candidate, Drill, Found, ListedChannel, PageRelease, PageRequest, ProjectAddress, ProjectKind,
+    Drill, Found, ListedChannel, PageRelease, PageRequest, ProjectAddress, ProjectKind,
     ProjectPage, SourceKind, Then,
 };
 use url::Url;
@@ -93,12 +93,16 @@ pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
 
 fn project_of_result(found: &Found) -> Option<(SourceKind, String)> {
     Some(match &found.then {
-        Then::Add(Candidate::Modrinth { project, .. }) => (SourceKind::Modrinth, project.clone()),
-        Then::Add(Candidate::CurseForge { project_id, .. }) => {
-            (SourceKind::CurseForge, project_id.to_string())
-        }
-        Then::Add(Candidate::Hangar { project, .. }) => (SourceKind::Hangar, project.clone()),
-        Then::Add(Candidate::Spigot { resource, .. }) => (SourceKind::Spigot, resource.clone()),
+        Then::Add(candidate) => match &candidate.source {
+            AddonSource::Modrinth(modrinth) => (SourceKind::Modrinth, modrinth.id.clone()),
+            AddonSource::CurseForge(_) => (
+                SourceKind::CurseForge,
+                candidate.curseforge_project_id?.to_string(),
+            ),
+            AddonSource::Hangar(hangar) => (SourceKind::Hangar, hangar.project.clone()),
+            AddonSource::Spigot(spigot) => (SourceKind::Spigot, spigot.resource.clone()),
+            _ => return None,
+        },
         Then::Open(Drill::Releases { repository }) => (SourceKind::GitHub, repository.clone()),
         _ => return None,
     })

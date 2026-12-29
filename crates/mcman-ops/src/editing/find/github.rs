@@ -1,5 +1,6 @@
 use glob::Pattern;
 use mcman_api::github::GitHubRelease;
+use mcman_model::addons::{github::GitHubAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -145,11 +146,11 @@ fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<Found> {
             let is_latest = latest == Some(tag.as_str());
             let names = installable(release);
             let then = match (release.assets.len(), names.as_slice()) {
-                (1, [_]) => Then::Add(Candidate::GitHub {
+                (1, [_]) => Then::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
                     repository: repository.to_owned(),
                     tag: (!is_latest).then(|| tag.clone()),
                     asset: None,
-                }),
+                }))),
                 _ => Then::Open(Drill::Assets {
                     repository: repository.to_owned(),
                     tag: tag.clone(),
@@ -193,11 +194,11 @@ fn picked(repository: &str, tag: &str, is_latest: bool, all: &[String], name: &s
 
     Found::new(
         name,
-        Then::Add(Candidate::GitHub {
+        Then::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
             repository: repository.to_owned(),
             tag,
             asset,
-        }),
+        }))),
     )
 }
 

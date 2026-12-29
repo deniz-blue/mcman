@@ -322,10 +322,15 @@ pub fn addition() -> Addition {
 pub fn hit(name: &str) -> Found {
     let mut found = Found::new(
         name,
-        Then::Add(Candidate::Modrinth {
-            project: name.into(),
-            slug: name.into(),
-            version: None,
+        Then::Add(Candidate {
+            slug: Some(name.into()),
+            ..Candidate::from(AddonSource::Modrinth(ModrinthAddon {
+                id: name.into(),
+                version: None,
+                channel: None,
+                loader: None,
+                files: Vec::new(),
+            }))
         }),
     );
     found.downloads = Some(1_200_000);

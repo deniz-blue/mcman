@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, NewAddon, Place};
-use mcman_model::addons::AddonKind;
+use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_ops::editing::{
     Addition, AdditionRequest, Candidate, Found, Present, ProjectKind, SourceKind,
 };
@@ -18,19 +18,6 @@ pub(crate) enum ConfirmRow {
     Into,
     Side,
     Add,
-}
-
-pub(crate) fn folder_for(source: SourceKind, kind: ProjectKind) -> &'static str {
-    match source {
-        SourceKind::File
-        | SourceKind::Folder
-        | SourceKind::PaperMc
-        | SourceKind::Fabric
-        | SourceKind::NeoForge
-        | SourceKind::Forge => "",
-        SourceKind::Hangar | SourceKind::Spigot => ProjectKind::Plugin.folder(),
-        _ => kind.folder(),
-    }
 }
 
 impl App {
@@ -50,15 +37,12 @@ impl App {
     }
 
     pub(crate) fn is_in_the_pack(&self, candidate: &Candidate) -> bool {
-        match candidate {
-            Candidate::Modrinth { project, slug, .. } => {
-                holds_modrinth(&self.entries, [project.as_str(), slug.as_str()])
+        let name = candidate.entry_name();
+        match &candidate.source {
+            AddonSource::Modrinth(modrinth) => {
+                holds_modrinth(&self.entries, [modrinth.id.as_str(), &name])
             }
-            _ => holds(
-                &self.entries,
-                candidate.source_kind().addon_kind(),
-                &candidate.entry_name(),
-            ),
+            source => holds(&self.entries, source.kind(), &name),
         }
     }
 
@@ -99,16 +83,13 @@ impl App {
             .add_page()
             .map(|add| add.kind)
             .ok_or_else(|| "nothing is being added".to_owned())?;
-        let is_there = candidate.source_kind() != SourceKind::Modrinth
-            && holds(
-                &self.entries,
-                candidate.source_kind().addon_kind(),
-                &candidate.entry_name(),
-            );
+        let source = candidate.source.kind();
+        let is_there =
+            source != AddonKind::Modrinth && holds(&self.entries, source, &candidate.entry_name());
         if is_there {
             return Err(format!("{} is already there", candidate.title()));
         }
-        let place = self.destination(candidate.install_folder(kind), candidate.source_kind());
+        let place = self.destination(candidate.install_folder(kind), source);
         let present = |side| self.document.projects_present(&place, side);
 
         self.commands.push(Command::Plan {
@@ -224,7 +205,7 @@ impl App {
         let Some(kind) = self.add_page().map(|add| add.kind) else {
             return;
         };
-        let place = self.destination(candidate.install_folder(kind), candidate.source_kind());
+        let place = self.destination(candidate.install_folder(kind), candidate.source.kind());
         self.back();
         self.add(addition, place, side, candidate);
     }
@@ -243,7 +224,7 @@ impl App {
             .map(|(id, _)| Place::Into(id))
     }
 
-    pub(crate) fn destination(&self, folder: &str, source: SourceKind) -> Place {
+    pub(crate) fn destination(&self, folder: &str, source: AddonKind) -> Place {
         self.chosen_destination()
             .unwrap_or_else(|| self.place_for(folder, source))
     }
@@ -293,8 +274,9 @@ impl App {
 
     pub(crate) fn destination_shown(&self) -> Option<EntryId> {
         let add = self.add_page()?;
-        let folder = folder_for(add.source(), add.kind);
-        let place = self.destination(folder, add.source());
+        let source = add.source().addon_kind();
+        let folder = add.kind.install_folder(source);
+        let place = self.destination(folder, source);
 
         self.destination_lineage(&place, folder)
             .last()
@@ -435,12 +417,12 @@ impl App {
             .or(Some(anchor))
     }
 
-    fn place_for(&self, folder: &str, source: SourceKind) -> Place {
+    fn place_for(&self, folder: &str, source: AddonKind) -> Place {
         match source {
-            SourceKind::PaperMc | SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge => {
+            AddonKind::PaperMc | AddonKind::Fabric | AddonKind::NeoForge | AddonKind::Forge => {
                 Place::End
             }
-            SourceKind::File | SourceKind::Folder => self.place_beside_cursor(),
+            AddonKind::File | AddonKind::Folder => self.place_beside_cursor(),
             _ => self.place_in(folder),
         }
     }

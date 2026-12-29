@@ -3,6 +3,7 @@ mod common;
 use std::time::Instant;
 
 use common::*;
+use mcman_model::addons::{papermc::PaperMcAddon, AddonSource};
 use mcman_ops::editing::{Candidate, Found, SourceKind, Then};
 use mcman_tui::{App, Browsing, Command, IconSet, Page, Painter, Settings};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -290,9 +291,12 @@ fn a_server_jar_is_picked_with_one_more_enter() {
     keys(&mut app, "A");
     press(&mut app, &[KeyCode::End, KeyCode::Enter]);
     assert_eq!(window_of(&app).0, SourceKind::PaperMc);
-    let paper = Candidate::PaperMc {
+    let paper = Candidate::from(AddonSource::PaperMc(PaperMcAddon {
         project: "paper".to_owned(),
-    };
+        version: None,
+        build: None,
+        channel: None,
+    }));
     answer_search(&mut app, vec![Found::new("paper", Then::Add(paper))]);
     press(&mut app, &[KeyCode::Enter]);
 
