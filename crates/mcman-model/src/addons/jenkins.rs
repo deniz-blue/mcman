@@ -24,9 +24,9 @@ const ARTIFACT: EntryDescription = EntryDescription::new(
 
 addon_source! {
     JenkinsAddon("jenkins", "Jenkins build artifacts") {
-        url: String = required_argument_or_property(URL),
-        job: String = required_property(JOB),
-        build: Option<String> = property(BUILD),
-        artifact: Option<String> = property(ARTIFACT),
+        url: String = required_argument_or_property(URL) => same,
+        job: String = required_property(JOB) => same,
+        build: Option<String> = property(BUILD) => exact,
+        artifact: Option<String> = property(ARTIFACT) => glob,
     }
 }

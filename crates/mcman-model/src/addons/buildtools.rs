@@ -81,8 +81,8 @@ impl fmt::Display for ServerSoftware {
 
 addon_source! {
     BuildToolsAddon("buildtools", "Spigot or CraftBukkit server jar built with BuildTools") {
-        software: ServerSoftware = default_argument(SOFTWARE),
-        version: Option<String> = property(VERSION),
-        build: Option<String> = property(BUILD),
+        software: ServerSoftware = default_argument(SOFTWARE) => same,
+        version: Option<String> = property(VERSION) => exact,
+        build: Option<String> = property(BUILD) => exact,
     }
 }

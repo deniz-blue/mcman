@@ -33,9 +33,9 @@ const CHANNEL: EntryDescription = EntryDescription::new(
 
 addon_source! {
     PaperMcAddon("papermc", "PaperMC projects: Paper, Folia or Velocity") {
-        project: String = required_argument_or_property(PROJECT),
-        version: Option<String> = property(VERSION),
-        build: Option<String> = property(BUILD),
-        channel: Option<Channel> = parsed_property(CHANNEL),
+        project: String = required_argument_or_property(PROJECT) => same,
+        version: Option<String> = property(VERSION) => exact,
+        build: Option<String> = property(BUILD) => exact,
+        channel: Option<Channel> = parsed_property(CHANNEL) => any,
     }
 }

@@ -39,11 +39,11 @@ const FILES: EntryDescription = EntryDescription::new(
 
 addon_source! {
     ModrinthAddon("modrinth", "A Modrinth project") {
-        id: String = required_argument_or_property(ID),
-        version: Option<String> = property(VERSION),
-        channel: Option<Channel> = parsed_property(CHANNEL),
-        loader: Option<String> = property(LOADER),
-        files: Vec<String> = list_property(FILES),
+        id: String = required_argument_or_property(ID) => same,
+        version: Option<String> = property(VERSION) => exact,
+        channel: Option<Channel> = parsed_property(CHANNEL) => any,
+        loader: Option<String> = property(LOADER) => same,
+        files: Vec<String> = list_property(FILES) => same,
     }
 }
 

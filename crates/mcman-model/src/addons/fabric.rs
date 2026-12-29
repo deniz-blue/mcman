@@ -5,6 +5,7 @@ use mcman_kdl::{
 
 use crate::addons::install::{InstallKind, INSTALL};
 use crate::platform::PlatformKind;
+use crate::satisfies::{exact_version, is_none_or_eq, Satisfies};
 use crate::value::ModelValue;
 
 pub(super) const LOADER: EntryDescription = EntryDescription::new(
@@ -50,6 +51,23 @@ impl KdlRead for FabricAddon {
             loader,
             installer,
         }
+    }
+}
+
+impl Satisfies for FabricAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        let Self {
+            install,
+            loader,
+            installer,
+        } = request;
+
+        self.install == *install
+            && is_none_or_eq(exact_version(loader.as_deref()), self.loader.as_deref())
+            && is_none_or_eq(
+                exact_version(installer.as_deref()),
+                self.installer.as_deref(),
+            )
     }
 }
 

@@ -2,7 +2,7 @@ macro_rules! addon_source {
     (
         $(#[$attribute:meta])*
         $name:ident($type_name:literal, $meaning:literal) {
-            $($field:ident: $type:ty = $read:ident($($entry:ident)?)),+ $(,)?
+            $($field:ident: $type:ty = $read:ident($($entry:ident)?) => $reuse:ident),+ $(,)?
         }
     ) => {
         $(#[$attribute])*
@@ -29,6 +29,30 @@ macro_rules! addon_source {
                 $(write_field!($read, node, self.$field $(, $entry)?);)+
             }
         }
+
+        impl $crate::satisfies::Satisfies for $name {
+            fn satisfies(&self, request: &Self) -> bool {
+                true $(&& field_satisfies!($reuse, self.$field, request.$field))+
+            }
+        }
+    };
+}
+
+macro_rules! field_satisfies {
+    (same, $locked:expr, $written:expr) => {
+        $locked == $written
+    };
+    (exact, $locked:expr, $written:expr) => {
+        $crate::satisfies::is_none_or_eq(
+            $crate::satisfies::exact_version($written.as_deref()),
+            $locked.as_deref(),
+        )
+    };
+    (glob, $locked:expr, $written:expr) => {
+        $crate::satisfies::is_none_or_match($written.as_deref(), $locked.as_deref())
+    };
+    (any, $locked:expr, $written:expr) => {
+        true
     };
 }
 

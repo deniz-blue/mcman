@@ -4,7 +4,10 @@ use mcman_kdl::{
     push_property, EntryDescription, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
 };
 
-use crate::package::source::download::{file_name_in_url, read_download_path, write_download_path};
+use crate::{
+    package::source::download::{file_name_in_url, read_download_path, write_download_path},
+    satisfies::{is_none_or_eq, Satisfies},
+};
 
 const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "File URL");
 const SIZE: EntryDescription =
@@ -40,6 +43,22 @@ impl KdlRead for DownloadAddon {
             checksums: Checksums::read_with(reader),
             size: reader.unsigned_property(&SIZE),
         }
+    }
+}
+
+impl Satisfies for DownloadAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        let Self {
+            url,
+            path,
+            checksums,
+            size,
+        } = request;
+
+        self.url == *url
+            && self.path == *path
+            && is_none_or_eq(checksums.as_ref(), self.checksums.as_ref())
+            && is_none_or_eq(size.as_ref(), self.size.as_ref())
     }
 }
 

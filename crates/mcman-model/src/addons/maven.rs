@@ -25,11 +25,11 @@ const EXTENSION: EntryDescription =
 
 addon_source! {
     MavenAddon("maven", "Maven repository artifacts") {
-        group: String = required_argument_or_property(GROUP),
-        artifact: String = required_argument_or_property(ARTIFACT),
-        repository: Option<String> = property(REPOSITORY),
-        version: Option<String> = property(VERSION),
-        classifier: Option<String> = property(CLASSIFIER),
-        extension: Option<String> = property(EXTENSION),
+        group: String = required_argument_or_property(GROUP) => same,
+        artifact: String = required_argument_or_property(ARTIFACT) => same,
+        repository: Option<String> = property(REPOSITORY) => same,
+        version: Option<String> = property(VERSION) => exact,
+        classifier: Option<String> = property(CLASSIFIER) => same,
+        extension: Option<String> = property(EXTENSION) => same,
     }
 }

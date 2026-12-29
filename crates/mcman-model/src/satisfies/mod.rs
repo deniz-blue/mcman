@@ -1,5 +1,6 @@
 use std::mem;
 
+use glob::Pattern;
 use mcman_io::checksum::Checksums;
 
 use crate::manifest::{Include, IncludedFrom, IncludedPack};
@@ -51,8 +52,17 @@ impl Satisfies for Checksums {
     }
 }
 
-fn is_none_or_eq<T: PartialEq + ?Sized>(request: Option<&T>, pinned: Option<&T>) -> bool {
+pub(crate) fn is_none_or_eq<T: PartialEq + ?Sized>(
+    request: Option<&T>,
+    pinned: Option<&T>,
+) -> bool {
     request.is_none_or(|request| pinned == Some(request))
+}
+
+pub(crate) fn is_none_or_match(pattern: Option<&str>, name: Option<&str>) -> bool {
+    pattern.is_none_or(|pattern| {
+        name.is_some_and(|name| Pattern::new(pattern).is_ok_and(|glob| glob.matches(name)))
+    })
 }
 
 pub fn exact_version(written: Option<&str>) -> Option<&str> {

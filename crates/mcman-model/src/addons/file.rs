@@ -8,6 +8,7 @@ use mcman_kdl::{
 use url::Url;
 
 use super::source_path;
+use crate::satisfies::Satisfies;
 
 const SOURCE: EntryDescription = EntryDescription::new(
     "source path",
@@ -51,6 +52,12 @@ impl KdlRead for FileAddon {
             path: path.unwrap_or_default(),
             url: read_web_url(reader),
         }
+    }
+}
+
+impl Satisfies for FileAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        self == request
     }
 }
 

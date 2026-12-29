@@ -23,8 +23,8 @@ const ASSET: EntryDescription = EntryDescription::new(
 
 addon_source! {
     GitHubAddon("github", "GitHub release files") {
-        repository: String = required_argument_or_property(REPOSITORY),
-        tag: Option<String> = property(TAG),
-        asset: Option<String> = property(ASSET),
+        repository: String = required_argument_or_property(REPOSITORY) => same,
+        tag: Option<String> = property(TAG) => exact,
+        asset: Option<String> = property(ASSET) => glob,
     }
 }

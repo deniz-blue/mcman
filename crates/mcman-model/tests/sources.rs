@@ -160,3 +160,172 @@ fn a_channel_keeps_a_locked_version_and_beta_as_a_version_does_not() {
     assert!(source("modrinth sodium channel=beta").follows_latest());
     assert!(!source("modrinth sodium version=beta").follows_latest());
 }
+
+const REUSE: &[(&str, &[&str], &[&str])] = &[
+    (
+        "modrinth sodium version=abc loader=fabric files=\"a.jar\"",
+        &[
+            "modrinth sodium loader=fabric files=\"a.jar\"",
+            "modrinth sodium version=latest loader=fabric files=\"a.jar\"",
+            "modrinth sodium version=abc loader=fabric files=\"a.jar\"",
+            "modrinth sodium channel=alpha loader=fabric files=\"a.jar\"",
+        ],
+        &[
+            "modrinth sodium version=abd loader=fabric files=\"a.jar\"",
+            "modrinth lithium loader=fabric files=\"a.jar\"",
+            "modrinth sodium files=\"a.jar\"",
+            "modrinth sodium loader=fabric",
+            "curseforge sodium",
+        ],
+    ),
+    (
+        "curseforge jei version=\"1\"",
+        &[
+            "curseforge jei",
+            "curseforge jei version=latest",
+            "curseforge jei version=\"1\"",
+            "curseforge jei channel=beta",
+        ],
+        &["curseforge jei version=\"2\"", "curseforge rei"],
+    ),
+    (
+        "papermc paper version=\"1.21.1\" build=\"5\"",
+        &[
+            "papermc paper",
+            "papermc paper version=latest build=latest",
+            "papermc paper channel=beta",
+        ],
+        &[
+            "papermc paper build=\"6\"",
+            "papermc paper version=\"1.20\"",
+            "papermc folia",
+        ],
+    ),
+    (
+        "fabric server loader=\"1\" installer=\"2\"",
+        &[
+            "fabric server",
+            "fabric server loader=latest installer=latest",
+        ],
+        &[
+            "fabric server loader=\"3\"",
+            "fabric server installer=\"3\"",
+            "fabric client",
+        ],
+    ),
+    (
+        "neoforge server version=\"1\"",
+        &["neoforge server", "neoforge server version=latest"],
+        &["neoforge server version=\"2\"", "neoforge client"],
+    ),
+    (
+        "forge server version=\"1\"",
+        &["forge server", "forge server version=latest"],
+        &["forge server version=\"2\"", "forge client"],
+    ),
+    (
+        "hangar worldedit version=\"1\"",
+        &["hangar worldedit", "hangar worldedit version=latest"],
+        &["hangar worldedit version=\"2\"", "hangar other"],
+    ),
+    (
+        "spigot 1 version=2",
+        &["spigot 1", "spigot 1 version=latest"],
+        &["spigot 1 version=3", "spigot 4"],
+    ),
+    (
+        "github \"o/r\" tag=v1 asset=\"mod-1.jar\"",
+        &[
+            "github \"o/r\"",
+            "github \"o/r\" tag=latest asset=\"mod-*.jar\"",
+        ],
+        &[
+            "github \"o/r\" tag=v2",
+            "github \"o/r\" asset=\"other-*\"",
+            "github \"o/s\"",
+        ],
+    ),
+    (
+        "maven g a repository=r version=\"1\" classifier=c extension=jar",
+        &[
+            "maven g a repository=r classifier=c extension=jar",
+            "maven g a repository=r version=latest classifier=c extension=jar",
+        ],
+        &[
+            "maven g a repository=r version=\"2\" classifier=c extension=jar",
+            "maven g a repository=s classifier=c extension=jar",
+            "maven g a repository=r extension=jar",
+            "maven g a repository=r classifier=c",
+            "maven g b repository=r classifier=c extension=jar",
+            "maven h a repository=r classifier=c extension=jar",
+        ],
+    ),
+    (
+        "jenkins \"https://ci\" job=j build=\"5\" artifact=\"a.jar\"",
+        &[
+            "jenkins \"https://ci\" job=j",
+            "jenkins \"https://ci\" job=j build=latest artifact=\"*.jar\"",
+        ],
+        &[
+            "jenkins \"https://ci\" job=j build=\"6\"",
+            "jenkins \"https://ci\" job=j artifact=\"b*\"",
+            "jenkins \"https://ci\" job=k",
+            "jenkins \"https://other\" job=j",
+        ],
+    ),
+    (
+        "buildtools version=\"1\" build=\"2\"",
+        &["buildtools", "buildtools version=latest build=latest"],
+        &[
+            "buildtools craftbukkit",
+            "buildtools version=\"3\"",
+            "buildtools build=\"3\"",
+        ],
+    ),
+    (
+        "file \"./a\"",
+        &["file \"./a\""],
+        &["file \"./b\"", "file \"./a\" url=\"https://x/a\""],
+    ),
+    ("folder \"./a\"", &["folder \"./a\""], &["folder \"./b\""]),
+    (
+        "git \"https://x/r.git\" rev=abc",
+        &["git \"https://x/r.git\" rev=abc"],
+        &[
+            "git \"https://x/r.git\"",
+            "git \"https://x/r.git\" rev=abd",
+            "git \"https://x/s.git\" rev=abc",
+            "git \"https://x/r.git\" path=\"sub\" rev=abc",
+        ],
+    ),
+    (
+        "download \"https://x/a.jar\" sha1=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa size=3",
+        &[
+            "download \"https://x/a.jar\" sha1=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa size=3",
+            "download \"https://x/a.jar\"",
+        ],
+        &[
+            "download \"https://x/a.jar\" sha1=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "download \"https://x/a.jar\" size=4",
+            "download \"https://x/b.jar\"",
+            "download \"https://x/a.jar\" path=\"b.jar\"",
+        ],
+    ),
+];
+
+#[test]
+fn a_locked_source_is_reused_only_for_a_line_it_answers() {
+    for (locked, reused, not_reused) in REUSE {
+        for (written, is_reused) in reused
+            .iter()
+            .map(|line| (line, true))
+            .chain(not_reused.iter().map(|line| (line, false)))
+        {
+            assert_eq!(
+                source(locked).satisfies(&source(written)),
+                is_reused,
+                "locked `{locked}`, written `{written}`"
+            );
+        }
+    }
+}
