@@ -69,7 +69,7 @@ pub trait DescribeAddon: Send + Sync {
     }
 }
 
-fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
+pub fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
     match addon {
         AddonSource::Modrinth(addon) => addon,
         AddonSource::PaperMc(addon) => addon,
@@ -90,33 +90,6 @@ fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
     }
 }
 
-#[async_trait]
-impl DescribeAddon for AddonSource {
-    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
-        describer(self).info(ctx).await
-    }
-
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        describer(self).version_info(ctx).await
-    }
-
-    fn offline_page(&self) -> Option<Url> {
-        describer(self).offline_page()
-    }
-
-    fn offline_version_page(&self) -> Option<Url> {
-        describer(self).offline_version_page()
-    }
-
-    async fn include_in_next_fetch(&self, ctx: &AppContext) {
-        describer(self).include_in_next_fetch(ctx).await;
-    }
-
-    async fn fetch_included(&self, ctx: &AppContext) -> Result<()> {
-        describer(self).fetch_included(ctx).await
-    }
-}
-
 pub type AddonKey = (AddonKind, String, Option<Url>);
 
 pub fn may_be_looked_up_unasked(ctx: &AppContext, kind: AddonKind) -> bool {
@@ -127,7 +100,7 @@ pub fn may_be_looked_up_unasked(ctx: &AppContext, kind: AddonKind) -> bool {
 pub type Descriptions = HashMap<AddonKey, Option<Arc<AddonInfo>>>;
 
 pub fn key_of(addon: &AddonSource) -> AddonKey {
-    (addon.kind(), addon.name(), addon.offline_page())
+    (addon.kind(), addon.name(), describer(addon).offline_page())
 }
 
 pub async fn describe(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
@@ -135,7 +108,7 @@ pub async fn describe(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions 
         addons.iter().map(|addon| (key_of(addon), addon)).collect();
 
     for addon in wanted.values() {
-        addon.include_in_next_fetch(ctx).await;
+        describer(addon).include_in_next_fetch(ctx).await;
     }
     let one_of_each_kind: HashMap<AddonKind, &AddonSource> = wanted
         .values()
@@ -144,7 +117,7 @@ pub async fn describe(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions 
     let mut unreachable = HashSet::new();
 
     for (kind, addon) in one_of_each_kind {
-        if addon.fetch_included(ctx).await.is_err() {
+        if describer(addon).fetch_included(ctx).await.is_err() {
             unreachable.insert(kind);
         }
     }
@@ -155,7 +128,7 @@ pub async fn describe(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions 
 
             async move {
                 let info = if is_reachable {
-                    addon.info(ctx).await.ok().map(Arc::new)
+                    describer(addon).info(ctx).await.ok().map(Arc::new)
                 } else {
                     None
                 };

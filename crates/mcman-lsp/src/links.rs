@@ -6,7 +6,7 @@ use mcman_model::{
     satisfies::exact_version,
     value::ModelValue,
 };
-use mcman_ops::editing::DescribeAddon;
+use mcman_ops::editing::describer;
 
 use crate::lookups;
 
@@ -28,9 +28,9 @@ fn pages(node: &NodeAt, text: &str) -> Vec<Clickable> {
         .filter_map(|written| {
             let is_exact = exact_version(Some(&written.text)).is_some();
             let page = match lookups::value_of(written)? {
-                ModelValue::AddonProject(_) => addon.offline_page(),
+                ModelValue::AddonProject(_) => describer(&addon).offline_page(),
                 ModelValue::AddonVersion(_) | ModelValue::AddonBuild(_) if is_exact => {
-                    addon.offline_version_page()
+                    describer(&addon).offline_version_page()
                 }
                 _ => None,
             };

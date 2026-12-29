@@ -4,7 +4,7 @@ use mcman_kdl_lsp::{Document, Place};
 use mcman_model::{addons::Addon, manifest::Manifest, value::ModelValue};
 use mcman_ops::{
     context::AppContext,
-    editing::{AddonInfo, AddonVersionInfo, DatedRelease, DescribeAddon, ListedChannel, Support},
+    editing::{describer, AddonInfo, AddonVersionInfo, DatedRelease, ListedChannel, Support},
 };
 
 use crate::{entries::PackEntries, lookups, pack::Surroundings};
@@ -16,11 +16,12 @@ pub async fn about(context: &AppContext, document: &Document, place: &Place) -> 
     let addon = PackEntries::read(document)?
         .at(place.node.range.start)?
         .addon?;
-    let info = addon.info(context).await.ok()?;
+    let described = describer(&addon);
+    let info = described.info(context).await.ok()?;
     let version = if let Some(project) = lookups::modrinth_project(&place.node) {
         Some(newer_releases(context, document, place, &project.text).await)
     } else {
-        let held = addon.version_info(context).await.ok().flatten();
+        let held = described.version_info(context).await.ok().flatten();
         held.map(|held| held_version(&held))
     };
 

@@ -13,7 +13,7 @@ use mcman_model::{
 use mcman_ops::{
     context::AppContext,
     editing::{
-        describe, describe_rows, key_of, locked_versions, DescribeAddon, ListedChannel, Support,
+        describe, describe_rows, describer, key_of, locked_versions, ListedChannel, Support,
     },
     resolve::LockfileReuse,
 };
@@ -193,8 +193,11 @@ async fn every_type_of_addon_has_a_title_and_the_version_it_is_on() {
 
     for wanted in EVERY_TYPE {
         let addon = addon(wanted.line);
-        let info = addon.info(&context).await.expect(wanted.line);
-        let held = addon.version_info(&context).await.expect(wanted.line);
+        let info = describer(&addon).info(&context).await.expect(wanted.line);
+        let held = describer(&addon)
+            .version_info(&context)
+            .await
+            .expect(wanted.line);
 
         assert_eq!(info.title, wanted.title, "{}", wanted.line);
         assert_eq!(
@@ -225,8 +228,12 @@ async fn what_a_service_says_about_a_project_and_a_version_is_passed_on() {
     let project = ScratchProject::new("");
     let context = context_of(&project, &server).await;
     let sodium = addon("use modrinth sodium version=OldSod13");
-    let info = sodium.info(&context).await.unwrap();
-    let held = sodium.version_info(&context).await.unwrap().unwrap();
+    let info = describer(&sodium).info(&context).await.unwrap();
+    let held = describer(&sodium)
+        .version_info(&context)
+        .await
+        .unwrap()
+        .unwrap();
 
     assert_eq!(info.summary.as_deref(), Some("Fast rendering"));
     assert_eq!(info.client, Some(Support::Required));
@@ -240,7 +247,7 @@ async fn what_a_service_says_about_a_project_and_a_version_is_passed_on() {
         "use hangar ViaVersion",
         "use github \"owner/repo\"",
     ] {
-        let info = addon(line).info(&context).await.unwrap();
+        let info = describer(&addon(line)).info(&context).await.unwrap();
 
         assert!(info.summary.is_some() && info.icon.is_some(), "{line}");
     }
@@ -264,7 +271,10 @@ async fn an_addon_without_an_exact_version_is_not_on_one() {
         "use jenkins \"https://ci.example.com\" job=Thing",
         "use git \"https://example.com/o/tool.git\"",
     ] {
-        let held = addon(line).version_info(&context).await.unwrap();
+        let held = describer(&addon(line))
+            .version_info(&context)
+            .await
+            .unwrap();
 
         assert!(held.is_none(), "{line}");
     }
@@ -425,7 +435,7 @@ async fn an_unpinned_addon_is_on_the_version_in_the_lockfile() {
     every_addon(&entries, &mut addons);
     let mut on = Vec::new();
     for addon in &addons {
-        let held = addon.version_info(&context).await.unwrap();
+        let held = describer(addon).version_info(&context).await.unwrap();
         on.push(held.map(|held| held.name));
     }
 
@@ -467,7 +477,11 @@ async fn describing_a_pack_leaves_the_lockfile_as_it_was() {
     let before = project.read("mcman.lock");
 
     let found = describe(&context, &[addon(line)]).await;
-    addon(line).version_info(&context).await.unwrap().unwrap();
+    describer(&addon(line))
+        .version_info(&context)
+        .await
+        .unwrap()
+        .unwrap();
     project
         .build_with(&context, LockfileReuse::Prefer)
         .await
