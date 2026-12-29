@@ -1,7 +1,4 @@
-use kdl::KdlNode;
-use mcman_kdl::{
-    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
-};
+use mcman_kdl::{EntryDescription, ValueKind};
 
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
@@ -25,35 +22,11 @@ const ARTIFACT: EntryDescription = EntryDescription::new(
 )
 .with_default("Only file in the build");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct JenkinsAddon {
-    pub url: String,
-    pub job: String,
-    pub build: Option<String>,
-    pub artifact: Option<String>,
-}
-
-impl KdlVariant for JenkinsAddon {
-    const TYPE_NAME: &'static str = "jenkins";
-    const MEANING: &'static str = "Jenkins build artifacts";
-}
-
-impl KdlRead for JenkinsAddon {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            url: reader.required_argument_or_property(&URL),
-            job: reader.required_property(&JOB),
-            build: reader.property(&BUILD),
-            artifact: reader.property(&ARTIFACT),
-        }
-    }
-}
-
-impl KdlWrite for JenkinsAddon {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.url.as_str());
-        node.push((JOB.name, self.job.as_str()));
-        push_property(node, &BUILD, self.build.as_deref());
-        push_property(node, &ARTIFACT, self.artifact.as_deref());
+addon_source! {
+    JenkinsAddon("jenkins", "Jenkins build artifacts") {
+        url: String = required_argument_or_property(URL),
+        job: String = required_property(JOB),
+        build: Option<String> = property(BUILD),
+        artifact: Option<String> = property(ARTIFACT),
     }
 }

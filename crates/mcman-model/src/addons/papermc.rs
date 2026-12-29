@@ -1,9 +1,6 @@
-use std::str::FromStr;
+use std::{fmt, str::FromStr};
 
-use kdl::KdlNode;
-use mcman_kdl::{
-    push_property, Choice, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
-};
+use mcman_kdl::{Choice, EntryDescription, ValueKind};
 use thiserror::Error;
 
 use crate::addons::AddonKind;
@@ -57,6 +54,12 @@ impl BuildChannel {
     }
 }
 
+impl fmt::Display for BuildChannel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
 #[derive(Debug, Error, PartialEq, Eq)]
 #[error("unknown channel `{name}`, expected `stable`, `beta` or `alpha`")]
 pub struct UnknownBuildChannel {
@@ -76,35 +79,11 @@ impl FromStr for BuildChannel {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PaperMcAddon {
-    pub project: String,
-    pub version: Option<String>,
-    pub build: Option<String>,
-    pub channel: Option<BuildChannel>,
-}
-
-impl KdlVariant for PaperMcAddon {
-    const TYPE_NAME: &'static str = "papermc";
-    const MEANING: &'static str = "PaperMC projects: Paper, Folia or Velocity";
-}
-
-impl KdlRead for PaperMcAddon {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            project: reader.required_argument_or_property(&PROJECT),
-            version: reader.property(&VERSION),
-            build: reader.property(&BUILD),
-            channel: reader.parsed_property(&CHANNEL),
-        }
-    }
-}
-
-impl KdlWrite for PaperMcAddon {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.project.as_str());
-        push_property(node, &VERSION, self.version.as_deref());
-        push_property(node, &BUILD, self.build.as_deref());
-        push_property(node, &CHANNEL, self.channel.map(BuildChannel::name));
+addon_source! {
+    PaperMcAddon("papermc", "PaperMC projects: Paper, Folia or Velocity") {
+        project: String = required_argument_or_property(PROJECT),
+        version: Option<String> = property(VERSION),
+        build: Option<String> = property(BUILD),
+        channel: Option<BuildChannel> = parsed_property(CHANNEL),
     }
 }

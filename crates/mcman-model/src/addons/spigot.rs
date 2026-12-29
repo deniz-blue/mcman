@@ -1,7 +1,4 @@
-use kdl::KdlNode;
-use mcman_kdl::{
-    id_value, push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
-};
+use mcman_kdl::{EntryDescription, ValueKind};
 
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
@@ -18,29 +15,9 @@ pub(super) const VERSION: EntryDescription = EntryDescription::new(
 )
 .with_default("Latest version");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SpigotAddon {
-    pub resource: String,
-    pub version: Option<String>,
-}
-
-impl KdlVariant for SpigotAddon {
-    const TYPE_NAME: &'static str = "spigot";
-    const MEANING: &'static str = "SpigotMC plugin";
-}
-
-impl KdlRead for SpigotAddon {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            resource: reader.required_id_argument_or_property(&RESOURCE),
-            version: reader.id_property(&VERSION),
-        }
-    }
-}
-
-impl KdlWrite for SpigotAddon {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(id_value(&self.resource));
-        push_property(node, &VERSION, self.version.as_deref());
+addon_source! {
+    SpigotAddon("spigot", "SpigotMC plugin") {
+        resource: String = required_id_argument_or_property(RESOURCE),
+        version: Option<String> = id_property(VERSION),
     }
 }

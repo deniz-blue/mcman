@@ -1,7 +1,4 @@
-use kdl::KdlNode;
-use mcman_kdl::{
-    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
-};
+use mcman_kdl::{EntryDescription, ValueKind};
 
 use crate::addons::install::InstallKind;
 use crate::platform::PlatformKind;
@@ -14,29 +11,9 @@ pub(super) const VERSION: EntryDescription = EntryDescription::new(
 )
 .with_default("Version from `platform neoforge`, or latest stable");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct NeoForgeAddon {
-    pub install: InstallKind,
-    pub version: Option<String>,
-}
-
-impl KdlVariant for NeoForgeAddon {
-    const TYPE_NAME: &'static str = "neoforge";
-    const MEANING: &'static str = "NeoForge, set up by its installer as a server or a client";
-}
-
-impl KdlRead for NeoForgeAddon {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            install: InstallKind::read(reader, Self::TYPE_NAME),
-            version: reader.property(&VERSION),
-        }
-    }
-}
-
-impl KdlWrite for NeoForgeAddon {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.install.name());
-        push_property(node, &VERSION, self.version.as_deref());
+addon_source! {
+    NeoForgeAddon("neoforge", "NeoForge, set up by its installer as a server or a client") {
+        install: InstallKind = install(),
+        version: Option<String> = property(VERSION),
     }
 }

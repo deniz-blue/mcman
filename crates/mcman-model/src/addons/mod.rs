@@ -14,6 +14,8 @@ use crate::addons::version_request::VersionRequest;
 const ADDON_TYPE: EntryDescription =
     EntryDescription::new("source", ValueKind::Variant, "where it comes from");
 
+#[macro_use]
+mod declare;
 pub mod buildtools;
 pub mod curseforge;
 pub mod download;

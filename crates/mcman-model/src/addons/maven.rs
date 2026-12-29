@@ -1,7 +1,4 @@
-use kdl::KdlNode;
-use mcman_kdl::{
-    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
-};
+use mcman_kdl::{EntryDescription, ValueKind};
 
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
@@ -26,41 +23,13 @@ const CLASSIFIER: EntryDescription =
 const EXTENSION: EntryDescription =
     EntryDescription::new("extension", ValueKind::Text, "File extension").with_default("jar");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MavenAddon {
-    pub group: String,
-    pub artifact: String,
-    pub repository: Option<String>,
-    pub version: Option<String>,
-    pub classifier: Option<String>,
-    pub extension: Option<String>,
-}
-
-impl KdlVariant for MavenAddon {
-    const TYPE_NAME: &'static str = "maven";
-    const MEANING: &'static str = "Maven repository artifacts";
-}
-
-impl KdlRead for MavenAddon {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            group: reader.required_argument_or_property(&GROUP),
-            artifact: reader.required_argument_or_property(&ARTIFACT),
-            repository: reader.property(&REPOSITORY),
-            version: reader.property(&VERSION),
-            classifier: reader.property(&CLASSIFIER),
-            extension: reader.property(&EXTENSION),
-        }
-    }
-}
-
-impl KdlWrite for MavenAddon {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.group.as_str());
-        node.push(self.artifact.as_str());
-        push_property(node, &REPOSITORY, self.repository.as_deref());
-        push_property(node, &VERSION, self.version.as_deref());
-        push_property(node, &CLASSIFIER, self.classifier.as_deref());
-        push_property(node, &EXTENSION, self.extension.as_deref());
+addon_source! {
+    MavenAddon("maven", "Maven repository artifacts") {
+        group: String = required_argument_or_property(GROUP),
+        artifact: String = required_argument_or_property(ARTIFACT),
+        repository: Option<String> = property(REPOSITORY),
+        version: Option<String> = property(VERSION),
+        classifier: Option<String> = property(CLASSIFIER),
+        extension: Option<String> = property(EXTENSION),
     }
 }

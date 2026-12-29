@@ -1,7 +1,4 @@
-use kdl::KdlNode;
-use mcman_kdl::{
-    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
-};
+use mcman_kdl::{EntryDescription, ValueKind};
 
 use crate::addons::version_request::VersionRequest;
 
@@ -38,43 +35,17 @@ const FILES: EntryDescription = EntryDescription::new(
 )
 .with_default("default");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ModrinthAddon {
-    pub id: String,
-    pub version: Option<String>,
-    pub loader: Option<String>,
-    pub files: Vec<String>,
+addon_source! {
+    ModrinthAddon("modrinth", "A Modrinth project") {
+        id: String = required_argument_or_property(ID),
+        version: Option<String> = property(VERSION),
+        loader: Option<String> = property(LOADER),
+        files: Vec<String> = list_property(FILES),
+    }
 }
 
 impl ModrinthAddon {
     pub fn version_request(&self) -> VersionRequest<'_> {
         VersionRequest::of(self.version.as_deref())
-    }
-}
-
-impl KdlVariant for ModrinthAddon {
-    const TYPE_NAME: &'static str = "modrinth";
-    const MEANING: &'static str = "A Modrinth project";
-}
-
-impl KdlRead for ModrinthAddon {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            id: reader.required_argument_or_property(&ID),
-            version: reader.property(&VERSION),
-            loader: reader.property(&LOADER),
-            files: reader.list_property(&FILES),
-        }
-    }
-}
-
-impl KdlWrite for ModrinthAddon {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.id.as_str());
-        push_property(node, &VERSION, self.version.as_deref());
-        push_property(node, &LOADER, self.loader.as_deref());
-        if !self.files.is_empty() {
-            node.push((FILES.name, self.files.join(" ")));
-        }
     }
 }

@@ -1,9 +1,6 @@
 use std::{fmt, str::FromStr};
 
-use kdl::KdlNode;
-use mcman_kdl::{
-    push_property, Choice, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
-};
+use mcman_kdl::{Choice, EntryDescription, ValueKind};
 use thiserror::Error;
 
 use crate::addons::AddonKind;
@@ -82,34 +79,10 @@ impl fmt::Display for ServerSoftware {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct BuildToolsAddon {
-    pub software: ServerSoftware,
-    pub version: Option<String>,
-    pub build: Option<String>,
-}
-
-impl KdlVariant for BuildToolsAddon {
-    const TYPE_NAME: &'static str = "buildtools";
-    const MEANING: &'static str = "Spigot or CraftBukkit server jar built with BuildTools";
-}
-
-impl KdlRead for BuildToolsAddon {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            software: reader.parsed_argument(&SOFTWARE).unwrap_or_default(),
-            version: reader.property(&VERSION),
-            build: reader.property(&BUILD),
-        }
-    }
-}
-
-impl KdlWrite for BuildToolsAddon {
-    fn write(&self, node: &mut KdlNode) {
-        if self.software != ServerSoftware::default() {
-            node.push(self.software.name());
-        }
-        push_property(node, &VERSION, self.version.as_deref());
-        push_property(node, &BUILD, self.build.as_deref());
+addon_source! {
+    BuildToolsAddon("buildtools", "Spigot or CraftBukkit server jar built with BuildTools") {
+        software: ServerSoftware = default_argument(SOFTWARE),
+        version: Option<String> = property(VERSION),
+        build: Option<String> = property(BUILD),
     }
 }

@@ -1,7 +1,4 @@
-use kdl::KdlNode;
-use mcman_kdl::{
-    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
-};
+use mcman_kdl::{EntryDescription, ValueKind};
 
 use crate::addons::AddonKind;
 use crate::value::ModelValue;
@@ -18,29 +15,9 @@ pub(super) const VERSION: EntryDescription = EntryDescription::new(
 )
 .with_default("Latest version");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CurseForgeAddon {
-    pub project: String,
-    pub version: Option<String>,
-}
-
-impl KdlVariant for CurseForgeAddon {
-    const TYPE_NAME: &'static str = "curseforge";
-    const MEANING: &'static str = "CurseForge project";
-}
-
-impl KdlRead for CurseForgeAddon {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            project: reader.required_argument_or_property(&PROJECT),
-            version: reader.property(&VERSION),
-        }
-    }
-}
-
-impl KdlWrite for CurseForgeAddon {
-    fn write(&self, node: &mut KdlNode) {
-        node.push(self.project.as_str());
-        push_property(node, &VERSION, self.version.as_deref());
+addon_source! {
+    CurseForgeAddon("curseforge", "CurseForge project") {
+        project: String = required_argument_or_property(PROJECT),
+        version: Option<String> = property(VERSION),
     }
 }
