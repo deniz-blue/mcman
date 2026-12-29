@@ -1,0 +1,94 @@
+CurseForgeManifest {
+    minecraft: CurseForgeMinecraft {
+        version: "1.21.1",
+        mod_loaders: [
+            CurseForgeModLoader {
+                id: "fabric-0.16.10",
+                primary: true,
+            },
+        ],
+    },
+    manifest_type: MinecraftModpack,
+    manifest_version: 1,
+    name: "My Pack",
+    version: "1.0.0",
+    author: "miso",
+    files: [
+        CurseForgeManifestFile {
+            project_id: 238222,
+            file_id: 111,
+            required: true,
+        },
+    ],
+    overrides: "overrides",
+}
+{
+    "fabric": "0.16.10",
+    "minecraft": "1.21.1",
+}
+[
+    CurseForgeOverrideEntry {
+        name: RelativePath(
+            "overrides/mods/sodium.jar",
+        ),
+        path: RelativePath(
+            "mods/sodium.jar",
+        ),
+    },
+    CurseForgeOverrideEntry {
+        name: RelativePath(
+            "overrides/mods/other.jar",
+        ),
+        path: RelativePath(
+            "mods/other.jar",
+        ),
+    },
+    CurseForgeOverrideEntry {
+        name: RelativePath(
+            "overrides/mods/extra.jar",
+        ),
+        path: RelativePath(
+            "mods/extra.jar",
+        ),
+    },
+    CurseForgeOverrideEntry {
+        name: RelativePath(
+            "overrides/resourcepacks/faithful.zip",
+        ),
+        path: RelativePath(
+            "resourcepacks/faithful.zip",
+        ),
+    },
+    CurseForgeOverrideEntry {
+        name: RelativePath(
+            "overrides/config/a.toml",
+        ),
+        path: RelativePath(
+            "config/a.toml",
+        ),
+    },
+    CurseForgeOverrideEntry {
+        name: RelativePath(
+            "overrides/start.sh",
+        ),
+        path: RelativePath(
+            "start.sh",
+        ),
+    },
+    CurseForgeOverrideEntry {
+        name: RelativePath(
+            "overrides/server.properties",
+        ),
+        path: RelativePath(
+            "server.properties",
+        ),
+    },
+    CurseForgeOverrideEntry {
+        name: RelativePath(
+            "overrides/options.txt",
+        ),
+        path: RelativePath(
+            "options.txt",
+        ),
+    },
+]

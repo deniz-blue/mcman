@@ -1,0 +1,133 @@
+MrpackIndex {
+    format_version: 1,
+    game: Minecraft,
+    version_id: "1.0.0",
+    name: "My Pack",
+    summary: Some(
+        "A made-up pack",
+    ),
+    files: [
+        MrpackFile {
+            path: RelativePath(
+                "mods/extra.jar",
+            ),
+            hashes: Checksums(
+                {
+                    Sha1: "e8e0c17f15970a9ee005bf1d5f92ac0389f5903b",
+                    Sha512: "252db7cee8532aff5dd0baad01c1f39c2c15dd0922982b8a856daabe92a3d1776997d9fdbf313ae13878d99982d90c1fe98443446d63bbb89dfd83f7548fc97d",
+                },
+            ),
+            env: None,
+            downloads: [
+                "https://cdn.invalid/mods/extra.jar",
+            ],
+            file_size: 24,
+        },
+        MrpackFile {
+            path: RelativePath(
+                "mods/jei.jar",
+            ),
+            hashes: Checksums(
+                {
+                    Sha1: "849f33385cfbc33d9959cad2e2fdec28a557136a",
+                    Sha512: "bf5b2c0b1e746453c2f4c09e7c45791c902112412c30b24693d7469e194a1a690044cec5534559e6aefde8d59385978eb643a0c8b0d88cf6a529049a1d64e776",
+                },
+            ),
+            env: Some(
+                MrpackEnv {
+                    client: Required,
+                    server: Unsupported,
+                },
+            ),
+            downloads: [
+                "https://cdn.invalid/mods/jei.jar",
+            ],
+            file_size: 22,
+        },
+        MrpackFile {
+            path: RelativePath(
+                "mods/other.jar",
+            ),
+            hashes: Checksums(
+                {
+                    Sha1: "362a4149ee80b8d8bd0b076b3e389dde28ca0b06",
+                    Sha256: "e1f6dd8da6193cfe9b8329fc2fedc1a48534832b4e698f15b658ad637830e4a8",
+                    Sha512: "9cd6d36ca45d76c5ec7a9ab760bdab83bcf2808e104280fd0c9ea2e4d41af028ba0e8fb01682b2baac026d893d1d282d0e82d35bd6b3873ecb0b89f20d105a73",
+                },
+            ),
+            env: Some(
+                MrpackEnv {
+                    client: Unsupported,
+                    server: Required,
+                },
+            ),
+            downloads: [
+                "https://cdn.invalid/mods/other.jar",
+            ],
+            file_size: 24,
+        },
+        MrpackFile {
+            path: RelativePath(
+                "mods/sodium.jar",
+            ),
+            hashes: Checksums(
+                {
+                    Sha1: "7ae1e49d46010e34e9c6a694f11895f3f28f69bc",
+                    Sha512: "86f72e2c543f047dba0ba4a656d8d54f5680727204d43fefbc1c7209dc4fe91911fe051c95137ef2e3ad3b5fa9c47ec6a4215077a6f862c3e16f44477b87288f",
+                },
+            ),
+            env: None,
+            downloads: [
+                "https://cdn.invalid/mods/sodium.jar",
+            ],
+            file_size: 25,
+        },
+        MrpackFile {
+            path: RelativePath(
+                "resourcepacks/faithful.zip",
+            ),
+            hashes: Checksums(
+                {
+                    Sha1: "94fc2a0c540cd0551b30ed4e44252c154e210b0f",
+                    Sha512: "347f720f7bd389e6b18ee7003af0214c2f112199a70d77bbdfdf3a3fa7f1e37cfba559a6f8818caf499d2a72ec65246c542dfe88f8ea44e0595f4d1639a78dc5",
+                },
+            ),
+            env: Some(
+                MrpackEnv {
+                    client: Required,
+                    server: Unsupported,
+                },
+            ),
+            downloads: [
+                "https://cdn.invalid/resourcepacks/faithful.zip",
+            ],
+            file_size: 36,
+        },
+    ],
+    dependencies: {
+        "fabric-loader": "0.16.10",
+        "minecraft": "1.21.1",
+    },
+}
+both lists mods/extra.jar
+both lists mods/jei.jar
+both lists mods/other.jar
+both lists mods/sodium.jar
+both lists resourcepacks/faithful.zip
+both copies overrides/config/a.toml to config/a.toml for both, executable false
+both copies client-overrides/options.txt to options.txt for client, executable false
+both copies server-overrides/server.properties to server.properties for server, executable false
+both copies overrides/start.sh to start.sh for both, executable true
+client lists mods/extra.jar
+client lists mods/jei.jar
+client lists mods/sodium.jar
+client lists resourcepacks/faithful.zip
+client copies overrides/config/a.toml to config/a.toml for both, executable false
+client copies client-overrides/options.txt to options.txt for client, executable false
+client copies overrides/start.sh to start.sh for both, executable true
+server lists mods/extra.jar
+server lists mods/other.jar
+server lists mods/sodium.jar
+server copies overrides/config/a.toml to config/a.toml for both, executable false
+server copies server-overrides/server.properties to server.properties for server, executable false
+server copies overrides/start.sh to start.sh for both, executable true

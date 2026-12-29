@@ -1,0 +1,175 @@
+== content/mods/extra.json
+{
+  "name": "extra",
+  "side": "auto",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "url",
+  "sources": {
+    "url": {
+      "url": "https://cdn.invalid/mods/extra.jar",
+      "slug": "",
+      "filename": "extra.jar",
+      "downloadUrl": "https://cdn.invalid/mods/extra.jar",
+      "sha1": "e8e0c17f15970a9ee005bf1d5f92ac0389f5903b",
+      "sha512": "252db7cee8532aff5dd0baad01c1f39c2c15dd0922982b8a856daabe92a3d1776997d9fdbf313ae13878d99982d90c1fe98443446d63bbb89dfd83f7548fc97d",
+      "fileSize": 24
+    }
+  },
+  "dependents": [],
+  "clientSide": "required",
+  "serverSide": "required"
+}
+== content/mods/jei.json
+{
+  "name": "jei",
+  "side": "client",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "url",
+  "sources": {
+    "url": {
+      "url": "https://cdn.invalid/mods/jei.jar",
+      "slug": "",
+      "filename": "jei.jar",
+      "downloadUrl": "https://cdn.invalid/mods/jei.jar",
+      "sha1": "849f33385cfbc33d9959cad2e2fdec28a557136a",
+      "fileSize": 22
+    }
+  },
+  "dependents": [],
+  "clientSide": "required",
+  "serverSide": "unsupported"
+}
+== content/mods/other.json
+{
+  "name": "other",
+  "side": "server",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "url",
+  "sources": {
+    "url": {
+      "url": "https://cdn.invalid/mods/other.jar",
+      "slug": "",
+      "filename": "other.jar",
+      "downloadUrl": "https://cdn.invalid/mods/other.jar",
+      "sha1": "362a4149ee80b8d8bd0b076b3e389dde28ca0b06",
+      "fileSize": 24
+    }
+  },
+  "dependents": [],
+  "clientSide": "unsupported",
+  "serverSide": "required"
+}
+== content/mods/sodium.json
+{
+  "name": "Sodium",
+  "side": "auto",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "modrinth",
+  "sources": {
+    "modrinth": {
+      "id": "AANobbMI",
+      "slug": "sodium",
+      "versionId": "SodOld13",
+      "filename": "sodium.jar",
+      "downloadUrl": "https://cdn.invalid/mods/sodium.jar",
+      "sha1": "7ae1e49d46010e34e9c6a694f11895f3f28f69bc",
+      "sha512": "86f72e2c543f047dba0ba4a656d8d54f5680727204d43fefbc1c7209dc4fe91911fe051c95137ef2e3ad3b5fa9c47ec6a4215077a6f862c3e16f44477b87288f",
+      "fileSize": 25
+    }
+  },
+  "dependents": [],
+  "clientSide": "required",
+  "serverSide": "required"
+}
+== content/resourcepacks/faithful.json
+{
+  "name": "Faithful",
+  "side": "client",
+  "explicit": true,
+  "disabled": false,
+  "preferred": "modrinth",
+  "sources": {
+    "modrinth": {
+      "id": "FaithFul",
+      "slug": "FaithFul",
+      "versionId": "FaithV01",
+      "filename": "faithful.zip",
+      "downloadUrl": "https://cdn.invalid/resourcepacks/faithful.zip",
+      "sha1": "94fc2a0c540cd0551b30ed4e44252c154e210b0f",
+      "sha512": "347f720f7bd389e6b18ee7003af0214c2f112199a70d77bbdfdf3a3fa7f1e37cfba559a6f8818caf499d2a72ec65246c542dfe88f8ea44e0595f4d1639a78dc5",
+      "fileSize": 36
+    }
+  },
+  "dependents": [],
+  "clientSide": "required",
+  "serverSide": "unsupported"
+}
+== index.json
+{
+  "files": [
+    {
+      "path": "content/mods/extra.json",
+      "sha1": "767a2a355c96fa024ce211c964326daecf7273c3"
+    },
+    {
+      "path": "content/mods/jei.json",
+      "sha1": "5e31bc1fb6559daa04c29c748757eccbe5dc132b"
+    },
+    {
+      "path": "content/mods/other.json",
+      "sha1": "676cd4e24a4304af775497d4e20bdc1f99515094"
+    },
+    {
+      "path": "content/mods/sodium.json",
+      "sha1": "0af05c25b888d16aee1bac128607738d4ee638d1"
+    },
+    {
+      "path": "content/resourcepacks/faithful.json",
+      "sha1": "520ad41c3935d93777054be60a9cfe677f8434f1"
+    },
+    {
+      "path": "overrides/config/a.toml",
+      "sha1": "31bd2185b0feac6e0c3da31b83b83819ef32a9a6"
+    },
+    {
+      "path": "overrides/options.txt",
+      "sha1": "acf6a6dbe9dc59c0cda26f99332315517ecda8e6",
+      "side": "client"
+    },
+    {
+      "path": "overrides/server.properties",
+      "sha1": "f2750d577290f921b403e4a31bf2c92c692465be",
+      "side": "server"
+    },
+    {
+      "path": "overrides/start.sh",
+      "sha1": "bd971bec88149956458a10fc9c5ecb3eb99dd452"
+    }
+  ]
+}
+== modpack.json
+{
+  "name": "My Pack",
+  "version": "1.0.0",
+  "minecraft": "1.21.1",
+  "loader": "fabric",
+  "loaderVersion": "0.16.10",
+  "channel": "release",
+  "overrideSides": {
+    "options.txt": "client",
+    "server.properties": "server"
+  },
+  "formatVersion": 1
+}
+== overrides/config/a.toml
+a = 1
+== overrides/options.txt
+fov:1.0
+== overrides/server.properties
+motd=hi
+== overrides/start.sh executable
+#!/bin/sh

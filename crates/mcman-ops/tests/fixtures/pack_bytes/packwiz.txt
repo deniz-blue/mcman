@@ -1,0 +1,143 @@
+== .packwizignore
+unsup.toml
+== config/a.toml
+a = 1
+== config/kept.toml
+b = 2
+== index.toml
+hash-format = "sha256"
+
+[[files]]
+file = "config/a.toml"
+hash = "cb78bd8a17f7b751fe0d4663366dcbc257204033ef7ddd64b1f2969573b5b2e2"
+
+[[files]]
+file = "config/kept.toml"
+hash = "17dd98c94951360cbd9b278de6650598290a9f9121367458640c94bfbbd2c037"
+preserve = true
+
+[[files]]
+file = "mods/extra.pw.toml"
+hash = "c17c646bdda17c3640dfb01e48bd2f783d14c3976e0b4eb96159955d01398872"
+metafile = true
+
+[[files]]
+file = "mods/jei.pw.toml"
+hash = "27db710d50eb84189b06856e5117d522eb2b93fe24427b7cfe22823ceb0cd524"
+metafile = true
+
+[[files]]
+file = "mods/kept.pw.toml"
+hash = "88e9d3dd1b13077a37f727873b1da765f58bd4087621d97869418a38e208b3e9"
+metafile = true
+preserve = true
+
+[[files]]
+file = "mods/other.pw.toml"
+hash = "6343c5b217f73e239f71066a60f56d3b81e33a2b3f7ba7eae551d9b9e1504d27"
+metafile = true
+
+[[files]]
+file = "mods/sodium.pw.toml"
+hash = "3b5dac1e9252017fb764b23a020bad01e7841e74f80e75b5f3ab1a337e17f7c6"
+metafile = true
+
+[[files]]
+file = "resourcepacks/faithful.pw.toml"
+hash = "2ea300217197fb0bebd1594c85f6ccb799b547985d276bd3be4b737c362e4847"
+metafile = true
+
+[[files]]
+file = "start.sh"
+hash = "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf"
+== mods/extra.pw.toml
+name = "extra"
+filename = "extra.jar"
+side = "both"
+
+[download]
+url = "https://cdn.invalid/mods/extra.jar"
+hash = "252db7cee8532aff5dd0baad01c1f39c2c15dd0922982b8a856daabe92a3d1776997d9fdbf313ae13878d99982d90c1fe98443446d63bbb89dfd83f7548fc97d"
+hash-format = "sha512"
+
+[option]
+optional = true
+description = "More of it"
+== mods/jei.pw.toml
+name = "JEI"
+filename = "jei.jar"
+side = "client"
+
+[download]
+hash-format = "sha1"
+hash = "849f33385cfbc33d9959cad2e2fdec28a557136a"
+mode = "metadata:curseforge"
+
+[update.curseforge]
+file-id = 111
+project-id = 238222
+== mods/kept.pw.toml
+name = "kept"
+filename = "kept.jar"
+side = "both"
+
+[download]
+url = "https://cdn.invalid/mods/kept.jar"
+hash = "9cc4f191619d7fe9378e8861be7f3222ebece680"
+hash-format = "sha1"
+== mods/other.pw.toml
+name = "Other Mod"
+filename = "other.jar"
+side = "server"
+
+[download]
+url = "https://cdn.invalid/mods/other.jar"
+hash = "e1f6dd8da6193cfe9b8329fc2fedc1a48534832b4e698f15b658ad637830e4a8"
+hash-format = "sha256"
+== mods/sodium.pw.toml
+name = "Sodium"
+filename = "sodium.jar"
+side = "both"
+
+[download]
+url = "https://cdn.invalid/mods/sodium.jar"
+hash = "86f72e2c543f047dba0ba4a656d8d54f5680727204d43fefbc1c7209dc4fe91911fe051c95137ef2e3ad3b5fa9c47ec6a4215077a6f862c3e16f44477b87288f"
+hash-format = "sha512"
+
+[update.modrinth]
+mod-id = "AANobbMI"
+version = "SodOld13"
+== pack.toml
+name = "My Pack"
+author = "miso"
+version = "1.0.0"
+description = "A made-up pack"
+pack-format = "packwiz:1.1.0"
+
+[index]
+file = "index.toml"
+hash-format = "sha256"
+hash = "bef67035ae82c3927be67a744d7a883c1a23d37225f156dacc338895760450a0"
+
+[versions]
+fabric = "0.16.10"
+minecraft = "1.21.1"
+unsup = "1.1.0"
+== resourcepacks/faithful.pw.toml
+name = "Faithful"
+filename = "faithful.zip"
+side = "client"
+
+[download]
+url = "https://cdn.invalid/resourcepacks/faithful.zip"
+hash = "347f720f7bd389e6b18ee7003af0214c2f112199a70d77bbdfdf3a3fa7f1e37cfba559a6f8818caf499d2a72ec65246c542dfe88f8ea44e0595f4d1639a78dc5"
+hash-format = "sha512"
+
+[update.modrinth]
+mod-id = "FaithFul"
+version = "FaithV01"
+== start.sh executable
+#!/bin/sh
+== unsup.toml
+[metafile.sodium]
+flavor = "extra"

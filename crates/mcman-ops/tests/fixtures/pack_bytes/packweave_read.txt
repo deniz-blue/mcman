@@ -1,0 +1,253 @@
+PackweaveManifest {
+    name: "My Pack",
+    version: "1.0.0",
+    minecraft: "1.21.1",
+    loader: Named(
+        "fabric",
+    ),
+    loader_version: Some(
+        "0.16.10",
+    ),
+    channel: Release,
+    datapacks: None,
+    override_sides: {
+        "options.txt": Client,
+        "server.properties": Server,
+    },
+    format_version: 1,
+}
+PackweaveIndex {
+    files: [
+        PackweaveIndexFile {
+            path: RelativePath(
+                "content/mods/extra.json",
+            ),
+            sha1: "767a2a355c96fa024ce211c964326daecf7273c3",
+            side: None,
+        },
+        PackweaveIndexFile {
+            path: RelativePath(
+                "content/mods/jei.json",
+            ),
+            sha1: "5e31bc1fb6559daa04c29c748757eccbe5dc132b",
+            side: None,
+        },
+        PackweaveIndexFile {
+            path: RelativePath(
+                "content/mods/other.json",
+            ),
+            sha1: "676cd4e24a4304af775497d4e20bdc1f99515094",
+            side: None,
+        },
+        PackweaveIndexFile {
+            path: RelativePath(
+                "content/mods/sodium.json",
+            ),
+            sha1: "0af05c25b888d16aee1bac128607738d4ee638d1",
+            side: None,
+        },
+        PackweaveIndexFile {
+            path: RelativePath(
+                "content/resourcepacks/faithful.json",
+            ),
+            sha1: "520ad41c3935d93777054be60a9cfe677f8434f1",
+            side: None,
+        },
+        PackweaveIndexFile {
+            path: RelativePath(
+                "overrides/config/a.toml",
+            ),
+            sha1: "31bd2185b0feac6e0c3da31b83b83819ef32a9a6",
+            side: None,
+        },
+        PackweaveIndexFile {
+            path: RelativePath(
+                "overrides/options.txt",
+            ),
+            sha1: "acf6a6dbe9dc59c0cda26f99332315517ecda8e6",
+            side: Some(
+                Client,
+            ),
+        },
+        PackweaveIndexFile {
+            path: RelativePath(
+                "overrides/server.properties",
+            ),
+            sha1: "f2750d577290f921b403e4a31bf2c92c692465be",
+            side: Some(
+                Server,
+            ),
+        },
+        PackweaveIndexFile {
+            path: RelativePath(
+                "overrides/start.sh",
+            ),
+            sha1: "bd971bec88149956458a10fc9c5ecb3eb99dd452",
+            side: None,
+        },
+    ],
+}
+content/mods/extra.json runs on both, copied to None
+PackweaveContent {
+    name: "extra",
+    side: Auto,
+    explicit: true,
+    disabled: false,
+    preferred: Url,
+    sources: {
+        Url: PackweaveSource {
+            id: None,
+            url: Some(
+                "https://cdn.invalid/mods/extra.jar",
+            ),
+            slug: "",
+            version_id: None,
+            filename: "extra.jar",
+            download_url: "https://cdn.invalid/mods/extra.jar",
+            sha1: Some(
+                "e8e0c17f15970a9ee005bf1d5f92ac0389f5903b",
+            ),
+            sha512: Some(
+                "252db7cee8532aff5dd0baad01c1f39c2c15dd0922982b8a856daabe92a3d1776997d9fdbf313ae13878d99982d90c1fe98443446d63bbb89dfd83f7548fc97d",
+            ),
+            file_size: Some(
+                24,
+            ),
+        },
+    },
+    dependents: [],
+    client_side: Required,
+    server_side: Required,
+}
+content/mods/jei.json runs on both, copied to None
+PackweaveContent {
+    name: "jei",
+    side: Client,
+    explicit: true,
+    disabled: false,
+    preferred: Url,
+    sources: {
+        Url: PackweaveSource {
+            id: None,
+            url: Some(
+                "https://cdn.invalid/mods/jei.jar",
+            ),
+            slug: "",
+            version_id: None,
+            filename: "jei.jar",
+            download_url: "https://cdn.invalid/mods/jei.jar",
+            sha1: Some(
+                "849f33385cfbc33d9959cad2e2fdec28a557136a",
+            ),
+            sha512: None,
+            file_size: Some(
+                22,
+            ),
+        },
+    },
+    dependents: [],
+    client_side: Required,
+    server_side: Unsupported,
+}
+content/mods/other.json runs on both, copied to None
+PackweaveContent {
+    name: "other",
+    side: Server,
+    explicit: true,
+    disabled: false,
+    preferred: Url,
+    sources: {
+        Url: PackweaveSource {
+            id: None,
+            url: Some(
+                "https://cdn.invalid/mods/other.jar",
+            ),
+            slug: "",
+            version_id: None,
+            filename: "other.jar",
+            download_url: "https://cdn.invalid/mods/other.jar",
+            sha1: Some(
+                "362a4149ee80b8d8bd0b076b3e389dde28ca0b06",
+            ),
+            sha512: None,
+            file_size: Some(
+                24,
+            ),
+        },
+    },
+    dependents: [],
+    client_side: Unsupported,
+    server_side: Required,
+}
+content/mods/sodium.json runs on both, copied to None
+PackweaveContent {
+    name: "Sodium",
+    side: Auto,
+    explicit: true,
+    disabled: false,
+    preferred: Modrinth,
+    sources: {
+        Modrinth: PackweaveSource {
+            id: Some(
+                "AANobbMI",
+            ),
+            url: None,
+            slug: "sodium",
+            version_id: Some(
+                "SodOld13",
+            ),
+            filename: "sodium.jar",
+            download_url: "https://cdn.invalid/mods/sodium.jar",
+            sha1: Some(
+                "7ae1e49d46010e34e9c6a694f11895f3f28f69bc",
+            ),
+            sha512: Some(
+                "86f72e2c543f047dba0ba4a656d8d54f5680727204d43fefbc1c7209dc4fe91911fe051c95137ef2e3ad3b5fa9c47ec6a4215077a6f862c3e16f44477b87288f",
+            ),
+            file_size: Some(
+                25,
+            ),
+        },
+    },
+    dependents: [],
+    client_side: Required,
+    server_side: Required,
+}
+content/resourcepacks/faithful.json runs on both, copied to None
+PackweaveContent {
+    name: "Faithful",
+    side: Client,
+    explicit: true,
+    disabled: false,
+    preferred: Modrinth,
+    sources: {
+        Modrinth: PackweaveSource {
+            id: Some(
+                "FaithFul",
+            ),
+            url: None,
+            slug: "FaithFul",
+            version_id: Some(
+                "FaithV01",
+            ),
+            filename: "faithful.zip",
+            download_url: "https://cdn.invalid/resourcepacks/faithful.zip",
+            sha1: Some(
+                "94fc2a0c540cd0551b30ed4e44252c154e210b0f",
+            ),
+            sha512: Some(
+                "347f720f7bd389e6b18ee7003af0214c2f112199a70d77bbdfdf3a3fa7f1e37cfba559a6f8818caf499d2a72ec65246c542dfe88f8ea44e0595f4d1639a78dc5",
+            ),
+            file_size: Some(
+                36,
+            ),
+        },
+    },
+    dependents: [],
+    client_side: Required,
+    server_side: Unsupported,
+}
+overrides/config/a.toml runs on both, copied to Some(RelativePath("config/a.toml"))
+overrides/options.txt runs on client, copied to Some(RelativePath("options.txt"))
+overrides/server.properties runs on server, copied to Some(RelativePath("server.properties"))
+overrides/start.sh runs on both, copied to Some(RelativePath("start.sh"))

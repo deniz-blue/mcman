@@ -1,0 +1,250 @@
+UnsupVersion { name: "1.0.0", code: 1 }
+== blobs/82/82f24b78b6f9fd3c8fbddd8fbb072197b1b18bc3ca1bf7eb50b496ce1524e95a
+motd=hi
+== blobs/a8/a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf
+#!/bin/sh
+== blobs/b7/b7ba6b128734e743f66d75bd79a32da4826f7b790ac388d075a283ce1965164d
+fov:1.0
+== blobs/cb/cb78bd8a17f7b751fe0d4663366dcbc257204033ef7ddd64b1f2969573b5b2e2
+a = 1
+== bootstrap.json
+{
+  "unsup_manifest": "bootstrap-1",
+  "version": {
+    "name": "1.0.0",
+    "code": 1
+  },
+  "hash_function": "SHA-2 256",
+  "files": [
+    {
+      "path": "config/a.toml",
+      "hash": "cb78bd8a17f7b751fe0d4663366dcbc257204033ef7ddd64b1f2969573b5b2e2",
+      "size": 6,
+      "envs": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "path": "mods/extra.jar",
+      "hash": "d557e0432d622b1e6a424b2c734470a19981cd36e619677d0ebade6e12ef742e",
+      "size": 24,
+      "url": "https://cdn.invalid/mods/extra.jar",
+      "envs": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "path": "mods/jei.jar",
+      "hash": "b190780370cffc034e4c4ca056adcee81c4bf909fb454123462694cca7fa37b8",
+      "size": 22,
+      "url": "https://cdn.invalid/mods/jei.jar",
+      "envs": [
+        "client"
+      ]
+    },
+    {
+      "path": "mods/other.jar",
+      "hash": "e1f6dd8da6193cfe9b8329fc2fedc1a48534832b4e698f15b658ad637830e4a8",
+      "size": 24,
+      "url": "https://cdn.invalid/mods/other.jar",
+      "envs": [
+        "server"
+      ]
+    },
+    {
+      "path": "mods/sodium.jar",
+      "hash": "6cb7ac569279d0b45f3c89a494ce4f9bcf20fc709d45b0ed43f640e19d1f05fc",
+      "size": 25,
+      "url": "https://cdn.invalid/mods/sodium.jar",
+      "envs": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "path": "options.txt",
+      "hash": "b7ba6b128734e743f66d75bd79a32da4826f7b790ac388d075a283ce1965164d",
+      "size": 8,
+      "envs": [
+        "client"
+      ]
+    },
+    {
+      "path": "resourcepacks/faithful.zip",
+      "hash": "cd7bc1745d92adc23095e6e77705e073429eef21c03ba7ef86b9523937a5f2d0",
+      "size": 36,
+      "url": "https://cdn.invalid/resourcepacks/faithful.zip",
+      "envs": [
+        "client"
+      ]
+    },
+    {
+      "path": "server.properties",
+      "hash": "82f24b78b6f9fd3c8fbddd8fbb072197b1b18bc3ca1bf7eb50b496ce1524e95a",
+      "size": 8,
+      "envs": [
+        "server"
+      ]
+    },
+    {
+      "path": "start.sh",
+      "hash": "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf",
+      "size": 10,
+      "envs": [
+        "client",
+        "server"
+      ]
+    }
+  ]
+}
+== manifest.json
+{
+  "unsup_manifest": "root-1",
+  "name": "My Pack",
+  "versions": {
+    "current": {
+      "name": "1.0.0",
+      "code": 1
+    }
+  }
+}
+UnsupVersion { name: "1.0.0", code: 2 }
+== blobs/13/1382c01db535c28d9d2e3137ea7b6ff14ed03537bc4dab2e8d40182bd48bbd69
+a = 2
+== bootstrap.json
+{
+  "unsup_manifest": "bootstrap-1",
+  "version": {
+    "name": "1.0.0",
+    "code": 2
+  },
+  "hash_function": "SHA-2 256",
+  "files": [
+    {
+      "path": "config/a.toml",
+      "hash": "1382c01db535c28d9d2e3137ea7b6ff14ed03537bc4dab2e8d40182bd48bbd69",
+      "size": 6,
+      "envs": [
+        "client"
+      ]
+    },
+    {
+      "path": "mods/extra.jar",
+      "hash": "d557e0432d622b1e6a424b2c734470a19981cd36e619677d0ebade6e12ef742e",
+      "size": 24,
+      "url": "https://cdn.invalid/mods/extra.jar",
+      "envs": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "path": "mods/jei.jar",
+      "hash": "b190780370cffc034e4c4ca056adcee81c4bf909fb454123462694cca7fa37b8",
+      "size": 22,
+      "url": "https://cdn.invalid/mods/jei.jar",
+      "envs": [
+        "client"
+      ]
+    },
+    {
+      "path": "mods/other.jar",
+      "hash": "e1f6dd8da6193cfe9b8329fc2fedc1a48534832b4e698f15b658ad637830e4a8",
+      "size": 24,
+      "url": "https://cdn.invalid/mods/other.jar",
+      "envs": [
+        "server"
+      ]
+    },
+    {
+      "path": "mods/sodium.jar",
+      "hash": "6cb7ac569279d0b45f3c89a494ce4f9bcf20fc709d45b0ed43f640e19d1f05fc",
+      "size": 25,
+      "url": "https://cdn.invalid/mods/sodium.jar",
+      "envs": [
+        "client",
+        "server"
+      ]
+    },
+    {
+      "path": "resourcepacks/faithful.zip",
+      "hash": "cd7bc1745d92adc23095e6e77705e073429eef21c03ba7ef86b9523937a5f2d0",
+      "size": 36,
+      "url": "https://cdn.invalid/resourcepacks/faithful.zip",
+      "envs": [
+        "client"
+      ]
+    }
+  ]
+}
+== manifest.json
+{
+  "unsup_manifest": "root-1",
+  "name": "My Pack",
+  "versions": {
+    "current": {
+      "name": "1.0.0",
+      "code": 2
+    }
+  }
+}
+== versions/2.json
+{
+  "unsup_manifest": "update-1",
+  "hash_function": "SHA-2 256",
+  "changes": [
+    {
+      "path": "config/a.toml",
+      "from_hash": "cb78bd8a17f7b751fe0d4663366dcbc257204033ef7ddd64b1f2969573b5b2e2",
+      "from_size": 6,
+      "to_hash": null,
+      "to_size": 0,
+      "envs": [
+        "server"
+      ]
+    },
+    {
+      "path": "config/a.toml",
+      "from_hash": "cb78bd8a17f7b751fe0d4663366dcbc257204033ef7ddd64b1f2969573b5b2e2",
+      "from_size": 6,
+      "to_hash": "1382c01db535c28d9d2e3137ea7b6ff14ed03537bc4dab2e8d40182bd48bbd69",
+      "to_size": 6,
+      "envs": [
+        "client"
+      ]
+    },
+    {
+      "path": "options.txt",
+      "from_hash": "b7ba6b128734e743f66d75bd79a32da4826f7b790ac388d075a283ce1965164d",
+      "from_size": 8,
+      "to_hash": null,
+      "to_size": 0,
+      "envs": [
+        "client"
+      ]
+    },
+    {
+      "path": "server.properties",
+      "from_hash": "82f24b78b6f9fd3c8fbddd8fbb072197b1b18bc3ca1bf7eb50b496ce1524e95a",
+      "from_size": 8,
+      "to_hash": null,
+      "to_size": 0,
+      "envs": [
+        "server"
+      ]
+    },
+    {
+      "path": "start.sh",
+      "from_hash": "a8076d3d28d21e02012b20eaf7dbf75409a6277134439025f282e368e3305abf",
+      "from_size": 10,
+      "to_hash": null,
+      "to_size": 0,
+      "envs": [
+        "client",
+        "server"
+      ]
+    }
+  ]
+}

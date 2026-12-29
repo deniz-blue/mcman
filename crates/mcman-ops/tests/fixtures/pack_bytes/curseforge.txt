@@ -1,0 +1,48 @@
+== pack.zip
+zip sha256 b2dcd32532d42c272c197481b72840767e0af71248b83384b7d06f2b5bb0a840
+-- overrides/mods/sodium.jar 100644 Deflated
+bytes of mods/sodium.jar
+-- overrides/mods/other.jar 100644 Deflated
+bytes of mods/other.jar
+-- overrides/mods/extra.jar 100644 Deflated
+bytes of mods/extra.jar
+-- overrides/resourcepacks/faithful.zip 100644 Deflated
+bytes of resourcepacks/faithful.zip
+-- overrides/config/a.toml 100644 Deflated
+a = 1
+-- overrides/start.sh 100755 Deflated
+#!/bin/sh
+-- overrides/server.properties 100644 Deflated
+motd=hi
+-- overrides/options.txt 100644 Deflated
+fov:1.0
+-- manifest.json 100644 Deflated
+{
+  "minecraft": {
+    "version": "1.21.1",
+    "modLoaders": [
+      {
+        "id": "fabric-0.16.10",
+        "primary": true
+      }
+    ]
+  },
+  "manifestType": "minecraftModpack",
+  "manifestVersion": 1,
+  "name": "My Pack",
+  "version": "1.0.0",
+  "author": "miso",
+  "files": [
+    {
+      "projectID": 238222,
+      "fileID": 111,
+      "required": true
+    }
+  ],
+  "overrides": "overrides"
+}
+(no newline at the end)
+not on CurseForge: mods/extra.jar
+not on CurseForge: mods/other.jar
+not on CurseForge: mods/sodium.jar
+not on CurseForge: resourcepacks/faithful.zip
