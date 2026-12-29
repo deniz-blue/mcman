@@ -3,14 +3,14 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_types::Side;
-use serde::{Deserialize, Serialize};
+use serde::{de::IntoDeserializer, Deserialize, Deserializer, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct PackwizMetafile {
     pub name: String,
     pub filename: RelativePath,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "side_where_empty_is_both")]
     pub side: Side,
     pub download: PackwizMetafileDownload,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -64,7 +64,7 @@ pub enum PackwizListedMetafile {
 pub struct PackwizCurseForgeMetafile {
     pub name: String,
     pub filename: RelativePath,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "side_where_empty_is_both")]
     pub side: Side,
     pub download: PackwizCurseForgeDownload,
     pub update: PackwizCurseForgeUpdates,
@@ -173,4 +173,16 @@ impl PackwizMetafile {
     pub fn checksums(&self) -> Result<Checksums, ChecksumsError> {
         Checksums::new(self.download.hash_format, self.download.hash.clone())
     }
+}
+
+// Prism writes an empty side into the metafiles in its `.index` folders.
+fn side_where_empty_is_both<'de, D: Deserializer<'de>>(reader: D) -> Result<Side, D::Error> {
+    let written = String::deserialize(reader)?;
+    let name = if written.is_empty() {
+        Side::Both.name()
+    } else {
+        &written
+    };
+
+    Side::deserialize(name.into_deserializer())
 }

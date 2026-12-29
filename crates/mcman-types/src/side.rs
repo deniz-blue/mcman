@@ -8,12 +8,8 @@ use thiserror::Error;
 #[serde(rename_all = "lowercase")]
 pub enum Side {
     Client,
-    // Quilt's name for it.
-    #[serde(alias = "dedicated_server")]
     Server,
-    // Prism writes an empty side into the metafiles in its `.index` folders.
     #[default]
-    #[serde(alias = "")]
     Both,
 }
 

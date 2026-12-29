@@ -19,7 +19,29 @@ pub struct QuiltMod {
 struct Minecraft {
     #[serde_as(as = "DefaultOnError")]
     #[serde(default)]
-    environment: Side,
+    environment: Environment,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+enum Environment {
+    Client,
+    // Quilt's name for the server side.
+    #[serde(alias = "server")]
+    DedicatedServer,
+    #[default]
+    #[serde(other)]
+    Both,
+}
+
+impl From<Environment> for Side {
+    fn from(environment: Environment) -> Self {
+        match environment {
+            Environment::Client => Self::Client,
+            Environment::DedicatedServer => Self::Server,
+            Environment::Both => Self::Both,
+        }
+    }
 }
 
 #[derive(Deserialize)]
@@ -196,7 +218,7 @@ impl From<QuiltMod> for Declared {
             version: loader.version,
             provides: provides.collect(),
             dependencies: needed.chain(broken).collect(),
-            runs_on: file.minecraft.environment,
+            runs_on: file.minecraft.environment.into(),
             ..declared_mod(Loader::Quilt, loader.id)
         };
 
