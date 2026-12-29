@@ -21,10 +21,7 @@ impl ResolveContext<'_> {
 
         if fitting.is_empty() && requested.is_none() {
             if let Some(file) = files.first() {
-                let way_out = match property {
-                    "asset" => "Name one with `asset=` to take it anyway.",
-                    _ => "Name one with `artifact=` to take it anyway.",
-                };
+                let way_out = format!("Name one with `{property}=` to take it anyway.");
 
                 return Err(self.no_build(kind, name_of(file), way_out));
             }

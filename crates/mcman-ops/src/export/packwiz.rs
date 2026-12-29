@@ -208,20 +208,15 @@ impl PackwizExport<'_> {
         }
 
         let cached = file.cached_at_path()?;
-        let checksums = self
+        let hash = self
             .ctx
             .store
             .objects()
-            .checksum(&cached.object.key, [HASH_FORMAT])
+            .digest(&cached.object.key, HASH_FORMAT)
             .await?;
-        let hash = checksums
-            .get(HASH_FORMAT)
-            .expect("ObjectStore::checksum computes every algorithm it is given");
 
         let preserve = file.overwrite == Some(false);
-        let insertion = self
-            .builder
-            .add_file(cached.path.clone(), hash.to_owned(), preserve)?;
+        let insertion = self.builder.add_file(cached.path.clone(), hash, preserve)?;
         if insertion == Insertion::Added {
             self.files.push(cached);
         }

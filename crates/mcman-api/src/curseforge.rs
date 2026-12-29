@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::{collections::HashMap, fmt::Display};
 
 use mcman_types::ModLoader;
 use num_enum::{FromPrimitive, IntoPrimitive};
@@ -274,13 +274,13 @@ impl CurseForgeClient {
         }
     }
 
-    pub async fn files_by_id(&self, ids: &[u64]) -> Result<Vec<CurseForgeFile>, ApiError> {
-        let mut files = Vec::with_capacity(ids.len());
+    pub async fn files_by_id(&self, ids: &[u64]) -> Result<HashMap<u64, CurseForgeFile>, ApiError> {
+        let mut files = HashMap::with_capacity(ids.len());
 
         for file_ids in ids.chunks(FILES_PER_REQUEST) {
             let found: Vec<CurseForgeFile> =
                 self.post("mods/files", &FilesRequest { file_ids }).await?;
-            files.extend(found);
+            files.extend(found.into_iter().map(|file| (file.id, file)));
         }
 
         Ok(files)

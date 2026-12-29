@@ -59,9 +59,9 @@ impl DescribeAddon for CurseForgeAddon {
         let Some(file) = file_pinned(self) else {
             return Ok(None);
         };
-        let found = client(ctx)?.files_by_id(&[file]).await.into_diagnostic()?;
+        let mut found = client(ctx)?.files_by_id(&[file]).await.into_diagnostic()?;
 
-        Ok(found.into_iter().next().map(AddonVersionInfo::from))
+        Ok(found.remove(&file).map(AddonVersionInfo::from))
     }
 
     async fn include_in_next_fetch(&self, ctx: &AppContext) {

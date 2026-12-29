@@ -115,6 +115,19 @@ impl ObjectStore {
             .await?)
     }
 
+    pub async fn digest(
+        &self,
+        key: &ObjectKey,
+        algorithm: ChecksumAlgorithm,
+    ) -> Result<String, StoreError> {
+        let checksums = self.checksum(key, [algorithm]).await?;
+
+        Ok(checksums
+            .get(algorithm)
+            .expect("ObjectStore::checksum computes every algorithm it is given")
+            .to_owned())
+    }
+
     pub(crate) fn tmp_file(&self) -> Result<NamedTempFile, StoreError> {
         let file = NamedTempFile::new_in(&self.tmp)
             .map_err(FsError::wrap("could not create a file in", &self.tmp))?;

@@ -37,7 +37,11 @@ pub async fn export(
         }
 
         let cached = file.cached_at_path()?;
-        let hash = sha256_of(ctx, &cached).await?;
+        let hash = ctx
+            .store
+            .objects()
+            .digest(&cached.object.key, ChecksumAlgorithm::Sha256)
+            .await?;
         let url = file
             .contents
             .download()
@@ -136,17 +140,4 @@ async fn published_updates(
     }
 
     Ok(updates)
-}
-
-async fn sha256_of(ctx: &AppContext, file: &ObjectFile) -> Result<String> {
-    let checksums = ctx
-        .store
-        .objects()
-        .checksum(&file.object.key, [ChecksumAlgorithm::Sha256])
-        .await?;
-
-    Ok(checksums
-        .get(ChecksumAlgorithm::Sha256)
-        .expect("ObjectStore::checksum computes every algorithm it is given")
-        .to_owned())
 }

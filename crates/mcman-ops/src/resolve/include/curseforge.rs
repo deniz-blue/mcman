@@ -10,7 +10,7 @@ use mcman_modpack::packwiz::PackwizCurseForgeMetafile;
 
 use crate::{
     context::AppContext,
-    resolve::{include::IncludedDownload, ProviderError},
+    resolve::{addon::curseforge::download_url_of, include::IncludedDownload, ProviderError},
 };
 
 pub(super) struct CurseForgeEntry {
@@ -35,12 +35,7 @@ pub(super) async fn downloads_from_curseforge(
         .iter()
         .map(|entry| entry.metafile.file_id())
         .collect();
-    let files: HashMap<u64, CurseForgeFile> = client
-        .files_by_id(&ids)
-        .await?
-        .into_iter()
-        .map(|file| (file.id, file))
-        .collect();
+    let files = client.files_by_id(&ids).await?;
 
     entries
         .into_iter()
@@ -62,13 +57,7 @@ fn download_of(
             kind: "CurseForge file for",
             name: metafile.name.clone(),
         })?;
-    let url = file
-        .download_url
-        .clone()
-        .filter(|url| !url.is_empty())
-        .ok_or_else(|| ProviderError::CurseForgeDownloadNotAllowed {
-            name: metafile.name.clone(),
-        })?;
+    let url = download_url_of(file, &metafile.name)?;
     let checksums = match metafile.checksums() {
         Some(checksums) => checksums,
         None => sha1_of(file, &metafile.name)?,

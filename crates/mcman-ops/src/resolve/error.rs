@@ -228,7 +228,7 @@ pub enum ProviderError {
         folder: Box<str>,
         kind: &'static str,
         name: Box<str>,
-        way_out: &'static str,
+        way_out: String,
     },
 
     #[error("`{name}` has builds for mod loaders and for plugin servers")]

@@ -16,7 +16,7 @@ use zip::ZipArchive;
 use crate::{
     context::AppContext,
     resolve::{
-        addon::ResolveContext,
+        addon::{curseforge::download_url_of, ResolveContext},
         include::{
             curseforge::sha1_of, extracted, store_pack, IncludedDownload, NamedPack, ReadPack,
         },
@@ -74,12 +74,7 @@ async fn downloads_of(
         })?;
 
     let file_ids: Vec<u64> = listed.iter().map(|file| file.file_id).collect();
-    let files: HashMap<u64, CurseForgeFile> = client
-        .files_by_id(&file_ids)
-        .await?
-        .into_iter()
-        .map(|file| (file.id, file))
-        .collect();
+    let files = client.files_by_id(&file_ids).await?;
     let project_ids: Vec<u64> = listed.iter().map(|file| file.project_id).collect();
     let projects: HashMap<u64, CurseForgeMod> = client
         .mods(&project_ids)
@@ -112,11 +107,7 @@ fn download_of(
             kind: "CurseForge file for",
             name: name.clone(),
         })?;
-    let url = file
-        .download_url
-        .clone()
-        .filter(|url| !url.is_empty())
-        .ok_or_else(|| ProviderError::CurseForgeDownloadNotAllowed { name: name.clone() })?;
+    let url = download_url_of(file, name)?;
     let folder = match project.class_id {
         Some(CurseForgeClass::ResourcePacks) => "resourcepacks",
         Some(CurseForgeClass::ShaderPacks) => "shaderpacks",

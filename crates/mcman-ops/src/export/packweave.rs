@@ -129,7 +129,14 @@ impl PackweaveExport<'_> {
             (sha1.to_owned(), download.size)
         } else {
             let cached = file.cached_at_path()?;
-            (self.sha1_of(&cached).await?, Some(cached.object.size))
+            (
+                self.ctx
+                    .store
+                    .objects()
+                    .digest(&cached.object.key, ChecksumAlgorithm::Sha1)
+                    .await?,
+                Some(cached.object.size),
+            )
         };
 
         self.builder
@@ -147,26 +154,17 @@ impl PackweaveExport<'_> {
         }
 
         let cached = file.cached_at_path()?;
-        let sha1 = self.sha1_of(&cached).await?;
+        let sha1 = self
+            .ctx
+            .store
+            .objects()
+            .digest(&cached.object.key, ChecksumAlgorithm::Sha1)
+            .await?;
         let added = self.builder.add_override(&file.path, sha1, file.side)?;
         self.files
             .extend(added.map(|path| ObjectFile { path, ..cached }));
 
         Ok(())
-    }
-
-    async fn sha1_of(&self, file: &ObjectFile) -> Result<String> {
-        let checksums = self
-            .ctx
-            .store
-            .objects()
-            .checksum(&file.object.key, [ChecksumAlgorithm::Sha1])
-            .await?;
-
-        Ok(checksums
-            .get(ChecksumAlgorithm::Sha1)
-            .expect("ObjectStore::checksum computes every algorithm it is given")
-            .to_owned())
     }
 
     async fn finish(self, header: PackweavePackHeader) -> Result<Vec<ObjectFile>> {

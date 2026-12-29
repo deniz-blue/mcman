@@ -60,6 +60,14 @@ pub async fn find_project(
     })
 }
 
+pub(crate) fn download_url_of(file: &CurseForgeFile, name: &str) -> Result<String, ProviderError> {
+    let url = file.download_url.clone().filter(|url| !url.is_empty());
+
+    url.ok_or_else(|| ProviderError::CurseForgeDownloadNotAllowed {
+        name: name.to_owned(),
+    })
+}
+
 struct CurseForgeLookup<'a> {
     context: &'a ResolveContext<'a>,
     addon: &'a CurseForgeAddon,
@@ -166,10 +174,7 @@ impl<'a> CurseForgeLookup<'a> {
     }
 
     fn download_of(&self, file: &CurseForgeFile) -> Result<DownloadAddon, ProviderError> {
-        let url = file.download_url.clone().filter(|url| !url.is_empty());
-        let url = url.ok_or_else(|| ProviderError::CurseForgeDownloadNotAllowed {
-            name: self.addon.project.clone(),
-        })?;
+        let url = download_url_of(file, &self.addon.project)?;
         let checksums = file
             .sha1()
             .map(|digest| Checksums::new(ChecksumAlgorithm::Sha1, digest.to_owned()))

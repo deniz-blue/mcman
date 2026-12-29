@@ -90,12 +90,12 @@ impl ResolveContext<'_> {
         self.mod_or_plugin_folder().filter(|_| left_some_out)
     }
 
-    fn no_build(&self, kind: ProjectKind, name: &str, way_out: &'static str) -> ProviderError {
+    fn no_build(&self, kind: ProjectKind, name: &str, way_out: impl Into<String>) -> ProviderError {
         ProviderError::NoBuildForFolder {
             folder: self.folder.to_string().into(),
             kind: kind.name(),
             name: name.into(),
-            way_out,
+            way_out: way_out.into(),
         }
     }
 

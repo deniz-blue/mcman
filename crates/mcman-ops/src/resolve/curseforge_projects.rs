@@ -60,7 +60,7 @@ impl ProjectLookups {
             client
                 .files_by_id(&files_of_slugs)
                 .await?
-                .into_iter()
+                .into_values()
                 .map(|file| (file.id, file.mod_id))
                 .collect()
         };
