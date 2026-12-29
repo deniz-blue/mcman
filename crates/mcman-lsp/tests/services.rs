@@ -83,7 +83,7 @@ fn a_mod_with_only_betas_is_warned_about_until_betas_are_asked_for() {
     };
 
     assert!(warned("use modrinth nightly"));
-    assert!(!warned("use modrinth nightly version=beta"));
+    assert!(!warned("use modrinth nightly channel=beta"));
 }
 
 #[test]
@@ -103,10 +103,27 @@ fn hovering_a_mod_with_only_betas_agrees_with_its_warning() {
         release_wanted.contains("only early versions fit this pack"),
         "{release_wanted}"
     );
-    let beta_wanted = shown("use modrinth nig|htly version=beta");
+    let beta_wanted = shown("use modrinth nig|htly channel=beta");
     assert!(
         beta_wanted.contains("latest that fits: `1.0-beta`"),
         "{beta_wanted}"
+    );
+}
+
+#[test]
+fn beta_written_as_a_version_is_reported_with_the_property_to_write() {
+    let mut editor = Editor::with_modrinth();
+    editor.open("target out\nuse modrinth nightly version=beta\n");
+
+    let messages: Vec<String> = editor
+        .diagnostics()
+        .iter()
+        .filter_map(|found| found["message"].as_str().map(str::to_owned))
+        .collect();
+
+    assert!(
+        messages.contains(&"`nightly` has no version `beta`; write channel=beta".to_owned()),
+        "{messages:?}"
     );
 }
 
@@ -123,7 +140,7 @@ fn a_warning_about_a_pack_without_a_platform_names_no_empty_one() {
 
     assert!(
         messages.contains(
-            &"`nightly` has only early versions; write version=\"beta\" or \"alpha\"".to_owned()
+            &"`nightly` has only early versions; write channel=\"beta\" or \"alpha\"".to_owned()
         ),
         "{messages:?}"
     );

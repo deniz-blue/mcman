@@ -24,7 +24,7 @@ impl ModelValue {
             Self::ModLoader => MOD_LOADERS,
             Self::InstallFolder => INSTALL_FOLDERS,
             Self::AddonProject(AddonKind::PaperMc) => PAPERMC_PROJECTS,
-            Self::AddonVersion(AddonKind::Modrinth | AddonKind::CurseForge) => CHANNELS,
+            Self::AddonVersion(AddonKind::Modrinth | AddonKind::CurseForge) => LATEST_VERSION,
             _ => &[],
         }
     }
@@ -79,11 +79,7 @@ const INSTALL_FOLDERS: &[Choice] = &[
     Choice::new("datapacks", "data packs"),
 ];
 
-const CHANNELS: &[Choice] = &[
-    Choice::new(LATEST, "latest release"),
-    Choice::new("beta", "latest beta or release"),
-    Choice::new("alpha", "latest of any kind"),
-];
+const LATEST_VERSION: &[Choice] = &[Choice::new(LATEST, "latest release")];
 
 const PAPERMC_PROJECTS: &[Choice] = &[
     Choice::new("paper", "the Paper server"),

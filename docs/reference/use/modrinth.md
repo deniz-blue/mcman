@@ -6,7 +6,7 @@ A Modrinth project
 
 ```kdl
 use modrinth sodium                     // latest version
-use modrinth sodium version=beta        // latest beta
+use modrinth sodium channel=beta        // latest beta
 use modrinth modmenu version="11.0.3"   // pinned version
 use modrinth modmenu loader=fabric      // override filtering
 ```
@@ -16,7 +16,8 @@ use modrinth modmenu loader=fabric      // override filtering
 | Option | Description | Default |
 | --- | --- | --- |
 | `<id>` | Modrinth project slug or ID | required |
-| `version=` | Version name or ID. Can be missing (`latest`) or `beta` to use latest version. | Latest version |
+| `version=` | Version name or ID. The latest of the channel when missing or `latest`. | Latest version |
+| `channel=` | Releases to take the latest of | stable |
 | `loader=` | Override platform filtering | auto |
 | `files=` | Override picked file | default |
 | `meta:side=` | Restrict to client or server | any |

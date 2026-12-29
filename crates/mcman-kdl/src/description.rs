@@ -14,6 +14,7 @@ pub struct EntryDescription {
     pub values: ValueKind,
     pub meaning: &'static str,
     pub default: Option<&'static str>,
+    pub instead_of: Option<&'static str>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -93,7 +94,13 @@ impl EntryDescription {
             values,
             meaning,
             default: None,
+            instead_of: None,
         }
+    }
+
+    pub const fn instead_of(mut self, other: &'static str) -> Self {
+        self.instead_of = Some(other);
+        self
     }
 
     pub const fn with_default(mut self, default: &'static str) -> Self {

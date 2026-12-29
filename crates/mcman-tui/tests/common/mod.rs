@@ -292,6 +292,7 @@ pub fn modrinth_addon(name: &str, folder: &'static str) -> NewAddon {
         source: AddonSource::Modrinth(ModrinthAddon {
             id: name.into(),
             version: Some("AbCdEfGh".into()),
+            channel: None,
             loader: None,
             files: Vec::new(),
         }),

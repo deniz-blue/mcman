@@ -41,6 +41,7 @@ fn describe_create(app: &mut App) {
     let create = AddonSource::Modrinth(ModrinthAddon {
         id: "create".into(),
         version: Some("6.0.10".into()),
+        channel: None,
         loader: None,
         files: Vec::new(),
     });
@@ -72,6 +73,7 @@ fn the_panel_has_the_rows_of_the_page() {
             "🟢 Create",
             "version 6.0.10 ▾",
             "side both ▾",
+            "channel not set ▾",
             "[ Move ] [ Delete ]",
             "from",
             "🟢 Modrinth ›",
@@ -103,6 +105,7 @@ fn the_panel_says_what_a_looked_up_addon_is() {
     let sodium = AddonSource::Modrinth(ModrinthAddon {
         id: "sodium".into(),
         version: None,
+        channel: None,
         loader: None,
         files: Vec::new(),
     });

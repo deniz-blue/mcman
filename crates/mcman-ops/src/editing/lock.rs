@@ -4,9 +4,10 @@ use mcman_edit::{entry_name, Entry, EntrySource, ModrinthRef, PackHeader};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlRead;
 use mcman_model::{
-    addons::{version_request::VersionRequest, AddonSource},
+    addons::AddonSource,
     lockfile::{lockfile_path, LockedAddon, LockedTarget, Lockfile},
     package::source::PinnedInput,
+    satisfies::exact_version,
 };
 use miette::{IntoDiagnostic, Result};
 
@@ -203,8 +204,7 @@ impl LockedVersions {
 
 impl LockedVersion {
     fn matches(&self, entry: &Entry) -> bool {
-        VersionRequest::of(entry.version.as_deref())
-            .exact()
+        exact_version(entry.version.as_deref())
             .is_none_or(|pin| pin == self.version_id || Some(pin) == self.number.as_deref())
     }
 }
@@ -216,9 +216,7 @@ fn the_same_in_all<T: PartialEq>(mut found: impl Iterator<Item = T>) -> Option<T
 }
 
 fn answers(locked: &AddonSource, written: &AddonSource) -> bool {
-    VersionRequest::of(written.version())
-        .exact()
-        .is_none_or(|pin| locked.version() == Some(pin))
+    exact_version(written.version()).is_none_or(|pin| locked.version() == Some(pin))
 }
 
 fn apply(locked: &LockedVersion, modrinth: &mut ModrinthRef) {

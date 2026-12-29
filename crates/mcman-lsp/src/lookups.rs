@@ -1,6 +1,9 @@
 use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId};
 use mcman_kdl_lsp::{NodeAt, Written};
-use mcman_model::{addons::AddonKind, value::ModelValue};
+use mcman_model::{
+    addons::{version_request::VersionRequest, AddonKind},
+    value::ModelValue,
+};
 use mcman_ops::{
     context::AppContext,
     editing::{release_taken, releases_of, DatedRelease},
@@ -51,16 +54,19 @@ pub async fn release_fitting(
     surroundings: &Surroundings,
     node: &NodeAt,
     project: &str,
-    written: Option<&str>,
 ) -> Result<Option<DatedRelease>> {
     let chosen = written_as(node, ModelValue::ModLoader).map(|loader| loader.text.as_str());
+    let channel = node
+        .find_written(|entry| entry.name == "channel")
+        .and_then(|channel| channel.text.parse().ok())
+        .unwrap_or_default();
 
     release_taken(
         context,
         project,
         surroundings.loaders(chosen),
         surroundings.minecraft(),
-        written,
+        VersionRequest::Latest(channel),
     )
     .await
 }

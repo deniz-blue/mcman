@@ -7,6 +7,7 @@ use mcman_io::{
     location::LocationError,
     relative_path::RelativePathError,
 };
+use mcman_model::addons::channel::Channel;
 use mcman_modpack::{
     curseforge::CurseForgePackError, mrpack::MrpackError, packweave::PackweaveError,
     packwiz::PackwizError,
@@ -104,6 +105,13 @@ pub enum ProviderError {
     #[error("no version matches `{requested}`")]
     #[diagnostic(code(mcman::no_matching_version))]
     NoMatchingVersion { requested: String },
+
+    #[error("no version matches `{channel}`")]
+    #[diagnostic(
+        code(mcman::no_matching_version),
+        help("Write `channel={channel}` instead of `version={channel}`.")
+    )]
+    ChannelWrittenAsVersion { channel: Channel },
 
     #[error("there is no installer for {loader}")]
     #[diagnostic(code(mcman::no_installer))]
@@ -334,6 +342,13 @@ pub enum ProviderError {
     #[error(transparent)]
     #[diagnostic(transparent)]
     StoreDownload(#[from] StoreDownloadError),
+}
+
+impl ProviderError {
+    pub(crate) fn suggesting_channel(self, written_version: &str) -> Self {
+        Channel::meant_by_version(written_version)
+            .map_or(self, |channel| Self::ChannelWrittenAsVersion { channel })
+    }
 }
 
 impl From<LocationError> for ProviderError {

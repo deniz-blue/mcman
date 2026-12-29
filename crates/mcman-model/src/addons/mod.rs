@@ -9,7 +9,8 @@ use mcman_kdl::{
     Reader, ValueKind,
 };
 
-use crate::addons::version_request::VersionRequest;
+use crate::addons::{channel::Channel, version_request::VersionRequest};
+use crate::satisfies::exact_version;
 
 const ADDON_TYPE: EntryDescription =
     EntryDescription::new("source", ValueKind::Variant, "where it comes from");
@@ -17,6 +18,7 @@ const ADDON_TYPE: EntryDescription =
 #[macro_use]
 mod declare;
 pub mod buildtools;
+pub mod channel;
 pub mod curseforge;
 pub mod download;
 pub mod fabric;
@@ -162,6 +164,19 @@ impl AddonSource {
         self.version_property()?.1
     }
 
+    pub fn channel(&self) -> Option<Channel> {
+        match self {
+            Self::Modrinth(addon) => addon.channel,
+            Self::CurseForge(addon) => addon.channel,
+            Self::PaperMc(addon) => addon.channel,
+            _ => None,
+        }
+    }
+
+    pub fn version_request(&self) -> VersionRequest<'_> {
+        VersionRequest::of(self.version(), self.channel())
+    }
+
     pub fn version_entry(&self) -> Option<&'static EntryDescription> {
         Some(self.version_property()?.0)
     }
@@ -190,10 +205,7 @@ impl AddonSource {
     pub fn follows_latest(&self) -> bool {
         match self {
             Self::Git(addon) => addon.rev.is_none(),
-            _ => {
-                self.version_entry().is_some()
-                    && VersionRequest::of(self.version()).exact().is_none()
-            }
+            _ => self.version_entry().is_some() && exact_version(self.version()).is_none(),
         }
     }
 

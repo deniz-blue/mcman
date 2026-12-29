@@ -3,8 +3,7 @@ use mcman_api::{
     ApiError,
 };
 use mcman_model::{
-    addons::{modrinth::looks_like_version_id, version_request::VersionRequest},
-    flat::FlatManifest,
+    addons::modrinth::looks_like_version_id, flat::FlatManifest, satisfies::exact_version,
 };
 use tokio::sync::Mutex;
 
@@ -52,7 +51,7 @@ pub(crate) async fn fetch_versions(
 
 pub(super) fn declared_in(manifest: &FlatManifest) -> Vec<String> {
     declared_addons(manifest)
-        .filter_map(|addon| VersionRequest::of(addon.version.as_deref()).exact())
+        .filter_map(|addon| exact_version(addon.version.as_deref()))
         .filter(|pin| looks_like_version_id(pin))
         .map(str::to_owned)
         .collect()

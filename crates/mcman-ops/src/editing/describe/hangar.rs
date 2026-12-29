@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use mcman_api::hangar::{HangarProject, HangarVersion};
-use mcman_model::addons::{hangar::HangarAddon, version_request::VersionRequest};
+use mcman_model::{addons::hangar::HangarAddon, satisfies::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
@@ -51,7 +51,7 @@ impl DescribeAddon for HangarAddon {
     }
 
     async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        let Some(version) = VersionRequest::of(self.version.as_deref()).exact() else {
+        let Some(version) = exact_version(self.version.as_deref()) else {
             return Ok(None);
         };
         let found = ctx

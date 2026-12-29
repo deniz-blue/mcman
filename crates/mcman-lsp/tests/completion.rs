@@ -46,6 +46,40 @@ fn properties_already_written_are_not_offered_again() {
 }
 
 #[test]
+fn a_version_and_a_channel_are_not_offered_together() {
+    let mut editor = Editor::start();
+
+    let neither = editor.completions("use modrinth sodium |\n");
+    let beside_a_version = editor.completions("use modrinth sodium version=\"1.0\" |\n");
+    let beside_a_channel = editor.completions("use modrinth sodium channel=beta |\n");
+
+    assert!(neither.contains(&"version=".to_owned()), "{neither:?}");
+    assert!(neither.contains(&"channel=".to_owned()), "{neither:?}");
+    assert!(
+        !beside_a_version.contains(&"channel=".to_owned()),
+        "{beside_a_version:?}"
+    );
+    assert!(
+        !beside_a_channel.contains(&"version=".to_owned()),
+        "{beside_a_channel:?}"
+    );
+}
+
+#[test]
+fn channels_are_listed_for_channel_and_not_for_version() {
+    let mut editor = Editor::start();
+
+    assert_eq!(
+        editor.completions("use curseforge jei channel=|\n"),
+        ["stable", "beta", "alpha"]
+    );
+    assert_eq!(
+        editor.completions("use curseforge jei version=|\n"),
+        ["latest"]
+    );
+}
+
+#[test]
 fn closed_values_are_listed() {
     let mut editor = Editor::start();
 

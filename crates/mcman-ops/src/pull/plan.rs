@@ -565,6 +565,7 @@ impl Planner<'_> {
         Some(AddonSource::Modrinth(ModrinthAddon {
             id: found.project.slug.clone(),
             version: Some(found.version.id.to_string()),
+            channel: None,
             loader: if is_offered {
                 None
             } else {

@@ -58,6 +58,7 @@ fn addon_of(
             Some(AddonSource::CurseForge(CurseForgeAddon {
                 project: id.clone(),
                 version: source.version_id.clone(),
+                channel: None,
             }))
         }
         _ => None,

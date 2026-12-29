@@ -11,7 +11,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{modrinth::ModrinthAddon, AddonSource},
+    addons::{channel::Channel, modrinth::ModrinthAddon, AddonSource},
     package::source::PinnedInput,
 };
 use mcman_output::TaskHandle;
@@ -20,7 +20,7 @@ use miette::{bail, miette, IntoDiagnostic, Result};
 
 use crate::{
     context::AppContext,
-    editing::{releases::compatible_versions, Candidate, ListedChannel, ProjectKind},
+    editing::{releases::compatible_versions, Candidate, ProjectKind},
     package_cache::download::download_into_store,
     resolve::{
         addon::{ResolveAddon, ResolveContext},
@@ -319,8 +319,11 @@ fn new_addon(
     picked: Option<&str>,
 ) -> Option<NewAddon> {
     let file = version.primary_file()?;
-    let channel = ListedChannel::try_from(version.version_type).unwrap_or(ListedChannel::Alpha);
-    let pinned_channel = (channel != ListedChannel::Release).then(|| channel.to_string());
+    let channel = match version.version_type {
+        ModrinthVersionType::Release => None,
+        ModrinthVersionType::Beta => Some(Channel::Beta),
+        ModrinthVersionType::Alpha | ModrinthVersionType::Unknown => Some(Channel::Alpha),
+    };
     let mut checksums =
         Checksums::new(ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()).ok()?;
     if let Ok(sha1) = Checksums::new(ChecksumAlgorithm::Sha1, file.hashes.sha1.clone()) {
@@ -332,7 +335,8 @@ fn new_addon(
         title: project.title.clone(),
         source: AddonSource::Modrinth(ModrinthAddon {
             id: project.slug.clone(),
-            version: picked.map(str::to_owned).or(pinned_channel),
+            version: picked.map(str::to_owned),
+            channel: channel.filter(|_| picked.is_none()),
             loader: kind.declared_loader().map(str::to_owned),
             files: Vec::new(),
         }),

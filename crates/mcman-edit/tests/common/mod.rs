@@ -16,6 +16,7 @@ pub fn modrinth_addon(
         source: AddonSource::Modrinth(ModrinthAddon {
             id: name.into(),
             version: None,
+            channel: None,
             loader: None,
             files: Vec::new(),
         }),

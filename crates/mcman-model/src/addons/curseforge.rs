@@ -1,6 +1,10 @@
 use mcman_kdl::{EntryDescription, ValueKind};
 
-use crate::addons::AddonKind;
+use crate::addons::{
+    channel::{Channel, CHANNEL},
+    version_request::VersionRequest,
+    AddonKind,
+};
 use crate::value::ModelValue;
 
 const PROJECT: EntryDescription = EntryDescription::new(
@@ -11,7 +15,7 @@ const PROJECT: EntryDescription = EntryDescription::new(
 pub(super) const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::CurseForge)),
-    "File ID. Can be missing (`latest`), `beta` or `alpha` to use latest file.",
+    "File ID. The latest of the channel when missing or `latest`.",
 )
 .with_default("Latest version");
 
@@ -19,5 +23,12 @@ addon_source! {
     CurseForgeAddon("curseforge", "CurseForge project") {
         project: String = required_argument_or_property(PROJECT),
         version: Option<String> = property(VERSION),
+        channel: Option<Channel> = parsed_property(CHANNEL),
+    }
+}
+
+impl CurseForgeAddon {
+    pub fn version_request(&self) -> VersionRequest<'_> {
+        VersionRequest::of(self.version.as_deref(), self.channel)
     }
 }

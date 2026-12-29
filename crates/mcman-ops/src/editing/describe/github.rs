@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use mcman_api::github::{GitHubRelease, GitHubRepository};
-use mcman_model::addons::{github::GitHubAddon, version_request::VersionRequest};
+use mcman_model::{addons::github::GitHubAddon, satisfies::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
@@ -60,7 +60,7 @@ impl DescribeAddon for GitHubAddon {
     }
 
     async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        let Some(tag) = VersionRequest::of(self.tag.as_deref()).exact() else {
+        let Some(tag) = exact_version(self.tag.as_deref()) else {
             return Ok(None);
         };
         let (owner, name) = owner_and_name(&self.repository)?;
@@ -81,7 +81,7 @@ impl DescribeAddon for GitHubAddon {
 
     fn offline_version_page(&self) -> Option<Url> {
         owner_and_name(&self.repository).ok()?;
-        let tag = VersionRequest::of(self.tag.as_deref()).exact()?;
+        let tag = exact_version(self.tag.as_deref())?;
 
         page_of(&self.repository, Some(tag))
     }

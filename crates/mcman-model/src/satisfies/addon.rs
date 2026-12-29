@@ -5,9 +5,9 @@ use crate::{
         buildtools::BuildToolsAddon, curseforge::CurseForgeAddon, download::DownloadAddon,
         fabric::FabricAddon, forge::ForgeAddon, github::GitHubAddon, hangar::HangarAddon,
         jenkins::JenkinsAddon, maven::MavenAddon, modrinth::ModrinthAddon, neoforge::NeoForgeAddon,
-        papermc::PaperMcAddon, spigot::SpigotAddon, version_request::VersionRequest, AddonSource,
+        papermc::PaperMcAddon, spigot::SpigotAddon, AddonSource,
     },
-    satisfies::{is_none_or_eq, unless_latest, Satisfies},
+    satisfies::{exact_version, is_none_or_eq, Satisfies},
 };
 
 impl Satisfies for AddonSource {
@@ -48,7 +48,10 @@ impl Satisfies for ModrinthAddon {
         self.id == request.id
             && self.loader == request.loader
             && self.files == request.files
-            && is_none_or_eq(request.version_request().exact(), self.version.as_deref())
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
     }
 }
 
@@ -56,7 +59,10 @@ impl Satisfies for JenkinsAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.url == request.url
             && self.job == request.job
-            && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
+            && is_none_or_eq(
+                exact_version(request.build.as_deref()),
+                self.build.as_deref(),
+            )
             && is_none_or_match(request.artifact.as_deref(), self.artifact.as_deref())
     }
 }
@@ -64,59 +70,89 @@ impl Satisfies for JenkinsAddon {
 impl Satisfies for BuildToolsAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.software == request.software
-            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
-            && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
+            && is_none_or_eq(
+                exact_version(request.build.as_deref()),
+                self.build.as_deref(),
+            )
     }
 }
 
 impl Satisfies for PaperMcAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.project == request.project
-            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
-            && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
+            && is_none_or_eq(
+                exact_version(request.build.as_deref()),
+                self.build.as_deref(),
+            )
     }
 }
 
 impl Satisfies for FabricAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.install == request.install
-            && is_none_or_eq(unless_latest(&request.loader), self.loader.as_ref())
-            && is_none_or_eq(unless_latest(&request.installer), self.installer.as_ref())
+            && is_none_or_eq(
+                exact_version(request.loader.as_deref()),
+                self.loader.as_deref(),
+            )
+            && is_none_or_eq(
+                exact_version(request.installer.as_deref()),
+                self.installer.as_deref(),
+            )
     }
 }
 
 impl Satisfies for NeoForgeAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.install == request.install
-            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
     }
 }
 
 impl Satisfies for ForgeAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.install == request.install
-            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
     }
 }
 
 impl Satisfies for HangarAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.project == request.project
-            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
     }
 }
 
 impl Satisfies for SpigotAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.resource == request.resource
-            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
     }
 }
 
 impl Satisfies for GitHubAddon {
     fn satisfies(&self, request: &Self) -> bool {
         self.repository == request.repository
-            && is_none_or_eq(unless_latest(&request.tag), self.tag.as_ref())
+            && is_none_or_eq(exact_version(request.tag.as_deref()), self.tag.as_deref())
             && is_none_or_match(request.asset.as_deref(), self.asset.as_deref())
     }
 }
@@ -134,14 +170,19 @@ impl Satisfies for MavenAddon {
             && self.repository == request.repository
             && self.classifier == request.classifier
             && self.extension == request.extension
-            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
     }
 }
 
 impl Satisfies for CurseForgeAddon {
     fn satisfies(&self, request: &Self) -> bool {
-        let requested = VersionRequest::of(request.version.as_deref()).exact();
-
-        self.project == request.project && is_none_or_eq(requested, self.version.as_deref())
+        self.project == request.project
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
     }
 }

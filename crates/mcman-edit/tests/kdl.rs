@@ -1076,3 +1076,47 @@ fn an_entry_that_stops_being_optional_loses_the_choices_of_an_optional_one() {
         "platform minecraft version=\"1.21.1\"\nuse modrinth sodium meta:optional=#false\n"
     );
 }
+
+#[test]
+fn pinning_a_release_takes_the_channel_out() {
+    let pinned = edited(
+        "use modrinth sodium channel=beta loader=fabric\n",
+        &Edit::Pin {
+            id: id("0"),
+            release: release("1.0"),
+        },
+    );
+
+    assert_eq!(
+        pinned,
+        "use modrinth sodium loader=fabric version=AbCd1234\n"
+    );
+}
+
+#[test]
+fn choosing_a_channel_takes_the_version_out() {
+    let chosen = edited(
+        "use modrinth sodium version=AbCd1234 loader=fabric\n",
+        &Edit::SetField {
+            id: id("0"),
+            name: "channel".to_owned(),
+            value: Some(FieldValue::Text("beta".to_owned())),
+        },
+    );
+
+    assert_eq!(chosen, "use modrinth sodium loader=fabric channel=beta\n");
+}
+
+#[test]
+fn writing_a_version_takes_the_channel_out() {
+    let written = edited(
+        "use curseforge jei channel=beta\n",
+        &Edit::SetField {
+            id: id("0"),
+            name: "version".to_owned(),
+            value: Some(FieldValue::Text("4593548".to_owned())),
+        },
+    );
+
+    assert_eq!(written, "use curseforge jei version=\"4593548\"\n");
+}

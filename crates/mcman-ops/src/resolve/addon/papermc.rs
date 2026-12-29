@@ -5,11 +5,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{
-        download::DownloadAddon,
-        papermc::{BuildChannel, PaperMcAddon},
-        AddonSource,
-    },
+    addons::{channel::Channel, download::DownloadAddon, papermc::PaperMcAddon, AddonSource},
     package::ResolvedPackage,
     platform::PlatformKind,
     satisfies::LATEST,
@@ -128,7 +124,7 @@ impl<'a> PaperMcLookup<'a> {
             .unwrap_or_default()
     }
 
-    fn channel(&self) -> BuildChannel {
+    fn channel(&self) -> Channel {
         self.addon.channel.unwrap_or_default()
     }
 
@@ -140,23 +136,29 @@ impl<'a> PaperMcLookup<'a> {
         let project = &self.addon.project;
         let found = self.client.build(project, version, build).await?;
 
-        found.ok_or_else(|| ProviderError::NotFound {
-            kind: "PaperMC build",
-            name: format!("{project} {version} {build}"),
+        found.ok_or_else(|| {
+            ProviderError::NotFound {
+                kind: "PaperMC build",
+                name: format!("{project} {version} {build}"),
+            }
+            .suggesting_channel(version)
         })
     }
 
     async fn latest_build(&self, version: &str) -> Result<Option<PaperMcBuild>, ProviderError> {
         let project = &self.addon.project;
         let floor = match self.channel() {
-            BuildChannel::Stable => PaperMcChannel::Stable,
-            BuildChannel::Beta => PaperMcChannel::Beta,
-            BuildChannel::Alpha => PaperMcChannel::Alpha,
+            Channel::Stable => PaperMcChannel::Stable,
+            Channel::Beta => PaperMcChannel::Beta,
+            Channel::Alpha => PaperMcChannel::Alpha,
         };
         let builds = self.client.builds(project, version).await?;
-        let builds = builds.ok_or_else(|| ProviderError::NotFound {
-            kind: "PaperMC version",
-            name: format!("{project} {version}"),
+        let builds = builds.ok_or_else(|| {
+            ProviderError::NotFound {
+                kind: "PaperMC version",
+                name: format!("{project} {version}"),
+            }
+            .suggesting_channel(version)
         })?;
 
         Ok(builds
@@ -186,15 +188,15 @@ impl<'a> PaperMcLookup<'a> {
 
     fn no_build(&self, version: &str) -> ProviderError {
         let (wanted, way_out) = match self.channel() {
-            BuildChannel::Stable => (
+            Channel::Stable => (
                 "stable build",
                 "Set `channel=beta` or `channel=alpha`, or name a build with `build=`.",
             ),
-            BuildChannel::Beta => (
+            Channel::Beta => (
                 "stable or beta build",
                 "Set `channel=alpha`, or name a build with `build=`.",
             ),
-            BuildChannel::Alpha => ("build", "Set `version=` to a version that has one."),
+            Channel::Alpha => ("build", "Set `version=` to a version that has one."),
         };
 
         ProviderError::NoStableBuild {

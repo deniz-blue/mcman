@@ -2,7 +2,8 @@ use std::ops::Range;
 
 use mcman_kdl_lsp::{nodes, Document, Finding, NodeAt, Severity};
 use mcman_model::{
-    addons::version_request::VersionRequest, flat::from_manifest_collecting, manifest::Manifest,
+    addons::channel::Channel, flat::from_manifest_collecting, manifest::Manifest,
+    satisfies::exact_version,
 };
 use mcman_ops::{
     check::{check_without_downloading, CheckedTarget},
@@ -167,7 +168,7 @@ fn nothing_to_take(project: &str, place: &str, has_releases: bool) -> String {
         };
 
         format!(
-            "`{project}` has only early versions{for_place}; write version=\"beta\" or \"alpha\""
+            "`{project}` has only early versions{for_place}; write channel=\"beta\" or \"alpha\""
         )
     } else if place.is_empty() {
         format!("`{project}` has no versions")
@@ -201,11 +202,10 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
         .ok()?;
     let place = place_in_words(&surroundings);
     let pinned = lookups::modrinth_version(&node)
-        .filter(|version| VersionRequest::of(Some(&version.text)).exact().is_some());
+        .filter(|version| exact_version(Some(&version.text)).is_some());
 
     let Some(pinned) = pinned else {
-        let written = lookups::modrinth_version(&node).map(|version| version.text.as_str());
-        let taken = lookups::release_fitting(context, &surroundings, &node, &project.text, written)
+        let taken = lookups::release_fitting(context, &surroundings, &node, &project.text)
             .await
             .ok()?;
         let message = nothing_to_take(&project.text, &place, !fitting.is_empty());
@@ -230,7 +230,13 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
         let message = format!("version `{}` is not for {place}", pinned.text);
         finding(&pinned.range, Severity::Warning, message)
     } else {
-        let message = format!("`{}` has no version `{}`", project.text, pinned.text);
+        let way_out = Channel::meant_by_version(&pinned.text)
+            .map(|channel| format!("; write channel={channel}"))
+            .unwrap_or_default();
+        let message = format!(
+            "`{}` has no version `{}`{way_out}",
+            project.text, pinned.text
+        );
         finding(&pinned.range, Severity::Error, message)
     }
 }

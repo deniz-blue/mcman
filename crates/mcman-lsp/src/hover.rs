@@ -1,11 +1,7 @@
 use mcman_edit::Release;
 use mcman_kdl::{EntryDescription, KdlNamedNode, ValueKind};
 use mcman_kdl_lsp::{Document, Place};
-use mcman_model::{
-    addons::{version_request::VersionRequest, Addon},
-    manifest::Manifest,
-    value::ModelValue,
-};
+use mcman_model::{addons::Addon, manifest::Manifest, value::ModelValue};
 use mcman_ops::{
     context::AppContext,
     editing::{AddonInfo, AddonVersionInfo, DatedRelease, DescribeAddon, ListedChannel, Support},
@@ -71,8 +67,7 @@ async fn newer_releases(
         .await
         .unwrap_or_default();
     let written = lookups::modrinth_version(&place.node).map(|version| version.text.as_str());
-    let channel = written.filter(|written| VersionRequest::of(Some(written)).exact().is_none());
-    let latest = lookups::release_fitting(context, &surroundings, &place.node, project, channel)
+    let latest = lookups::release_fitting(context, &surroundings, &place.node, project)
         .await
         .ok()
         .flatten();

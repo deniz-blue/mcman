@@ -2,7 +2,7 @@ mod common;
 
 use std::io::{Cursor, Write};
 
-use common::{error_code, fake_server::FakeServer, ScratchProject};
+use common::{error_code, fake_server::FakeServer, help_of, ScratchProject};
 use mcman_io::checksum::{ChecksumAlgorithm, ChecksumHasher};
 use mcman_ops::{
     project::{update_lockfile, Project},
@@ -632,7 +632,7 @@ async fn curseforge_allows_a_beta_when_asked() {
         r#"
 platform minecraft version="1.21.1"
 platform neoforge loader="21.1.200"
-use curseforge jei version=beta
+use curseforge jei channel=beta
 target "out" path="./out"
 "#,
         &server,
@@ -640,6 +640,44 @@ target "out" path="./out"
     .await;
 
     assert_eq!(project.read("out/jei-neoforge-3.jar"), JAR);
+}
+
+#[tokio::test]
+async fn curseforge_looks_up_beta_as_a_file_id() {
+    let report = report_of(
+        r#"
+platform minecraft version="1.21.1"
+platform neoforge loader="21.1.200"
+use curseforge jei version=beta
+target "out" path="./out"
+"#,
+        &curseforge_service(),
+    )
+    .await;
+
+    assert_eq!(error_code(&report), "mcman::no_matching_version");
+    assert_eq!(
+        help_of(&report),
+        "Write `channel=beta` instead of `version=beta`."
+    );
+}
+
+#[tokio::test]
+async fn paper_looks_up_alpha_as_a_minecraft_version() {
+    let report = report_of(
+        r#"
+use papermc paper version=alpha
+target "out" path="./out" type=server
+"#,
+        &paper_service(),
+    )
+    .await;
+
+    assert_eq!(error_code(&report), "mcman::no_matching_version");
+    assert_eq!(
+        help_of(&report),
+        "Write `channel=alpha` instead of `version=alpha`."
+    );
 }
 
 #[tokio::test]

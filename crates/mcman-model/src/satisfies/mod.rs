@@ -55,6 +55,6 @@ fn is_none_or_eq<T: PartialEq + ?Sized>(request: Option<&T>, pinned: Option<&T>)
     request.is_none_or(|request| pinned == Some(request))
 }
 
-fn unless_latest(version: &Option<String>) -> Option<&String> {
-    version.as_ref().filter(|version| *version != LATEST)
+pub fn exact_version(written: Option<&str>) -> Option<&str> {
+    written.filter(|version| *version != LATEST)
 }

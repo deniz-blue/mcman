@@ -293,6 +293,7 @@ impl CurseForgeFiles {
                 project.id.to_string()
             },
             version: Some(origin.file_id.to_string()),
+            channel: None,
         }))
     }
 }
@@ -369,6 +370,7 @@ impl ModrinthFiles {
         (is_primary_file || can_be_named).then(|| ModrinthAddon {
             id: slug.clone(),
             version: Some(version.id.to_string()),
+            channel: None,
             loader: (!runs_on_platform).then(|| first_loader.clone()),
             files: if is_primary_file {
                 Vec::new()

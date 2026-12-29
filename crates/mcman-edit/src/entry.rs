@@ -3,7 +3,10 @@ use std::{path::PathBuf, sync::Arc};
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::Choice;
 use mcman_model::{
-    addons::{download::DownloadAddon, modrinth::ModrinthAddon, AddonKind, AddonSource},
+    addons::{
+        download::DownloadAddon, modrinth::ModrinthAddon, version_request::VersionRequest,
+        AddonKind, AddonSource,
+    },
     manifest::PackFormat,
     platform::PlatformKind,
 };
@@ -15,6 +18,7 @@ pub(crate) fn modrinth_source(project: &str, version: Option<String>) -> AddonSo
     AddonSource::Modrinth(ModrinthAddon {
         id: project.to_owned(),
         version,
+        channel: None,
         loader: None,
         files: Vec::new(),
     })
@@ -222,6 +226,12 @@ impl Entry {
             header_here: None,
             children: Vec::new(),
         }
+    }
+
+    pub fn version_request(&self) -> VersionRequest<'_> {
+        let channel = self.addon.as_ref().and_then(AddonSource::channel);
+
+        VersionRequest::of(self.version.as_deref(), channel)
     }
 
     pub fn walk(entries: &[Entry]) -> impl Iterator<Item = &Entry> {

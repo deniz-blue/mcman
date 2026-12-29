@@ -160,6 +160,7 @@ async fn an_entry_no_target_installs_does_not_fail_the_lock() {
         source: AddonSource::Modrinth(ModrinthAddon {
             id: "sodium".into(),
             version: None,
+            channel: None,
             loader: None,
             files: Vec::new(),
         }),

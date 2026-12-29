@@ -115,11 +115,11 @@ pub async fn release_taken(
     project: &str,
     loaders: Vec<String>,
     minecraft: Option<&str>,
-    written: Option<&str>,
+    request: VersionRequest<'_>,
 ) -> Result<Option<DatedRelease>> {
     let versions = compatible_versions(ctx, project, loaders, minecraft).await?;
 
-    Ok(select_version(&versions, VersionRequest::of(written)).and_then(dated_release))
+    Ok(select_version(&versions, request).and_then(dated_release))
 }
 
 pub(super) fn dated_release(version: &ModrinthVersion) -> Option<DatedRelease> {

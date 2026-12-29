@@ -130,5 +130,6 @@ fn updated_from(modrinth: Option<&ModrinthRef>, update: Option<&Item>) -> Option
     Some(AddonSource::CurseForge(CurseForgeAddon {
         project: number("project-id")?.to_string(),
         version: number("file-id").map(|file| file.to_string()),
+        channel: None,
     }))
 }

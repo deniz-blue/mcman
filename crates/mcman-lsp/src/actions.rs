@@ -2,6 +2,7 @@ use std::ops::Range;
 
 use mcman_edit::{Edit, Entry, PackDocument, Place};
 use mcman_kdl_lsp::{Action, Document};
+use mcman_model::addons::version_request::VersionRequest;
 use mcman_ops::{
     context::AppContext,
     editing::{plan_addition, release_taken, AdditionRequest, Candidate, Present, ProjectKind},
@@ -79,13 +80,14 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
         Some(loader) => vec![loader.clone()],
         None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
     };
-    let written = modrinth.version_id.as_deref().or(entry.version.as_deref());
+    let locked = modrinth.version_id.as_deref();
+    let request = locked.map_or_else(|| entry.version_request(), VersionRequest::Exact);
     let found = release_taken(
         context,
         &modrinth.project,
         loaders,
         header.minecraft.as_deref(),
-        written,
+        request,
     )
     .await
     .ok()??;

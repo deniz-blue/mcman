@@ -1,27 +1,22 @@
-use crate::satisfies::LATEST;
+use crate::{addons::channel::Channel, satisfies::exact_version, satisfies::LATEST};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VersionRequest<'a> {
-    Release,
-    Beta,
-    Alpha,
+    Latest(Channel),
     Exact(&'a str),
 }
 
 impl<'a> VersionRequest<'a> {
-    pub fn of(version: Option<&'a str>) -> Self {
-        match version {
-            None | Some(LATEST) => Self::Release,
-            Some("beta") => Self::Beta,
-            Some("alpha") => Self::Alpha,
-            Some(version) => Self::Exact(version),
-        }
+    pub fn of(version: Option<&'a str>, channel: Option<Channel>) -> Self {
+        exact_version(version)
+            .map_or_else(|| Self::Latest(channel.unwrap_or_default()), Self::Exact)
     }
 
-    pub fn exact(self) -> Option<&'a str> {
+    pub fn label(self) -> &'a str {
         match self {
-            Self::Exact(version) => Some(version),
-            Self::Release | Self::Beta | Self::Alpha => None,
+            Self::Latest(Channel::Stable) => LATEST,
+            Self::Latest(channel) => channel.name(),
+            Self::Exact(version) => version,
         }
     }
 }

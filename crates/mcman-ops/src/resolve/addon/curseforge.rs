@@ -8,15 +8,14 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{
-        curseforge::CurseForgeAddon, download::DownloadAddon, version_request::VersionRequest,
-        AddonSource,
+        channel::Channel, curseforge::CurseForgeAddon, download::DownloadAddon,
+        version_request::VersionRequest, AddonSource,
     },
     package::{
         source::{curseforge::CurseForgeOrigin, download::Download},
         ResolvedPackage,
     },
     project_kind::ProjectKind,
-    satisfies::LATEST,
 };
 
 use crate::resolve::{
@@ -42,6 +41,7 @@ impl ResolveAddon for CurseForgeAddon {
         let resolved = AddonSource::CurseForge(Self {
             project: self.project.clone(),
             version: Some(file.id.to_string()),
+            channel: None,
         });
 
         Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
@@ -87,11 +87,9 @@ impl<'a> CurseForgeLookup<'a> {
     }
 
     async fn file(&self) -> Result<CurseForgeFile, ProviderError> {
-        let request = VersionRequest::of(self.addon.version.as_deref());
-
-        match request.exact() {
-            Some(id) => self.numbered_file(id).await,
-            None => self.latest_file(request).await,
+        match self.addon.version_request() {
+            VersionRequest::Exact(id) => self.numbered_file(id).await,
+            VersionRequest::Latest(channel) => self.latest_file(channel).await,
         }
     }
 
@@ -101,22 +99,22 @@ impl<'a> CurseForgeLookup<'a> {
             Err(_) => None,
         };
 
-        found.ok_or_else(|| ProviderError::NotFound {
-            kind: "CurseForge file id",
-            name: format!("{} {id}", self.project.slug),
+        found.ok_or_else(|| {
+            ProviderError::NotFound {
+                kind: "CurseForge file id",
+                name: format!("{} {id}", self.project.slug),
+            }
+            .suggesting_channel(id)
         })
     }
 
-    async fn latest_file(
-        &self,
-        request: VersionRequest<'_>,
-    ) -> Result<CurseForgeFile, ProviderError> {
+    async fn latest_file(&self, channel: Channel) -> Result<CurseForgeFile, ProviderError> {
         let minecraft = self.context.minecraft_version()?;
         let loaders = self.loaders()?;
-        let least_stable = match request {
-            VersionRequest::Beta => CurseForgeReleaseType::Beta,
-            VersionRequest::Alpha => CurseForgeReleaseType::Alpha,
-            VersionRequest::Release | VersionRequest::Exact(_) => CurseForgeReleaseType::Release,
+        let least_stable = match channel {
+            Channel::Stable => CurseForgeReleaseType::Release,
+            Channel::Beta => CurseForgeReleaseType::Beta,
+            Channel::Alpha => CurseForgeReleaseType::Alpha,
         };
         let runs = |file: &CurseForgeFile| {
             loaders.is_empty()
@@ -136,7 +134,7 @@ impl<'a> CurseForgeLookup<'a> {
             .filter(|file| u8::from(file.release_type) <= u8::from(least_stable))
             .filter(runs)
             .max_by_key(|file| file.id)
-            .ok_or_else(|| self.none_fits(request, &loaders))
+            .ok_or_else(|| self.none_fits(&loaders))
     }
 
     fn loaders(&self) -> Result<Vec<String>, ProviderError> {
@@ -157,18 +155,13 @@ impl<'a> CurseForgeLookup<'a> {
         self.context.no_build(kind, &self.project.slug, way_out)
     }
 
-    fn none_fits(&self, request: VersionRequest<'_>, loaders: &[String]) -> ProviderError {
+    fn none_fits(&self, loaders: &[String]) -> ProviderError {
         if let Some(kind) = self.context.narrowed_by_folder(loaders) {
             return self.no_build(kind);
         }
-        let requested = match request {
-            VersionRequest::Beta => "beta",
-            VersionRequest::Alpha => "alpha",
-            VersionRequest::Release | VersionRequest::Exact(_) => LATEST,
-        };
 
         ProviderError::NoMatchingVersion {
-            requested: requested.to_owned(),
+            requested: self.addon.version_request().label().to_owned(),
         }
     }
 

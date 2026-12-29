@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use mcman_api::curseforge::{CurseForgeFile, CurseForgeMod};
-use mcman_model::addons::{curseforge::CurseForgeAddon, version_request::VersionRequest};
+use mcman_model::{addons::curseforge::CurseForgeAddon, satisfies::exact_version};
 use miette::{miette, IntoDiagnostic, Result};
 use url::Url;
 
@@ -37,10 +37,7 @@ impl From<CurseForgeFile> for AddonVersionInfo {
 }
 
 fn file_pinned(addon: &CurseForgeAddon) -> Option<u64> {
-    VersionRequest::of(addon.version.as_deref())
-        .exact()?
-        .parse()
-        .ok()
+    exact_version(addon.version.as_deref())?.parse().ok()
 }
 
 #[async_trait]

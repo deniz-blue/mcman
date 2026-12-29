@@ -120,6 +120,12 @@ impl<'a> Reader<'a, '_> {
         self.note(described, Ask::Property, required);
         self.properties_read.push(described.name);
         let entry = self.node.entry(described.name);
+        if let Some((written, other)) = entry.zip(described.instead_of) {
+            if self.node.entry(other).is_some() {
+                let message = format!("write `{other}=` or `{}=`, not both", described.name);
+                self.errors.push(written.span(), message);
+            }
+        }
 
         let Some((deciding, value)) = self.unmet else {
             return entry;

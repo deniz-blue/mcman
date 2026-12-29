@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
-use mcman_model::addons::modrinth::ModrinthAddon;
+use mcman_model::{addons::modrinth::ModrinthAddon, satisfies::exact_version};
 use miette::{miette, IntoDiagnostic, Result};
 use url::Url;
 
@@ -82,7 +82,7 @@ impl DescribeAddon for ModrinthAddon {
     }
 
     async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        let Some(pin) = self.version_request().exact() else {
+        let Some(pin) = exact_version(self.version.as_deref()) else {
             return Ok(None);
         };
         let found = version_pinned(ctx, self, pin).await?;
@@ -95,7 +95,7 @@ impl DescribeAddon for ModrinthAddon {
     }
 
     fn offline_version_page(&self) -> Option<Url> {
-        page_of(&self.id, Some(self.version_request().exact()?))
+        page_of(&self.id, Some(exact_version(self.version.as_deref())?))
     }
 
     async fn include_in_next_fetch(&self, ctx: &AppContext) {

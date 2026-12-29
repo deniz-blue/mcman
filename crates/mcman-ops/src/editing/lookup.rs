@@ -6,7 +6,6 @@ use mcman_api::modrinth::{
     ModrinthVersion, ModrinthVersionId, ModrinthVersionType,
 };
 use mcman_edit::{Entry, EntryId, ModrinthFile, PackHeader, Release};
-use mcman_model::{addons::version_request::VersionRequest, satisfies::LATEST};
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
@@ -328,7 +327,7 @@ async fn latest_by_project(
 }
 
 fn nothing_matches(entry: &Entry) -> String {
-    let requested = entry.version.as_deref().unwrap_or(LATEST).to_owned();
+    let requested = entry.version_request().label().to_owned();
 
     ProviderError::NoMatchingVersion { requested }.to_string()
 }
@@ -346,8 +345,7 @@ async fn latest_matching(
             let minecraft = wanted.minecraft.as_deref();
             let loaders = wanted.loaders.clone();
             let versions = compatible_versions(ctx, wanted.project, loaders, minecraft).await?;
-            let request = VersionRequest::of(wanted.entry.version.as_deref());
-            let taken = select_version(&versions, request);
+            let taken = select_version(&versions, wanted.entry.version_request());
 
             let number = taken.map(|version| version.version_number.clone());
 

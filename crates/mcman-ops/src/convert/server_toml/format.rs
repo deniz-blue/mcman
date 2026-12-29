@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcman_model::satisfies::LATEST;
+use mcman_model::{addons::channel::Channel, satisfies::LATEST};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -165,6 +165,17 @@ pub(super) struct Maven {
 #[derive(Deserialize)]
 #[serde(transparent)]
 pub(super) struct VersionOrLatest(Option<String>);
+
+impl VersionOrLatest {
+    pub(super) fn version_and_channel(self) -> (Option<String>, Option<Channel>) {
+        let version: Option<String> = self.into();
+
+        match version.as_deref().and_then(Channel::meant_by_version) {
+            Some(channel) => (None, Some(channel)),
+            None => (version, None),
+        }
+    }
+}
 
 impl From<VersionOrLatest> for Option<String> {
     fn from(VersionOrLatest(written): VersionOrLatest) -> Self {

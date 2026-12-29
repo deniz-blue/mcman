@@ -2,6 +2,7 @@ mod common;
 
 use common::{fake_server::FakeServer, ScratchProject};
 use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_model::addons::{channel::Channel, AddonSource};
 use mcman_ops::editing::{
     open_pack, pack_at, plan_addition, AdditionRequest, Candidate, Present, ProjectKind,
 };
@@ -91,4 +92,45 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
         .map(|addon| addon.name.as_str())
         .collect();
     assert_eq!(added, ["veinminer", "fabric-language-kotlin", "fabric-api"]);
+}
+
+#[tokio::test]
+async fn a_mod_with_only_betas_is_added_with_the_beta_channel() {
+    let mut only_beta = versions("MINER001", &[]);
+    only_beta[0]["version_type"] = json!("beta");
+    let server = FakeServer::start([
+        (
+            "/v2/projects",
+            leaked(&json!([project("MINER001", "veinminer")])),
+        ),
+        ("/v2/project/MINER001/version", leaked(&only_beta)),
+    ]);
+    let scratch = ScratchProject::new(
+        "platform minecraft version=\"1.21.1\"\nplatform fabric\ndir mods {\n}\n",
+    );
+    let mut context = scratch.context().await;
+    context.api_urls.modrinth = server.url.clone();
+    let file = pack_at(&scratch.path("")).expect("a pack");
+    let request = AdditionRequest {
+        header: open_pack(file).expect("opens").document.header(),
+        kind: ProjectKind::Mod,
+        candidate: Candidate::Modrinth {
+            project: "veinminer".to_owned(),
+            slug: "veinminer".to_owned(),
+            version: None,
+        },
+        present: Present::default(),
+        manifest: scratch.path("mcman.kdl"),
+        listed_checksums: &[],
+    };
+
+    let addition = plan_addition(&context, &request).await.expect("planned");
+
+    let AddonSource::Modrinth(added) = &addition.addons[0].source else {
+        panic!("a Modrinth addon");
+    };
+    assert_eq!(
+        (&added.version, added.channel),
+        (&None, Some(Channel::Beta))
+    );
 }

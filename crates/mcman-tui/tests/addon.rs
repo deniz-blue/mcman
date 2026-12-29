@@ -54,6 +54,7 @@ fn a_mod_has_its_fields_then_its_buttons_then_what_is_only_read() {
             [
                 "version 6.0.10 ▾",
                 "side both ▾",
+                "channel not set ▾",
                 "[ Move ] [ Delete ]",
                 "from",
                 "🟢 Modrinth ›",

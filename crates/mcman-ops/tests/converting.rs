@@ -566,7 +566,7 @@ async fn an_old_server_toml_becomes_a_project() {
             "use fabric server",
             "use modrinth lithium",
             "use download \"https://example.com/own.jar\"",
-            "use curseforge jei version=beta",
+            "use curseforge jei channel=beta",
             "use github \"a/b\" asset=b-*.jar",
             "use modrinth sodium version=abc meta:optional=#true meta:optional-description=faster",
             "dir \"world/datapacks\"",

@@ -3,11 +3,9 @@ use std::collections::BTreeMap;
 use kdl::{KdlNode, KdlValue};
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite};
 use mcman_model::{
-    addons::{
-        modrinth::looks_like_version_id, version_request::VersionRequest, Addon, AddonMeta,
-        AddonSource,
-    },
+    addons::{modrinth::looks_like_version_id, Addon, AddonMeta, AddonSource},
     manifest::Directory,
+    satisfies::exact_version,
 };
 use mcman_types::Side;
 
@@ -289,7 +287,7 @@ fn with_version(
 
     let version = version.map(|version| KdlValue::String(version.to_owned()));
 
-    Ok(set_property(&pack.text, node, property, version))
+    with_field(&pack.text, id, property, version)
 }
 
 fn set_version(
@@ -302,7 +300,7 @@ fn set_version(
     let source = written_source(node)?;
     let property = source.version_entry().ok_or(EditError::Unsupported)?.name;
 
-    match VersionRequest::of(source.version()).exact() {
+    match exact_version(source.version()) {
         Some(pin) => {
             let value = if looks_like_version_id(pin) {
                 &release.version_id

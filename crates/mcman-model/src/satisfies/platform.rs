@@ -1,12 +1,18 @@
 use crate::{
     platform::Platform,
-    satisfies::{is_none_or_eq, unless_latest, Satisfies},
+    satisfies::{exact_version, is_none_or_eq, Satisfies},
 };
 
 impl Satisfies for Platform {
     fn satisfies(&self, request: &Self) -> bool {
         self.kind == request.kind
-            && is_none_or_eq(unless_latest(&request.version), self.version.as_ref())
-            && is_none_or_eq(unless_latest(&request.build), self.build.as_ref())
+            && is_none_or_eq(
+                exact_version(request.version.as_deref()),
+                self.version.as_deref(),
+            )
+            && is_none_or_eq(
+                exact_version(request.build.as_deref()),
+                self.build.as_deref(),
+            )
     }
 }

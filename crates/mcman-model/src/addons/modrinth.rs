@@ -1,8 +1,10 @@
 use mcman_kdl::{EntryDescription, ValueKind};
 
-use crate::addons::version_request::VersionRequest;
-
-use crate::addons::AddonKind;
+use crate::addons::{
+    channel::{Channel, CHANNEL},
+    version_request::VersionRequest,
+    AddonKind,
+};
 use crate::value::ModelValue;
 
 pub fn looks_like_version_id(pin: &str) -> bool {
@@ -19,7 +21,7 @@ const ID: EntryDescription = EntryDescription::new(
 pub(super) const VERSION: EntryDescription = EntryDescription::new(
     "version",
     ValueKind::Domain(&ModelValue::AddonVersion(AddonKind::Modrinth)),
-    "Version name or ID. Can be missing (`latest`) or `beta` to use latest version.",
+    "Version name or ID. The latest of the channel when missing or `latest`.",
 )
 .with_default("Latest version");
 const LOADER: EntryDescription = EntryDescription::new(
@@ -39,6 +41,7 @@ addon_source! {
     ModrinthAddon("modrinth", "A Modrinth project") {
         id: String = required_argument_or_property(ID),
         version: Option<String> = property(VERSION),
+        channel: Option<Channel> = parsed_property(CHANNEL),
         loader: Option<String> = property(LOADER),
         files: Vec<String> = list_property(FILES),
     }
@@ -46,6 +49,6 @@ addon_source! {
 
 impl ModrinthAddon {
     pub fn version_request(&self) -> VersionRequest<'_> {
-        VersionRequest::of(self.version.as_deref())
+        VersionRequest::of(self.version.as_deref(), self.channel)
     }
 }

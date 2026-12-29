@@ -338,6 +338,7 @@ fn source_of(metafile: &PackwizListedMetafile) -> Option<AddonSource> {
         PackwizListedMetafile::OnCurseForge(metafile) => AddonSource::CurseForge(CurseForgeAddon {
             project: metafile.update.curseforge.project_id.to_string(),
             version: Some(metafile.file_id().to_string()),
+            channel: None,
         }),
     })
 }

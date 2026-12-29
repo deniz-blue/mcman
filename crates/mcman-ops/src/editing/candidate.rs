@@ -184,12 +184,14 @@ impl Candidate {
             } => AddonSource::Modrinth(ModrinthAddon {
                 id: project,
                 version,
+                channel: None,
                 loader: None,
                 files: Vec::new(),
             }),
             Self::CurseForge { slug, file, .. } => AddonSource::CurseForge(CurseForgeAddon {
                 project: slug,
                 version: file,
+                channel: None,
             }),
             Self::Hangar { project, version } => {
                 AddonSource::Hangar(HangarAddon { project, version })

@@ -186,6 +186,7 @@ fn listed_entry(file: &CurseForgeManifestFile) -> Entry {
     entry.addon = Some(AddonSource::CurseForge(CurseForgeAddon {
         project: project.clone(),
         version: Some(version.clone()),
+        channel: None,
     }));
     entry.version = Some(version.clone());
     entry.version_field = Some("version");

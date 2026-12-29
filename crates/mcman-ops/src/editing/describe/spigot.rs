@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use mcman_model::addons::{spigot::SpigotAddon, version_request::VersionRequest};
+use mcman_model::{addons::spigot::SpigotAddon, satisfies::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
@@ -31,9 +31,8 @@ impl DescribeAddon for SpigotAddon {
     }
 
     async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        let pinned = VersionRequest::of(self.version.as_deref())
-            .exact()
-            .and_then(|version| version.parse().ok());
+        let pinned =
+            exact_version(self.version.as_deref()).and_then(|version| version.parse().ok());
         let (Some(resource), Some(version)) = (resource_id(&self.resource), pinned) else {
             return Ok(None);
         };

@@ -106,9 +106,12 @@ impl TryFrom<Url> for DownloadAddon {
 
 impl From<Project> for ModrinthAddon {
     fn from(project: Project) -> Self {
+        let (version, channel) = project.version.version_and_channel();
+
         Self {
             id: project.id,
-            version: project.version.into(),
+            version,
+            channel,
             loader: None,
             files: Vec::new(),
         }
@@ -117,9 +120,12 @@ impl From<Project> for ModrinthAddon {
 
 impl From<Project> for CurseForgeAddon {
     fn from(project: Project) -> Self {
+        let (version, channel) = project.version.version_and_channel();
+
         Self {
             project: project.id,
-            version: project.version.into(),
+            version,
+            channel,
         }
     }
 }

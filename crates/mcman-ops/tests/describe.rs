@@ -254,7 +254,7 @@ async fn an_addon_without_an_exact_version_is_not_on_one() {
 
     for line in [
         "use modrinth sodium",
-        "use curseforge jei version=beta",
+        "use curseforge jei channel=beta",
         "use hangar ViaVersion",
         "use github \"owner/repo\"",
         "use maven org.slf4j slf4j-api",

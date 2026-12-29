@@ -5,8 +5,8 @@ use mcman_model::addons::{
     buildtools::BuildToolsAddon, download::DownloadAddon, fabric::FabricAddon, file::FileAddon,
     folder::FolderAddon, forge::ForgeAddon, git::GitAddon, jenkins::JenkinsAddon,
     maven::MavenAddon, neoforge::NeoForgeAddon, papermc::PaperMcAddon,
-    version_request::VersionRequest,
 };
+use mcman_model::satisfies::exact_version;
 use miette::Result;
 use url::Url;
 
@@ -34,10 +34,6 @@ fn on_version(name: Option<String>, page: Option<Url>) -> Result<Option<AddonVer
     }))
 }
 
-fn exact(written: &Option<String>) -> Option<&str> {
-    VersionRequest::of(written.as_deref()).exact()
-}
-
 fn capitalised(word: &str) -> String {
     let mut letters = word.chars();
 
@@ -48,8 +44,8 @@ fn capitalised(word: &str) -> String {
 }
 
 fn server_version(version: &Option<String>, build: &Option<String>) -> Option<String> {
-    let build = exact(build).map(|build| format!("#{build}"));
-    let parts: Vec<String> = [exact(version).map(str::to_owned), build]
+    let build = exact_version(build.as_deref()).map(|build| format!("#{build}"));
+    let parts: Vec<String> = [exact_version(version.as_deref()).map(str::to_owned), build]
         .into_iter()
         .flatten()
         .collect();
@@ -87,7 +83,7 @@ impl DescribeAddon for MavenAddon {
     }
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        let version = exact(&self.version).map(str::to_owned);
+        let version = exact_version(self.version.as_deref()).map(str::to_owned);
 
         on_version(version, self.offline_version_page())
     }
@@ -97,7 +93,7 @@ impl DescribeAddon for MavenAddon {
     }
 
     fn offline_version_page(&self) -> Option<Url> {
-        maven_page(self, Some(exact(&self.version)?))
+        maven_page(self, Some(exact_version(self.version.as_deref())?))
     }
 }
 
@@ -130,7 +126,10 @@ impl DescribeAddon for FabricAddon {
     }
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        on_version(exact(&self.loader).map(str::to_owned), None)
+        on_version(
+            exact_version(self.loader.as_deref()).map(str::to_owned),
+            None,
+        )
     }
 }
 
@@ -141,7 +140,10 @@ impl DescribeAddon for NeoForgeAddon {
     }
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        on_version(exact(&self.version).map(str::to_owned), None)
+        on_version(
+            exact_version(self.version.as_deref()).map(str::to_owned),
+            None,
+        )
     }
 }
 
@@ -152,7 +154,10 @@ impl DescribeAddon for ForgeAddon {
     }
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        on_version(exact(&self.version).map(str::to_owned), None)
+        on_version(
+            exact_version(self.version.as_deref()).map(str::to_owned),
+            None,
+        )
     }
 }
 
@@ -181,7 +186,7 @@ impl DescribeAddon for JenkinsAddon {
     }
 
     async fn version_info(&self, _ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
-        let build = exact(&self.build).map(|build| format!("#{build}"));
+        let build = exact_version(self.build.as_deref()).map(|build| format!("#{build}"));
 
         on_version(build, self.offline_version_page())
     }
@@ -191,7 +196,7 @@ impl DescribeAddon for JenkinsAddon {
     }
 
     fn offline_version_page(&self) -> Option<Url> {
-        job_page(self, Some(exact(&self.build)?))
+        job_page(self, Some(exact_version(self.build.as_deref())?))
     }
 }
 

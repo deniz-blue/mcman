@@ -156,12 +156,20 @@ fn property_names(description: &NodeDescription, at: &NodeAt) -> Vec<Suggestion>
                 .is_some_and(|written| written.text == value)
         })
     };
+    let is_replaced = |entry: &DescribedEntry| {
+        let name = Some(entry.entry.name);
+
+        entry.entry.instead_of.is_some_and(is_written)
+            || at
+                .find_written(|written| written.instead_of == name)
+                .is_some()
+    };
 
     description
         .entries_with(at.variant.as_deref())
         .iter()
         .filter(|entry| entry.is_property() && entry.argument_index().is_none())
-        .filter(|entry| !is_written(entry.entry.name) && applies(entry))
+        .filter(|entry| !is_written(entry.entry.name) && !is_replaced(entry) && applies(entry))
         .map(|entry| Suggestion {
             label: format!("{}=", entry.entry.name),
             value: entry.entry.name.to_owned(),

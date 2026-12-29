@@ -14,6 +14,7 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{
+        channel::Channel,
         modrinth::{looks_like_version_id, ModrinthAddon},
         version_request::VersionRequest,
         AddonSource,
@@ -24,7 +25,7 @@ use mcman_model::{
     },
     platform::Platform,
     project_kind::ProjectKind,
-    satisfies::LATEST,
+    satisfies::exact_version,
 };
 
 use crate::resolve::{
@@ -88,8 +89,8 @@ impl<'a> ModrinthLookup<'a> {
     }
 
     async fn pinned_by_id(&self) -> Result<Option<ModrinthVersion>, ApiError> {
-        let request = self.addon.version_request();
-        let Some(id) = request.exact().filter(|pin| looks_like_version_id(pin)) else {
+        let written = exact_version(self.addon.version.as_deref());
+        let Some(id) = written.filter(|pin| looks_like_version_id(pin)) else {
             return Ok(None);
         };
         let app = self.context.app;
@@ -111,7 +112,7 @@ impl<'a> ModrinthLookup<'a> {
         let minecraft = Platform::minecraft_version(self.context.platforms);
         let game_versions = match self.addon.version_request() {
             VersionRequest::Exact(_) => Vec::new(),
-            _ => minecraft.map(str::to_owned).into_iter().collect(),
+            VersionRequest::Latest(_) => minecraft.map(str::to_owned).into_iter().collect(),
         };
 
         ModrinthVersionQuery {
@@ -140,16 +141,22 @@ impl<'a> ModrinthLookup<'a> {
 
     fn none_fits(&self) -> ProviderError {
         let narrowed = self.context.narrowed_by_folder(&self.loaders);
+        let requested = self.addon.version_request().label();
 
-        match narrowed.filter(|_| self.addon.loader.is_none()) {
+        let error = match narrowed.filter(|_| self.addon.loader.is_none()) {
             Some(kind) => {
                 let way_out = "Set `loader=` to take another build.";
 
                 self.context.no_build(kind, &self.addon.id, way_out)
             }
             None => ProviderError::NoMatchingVersion {
-                requested: self.addon.version.as_deref().unwrap_or(LATEST).to_owned(),
+                requested: requested.to_owned(),
             },
+        };
+
+        match self.addon.version.as_deref() {
+            Some(written) => error.suggesting_channel(written),
+            None => error,
         }
     }
 
@@ -164,10 +171,11 @@ impl<'a> ModrinthLookup<'a> {
             .ok_or_else(|| no_such_project(version.project_id.to_string()))?;
         let locked = match self.addon.version_request() {
             VersionRequest::Exact(requested) => requested.to_owned(),
-            _ => version.version_number.clone(),
+            VersionRequest::Latest(_) => version.version_number.clone(),
         };
         let resolved = AddonSource::Modrinth(ModrinthAddon {
             version: Some(locked),
+            channel: None,
             ..self.addon.clone()
         });
         let package = ResolvedPackage::of_inputs(downloads_of(&project, version, &files)?);
@@ -195,9 +203,9 @@ pub fn select_version<'a>(
 
 fn answers(version: &ModrinthVersion, request: VersionRequest<'_>) -> bool {
     let floor = match request {
-        VersionRequest::Release => ModrinthVersionType::Release,
-        VersionRequest::Beta => ModrinthVersionType::Beta,
-        VersionRequest::Alpha => ModrinthVersionType::Alpha,
+        VersionRequest::Latest(Channel::Stable) => ModrinthVersionType::Release,
+        VersionRequest::Latest(Channel::Beta) => ModrinthVersionType::Beta,
+        VersionRequest::Latest(Channel::Alpha) => ModrinthVersionType::Alpha,
         VersionRequest::Exact(requested) => {
             return version.version_number == requested || version.id.0 == requested;
         }

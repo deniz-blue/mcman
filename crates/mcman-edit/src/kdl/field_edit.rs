@@ -32,6 +32,7 @@ pub fn with_field(
 
         (entries, position)
     };
+    let is_written = value.is_some();
     let edited = set_at(text, id, name, position, value)?;
     if edited == text {
         return Ok(edited);
@@ -45,6 +46,7 @@ pub fn with_field(
     } else {
         without_properties(&edited, id, |node, property| {
             !still_applies(node, property, &node_entries)
+                || is_written && cannot_be_written_together(&node_entries, name, property)
         })
     }
 }
@@ -65,6 +67,14 @@ fn set_at(
             set_argument(text, node, index, value)
         }
         _ => set_property(text, node, name, value),
+    })
+}
+
+fn cannot_be_written_together(entries: &[DescribedEntry], one: &str, other: &str) -> bool {
+    entries.iter().any(|described| {
+        let names = (described.entry.name, described.entry.instead_of);
+
+        names == (one, Some(other)) || names == (other, Some(one))
     })
 }
 
