@@ -10,9 +10,8 @@ use mcman_model::{
     manifest::PackFormat,
     package::{source::download::Download, ResolvedPackage},
 };
-use mcman_modpack::mrpack::{
-    MrpackEnv, MrpackFile, MrpackHeader, MrpackOverride, MrpackWriter, INDEX_CHECKSUMS,
-};
+use mcman_modpack::mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackWriter, INDEX_CHECKSUMS};
+use mcman_modpack::OverrideFile;
 use mcman_store::{ObjectStore, StoredObject};
 use mcman_types::Side;
 use miette::{bail, Result};
@@ -74,7 +73,7 @@ fn write_archive(
     let mut writer = MrpackWriter::new(BufWriter::new(file));
 
     for (file, side) in overrides {
-        let entry = MrpackOverride {
+        let entry = OverrideFile {
             path: file.path,
             contents: objects.open(&file.object.key)?,
             executable: file.executable,

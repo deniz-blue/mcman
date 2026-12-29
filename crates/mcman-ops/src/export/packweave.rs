@@ -12,7 +12,9 @@ use mcman_types::Side;
 use miette::{bail, Result};
 
 use crate::{
-    context::AppContext, export::loaders::loader_versions, package_cache::ObjectFile,
+    context::AppContext,
+    export::{loaders::loader_versions, store_texts},
+    package_cache::ObjectFile,
     target_file::TargetFile,
 };
 
@@ -170,18 +172,7 @@ impl PackweaveExport<'_> {
     async fn finish(self, header: PackweavePackHeader) -> Result<Vec<ObjectFile>> {
         let mut files = self.files;
 
-        for text in self.builder.finish(header)? {
-            files.push(ObjectFile {
-                object: self
-                    .ctx
-                    .store
-                    .objects()
-                    .put_bytes(text.text.as_bytes())
-                    .await?,
-                path: text.path,
-                executable: false,
-            });
-        }
+        files.extend(store_texts(self.ctx, self.builder.finish(header)?).await?);
 
         Ok(files)
     }

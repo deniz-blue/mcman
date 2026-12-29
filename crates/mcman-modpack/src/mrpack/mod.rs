@@ -14,12 +14,6 @@ pub use index::{
 pub use reader::MrpackReader;
 pub use writer::{MrpackHeader, MrpackWriter};
 
-pub struct MrpackOverride<R> {
-    pub path: RelativePath,
-    pub contents: R,
-    pub executable: bool,
-}
-
 #[derive(Clone)]
 pub struct MrpackOverrideEntry {
     pub name: RelativePath,

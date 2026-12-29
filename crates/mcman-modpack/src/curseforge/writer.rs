@@ -1,7 +1,6 @@
 use std::io::{self, Read, Seek, Write};
 
-use mcman_io::relative_path::RelativePath;
-use zip::{write::FileOptions, ZipWriter};
+use zip::ZipWriter;
 
 use crate::{
     curseforge::{
@@ -11,7 +10,7 @@ use crate::{
             CurseForgeMinecraft, CurseForgeModLoader, MANIFEST_NAME, MANIFEST_VERSION, OVERRIDES,
         },
     },
-    mrpack::writer::entry_options,
+    zip_entries::{start_entry, OverrideFile},
 };
 
 pub struct CurseForgeHeader {
@@ -20,12 +19,6 @@ pub struct CurseForgeHeader {
     pub author: String,
     pub minecraft: String,
     pub mod_loaders: Vec<String>,
-}
-
-pub struct CurseForgeOverride<R> {
-    pub path: RelativePath,
-    pub contents: R,
-    pub executable: bool,
 }
 
 pub struct CurseForgeWriter<W: Write + Seek> {
@@ -51,16 +44,11 @@ impl<W: Write + Seek> CurseForgeWriter<W> {
 
     pub fn add_override(
         &mut self,
-        file: CurseForgeOverride<impl Read>,
+        file: OverrideFile<impl Read>,
     ) -> Result<(), CurseForgePackError> {
         let name = format!("{OVERRIDES}/{}", file.path);
-        let options = if file.executable {
-            entry_options().unix_permissions(0o755)
-        } else {
-            entry_options()
-        };
 
-        self.write_entry(&name, file.contents, options)
+        self.write_entry(&name, file.contents, file.executable)
     }
 
     pub fn finish(mut self, header: CurseForgeHeader) -> Result<W, CurseForgePackError> {
@@ -92,7 +80,7 @@ impl<W: Write + Seek> CurseForgeWriter<W> {
 
         let json =
             serde_json::to_vec_pretty(&manifest).map_err(CurseForgePackError::WriteManifest)?;
-        self.write_entry(MANIFEST_NAME, json.as_slice(), entry_options())?;
+        self.write_entry(MANIFEST_NAME, json.as_slice(), false)?;
 
         Ok(self.archive.finish()?)
     }
@@ -101,9 +89,9 @@ impl<W: Write + Seek> CurseForgeWriter<W> {
         &mut self,
         name: &str,
         mut contents: impl Read,
-        options: FileOptions,
+        executable: bool,
     ) -> Result<(), CurseForgePackError> {
-        self.archive.start_file(name, options)?;
+        start_entry(&mut self.archive, name, executable)?;
         io::copy(&mut contents, &mut self.archive).map_err(|source| {
             CurseForgePackError::Write {
                 name: name.to_owned(),

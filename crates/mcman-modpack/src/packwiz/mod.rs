@@ -4,7 +4,7 @@ pub mod metafile;
 pub mod pack;
 pub mod reader;
 
-pub use builder::{PackwizPackBuilder, PackwizPackHeader, PackwizTextFile, HASH_FORMAT};
+pub use builder::{PackwizPackBuilder, PackwizPackHeader, HASH_FORMAT};
 pub use error::PackwizError;
 pub use metafile::{
     PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,

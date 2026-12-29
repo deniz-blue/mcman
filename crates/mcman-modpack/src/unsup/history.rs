@@ -1,21 +1,20 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use mcman_io::relative_path::RelativePath;
+use serde::{ser::Error, Serialize};
 
-use crate::unsup::pack::{
-    update_path, UnsupBootstrap, UnsupChange, UnsupEnv, UnsupFile, UnsupHashFunction,
-    UnsupManifest, UnsupManifestFormat, UnsupUpdate, UnsupVersion, UnsupVersions, BOOTSTRAP_JSON,
-    MANIFEST_JSON,
+use crate::{
+    text_file::TextFile,
+    unsup::pack::{
+        update_path, UnsupBootstrap, UnsupChange, UnsupEnv, UnsupFile, UnsupHashFunction,
+        UnsupManifest, UnsupManifestFormat, UnsupUpdate, UnsupVersion, UnsupVersions,
+        BOOTSTRAP_JSON, MANIFEST_JSON,
+    },
 };
-
-pub struct UnsupTextFile {
-    pub path: String,
-    pub text: String,
-}
 
 pub struct UnsupPack {
     pub version: UnsupVersion,
-    pub texts: Vec<UnsupTextFile>,
+    pub texts: Vec<TextFile>,
 }
 
 impl UnsupPack {
@@ -46,7 +45,7 @@ impl UnsupPack {
                 hash_function: UnsupHashFunction::Sha256,
                 changes,
             };
-            texts.push(json_file(update_path(code), &update)?);
+            texts.push(json_file(&update_path(code), &update)?);
         }
 
         let bootstrap = UnsupBootstrap {
@@ -55,7 +54,7 @@ impl UnsupPack {
             hash_function: UnsupHashFunction::Sha256,
             files,
         };
-        texts.push(json_file(BOOTSTRAP_JSON.to_owned(), &bootstrap)?);
+        texts.push(json_file(BOOTSTRAP_JSON, &bootstrap)?);
 
         let manifest = UnsupManifest {
             unsup_manifest: UnsupManifestFormat::Root,
@@ -64,17 +63,16 @@ impl UnsupPack {
                 current: version.clone(),
             },
         };
-        texts.push(json_file(MANIFEST_JSON.to_owned(), &manifest)?);
+        texts.push(json_file(MANIFEST_JSON, &manifest)?);
 
         Ok(Self { version, texts })
     }
 }
 
-fn json_file(path: String, value: &impl Serialize) -> serde_json::Result<UnsupTextFile> {
-    let mut text = serde_json::to_string_pretty(value)?;
-    text.push('\n');
+fn json_file(path: &str, value: &impl Serialize) -> serde_json::Result<TextFile> {
+    let path = RelativePath::parse(path).map_err(serde_json::Error::custom)?;
 
-    Ok(UnsupTextFile { path, text })
+    TextFile::json(path, value)
 }
 
 fn changes_between(before: &[UnsupFile], after: &[UnsupFile]) -> Vec<UnsupChange> {

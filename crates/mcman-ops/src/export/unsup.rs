@@ -9,7 +9,7 @@ use mcman_modpack::unsup::{
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
-    context::AppContext, install::InstalledTarget, package_cache::ObjectFile,
+    context::AppContext, export::store_texts, install::InstalledTarget, package_cache::ObjectFile,
     target_file::TargetFile,
 };
 
@@ -65,13 +65,7 @@ pub async fn export(
     let pack = UnsupPack::next_version(published.as_ref(), pack_name, version_name, listed)
         .into_diagnostic()?;
 
-    for text in pack.texts {
-        output.push(ObjectFile {
-            path: RelativePath::parse(&text.path)?,
-            object: ctx.store.objects().put_bytes(text.text.as_bytes()).await?,
-            executable: false,
-        });
-    }
+    output.extend(store_texts(ctx, pack.texts).await?);
 
     Ok((pack.version, output))
 }

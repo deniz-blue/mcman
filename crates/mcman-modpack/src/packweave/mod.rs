@@ -4,7 +4,7 @@ pub mod error;
 pub mod pack;
 pub mod reader;
 
-pub use builder::{PackweavePackBuilder, PackweavePackHeader, PackweaveTextFile};
+pub use builder::{PackweavePackBuilder, PackweavePackHeader};
 pub use content::{
     PackweaveContent, PackweaveContentType, PackweaveProvider, PackweaveSide, PackweaveSource,
 };

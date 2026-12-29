@@ -9,4 +9,4 @@ pub use manifest::{
     CurseForgeModLoader, MANIFEST_NAME, MANIFEST_VERSION, OVERRIDES,
 };
 pub use reader::{CurseForgeOverrideEntry, CurseForgeReader};
-pub use writer::{CurseForgeHeader, CurseForgeOverride, CurseForgeWriter};
+pub use writer::{CurseForgeHeader, CurseForgeWriter};

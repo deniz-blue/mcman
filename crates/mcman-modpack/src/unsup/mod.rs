@@ -1,7 +1,7 @@
 mod history;
 mod pack;
 
-pub use history::{UnsupPack, UnsupTextFile};
+pub use history::UnsupPack;
 pub use pack::{
     blob_path, code_of_update, update_path, UnsupBootstrap, UnsupChange, UnsupEnv, UnsupFile,
     UnsupHashFunction, UnsupManifest, UnsupManifestFormat, UnsupUpdate, UnsupVersion,

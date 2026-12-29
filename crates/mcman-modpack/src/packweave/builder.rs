@@ -15,6 +15,7 @@ use crate::{
             MODPACK_JSON, OVERRIDES_FOLDER,
         },
     },
+    text_file::TextFile,
 };
 
 // packweave leaves this copy of its updater out of index.json: the updater keeps it in step with
@@ -28,18 +29,13 @@ pub struct PackweavePackHeader {
     pub loader: Option<(String, String)>,
 }
 
-pub struct PackweaveTextFile {
-    pub path: RelativePath,
-    pub text: String,
-}
-
 #[derive(Default)]
 pub struct PackweavePackBuilder {
     indexed: Vec<PackweaveIndexFile>,
     override_sides: BTreeMap<String, PackweaveSide>,
     content_paths: BTreeSet<RelativePath>,
     overrides: FilesByInstallPath,
-    texts: Vec<PackweaveTextFile>,
+    texts: Vec<TextFile>,
 }
 
 impl PackweavePackBuilder {
@@ -109,10 +105,7 @@ impl PackweavePackBuilder {
         Ok(path)
     }
 
-    pub fn finish(
-        mut self,
-        header: PackweavePackHeader,
-    ) -> Result<Vec<PackweaveTextFile>, PackweaveError> {
+    pub fn finish(mut self, header: PackweavePackHeader) -> Result<Vec<TextFile>, PackweaveError> {
         self.indexed
             .sort_by_cached_key(|file| file.path.to_string());
         let index = PackweaveIndex {
@@ -144,17 +137,6 @@ impl PackweavePackBuilder {
     }
 }
 
-fn to_json(
-    path: RelativePath,
-    value: &impl Serialize,
-) -> Result<PackweaveTextFile, PackweaveError> {
-    let json = serde_json::to_string_pretty(value).map_err(|source| PackweaveError::Serialize {
-        path: path.clone(),
-        source,
-    })?;
-
-    Ok(PackweaveTextFile {
-        path,
-        text: format!("{json}\n"),
-    })
+fn to_json(path: RelativePath, value: &impl Serialize) -> Result<TextFile, PackweaveError> {
+    TextFile::json(path.clone(), value).map_err(|source| PackweaveError::Serialize { path, source })
 }

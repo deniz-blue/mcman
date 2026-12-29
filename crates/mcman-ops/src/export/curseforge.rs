@@ -10,7 +10,8 @@ use mcman_model::{
     manifest::PackFormat,
     package::source::{curseforge::CurseForgeOrigin, download::Download},
 };
-use mcman_modpack::curseforge::{CurseForgeHeader, CurseForgeOverride, CurseForgeWriter};
+use mcman_modpack::curseforge::{CurseForgeHeader, CurseForgeWriter};
+use mcman_modpack::OverrideFile;
 use mcman_store::{ObjectStore, StoredObject};
 use miette::{bail, Result};
 
@@ -138,7 +139,7 @@ fn write_archive(
     let mut writer = CurseForgeWriter::new(BufWriter::new(file));
 
     for file in overrides {
-        writer.add_override(CurseForgeOverride {
+        writer.add_override(OverrideFile {
             path: file.path,
             contents: objects.open(&file.object.key)?,
             executable: file.executable,

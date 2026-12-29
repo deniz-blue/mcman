@@ -14,6 +14,7 @@ use crate::{
             PACKWIZ_IGNORE, PACK_FORMAT, PACK_TOML,
         },
     },
+    text_file::TextFile,
 };
 
 pub const HASH_FORMAT: ChecksumAlgorithm = ChecksumAlgorithm::Sha256;
@@ -28,15 +29,10 @@ pub struct PackwizPackHeader {
     pub versions: BTreeMap<String, String>,
 }
 
-pub struct PackwizTextFile {
-    pub path: RelativePath,
-    pub text: String,
-}
-
 #[derive(Default)]
 pub struct PackwizPackBuilder {
     indexed: Vec<PackwizFile>,
-    texts: Vec<PackwizTextFile>,
+    texts: Vec<TextFile>,
     installed: FilesByInstallPath,
     metafile_paths: BTreeSet<RelativePath>,
     kept_out_of_index: BTreeSet<RelativePath>,
@@ -158,10 +154,7 @@ impl PackwizPackBuilder {
             .collect())
     }
 
-    pub fn finish(
-        mut self,
-        header: PackwizPackHeader,
-    ) -> Result<Vec<PackwizTextFile>, PackwizError> {
+    pub fn finish(mut self, header: PackwizPackHeader) -> Result<Vec<TextFile>, PackwizError> {
         // packwiz sorts the index by the whole path as one string: `a-b/x` comes before `a/x`.
         self.indexed
             .sort_by_cached_key(|file| file.file.to_string());
@@ -193,7 +186,7 @@ impl PackwizPackBuilder {
                 .iter()
                 .map(|path| format!("{path}\n"))
                 .collect();
-            self.texts.push(PackwizTextFile {
+            self.texts.push(TextFile {
                 path: RelativePath::parse(PACKWIZ_IGNORE)?,
                 text,
             });
@@ -205,11 +198,11 @@ impl PackwizPackBuilder {
     }
 }
 
-fn to_toml(path: RelativePath, value: &impl Serialize) -> Result<PackwizTextFile, PackwizError> {
+fn to_toml(path: RelativePath, value: &impl Serialize) -> Result<TextFile, PackwizError> {
     let text = toml::to_string_pretty(value).map_err(|source| PackwizError::Serialize {
         path: path.clone(),
         source,
     })?;
 
-    Ok(PackwizTextFile { path, text })
+    Ok(TextFile { path, text })
 }
