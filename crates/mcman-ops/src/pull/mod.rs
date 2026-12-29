@@ -156,20 +156,20 @@ pub async fn find_changes(
     let cached = packages.cache(ctx, |_| true, reporter, &mut broken).await;
     broken.into_first_result()?;
 
+    let pack = KdlPack::parse(
+        project.manifest_path.clone(),
+        target.clone(),
+        manifest.clone(),
+    )
+    .into_diagnostic()?;
     let planner = Planner {
         ctx,
         project,
         flat,
         platforms: &locked.platforms,
         next_build: NextBuild::of(project, flat, locked, &cached)?,
-        layout: ManifestLayout::of(
-            &KdlPack::parse(
-                project.manifest_path.clone(),
-                target.clone(),
-                manifest.clone(),
-            )
-            .into_diagnostic()?,
-        ),
+        layout: ManifestLayout::of(&pack),
+        pack,
         record: &built.record,
         cache,
         folder: canonicalize_if_exists(&built.folder)

@@ -1,7 +1,11 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use kdl::KdlDocument;
-use mcman_model::{addons::AddonSource, manifest::Manifest};
+use mcman_kdl::{KdlNamedNode, KdlWrite};
+use mcman_model::{
+    addons::{Addon, AddonMeta, AddonSource},
+    manifest::Manifest,
+};
 use mcman_types::Side;
 
 use crate::{
@@ -25,6 +29,17 @@ mod reach;
 mod tree;
 
 pub use describe::blank_fields;
+
+pub fn use_line(source: &AddonSource, side: Option<Side>) -> String {
+    let mut node = source.to_kdl(Addon::NODE_NAME);
+    let meta = AddonMeta {
+        side,
+        ..AddonMeta::default()
+    };
+    meta.write(&mut node);
+
+    node.to_string().trim().to_owned()
+}
 
 #[derive(Clone)]
 pub struct KdlPack {
@@ -52,6 +67,10 @@ impl KdlPack {
 
     pub fn replace_source(&mut self, id: &EntryId, source: &AddonSource) -> Result<(), EditError> {
         apply::replace_source(self, id, source)
+    }
+
+    pub fn inherited_side(&self, place: &Place) -> Side {
+        presence::inherited_side(&self.text, place)
     }
 
     pub fn entry_at(&self, byte_offset: usize) -> Option<EntryId> {

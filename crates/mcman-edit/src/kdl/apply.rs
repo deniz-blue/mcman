@@ -13,7 +13,7 @@ use crate::{
     entry_name, introduced_problems,
     kdl::{
         blocks, describe, field_edit::with_field, insert::insert, nodes, presence::inherited_side,
-        problems, properties::set_property, tree, KdlPack,
+        problems, properties::set_property, tree, use_line, KdlPack,
     },
     line_endings::with_line_endings_of,
     Edit, EditError, Entry, EntryId, FieldValue, NewAddon, Place, Release,
@@ -164,24 +164,17 @@ fn with_added(
         },
         place => (place.clone(), false),
     };
-    let mut node = addon.source.to_kdl(Addon::NODE_NAME);
     let side = addon
         .side
         .filter(|side| *side != inherited_side(text, &place));
-    AddonMeta {
-        side,
-        ..AddonMeta::default()
-    }
-    .write(&mut node);
-    let line = node.to_string();
-    let line = line.trim();
+    let line = use_line(&addon.source, side);
     let block = if is_new_directory {
         let (folder, indent) = (addon.folder, blocks::indent_unit(text));
         let dir = Directory::NODE_NAME;
 
         format!("{dir} {folder} {{\n{indent}{line}\n}}")
     } else {
-        line.to_owned()
+        line
     };
     let (text, mut id) = insert(text, &place, &block, "")?;
 

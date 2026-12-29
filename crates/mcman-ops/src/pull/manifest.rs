@@ -82,6 +82,28 @@ impl ManifestLayout {
             .max_by_key(|line| (line.side == side, line.side.is_none(), line.groups.len()))
     }
 
+    fn last_group_of(&self, target: &str) -> Place {
+        match self.groups_of(target).last() {
+            Some(group) => Place::Into(group.clone()),
+            None => Place::End,
+        }
+    }
+
+    pub fn side_given_to(
+        &self,
+        pack: &KdlPack,
+        target: &str,
+        target_side: Side,
+        new: &NewUse,
+    ) -> Side {
+        let place = match self.dir_line(target, &new.directory, new.side, target_side) {
+            Some(line) => Place::Into(line.id.clone()),
+            None => self.last_group_of(target),
+        };
+
+        pack.inherited_side(&place)
+    }
+
     pub fn targets_getting(
         &self,
         target: &str,
@@ -104,21 +126,17 @@ impl ManifestLayout {
 
 pub fn add_use(pack: &mut KdlPack, target: &str, target_side: Side, new: &NewUse) -> Result<()> {
     let layout = ManifestLayout::of(pack);
-    let group = || match layout.groups_of(target).last() {
-        Some(group) => Place::Into(group.clone()),
-        None => Place::End,
-    };
 
     let line = layout.dir_line(target, &new.directory, new.side, target_side);
     let place = match line {
         Some(line) => Place::Into(line.id.clone()),
-        None if new.directory.is_root() => group(),
+        None if new.directory.is_root() => layout.last_group_of(target),
         None => {
             let folder = FieldValue::Text(new.directory.to_string());
             let added = apply(
                 pack,
                 &Edit::AddNode {
-                    place: group(),
+                    place: layout.last_group_of(target),
                     node: "dir".to_owned(),
                     fields: vec![("folder".to_owned(), folder)],
                 },

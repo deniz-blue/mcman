@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_edit::Release;
+use mcman_edit::{kdl::KdlPack, Release};
 use mcman_io::{
     fs::{canonicalize_if_exists, metadata},
     relative_path::RelativePath,
@@ -43,6 +43,7 @@ pub struct Planner<'a> {
     pub record: &'a InstalledTarget,
     pub folder: PathBuf,
     pub layout: ManifestLayout,
+    pub pack: KdlPack,
     pub cache: &'a ChangeCache,
 }
 
@@ -494,6 +495,13 @@ impl Planner<'_> {
         };
         let mut added = self.new_use(file, directory.clone(), found, None).await?;
         added.side = side;
+        let given = self.layout.side_given_to(
+            &self.pack,
+            &self.flat.target.name,
+            self.flat.target.kind.side(),
+            &added,
+        );
+        added.written_side = side.filter(|side| *side != given);
         let is_conflict = added.copy.as_ref().is_some_and(ProjectCopy::overwrites);
 
         Ok(Change {
@@ -523,6 +531,7 @@ impl Planner<'_> {
                 source,
                 directory,
                 side: None,
+                written_side: None,
                 copy: None,
                 file: Some(jar.clone()),
             });
@@ -881,6 +890,7 @@ impl Planner<'_> {
                     }),
                     directory: listed.clone(),
                     side: None,
+                    written_side: None,
                     copy: None,
                     file: None,
                 };

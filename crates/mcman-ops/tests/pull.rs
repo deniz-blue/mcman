@@ -70,15 +70,46 @@ fn leaked(text: String) -> &'static str {
     Box::leak(text.into_boxed_str())
 }
 
-/// Knows `cool-mod` in two versions and `other-mod` in one.
+fn version_for_another_loader() -> String {
+    let file = |name: &str, contents: &str, is_primary: bool| {
+        let sha1 = ChecksumAlgorithm::Sha1.digest(contents.as_bytes());
+        let sha512 = ChecksumAlgorithm::Sha512.digest(contents.as_bytes());
+        let size = contents.len();
+
+        format!(
+            r#"{{"url":"{{server}}/files/{name}","filename":"{name}","primary":{is_primary},
+            "size":{size},"hashes":{{"sha1":"{sha1}","sha512":"{sha512}"}}}}"#
+        )
+    };
+    let main = file("odd.jar", "odd main", true);
+    let extra = file("odd-extra.jar", "odd extra", false);
+
+    format!(
+        r#"{{"id":"DDDDDDDD","project_id":"odd-mod-id","name":"4.0.0","version_number":"4.0.0",
+        "version_type":"release","date_published":"2026-01-01T00:00:00Z","game_versions":["1.21.1"],
+        "loaders":["fabric"],"dependencies":[],"files":[{main},{extra}]}}"#
+    )
+}
+
+fn client_only_project(slug: &str) -> String {
+    modrinth_project(slug).replace(
+        r#""server_side":"required""#,
+        r#""server_side":"unsupported""#,
+    )
+}
+
+/// Knows `cool-mod` in two versions, `other-mod` in one, and `odd-mod`, a client mod for Fabric
+/// with a second file.
 fn modrinth() -> FakeServer {
     let first = version("cool-mod", "AAAAAAAA", "1.0.0", "cool-1.jar", "cool one");
     let second = version("cool-mod", "BBBBBBBB", "2.0.0", "cool-2.jar", "cool two");
     let other = version("other-mod", "CCCCCCCC", "3.0.0", "other.jar", "other mod");
+    let odd = version_for_another_loader();
     let by_hash: Vec<String> = [
         ("cool one", &first),
         ("cool two", &second),
         ("other mod", &other),
+        ("odd extra", &odd),
     ]
     .iter()
     .map(|(contents, version)| {
@@ -90,7 +121,7 @@ fn modrinth() -> FakeServer {
     FakeServer::start([
         (
             "/v2/versions",
-            leaked(format!("[{first},{second},{other}]")),
+            leaked(format!("[{first},{second},{other},{odd}]")),
         ),
         (
             "/v2/version_files",
@@ -99,9 +130,10 @@ fn modrinth() -> FakeServer {
         (
             "/v2/projects",
             leaked(format!(
-                "[{},{}]",
+                "[{},{},{}]",
                 modrinth_project("cool-mod"),
-                modrinth_project("other-mod")
+                modrinth_project("other-mod"),
+                client_only_project("odd-mod")
             )),
         ),
         (
@@ -114,7 +146,10 @@ fn modrinth() -> FakeServer {
         ),
         ("/files/cool-1.jar", "cool one"),
         ("/files/cool-2.jar", "cool two"),
+        ("/v2/project/odd-mod/version", leaked(format!("[{odd}]"))),
         ("/files/other.jar", "other mod"),
+        ("/files/odd.jar", "odd main"),
+        ("/files/odd-extra.jar", "odd extra"),
     ])
 }
 
@@ -317,6 +352,31 @@ dir "." {{
     assert_eq!(pack.project.read("files/config/made/x.toml"), "x");
     pack.assert_building_changes_nothing().await;
     assert_eq!(lines(&pack.changes().await.changes), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn the_listed_use_line_is_the_one_that_gets_written() {
+    let pack = Pack::new(&format!(
+        "dir mods meta:side=client {{\n    use file \"jars/own.jar\"\n}}\n{CLIENT}"
+    ));
+    put(&pack.project, "jars/own.jar", &jar("own", "1"));
+    pack.build().await;
+    pack.project
+        .write("build/client/mods/odd-extra.jar", "odd extra");
+
+    let taken = pack.take_all().await;
+
+    let listed = taken[0].split('`').nth(1).expect("a quoted line");
+    assert_eq!(
+        listed,
+        "use modrinth odd-mod version=DDDDDDDD loader=fabric files=odd-extra.jar"
+    );
+    let manifest = pack.project.read("mcman.kdl");
+    assert!(
+        manifest.lines().any(|line| line.trim() == listed),
+        "{manifest}"
+    );
+    pack.assert_building_changes_nothing().await;
 }
 
 #[tokio::test]

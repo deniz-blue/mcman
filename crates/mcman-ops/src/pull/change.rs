@@ -3,9 +3,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_edit::Release;
+use mcman_edit::{kdl::use_line, Release};
 use mcman_io::relative_path::RelativePath;
-use mcman_model::addons::{file::FileAddon, AddonMeta, AddonSource};
+use mcman_model::addons::{file::FileAddon, AddonSource};
 use mcman_store::{ObjectKey, StoredObject};
 use mcman_types::Side;
 use miette::SourceSpan;
@@ -72,23 +72,12 @@ pub struct NewUse {
     pub source: AddonSource,
     pub directory: RelativePath,
     pub side: Option<Side>,
+    pub written_side: Option<Side>,
     pub copy: Option<ProjectCopy>,
     pub(crate) file: Option<FolderFile>,
 }
 
 impl NewUse {
-    fn line(&self) -> String {
-        match &self.source {
-            AddonSource::Modrinth(addon) => match &addon.version {
-                Some(version) => format!("use modrinth {} version={version}", addon.id),
-                None => format!("use modrinth {}", addon.id),
-            },
-            AddonSource::File(addon) => format!("use file \"{}\"", addon.from.display()),
-            AddonSource::Folder(addon) => format!("use folder \"{}\"", addon.from.display()),
-            other => format!("use {}", other.name()),
-        }
-    }
-
     pub(crate) fn of_project_file(file: &RelativePath, to: &Path) -> Self {
         Self {
             source: AddonSource::File(FileAddon {
@@ -98,6 +87,7 @@ impl NewUse {
             }),
             directory: file.parent().unwrap_or_default(),
             side: None,
+            written_side: None,
             copy: None,
             file: None,
         }
@@ -214,7 +204,8 @@ impl fmt::Display for Action {
                 write!(f, "update {} to {}", entry.name, release.version_number)
             }
             Self::Replace { entry, with, .. } => {
-                write!(f, "replace {} with `{}`", entry.name, with.line())
+                let line = use_line(&with.source, with.written_side);
+                write!(f, "replace {} with `{line}`", entry.name)
             }
             Self::Remove { entry, .. } => write!(f, "remove {}", entry.name),
             Self::CopyToProject { copies, folder } => {
@@ -244,10 +235,6 @@ impl fmt::Display for Action {
 
 impl fmt::Display for NewUse {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "add `{}", self.line())?;
-        if let Some(side) = self.side {
-            write!(f, " {}={side}", AddonMeta::SIDE_PROPERTY)?;
-        }
-        f.write_str("`")
+        write!(f, "add `{}`", use_line(&self.source, self.written_side))
     }
 }
