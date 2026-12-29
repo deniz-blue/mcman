@@ -1,4 +1,4 @@
-use mcman_io::relative_path::RelativePath;
+use mcman_io::{checksum::Checksums, relative_path::RelativePath};
 use mcman_model::{
     addons::{install::InstallKind, AddonSource},
     lockfile::LockedTarget,
@@ -44,8 +44,9 @@ struct AddonIdentity {
 enum Content {
     Download(Download),
     Commit(String),
-    Archive(String),
-    LocalFile(String),
+    Archive(Checksums),
+    LocalText(String),
+    LocalFile(Checksums),
 }
 
 impl Content {
@@ -53,7 +54,8 @@ impl Content {
         match (self, other) {
             (Self::Download(one), Self::Download(other)) => one.is_same_file_as(other),
             (Self::Commit(one), Self::Commit(other))
-            | (Self::Archive(one), Self::Archive(other))
+            | (Self::LocalText(one), Self::LocalText(other)) => one == other,
+            (Self::Archive(one), Self::Archive(other))
             | (Self::LocalFile(one), Self::LocalFile(other)) => one == other,
             _ => false,
         }
@@ -119,9 +121,7 @@ impl AddonState {
         folder: &RelativePath,
         packages: &[ResolvedPackage],
     ) -> Option<String> {
-        let packages: Vec<&ResolvedPackage> = packages.iter().collect();
-
-        Self::of_packages(Some(source), folder, &packages)?.version_label()
+        Self::of_packages(Some(source), folder, packages)?.version_label()
     }
 
     pub fn version_label(&self) -> Option<String> {
@@ -163,7 +163,7 @@ impl AddonState {
     fn of_packages(
         declared: Option<&AddonSource>,
         directory: &RelativePath,
-        packages: &[&ResolvedPackage],
+        packages: &[ResolvedPackage],
     ) -> Option<Self> {
         let package = packages.first()?;
         let downloads = Downloads::of(packages);
@@ -198,15 +198,9 @@ impl AddonState {
         let addons = target
             .addons
             .iter()
-            .filter(|addon| {
-                !matches!(
-                    addon.resolved,
-                    AddonSource::File(_) | AddonSource::Folder(_)
-                )
-            })
+            .filter(|addon| addon.resolved.is_pinned_by_lockfile())
             .filter_map(|addon| {
-                let packages: Vec<&ResolvedPackage> = addon.packages.iter().collect();
-                Self::of_packages(Some(&addon.resolved), &addon.directory, &packages)
+                Self::of_packages(Some(&addon.resolved), &addon.directory, &addon.packages)
             });
 
         let included = target.includes.iter().flat_map(|include| {
@@ -220,7 +214,7 @@ impl AddonState {
                     let location = include.resolved.entry_name();
                     Some(Self::bundled_with(&location, &include.directory, package))
                 } else if package.downloads().next().is_some() {
-                    Self::of_packages(None, &include.directory, &[package])
+                    Self::of_packages(None, &include.directory, std::slice::from_ref(package))
                 } else {
                     None
                 }
@@ -228,14 +222,17 @@ impl AddonState {
         });
 
         let declared = target.packages.iter().filter_map(|declared| {
-            let packages: Vec<&ResolvedPackage> = declared.packages.iter().collect();
-            let state = Self::of_packages(None, &declared.directory, &packages)?;
+            let state = Self::of_packages(None, &declared.directory, &declared.packages)?;
             let name = declared.resolved.name.clone();
 
             Some(AddonState {
                 identity: identity("package", &name),
                 aliases: vec![normalized(&name)],
-                title: packages[0].meta.display_name.clone().unwrap_or(name),
+                title: declared.packages[0]
+                    .meta
+                    .display_name
+                    .clone()
+                    .unwrap_or(name),
                 version: None,
                 page: None,
                 source: "package",
@@ -265,7 +262,7 @@ impl AddonState {
                 .iter()
                 .filter_map(|input| match input {
                     PinnedInput::Archive(archive) => {
-                        Some(Content::Archive(format!("{:?}", archive.checksums)))
+                        Some(Content::Archive(archive.checksums.clone()))
                     }
                     _ => None,
                 })
@@ -403,10 +400,10 @@ struct Downloads<'a> {
 }
 
 impl<'a> Downloads<'a> {
-    fn of(packages: &[&'a ResolvedPackage]) -> Self {
+    fn of(packages: &'a [ResolvedPackage]) -> Self {
         let downloads: Vec<&Download> = packages
             .iter()
-            .flat_map(|package| package.downloads())
+            .flat_map(ResolvedPackage::downloads)
             .collect();
         let main = downloads
             .iter()
@@ -525,27 +522,27 @@ impl<'a> Downloads<'a> {
     }
 }
 
-fn contents_of(packages: &[&ResolvedPackage]) -> Vec<Content> {
+fn contents_of(packages: &[ResolvedPackage]) -> Vec<Content> {
     packages
         .iter()
         .flat_map(|package| &package.inputs)
         .flat_map(|input| match input {
             PinnedInput::Download(download) => vec![Content::Download(download.clone())],
             PinnedInput::Git(git) => vec![Content::Commit(git.commit.clone())],
-            PinnedInput::Text(text) => vec![Content::LocalFile(text.contents.clone())],
+            PinnedInput::Text(text) => vec![Content::LocalText(text.contents.clone())],
             PinnedInput::Archive(archive) => {
-                vec![Content::Archive(format!("{:?}", archive.checksums))]
+                vec![Content::Archive(archive.checksums.clone())]
             }
             PinnedInput::Folder(folder) => folder
                 .files
                 .iter()
-                .map(|file| Content::LocalFile(format!("{:?}", file.checksums)))
+                .map(|file| Content::LocalFile(file.checksums.clone()))
                 .collect(),
         })
         .collect()
 }
 
-fn commit_of(packages: &[&ResolvedPackage]) -> Option<String> {
+fn commit_of(packages: &[ResolvedPackage]) -> Option<String> {
     let mut inputs = packages.iter().flat_map(|package| &package.inputs);
 
     inputs.find_map(|input| match input {

@@ -2,7 +2,6 @@ use std::collections::BTreeMap;
 
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::AddonSource,
     lockfile::LockedTarget,
     package::{folder::PinnedFile, source::PinnedInput, ResolvedPackage},
 };
@@ -37,12 +36,7 @@ impl Compared for OwnFile {
         let added_by_hand = target
             .addons
             .iter()
-            .filter(|addon| {
-                matches!(
-                    addon.resolved,
-                    AddonSource::File(_) | AddonSource::Folder(_)
-                )
-            })
+            .filter(|addon| !addon.resolved.is_pinned_by_lockfile())
             .flat_map(|addon| files_of(&addon.directory, &addon.packages));
         let included = target
             .includes
