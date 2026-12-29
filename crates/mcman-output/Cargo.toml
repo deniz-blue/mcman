@@ -8,15 +8,13 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
-indexmap = "2.1"
-ratatui = { version = "0.30.2", default-features = false, features = [
-	"crossterm",
-	"layout-cache",
-	"underline-color",
-	"unstable-rendered-line-info",
-] }
+console = "0.16"
+indicatif = "0.18"
+strum = { version = "0.28", features = ["derive"] }
 textwrap = "0.16"
-unicode-width = "0.2"
+
+[dev-dependencies]
+indicatif = { version = "0.18", features = ["in_memory"] }
 
 [lints]
 workspace = true

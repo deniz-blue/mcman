@@ -32,6 +32,7 @@ mod project;
 mod results;
 mod save_as;
 mod settings;
+mod spinner;
 mod suggestions;
 mod tab_strip;
 mod thumbnail;

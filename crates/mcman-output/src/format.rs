@@ -1,21 +1,17 @@
-use std::time::Duration;
-
-use unicode_width::UnicodeWidthStr;
+use std::fmt;
 
 use crate::task::Amount;
 
 const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
 
-pub fn columns(text: &str) -> u16 {
-    text.width() as u16
-}
-
-pub fn ratio(done: u64, total: u64) -> f64 {
-    if total == 0 {
-        return 1.0;
+impl fmt::Display for Amount {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Bytes(size) => f.write_str(&bytes(size)),
+            Self::Files(1) => f.write_str("1 file"),
+            Self::Files(count) => write!(f, "{count} files"),
+        }
     }
-
-    done as f64 / total as f64
 }
 
 pub fn bytes(size: u64) -> String {
@@ -24,28 +20,10 @@ pub fn bytes(size: u64) -> String {
     format!("{} {unit}", scaled(size, scale))
 }
 
-pub fn amount(amount: Amount) -> String {
-    match amount {
-        Amount::Bytes(size) => bytes(size),
-        Amount::Files(1) => "1 file".to_owned(),
-        Amount::Files(count) => format!("{count} files"),
-    }
-}
-
 pub fn byte_fraction(done: u64, total: u64) -> String {
     let (scale, unit) = unit_of(total);
 
     format!("{}/{} {unit}", scaled(done, scale), scaled(total, scale))
-}
-
-pub fn duration(time: Duration) -> String {
-    let seconds = time.as_secs_f64();
-
-    if seconds < 60.0 {
-        format!("{seconds:.1}s")
-    } else {
-        format!("{}m {:02}s", time.as_secs() / 60, time.as_secs() % 60)
-    }
 }
 
 fn unit_of(size: u64) -> (f64, &'static str) {

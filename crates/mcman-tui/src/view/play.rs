@@ -6,7 +6,6 @@ use mcman_ops::{
     play::{Instance, LauncherKind, ListedInstance, OwnFiles},
     pull::{Action, Change, Event},
 };
-use mcman_output::Spinner;
 use ratatui::{
     layout::Rect,
     style::Style,
@@ -27,6 +26,7 @@ use crate::{
         addon_icon, after_icon, below, bold,
         column::{self, Visible},
         controls::{button, ButtonFace},
+        spinner::Spinner,
         text_field, tinted,
     },
 };

@@ -1,181 +1,192 @@
-use ratatui::{
-    buffer::Buffer,
-    layout::{Constraint, Layout, Rect},
-    style::{Color, Style},
-    symbols::line,
-    text::{Line, Span},
-    widgets::{Gauge, Widget},
-};
+use std::collections::VecDeque;
+use std::fmt::Write;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use console::{truncate_str, Term};
+use indicatif::{ProgressBar, ProgressStyle};
 
 use crate::{
-    finished::noted,
-    format::{self, columns},
-    spinner::Spinner,
-    style::{DARK_GRAY, GRAY, GUTTER, ORANGE, WHITE},
-    task::Progress,
-    task_rows::TaskRow,
-    tree::{ChildCounts, TaskEntry},
+    format::{byte_fraction, bytes},
+    screen::{Screen, DARK_GRAY, GRAY, GUTTER, ORANGE, WHITE},
+    task::{Amount, Outcome},
 };
 
-const INDENT: u16 = 2;
+const FRAME: Duration = Duration::from_millis(80);
+const NAME_COLUMN: usize = 34;
+const MAX_WIDTH: usize = 100;
+const OUTPUT_SHOW: usize = 4;
 
-const NAME_COLUMN: u16 = 34;
-const BAR: u16 = 28;
-const MIN_BAR: u16 = 8;
-const DIVIDER: u16 = 2;
+const SPINNER: &str = "{spinner:.#d9a14e}";
+const GAUGE: &str = "{bar:28.#d9a14e.on_#4a443d/#4a443d.on_#4a443d}";
+const COUNT: &str = "{bar:28.#d9a14e.on_#4a443d/#4a443d.on_#4a443d} {pos}/{len}";
 
-pub fn draw_rows(rows: &[TaskRow], tick: usize, area: Rect, buf: &mut Buffer) {
-    for (line, row) in area.rows().zip(rows) {
-        match row {
-            TaskRow::Blank => {}
-            TaskRow::Entry {
-                entry,
-                depth,
-                counts,
-            } => {
-                let indicator = Indicator::new(entry, *counts, tick);
-
-                if *depth == 1 {
-                    draw_phase(entry, &indicator, line, buf);
-                } else {
-                    draw_entry(entry, *depth, &indicator, line, buf);
-                }
-            }
-            TaskRow::Output { text, depth } => draw_output(text, *depth, line, buf),
-        }
-    }
+#[derive(Default)]
+pub struct Shown {
+    pub name: String,
+    pub note: Option<String>,
+    bytes: String,
+    output: VecDeque<String>,
 }
 
-fn draw_phase(entry: &TaskEntry, indicator: &Indicator, area: Rect, buf: &mut Buffer) {
-    let elapsed = format::duration(entry.started.elapsed());
-
-    let [gutter, _, track, fill, right] = area.layout(&Layout::horizontal([
-        Constraint::Length(GUTTER),
-        Constraint::Length(1),
-        Constraint::Max(BAR),
-        Constraint::Fill(1),
-        Constraint::Length(columns(&elapsed) + 1),
-    ]));
-
-    styled(&entry.name, ORANGE)
-        .right_aligned()
-        .render(gutter, buf);
-    indicator.draw(track, fill, buf);
-    styled(&elapsed, GRAY).right_aligned().render(right, buf);
-}
-
-fn draw_entry(
-    entry: &TaskEntry,
+pub struct Row {
+    pub screen: Screen,
+    bar: ProgressBar,
+    parent: Option<ProgressBar>,
     depth: usize,
-    indicator: &Indicator,
-    area: Rect,
-    buf: &mut Buffer,
-) {
-    let [field, _, track, fill] = area.layout(&Layout::horizontal([
-        Constraint::Length(NAME_COLUMN),
-        Constraint::Length(1),
-        Constraint::Max(BAR),
-        Constraint::Fill(1),
-    ]));
-
-    let [_, field] = field.layout(&Layout::horizontal([
-        Constraint::Length(indent(depth)),
-        Constraint::Fill(1),
-    ]));
-
-    let mut spans = Vec::new();
-    if depth >= 3 {
-        spans.push(Span::styled(
-            format!("{} ", line::BOTTOM_LEFT),
-            Style::new().fg(DARK_GRAY),
-        ));
-    }
-    spans.push(Span::styled(&entry.name, Style::new().fg(WHITE)));
-    if let Some(note) = &entry.note {
-        spans.push(noted(note));
-    }
-    Line::from(spans).render(field, buf);
-
-    indicator.draw(track, fill, buf);
+    shown: Mutex<Shown>,
 }
 
-fn draw_output(text: &str, depth: usize, area: Rect, buf: &mut Buffer) {
-    let [_, wall, body] = area.layout(&Layout::horizontal([
-        Constraint::Length(indent(depth) + INDENT),
-        Constraint::Length(DIVIDER),
-        Constraint::Fill(1),
-    ]));
-
-    styled(&format!("{} ", line::VERTICAL), DARK_GRAY).render(wall, buf);
-    styled(text, GRAY).render(body, buf);
-}
-
-struct Indicator {
-    ratio: Option<f64>,
-    text: String,
-    tick: usize,
-}
-
-impl Indicator {
-    fn new(entry: &TaskEntry, counts: Option<ChildCounts>, tick: usize) -> Self {
-        let (ratio, text) = match (counts, entry.progress) {
-            (Some(ChildCounts { done, total }), _) => (
-                Some(format::ratio(done as u64, total as u64)),
-                format!("{done}/{total}"),
-            ),
-            (
-                None,
-                Some(Progress {
-                    done,
-                    total: Some(total),
-                }),
-            ) => (
-                Some(format::ratio(done, total)),
-                format::byte_fraction(done, total),
-            ),
-            (None, Some(Progress { done, .. })) => (None, format::bytes(done)),
-            (None, None) => (None, String::new()),
+impl Row {
+    pub fn open(screen: &Screen, parent: Option<&Row>, name: String) -> Self {
+        let depth = parent.map_or(1, |parent| parent.depth + 1);
+        let shown = Shown {
+            name,
+            ..Shown::default()
         };
+        let bar = ProgressBar::new_spinner();
+        let bar = match parent {
+            Some(parent) if depth > 2 => screen.0.insert_after(&parent.bar, bar),
+            _ => screen.0.add(bar),
+        };
+        let row = Self {
+            screen: screen.clone(),
+            bar,
+            parent: parent.map(|parent| parent.bar.clone()),
+            depth,
+            shown: Mutex::new(shown),
+        };
+        row.bar.set_style(row.style(SPINNER));
+        row.change(|_| {});
+        if !screen.0.is_hidden() {
+            row.bar.enable_steady_tick(FRAME);
+        }
 
-        Self { ratio, text, tick }
+        row
     }
 
-    fn draw(&self, track: Rect, fill: Rect, buf: &mut Buffer) {
-        let text_only = track.union(fill);
+    pub fn child(&self, name: String) -> Self {
+        if self.bar.length().is_none() {
+            self.bar.set_style(self.style(COUNT));
+        }
+        self.bar
+            .update(|state| state.set_len(state.len().map_or(1, |len| len + 1)));
 
-        let Some(ratio) = self.ratio else {
-            let mut spinner = Spinner::new(self.tick).style(Style::new().fg(ORANGE));
+        Self::open(&self.screen, Some(self), name)
+    }
 
-            if !self.text.is_empty() {
-                spinner = spinner.label(Span::styled(&self.text, Style::new().fg(GRAY)));
+    pub fn change(&self, change: impl FnOnce(&mut Shown)) {
+        let mut shown = self.shown();
+        change(&mut shown);
+        self.bar.set_prefix(self.title(&shown));
+        self.bar.set_message(self.message(&shown));
+    }
+
+    pub fn set_progress(&self, done: u64, total: Option<u64>) {
+        if let Some(total) = total {
+            if self.bar.length().is_none() {
+                self.bar.set_style(self.style(GAUGE));
             }
+            self.bar.set_length(total);
+            self.bar.set_position(done);
+        }
 
-            spinner.render(text_only, buf);
-            return;
+        self.change(|shown| {
+            shown.bytes = match total {
+                Some(total) => byte_fraction(done, total),
+                None => bytes(done),
+            };
+        });
+    }
+
+    pub fn append_output(&self, text: &str) {
+        let line = text.replace(char::is_control, " ");
+
+        self.change(|shown| {
+            shown.output.push_back(line);
+            if shown.output.len() > OUTPUT_SHOW {
+                shown.output.pop_front();
+            }
+        });
+    }
+
+    pub fn print_finished(&self, outcome: Outcome, amount: Option<Amount>) {
+        let shown = self.shown();
+        let note = shown.note.as_ref().map(|note| format!(" {note}"));
+
+        self.screen
+            .print(&outcome.line(&shown.name, amount, &note.unwrap_or_default()));
+    }
+
+    fn shown(&self) -> MutexGuard<'_, Shown> {
+        self.shown.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn style(&self, indicator: &str) -> ProgressStyle {
+        let template = if self.depth == 1 {
+            format!("{{prefix}} {indicator}{{msg}} {{elapsed:.#756d63}}")
+        } else {
+            format!("{{prefix:{NAME_COLUMN}!}} {indicator}{{msg}}")
         };
 
-        if track.width >= MIN_BAR {
-            gauge(ratio, &self.text).render(track, buf);
-        } else {
-            styled(&self.text, WHITE)
-                .right_aligned()
-                .render(text_only, buf);
+        ProgressStyle::with_template(&template)
+            .expect("a valid template")
+            .tick_chars("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏ ")
+            .progress_chars("█▉▊▋▌▍▎▏ ")
+    }
+
+    fn indent(&self) -> usize {
+        2 + self.depth.saturating_sub(3) * 2
+    }
+
+    fn title(&self, shown: &Shown) -> String {
+        if self.depth == 1 {
+            return ORANGE
+                .apply_to(format!("{:>GUTTER$}", shown.name))
+                .to_string();
+        }
+
+        let corner = if self.depth > 2 { "└ " } else { "" };
+        let note = shown.note.as_ref().map(|note| format!(" {note}"));
+
+        format!(
+            "{:indent$}{}{}{}",
+            "",
+            DARK_GRAY.apply_to(corner),
+            WHITE.apply_to(&shown.name),
+            GRAY.apply_to(note.unwrap_or_default()),
+            indent = self.indent()
+        )
+    }
+
+    fn message(&self, shown: &Shown) -> String {
+        let mut message = String::new();
+        if !shown.bytes.is_empty() {
+            let _ = write!(message, " {}", GRAY.apply_to(&shown.bytes));
+        }
+
+        let width = usize::from(Term::stderr().size().1).min(MAX_WIDTH);
+        let room = width.saturating_sub(self.indent() + 4);
+        for line in &shown.output {
+            let _ = write!(
+                message,
+                "\n{:indent$}{} {}",
+                "",
+                DARK_GRAY.apply_to("│"),
+                GRAY.apply_to(truncate_str(line, room, "")),
+                indent = self.indent() + 2
+            );
+        }
+
+        message
+    }
+}
+
+impl Drop for Row {
+    fn drop(&mut self) {
+        self.bar.finish_and_clear();
+        if let Some(parent) = &self.parent {
+            parent.inc(1);
         }
     }
-}
-
-fn indent(depth: usize) -> u16 {
-    INDENT + (depth as u16).saturating_sub(3) * 2
-}
-
-fn styled(text: &str, color: Color) -> Line<'_> {
-    Line::from(Span::styled(text, Style::new().fg(color)))
-}
-
-fn gauge(ratio: f64, label: &str) -> Gauge<'_> {
-    Gauge::default()
-        .ratio(ratio.clamp(0.0, 1.0))
-        .label(Span::styled(label, Style::new().fg(WHITE)))
-        .use_unicode(true)
-        .gauge_style(Style::new().fg(ORANGE).bg(DARK_GRAY))
 }
