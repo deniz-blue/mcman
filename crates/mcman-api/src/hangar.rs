@@ -216,15 +216,10 @@ impl HangarClient {
         platform: HangarPlatform,
         platform_version: Option<&str>,
     ) -> Result<Option<HangarVersionPage>, ApiError> {
-        let url = format!(
-            "{}/projects/{}/versions",
-            self.base_url,
-            utf8_percent_encode(project, PATH_SEGMENT)
-        );
         let mut query = vec![("platform", platform.name()), ("limit", "25")];
         query.extend(platform_version.map(|version| ("platformVersion", version)));
 
-        get_json_if_found(&self.http, &url, &query).await
+        get_json_if_found(&self.http, &self.versions_url(project), &query).await
     }
 
     pub async fn latest_release(
@@ -233,7 +228,6 @@ impl HangarClient {
         platform: HangarPlatform,
         platform_version: Option<&str>,
     ) -> Result<Option<HangarVersionPage>, ApiError> {
-        let url = format!("{}/projects/{project}/versions", self.base_url);
         let mut query = vec![
             ("channel", RELEASE_CHANNEL),
             ("platform", platform.name()),
@@ -241,7 +235,7 @@ impl HangarClient {
         ];
         query.extend(platform_version.map(|version| ("platformVersion", version)));
 
-        get_json_if_found(&self.http, &url, &query).await
+        get_json_if_found(&self.http, &self.versions_url(project), &query).await
     }
 
     pub async fn version(
@@ -250,11 +244,19 @@ impl HangarClient {
         version: &str,
     ) -> Result<Option<HangarVersion>, ApiError> {
         let url = format!(
-            "{}/projects/{project}/versions/{}",
-            self.base_url,
+            "{}/{}",
+            self.versions_url(project),
             utf8_percent_encode(version, PATH_SEGMENT),
         );
 
         get_json_if_found(&self.http, &url, NO_QUERY).await
+    }
+
+    fn versions_url(&self, project: &str) -> String {
+        format!(
+            "{}/projects/{}/versions",
+            self.base_url,
+            utf8_percent_encode(project, PATH_SEGMENT)
+        )
     }
 }
