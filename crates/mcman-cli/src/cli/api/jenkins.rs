@@ -3,7 +3,7 @@ use mcman_api::jenkins::{JenkinsClient, LAST_SUCCESSFUL_BUILD};
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::cli::api::{ApiResponse, NotFound};
+use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum JenkinsCommand {
@@ -22,12 +22,10 @@ pub enum JenkinsCommand {
 impl JenkinsCommand {
     pub async fn fetch(self, http: ClientWithMiddleware) -> Result<ApiResponse> {
         match self {
-            Self::Build { url, job, build } => {
-                let found = JenkinsClient::new(http, url).build(&job, &build).await?;
-                let found =
-                    found.ok_or_else(|| NotFound(format!("Jenkins build `{job}/{build}`")))?;
-                ApiResponse::json(&found)
-            }
+            Self::Build { url, job, build } => ApiResponse::found(
+                JenkinsClient::new(http, url).build(&job, &build).await?,
+                format!("Jenkins build `{job}/{build}`"),
+            ),
         }
     }
 }

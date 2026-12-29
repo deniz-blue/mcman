@@ -101,6 +101,10 @@ impl ApiResponse {
             serde_json::to_value(response).into_diagnostic()?,
         ))
     }
+
+    fn found(found: Option<impl Serialize>, wanted: String) -> Result<Self> {
+        Self::json(&found.ok_or(NotFound(wanted))?)
+    }
 }
 
 #[derive(Debug, Error, Diagnostic)]

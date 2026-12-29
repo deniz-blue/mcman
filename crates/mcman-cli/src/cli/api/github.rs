@@ -4,10 +4,7 @@ use mcman_ops::resolve::addon::github::owner_and_name;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::{
-    cli::api::{ApiResponse, NotFound},
-    config::Config,
-};
+use crate::{cli::api::ApiResponse, config::Config};
 
 #[derive(Debug, Subcommand)]
 pub enum GitHubCommand {
@@ -37,17 +34,17 @@ impl GitHubCommand {
         match self {
             Self::Repository { repository } => {
                 let (owner, name) = owner_and_name(&repository)?;
-                let found = client.repository(owner, name).await?;
-                let found =
-                    found.ok_or_else(|| NotFound(format!("GitHub repository `{repository}`")))?;
-                ApiResponse::json(&found)
+                ApiResponse::found(
+                    client.repository(owner, name).await?,
+                    format!("GitHub repository `{repository}`"),
+                )
             }
             Self::Releases { repository } => {
                 let (owner, name) = owner_and_name(&repository)?;
-                let found = client.releases(owner, name).await?;
-                let found =
-                    found.ok_or_else(|| NotFound(format!("GitHub repository `{repository}`")))?;
-                ApiResponse::json(&found)
+                ApiResponse::found(
+                    client.releases(owner, name).await?,
+                    format!("GitHub repository `{repository}`"),
+                )
             }
             Self::Release { repository, tag } => {
                 let (owner, name) = owner_and_name(&repository)?;
@@ -56,9 +53,7 @@ impl GitHubCommand {
                     None => client.latest_release(owner, name).await?,
                 };
                 let tag = tag.as_deref().unwrap_or("latest");
-                let found = found
-                    .ok_or_else(|| NotFound(format!("GitHub release `{repository} {tag}`")))?;
-                ApiResponse::json(&found)
+                ApiResponse::found(found, format!("GitHub release `{repository} {tag}`"))
             }
         }
     }

@@ -3,7 +3,7 @@ use mcman_api::papermc::PaperMcClient;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::cli::api::{ApiResponse, NotFound};
+use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum PaperMcCommand {
@@ -36,29 +36,22 @@ impl PaperMcCommand {
         let client = PaperMcClient::new(http);
 
         match self {
-            Self::Versions { project } => {
-                let found = client.versions(&project).await?;
-                let found =
-                    found.ok_or_else(|| NotFound(format!("PaperMC project `{project}`")))?;
-                ApiResponse::json(&found)
-            }
-            Self::Builds { project, version } => {
-                let found = client.builds(&project, &version).await?;
-                let found = found
-                    .ok_or_else(|| NotFound(format!("PaperMC version `{project} {version}`")))?;
-                ApiResponse::json(&found)
-            }
+            Self::Versions { project } => ApiResponse::found(
+                client.versions(&project).await?,
+                format!("PaperMC project `{project}`"),
+            ),
+            Self::Builds { project, version } => ApiResponse::found(
+                client.builds(&project, &version).await?,
+                format!("PaperMC version `{project} {version}`"),
+            ),
             Self::Build {
                 project,
                 version,
                 build,
-            } => {
-                let found = client.build(&project, &version, &build).await?;
-                let found = found.ok_or_else(|| {
-                    NotFound(format!("PaperMC build `{project} {version} {build}`"))
-                })?;
-                ApiResponse::json(&found)
-            }
+            } => ApiResponse::found(
+                client.build(&project, &version, &build).await?,
+                format!("PaperMC build `{project} {version} {build}`"),
+            ),
         }
     }
 }

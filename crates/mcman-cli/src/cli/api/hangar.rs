@@ -3,7 +3,7 @@ use mcman_api::hangar::{HangarClient, HangarPlatform};
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::cli::api::{ApiResponse, NotFound};
+use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum HangarCommand {
@@ -54,11 +54,10 @@ impl HangarCommand {
         let client = HangarClient::new(http);
 
         match self {
-            Self::Project { project } => {
-                let found = client.project(&project).await?;
-                let found = found.ok_or_else(|| NotFound(format!("Hangar project `{project}`")))?;
-                ApiResponse::json(&found)
-            }
+            Self::Project { project } => ApiResponse::found(
+                client.project(&project).await?,
+                format!("Hangar project `{project}`"),
+            ),
             Self::Versions {
                 project,
                 platform,
@@ -67,15 +66,15 @@ impl HangarCommand {
                 let found = client
                     .versions(&project, platform.into(), game_version.as_deref())
                     .await?;
-                let found = found.ok_or_else(|| NotFound(format!("Hangar project `{project}`")))?;
-                ApiResponse::json(&found.result)
+                ApiResponse::found(
+                    found.map(|page| page.result),
+                    format!("Hangar project `{project}`"),
+                )
             }
-            Self::Version { project, version } => {
-                let found = client.version(&project, &version).await?;
-                let found = found
-                    .ok_or_else(|| NotFound(format!("Hangar version `{project} {version}`")))?;
-                ApiResponse::json(&found)
-            }
+            Self::Version { project, version } => ApiResponse::found(
+                client.version(&project, &version).await?,
+                format!("Hangar version `{project} {version}`"),
+            ),
         }
     }
 }

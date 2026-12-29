@@ -3,7 +3,7 @@ use mcman_api::buildtools::BuildToolsClient;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::cli::api::{ApiResponse, NotFound};
+use crate::cli::api::ApiResponse;
 
 #[derive(Debug, Subcommand)]
 pub enum BuildToolsCommand {
@@ -17,12 +17,10 @@ pub enum BuildToolsCommand {
 impl BuildToolsCommand {
     pub async fn fetch(self, http: ClientWithMiddleware) -> Result<ApiResponse> {
         match self {
-            Self::Version { minecraft } => {
-                let found = BuildToolsClient::new(http).version(&minecraft).await?;
-                let found =
-                    found.ok_or_else(|| NotFound(format!("BuildTools version `{minecraft}`")))?;
-                ApiResponse::json(&found)
-            }
+            Self::Version { minecraft } => ApiResponse::found(
+                BuildToolsClient::new(http).version(&minecraft).await?,
+                format!("BuildTools version `{minecraft}`"),
+            ),
         }
     }
 }

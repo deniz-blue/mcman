@@ -3,7 +3,7 @@ use mcman_api::spiget::SpigetClient;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::cli::api::{ApiResponse, NotFound};
+use crate::cli::api::ApiResponse;
 
 const VERSIONS_LISTED: u32 = 25;
 
@@ -33,24 +33,18 @@ impl SpigotCommand {
         let client = SpigetClient::new(http);
 
         match self {
-            Self::Resource { resource } => {
-                let found = client.resource(resource).await?;
-                let found =
-                    found.ok_or_else(|| NotFound(format!("SpigotMC resource `{resource}`")))?;
-                ApiResponse::json(&found)
-            }
-            Self::Versions { resource } => {
-                let found = client.newest_versions(resource, VERSIONS_LISTED).await?;
-                let found =
-                    found.ok_or_else(|| NotFound(format!("SpigotMC resource `{resource}`")))?;
-                ApiResponse::json(&found)
-            }
-            Self::Version { resource, version } => {
-                let found = client.version(resource, version).await?;
-                let found = found
-                    .ok_or_else(|| NotFound(format!("SpigotMC version `{resource} {version}`")))?;
-                ApiResponse::json(&found)
-            }
+            Self::Resource { resource } => ApiResponse::found(
+                client.resource(resource).await?,
+                format!("SpigotMC resource `{resource}`"),
+            ),
+            Self::Versions { resource } => ApiResponse::found(
+                client.newest_versions(resource, VERSIONS_LISTED).await?,
+                format!("SpigotMC resource `{resource}`"),
+            ),
+            Self::Version { resource, version } => ApiResponse::found(
+                client.version(resource, version).await?,
+                format!("SpigotMC version `{resource} {version}`"),
+            ),
         }
     }
 }

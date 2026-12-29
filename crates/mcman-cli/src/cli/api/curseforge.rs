@@ -5,10 +5,7 @@ use mcman_types::ModLoader;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::{
-    cli::api::{ApiResponse, NotFound},
-    config::Config,
-};
+use crate::{cli::api::ApiResponse, config::Config};
 
 #[derive(Debug, Subcommand)]
 pub enum CurseForgeCommand {
@@ -56,13 +53,12 @@ impl CurseForgeCommand {
         let client = CurseForgeClient::new(http, key);
         let asked = self.project().to_owned();
         let project = find_project(&client, &asked).await?.id;
-        let missing = || NotFound(format!("CurseForge project `{asked}`"));
 
         match self {
-            Self::Project { .. } => {
-                let found = client.mod_by_id(project).await?.ok_or_else(missing)?;
-                ApiResponse::json(&found)
-            }
+            Self::Project { .. } => ApiResponse::found(
+                client.mod_by_id(project).await?,
+                format!("CurseForge project `{asked}`"),
+            ),
             Self::Files {
                 loader,
                 game_version,
@@ -73,12 +69,10 @@ impl CurseForgeCommand {
                     .await?;
                 ApiResponse::json(&found)
             }
-            Self::File { file, .. } => {
-                let found = client.file(project, file).await?;
-                let found =
-                    found.ok_or_else(|| NotFound(format!("CurseForge file `{asked} {file}`")))?;
-                ApiResponse::json(&found)
-            }
+            Self::File { file, .. } => ApiResponse::found(
+                client.file(project, file).await?,
+                format!("CurseForge file `{asked} {file}`"),
+            ),
         }
     }
 }
