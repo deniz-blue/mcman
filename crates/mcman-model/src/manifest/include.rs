@@ -31,13 +31,65 @@ const EXCLUDED: EntryDescription = EntryDescription::new(
     "Project slug, or install path with `*`",
 );
 
-kdl_variants! {
-    Include(PackFormat) reads PACK_FORMAT {
-        Mrpack => MrpackInclude,
-        CurseForge => CurseForgeInclude,
-        Packwiz => PackwizInclude,
-        Packweave => PackweaveInclude,
-    }
+macro_rules! included_pack_formats {
+    ($($format:ident as $include:ident($name:literal, $with_article:literal, $meaning:literal),)*) => {
+        kdl_variants! {
+            Include(PackFormat) reads PACK_FORMAT {
+                $($format => $include,)*
+            }
+        }
+
+        $(
+            #[derive(Clone, Debug, PartialEq, Eq)]
+            pub struct $include(pub IncludedPack);
+
+            impl KdlVariant for $include {
+                const TYPE_NAME: &'static str = $name;
+                const MEANING: &'static str = $meaning;
+            }
+
+            impl KdlRead for $include {
+                fn read(reader: &mut Reader) -> Self {
+                    Self(IncludedPack::read(reader))
+                }
+            }
+
+            impl KdlWrite for $include {
+                fn write(&self, node: &mut KdlNode) {
+                    self.0.write(node);
+                }
+            }
+        )*
+
+        impl PackFormat {
+            pub fn holding(self, pack: IncludedPack) -> Include {
+                match self {
+                    $(Self::$format => Include::$format($include(pack)),)*
+                }
+            }
+
+            pub const fn pack_with_article(self) -> &'static str {
+                match self {
+                    $(Self::$format => $with_article,)*
+                }
+            }
+        }
+
+        impl Include {
+            pub fn pack(&self) -> &IncludedPack {
+                match self {
+                    $(Self::$format(include) => &include.0,)*
+                }
+            }
+        }
+    };
+}
+
+included_pack_formats! {
+    Mrpack as MrpackInclude("mrpack", "an mrpack", "Modrinth modpack (mrpack)"),
+    CurseForge as CurseForgeInclude("curseforge", "a CurseForge pack", "CurseForge modpack"),
+    Packwiz as PackwizInclude("packwiz", "a packwiz pack", "packwiz modpack"),
+    Packweave as PackweaveInclude("packweave", "a packweave pack", "packweave modpack"),
 }
 
 impl KdlNamedNode for Include {
@@ -45,36 +97,7 @@ impl KdlNamedNode for Include {
     const MEANING: &'static str = "Include a modpack";
 }
 
-impl PackFormat {
-    pub fn holding(self, pack: IncludedPack) -> Include {
-        match self {
-            Self::Mrpack => Include::Mrpack(MrpackInclude(pack)),
-            Self::CurseForge => Include::CurseForge(CurseForgeInclude(pack)),
-            Self::Packwiz => Include::Packwiz(PackwizInclude(pack)),
-            Self::Packweave => Include::Packweave(PackweaveInclude(pack)),
-        }
-    }
-
-    pub const fn pack_with_article(self) -> &'static str {
-        match self {
-            Self::Mrpack => "an mrpack",
-            Self::CurseForge => "a CurseForge pack",
-            Self::Packwiz => "a packwiz pack",
-            Self::Packweave => "a packweave pack",
-        }
-    }
-}
-
 impl Include {
-    pub fn pack(&self) -> &IncludedPack {
-        match self {
-            Self::Mrpack(include) => &include.0,
-            Self::CurseForge(include) => &include.0,
-            Self::Packwiz(include) => &include.0,
-            Self::Packweave(include) => &include.0,
-        }
-    }
-
     pub fn label(&self) -> String {
         match &self.pack().from {
             IncludedFrom::Location(location) => {
@@ -248,85 +271,5 @@ impl KdlWrite for Exclude {
         let (kind, name) = self.kind_and_name();
         node.push(kind);
         node.push(name);
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct MrpackInclude(pub IncludedPack);
-
-impl KdlVariant for MrpackInclude {
-    const TYPE_NAME: &'static str = "mrpack";
-    const MEANING: &'static str = "Modrinth modpack (mrpack)";
-}
-
-impl KdlRead for MrpackInclude {
-    fn read(reader: &mut Reader) -> Self {
-        Self(IncludedPack::read(reader))
-    }
-}
-
-impl KdlWrite for MrpackInclude {
-    fn write(&self, node: &mut KdlNode) {
-        self.0.write(node);
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CurseForgeInclude(pub IncludedPack);
-
-impl KdlVariant for CurseForgeInclude {
-    const TYPE_NAME: &'static str = "curseforge";
-    const MEANING: &'static str = "CurseForge modpack";
-}
-
-impl KdlRead for CurseForgeInclude {
-    fn read(reader: &mut Reader) -> Self {
-        Self(IncludedPack::read(reader))
-    }
-}
-
-impl KdlWrite for CurseForgeInclude {
-    fn write(&self, node: &mut KdlNode) {
-        self.0.write(node);
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PackwizInclude(pub IncludedPack);
-
-impl KdlVariant for PackwizInclude {
-    const TYPE_NAME: &'static str = "packwiz";
-    const MEANING: &'static str = "packwiz modpack";
-}
-
-impl KdlRead for PackwizInclude {
-    fn read(reader: &mut Reader) -> Self {
-        Self(IncludedPack::read(reader))
-    }
-}
-
-impl KdlWrite for PackwizInclude {
-    fn write(&self, node: &mut KdlNode) {
-        self.0.write(node);
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PackweaveInclude(pub IncludedPack);
-
-impl KdlVariant for PackweaveInclude {
-    const TYPE_NAME: &'static str = "packweave";
-    const MEANING: &'static str = "packweave modpack";
-}
-
-impl KdlRead for PackweaveInclude {
-    fn read(reader: &mut Reader) -> Self {
-        Self(IncludedPack::read(reader))
-    }
-}
-
-impl KdlWrite for PackweaveInclude {
-    fn write(&self, node: &mut KdlNode) {
-        self.0.write(node);
     }
 }
