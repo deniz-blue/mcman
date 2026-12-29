@@ -329,3 +329,14 @@ fn a_locked_source_is_reused_only_for_a_line_it_answers() {
         }
     }
 }
+
+#[test]
+fn a_server_buildtools_cannot_build_is_refused_by_name() {
+    assert_eq!(
+        refused("buildtools paper"),
+        [(
+            "paper".to_owned(),
+            "unknown server `paper`, expected `spigot` or `craftbukkit`".to_owned()
+        )]
+    );
+}

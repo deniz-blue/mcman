@@ -30,26 +30,11 @@ impl ModelValue {
     }
 }
 
-pub(crate) const SIDES: &[Choice] = &{
-    let mut choices = [Choice::new("", ""); Side::ALL.len()];
-    let mut index = 0;
-
-    while index < choices.len() {
-        let side = Side::ALL[index];
-        choices[index] = Choice::new(side.name(), side_meaning(side));
-        index += 1;
-    }
-
-    choices
-};
-
-const fn side_meaning(side: Side) -> &'static str {
-    match side {
-        Side::Client => "only on clients",
-        Side::Server => "only on the server",
-        Side::Both => "on clients and the server",
-    }
-}
+pub(crate) const SIDES: &[Choice] = &[
+    Choice::new(Side::Client.name(), "only on clients"),
+    Choice::new(Side::Server.name(), "only on the server"),
+    Choice::new(Side::Both.name(), "on clients and the server"),
+];
 
 const MOD_LOADERS: &[Choice] = &[
     Choice::new("fabric", "a Fabric mod"),

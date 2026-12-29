@@ -95,18 +95,19 @@ const PACKWIZ_SIDE: EntryDescription = EntryDescription::new(
 )
 .with_default("any");
 
-const TARGET_TYPES: &[Choice] = &{
-    let mut choices = [Choice::new("", ""); TargetType::ALL.len()];
-    let mut index = 0;
-
-    while index < choices.len() {
-        let kind = TargetType::ALL[index];
-        choices[index] = Choice::new(kind.type_name(), kind.meaning());
-        index += 1;
-    }
-
-    choices
-};
+const TARGET_TYPES: &[Choice] = &[
+    Choice::new(TargetType::Files.type_name(), "All files"),
+    Choice::new(TargetType::Client.type_name(), "Client files"),
+    Choice::new(TargetType::Server.type_name(), "Server files"),
+    Choice::new(
+        TargetType::Packwiz { side: Side::Both }.type_name(),
+        "packwiz modpack",
+    ),
+    Choice::new(TargetType::Mrpack.type_name(), "mrpack modpack"),
+    Choice::new(TargetType::CurseForge.type_name(), "CurseForge modpack"),
+    Choice::new(TargetType::Packweave.type_name(), "packweave modpack"),
+    Choice::new(TargetType::Unsup.type_name(), "unsup modpack"),
+];
 
 impl TargetType {
     pub const ALL: [Self; 8] = [
@@ -119,19 +120,6 @@ impl TargetType {
         Self::Packweave,
         Self::Unsup,
     ];
-
-    pub const fn meaning(&self) -> &'static str {
-        match self {
-            Self::Files => "All files",
-            Self::Client => "Client files",
-            Self::Server => "Server files",
-            Self::Packwiz { .. } => "packwiz modpack",
-            Self::Mrpack => "mrpack modpack",
-            Self::CurseForge => "CurseForge modpack",
-            Self::Packweave => "packweave modpack",
-            Self::Unsup => "unsup modpack",
-        }
-    }
 
     pub const fn type_name(&self) -> &'static str {
         match self {

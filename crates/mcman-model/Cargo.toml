@@ -18,6 +18,7 @@ miette.workspace = true
 path-clean.workspace = true
 percent-encoding = "2.3"
 shell-words = "1.1"
+strum = { version = "0.28", features = ["derive"] }
 thiserror.workspace = true
 url = "2"
 

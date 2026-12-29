@@ -1,5 +1,3 @@
-use std::{fmt, str::FromStr};
-
 use mcman_kdl::{Choice, EntryDescription, ValueKind};
 use thiserror::Error;
 
@@ -10,8 +8,11 @@ use crate::value::ModelValue;
 const SOFTWARE: EntryDescription = EntryDescription::new(
     "software",
     ValueKind::OneOf(&[
-        Choice::new(ServerSoftware::Spigot.name(), "the Spigot server"),
-        Choice::new(ServerSoftware::CraftBukkit.name(), "the CraftBukkit server"),
+        Choice::new(ServerSoftware::Spigot.into_str(), "the Spigot server"),
+        Choice::new(
+            ServerSoftware::CraftBukkit.into_str(),
+            "the CraftBukkit server",
+        ),
     ]),
     "Server to build",
 )
@@ -29,7 +30,23 @@ pub(super) const BUILD: EntryDescription = EntryDescription::new(
 )
 .with_default("Build for that version");
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    strum::Display,
+    strum::EnumString,
+    strum::IntoStaticStr,
+)]
+#[strum(
+    serialize_all = "lowercase",
+    const_into_str,
+    parse_err_ty = UnknownServerSoftware,
+    parse_err_fn = UnknownServerSoftware::new
+)]
 pub enum ServerSoftware {
     #[default]
     Spigot,
@@ -37,15 +54,6 @@ pub enum ServerSoftware {
 }
 
 impl ServerSoftware {
-    pub const ALL: [Self; 2] = [Self::Spigot, Self::CraftBukkit];
-
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Spigot => "spigot",
-            Self::CraftBukkit => "craftbukkit",
-        }
-    }
-
     pub const fn title(self) -> &'static str {
         match self {
             Self::Spigot => "Spigot",
@@ -60,22 +68,11 @@ pub struct UnknownServerSoftware {
     pub name: String,
 }
 
-impl FromStr for ServerSoftware {
-    type Err = UnknownServerSoftware;
-
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
-        Self::ALL
-            .into_iter()
-            .find(|software| software.name() == text)
-            .ok_or_else(|| UnknownServerSoftware {
-                name: text.to_owned(),
-            })
-    }
-}
-
-impl fmt::Display for ServerSoftware {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.name())
+impl UnknownServerSoftware {
+    fn new(name: &str) -> Self {
+        Self {
+            name: name.to_owned(),
+        }
     }
 }
 

@@ -99,7 +99,7 @@ fn build_tools_package(
         ServerSoftware::Spigot => arguments.extend(["--final-name", &server_jar]),
         // BuildTools ignores --final-name for this jar and names it
         // craftbukkit-<Minecraft version>.jar
-        ServerSoftware::CraftBukkit => arguments.extend(["--compile", software.name()]),
+        ServerSoftware::CraftBukkit => arguments.extend(["--compile", software.into_str()]),
     }
 
     Ok(ResolvedPackage {
