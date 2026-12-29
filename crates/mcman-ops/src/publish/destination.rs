@@ -10,7 +10,7 @@ use percent_encoding::percent_decode_str;
 use thiserror::Error;
 use url::{Host, Url};
 
-use crate::context::Credentials;
+use crate::{context::Credentials, publish::certificate::CertificateFingerprint};
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum DestinationError {
@@ -92,6 +92,7 @@ pub struct FtpDestination {
     pub port: Option<u16>,
     pub folder: String,
     pub requires_tls: bool,
+    pub pinned_certificate: Option<CertificateFingerprint>,
 }
 
 impl FromStr for Destination {
@@ -253,6 +254,7 @@ impl FromStr for ServerDestination {
             port,
             folder,
             requires_tls: scheme == "ftps",
+            pinned_certificate: None,
         }))
     }
 }

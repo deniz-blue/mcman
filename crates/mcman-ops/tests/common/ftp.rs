@@ -20,7 +20,7 @@ use libunftp::{
 use mcman_ops::{
     context::AppContext,
     project::{build, Project, TargetSelection},
-    publish::{Server, Upload},
+    publish::{Server, ServerDestination, Upload},
     resolve::LockfileReuse,
 };
 use mcman_output::TaskReporter;
@@ -71,6 +71,7 @@ struct Connections {
     sabotage: Arc<Mutex<Option<Sabotage>>>,
     hang_up: Arc<Notify>,
     open: Arc<AtomicUsize>,
+    logins: Arc<AtomicUsize>,
 }
 
 impl FtpServer {
@@ -105,6 +106,10 @@ impl FtpServer {
         while self.connections.open.load(Ordering::SeqCst) > 0 {
             thread::sleep(Duration::from_millis(1));
         }
+    }
+
+    pub fn logins(&self) -> usize {
+        self.connections.logins.load(Ordering::SeqCst)
     }
 
     pub fn address(&self, scheme: &str) -> String {
@@ -151,7 +156,10 @@ fn serve(
                 connections: connections.clone(),
             }
         };
-        let mut builder = ServerBuilder::with_authenticator(Box::new(storage), Arc::new(OneUser));
+        let user = OneUser {
+            logins: connections.logins.clone(),
+        };
+        let mut builder = ServerBuilder::with_authenticator(Box::new(storage), Arc::new(user));
         if let Some(tls) = tls {
             builder = builder
                 .ftps(tls.certificate, tls.key)
@@ -167,7 +175,9 @@ fn serve(
 }
 
 #[derive(Debug)]
-struct OneUser;
+struct OneUser {
+    logins: Arc<AtomicUsize>,
+}
 
 #[async_trait]
 impl Authenticator<DefaultUser> for OneUser {
@@ -176,6 +186,7 @@ impl Authenticator<DefaultUser> for OneUser {
         username: &str,
         credentials: &Credentials,
     ) -> Result<DefaultUser, AuthenticationError> {
+        self.logins.fetch_add(1, Ordering::SeqCst);
         if username == "me" && credentials.password.as_deref() == Some(PASSWORD) {
             Ok(DefaultUser)
         } else {
@@ -327,7 +338,7 @@ pub struct Published {
 
 pub async fn compared(
     project: &ScratchProject,
-    address: &str,
+    destination: ServerDestination,
     password: &str,
 ) -> miette::Result<(AppContext, Upload)> {
     let loaded = Project::load(project.path("mcman.kdl")).await?;
@@ -344,8 +355,7 @@ pub async fn compared(
     .expect("one target");
     let password = password.to_owned();
     let ask_password = move |_: &str| Ok(password.clone());
-    let server =
-        Server::connect(address.parse()?, &context.credentials, Some(&ask_password)).await?;
+    let server = Server::connect(destination, &context.credentials, Some(&ask_password)).await?;
     let upload = server
         .compare(&context, built, &TaskReporter::silent())
         .await?;
@@ -358,7 +368,15 @@ pub async fn publish(
     address: &str,
     password: &str,
 ) -> miette::Result<Published> {
-    let (context, upload) = compared(project, address, password).await?;
+    publish_to(project, address.parse()?, password).await
+}
+
+pub async fn publish_to(
+    project: &ScratchProject,
+    destination: ServerDestination,
+    password: &str,
+) -> miette::Result<Published> {
+    let (context, upload) = compared(project, destination, password).await?;
 
     let paths = |files: &[mcman_ops::package_cache::ObjectFile]| {
         files.iter().map(|file| file.path.to_string()).collect()

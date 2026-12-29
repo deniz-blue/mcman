@@ -38,8 +38,11 @@ serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { workspace = true, features = ["fs", "macros", "rt-multi-thread"] }
 thiserror.workspace = true
 miette = { workspace = true, features = ["fancy"] }
+textwrap = { version = "0.16", default-features = false }
 
 [dev-dependencies]
+rcgen = "0.14"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 tempfile.workspace = true
 tiny_http = "0.12"
 zip.workspace = true

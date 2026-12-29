@@ -309,9 +309,13 @@ async fn a_connection_lost_at_the_rename_leaves_the_old_file() {
 #[tokio::test]
 async fn a_connection_lost_while_the_question_waits_says_to_run_it_again() {
     let (server, project) = (FtpServer::start(None), pack());
-    let (context, upload) = compared(&project, &server.address("ftp"), PASSWORD)
-        .await
-        .expect("compares");
+    let (context, upload) = compared(
+        &project,
+        server.address("ftp").parse().expect("an address"),
+        PASSWORD,
+    )
+    .await
+    .expect("compares");
     server.hang_up();
 
     let error = upload

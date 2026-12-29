@@ -32,5 +32,6 @@ mcman publish pack github:owner/my-pack --channel beta        # a GitHub pre-rel
 | `<DESTINATION>` | Where it goes: ssh://user@host/folder, ssh://user@host/~/folder, ftp://user@host/folder, modrinth:project, curseforge:123456 or github:owner/repository |
 | `--yes` | Upload without asking; files changed on a server are left as they are |
 | `--dry-run` | Show what would be uploaded, and stop |
+| `--certificate-sha256 <FINGERPRINT>` | Trust the one FTP server certificate with this SHA-256 fingerprint, such as a self-signed one [env: FTP_CERTIFICATE_SHA256] |
 | `--changelog <FILE>` | Changelog of a modpack release [default: what changed since the previous git tag] |
 | `--channel <CHANNEL>` | Kind of modpack release [default: release] (`release`, `beta`, `alpha`) |

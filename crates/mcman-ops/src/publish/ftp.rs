@@ -7,13 +7,9 @@ use async_trait::async_trait;
 use jiff::tz::TimeZone;
 use mcman_io::relative_path::RelativePath;
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
-use rustls_platform_verifier::BuilderVerifierExt;
 use suppaftp::{
     tokio::{AsyncRustlsConnector, AsyncRustlsFtpStream},
-    tokio_rustls::{
-        rustls::{crypto::ring, ClientConfig},
-        TlsConnector,
-    },
+    tokio_rustls::{rustls::ClientConfig, TlsConnector},
     types::FileType,
     FtpError, FtpResult, Mode, Status,
 };
@@ -23,6 +19,7 @@ use tokio::{
 };
 
 use crate::publish::{
+    certificate::CertificateCheck,
     destination::FtpDestination,
     remote::{folders_above, path_in, RemoteEntry, RemoteFolder, READ_AT_ONCE, UNFINISHED},
     upload::PasswordPrompt,
@@ -132,25 +129,34 @@ async fn open(destination: &FtpDestination) -> Result<(AsyncRustlsFtpStream, boo
             .into_diagnostic()
             .wrap_err_with(|| format!("could not connect to `{host}`"))
     };
-    let config = ClientConfig::builder_with_provider(Arc::new(ring::default_provider()))
+    let pinned = destination.pinned_certificate.as_ref();
+    let check = Arc::new(CertificateCheck::new(pinned)?);
+    let config = ClientConfig::builder_with_provider(check.provider.clone())
         .with_safe_default_protocol_versions()
         .into_diagnostic()?
-        .with_platform_verifier()
-        .into_diagnostic()?
+        .dangerous()
+        .with_custom_certificate_verifier(check.clone())
         .with_no_client_auth();
     let connector = AsyncRustlsConnector::from(TlsConnector::from(Arc::new(config)));
 
     match plain().await?.into_secure(connector, host).await {
         Ok(secured) => Ok((secured, true)),
-        Err(FtpError::UnexpectedResponse(_)) if !destination.requires_tls => {
+        Err(FtpError::UnexpectedResponse(_)) if !destination.requires_tls && pinned.is_none() => {
             Ok((plain().await?, false))
         }
         Err(FtpError::UnexpectedResponse(_)) => {
-            Err(miette!("`{host}` offers no TLS, which `ftps://` asks for"))
+            let asked_by = match pinned {
+                Some(_) => "a pinned certificate",
+                None => "`ftps://`",
+            };
+            Err(miette!("`{host}` offers no TLS, which {asked_by} asks for"))
         }
-        Err(error) => Err(error)
-            .into_diagnostic()
-            .wrap_err_with(|| format!("could not start TLS with `{host}`")),
+        Err(error) => match check.refused.get() {
+            Some(refused) => Err(refused.clone().into()),
+            None => Err(error)
+                .into_diagnostic()
+                .wrap_err_with(|| format!("could not start TLS with `{host}`")),
+        },
     }
 }
 

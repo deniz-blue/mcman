@@ -13,15 +13,19 @@ use mcman_ops::{
     package_cache::ObjectFile,
     project::{build, BuiltTarget, Project, TargetSelection},
     publish::{
-        previous_release, Channel, Destination, PasswordPrompt, PendingRelease, PreviousRelease,
-        ReleasePage, Server, ServerDestination, Upload,
+        certificate::CertificateFingerprint, previous_release, Channel, Destination,
+        PasswordPrompt, PendingRelease, PreviousRelease, ReleasePage, Server, ServerDestination,
+        Upload,
     },
     resolve::LockfileReuse,
 };
 use mcman_output::{bytes, TaskReporter};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
-use crate::cli::{diff::Format, manifest::load, open_context, stdout::print_stdout, ManifestArgs};
+use crate::{
+    cli::{diff::Format, manifest::load, open_context, stdout::print_stdout, ManifestArgs},
+    config::Config,
+};
 
 #[derive(Debug, Args)]
 pub struct PublishArgs {
@@ -37,6 +41,9 @@ pub struct PublishArgs {
     /// Show what would be uploaded, and stop
     #[arg(long)]
     pub dry_run: bool,
+    /// Trust the one FTP server certificate with this SHA-256 fingerprint, such as a self-signed one [env: FTP_CERTIFICATE_SHA256]
+    #[arg(long, value_name = "FINGERPRINT")]
+    pub certificate_sha256: Option<CertificateFingerprint>,
     /// Changelog of a modpack release [default: what changed since the previous git tag]
     #[arg(long, value_name = "FILE")]
     pub changelog: Option<PathBuf>,
@@ -52,7 +59,7 @@ struct Changelog {
 
 impl PublishArgs {
     pub async fn run(self, store: Option<&Path>) -> Result<()> {
-        let destination: Destination = self.destination.parse()?;
+        let mut destination: Destination = self.destination.parse()?;
         let terminal = stdin().is_terminal() && stdout().is_terminal();
         if !(terminal || self.yes || self.dry_run) {
             bail!("publish asks before it uploads, and there is no terminal to ask in: add `--yes`, or `--dry-run` to only look");
@@ -60,6 +67,19 @@ impl PublishArgs {
         let for_releases_only = self.channel.is_some() || self.changelog.is_some();
         if for_releases_only && matches!(destination, Destination::Server(_)) {
             bail!("`--channel` and `--changelog` are for modpack releases, not for a server");
+        }
+        match &mut destination {
+            Destination::Server(ServerDestination::Ftp(ftp)) => {
+                ftp.pinned_certificate = match &self.certificate_sha256 {
+                    Some(given) => Some(given.clone()),
+                    None => Config::load()?.ftp_certificate_sha256,
+                };
+            }
+            Destination::Server(ServerDestination::Ssh(_)) | Destination::Release(_) => {
+                if self.certificate_sha256.is_some() {
+                    bail!("`--certificate-sha256` is for an FTP server");
+                }
+            }
         }
         let project = load(&self.manifest).await?;
         let ctx = open_context(store).await?;
@@ -296,6 +316,7 @@ mod tests {
             destination: "modrinth:neko".to_owned(),
             yes: true,
             dry_run,
+            certificate_sha256: None,
             changelog: None,
             channel: None,
         };

@@ -1,3 +1,4 @@
+pub mod certificate;
 mod changelog;
 mod curseforge;
 mod destination;

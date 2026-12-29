@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use mcman_ops::context::Credentials;
+use mcman_ops::{context::Credentials, publish::certificate::CertificateFingerprint};
 use miette::{Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
 
@@ -16,6 +16,9 @@ pub struct Config {
 
     #[config(env = "FTP_PASSWORD")]
     pub ftp_password: Option<String>,
+
+    #[config(env = "FTP_CERTIFICATE_SHA256")]
+    pub ftp_certificate_sha256: Option<CertificateFingerprint>,
 
     #[config(env = "MODRINTH_TOKEN")]
     pub modrinth_token: Option<String>,
