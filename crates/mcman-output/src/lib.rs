@@ -15,6 +15,29 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_task_over_in_no_time_is_printed_and_counted_but_never_drawn() {
+        let terminal = InMemoryTerm::new(20, 100);
+        let target = ProgressDrawTarget::term_like(Box::new(terminal.clone()));
+        let reporter = TaskReporter::drawing_on(MultiProgress::with_draw_target(target));
+
+        let phase = reporter.task("Preparing");
+        let _slow = phase.task("slow.jar");
+        let quick = phase.task("quick.jar");
+        reporter.warn("redraws every bar");
+        assert!(!terminal.contents().contains("  quick.jar"));
+        quick.finish(Outcome::Downloaded, None);
+        sleep(Duration::from_millis(500));
+
+        let shown = terminal.contents();
+        let lines: Vec<&str> = shown.lines().map(str::trim_end).collect();
+        assert_eq!(lines[1], "  Downloaded quick.jar", "{lines:?}");
+        assert!(lines[2].starts_with("   Preparing "), "{lines:?}");
+        assert!(lines[2].contains(" 1/2 "), "{lines:?}");
+        assert!(lines[3].starts_with("  slow.jar "), "{lines:?}");
+        assert_eq!(lines.len(), 4, "{lines:?}");
+    }
+
+    #[test]
     fn a_phase_counts_its_tasks_and_finished_ones_are_printed_above() {
         let terminal = InMemoryTerm::new(20, 100);
         let target = ProgressDrawTarget::term_like(Box::new(terminal.clone()));
@@ -28,7 +51,7 @@ mod tests {
         let command = package.task("sh noise.sh");
         command.append_output("step 1\tof 2");
         jar.finish(Outcome::Downloaded, Some(Amount::Bytes(2048)));
-        sleep(Duration::from_millis(100));
+        sleep(Duration::from_millis(500));
         command.append_output("step 2 of 2");
 
         let shown = terminal.contents();

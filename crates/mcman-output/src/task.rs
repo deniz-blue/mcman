@@ -32,7 +32,7 @@ impl TaskReporter {
 
     pub(crate) fn drawing_on(bars: MultiProgress) -> Self {
         Self {
-            screen: Some(Screen(bars)),
+            screen: Some(Screen::new(bars)),
         }
     }
 

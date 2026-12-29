@@ -1,18 +1,16 @@
 use std::collections::VecDeque;
 use std::fmt::Write;
-use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use console::{truncate_str, Term};
 use indicatif::{ProgressBar, ProgressStyle};
 
 use crate::{
     format::{byte_fraction, bytes},
-    screen::{Screen, DARK_GRAY, GRAY, GUTTER, ORANGE, WHITE},
+    screen::{DelayedBar, Screen, DARK_GRAY, GRAY, GUTTER, ORANGE, WHITE},
     task::{Amount, Outcome},
 };
 
-const FRAME: Duration = Duration::from_millis(80);
 const NAME_COLUMN: usize = 34;
 const MAX_WIDTH: usize = 100;
 const OUTPUT_SHOW: usize = 4;
@@ -32,7 +30,7 @@ pub struct Shown {
 pub struct Row {
     pub screen: Screen,
     bar: ProgressBar,
-    parent: Option<ProgressBar>,
+    delayed: Arc<DelayedBar>,
     depth: usize,
     shown: Mutex<Shown>,
 }
@@ -44,23 +42,18 @@ impl Row {
             name,
             ..Shown::default()
         };
-        let bar = ProgressBar::new_spinner();
-        let bar = match parent {
-            Some(parent) if depth > 2 => screen.0.insert_after(&parent.bar, bar),
-            _ => screen.0.add(bar),
-        };
+        let bar = ProgressBar::hidden();
+        let delayed = DelayedBar::new(bar.clone(), parent.map(|parent| parent.delayed.clone()));
         let row = Self {
             screen: screen.clone(),
             bar,
-            parent: parent.map(|parent| parent.bar.clone()),
+            delayed: delayed.clone(),
             depth,
             shown: Mutex::new(shown),
         };
         row.bar.set_style(row.style(SPINNER));
         row.change(|_| {});
-        if !screen.0.is_hidden() {
-            row.bar.enable_steady_tick(FRAME);
-        }
+        screen.add_later(delayed);
 
         row
     }
@@ -185,8 +178,8 @@ impl Row {
 impl Drop for Row {
     fn drop(&mut self) {
         self.bar.finish_and_clear();
-        if let Some(parent) = &self.parent {
-            parent.inc(1);
+        if let Some(parent) = &self.delayed.parent {
+            parent.bar.inc(1);
         }
     }
 }
