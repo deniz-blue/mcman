@@ -1,9 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    get_json, get_json_if_found,
     modrinth::{ModrinthClient, ModrinthProjectId, ModrinthProjectType, ModrinthSideSupport},
-    ApiError, NO_QUERY,
+    ApiError,
 };
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -80,15 +79,17 @@ impl ModrinthClient {
         &self,
         project: &ModrinthProjectId,
     ) -> Result<Option<ModrinthProjectDetails>, ApiError> {
-        let url = format!("{}/v2/project/{project}", self.base_url);
-        get_json_if_found(&self.http, &url, NO_QUERY).await
+        let path = format!("v2/project/{project}");
+
+        self.service.get(path).json_if_found().await
     }
 
     pub async fn members(
         &self,
         project: &ModrinthProjectId,
     ) -> Result<Vec<ModrinthMember>, ApiError> {
-        let url = format!("{}/v2/project/{project}/members", self.base_url);
-        get_json(&self.http, &url, NO_QUERY).await
+        let path = format!("v2/project/{project}/members");
+
+        self.service.get(path).json().await
     }
 }

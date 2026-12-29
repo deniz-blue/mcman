@@ -1,7 +1,6 @@
-use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_json, ApiError, NO_QUERY};
+use crate::ApiError;
 
 pub const QUILT_META: &str = "https://meta.quiltmc.org";
 
@@ -17,26 +16,11 @@ impl QuiltLoaderVersion {
     }
 }
 
-pub struct QuiltMetaClient {
-    http: ClientWithMiddleware,
-    base_url: String,
-}
+client_of!(QuiltMetaClient, QUILT_META);
 
 impl QuiltMetaClient {
-    pub fn new(http: ClientWithMiddleware) -> Self {
-        Self::with_base_url(http, QUILT_META)
-    }
-
-    pub fn with_base_url(http: ClientWithMiddleware, base_url: impl Into<String>) -> Self {
-        Self {
-            http,
-            base_url: base_url.into(),
-        }
-    }
-
     /// Latest first.
     pub async fn loader_versions(&self) -> Result<Vec<QuiltLoaderVersion>, ApiError> {
-        let url = format!("{}/v3/versions/loader", self.base_url);
-        get_json(&self.http, &url, NO_QUERY).await
+        self.service.get("v3/versions/loader").json().await
     }
 }

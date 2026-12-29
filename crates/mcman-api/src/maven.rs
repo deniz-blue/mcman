@@ -1,9 +1,13 @@
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
+use reqwest::Method;
 use reqwest_middleware::ClientWithMiddleware;
 use roxmltree::{Document, Node};
 use serde::Serialize;
 
-use crate::{get_text, get_text_if_found, ApiError};
+use crate::{
+    service::{Call, Service},
+    ApiError,
+};
 
 pub use crate::maven_coordinate::{MavenCoordinate, MavenCoordinateError};
 
@@ -22,21 +26,19 @@ pub struct PublishedFile {
 }
 
 pub struct MavenClient {
-    http: ClientWithMiddleware,
-    repository: String,
+    repository: Service,
 }
 
 impl MavenClient {
     pub fn new(http: ClientWithMiddleware, repository: impl Into<String>) -> Self {
         Self {
-            http,
-            repository: repository.into(),
+            repository: Service::new(http, repository.into().trim_end_matches('/')),
         }
     }
 
     pub async fn metadata(&self, group: &str, artifact: &str) -> Result<MavenMetadata, ApiError> {
         let url = self.metadata_url(group, artifact);
-        let xml = get_text(&self.http, &url).await?;
+        let xml = self.get(&url).text().await?;
 
         parse_metadata(&xml, &url)
     }
@@ -47,29 +49,28 @@ impl MavenClient {
         artifact: &str,
     ) -> Result<Option<MavenMetadata>, ApiError> {
         let url = self.metadata_url(group, artifact);
-        let xml = get_text_if_found(&self.http, &url).await?;
+        let xml = self.get(&url).text_if_found().await?;
 
         xml.map(|xml| parse_metadata(&xml, &url)).transpose()
     }
 
     pub async fn metadata_xml(&self, group: &str, artifact: &str) -> Result<String, ApiError> {
-        get_text(&self.http, &self.metadata_url(group, artifact)).await
+        self.get(&self.metadata_url(group, artifact)).text().await
     }
 
     fn metadata_url(&self, group: &str, artifact: &str) -> String {
-        format!(
-            "{}/{}/{artifact}/maven-metadata.xml",
-            self.repository.trim_end_matches('/'),
-            group.replace('.', "/"),
-        )
+        self.repository.url(format!(
+            "{}/{artifact}/maven-metadata.xml",
+            group.replace('.', "/")
+        ))
+    }
+
+    fn get(&self, url: &str) -> Call {
+        Call::new(&self.repository.http, Method::GET, url)
     }
 
     pub fn artifact_url(&self, coordinate: &MavenCoordinate) -> String {
-        format!(
-            "{}/{}",
-            self.repository.trim_end_matches('/'),
-            coordinate.path()
-        )
+        self.repository.url(coordinate.path())
     }
 
     /// The files of a `-SNAPSHOT` version carry a timestamp in their name where the version
@@ -78,13 +79,9 @@ impl MavenClient {
         &self,
         coordinate: &MavenCoordinate,
     ) -> Result<String, ApiError> {
-        let directory = format!(
-            "{}/{}",
-            self.repository.trim_end_matches('/'),
-            coordinate.directory()
-        );
+        let directory = self.repository.url(coordinate.directory());
         let url = format!("{directory}/maven-metadata.xml");
-        let version = match get_text_if_found(&self.http, &url).await? {
+        let version = match self.get(&url).text_if_found().await? {
             Some(xml) => snapshot_file_version(&xml, &url, coordinate)?,
             None => None,
         };
@@ -115,7 +112,8 @@ impl MavenClient {
     pub async fn sha1_of_file(&self, file_url: &str) -> Result<Option<Checksums>, ApiError> {
         let url = format!("{file_url}.sha1");
 
-        get_text_if_found(&self.http, &url)
+        self.get(&url)
+            .text_if_found()
             .await?
             .map(|text| parse_sha1(&text, url))
             .transpose()

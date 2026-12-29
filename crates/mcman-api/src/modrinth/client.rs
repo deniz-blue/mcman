@@ -5,16 +5,16 @@ use reqwest::{
     multipart::{Form, Part},
     Body,
 };
-use reqwest_middleware::{ClientWithMiddleware, RequestBuilder};
+use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    accepted, get_json, get_json_if_found,
     modrinth::{
         ModrinthFileUpdates, ModrinthProject, ModrinthProjectId, ModrinthSearch, ModrinthSearchHit,
         ModrinthSearchResults, ModrinthVersion, ModrinthVersionId, ModrinthVersionType,
     },
-    post_json, read_json, read_json_if_found, send, ApiError, NO_QUERY,
+    service::{Call, Service},
+    ApiError,
 };
 
 pub const MODRINTH_API: &str = "https://api.modrinth.com";
@@ -101,8 +101,7 @@ struct VersionUpload<'a> {
 }
 
 pub struct ModrinthClient {
-    pub(crate) http: ClientWithMiddleware,
-    pub(crate) base_url: String,
+    pub(crate) service: Service,
     token: Option<String>,
 }
 
@@ -113,8 +112,7 @@ impl ModrinthClient {
 
     pub fn with_base_url(http: ClientWithMiddleware, base_url: impl Into<String>) -> Self {
         Self {
-            http,
-            base_url: base_url.into(),
+            service: Service::new(http, base_url),
             token: None,
         }
     }
@@ -133,7 +131,6 @@ impl ModrinthClient {
         file: Body,
         length: u64,
     ) -> Result<ModrinthCreatedVersion, ApiError> {
-        let url = format!("{}/v2/version", self.base_url);
         let data = serde_json::to_string(&VersionUpload {
             version,
             dependencies: [],
@@ -146,25 +143,34 @@ impl ModrinthClient {
             "file",
             Part::stream_with_length(file, length).file_name(file_name),
         );
-        let response = send(self.authorized(self.http.post(&url)).multipart(form), &url).await?;
-        let response = accepted(response, &url, self.token.as_deref().unwrap_or_default()).await?;
+        let call = self
+            .service
+            .post("v2/version")
+            .with(|request| request.multipart(form));
 
-        read_json(response, &url).await
+        self.authorized(call)
+            .send()
+            .await?
+            .accepted(self.token.as_deref().unwrap_or_default())
+            .await?
+            .json()
+            .await
     }
 
-    fn authorized(&self, request: RequestBuilder) -> RequestBuilder {
-        match &self.token {
+    fn authorized(&self, call: Call) -> Call {
+        call.with(|request| match &self.token {
             Some(token) => request.header(AUTHORIZATION, token),
             None => request,
-        }
+        })
     }
 
     pub async fn project(
         &self,
         project: &ModrinthProjectId,
     ) -> Result<Option<ModrinthProject>, ApiError> {
-        let url = format!("{}/v2/project/{project}", self.base_url);
-        read_json_if_found(self.authorized(self.http.get(&url)), &url).await
+        let call = self.service.get(format!("v2/project/{project}"));
+
+        self.authorized(call).json_if_found().await
     }
 
     /// Modrinth returns these latest first.
@@ -173,33 +179,43 @@ impl ModrinthClient {
         project: &ModrinthProjectId,
         query: &ModrinthVersionQuery,
     ) -> Result<Option<Vec<ModrinthVersion>>, ApiError> {
-        let url = format!("{}/v2/project/{project}/version", self.base_url);
-        let request = self.http.get(&url).query(&query.parameters());
-        read_json_if_found(self.authorized(request), &url).await
+        let call = self
+            .service
+            .get(format!("v2/project/{project}/version"))
+            .query(&query.parameters());
+
+        self.authorized(call).json_if_found().await
     }
 
     pub async fn version(
         &self,
         version: &ModrinthVersionId,
     ) -> Result<Option<ModrinthVersion>, ApiError> {
-        let url = format!("{}/v2/version/{version}", self.base_url);
-        get_json_if_found(&self.http, &url, NO_QUERY).await
+        let path = format!("v2/version/{version}");
+
+        self.service.get(path).json_if_found().await
     }
 
     pub async fn projects_by_id(
         &self,
         projects: &[ModrinthProjectId],
     ) -> Result<Vec<ModrinthProject>, ApiError> {
-        let url = format!("{}/v2/projects", self.base_url);
-        get_json(&self.http, &url, &[("ids", json_list(projects))]).await
+        self.service
+            .get("v2/projects")
+            .query(&[("ids", json_list(projects))])
+            .json()
+            .await
     }
 
     pub async fn versions_by_id(
         &self,
         versions: &[ModrinthVersionId],
     ) -> Result<Vec<ModrinthVersion>, ApiError> {
-        let url = format!("{}/v2/versions", self.base_url);
-        get_json(&self.http, &url, &[("ids", json_list(versions))]).await
+        self.service
+            .get("v2/versions")
+            .query(&[("ids", json_list(versions))])
+            .json()
+            .await
     }
 
     /// Modrinth looks files up by sha1 or sha512 only.
@@ -208,9 +224,11 @@ impl ModrinthClient {
         hash: &str,
         algorithm: ModrinthHashAlgorithm,
     ) -> Result<Option<ModrinthVersion>, ApiError> {
-        let url = format!("{}/v2/version_file/{hash}", self.base_url);
-        let query = [("algorithm", algorithm.name().to_owned())];
-        get_json_if_found(&self.http, &url, &query).await
+        self.service
+            .get(format!("v2/version_file/{hash}"))
+            .query(&[("algorithm", algorithm.name())])
+            .json_if_found()
+            .await
     }
 
     /// The answer maps each hash Modrinth knows to the version holding that file.
@@ -219,17 +237,25 @@ impl ModrinthClient {
         hashes: &[String],
         algorithm: ModrinthHashAlgorithm,
     ) -> Result<HashMap<String, ModrinthVersion>, ApiError> {
-        let url = format!("{}/v2/version_files", self.base_url);
         let body = serde_json::json!({ "hashes": hashes, "algorithm": algorithm.name() });
-        post_json(&self.http, &url, &body).await
+
+        self.service
+            .post("v2/version_files")
+            .with(|request| request.json(&body))
+            .json()
+            .await
     }
 
     pub async fn search(
         &self,
         search: &ModrinthSearch,
     ) -> Result<Vec<ModrinthSearchHit>, ApiError> {
-        let url = format!("{}/v2/search", self.base_url);
-        let found: ModrinthSearchResults = get_json(&self.http, &url, &search.parameters()).await?;
+        let found: ModrinthSearchResults = self
+            .service
+            .get("v2/search")
+            .query(&search.parameters())
+            .json()
+            .await?;
 
         Ok(found.hits)
     }
@@ -239,8 +265,11 @@ impl ModrinthClient {
         &self,
         files: &ModrinthFileUpdates,
     ) -> Result<HashMap<String, ModrinthVersion>, ApiError> {
-        let url = format!("{}/v2/version_files/update", self.base_url);
-        post_json(&self.http, &url, files).await
+        self.service
+            .post("v2/version_files/update")
+            .with(|request| request.json(files))
+            .json()
+            .await
     }
 }
 

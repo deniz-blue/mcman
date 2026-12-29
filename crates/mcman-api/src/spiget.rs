@@ -1,8 +1,7 @@
 use percent_encoding::utf8_percent_encode;
-use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_json_if_found, ApiError, PATH_SEGMENT};
+use crate::{ApiError, PATH_SEGMENT};
 
 pub const SPIGET_API: &str = "https://api.spiget.org/v2";
 
@@ -76,44 +75,29 @@ pub struct SpigetAuthor {
     pub name: String,
 }
 
-pub struct SpigetClient {
-    http: ClientWithMiddleware,
-    base_url: String,
-}
+client_of!(SpigetClient, SPIGET_API);
 
 impl SpigetClient {
-    pub fn new(http: ClientWithMiddleware) -> Self {
-        Self::with_base_url(http, SPIGET_API)
-    }
-
-    pub fn with_base_url(http: ClientWithMiddleware, base_url: impl Into<String>) -> Self {
-        Self {
-            http,
-            base_url: base_url.into(),
-        }
-    }
-
     pub async fn resource(&self, resource: u64) -> Result<Option<SpigetResource>, ApiError> {
-        let url = format!("{}/resources/{resource}", self.base_url);
+        let path = format!("resources/{resource}");
 
-        get_json_if_found(&self.http, &url, &()).await
+        self.service.get(path).json_if_found().await
     }
 
     pub async fn search(&self, text: &str, limit: u32) -> Result<Vec<SpigetResource>, ApiError> {
         let limit = limit.to_string();
         let mut query = vec![("sort", "-downloads"), ("size", &limit)];
-        let url = if text.is_empty() {
-            format!("{}/resources/free", self.base_url)
+        let path = if text.is_empty() {
+            "resources/free".to_owned()
         } else {
             query.push(("field", "name"));
 
             format!(
-                "{}/search/resources/{}",
-                self.base_url,
+                "search/resources/{}",
                 utf8_percent_encode(text, PATH_SEGMENT)
             )
         };
-        let found = get_json_if_found(&self.http, &url, &query).await?;
+        let found = self.service.get(path).query(&query).json_if_found().await?;
 
         Ok(found.unwrap_or_default())
     }
@@ -123,11 +107,13 @@ impl SpigetClient {
         resource: u64,
         limit: u32,
     ) -> Result<Option<Vec<SpigetVersion>>, ApiError> {
-        let url = format!("{}/resources/{resource}/versions", self.base_url);
         let limit = limit.to_string();
-        let query = [("sort", "-releaseDate"), ("size", &limit)];
 
-        get_json_if_found(&self.http, &url, &query).await
+        self.service
+            .get(format!("resources/{resource}/versions"))
+            .query(&[("sort", "-releaseDate"), ("size", &limit)])
+            .json_if_found()
+            .await
     }
 
     pub async fn version(
@@ -135,45 +121,42 @@ impl SpigetClient {
         resource: u64,
         version: u64,
     ) -> Result<Option<SpigetVersion>, ApiError> {
-        let url = format!("{}/resources/{resource}/versions/{version}", self.base_url);
+        let path = format!("resources/{resource}/versions/{version}");
 
-        get_json_if_found(&self.http, &url, &()).await
+        self.service.get(path).json_if_found().await
     }
 
     pub async fn newest_version(&self, resource: u64) -> Result<Option<SpigetVersion>, ApiError> {
-        let url = format!("{}/resources/{resource}/versions/latest", self.base_url);
+        let path = format!("resources/{resource}/versions/latest");
 
-        get_json_if_found(&self.http, &url, &()).await
+        self.service.get(path).json_if_found().await
     }
 
     pub async fn author(&self, author: u64) -> Result<Option<SpigetAuthor>, ApiError> {
-        let url = format!("{}/authors/{author}", self.base_url);
+        let path = format!("authors/{author}");
 
-        get_json_if_found(&self.http, &url, &()).await
+        self.service.get(path).json_if_found().await
     }
 
     pub fn icon_url(&self, resource: u64) -> String {
-        format!("{}/resources/{resource}/icon", self.base_url)
+        self.service.url(format!("resources/{resource}/icon"))
     }
 
     /// The newest version comes from Spiget's own copy. An older one is only on SpigotMC, which
     /// Spiget fetches on request and often refuses.
     pub fn download_url(&self, resource: u64, version: u64, is_newest: bool) -> String {
         if is_newest {
-            format!(
-                "{}/resources/{resource}/download?version={version}",
-                self.base_url
-            )
+            self.service
+                .url(format!("resources/{resource}/download?version={version}"))
         } else {
-            format!(
-                "{}/resources/{resource}/versions/{version}/download/proxy",
-                self.base_url
-            )
+            self.service.url(format!(
+                "resources/{resource}/versions/{version}/download/proxy"
+            ))
         }
     }
 
     pub fn version_behind(&self, download_url: &str) -> Option<(u64, u64)> {
-        let path = download_url.strip_prefix(&self.base_url)?;
+        let path = download_url.strip_prefix(&self.service.base_url)?;
         let path = path.strip_prefix("/resources/")?;
         let (resource, rest) = path.split_once('/')?;
         let version = match rest.strip_prefix("versions/") {

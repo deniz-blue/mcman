@@ -1,12 +1,17 @@
+use std::fmt::Display;
+
 use percent_encoding::utf8_percent_encode;
 use reqwest::{
     header::{ACCEPT, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE},
-    Body, Response, StatusCode,
+    Body, Method, StatusCode,
 };
-use reqwest_middleware::{ClientWithMiddleware, RequestBuilder};
+use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::{accepted, read_json, read_text, send, successful, ApiError, PATH_SEGMENT};
+use crate::{
+    service::{Answer, Call, Service},
+    ApiError, PATH_SEGMENT,
+};
 
 pub const GITHUB_API: &str = "https://api.github.com";
 
@@ -117,8 +122,7 @@ impl GitHubAsset {
 }
 
 pub struct GitHubClient {
-    http: ClientWithMiddleware,
-    base_url: String,
+    service: Service,
     token: Option<String>,
 }
 
@@ -135,8 +139,7 @@ impl GitHubClient {
         token: Option<String>,
     ) -> Self {
         Self {
-            http,
-            base_url: base_url.into(),
+            service: Service::new(http, base_url),
             token,
         }
     }
@@ -147,11 +150,8 @@ impl GitHubClient {
         owner: &str,
         repository: &str,
     ) -> Result<Option<GitHubRelease>, ApiError> {
-        self.release(format!(
-            "{}/repos/{owner}/{repository}/releases/latest",
-            self.base_url
-        ))
-        .await
+        self.release(format!("repos/{owner}/{repository}/releases/latest"))
+            .await
     }
 
     pub async fn release_by_tag(
@@ -161,8 +161,7 @@ impl GitHubClient {
         tag: &str,
     ) -> Result<Option<GitHubRelease>, ApiError> {
         self.release(format!(
-            "{}/repos/{owner}/{repository}/releases/tags/{}",
-            self.base_url,
+            "repos/{owner}/{repository}/releases/tags/{}",
             utf8_percent_encode(tag, PATH_SEGMENT),
         ))
         .await
@@ -173,9 +172,9 @@ impl GitHubClient {
         owner: &str,
         repository: &str,
     ) -> Result<Option<Vec<GitHubRelease>>, ApiError> {
-        let url = format!("{}/repos/{owner}/{repository}/releases", self.base_url);
+        let path = format!("repos/{owner}/{repository}/releases");
 
-        self.get(url, &[("per_page", "30")]).await
+        self.get(path, &[("per_page", "30")]).await
     }
 
     pub async fn create_draft_release(
@@ -184,14 +183,16 @@ impl GitHubClient {
         repository: &str,
         release: &GitHubNewRelease,
     ) -> Result<GitHubRelease, ApiError> {
-        let url = format!("{}/repos/{owner}/{repository}/releases", self.base_url);
-        let request = self.http.post(&url).json(&Draft {
+        let draft = Draft {
             release,
             draft: true,
-        });
-        let response = self.written(request, &url).await?;
+        };
+        let call = self
+            .service
+            .post(format!("repos/{owner}/{repository}/releases"))
+            .with(|request| request.json(&draft));
 
-        read_json(response, &url).await
+        self.written(call).await?.json().await
     }
 
     pub async fn publish_release(
@@ -200,17 +201,13 @@ impl GitHubClient {
         repository: &str,
         release: u64,
     ) -> Result<GitHubRelease, ApiError> {
-        let url = format!(
-            "{}/repos/{owner}/{repository}/releases/{release}",
-            self.base_url
-        );
-        let request = self
-            .http
-            .patch(&url)
-            .json(&serde_json::json!({ "draft": false }));
-        let response = self.written(request, &url).await?;
+        let url = self
+            .service
+            .url(format!("repos/{owner}/{repository}/releases/{release}"));
+        let call = Call::new(&self.service.http, Method::PATCH, url)
+            .with(|request| request.json(&serde_json::json!({ "draft": false })));
 
-        read_json(response, &url).await
+        self.written(call).await?.json().await
     }
 
     pub async fn upload_asset(
@@ -224,14 +221,15 @@ impl GitHubClient {
             .upload_url
             .split_once('{')
             .map_or(release.upload_url.as_str(), |(url, _)| url);
-        let request = self
-            .http
-            .post(url)
+        let call = Call::new(&self.service.http, Method::POST, url)
             .query(&[("name", name)])
-            .header(CONTENT_TYPE, "application/zip")
-            .header(CONTENT_LENGTH, length)
-            .body(contents);
-        self.written(request, url).await?;
+            .with(|request| {
+                request
+                    .header(CONTENT_TYPE, "application/zip")
+                    .header(CONTENT_LENGTH, length)
+                    .body(contents)
+            });
+        self.written(call).await?;
 
         Ok(())
     }
@@ -242,30 +240,33 @@ impl GitHubClient {
         repository: &str,
         asset: u64,
     ) -> Result<(), ApiError> {
-        let url = format!(
-            "{}/repos/{owner}/{repository}/releases/assets/{asset}",
-            self.base_url
-        );
-        self.written(self.http.delete(&url), &url).await?;
+        let url = self.service.url(format!(
+            "repos/{owner}/{repository}/releases/assets/{asset}"
+        ));
+        self.written(Call::new(&self.service.http, Method::DELETE, url))
+            .await?;
 
         Ok(())
     }
 
-    async fn written(&self, request: RequestBuilder, url: &str) -> Result<Response, ApiError> {
-        let request = self.authorized(request, "application/vnd.github+json");
-        let response = send(request, url).await?;
-
-        accepted(response, url, self.token.as_deref().unwrap_or_default()).await
+    async fn written(&self, call: Call) -> Result<Answer, ApiError> {
+        self.authorized(call, "application/vnd.github+json")
+            .send()
+            .await?
+            .accepted(self.token.as_deref().unwrap_or_default())
+            .await
     }
 
-    fn authorized(&self, request: RequestBuilder, accept: &str) -> RequestBuilder {
-        let request = request
-            .header(ACCEPT, accept)
-            .header("x-github-api-version", API_VERSION);
-        match &self.token {
-            Some(token) => request.header(AUTHORIZATION, format!("Bearer {token}")),
-            None => request,
-        }
+    fn authorized(&self, call: Call, accept: &str) -> Call {
+        call.with(|request| {
+            let request = request
+                .header(ACCEPT, accept)
+                .header("x-github-api-version", API_VERSION);
+            match &self.token {
+                Some(token) => request.header(AUTHORIZATION, format!("Bearer {token}")),
+                None => request,
+            }
+        })
     }
 
     pub async fn repository(
@@ -273,22 +274,19 @@ impl GitHubClient {
         owner: &str,
         repository: &str,
     ) -> Result<Option<GitHubRepository>, ApiError> {
-        let url = format!("{}/repos/{owner}/{repository}", self.base_url);
-
-        self.get(url, &[]).await
+        self.get(format!("repos/{owner}/{repository}"), &[]).await
     }
 
     /// As it is written in the repository.
     pub async fn readme(&self, owner: &str, repository: &str) -> Result<Option<String>, ApiError> {
-        let url = format!("{}/repos/{owner}/{repository}/readme", self.base_url);
-        let Some(response) = self
-            .answer(&url, &[], "application/vnd.github.raw+json")
-            .await?
-        else {
-            return Ok(None);
-        };
+        let call = self
+            .service
+            .get(format!("repos/{owner}/{repository}/readme"));
 
-        read_text(response, &url).await.map(Some)
+        match self.answer(call, "application/vnd.github.raw+json").await? {
+            Some(answer) => answer.text().await.map(Some),
+            None => Ok(None),
+        }
     }
 
     pub async fn search_repositories(
@@ -296,49 +294,38 @@ impl GitHubClient {
         text: &str,
         limit: u32,
     ) -> Result<Vec<GitHubRepository>, ApiError> {
-        let url = format!("{}/search/repositories", self.base_url);
         let limit = limit.to_string();
-        let found: Option<RepositorySearch> =
-            self.get(url, &[("q", text), ("per_page", &limit)]).await?;
+        let query = [("q", text), ("per_page", &limit)];
+        let found: Option<RepositorySearch> = self.get("search/repositories", &query).await?;
 
         Ok(found.map(|found| found.items).unwrap_or_default())
     }
 
-    async fn release(&self, url: String) -> Result<Option<GitHubRelease>, ApiError> {
-        self.get(url, &[]).await
+    async fn release(&self, path: String) -> Result<Option<GitHubRelease>, ApiError> {
+        self.get(path, &[]).await
     }
 
     async fn get<T: DeserializeOwned>(
         &self,
-        url: String,
+        path: impl Display,
         query: &[(&str, &str)],
     ) -> Result<Option<T>, ApiError> {
-        match self
-            .answer(&url, query, "application/vnd.github+json")
-            .await?
-        {
-            Some(response) => read_json(response, &url).await.map(Some),
+        let call = self.service.get(path).query(query);
+
+        match self.answer(call, "application/vnd.github+json").await? {
+            Some(answer) => answer.json().await.map(Some),
             None => Ok(None),
         }
     }
 
-    async fn answer(
-        &self,
-        url: &str,
-        query: &[(&str, &str)],
-        accept: &str,
-    ) -> Result<Option<Response>, ApiError> {
-        let request = self.authorized(self.http.get(url).query(query), accept);
-        let response = send(request, url).await?;
+    async fn answer(&self, call: Call, accept: &str) -> Result<Option<Answer>, ApiError> {
+        let answer = self.authorized(call, accept).send().await?;
+        let response = &answer.response;
         let status = response.status();
         let out_of_requests = response
             .headers()
             .get("x-ratelimit-remaining")
             .is_some_and(|remaining| remaining == "0");
-
-        if status == StatusCode::NOT_FOUND {
-            return Ok(None);
-        }
 
         if status == StatusCode::TOO_MANY_REQUESTS
             || (status == StatusCode::FORBIDDEN && out_of_requests)
@@ -349,11 +336,11 @@ impl GitHubClient {
                 .then(|| "Set `GITHUB_TOKEN` to be allowed more requests an hour.".to_owned());
 
             return Err(ApiError::RateLimited {
-                url: url.to_owned(),
+                url: answer.url,
                 help,
             });
         }
 
-        successful(response, url).map(Some)
+        answer.found()
     }
 }

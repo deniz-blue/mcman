@@ -1,7 +1,7 @@
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_json_if_found, ApiError};
+use crate::{service::Service, ApiError};
 
 pub const LAST_SUCCESSFUL_BUILD: &str = "lastSuccessfulBuild";
 const BUILD_TREE_QUERY: &str = "number,url,artifacts[fileName,relativePath]";
@@ -31,28 +31,24 @@ impl JenkinsBuild {
 }
 
 pub struct JenkinsClient {
-    http: ClientWithMiddleware,
-    url: String,
+    service: Service,
 }
 
 impl JenkinsClient {
     pub fn new(http: ClientWithMiddleware, url: impl Into<String>) -> Self {
         Self {
-            http,
-            url: url.into(),
+            service: Service::new(http, url.into().trim_end_matches('/')),
         }
     }
 
     /// `job` may name a job inside folders as `folder/job`. `build` is a build number or a
     /// permalink such as [`LAST_SUCCESSFUL_BUILD`].
     pub async fn build(&self, job: &str, build: &str) -> Result<Option<JenkinsBuild>, ApiError> {
-        let url = format!(
-            "{}/{}/{build}/api/json",
-            self.url.trim_end_matches('/'),
-            job_path(job),
-        );
-
-        get_json_if_found(&self.http, &url, &[("tree", BUILD_TREE_QUERY)]).await
+        self.service
+            .get(format!("{}/{build}/api/json", job_path(job)))
+            .query(&[("tree", BUILD_TREE_QUERY)])
+            .json_if_found()
+            .await
     }
 }
 

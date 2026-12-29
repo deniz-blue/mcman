@@ -4,9 +4,8 @@ use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    get_json,
     maven::{MavenClient, MavenCoordinate, PublishedFile},
-    ApiError, NO_QUERY,
+    ApiError,
 };
 
 pub const FORGE_FILES: &str = "https://files.minecraftforge.net";
@@ -27,29 +26,14 @@ impl ForgePromotions {
     }
 }
 
-pub struct ForgeClient {
-    http: ClientWithMiddleware,
-    base_url: String,
-}
+client_of!(ForgeClient, FORGE_FILES);
 
 impl ForgeClient {
-    pub fn new(http: ClientWithMiddleware) -> Self {
-        Self::with_base_url(http, FORGE_FILES)
-    }
-
-    pub fn with_base_url(http: ClientWithMiddleware, base_url: impl Into<String>) -> Self {
-        Self {
-            http,
-            base_url: base_url.into(),
-        }
-    }
-
     pub async fn promotions(&self) -> Result<ForgePromotions, ApiError> {
-        let url = format!(
-            "{}/net/minecraftforge/forge/promotions_slim.json",
-            self.base_url
-        );
-        get_json(&self.http, &url, NO_QUERY).await
+        self.service
+            .get("net/minecraftforge/forge/promotions_slim.json")
+            .json()
+            .await
     }
 }
 

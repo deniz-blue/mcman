@@ -1,10 +1,9 @@
 use std::collections::HashMap;
 
 use percent_encoding::utf8_percent_encode;
-use reqwest_middleware::ClientWithMiddleware;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_json, get_json_if_found, get_text_if_found, ApiError, NO_QUERY, PATH_SEGMENT};
+use crate::{ApiError, PATH_SEGMENT};
 
 pub const HANGAR_API: &str = "https://hangar.papermc.io/api/v1";
 pub const RELEASE_CHANNEL: &str = "Release";
@@ -149,23 +148,9 @@ pub struct HangarStats {
     pub stars: u64,
 }
 
-pub struct HangarClient {
-    http: ClientWithMiddleware,
-    base_url: String,
-}
+client_of!(HangarClient, HANGAR_API);
 
 impl HangarClient {
-    pub fn new(http: ClientWithMiddleware) -> Self {
-        Self::with_base_url(http, HANGAR_API)
-    }
-
-    pub fn with_base_url(http: ClientWithMiddleware, base_url: impl Into<String>) -> Self {
-        Self {
-            http,
-            base_url: base_url.into(),
-        }
-    }
-
     pub async fn search(
         &self,
         text: &str,
@@ -173,7 +158,6 @@ impl HangarClient {
         platform_version: Option<&str>,
         limit: u32,
     ) -> Result<Vec<HangarProject>, ApiError> {
-        let url = format!("{}/projects", self.base_url);
         let limit = limit.to_string();
         let mut query = vec![("platform", platform.name()), ("limit", &limit)];
         query.extend(platform_version.map(|version| ("version", version)));
@@ -183,30 +167,22 @@ impl HangarClient {
         } else {
             query.push(("query", text));
         }
-        let found: HangarProjectPage = get_json(&self.http, &url, &query).await?;
+        let found: HangarProjectPage = self.service.get("projects").query(&query).json().await?;
 
         Ok(found.result)
     }
 
     pub async fn project(&self, slug: &str) -> Result<Option<HangarProject>, ApiError> {
-        let url = format!(
-            "{}/projects/{}",
-            self.base_url,
-            utf8_percent_encode(slug, PATH_SEGMENT)
-        );
+        let path = format!("projects/{}", utf8_percent_encode(slug, PATH_SEGMENT));
 
-        get_json_if_found(&self.http, &url, NO_QUERY).await
+        self.service.get(path).json_if_found().await
     }
 
     /// The front page of a project, in Markdown.
     pub async fn main_page(&self, project: &str) -> Result<Option<String>, ApiError> {
-        let url = format!(
-            "{}/pages/main/{}",
-            self.base_url,
-            utf8_percent_encode(project, PATH_SEGMENT)
-        );
+        let path = format!("pages/main/{}", utf8_percent_encode(project, PATH_SEGMENT));
 
-        get_text_if_found(&self.http, &url).await
+        self.service.get(path).text_if_found().await
     }
 
     /// The latest first.
@@ -219,7 +195,11 @@ impl HangarClient {
         let mut query = vec![("platform", platform.name()), ("limit", "25")];
         query.extend(platform_version.map(|version| ("platformVersion", version)));
 
-        get_json_if_found(&self.http, &self.versions_url(project), &query).await
+        self.service
+            .get(versions_path(project))
+            .query(&query)
+            .json_if_found()
+            .await
     }
 
     pub async fn latest_release(
@@ -235,7 +215,11 @@ impl HangarClient {
         ];
         query.extend(platform_version.map(|version| ("platformVersion", version)));
 
-        get_json_if_found(&self.http, &self.versions_url(project), &query).await
+        self.service
+            .get(versions_path(project))
+            .query(&query)
+            .json_if_found()
+            .await
     }
 
     pub async fn version(
@@ -243,20 +227,19 @@ impl HangarClient {
         project: &str,
         version: &str,
     ) -> Result<Option<HangarVersion>, ApiError> {
-        let url = format!(
+        let path = format!(
             "{}/{}",
-            self.versions_url(project),
+            versions_path(project),
             utf8_percent_encode(version, PATH_SEGMENT),
         );
 
-        get_json_if_found(&self.http, &url, NO_QUERY).await
+        self.service.get(path).json_if_found().await
     }
+}
 
-    fn versions_url(&self, project: &str) -> String {
-        format!(
-            "{}/projects/{}/versions",
-            self.base_url,
-            utf8_percent_encode(project, PATH_SEGMENT)
-        )
-    }
+fn versions_path(project: &str) -> String {
+    format!(
+        "projects/{}/versions",
+        utf8_percent_encode(project, PATH_SEGMENT)
+    )
 }

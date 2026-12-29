@@ -1,8 +1,8 @@
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
-use reqwest_middleware::ClientWithMiddleware;
+use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_bytes, get_json, ApiError, NO_QUERY};
+use crate::{service::Call, ApiError};
 
 pub const MOJANG_PISTON_META: &str = "https://piston-meta.mojang.com";
 
@@ -63,26 +63,14 @@ pub struct MojangDownload {
     pub size: u64,
 }
 
-pub struct MojangClient {
-    http: ClientWithMiddleware,
-    base_url: String,
-}
+client_of!(MojangClient, MOJANG_PISTON_META);
 
 impl MojangClient {
-    pub fn new(http: ClientWithMiddleware) -> Self {
-        Self::with_base_url(http, MOJANG_PISTON_META)
-    }
-
-    pub fn with_base_url(http: ClientWithMiddleware, base_url: impl Into<String>) -> Self {
-        Self {
-            http,
-            base_url: base_url.into(),
-        }
-    }
-
     pub async fn version_manifest(&self) -> Result<MojangVersionManifest, ApiError> {
-        let url = format!("{}/mc/game/version_manifest_v2.json", self.base_url);
-        get_json(&self.http, &url, NO_QUERY).await
+        self.service
+            .get("mc/game/version_manifest_v2.json")
+            .json()
+            .await
     }
 
     pub async fn version_details(
@@ -96,7 +84,9 @@ impl MojangClient {
                     source,
                 }
             })?;
-        let bytes = get_bytes(&self.http, &version.url).await?;
+        let bytes = Call::new(&self.service.http, Method::GET, &version.url)
+            .bytes()
+            .await?;
 
         checksums
             .verify(&version.url, &bytes)

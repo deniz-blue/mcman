@@ -5,7 +5,7 @@ use reqwest::{
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-use crate::{accepted, curseforge::CurseForgeReleaseType, read_json, send, ApiError};
+use crate::{curseforge::CurseForgeReleaseType, service::Service, ApiError};
 
 // The upload API takes its own token and lives on the game's site, apart from the core API.
 pub const CURSEFORGE_UPLOAD_API: &str = "https://minecraft.curseforge.com";
@@ -62,8 +62,7 @@ pub struct FileUpload {
 }
 
 pub struct CurseForgeUploadClient {
-    http: ClientWithMiddleware,
-    base_url: String,
+    service: Service,
     token: String,
 }
 
@@ -75,8 +74,7 @@ impl CurseForgeUploadClient {
         token: impl Into<String>,
     ) -> Self {
         Self {
-            http,
-            base_url: base_url.into(),
+            service: Service::new(http, base_url),
             token: token.into(),
         }
     }
@@ -95,7 +93,6 @@ impl CurseForgeUploadClient {
         file: &CurseForgeNewFile,
         upload: FileUpload,
     ) -> Result<u64, ApiError> {
-        let url = format!("{}/api/projects/{project}/upload-file", self.base_url);
         let metadata = serde_json::to_string(&Metadata {
             file,
             changelog_type: ChangelogType::Markdown,
@@ -105,18 +102,29 @@ impl CurseForgeUploadClient {
             "file",
             Part::stream_with_length(upload.contents, upload.length).file_name(upload.file_name),
         );
-        let request = self.http.post(&url).header(TOKEN_HEADER, &self.token);
-        let response = send(request.multipart(form), &url).await?;
-        let response = accepted(response, &url, &self.token).await?;
+        let uploaded: Uploaded = self
+            .service
+            .post(format!("api/projects/{project}/upload-file"))
+            .with(|request| request.header(TOKEN_HEADER, &self.token).multipart(form))
+            .send()
+            .await?
+            .accepted(&self.token)
+            .await?
+            .json()
+            .await?;
 
-        Ok(read_json::<Uploaded>(response, &url).await?.id)
+        Ok(uploaded.id)
     }
 
     async fn get<T: DeserializeOwned>(&self, what: &str) -> Result<T, ApiError> {
-        let url = format!("{}/api/game/{what}", self.base_url);
-        let request = self.http.get(&url).header(TOKEN_HEADER, &self.token);
-        let response = accepted(send(request, &url).await?, &url, &self.token).await?;
-
-        read_json(response, &url).await
+        self.service
+            .get(format!("api/game/{what}"))
+            .with(|request| request.header(TOKEN_HEADER, &self.token))
+            .send()
+            .await?
+            .accepted(&self.token)
+            .await?
+            .json()
+            .await
     }
 }

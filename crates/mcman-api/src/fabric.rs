@@ -1,9 +1,9 @@
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums, ChecksumsError};
 use percent_encoding::utf8_percent_encode;
-use reqwest_middleware::ClientWithMiddleware;
+use reqwest::Method;
 use serde::{Deserialize, Serialize};
 
-use crate::{get_json, get_text, maven::MavenCoordinate, ApiError, NO_QUERY, PATH_SEGMENT};
+use crate::{maven::MavenCoordinate, service::Call, ApiError, PATH_SEGMENT};
 
 pub const FABRIC_META: &str = "https://meta.fabricmc.net";
 
@@ -64,33 +64,17 @@ pub struct FabricProfileDocument {
     pub profile: FabricProfile,
 }
 
-pub struct FabricMetaClient {
-    http: ClientWithMiddleware,
-    base_url: String,
-}
+client_of!(FabricMetaClient, FABRIC_META);
 
 impl FabricMetaClient {
-    pub fn new(http: ClientWithMiddleware) -> Self {
-        Self::with_base_url(http, FABRIC_META)
-    }
-
-    pub fn with_base_url(http: ClientWithMiddleware, base_url: impl Into<String>) -> Self {
-        Self {
-            http,
-            base_url: base_url.into(),
-        }
-    }
-
     /// Latest first.
     pub async fn loader_versions(&self) -> Result<Vec<FabricLoaderVersion>, ApiError> {
-        let url = format!("{}/v2/versions/loader", self.base_url);
-        get_json(&self.http, &url, NO_QUERY).await
+        self.service.get("v2/versions/loader").json().await
     }
 
     /// Latest first.
     pub async fn installer_versions(&self) -> Result<Vec<FabricInstallerVersion>, ApiError> {
-        let url = format!("{}/v2/versions/installer", self.base_url);
-        get_json(&self.http, &url, NO_QUERY).await
+        self.service.get("v2/versions/installer").json().await
     }
 
     pub fn server_launcher_url(
@@ -99,13 +83,12 @@ impl FabricMetaClient {
         loader_version: &str,
         installer_version: &str,
     ) -> String {
-        format!(
-            "{}/v2/versions/loader/{}/{}/{}/server/jar",
-            self.base_url,
+        self.service.url(format!(
+            "v2/versions/loader/{}/{}/{}/server/jar",
             utf8_percent_encode(game_version, PATH_SEGMENT),
             utf8_percent_encode(loader_version, PATH_SEGMENT),
             utf8_percent_encode(installer_version, PATH_SEGMENT),
-        )
+        ))
     }
 
     pub async fn client_profile_document(
@@ -114,7 +97,9 @@ impl FabricMetaClient {
         loader_version: &str,
     ) -> Result<FabricProfileDocument, ApiError> {
         let url = self.profile_url(game_version, loader_version, "profile");
-        let text = get_text(&self.http, &url).await?;
+        let text = Call::new(&self.service.http, Method::GET, &url)
+            .text()
+            .await?;
         let invalid = |source| ApiError::InvalidJson {
             url: url.clone(),
             source,
@@ -126,11 +111,10 @@ impl FabricMetaClient {
     }
 
     fn profile_url(&self, game_version: &str, loader_version: &str, kind: &str) -> String {
-        format!(
-            "{}/v2/versions/loader/{}/{}/{kind}/json",
-            self.base_url,
+        self.service.url(format!(
+            "v2/versions/loader/{}/{}/{kind}/json",
             utf8_percent_encode(game_version, PATH_SEGMENT),
             utf8_percent_encode(loader_version, PATH_SEGMENT),
-        )
+        ))
     }
 }
