@@ -1,7 +1,6 @@
 use kdl::{KdlEntry, KdlIdentifier, KdlNode, KdlValue};
 use mcman_kdl::{DescribedEntry, KdlNamedNode, Position, ValueKind};
 use mcman_model::manifest::TargetMeta;
-use miette::SourceSpan;
 
 use crate::{
     kdl::{
@@ -31,19 +30,10 @@ impl ManifestDraft {
             .iter()
             .find(|entry| entry.entry.name == name)
             .map_or(Position::Property, |entry| entry.position);
-        let has_the_property = line.get(name).is_some();
         let is_written = value.is_some();
-        let before = self.text.clone();
-        match position {
-            Position::Argument(index) => self.set_argument(id, index, value)?,
-            Position::ArgumentOrProperty(index) if !has_the_property => {
-                self.set_argument(id, index, value)?;
-            }
-            Position::ArgumentOrProperty(_) | Position::Property => {
-                self.set_property(id, name, value)?;
-            }
-        }
-        if self.text == before {
+        let before = fields::written(line, name, position);
+        self.set_entry(id, name, position, value)?;
+        if fields::written(nodes::node(&self.document, id)?, name, position) == before {
             return Ok(());
         }
         let picks_a_kind = described.iter().any(|entry| {
@@ -60,78 +50,57 @@ impl ManifestDraft {
         })
     }
 
-    pub fn set_property(
+    pub fn set_entry(
         &mut self,
         id: &EntryId,
         name: &str,
+        position: Position,
         value: Option<KdlValue>,
     ) -> Result<(), EditError> {
         let line = nodes::node(&self.document, id)?;
-        let named: Vec<KdlEntry> = line
-            .entries()
-            .iter()
-            .filter(|entry| is_named(entry, name))
-            .cloned()
-            .collect();
-        let after = line
-            .entries()
-            .last()
-            .map_or_else(|| line.name().span(), KdlEntry::span);
+        match (fields::entry_of(line, name, position).cloned(), value) {
+            (Some(entry), Some(value)) => {
+                let end = end_of(entry.span());
+                let old = entry.format().map_or(0, |format| format.value_repr.len());
 
-        let Some(value) = value else {
-            for entry in named.iter().rev() {
-                self.remove_entry(entry)?;
+                self.replace(end - old..end, &value.to_string())
             }
-
-            return Ok(());
-        };
-        match named.last() {
-            Some(entry) => self.change_value(entry, value),
-            None => self.add_entry(after, &KdlEntry::new_prop(name, value)),
+            (Some(entry), None) if entry.name().is_some() => self.remove_properties(id, name),
+            (Some(entry), None) => self.remove_entry(&entry),
+            (None, Some(value)) => self.add_entry(id, name, position, value),
+            (None, None) => Ok(()),
         }
     }
 
-    fn set_argument(
+    fn add_entry(
         &mut self,
         id: &EntryId,
-        index: usize,
-        value: Option<KdlValue>,
+        name: &str,
+        position: Position,
+        value: KdlValue,
     ) -> Result<(), EditError> {
         let line = nodes::node(&self.document, id)?;
-        let found = nodes::argument_entry(line, index).cloned();
-        let arguments = line.entries().iter().filter(|entry| entry.name().is_none());
-        let count = arguments.clone().count();
-        let after = arguments
-            .last()
-            .map_or_else(|| line.name().span(), KdlEntry::span);
-
-        match (found, value) {
-            (Some(entry), Some(value)) => self.change_value(&entry, value),
-            (Some(entry), None) => self.remove_entry(&entry),
-            (None, Some(value)) if index == count => self.add_entry(after, &KdlEntry::new(value)),
-            (None, _) => Ok(()),
-        }
-    }
-
-    fn change_value(&mut self, entry: &KdlEntry, value: KdlValue) -> Result<(), EditError> {
-        let old = entry
-            .format()
-            .map_or("", |format| format.value_repr.as_str());
-        let end = end_of(entry.span());
-        let mut written = value.to_string();
-        if let KdlValue::String(text) = &value {
-            if old.ends_with('"') && !written.ends_with('"') {
-                written = format!("\"{text}\"");
+        let (after, entry) = match position {
+            Position::Property => (line.entries().last(), KdlEntry::new_prop(name, value)),
+            Position::Argument(index) | Position::ArgumentOrProperty(index) => {
+                let previous = index.checked_sub(1).and_then(|at| line.entry(at));
+                if index > 0 && previous.is_none() {
+                    return Ok(());
+                }
+                (previous, KdlEntry::new(value))
             }
-        }
-
-        self.replace(end - old.len()..end, &written)
-    }
-
-    fn add_entry(&mut self, after: SourceSpan, entry: &KdlEntry) -> Result<(), EditError> {
-        let at = end_of(after);
+        };
+        let at = end_of(after.map_or_else(|| line.name().span(), KdlEntry::span));
 
         self.replace(at..at, &format!(" {entry}"))
+    }
+
+    fn remove_properties(&mut self, id: &EntryId, name: &str) -> Result<(), EditError> {
+        while let Some(entry) = nodes::node(&self.document, id)?.entry(name).cloned() {
+            self.remove_entry(&entry)?;
+        }
+
+        Ok(())
     }
 
     pub fn remove_entry(&mut self, entry: &KdlEntry) -> Result<(), EditError> {
@@ -160,7 +129,7 @@ impl ManifestDraft {
         };
 
         if let Some(meta) = meta {
-            self.set_property(&meta, name, value)?;
+            self.set_entry(&meta, name, Position::Property, value)?;
         } else if let Some(value) = value {
             let mut line = KdlNode::new(TargetMeta::NODE_NAME);
             line.push(KdlEntry::new_prop(name, value));
@@ -187,13 +156,9 @@ impl ManifestDraft {
             let Some(name) = dropped else {
                 return Ok(());
             };
-            self.set_property(id, &name, None)?;
+            self.remove_properties(id, &name)?;
         }
     }
-}
-
-fn is_named(entry: &KdlEntry, name: &str) -> bool {
-    entry.name().is_some_and(|found| found.value() == name)
 }
 
 fn cannot_be_written_together(entries: &[DescribedEntry], one: &str, other: &str) -> bool {

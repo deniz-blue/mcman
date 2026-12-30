@@ -110,12 +110,6 @@ impl Parser<'_> {
                     node.header_end = token.range.start;
                     return;
                 }
-                TokenKind::Open if disabled => {
-                    disabled = false;
-                    self.at += 1;
-                    self.nodes(true);
-                    continue;
-                }
                 TokenKind::Open => {
                     node.header_end = token.range.start;
                     self.at += 1;

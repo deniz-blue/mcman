@@ -1,4 +1,4 @@
-use kdl::{KdlDocument, KdlEntry, KdlNode};
+use kdl::{KdlDocument, KdlNode, KdlValue};
 
 use crate::{EditError, EntryId};
 
@@ -35,15 +35,19 @@ pub fn children(node: &KdlNode) -> &[KdlNode] {
     node.children().map(KdlDocument::nodes).unwrap_or_default()
 }
 
-pub fn argument_entry(node: &KdlNode, index: usize) -> Option<&KdlEntry> {
-    node.entries()
-        .iter()
-        .filter(|entry| entry.name().is_none())
-        .nth(index)
+pub fn argument(node: &KdlNode, index: usize) -> Option<&str> {
+    node.get(index).and_then(KdlValue::as_string)
 }
 
-pub fn argument(node: &KdlNode, index: usize) -> Option<&str> {
-    argument_entry(node, index).and_then(|entry| entry.value().as_string())
+pub fn path_at(document: &KdlDocument, offset: usize) -> Vec<usize> {
+    let mut lines = document.nodes();
+    let mut path = Vec::new();
+    while let Some(at) = lines.iter().position(|line| contains(line, offset)) {
+        path.push(at);
+        lines = children(&lines[at]);
+    }
+
+    path
 }
 
 pub fn start(node: &KdlNode) -> usize {

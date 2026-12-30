@@ -110,20 +110,11 @@ impl KdlPack {
     }
 
     pub fn entry_at(&self, byte_offset: usize) -> Option<EntryId> {
-        let mut lines = self.analysis.read.document.nodes();
-        let mut path = Vec::new();
-        while let Some(at) = lines
-            .iter()
-            .position(|line| nodes::contains(line, byte_offset))
-        {
-            if path.is_empty() && lines[at].name().value() == TargetMeta::NODE_NAME {
-                break;
-            }
-            path.push(at);
-            lines = nodes::children(&lines[at]);
-        }
+        let document = &self.analysis.read.document;
+        let path = nodes::path_at(document, byte_offset);
+        let root = &document.nodes()[*path.first()?];
 
-        (!path.is_empty()).then(|| nodes::id_of(&path))
+        (root.name().value() != TargetMeta::NODE_NAME).then(|| nodes::id_of(&path))
     }
 
     pub fn pack_entry(&self) -> Entry {

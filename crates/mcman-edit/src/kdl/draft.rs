@@ -1,23 +1,14 @@
-use std::{collections::HashMap, ops::Range};
+use std::ops::Range;
 
 use kdl::{KdlDocument, KdlError, KdlNode};
 use mcman_kdl::{
     indent_unit,
-    loose::{tokens, LooseDocument, TokenKind},
+    loose::{tokens, TokenKind},
     newline_of,
 };
 use miette::SourceSpan;
 
-use crate::{
-    kdl::{analysis::map_starts, nodes},
-    EditError, EntryId, InsertionPoint,
-};
-
-#[derive(Clone, Copy)]
-enum CommentsAbove {
-    Stay,
-    Move,
-}
+use crate::{kdl::nodes, EditError, EntryId, InsertionPoint};
 
 pub struct ManifestDraft {
     pub text: String,
@@ -44,7 +35,7 @@ impl ManifestDraft {
     pub fn remove_line(&mut self, id: &EntryId) -> Result<(), EditError> {
         let line = nodes::node(&self.document, id)?;
 
-        self.replace(self.range_of(line, CommentsAbove::Stay), "")
+        self.replace(self.row_of(line), "")
     }
 
     pub fn put_line(
@@ -56,12 +47,11 @@ impl ManifestDraft {
             self.open_block(id)?;
         }
         let (offset, indent) = self.place_of(place)?;
+
         self.insert(
             offset,
             &reindented(written, "", &indent, newline_of(&self.text)),
-        )?;
-
-        self.entry_after(offset)
+        )
     }
 
     pub fn move_line(
@@ -73,7 +63,7 @@ impl ManifestDraft {
             self.open_block(target)?;
         }
         let line = nodes::node(&self.document, id)?;
-        let cut = self.range_of(line, CommentsAbove::Move);
+        let cut = self.row_with_comments(line);
         let (offset, indent) = self.place_of(place)?;
         if cut.start < offset && offset < cut.end {
             return Err(EditError::IntoItself);
@@ -91,22 +81,19 @@ impl ManifestDraft {
             offset - cut.len()
         };
         self.replace(cut, "")?;
-        self.insert(offset, &written)?;
 
-        self.entry_after(offset)
+        self.insert(offset, &written)
     }
 
     fn place_of(&self, place: &InsertionPoint) -> Result<(usize, String), EditError> {
         Ok(match place {
-            InsertionPoint::Before(id) => {
+            InsertionPoint::Before(id) | InsertionPoint::After(id) => {
                 let line = nodes::node(&self.document, id)?;
-                let offset = self.range_of(line, CommentsAbove::Move).start;
-
-                (offset, self.indent_of(line).to_owned())
-            }
-            InsertionPoint::After(id) => {
-                let line = nodes::node(&self.document, id)?;
-                let offset = row_end(&self.text, end_of(line.span()));
+                let offset = if matches!(place, InsertionPoint::Before(_)) {
+                    self.row_with_comments(line).start
+                } else {
+                    row_end(&self.text, end_of(line.span()))
+                };
 
                 (offset, self.indent_of(line).to_owned())
             }
@@ -125,26 +112,54 @@ impl ManifestDraft {
         })
     }
 
-    fn range_of(&self, line: &KdlNode, comments: CommentsAbove) -> Range<usize> {
-        let leading = line.format().map_or("", |format| format.leading.as_str());
-        let above = nodes::start(line) - leading.len();
-        let from = above + staying_length(leading, !self.starts_a_row(above), comments);
-        let mut to = row_end(&self.text, end_of(line.span()));
-        if !self.starts_a_row(from) {
-            to = from + self.text[from..to].trim_end_matches(['\r', '\n']).len();
+    fn row_of(&self, line: &KdlNode) -> Range<usize> {
+        let start = nodes::start(line);
+        let indented = self.text[..start].trim_end_matches([' ', '\t']).len();
+        let end = row_end(&self.text, end_of(line.span()));
+        if self.starts_a_row(indented) {
+            indented..end
+        } else {
+            start..start + self.text[start..end].trim_end_matches(['\r', '\n']).len()
         }
-
-        from..to
     }
 
-    fn insert(&mut self, offset: usize, rows: &str) -> Result<(), EditError> {
-        if self.starts_a_row(offset) {
-            self.replace(offset..offset, rows)
-        } else {
-            let broken = format!("{}{rows}", newline_of(&self.text));
-
-            self.replace(offset..offset, &broken)
+    fn row_with_comments(&self, line: &KdlNode) -> Range<usize> {
+        let own = self.row_of(line);
+        let leading = line.format().map_or("", |format| format.leading.as_str());
+        let above = nodes::start(line) - leading.len();
+        let mut mid_row = !self.starts_a_row(above);
+        let (mut from, mut row_is_blank) = (above, true);
+        for token in tokens(leading) {
+            match token.kind {
+                TokenKind::Space => {}
+                TokenKind::Slashdash => return own,
+                TokenKind::Newline => {
+                    if row_is_blank {
+                        from = above + token.range.end;
+                    }
+                    (row_is_blank, mid_row) = (true, false);
+                }
+                _ => row_is_blank = mid_row,
+            }
         }
+        if mid_row {
+            own
+        } else {
+            from..row_end(&self.text, end_of(line.span()))
+        }
+    }
+
+    fn insert(&mut self, offset: usize, rows: &str) -> Result<EntryId, EditError> {
+        let broken = if self.starts_a_row(offset) {
+            ""
+        } else {
+            newline_of(&self.text)
+        };
+        self.replace(offset..offset, &format!("{broken}{rows}"))?;
+        let within = parsed(rows)?.nodes().first().map_or(0, nodes::start);
+        let path = nodes::path_at(&self.document, offset + broken.len() + within);
+
+        Ok(nodes::id_of(&path))
     }
 
     fn starts_a_row(&self, at: usize) -> bool {
@@ -171,26 +186,17 @@ impl ManifestDraft {
     }
 
     fn closing_brace(&self, owner: &KdlNode) -> Result<usize, EditError> {
-        let name_start = owner.name().span().offset();
-        let loose = LooseDocument::parse(&self.text);
-        let found = loose
-            .walk()
+        let start = nodes::start(owner);
+        let written = &self.text[start..end_of(owner.span())];
+        let disabled_after = owner
+            .format()
+            .map_or("", |format| &format.before_terminator);
+        let block_end = written.rfind(disabled_after).unwrap_or(written.len());
+
+        tokens(&written[..block_end])
             .into_iter()
-            .find(|(_, node)| node.name.range.start == name_start);
-
-        found
-            .and_then(|(_, node)| node.block.as_ref()?.close)
-            .ok_or(EditError::NoSuchEntry)
-    }
-
-    fn entry_after(&self, offset: usize) -> Result<EntryId, EditError> {
-        let mut ids = HashMap::new();
-        map_starts(self.document.nodes(), &mut Vec::new(), &mut ids);
-
-        ids.into_iter()
-            .filter(|(start, _)| *start >= offset)
-            .min_by_key(|(start, _)| *start)
-            .map(|(_, id)| id)
+            .rfind(|token| token.kind == TokenKind::Close)
+            .map(|token| start + token.range.start)
             .ok_or(EditError::NoSuchEntry)
     }
 }
@@ -217,37 +223,6 @@ fn row_end(text: &str, at: usize) -> usize {
     }
 
     text.len()
-}
-
-fn staying_length(leading: &str, starts_mid_row: bool, comments: CommentsAbove) -> usize {
-    let (mut staying, mut depth, mut is_disabling) = (0, 0_usize, false);
-    let (mut row_is_blank, mut mid_row) = (true, starts_mid_row);
-
-    for token in tokens(leading) {
-        match token.kind {
-            TokenKind::Space => {}
-            TokenKind::Newline => {
-                let splits = mid_row || row_is_blank || matches!(comments, CommentsAbove::Stay);
-                if splits && depth == 0 && !is_disabling {
-                    staying = token.range.end;
-                }
-                (row_is_blank, mid_row) = (true, false);
-            }
-            TokenKind::LineComment | TokenKind::BlockComment { .. } => row_is_blank = false,
-            kind => {
-                row_is_blank = false;
-                is_disabling = kind == TokenKind::Slashdash;
-                depth += usize::from(kind == TokenKind::Open);
-                depth = depth.saturating_sub(usize::from(kind == TokenKind::Close));
-            }
-        }
-    }
-
-    if mid_row {
-        leading.len()
-    } else {
-        staying
-    }
 }
 
 fn reindented(written: &str, old: &str, indent: &str, newline: &str) -> String {

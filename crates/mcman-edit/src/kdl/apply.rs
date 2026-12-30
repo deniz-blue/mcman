@@ -1,5 +1,5 @@
 use kdl::{KdlEntry, KdlNode, KdlValue};
-use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite};
+use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite, Position};
 use mcman_model::{
     addons::{modrinth::looks_like_version_id, Addon, AddonMeta, AddonSource},
     manifest::Directory,
@@ -39,7 +39,7 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
         Edit::Move { id, place } => Some(draft.move_line(id, place)?),
         Edit::SetSide { id, side } => {
             let side = side.map(|side| KdlValue::String(side.name().to_owned()));
-            draft.set_property(id, AddonMeta::SIDE_PROPERTY, side)?;
+            draft.set_entry(id, AddonMeta::SIDE_PROPERTY, Position::Property, side)?;
             Some(id.clone())
         }
         Edit::SetField { id, name, value } => {
@@ -201,7 +201,8 @@ fn rewrite_pin(
     } else {
         &release.version_number
     };
-    draft.set_property(id, property, Some(KdlValue::String(version.clone())))?;
+    let version = Some(KdlValue::String(version.clone()));
+    draft.set_entry(id, property, Position::Property, version)?;
 
     Ok(None)
 }

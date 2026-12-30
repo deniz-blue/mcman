@@ -2,10 +2,7 @@ use kdl::{KdlEntry, KdlNode, KdlValue};
 use mcman_kdl::{DescribedEntry, NodeDescription, Position, ValueKind};
 use mcman_model::{addons::AddonSource, platform::DOES_NOTHING_YET, value::ModelValue};
 
-use crate::{
-    kdl::{describe, nodes},
-    AllowedValue, EntryField, FieldKind,
-};
+use crate::{kdl::describe, AllowedValue, EntryField, FieldKind};
 
 fn text_of(value: &KdlValue) -> Option<String> {
     match value {
@@ -18,15 +15,16 @@ fn text_of(value: &KdlValue) -> Option<String> {
     }
 }
 
-pub fn written(node: &KdlNode, name: &str, position: Position) -> Option<String> {
-    let positional = |index| nodes::argument_entry(node, index).map(KdlEntry::value);
-    let value = match position {
-        Position::Argument(index) => positional(index),
-        Position::Property => node.get(name),
-        Position::ArgumentOrProperty(index) => node.get(name).or_else(|| positional(index)),
-    };
+pub fn entry_of<'a>(node: &'a KdlNode, name: &str, position: Position) -> Option<&'a KdlEntry> {
+    match position {
+        Position::Argument(index) => node.entry(index),
+        Position::Property => node.entry(name),
+        Position::ArgumentOrProperty(index) => node.entry(name).or_else(|| node.entry(index)),
+    }
+}
 
-    value.and_then(text_of)
+pub fn written(node: &KdlNode, name: &str, position: Position) -> Option<String> {
+    entry_of(node, name, position).and_then(|entry| text_of(entry.value()))
 }
 
 pub fn applies(node: &KdlNode, entry: &DescribedEntry, entries: &[DescribedEntry]) -> bool {
