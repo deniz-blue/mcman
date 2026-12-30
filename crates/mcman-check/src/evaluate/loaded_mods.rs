@@ -3,7 +3,7 @@ use std::{cmp::Ordering, collections::HashMap};
 use mcman_jar::MetadataFile;
 use mvn_version::ComparableVersion;
 
-use crate::check::{
+use crate::{
     evaluate::{Runtime, TargetJar},
     jar::Jar,
     loader::{JarLoader, SecondCopy},

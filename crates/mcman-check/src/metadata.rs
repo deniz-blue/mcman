@@ -1,7 +1,7 @@
 use mcman_jar::{DeclaredMod, Dependency, DependencyKind, MetadataFile};
 use mcman_types::Side;
 
-use crate::check::version::VersionRule;
+use crate::version::VersionRule;
 
 pub const UNKNOWN_VERSION: &str = "0.0NONE";
 

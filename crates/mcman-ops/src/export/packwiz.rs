@@ -21,10 +21,8 @@ use mcman_output::TaskHandle;
 use mcman_types::Side;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
-use crate::{
-    export::{loaders::loader_versions, store_texts},
-    target_file::TargetFile,
-};
+use crate::export::{loaders::loader_versions, store_texts};
+use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 pub fn needs_files(entry: &PackageEntry<'_>) -> bool {

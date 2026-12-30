@@ -17,7 +17,7 @@ use mcman_store::ObjectKey;
 use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::check::jar::Jar;
+use mcman_check::jar::Jar;
 use mcman_resolve::{context::AppContext, modrinth_projects::fetch_projects};
 
 #[derive(Clone)]

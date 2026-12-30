@@ -3,7 +3,7 @@ use std::ptr;
 use mcman_jar::MetadataFile;
 use mcman_types::Side;
 
-use crate::check::{
+use crate::{
     evaluate::{loaded_mods::LoadedMods, Findings, TargetJar},
     finding::{Fix, Problem, Severity},
 };

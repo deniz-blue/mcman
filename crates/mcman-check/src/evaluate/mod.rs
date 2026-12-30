@@ -3,7 +3,7 @@ use std::sync::Arc;
 use mcman_jar::DependencyKind;
 use mcman_types::Side;
 
-use crate::check::{
+use crate::{
     finding::{Finding, Fix, ManifestEntry, Problem, Severity},
     jar::Jar,
     loader::JarLoader,

@@ -2,7 +2,7 @@ use std::io::{Read, Seek};
 
 use mcman_jar::{JarMetadata, MetadataFile, Nesting, UnreadableMetadata};
 
-use crate::check::metadata::ModMetadata;
+use crate::metadata::ModMetadata;
 
 #[derive(Debug, Default)]
 pub struct Jar {

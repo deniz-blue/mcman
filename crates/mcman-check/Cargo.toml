@@ -1,0 +1,25 @@
+[package]
+name = "mcman-check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+mcman-io = { workspace = true, features = ["kdl"] }
+mcman-jar.workspace = true
+mcman-model.workspace = true
+mcman-output.workspace = true
+mcman-resolve.workspace = true
+mcman-store.workspace = true
+mcman-types.workspace = true
+futures = "0.3"
+miette.workspace = true
+mvn_version = "0.1"
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
+
+[lints]
+workspace = true

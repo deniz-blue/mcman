@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, ptr};
 
-use crate::check::{
+use crate::{
     evaluate::{
         loaded_mods::{latest_first, LoadedMod, LoadedMods},
         Findings, TargetJar,

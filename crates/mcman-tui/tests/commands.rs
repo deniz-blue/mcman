@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use mcman_ops::check::{
+use mcman_check::{
     finding::Severity,
     summary::{CheckSummary, TargetsWithTheSameFindings},
 };

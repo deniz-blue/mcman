@@ -11,6 +11,7 @@ license.workspace = true
 clap = ["dep:clap"]
 
 [dependencies]
+mcman-check.workspace = true
 mcman-resolve.workspace = true
 async-trait = "0.1"
 base64 = "0.22"
@@ -38,7 +39,6 @@ jiff = { version = "1", default-features = false, features = [
 	"tzdb-zoneinfo",
 ] }
 miette.workspace = true
-mvn_version = "0.1"
 openssh-sftp-client = "0.15"
 path-clean.workspace = true
 pathdiff = "0.2"

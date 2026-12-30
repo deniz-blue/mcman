@@ -11,8 +11,8 @@ use miette::Result;
 use crate::{
     export::{curseforge, mrpack, packweave, packwiz, unsup},
     install::installed::InstalledTarget,
-    target_file::TargetFile,
 };
+use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 pub fn needed_packages(target: &LockedTarget) -> Vec<PackageEntry<'_>> {

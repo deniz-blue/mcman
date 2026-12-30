@@ -1,8 +1,8 @@
 use std::{path::PathBuf, time::Instant};
 
+use mcman_check::summary::CheckSummary;
 use mcman_edit::EntryId;
 use mcman_model::project_kind::ProjectKind;
-use mcman_ops::check::summary::CheckSummary;
 use mcman_ops::editing::{
     additions::Addition, candidate::Candidate, disk::FilePreview, find::SearchResult,
     save::SavePlan, source_kind::SourceKind,

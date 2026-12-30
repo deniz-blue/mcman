@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use mcman_jar::DependencyKind;
 
-use crate::check::{
+use crate::{
     evaluate::{
         loaded_mods::{LoadedMod, LoadedMods, PresentVersion},
         missing::MissingMod,

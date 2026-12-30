@@ -21,8 +21,8 @@ use crate::{
         build::{BuiltTarget, SelectedTarget},
         target_files::{overwritten_paths, paths_left_to_players, target_files, TargetFolder},
     },
-    target_file::TargetFile,
 };
+use mcman_check::target_file::TargetFile;
 use mcman_resolve::{
     affected_targets::after_a_warning,
     broken::BrokenEntries,

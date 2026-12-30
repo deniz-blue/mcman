@@ -10,13 +10,11 @@ use mcman_model::{
 use mcman_output::TaskReporter;
 use miette::Result;
 
-use crate::{
-    project::{
-        builder::TargetBuilder,
-        target_files::{needed_packages, target_files, TargetFolder},
-    },
-    target_file::TargetFile,
+use crate::project::{
+    builder::TargetBuilder,
+    target_files::{needed_packages, target_files, TargetFolder},
 };
+use mcman_check::target_file::TargetFile;
 use mcman_resolve::{
     broken::BrokenEntries,
     context::AppContext,

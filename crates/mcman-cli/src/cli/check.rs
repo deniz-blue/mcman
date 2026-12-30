@@ -1,7 +1,7 @@
 use std::{fmt::Write, path::Path};
 
 use clap::Args;
-use mcman_ops::check::{check_targets, summary::CheckSummary};
+use mcman_check::{report::check_targets, summary::CheckSummary};
 use mcman_output::TaskReporter;
 use mcman_resolve::selection::TargetSelection;
 use miette::{miette, Result};

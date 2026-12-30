@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
-use crate::check::{
+use crate::{
     finding::{Finding, Problem, Severity},
-    CheckedTarget,
+    report::CheckedTarget,
 };
 
 pub struct TargetsWithTheSameFindings {

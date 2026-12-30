@@ -5,10 +5,10 @@ use std::{
     sync::mpsc::Sender,
 };
 
+use mcman_check::{report::check_targets, summary::CheckSummary};
 use mcman_edit::{Entry, ModrinthFile, PackDocument, PackHeader, Release};
 use mcman_model::addons::AddonSource;
 use mcman_ops::{
-    check::{check_targets, summary::CheckSummary},
     convert::pack_file::{pack_at, PackFile},
     editing::{
         additions::{plan_addition, Addition, AdditionRequest},

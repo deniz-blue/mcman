@@ -33,6 +33,7 @@ unnecessary_wraps = "allow"
 
 [workspace.dependencies]
 mcman-api = { path = "crates/mcman-api" }
+mcman-check = { path = "crates/mcman-check" }
 mcman-edit = { path = "crates/mcman-edit" }
 mcman-io = { path = "crates/mcman-io" }
 mcman-jar = { path = "crates/mcman-jar" }

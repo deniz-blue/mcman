@@ -11,10 +11,8 @@ use mcman_modpack::packweave::{
 use mcman_types::Side;
 use miette::{bail, Result};
 
-use crate::{
-    export::{loaders::loader_versions, store_texts},
-    target_file::TargetFile,
-};
+use crate::export::{loaders::loader_versions, store_texts};
+use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 pub fn needs_files(entry: &PackageEntry<'_>) -> bool {

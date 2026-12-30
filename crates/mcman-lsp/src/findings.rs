@@ -1,14 +1,12 @@
 use std::ops::Range;
 
+use mcman_check::report::{check_without_downloading, CheckedTarget};
 use mcman_kdl_lsp::{nodes, Document, Finding, NodeAt, Severity};
 use mcman_model::{
     addons::channel::Channel, flat::from_manifest_collecting, manifest::Manifest,
     satisfies::exact_version,
 };
-use mcman_ops::{
-    check::{check_without_downloading, CheckedTarget},
-    editing::releases::releases_of,
-};
+use mcman_ops::editing::releases::releases_of;
 use mcman_resolve::{concurrency::join_at_most, context::AppContext, project::Project};
 use miette::{Diagnostic, SourceSpan};
 
@@ -82,8 +80,8 @@ fn on_declaring_nodes(text: &str, targets: &[CheckedTarget]) -> Vec<Finding> {
     for target in targets {
         for finding in &target.findings {
             let severity = match finding.severity {
-                mcman_ops::check::finding::Severity::Error => Severity::Error,
-                mcman_ops::check::finding::Severity::Warning => Severity::Warning,
+                mcman_check::finding::Severity::Error => Severity::Error,
+                mcman_check::finding::Severity::Warning => Severity::Warning,
             };
             let message = finding.to_string();
 

@@ -2702,6 +2702,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "mcman-check"
+version = "0.6.0"
+dependencies = [
+ "futures",
+ "mcman-io",
+ "mcman-jar",
+ "mcman-model",
+ "mcman-output",
+ "mcman-resolve",
+ "mcman-store",
+ "mcman-types",
+ "miette 7.6.0",
+ "mvn_version",
+ "thiserror 2.0.24",
+ "tokio",
+]
+
+[[package]]
 name = "mcman-cli"
 version = "0.6.0"
 dependencies = [
@@ -2711,6 +2729,7 @@ dependencies = [
  "dirs",
  "inquire",
  "mcman-api",
+ "mcman-check",
  "mcman-io",
  "mcman-lsp",
  "mcman-mmc",
@@ -2853,6 +2872,7 @@ version = "0.6.0"
 dependencies = [
  "lsp-server",
  "mcman-api",
+ "mcman-check",
  "mcman-edit",
  "mcman-kdl",
  "mcman-kdl-lsp",
@@ -2941,6 +2961,7 @@ dependencies = [
  "jiff 1.1.1",
  "libunftp",
  "mcman-api",
+ "mcman-check",
  "mcman-edit",
  "mcman-io",
  "mcman-jar",
@@ -2954,7 +2975,6 @@ dependencies = [
  "mcman-test-support",
  "mcman-types",
  "miette 7.6.0",
- "mvn_version",
  "openssh-sftp-client",
  "path-clean",
  "pathdiff",
@@ -3052,6 +3072,7 @@ dependencies = [
  "html2text",
  "image",
  "lol_html",
+ "mcman-check",
  "mcman-edit",
  "mcman-io",
  "mcman-mmc",

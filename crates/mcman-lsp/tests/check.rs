@@ -3,7 +3,7 @@ mod common;
 use std::{io::Write, sync::Arc};
 
 use common::Editor;
-use mcman_ops::check::check_targets;
+use mcman_check::report::check_targets;
 use mcman_output::TaskReporter;
 use mcman_resolve::{context::AppContext, project::Project, selection::TargetSelection};
 use mcman_store::Store;

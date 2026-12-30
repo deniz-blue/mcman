@@ -2,7 +2,7 @@ use std::ptr;
 
 use mcman_jar::DependencyKind;
 
-use crate::check::{
+use crate::{
     evaluate::{
         loaded_mods::{LoadedMod, LoadedMods},
         Findings, TargetJar,

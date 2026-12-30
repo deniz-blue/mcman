@@ -31,8 +31,8 @@ use crate::{
         folder::{addon_folder, files_of_the_pack},
         renamed::deleted_files_the_pack_renamed,
     },
-    target_file::TargetFile,
 };
+use mcman_check::target_file::TargetFile;
 use mcman_mmc::Instance;
 use mcman_resolve::{
     broken::BrokenEntries,

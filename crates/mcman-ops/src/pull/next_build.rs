@@ -8,10 +8,8 @@ use mcman_model::{
 use mcman_store::StoredObject;
 use miette::Result;
 
-use crate::{
-    pull::{folder::addon_folder, identify::OnModrinth},
-    target_file::TargetFile,
-};
+use crate::pull::{folder::addon_folder, identify::OnModrinth};
+use mcman_check::target_file::TargetFile;
 use mcman_resolve::{
     declared::{declared_entries, DeclaredEntry},
     package_cache::CachedPackages,

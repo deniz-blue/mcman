@@ -1,6 +1,6 @@
 use std::ptr;
 
-use crate::check::{
+use crate::{
     evaluate::{
         dependencies::UnmetDependencies,
         loaded_mods::{LoadedMod, LoadedMods},

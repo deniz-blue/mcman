@@ -18,6 +18,7 @@ path = "src/main.rs"
 
 [dependencies]
 mcman-api.workspace = true
+mcman-check.workspace = true
 mcman-io.workspace = true
 mcman-lsp.workspace = true
 mcman-mmc.workspace = true

@@ -1,4 +1,3 @@
-pub mod check;
 pub mod convert;
 pub mod diff;
 pub mod editing;
@@ -8,4 +7,3 @@ pub mod play;
 pub mod project;
 pub mod publish;
 pub mod pull;
-pub mod target_file;

@@ -1,6 +1,6 @@
 use mvn_version::ComparableVersion;
 
-use crate::check::{
+use crate::{
     evaluate::{
         dependencies::{DependencyState, UnmetDependencies},
         loaded_mods::{is_release, LoadedMod, LoadedMods},

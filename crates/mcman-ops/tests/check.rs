@@ -1,6 +1,9 @@
 use std::io::{Cursor, Write};
 
-use mcman_ops::check::{check_targets, check_without_downloading, finding::Finding, CheckedTarget};
+use mcman_check::{
+    finding::Finding,
+    report::{check_targets, check_without_downloading, CheckedTarget},
+};
 use mcman_output::TaskReporter;
 use mcman_resolve::{project::Project, selection::TargetSelection};
 use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};

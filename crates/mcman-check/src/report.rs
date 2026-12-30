@@ -28,21 +28,13 @@ use mcman_resolve::{
     update::{locked_as_declared, update_lockfile, LockUpdate},
 };
 
-mod evaluate;
-pub mod finding;
-pub(crate) mod jar;
-mod loader;
-mod metadata;
-pub mod summary;
-mod version;
-
-use crate::check::finding::Finding;
-use crate::check::finding::Fix;
-use crate::check::finding::ManifestEntry;
-use crate::check::finding::Problem;
-use evaluate::{evaluate, Declaration, Runtime, TargetJar};
-use jar::Jar;
-use loader::JarLoader;
+use crate::evaluate::{evaluate, Declaration, Runtime, TargetJar};
+use crate::finding::Finding;
+use crate::finding::Fix;
+use crate::finding::ManifestEntry;
+use crate::finding::Problem;
+use crate::jar::Jar;
+use crate::loader::JarLoader;
 
 pub struct CheckReport {
     pub targets: Vec<CheckedTarget>,

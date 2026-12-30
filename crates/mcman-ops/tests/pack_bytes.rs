@@ -5,6 +5,7 @@ use std::{
 };
 
 use expect_test::expect_file;
+use mcman_check::target_file::{FileContents, TargetFile};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
@@ -21,10 +22,7 @@ use mcman_modpack::{
     curseforge::CurseForgeReader, mrpack::MrpackReader, packweave::PackweavePackReader,
     packwiz::PackwizPackReader,
 };
-use mcman_ops::{
-    export::{curseforge, mrpack, packweave, packwiz, unsup},
-    target_file::{FileContents, TargetFile},
-};
+use mcman_ops::export::{curseforge, mrpack, packweave, packwiz, unsup};
 use mcman_output::TaskHandle;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 use mcman_test_support::scratch_project::ScratchProject;
