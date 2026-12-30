@@ -1,6 +1,6 @@
 use clap::Subcommand;
 use mcman_api::github::GitHubClient;
-use mcman_resolve::addon::github::owner_and_name;
+use mcman_model::addons::github::RepositoryName;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 
@@ -33,24 +33,28 @@ impl GitHubCommand {
 
         match self {
             Self::Repository { repository } => {
-                let (owner, name) = owner_and_name(&repository)?;
+                let name: RepositoryName = repository.parse()?;
                 ApiResponse::found(
-                    client.repository(owner, name).await?,
+                    client.repository(name.owner(), name.name()).await?,
                     format!("GitHub repository `{repository}`"),
                 )
             }
             Self::Releases { repository } => {
-                let (owner, name) = owner_and_name(&repository)?;
+                let name: RepositoryName = repository.parse()?;
                 ApiResponse::found(
-                    client.releases(owner, name).await?,
+                    client.releases(name.owner(), name.name()).await?,
                     format!("GitHub repository `{repository}`"),
                 )
             }
             Self::Release { repository, tag } => {
-                let (owner, name) = owner_and_name(&repository)?;
+                let name: RepositoryName = repository.parse()?;
                 let found = match &tag {
-                    Some(tag) => client.release_by_tag(owner, name, tag).await?,
-                    None => client.latest_release(owner, name).await?,
+                    Some(tag) => {
+                        client
+                            .release_by_tag(name.owner(), name.name(), tag)
+                            .await?
+                    }
+                    None => client.latest_release(name.owner(), name.name()).await?,
                 };
                 let tag = tag.as_deref().unwrap_or("latest");
                 ApiResponse::found(found, format!("GitHub release `{repository} {tag}`"))

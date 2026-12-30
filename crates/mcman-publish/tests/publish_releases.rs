@@ -471,8 +471,7 @@ async fn to_github(
     context.api_urls.github = server.url.clone();
     context.credentials.github_token = token.map(str::to_owned);
     let page = ReleasePage::GitHub {
-        owner: "me".to_owned(),
-        repository: "pack".to_owned(),
+        repository: "me/pack".parse().expect("a repository"),
     };
     let built = built(project, "pack").await;
 

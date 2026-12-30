@@ -129,7 +129,7 @@ impl EntryName for AddonSource {
             AddonSource::Hangar(addon) => addon.project.clone(),
             AddonSource::Spigot(addon) => addon.resource.clone(),
             AddonSource::CurseForge(addon) => addon.project.clone(),
-            AddonSource::GitHub(addon) => addon.repository.clone(),
+            AddonSource::GitHub(addon) => addon.repository.to_string(),
             AddonSource::Maven(addon) => format!("{}:{}", addon.group, addon.artifact),
             AddonSource::Download(addon) => addon.path.file_name().unwrap_or(&addon.url).to_owned(),
             AddonSource::Jenkins(addon) => addon.job.clone(),

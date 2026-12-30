@@ -101,9 +101,19 @@ pub trait KdlNamedNode {
     }
 }
 
-pub trait KdlVariant: KdlRead + KdlWrite {
+pub trait KdlVariant: KdlVariantRead + KdlWrite {
     const TYPE_NAME: &'static str;
     const MEANING: &'static str;
+}
+
+pub trait KdlVariantRead: Sized {
+    fn read_variant(reader: &mut Reader) -> Option<Self>;
+}
+
+impl<T: KdlRead> KdlVariantRead for T {
+    fn read_variant(reader: &mut Reader) -> Option<Self> {
+        Some(T::read(reader))
+    }
 }
 
 pub trait KdlMaybeRead: Sized {

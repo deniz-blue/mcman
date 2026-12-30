@@ -366,7 +366,7 @@ fn identity_of(
                 "github",
                 format!(
                     "{} {}",
-                    repository.to_lowercase(),
+                    repository.to_string().to_lowercase(),
                     project_in_name.unwrap_or_default()
                 ),
             ),
@@ -459,7 +459,7 @@ fn identity_of_source(source: &AddonSource, project_in_name: Option<&str>) -> Ad
         AddonSource::Spigot(addon) => identity("spigot", &addon.resource),
         AddonSource::GitHub(addon) => identity(
             "github",
-            format!("{} {file}", addon.repository.to_lowercase()),
+            format!("{} {file}", addon.repository.to_string().to_lowercase()),
         ),
         AddonSource::Maven(addon) => identity(
             "maven",
@@ -491,7 +491,7 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
         AddonSource::CurseForge(addon) => Some(addon.project.clone()),
         AddonSource::Hangar(addon) => Some(addon.project.clone()),
         AddonSource::Spigot(addon) => Some(addon.resource.clone()),
-        AddonSource::GitHub(addon) => addon.repository.rsplit('/').next().map(str::to_owned),
+        AddonSource::GitHub(addon) => Some(addon.repository.name().to_owned()),
         AddonSource::Maven(addon) => Some(FileName::read(&addon.artifact).project.to_owned()),
         AddonSource::Jenkins(addon) => addon.job.rsplit('/').next().map(str::to_owned),
         AddonSource::PaperMc(addon) => Some(capitalized(&addon.project)),

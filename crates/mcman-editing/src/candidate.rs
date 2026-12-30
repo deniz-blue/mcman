@@ -44,12 +44,7 @@ impl Candidate {
         }
 
         match &self.source {
-            AddonSource::GitHub(github) => github
-                .repository
-                .rsplit('/')
-                .next()
-                .unwrap_or(&github.repository)
-                .to_owned(),
+            AddonSource::GitHub(github) => github.repository.name().to_owned(),
             AddonSource::Maven(maven) => maven.artifact.clone(),
             AddonSource::PaperMc(papermc) => papermc.project.clone(),
             AddonSource::Fabric(fabric) => format!("Fabric {}", fabric.install.name()),

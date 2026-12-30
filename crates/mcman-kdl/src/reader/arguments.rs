@@ -58,6 +58,23 @@ impl<'a> Reader<'a, '_> {
         self.take_parsed_argument()
     }
 
+    pub fn required_parsed_argument_or_property<T: FromStr>(
+        &mut self,
+        entry: &'static EntryDescription,
+    ) -> Option<T>
+    where
+        T::Err: Display,
+    {
+        self.note(entry, Ask::ArgumentOrProperty, true);
+
+        let is_named = self.node.entry(entry.name).is_some();
+        if !is_named && self.arguments().nth(self.arguments_read).is_none() {
+            self.reject(format!("`{}` is required", entry.name));
+        }
+
+        self.take_argument_or_property_as(entry.name, Self::parse)
+    }
+
     pub fn required_argument_or_property(&mut self, entry: &'static EntryDescription) -> String {
         self.note(entry, Ask::ArgumentOrProperty, true);
 
@@ -99,11 +116,11 @@ impl<'a> Reader<'a, '_> {
         self.take_argument_or_property_as(name, Self::string)
     }
 
-    fn take_argument_or_property_as(
+    fn take_argument_or_property_as<T>(
         &mut self,
         name: &'static str,
-        read: fn(&mut Self, &KdlEntry) -> Option<String>,
-    ) -> Option<String> {
+        read: fn(&mut Self, &KdlEntry) -> Option<T>,
+    ) -> Option<T> {
         self.properties_read.push(name);
         let positional = self.arguments().nth(self.arguments_read);
         self.arguments_read += 1;

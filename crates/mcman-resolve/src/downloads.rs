@@ -1,4 +1,5 @@
 use mcman_io::relative_path::RelativePath;
+use mcman_model::addons::github::RepositoryName;
 use mcman_model::{
     addons::AddonSource,
     package::{
@@ -17,7 +18,7 @@ pub enum HostedFile {
         project: String,
     },
     GitHub {
-        repository: String,
+        repository: RepositoryName,
         tag: String,
     },
     Hangar {
@@ -38,7 +39,7 @@ impl HostedFile {
             }),
             ("github.com", [owner, repository, "releases", "download", tag, _]) => {
                 Some(Self::GitHub {
-                    repository: format!("{owner}/{repository}"),
+                    repository: format!("{owner}/{repository}").parse().ok()?,
                     tag: (*tag).to_owned(),
                 })
             }

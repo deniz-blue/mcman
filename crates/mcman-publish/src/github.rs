@@ -3,33 +3,31 @@ use mcman_api::github::{GitHubAssetState, GitHubClient, GitHubNewRelease, GitHub
 use miette::{bail, Result};
 
 use crate::release::{Channel, Release, ReleaseUpload};
+use mcman_model::addons::github::RepositoryName;
 use mcman_resolve::context::AppContext;
 
 // What GitHub leaves in a release when an upload to it fails.
 
 pub(crate) struct GitHubUpload {
     ctx: AppContext,
-    owner: String,
-    repository: String,
+    repository: RepositoryName,
     found: Option<GitHubRelease>,
 }
 
 impl GitHubUpload {
     pub async fn prepare(
         ctx: &AppContext,
-        owner: &str,
-        repository: &str,
+        repository: &RepositoryName,
         release: &Release,
     ) -> Result<Self> {
+        let (owner, name) = (repository.owner(), repository.name());
         let client = client(ctx, ctx.credentials.github_token.clone());
         let tag = &release.version;
-        let found = if let Some(found) = client.release_by_tag(owner, repository, tag).await? {
+        let found = if let Some(found) = client.release_by_tag(owner, name, tag).await? {
             Some(found)
         } else {
-            let Some(releases) = client.releases(owner, repository).await? else {
-                bail!(
-                    "GitHub has no repository `{owner}/{repository}`, or the token cannot see it"
-                );
+            let Some(releases) = client.releases(owner, name).await? else {
+                bail!("GitHub has no repository `{repository}`, or the token cannot see it");
             };
             releases.into_iter().find(|found| found.tag_name == *tag)
         };
@@ -38,15 +36,14 @@ impl GitHubUpload {
         });
         if has_the_file {
             bail!(
-                "GitHub already has `{}` in release `{tag}` of `{owner}/{repository}`",
+                "GitHub already has `{}` in release `{tag}` of `{repository}`",
                 release.file_name
             );
         }
 
         Ok(Self {
             ctx: ctx.clone(),
-            owner: owner.to_owned(),
-            repository: repository.to_owned(),
+            repository: repository.clone(),
             found,
         })
     }
@@ -78,7 +75,7 @@ impl ReleaseUpload for GitHubUpload {
 
     async fn send(&self, release: &Release, token: &str) -> Result<String> {
         let client = client(&self.ctx, Some(token.to_owned()));
-        let (owner, repository) = (&self.owner, &self.repository);
+        let (owner, name) = (self.repository.owner(), self.repository.name());
         let filled = if let Some(found) = &self.found {
             found.clone()
         } else {
@@ -88,11 +85,11 @@ impl ReleaseUpload for GitHubUpload {
                 body: release.changelog.clone(),
                 prerelease: release.channel != Channel::Release,
             };
-            client.create_draft_release(owner, repository, &new).await?
+            client.create_draft_release(owner, name, &new).await?
         };
         for asset in &filled.assets {
             if asset.name == release.file_name && asset.state == GitHubAssetState::Starter {
-                client.delete_asset(owner, repository, asset.id).await?;
+                client.delete_asset(owner, name, asset.id).await?;
             }
         }
         client
@@ -104,13 +101,13 @@ impl ReleaseUpload for GitHubUpload {
             )
             .await?;
         let shown = if filled.draft {
-            client.publish_release(owner, repository, filled.id).await?
+            client.publish_release(owner, name, filled.id).await?
         } else {
             filled
         };
 
         Ok(shown
             .html_url
-            .unwrap_or_else(|| format!("https://github.com/{owner}/{repository}/releases")))
+            .unwrap_or_else(|| format!("https://github.com/{}/releases", self.repository)))
     }
 }

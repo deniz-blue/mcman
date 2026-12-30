@@ -1,11 +1,17 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{
-    curseforge::CurseForgeAddon, download::DownloadAddon, github::GitHubAddon, hangar::HangarAddon,
-    jenkins::JenkinsAddon, maven::MavenAddon, modrinth::ModrinthAddon, spigot::SpigotAddon,
+    curseforge::CurseForgeAddon,
+    download::DownloadAddon,
+    github::{GitHubAddon, InvalidRepositoryName},
+    hangar::HangarAddon,
+    jenkins::JenkinsAddon,
+    maven::MavenAddon,
+    modrinth::ModrinthAddon,
+    spigot::SpigotAddon,
     AddonSource, OptionalInstall,
 };
 use mcman_types::Side;
-use miette::{miette, IntoDiagnostic, Report, Result};
+use miette::{miette, IntoDiagnostic, Report, Result, WrapErr};
 
 use super::format::{
     Addons, ClientSideMod, GithubRelease, Jenkins, Maven, TomlDownload, TomlProject, TomlUrl, World,
@@ -14,11 +20,17 @@ use crate::project::placed::PlacedAddon;
 
 impl Addons {
     pub fn into_entries(self) -> Result<Vec<PlacedAddon>> {
-        let mods = self.mods.into_iter();
-        let mods = mods.map(|download| download.into_entry("mods", Side::Both));
-        let clientside = self.clientsidemods.into_iter().map(PlacedAddon::try_from);
-        let plugins = self.plugins.into_iter();
-        let plugins = plugins.map(|download| download.into_entry("plugins", Side::Both));
+        let mods = Self::entries_of_list("mods".to_owned(), self.mods, |download| {
+            download.into_entry("mods", Side::Both)
+        });
+        let clientside = Self::entries_of_list(
+            "clientsidemods".to_owned(),
+            self.clientsidemods,
+            PlacedAddon::try_from,
+        );
+        let plugins = Self::entries_of_list("plugins".to_owned(), self.plugins, |download| {
+            download.into_entry("plugins", Side::Both)
+        });
         let datapacks = self
             .worlds
             .into_iter()
@@ -29,15 +41,32 @@ impl Addons {
             .chain(datapacks)
             .collect()
     }
+
+    fn entries_of_list<T>(
+        list: String,
+        downloads: Vec<T>,
+        into_entry: impl Fn(T) -> Result<PlacedAddon>,
+    ) -> impl Iterator<Item = Result<PlacedAddon>> {
+        downloads
+            .into_iter()
+            .zip(1..)
+            .map(move |(download, number)| {
+                into_entry(download).wrap_err_with(|| {
+                    format!("could not convert entry {number} of `[[{list}]]` in server.toml")
+                })
+            })
+    }
 }
 
 impl World {
     fn into_datapack_entries(self, name: &str) -> impl Iterator<Item = Result<PlacedAddon>> {
         let directory = format!("{name}/datapacks");
 
-        self.datapacks
-            .into_iter()
-            .map(move |datapack| datapack.into_entry(&directory, Side::Both))
+        Addons::entries_of_list(
+            format!("worlds.{name}.datapacks"),
+            self.datapacks,
+            move |datapack| datapack.into_entry(&directory, Side::Both),
+        )
     }
 }
 
@@ -75,7 +104,7 @@ impl TryFrom<TomlDownload> for AddonSource {
             }
             TomlDownload::Spigot(project) => Self::Spigot(project.into()),
             TomlDownload::Hangar(project) => Self::Hangar(project.into()),
-            TomlDownload::GithubRelease(release) => Self::GitHub(release.into()),
+            TomlDownload::GithubRelease(release) => Self::GitHub(release.try_into()?),
             TomlDownload::Jenkins(job) => Self::Jenkins(job.into()),
             TomlDownload::Maven(artifact) => Self::Maven(artifact.into()),
         })
@@ -147,13 +176,15 @@ impl From<TomlProject> for HangarAddon {
     }
 }
 
-impl From<GithubRelease> for GitHubAddon {
-    fn from(release: GithubRelease) -> Self {
-        Self {
-            repository: release.repo,
+impl TryFrom<GithubRelease> for GitHubAddon {
+    type Error = InvalidRepositoryName;
+
+    fn try_from(release: GithubRelease) -> Result<Self, Self::Error> {
+        Ok(Self {
+            repository: release.repo.parse()?,
             tag: release.tag.into(),
             asset: release.asset.into(),
-        }
+        })
     }
 }
 

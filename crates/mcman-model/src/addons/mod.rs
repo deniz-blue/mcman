@@ -170,7 +170,7 @@ impl AddonSource {
             Self::Hangar(addon) => addon.project.clone(),
             Self::Spigot(addon) => addon.resource.clone(),
             Self::CurseForge(addon) => addon.project.clone(),
-            Self::GitHub(addon) => addon.repository.clone(),
+            Self::GitHub(addon) => addon.repository.to_string(),
             Self::Maven(addon) => format!("{}:{}", addon.group, addon.artifact),
             Self::Jenkins(addon) => addon.job.clone(),
             Self::Download(addon) => addon.url.clone(),

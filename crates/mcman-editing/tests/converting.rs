@@ -536,6 +536,36 @@ fn assert_lines(manifest: &str, lines: &[&str]) {
 }
 
 #[tokio::test]
+async fn a_server_toml_repository_github_could_not_have_is_named_with_its_entry() {
+    let project = ScratchProject::new("");
+    let server = fake_server();
+    project.write(
+        "old/server.toml",
+        "mc_version = '1.21.1'\n\n\
+         [[mods]]\ntype = 'modrinth'\nid = 'lithium'\nversion = 'latest'\n\n\
+         [[mods]]\ntype = 'ghrel'\nrepo = 'my org/tool'\ntag = 'latest'\nasset = 'tool.jar'\n",
+    );
+    let context = context_for(&project, &server).await;
+
+    let refused = converted(
+        &context,
+        &project.path("old"),
+        &project.path("new/mcman.kdl"),
+    )
+    .await
+    .expect_err("refused");
+
+    let causes: Vec<String> = refused.chain().map(ToString::to_string).collect();
+    let message = causes.join(": ");
+    for said in [
+        "could not convert entry 2 of `[[mods]]` in server.toml",
+        "`my org/tool` is not a GitHub repository",
+    ] {
+        assert!(message.contains(said), "no {said:?} in: {message}");
+    }
+}
+
+#[tokio::test]
 async fn an_old_server_toml_becomes_a_project() {
     let project = ScratchProject::new("");
     let server = fake_server();

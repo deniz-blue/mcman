@@ -14,7 +14,7 @@ use mcman_model::{
     platform::{Platform, PlatformKind},
 };
 use mcman_types::Side;
-use miette::{miette, IntoDiagnostic, Result};
+use miette::{miette, IntoDiagnostic, Result, WrapErr};
 
 use super::format::{Software, TomlJar, VersionOrLatest};
 use crate::project::placed::PlacedAddon;
@@ -34,7 +34,10 @@ impl TomlJar {
             Self::Download(download) => Ok(ServerJar::new(
                 PlatformKind::Bukkit,
                 None,
-                Some(download.try_into()?),
+                Some(
+                    AddonSource::try_from(download)
+                        .wrap_err("could not convert `[jar]` in server.toml")?,
+                ),
             )),
         }
     }

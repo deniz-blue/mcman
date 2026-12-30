@@ -1,5 +1,6 @@
 use mcman_api::github::{GitHubRelease, GitHubRepository};
 use mcman_edit::Release;
+use mcman_model::addons::github::RepositoryName;
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -7,14 +8,15 @@ use crate::{
     project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage},
     releases::{DatedRelease, ListedChannel},
 };
-use mcman_resolve::{addon::github::owner_and_name, context::AppContext};
+use mcman_resolve::context::AppContext;
 
 const RELEASES_LISTED: usize = 30;
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
-    let (owner, name) = owner_and_name(&request.project)?;
+    let named: RepositoryName = request.project.parse()?;
+    let (owner, name) = (named.owner(), named.name());
     let client = ctx.github();
-    let repository = repository(ctx, &request.project).await?;
+    let repository = repository(ctx, &named).await?;
     let (readme, releases) =
         futures::join!(client.readme(owner, name), client.releases(owner, name));
     let releases = releases.into_diagnostic()?.unwrap_or_default();
@@ -34,14 +36,15 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
     })
 }
 
-pub(crate) async fn repository(ctx: &AppContext, project: &str) -> Result<GitHubRepository> {
-    let (owner, name) = owner_and_name(project)?;
-
+pub(crate) async fn repository(
+    ctx: &AppContext,
+    named: &RepositoryName,
+) -> Result<GitHubRepository> {
     ctx.github()
-        .repository(owner, name)
+        .repository(named.owner(), named.name())
         .await
         .into_diagnostic()?
-        .ok_or_else(|| miette!("GitHub has no repository `{project}`"))
+        .ok_or_else(|| miette!("GitHub has no repository `{named}`"))
 }
 
 impl From<GitHubRepository> for ProjectPage {

@@ -108,7 +108,7 @@ fn project_of_result(found: &SearchResult) -> Option<(SourceKind, String)> {
             _ => return None,
         },
         NextStep::Open(GitHubListing::Releases { repository }) => {
-            (SourceKind::GitHub, repository.clone())
+            (SourceKind::GitHub, repository.to_string())
         }
         _ => return None,
     })

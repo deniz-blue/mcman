@@ -49,7 +49,7 @@ macro_rules! kdl_variants {
                     <$type as $crate::KdlVariant>::TYPE_NAME,
                     <$type as $crate::KdlVariant>::MEANING,
                     |reader| {
-                        <$type as $crate::KdlRead>::read(reader);
+                        <$type as $crate::KdlVariantRead>::read_variant(reader);
                     },
                 ),)*]
             }
@@ -72,7 +72,7 @@ macro_rules! kdl_variants {
 
                 match type_name.as_str() {
                     $(<$type as $crate::KdlVariant>::TYPE_NAME => {
-                        Some(Self::$variant($crate::KdlRead::read(reader)))
+                        $crate::KdlVariantRead::read_variant(reader).map(Self::$variant)
                     })*
                     _ => {
                         reader.unknown_type($selector.name, &type_name, Self::TYPE_NAMES);

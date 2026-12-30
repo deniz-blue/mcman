@@ -49,20 +49,11 @@ impl ResolveAddon for GitHubAddon {
     }
 }
 
-pub fn owner_and_name(repository: &str) -> Result<(&str, &str), ProviderError> {
-    repository
-        .split_once('/')
-        .filter(|(owner, name)| !owner.is_empty() && !name.is_empty() && !name.contains('/'))
-        .ok_or_else(|| ProviderError::NotARepository {
-            text: repository.to_owned(),
-        })
-}
-
 async fn find_release(
     ctx: &AppContext,
     addon: &GitHubAddon,
 ) -> Result<GitHubRelease, ProviderError> {
-    let (owner, repository) = owner_and_name(&addon.repository)?;
+    let (owner, repository) = (addon.repository.owner(), addon.repository.name());
     let client = ctx.github();
     let tag = exact(&addon.tag);
     let release = match tag {

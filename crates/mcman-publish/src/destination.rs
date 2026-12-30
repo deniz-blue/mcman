@@ -1,3 +1,4 @@
+use mcman_model::addons::github::RepositoryName;
 use std::{
     borrow::Cow,
     fmt::{self, Display},
@@ -75,7 +76,7 @@ pub enum ServerDestination {
 pub enum ReleasePage {
     Modrinth { project: String },
     CurseForge { project: u64 },
-    GitHub { owner: String, repository: String },
+    GitHub { repository: RepositoryName },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,23 +122,11 @@ impl FromStr for Destination {
         }
 
         if let Some(named) = text.strip_prefix("github:") {
-            let is_name = |name: &str| {
-                !matches!(name, "" | "." | "..")
-                    && name.chars().all(|character| {
-                        character.is_ascii_alphanumeric() || "-_.".contains(character)
-                    })
-            };
-            let Some((owner, repository)) = named
-                .split_once('/')
-                .filter(|(owner, repository)| is_name(owner) && is_name(repository))
-            else {
-                return Err(DestinationError::GitHubRepository);
-            };
+            let repository = named
+                .parse()
+                .map_err(|_| DestinationError::GitHubRepository)?;
 
-            return Ok(Self::Release(ReleasePage::GitHub {
-                owner: owner.to_owned(),
-                repository: repository.to_owned(),
-            }));
+            return Ok(Self::Release(ReleasePage::GitHub { repository }));
         }
 
         text.parse().map(Self::Server)
@@ -287,7 +276,7 @@ impl Display for ReleasePage {
         match self {
             Self::Modrinth { project } => write!(f, "modrinth:{project}"),
             Self::CurseForge { project } => write!(f, "curseforge:{project}"),
-            Self::GitHub { owner, repository } => write!(f, "github:{owner}/{repository}"),
+            Self::GitHub { repository } => write!(f, "github:{repository}"),
         }
     }
 }

@@ -238,10 +238,6 @@ pub enum ProviderError {
     )]
     ModOrPlugin { name: String },
 
-    #[error("`{text}` is not `owner/name`")]
-    #[diagnostic(code(mcman::not_a_repository))]
-    NotARepository { text: String },
-
     #[error("this is built from source, so it cannot be used inside a `package`")]
     #[diagnostic(
         code(mcman::nested_build),

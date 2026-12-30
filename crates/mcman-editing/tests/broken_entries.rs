@@ -1,10 +1,10 @@
 mod common;
 
 use common::building::build_all;
-use mcman_edit::{Edit, NewAddon, Place};
+use mcman_edit::{Edit, EntryId, NewAddon, Place};
 use mcman_editing::{
     open::open_pack,
-    save::{plan_save, LockProblem},
+    save::{plan_save, write_pack, LockProblem},
 };
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, AddonSource};
@@ -14,6 +14,7 @@ use mcman_resolve::{
     project::Project, reuse::LockfileReuse, selection::TargetSelection, update::update_lockfile,
 };
 use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
+use mcman_types::Side;
 
 async fn build_named(project: &ScratchProject, names: &[&str]) -> miette::Result<()> {
     let loaded = Project::load(project.path("mcman.kdl"))
@@ -288,4 +289,47 @@ group good {
         said,
         ["could not export `pack`", "could not install `taken`"]
     );
+}
+
+#[tokio::test]
+async fn saving_another_change_keeps_a_bad_repository_byte_for_byte() {
+    let manifest = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse   github \"my org/tool\"  asset=\"*.jar\" /* ours */ // too\n\tuse modrinth lithium\n}\ntarget files path=\"./out\"\n";
+    let project = ScratchProject::new(manifest);
+    let file = pack_at(&project.path("")).expect("a manifest");
+    let mut open = open_pack(file.clone()).expect("the manifest opens");
+    let problems: Vec<String> = open
+        .document
+        .problems()
+        .into_iter()
+        .map(|problem| problem.message)
+        .collect();
+    assert!(
+        problems
+            .iter()
+            .any(|problem| problem.contains("my org/tool")),
+        "{problems:?}"
+    );
+    open.document
+        .apply(&Edit::SetSide {
+            id: EntryId("1/1".to_owned()),
+            side: Some(Side::Client),
+        })
+        .expect("the other entry changes");
+
+    let plan = plan_save(&project.context().await, &file, open.document.as_ref())
+        .await
+        .expect("a plan");
+    write_pack(&file, &plan.changes).await.expect("saved");
+
+    assert_eq!(
+        project.read("mcman.kdl"),
+        manifest.replace(
+            "use modrinth lithium",
+            "use modrinth lithium meta:side=client"
+        )
+    );
+    assert!(matches!(
+        plan.lock_problem,
+        Some(LockProblem::LockfileNotUpdated(_))
+    ));
 }

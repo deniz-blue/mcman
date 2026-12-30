@@ -3,6 +3,7 @@ use std::error::Error;
 use async_trait::async_trait;
 use mcman_api::spiget::{SpigetClient, SpigetResource, SpigetVersion};
 use mcman_io::relative_path::RelativePath;
+use mcman_model::addons::github::RepositoryName;
 use mcman_model::{
     addons::{download::DownloadAddon, spigot::SpigotAddon, AddonSource},
     package::{source::download::Download, ResolvedPackage},
@@ -197,13 +198,17 @@ fn refuse_what_cannot_be_downloaded(resource: &SpigetResource) -> Result<(), Pro
     Err(ProviderError::SpigotExternal { name, url, way_out })
 }
 
-fn github_repository_with_releases(url: &str) -> Option<String> {
+fn github_repository_with_releases(url: &str) -> Option<RepositoryName> {
     let url = Url::parse(url).ok()?;
     let mut segments = url.path_segments()?;
     let (owner, repository) = (segments.next()?, segments.next()?);
     let is_releases = url.host_str() == Some("github.com") && segments.next() == Some("releases");
 
-    is_releases.then(|| format!("{owner}/{repository}"))
+    if !is_releases {
+        return None;
+    }
+
+    format!("{owner}/{repository}").parse().ok()
 }
 
 fn slug(resource: &SpigetResource) -> Option<&str> {
@@ -235,7 +240,14 @@ mod tests {
         let found =
             github_repository_with_releases("https://github.com/Shynixn/BlockBall/releases/latest");
 
-        assert_eq!(found.as_deref(), Some("Shynixn/BlockBall"));
+        assert_eq!(
+            found.map(|name| name.to_string()).as_deref(),
+            Some("Shynixn/BlockBall")
+        );
+        assert_eq!(
+            github_repository_with_releases("https://github.com//x/releases"),
+            None
+        );
         assert_eq!(
             github_repository_with_releases("https://essentialsx.net/downloads"),
             None

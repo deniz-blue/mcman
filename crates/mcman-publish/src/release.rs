@@ -141,8 +141,8 @@ impl PendingRelease {
             ReleasePage::CurseForge { project } => {
                 Box::new(CurseForgeUpload::prepare(ctx, *project, &release).await?)
             }
-            ReleasePage::GitHub { owner, repository } => {
-                Box::new(GitHubUpload::prepare(ctx, owner, repository, &release).await?)
+            ReleasePage::GitHub { repository } => {
+                Box::new(GitHubUpload::prepare(ctx, repository, &release).await?)
             }
         };
 

@@ -1,6 +1,9 @@
 use glob::Pattern;
 use mcman_api::github::GitHubRelease;
-use mcman_model::addons::{github::GitHubAddon, AddonSource};
+use mcman_model::addons::{
+    github::{GitHubAddon, RepositoryName},
+    AddonSource,
+};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
@@ -8,28 +11,14 @@ use crate::{
     find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS},
     link::Link,
 };
-use mcman_resolve::{addon::github::owner_and_name, context::AppContext};
+use mcman_resolve::context::AppContext;
 
 const CHECKSUM_FILES: [&str; 5] = [".asc", ".md5", ".sha1", ".sha256", ".sha512"];
 
-fn is_repository(text: &str) -> bool {
-    let is_name = |part: &str| {
-        !part.is_empty()
-            && part
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
-    };
-
-    text.split_once('/')
-        .is_some_and(|(owner, name)| is_name(owner) && is_name(name))
-}
-
-fn repository(name: &str) -> SearchResult {
+fn releases_of_repository(repository: RepositoryName) -> SearchResult {
     SearchResult::new(
-        name,
-        NextStep::Open(GitHubListing::Releases {
-            repository: name.to_owned(),
-        }),
+        repository.to_string(),
+        NextStep::Open(GitHubListing::Releases { repository }),
     )
 }
 
@@ -40,18 +29,22 @@ pub async fn find(
 ) -> Result<Vec<SearchResult>> {
     let text = request.text.trim();
 
-    match link {
-        Some(Link::GitHub {
-            repository,
-            tag: Some(tag),
-            asset,
-        }) => return tagged(ctx, &repository, &tag, asset).await,
-        Some(Link::GitHub {
-            repository: name, ..
-        }) => return Ok(vec![repository(&name)]),
-        _ if is_repository(text) => return Ok(vec![repository(text)]),
-        _ if text.is_empty() => return Ok(Vec::new()),
-        _ => {}
+    if let Some(Link::GitHub {
+        repository,
+        tag,
+        asset,
+    }) = link
+    {
+        return match tag {
+            Some(tag) => tagged(ctx, &repository, &tag, asset).await,
+            None => Ok(vec![releases_of_repository(repository)]),
+        };
+    }
+    if let Ok(repository) = text.parse() {
+        return Ok(vec![releases_of_repository(repository)]);
+    }
+    if text.is_empty() {
+        return Ok(Vec::new());
     }
 
     let found = ctx
@@ -62,25 +55,28 @@ pub async fn find(
 
     Ok(found
         .into_iter()
-        .map(|found| {
-            repository(&found.full_name)
-                .with_icon(found.owner.and_then(|owner| owner.avatar_url))
-                .with_description(found.description.unwrap_or_default())
-                .with_note(format!("★ {}", found.stargazers_count))
+        .filter_map(|found| {
+            let repository = found.full_name.parse().ok()?;
+
+            Some(
+                releases_of_repository(repository)
+                    .with_icon(found.owner.and_then(|owner| owner.avatar_url))
+                    .with_description(found.description.unwrap_or_default())
+                    .with_note(format!("★ {}", found.stargazers_count)),
+            )
         })
         .collect())
 }
 
 async fn tagged(
     ctx: &AppContext,
-    repository: &str,
+    repository: &RepositoryName,
     tag: &str,
     asset: Option<String>,
 ) -> Result<Vec<SearchResult>> {
-    let (owner, name) = owner_and_name(repository)?;
     let release = ctx
         .github()
-        .release_by_tag(owner, name, tag)
+        .release_by_tag(repository.owner(), repository.name(), tag)
         .await
         .into_diagnostic()?
         .ok_or_else(|| miette!("{repository} has no release `{tag}`"))?;
@@ -113,11 +109,10 @@ pub(crate) fn installable(release: &GitHubRelease) -> Vec<String> {
     names
 }
 
-pub async fn releases(ctx: &AppContext, repository: &str) -> Result<Vec<SearchResult>> {
-    let (owner, name) = owner_and_name(repository)?;
+pub async fn releases(ctx: &AppContext, repository: &RepositoryName) -> Result<Vec<SearchResult>> {
     let releases = ctx
         .github()
-        .releases(owner, name)
+        .releases(repository.owner(), repository.name())
         .await
         .into_diagnostic()?
         .ok_or_else(|| miette!("GitHub has no repository `{repository}`"))?;
@@ -130,7 +125,7 @@ pub async fn releases(ctx: &AppContext, repository: &str) -> Result<Vec<SearchRe
     Ok(listed)
 }
 
-fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<SearchResult> {
+fn listed(repository: &RepositoryName, releases: &[GitHubRelease]) -> Vec<SearchResult> {
     let latest = releases
         .iter()
         .find(|release| !release.draft && !release.prerelease)
@@ -145,12 +140,12 @@ fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<SearchResult> {
             let names = installable(release);
             let then = match (release.assets.len(), names.as_slice()) {
                 (1, [_]) => NextStep::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
-                    repository: repository.to_owned(),
+                    repository: repository.clone(),
                     tag: (!is_latest).then(|| tag.clone()),
                     asset: None,
                 }))),
                 _ => NextStep::Open(GitHubListing::Assets {
-                    repository: repository.to_owned(),
+                    repository: repository.clone(),
                     tag: tag.clone(),
                     is_latest,
                     assets: asset_names(release),
@@ -172,7 +167,12 @@ fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<SearchResult> {
         .collect()
 }
 
-pub fn assets(repository: &str, tag: &str, is_latest: bool, all: &[String]) -> Vec<SearchResult> {
+pub fn assets(
+    repository: &RepositoryName,
+    tag: &str,
+    is_latest: bool,
+    all: &[String],
+) -> Vec<SearchResult> {
     all.iter()
         .filter(|name| is_installable(name))
         .map(|name| picked(repository, tag, is_latest, all, name))
@@ -180,7 +180,7 @@ pub fn assets(repository: &str, tag: &str, is_latest: bool, all: &[String]) -> V
 }
 
 fn picked(
-    repository: &str,
+    repository: &RepositoryName,
     tag: &str,
     is_latest: bool,
     all: &[String],
@@ -199,7 +199,7 @@ fn picked(
     SearchResult::new(
         name,
         NextStep::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
-            repository: repository.to_owned(),
+            repository: repository.clone(),
             tag,
             asset,
         }))),
@@ -225,6 +225,13 @@ mod tests {
 
     fn names(names: &[&str]) -> Vec<String> {
         names.iter().map(|name| (*name).to_owned()).collect()
+    }
+
+    #[test]
+    fn a_path_typed_into_the_search_is_not_a_repository() {
+        for text in ["./x", "../x", "x/.."] {
+            assert!(text.parse::<RepositoryName>().is_err(), "{text}");
+        }
     }
 
     #[test]

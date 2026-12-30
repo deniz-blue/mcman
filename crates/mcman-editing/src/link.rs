@@ -1,3 +1,4 @@
+use mcman_model::addons::github::RepositoryName;
 use std::path::Path;
 
 use url::Url;
@@ -24,7 +25,7 @@ pub enum Link {
         version: Option<String>,
     },
     GitHub {
-        repository: String,
+        repository: RepositoryName,
         tag: Option<String>,
         asset: Option<String>,
     },
@@ -183,7 +184,9 @@ fn of_site(host: &str, path: &[&str]) -> Option<Link> {
             };
 
             Some(Link::GitHub {
-                repository: format!("{owner}/{}", repository.trim_end_matches(".git")),
+                repository: format!("{owner}/{}", repository.trim_end_matches(".git"))
+                    .parse()
+                    .ok()?,
                 tag,
                 asset,
             })
@@ -232,6 +235,17 @@ mod tests {
         text.to_owned()
     }
 
+    fn repository_name(text: &str) -> RepositoryName {
+        text.parse().expect("a repository")
+    }
+
+    #[test]
+    fn a_github_link_github_could_not_have_is_a_plain_address() {
+        let address = "https://github.com/my%20org/tool";
+
+        assert_eq!(Link::read(address), Some(Link::Url(text(address))));
+    }
+
     #[test]
     fn project_pages_name_their_source() {
         assert_eq!(
@@ -272,7 +286,7 @@ mod tests {
         assert_eq!(
             Link::read("https://github.com/a/b.git"),
             Some(Link::GitHub {
-                repository: text("a/b"),
+                repository: repository_name("a/b"),
                 tag: None,
                 asset: None,
             })
@@ -280,7 +294,7 @@ mod tests {
         assert_eq!(
             Link::read("https://github.com/a/b/releases/download/v1/b-1.jar"),
             Some(Link::GitHub {
-                repository: text("a/b"),
+                repository: repository_name("a/b"),
                 tag: Some(text("v1")),
                 asset: Some(text("b-1.jar")),
             })
@@ -294,7 +308,7 @@ mod tests {
             version: Some(text("SMxNOGZ6")),
         };
         let repository = Link::GitHub {
-            repository: text("a/b"),
+            repository: repository_name("a/b"),
             tag: Some(text("v1")),
             asset: None,
         };

@@ -95,7 +95,7 @@ async fn projects(
 fn project(found: SearchResult, typed: &str) -> Option<Suggestion> {
     let value = match &found.next_step {
         NextStep::Add(candidate) => candidate.entry_name(),
-        NextStep::Open(GitHubListing::Releases { repository }) => repository.clone(),
+        NextStep::Open(GitHubListing::Releases { repository }) => repository.to_string(),
         NextStep::Open(GitHubListing::Assets { .. }) | NextStep::Download(_) => return None,
         NextStep::Type(text) => text.clone(),
     };
@@ -177,9 +177,10 @@ async fn github_releases(context: &AppContext, place: &Place) -> Vec<SearchResul
     let Some(repository) = repository else {
         return Vec::new();
     };
-    let listing = GitHubListing::Releases {
-        repository: repository.text.clone(),
+    let Ok(repository) = repository.text.parse() else {
+        return Vec::new();
     };
+    let listing = GitHubListing::Releases { repository };
 
     open(context, &listing).await.unwrap_or_default()
 }

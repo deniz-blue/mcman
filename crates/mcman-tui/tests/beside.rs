@@ -240,7 +240,7 @@ fn github_without_a_token_is_looked_up_only_once_opened() {
     let repository = SearchResult::new(
         "owner/tool",
         NextStep::Open(GitHubListing::Releases {
-            repository: "owner/tool".into(),
+            repository: "owner/tool".parse().expect("a repository"),
         }),
     );
     let settings = Settings {

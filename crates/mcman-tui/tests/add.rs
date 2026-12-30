@@ -152,7 +152,7 @@ fn a_drilled_list_goes_back_to_the_results_before_it() {
     let repository = SearchResult::new(
         "owner/repo",
         NextStep::Open(mcman_editing::find::GitHubListing::Releases {
-            repository: "owner/repo".into(),
+            repository: "owner/repo".parse().expect("a repository"),
         }),
     );
     answer_search(&mut app, vec![repository]);

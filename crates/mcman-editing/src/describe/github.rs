@@ -1,6 +1,9 @@
 use async_trait::async_trait;
 use mcman_api::github::{GitHubRelease, GitHubRepository};
-use mcman_model::{addons::github::GitHubAddon, satisfies::exact_version};
+use mcman_model::{
+    addons::github::{GitHubAddon, RepositoryName},
+    satisfies::exact_version,
+};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
@@ -10,11 +13,11 @@ use crate::{
     project_page::github::repository,
     releases::ListedChannel,
 };
-use mcman_resolve::{addon::github::owner_and_name, context::AppContext};
+use mcman_resolve::context::AppContext;
 
-fn page_of(repository: &str, tag: Option<&str>) -> Option<Url> {
+fn page_of(repository: &RepositoryName, tag: Option<&str>) -> Option<Url> {
     Link::GitHub {
-        repository: repository.to_owned(),
+        repository: repository.clone(),
         tag: tag.map(str::to_owned),
         asset: None,
     }
@@ -24,7 +27,11 @@ fn page_of(repository: &str, tag: Option<&str>) -> Option<Url> {
 impl From<GitHubRepository> for AddonInfo {
     fn from(repository: GitHubRepository) -> Self {
         Self {
-            page: page_of(&repository.full_name, None),
+            page: repository
+                .full_name
+                .parse()
+                .ok()
+                .and_then(|name| page_of(&name, None)),
             title: repository.full_name,
             summary: repository.description.filter(|text| !text.is_empty()),
             icon: repository.owner.and_then(|owner| owner.avatar_url),
@@ -61,10 +68,9 @@ impl DescribeAddon for GitHubAddon {
         let Some(tag) = exact_version(self.tag.as_deref()) else {
             return Ok(None);
         };
-        let (owner, name) = owner_and_name(&self.repository)?;
         let found = ctx
             .github()
-            .release_by_tag(owner, name, tag)
+            .release_by_tag(self.repository.owner(), self.repository.name(), tag)
             .await
             .into_diagnostic()?;
 
@@ -72,13 +78,10 @@ impl DescribeAddon for GitHubAddon {
     }
 
     fn offline_page(&self) -> Option<Url> {
-        owner_and_name(&self.repository).ok()?;
-
         page_of(&self.repository, None)
     }
 
     fn offline_version_page(&self) -> Option<Url> {
-        owner_and_name(&self.repository).ok()?;
         let tag = exact_version(self.tag.as_deref())?;
 
         page_of(&self.repository, Some(tag))

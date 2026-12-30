@@ -1,6 +1,11 @@
+use std::{fmt, str::FromStr};
+
 use mcman_kdl::{EntryDescription, ValueKind};
+use miette::Diagnostic;
+use thiserror::Error;
 
 use crate::addons::AddonKind;
+use crate::satisfies::{exact_version, is_none_or_eq, is_none_or_match, Satisfies};
 use crate::value::ModelValue;
 
 const REPOSITORY: EntryDescription = EntryDescription::new(
@@ -21,10 +26,97 @@ const ASSET: EntryDescription = EntryDescription::new(
 )
 .with_default("Only file in the release");
 
-addon_source! {
-    GitHubAddon("github", "GitHub release files") {
-        repository: String = required_argument_or_property(REPOSITORY) => same,
-        tag: Option<String> = property(TAG) => exact,
-        asset: Option<String> = property(ASSET) => glob,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RepositoryName {
+    owner: String,
+    name: String,
+}
+
+#[derive(Debug, Error, Diagnostic, PartialEq, Eq)]
+#[error("`{text}` is not a GitHub repository: write `owner/name`, using only letters, digits, `-`, `_` and `.`")]
+#[diagnostic(code(mcman::not_a_repository))]
+pub struct InvalidRepositoryName {
+    pub text: String,
+}
+
+impl RepositoryName {
+    pub fn owner(&self) -> &str {
+        &self.owner
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+impl FromStr for RepositoryName {
+    type Err = InvalidRepositoryName;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let is_part = |part: &str| {
+            !matches!(part, "" | "." | "..")
+                && part
+                    .chars()
+                    .all(|character| character.is_ascii_alphanumeric() || "-_.".contains(character))
+        };
+        let (owner, name) = text
+            .split_once('/')
+            .filter(|(owner, name)| is_part(owner) && is_part(name))
+            .ok_or_else(|| InvalidRepositoryName {
+                text: text.to_owned(),
+            })?;
+
+        Ok(Self {
+            owner: owner.to_owned(),
+            name: name.to_owned(),
+        })
+    }
+}
+
+impl fmt::Display for RepositoryName {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}/{}", self.owner, self.name)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GitHubAddon {
+    pub repository: RepositoryName,
+    pub tag: Option<String>,
+    pub asset: Option<String>,
+}
+
+impl mcman_kdl::KdlVariant for GitHubAddon {
+    const TYPE_NAME: &'static str = "github";
+    const MEANING: &'static str = "GitHub release files";
+}
+
+impl mcman_kdl::KdlVariantRead for GitHubAddon {
+    fn read_variant(reader: &mut mcman_kdl::Reader) -> Option<Self> {
+        let repository = reader.required_parsed_argument_or_property(&REPOSITORY);
+        let tag = reader.property(&TAG);
+        let asset = reader.property(&ASSET);
+
+        Some(Self {
+            repository: repository?,
+            tag,
+            asset,
+        })
+    }
+}
+
+impl mcman_kdl::KdlWrite for GitHubAddon {
+    fn write(&self, node: &mut mcman_kdl::KdlNode) {
+        node.push(self.repository.to_string());
+        mcman_kdl::push_property(node, &TAG, self.tag.as_deref());
+        mcman_kdl::push_property(node, &ASSET, self.asset.as_deref());
+    }
+}
+
+impl Satisfies for GitHubAddon {
+    fn satisfies(&self, request: &Self) -> bool {
+        self.repository == request.repository
+            && is_none_or_eq(exact_version(request.tag.as_deref()), self.tag.as_deref())
+            && is_none_or_match(request.asset.as_deref(), self.asset.as_deref())
     }
 }

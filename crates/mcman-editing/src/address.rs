@@ -23,7 +23,7 @@ impl ProjectAddress {
             Link::Spigot { resource, version } => (SourceKind::Spigot, resource, version),
             Link::GitHub {
                 repository, tag, ..
-            } => (SourceKind::GitHub, repository, tag),
+            } => (SourceKind::GitHub, repository.to_string(), tag),
             _ => return None,
         };
 

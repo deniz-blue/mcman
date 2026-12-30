@@ -1,3 +1,4 @@
+use mcman_model::addons::github::RepositoryName;
 use std::path::PathBuf;
 
 use mcman_edit::{PackHeader, Release};
@@ -78,10 +79,10 @@ pub enum NextStep {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GitHubListing {
     Releases {
-        repository: String,
+        repository: RepositoryName,
     },
     Assets {
-        repository: String,
+        repository: RepositoryName,
         tag: String,
         is_latest: bool,
         assets: Vec<String>,
