@@ -37,7 +37,7 @@ pub enum Page {
     },
     Diff {
         plan: SavePlan,
-        scroll: usize,
+        scroll: u16,
     },
     Help {
         scroll: u16,

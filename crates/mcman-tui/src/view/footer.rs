@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, ReleaseFile};
+use mcman_edit::ReleaseFile;
 use mcman_editing::find::NextStep;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
@@ -11,9 +11,9 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
-        commands::{UserCommand, ADD, BUILD, DELETE, EDIT, PLAY, QUIT, SAVE_AS, SIDE, UPDATE},
-        is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Naming, Page, PlayFocus,
-        PlayView, ProjectFocus, ProjectView, SaveAsPage, Tab,
+        commands::{Screen, UserCommand, ENTRY_PAGE_FOOTER_COMMANDS, QUIT, TREE_FOOTER_COMMANDS},
+        AddFocus, App, ConfirmRow, Game, Naming, Page, PlayFocus, PlayView, ProjectFocus,
+        ProjectView, SaveAsPage, Tab,
     },
     hits::ClickTarget,
     icons::{Icon, IconSet},
@@ -94,27 +94,23 @@ impl Hints {
     }
 
     fn command(&mut self, command: &UserCommand, label: &str) {
-        if let Some(shortcut) = command.shortcuts.iter().find(|one| one.is_a_letter()) {
+        if let Some(shortcut) = command.shortcuts.iter().find(|one| one.is_a_character()) {
             self.key(shortcut.shown, label, shortcut.press());
-        }
-    }
-
-    fn save(&mut self, app: &App) {
-        if app.is_unsaved() && !app.is_browsing() {
-            self.control("ctrl+s", "save", 's');
-            if !app.file.is_an_instance() {
-                self.command(&SAVE_AS, "save as");
-            }
         }
     }
 }
 
-fn tree_hints(app: &App, hints: &mut Hints) {
-    let current = app.current();
-    let removes =
-        current.is_some_and(|entry| app.document.actions(entry).remove) || !app.marks.is_empty();
+fn command_hints(app: &App, screen: Screen, listed: &[&UserCommand], hints: &mut Hints) {
+    for command in listed
+        .iter()
+        .filter(|command| command.is_in_the_footer(app, screen))
+    {
+        hints.command(command, &command.name.to_lowercase());
+    }
+}
 
-    if let Some(entry) = current {
+fn tree_hints(app: &App, hints: &mut Hints) {
+    if let Some(entry) = app.current() {
         let folds = app.can_fold(entry);
         let is_the_pack = app.is_the_pack(&entry.id);
         let enter = match (folds, app.is_open(entry)) {
@@ -130,34 +126,8 @@ fn tree_hints(app: &App, hints: &mut Hints) {
         } else {
             hints.word("enter", enter, KeyCode::Enter);
         }
-        if folds && app.has_its_own_page(entry) {
-            hints.command(&EDIT, "edit");
-        }
-        target_hints(entry, hints);
     }
-    hints.command(&ADD, "add");
-    if !app.marks.is_empty() {
-        if app.updatable().iter().any(|id| app.marks.contains(id)) {
-            hints.command(&UPDATE, "update");
-        }
-        if !app.chosen_with_a_side().is_empty() {
-            hints.command(&SIDE, "side");
-        }
-    }
-    if removes {
-        hints.command(&DELETE, "delete");
-    }
-    hints.save(app);
-    hints.word("?", "keys", KeyCode::Char('?'));
-}
-
-fn target_hints(entry: &Entry, hints: &mut Hints) {
-    if is_a_client_target(entry) {
-        hints.command(&PLAY, "play");
-    }
-    if is_a_target(entry) {
-        hints.command(&BUILD, "build");
-    }
+    command_hints(app, Screen::Tree, &TREE_FOOTER_COMMANDS, hints);
 }
 
 fn play_hints(app: &App, hints: &mut Hints) {
@@ -234,20 +204,6 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
     }
 }
 
-fn entry_hints(app: &App, hints: &mut Hints) {
-    if app
-        .entry_on_page()
-        .is_some_and(|entry| app.document.actions(&entry).remove)
-    {
-        hints.command(&DELETE, "delete");
-    }
-    if let Some(entry) = app.entry_on_page() {
-        target_hints(&entry, hints);
-    }
-    hints.save(app);
-    hints.word("?", "keys", KeyCode::Char('?'));
-}
-
 fn naming_hints(naming: &Naming, hints: &mut Hints) {
     hints.word("enter", "create", KeyCode::Enter);
     if !naming.suggestions().is_empty() {
@@ -307,7 +263,12 @@ fn page_hints(app: &App, hints: &mut Hints) {
             hints.enter_and_esc("set", "cancel");
             return;
         }
-        Page::Entry(_) => entry_hints(app, hints),
+        Page::Entry(page) => {
+            if let Some(entry) = app.entry_by_id(&page.id) {
+                let screen = Screen::EntryPage(&entry);
+                command_hints(app, screen, &ENTRY_PAGE_FOOTER_COMMANDS, hints);
+            }
+        }
         Page::Play(_) => play_hints(app, hints),
         Page::AddMenu(_) => {
             hints.enter_and_esc("choose", "close");

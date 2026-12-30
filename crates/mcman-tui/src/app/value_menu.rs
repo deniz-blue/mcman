@@ -3,10 +3,7 @@ use mcman_types::Side;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::{
-    app::{
-        keys::moved, new_node::format_logo, App, Page, PickOption, SideOf, SideSetting,
-        OVERWRITE_PROPERTY,
-    },
+    app::{new_node::format_logo, App, Page, PickOption, SideOf, SideSetting, OVERWRITE_PROPERTY},
     icons::Icon,
 };
 
@@ -186,12 +183,7 @@ impl App {
                 self.value_menu = None;
             }
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l' | ' ') => self.take_value(),
-            code => {
-                let page_rows = self.page_rows;
-                if let Some(menu) = &mut self.value_menu {
-                    menu.selected = moved(menu.selected, code, menu.options.len(), page_rows);
-                }
-            }
+            code => self.move_by_key(code),
         }
     }
 }

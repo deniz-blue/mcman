@@ -240,8 +240,8 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
 
     let text = Paragraph::new(text).wrap(Wrap { trim: false });
     let last = last_scroll(&text, area);
-    *scroll = (*scroll).min(last);
-    let from = u16::try_from(*scroll).unwrap_or(u16::MAX);
+    *scroll = (*scroll).min(u16::try_from(last).unwrap_or(u16::MAX));
+    let from = *scroll;
     app.page_can_scroll = last > 0;
 
     frame.render_widget(text.scroll((from, 0)), area);

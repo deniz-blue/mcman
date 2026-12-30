@@ -9,7 +9,7 @@ use mcman_kdl::DecodeError;
 use mcman_model::addons::modrinth::ModrinthAddon;
 
 use crate::{
-    app::{contents_summary, AfterSaving, App, Lookup, Page, SAVING},
+    app::{commands::Screen, contents_summary, AfterSaving, App, Lookup, Page, SAVING},
     icons::Icon,
     worker::{DiskRead, SaveCommand, WorkerRequest},
 };
@@ -175,14 +175,15 @@ impl App {
         }
     }
 
-    pub(crate) fn chosen(&self) -> Vec<EntryId> {
-        if self.marks.is_empty() {
-            self.current()
+    pub(crate) fn chosen(&self, screen: Screen) -> Vec<EntryId> {
+        match screen {
+            Screen::EntryPage(entry) => vec![entry.id.clone()],
+            Screen::Tree if self.marks.is_empty() => self
+                .current()
                 .map(|entry| entry.id.clone())
                 .into_iter()
-                .collect()
-        } else {
-            self.marks.iter().cloned().collect()
+                .collect(),
+            Screen::Tree => self.marks.iter().cloned().collect(),
         }
     }
 
@@ -211,18 +212,22 @@ impl App {
                 .is_some_and(|entry| self.is_the_pack(&entry.id))
     }
 
-    pub(crate) fn chosen_to_update(&self) -> Vec<EntryId> {
+    pub(crate) fn chosen_to_update(&self, screen: Screen) -> Vec<EntryId> {
         let mut updatable = self.updatable();
-        if !self.is_choosing_the_pack() {
-            let chosen = self.chosen();
+        let is_about_the_pack = match screen {
+            Screen::Tree => self.is_choosing_the_pack(),
+            Screen::EntryPage(entry) => self.is_the_pack(&entry.id),
+        };
+        if !is_about_the_pack {
+            let chosen = self.chosen(screen);
             updatable.retain(|id| chosen.contains(id));
         }
 
         updatable
     }
 
-    pub(crate) fn update(&mut self) {
-        self.update_entries(self.chosen_to_update());
+    pub(crate) fn update(&mut self, screen: Screen) {
+        self.update_entries(self.chosen_to_update(screen));
     }
 
     pub(crate) fn update_entries(&mut self, ids: Vec<EntryId>) {
@@ -269,8 +274,8 @@ impl App {
         applied
     }
 
-    pub(crate) fn chosen_with_a_side(&self) -> Vec<Entry> {
-        self.chosen()
+    pub(crate) fn chosen_with_a_side(&self, screen: Screen) -> Vec<Entry> {
+        self.chosen(screen)
             .iter()
             .filter_map(|id| Entry::find(&self.entries, id))
             .filter(|entry| self.document.actions(entry).set_side)
@@ -278,12 +283,17 @@ impl App {
             .collect()
     }
 
-    pub(crate) fn remove(&mut self) {
-        let chosen = self.chosen();
-        self.remove_entries(chosen);
+    pub(crate) fn remove(&mut self, screen: Screen) {
+        if let Screen::EntryPage(entry) = screen {
+            if !self.document.actions(entry).remove {
+                return;
+            }
+            self.back();
+        }
+        self.remove_entries(self.chosen(screen));
     }
 
-    pub(crate) fn remove_entries(&mut self, mut ids: Vec<EntryId>) {
+    fn remove_entries(&mut self, mut ids: Vec<EntryId>) {
         ids.sort_by_key(|id| std::cmp::Reverse(sort_key(id)));
         let took_more = match ids.as_slice() {
             [only] => Entry::find(&self.entries, only).and_then(|entry| {

@@ -46,6 +46,7 @@ mod disk;
 mod entry_page;
 mod keys;
 mod mouse;
+mod movement;
 mod naming;
 mod new_node;
 mod nudge;
@@ -70,6 +71,7 @@ pub use entry_page::EntryPage;
 pub(crate) use entry_page::{
     contents_summary, entries_by_id, version_is_picked_from_a_list, PageRow, OVERWRITE_PROPERTY,
 };
+pub(crate) use movement::Movement;
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
 pub(crate) use new_node::{AddMenu, MenuChoice};
@@ -81,8 +83,8 @@ pub(crate) use panel::CursorRest;
 pub use pick::{PickOption, PickPage, VersionsWanted};
 pub(crate) use play::LauncherSearch;
 pub(crate) use play::{
-    holds_separate_files, is_a_client_target, is_a_target, AfterSaving, ChoiceRow, Chooser, Game,
-    PlayFocus, PlaySession, PlayView, Question,
+    holds_separate_files, is_a_client_target, AfterSaving, ChoiceRow, Chooser, Game, PlayFocus,
+    PlaySession, PlayView, Question,
 };
 pub use play::{PlayOptions, PlayPage};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};

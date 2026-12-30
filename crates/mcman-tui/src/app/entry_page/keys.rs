@@ -5,10 +5,12 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
 
 use crate::app::{
+    commands::{
+        Screen, UserCommand, BUILD, DELETE, ENTRY_PAGE_COMMANDS, MOVE, PLAY, SAVE_AS, SIDE, UPDATE,
+    },
     disk_path,
     entry_page::{version_is_picked_from_a_list, PageRow, Typing},
-    keys::moved,
-    App, Page, SideOf, SideSetting,
+    App, EntryPage,
 };
 
 pub(crate) const OVERWRITE_PROPERTY: &str = "meta:overwrite";
@@ -29,112 +31,109 @@ fn end_of_line(rows: &[PageRow], mut at: usize) -> usize {
     at
 }
 
-fn moved_on_page(rows: &[PageRow], selected: usize, code: KeyCode, page: usize) -> usize {
+fn row_a_line_away(rows: &[PageRow], selected: usize, by: isize) -> usize {
     if selected >= rows.len() {
         return rows.len().saturating_sub(1);
     }
 
-    match code {
-        KeyCode::Up | KeyCode::Char('k') => match start_of_line(rows, selected) {
+    if by < 0 {
+        match start_of_line(rows, selected) {
             0 => selected,
             start => start_of_line(rows, start - 1),
-        },
-        KeyCode::Down | KeyCode::Char('j') => match end_of_line(rows, selected) + 1 {
+        }
+    } else {
+        match end_of_line(rows, selected) + 1 {
             below if below < rows.len() => below,
             _ => selected,
-        },
-        code => moved(selected, code, rows.len(), page),
+        }
     }
 }
 
 impl App {
-    pub(crate) fn on_entry_page_key(&mut self, key: KeyEvent) {
-        if self.entry_page().is_some_and(|page| page.typing.is_some()) {
-            return self.on_typing_key(key);
+    pub(crate) fn on_entry_page_key(&mut self, page: &EntryPage, key: KeyEvent) {
+        let Some(entry) = self.entry_by_id(&page.id) else {
+            return self.back();
+        };
+        if let Some(typing) = &page.typing {
+            return self.on_typing_key(&entry, typing, key);
         }
         match key.code {
             KeyCode::Esc | KeyCode::Backspace | KeyCode::Tab => self.back(),
             KeyCode::Left | KeyCode::Char('h') => {
-                if !self.step_between_buttons(-1) {
+                if !self.step_between_buttons(&entry, page.selected, -1) {
                     self.back();
                 }
             }
             KeyCode::Right | KeyCode::Char('l') => {
-                if !self.step_between_buttons(1) {
-                    self.act_on_page_row();
+                if !self.step_between_buttons(&entry, page.selected, 1) {
+                    self.act_on_page_row(&entry, page.selected);
                 }
             }
-            KeyCode::Enter => self.act_on_page_row(),
-            KeyCode::Char('d') | KeyCode::Delete => self.remove_on_page(),
-            KeyCode::Char('r') | KeyCode::F(2) => self.rename_on_page(),
-            KeyCode::Char('s') => self.choose_side_on_page(),
-            KeyCode::Char('m') => self.choose_new_folder(),
-            KeyCode::Char('u') => self.update_entry_on_page(),
-            KeyCode::Char('w') => self.save_from_anywhere(),
-            KeyCode::Char('p') => self.play_the_target(),
-            KeyCode::Char('b') => self.build_the_target(),
-            KeyCode::Char('?') => self.open_page(Page::Help { scroll: 0 }),
-            code => {
-                let rows = self.selectable_page_rows();
-                let page_rows = self.page_rows;
-                if let Some(page) = self.entry_page_mut() {
-                    page.selected = moved_on_page(&rows, page.selected, code, page_rows);
-                }
-            }
+            KeyCode::Enter => self.act_on_page_row(&entry, page.selected),
+            code => match UserCommand::on_key(ENTRY_PAGE_COMMANDS, code.into()) {
+                Some(command) => command.run(self, Screen::EntryPage(&entry)),
+                None => self.move_by_key(code),
+            },
         }
     }
 
-    fn step_between_buttons(&mut self, by: isize) -> bool {
-        let rows = self.selectable_page_rows();
-        let Some(page) = self.entry_page_mut() else {
-            return false;
+    pub(crate) fn step_a_line_of_the_entry_page(&mut self, page: &EntryPage, by: isize) {
+        let Some(entry) = self.entry_by_id(&page.id) else {
+            return;
         };
+        let rows = self.selectable_rows_of_page(&entry);
+        self.select(row_a_line_away(&rows, page.selected, by));
+    }
+
+    fn step_between_buttons(&mut self, entry: &Entry, selected: usize, by: isize) -> bool {
+        let rows = self.selectable_rows_of_page(entry);
         let is_a_button = |at: usize| rows.get(at).is_some_and(PageRow::is_a_button);
-        if !is_a_button(page.selected) {
+        if !is_a_button(selected) {
             return false;
         }
-        let beside = page.selected.checked_add_signed(by);
+        let beside = selected.checked_add_signed(by);
         match beside.filter(|beside| is_a_button(*beside)) {
             Some(beside) => {
-                page.selected = beside;
+                self.select(beside);
                 true
             }
             None => by > 0,
         }
     }
 
-    pub(crate) fn act_on_page_row(&mut self) {
-        let Some(entry) = self.entry_on_page() else {
+    pub(crate) fn act_on_page_row(&mut self, entry: &Entry, index: usize) {
+        let Some(row) = self.selectable_rows_of_page(entry).into_iter().nth(index) else {
             return;
         };
-        let Some(row) = self.selected_page_row() else {
-            return;
-        };
+        let screen = Screen::EntryPage(entry);
         match row {
             PageRow::Problem(_) | PageRow::Heading(_) | PageRow::Info(..) => {}
-            PageRow::From(_) => self.open_preview(&entry),
-            PageRow::Version(field) => self.open_version(&entry, field),
-            PageRow::Side => self.choose_side_on_page(),
-            PageRow::Move => self.choose_new_folder(),
-            PageRow::Field(field) => self.act_on_field(&entry, field),
-            PageRow::Overwrite => self.choose_overwrite(&entry),
+            PageRow::From(_) => self.open_preview(entry),
+            PageRow::Version(field) => self.open_version(entry, field),
+            PageRow::Side => SIDE.run(self, screen),
+            PageRow::Move => MOVE.run(self, screen),
+            PageRow::Field(field) => self.act_on_field(entry, field),
+            PageRow::Overwrite => self.choose_overwrite(entry),
             PageRow::Listed(id) => self.open_entry(id),
             PageRow::Source { .. } => {
-                self.open_project_of_entry(&entry);
+                self.open_project_of_entry(entry);
             }
-            PageRow::Remove => self.remove_on_page(),
-            PageRow::OpenInEditor => self.edit_file(),
-            PageRow::Update(_) => self.update_entry_on_page(),
-            PageRow::UpdateAll(_) => self.update_all(),
-            PageRow::SaveAs => self.save_as(),
-            PageRow::Play => self.open_play(&entry),
-            PageRow::Build => self.build_target(&entry),
+            PageRow::Remove => DELETE.run(self, screen),
+            PageRow::OpenInEditor => {
+                if let Some(path) = disk_path(entry) {
+                    self.edit_file(path);
+                }
+            }
+            PageRow::Update(_) | PageRow::UpdateAll(_) => UPDATE.run(self, screen),
+            PageRow::SaveAs => SAVE_AS.run(self, screen),
+            PageRow::Play => PLAY.run(self, screen),
+            PageRow::Build => BUILD.run(self, screen),
         }
     }
 
     fn act_on_field(&mut self, entry: &Entry, field: EntryField) {
         match field.name.as_str() {
-            AddonMeta::SIDE_PROPERTY => return self.choose_side_on_page(),
+            AddonMeta::SIDE_PROPERTY => return self.pick_side(Screen::EntryPage(entry)),
             OVERWRITE_PROPERTY => return self.choose_overwrite(entry),
             _ => {}
         }
@@ -170,61 +169,29 @@ impl App {
         });
     }
 
-    fn choose_side_on_page(&mut self) {
-        let Some(entry) = self
-            .entry_on_page()
-            .filter(|entry| self.document.actions(entry).set_side)
-        else {
-            return;
-        };
-        self.select_page_row(|row| {
-            matches!(row, PageRow::Side)
-                || matches!(row, PageRow::Field(field) if field.name == AddonMeta::SIDE_PROPERTY)
-        });
-        let written = Some(SideSetting(entry.meta.side));
-        self.choose_side(SideOf::Entries(vec![entry.id]), written);
-    }
-
-    fn update_entry_on_page(&mut self) {
-        let Some(entry) = self.entry_on_page() else {
-            return;
-        };
-        if self.is_the_pack(&entry.id) {
-            self.update_all();
-        } else {
-            self.update_entries(vec![entry.id]);
-        }
-    }
-
     pub(crate) fn start_typing(&mut self, field: String, kind: FieldKind, written: Option<String>) {
+        self.set_typing(Some(Typing {
+            field,
+            kind,
+            input: Input::new(written.unwrap_or_default()),
+        }));
+    }
+
+    fn set_typing(&mut self, typing: Option<Typing>) {
         if let Some(page) = self.entry_page_mut() {
-            page.typing = Some(Typing {
-                field,
-                kind,
-                input: Input::new(written.unwrap_or_default()),
-            });
+            page.typing = typing;
         }
     }
 
-    fn on_typing_key(&mut self, key: KeyEvent) {
+    fn on_typing_key(&mut self, entry: &Entry, typing: &Typing, key: KeyEvent) {
         match key.code {
-            KeyCode::Esc => {
-                if let Some(page) = self.entry_page_mut() {
-                    page.typing = None;
-                }
-            }
-            KeyCode::Enter => self.write_typed(),
+            KeyCode::Esc => self.set_typing(None),
+            KeyCode::Enter => self.write_typed(entry, typing),
             _ => self.type_into_focused_input(key),
         }
     }
 
-    fn write_typed(&mut self) {
-        let Some(entry) = self.entry_on_page() else {
-            return;
-        };
-        let Some(typing) = self.entry_page().and_then(|page| page.typing.as_ref()) else {
-            return;
-        };
+    fn write_typed(&mut self, entry: &Entry, typing: &Typing) {
         let text = typing.input.value().trim().to_owned();
         let field = typing.field.clone();
         let value = match (text.is_empty(), &typing.kind) {
@@ -235,9 +202,7 @@ impl App {
             },
             (false, _) => Some(text.into()),
         };
-        if let Some(page) = self.entry_page_mut() {
-            page.typing = None;
-        }
-        self.set_field(&entry, field, value);
+        self.set_typing(None);
+        self.set_field(entry, field, value);
     }
 }

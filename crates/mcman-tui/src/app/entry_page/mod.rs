@@ -13,16 +13,18 @@ pub(crate) use reached::entries_by_id;
 pub(crate) use rows::{version_is_picked_from_a_list, PageRow};
 
 use crate::{
-    app::{App, Lookup, Page},
+    app::{commands::Screen, App, Lookup, Page},
     worker::WorkerRequest,
 };
 
+#[derive(Clone)]
 pub struct Typing {
     pub field: String,
     pub kind: FieldKind,
     pub input: Input,
 }
 
+#[derive(Clone)]
 pub struct EntryPage {
     pub id: EntryId,
     pub selected: usize,
@@ -95,44 +97,27 @@ impl App {
         self.entry_by_id(&self.entry_page()?.id)
     }
 
-    pub(crate) fn rename_on_page(&mut self) {
-        let Some(entry) = self.entry_on_page() else {
+    pub(crate) fn rename(&mut self, screen: Screen) {
+        let Some(entry) = screen.entry(self) else {
             return;
         };
         let Some(field) = self.name_field(&entry) else {
             return;
         };
+        if matches!(screen, Screen::Tree) {
+            self.open_entry(entry.id.clone());
+        }
         self.select_page_row(
+            &entry,
             |row| matches!(row, PageRow::Field(shown) if shown.name == field.name),
         );
         self.start_typing(field.name, field.kind, field.value);
     }
 
-    pub(crate) fn select_page_row(&mut self, is_wanted: impl Fn(&PageRow) -> bool) {
-        let position = self.selectable_page_rows().iter().position(is_wanted);
-        if let (Some(position), Some(page)) = (position, self.entry_page_mut()) {
-            page.selected = position;
+    pub(crate) fn select_page_row(&mut self, entry: &Entry, is_wanted: impl Fn(&PageRow) -> bool) {
+        let rows = self.selectable_rows_of_page(entry);
+        if let Some(position) = rows.iter().position(is_wanted) {
+            self.select(position);
         }
-    }
-
-    pub(crate) fn rename_at_cursor(&mut self) {
-        let is_named = |entry: &&Entry| self.name_field(entry).is_some();
-        let Some(entry) = self.current().filter(is_named) else {
-            return;
-        };
-        let id = entry.id.clone();
-        self.open_entry(id);
-        self.rename_on_page();
-    }
-
-    pub(crate) fn remove_on_page(&mut self) {
-        let Some(entry) = self
-            .entry_on_page()
-            .filter(|entry| self.document.actions(entry).remove)
-        else {
-            return;
-        };
-        self.back();
-        self.remove_entries(vec![entry.id]);
     }
 }

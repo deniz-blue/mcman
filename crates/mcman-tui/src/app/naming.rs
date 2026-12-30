@@ -2,7 +2,7 @@ use mcman_edit::{introduced_problems, kdl::KdlPack, Edit, EntryId, PackDocument}
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
 
-use crate::app::{changes::problem_line, keys::moved, new_node::build_path, App, Page};
+use crate::app::{changes::problem_line, new_node::build_path, App, Movement, Page};
 
 pub struct Folder {
     pub path: String,
@@ -131,7 +131,9 @@ impl App {
         match key.code {
             KeyCode::Up | KeyCode::Down if count > 0 => {
                 let next = match (naming.highlighted(), key.code) {
-                    (Some(at), code) => moved(at, code, count, 1),
+                    (Some(at), code) => {
+                        Movement::of(code).map_or(at, |movement| movement.in_list(at, count, 1))
+                    }
                     (None, KeyCode::Up) => count - 1,
                     (None, _) => 0,
                 };

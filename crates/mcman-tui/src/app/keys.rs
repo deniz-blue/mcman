@@ -3,8 +3,7 @@ use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
 use crate::app::{
-    commands::{opens_the_palette, UserCommand},
-    settings::setting_rows,
+    commands::{opens_the_palette, UserCommand, COMMANDS},
     AddFocus, AfterSaving, App, Page, PlayView, SAVING,
 };
 
@@ -16,34 +15,6 @@ fn is_chorded_letter(key: KeyEvent) -> bool {
 
 fn goes_back(code: KeyCode) -> bool {
     matches!(code, KeyCode::Esc | KeyCode::Backspace)
-}
-
-pub(crate) fn moved(selected: usize, code: KeyCode, count: usize, page: usize) -> usize {
-    let last = count.saturating_sub(1);
-
-    match code {
-        KeyCode::Up | KeyCode::Char('k') => selected.saturating_sub(1),
-        KeyCode::Down | KeyCode::Char('j') => (selected + 1).min(last),
-        KeyCode::PageUp => selected.saturating_sub(page),
-        KeyCode::PageDown => (selected + page).min(last),
-        KeyCode::Home => 0,
-        KeyCode::End => last,
-        _ => selected,
-    }
-}
-
-pub(crate) fn scrolled(scroll: u16, code: KeyCode, page: usize) -> u16 {
-    let page = u16::try_from(page).unwrap_or(u16::MAX);
-
-    match code {
-        KeyCode::Up | KeyCode::Char('k') => scroll.saturating_sub(1),
-        KeyCode::Down | KeyCode::Char('j') => scroll.saturating_add(1),
-        KeyCode::PageUp => scroll.saturating_sub(page),
-        KeyCode::PageDown | KeyCode::Char(' ') => scroll.saturating_add(page),
-        KeyCode::Home => 0,
-        KeyCode::End => u16::MAX,
-        _ => scroll,
-    }
 }
 
 fn typed(input: &mut Input, text: &str) {
@@ -97,9 +68,10 @@ impl App {
                 self.notice = None;
                 self.on_project_key(key.code);
             }
-            Page::Entry(_) => {
+            Page::Entry(page) => {
+                let page = page.clone();
                 self.notice = None;
-                self.on_entry_page_key(key);
+                self.on_entry_page_key(&page, key);
             }
             Page::Pick(_) => self.on_pick_key(key),
             Page::AddMenu(_) => self.on_add_menu_key(key),
@@ -250,7 +222,7 @@ impl App {
         if puts_down && self.held.is_some() && self.busy.is_none() {
             return self.put_down();
         }
-        if let Some(command) = UserCommand::on_key(key) {
+        if let Some(command) = UserCommand::on_key(COMMANDS, key) {
             return command.run_if_allowed(self);
         }
         if self.busy.is_some() || is_chorded_letter(key) {
@@ -258,17 +230,11 @@ impl App {
         }
 
         match key.code {
-            KeyCode::Up | KeyCode::Char('k') => self.step(-1),
-            KeyCode::Down | KeyCode::Char('j') => self.step(1),
-            KeyCode::PageUp => self.step(-(self.page_rows as isize)),
-            KeyCode::PageDown => self.step(self.page_rows as isize),
-            KeyCode::Home => self.step(isize::MIN),
-            KeyCode::End => self.step(isize::MAX),
             KeyCode::Right | KeyCode::Char('l') => self.open_or_enter(),
             KeyCode::Left | KeyCode::Char('h') => self.close_or_leave(),
             KeyCode::Esc | KeyCode::Backspace => self.cancel(),
             KeyCode::Enter if self.held.is_none() => self.enter_row(),
-            _ => {}
+            code => self.move_by_key(code),
         }
     }
 
@@ -301,16 +267,11 @@ impl App {
     }
 
     fn on_choose_key(&mut self, key: KeyEvent) {
-        let page = self.page_rows / 2;
         let is_alt = key.modifiers.contains(KeyModifiers::ALT);
         match key.code {
             KeyCode::Enter => self.open_result(is_alt),
             code if goes_back(code) => self.back(),
-            code => {
-                if let Some(results) = self.results_mut() {
-                    results.selected = moved(results.selected, code, results.found.len(), page);
-                }
-            }
+            code => self.move_by_key(code),
         }
     }
 
@@ -320,44 +281,7 @@ impl App {
             KeyCode::Enter | KeyCode::Char(' ') => self.choose_selected(),
             KeyCode::Left | KeyCode::Char('h') => self.cycle_setting(-1),
             KeyCode::Right | KeyCode::Char('l') => self.cycle_setting(1),
-            code => {
-                let (count, page) = (self.list_length(), self.page_rows);
-                if let Some(selected) = self.selected_mut() {
-                    *selected = moved(*selected, code, count, page);
-                }
-            }
-        }
-    }
-
-    pub(crate) fn selected_mut(&mut self) -> Option<&mut usize> {
-        match self.page_mut()? {
-            Page::Destination { selected, .. }
-            | Page::Settings { selected }
-            | Page::Choice { selected, .. } => Some(selected),
-            Page::Commands(palette) => Some(&mut palette.selected),
-            Page::Confirm(confirm) => Some(&mut confirm.selected),
-            Page::Add(add) => Some(&mut add.results.selected),
-            Page::Choose(choose) => Some(&mut choose.results.selected),
-            Page::Project(view) => view.highlighted_mut(),
-            Page::Entry(page) => Some(&mut page.selected),
-            Page::AddMenu(menu) => Some(&mut menu.selected),
-            Page::Pick(pick) => Some(&mut pick.selected),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn list_length(&self) -> usize {
-        match self.page() {
-            Page::Destination { moving, .. } => self.destinations(moving.as_ref()).len(),
-            Page::Settings { .. } => setting_rows().len(),
-            Page::Choice { setting, .. } => self.offered_choices(*setting).len(),
-            Page::Confirm(_) => self.confirm_rows().len(),
-            Page::Add(add) => add.results.found.len(),
-            Page::Choose(choose) => choose.results.found.len(),
-            Page::Pick(pick) => pick.shown().len(),
-            Page::AddMenu(menu) => menu.choices.len(),
-            Page::Commands(palette) => palette.shown().len(),
-            _ => 0,
+            code => self.move_by_key(code),
         }
     }
 
@@ -379,43 +303,28 @@ impl App {
     }
 
     fn on_text_key(&mut self, code: KeyCode) {
-        let page = self.page_rows;
-
         match code {
             code if goes_back(code) => self.back(),
-            KeyCode::Enter if matches!(self.page(), Page::Preview(_)) => self.edit_file(),
+            KeyCode::Enter => {
+                if let Page::Preview(preview) = self.page() {
+                    let path = preview.path.clone();
+                    self.edit_file(path);
+                }
+            }
             KeyCode::Char('?') if matches!(self.page(), Page::Preview(_)) => {
                 self.open_page(Page::Help { scroll: 0 });
             }
-            code => match self.page_mut() {
-                Some(Page::Help { scroll } | Page::Findings { scroll, .. }) => {
-                    *scroll = scrolled(*scroll, code, page);
-                }
-                Some(Page::Details(details)) => {
-                    details.scroll = scrolled(details.scroll, code, page);
-                }
-                Some(Page::Preview(preview)) => {
-                    preview.scroll = scrolled(preview.scroll, code, page);
-                }
-                _ => {}
-            },
+            code => self.move_by_key(code),
         }
     }
 
     fn on_diff_key(&mut self, code: KeyCode) {
-        let page = self.page_rows as isize;
-        let by = match code {
-            KeyCode::Up | KeyCode::Char('k') => -1,
-            KeyCode::Down | KeyCode::Char('j') => 1,
-            KeyCode::PageUp => -page,
-            KeyCode::PageDown | KeyCode::Char(' ') => page,
-            KeyCode::Char('y') => return self.confirm_save(),
-            KeyCode::Char('n') => return self.back(),
-            code if goes_back(code) => return self.back(),
-            _ => return,
-        };
-        if let Some(Page::Diff { scroll, .. }) = self.page_mut() {
-            *scroll = scroll.saturating_add_signed(by);
+        match code {
+            KeyCode::Char('y') => self.confirm_save(),
+            KeyCode::Char('n') => self.back(),
+            code if goes_back(code) => self.back(),
+            KeyCode::Home | KeyCode::End => {}
+            code => self.move_by_key(code),
         }
     }
 

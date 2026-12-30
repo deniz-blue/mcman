@@ -12,7 +12,7 @@ use mcman_model::{manifest::TargetType, platform::PlatformKind};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::{
-    app::{keys::moved, App, Folder, NameToType, Page},
+    app::{App, Folder, NameToType, Page},
     icons::Icon,
     view::addon_icon,
 };
@@ -261,26 +261,23 @@ impl App {
     }
 
     pub(crate) fn on_add_menu_key(&mut self, key: KeyEvent) {
-        let page_rows = self.page_rows;
         match key.code {
             KeyCode::Esc | KeyCode::Backspace | KeyCode::Left | KeyCode::Char('h') => self.back(),
             KeyCode::Enter | KeyCode::Right | KeyCode::Char('l' | ' ') => self.add_chosen(),
             code => {
-                if let Some(Page::AddMenu(menu)) = self.page_mut() {
-                    let lettered = menu
-                        .choices
-                        .iter()
-                        .position(|choice| choice.letter.map(KeyCode::Char) == Some(code));
-                    match lettered {
-                        Some(index) => {
-                            menu.selected = index;
-                            self.add_chosen();
-                        }
-                        None => {
-                            menu.selected =
-                                moved(menu.selected, code, menu.choices.len(), page_rows);
-                        }
+                let Some(menu) = self.add_menu() else {
+                    return;
+                };
+                let lettered = menu
+                    .choices
+                    .iter()
+                    .position(|choice| choice.letter.map(KeyCode::Char) == Some(code));
+                match lettered {
+                    Some(index) => {
+                        self.select(index);
+                        self.add_chosen();
                     }
+                    None => self.move_by_key(code),
                 }
             }
         }

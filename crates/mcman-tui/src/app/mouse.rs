@@ -1,12 +1,12 @@
 use std::time::{Duration, Instant};
 
 use ratatui::{
-    crossterm::event::{KeyCode, MouseButton, MouseEvent, MouseEventKind},
+    crossterm::event::{MouseButton, MouseEvent, MouseEventKind},
     layout::Position,
 };
 
 use crate::{
-    app::{keys::moved, AddFocus, App, Page, ProjectFocus, Tab},
+    app::{AddFocus, App, Movement, Page, ProjectFocus, Tab},
     hits::ClickTarget,
 };
 
@@ -20,8 +20,8 @@ impl App {
 
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => self.click(position, now),
-            MouseEventKind::ScrollUp => self.wheel(-WHEEL_ROWS),
-            MouseEventKind::ScrollDown => self.wheel(WHEEL_ROWS),
+            MouseEventKind::ScrollUp => self.wheel(-1),
+            MouseEventKind::ScrollDown => self.wheel(1),
             _ => {}
         }
     }
@@ -110,12 +110,12 @@ impl App {
         }
     }
 
-    fn wheel_beside_the_results(&mut self, by: isize) -> bool {
+    fn wheel_beside_the_results(&mut self, direction: isize) -> bool {
         let Some(((results, page), pointer)) = self.sides_of_the_search.zip(self.pointer) else {
             return false;
         };
         if page.contains(pointer) {
-            self.wheel_project(by);
+            self.wheel_project(direction * WHEEL_ROWS);
             return true;
         }
         if results.contains(pointer) && matches!(self.page(), Page::Project(_)) {
@@ -123,12 +123,6 @@ impl App {
         }
 
         false
-    }
-
-    fn select(&mut self, index: usize) {
-        if let Some(selected) = self.selected_mut() {
-            *selected = index;
-        }
     }
 
     fn click_beside_the_popup(&mut self, target: Option<&ClickTarget>) -> bool {
@@ -167,11 +161,10 @@ impl App {
     fn click_page_item(&mut self, index: usize, is_second: bool) {
         if self.is_on_tree() {
             self.open_row();
+        }
+        if let Some(entry) = self.entry_on_page() {
             self.select(index);
-            self.act_on_page_row();
-        } else if self.entry_page().is_some() {
-            self.select(index);
-            self.act_on_page_row();
+            self.act_on_page_row(&entry, index);
         } else if matches!(self.page(), Page::Project(_)) {
             self.focus_project(ProjectFocus::Body);
             self.select(index);
@@ -223,13 +216,32 @@ impl App {
         pointer.is_some_and(|(pointer, edge)| pointer.x < edge)
     }
 
-    fn wheel(&mut self, by: isize) {
-        if let Some(menu) = &mut self.value_menu {
-            let last = menu.options.len().saturating_sub(1);
-            menu.selected = menu.selected.saturating_add_signed(by.signum()).min(last);
-            return;
+    fn rows_per_notch(&self) -> isize {
+        let is_a_short_list = matches!(
+            self.page(),
+            Page::Commands(_)
+                | Page::AddMenu(_)
+                | Page::Choose(_)
+                | Page::Confirm(_)
+                | Page::Destination { .. }
+                | Page::Settings { .. }
+                | Page::Choice { .. }
+                | Page::Pick(_)
+                | Page::Play(_)
+        );
+
+        if is_a_short_list {
+            1
+        } else {
+            WHEEL_ROWS
         }
-        if self.wheel_beside_the_results(by) {
+    }
+
+    fn wheel(&mut self, direction: isize) {
+        if self.value_menu.is_some() {
+            return self.move_on_screen(Movement::Wheel(direction));
+        }
+        if self.wheel_beside_the_results(direction) {
             return;
         }
         if self.is_pointing_beside_the_panel() {
@@ -237,63 +249,28 @@ impl App {
         } else if self.panel_from.is_some() && self.is_on_tree() {
             return;
         }
-        let shifted = |scroll: u16| {
-            u16::try_from(usize::from(scroll).saturating_add_signed(by)).unwrap_or(u16::MAX)
-        };
-        let count = match self.entry_page() {
-            Some(_) => self.selectable_page_rows().len(),
-            None => self.list_length(),
-        };
-
-        match self.page_mut() {
-            None | Some(Page::Tree) => {
-                self.scroll = self.scroll.max(1).saturating_add_signed(by);
-                self.follows_cursor = false;
-            }
-            Some(Page::Details(details)) => details.scroll = shifted(details.scroll),
-            Some(Page::Preview(preview)) => preview.scroll = shifted(preview.scroll),
-            Some(Page::SaveAs(page)) => page.scroll = shifted(page.scroll),
-            Some(Page::Help { scroll } | Page::Findings { scroll, .. }) => {
-                *scroll = shifted(*scroll);
-            }
-            Some(Page::Diff { scroll, .. }) => *scroll = scroll.saturating_add_signed(by),
-            Some(Page::Naming(_)) => {}
-            Some(Page::Entry(page)) => {
-                let last = count.saturating_sub(1);
-                page.selected = page.selected.saturating_add_signed(by).min(last);
-            }
-            Some(Page::Project(_)) => self.wheel_project(by),
-            Some(Page::Play(_)) => self.wheel_play(by.signum()),
-            Some(Page::Add(add)) if !add.results.found.is_empty() => {
+        let rows = direction * self.rows_per_notch();
+        if matches!(self.page(), Page::Project(_)) {
+            return self.wheel_project(rows);
+        }
+        if let Some(Page::Add(add)) = self.page_mut() {
+            if !add.results.found.is_empty() {
                 add.focus = AddFocus::Results;
-                let results = &mut add.results;
-                results.selected = results
-                    .selected
-                    .saturating_add_signed(by)
-                    .min(results.found.len() - 1);
-            }
-            _ => {
-                let code = if by < 0 { KeyCode::Up } else { KeyCode::Down };
-                if let Some(selected) = self.selected_mut() {
-                    *selected = moved(*selected, code, count, 1);
-                }
             }
         }
+        self.move_on_screen(Movement::Wheel(rows));
     }
 
-    fn wheel_project(&mut self, by: isize) {
+    fn wheel_project(&mut self, rows: isize) {
+        let per_page = self.page_rows;
         let Some(view) = self.project_mut() else {
             return;
         };
-        if view.tab == Tab::About {
-            view.scroll = u16::try_from(usize::from(view.scroll).saturating_add_signed(by))
-                .unwrap_or(u16::MAX);
-            return;
-        }
-        let rows = view.count_in(view.tab);
-        if let Some(row) = view.highlighted_mut() {
-            *row = row.saturating_add_signed(by).min(rows.saturating_sub(1));
+        if view.tab != Tab::About && view.highlighted_mut().is_some() {
             view.focus = ProjectFocus::Body;
+        }
+        if let Some(movable) = view.movable_part() {
+            movable.move_by(Movement::Wheel(rows), per_page);
         }
     }
 }

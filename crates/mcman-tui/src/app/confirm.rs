@@ -300,13 +300,10 @@ impl App {
         });
     }
 
-    pub(crate) fn choose_new_folder(&mut self) {
-        let Some(entry) = self
-            .entry_on_page()
-            .filter(|entry| self.can_be_moved_elsewhere(entry))
-        else {
+    pub(crate) fn choose_new_folder(&mut self, entry: &Entry) {
+        if !self.can_be_moved_elsewhere(entry) {
             return;
-        };
+        }
         let held_by = self.folder_holding(&entry.id);
         let selected = self
             .destinations(Some(&entry.id))
@@ -316,7 +313,7 @@ impl App {
 
         self.open_page(Page::Destination {
             selected,
-            moving: Some(entry.id),
+            moving: Some(entry.id.clone()),
         });
     }
 

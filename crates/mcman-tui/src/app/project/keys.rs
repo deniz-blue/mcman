@@ -1,9 +1,6 @@
 use ratatui::crossterm::event::KeyCode;
 
-use crate::app::{
-    keys::{moved, scrolled},
-    App, Page, ProjectFocus, ProjectView, Tab,
-};
+use crate::app::{App, Page, ProjectFocus, ProjectView, Tab};
 
 impl App {
     pub(crate) fn is_picking_a_version_in_the_panel(&self, view: &ProjectView) -> bool {
@@ -31,8 +28,6 @@ impl App {
     }
 
     fn on_panel_version_key(&mut self, code: KeyCode) {
-        let page_rows = self.page_rows;
-
         match code {
             KeyCode::Esc
             | KeyCode::Backspace
@@ -42,13 +37,7 @@ impl App {
             KeyCode::Enter => self.act_on_project_row(),
             KeyCode::Char('o') => self.open_first_link(),
             KeyCode::Char('?') => self.open_page(Page::Help { scroll: 0 }),
-            code => {
-                let Some(view) = self.project_mut() else {
-                    return;
-                };
-                let count = view.count_in(Tab::Versions);
-                view.version = moved(view.version, code, count, page_rows);
-            }
+            code => self.move_by_key(code),
         }
     }
 
@@ -99,7 +88,7 @@ impl App {
             KeyCode::Up | KeyCode::Char('k') if !is_scrolled => {
                 self.focus_project(ProjectFocus::Button);
             }
-            code if is_about => self.scroll_about(code),
+            code if is_about => self.move_by_key(code),
             KeyCode::Down | KeyCode::Char('j') | KeyCode::Enter => {
                 self.focus_project(ProjectFocus::Body);
             }
@@ -108,11 +97,9 @@ impl App {
     }
 
     fn on_tab_body_key(&mut self, code: KeyCode) {
-        let page_rows = self.page_rows;
         let Some(view) = self.project_mut() else {
             return;
         };
-        let rows = view.count_in(view.tab);
         let is_gallery = view.tab == Tab::Gallery;
         let row = view.highlighted_mut().map_or(0, |row| *row);
 
@@ -121,11 +108,7 @@ impl App {
             KeyCode::Left | KeyCode::Char('h') if is_gallery => self.turn_gallery(-1),
             KeyCode::Right | KeyCode::Char('l') if is_gallery => self.turn_gallery(1),
             KeyCode::Enter => self.act_on_project_row(),
-            code => {
-                if let Some(row) = view.highlighted_mut() {
-                    *row = moved(*row, code, rows, page_rows);
-                }
-            }
+            code => self.move_by_key(code),
         }
     }
 
@@ -166,13 +149,6 @@ impl App {
     fn cycle_tab(&mut self, by: isize) {
         if let Some(tab) = self.tab_after(by, true) {
             self.show_tab(tab);
-        }
-    }
-
-    fn scroll_about(&mut self, code: KeyCode) {
-        let page_rows = self.page_rows;
-        if let Some(view) = self.project_mut() {
-            view.scroll = scrolled(view.scroll, code, page_rows);
         }
     }
 

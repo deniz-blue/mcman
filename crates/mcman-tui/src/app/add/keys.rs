@@ -1,6 +1,6 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
-use crate::app::{keys::moved, AddFocus, App, Page};
+use crate::app::{AddFocus, App, Page};
 
 impl App {
     pub(crate) fn on_add_key(&mut self, key: KeyEvent) {
@@ -37,7 +37,7 @@ impl App {
             KeyCode::Down => self.focus_add(AddFocus::Results),
             KeyCode::PageUp | KeyCode::PageDown => {
                 self.focus_add(AddFocus::Results);
-                self.move_in_results(key.code);
+                self.move_by_key(key.code);
             }
             KeyCode::Enter => self.enter_search(key),
             _ => self.type_into_input(key),
@@ -54,7 +54,7 @@ impl App {
             | KeyCode::PageUp
             | KeyCode::PageDown
             | KeyCode::Home
-            | KeyCode::End => self.move_in_results(key.code),
+            | KeyCode::End => self.move_by_key(key.code),
             KeyCode::Enter => self.open_result(key.modifiers.contains(KeyModifiers::ALT)),
             _ => self.type_into_input(key),
         }
@@ -63,14 +63,6 @@ impl App {
     fn enter_search(&mut self, key: KeyEvent) {
         if !self.open_typed_address() {
             self.open_result(key.modifiers.contains(KeyModifiers::ALT));
-        }
-    }
-
-    fn move_in_results(&mut self, code: KeyCode) {
-        let page = self.page_rows / 2;
-        if let Some(add) = self.add_page_mut() {
-            let results = &mut add.results;
-            results.selected = moved(results.selected, code, results.found.len(), page);
         }
     }
 

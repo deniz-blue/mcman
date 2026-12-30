@@ -6,7 +6,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
 
 use crate::{
-    app::{keys::moved, App, Page},
+    app::{App, Page},
     icons::Icon,
     worker::WorkerRequest,
 };
@@ -160,11 +160,9 @@ impl App {
     }
 
     pub(crate) fn on_pick_key(&mut self, key: KeyEvent) {
-        let page_rows = self.page_rows;
         let Some(pick) = self.pick_page_mut() else {
             return;
         };
-        let count = pick.shown().len();
         let is_typed_into = pick.typed.is_some();
         let is_empty = pick
             .typed
@@ -180,7 +178,7 @@ impl App {
             }
             KeyCode::Esc | KeyCode::Left | KeyCode::Char('h') => self.back(),
             KeyCode::Enter | KeyCode::Char(' ') => self.take_picked(),
-            code => pick.selected = moved(pick.selected, code, count, page_rows),
+            code => self.move_by_key(code),
         }
     }
 }

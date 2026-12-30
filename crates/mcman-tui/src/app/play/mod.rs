@@ -14,7 +14,7 @@ use mcman_ops::play::{
 };
 
 use crate::{
-    app::{changes::same_entry, App, Page},
+    app::{changes::same_entry, commands::Screen, App, Page},
     icons::Icon,
     play_jobs::{PlayCommand, PlayJob, PlayReply, Sighting},
     worker::{ManifestCommand, WorkerRequest},
@@ -748,25 +748,21 @@ impl App {
         }
     }
 
-    pub(crate) fn play_the_target(&mut self) {
-        if let Some(target) = self.target_under_the_cursor().filter(is_a_client_target) {
+    pub(crate) fn play(&mut self, screen: Screen) {
+        if let Some(target) = self.target_of(screen).filter(is_a_client_target) {
             self.open_play(&target);
         }
     }
 
-    pub(crate) fn build_the_target(&mut self) {
-        if let Some(target) = self.target_under_the_cursor() {
+    pub(crate) fn build(&mut self, screen: Screen) {
+        if let Some(target) = self.target_of(screen) {
             self.build_target(&target);
         }
     }
 
-    pub(crate) fn target_under_the_cursor(&self) -> Option<Entry> {
-        let entry = match self.page() {
-            Page::Entry(_) => self.entry_on_page(),
-            Page::Tree | Page::Commands(_) => self.current().cloned(),
-            _ => None,
-        };
-
-        entry.filter(|entry| is_a_target(entry) && self.document.manifest().is_some())
+    pub(crate) fn target_of(&self, screen: Screen) -> Option<Entry> {
+        screen
+            .entry(self)
+            .filter(|entry| is_a_target(entry) && self.document.manifest().is_some())
     }
 }

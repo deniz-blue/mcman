@@ -249,18 +249,9 @@ impl App {
         parts.into_rows()
     }
 
-    pub(crate) fn selected_page_row(&self) -> Option<PageRow> {
-        let selected = self.entry_page()?.selected;
-
-        self.selectable_page_rows().into_iter().nth(selected)
-    }
-
-    pub(crate) fn selectable_page_rows(&self) -> Vec<PageRow> {
-        let Some(entry) = self.entry_on_page() else {
-            return Vec::new();
-        };
-        let mut rows = self.rows_of_page(&entry);
-        rows.retain(|row| row.is_selectable(&entry));
+    pub(crate) fn selectable_rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
+        let mut rows = self.rows_of_page(entry);
+        rows.retain(|row| row.is_selectable(entry));
 
         rows
     }

@@ -1,7 +1,6 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{
-    keys::scrolled,
     play::{holds_separate_files, ChoiceRow, Chooser, PlayFocus, PlaySession, PlayView},
     App, Page,
 };
@@ -39,15 +38,8 @@ impl App {
             Some(PlayView::Playing(_)) => self.on_playing_key(key),
             _ => match key.code {
                 KeyCode::Esc | KeyCode::Backspace => self.back(),
-                code => self.scroll_the_play_page(code),
+                code => self.move_by_key(code),
             },
-        }
-    }
-
-    fn scroll_the_play_page(&mut self, code: KeyCode) {
-        let rows = self.page_rows;
-        if let Some(page) = self.play_page_mut() {
-            page.scrolled_past_selection = scrolled(page.scrolled_past_selection, code, rows);
         }
     }
 
@@ -80,16 +72,7 @@ impl App {
         }
     }
 
-    pub(crate) fn wheel_play(&mut self, by: isize) {
-        match self.play_page().map(|page| &page.view) {
-            Some(PlayView::Choosing(_)) => self.move_in_chooser(by),
-            Some(PlayView::Playing(_)) => self.move_or_scroll_the_session(by),
-            _ if by < 0 => self.scroll_the_play_page(KeyCode::Up),
-            _ => self.scroll_the_play_page(KeyCode::Down),
-        }
-    }
-
-    fn move_or_scroll_the_session(&mut self, by: isize) {
+    pub(crate) fn move_or_scroll_the_session(&mut self, by: isize) {
         let Some(page) = self.play_page_mut() else {
             return;
         };
@@ -114,15 +97,7 @@ impl App {
         }
     }
 
-    pub(crate) fn move_in_chooser(&mut self, by: isize) {
-        if let Some(chooser) = self.chooser_mut() {
-            let last = chooser.selectable().len().saturating_sub(1);
-            chooser.selected = chooser.selected.saturating_add_signed(by).min(last);
-        }
-    }
-
     fn on_choosing_key(&mut self, key: KeyEvent) {
-        let rows = self.page_rows as isize;
         let Some(chooser) = self.chooser_mut() else {
             return;
         };
@@ -133,10 +108,9 @@ impl App {
             }
             KeyCode::Esc => self.leave_the_chooser(),
             KeyCode::Backspace if chooser.filter.value().is_empty() => self.leave_the_chooser(),
-            KeyCode::Up => self.move_in_chooser(-1),
-            KeyCode::Down => self.move_in_chooser(1),
-            KeyCode::PageUp => self.move_in_chooser(-rows),
-            KeyCode::PageDown => self.move_in_chooser(rows),
+            KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
+                self.move_by_key(key.code);
+            }
             KeyCode::Enter => self.take_choice(),
             KeyCode::Right if matches!(chooser.current(), Some(ChoiceRow::OtherVersions(_))) => {
                 chooser.shows_others = true;
@@ -157,8 +131,9 @@ impl App {
             KeyCode::Char('?') => return self.open_page(Page::Help { scroll: 0 }),
             KeyCode::Char('K') => return self.kill_the_game(),
             KeyCode::Enter => return self.activate_play_focus(),
-            KeyCode::Up | KeyCode::Char('k') => return self.move_or_scroll_the_session(-1),
-            KeyCode::Down | KeyCode::Char('j') => return self.move_or_scroll_the_session(1),
+            KeyCode::Up | KeyCode::Down | KeyCode::Char('k' | 'j') => {
+                return self.move_by_key(key.code);
+            }
             _ => {}
         }
         let Some(session) = self.session_mut() else {

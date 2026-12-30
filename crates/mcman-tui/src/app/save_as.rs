@@ -5,7 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
 
 use crate::{
-    app::{keys::scrolled, App, Page},
+    app::{App, Page},
     worker::{SaveCommand, WorkerRequest},
 };
 
@@ -46,10 +46,7 @@ impl App {
             KeyCode::Esc => self.back(),
             KeyCode::Enter => self.confirm_save_as(),
             code @ (KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown) => {
-                let rows = self.page_rows;
-                if let Some(page) = self.save_as_page() {
-                    page.scroll = scrolled(page.scroll, code, rows);
-                }
+                self.move_by_key(code);
             }
             _ => self.type_into_focused_input(key),
         }

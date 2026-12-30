@@ -1,9 +1,12 @@
 use std::{collections::HashSet, path::PathBuf};
 
 use mcman_edit::{Edit, Entry, EntryId, InsertionPoint};
+use mcman_model::addons::AddonMeta;
 
 use crate::{
-    app::{disk::path_of, App, Details, Page, Preview, SideOf, SideSetting},
+    app::{
+        commands::Screen, disk::path_of, App, Details, Page, PageRow, Preview, SideOf, SideSetting,
+    },
     worker::{DiskRead, WorkerRequest},
 };
 
@@ -237,21 +240,12 @@ impl App {
         }));
     }
 
-    pub(crate) fn edit_file(&mut self) {
-        let path = match self.page() {
-            Page::Preview(preview) => Some(preview.path.clone()),
-            Page::Entry(_) => self.entry_on_page().as_ref().and_then(path_of),
-            _ => self
-                .current()
-                .filter(|entry| !entry.holds_entries())
-                .and_then(path_of),
-        };
-
-        self.to_open.in_editor = path.filter(|path| path.is_file());
+    pub(crate) fn edit_file(&mut self, path: PathBuf) {
+        self.to_open.in_editor = Some(path).filter(|path| path.is_file());
     }
 
-    pub(crate) fn pick_side(&mut self) {
-        let targets = self.chosen_with_a_side();
+    pub(crate) fn pick_side(&mut self, screen: Screen) {
+        let targets = self.chosen_with_a_side(screen);
         let Some(first) = targets.first() else {
             return;
         };
@@ -259,6 +253,12 @@ impl App {
         let shared = targets.iter().all(|target| target.meta.side == side);
         let written = shared.then_some(SideSetting(side));
         let ids = targets.into_iter().map(|target| target.id).collect();
+        if let Screen::EntryPage(entry) = screen {
+            self.select_page_row(entry, |row| {
+                matches!(row, PageRow::Side)
+                    || matches!(row, PageRow::Field(field) if field.name == AddonMeta::SIDE_PROPERTY)
+            });
+        }
 
         self.choose_side(SideOf::Entries(ids), written);
     }

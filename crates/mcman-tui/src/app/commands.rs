@@ -1,13 +1,29 @@
 use std::path::PathBuf;
 
+use mcman_edit::Entry;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tui_input::Input;
 
 use crate::{
-    app::{is_a_client_target, keys::moved, App, Page},
+    app::{is_a_client_target, App, Page},
     icons::Icon,
     worker::WorkerRequest,
 };
+
+#[derive(Clone, Copy)]
+pub(crate) enum Screen<'a> {
+    Tree,
+    EntryPage(&'a Entry),
+}
+
+impl Screen<'_> {
+    pub(crate) fn entry(self, app: &App) -> Option<Entry> {
+        match self {
+            Self::Tree => app.current().cloned(),
+            Self::EntryPage(entry) => Some(entry.clone()),
+        }
+    }
+}
 
 pub(crate) struct Shortcut {
     pub shown: &'static str,
@@ -36,8 +52,8 @@ impl Shortcut {
         }
     }
 
-    pub fn is_a_letter(&self) -> bool {
-        self.typed_letter().is_some()
+    pub fn is_a_character(&self) -> bool {
+        matches!(self.code, KeyCode::Char(_))
     }
 
     pub fn press(&self) -> KeyEvent {
@@ -74,8 +90,9 @@ pub(crate) struct UserCommand {
     pub icon: Icon,
     pub shortcuts: &'static [Shortcut],
     allowed_while: AllowedWhile,
-    applies: fn(&App) -> bool,
-    run: fn(&mut App),
+    applies: fn(&App, Screen) -> bool,
+    in_the_footer_if: fn(&App) -> bool,
+    run: fn(&mut App, Screen),
 }
 
 impl UserCommand {
@@ -83,8 +100,8 @@ impl UserCommand {
         name: &'static str,
         icon: Icon,
         shortcuts: &'static [Shortcut],
-        applies: fn(&App) -> bool,
-        run: fn(&mut App),
+        applies: fn(&App, Screen) -> bool,
+        run: fn(&mut App, Screen),
     ) -> Self {
         Self {
             name,
@@ -92,6 +109,7 @@ impl UserCommand {
             shortcuts,
             allowed_while: AllowedWhile::Idle,
             applies,
+            in_the_footer_if: |_| true,
             run,
         }
     }
@@ -102,12 +120,21 @@ impl UserCommand {
         self
     }
 
+    const fn in_the_footer_if(mut self, in_the_footer_if: fn(&App) -> bool) -> Self {
+        self.in_the_footer_if = in_the_footer_if;
+
+        self
+    }
+
     pub fn letter(&self) -> Option<char> {
         self.shortcuts.iter().find_map(Shortcut::typed_letter)
     }
 
-    pub fn on_key(key: KeyEvent) -> Option<&'static Self> {
-        COMMANDS.iter().find(|command| {
+    pub fn on_key<'a>(
+        commands: impl IntoIterator<Item = &'a Self>,
+        key: KeyEvent,
+    ) -> Option<&'a Self> {
+        commands.into_iter().find(|command| {
             command
                 .shortcuts
                 .iter()
@@ -125,8 +152,16 @@ impl UserCommand {
 
     pub fn run_if_allowed(&self, app: &mut App) {
         if self.is_allowed(app) {
-            (self.run)(app);
+            self.run(app, Screen::Tree);
         }
+    }
+
+    pub fn run(&self, app: &mut App, screen: Screen) {
+        (self.run)(app, screen);
+    }
+
+    pub fn is_in_the_footer(&self, app: &App, screen: Screen) -> bool {
+        (self.in_the_footer_if)(app) && (self.applies)(app, screen)
     }
 }
 
@@ -134,8 +169,8 @@ pub(crate) const ADD: UserCommand = UserCommand::new(
     "Add",
     Icon::Add,
     &[Shortcut::letter("a", 'a'), Shortcut::letter("+", '+')],
-    |_| true,
-    App::add_at_cursor,
+    |_, _| true,
+    |app, _| app.add_at_cursor(),
 );
 
 pub(crate) const EDIT: UserCommand = UserCommand::new(
@@ -145,43 +180,82 @@ pub(crate) const EDIT: UserCommand = UserCommand::new(
         Shortcut::letter("e", 'e'),
         Shortcut::of("tab", KeyCode::Tab),
     ],
-    |app| app.current().is_some(),
-    App::open_row,
+    |app, _| app.current().is_some(),
+    |app, _| app.open_row(),
+)
+.in_the_footer_if(|app| {
+    app.current()
+        .is_some_and(|entry| app.can_fold(entry) && app.has_its_own_page(entry))
+});
+
+pub(crate) const RENAME: UserCommand = UserCommand::new(
+    "Rename",
+    Icon::Meta,
+    &[
+        Shortcut::of("F2", KeyCode::F(2)),
+        Shortcut::letter("r", 'r'),
+    ],
+    |app, screen| {
+        screen
+            .entry(app)
+            .is_some_and(|entry| app.name_field(&entry).is_some())
+    },
+    App::rename,
 );
 
 pub(crate) const MOVE: UserCommand = UserCommand::new(
     "Move",
     Icon::Held,
     &[Shortcut::letter("m", 'm')],
-    |app| {
-        app.current()
-            .is_some_and(|entry| app.document.actions(entry).relocate)
+    |app, screen| match screen {
+        Screen::Tree => app
+            .current()
+            .is_some_and(|entry| app.document.actions(entry).relocate),
+        Screen::EntryPage(entry) => app.can_be_moved_elsewhere(entry),
     },
-    App::pick_up,
+    |app, screen| match screen {
+        Screen::Tree => app.pick_up(),
+        Screen::EntryPage(entry) => app.choose_new_folder(entry),
+    },
 );
 
 pub(crate) const SIDE: UserCommand = UserCommand::new(
     "Side",
     Icon::Client,
     &[Shortcut::letter("s", 's')],
-    |app| !app.chosen_with_a_side().is_empty() && !app.document.side_choices().is_empty(),
+    |app, screen| {
+        !app.chosen_with_a_side(screen).is_empty() && !app.document.side_choices().is_empty()
+    },
     App::pick_side,
-);
+)
+.in_the_footer_if(|app| !app.marks.is_empty());
 
 pub(crate) const UPDATE: UserCommand = UserCommand::new(
     "Update",
     Icon::Update,
     &[Shortcut::letter("u", 'u')],
-    |app| !app.chosen_to_update().is_empty(),
+    |app, screen| !app.chosen_to_update(screen).is_empty(),
     App::update,
+)
+.in_the_footer_if(|app| !app.marks.is_empty());
+
+pub(crate) const SAVE: UserCommand = UserCommand::new(
+    "Save",
+    Icon::Save,
+    &[
+        Shortcut::with("ctrl+s", KeyModifiers::CONTROL, KeyCode::Char('s')),
+        Shortcut::letter("w", 'w'),
+    ],
+    |app, _| app.is_unsaved(),
+    |app, _| app.save_from_anywhere(),
 );
 
 pub(crate) const SAVE_AS: UserCommand = UserCommand::new(
     "Save as",
     Icon::Save,
     &[Shortcut::letter("S", 'S')],
-    |app| !app.is_browsing() && !app.file.is_an_instance(),
-    App::save_as,
+    |app, _| !app.is_browsing() && !app.file.is_an_instance(),
+    |app, _| app.save_as(),
 );
 
 pub(crate) const DELETE: UserCommand = UserCommand::new(
@@ -191,11 +265,11 @@ pub(crate) const DELETE: UserCommand = UserCommand::new(
         Shortcut::of("del", KeyCode::Delete),
         Shortcut::letter("d", 'd'),
     ],
-    |app| {
-        !app.marks.is_empty()
-            || app
-                .current()
-                .is_some_and(|entry| app.document.actions(entry).remove)
+    |app, screen| {
+        matches!(screen, Screen::Tree) && !app.marks.is_empty()
+            || screen
+                .entry(app)
+                .is_some_and(|entry| app.document.actions(&entry).remove)
     },
     App::remove,
 );
@@ -204,27 +278,36 @@ pub(crate) const BUILD: UserCommand = UserCommand::new(
     "Build",
     Icon::Build,
     &[Shortcut::letter("b", 'b')],
-    |app| app.target_under_the_cursor().is_some(),
-    App::build_the_target,
+    |app, screen| app.target_of(screen).is_some(),
+    App::build,
 );
 
 pub(crate) const PLAY: UserCommand = UserCommand::new(
     "Play",
     Icon::PrismLauncher,
     &[Shortcut::letter("p", 'p')],
-    |app| {
-        app.target_under_the_cursor()
+    |app, screen| {
+        app.target_of(screen)
             .is_some_and(|target| is_a_client_target(&target))
     },
-    App::play_the_target,
+    App::play,
 );
+
+pub(crate) const KEYS: UserCommand = UserCommand::new(
+    "Keys",
+    Icon::Unknown,
+    &[Shortcut::letter("?", '?')],
+    |_, _| true,
+    |app, _| app.open_page(Page::Help { scroll: 0 }),
+)
+.allowed_while(AllowedWhile::Anything);
 
 pub(crate) const QUIT: UserCommand = UserCommand::new(
     "Quit",
     Icon::Quit,
     &[Shortcut::letter("q", 'q')],
-    |_| true,
-    App::ask_to_quit,
+    |_, _| true,
+    |app, _| app.ask_to_quit(),
 )
 .allowed_while(AllowedWhile::Anything);
 
@@ -234,37 +317,25 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Add addon",
         Icon::Box,
         &[Shortcut::letter("A", 'A')],
-        |_| true,
-        App::choose_a_source,
+        |_, _| true,
+        |app, _| app.choose_a_source(),
     ),
     EDIT,
-    UserCommand::new(
-        "Rename",
-        Icon::Meta,
-        &[
-            Shortcut::of("F2", KeyCode::F(2)),
-            Shortcut::letter("r", 'r'),
-        ],
-        |app| {
-            app.current()
-                .is_some_and(|entry| app.name_field(entry).is_some())
-        },
-        App::rename_at_cursor,
-    ),
+    RENAME,
     MOVE,
     UserCommand::new(
         "Move up",
         Icon::Held,
         &[Shortcut::with("alt+up", KeyModifiers::ALT, KeyCode::Up)],
-        |app| app.can_nudge(true),
-        |app| app.nudge(true),
+        |app, _| app.can_nudge(true),
+        |app, _| app.nudge(true),
     ),
     UserCommand::new(
         "Move down",
         Icon::Held,
         &[Shortcut::with("alt+down", KeyModifiers::ALT, KeyCode::Down)],
-        |app| app.can_nudge(false),
-        |app| app.nudge(false),
+        |app, _| app.can_nudge(false),
+        |app, _| app.nudge(false),
     ),
     SIDE,
     UPDATE,
@@ -272,19 +343,19 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Update all",
         Icon::Update,
         &[],
-        |app| !app.is_choosing_the_pack() && !app.updatable().is_empty(),
-        App::update_all,
+        |app, _| !app.is_choosing_the_pack() && !app.updatable().is_empty(),
+        |app, _| app.update_all(),
     ),
     DELETE,
     UserCommand::new(
         "Mark",
         Icon::Marked,
         &[Shortcut::letter("space", ' ')],
-        |app| {
+        |app, _| {
             app.current()
                 .is_some_and(|entry| app.document.actions(entry).remove)
         },
-        App::toggle_mark,
+        |app, _| app.toggle_mark(),
     ),
     BUILD,
     PLAY,
@@ -292,26 +363,17 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Check",
         Icon::Run,
         &[],
-        |app| app.document.manifest().is_some(),
-        App::check_the_pack,
+        |app, _| app.document.manifest().is_some(),
+        |app, _| app.check_the_pack(),
     ),
     UserCommand::new(
         "Open target folder",
         Icon::FolderOpen,
         &[],
-        |app| app.folder_of_the_target().is_some(),
-        App::open_the_target_folder,
+        |app, _| app.folder_of_the_target().is_some(),
+        |app, _| app.open_the_target_folder(),
     ),
-    UserCommand::new(
-        "Save",
-        Icon::Save,
-        &[
-            Shortcut::with("ctrl+s", KeyModifiers::CONTROL, KeyCode::Char('s')),
-            Shortcut::letter("w", 'w'),
-        ],
-        App::is_unsaved,
-        |app| app.save(None),
-    ),
+    SAVE,
     SAVE_AS,
     UserCommand::new(
         "Undo",
@@ -321,70 +383,72 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
             KeyModifiers::CONTROL,
             KeyCode::Char('z'),
         )],
-        |app| !app.history.is_empty(),
-        App::undo,
+        |app, _| !app.history.is_empty(),
+        |app, _| app.undo(),
     ),
     UserCommand::new(
         "Reload from disk",
         Icon::Overwrite,
         &[],
-        |app| !app.is_unsaved(),
-        App::reload_from_disk,
+        |app, _| !app.is_unsaved(),
+        |app, _| app.reload_from_disk(),
     ),
     UserCommand::new(
         "Open manifest in editor",
         Icon::Pack,
         &[],
-        |app| !app.is_unsaved() && app.file.archive().is_none(),
-        App::edit_the_manifest,
+        |app, _| !app.is_unsaved() && app.file.archive().is_none(),
+        |app, _| app.edit_the_manifest(),
     ),
     UserCommand::new(
         "Find",
         Icon::Details,
         &[Shortcut::letter("/", '/')],
-        |_| true,
-        |app| app.typing_filter = true,
+        |_, _| true,
+        |app, _| app.typing_filter = true,
     )
     .allowed_while(AllowedWhile::CarryingARow),
     UserCommand::new(
         "Fold all",
         Icon::Closed,
         &[Shortcut::letter("-", '-')],
-        |app| app.can_fold_any(&app.folders()),
-        |app| app.fold(&app.folders()),
+        |app, _| app.can_fold_any(&app.folders()),
+        |app, _| app.fold(&app.folders()),
     ),
     UserCommand::new(
         "Unfold all",
         Icon::Opened,
         &[Shortcut::letter("=", '=')],
-        |app| app.can_unfold_any(&app.folders()),
-        |app| app.unfold(&app.folders()),
+        |app, _| app.can_unfold_any(&app.folders()),
+        |app, _| app.unfold(&app.folders()),
     ),
     UserCommand::new(
         "Fold others",
         Icon::Closed,
         &[],
-        |app| app.can_fold_any(&app.folders_beside_the_cursor()),
-        |app| app.fold(&app.folders_beside_the_cursor()),
+        |app, _| app.can_fold_any(&app.folders_beside_the_cursor()),
+        |app, _| app.fold(&app.folders_beside_the_cursor()),
     ),
     UserCommand::new(
         "Settings",
         Icon::Settings,
         &[Shortcut::letter(",", ',')],
-        |_| true,
-        |app| app.open_page(Page::Settings { selected: 0 }),
+        |_, _| true,
+        |app, _| app.open_page(Page::Settings { selected: 0 }),
     )
     .allowed_while(AllowedWhile::Anything),
-    UserCommand::new(
-        "Keys",
-        Icon::Unknown,
-        &[Shortcut::letter("?", '?')],
-        |_| true,
-        |app| app.open_page(Page::Help { scroll: 0 }),
-    )
-    .allowed_while(AllowedWhile::Anything),
+    KEYS,
     QUIT,
 ];
+
+pub(crate) const ENTRY_PAGE_COMMANDS: [&UserCommand; 9] = [
+    &DELETE, &RENAME, &SIDE, &MOVE, &UPDATE, &SAVE, &PLAY, &BUILD, &KEYS,
+];
+pub(crate) const TREE_FOOTER_COMMANDS: [&UserCommand; 9] = [
+    &EDIT, &PLAY, &BUILD, &ADD, &UPDATE, &SIDE, &DELETE, &SAVE, &KEYS,
+];
+pub(crate) const ENTRY_PAGE_FOOTER_COMMANDS: [&UserCommand; 5] =
+    [&DELETE, &PLAY, &BUILD, &SAVE, &KEYS];
 
 const PALETTE: [Shortcut; 2] = [
     Shortcut::letter(":", ':'),
@@ -417,7 +481,7 @@ impl App {
     pub(crate) fn open_palette(&mut self) {
         let offered = COMMANDS
             .iter()
-            .filter(|command| command.is_allowed(self) && (command.applies)(self))
+            .filter(|command| command.is_allowed(self) && (command.applies)(self, Screen::Tree))
             .collect();
 
         self.open_page(Page::Commands(Palette {
@@ -446,7 +510,6 @@ impl App {
     }
 
     pub(crate) fn on_palette_key(&mut self, key: KeyEvent) {
-        let page_rows = self.page_rows;
         match key.code {
             KeyCode::Esc => self.back(),
             KeyCode::Backspace
@@ -458,17 +521,14 @@ impl App {
             }
             KeyCode::Enter => self.run_chosen_command(),
             KeyCode::Up | KeyCode::Down | KeyCode::PageUp | KeyCode::PageDown => {
-                if let Some(Page::Commands(palette)) = self.page_mut() {
-                    let count = palette.shown().len();
-                    palette.selected = moved(palette.selected, key.code, count, page_rows);
-                }
+                self.move_by_key(key.code);
             }
             _ => self.type_into_focused_input(key),
         }
     }
 
     pub(crate) fn folder_of_the_target(&self) -> Option<PathBuf> {
-        let target = self.target_under_the_cursor()?;
+        let target = self.target_of(Screen::Tree)?;
         let folder = self.root().join(target.target()?.path.as_ref()?);
 
         folder.is_dir().then_some(folder)
