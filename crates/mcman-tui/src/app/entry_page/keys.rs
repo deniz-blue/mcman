@@ -156,7 +156,7 @@ impl App {
         if version_is_picked_from_a_list(entry) {
             self.open_versions_of_entry(entry);
         } else {
-            let written = entry.version.clone();
+            let written = entry.version().number().map(str::to_owned);
             self.start_typing(field.to_owned(), FieldKind::Text, written);
         }
     }
@@ -170,14 +170,17 @@ impl App {
     }
 
     fn choose_side_on_page(&mut self) {
-        let Some(entry) = self.entry_on_page().filter(|entry| entry.actions.set_side) else {
+        let Some(entry) = self
+            .entry_on_page()
+            .filter(|entry| self.document.actions(entry).set_side)
+        else {
             return;
         };
         self.select_page_row(|row| {
             matches!(row, PageRow::Side)
                 || matches!(row, PageRow::Field(field) if field.name == AddonMeta::SIDE_PROPERTY)
         });
-        let written = Some(SideSetting(entry.side.own));
+        let written = Some(SideSetting(entry.side));
         self.choose_side(SideOf::Entries(vec![entry.id]), written);
     }
 

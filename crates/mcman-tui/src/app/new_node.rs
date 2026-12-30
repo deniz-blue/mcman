@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 
 use mcman_edit::{
-    kdl::blank_fields, AllowedValue, Edit, Entry, EntryField, EntryId, EntryKind, FieldKind,
-    FieldValue, InsertionPoint,
+    kdl::blank_fields, AllowedValue, Edit, Entry, EntryField, EntryId, FieldKind, FieldValue,
+    InsertionPoint, Row, Setting,
 };
 use mcman_editing::source_kind::SourceKind;
 use mcman_model::project_kind::ProjectKind;
@@ -10,7 +10,7 @@ use mcman_model::{manifest::TargetType, platform::PlatformKind};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::{
-    app::{confirm::lineage, keys::moved, App, Folder, NameToType, Page},
+    app::{keys::moved, App, Folder, NameToType, Page},
     icons::Icon,
     view::addon_icon,
 };
@@ -128,13 +128,9 @@ pub(crate) fn build_path(name: &str) -> String {
     format!("{BUILD_FOLDER}/{name}")
 }
 
-fn any_named(entries: &[Entry], kind: EntryKind, name: &str) -> bool {
-    Entry::walk(entries).any(|entry| entry.kind == kind && entry.name == name)
-}
-
 fn folders_in_use(entries: &[Entry], found: &mut Vec<String>) {
     for entry in Entry::walk(entries) {
-        if entry.kind == EntryKind::Directory {
+        if matches!(entry.row, Row::Folder(mcman_edit::Folder::Directory, _)) {
             let folder = entry.inner_folder();
             if !folder.is_empty() && !found.contains(&folder) {
                 found.push(folder);
@@ -195,15 +191,16 @@ fn source_named(type_name: &str) -> Option<SourceKind> {
 }
 
 pub(crate) fn format_logo(entry: &Entry, field: &EntryField, choice: &str) -> Option<Icon> {
-    let node = match entry.kind {
-        EntryKind::Target => "target",
-        EntryKind::Include => "include",
-        _ => return None,
-    };
-    let (deciding, _) = variants_of(node)?;
+    if !matches!(
+        entry.row,
+        Row::Setting(Setting::Target, _) | Row::Include(..)
+    ) {
+        return None;
+    }
+    let (deciding, _) = variants_of(entry.node_name())?;
 
     (field.name == deciding)
-        .then(|| logo_of_variant(node, choice))
+        .then(|| logo_of_variant(entry.node_name(), choice))
         .flatten()
 }
 
@@ -212,11 +209,11 @@ impl App {
         let anchor = self.anchor_for_placing();
         let (container, place) = match anchor {
             None => (&self.top, InsertionPoint::End),
-            Some(entry) if entry.holds_entries() && entry.kind != EntryKind::Include => {
+            Some(entry) if entry.holds_entries() && !matches!(entry.row, Row::Include(..)) => {
                 (entry, InsertionPoint::Into(entry.id.clone()))
             }
             Some(entry) => {
-                let above = lineage(&self.entries, &entry.id).unwrap_or_default();
+                let above = Entry::lineage(&self.entries, &entry.id).unwrap_or_default();
                 let parent = above.iter().rev().nth(1).copied().unwrap_or(&self.top);
 
                 (parent, InsertionPoint::After(entry.id.clone()))
@@ -228,9 +225,10 @@ impl App {
 
     pub(crate) fn add_at_cursor(&mut self) {
         let (container, place) = self.place_of_a_new_node();
+        let takes = self.document.takes(container);
         let choices: Vec<MenuChoice> = KINDS
             .iter()
-            .filter(|kind| container.takes.contains(&kind.node))
+            .filter(|kind| takes.contains(&kind.node))
             .copied()
             .collect();
 
@@ -367,7 +365,7 @@ impl App {
 
     // A target may declare each platform once, however many groups it is under.
     fn platforms_above_and_below(&self, container: &Entry) -> HashSet<&str> {
-        let above = lineage(&self.entries, &container.id).unwrap_or_default();
+        let above = Entry::lineage(&self.entries, &container.id).unwrap_or_default();
         let mut found: Vec<&Entry> = std::iter::once(&self.entries)
             .chain(above.iter().map(|holder| &holder.children))
             .flatten()
@@ -379,7 +377,7 @@ impl App {
 
         found
             .into_iter()
-            .filter(|entry| entry.kind == EntryKind::Platform)
+            .filter(|entry| matches!(entry.row, Row::Setting(Setting::Platform, _)))
             .map(|entry| entry.name.as_str())
             .collect()
     }
@@ -405,7 +403,10 @@ impl App {
     }
 
     fn folders_to_suggest(&self, container: &Entry) -> Vec<Folder> {
-        if !matches!(container.kind, EntryKind::Pack | EntryKind::Group) {
+        if !matches!(
+            container.row,
+            Row::Pack { .. } | Row::Folder(mcman_edit::Folder::Group(_), _)
+        ) {
             return Vec::new();
         }
         let header = self.header_of(Some(container));
@@ -439,7 +440,10 @@ impl App {
                 (vec![text(&first, NAMELESS_FOLDER)], Some(to_type))
             }
             ("group", _) => {
-                let taken = |name: &str| any_named(&self.entries, EntryKind::Group, name);
+                let taken = |name: &str| {
+                    Entry::walk(&self.entries)
+                        .any(|entry| entry.group_header().is_some() && entry.name == name)
+                };
                 let name = unused_name("group", taken);
                 let to_type = NameToType::suggesting(first.clone(), "", Some(name.clone()));
 
@@ -490,11 +494,11 @@ impl App {
         let first_missing = || {
             let entry = self.entry_by_id(&id)?;
             let missing = entry
-                .fields
-                .into_iter()
+                .fields()
+                .iter()
                 .find(|field| field.required && field.value.is_none())?;
 
-            Some(NameToType::suggesting(missing.name, "", None))
+            Some(NameToType::suggesting(missing.name.clone(), "", None))
         };
         if let Some(wanted) = to_type.or_else(first_missing) {
             self.ask_for_the_name(node, id, undo_to, wanted);

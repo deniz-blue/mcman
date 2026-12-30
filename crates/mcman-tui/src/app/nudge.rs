@@ -1,9 +1,6 @@
 use mcman_edit::{Edit, Entry, InsertionPoint};
 
-use crate::{
-    app::{confirm::lineage, App},
-    settings::SortOrder,
-};
+use crate::{app::App, settings::SortOrder};
 
 impl App {
     fn can_reorder(&self) -> bool {
@@ -35,15 +32,17 @@ impl App {
     }
 
     fn place_one_row_away(&self, is_up: bool) -> Option<InsertionPoint> {
-        let entry = self.current().filter(|entry| entry.actions.relocate)?;
-        let above = lineage(&self.entries, &entry.id)?;
+        let entry = self
+            .current()
+            .filter(|entry| self.document.actions(entry).relocate)?;
+        let above = Entry::lineage(&self.entries, &entry.id)?;
         let mut outward = above.iter().rev().skip(1).copied();
         let parent = outward.next();
         let grandparent = outward.next().unwrap_or(&self.top);
         let siblings: Vec<&Entry> = parent
             .map_or(&self.entries, |parent| &parent.children)
             .iter()
-            .filter(|sibling| !sibling.kind.is_on_disk())
+            .filter(|sibling| !sibling.is_on_disk())
             .collect();
         let at = siblings.iter().position(|sibling| sibling.id == entry.id)?;
         let neighbour = if is_up {
@@ -51,11 +50,11 @@ impl App {
         } else {
             siblings.get(at + 1).copied()
         };
-        let takes_it = |holder: &Entry| holder.takes.contains(&entry.node);
+        let takes_it = |holder: &Entry| self.document.takes(holder).contains(&entry.node_name());
 
         match neighbour {
             Some(next) if self.is_open(next) && takes_it(next) => {
-                let first = next.children.iter().find(|child| !child.kind.is_on_disk());
+                let first = next.children.iter().find(|child| !child.is_on_disk());
 
                 Some(match first {
                     Some(first) if !is_up => InsertionPoint::Before(first.id.clone()),

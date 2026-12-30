@@ -1,6 +1,6 @@
 use mcman_edit::{
-    kdl::KdlPack, Edit, Entry, EntryId, EntryKind, FieldValue, InsertionPoint, NewAddon,
-    PackDocument, ReleaseFile,
+    kdl::KdlPack, Edit, Entry, EntryId, FieldValue, Folder, InsertionPoint, NewAddon, PackDocument,
+    ReleaseFile, Row, Setting,
 };
 use mcman_io::relative_path::RelativePath;
 use mcman_types::Side;
@@ -24,30 +24,28 @@ struct DirLine {
 impl ManifestLayout {
     pub fn of(pack: &KdlPack) -> Self {
         let mut layout = Self::default();
-        layout.read(&pack.entries(), &mut Vec::new());
+        layout.read(&pack.entries(), &mut Vec::new(), None);
 
         layout
     }
 
-    fn read(&mut self, entries: &[Entry], groups: &mut Vec<EntryId>) {
+    fn read(&mut self, entries: &[Entry], groups: &mut Vec<EntryId>, side_above: Option<Side>) {
         for entry in entries {
-            match entry.kind {
-                EntryKind::Target => self.targets.push((entry.name.clone(), groups.clone())),
-                EntryKind::Directory => {
-                    self.folders.push(DirLine {
-                        id: entry.id.clone(),
-                        groups: groups.clone(),
-                        folder: entry.inner_folder(),
-                        side: entry.side.own.or(entry.side.inherited),
-                    });
-                    self.read(&entry.children, groups);
-                }
-                EntryKind::Group => {
-                    groups.push(entry.id.clone());
-                    self.read(&entry.children, groups);
-                    groups.pop();
-                }
-                _ => {}
+            let side = entry.side.or(side_above);
+            if matches!(entry.row, Row::Setting(Setting::Target, _)) {
+                self.targets.push((entry.name.clone(), groups.clone()));
+            } else if matches!(entry.row, Row::Folder(Folder::Directory, _)) {
+                self.folders.push(DirLine {
+                    id: entry.id.clone(),
+                    groups: groups.clone(),
+                    folder: entry.inner_folder(),
+                    side,
+                });
+                self.read(&entry.children, groups, side);
+            } else if entry.group_header().is_some() {
+                groups.push(entry.id.clone());
+                self.read(&entry.children, groups, side);
+                groups.pop();
             }
         }
     }
@@ -160,12 +158,17 @@ pub fn remove_entry(pack: &mut KdlPack, span: SourceSpan) -> Result<()> {
 
 pub fn set_version(pack: &mut KdlPack, span: SourceSpan, release: &ReleaseFile) -> Result<()> {
     let entry = entry_at(pack, span)?;
-    let id = entry.id;
     let release = release.clone();
-    let edit = if entry.pinned {
-        Edit::SetVersion { id, release }
+    let edit = if entry.is_pinned() {
+        Edit::SetVersion {
+            id: entry.id,
+            release,
+        }
     } else {
-        Edit::Pin { id, release }
+        Edit::Pin {
+            id: entry.id,
+            release,
+        }
     };
     apply(pack, &edit)?;
 

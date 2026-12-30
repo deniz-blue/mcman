@@ -4,8 +4,8 @@ use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 
 use crate::{
-    files::PackFiles, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
-    PackDocument, PackHeader,
+    files::PackFiles, Actions, DocumentKind, Edit, EditError, Entry, EntryId, FileContents,
+    FileRewrite, PackDocument, PackHeader, Row,
 };
 
 mod apply;
@@ -54,6 +54,29 @@ impl PackDocument for PackwizFolderPack {
 
     fn entries(&self) -> Vec<Entry> {
         tree::entries(self)
+    }
+
+    fn actions(&self, entry: &Entry) -> Actions {
+        match &entry.row {
+            Row::Addon(_) => {
+                let is_modrinth = entry.modrinth().is_some();
+
+                Actions {
+                    remove: true,
+                    relocate: true,
+                    set_side: true,
+                    update: is_modrinth && !entry.is_pinned(),
+                    version_field: is_modrinth.then_some("version"),
+                    ..Actions::NONE
+                }
+            }
+            Row::Pack { .. }
+            | Row::Folder(..)
+            | Row::Setting(..)
+            | Row::Include(..)
+            | Row::File(_)
+            | Row::OnDisk(_) => Actions::NONE,
+        }
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {

@@ -42,7 +42,9 @@ impl App {
                     held == release.version_number || held == release.version_id
                 });
 
-                !is_held && (entry.actions.update || entry.actions.pin)
+                let actions = self.document.actions(&entry);
+
+                !is_held && (actions.update || actions.pin)
             }
             None => self.can_add(view),
         };
@@ -108,7 +110,7 @@ impl App {
             return;
         };
         match self.entry_shown(view) {
-            Some(entry) if entry.actions.update => {
+            Some(entry) if self.document.actions(&entry).update => {
                 self.edit(&Edit::SetVersion {
                     id: entry.id,
                     release,

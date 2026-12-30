@@ -1,7 +1,7 @@
-use mcman_edit::{Entry, EntryId, EntryKind};
+use mcman_edit::{Entry, EntryId, Folder, Row, Setting};
 
 use crate::{
-    app::{confirm::lineage, App, EntryPage, Page},
+    app::{App, EntryPage, Page},
     icons::Icon,
     view::{addon_icon, contents_of, icons_of},
 };
@@ -114,7 +114,7 @@ impl App {
     }
 
     fn add_crumbs_down_to(&self, id: &EntryId, here: Go, crumbs: &mut Vec<Crumb>) {
-        let mut above = lineage(&self.entries, id).unwrap_or_default();
+        let mut above = Entry::lineage(&self.entries, id).unwrap_or_default();
         let Some(entry) = above.pop() else {
             return;
         };
@@ -122,8 +122,10 @@ impl App {
             crumbs.push(self.folder_crumb(folder, Go::Entry(folder.id.clone())));
         }
         let is_a_node_with_its_own_icon = matches!(
-            entry.kind,
-            EntryKind::Target | EntryKind::Include | EntryKind::Platform | EntryKind::Group
+            entry.row,
+            Row::Setting(Setting::Target | Setting::Platform, _)
+                | Row::Include(..)
+                | Row::Folder(Folder::Group(_), _)
         );
         let icons = if is_a_node_with_its_own_icon {
             icons_of(self, entry).collect()
@@ -138,15 +140,16 @@ impl App {
     }
 
     fn folder_crumb(&self, entry: &Entry, go: Go) -> Crumb {
-        let icon = match entry.kind {
-            EntryKind::Group => Icon::Group,
-            EntryKind::Package | EntryKind::CopiedFolder => Icon::Box,
-            EntryKind::Build => Icon::Build,
+        let icon = match entry.row {
+            Row::Folder(Folder::Group(_), _) => Icon::Group,
+            Row::Folder(Folder::Package, _) => Icon::Box,
+            _ if entry.is_copied_folder() => Icon::Box,
+            Row::Setting(Setting::Build, _) => Icon::Build,
             _ => Icon::FolderOpen,
         };
-        let name = match entry.kind {
-            EntryKind::CopiedFolder => contents_of(&entry.name),
-            _ if entry.name == "." => "./".to_owned(),
+        let name = match entry.name.as_str() {
+            written if entry.is_copied_folder() => contents_of(written),
+            "." => "./".to_owned(),
             _ => self.title(entry).trim_start_matches("./").to_owned(),
         };
 
@@ -156,7 +159,7 @@ impl App {
     fn add_destination_crumbs(&self, crumbs: &mut Vec<Crumb>) {
         let folders = self
             .destination_shown()
-            .and_then(|id| lineage(&self.entries, &id))
+            .and_then(|id| Entry::lineage(&self.entries, &id))
             .unwrap_or_default();
 
         if folders.is_empty() {

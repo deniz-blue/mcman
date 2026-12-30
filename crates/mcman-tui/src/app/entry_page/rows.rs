@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, EntryField, EntryId, EntryKind, FieldKind};
+use mcman_edit::{Entry, EntryField, EntryId, FieldKind, Row, Setting};
 use mcman_editing::project_page::has_project_page;
 use mcman_model::addons::AddonKind;
 
@@ -34,7 +34,7 @@ impl PageRow {
         match self {
             Self::Problem(_) | Self::Heading(_) | Self::Info(..) => false,
             Self::Source { has_page, .. } => *has_page,
-            Self::From(_) => entry.kind != EntryKind::CopiedFolder,
+            Self::From(_) => !entry.is_copied_folder(),
             _ => true,
         }
     }
@@ -92,13 +92,9 @@ fn is_of_your_own_files(entry: &Entry) -> bool {
     )
 }
 
-fn is_an_addon(entry: &Entry) -> bool {
-    entry.addon_kind().is_some() || entry.kind == EntryKind::Addon
-}
-
 fn where_it_comes_from(entry: &Entry) -> Option<PageRow> {
     if is_of_your_own_files(entry) {
-        return (!entry.is_missing_its_name).then(|| PageRow::From(entry.name.clone()));
+        return (!entry.is_unnamed()).then(|| PageRow::From(entry.name.clone()));
     }
     let kind = entry.addon_kind()?;
     let has_page = project_of(entry).is_some();
@@ -110,7 +106,7 @@ fn node_parts(entry: &Entry) -> PageParts {
     let is_unwritten_checksum =
         |field: &&EntryField| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());
     let fields = entry
-        .fields
+        .fields()
         .iter()
         .filter(|field| !is_unwritten_checksum(field))
         .cloned()
@@ -149,7 +145,7 @@ impl App {
 
     fn pack_parts(&self, pack: &Entry) -> PageParts {
         let made_for = pack
-            .details
+            .details()
             .iter()
             .map(|(label, value)| PageRow::Info(label, value.clone()));
         let info = [
@@ -164,7 +160,7 @@ impl App {
                 .cloned()
                 .map(PageRow::Problem)
                 .collect(),
-            fields: pack.fields.iter().cloned().map(PageRow::Field).collect(),
+            fields: pack.fields().iter().cloned().map(PageRow::Field).collect(),
             buttons: (updatable > 0)
                 .then_some(PageRow::UpdateAll(updatable))
                 .into_iter()
@@ -190,20 +186,21 @@ impl App {
 
         let nothing_matches = self.problem_of(entry).map(PageRow::Problem);
         parts.problems.extend(nothing_matches);
+        let actions = self.document.actions(entry);
         parts
             .fields
-            .extend(entry.version_field.map(PageRow::Version));
+            .extend(actions.version_field.map(PageRow::Version));
         parts
             .fields
-            .extend(entry.actions.set_side.then_some(PageRow::Side));
-        let listed = entry.fields.iter().filter(|field| is_listed(field));
+            .extend(actions.set_side.then_some(PageRow::Side));
+        let listed = entry.fields().iter().filter(|field| is_listed(field));
         parts.fields.extend(listed.cloned().map(PageRow::Field));
-        let says_overwrite = entry.overwrite.own.or(entry.overwrite.inherited).is_some();
+        let says_overwrite = Entry::effective_overwrite(&self.entries, &entry.id).is_some();
         if is_of_your_own_files(entry) || says_overwrite {
             parts.fields.push(PageRow::Overwrite);
         }
 
-        let newer = self.newer(entry).filter(|_| entry.actions.update);
+        let newer = self.newer(entry).filter(|_| actions.update);
         parts
             .buttons
             .extend(newer.map(|release| PageRow::Update(release.version_number)));
@@ -220,16 +217,18 @@ impl App {
     }
 
     pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
-        let mut parts = match entry.kind {
-            EntryKind::Pack => self.pack_parts(entry),
-            EntryKind::Target => self.target_parts(entry),
-            _ if is_an_addon(entry) => self.addon_parts(entry),
-            _ => node_parts(entry),
+        let mut parts = match entry.row {
+            Row::Pack { .. } => self.pack_parts(entry),
+            Row::Setting(Setting::Target, _) => self.target_parts(entry),
+            Row::Addon(_) | Row::File(_) => self.addon_parts(entry),
+            Row::Folder(..) | Row::Setting(..) | Row::Include(..) | Row::OnDisk(_) => {
+                node_parts(entry)
+            }
         };
         if self.can_be_moved_elsewhere(entry) {
             parts.buttons.push(PageRow::Move);
         }
-        if entry.actions.remove {
+        if self.document.actions(entry).remove {
             parts.buttons.push(PageRow::Remove);
         }
 

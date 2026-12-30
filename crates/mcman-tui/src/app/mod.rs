@@ -7,7 +7,7 @@ use std::{
     time::Instant,
 };
 
-use mcman_edit::{Entry, EntryId, EntryKind, InsertionPoint, PackDocument, PackHeader};
+use mcman_edit::{Entry, EntryId, InsertionPoint, PackDocument, PackHeader, Row};
 use mcman_editing::{
     describe::{AddonInfo, DescriptionKey, Descriptions},
     lock::LockedVersions,
@@ -21,7 +21,6 @@ use ratatui::layout::{Position, Rect};
 use tui_input::Input;
 
 use crate::{
-    app::confirm::lineage,
     art::IconArt,
     colors::Colors,
     hits::{ClickTarget, Hits},
@@ -431,7 +430,14 @@ impl App {
     }
 
     pub(crate) fn info(&self, entry: &Entry) -> Option<&ProjectInfo> {
-        self.projects.get(&EntryKey::of(entry)?)
+        self.projects.get(&self.key_of(entry)?)
+    }
+
+    fn key_of(&self, entry: &Entry) -> Option<EntryKey> {
+        entry.modrinth()?;
+        let here = Entry::header_above(&self.entries, &entry.id).map(Arc::as_ref);
+
+        EntryKey::of(entry, here)
     }
 
     pub(crate) fn problem_of(&self, entry: &Entry) -> Option<String> {
@@ -441,13 +447,13 @@ impl App {
     }
 
     pub(crate) fn description(&self, entry: &Entry) -> Option<&AddonInfo> {
-        let key = DescriptionKey::of(entry.addon.as_ref()?);
+        let key = DescriptionKey::of(entry.addon()?);
 
         self.descriptions.get(&key)?.as_deref()
     }
 
     pub(crate) fn is_being_described(&self, entry: &Entry) -> bool {
-        let Some(addon) = &entry.addon else {
+        let Some(addon) = entry.addon() else {
             return false;
         };
 
@@ -466,15 +472,13 @@ impl App {
     }
 
     pub(crate) fn header_of(&self, entry: Option<&Entry>) -> Arc<PackHeader> {
-        entry
-            .and_then(|entry| entry.header_here.clone())
-            .unwrap_or_else(|| Arc::new(self.header.clone()))
+        self.header_for(entry.map(|entry| &entry.id))
     }
 
     pub(crate) fn header_for(&self, id: Option<&EntryId>) -> Arc<PackHeader> {
-        let above = id.and_then(|id| lineage(&self.entries, id));
-
-        self.header_of(above.and_then(|above| above.last().copied()))
+        id.and_then(|id| Entry::header_above(&self.entries, id))
+            .cloned()
+            .unwrap_or_else(|| Arc::new(self.header.clone()))
     }
 
     pub(crate) fn header_here(&self) -> Arc<PackHeader> {
@@ -528,15 +532,16 @@ impl App {
 
     pub(crate) fn first_entry_row(&self) -> usize {
         let rows = self.rows();
-        let is_setting = |kind| {
+        let is_setting = |entry: &Entry| {
             matches!(
-                kind,
-                EntryKind::Pack | EntryKind::Platform | EntryKind::Meta
+                entry.row,
+                Row::Pack { .. }
+                    | Row::Setting(mcman_edit::Setting::Platform | mcman_edit::Setting::Meta, _)
             )
         };
 
         rows.iter()
-            .position(|row| !is_setting(row.entry.kind))
+            .position(|row| !is_setting(row.entry))
             .unwrap_or(rows.len().saturating_sub(1).min(1))
     }
 
@@ -553,9 +558,9 @@ impl App {
 }
 
 fn rank_by_name(entry: &Entry) -> u8 {
-    match entry.kind {
-        EntryKind::Platform | EntryKind::Meta => 0,
-        EntryKind::Target => 3,
+    match entry.row {
+        Row::Setting(mcman_edit::Setting::Platform | mcman_edit::Setting::Meta, _) => 0,
+        Row::Setting(mcman_edit::Setting::Target, _) => 3,
         _ if entry.holds_entries() => 1,
         _ => 2,
     }
@@ -571,7 +576,7 @@ fn sort_by_name(entries: &mut [Entry], name: &dyn Fn(&Entry) -> String) {
     });
 
     for entry in entries {
-        if !entry.kind.is_on_disk() {
+        if !entry.is_on_disk() {
             sort_by_name(&mut entry.children, name);
         }
     }

@@ -1,7 +1,4 @@
-use mcman_kdl::KdlNamedNode;
-use mcman_model::{addons::Addon, manifest::Directory};
-
-use crate::{Entry, EntryId, EntryKind};
+use crate::{Entry, EntryId, Folder, Row};
 
 pub(crate) fn in_directories(files: Vec<Entry>) -> Vec<Entry> {
     let mut roots = Vec::new();
@@ -26,10 +23,9 @@ fn place(entries: &mut Vec<Entry>, file: Entry, from: usize) {
     let index = if let Some(index) = entries.iter().position(|entry| entry.id == id) {
         index
     } else {
-        let mut folder = Entry::new(id, EntryKind::Directory, &file.folder[from..end]);
+        let row = Row::Folder(Folder::Directory, Vec::new());
+        let mut folder = Entry::new(id, &file.folder[from..end], row);
         folder.folder = file.folder[..from.saturating_sub(1)].to_owned();
-        folder.node = Directory::NODE_NAME;
-        folder.takes = vec![Addon::NODE_NAME];
         entries.push(folder);
         entries.len() - 1
     };
@@ -40,7 +36,7 @@ fn place(entries: &mut Vec<Entry>, file: Entry, from: usize) {
 fn sort(entries: &mut [Entry]) {
     entries.sort_by_cached_key(|entry| {
         (
-            entry.kind != EntryKind::Directory,
+            !matches!(entry.row, Row::Folder(Folder::Directory, _)),
             entry.name.to_lowercase(),
         )
     });

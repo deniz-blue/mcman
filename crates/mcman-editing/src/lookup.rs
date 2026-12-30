@@ -1,4 +1,7 @@
-use std::collections::{BTreeMap, HashMap};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use futures::{stream, StreamExt};
 use mcman_api::modrinth::{
@@ -47,14 +50,13 @@ pub struct EntryKey {
 }
 
 impl EntryKey {
-    pub fn of(entry: &Entry) -> Option<EntryKey> {
+    pub fn of(entry: &Entry, here: Option<&PackHeader>) -> Option<EntryKey> {
         let modrinth = entry.modrinth()?;
-        let here = entry.header_here.as_deref();
 
         Some(EntryKey {
             project: modrinth.id.clone(),
             version_id: entry.modrinth_version_id().map(str::to_owned),
-            version: entry.version.clone(),
+            version: entry.version().number().map(str::to_owned),
             channel: entry.channel(),
             loader: modrinth.loader.clone(),
             folder: entry.folder.clone(),
@@ -68,7 +70,7 @@ impl ProjectInfo {
     pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
         self.newer
             .as_ref()
-            .filter(|release| entry.version.as_deref() != Some(release.version_number.as_str()))
+            .filter(|release| entry.version().number() != Some(release.version_number.as_str()))
     }
 }
 
@@ -76,27 +78,36 @@ pub type Projects = HashMap<EntryKey, ProjectInfo>;
 
 struct ProjectLookup<'a> {
     entry: &'a Entry,
+    here: Option<&'a PackHeader>,
     project: &'a str,
     loaders: Vec<String>,
     minecraft: Option<String>,
 }
 
-fn add_lookups<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<ProjectLookup<'a>>) {
-    for entry in Entry::walk(entries) {
+fn add_lookups<'a>(
+    entries: &'a [Entry],
+    above: Option<&'a PackHeader>,
+    pack: &PackHeader,
+    found: &mut Vec<ProjectLookup<'a>>,
+) {
+    for entry in entries {
+        let here = entry.group_header().map(Arc::as_ref).or(above);
         if let Some(modrinth) = entry.modrinth() {
-            let here = entry.header_here.as_deref().unwrap_or(header);
+            let header = here.unwrap_or(pack);
             let loaders = match &modrinth.loader {
                 Some(loader) => vec![loader.clone()],
-                None => ProjectKind::loaders_for_folder(&entry.folder, &here.loaders),
+                None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
             };
 
             found.push(ProjectLookup {
                 entry,
+                here,
                 project: &modrinth.id,
                 loaders,
-                minecraft: here.minecraft.clone(),
+                minecraft: header.minecraft.clone(),
             });
         }
+        add_lookups(&entry.children, here, pack, found);
     }
 }
 
@@ -140,7 +151,7 @@ pub async fn identify_files(
 pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -> Result<Projects> {
     let client = ctx.modrinth();
     let mut found = Vec::new();
-    add_lookups(entries, header, &mut found);
+    add_lookups(entries, None, header, &mut found);
 
     let ids: Vec<ModrinthProjectId> = found
         .iter()
@@ -168,7 +179,7 @@ pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -
                 None => {}
             }
 
-            Some((EntryKey::of(wanted.entry)?, info))
+            Some((EntryKey::of(wanted.entry, wanted.here)?, info))
         })
         .collect())
 }
@@ -232,7 +243,7 @@ struct Latest {
 
 fn least_stable_to_offer(wanted: &ProjectLookup, held: &[ModrinthVersion]) -> ModrinthVersionType {
     match current_of(wanted, held) {
-        Some(current) if !wanted.entry.follows_latest => current.version_type,
+        Some(current) if !wanted.entry.follows_latest() => current.version_type,
         _ => version_type_of(wanted.entry.channel().unwrap_or_default()),
     }
 }
@@ -255,10 +266,10 @@ async fn latest_by_hash(
     wanted: &[ProjectLookup<'_>],
     held: &[ModrinthVersion],
 ) -> Result<HashMap<EntryId, Latest>> {
-    let mut groups: BTreeMap<Filters, Vec<(&ProjectLookup, &String)>> = BTreeMap::new();
+    let mut groups: BTreeMap<Filters, Vec<(&ProjectLookup, &str)>> = BTreeMap::new();
 
     for wanted in wanted {
-        if let Some(hash) = &wanted.entry.sha512 {
+        if let Some(hash) = wanted.entry.sha512() {
             let types = types_from(least_stable_to_offer(wanted, held)).len();
             let filters = (wanted.loaders.clone(), wanted.minecraft.clone(), types);
             let group = groups.entry(filters);
@@ -269,7 +280,7 @@ async fn latest_by_hash(
 
     for ((loaders, minecraft, _), files) in groups {
         let request = ModrinthFileUpdates {
-            hashes: files.iter().map(|(_, hash)| (*hash).clone()).collect(),
+            hashes: files.iter().map(|(_, hash)| (*hash).to_owned()).collect(),
             algorithm: ModrinthHashAlgorithm::Sha512,
             loaders,
             game_versions: minecraft.into_iter().collect(),
@@ -300,8 +311,8 @@ async fn latest_by_project(
     held: &[ModrinthVersion],
 ) -> Result<HashMap<EntryId, Latest>> {
     let unhashed = wanted.iter().filter(|wanted| {
-        current_of(wanted, held).is_none() && wanted.entry.pinned
-            || wanted.entry.sha512.is_none() && wanted.entry.modrinth_version_id().is_some()
+        current_of(wanted, held).is_none() && wanted.entry.is_pinned()
+            || wanted.entry.sha512().is_none() && wanted.entry.modrinth_version_id().is_some()
     });
     let asked: Vec<_> = unhashed
         .map(|wanted| async move {
@@ -317,7 +328,8 @@ async fn latest_by_project(
 
     while let Some(answer) = requests.next().await {
         let (wanted, versions) = answer?;
-        let pin = wanted.entry.version.as_deref();
+        let version = wanted.entry.version();
+        let pin = version.number();
         let channel = wanted.entry.channel().unwrap_or_default();
         let taken = select_version(&versions, VersionRequest::Latest(channel));
         let pinned_at = versions.iter().position(|version| {
@@ -353,7 +365,7 @@ async fn latest_matching(
 ) -> Result<HashMap<EntryId, Option<String>>> {
     let floating = wanted
         .iter()
-        .filter(|wanted| wanted.entry.follows_latest && current_of(wanted, held).is_none());
+        .filter(|wanted| wanted.entry.follows_latest() && current_of(wanted, held).is_none());
     let asked: Vec<_> = floating
         .map(|wanted| async move {
             let minecraft = wanted.minecraft.as_deref();

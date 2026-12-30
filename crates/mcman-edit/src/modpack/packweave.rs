@@ -1,9 +1,8 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_kdl::KdlNamedNode;
 use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource},
+    addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonKind, AddonSource},
     package::source::download::Download,
 };
 use mcman_modpack::packweave::{
@@ -18,11 +17,11 @@ use crate::{
     entry_name,
     files::{FilesByPath, PackFiles},
     modpack::{
-        check_project_is_new, file_entry, file_name, folder_at, joined, json, pack_entry_of,
-        set_pack_field, PackField,
+        check_project_is_new, file_entry, file_name, folder_at, is_override, joined, json,
+        pack_entry_of, set_pack_field, PackField,
     },
-    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
-    FileRewrite, Inheritable, InsertionPoint, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, AddonRow, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
+    InsertionPoint, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile, Row, Version,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -38,19 +37,13 @@ const FIELDS: [PackField; 2] = [
     },
 ];
 
-fn addon_of(
-    provider: PackweaveProvider,
-    source: &PackweaveSource,
-    entry: &mut Entry,
-) -> Option<AddonSource> {
+fn addon_of(provider: PackweaveProvider, source: &PackweaveSource) -> Option<AddonSource> {
     match (provider, &source.id) {
         (PackweaveProvider::Modrinth, Some(id)) => Some(AddonSource::Modrinth(ModrinthAddon::new(
             id,
             source.version_id.clone(),
         ))),
         (PackweaveProvider::Curseforge, Some(id)) => {
-            entry.version = source.version_id.clone();
-
             Some(AddonSource::CurseForge(CurseForgeAddon {
                 project: id.clone(),
                 version: source.version_id.clone(),
@@ -204,34 +197,31 @@ impl PackweaveDocument {
             &content.name
         };
 
-        let mut entry = Entry::new(EntryId(path.to_owned()), EntryKind::Addon, name);
+        let addon = addon_of(content.preferred, &source);
+        let number = match &addon {
+            Some(AddonSource::CurseForge(addon)) => addon.version.clone(),
+            _ => None,
+        };
+        let version = if written["pinned"].as_bool() == Some(true) {
+            Version::Pinned(number)
+        } else {
+            Version::Other(number)
+        };
+        let listing = addon.map_or(Listing::Unnamed(AddonKind::Download), Listing::Addon);
+        let row = AddonRow {
+            version,
+            is_disabled: content.disabled,
+            sha512: source.sha512.clone(),
+            details: details_of(path, &content, &source, &written),
+            ..AddonRow::of(listing)
+        };
+
+        let mut entry = Entry::new(EntryId(path.to_owned()), name, Row::Addon(row));
         entry.folder = manifest
             .folder_in_game(kind)
             .map(|folder| folder.to_string())
             .unwrap_or_default();
-        entry.node = Addon::NODE_NAME;
-        entry.side = Inheritable {
-            own: Some(content.runs_on()),
-            inherited: None,
-        };
-        entry.is_disabled = content.disabled;
-        entry.pinned = written["pinned"].as_bool() == Some(true);
-        entry.addon = addon_of(content.preferred, &source, &mut entry);
-        entry.sha512 = source.sha512.clone();
-        let kind = entry
-            .addon
-            .as_ref()
-            .map_or(AddonKind::Download, AddonSource::kind);
-        entry.source = Some(EntrySource::Addon(kind));
-        entry.version_field = entry.addon.is_some().then_some("version");
-        entry.details = details_of(path, &content, &source, &written);
-        entry.actions = Actions {
-            remove: true,
-            relocate: false,
-            set_side: true,
-            update: entry.addon.is_some() && !entry.pinned,
-            pin: false,
-        };
+        entry.side = Some(content.runs_on());
 
         Some(entry)
     }
@@ -517,14 +507,8 @@ impl PackDocument for PackweaveDocument {
                     return Some(file_entry(path, path, None));
                 };
                 let side = self.override_side(inside, &manifest);
-                let mut entry = file_entry(path, inside, side);
-                entry.actions = Actions {
-                    remove: true,
-                    set_side: true,
-                    ..Actions::NONE
-                };
 
-                Some(entry)
+                Some(file_entry(path, inside, side))
             })
             .collect();
 
@@ -535,6 +519,36 @@ impl PackDocument for PackweaveDocument {
         let manifest = json::parsed(&self.files.current, MODPACK_JSON).unwrap_or_default();
 
         pack_entry_of(&self.header(), &manifest, &FIELDS)
+    }
+
+    fn actions(&self, entry: &Entry) -> Actions {
+        match &entry.row {
+            Row::Addon(row) => {
+                let is_known = row.listing.addon().is_some();
+
+                Actions {
+                    remove: true,
+                    set_side: true,
+                    update: is_known && !entry.is_pinned(),
+                    version_field: is_known.then_some("version"),
+                    ..Actions::NONE
+                }
+            }
+            Row::File(_) => {
+                let is_listed = is_override(entry);
+
+                Actions {
+                    remove: is_listed,
+                    set_side: is_listed,
+                    ..Actions::NONE
+                }
+            }
+            Row::Pack { .. }
+            | Row::Folder(..)
+            | Row::Setting(..)
+            | Row::Include(..)
+            | Row::OnDisk(_) => Actions::NONE,
+        }
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {

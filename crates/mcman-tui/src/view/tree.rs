@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, EntryKind, EntrySource};
+use mcman_edit::{Entry, Folder, OnDisk, Row, Setting};
 use mcman_model::addons::AddonKind;
 use mcman_types::Side;
 use ratatui::{
@@ -40,7 +40,7 @@ pub(super) enum RowArt {
 }
 
 fn drawn_for_the_file(app: &App, entry: &Entry) -> Option<RowArt> {
-    let is_file = matches!(entry.kind, EntryKind::File | EntryKind::OnDiskFile)
+    let is_file = matches!(entry.row, Row::OnDisk(OnDisk::File { .. }))
         || entry.addon_kind() == Some(AddonKind::File);
     let is_drawn = app.icon_painter().is_some() && is_file;
 
@@ -103,11 +103,11 @@ pub(crate) fn contents_of(folder: &str) -> String {
 pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     let title = app.title(entry);
 
-    match entry.kind {
-        EntryKind::Pack => (Icon::Pack, title),
-        EntryKind::Platform => (Icon::Platform, title),
-        EntryKind::Target => (Icon::Target, title),
-        EntryKind::Meta => {
+    match &entry.row {
+        Row::Pack { .. } => (Icon::Pack, title),
+        Row::Setting(Setting::Platform, _) => (Icon::Platform, title),
+        Row::Setting(Setting::Target, _) => (Icon::Target, title),
+        Row::Setting(Setting::Meta, _) => {
             let named = entry.field("name").and_then(|field| field.value.as_deref());
 
             (
@@ -119,25 +119,25 @@ pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
                     .join(" "),
             )
         }
-        EntryKind::Build => (Icon::Build, title),
-        EntryKind::Execute => (Icon::Run, title),
-        EntryKind::Select => (Icon::Selected, title),
-        EntryKind::Unknown => (Icon::Unknown, title),
-        EntryKind::Exclude => (Icon::Remove, title),
-        EntryKind::Directory => (folder_icon(app.is_open(entry)), as_folder(&entry.name)),
-        EntryKind::Group if title.is_empty() => (Icon::Group, "group".to_owned()),
-        EntryKind::Group => (Icon::Group, title),
-        EntryKind::Include => (Icon::Include, title),
-        EntryKind::CopiedFolder | EntryKind::Addon if entry.is_missing_its_name => {
-            (Icon::Box, title)
+        Row::Setting(Setting::Build, _) => (Icon::Build, title),
+        Row::Setting(Setting::Execute, _) => (Icon::Run, title),
+        Row::Setting(Setting::Select, _) => (Icon::Selected, title),
+        Row::Setting(Setting::Unknown(_), _) => (Icon::Unknown, title),
+        Row::Setting(Setting::Exclude, _) => (Icon::Remove, title),
+        Row::Folder(Folder::Directory, _) => {
+            (folder_icon(app.is_open(entry)), as_folder(&entry.name))
         }
-        EntryKind::CopiedFolder => (Icon::Box, contents_of(&entry.name)),
-        EntryKind::OnDiskFolder => (folder_icon(app.is_open(entry)), as_folder(&title)),
-        EntryKind::OnDiskFile | EntryKind::File => (file_icon(&entry.name), title),
-        EntryKind::Addon if entry.addon_kind() == Some(AddonKind::File) => {
+        Row::Folder(Folder::Group(_), _) if title.is_empty() => (Icon::Group, "group".to_owned()),
+        Row::Folder(Folder::Group(_), _) => (Icon::Group, title),
+        Row::Include(..) => (Icon::Include, title),
+        Row::Addon(_) if entry.addon().is_none() => (Icon::Box, title),
+        Row::Addon(_) if entry.is_copied_folder() => (Icon::Box, contents_of(&entry.name)),
+        Row::OnDisk(OnDisk::Folder(_)) => (folder_icon(app.is_open(entry)), as_folder(&title)),
+        Row::OnDisk(OnDisk::File { .. }) | Row::File(_) => (file_icon(&entry.name), title),
+        Row::Addon(_) if entry.addon_kind() == Some(AddonKind::File) => {
             (Icon::Box, as_written_path(&title))
         }
-        EntryKind::Package | EntryKind::Addon => (Icon::Box, title),
+        Row::Folder(Folder::Package, _) | Row::Addon(_) => (Icon::Box, title),
     }
 }
 
@@ -149,10 +149,12 @@ fn target_type(entry: &Entry) -> String {
 }
 
 pub(super) fn format_icon(entry: &Entry) -> Option<Icon> {
-    let format = match (entry.kind, entry.source) {
-        (EntryKind::Include, Some(EntrySource::Include(kind))) => kind.type_name().to_owned(),
-        (EntryKind::Target, _) => target_type(entry),
-        _ => return None,
+    let format = if let Row::Include(format, _) = &entry.row {
+        format.type_name().to_owned()
+    } else if matches!(entry.row, Row::Setting(Setting::Target, _)) {
+        target_type(entry)
+    } else {
+        return None;
     };
 
     Icon::of_format_named(&format)
@@ -185,15 +187,20 @@ pub(crate) fn icons_of(app: &App, entry: &Entry) -> impl Iterator<Item = Icon> {
 }
 
 fn source_icon(app: &App, entry: &Entry) -> Option<Icon> {
-    match entry.kind {
-        EntryKind::CopiedFolder => Some(folder_icon(app.is_open(entry))),
-        EntryKind::Platform => Icon::of_platform_named(&entry.name),
-        EntryKind::Addon => Some(addon_icon(
+    match &entry.row {
+        Row::Addon(_) if entry.is_copied_folder() => Some(folder_icon(app.is_open(entry))),
+        Row::Setting(Setting::Platform, _) => Icon::of_platform_named(&entry.name),
+        Row::Addon(_) => Some(addon_icon(
             entry.addon_kind()?,
             &entry.name,
             app.is_open(entry),
         )),
-        _ => format_icon(entry),
+        Row::Pack { .. }
+        | Row::Folder(..)
+        | Row::Setting(..)
+        | Row::Include(..)
+        | Row::File(_)
+        | Row::OnDisk(_) => format_icon(entry),
     }
 }
 
@@ -208,11 +215,11 @@ pub(super) fn source_value(app: &App, kind: AddonKind, name: &str, is_open: bool
 }
 
 fn source_word(entry: &Entry) -> Option<&'static str> {
-    match entry.kind {
-        EntryKind::CopiedFolder => Some("folder"),
-        EntryKind::Addon => entry.source.map(EntrySource::type_name),
-        _ => None,
+    if entry.is_copied_folder() {
+        return Some("folder");
     }
+
+    entry.addon_row()?.listing.kind().map(AddonKind::type_name)
 }
 
 struct Name {
@@ -223,7 +230,7 @@ struct Name {
 }
 
 pub(super) fn side_letter(app: &App, entry: &Entry) -> Option<Span<'static>> {
-    let letter = match entry.side.own? {
+    let letter = match entry.side? {
         Side::Client => " C",
         Side::Server => " S",
         Side::Both => return None,
@@ -270,7 +277,7 @@ fn name(app: &App, row: &rows::EntryRow, filtering: bool, has_formats: bool) -> 
     let (icon, label) = icon_and_name(app, entry);
     let (icon, label) = if !is_being_named {
         (icon, label)
-    } else if entry.kind == EntryKind::Directory {
+    } else if matches!(entry.row, Row::Folder(Folder::Directory, _)) {
         (Icon::FolderClosed, String::new())
     } else {
         (icon, String::new())
@@ -304,7 +311,8 @@ fn push_title(
     has_formats: bool,
 ) -> u16 {
     let icons = app.icons();
-    let is_plain_disk_folder = !icons.has_pictures() && entry.kind == EntryKind::OnDiskFolder;
+    let is_plain_disk_folder =
+        !icons.has_pictures() && matches!(entry.row, Row::OnDisk(OnDisk::Folder(_)));
     let kind = if is_plain_disk_folder {
         ""
     } else {
@@ -324,7 +332,10 @@ fn push_title(
         spans.push(Span::styled(mark, tint));
         spans.push(Span::raw(" "));
     } else {
-        let might_have_a_format = matches!(entry.kind, EntryKind::Include | EntryKind::Target);
+        let might_have_a_format = matches!(
+            entry.row,
+            Row::Include(..) | Row::Setting(Setting::Target, _)
+        );
         if icons.has_pictures() && has_formats && might_have_a_format {
             spans.push(Span::raw(ROOM_WITHOUT_A_FORMAT));
         }
@@ -439,13 +450,11 @@ pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<ListedRow
 }
 
 fn count_as_child(child: &Entry) -> usize {
-    match child.kind {
-        EntryKind::CopiedFolder
-        | EntryKind::Addon
-        | EntryKind::Include
-        | EntryKind::File
-        | EntryKind::OnDiskFile => 1,
-        _ => count(child),
+    match &child.row {
+        Row::Addon(_) | Row::Include(..) | Row::File(_) | Row::OnDisk(OnDisk::File { .. }) => 1,
+        Row::Pack { .. } | Row::Folder(..) | Row::Setting(..) | Row::OnDisk(OnDisk::Folder(_)) => {
+            count(child)
+        }
     }
 }
 
@@ -475,7 +484,7 @@ fn copied_count(app: &App, entry: &Entry) -> Line<'static> {
 }
 
 pub(super) fn version_style(app: &App, entry: &Entry) -> Style {
-    if entry.pinned || entry.version.is_some() {
+    if entry.is_pinned() || entry.version().number().is_some() {
         Style::new()
     } else {
         app.colors.dim
@@ -485,7 +494,7 @@ pub(super) fn version_style(app: &App, entry: &Entry) -> Style {
 pub(super) fn known_version(app: &App, entry: &Entry) -> Option<Span<'static>> {
     let info = app.info(entry);
     let looked_up = info.and_then(|info| info.version_number.clone());
-    let written = entry.version.clone();
+    let written = entry.version().number().map(str::to_owned);
     let number = match app.settings.versions {
         VersionStyle::Numbers => looked_up.or(written),
         VersionStyle::AsWritten => written.or(looked_up),
@@ -505,32 +514,38 @@ fn written_or_dim(app: &App, entry: &Entry, field: &str, unwritten: &str) -> Lin
 }
 
 fn version(app: &App, entry: &Entry) -> Line<'static> {
-    let on_disk = entry.on_disk.as_ref();
     let size = || {
-        let size = on_disk.and_then(|on_disk| on_disk.size);
-        Line::styled(size.map(readable_size).unwrap_or_default(), app.colors.dim)
+        let size = match entry.on_disk() {
+            Some(OnDisk::File {
+                size: Some(Ok(size)),
+                ..
+            }) => readable_size(*size),
+            _ => String::new(),
+        };
+
+        Line::styled(size, app.colors.dim)
     };
 
-    let written = || Line::raw(entry.version.clone().unwrap_or_default());
+    let written = || Line::raw(entry.version().number().unwrap_or_default().to_owned());
 
-    match entry.kind {
+    match &entry.row {
         _ if app.problem_of(entry).is_some() => {
             Line::styled(app.icons().icon(Icon::Error), app.colors.bad)
         }
-        EntryKind::Pack | EntryKind::Meta => written(),
-        _ if entry.is_disabled => Line::styled("disabled", app.colors.dim),
-        EntryKind::Platform if entry.follows_latest => Line::styled("latest", app.colors.dim),
-        EntryKind::Platform => written(),
-        EntryKind::Target => written_or_dim(app, entry, "path", "./"),
-        EntryKind::Select => written_or_dim(app, entry, "destination", ""),
-        EntryKind::CopiedFolder => copied_count(app, entry),
-        EntryKind::OnDiskFile => size(),
-        EntryKind::OnDiskFolder => {
-            match disk_path(entry).and_then(|path| app.disk.problem_listing(&path).map(|_| path)) {
-                Some(path) => missing(app, Some(path)),
-                None => Line::default(),
-            }
+        Row::Pack { .. } | Row::Setting(Setting::Meta, _) => written(),
+        _ if entry.is_disabled() => Line::styled("disabled", app.colors.dim),
+        Row::Setting(Setting::Platform, _) if entry.follows_latest() => {
+            Line::styled("latest", app.colors.dim)
         }
+        Row::Setting(Setting::Platform, _) => written(),
+        Row::Setting(Setting::Target, _) => written_or_dim(app, entry, "path", "./"),
+        Row::Setting(Setting::Select, _) => written_or_dim(app, entry, "destination", ""),
+        Row::Addon(_) if entry.is_copied_folder() => copied_count(app, entry),
+        Row::OnDisk(OnDisk::File { .. }) => size(),
+        Row::OnDisk(OnDisk::Folder(path)) => match app.disk.problem_listing(path) {
+            Some(_) => missing(app, Some(path.clone())),
+            None => Line::default(),
+        },
         _ if entry.holds_entries() => {
             if app.folded.contains(&entry.id) {
                 Line::styled(count(entry).to_string(), app.colors.dim)
@@ -538,21 +553,29 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
                 Line::default()
             }
         }
-        EntryKind::Addon if entry.addon_kind() == Some(AddonKind::File) => {
-            if on_disk.is_some_and(|on_disk| on_disk.problem.is_some()) {
+        Row::Addon(_) if entry.addon_kind() == Some(AddonKind::File) => {
+            if matches!(
+                entry.on_disk(),
+                Some(OnDisk::File {
+                    size: Some(Err(_)),
+                    ..
+                })
+            ) {
                 missing(app, disk_path(entry))
             } else {
                 size()
             }
         }
-        _ => known_version(app, entry)
-            .map(Line::from)
-            .unwrap_or_default(),
+        Row::Folder(..) | Row::Setting(..) | Row::Include(..) | Row::Addon(_) | Row::File(_) => {
+            known_version(app, entry)
+                .map(Line::from)
+                .unwrap_or_default()
+        }
     }
 }
 
 fn settings(app: &App, entry: &Entry) -> Line<'static> {
-    let overwrite = entry.overwrite.own.map(|yes| {
+    let overwrite = entry.overwrite.map(|yes| {
         let icon = if yes { Icon::Overwrite } else { Icon::Keep };
 
         Span::raw(app.icons().icon(icon))
@@ -563,19 +586,32 @@ fn settings(app: &App, entry: &Entry) -> Line<'static> {
 
 fn source(app: &App, entry: &Entry) -> String {
     let icons = app.icons();
-    let written = || entry.source.map(EntrySource::type_name).unwrap_or_default();
+    let written = || match &entry.row {
+        Row::Include(format, _) => format.type_name(),
+        Row::Pack { .. }
+        | Row::Folder(..)
+        | Row::Setting(..)
+        | Row::Addon(_)
+        | Row::File(_)
+        | Row::OnDisk(_) => entry.addon_kind().map_or("", AddonKind::type_name),
+    };
     let is_beside_the_name = if icons.has_pictures() {
         source_icon(app, entry).is_some()
     } else {
         source_word(entry).is_some()
     };
 
-    match entry.kind {
+    match &entry.row {
         _ if is_beside_the_name => String::new(),
-        EntryKind::Target => target_type(entry),
-        EntryKind::File if icons.has_pictures() => String::new(),
-        EntryKind::File => "file".to_owned(),
-        _ => written().to_owned(),
+        Row::Setting(Setting::Target, _) => target_type(entry),
+        Row::File(_) if icons.has_pictures() => String::new(),
+        Row::File(_) => "file".to_owned(),
+        Row::Pack { .. }
+        | Row::Folder(..)
+        | Row::Setting(..)
+        | Row::Include(..)
+        | Row::Addon(_)
+        | Row::OnDisk(_) => written().to_owned(),
     }
 }
 
@@ -610,7 +646,10 @@ pub(super) fn cells(app: &App, row: &rows::EntryRow, filtering: bool, has_format
         },
         settings: settings(app, entry),
         source: source(app, entry),
-        keeps_source_when_narrow: matches!(entry.kind, EntryKind::Target | EntryKind::Include),
+        keeps_source_when_narrow: matches!(
+            entry.row,
+            Row::Setting(Setting::Target, _) | Row::Include(..)
+        ),
         typed_at: None,
     }
 }

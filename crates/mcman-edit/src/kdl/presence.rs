@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use mcman_types::Side;
 
-use crate::{kdl::tree, Entry, EntryId, EntryKind, InsertionPoint};
+use crate::{kdl::tree, Entry, EntryId, Folder, InsertionPoint, Row};
 
 struct Reach {
     groups: Vec<EntryId>,
@@ -12,12 +12,13 @@ struct Reach {
 struct Found<'a> {
     entry: &'a Entry,
     reach: Reach,
+    side_above: Side,
 }
 
 pub fn projects_present(text: &str, place: &InsertionPoint, side: Side) -> Vec<String> {
     let entries = tree::entries(text, &BTreeMap::default());
     let mut found = Vec::new();
-    walk(&entries, &[], &mut found);
+    walk(&entries, &[], Side::Both, &mut found);
     let inherited = reach_of(&found, place);
     let own = Reach {
         groups: inherited.groups.clone(),
@@ -38,26 +39,33 @@ pub fn projects_present(text: &str, place: &InsertionPoint, side: Side) -> Vec<S
 pub fn inherited_side(text: &str, place: &InsertionPoint) -> Side {
     let entries = tree::entries(text, &BTreeMap::default());
     let mut found = Vec::new();
-    walk(&entries, &[], &mut found);
+    walk(&entries, &[], Side::Both, &mut found);
 
     reach_of(&found, place).side
 }
 
-fn walk<'a>(entries: &'a [Entry], groups: &[EntryId], found: &mut Vec<Found<'a>>) {
+fn walk<'a>(
+    entries: &'a [Entry],
+    groups: &[EntryId],
+    side_above: Side,
+    found: &mut Vec<Found<'a>>,
+) {
     for entry in entries {
-        let reach = Reach {
-            groups: groups.to_vec(),
-            side: entry.side.own.or(entry.side.inherited).unwrap_or_default(),
-        };
-        found.push(Found { entry, reach });
+        let side = entry.side.unwrap_or(side_above);
+        found.push(Found {
+            entry,
+            reach: Reach {
+                groups: groups.to_vec(),
+                side,
+            },
+            side_above,
+        });
 
-        match entry.kind {
-            EntryKind::Group => {
-                let inner: Vec<EntryId> = groups.iter().chain([&entry.id]).cloned().collect();
-                walk(&entry.children, &inner, found);
-            }
-            EntryKind::Directory => walk(&entry.children, groups, found),
-            _ => {}
+        if entry.group_header().is_some() {
+            let inner: Vec<EntryId> = groups.iter().chain([&entry.id]).cloned().collect();
+            walk(&entry.children, &inner, side, found);
+        } else if matches!(entry.row, Row::Folder(Folder::Directory, _)) {
+            walk(&entry.children, groups, side, found);
         }
     }
 }
@@ -78,13 +86,13 @@ fn reach_of(found: &[Found], place: &InsertionPoint) -> Reach {
     };
     let mut groups = anchor.reach.groups.clone();
 
-    if into && anchor.entry.kind == EntryKind::Group {
+    if into && anchor.entry.group_header().is_some() {
         groups.push(anchor.entry.id.clone());
     }
     let side = if into {
         anchor.reach.side
     } else {
-        anchor.entry.side.inherited.unwrap_or_default()
+        anchor.side_above
     };
 
     Reach { groups, side }

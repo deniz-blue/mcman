@@ -111,7 +111,8 @@ impl Hints {
 
 fn tree_hints(app: &App, hints: &mut Hints) {
     let current = app.current();
-    let removes = current.is_some_and(|entry| entry.actions.remove) || !app.marks.is_empty();
+    let removes =
+        current.is_some_and(|entry| app.document.actions(entry).remove) || !app.marks.is_empty();
 
     if let Some(entry) = current {
         let folds = app.can_fold(entry);
@@ -236,7 +237,7 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
 fn entry_hints(app: &App, hints: &mut Hints) {
     if app
         .entry_on_page()
-        .is_some_and(|entry| entry.actions.remove)
+        .is_some_and(|entry| app.document.actions(&entry).remove)
     {
         hints.command(&DELETE, "delete");
     }

@@ -1,15 +1,27 @@
 use std::sync::LazyLock;
 
 use kdl::KdlNode;
-use mcman_kdl::{DescribedEntry, NodeDescription};
-use mcman_model::manifest::Manifest;
+use mcman_kdl::{DescribedEntry, KdlNamedNode, NodeDescription};
+use mcman_model::{addons::Addon, manifest::Manifest};
 
 use crate::{
     kdl::{fields, nodes},
-    EntryField,
+    Entry, EntryField, Row,
 };
 
 static MANIFEST: LazyLock<NodeDescription> = LazyLock::new(Manifest::describe);
+static NODES: LazyLock<Vec<NodeDescription>> = LazyLock::new(|| MANIFEST.reachable_nodes());
+
+pub fn of_row(entry: &Entry) -> Option<&'static NodeDescription> {
+    match entry.row {
+        Row::Pack { .. } => Some(&MANIFEST),
+        Row::File(_) | Row::OnDisk(_) => None,
+        Row::Addon(_) => NODES.iter().find(|node| node.meaning == Addon::MEANING),
+        Row::Folder(..) | Row::Setting(..) | Row::Include(..) => {
+            NODES.iter().find(|node| node.name == entry.node_name())
+        }
+    }
+}
 
 pub fn blank_fields(node: &str) -> Vec<EntryField> {
     MANIFEST.child(node).map_or_else(Vec::new, |description| {

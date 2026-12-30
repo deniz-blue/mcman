@@ -1,12 +1,10 @@
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{Addon, AddonKind};
 use mcman_types::Side;
 
 use crate::{files::FilesByPath, EditError};
 use crate::{
-    Entry, EntryField, EntryId, EntryKind, EntrySource, FieldKind, FieldValue, Inheritable,
-    InsertionPoint, NewAddon, PackHeader,
+    Entry, EntryField, EntryId, FieldKind, FieldValue, FileRow, InsertionPoint, NewAddon,
+    PackHeader, Row,
 };
 
 mod curseforge;
@@ -25,8 +23,7 @@ struct PackField {
 }
 
 fn pack_entry_of(header: &PackHeader, manifest: &serde_json::Value, fields: &[PackField]) -> Entry {
-    let mut entry = header.pack_entry();
-    entry.fields = fields
+    let fields = fields
         .iter()
         .map(|field| EntryField {
             name: field.label.to_owned(),
@@ -37,8 +34,13 @@ fn pack_entry_of(header: &PackHeader, manifest: &serde_json::Value, fields: &[Pa
             is_argument: false,
         })
         .collect();
+    let row = Row::Pack {
+        version: None,
+        fields,
+        details: header.version_details(),
+    };
 
-    entry
+    Entry::new(EntryId::of_the_pack(), header.name.clone(), row)
 }
 
 fn set_pack_field(
@@ -74,19 +76,20 @@ fn set_pack_field(
 
 fn file_entry(id: &str, shown_at: &str, side: Option<Side>) -> Entry {
     let (folder, name) = shown_at.rsplit_once('/').unwrap_or(("", shown_at));
-    let mut entry = Entry::new(EntryId(id.to_owned()), EntryKind::File, name);
+    let details = (id != shown_at).then(|| ("in pack", id.to_owned()));
+    let row = Row::File(FileRow {
+        details: details.into_iter().collect(),
+        ..FileRow::default()
+    });
+    let mut entry = Entry::new(EntryId(id.to_owned()), name, row);
     entry.folder = folder.to_owned();
-    entry.source = Some(EntrySource::Addon(AddonKind::File));
-    entry.node = Addon::NODE_NAME;
-    entry.side = Inheritable {
-        own: side,
-        inherited: None,
-    };
-    if id != shown_at {
-        entry.details = vec![("in pack", id.to_owned())];
-    }
+    entry.side = side;
 
     entry
+}
+
+fn is_override(entry: &Entry) -> bool {
+    entry.id.0 != joined(&entry.folder, &entry.name)
 }
 
 pub(crate) fn file_name(name: &str) -> Result<&str, EditError> {

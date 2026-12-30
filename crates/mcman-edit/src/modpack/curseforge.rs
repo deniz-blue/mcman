@@ -1,7 +1,6 @@
 use std::path::PathBuf;
 
-use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{curseforge::CurseForgeAddon, Addon, AddonKind, AddonSource};
+use mcman_model::addons::{curseforge::CurseForgeAddon, AddonSource};
 use mcman_modpack::curseforge::{
     CurseForgeManifest, CurseForgeManifestFile, CurseForgeManifestType, MANIFEST_NAME,
     MANIFEST_VERSION,
@@ -13,11 +12,11 @@ use crate::{
     directories::in_directories,
     files::{FilesByPath, PackFiles},
     modpack::{
-        file_entry, file_name, folder_at, inside_the_pack, joined, json, pack_entry_of,
-        set_pack_field, PackField,
+        file_entry, file_name, folder_at, inside_the_pack, is_override, joined, json,
+        pack_entry_of, set_pack_field, PackField,
     },
-    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
-    FileRewrite, InsertionPoint, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, AddonRow, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
+    InsertionPoint, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile, Row, Version,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -161,13 +160,8 @@ fn override_entry(name: &str, overrides: &str) -> Entry {
     let inside = name
         .strip_prefix(overrides)
         .and_then(|rest| rest.strip_prefix('/'));
-    let Some(inside) = inside else {
-        return file_entry(name, name, None);
-    };
-    let mut entry = file_entry(name, inside, None);
-    entry.actions.remove = true;
 
-    entry
+    file_entry(name, inside.unwrap_or(name), None)
 }
 
 fn listed_id(project: u64) -> EntryId {
@@ -181,27 +175,21 @@ fn listed_project(id: &EntryId) -> Option<u64> {
 fn listed_entry(file: &CurseForgeManifestFile) -> Entry {
     let project = file.project_id.to_string();
     let version = file.file_id.to_string();
-    let mut entry = Entry::new(listed_id(file.project_id), EntryKind::Addon, &project);
-    entry.node = Addon::NODE_NAME;
-    entry.source = Some(EntrySource::Addon(AddonKind::CurseForge));
-    entry.addon = Some(AddonSource::CurseForge(CurseForgeAddon {
+    let addon = AddonSource::CurseForge(CurseForgeAddon {
         project: project.clone(),
         version: Some(version.clone()),
         channel: None,
-    }));
-    entry.version = Some(version.clone());
-    entry.version_field = Some("version");
-    entry.details = vec![("curseforge", project), ("file id", version)];
-    if !file.required {
-        entry.details.push(("required", "no".to_owned()));
-    }
-    entry.actions = Actions {
-        remove: true,
-        update: true,
-        ..Actions::NONE
+    });
+    let mut row = AddonRow {
+        version: Version::Other(Some(version.clone())),
+        details: vec![("curseforge", project.clone()), ("file id", version)],
+        ..AddonRow::of(Listing::Addon(addon))
     };
+    if !file.required {
+        row.details.push(("required", "no".to_owned()));
+    }
 
-    entry
+    Entry::new(listed_id(file.project_id), project, Row::Addon(row))
 }
 
 impl PackDocument for CurseForgeDocument {
@@ -243,6 +231,26 @@ impl PackDocument for CurseForgeDocument {
         let manifest = json::parsed(&self.files.current, MANIFEST_NAME).unwrap_or_default();
 
         pack_entry_of(&self.header(), &manifest, &FIELDS)
+    }
+
+    fn actions(&self, entry: &Entry) -> Actions {
+        match &entry.row {
+            Row::Addon(_) => Actions {
+                remove: true,
+                update: true,
+                version_field: Some("version"),
+                ..Actions::NONE
+            },
+            Row::File(_) => Actions {
+                remove: is_override(entry),
+                ..Actions::NONE
+            },
+            Row::Pack { .. }
+            | Row::Folder(..)
+            | Row::Setting(..)
+            | Row::Include(..)
+            | Row::OnDisk(_) => Actions::NONE,
+        }
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {

@@ -1,18 +1,22 @@
 use std::collections::BTreeMap;
 
 use kdl::KdlNode;
-use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode};
-use mcman_model::{addons::Addon, platform::Platform};
+use mcman_kdl::{Errors, KdlMaybeRead};
+use mcman_model::platform::Platform;
 
-use crate::{Entry, EntryId, EntryKind, PackHeader};
+use crate::{Entry, EntryId, PackHeader, Row};
 
 impl PackHeader {
     pub(crate) fn pack_entry(&self) -> Entry {
-        let mut entry = Entry::new(EntryId::of_the_pack(), EntryKind::Pack, self.name.clone());
-        entry.takes = vec![Addon::NODE_NAME];
-        entry.details = self.version_details();
-
-        entry
+        Entry::new(
+            EntryId::of_the_pack(),
+            self.name.clone(),
+            Row::Pack {
+                version: None,
+                fields: Vec::new(),
+                details: self.version_details(),
+            },
+        )
     }
 
     pub(crate) fn version_details(&self) -> Vec<(&'static str, String)> {

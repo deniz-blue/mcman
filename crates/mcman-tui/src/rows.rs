@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use mcman_edit::{Entry, EntryId, EntryKind};
+use mcman_edit::{Entry, EntryId};
 use mcman_model::addons::AddonKind;
 
 pub struct EntryRow<'a> {
@@ -59,9 +59,10 @@ impl<'a> Walk<'a, '_> {
             let open = self.filtering || !self.folded.contains(&entry.id);
 
             if open {
-                let copied = match entry.kind {
-                    EntryKind::CopiedFolder => Some(depth),
-                    _ => copied_at_depth,
+                let copied = if entry.is_copied_folder() {
+                    Some(depth)
+                } else {
+                    copied_at_depth
                 };
                 self.through(&entry.children, Some(&entry.id), depth + 1, copied);
             }
@@ -74,10 +75,9 @@ impl<'a> Walk<'a, '_> {
 
 pub fn folded_at_first(entries: &[Entry], folded: &mut HashSet<EntryId>) {
     for entry in entries {
-        let is_copied = entry.kind == EntryKind::CopiedFolder;
         let holds_only_files = !entry.children.is_empty() && only_files(entry);
 
-        if is_copied || entry.holds_entries() && holds_only_files {
+        if entry.is_copied_folder() || entry.holds_entries() && holds_only_files {
             folded.insert(entry.id.clone());
         }
         folded_at_first(&entry.children, folded);
@@ -86,9 +86,9 @@ pub fn folded_at_first(entries: &[Entry], folded: &mut HashSet<EntryId>) {
 
 fn only_files(entry: &Entry) -> bool {
     entry.children.iter().all(|child| {
-        child.kind == EntryKind::File
-            || child.kind == EntryKind::CopiedFolder
-            || child.addon_kind() == Some(AddonKind::File)
-            || (child.holds_entries() && only_files(child))
+        matches!(
+            child.addon_kind(),
+            Some(AddonKind::File | AddonKind::Folder)
+        ) || (child.holds_entries() && only_files(child))
     })
 }

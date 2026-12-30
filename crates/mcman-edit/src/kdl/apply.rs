@@ -191,7 +191,7 @@ fn with_added(
 fn directory_for(text: &str, addon: &NewAddon) -> Option<EntryId> {
     let entries = tree::entries(text, &BTreeMap::default());
     let directories = Entry::directories_installing_to(&entries, addon.folder);
-    let side_of = |directory: &Entry| directory.side.own.or(directory.side.inherited);
+    let side_of = |directory: &Entry| Entry::effective_side(&entries, &directory.id);
     let reaches_both = |directory: &&&Entry| matches!(side_of(directory), None | Some(Side::Both));
     let matches_side = |directory: &&&Entry| side_of(directory) == addon.side;
 

@@ -1,4 +1,4 @@
-use mcman_edit::{entry_name, Entry, EntryKind};
+use mcman_edit::{entry_name, Entry};
 use mcman_editing::{additions::PlannedAddons, source_kind::SourceKind};
 use mcman_model::project_kind::ProjectKind;
 use ratatui::{
@@ -24,15 +24,14 @@ fn folder_label(app: &App, entry: &Entry) -> Vec<Span<'static>> {
         "." => "./".to_owned(),
         name => format!("{}/", name.trim_start_matches("./").trim_end_matches('/')),
     };
-    let mut label = match (entry.kind, icons) {
-        (EntryKind::Group, _) => after_icon(app, Icon::Group, &entry.name),
+    let mut label = match (entry.group_header(), icons) {
+        (Some(_), _) => after_icon(app, Icon::Group, &entry.name),
         (_, IconSet::Plain) => vec![Span::raw(name)],
         _ => after_icon(app, Icon::FolderOpen, &name),
     };
     label.extend(
         entry
             .side
-            .own
             .map(|side| Span::raw(format!(" ({})", side.name()))),
     );
 

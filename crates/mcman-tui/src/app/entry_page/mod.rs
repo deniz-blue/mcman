@@ -3,7 +3,7 @@ mod keys;
 mod reached;
 mod rows;
 
-use mcman_edit::{Entry, EntryField, EntryId, EntryKind, FieldKind};
+use mcman_edit::{Entry, EntryField, EntryId, FieldKind};
 use mcman_editing::describe::DescriptionKey;
 use tui_input::Input;
 
@@ -35,15 +35,15 @@ pub(crate) fn can_be_renamed(entry: &Entry) -> bool {
 }
 
 fn name_field(entry: &Entry) -> Option<&EntryField> {
-    if entry.addon_kind().is_some() || entry.kind == EntryKind::Addon {
+    if entry.is_an_addon() {
         return None;
     }
     let argument = entry
-        .fields
+        .fields()
         .iter()
         .find(|field| field.is_argument && field.kind == FieldKind::Text);
 
-    argument.or_else(|| entry.fields.iter().find(|field| field.name == "name"))
+    argument.or_else(|| entry.field("name"))
 }
 
 impl App {
@@ -64,7 +64,7 @@ impl App {
         if self.description(&entry).is_some() {
             return;
         }
-        if let Some(addon) = entry.addon {
+        if let Some(addon) = entry.addon().cloned() {
             self.lookups
                 .insert(DescriptionKey::of(&addon), Lookup::OfTheOpened);
             self.commands
@@ -128,7 +128,10 @@ impl App {
     }
 
     pub(crate) fn remove_on_page(&mut self) {
-        let Some(entry) = self.entry_on_page().filter(|entry| entry.actions.remove) else {
+        let Some(entry) = self
+            .entry_on_page()
+            .filter(|entry| self.document.actions(entry).remove)
+        else {
             return;
         };
         self.back();

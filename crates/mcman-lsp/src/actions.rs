@@ -72,7 +72,7 @@ fn update_all(entries: &PackEntries) -> Option<QuickFix> {
 }
 
 async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
-    let modrinth = entry.modrinth().filter(|_| !entry.pinned)?;
+    let modrinth = entry.modrinth().filter(|_| !entry.is_pinned())?;
     let header = entries.header();
     let loaders = match &modrinth.loader {
         Some(loader) => vec![loader.clone()],
@@ -99,7 +99,7 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
 }
 
 fn unpin(entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
-    if !entry.pinned {
+    if !entry.is_pinned() {
         return None;
     }
     let edit = Edit::ClearVersion {
@@ -132,7 +132,11 @@ async fn add_needed(
         });
     let wanted = AddonSource::Modrinth(ModrinthAddon::new(
         &modrinth.id,
-        entry.version.clone().filter(|_| entry.pinned),
+        entry
+            .version()
+            .number()
+            .map(str::to_owned)
+            .filter(|_| entry.is_pinned()),
     ));
     let kind = ProjectKind::in_folder(&entry.folder, &entries.header().loaders);
     let needed: Vec<_> = plan_addition(context, &without, &wanted, &beside, kind)

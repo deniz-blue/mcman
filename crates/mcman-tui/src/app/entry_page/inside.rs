@@ -1,35 +1,31 @@
-use mcman_edit::{Entry, EntryKind};
+use mcman_edit::Entry;
 
-const COUNTED: [(&str, &[EntryKind]); 7] = [
-    (
-        "addon",
-        &[EntryKind::Addon, EntryKind::CopiedFolder, EntryKind::File],
-    ),
-    ("include", &[EntryKind::Include]),
-    ("folder", &[EntryKind::Directory]),
-    ("group", &[EntryKind::Group]),
-    ("target", &[EntryKind::Target]),
-    ("platform", &[EntryKind::Platform]),
-    ("package", &[EntryKind::Package]),
+const COUNTED: [(&str, &str); 7] = [
+    ("addon", "use"),
+    ("include", "include"),
+    ("folder", "dir"),
+    ("group", "group"),
+    ("target", "target"),
+    ("platform", "platform"),
+    ("package", "package"),
 ];
 
-fn count(entry: &Entry, kinds: &[EntryKind]) -> usize {
-    if entry.kind == EntryKind::CopiedFolder {
+fn count(entry: &Entry, node: &str) -> usize {
+    if entry.is_copied_folder() {
         return 0;
     }
 
     entry
         .children
         .iter()
-        .filter(|child| !child.kind.is_on_disk())
-        .map(|child| usize::from(kinds.contains(&child.kind)) + count(child, kinds))
+        .map(|child| usize::from(child.node_name() == node) + count(child, node))
         .sum()
 }
 
 pub(crate) fn contents_summary(entry: &Entry) -> Option<String> {
     let mut parts: Vec<String> = COUNTED
         .iter()
-        .filter_map(|(word, kinds)| match count(entry, kinds) {
+        .filter_map(|(word, node)| match count(entry, node) {
             0 => None,
             1 => Some(format!("1 {word}")),
             several => Some(format!("{several} {word}s")),

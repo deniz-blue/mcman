@@ -4,10 +4,7 @@ use std::{
 };
 
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
-use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{
-    curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource,
-};
+use mcman_model::addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonSource};
 use mcman_modpack::packwiz::PackwizListedMetafile;
 use mcman_types::Side;
 
@@ -17,8 +14,9 @@ use crate::{
     files::PackFiles,
     modpack::{check_project_is_new, file_name, folder_at, joined},
     packwiz::metafile,
-    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
-    FileRewrite, InsertionPoint, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, AddonRow, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
+    FileRow, InsertionPoint, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile, Row,
+    Version,
 };
 
 pub const CONTENT_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -155,40 +153,41 @@ impl InstanceDocument {
             Some(_) => base.to_owned(),
             None => declared.clone().unwrap_or_else(|| base.to_owned()),
         };
-        let kind = match source {
-            Some(_) => EntryKind::Addon,
-            None => EntryKind::File,
-        };
-        let mut entry = Entry::new(EntryId(path.to_owned()), kind, name);
-        entry.folder = content.folder.to_owned();
-        entry.node = Addon::NODE_NAME;
-        entry.is_disabled = content.file_name != base;
-        entry.version = installed.and_then(|jar| jar.version.clone());
-        entry.source = Some(EntrySource::Addon(match &source {
-            Some(source) => source.kind(),
-            None => AddonKind::File,
-        }));
-        entry.addon = source;
-        if entry.modrinth().is_some() {
-            entry.sha512 = self.sha512_of(path).map(str::to_owned);
-            entry.version_field = Some("version");
-        }
-        entry.details = [
+        let number = installed.and_then(|jar| jar.version.clone());
+        let is_disabled = content.file_name != base;
+        let details = [
             (
                 "file",
                 Some(format!("{}/{}", content.folder, content.file_name)),
             ),
             ("name in jar", declared),
-            ("version in jar", entry.version.clone()),
+            ("version in jar", number.clone()),
         ]
         .into_iter()
         .filter_map(|(label, value)| Some((label, value?)))
         .collect();
-        entry.actions = Actions {
-            remove: true,
-            update: entry.modrinth().is_some(),
-            ..Actions::NONE
+        let row = match source {
+            Some(source) => {
+                let is_from_modrinth = matches!(source, AddonSource::Modrinth(_));
+                let sha512 = self.sha512_of(path).filter(|_| is_from_modrinth);
+
+                Row::Addon(AddonRow {
+                    version: Version::Other(number),
+                    is_disabled,
+                    sha512: sha512.map(str::to_owned),
+                    details,
+                    ..AddonRow::of(Listing::Addon(source))
+                })
+            }
+            None => Row::File(FileRow {
+                version: number,
+                is_disabled,
+                details,
+                on_disk: None,
+            }),
         };
+        let mut entry = Entry::new(EntryId(path.to_owned()), name, row);
+        entry.folder = content.folder.to_owned();
 
         entry
     }
@@ -371,6 +370,30 @@ impl PackDocument for InstanceDocument {
             .collect();
 
         in_directories(files)
+    }
+
+    fn actions(&self, entry: &Entry) -> Actions {
+        match &entry.row {
+            Row::Addon(_) => {
+                let is_modrinth = entry.modrinth().is_some();
+
+                Actions {
+                    remove: true,
+                    update: is_modrinth,
+                    version_field: is_modrinth.then_some("version"),
+                    ..Actions::NONE
+                }
+            }
+            Row::File(_) => Actions {
+                remove: true,
+                ..Actions::NONE
+            },
+            Row::Pack { .. }
+            | Row::Folder(..)
+            | Row::Setting(..)
+            | Row::Include(..)
+            | Row::OnDisk(_) => Actions::NONE,
+        }
     }
 
     fn warning_before_editing(&self) -> Option<&'static str> {

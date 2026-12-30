@@ -153,7 +153,10 @@ pub(crate) const MOVE: UserCommand = UserCommand::new(
     "Move",
     Icon::Held,
     &[Shortcut::letter("m", 'm')],
-    |app| app.current().is_some_and(|entry| entry.actions.relocate),
+    |app| {
+        app.current()
+            .is_some_and(|entry| app.document.actions(entry).relocate)
+    },
     App::pick_up,
 );
 
@@ -188,7 +191,12 @@ pub(crate) const DELETE: UserCommand = UserCommand::new(
         Shortcut::of("del", KeyCode::Delete),
         Shortcut::letter("d", 'd'),
     ],
-    |app| !app.marks.is_empty() || app.current().is_some_and(|entry| entry.actions.remove),
+    |app| {
+        !app.marks.is_empty()
+            || app
+                .current()
+                .is_some_and(|entry| app.document.actions(entry).remove)
+    },
     App::remove,
 );
 
@@ -269,7 +277,10 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Mark",
         Icon::Marked,
         &[Shortcut::letter("space", ' ')],
-        |app| app.current().is_some_and(|entry| entry.actions.remove),
+        |app| {
+            app.current()
+                .is_some_and(|entry| app.document.actions(entry).remove)
+        },
         App::toggle_mark,
     ),
     BUILD,

@@ -1,4 +1,9 @@
-use mcman_edit::{kdl::KdlPack, Edit, Entry, PackDocument, PackHeader, ReleaseFile};
+use std::sync::Arc;
+
+use mcman_edit::{
+    kdl::{self, KdlPack},
+    Edit, Entry, PackDocument, PackHeader, ReleaseFile,
+};
 use mcman_editing::{
     lock::locked_versions,
     lookup::{look_up, EntryKey, ProjectInfo, Projects},
@@ -56,13 +61,16 @@ impl PackEntries {
     }
 
     pub fn info(&self, entry: &Entry) -> Option<&ProjectInfo> {
-        self.projects.get(&EntryKey::of(entry)?)
+        let header = Entry::header_above(&self.entries, &entry.id);
+
+        self.projects
+            .get(&EntryKey::of(entry, header.map(Arc::as_ref))?)
     }
 
     pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
         self.info(entry)?
             .update_for(entry)
-            .filter(|_| entry.actions.update)
+            .filter(|_| kdl::actions(entry).update)
     }
 
     pub fn edited(&self, edits: impl IntoIterator<Item = Edit>) -> Option<String> {

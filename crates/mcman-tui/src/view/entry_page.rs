@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, EntryField, EntryKind, FieldKind};
+use mcman_edit::{Entry, EntryField, FieldKind};
 use mcman_model::addons::AddonMeta;
 use mcman_types::Side;
 use ratatui::{
@@ -84,14 +84,14 @@ fn lines_of(text: &Paragraph, width: u16) -> u16 {
     columns(text.line_count(width).max(1))
 }
 
-fn side_of(entry: &Entry) -> &'static str {
-    let side = entry.side.own.or(entry.side.inherited);
+fn side_of(app: &App, entry: &Entry) -> &'static str {
+    let side = Entry::effective_side(&app.entries, &entry.id);
 
     side.unwrap_or(Side::Both).name()
 }
 
-fn overwrite_of(entry: &Entry) -> &'static str {
-    let overwrites = entry.overwrite.own.or(entry.overwrite.inherited);
+fn overwrite_of(app: &App, entry: &Entry) -> &'static str {
+    let overwrites = Entry::effective_overwrite(&app.entries, &entry.id);
 
     yes_or_no(overwrites.unwrap_or(true))
 }
@@ -107,7 +107,7 @@ fn written_or_dim(app: &App, text: &str, is_written: bool) -> Line<'static> {
 fn label_of<'a>(entry: &Entry, field: &'a EntryField) -> &'a str {
     let label = field.name.trim_start_matches("meta:");
     let after_the_node = label
-        .strip_prefix(entry.node)
+        .strip_prefix(entry.node_name())
         .and_then(|rest| rest.strip_prefix(' '));
 
     after_the_node.unwrap_or(label)
@@ -117,8 +117,8 @@ fn value_of(app: &App, entry: &Entry, field: &EntryField) -> Line<'static> {
     let is_written = field.value.is_some();
 
     match field.name.as_str() {
-        AddonMeta::SIDE_PROPERTY => written_or_dim(app, side_of(entry), is_written),
-        OVERWRITE_PROPERTY => written_or_dim(app, overwrite_of(entry), is_written),
+        AddonMeta::SIDE_PROPERTY => written_or_dim(app, side_of(app, entry), is_written),
+        OVERWRITE_PROPERTY => written_or_dim(app, overwrite_of(app, entry), is_written),
         _ => match (&field.value, &field.default) {
             (Some(value), _) => written_or_dim(app, value, true),
             (None, Some(default)) => written_or_dim(app, default, false),
@@ -131,7 +131,7 @@ fn version_of(app: &App, entry: &Entry) -> Line<'static> {
     let latest = || {
         let word = Span::styled("latest", app.colors.dim);
 
-        entry.follows_latest.then_some(word)
+        entry.follows_latest().then_some(word)
     };
 
     known_version(app, entry)
@@ -154,17 +154,17 @@ fn field_of(app: &App, entry: &Entry, row: &PageRow) -> Option<FieldShown> {
             version_is_picked_from_a_list(entry),
         ),
         PageRow::Side => {
-            let is_written = entry.side.own.is_some();
+            let is_written = entry.side.is_some();
 
             shown(
                 "side",
-                written_or_dim(app, side_of(entry), is_written),
+                written_or_dim(app, side_of(app, entry), is_written),
                 true,
             )
         }
         PageRow::Overwrite => {
-            let is_written = entry.overwrite.own.is_some();
-            let value = written_or_dim(app, overwrite_of(entry), is_written);
+            let is_written = entry.overwrite.is_some();
+            let value = written_or_dim(app, overwrite_of(app, entry), is_written);
 
             shown("overwrite", value, true)
         }
@@ -221,9 +221,10 @@ fn fact_of(app: &App, entry: &Entry, row: &PageRow) -> Option<(Line<'static>, Li
             ("", value)
         }
         PageRow::From(written) => {
-            let written = match entry.kind {
-                EntryKind::CopiedFolder => contents_of(written),
-                _ => written.clone(),
+            let written = if entry.is_copied_folder() {
+                contents_of(written)
+            } else {
+                written.clone()
             };
             let kind = entry.addon_kind()?;
             let value = if app.icons().has_pictures() {

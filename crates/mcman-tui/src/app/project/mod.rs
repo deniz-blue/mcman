@@ -12,7 +12,7 @@ use mcman_editing::{
     releases::ListedChannel,
     source_kind::SourceKind,
 };
-use mcman_model::addons::{AddonKind, AddonSource};
+use mcman_model::addons::AddonSource;
 use mcman_model::project_kind::ProjectKind;
 use url::Url;
 
@@ -74,25 +74,14 @@ pub(crate) fn bases_of(page: &ProjectPage) -> Bases {
 }
 
 pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
-    if entry.is_missing_its_name {
-        return None;
-    }
-    if let Some(modrinth) = entry.modrinth() {
-        return Some((SourceKind::Modrinth, modrinth.id.clone()));
-    }
-    let source = match entry.addon_kind()? {
-        AddonKind::CurseForge => SourceKind::CurseForge,
-        AddonKind::Hangar => SourceKind::Hangar,
-        AddonKind::Spigot => SourceKind::Spigot,
-        AddonKind::GitHub => SourceKind::GitHub,
+    Some(match entry.addon()? {
+        AddonSource::Modrinth(modrinth) => (SourceKind::Modrinth, modrinth.id.clone()),
+        AddonSource::CurseForge(addon) => (SourceKind::CurseForge, addon.project.clone()),
+        AddonSource::Hangar(_) => (SourceKind::Hangar, entry.name.clone()),
+        AddonSource::Spigot(_) => (SourceKind::Spigot, entry.name.clone()),
+        AddonSource::GitHub(_) => (SourceKind::GitHub, entry.name.clone()),
         _ => return None,
-    };
-    let name = match &entry.addon {
-        Some(AddonSource::CurseForge(addon)) => &addon.project,
-        _ => &entry.name,
-    };
-
-    Some((source, name.clone()))
+    })
 }
 
 fn project_of_result(found: &SearchResult) -> Option<(SourceKind, String)> {
@@ -366,7 +355,7 @@ impl App {
     pub(crate) fn version_held(&self, entry: &Entry) -> Option<String> {
         let locked = || self.info(entry)?.version_number.clone();
 
-        entry.version.clone().or_else(locked)
+        entry.version().number().map(str::to_owned).or_else(locked)
     }
 }
 

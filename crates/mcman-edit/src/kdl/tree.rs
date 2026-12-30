@@ -1,9 +1,8 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::collections::BTreeMap;
 
 use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{Errors, KdlNamedNode, KdlRead, NodeDescription};
 use mcman_model::{
-    addons::AddonKind,
     addons::AddonMeta,
     manifest::{Group, Manifest, TargetMeta},
     platform::Platform,
@@ -11,22 +10,19 @@ use mcman_model::{
 
 use crate::{
     kdl::{
-        describe, fields, header,
+        describe, fields,
         line::entry_of,
         nodes,
         problems::{self, KdlProblem},
     },
-    Actions, Entry, EntryField, EntryId, EntryKind, Inheritable, PackHeader,
+    Entry, EntryField, EntryId, Folder, ListedIn, Row,
 };
 
 #[derive(Clone, Default)]
 struct Inherited {
-    side: Option<mcman_types::Side>,
-    overwrite: Option<bool>,
     folder: String,
-    in_package: bool,
+    listed_in: ListedIn,
     platforms: Vec<Platform>,
-    header_here: Option<Arc<PackHeader>>,
 }
 
 struct Reading<'a> {
@@ -56,27 +52,27 @@ pub fn entries(text: &str, updated: &BTreeMap<String, String>) -> Vec<Entry> {
 
 pub fn pack_entry(text: &str, name: &str) -> Entry {
     let document = Manifest::read_text(text).document;
-    let mut entry = Entry::new(EntryId::of_the_pack(), EntryKind::Pack, name);
-    let Some(meta) = describe::of_the_file().child(TargetMeta::NODE_NAME) else {
-        return entry;
+    let mut fields = Vec::new();
+    if let Some(meta) = describe::of_the_file().child(TargetMeta::NODE_NAME) {
+        fields = fields::of(&KdlNode::new(TargetMeta::NODE_NAME), &meta);
+        for node in root_metas(document.nodes()) {
+            overlay(&mut fields, fields::of(node, &meta));
+        }
+    }
+    let written = fields.iter().find(|field| field.name == "name");
+    let written = written.and_then(|field| field.value.clone());
+    let version = fields.iter().find(|field| field.name == "version");
+    let row = Row::Pack {
+        version: version.and_then(|field| field.value.clone()),
+        fields,
+        details: Vec::new(),
     };
-    let blank = KdlNode::new(TargetMeta::NODE_NAME);
-    entry.fields = fields::of(&blank, &meta);
 
-    for node in root_metas(document.nodes()) {
-        overlay(&mut entry.fields, fields::of(node, &meta));
-    }
-    if let Some(name) = entry.field("name").and_then(|field| field.value.clone()) {
-        entry.name = name;
-    }
-    entry.version = entry.field("version").and_then(|field| field.value.clone());
-    entry.takes = describe::of_the_file()
-        .children
-        .iter()
-        .map(|child| child.name)
-        .collect();
-
-    entry
+    Entry::new(
+        EntryId::of_the_pack(),
+        written.unwrap_or_else(|| name.to_owned()),
+        row,
+    )
 }
 
 pub fn root_metas(nodes: &[KdlNode]) -> impl Iterator<Item = &KdlNode> {
@@ -120,14 +116,15 @@ impl Reading<'_> {
             .map(|(index, node)| {
                 let indices: Vec<usize> = above.iter().copied().chain([index]).collect();
                 let description = parent.and_then(|parent| parent.child(node.name().value()));
-                let mut entry = entry_of(node, nodes::id_of(&indices), description.as_ref());
-                if let Some(version) = self.updated_version(&entry) {
-                    entry.version = Some(version.clone());
-                }
-
-                dress(&mut entry, node, description.as_ref(), inherited);
+                let mut entry = entry_of(
+                    node,
+                    nodes::id_of(&indices),
+                    description.as_ref(),
+                    &inherited.platforms,
+                );
+                self.update_version(&mut entry);
+                dress(&mut entry, node, inherited);
                 let inner = inside(&entry, node, inherited);
-                entry.header_here = inner.header_here.clone();
                 let of_its_variant =
                     description.map(|found| found.as_variant(nodes::argument(node, 0)));
                 entry.children =
@@ -139,10 +136,11 @@ impl Reading<'_> {
             .collect()
     }
 
-    fn updated_version(&self, entry: &Entry) -> Option<&String> {
-        entry.addon_kind()?;
-
-        self.updated.get(&entry.name)
+    fn update_version(&self, entry: &mut Entry) {
+        let updated = self.updated.get(&entry.name);
+        if let (Row::Addon(row), Some(number)) = (&mut entry.row, updated) {
+            row.version = row.version.clone().with_number(number.clone());
+        }
     }
 
     fn problem_of(&self, node: &KdlNode, entry: &Entry) -> Option<String> {
@@ -165,44 +163,15 @@ impl Reading<'_> {
     }
 }
 
-fn dress(
-    entry: &mut Entry,
-    node: &KdlNode,
-    description: Option<&NodeDescription>,
-    inherited: &Inherited,
-) {
-    let takes_a_side = description.is_some_and(|description| {
-        describe::entries_of(node, description)
-            .iter()
-            .any(|entry| entry.entry.name == AddonMeta::SIDE_PROPERTY)
-    });
+fn dress(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
     let meta = AddonMeta::read_node(node, &mut Errors::default());
 
-    entry.side = Inheritable {
-        own: meta.side,
-        inherited: inherited.side,
-    };
-    entry.overwrite = Inheritable {
-        own: meta.overwrite,
-        inherited: inherited.overwrite,
-    };
-    entry.folder = inherited.folder.clone();
-    entry.actions = Actions {
-        remove: true,
-        relocate: true,
-        set_side: takes_a_side,
-        update: entry.modrinth().is_some() && !inherited.in_package,
-        pin: !inherited.in_package
-            && matches!(
-                entry.addon_kind(),
-                Some(
-                    AddonKind::CurseForge
-                        | AddonKind::Hangar
-                        | AddonKind::Spigot
-                        | AddonKind::GitHub
-                )
-            ),
-    };
+    entry.side = meta.side;
+    entry.overwrite = meta.overwrite;
+    entry.folder.clone_from(&inherited.folder);
+    if let Row::Addon(row) = &mut entry.row {
+        row.listed_in = inherited.listed_in;
+    }
 }
 
 fn platforms_of(group: &Group) -> Vec<Platform> {
@@ -215,16 +184,16 @@ fn platforms_of(group: &Group) -> Vec<Platform> {
 
 fn inside(entry: &Entry, node: &KdlNode, inherited: &Inherited) -> Inherited {
     let mut inner = inherited.clone();
-    if entry.kind == EntryKind::Group {
+    if entry.group_header().is_some() {
         let group = Group::read_node(node, &mut Errors::default());
-        let header_here = header::within(&inherited.platforms, &group);
-        inner.header_here = Some(Arc::new(header_here));
         inner.platforms.extend(platforms_of(&group));
     }
-    inner.side = entry.side.own.or(inherited.side);
-    inner.overwrite = entry.overwrite.own.or(inherited.overwrite);
-    inner.in_package |= entry.kind == EntryKind::Package;
-
+    if matches!(entry.row, Row::Folder(Folder::Package, _)) {
+        inner.listed_in = ListedIn::Package;
+    }
+    if matches!(entry.row, Row::Include(..)) {
+        inner.listed_in = ListedIn::Include;
+    }
     inner.folder = entry.inner_folder();
 
     inner

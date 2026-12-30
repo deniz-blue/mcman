@@ -67,8 +67,10 @@ fn header_at(document: &dyn PackDocument, place: &InsertionPoint) -> PackHeader 
         InsertionPoint::End => None,
     };
 
+    let entries = document.entries();
+
     anchor
-        .and_then(|id| Entry::find(&document.entries(), id)?.header_here)
+        .and_then(|id| Entry::header_above(&entries, id))
         .map_or_else(|| document.header(), |header| header.as_ref().clone())
 }
 

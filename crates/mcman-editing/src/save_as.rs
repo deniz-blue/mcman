@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_edit::{Entry, EntryKind, FileRewrite, PackDocument};
+use mcman_edit::{Entry, FileRewrite, PackDocument};
 use mcman_io::{folder_or_zip::unzip, fs::files_under};
 use mcman_model::{addons::AddonSource, lockfile::lockfile_path, manifest::PackFormat};
 use mcman_modpack::kind::ModpackKind;
@@ -108,7 +108,10 @@ pub fn left_behind_by_saving_as(
     }
 
     let entries = document.entries();
-    let addons = || Entry::walk(&entries).filter(|entry| entry.kind == EntryKind::Addon);
+    let addons = || {
+        Entry::walk(&entries)
+            .filter(|entry| entry.addon_row().is_some() && !entry.is_copied_folder())
+    };
     if matches!(file, PackFile::Manifest(_)) {
         let targets = document.header().targets;
         if targets.len() > 1 {
@@ -121,13 +124,13 @@ pub fn left_behind_by_saving_as(
         left.push(format!("fields and files only {} has", file.format_name()));
     }
     if format != OutputFormat::Pack(PackFormat::Packweave) {
-        for entry in addons().filter(|entry| entry.is_disabled) {
+        for entry in addons().filter(|entry| entry.is_disabled()) {
             left.push(format!("{} is turned off, and will be on", entry.name));
         }
     }
     if format == OutputFormat::Pack(PackFormat::CurseForge) {
         let from_elsewhere = addons()
-            .filter(|entry| !matches!(entry.addon, Some(AddonSource::CurseForge(_))))
+            .filter(|entry| !matches!(entry.addon(), Some(AddonSource::CurseForge(_))))
             .count();
         if from_elsewhere > 0 {
             left.push(format!(
@@ -135,7 +138,7 @@ pub fn left_behind_by_saving_as(
             ));
         }
         for entry in addons() {
-            let side = entry.side.own.or(entry.side.inherited);
+            let side = Entry::effective_side(&entries, &entry.id);
             if let Some(side @ (Side::Client | Side::Server)) = side {
                 left.push(format!("{} is for the {side} only", entry.name));
             }

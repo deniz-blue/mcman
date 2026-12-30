@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use mcman_edit::{
-    entry_name, Edit, EditError, Entry, EntryId, EntryKind, InsertionPoint, NewAddon,
+    entry_name, Edit, EditError, Entry, EntryId, Folder, InsertionPoint, NewAddon, Row,
 };
 use mcman_editing::{additions::PlannedAddons, find::SearchResult, source_kind::SourceKind};
 use mcman_model::addons::{AddonKind, AddonSource};
@@ -229,9 +229,9 @@ impl App {
 
     pub(crate) fn destination_lineage(&self, place: &InsertionPoint, folder: &str) -> Vec<&Entry> {
         match place {
-            InsertionPoint::Into(id) => lineage(&self.entries, id).unwrap_or_default(),
+            InsertionPoint::Into(id) => Entry::lineage(&self.entries, id).unwrap_or_default(),
             InsertionPoint::Before(id) | InsertionPoint::After(id) => {
-                let mut above = lineage(&self.entries, id).unwrap_or_default();
+                let mut above = Entry::lineage(&self.entries, id).unwrap_or_default();
                 above.pop();
 
                 above
@@ -239,13 +239,14 @@ impl App {
             InsertionPoint::End if folder.is_empty() => Vec::new(),
             InsertionPoint::End => {
                 let directories = Entry::directories_installing_to(&self.entries, folder);
-                let side = |entry: &Entry| entry.side.own.or(entry.side.inherited);
-                let found = directories
-                    .iter()
-                    .find(|entry| matches!(side(entry), None | Some(Side::Both)));
+                let found = directories.iter().find(|entry| {
+                    let side = Entry::effective_side(&self.entries, &entry.id);
+
+                    matches!(side, None | Some(Side::Both))
+                });
 
                 found
-                    .and_then(|entry| lineage(&self.entries, &entry.id))
+                    .and_then(|entry| Entry::lineage(&self.entries, &entry.id))
                     .unwrap_or_default()
             }
         }
@@ -254,12 +255,13 @@ impl App {
     pub(crate) fn destinations(&self, moving: Option<&EntryId>) -> Vec<Vec<&Entry>> {
         let moved_node = moving
             .and_then(|id| Entry::find(&self.entries, id))
-            .map(|moved| moved.node);
+            .map(|moved| moved.node_name());
         let is_offered = |holder: &Entry| match moved_node {
-            Some(node) => holder.takes.contains(&node),
-            None => holder.kind == EntryKind::Directory,
+            Some(node) => self.document.takes(holder).contains(&node),
+            None => matches!(holder.row, Row::Folder(Folder::Directory, _)),
         };
-        let is_offered_at_the_top = moved_node.is_none_or(|node| self.top.takes.contains(&node));
+        let is_offered_at_the_top =
+            moved_node.is_none_or(|node| self.document.takes(&self.top).contains(&node));
         let mut found = if is_offered_at_the_top {
             vec![Vec::new()]
         } else {
@@ -324,11 +326,12 @@ impl App {
         let is_elsewhere =
             |lineage: &Vec<&Entry>| lineage.last().map(|folder| &folder.id) != held_by.as_ref();
 
-        entry.actions.relocate && self.destinations(Some(&entry.id)).iter().any(is_elsewhere)
+        self.document.actions(entry).relocate
+            && self.destinations(Some(&entry.id)).iter().any(is_elsewhere)
     }
 
     pub(crate) fn folder_holding(&self, id: &EntryId) -> Option<EntryId> {
-        let above = lineage(&self.entries, id).unwrap_or_default();
+        let above = Entry::lineage(&self.entries, id).unwrap_or_default();
 
         above.iter().rev().nth(1).map(|folder| folder.id.clone())
     }
@@ -398,7 +401,7 @@ impl App {
             if self.is_the_pack(&row.entry.id) {
                 return None;
             }
-            if !row.entry.kind.is_on_disk() {
+            if !row.entry.is_on_disk() {
                 return Some(row.entry);
             }
             let parent = row.parent?;
@@ -409,9 +412,9 @@ impl App {
     pub(crate) fn anchor_for_placing(&self) -> Option<&Entry> {
         let anchor = self.anchor()?;
 
-        lineage(&self.entries, &anchor.id)?
+        Entry::lineage(&self.entries, &anchor.id)?
             .into_iter()
-            .find(|entry| entry.kind == EntryKind::Include)
+            .find(|entry| matches!(entry.row, Row::Include(..)))
             .or(Some(anchor))
     }
 
@@ -428,31 +431,32 @@ impl App {
     fn place_beside_cursor(&self) -> InsertionPoint {
         match self.anchor_for_placing() {
             None => InsertionPoint::End,
-            Some(entry) => match entry.kind {
-                EntryKind::Directory | EntryKind::Group => InsertionPoint::Into(entry.id.clone()),
-                _ => InsertionPoint::After(entry.id.clone()),
-            },
+            Some(entry) if is_directory_or_group(entry) => InsertionPoint::Into(entry.id.clone()),
+            Some(entry) => InsertionPoint::After(entry.id.clone()),
         }
     }
 
     fn place_in(&self, folder: &str) -> InsertionPoint {
         let current = self.anchor_for_placing();
         let lineage = current
-            .and_then(|entry| lineage(&self.entries, &entry.id))
+            .and_then(|entry| Entry::lineage(&self.entries, &entry.id))
             .unwrap_or_default();
         let inside = current.map(Entry::inner_folder).unwrap_or_default();
         let in_package = lineage
             .iter()
             .rev()
             .skip(1)
-            .any(|entry| entry.kind == EntryKind::Package);
+            .any(|entry| matches!(entry.row, Row::Folder(Folder::Package, _)));
         let already_in = inside.split('/').any(|segment| segment == folder);
 
         match current {
-            Some(entry) if already_in && !in_package => match entry.kind {
-                EntryKind::Directory | EntryKind::Group => InsertionPoint::Into(entry.id.clone()),
-                _ => InsertionPoint::After(entry.id.clone()),
-            },
+            Some(entry) if already_in && !in_package => {
+                if is_directory_or_group(entry) {
+                    InsertionPoint::Into(entry.id.clone())
+                } else {
+                    InsertionPoint::After(entry.id.clone())
+                }
+            }
             _ => match directory_nearby(&lineage, folder) {
                 Some(id) => InsertionPoint::Into(id),
                 None => InsertionPoint::End,
@@ -540,21 +544,14 @@ impl App {
 }
 
 fn holds(entries: &[Entry], kind: AddonKind, name: &str) -> bool {
-    Entry::walk(entries).any(|entry| {
-        !entry.kind.is_on_disk() && entry.addon_kind() == Some(kind) && entry.name == name
-    })
+    Entry::walk(entries).any(|entry| entry.addon_kind() == Some(kind) && entry.name == name)
 }
 
-pub(crate) fn lineage<'a>(entries: &'a [Entry], id: &EntryId) -> Option<Vec<&'a Entry>> {
-    entries.iter().find_map(|entry| {
-        if entry.id == *id {
-            return Some(vec![entry]);
-        }
-        let mut below = lineage(&entry.children, id)?;
-        below.insert(0, entry);
-
-        Some(below)
-    })
+fn is_directory_or_group(entry: &Entry) -> bool {
+    matches!(
+        entry.row,
+        Row::Folder(Folder::Directory | Folder::Group(_), _)
+    )
 }
 
 fn folders_below<'a>(
@@ -565,8 +562,7 @@ fn folders_below<'a>(
     found: &mut Vec<Vec<&'a Entry>>,
 ) {
     for entry in entries {
-        let holds_folders = matches!(entry.kind, EntryKind::Directory | EntryKind::Group);
-        if !holds_folders || moving == Some(&entry.id) {
+        if !is_directory_or_group(entry) || moving == Some(&entry.id) {
             continue;
         }
         let mut here = above.to_vec();
@@ -579,10 +575,10 @@ fn folders_below<'a>(
 }
 
 fn directory_nearby(lineage: &[&Entry], folder: &str) -> Option<EntryId> {
-    let is_section = |entry: &&&Entry| match entry.kind {
-        EntryKind::Group => true,
-        EntryKind::Directory => entry.inner_folder() == entry.folder,
-        _ => false,
+    let is_section = |entry: &&&Entry| {
+        matches!(entry.row, Row::Folder(Folder::Group(_), _))
+            || matches!(entry.row, Row::Folder(Folder::Directory, _))
+                && entry.inner_folder() == entry.folder
     };
 
     lineage.iter().rev().filter(is_section).find_map(|section| {

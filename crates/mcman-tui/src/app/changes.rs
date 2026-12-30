@@ -4,7 +4,7 @@ use std::{
 };
 
 use mcman_edit::{Edit, Entry, EntryId, PackDocument, ReleaseFile};
-use mcman_editing::{describe::DescriptionKey, lookup::EntryKey};
+use mcman_editing::describe::DescriptionKey;
 use mcman_model::addons::modrinth::ModrinthAddon;
 
 use crate::{
@@ -120,7 +120,7 @@ impl App {
 
     pub(crate) fn describe_new_rows(&mut self) {
         let mut new = Vec::new();
-        for addon in Entry::walk(&self.entries).filter_map(|entry| entry.addon.as_ref()) {
+        for addon in Entry::walk(&self.entries).filter_map(Entry::addon) {
             if let Slot::Vacant(slot) = self.descriptions.entry(DescriptionKey::of(addon)) {
                 slot.insert(None);
                 new.push(addon.clone());
@@ -143,8 +143,10 @@ impl App {
     }
 
     fn any_unknown(&self, entries: &[Entry]) -> bool {
-        Entry::walk(entries)
-            .any(|entry| EntryKey::of(entry).is_some_and(|key| !self.projects.contains_key(&key)))
+        Entry::walk(entries).any(|entry| {
+            self.key_of(entry)
+                .is_some_and(|key| !self.projects.contains_key(&key))
+        })
     }
 
     pub(crate) fn undo(&mut self) {
@@ -175,12 +177,12 @@ impl App {
     pub(crate) fn newer(&self, entry: &Entry) -> Option<ReleaseFile> {
         let release = self.info(entry)?.newer.clone()?;
 
-        (entry.version.as_deref() != Some(release.version_number.as_str())).then_some(release)
+        (entry.version().number() != Some(release.version_number.as_str())).then_some(release)
     }
 
     pub(crate) fn updatable(&self) -> Vec<EntryId> {
         Entry::walk(&self.entries)
-            .filter(|entry| entry.actions.update && self.newer(entry).is_some())
+            .filter(|entry| self.document.actions(entry).update && self.newer(entry).is_some())
             .map(|entry| entry.id.clone())
             .collect()
     }
@@ -216,7 +218,8 @@ impl App {
             .into_iter()
             .filter_map(|id| {
                 let entry = Entry::find(&self.entries, &id)?;
-                let release = self.newer(&entry).filter(|_| entry.actions.update)?;
+                let update = self.document.actions(&entry).update;
+                let release = self.newer(&entry).filter(|_| update)?;
 
                 Some((id, release))
             })
@@ -258,7 +261,7 @@ impl App {
         self.chosen()
             .iter()
             .filter_map(|id| Entry::find(&self.entries, id))
-            .filter(|entry| entry.actions.set_side)
+            .filter(|entry| self.document.actions(entry).set_side)
             .collect()
     }
 
@@ -318,7 +321,7 @@ impl App {
 fn without_disk(entries: &[Entry]) -> Vec<Entry> {
     entries
         .iter()
-        .filter(|entry| !entry.kind.is_on_disk())
+        .filter(|entry| !entry.is_on_disk())
         .map(|entry| Entry {
             children: without_disk(&entry.children),
             ..entry.clone()

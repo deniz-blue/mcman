@@ -1,8 +1,7 @@
 use std::{collections::HashMap, path::PathBuf};
 
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{modrinth::ModrinthAddon, Addon, AddonKind, AddonSource};
+use mcman_model::addons::{modrinth::ModrinthAddon, AddonKind, AddonSource};
 use mcman_modpack::mrpack::{
     override_path, MrpackEnv, MrpackFile, MrpackGame, MrpackIndex, MrpackSupport, FORMAT_VERSION,
     INDEX_CHECKSUMS, INDEX_NAME,
@@ -14,11 +13,11 @@ use crate::{
     directories::in_directories,
     files::{FilesByPath, PackFiles},
     modpack::{
-        check_project_is_new, file_entry, file_name, folder_at, inside_the_pack, joined, json,
-        pack_entry_of, set_pack_field, PackField,
+        check_project_is_new, file_entry, file_name, folder_at, inside_the_pack, is_override,
+        joined, json, pack_entry_of, set_pack_field, PackField,
     },
-    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileRewrite,
-    Inheritable, InsertionPoint, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, AddonRow, DocumentKind, Edit, EditError, Entry, EntryId, FileRewrite, InsertionPoint,
+    Listing, NewAddon, PackDocument, PackHeader, ReleaseFile, Row,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -278,25 +277,10 @@ fn download_entry(file: &MrpackFile, found: Option<&ModrinthAddon>) -> Entry {
     let path = file.path.to_string();
     let (folder, name) = path.rsplit_once('/').unwrap_or(("", &path));
     let url = file.url().unwrap_or_default();
-
-    let mut entry = Entry::new(EntryId(path.clone()), EntryKind::Addon, name);
-    entry.folder = folder.to_owned();
-    entry.node = Addon::NODE_NAME;
-    entry.side = Inheritable {
-        own: file.env.map(|_| file.side()),
-        inherited: None,
+    let listing = match found {
+        Some(addon) => Listing::Addon(AddonSource::Modrinth(addon.clone())),
+        None => Listing::Unnamed(AddonKind::Download),
     };
-    let kind = match found {
-        Some(_) => AddonKind::Modrinth,
-        None => AddonKind::Download,
-    };
-    entry.source = Some(EntrySource::Addon(kind));
-    entry.addon = found.cloned().map(AddonSource::Modrinth);
-    entry.sha512 = file
-        .hashes
-        .get(ChecksumAlgorithm::Sha512)
-        .map(str::to_owned);
-    entry.version_field = found.is_some().then_some("version");
     let env = file.env.map(|env| {
         let word = |support| match support {
             MrpackSupport::Required => "required",
@@ -308,23 +292,28 @@ fn download_entry(file: &MrpackFile, found: Option<&ModrinthAddon>) -> Entry {
         format!("client {}, server {}", word(env.client), word(env.server))
     });
     let (algorithm, hash) = file.hashes.strongest();
-    entry.details = [
+    let details = [
         ("file", Some(path.clone())),
         ("url", Some(url.to_owned())),
         ("hash", Some(format!("{} {hash}", algorithm.name()))),
         ("size", Some(format!("{} bytes", file.file_size))),
         ("env", env),
-    ]
-    .into_iter()
-    .filter_map(|(label, value)| Some((label, value?)))
-    .collect();
-    entry.actions = Actions {
-        remove: true,
-        relocate: true,
-        set_side: true,
-        update: entry.modrinth().is_some(),
-        pin: false,
+    ];
+    let row = AddonRow {
+        sha512: file
+            .hashes
+            .get(ChecksumAlgorithm::Sha512)
+            .map(str::to_owned),
+        details: details
+            .into_iter()
+            .filter_map(|(label, value)| Some((label, value?)))
+            .collect(),
+        ..AddonRow::of(listing)
     };
+
+    let mut entry = Entry::new(EntryId(path.clone()), name, Row::Addon(row));
+    entry.folder = folder.to_owned();
+    entry.side = file.env.map(|_| file.side());
 
     entry
 }
@@ -333,10 +322,8 @@ fn entry_of_file(name: &str) -> Entry {
     let Some((side, inside)) = override_path(name) else {
         return file_entry(name, name, None);
     };
-    let mut entry = file_entry(name, inside, Some(side).filter(|side| *side != Side::Both));
-    entry.actions.remove = true;
 
-    entry
+    file_entry(name, inside, Some(side).filter(|side| *side != Side::Both))
 }
 
 impl PackDocument for MrpackDocument {
@@ -368,6 +355,32 @@ impl PackDocument for MrpackDocument {
         let index = json::parsed(&self.files.current, INDEX_NAME).unwrap_or_default();
 
         pack_entry_of(&self.header(), &index, &FIELDS)
+    }
+
+    fn actions(&self, entry: &Entry) -> Actions {
+        match &entry.row {
+            Row::Addon(row) => {
+                let is_known = row.listing.addon().is_some();
+
+                Actions {
+                    remove: true,
+                    relocate: true,
+                    set_side: true,
+                    update: is_known,
+                    pin: false,
+                    version_field: is_known.then_some("version"),
+                }
+            }
+            Row::File(_) => Actions {
+                remove: is_override(entry),
+                ..Actions::NONE
+            },
+            Row::Pack { .. }
+            | Row::Folder(..)
+            | Row::Setting(..)
+            | Row::Include(..)
+            | Row::OnDisk(_) => Actions::NONE,
+        }
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {

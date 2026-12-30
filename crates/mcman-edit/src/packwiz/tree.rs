@@ -1,7 +1,6 @@
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_kdl::KdlNamedNode;
 use mcman_model::addons::{
-    curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource,
+    curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonKind, AddonSource,
 };
 use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
 use toml_edit::{DocumentMut, Item};
@@ -9,7 +8,7 @@ use toml_edit::{DocumentMut, Item};
 use crate::{
     directories::in_directories,
     packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
-    Actions, Entry, EntryId, EntryKind, EntrySource, Inheritable, PackHeader,
+    AddonRow, Entry, EntryId, FileRow, Listing, PackHeader, Row, Version,
 };
 
 pub fn header(pack: &PackwizFolderPack) -> PackHeader {
@@ -36,21 +35,19 @@ pub fn entries(pack: &PackwizFolderPack) -> Vec<Entry> {
 }
 
 fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
-    let mut entry = Entry::new(EntryId(path.to_owned()), EntryKind::File, name);
-    entry.folder = path[..path.len() - name.len()]
-        .trim_end_matches('/')
-        .to_owned();
-    entry.source = Some(EntrySource::Addon(AddonKind::File));
-    entry.node = Addon::NODE_NAME;
-
     let metafile = path
         .ends_with(METAFILE_SUFFIX)
         .then(|| pack.text(path))
         .flatten()
         .and_then(|text| text.parse::<DocumentMut>().ok());
-    if let Some(metafile) = metafile {
-        describe(&mut entry, &metafile);
-    }
+    let id = EntryId(path.to_owned());
+    let mut entry = match metafile {
+        Some(metafile) => described(id, name, &metafile),
+        None => Entry::new(id, name, Row::File(FileRow::default())),
+    };
+    entry.folder = path[..path.len() - name.len()]
+        .trim_end_matches('/')
+        .to_owned();
 
     entry
 }
@@ -59,37 +56,27 @@ fn string(item: Option<&Item>) -> Option<String> {
     item.and_then(Item::as_str).map(str::to_owned)
 }
 
-fn describe(entry: &mut Entry, metafile: &DocumentMut) {
+fn described(id: EntryId, file_name: &str, metafile: &DocumentMut) -> Entry {
     let download = metafile.get("download");
     let update = metafile.get("update");
-    let pinned = metafile.get("pin").and_then(Item::as_bool) == Some(true);
     let hash_format = string(download.and_then(|d| d.get("hash-format")));
     let hash = string(download.and_then(|d| d.get("hash")));
-
-    entry.kind = EntryKind::Addon;
-    entry.name = string(metafile.get("name")).unwrap_or_else(|| entry.name.clone());
-    entry.pinned = pinned;
-    entry.side = Inheritable {
-        own: string(metafile.get("side")).and_then(|side| side.parse().ok()),
-        inherited: None,
-    };
-    entry.addon = updated_from(update);
-    entry.sha512 = hash
-        .clone()
-        .filter(|_| hash_format.as_deref() == Some(ChecksumAlgorithm::Sha512.name()));
-    let kind = match (entry.modrinth(), update.and_then(|u| u.get("curseforge"))) {
-        (Some(_), _) => AddonKind::Modrinth,
-        (None, Some(_)) => AddonKind::CurseForge,
-        (None, None) => AddonKind::Download,
-    };
-    entry.source = Some(EntrySource::Addon(kind));
-    entry.version_field = entry.modrinth().is_some().then_some("version");
-    let curseforge = update
-        .and_then(|update| update.get("curseforge"))
+    let curseforge = update.and_then(|update| update.get("curseforge"));
+    let project = curseforge
         .and_then(|curseforge| curseforge.get("project-id"))
         .and_then(Item::as_integer);
-    let listed = [
-        ("curseforge", curseforge.map(|id| id.to_string())),
+    let unnamed = if curseforge.is_some() {
+        AddonKind::CurseForge
+    } else {
+        AddonKind::Download
+    };
+    let listing = updated_from(update).map_or(Listing::Unnamed(unnamed), Listing::Addon);
+    let is_pinned = metafile.get("pin").and_then(Item::as_bool) == Some(true);
+    let sha512 = hash
+        .clone()
+        .filter(|_| hash_format.as_deref() == Some(ChecksumAlgorithm::Sha512.name()));
+    let details = [
+        ("curseforge", project.map(|id| id.to_string())),
         ("file", string(metafile.get("filename"))),
         ("url", string(download.and_then(|d| d.get("url")))),
         (
@@ -97,17 +84,25 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
             hash.map(|hash| format!("{} {hash}", hash_format.unwrap_or_default())),
         ),
     ];
-    entry.details = listed
-        .into_iter()
-        .filter_map(|(label, value)| Some((label, value?)))
-        .collect();
-    entry.actions = Actions {
-        remove: true,
-        relocate: true,
-        set_side: true,
-        update: entry.modrinth().is_some() && !pinned,
-        pin: false,
+    let row = AddonRow {
+        version: if is_pinned {
+            Version::Pinned(None)
+        } else {
+            Version::Other(None)
+        },
+        sha512,
+        details: details
+            .into_iter()
+            .filter_map(|(label, value)| Some((label, value?)))
+            .collect(),
+        ..AddonRow::of(listing)
     };
+
+    let name = string(metafile.get("name")).unwrap_or_else(|| file_name.to_owned());
+    let mut entry = Entry::new(id, name, Row::Addon(row));
+    entry.side = string(metafile.get("side")).and_then(|side| side.parse().ok());
+
+    entry
 }
 
 fn updated_from(update: Option<&Item>) -> Option<AddonSource> {

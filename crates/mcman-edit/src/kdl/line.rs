@@ -1,9 +1,11 @@
+use std::sync::Arc;
+
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{KdlNamedNode, NodeDescription, Position};
+use mcman_kdl::{Errors, KdlNamedNode, KdlRead, NodeDescription, Position};
 use mcman_model::{
-    addons::{file::FileAddon, Addon, AddonKind, AddonSource},
-    manifest::{Exclude, IncludedFrom, Line, PackageSelection, Target, TargetMeta},
+    addons::{file::FileAddon, Addon, AddonSource},
+    manifest::{Exclude, Group, IncludedFrom, Line, PackageSelection, Target, TargetMeta},
     package::build::{steps::execute::ExecuteStep, PackageBuild},
     platform::Platform,
     satisfies::exact_version,
@@ -11,118 +13,117 @@ use mcman_model::{
 
 use crate::{
     entry_name,
-    kdl::{fields, nodes},
-    Entry, EntryField, EntryId, EntryKind, EntrySource, FieldKind,
+    kdl::{fields, header, nodes},
+    AddonRow, Entry, EntryId, Folder, Listing, Row, Setting, Version,
 };
 
-pub fn entry_of(node: &KdlNode, id: EntryId, description: Option<&NodeDescription>) -> Entry {
+pub fn entry_of(
+    node: &KdlNode,
+    id: EntryId,
+    description: Option<&NodeDescription>,
+    platforms_above: &[Platform],
+) -> Entry {
     let Some(description) = description else {
-        return Entry::new(id, EntryKind::Unknown, as_written(node));
+        let unknown = Row::Setting(Setting::Unknown(""), Vec::new());
+
+        return Entry::new(id, as_written(node), unknown);
     };
-    let mut entry = match Line::read(node) {
+    let fields = || fields::of(node, description);
+
+    match Line::read(node) {
         Some(Line::Directory { path, .. }) => {
-            Entry::new(id, EntryKind::Directory, path.to_string())
+            let row = Row::Folder(Folder::Directory, fields());
+
+            Entry::new(id, path.to_string(), row)
         }
-        Some(Line::Group(label)) => Entry::new(id, EntryKind::Group, label.unwrap_or_default()),
-        Some(Line::Package(package)) => Entry::new(id, EntryKind::Package, package.name),
+        Some(Line::Group(label)) => {
+            let group = Group::read_node(node, &mut Errors::default());
+            let header = Arc::new(header::within(platforms_above, &group));
+            let row = Row::Folder(Folder::Group(header), fields());
+
+            Entry::new(id, label.unwrap_or_default(), row)
+        }
+        Some(Line::Package(package)) => {
+            Entry::new(id, package.name, Row::Folder(Folder::Package, fields()))
+        }
         Some(Line::Use(addon)) => used(id, &addon.source, node, description),
         Some(Line::Include(include)) => {
             let name = match &include.pack().from {
                 IncludedFrom::Location(location) => location.to_string(),
                 IncludedFrom::Use(source) => entry_name(source),
             };
-            let mut entry = Entry::new(id, EntryKind::Include, name);
-            entry.source = Some(EntrySource::Include(include.kind()));
-            entry
+
+            Entry::new(id, name, Row::Include(include.kind(), fields()))
         }
         Some(Line::Platform(_) | Line::Target(_) | Line::Meta(_)) | None => {
             by_name(node, id, description)
         }
-    };
-    if !matches!(entry.kind, EntryKind::Addon | EntryKind::CopiedFolder) {
-        describe(&mut entry, node, description);
     }
-    entry.node = description.name;
-    let already_has_its_source = entry.kind == EntryKind::Include;
-    entry.takes = description
-        .children
-        .iter()
-        .map(|child| child.name)
-        .filter(|child| !(already_has_its_source && *child == Addon::NODE_NAME))
-        .collect();
-
-    entry
 }
 
-fn kind_of(node_name: &str) -> EntryKind {
+fn setting_of(node_name: &'static str) -> Setting {
     match node_name {
-        Addon::NODE_NAME => EntryKind::Addon,
-        Platform::NODE_NAME => EntryKind::Platform,
-        Target::NODE_NAME => EntryKind::Target,
-        TargetMeta::NODE_NAME => EntryKind::Meta,
-        PackageBuild::NODE_NAME => EntryKind::Build,
-        ExecuteStep::NODE_NAME => EntryKind::Execute,
-        PackageSelection::NODE_NAME => EntryKind::Select,
-        Exclude::NODE_NAME => EntryKind::Exclude,
-        _ => EntryKind::Unknown,
+        Platform::NODE_NAME => Setting::Platform,
+        Target::NODE_NAME => Setting::Target,
+        TargetMeta::NODE_NAME => Setting::Meta,
+        PackageBuild::NODE_NAME => Setting::Build,
+        ExecuteStep::NODE_NAME => Setting::Execute,
+        PackageSelection::NODE_NAME => Setting::Select,
+        Exclude::NODE_NAME => Setting::Exclude,
+        other => Setting::Unknown(other),
     }
-}
-
-fn is_a_version(field: &EntryField) -> bool {
-    matches!(field.kind, FieldKind::PlatformVersion(_))
-        || ["version", "build"].contains(&field.name.as_str())
 }
 
 fn by_name(node: &KdlNode, id: EntryId, description: &NodeDescription) -> Entry {
-    let kind = kind_of(description.name);
-    let name = match kind {
-        EntryKind::Addon | EntryKind::Exclude | EntryKind::Unknown => as_written(node),
-        _ => nodes::argument(node, 0)
+    if description.name == Addon::NODE_NAME {
+        let unreadable = Row::Addon(AddonRow::of(Listing::Unreadable));
+
+        return Entry::new(id, as_written(node), unreadable);
+    }
+    let setting = setting_of(description.name);
+    let name = match setting {
+        Setting::Exclude | Setting::Unknown(_) => as_written(node),
+        Setting::Platform
+        | Setting::Target
+        | Setting::Meta
+        | Setting::Build
+        | Setting::Execute
+        | Setting::Select => nodes::argument(node, 0)
             .unwrap_or(description.name)
             .to_owned(),
     };
+    let row = Row::Setting(setting, fields::of(node, description));
 
-    Entry::new(id, kind, name)
-}
-
-fn describe(entry: &mut Entry, node: &KdlNode, description: &NodeDescription) {
-    entry.fields = fields::of(node, description);
-
-    let mut versions = entry.fields.iter().filter(|field| is_a_version(field));
-    let has_a_version = versions.clone().next().is_some();
-    let written = versions.find_map(|field| field.value.clone());
-    entry.follows_latest = entry.kind == EntryKind::Platform && has_a_version && written.is_none();
-    entry.version = written;
+    Entry::new(id, name, row)
 }
 
 fn used(id: EntryId, source: &AddonSource, node: &KdlNode, description: &NodeDescription) -> Entry {
-    let kind = match source.kind() {
-        AddonKind::Folder => EntryKind::CopiedFolder,
-        _ => EntryKind::Addon,
-    };
     let written_name = entry_name(source);
-    let is_missing_its_name = written_name.is_empty();
-    let name = if is_missing_its_name {
-        as_written(node)
+    let (name, listing) = if written_name.is_empty() {
+        (as_written(node), Listing::Unnamed(source.kind()))
     } else {
-        written_name
+        (written_name, Listing::Addon(source.clone()))
     };
-    let mut entry = Entry::new(id, kind, name);
-    entry.is_missing_its_name = is_missing_its_name;
-    entry.addon = (!is_missing_its_name).then(|| source.clone());
+    let number = source.version().map(str::to_owned);
+    let version = if exact_version(source.version()).is_some() {
+        Version::Pinned(number)
+    } else if source.follows_latest() {
+        Version::Latest(number)
+    } else {
+        Version::Other(number)
+    };
+    let details = match source {
+        AddonSource::File(file) => installed_as(file),
+        _ => None,
+    };
+    let row = AddonRow {
+        version,
+        fields: fields::of_source(source, node, description),
+        details: details.into_iter().collect(),
+        ..AddonRow::of(listing)
+    };
 
-    entry.source = Some(EntrySource::Addon(source.kind()));
-    entry.version = source.version().map(str::to_owned);
-    entry.pinned = exact_version(source.version()).is_some();
-    entry.follows_latest = source.follows_latest();
-    entry.version_field = source.version_entry().map(|version| version.name);
-    entry.fields = fields::of_source(source, node, description);
-
-    if let AddonSource::File(file) = source {
-        entry.details.extend(installed_as(file));
-    }
-
-    entry
+    Entry::new(id, name, Row::Addon(row))
 }
 
 fn installed_as(file: &FileAddon) -> Option<(&'static str, String)> {

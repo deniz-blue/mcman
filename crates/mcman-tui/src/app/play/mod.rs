@@ -5,7 +5,7 @@ use std::{
 };
 
 use mcman_check::summary::CheckSummary;
-use mcman_edit::{Entry, EntryId, EntryKind};
+use mcman_edit::{Entry, EntryId, Row, Setting};
 use mcman_editing::{lock::LockedVersions, open::OpenPack};
 use mcman_mmc::{Launcher, LauncherPlaces, LAUNCHER_QUIET_LIMIT};
 use mcman_model::addons::AddonKind;
@@ -75,7 +75,7 @@ pub(crate) enum AfterSaving {
 }
 
 pub(crate) fn is_a_target(entry: &Entry) -> bool {
-    entry.kind == EntryKind::Target
+    matches!(entry.row, Row::Setting(Setting::Target, _))
 }
 
 pub(crate) fn is_a_client_target(entry: &Entry) -> bool {
@@ -91,7 +91,9 @@ fn target_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
 }
 
 fn addon_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
-    Entry::walk(entries).find(|entry| entry.kind == EntryKind::Addon && entry.name == name)
+    Entry::walk(entries).find(|entry| {
+        entry.addon_row().is_some() && !entry.is_copied_folder() && entry.name == name
+    })
 }
 
 impl App {

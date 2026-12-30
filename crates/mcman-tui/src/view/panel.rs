@@ -26,13 +26,10 @@ fn rows_of(paragraph: &Paragraph, width: u16) -> u16 {
 }
 
 fn title_line(app: &App, entry: &Entry) -> Line<'static> {
-    if entry.addon.is_some() {
-        let logo = entry
-            .addon_kind()
-            .map(|kind| addon_icon(kind, &entry.name, app.is_open(entry)));
-        if let Some(logo) = logo {
-            return Line::from(after_icon(app, logo, &app.title(entry))).style(bold());
-        }
+    if let Some(addon) = entry.addon() {
+        let logo = addon_icon(addon.kind(), &entry.name, app.is_open(entry));
+
+        return Line::from(after_icon(app, logo, &app.title(entry))).style(bold());
     }
     let (_, name) = icon_and_name(app, entry);
 

@@ -82,8 +82,14 @@ impl App {
     }
 
     pub(crate) fn choose_overwrite(&mut self, entry: &Entry) {
-        let unwritten = entry.overwrite.inherited.unwrap_or(true);
-        let written = entry.overwrite.own.unwrap_or(unwritten);
+        let lineage = Entry::lineage(&self.entries, &entry.id).unwrap_or_default();
+        let inherited = lineage
+            .iter()
+            .rev()
+            .skip(1)
+            .find_map(|above| above.overwrite);
+        let unwritten = inherited.unwrap_or(true);
+        let written = entry.overwrite.unwrap_or(unwritten);
         let choices = [true, false];
         let current = choices.iter().position(|yes| *yes == written);
         let options = choices

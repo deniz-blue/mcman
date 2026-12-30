@@ -20,7 +20,8 @@ pub async fn about(
     }
     let addon = PackEntries::read(document)?
         .at(place.node.range.start)?
-        .addon?;
+        .addon()?
+        .clone();
     let described = describer(&addon);
     let info = described.info(context).await.ok()?;
     let version = if let Some(project) = lookups::modrinth_project(&place.node) {

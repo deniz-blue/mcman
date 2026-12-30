@@ -1,9 +1,9 @@
 use std::{collections::HashSet, path::PathBuf};
 
-use mcman_edit::{Edit, Entry, EntryId, EntryKind, InsertionPoint};
+use mcman_edit::{Edit, Entry, EntryId, InsertionPoint, Row};
 
 use crate::{
-    app::{confirm::lineage, disk::path_of, App, Details, Page, Preview, SideOf, SideSetting},
+    app::{disk::path_of, App, Details, Page, Preview, SideOf, SideSetting},
     worker::{DiskRead, WorkerRequest},
 };
 
@@ -85,7 +85,7 @@ impl App {
     fn line_to_the_cursor(&self) -> Vec<EntryId> {
         let line = self
             .current()
-            .and_then(|entry| lineage(&self.entries, &entry.id));
+            .and_then(|entry| Entry::lineage(&self.entries, &entry.id));
 
         line.into_iter()
             .flatten()
@@ -138,7 +138,7 @@ impl App {
         let Some(entry) = self.current() else {
             return;
         };
-        if !entry.actions.remove {
+        if !self.document.actions(entry).remove {
             return;
         }
         let id = entry.id.clone();
@@ -153,7 +153,7 @@ impl App {
         match self.anchor_for_placing() {
             None => InsertionPoint::End,
             Some(entry) => {
-                if entry.takes.contains(&held) {
+                if self.document.takes(entry).contains(&held) {
                     InsertionPoint::Into(entry.id.clone())
                 } else {
                     InsertionPoint::After(entry.id.clone())
@@ -164,7 +164,7 @@ impl App {
 
     pub(crate) fn pick_up(&mut self) {
         match self.current() {
-            Some(entry) if entry.actions.relocate => {
+            Some(entry) if self.document.actions(entry).relocate => {
                 self.held = Some(entry.id.clone());
                 self.marks.clear();
             }
@@ -176,7 +176,7 @@ impl App {
         let Some(id) = self.held.take() else {
             return;
         };
-        let held = Entry::find(&self.entries, &id).map_or("", |entry| entry.node);
+        let held = Entry::find(&self.entries, &id).map_or("", |entry| entry.node_name());
         let place = self.place_at_cursor(held);
 
         if matches!(&place, InsertionPoint::Into(target) | InsertionPoint::After(target) if *target == id)
@@ -207,12 +207,11 @@ impl App {
     }
 
     pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
-        let is_use_line = entry.addon_kind().is_some() || entry.kind == EntryKind::Addon;
-        let is_written = !entry.kind.is_on_disk() && entry.kind != EntryKind::File;
+        let is_use_line = matches!(entry.row, Row::Addon(_) | Row::File(_));
 
         self.is_the_pack(&entry.id)
             || is_use_line
-            || is_written && self.document.every_written_entry_has_a_page()
+            || !entry.is_on_disk() && self.document.every_written_entry_has_a_page()
     }
 
     pub(crate) fn open_row(&mut self) {
@@ -258,10 +257,8 @@ impl App {
         let Some(first) = targets.first() else {
             return;
         };
-        let shared = targets
-            .iter()
-            .all(|target| target.side.own == first.side.own);
-        let written = shared.then_some(SideSetting(first.side.own));
+        let shared = targets.iter().all(|target| target.side == first.side);
+        let written = shared.then_some(SideSetting(first.side));
         let ids = targets.into_iter().map(|target| target.id).collect();
 
         self.choose_side(SideOf::Entries(ids), written);

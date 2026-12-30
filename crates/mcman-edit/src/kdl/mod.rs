@@ -6,14 +6,14 @@ use std::{
 use kdl::KdlDocument;
 use mcman_kdl::{KdlNamedNode, KdlWrite};
 use mcman_model::{
-    addons::{Addon, AddonMeta, AddonSource},
+    addons::{Addon, AddonKind, AddonMeta, AddonSource},
     manifest::Manifest,
 };
 use mcman_types::Side;
 
 use crate::{
-    replay::replayed, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
-    InsertionPoint, LineProblem, PackDocument, PackHeader,
+    replay::replayed, Actions, DocumentKind, Edit, EditError, Entry, EntryId, FileContents,
+    FileRewrite, InsertionPoint, LineProblem, ListedIn, PackDocument, PackHeader, Row,
 };
 
 mod apply;
@@ -42,6 +42,43 @@ pub fn use_line(source: &AddonSource, side: Option<Side>) -> String {
     meta.write(&mut node);
 
     node.to_string().trim().to_owned()
+}
+
+pub fn actions(entry: &Entry) -> Actions {
+    if matches!(entry.row, Row::Pack { .. } | Row::OnDisk(_)) {
+        return Actions::NONE;
+    }
+    let is_free = !entry
+        .addon_row()
+        .is_some_and(|row| row.listed_in == ListedIn::Package);
+    let is_pinned_by_hand = matches!(
+        entry.addon_kind(),
+        Some(AddonKind::CurseForge | AddonKind::Hangar | AddonKind::Spigot | AddonKind::GitHub)
+    );
+    let version_entry = entry.addon().and_then(AddonSource::version_entry);
+
+    Actions {
+        remove: true,
+        relocate: true,
+        set_side: takes_a_side(entry),
+        update: is_free && entry.modrinth().is_some(),
+        pin: is_free && is_pinned_by_hand,
+        version_field: version_entry.map(|version| version.name),
+    }
+}
+
+fn takes_a_side(entry: &Entry) -> bool {
+    let names_a_source = entry
+        .addon_row()
+        .is_some_and(|row| row.listed_in != ListedIn::Pack);
+
+    !names_a_source
+        && describe::of_row(entry).is_some_and(|description| {
+            description
+                .entries
+                .iter()
+                .any(|taken| taken.entry.name == AddonMeta::SIDE_PROPERTY)
+        })
 }
 
 #[derive(Clone)]
@@ -110,6 +147,22 @@ impl PackDocument for KdlPack {
 
     fn pack_entry(&self) -> Entry {
         tree::pack_entry(&self.text, &self.header().name)
+    }
+
+    fn actions(&self, entry: &Entry) -> Actions {
+        actions(entry)
+    }
+
+    fn takes(&self, entry: &Entry) -> Vec<&'static str> {
+        let has_its_source = matches!(entry.row, Row::Include(..));
+        let taken = describe::of_row(entry)
+            .into_iter()
+            .flat_map(|description| &description.children);
+
+        taken
+            .map(|child| child.name)
+            .filter(|child| !(has_its_source && *child == Addon::NODE_NAME))
+            .collect()
     }
 
     fn entries_in_target(&self, target: &EntryId) -> Vec<EntryId> {

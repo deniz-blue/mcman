@@ -6,14 +6,15 @@ use std::{
 
 use dyn_clone::DynClone;
 use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_kdl::KdlNamedNode;
 use mcman_model::{
-    addons::modrinth::ModrinthAddon,
+    addons::{modrinth::ModrinthAddon, Addon},
     manifest::TargetType,
     platform::{Platform, PlatformKind},
 };
 use mcman_types::Side;
 
-use crate::{Edit, EditError, Entry, EntryId, FileContents, InsertionPoint};
+use crate::{Actions, Edit, EditError, Entry, EntryId, FileContents, InsertionPoint, Row};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackHeader {
@@ -92,6 +93,17 @@ pub trait PackDocument: DynClone + Send + Sync {
 
     fn pack_entry(&self) -> Entry {
         self.header().pack_entry()
+    }
+
+    fn actions(&self, entry: &Entry) -> Actions;
+
+    fn takes(&self, entry: &Entry) -> Vec<&'static str> {
+        match entry.row {
+            Row::Pack { .. } | Row::Folder(..) => vec![Addon::NODE_NAME],
+            Row::Setting(..) | Row::Include(..) | Row::Addon(_) | Row::File(_) | Row::OnDisk(_) => {
+                Vec::new()
+            }
+        }
     }
 
     fn holds_only_downloads(&self) -> bool {
