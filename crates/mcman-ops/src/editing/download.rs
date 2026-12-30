@@ -11,7 +11,7 @@ use mcman_io::{
 use mcman_output::TaskHandle;
 use miette::{bail, miette, IntoDiagnostic, Result};
 
-use crate::{
+use mcman_resolve::{
     context::AppContext,
     package_cache::download::{download_into_store, is_a_zip},
 };

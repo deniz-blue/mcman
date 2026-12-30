@@ -2,15 +2,12 @@ use mcman_api::spiget::{SpigetClient, SpigetResource};
 use mcman_model::addons::{spigot::SpigotAddon, AddonSource};
 use miette::{IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        candidate::Candidate,
-        find::{FindRequest, NextStep, SearchResult, RESULTS},
-        link::Link,
-    },
-    resolve::addon::spigot::find_resource,
+use crate::editing::{
+    candidate::Candidate,
+    find::{FindRequest, NextStep, SearchResult, RESULTS},
+    link::Link,
 };
+use mcman_resolve::{addon::spigot::find_resource, context::AppContext};
 
 fn found_resource(
     client: &SpigetClient,

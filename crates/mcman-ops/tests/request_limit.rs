@@ -14,7 +14,7 @@ use std::{
 use common::ScratchProject;
 use futures::future::try_join_all;
 use mcman_io::location::Location;
-use mcman_ops::context::REQUESTS_IN_FLIGHT;
+use mcman_resolve::context::REQUESTS_IN_FLIGHT;
 
 const BODY: &str = "body";
 const BODY_DELAY: Duration = Duration::from_millis(50);

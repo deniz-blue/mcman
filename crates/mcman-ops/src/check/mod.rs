@@ -16,18 +16,16 @@ use mcman_store::ObjectKey;
 use mcman_types::Side;
 use miette::{IntoDiagnostic, Result};
 
-use crate::{
+use crate::target_file::TargetFile;
+use mcman_resolve::{
+    broken::BrokenEntries,
     context::{AppContext, CONCURRENCY},
+    declared::{declared_entries, DeclaredSource},
     package_cache::{packages_in_store, CachedPackages, TargetPackages},
-    resolve::{
-        broken::BrokenEntries,
-        declared::{declared_entries, DeclaredSource},
-        project::Project,
-        reuse::LockfileReuse,
-        selection::TargetSelection,
-        update::{locked_as_declared, update_lockfile, LockUpdate},
-    },
-    target_file::TargetFile,
+    project::Project,
+    reuse::LockfileReuse,
+    selection::TargetSelection,
+    update::{locked_as_declared, update_lockfile, LockUpdate},
 };
 
 mod evaluate;

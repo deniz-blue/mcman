@@ -10,20 +10,20 @@ use mcman_store::ObjectKey;
 use miette::Result;
 
 use crate::{
-    context::AppContext,
     install::{path_content::PathContent, seen_files::SeenFiles},
     pull::identify::{on_modrinth, IdentifiedJar, OnModrinth},
 };
+use mcman_resolve::context::AppContext;
 
 #[derive(Default)]
 pub struct ChangeCache {
-    pub(crate) files: SeenFiles,
+    pub files: SeenFiles,
     on_modrinth: Mutex<HashMap<ObjectKey, Option<OnModrinth>>>,
     jars: Mutex<HashMap<ObjectKey, IdentifiedJar>>,
 }
 
 impl ChangeCache {
-    pub(crate) async fn content(&self, path: &Path) -> Result<PathContent> {
+    pub async fn content(&self, path: &Path) -> Result<PathContent> {
         self.files.content(path).await
     }
 
@@ -62,7 +62,7 @@ impl ChangeCache {
         self.jar(key, || Ok(ctx.store.objects().open(key)?)).await
     }
 
-    pub(crate) async fn jar(
+    pub async fn jar(
         &self,
         key: &ObjectKey,
         open: impl FnOnce() -> Result<File>,

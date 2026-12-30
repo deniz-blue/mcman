@@ -8,9 +8,7 @@ use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::lockfile::lockfile_path;
 use mcman_ops::{
-    context::AppContext,
     diff::{revision::LockfileVersion, LockfileDiff},
-    package_cache::object_file::ObjectFile,
     project::build::{build, BuiltTarget},
     publish::{
         certificate::CertificateFingerprint,
@@ -19,9 +17,12 @@ use mcman_ops::{
         release::{Channel, PendingRelease},
         upload::{PasswordPrompt, Server, Upload},
     },
-    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
 };
 use mcman_output::{bytes, TaskReporter};
+use mcman_resolve::{
+    context::AppContext, package_cache::object_file::ObjectFile, project::Project,
+    reuse::LockfileReuse, selection::TargetSelection,
+};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
 use crate::{

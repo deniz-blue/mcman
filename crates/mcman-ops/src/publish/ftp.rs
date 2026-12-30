@@ -37,7 +37,7 @@ struct Session {
     listings: HashMap<String, Option<HashSet<String>>>,
 }
 
-enum Password<'a> {
+pub enum Password<'a> {
     Set(&'a str),
     Asked(&'a PasswordPrompt),
 }

@@ -2,11 +2,9 @@ mod common;
 
 use common::{fake_server::FakeServer, ScratchProject};
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
-use mcman_ops::{
-    context::AppContext, project::manifest_from_pack::manifest_from_pack,
-    resolve::reuse::LockfileReuse,
-};
+use mcman_ops::project::manifest_from_pack::manifest_from_pack;
 use mcman_output::TaskHandle;
+use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
 
 const JAR: &str = "jar bytes";
 const PROJECT: &str = r#"{"id":"PROJ","slug":"known","title":"Known","description":"","client_side":"optional","server_side":"required","game_versions":[],"loaders":[],"versions":[]}"#;

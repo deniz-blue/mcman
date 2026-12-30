@@ -7,11 +7,9 @@ use std::{
 
 use common::{fake_server::FakeServer, ScratchProject};
 use mcman_io::location::Location;
-use mcman_ops::{
-    context::AppContext, project::manifest_from_pack::manifest_from_pack,
-    resolve::reuse::LockfileReuse,
-};
+use mcman_ops::project::manifest_from_pack::manifest_from_pack;
 use mcman_output::TaskHandle;
+use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
 use miette::{Diagnostic, Report};
 use serde_json::{json, Value};
 use zip::{write::FileOptions, ZipArchive, ZipWriter};

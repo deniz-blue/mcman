@@ -6,8 +6,9 @@ use common::{
     ftp::{compared, publish, with_causes, FtpServer, Sabotage, PASSWORD},
     ScratchProject,
 };
-use mcman_ops::{context::Credentials, publish::upload::Server};
+use mcman_ops::publish::upload::Server;
 use mcman_output::TaskReporter;
+use mcman_resolve::context::Credentials;
 
 const MANIFEST: &str = r#"
 use file "./options.txt"

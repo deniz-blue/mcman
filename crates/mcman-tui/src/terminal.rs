@@ -10,10 +10,10 @@ use std::{
 
 use mcman_mmc::LauncherPlaces;
 use mcman_ops::{
-    context::AppContext,
     convert::pack_file::PackFile,
     editing::{describe::may_be_looked_up_unasked, open::open_pack},
 };
+use mcman_resolve::context::AppContext;
 use miette::{IntoDiagnostic, Result};
 use ratatui::{
     crossterm::{

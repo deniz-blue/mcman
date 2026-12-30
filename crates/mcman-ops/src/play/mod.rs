@@ -6,14 +6,14 @@ use mcman_types::ModLoader;
 use miette::{bail, miette, IntoDiagnostic, Result};
 
 use crate::{
-    context::AppContext,
     install::installed::{load_installed, write_installed},
     pull::{cache::ChangeCache, find_changes, BuiltFolder, FolderChanges},
-    resolve::{
-        project::Project,
-        selection::declared_target,
-        update::{locked_target, resolve_lockfile},
-    },
+};
+use mcman_resolve::{
+    context::AppContext,
+    project::Project,
+    selection::declared_target,
+    update::{locked_target, resolve_lockfile},
 };
 
 mod build;

@@ -12,9 +12,8 @@ use mcman_model::{
 };
 use miette::Result;
 
-use crate::{
-    context::AppContext,
-    resolve::{modrinth_projects::fetch_projects, modrinth_versions::fetch_versions},
+use mcman_resolve::{
+    context::AppContext, modrinth_projects::fetch_projects, modrinth_versions::fetch_versions,
 };
 
 pub(super) struct ModrinthFiles {

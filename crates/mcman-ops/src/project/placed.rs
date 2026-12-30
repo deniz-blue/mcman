@@ -8,7 +8,7 @@ use mcman_model::{
 };
 use mcman_types::Side;
 
-pub(crate) struct PlacedAddon {
+pub struct PlacedAddon {
     pub directory: RelativePath,
     pub addon: Addon,
 }

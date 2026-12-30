@@ -6,7 +6,7 @@ use std::{
 use miette::{miette, IntoDiagnostic, Result};
 use tokio::task::spawn_blocking;
 
-use crate::context::AppContext;
+use mcman_resolve::context::AppContext;
 
 const KEY_PREFIX: &str = "picture:";
 const LARGEST_PICTURE: u64 = 8 * 1024 * 1024;

@@ -12,7 +12,7 @@ use crate::check::{
 
 const SINYTRA_CONNECTOR: [&str; 2] = ["connector", "connectormod"];
 
-pub(super) struct LoadedMods<'a> {
+pub struct LoadedMods<'a> {
     pub runtime: &'a Runtime,
     pub jars: Vec<&'a TargetJar>,
     pub mods: Vec<LoadedMod<'a>>,
@@ -22,7 +22,7 @@ pub(super) struct LoadedMods<'a> {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct LoadedMod<'a> {
+pub struct LoadedMod<'a> {
     pub metadata: &'a ModMetadata,
     pub jar: &'a TargetJar,
     pub read_from: MetadataFile,
@@ -30,7 +30,7 @@ pub(super) struct LoadedMod<'a> {
 }
 
 #[derive(Clone, Copy)]
-pub(super) struct PresentVersion<'a> {
+pub struct PresentVersion<'a> {
     pub version: &'a str,
     pub jar: &'a TargetJar,
 }

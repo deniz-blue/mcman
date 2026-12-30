@@ -8,15 +8,15 @@ use mcman_io::{
 use miette::{bail, IntoDiagnostic, Result, SourceSpan};
 
 use crate::{
-    context::AppContext,
     install::{installed::InstalledTarget, path_content::PathContent},
-    package_cache::object_file::ObjectFile,
     pull::{
         change::{Action, Change, ProjectCopy},
         manifest::{add_use, remove_entry, replace_entry, set_version},
         save_record, FolderChanges,
     },
-    resolve::project::Project,
+};
+use mcman_resolve::{
+    context::AppContext, package_cache::object_file::ObjectFile, project::Project,
 };
 
 pub async fn apply_changes(

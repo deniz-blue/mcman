@@ -7,10 +7,9 @@ use mcman_model::{
 };
 use mcman_ops::{
     check::{check_without_downloading, CheckedTarget},
-    context::AppContext,
     editing::releases::releases_of,
-    resolve::{concurrency::join_at_most, project::Project},
 };
+use mcman_resolve::{concurrency::join_at_most, context::AppContext, project::Project};
 use miette::{Diagnostic, SourceSpan};
 
 use crate::{lookups, pack::Surroundings};

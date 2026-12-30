@@ -12,13 +12,11 @@ use tokio::{
     process::{Child, Command},
 };
 
-use crate::{
-    context::CONCURRENCY,
-    publish::{
-        destination::SshDestination,
-        remote::{folders_above, path_in, RemoteEntry, RemoteFolder, READ_AT_ONCE, UNFINISHED},
-    },
+use crate::publish::{
+    destination::SshDestination,
+    remote::{folders_above, path_in, RemoteEntry, RemoteFolder, READ_AT_ONCE, UNFINISHED},
 };
+use mcman_resolve::context::CONCURRENCY;
 
 // What OpenSSH's own `sftp` passes to `ssh`, plus a host key check that no config file can turn off.
 const SSH_OPTIONS: &[&str] = &[

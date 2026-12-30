@@ -8,9 +8,9 @@ use mcman_ops::{
         lookup::{look_up, EntryKey},
         open::open_pack,
     },
-    resolve::{project::Project, reuse::LockfileReuse, update::update_lockfile},
 };
 use mcman_output::TaskReporter;
+use mcman_resolve::{project::Project, reuse::LockfileReuse, update::update_lockfile};
 use miette::Result;
 
 const PROJECTS: &str = r#"[{"id":"AANobbMI","slug":"sodium","title":"Sodium","description":"","client_side":"required","server_side":"unsupported","game_versions":[],"loaders":[],"versions":[]},{"id":"gvQqBUqZ","slug":"lithium","title":"Lithium","description":"","client_side":"optional","server_side":"optional","game_versions":[],"loaders":[],"versions":[]}]"#;

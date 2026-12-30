@@ -3,12 +3,9 @@ mod common;
 use std::{io::Write, sync::Arc};
 
 use common::Editor;
-use mcman_ops::{
-    check::check_targets,
-    context::AppContext,
-    resolve::{project::Project, selection::TargetSelection},
-};
+use mcman_ops::check::check_targets;
 use mcman_output::TaskReporter;
+use mcman_resolve::{context::AppContext, project::Project, selection::TargetSelection};
 use mcman_store::Store;
 use serde_json::{json, Value};
 use zip::{write::FileOptions, ZipWriter};

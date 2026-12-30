@@ -10,10 +10,8 @@ use mcman_model::satisfies::exact_version;
 use miette::Result;
 use url::Url;
 
-use crate::{
-    context::AppContext,
-    editing::describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-};
+use crate::editing::describe::{AddonInfo, AddonVersionInfo, DescribeAddon};
+use mcman_resolve::context::AppContext;
 
 const COMMIT_LENGTH: usize = 40;
 const SHORT_COMMIT_LENGTH: usize = 7;

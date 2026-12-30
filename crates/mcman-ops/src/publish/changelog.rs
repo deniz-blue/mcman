@@ -3,10 +3,8 @@ use std::path::Path;
 use mcman_model::lockfile::Lockfile;
 use miette::{IntoDiagnostic, Result};
 
-use crate::{
-    diff::revision::{LockfileVersion, LockfileVersionError},
-    resolve::git::run_git,
-};
+use crate::diff::revision::{LockfileVersion, LockfileVersionError};
+use mcman_resolve::git::run_git;
 
 pub enum PreviousRelease {
     Tagged { tag: String, lockfile: Lockfile },

@@ -2,14 +2,12 @@ use mcman_api::hangar::{HangarPlatform, HangarProject};
 use mcman_model::addons::{hangar::HangarAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        candidate::Candidate,
-        find::{FindRequest, NextStep, SearchResult, RESULTS},
-        link::Link,
-    },
+use crate::editing::{
+    candidate::Candidate,
+    find::{FindRequest, NextStep, SearchResult, RESULTS},
+    link::Link,
 };
+use mcman_resolve::context::AppContext;
 
 pub(in crate::editing) fn platform_of(loaders: &[String]) -> HangarPlatform {
     let has = |name: &str| loaders.iter().any(|loader| loader == name);

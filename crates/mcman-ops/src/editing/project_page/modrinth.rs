@@ -6,17 +6,14 @@ use mcman_api::modrinth::{
 };
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        describe::Support,
-        project_page::{
-            Dependency, Licence, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
-        },
-        releases::dated_release,
+use crate::editing::{
+    describe::Support,
+    project_page::{
+        Dependency, Licence, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
     },
-    resolve::modrinth_projects::fetch_projects,
+    releases::dated_release,
 };
+use mcman_resolve::{context::AppContext, modrinth_projects::fetch_projects};
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     let client = ctx.modrinth();

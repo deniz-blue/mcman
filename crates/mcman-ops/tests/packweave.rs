@@ -4,12 +4,11 @@ use std::{
     sync::Arc,
 };
 
-use mcman_ops::{
-    context::AppContext,
-    project::build::build,
-    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
-};
+use mcman_ops::project::build::build;
 use mcman_output::TaskReporter;
+use mcman_resolve::{
+    context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
+};
 use mcman_store::Store;
 use tempfile::TempDir;
 

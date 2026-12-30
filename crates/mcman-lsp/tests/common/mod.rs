@@ -7,7 +7,7 @@ use std::{path::Path, sync::Arc, thread, time::Duration};
 use lsp_server::{Connection, Message, Notification, Request, RequestId};
 use mcman_kdl_lsp::serve;
 use mcman_lsp::McmanDialect;
-use mcman_ops::context::AppContext;
+use mcman_resolve::context::AppContext;
 use mcman_store::Store;
 use serde_json::{json, Value};
 use tempfile::TempDir;

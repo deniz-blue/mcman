@@ -10,7 +10,7 @@ use crate::check::{
     metadata::Relation,
 };
 
-pub(super) struct MissingMod<'a> {
+pub struct MissingMod<'a> {
     needed_by: Vec<String>,
     versions: Option<String>,
     jars: Vec<&'a TargetJar>,

@@ -1,14 +1,12 @@
 use std::path::Path;
 
-use mcman_ops::{
-    editing::{
-        disk::FilePreview,
-        find::SearchResult,
-        open::OpenPack,
-        save::{LockProblem, SavePlan},
-    },
-    resolve::broken::BrokenEntrySummary,
+use mcman_ops::editing::{
+    disk::FilePreview,
+    find::SearchResult,
+    open::OpenPack,
+    save::{LockProblem, SavePlan},
 };
+use mcman_resolve::broken::BrokenEntrySummary;
 
 use crate::{
     app::{AfterSaving, App, Page},

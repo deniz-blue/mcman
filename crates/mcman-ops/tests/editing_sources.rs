@@ -8,7 +8,6 @@ use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::addons::AddonSource;
 use mcman_model::project_kind::ProjectKind;
 use mcman_ops::{
-    context::AppContext,
     convert::pack_file::pack_at,
     editing::{
         additions::{plan_addition, AdditionRequest, NamesBySide},
@@ -20,8 +19,8 @@ use mcman_ops::{
         save::{plan_save, write_changes},
         source_kind::SourceKind,
     },
-    resolve::reuse::LockfileReuse,
 };
+use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
 
 #[derive(Clone, Copy, Debug)]
 enum Format {

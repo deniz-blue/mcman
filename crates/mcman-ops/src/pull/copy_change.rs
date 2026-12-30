@@ -5,17 +5,15 @@ use mcman_store::StoredObject;
 use miette::Result;
 use similar::{DiffTag, TextDiff};
 
-use crate::{
-    context::AppContext,
-    package_cache::object_file::ObjectFile,
-    pull::{
-        cache::ChangeCache,
-        change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},
-        compare::ComparedFolder,
-        folder::listed_under,
-        target_in_project::TargetInProject,
-    },
-    resolve::declared::DeclaredSource,
+use crate::pull::{
+    cache::ChangeCache,
+    change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},
+    compare::ComparedFolder,
+    folder::listed_under,
+    target_in_project::TargetInProject,
+};
+use mcman_resolve::{
+    context::AppContext, declared::DeclaredSource, package_cache::object_file::ObjectFile,
 };
 
 const LARGEST_COMPARED_TEXT: u64 = 1024 * 1024;

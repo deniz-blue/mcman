@@ -25,12 +25,11 @@ use mcman_modpack::{
     packwiz::PackwizPackReader,
 };
 use mcman_ops::{
-    context::AppContext,
     export::{curseforge, mrpack, packweave, packwiz, unsup},
-    package_cache::object_file::ObjectFile,
     target_file::{FileContents, TargetFile},
 };
 use mcman_output::TaskHandle;
+use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 use mcman_types::Side;
 use tempfile::TempDir;
 use zip::ZipArchive;

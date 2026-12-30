@@ -12,20 +12,20 @@ use mcman_types::Side;
 use miette::Result;
 
 use crate::{
-    context::AppContext,
     export::loaders::platforms_of_loader_versions,
-    package_cache::{cache_package, object_file::ObjectFile},
     project::{
         loose_files::{directories_using, loose_files_folder, LooseFile},
         placed::{directories_of, PlacedAddon},
     },
-    resolve::{
-        addon::ResolveContext,
-        fetched_this_run::FetchedThisRun,
-        include::{read_pack_details, resolve_include},
-    },
 };
 use mcman_modpack::kind::ModpackKind;
+use mcman_resolve::{
+    addon::ResolveContext,
+    context::AppContext,
+    fetched_this_run::FetchedThisRun,
+    include::{read_pack_details, resolve_include},
+    package_cache::{cache_package, object_file::ObjectFile},
+};
 
 mod curseforge;
 mod meta;

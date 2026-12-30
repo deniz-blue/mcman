@@ -22,15 +22,14 @@ use mcman_model::{
     package::source::{download::Download, modrinth::ModrinthOrigin},
 };
 use mcman_ops::{
-    context::AppContext,
     convert::pack_file::{pack_at, PackFile},
     editing::{
         lookup::identify_files,
         open::{open_pack, OpenPack},
         save::{plan_save, write_pack},
     },
-    package_cache::download::record_stored_object,
 };
+use mcman_resolve::{context::AppContext, package_cache::download::record_stored_object};
 use mcman_types::Side;
 use zip::{write::FileOptions, DateTime, ZipWriter};
 

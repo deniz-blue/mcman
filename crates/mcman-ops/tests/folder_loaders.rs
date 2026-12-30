@@ -3,11 +3,10 @@ mod common;
 use std::{sync::Arc, sync::Mutex, thread};
 
 use common::{fake_server::FakeServer, ScratchProject};
-use mcman_ops::{
-    context::AppContext,
-    resolve::{project::Project, reuse::LockfileReuse, update::update_lockfile},
-};
 use mcman_output::TaskReporter;
+use mcman_resolve::{
+    context::AppContext, project::Project, reuse::LockfileReuse, update::update_lockfile,
+};
 use miette::{Diagnostic, Report};
 use tiny_http::{Response, Server};
 

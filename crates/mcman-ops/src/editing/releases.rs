@@ -6,7 +6,7 @@ use mcman_edit::Release;
 use mcman_model::addons::version_request::VersionRequest;
 use miette::{IntoDiagnostic, Result};
 
-use crate::{context::AppContext, resolve::addon::modrinth::select_version};
+use mcman_resolve::{addon::modrinth::select_version, context::AppContext};
 
 #[derive(Clone, Debug, PartialEq, Eq, strum::Display)]
 #[strum(serialize_all = "kebab-case")]

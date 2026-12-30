@@ -9,7 +9,6 @@ use mcman_edit::{Entry, ModrinthFile, PackDocument, PackHeader, Release};
 use mcman_model::addons::AddonSource;
 use mcman_ops::{
     check::{check_targets, summary::CheckSummary},
-    context::AppContext,
     convert::pack_file::{pack_at, PackFile},
     editing::{
         additions::{plan_addition, Addition, AdditionRequest},
@@ -27,9 +26,11 @@ use mcman_ops::{
         save_as::save_as,
     },
     project::build::build,
-    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;
+use mcman_resolve::{
+    context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
+};
 use miette::miette;
 use ratatui_image::sliced::SlicedProtocol;
 use tokio::{

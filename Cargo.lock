@@ -2717,6 +2717,7 @@ dependencies = [
  "mcman-model",
  "mcman-ops",
  "mcman-output",
+ "mcman-resolve",
  "mcman-store",
  "mcman-tui",
  "mcman-types",
@@ -2858,6 +2859,7 @@ dependencies = [
  "mcman-model",
  "mcman-ops",
  "mcman-output",
+ "mcman-resolve",
  "mcman-store",
  "mcman-types",
  "miette 7.6.0",
@@ -2947,6 +2949,7 @@ dependencies = [
  "mcman-model",
  "mcman-modpack",
  "mcman-output",
+ "mcman-resolve",
  "mcman-store",
  "mcman-types",
  "miette 7.6.0",
@@ -2969,8 +2972,6 @@ dependencies = [
  "thiserror 2.0.24",
  "tiny_http",
  "tokio",
- "tokio-stream",
- "tokio-util",
  "toml 0.9.5",
  "unftp-sbe-fs",
  "url",
@@ -2985,6 +2986,36 @@ dependencies = [
  "indicatif",
  "strum",
  "textwrap",
+]
+
+[[package]]
+name = "mcman-resolve"
+version = "0.6.0"
+dependencies = [
+ "async-trait",
+ "futures",
+ "glob",
+ "mcman-api",
+ "mcman-io",
+ "mcman-kdl",
+ "mcman-model",
+ "mcman-modpack",
+ "mcman-output",
+ "mcman-store",
+ "mcman-types",
+ "miette 7.6.0",
+ "path-clean",
+ "reqwest",
+ "reqwest-middleware",
+ "sanitize-filename",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tokio-stream",
+ "tokio-util",
+ "url",
+ "zip",
 ]
 
 [[package]]
@@ -3014,6 +3045,7 @@ dependencies = [
  "mcman-model",
  "mcman-ops",
  "mcman-output",
+ "mcman-resolve",
  "mcman-store",
  "mcman-types",
  "miette 7.6.0",

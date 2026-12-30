@@ -2,13 +2,11 @@ use std::path::PathBuf;
 
 use mcman_edit::{kdl::KdlPack, Edit, Entry, PackDocument, PackHeader, Release};
 use mcman_kdl_lsp::Document;
-use mcman_ops::{
-    context::AppContext,
-    editing::{
-        lock::locked_versions,
-        lookup::{look_up, EntryKey, ProjectInfo, Projects},
-    },
+use mcman_ops::editing::{
+    lock::locked_versions,
+    lookup::{look_up, EntryKey, ProjectInfo, Projects},
 };
+use mcman_resolve::context::AppContext;
 
 pub struct PackEntries {
     pub manifest: PathBuf,

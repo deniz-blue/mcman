@@ -8,20 +8,20 @@ use mcman_model::addons::{Addon, AddonSource};
 use mcman_store::ObjectKey;
 use miette::Result;
 
-use crate::{
+use crate::pull::{
+    cache::{open_jar, ChangeCache},
+    change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},
+    compare::ComparedFolder,
+    copy_change::new_file_change,
+    folder::addon_folder,
+    identify::{IdentifiedJar, OnModrinth},
+    next_build::{BuildFile, NextBuild},
+    target_in_project::TargetInProject,
+};
+use mcman_resolve::{
     context::AppContext,
+    declared::{DeclaredEntry, DeclaredSource},
     package_cache::object_file::ObjectFile,
-    pull::{
-        cache::{open_jar, ChangeCache},
-        change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},
-        compare::ComparedFolder,
-        copy_change::new_file_change,
-        folder::addon_folder,
-        identify::{IdentifiedJar, OnModrinth},
-        next_build::{BuildFile, NextBuild},
-        target_in_project::TargetInProject,
-    },
-    resolve::declared::{DeclaredEntry, DeclaredSource},
 };
 
 pub struct ChangedJar {

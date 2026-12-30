@@ -1,11 +1,9 @@
 use std::path::Path;
 
 use clap::Args;
-use mcman_ops::{
-    project::build::build,
-    resolve::{reuse::LockfileReuse, selection::TargetSelection},
-};
+use mcman_ops::project::build::build;
 use mcman_output::TaskReporter;
+use mcman_resolve::{reuse::LockfileReuse, selection::TargetSelection};
 use miette::Result;
 
 use crate::cli::{manifest::load, open_context, ManifestArgs};

@@ -1,6 +1,6 @@
 use clap::Subcommand;
 use mcman_api::curseforge::CurseForgeClient;
-use mcman_ops::resolve::{addon::curseforge::find_project, error::ProviderError};
+use mcman_resolve::{addon::curseforge::find_project, error::ProviderError};
 use mcman_types::ModLoader;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;

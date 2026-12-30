@@ -13,10 +13,8 @@ use mcman_model::{
 use mcman_types::Side;
 use miette::{miette, Context, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    project::placed::{directories_of, PlacedAddon},
-};
+use crate::project::placed::{directories_of, PlacedAddon};
+use mcman_resolve::context::AppContext;
 
 mod downloads;
 mod format;
@@ -28,7 +26,7 @@ use format::{ServerToml, Software, TomlJar};
 const SERVER_TOML: &str = "server.toml";
 const NETWORK_TOML: &str = "network.toml";
 
-pub(super) struct OldServer {
+pub struct OldServer {
     folder: PathBuf,
     toml: ServerToml,
 }

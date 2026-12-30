@@ -1,6 +1,6 @@
 use mcman_kdl_lsp::{nodes, Document, Hint, NodeAt};
 use mcman_model::manifest::Manifest;
-use mcman_ops::context::AppContext;
+use mcman_resolve::context::AppContext;
 
 use crate::{entries::PackEntries, lookups};
 

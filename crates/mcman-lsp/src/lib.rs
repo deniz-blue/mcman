@@ -5,7 +5,7 @@ use mcman_kdl_lsp::{
     serve_stdio, Action, Dialect, Document, Finding, Hint, Link, Place, ServeError, Suggestion,
 };
 use mcman_model::manifest::Manifest;
-use mcman_ops::context::AppContext;
+use mcman_resolve::context::AppContext;
 use tokio::{runtime::Handle, task::spawn_blocking};
 
 mod actions;

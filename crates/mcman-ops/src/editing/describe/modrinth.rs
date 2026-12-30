@@ -4,15 +4,13 @@ use mcman_model::{addons::modrinth::ModrinthAddon, satisfies::exact_version};
 use miette::{miette, IntoDiagnostic, Result};
 use url::Url;
 
-use crate::{
-    context::AppContext,
-    editing::{
-        describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-        link::Link,
-        project_page::modrinth::support,
-        releases::compatible_versions,
-    },
+use crate::editing::{
+    describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+    link::Link,
+    project_page::modrinth::support,
+    releases::compatible_versions,
 };
+use mcman_resolve::context::AppContext;
 
 fn page_of(project: &str, version: Option<&str>) -> Option<Url> {
     Link::Modrinth {

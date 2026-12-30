@@ -2,13 +2,11 @@ use mcman_edit::Release;
 use mcman_kdl::{EntryDescription, KdlNamedNode, ValueKind};
 use mcman_kdl_lsp::{Document, Place};
 use mcman_model::{addons::Addon, manifest::Manifest, value::ModelValue};
-use mcman_ops::{
-    context::AppContext,
-    editing::{
-        describe::{describer, AddonInfo, AddonVersionInfo, Support},
-        releases::{DatedRelease, ListedChannel},
-    },
+use mcman_ops::editing::{
+    describe::{describer, AddonInfo, AddonVersionInfo, Support},
+    releases::{DatedRelease, ListedChannel},
 };
+use mcman_resolve::context::AppContext;
 
 use crate::{entries::PackEntries, lookups, pack::Surroundings};
 

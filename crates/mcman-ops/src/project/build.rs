@@ -11,23 +11,23 @@ use mcman_output::TaskReporter;
 use miette::Result;
 
 use crate::{
-    context::AppContext,
-    package_cache::{object_file::ObjectFile, CachedPackages, TargetPackages},
     project::{
         builder::TargetBuilder,
         target_files::{needed_packages, target_files, TargetFolder},
     },
-    resolve::{
-        broken::BrokenEntries,
-        project::Project,
-        reuse::LockfileReuse,
-        selection::{declared_target, TargetSelection},
-        update::{locked_target, resolve_lockfile, update_lockfile, LockUpdate},
-    },
     target_file::TargetFile,
 };
+use mcman_resolve::{
+    broken::BrokenEntries,
+    context::AppContext,
+    package_cache::{object_file::ObjectFile, CachedPackages, TargetPackages},
+    project::Project,
+    reuse::LockfileReuse,
+    selection::{declared_target, TargetSelection},
+    update::{locked_target, resolve_lockfile, update_lockfile, LockUpdate},
+};
 
-pub(super) type SelectedTarget<'f, 'l> = (&'f FlatTarget, &'l LockedTarget);
+pub type SelectedTarget<'f, 'l> = (&'f FlatTarget, &'l LockedTarget);
 
 pub struct BuiltTarget {
     pub name: String,

@@ -4,13 +4,11 @@ use mcman_model::{addons::curseforge::CurseForgeAddon, satisfies::exact_version}
 use miette::{miette, IntoDiagnostic, Result};
 use url::Url;
 
-use crate::{
-    context::AppContext,
-    editing::{
-        describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-        find::curseforge::client,
-    },
+use crate::editing::{
+    describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+    find::curseforge::client,
 };
+use mcman_resolve::context::AppContext;
 
 impl From<CurseForgeMod> for AddonInfo {
     fn from(found: CurseForgeMod) -> Self {

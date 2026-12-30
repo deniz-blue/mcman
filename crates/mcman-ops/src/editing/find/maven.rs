@@ -2,14 +2,12 @@ use mcman_api::maven::MavenClient;
 use mcman_model::addons::{maven::MavenAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        candidate::Candidate,
-        find::{FindRequest, NextStep, SearchResult},
-        link::Link,
-    },
+use crate::editing::{
+    candidate::Candidate,
+    find::{FindRequest, NextStep, SearchResult},
+    link::Link,
 };
+use mcman_resolve::context::AppContext;
 
 const LISTED: usize = 50;
 

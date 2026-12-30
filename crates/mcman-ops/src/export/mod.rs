@@ -15,7 +15,7 @@ use mcman_modpack::TextFile;
 use mcman_store::{ObjectStore, StoredObject};
 use miette::Result;
 
-use crate::{context::AppContext, package_cache::object_file::ObjectFile};
+use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 async fn store_texts(ctx: &AppContext, texts: Vec<TextFile>) -> Result<Vec<ObjectFile>> {
     let mut files = Vec::with_capacity(texts.len());

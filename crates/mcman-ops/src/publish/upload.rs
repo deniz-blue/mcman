@@ -9,14 +9,12 @@ use mcman_store::ObjectKey;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
-    context::{AppContext, Credentials, CONCURRENCY},
     install::{
         holds_recorded,
         installed::{InstalledTarget, InstalledTargets, STATE_FILE_NAME},
         path_content::PathContent,
         PutAction, Replaceable,
     },
-    package_cache::object_file::ObjectFile,
     project::build::BuiltTarget,
     publish::{
         destination::ServerDestination,
@@ -25,14 +23,18 @@ use crate::{
         remote::{RemoteEntry, RemoteFolder},
         ssh::SshFolder,
     },
-    resolve::concurrency::join_at_most,
+};
+use mcman_resolve::{
+    concurrency::join_at_most,
+    context::{AppContext, Credentials, CONCURRENCY},
+    package_cache::object_file::ObjectFile,
 };
 
 pub type PasswordPrompt = dyn Fn(&str) -> Result<String> + Send + Sync;
 
 pub struct Server {
-    folder: Box<dyn RemoteFolder>,
-    destination: ServerDestination,
+    pub folder: Box<dyn RemoteFolder>,
+    pub destination: ServerDestination,
 }
 
 pub struct Upload {

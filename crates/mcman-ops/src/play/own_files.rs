@@ -13,10 +13,9 @@ use mcman_io::{
 use mcman_store::ObjectKey;
 use miette::Result;
 
-use crate::{
-    install, package_cache::object_file::ObjectFile, play::MODS, pull::folder::files_of_the_pack,
-};
+use crate::{install, play::MODS, pull::folder::files_of_the_pack};
 use mcman_mmc::Instance;
+use mcman_resolve::package_cache::object_file::ObjectFile;
 
 const ASKED_ABOUT: [&str; 2] = [MODS, "config"];
 const NEVER_TOUCHED: [&str; 2] = ["resourcepacks", "shaderpacks"];
@@ -35,7 +34,7 @@ pub struct OwnFiles {
 }
 
 impl OwnFiles {
-    pub(super) async fn find(game: &Path, pack: &[ObjectFile]) -> Result<Self> {
+    pub async fn find(game: &Path, pack: &[ObjectFile]) -> Result<Self> {
         let wanted: HashMap<&RelativePath, &ObjectKey> = pack
             .iter()
             .map(|file| (&file.path, &file.object.key))
@@ -72,11 +71,11 @@ impl OwnFiles {
         Ok(own)
     }
 
-    pub(super) fn is_empty(&self) -> bool {
+    pub fn is_empty(&self) -> bool {
         self.mods.is_empty() && self.other.is_empty()
     }
 
-    pub(super) fn contains(&self, path: &RelativePath) -> bool {
+    pub fn contains(&self, path: &RelativePath) -> bool {
         self.mods.contains(path) || self.other.contains(path)
     }
 

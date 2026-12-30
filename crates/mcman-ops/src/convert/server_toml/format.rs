@@ -18,7 +18,7 @@ pub(super) struct ServerToml {
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
-pub(super) struct Addons {
+pub struct Addons {
     pub mods: Vec<TomlDownload>,
     pub plugins: Vec<TomlDownload>,
     pub clientsidemods: Vec<ClientSideMod>,
@@ -27,14 +27,14 @@ pub(super) struct Addons {
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
-pub(super) struct World {
+pub struct World {
     pub datapacks: Vec<TomlDownload>,
     #[serde(flatten)]
     pub unmapped: toml::Table,
 }
 
 #[derive(Deserialize)]
-pub(super) struct ClientSideMod {
+pub struct ClientSideMod {
     #[serde(flatten)]
     pub download: TomlDownload,
     #[serde(default)]
@@ -44,7 +44,7 @@ pub(super) struct ClientSideMod {
 
 #[derive(Deserialize)]
 #[serde(try_from = "toml::Table")]
-pub(super) enum TomlJar {
+pub enum TomlJar {
     Software(Software),
     Download(TomlDownload),
 }
@@ -76,7 +76,7 @@ impl TryFrom<toml::Table> for TomlJar {
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
-pub(super) enum Software {
+pub enum Software {
     Vanilla,
     Paper,
     Velocity,
@@ -110,7 +110,7 @@ pub(super) enum Software {
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
-pub(super) enum TomlDownload {
+pub enum TomlDownload {
     Url(TomlUrl),
     #[serde(alias = "mr")]
     Modrinth(TomlProject),
@@ -127,26 +127,26 @@ pub(super) enum TomlDownload {
 }
 
 #[derive(Deserialize)]
-pub(super) struct TomlUrl {
+pub struct TomlUrl {
     pub url: String,
     pub filename: Option<String>,
 }
 
 #[derive(Deserialize)]
-pub(super) struct TomlProject {
+pub struct TomlProject {
     pub id: String,
     pub version: VersionOrLatest,
 }
 
 #[derive(Deserialize)]
-pub(super) struct GithubRelease {
+pub struct GithubRelease {
     pub repo: String,
     pub tag: VersionOrLatest,
     pub asset: FilePattern,
 }
 
 #[derive(Deserialize)]
-pub(super) struct Jenkins {
+pub struct Jenkins {
     pub url: String,
     pub job: String,
     pub build: VersionOrLatest,
@@ -154,7 +154,7 @@ pub(super) struct Jenkins {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Maven {
+pub struct Maven {
     pub url: String,
     pub group: String,
     pub artifact: String,
@@ -164,7 +164,7 @@ pub(super) struct Maven {
 
 #[derive(Deserialize)]
 #[serde(transparent)]
-pub(super) struct VersionOrLatest(Option<String>);
+pub struct VersionOrLatest(Option<String>);
 
 impl VersionOrLatest {
     pub(super) fn version_and_channel(self) -> (Option<String>, Option<Channel>) {
@@ -185,7 +185,7 @@ impl From<VersionOrLatest> for Option<String> {
 
 #[derive(Deserialize)]
 #[serde(transparent)]
-pub(super) struct FilePattern(Option<String>);
+pub struct FilePattern(Option<String>);
 
 impl From<FilePattern> for Option<String> {
     fn from(FilePattern(written): FilePattern) -> Self {

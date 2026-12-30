@@ -9,10 +9,12 @@ use mcman_store::StoredObject;
 use miette::Result;
 
 use crate::{
-    package_cache::CachedPackages,
     pull::{folder::addon_folder, identify::OnModrinth},
-    resolve::declared::{declared_entries, DeclaredEntry},
     target_file::TargetFile,
+};
+use mcman_resolve::{
+    declared::{declared_entries, DeclaredEntry},
+    package_cache::CachedPackages,
 };
 
 pub struct NextBuild<'a> {

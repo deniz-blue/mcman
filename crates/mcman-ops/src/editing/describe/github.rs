@@ -4,16 +4,13 @@ use mcman_model::{addons::github::GitHubAddon, satisfies::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
-use crate::{
-    context::AppContext,
-    editing::{
-        describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-        link::Link,
-        project_page::github::repository,
-        releases::ListedChannel,
-    },
-    resolve::addon::github::owner_and_name,
+use crate::editing::{
+    describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+    link::Link,
+    project_page::github::repository,
+    releases::ListedChannel,
 };
+use mcman_resolve::{addon::github::owner_and_name, context::AppContext};
 
 fn page_of(repository: &str, tag: Option<&str>) -> Option<Url> {
     Link::GitHub {

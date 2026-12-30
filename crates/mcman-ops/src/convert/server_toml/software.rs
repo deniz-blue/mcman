@@ -22,7 +22,7 @@ use crate::project::placed::PlacedAddon;
 const BUNGEECORD_JENKINS: &str = "https://ci.md-5.net";
 const PURPUR_API: &str = "https://api.purpurmc.org/v2/purpur";
 
-pub(super) struct ServerJar {
+pub struct ServerJar {
     pub platform: Platform,
     pub source: Option<AddonSource>,
 }

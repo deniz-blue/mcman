@@ -2,15 +2,13 @@ use mcman_api::modrinth::{ModrinthProjectId, ModrinthProjectType, ModrinthSearch
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        candidate::Candidate,
-        find::{FindRequest, NextStep, SearchResult, RESULTS},
-        link::Link,
-    },
+use crate::editing::{
+    candidate::Candidate,
+    find::{FindRequest, NextStep, SearchResult, RESULTS},
+    link::Link,
 };
 use mcman_model::project_kind::ProjectKind;
+use mcman_resolve::context::AppContext;
 
 fn add_project(project: String, slug: String, version: Option<String>) -> NextStep {
     NextStep::Add(Candidate {

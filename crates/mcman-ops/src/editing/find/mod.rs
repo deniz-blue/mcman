@@ -3,11 +3,9 @@ use std::path::PathBuf;
 use mcman_edit::{PackHeader, Release};
 use miette::Result;
 
-use crate::{
-    context::AppContext,
-    editing::{candidate::Candidate, link::Link, source_kind::SourceKind},
-};
+use crate::editing::{candidate::Candidate, link::Link, source_kind::SourceKind};
 use mcman_model::project_kind::ProjectKind;
+use mcman_resolve::context::AppContext;
 
 pub(super) mod curseforge;
 pub(super) mod github;

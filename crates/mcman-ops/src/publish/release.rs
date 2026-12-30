@@ -8,7 +8,6 @@ use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use reqwest::Body;
 
 use crate::{
-    context::{AppContext, Credentials},
     export::loaders::loader_versions,
     project::build::BuiltTarget,
     publish::{
@@ -16,6 +15,7 @@ use crate::{
         modrinth::ModrinthUpload,
     },
 };
+use mcman_resolve::context::{AppContext, Credentials};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::Display)]
 #[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
@@ -55,8 +55,8 @@ pub struct Release {
     pub file_name: String,
     pub size: u64,
     file: PathBuf,
-    pub(crate) minecraft: String,
-    pub(crate) loaders: Vec<String>,
+    pub minecraft: String,
+    pub loaders: Vec<String>,
 }
 
 #[async_trait]
@@ -80,7 +80,7 @@ pub struct PendingRelease {
 }
 
 impl Release {
-    pub(crate) async fn contents(&self) -> Result<Body> {
+    pub async fn contents(&self) -> Result<Body> {
         let file = tokio::fs::File::open(&self.file)
             .await
             .into_diagnostic()

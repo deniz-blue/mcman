@@ -3,13 +3,13 @@ use mcman_model::{addons::spigot::SpigotAddon, satisfies::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
-use crate::{
+use crate::editing::{
+    describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+    project_page::spigot::{date_of, page_url},
+};
+use mcman_resolve::{
+    addon::spigot::{find_resource, resource_id},
     context::AppContext,
-    editing::{
-        describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-        project_page::spigot::{date_of, page_url},
-    },
-    resolve::addon::spigot::{find_resource, resource_id},
 };
 
 #[async_trait]

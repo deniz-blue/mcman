@@ -8,11 +8,10 @@ use mcman_modpack::curseforge::{CurseForgeHeader, CurseForgeWriter};
 use miette::{bail, Result};
 
 use crate::{
-    context::AppContext,
     export::{loaders::loader_versions, store_archive},
-    package_cache::object_file::ObjectFile,
     target_file::TargetFile,
 };
+use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 // The folders CurseForge's launcher puts a listed file in, by the kind of project.
 const LAUNCHER_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];

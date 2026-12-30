@@ -8,12 +8,13 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
-mcman-kdl-lsp.workspace = true
 mcman-api.workspace = true
 mcman-edit.workspace = true
 mcman-kdl.workspace = true
+mcman-kdl-lsp.workspace = true
 mcman-model.workspace = true
 mcman-ops.workspace = true
+mcman-resolve.workspace = true
 mcman-types.workspace = true
 miette.workspace = true
 tokio = { workspace = true, features = ["rt"] }

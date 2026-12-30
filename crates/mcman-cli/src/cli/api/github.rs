@@ -1,6 +1,6 @@
 use clap::Subcommand;
 use mcman_api::github::GitHubClient;
-use mcman_ops::resolve::addon::github::owner_and_name;
+use mcman_resolve::addon::github::owner_and_name;
 use miette::Result;
 use reqwest_middleware::ClientWithMiddleware;
 

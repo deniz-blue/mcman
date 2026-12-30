@@ -7,7 +7,7 @@ use mcman_model::{
 };
 use miette::Result;
 
-use crate::context::AppContext;
+use mcman_resolve::context::AppContext;
 
 pub(super) struct CurseForgeFiles {
     projects: HashMap<u64, CurseForgeMod>,

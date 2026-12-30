@@ -23,7 +23,7 @@ struct LockedVersion {
     file_name: String,
 }
 
-type Named = (String, &'static str, String);
+pub type Named = (String, &'static str, String);
 
 #[derive(Default)]
 struct LockedInTarget {

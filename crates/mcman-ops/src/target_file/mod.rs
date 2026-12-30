@@ -8,7 +8,7 @@ use mcman_model::{
 use mcman_types::Side;
 use miette::{miette, Result};
 
-use crate::package_cache::{object_file::ObjectFile, CachedPackages};
+use mcman_resolve::package_cache::{object_file::ObjectFile, CachedPackages};
 
 pub mod merge;
 

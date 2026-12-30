@@ -20,7 +20,6 @@ mod server_toml;
 use server_toml::OldServer;
 
 use crate::{
-    context::AppContext,
     convert::pack_file::{pack_at, PackFile, PACKS_THAT_OPEN},
     install::installed::ignore_state_file,
     project::{
@@ -28,9 +27,9 @@ use crate::{
         loose_files::LOOSE_FILES_FOLDERS,
         manifest_from_pack::{manifest_from_pack, ManifestFromPack},
     },
-    resolve::project::Project,
 };
 use mcman_modpack::kind::ModpackKind;
+use mcman_resolve::{context::AppContext, project::Project};
 
 pub const PACKS_THAT_CAN_BE_WRITTEN: &str = "x.mrpack, x.zip (CurseForge), \
     folder/pack.toml (packwiz), folder/modpack.json (packweave) or folder/mcman.kdl";

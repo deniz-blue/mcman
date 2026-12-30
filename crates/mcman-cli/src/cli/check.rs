@@ -1,11 +1,9 @@
 use std::{fmt::Write, path::Path};
 
 use clap::Args;
-use mcman_ops::{
-    check::{check_targets, summary::CheckSummary},
-    resolve::selection::TargetSelection,
-};
+use mcman_ops::check::{check_targets, summary::CheckSummary};
 use mcman_output::TaskReporter;
+use mcman_resolve::selection::TargetSelection;
 use miette::{miette, Result};
 
 use crate::cli::{manifest::load, open_context, stdout::print_stdout, ManifestArgs};

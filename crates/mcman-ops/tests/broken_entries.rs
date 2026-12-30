@@ -11,11 +11,11 @@ use mcman_ops::{
         save::{plan_save, LockProblem},
     },
     project::build::build,
-    resolve::{
-        project::Project, reuse::LockfileReuse, selection::TargetSelection, update::update_lockfile,
-    },
 };
 use mcman_output::TaskReporter;
+use mcman_resolve::{
+    project::Project, reuse::LockfileReuse, selection::TargetSelection, update::update_lockfile,
+};
 
 async fn build_named(project: &ScratchProject, names: &[&str]) -> miette::Result<()> {
     let loaded = Project::load(project.path("mcman.kdl"))

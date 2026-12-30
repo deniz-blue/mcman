@@ -10,16 +10,17 @@ use common::{fake_server::FakeServer, ScratchProject};
 use mcman_edit::{Edit, EntryId};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
-    context::AppContext,
     convert::{convert, pack_file::pack_at, PackSource},
     editing::{
         open::{open_pack, OpenPack},
         save_as::{left_behind_by_saving_as, save_as},
     },
     project::build::build,
-    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;
+use mcman_resolve::{
+    context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
+};
 use serde_json::{json, Value};
 use zip::{write::FileOptions, ZipArchive, ZipWriter};
 

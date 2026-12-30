@@ -4,7 +4,6 @@ use mcman_edit::{Edit, EntryId, FileChange, FileContents, NewAddon, Place};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::{
-    context::AppContext,
     convert::pack_file::{pack_at, PackFile},
     editing::{
         disk::{preview_file, FilePreview},
@@ -12,6 +11,7 @@ use mcman_ops::{
         save::{plan_save, write_changes, LockProblem},
     },
 };
+use mcman_resolve::context::AppContext;
 use mcman_store::Store;
 use mcman_types::Side;
 use tempfile::TempDir;

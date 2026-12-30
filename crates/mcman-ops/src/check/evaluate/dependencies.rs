@@ -16,7 +16,7 @@ use crate::check::{
 #[derive(Default)]
 pub(super) struct UnmetDependencies<'a> {
     pub(super) platform_complaints: HashSet<PlatformComplaint<'a>>,
-    pub(super) missing: BTreeMap<String, MissingMod<'a>>,
+    pub missing: BTreeMap<String, MissingMod<'a>>,
 }
 
 pub(super) enum DependencyState<'s> {

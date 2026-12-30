@@ -17,13 +17,13 @@ use mcman_io::{
 use mcman_model::addons::{download::DownloadAddon, AddonSource};
 use mcman_modpack::kind::ModpackKind;
 use mcman_ops::{
-    context::AppContext,
     convert::pack_file::{pack_at, PackFile},
     editing::{
         open::{open_pack, OpenPack},
         save::{plan_save, write_pack},
     },
 };
+use mcman_resolve::context::AppContext;
 use mcman_store::Store;
 use mcman_types::Side;
 use serde_json::{json, Value};

@@ -11,6 +11,7 @@ license.workspace = true
 clap = ["dep:clap"]
 
 [dependencies]
+mcman-resolve.workspace = true
 async-trait = "0.1"
 base64 = "0.22"
 blake3.workspace = true
@@ -53,8 +54,6 @@ strum = { version = "0.28", features = ["derive"] }
 suppaftp = { version = "13", default-features = false, features = ["tokio-rustls-ring"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
-tokio-stream.workspace = true
-tokio-util = { workspace = true, features = ["io-util"] }
 toml.workspace = true
 url = "2"
 zip.workspace = true

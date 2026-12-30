@@ -10,7 +10,7 @@ use mcman_model::platform::PlatformKind;
 use miette::{IntoDiagnostic, Result};
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::context::AppContext;
+use mcman_resolve::context::AppContext;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlatformVersion {

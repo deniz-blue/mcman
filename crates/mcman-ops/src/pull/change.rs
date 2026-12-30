@@ -6,7 +6,7 @@ use mcman_model::addons::{file::FileAddon, folder::FolderAddon, AddonSource};
 use mcman_store::ObjectKey;
 use mcman_types::Side;
 
-use crate::{package_cache::object_file::ObjectFile, resolve::declared::WrittenEntry};
+use mcman_resolve::{declared::WrittenEntry, package_cache::object_file::ObjectFile};
 
 #[derive(Clone, Debug)]
 pub struct Change {
@@ -86,7 +86,7 @@ pub struct NewUse {
     pub side: Option<Side>,
     pub written_side: Option<Side>,
     pub copy: Option<ProjectCopy>,
-    pub(crate) file: Option<ObjectFile>,
+    pub file: Option<ObjectFile>,
 }
 
 #[derive(Clone, Debug)]
@@ -98,7 +98,7 @@ pub struct ProjectCopy {
 }
 
 impl Change {
-    pub(crate) fn new(path: &RelativePath, event: Event, action: Action) -> Self {
+    pub fn new(path: &RelativePath, event: Event, action: Action) -> Self {
         Self {
             path: path.to_string(),
             display_name: path.to_string(),
@@ -164,7 +164,7 @@ impl Action {
 }
 
 impl NewUse {
-    pub(crate) fn new(source: AddonSource, directory: RelativePath) -> Self {
+    pub fn new(source: AddonSource, directory: RelativePath) -> Self {
         Self {
             source,
             directory,

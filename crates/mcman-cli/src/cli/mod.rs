@@ -4,7 +4,7 @@ use std::{
 };
 
 use clap::{Args, CommandFactory, Parser, Subcommand};
-use mcman_ops::context::AppContext;
+use mcman_resolve::context::AppContext;
 use mcman_store::Store;
 use miette::{IntoDiagnostic, Result};
 

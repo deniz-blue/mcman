@@ -11,13 +11,11 @@ use mcman_model::{
 };
 use mcman_types::Side;
 
-use crate::{
-    diff::{ChangeInTargets, Compared},
-    resolve::{
-        downloads::{HostedFile, PackageDownloads},
-        file_name::{differing_parts, FileName},
-        reuse::EntryName,
-    },
+use crate::diff::{ChangeInTargets, Compared};
+use mcman_resolve::{
+    downloads::{HostedFile, PackageDownloads},
+    file_name::{differing_parts, FileName},
+    reuse::EntryName,
 };
 
 #[derive(Clone, Debug)]

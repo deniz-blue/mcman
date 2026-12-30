@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use clap::Args;
-use mcman_ops::resolve::{reuse::LockfileReuse, update::update_lockfile};
 use mcman_output::TaskReporter;
+use mcman_resolve::{reuse::LockfileReuse, update::update_lockfile};
 use miette::Result;
 
 use crate::cli::{manifest::load, open_context, ManifestArgs};

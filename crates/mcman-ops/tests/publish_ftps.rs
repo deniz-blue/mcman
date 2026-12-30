@@ -9,10 +9,8 @@ use common::{
     ScratchProject,
 };
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_ops::{
-    context::Credentials,
-    publish::{destination::ServerDestination, upload::Server},
-};
+use mcman_ops::publish::{destination::ServerDestination, upload::Server};
+use mcman_resolve::context::Credentials;
 use rcgen::{date_time_ymd, CertificateParams, DnType, KeyPair};
 use tempfile::TempDir;
 

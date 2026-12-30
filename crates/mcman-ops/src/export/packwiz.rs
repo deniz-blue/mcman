@@ -22,11 +22,10 @@ use mcman_types::Side;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
-    context::AppContext,
     export::{loaders::loader_versions, store_texts},
-    package_cache::object_file::ObjectFile,
     target_file::TargetFile,
 };
+use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
     entry.package.plain_downloads().is_none()

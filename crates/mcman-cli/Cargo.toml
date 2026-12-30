@@ -24,6 +24,7 @@ mcman-mmc.workspace = true
 mcman-model.workspace = true
 mcman-ops = { workspace = true, features = ["clap"] }
 mcman-output.workspace = true
+mcman-resolve.workspace = true
 mcman-store.workspace = true
 mcman-tui.workspace = true
 mcman-types = { workspace = true, features = ["clap"] }

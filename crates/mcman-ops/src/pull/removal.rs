@@ -1,18 +1,18 @@
 use mcman_io::relative_path::RelativePath;
 use miette::Result;
 
-use crate::{
+use crate::pull::{
+    cache::ChangeCache,
+    change::{Action, ByHandReason, Change, Event},
+    compare::ComparedFolder,
+    folder::addon_folder,
+    next_build::NextBuild,
+    renamed::DeletedFile,
+    target_in_project::TargetInProject,
+};
+use mcman_resolve::{
     context::AppContext,
-    pull::{
-        cache::ChangeCache,
-        change::{Action, ByHandReason, Change, Event},
-        compare::ComparedFolder,
-        folder::addon_folder,
-        next_build::NextBuild,
-        renamed::DeletedFile,
-        target_in_project::TargetInProject,
-    },
-    resolve::declared::{DeclaredEntry, DeclaredSource},
+    declared::{DeclaredEntry, DeclaredSource},
 };
 
 pub async fn removals(

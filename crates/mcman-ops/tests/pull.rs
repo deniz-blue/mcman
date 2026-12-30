@@ -7,15 +7,12 @@ use std::{
 };
 
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_ops::{
-    context::AppContext,
-    pull::{
-        apply::apply_changes, cache::ChangeCache, change::Change, find_changes, BuiltFolder,
-        FolderChanges,
-    },
-    resolve::{project::Project, reuse::LockfileReuse},
+use mcman_ops::pull::{
+    apply::apply_changes, cache::ChangeCache, change::Change, find_changes, BuiltFolder,
+    FolderChanges,
 };
 use mcman_output::TaskReporter;
+use mcman_resolve::{context::AppContext, project::Project, reuse::LockfileReuse};
 use zip::{write::FileOptions, ZipWriter};
 
 use crate::common::{fake_server::FakeServer, ScratchProject};

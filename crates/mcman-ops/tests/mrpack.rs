@@ -3,7 +3,7 @@ mod common;
 use std::{fs::File, io::Read};
 
 use common::ScratchProject;
-use mcman_ops::resolve::reuse::LockfileReuse;
+use mcman_resolve::reuse::LockfileReuse;
 
 #[tokio::test]
 async fn a_local_file_with_a_url_is_downloaded_by_the_mrpack() {

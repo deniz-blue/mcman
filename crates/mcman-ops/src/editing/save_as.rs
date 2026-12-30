@@ -12,7 +12,6 @@ use miette::{bail, miette, Context, IntoDiagnostic, Result};
 use zip::ZipArchive;
 
 use crate::{
-    context::AppContext,
     convert::{
         check_is_free, convert,
         pack_file::{folder_of, PackFile},
@@ -22,8 +21,8 @@ use crate::{
         open::{files_of_packwiz, open_document},
         save::{plan_save, write_pack},
     },
-    resolve::local_sources::local_sources,
 };
+use mcman_resolve::{context::AppContext, local_sources::local_sources};
 
 fn format_of(file: &PackFile) -> Option<OutputFormat> {
     Some(match file {

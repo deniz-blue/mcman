@@ -18,17 +18,15 @@ use mcman_output::TaskHandle;
 use mcman_types::Side;
 use miette::{bail, miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{candidate::Candidate, releases::compatible_versions},
-    package_cache::download::download_into_store,
-    resolve::{
-        addon::{ResolveAddon, ResolveContext},
-        fetched_this_run::FetchedThisRun,
-        modrinth_projects::fetch_projects,
-    },
-};
+use crate::editing::{candidate::Candidate, releases::compatible_versions};
 use mcman_model::project_kind::ProjectKind;
+use mcman_resolve::{
+    addon::{ResolveAddon, ResolveContext},
+    context::AppContext,
+    fetched_this_run::FetchedThisRun,
+    modrinth_projects::fetch_projects,
+    package_cache::download::download_into_store,
+};
 
 #[derive(Clone, Debug, Default)]
 pub struct NamesBySide {

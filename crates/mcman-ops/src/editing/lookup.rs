@@ -9,19 +9,17 @@ use mcman_edit::{Entry, EntryId, ModrinthFile, PackHeader, Release};
 use mcman_model::addons::{channel::Channel, version_request::VersionRequest};
 use miette::{IntoDiagnostic, Result};
 
-use crate::{
-    context::{AppContext, CONCURRENCY},
-    editing::{
-        additions::required_by,
-        releases::{compatible_versions, release_of},
-    },
-    resolve::{
-        addon::modrinth::{least_stable_taken_by, select_version},
-        error::ProviderError,
-        modrinth_versions::fetch_versions,
-    },
+use crate::editing::{
+    additions::required_by,
+    releases::{compatible_versions, release_of},
 };
 use mcman_model::project_kind::ProjectKind;
+use mcman_resolve::{
+    addon::modrinth::{least_stable_taken_by, select_version},
+    context::{AppContext, CONCURRENCY},
+    error::ProviderError,
+    modrinth_versions::fetch_versions,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectInfo {

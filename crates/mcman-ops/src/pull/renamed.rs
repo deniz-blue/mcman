@@ -9,13 +9,12 @@ use mcman_store::ObjectKey;
 use miette::Result;
 
 use crate::{
-    context::AppContext,
     install::path_content::PathContent,
-    package_cache::object_file::ObjectFile,
     pull::{cache::ChangeCache, change::Event, folder::addon_folder, identify::IdentifiedJar},
 };
+use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
-pub(crate) struct DeletedFile {
+pub struct DeletedFile {
     pub path: RelativePath,
     pub in_next_build: RelativePath,
 }

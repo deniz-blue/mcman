@@ -1,19 +1,17 @@
 use miette::Result;
 
-use crate::{
-    context::AppContext,
-    package_cache::object_file::ObjectFile,
-    pull::{
-        cache::ChangeCache,
-        change::Change,
-        compare::FolderDifferences,
-        copy_change::{edit_change, new_file_changes},
-        folder::addon_folder,
-        jar_change::ChangedJar,
-        removal::removals,
-        target_in_project::TargetInProject,
-    },
-    resolve::declared::DeclaredEntry,
+use crate::pull::{
+    cache::ChangeCache,
+    change::Change,
+    compare::FolderDifferences,
+    copy_change::{edit_change, new_file_changes},
+    folder::addon_folder,
+    jar_change::ChangedJar,
+    removal::removals,
+    target_in_project::TargetInProject,
+};
+use mcman_resolve::{
+    context::AppContext, declared::DeclaredEntry, package_cache::object_file::ObjectFile,
 };
 
 impl FolderDifferences<'_> {

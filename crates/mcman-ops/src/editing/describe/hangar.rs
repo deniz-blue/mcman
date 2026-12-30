@@ -4,14 +4,12 @@ use mcman_model::{addons::hangar::HangarAddon, satisfies::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
-use crate::{
-    context::AppContext,
-    editing::{
-        describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-        project_page::hangar::named,
-        releases::ListedChannel,
-    },
+use crate::editing::{
+    describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+    project_page::hangar::named,
+    releases::ListedChannel,
 };
+use mcman_resolve::context::AppContext;
 
 impl From<HangarProject> for AddonInfo {
     fn from(project: HangarProject) -> Self {

@@ -3,7 +3,7 @@ mod common;
 use std::{fs::File, io::Read};
 
 use common::ScratchProject;
-use mcman_ops::resolve::reuse::LockfileReuse;
+use mcman_resolve::reuse::LockfileReuse;
 
 async fn pack_with_options() -> ScratchProject {
     let pack = ScratchProject::new(

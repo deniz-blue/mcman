@@ -7,7 +7,8 @@ use mcman_io::{
 use mcman_store::ObjectKey;
 use miette::Result;
 
-use crate::{install::seen_files::SeenFile, package_cache::object_file::ObjectFile};
+use crate::install::seen_files::SeenFile;
+use mcman_resolve::package_cache::object_file::ObjectFile;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum PathContent {

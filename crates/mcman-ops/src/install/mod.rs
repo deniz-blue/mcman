@@ -10,7 +10,7 @@ use miette::Result;
 use crate::install::installed::InstalledTarget;
 use crate::install::path_content::PathContent;
 use crate::install::seen_files::SeenFiles;
-use crate::{context::AppContext, package_cache::object_file::ObjectFile};
+use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 pub mod blacklist;
 pub mod installed;
@@ -22,7 +22,7 @@ pub struct LocalFolder<'a> {
     pub seen: &'a SeenFiles,
 }
 
-pub(crate) enum PutAction {
+pub enum PutAction {
     AlreadyThere,
     Write,
     Keep,

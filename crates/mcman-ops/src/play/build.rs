@@ -12,7 +12,6 @@ use mcman_output::{TaskHandle, TaskReporter};
 use miette::Result;
 
 use crate::{
-    context::AppContext,
     install::{
         self,
         blacklist::Blacklist,
@@ -22,7 +21,6 @@ use crate::{
         path_content::PathContent,
         LocalFolder, Replaceable,
     },
-    package_cache::{object_file::ObjectFile, TargetPackages},
     play::{
         own_files::{OwnFiles, OwnFilesAnswer},
         PlayRequest, MODS,
@@ -33,15 +31,17 @@ use crate::{
         folder::{addon_folder, files_of_the_pack},
         renamed::deleted_files_the_pack_renamed,
     },
-    resolve::{
-        broken::BrokenEntries,
-        project::Project,
-        reuse::LockfileReuse,
-        update::{locked_target, update_lockfile},
-    },
     target_file::TargetFile,
 };
 use mcman_mmc::Instance;
+use mcman_resolve::{
+    broken::BrokenEntries,
+    context::AppContext,
+    package_cache::{object_file::ObjectFile, TargetPackages},
+    project::Project,
+    reuse::LockfileReuse,
+    update::{locked_target, update_lockfile},
+};
 
 pub enum BuildOutcome {
     AskAboutOwnFiles(OwnFiles),

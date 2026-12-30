@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use mcman_ops::resolve::project::Project;
+use mcman_resolve::project::Project;
 use miette::{Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
 

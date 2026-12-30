@@ -46,7 +46,7 @@ pub struct Runtime {
 }
 
 #[derive(Default)]
-struct Findings(Vec<Finding>);
+pub struct Findings(Vec<Finding>);
 
 impl Findings {
     fn report(

@@ -10,7 +10,6 @@ use mcman_output::{Amount, TaskHandle, TaskReporter};
 use miette::Result;
 
 use crate::{
-    context::AppContext,
     install::{
         self,
         blacklist::Blacklist,
@@ -18,13 +17,18 @@ use crate::{
         seen_files::SeenFiles,
         LocalFolder, Replaceable,
     },
-    package_cache::{object_file::ObjectFile, CachedPackages},
     project::{
         build::{BuiltTarget, SelectedTarget},
         target_files::{overwritten_paths, paths_left_to_players, target_files, TargetFolder},
     },
-    resolve::{affected_targets::after_a_warning, broken::BrokenEntries, project::Project},
     target_file::TargetFile,
+};
+use mcman_resolve::{
+    affected_targets::after_a_warning,
+    broken::BrokenEntries,
+    context::AppContext,
+    package_cache::{object_file::ObjectFile, CachedPackages},
+    project::Project,
 };
 
 pub struct TargetBuilder<'a> {

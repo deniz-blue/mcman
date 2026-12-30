@@ -8,10 +8,8 @@ use mcman_modpack::unsup::{
 };
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
-use crate::{
-    context::AppContext, export::store_texts, install::installed::InstalledTarget,
-    package_cache::object_file::ObjectFile, target_file::TargetFile,
-};
+use crate::{export::store_texts, install::installed::InstalledTarget, target_file::TargetFile};
+use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 pub async fn export(
     ctx: &AppContext,

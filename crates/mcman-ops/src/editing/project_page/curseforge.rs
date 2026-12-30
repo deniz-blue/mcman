@@ -5,16 +5,12 @@ use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeMod, Cur
 use mcman_edit::Release;
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        find::curseforge::{client, loader_type},
-        project_page::{
-            Dependency, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
-        },
-        releases::{DatedRelease, ListedChannel},
-    },
+use crate::editing::{
+    find::curseforge::{client, loader_type},
+    project_page::{Dependency, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage},
+    releases::{DatedRelease, ListedChannel},
 };
+use mcman_resolve::context::AppContext;
 
 const CHANGELOGS_FETCHED: usize = 10;
 const LOADERS: [&str; 4] = ["forge", "neoforge", "fabric", "quilt"];

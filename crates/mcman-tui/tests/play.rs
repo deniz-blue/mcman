@@ -13,11 +13,9 @@ use std::{
 };
 
 use mcman_mmc::{Launcher, LauncherPlaces, NewInstance};
-use mcman_ops::{
-    context::AppContext, convert::pack_file::PackFile, editing::open::open_pack, play::PlayTarget,
-    resolve::project::Project,
-};
+use mcman_ops::{convert::pack_file::PackFile, editing::open::open_pack, play::PlayTarget};
 use mcman_output::TaskReporter;
+use mcman_resolve::{context::AppContext, project::Project};
 use mcman_store::Store;
 use mcman_tui::{answer, App, Command, IconSet, ManifestCommand, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind};

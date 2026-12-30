@@ -19,10 +19,8 @@ use mcman_model::{
 use miette::Result;
 use url::Url;
 
-use crate::{
-    context::{AppContext, CONCURRENCY},
-    editing::releases::ListedChannel,
-};
+use crate::editing::releases::ListedChannel;
+use mcman_resolve::context::{AppContext, CONCURRENCY};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Support {

@@ -21,20 +21,20 @@ use url::Url;
 use zip::{write::FileOptions, DateTime, ZipArchive, ZipWriter};
 
 use crate::{
-    context::AppContext,
     convert::pack_file::PackFile,
     editing::{
         instance::check_game_is_closed,
         modpack_files::{digest_in_archive, digest_of_file},
         open::open_document,
     },
+};
+use mcman_resolve::{
+    broken::{with_causes, BrokenEntrySummary},
+    context::AppContext,
     package_cache::download::{find_or_copy_into_store, is_a_zip},
-    resolve::{
-        broken::{with_causes, BrokenEntrySummary},
-        project::Project,
-        resolve_all,
-        reuse::{has_entry_named, LockfileReuse},
-    },
+    project::Project,
+    resolve_all,
+    reuse::{has_entry_named, LockfileReuse},
 };
 
 #[derive(Debug, Error, Diagnostic)]

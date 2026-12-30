@@ -13,12 +13,10 @@ use mcman_store::{ObjectKey, StoredObject};
 use miette::Result;
 
 use crate::{
-    context::AppContext,
     install::{
         installed::{load_installed, InstalledTarget, STATE_FILE_NAME},
         path_content::PathContent,
     },
-    package_cache::object_file::ObjectFile,
     pull::{
         cache::ChangeCache,
         folder::files_of_the_pack,
@@ -26,7 +24,10 @@ use crate::{
         renamed::{deleted_files_the_pack_renamed, DeletedFile},
         BuiltFolder,
     },
-    resolve::{local_sources::path_read_by, project::Project},
+};
+use mcman_resolve::{
+    context::AppContext, local_sources::path_read_by, package_cache::object_file::ObjectFile,
+    project::Project,
 };
 
 pub struct ComparedFolder<'a> {

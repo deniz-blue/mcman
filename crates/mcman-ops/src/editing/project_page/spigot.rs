@@ -5,13 +5,13 @@ use mcman_edit::Release;
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
-use crate::{
+use crate::editing::{
+    project_page::{PageLink, PageRelease, PageRequest, ProjectPage},
+    releases::{DatedRelease, ListedChannel},
+};
+use mcman_resolve::{
+    addon::spigot::{file_name, find_resource},
     context::AppContext,
-    editing::{
-        project_page::{PageLink, PageRelease, PageRequest, ProjectPage},
-        releases::{DatedRelease, ListedChannel},
-    },
-    resolve::addon::spigot::{file_name, find_resource},
 };
 
 const SITE: &str = "https://www.spigotmc.org/";

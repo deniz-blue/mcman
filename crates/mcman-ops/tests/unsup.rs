@@ -4,7 +4,7 @@ use common::{fake_server::FakeServer, ScratchProject};
 use mcman_modpack::unsup::{
     UnsupBootstrap, UnsupChange, UnsupEnv, UnsupManifest, UnsupUpdate, UnsupVersion,
 };
-use mcman_ops::resolve::reuse::LockfileReuse;
+use mcman_resolve::reuse::LockfileReuse;
 
 const BOTH: [UnsupEnv; 2] = [UnsupEnv::Client, UnsupEnv::Server];
 

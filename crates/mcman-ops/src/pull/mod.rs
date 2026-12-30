@@ -11,16 +11,14 @@ use mcman_output::TaskReporter;
 use mcman_types::Side;
 use miette::{bail, IntoDiagnostic, Result};
 
-use crate::{
+use crate::install::installed::{load_installed, write_installed, InstalledTarget};
+use mcman_resolve::{
+    broken::BrokenEntries,
     context::AppContext,
-    install::installed::{load_installed, write_installed, InstalledTarget},
     package_cache::TargetPackages,
-    resolve::{
-        broken::BrokenEntries,
-        project::Project,
-        selection::declared_target,
-        update::{locked_target, resolve_lockfile},
-    },
+    project::Project,
+    selection::declared_target,
+    update::{locked_target, resolve_lockfile},
 };
 
 pub mod apply;
@@ -56,9 +54,9 @@ pub struct BuiltFolder {
 
 pub struct FolderChanges {
     pub changes: Vec<Change>,
-    built: BuiltFolder,
-    manifest: String,
-    target_side: Side,
+    pub built: BuiltFolder,
+    pub manifest: String,
+    pub target_side: Side,
 }
 
 impl BuiltFolder {

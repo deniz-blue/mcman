@@ -7,10 +7,8 @@ pub(super) mod spigot;
 use mcman_edit::Release;
 use miette::{miette, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{describe::Support, releases::DatedRelease, source_kind::SourceKind},
-};
+use crate::editing::{describe::Support, releases::DatedRelease, source_kind::SourceKind};
+use mcman_resolve::context::AppContext;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PageRequest {

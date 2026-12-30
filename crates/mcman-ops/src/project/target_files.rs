@@ -9,12 +9,11 @@ use mcman_output::TaskHandle;
 use miette::Result;
 
 use crate::{
-    context::AppContext,
     export::{curseforge, mrpack, packweave, packwiz, unsup},
     install::installed::InstalledTarget,
-    package_cache::object_file::ObjectFile,
     target_file::TargetFile,
 };
+use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 pub fn needed_packages(target: &LockedTarget) -> Vec<PackageEntry<'_>> {
     let needs_files: fn(&PackageEntry<'_>) -> bool = match target.kind {

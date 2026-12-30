@@ -9,7 +9,6 @@ use miette::{Result, SourceSpan};
 
 use crate::{
     install::path_content::PathContent,
-    package_cache::object_file::ObjectFile,
     project::loose_files::loose_files_folder,
     pull::{
         cache::ChangeCache,
@@ -17,8 +16,8 @@ use crate::{
         manifest::ManifestLayout,
         next_build::NextBuild,
     },
-    resolve::project::Project,
 };
+use mcman_resolve::{package_cache::object_file::ObjectFile, project::Project};
 
 pub struct TargetInProject<'a> {
     pub project: &'a Project,

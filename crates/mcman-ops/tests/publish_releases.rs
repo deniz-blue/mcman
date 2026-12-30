@@ -13,9 +13,9 @@ use mcman_ops::{
         destination::ReleasePage,
         release::{Channel, PendingRelease},
     },
-    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;
+use mcman_resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection};
 
 const MANIFEST: &str = r#"
 platform minecraft version="1.21.1"

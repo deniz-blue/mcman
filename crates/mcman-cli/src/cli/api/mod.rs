@@ -1,6 +1,6 @@
 use clap::{Args, Subcommand};
 use mcman_io::{http::create_base_http_client, request_limit::RequestLimit};
-use mcman_ops::context::REQUESTS_IN_FLIGHT;
+use mcman_resolve::context::REQUESTS_IN_FLIGHT;
 use miette::{Diagnostic, IntoDiagnostic, Result};
 use serde::Serialize;
 use serde_json::Value;

@@ -2,15 +2,12 @@ use mcman_api::github::{GitHubRelease, GitHubRepository};
 use mcman_edit::Release;
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        find::github::installable,
-        project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage},
-        releases::{DatedRelease, ListedChannel},
-    },
-    resolve::addon::github::owner_and_name,
+use crate::editing::{
+    find::github::installable,
+    project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage},
+    releases::{DatedRelease, ListedChannel},
 };
+use mcman_resolve::{addon::github::owner_and_name, context::AppContext};
 
 const RELEASES_LISTED: usize = 30;
 

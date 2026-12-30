@@ -6,14 +6,12 @@ use std::{
 
 use clap::Args;
 use inquire::{InquireError, MultiSelect};
-use mcman_ops::{
-    pull::{
-        apply::apply_changes, cache::ChangeCache, change::Change, find_changes, BuiltFolder,
-        FolderChanges,
-    },
-    resolve::project::Project,
+use mcman_ops::pull::{
+    apply::apply_changes, cache::ChangeCache, change::Change, find_changes, BuiltFolder,
+    FolderChanges,
 };
 use mcman_output::TaskReporter;
+use mcman_resolve::project::Project;
 use miette::{IntoDiagnostic, Result};
 
 use crate::cli::{manifest::load, open_context, stdout::print_stdout, ManifestArgs};

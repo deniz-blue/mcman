@@ -2,16 +2,12 @@ use mcman_api::hangar::{HangarClient, HangarPlatform, HangarProject, HangarVersi
 use mcman_edit::Release;
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        find::hangar::platform_of,
-        project_page::{
-            Dependency, Licence, Need, PageLink, PageRelease, PageRequest, ProjectPage,
-        },
-        releases::{DatedRelease, ListedChannel},
-    },
+use crate::editing::{
+    find::hangar::platform_of,
+    project_page::{Dependency, Licence, Need, PageLink, PageRelease, PageRequest, ProjectPage},
+    releases::{DatedRelease, ListedChannel},
 };
+use mcman_resolve::context::AppContext;
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     let client = ctx.hangar();

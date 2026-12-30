@@ -3,15 +3,12 @@ use mcman_api::github::GitHubRelease;
 use mcman_model::addons::{github::GitHubAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        candidate::Candidate,
-        find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS},
-        link::Link,
-    },
-    resolve::addon::github::owner_and_name,
+use crate::editing::{
+    candidate::Candidate,
+    find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS},
+    link::Link,
 };
+use mcman_resolve::{addon::github::owner_and_name, context::AppContext};
 
 const CHECKSUM_FILES: [&str; 5] = [".asc", ".md5", ".sha1", ".sha256", ".sha512"];
 

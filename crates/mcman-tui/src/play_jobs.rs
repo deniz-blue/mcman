@@ -5,7 +5,6 @@ use mcman_mmc::{
     PendingLaunch,
 };
 use mcman_ops::{
-    context::AppContext,
     convert::pack_file::PackFile,
     editing::open::{open_pack, OpenPack},
     play::{
@@ -16,9 +15,9 @@ use mcman_ops::{
         apply::apply_changes, cache::ChangeCache, change::Change, find_changes, BuiltFolder,
         FolderChanges,
     },
-    resolve::project::Project,
 };
 use mcman_output::TaskReporter;
+use mcman_resolve::{context::AppContext, project::Project};
 use miette::{bail, IntoDiagnostic, Result};
 use tokio::task::spawn_blocking;
 

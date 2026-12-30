@@ -7,7 +7,7 @@ pub(crate) const UNFINISHED: &str = ".mcman-upload";
 pub(crate) const READ_AT_ONCE: usize = 256 * 1024;
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct RemoteEntry {
+pub struct RemoteEntry {
     pub is_file: bool,
     pub length: u64,
     pub modified: i64,
@@ -15,7 +15,7 @@ pub(crate) struct RemoteEntry {
 }
 
 #[async_trait]
-pub(crate) trait RemoteFolder: Send + Sync {
+pub trait RemoteFolder: Send + Sync {
     fn transfers_at_once(&self) -> usize;
 
     fn is_encrypted(&self) -> bool;

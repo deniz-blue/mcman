@@ -10,15 +10,12 @@ use mcman_model::{
     addons::{AddonKind, AddonSource},
     manifest::Line,
 };
-use mcman_ops::{
-    context::AppContext,
-    editing::{
-        describe::{describe, describe_rows, describer, DescriptionKey, Support},
-        lock::locked_versions,
-        releases::ListedChannel,
-    },
-    resolve::reuse::LockfileReuse,
+use mcman_ops::editing::{
+    describe::{describe, describe_rows, describer, DescriptionKey, Support},
+    lock::locked_versions,
+    releases::ListedChannel,
 };
+use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
 use url::Url;
 
 const PROJECTS: &str = r#"[{"id":"AANobbMI","slug":"sodium","title":"Sodium","description":"Fast rendering","client_side":"required","server_side":"unsupported","game_versions":[],"loaders":[],"versions":[],"icon_url":"{server}/sodium.png"},{"id":"P7dR8mSH","slug":"fabric-api","title":"Fabric API","description":"","client_side":"optional","server_side":"optional","game_versions":[],"loaders":[],"versions":[]}]"#;

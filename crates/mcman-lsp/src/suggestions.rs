@@ -6,17 +6,15 @@ use mcman_model::{
     platform::PlatformKind,
     value::ModelValue,
 };
-use mcman_ops::{
-    context::AppContext,
-    editing::{
-        candidate::Candidate,
-        find::{find, open, FindRequest, GitHubListing, NextStep, SearchResult},
-        platform_versions::platform_versions,
-        project_page::{project_page, PageRequest},
-        releases::DatedRelease,
-        source_kind::SourceKind,
-    },
+use mcman_ops::editing::{
+    candidate::Candidate,
+    find::{find, open, FindRequest, GitHubListing, NextStep, SearchResult},
+    platform_versions::platform_versions,
+    project_page::{project_page, PageRequest},
+    releases::DatedRelease,
+    source_kind::SourceKind,
 };
+use mcman_resolve::context::AppContext;
 
 use crate::{lookups, pack::Surroundings};
 

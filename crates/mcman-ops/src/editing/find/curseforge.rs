@@ -3,15 +3,13 @@ use mcman_model::addons::{curseforge::CurseForgeAddon, AddonSource};
 use mcman_types::ModLoader;
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    context::AppContext,
-    editing::{
-        candidate::Candidate,
-        find::{FindRequest, NextStep, SearchResult, RESULTS},
-        link::Link,
-    },
+use crate::editing::{
+    candidate::Candidate,
+    find::{FindRequest, NextStep, SearchResult, RESULTS},
+    link::Link,
 };
 use mcman_model::project_kind::ProjectKind;
+use mcman_resolve::context::AppContext;
 
 fn class_of(kind: ProjectKind) -> CurseForgeClass {
     match kind {

@@ -13,7 +13,6 @@ use std::{
 
 use mcman_mmc::{Instance, Launcher};
 use mcman_ops::{
-    context::AppContext,
     play::{
         list_instances, own_files::OwnFilesAnswer, pick_instance, play, ListedInstance,
         PlayAnswers, PlayOutcome, PlayRequest, PlayTarget,
@@ -22,9 +21,9 @@ use mcman_ops::{
         apply::apply_changes, cache::ChangeCache, change::Change, find_changes, BuiltFolder,
         FolderChanges,
     },
-    resolve::{project::Project, reuse::LockfileReuse},
 };
 use mcman_output::TaskReporter;
+use mcman_resolve::{context::AppContext, project::Project, reuse::LockfileReuse};
 use tempfile::TempDir;
 use zip::{write::FileOptions, ZipWriter};
 

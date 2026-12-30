@@ -78,7 +78,7 @@ impl SeenFiles {
         }
     }
 
-    pub(crate) async fn content(&self, path: &Path) -> Result<PathContent> {
+    pub async fn content(&self, path: &Path) -> Result<PathContent> {
         let path = std::path::absolute(path).into_diagnostic()?;
         let last = self.locked().get(&path).cloned();
         let (content, now) = PathContent::read_since(&path, last.as_ref()).await?;
@@ -89,7 +89,7 @@ impl SeenFiles {
         Ok(content)
     }
 
-    pub(crate) async fn remember(&self, path: &Path, key: ObjectKey) -> Result<()> {
+    pub async fn remember(&self, path: &Path, key: ObjectKey) -> Result<()> {
         let path = std::path::absolute(path).into_diagnostic()?;
         let found = metadata(&path).await?;
         let stamp = FileStamp::of(&found).map_err(FsError::wrap("could not read", &path))?;
