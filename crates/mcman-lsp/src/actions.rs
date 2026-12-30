@@ -1,16 +1,11 @@
 use std::ops::Range;
 
 use mcman_edit::{Edit, Entry, InsertionPoint, PackDocument};
-use mcman_editing::{
-    additions::{plan_addition, AdditionRequest, NamesBySide},
-    candidate::Candidate,
-    releases::release_taken,
-};
+use mcman_editing::{additions::plan_modrinth, releases::release_taken};
 use mcman_kdl_lsp::{Document, QuickFix};
 use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
-use mcman_types::Side;
 
 use crate::entries::PackEntries;
 
@@ -124,38 +119,23 @@ async fn add_needed(
     let header = entries.header();
     let place = InsertionPoint::After(entry.id.clone());
     let is_itself = |name: &String| *name == modrinth.project || *name == info.project_id;
-    let present = |side| {
-        let mut names = entries.pack().projects_present(&place, side);
-        names.retain(|name| !is_itself(name));
-
-        names
+    let mut present = entries.pack().projects_present(&place);
+    present.retain(
+        |there| !matches!(&there.source, AddonSource::Modrinth(there) if is_itself(&there.id)),
+    );
+    let kind = ProjectKind::in_folder(&entry.folder, &header.loaders);
+    let addon = ModrinthAddon {
+        id: modrinth.project.clone(),
+        version: entry.version.clone().filter(|_| entry.pinned),
+        channel: None,
+        loader: None,
+        files: Vec::new(),
     };
-    let request = AdditionRequest {
-        kind: ProjectKind::in_folder(&entry.folder, &header.loaders),
-        candidate: Candidate {
-            slug: Some(info.slug.clone()),
-            ..Candidate::from(AddonSource::Modrinth(ModrinthAddon {
-                id: modrinth.project.clone(),
-                version: entry.version.clone().filter(|_| entry.pinned),
-                channel: None,
-                loader: None,
-                files: Vec::new(),
-            }))
-        },
-        present: NamesBySide {
-            client: present(Side::Client),
-            server: present(Side::Server),
-            both: present(Side::Both),
-        },
-        manifest: entries.manifest.clone(),
-        header,
-        listed_checksums: &[],
-    };
-    let needed: Vec<_> = plan_addition(context, &request)
+    let needed: Vec<_> = plan_modrinth(context, &header, kind, &addon, &present)
         .await
         .ok()?
-        .addons
         .into_iter()
+        .flatten()
         .filter(|addon| addon.name != info.slug)
         .collect();
 

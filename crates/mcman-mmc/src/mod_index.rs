@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_io::{fs::paths_in, location::Location, relative_path::RelativePath};
+use mcman_io::{fs::paths_in_if_exists, location::Location, relative_path::RelativePath};
 use mcman_modpack::packwiz::PackwizListedMetafile;
 
 use crate::{Instance, MmcError};
@@ -25,7 +25,7 @@ impl Instance {
         let relative = Path::new(content_folder).join(INDEX);
         let index = self.game_folder().join(&relative);
         let mut found = Vec::new();
-        for path in paths_in(&index)? {
+        for path in paths_in_if_exists(&index)? {
             let name = path.file_name().unwrap_or_default().to_owned();
             if !name.to_string_lossy().ends_with(METAFILE) {
                 continue;

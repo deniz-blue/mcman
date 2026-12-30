@@ -3,6 +3,7 @@ use std::{collections::HashMap, fmt, path::PathBuf};
 use dyn_clone::DynClone;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{
+    addons::Addon,
     manifest::TargetType,
     platform::{Platform, PlatformKind},
 };
@@ -141,8 +142,10 @@ pub trait PackDocument: DynClone + Send + Sync {
 
     fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError>;
 
-    fn projects_present(&self, _place: &InsertionPoint, side: Side) -> Vec<String> {
-        Entry::modrinth_projects(&self.entries(), side)
+    fn projects_present(&self, _place: &InsertionPoint) -> Vec<Addon> {
+        Entry::walk(&self.entries())
+            .filter_map(|entry| entry.modrinth_addon_on(entry.side.own))
+            .collect()
     }
 
     fn problems(&self) -> Vec<LineProblem> {

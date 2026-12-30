@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use mcman_edit::{Edit, EntryKind, InsertionPoint};
 use mcman_editing::{
-    additions::{plan_addition, AdditionRequest, NamesBySide},
+    additions::{plan_modrinth, plan_resolved},
     candidate::Candidate,
     find::{self, open, FindRequest, NextStep, SearchResult},
     open::open_pack,
@@ -95,22 +95,24 @@ impl Pack {
         let file = pack_at(&self.root()).unwrap();
         let mut pack = open_pack(file.clone()).unwrap();
         let folder = candidate.install_folder(kind);
-        let request = AdditionRequest {
-            header: pack.document.header(),
-            kind,
-            candidate,
-            present: NamesBySide::default(),
-            manifest: self.project.path("mcman.kdl"),
-            listed_checksums: &[],
+        let header = pack.document.header();
+        let planned = if let AddonSource::Modrinth(addon) = &candidate.source {
+            plan_modrinth(context, &header, kind, addon, &[])
+                .await
+                .unwrap()
+        } else {
+            let manifest = self.project.path("mcman.kdl");
+            let resolved = plan_resolved(context, &header, kind, &candidate, &manifest);
+
+            vec![Ok(resolved.await.unwrap())]
         };
-        let addition = plan_addition(context, &request).await.unwrap();
         let directory = pack
             .document
             .entries()
             .into_iter()
             .find(|entry| entry.kind == EntryKind::Directory && entry.name == folder);
 
-        for addon in addition.addons {
+        for addon in planned.into_iter().flatten() {
             let place = match &directory {
                 Some(directory) => InsertionPoint::Into(directory.id.clone()),
                 None => InsertionPoint::End,

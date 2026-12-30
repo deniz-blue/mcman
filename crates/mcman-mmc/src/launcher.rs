@@ -6,7 +6,7 @@ use std::{
     process::Stdio,
 };
 
-use mcman_io::fs::{paths_in, FsError};
+use mcman_io::fs::{paths_in_if_exists, FsError};
 use tokio::process::Command;
 
 use crate::{
@@ -145,7 +145,7 @@ impl Launcher {
         let mut instances = Vec::new();
 
         for folder in &folders {
-            for path in paths_in(folder)? {
+            for path in paths_in_if_exists(folder)? {
                 if !path.join(INSTANCE_CONFIG).is_file() || links_into(&path, &roots) {
                     continue;
                 }

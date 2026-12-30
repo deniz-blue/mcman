@@ -1,5 +1,3 @@
-use std::path::PathBuf;
-
 use mcman_edit::{kdl::KdlPack, Edit, Entry, PackDocument, PackHeader, ReleaseFile};
 use mcman_editing::{
     lock::locked_versions,
@@ -9,7 +7,6 @@ use mcman_kdl_lsp::Document;
 use mcman_resolve::context::AppContext;
 
 pub struct PackEntries {
-    pub manifest: PathBuf,
     pack: KdlPack,
     entries: Vec<Entry>,
     projects: Projects,
@@ -27,7 +24,6 @@ impl PackEntries {
         }
 
         Some(Self {
-            manifest,
             pack,
             entries,
             projects: Projects::new(),

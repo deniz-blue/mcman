@@ -1,5 +1,5 @@
 use mcman_edit::{Entry, EntryKind};
-use mcman_editing::{additions::Addition, source_kind::SourceKind};
+use mcman_editing::{additions::PlannedAddons, source_kind::SourceKind};
 use mcman_model::project_kind::ProjectKind;
 use ratatui::{
     layout::Rect,
@@ -64,23 +64,27 @@ fn field(app: &App, label: &str, value: impl Into<Span<'static>>) -> ListItem {
     ListItem::text(labelled(app, label, value))
 }
 
-fn planned_items(app: &App, addition: &Addition) -> Vec<ListItem> {
+fn planned_items(app: &App, planned: &PlannedAddons) -> Vec<ListItem> {
     let icons = app.icons();
-    let version = addition
-        .addons
-        .first()
+    let mut addons = planned.iter().flatten();
+    let version = addons
+        .next()
         .and_then(|addon| addon.version.clone())
         .map_or_else(|| Span::styled("latest", app.colors.dim), Span::raw);
     let mut items = vec![field(app, "version", version)];
     let mut label = "with";
 
-    for addon in addition.addons.iter().skip(1) {
+    for addon in addons {
         let name = icons.before(Icon::Box, &addon.title);
         items.push(field(app, label, name));
         label = "";
     }
-    if !addition.unavailable.is_empty() {
-        let missing = format!("no version of {}", addition.unavailable.join(", "));
+    let unavailable: Vec<&str> = planned
+        .iter()
+        .filter_map(|item| item.as_ref().err().map(String::as_str))
+        .collect();
+    if !unavailable.is_empty() {
+        let missing = format!("no version of {}", unavailable.join(", "));
         let missing = icons.before(Icon::Error, &missing);
         items.push(ListItem::text(Span::styled(missing, app.colors.bad)));
     }
@@ -109,7 +113,7 @@ fn items(app: &App, page: &ConfirmPage) -> Vec<ListItem> {
     items.push(ListItem::text(source));
     match &page.plan {
         None => items.push(field(app, "version", icons.icon(Icon::Busy))),
-        Some(Ok(addition)) => items.extend(planned_items(app, addition)),
+        Some(Ok(planned)) => items.extend(planned_items(app, planned)),
         Some(Err(error)) => {
             let error = icons.before(Icon::Error, error);
             items.push(ListItem::text(Span::styled(error, app.colors.bad)));

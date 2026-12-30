@@ -8,7 +8,8 @@ use std::{
 use mcman_check::{report::check_targets, summary::CheckSummary};
 use mcman_edit::{Entry, ModrinthPin, PackDocument, PackHeader, ReleaseFile};
 use mcman_editing::{
-    additions::{plan_addition, Addition, AdditionRequest},
+    additions::{complete_downloads, plan_modrinth, plan_resolved, PlannedAddons},
+    candidate::Candidate,
     describe::{self, listed_addons, Descriptions},
     disk::{count_files, list_folder, preview_file, DiskItem, FilePreview},
     download::download_release,
@@ -22,7 +23,11 @@ use mcman_editing::{
     save::{plan_save, write_pack, SavePlan},
     save_as,
 };
-use mcman_model::addons::AddonSource;
+use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_model::{
+    addons::{Addon, AddonSource},
+    project_kind::ProjectKind,
+};
 use mcman_ops::{
     convert::pack_file::{pack_at, PackFile},
     project::targets,
@@ -63,7 +68,7 @@ pub enum WorkerRequest {
     },
     Plan {
         generation: u64,
-        request: Box<AdditionRequest>,
+        command: Box<PlanCommand>,
     },
     ProjectPage(PageRequest),
     PlatformVersions(VersionsWanted),
@@ -80,6 +85,15 @@ pub enum WorkerRequest {
     Play(Box<PlayCommand>),
     Manifest(ManifestCommand),
     Reload(PackFile),
+}
+
+pub struct PlanCommand {
+    pub header: PackHeader,
+    pub kind: ProjectKind,
+    pub candidate: Candidate,
+    pub present: Vec<Addon>,
+    pub manifest: PathBuf,
+    pub listed_checksums: &'static [ChecksumAlgorithm],
 }
 
 pub enum DiskRead {
@@ -108,6 +122,28 @@ pub enum ManifestCommand {
     Build { manifest: PathBuf, target: String },
     ReadLockfile(PathBuf),
     Check(PathBuf),
+}
+
+impl PlanCommand {
+    async fn answer(&self, ctx: &AppContext) -> miette::Result<PlannedAddons> {
+        let (header, kind, candidate) = (&self.header, self.kind, &self.candidate);
+        let mut planned = match &candidate.source {
+            AddonSource::Modrinth(addon) => {
+                plan_modrinth(ctx, header, kind, addon, &self.present).await?
+            }
+            _ => vec![Ok(plan_resolved(
+                ctx,
+                header,
+                kind,
+                candidate,
+                &self.manifest,
+            )
+            .await?)],
+        };
+        complete_downloads(ctx, &mut planned, self.listed_checksums).await?;
+
+        Ok(planned)
+    }
 }
 
 impl DiskRead {
@@ -171,7 +207,7 @@ pub enum Reply {
     FilesIdentified(Result<HashMap<String, ModrinthPin>, String>),
     Described(Descriptions),
     Found(u64, Result<Vec<SearchResult>, String>),
-    Planned(u64, Result<Addition, String>),
+    Planned(u64, Result<PlannedAddons, String>),
     ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
     PlatformVersions(VersionsWanted, Result<Vec<PlatformVersion>, String>),
     Picture(PictureKey, Result<Box<SlicedProtocol>, String>),
@@ -296,11 +332,8 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
         } => Reply::Found(generation, open(ctx, &listing).await.map_err(message)),
         WorkerRequest::Plan {
             generation,
-            request,
-        } => Reply::Planned(
-            generation,
-            plan_addition(ctx, &request).await.map_err(message),
-        ),
+            command,
+        } => Reply::Planned(generation, command.answer(ctx).await.map_err(message)),
         WorkerRequest::ProjectPage(request) => {
             let page = project_page::load(ctx, &request).await.map(Box::new);
             Reply::ProjectPage(request, page.map_err(message))

@@ -2,7 +2,7 @@ use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Arc};
 
 use mcman_edit::{Edit, EntryId, FileContents, FileRewrite, InsertionPoint, NewAddon};
 use mcman_editing::{
-    disk::{preview_file, FilePreview},
+    disk::{list_folder, preview_file, FilePreview},
     open::open_pack,
     save::{plan_save, write_changes, LockProblem},
 };
@@ -319,4 +319,16 @@ fn a_jar_preview_reads_its_metadata_as_the_loader_does() {
     let expected = [("name", "A"), ("version", "2.1"), ("for", "Bukkit plugin")]
         .map(|(name, value)| (name, value.to_owned()));
     assert_eq!(preview, FilePreview::Jar(expected.to_vec()));
+}
+
+#[test]
+fn a_folder_that_is_gone_is_not_listed_as_empty() {
+    let folder = TempDir::new().unwrap();
+
+    let problem = list_folder(&folder.path().join("gone")).unwrap_err();
+
+    assert!(
+        format!("{problem:?}").contains("No such file"),
+        "{problem:?}"
+    );
 }

@@ -223,11 +223,15 @@ pub fn read(path: &Path) -> Result<Vec<u8>, FsError> {
 }
 
 pub fn paths_in(folder: &Path) -> Result<Vec<PathBuf>, FsError> {
-    match std::fs::read_dir(folder) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-        listing => listing
-            .and_then(|entries| entries.map(|entry| Ok(entry?.path())).collect())
-            .map_err(FsError::wrap("could not read", folder)),
+    std::fs::read_dir(folder)
+        .and_then(|entries| entries.map(|entry| Ok(entry?.path())).collect())
+        .map_err(FsError::wrap("could not read", folder))
+}
+
+pub fn paths_in_if_exists(folder: &Path) -> Result<Vec<PathBuf>, FsError> {
+    match paths_in(folder) {
+        Err(error) if error.source.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        listed => listed,
     }
 }
 

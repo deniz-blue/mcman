@@ -14,7 +14,7 @@ use mcman_edit::{
     ReleaseFile,
 };
 use mcman_editing::{
-    additions::{Addition, AdditionRequest},
+    additions::PlannedAddons,
     candidate::Candidate,
     describe::{AddonInfo, DescriptionKey, Descriptions, Support},
     find::{NextStep, SearchResult},
@@ -30,7 +30,7 @@ use mcman_editing::{
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::convert::pack_file::PackFile;
-use mcman_tui::{draw, App, IconSet, Reply, Settings, WorkerRequest};
+use mcman_tui::{draw, App, IconSet, PlanCommand, Reply, Settings, WorkerRequest};
 use mcman_types::Side;
 use ratatui::{
     backend::TestBackend,
@@ -322,11 +322,8 @@ pub fn modrinth_addon(name: &str, folder: &'static str) -> NewAddon {
     }
 }
 
-pub fn addition() -> Addition {
-    Addition {
-        addons: vec![modrinth_addon("appleskin", "mods")],
-        unavailable: Vec::new(),
-    }
+pub fn addition() -> PlannedAddons {
+    vec![Ok(modrinth_addon("appleskin", "mods"))]
 }
 
 pub fn hit(name: &str) -> SearchResult {
@@ -363,24 +360,24 @@ pub fn answer_search(app: &mut App, found: Vec<SearchResult>) -> WorkerRequest {
     command
 }
 
-pub fn answer_plan(app: &mut App, planned: Result<Addition, String>) -> AdditionRequest {
-    let (generation, request) = app
+pub fn answer_plan(app: &mut App, planned: Result<PlannedAddons, String>) -> PlanCommand {
+    let (generation, sent) = app
         .take_commands(later())
         .into_iter()
         .find_map(|command| match command {
             WorkerRequest::Plan {
                 generation,
-                request,
-            } => Some((generation, *request)),
+                command,
+            } => Some((generation, *command)),
             _ => None,
         })
         .expect("a plan");
     app.on_reply(Reply::Planned(generation, planned));
 
-    request
+    sent
 }
 
-pub fn choose_first_hit(app: &mut App, planned: Addition) {
+pub fn choose_first_hit(app: &mut App, planned: PlannedAddons) {
     answer_search(app, vec![hit("appleskin")]);
     press(app, &[KeyCode::Enter, KeyCode::Char('a')]);
     answer_plan(app, Ok(planned));

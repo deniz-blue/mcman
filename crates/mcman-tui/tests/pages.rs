@@ -138,7 +138,7 @@ fn a_result_opens_a_page_that_says_what_would_be_added() {
     answer_search(&mut app, vec![hit("appleskin")]);
     press(&mut app, &[KeyCode::Enter, KeyCode::Char('a')]);
     let mut planned = addition();
-    planned.addons.push(modrinth_addon("library", "mods"));
+    planned.push(Ok(modrinth_addon("library", "mods")));
     answer_plan(&mut app, Ok(planned));
 
     let screen = render(&mut app, SIZE);

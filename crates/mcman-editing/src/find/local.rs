@@ -4,7 +4,7 @@ use mcman_io::{fs::paths_in, relative_path::RelativePath};
 use mcman_model::addons::{
     download::DownloadAddon, file::FileAddon, folder::FolderAddon, AddonSource,
 };
-use miette::{bail, Result};
+use miette::Result;
 
 use crate::{
     candidate::Candidate,
@@ -52,9 +52,6 @@ pub fn browse(request: &FindRequest) -> Result<Vec<SearchResult>> {
     let (folder, wanted) = split(request.text.trim());
     let folder = folder.strip_prefix("./").unwrap_or(folder);
     let directory = typed_path(&request.root, folder);
-    if !directory.is_dir() {
-        bail!("could not list `{}`", directory.display());
-    }
     let lowercase = wanted.to_lowercase();
     let only_folders = request.source == SourceKind::Folder;
     let mut names: Vec<(bool, String)> = paths_in(&directory)?

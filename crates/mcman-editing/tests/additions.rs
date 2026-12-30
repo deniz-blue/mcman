@@ -1,24 +1,30 @@
 use expect_test::expect;
-use mcman_editing::{
-    additions::{plan_addition, AdditionRequest, NamesBySide},
-    candidate::Candidate,
-    open::open_pack,
-};
+use mcman_editing::{additions::plan_modrinth, candidate::Candidate, open::open_pack};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNode};
-use mcman_model::addons::{channel::Channel, Addon, AddonSource};
+use mcman_model::addons::{channel::Channel, modrinth::ModrinthAddon, Addon, AddonSource};
 use mcman_model::project_kind::ProjectKind;
 use mcman_ops::convert::pack_file::pack_at;
 use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use serde_json::{json, Value};
 
-fn found(line: &str) -> Candidate {
+fn written(line: &str) -> Addon {
     format!("use {line}")
         .parse::<KdlNode>()
         .ok()
         .and_then(|node| Addon::read(&node, &mut Errors::default()))
-        .map(|addon| Candidate::from(addon.source))
         .expect("an addon")
+}
+
+fn found(line: &str) -> Candidate {
+    Candidate::from(written(line).source)
+}
+
+fn asked(id: &str) -> ModrinthAddon {
+    match written(&format!("modrinth {id}")).source {
+        AddonSource::Modrinth(addon) => addon,
+        other => panic!("{other:?}"),
+    }
 }
 
 fn modrinth(id: &str, slug: &str) -> Candidate {
@@ -91,23 +97,29 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
     let mut context = scratch.context().await;
     context.api_urls.modrinth = server.url.clone();
     let file = pack_at(&scratch.path("")).expect("a pack");
-    let request = AdditionRequest {
-        header: open_pack(file).expect("opens").document.header(),
-        kind: ProjectKind::Mod,
-        candidate: modrinth("veinminer", "veinminer"),
-        present: NamesBySide::default(),
-        manifest: scratch.path("mcman.kdl"),
-        listed_checksums: &[],
+    let header = open_pack(file).expect("opens").document.header();
+    let plan = |present: Vec<Addon>| {
+        let (context, header) = (&context, &header);
+
+        async move {
+            let veinminer = asked("veinminer");
+
+            plan_modrinth(context, header, ProjectKind::Mod, &veinminer, &present).await
+        }
     };
 
-    let addition = plan_addition(&context, &request).await.expect("planned");
+    let planned = plan(Vec::new()).await.expect("planned");
 
-    let added: Vec<&str> = addition
-        .addons
+    let added: Vec<&str> = planned
         .iter()
+        .flatten()
         .map(|addon| addon.name.as_str())
         .collect();
     assert_eq!(added, ["veinminer", "fabric-language-kotlin", "fabric-api"]);
+    let on_the_client = written("modrinth MINER001 meta:side=client");
+    assert_eq!(plan(vec![on_the_client]).await.expect("planned").len(), 3);
+    let refused = plan(vec![written("modrinth MINER001")]).await.unwrap_err();
+    assert_eq!(refused.to_string(), "it is already there");
 }
 
 #[tokio::test]
@@ -127,18 +139,20 @@ async fn a_mod_with_only_betas_is_added_with_the_beta_channel() {
     let mut context = scratch.context().await;
     context.api_urls.modrinth = server.url.clone();
     let file = pack_at(&scratch.path("")).expect("a pack");
-    let request = AdditionRequest {
-        header: open_pack(file).expect("opens").document.header(),
-        kind: ProjectKind::Mod,
-        candidate: modrinth("veinminer", "veinminer"),
-        present: NamesBySide::default(),
-        manifest: scratch.path("mcman.kdl"),
-        listed_checksums: &[],
-    };
+    let header = open_pack(file).expect("opens").document.header();
 
-    let addition = plan_addition(&context, &request).await.expect("planned");
+    let planned = plan_modrinth(
+        &context,
+        &header,
+        ProjectKind::Mod,
+        &asked("veinminer"),
+        &[],
+    )
+    .await
+    .expect("planned");
 
-    let AddonSource::Modrinth(added) = &addition.addons[0].source else {
+    let first = planned.into_iter().flatten().next().expect("an addon");
+    let AddonSource::Modrinth(added) = &first.source else {
         panic!("a Modrinth addon");
     };
     assert_eq!(

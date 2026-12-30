@@ -2,10 +2,7 @@ use std::collections::HashMap;
 
 use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, InsertionPoint, NewAddon};
 use mcman_editing::{
-    additions::{Addition, AdditionRequest, NamesBySide},
-    candidate::Candidate,
-    find::SearchResult,
-    source_kind::SourceKind,
+    additions::PlannedAddons, candidate::Candidate, find::SearchResult, source_kind::SourceKind,
 };
 use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_model::project_kind::ProjectKind;
@@ -14,7 +11,7 @@ use mcman_types::Side;
 use crate::{
     app::{changes::name_paths, App, ConfirmPage, Notice, Page, QuickAdd, SideOf, SideSetting},
     icons::Icon,
-    worker::WorkerRequest,
+    worker::{PlanCommand, WorkerRequest},
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -98,18 +95,12 @@ impl App {
             return Err(format!("{} is already there", candidate.title()));
         }
         let place = self.destination(candidate.install_folder(kind), source);
-        let present = |side| self.document.projects_present(&place, side);
-
         self.commands.push(WorkerRequest::Plan {
             generation,
-            request: Box::new(AdditionRequest {
+            command: Box::new(PlanCommand {
                 header: self.header_here().as_ref().clone(),
                 kind,
-                present: NamesBySide {
-                    client: present(Side::Client),
-                    server: present(Side::Server),
-                    both: present(Side::Both),
-                },
+                present: self.document.projects_present(&place),
                 manifest: self.file.path().to_owned(),
                 listed_checksums: self.document.listed_checksums(),
                 candidate,
@@ -138,14 +129,14 @@ impl App {
         }
     }
 
-    pub(crate) fn planned(&mut self, generation: u64, planned: Result<Addition, String>) {
+    pub(crate) fn planned(&mut self, generation: u64, planned: Result<PlannedAddons, String>) {
         if let Some(quick) = self
             .quick_add
             .take_if(|quick| quick.generation == generation)
         {
             self.busy = None;
             match planned {
-                Ok(addition) => self.add(addition, quick.place, None, quick.candidate),
+                Ok(planned) => self.add(planned, quick.place, None, quick.candidate),
                 Err(error) => self.complain(error),
             }
             return;
@@ -191,7 +182,7 @@ impl App {
 
         confirm.side.map_or_else(
             || match &confirm.plan {
-                Some(Ok(addition)) => addition.addons.first().and_then(|addon| addon.side),
+                Some(Ok(planned)) => planned.iter().flatten().find_map(|addon| addon.side),
                 _ => confirm.candidate.side(),
             },
             |SideSetting(side)| side,
@@ -202,20 +193,20 @@ impl App {
         let Some(Page::Confirm(confirm)) = self.page_mut() else {
             return;
         };
-        let (addition, side, candidate) = match &confirm.plan {
+        let (planned, side, candidate) = match &confirm.plan {
             None => {
                 confirm.adds_when_planned = true;
                 return;
             }
             Some(Err(_)) => return,
-            Some(Ok(addition)) => (addition.clone(), confirm.side, confirm.candidate.clone()),
+            Some(Ok(planned)) => (planned.clone(), confirm.side, confirm.candidate.clone()),
         };
         let Some(kind) = self.add_page().map(|add| add.kind) else {
             return;
         };
         let place = self.destination(candidate.install_folder(kind), candidate.source.kind());
         self.back();
-        self.add(addition, place, side, candidate);
+        self.add(planned, place, side, candidate);
     }
 
     fn chosen_destination(&self) -> Option<InsertionPoint> {
@@ -472,24 +463,29 @@ impl App {
 
     pub(crate) fn add(
         &mut self,
-        mut addition: Addition,
+        planned: PlannedAddons,
         chosen_place: InsertionPoint,
         side: Option<SideSetting>,
         candidate: Candidate,
     ) {
-        if let (Some(SideSetting(side)), Some(primary)) = (side, addition.addons.first_mut()) {
+        let unavailable: Vec<String> = planned
+            .iter()
+            .filter_map(|item| item.as_ref().err().cloned())
+            .collect();
+        let mut addons: Vec<NewAddon> = planned.into_iter().flatten().collect();
+        if let (Some(SideSetting(side)), Some(primary)) = (side, addons.first_mut()) {
             primary.side = side;
         }
         let before = self.document.duplicate();
         let mut places: HashMap<&str, InsertionPoint> = HashMap::new();
-        if let Some(primary) = addition.addons.first() {
+        if let Some(primary) = addons.first() {
             places.insert(primary.folder, chosen_place);
         }
         let mut added: Vec<NewAddon> = Vec::new();
         let mut first = None;
         let mut problems = Vec::new();
 
-        for addon in addition.addons {
+        for addon in addons {
             let place = places
                 .get(addon.folder)
                 .cloned()
@@ -521,7 +517,7 @@ impl App {
         if let Some(id) = first {
             self.reveal(&id);
         }
-        self.report(&added, &addition.unavailable, problems);
+        self.report(&added, &unavailable, problems);
     }
 
     fn report(&mut self, added: &[NewAddon], unavailable: &[String], mut problems: Vec<String>) {

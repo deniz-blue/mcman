@@ -3,7 +3,7 @@ use std::{path::PathBuf, time::Instant};
 use mcman_check::summary::CheckSummary;
 use mcman_edit::EntryId;
 use mcman_editing::{
-    additions::Addition, candidate::Candidate, disk::FilePreview, find::SearchResult,
+    additions::PlannedAddons, candidate::Candidate, disk::FilePreview, find::SearchResult,
     save::SavePlan, source_kind::SourceKind,
 };
 use mcman_model::project_kind::ProjectKind;
@@ -138,7 +138,7 @@ pub struct SideSetting(pub Option<Side>);
 pub struct ConfirmPage {
     pub found: SearchResult,
     pub candidate: Candidate,
-    pub plan: Option<Result<Addition, String>>,
+    pub plan: Option<Result<PlannedAddons, String>>,
     pub generation: u64,
     pub side: Option<SideSetting>,
     pub selected: usize,

@@ -207,12 +207,11 @@ fn adding_from_config_goes_to_mods() {
 fn a_dependency_of_a_resource_pack_goes_to_mods() {
     let mut app = packwiz_app();
     search(&mut app, "x");
-    let mut found = addition();
-    found.addons[0].folder = "resourcepacks";
-    found.addons.push(NewAddon {
-        folder: "mods",
-        ..modrinth_addon("library", "mods")
-    });
+    let primary = NewAddon {
+        folder: "resourcepacks",
+        ..modrinth_addon("appleskin", "mods")
+    };
+    let found = vec![Ok(primary), Ok(modrinth_addon("library", "mods"))];
     choose_first_hit(&mut app, found);
 
     assert_eq!(

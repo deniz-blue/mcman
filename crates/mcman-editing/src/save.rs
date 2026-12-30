@@ -7,7 +7,7 @@ use std::{
 
 use mcman_edit::{instance::DISABLED_SUFFIX, FileContents, FileRewrite, PackDocument};
 use mcman_io::{
-    folder_or_zip::{open_zip, FolderOrZip},
+    folder_or_zip::FolderOrZip,
     fs::{canonicalize_if_exists, read_text_if_exists, remove_file_if_exists},
     kdl_file::read_kdl_file_or_default,
     location::Location,
@@ -238,17 +238,19 @@ async fn save_into_archive(path: &Path, changes: &[FileRewrite]) -> Result<()> {
 }
 
 fn rewrite(path: &Path, output: File, changes: &[FileRewrite]) -> Result<()> {
-    let mut checked = FolderOrZip::open(path)?;
+    let mut source = FolderOrZip::open(path)?;
     let mut wanted = BTreeMap::new();
     for change in changes {
         let name = change.path.strip_prefix(path).into_diagnostic()?;
         let name = name.to_string_lossy().into_owned();
-        if !is_as_before(&mut checked, &name, change)? {
+        if !is_as_before(&mut source, &name, change)? {
             return Err(SaveError::ChangedOnDisk(path.to_owned()).into());
         }
         wanted.insert(name, change);
     }
-    let mut old = open_zip(path)?;
+    let FolderOrZip::Zip(_, mut old) = source else {
+        bail!("`{}` is not an archive", path.display());
+    };
     let mut new = ZipWriter::new(BufWriter::new(output));
     new.set_raw_comment(old.comment().to_vec());
 

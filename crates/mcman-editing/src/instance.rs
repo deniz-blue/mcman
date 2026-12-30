@@ -11,7 +11,7 @@ use mcman_edit::{
 use mcman_io::{
     checksum::ChecksumAlgorithm,
     folder_or_zip::FILE_DIGEST,
-    fs::{paths_in, read},
+    fs::{paths_in_if_exists, read},
 };
 use mcman_jar::JarMetadata;
 use mcman_mmc::Instance;
@@ -86,7 +86,7 @@ pub(super) fn check_game_is_closed(instance_config: &Path) -> Result<()> {
 }
 
 fn archives_in(folder: &Path) -> Result<Vec<(String, PathBuf)>> {
-    Ok(paths_in(folder)?
+    Ok(paths_in_if_exists(folder)?
         .into_iter()
         .filter_map(|path| {
             let name = path.file_name()?.to_string_lossy().into_owned();

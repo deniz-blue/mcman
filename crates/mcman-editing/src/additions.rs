@@ -1,4 +1,4 @@
-use std::{collections::HashSet, path::PathBuf};
+use std::{collections::HashSet, path::Path};
 
 use mcman_api::modrinth::{
     ModrinthClient, ModrinthDependencyType, ModrinthProject, ModrinthProjectId, ModrinthVersion,
@@ -11,7 +11,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{channel::Channel, modrinth::ModrinthAddon, AddonSource},
+    addons::{channel::Channel, modrinth::ModrinthAddon, Addon, AddonSource},
     package::source::PinnedInput,
 };
 use mcman_output::TaskHandle;
@@ -28,98 +28,21 @@ use mcman_resolve::{
     package_cache::download::download_into_store,
 };
 
-#[derive(Clone, Debug, Default)]
-pub struct NamesBySide {
-    pub client: Vec<String>,
-    pub server: Vec<String>,
-    pub both: Vec<String>,
-}
+pub type PlannedAddons = Vec<Result<NewAddon, String>>;
 
-impl NamesBySide {
-    fn on(&self, side: Side) -> &[String] {
-        match side {
-            Side::Client => &self.client,
-            Side::Server => &self.server,
-            Side::Both => &self.both,
-        }
-    }
-}
-
-#[derive(Clone, Debug)]
-pub struct AdditionRequest {
-    pub header: PackHeader,
-    pub kind: ProjectKind,
-    pub candidate: Candidate,
-    pub present: NamesBySide,
-    pub manifest: PathBuf,
-    pub listed_checksums: &'static [ChecksumAlgorithm],
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Addition {
-    pub addons: Vec<NewAddon>,
-    pub unavailable: Vec<String>,
-}
-
-pub async fn plan_addition(ctx: &AppContext, request: &AdditionRequest) -> Result<Addition> {
-    let mut addition = match &request.candidate.source {
-        AddonSource::Modrinth(modrinth) => {
-            plan_modrinth(ctx, request, &modrinth.id, modrinth.version.as_deref()).await?
-        }
-        _ => Addition {
-            addons: vec![resolved_once(ctx, request).await?],
-            unavailable: Vec::new(),
-        },
-    };
-    if !request.listed_checksums.is_empty() {
-        for addon in &mut addition.addons {
-            if let Some(download) = &mut addon.download {
-                complete(ctx, download, request.listed_checksums).await?;
-            }
-        }
-    }
-
-    Ok(addition)
-}
-
-async fn complete(
+pub async fn plan_resolved(
     ctx: &AppContext,
-    download: &mut PinnedDownload,
-    listed: &[ChecksumAlgorithm],
-) -> Result<()> {
-    let has_every_one = listed
-        .iter()
-        .all(|algorithm| download.checksums.get(*algorithm).is_some());
-    if has_every_one && download.size.is_some() {
-        return Ok(());
-    }
-    let (_, stored) = download_into_store(
-        ctx,
-        &download.url,
-        download.size,
-        Some(&download.checksums),
-        TaskHandle::silent(),
-    )
-    .await?;
-    let found = ctx
-        .store
-        .objects()
-        .checksum(&stored.key, ChecksumAlgorithm::ALL)
-        .await?;
-    download.checksums = download.checksums.clone().merge(found);
-    download.size = Some(stored.size);
-
-    Ok(())
-}
-
-async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<NewAddon> {
-    let candidate = &request.candidate;
+    header: &PackHeader,
+    kind: ProjectKind,
+    candidate: &Candidate,
+    manifest: &Path,
+) -> Result<NewAddon> {
     let source = candidate.source.clone();
-    let folder = RelativePath::parse(candidate.install_folder(request.kind)).into_diagnostic()?;
+    let folder = RelativePath::parse(candidate.install_folder(kind)).into_diagnostic()?;
     let context = ResolveContext {
         app: ctx,
-        manifest: &Location::Path(request.manifest.clone()),
-        platforms: &request.header.platforms,
+        manifest: &Location::Path(manifest.to_owned()),
+        platforms: &header.platforms,
         folder: &folder,
         this_run: &FetchedThisRun::default(),
         parent: &TaskHandle::silent(),
@@ -154,7 +77,7 @@ async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<Ne
         title: candidate.title(),
         source,
         side: candidate.side(),
-        folder: candidate.install_folder(request.kind),
+        folder: candidate.install_folder(kind),
         version,
         download: download.map(|download| PinnedDownload {
             file_name: download.path.to_string(),
@@ -164,6 +87,42 @@ async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<Ne
             listing,
         }),
     })
+}
+
+pub async fn complete_downloads(
+    ctx: &AppContext,
+    planned: &mut PlannedAddons,
+    listed: &[ChecksumAlgorithm],
+) -> Result<()> {
+    if listed.is_empty() {
+        return Ok(());
+    }
+    let downloads = planned.iter_mut().flatten();
+    for download in downloads.filter_map(|addon| addon.download.as_mut()) {
+        let has_every_one = listed
+            .iter()
+            .all(|algorithm| download.checksums.get(*algorithm).is_some());
+        if has_every_one && download.size.is_some() {
+            continue;
+        }
+        let (_, stored) = download_into_store(
+            ctx,
+            &download.url,
+            download.size,
+            Some(&download.checksums),
+            TaskHandle::silent(),
+        )
+        .await?;
+        let found = ctx
+            .store
+            .objects()
+            .checksum(&stored.key, ChecksumAlgorithm::ALL)
+            .await?;
+        download.checksums = download.checksums.clone().merge(found);
+        download.size = Some(stored.size);
+    }
+
+    Ok(())
 }
 
 pub(super) fn version_of(resolved: &AddonSource) -> Option<String> {
@@ -183,22 +142,22 @@ pub(super) fn version_of(resolved: &AddonSource) -> Option<String> {
     }
 }
 
-async fn plan_modrinth(
+pub async fn plan_modrinth(
     ctx: &AppContext,
-    request: &AdditionRequest,
-    project: &str,
-    wanted_version: Option<&str>,
-) -> Result<Addition> {
-    let (header, kind, present) = (&request.header, request.kind, &request.present);
+    header: &PackHeader,
+    kind: ProjectKind,
+    addon: &ModrinthAddon,
+    present: &[Addon],
+) -> Result<PlannedAddons> {
     let client = ctx.modrinth();
-    let wanted = project_of(ctx, &client, project).await?;
+    let wanted = project_of(ctx, &client, &addon.id).await?;
     let side = wanted.side().unwrap_or_default();
-    let mut present = present_ids(&client, present.on(side)).await?;
-    if present.contains(project) {
+    let mut present = present_ids(&client, present, side).await?;
+    if present.contains(wanted.id.as_str()) {
         bail!("it is already there");
     }
-    let mut waiting = vec![project.to_owned()];
-    let mut addition = Addition::default();
+    let mut waiting = vec![addon.id.clone()];
+    let mut planned = Vec::new();
     let mut asked = 0;
 
     while let Some(id) = waiting.get(asked).cloned() {
@@ -216,7 +175,7 @@ async fn plan_modrinth(
         )
         .await?;
 
-        let picked = wanted_version.filter(|_| asked == 1);
+        let picked = addon.version.as_deref().filter(|_| asked == 1);
         let version = match picked {
             Some(picked) => versions
                 .iter()
@@ -231,7 +190,7 @@ async fn plan_modrinth(
                     .unwrap_or_default();
                 bail!("{} has no version{named} for this pack", project.title);
             }
-            addition.unavailable.push(project.title.clone());
+            planned.push(Err(project.title.clone()));
             continue;
         };
 
@@ -241,23 +200,33 @@ async fn plan_modrinth(
             }
         }
         present.insert(project.id.to_string());
-        addition
-            .addons
-            .extend(new_addon(&project, version, kind, picked));
+        planned.extend(new_addon(&project, version, kind, picked).map(Ok));
     }
 
-    Ok(addition)
+    Ok(planned)
 }
 
-async fn present_ids(client: &ModrinthClient, present: &[String]) -> Result<HashSet<String>> {
-    let ids: Vec<ModrinthProjectId> = present.iter().cloned().map(ModrinthProjectId).collect();
-    let projects = fetch_projects(client, &ids).await.into_diagnostic()?;
+async fn present_ids(
+    client: &ModrinthClient,
+    present: &[Addon],
+    side: Side,
+) -> Result<HashSet<String>> {
+    let ids: Vec<ModrinthProjectId> = present
+        .iter()
+        .filter(|there| {
+            let one_side = there.meta.side.and_then(Side::narrowed);
 
-    Ok(projects
-        .into_iter()
-        .map(|project| project.id.0)
-        .chain(present.iter().cloned())
-        .collect())
+            one_side.is_none_or(|it| it == side)
+        })
+        .filter_map(|there| match &there.source {
+            AddonSource::Modrinth(there) => Some(ModrinthProjectId(there.id.clone())),
+            _ => None,
+        })
+        .collect();
+    let projects = fetch_projects(client, &ids).await.into_diagnostic()?;
+    let found = projects.into_iter().map(|project| project.id);
+
+    Ok(found.chain(ids).map(|id| id.0).collect())
 }
 
 async fn project_of(

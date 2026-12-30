@@ -150,8 +150,8 @@ impl PackDocument for KdlPack {
         Ok(())
     }
 
-    fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
-        presence::projects_present(&self.text, place, side)
+    fn projects_present(&self, place: &InsertionPoint) -> Vec<Addon> {
+        presence::projects_present(&self.text, place)
     }
 
     fn problems(&self) -> Vec<LineProblem> {

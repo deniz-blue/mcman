@@ -39,6 +39,21 @@ fn id(id: &str) -> EntryId {
     EntryId(id.to_owned())
 }
 
+fn present_at(pack: &KdlPack, place: &InsertionPoint) -> Vec<String> {
+    pack.projects_present(place)
+        .into_iter()
+        .map(|there| {
+            let AddonSource::Modrinth(addon) = there.source else {
+                panic!("{there:?}")
+            };
+            match there.meta.side {
+                Some(side) => format!("{} on the {}", addon.id, side.name()),
+                None => addon.id,
+            }
+        })
+        .collect()
+}
+
 fn release(number: &str) -> ReleaseFile {
     ReleaseFile {
         version_id: "AbCd1234".into(),
@@ -370,10 +385,10 @@ fn an_edit_that_breaks_the_manifest_is_refused() {
 fn present_means_wherever_the_new_entry_would_be() {
     let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrinth common\n\tuse modrinth shader meta:side=client\n}\ngroup server {\n\tdir mods {\n\t\tuse modrinth backup\n\t}\n}\n";
     let pack = pack(text);
-    let at = |place: &str| pack.projects_present(&InsertionPoint::Into(id(place)), Side::Both);
+    let at = |place: &str| present_at(&pack, &InsertionPoint::Into(id(place)));
 
-    assert_eq!(at("1"), ["common"]);
-    assert_eq!(at("2/0"), ["common", "backup"]);
+    assert_eq!(at("1"), ["common", "shader on the client"]);
+    assert_eq!(at("2/0"), ["common", "shader on the client", "backup"]);
 }
 
 #[test]
@@ -613,12 +628,9 @@ fn a_side_already_there_counts_for_a_one_sided_addition() {
     let pack = pack(text);
 
     assert_eq!(
-        pack.projects_present(&InsertionPoint::End, Side::Client),
-        ["sodium"]
+        present_at(&pack, &InsertionPoint::End),
+        ["sodium on the client"]
     );
-    assert!(pack
-        .projects_present(&InsertionPoint::End, Side::Both)
-        .is_empty());
 }
 
 #[test]
@@ -626,7 +638,7 @@ fn an_entry_of_the_section_counts_as_there_for_a_mod_of_both_sides() {
     let pack = pack("dir mods meta:side=client {\n\tuse modrinth minimap\n}\n");
 
     assert_eq!(
-        pack.projects_present(&InsertionPoint::Into(id("0")), Side::Both),
+        present_at(&pack, &InsertionPoint::Into(id("0"))),
         ["minimap"]
     );
 }
