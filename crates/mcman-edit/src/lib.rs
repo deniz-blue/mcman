@@ -12,17 +12,23 @@ pub mod packwiz;
 mod replay;
 
 pub use document::{
-    DocumentKind, FileChange, ModrinthFile, PackDocument, PackHeader, Problem, TargetName,
+    DocumentKind, FileRewrite, LineProblem, ModrinthPin, PackDocument, PackHeader, TargetSummary,
 };
-pub use edit::{Edit, EditError, FieldValue, Listing, NewAddon, PinnedDownload, Place, Release};
+pub use edit::{
+    Edit, EditError, FieldValue, InsertionPoint, NewAddon, PinnedDownload, ProviderListing,
+    ReleaseFile,
+};
 pub use entry::{
-    entry_name, Actions, Entry, EntryId, EntryKind, EntrySource, Field, FieldKind, ModrinthRef,
-    OnDisk, Setting,
+    entry_name, Actions, Entry, EntryField, EntryId, EntryKind, EntrySource, FieldKind,
+    Inheritable, ModrinthRef, OnDisk,
 };
 pub use files::FileContents;
-pub use mcman_kdl::Choice;
+pub use mcman_kdl::AllowedValue;
 
-pub fn introduced_problems(before: Vec<Problem>, mut after: Vec<Problem>) -> Vec<Problem> {
+pub fn introduced_problems(
+    before: Vec<LineProblem>,
+    mut after: Vec<LineProblem>,
+) -> Vec<LineProblem> {
     let mut known = before;
     after.retain(|problem| {
         let same = known.iter().position(|old| old.message == problem.message);

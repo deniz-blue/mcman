@@ -9,7 +9,7 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::App,
-    hits::Target,
+    hits::ClickTarget,
     icons::Icon,
     view::{
         column,
@@ -23,23 +23,23 @@ const INDENT: u16 = 4;
 const WIDEST: u16 = 100;
 
 #[derive(Clone, Copy)]
-struct Field {
+struct FieldStyle {
     mark: Option<Icon>,
     follows_the_title: bool,
 }
 
-pub struct Item {
+pub struct ListItem {
     title: Line<'static>,
     value: Line<'static>,
     below: Option<(Line<'static>, usize)>,
     index: Option<usize>,
-    on_value: Option<Target>,
+    on_value: Option<ClickTarget>,
     thumbnail: Option<Thumbnail>,
-    field: Option<Field>,
+    field: Option<FieldStyle>,
     is_a_button: bool,
 }
 
-impl Item {
+impl ListItem {
     pub fn text(title: impl Into<Line<'static>>) -> Self {
         Self {
             title: title.into(),
@@ -62,7 +62,7 @@ impl Item {
 
     pub fn with_field(self, value: impl Into<Line<'static>>, mark: Option<Icon>) -> Self {
         Self {
-            field: Some(Field {
+            field: Some(FieldStyle {
                 mark,
                 follows_the_title: false,
             }),
@@ -76,7 +76,7 @@ impl Item {
         mark: Option<Icon>,
     ) -> Self {
         Self {
-            field: Some(Field {
+            field: Some(FieldStyle {
                 mark,
                 follows_the_title: true,
             }),
@@ -96,7 +96,7 @@ impl Item {
         self
     }
 
-    pub fn with_button(mut self, value: impl Into<Line<'static>>, target: Target) -> Self {
+    pub fn with_button(mut self, value: impl Into<Line<'static>>, target: ClickTarget) -> Self {
         self.on_value = Some(target);
         self.with_value(value)
     }
@@ -128,7 +128,7 @@ fn cut_to_width(mut line: Line<'static>, width: u16) -> Line<'static> {
 }
 
 struct Measured {
-    item: Item,
+    item: ListItem,
     title: Paragraph<'static>,
     title_rows: u16,
     value_width: u16,
@@ -138,7 +138,7 @@ struct Measured {
 }
 
 impl Measured {
-    fn new(item: Item, width: u16, field_width: u16) -> Self {
+    fn new(item: ListItem, width: u16, field_width: u16) -> Self {
         let text_width = width.saturating_sub(PADDING * 2);
         let has_thumbnail = item.thumbnail.is_some();
         let value_width = match item.field {
@@ -229,7 +229,7 @@ pub enum At {
     ScrolledTo(usize),
 }
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, at: At) {
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<ListItem>, at: At) {
     let (selected, marked) = match at {
         At::Selected(index) => (index, Some(index)),
         At::ScrolledTo(index) => (index, None),
@@ -279,7 +279,7 @@ fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, marked
         if let Some(style) = style.filter(|_| !sized.item.is_a_button) {
             frame.buffer_mut().set_style(row, style);
         }
-        app.hits.add(row, Target::Item(index));
+        app.hits.add(row, ClickTarget::Item(index));
     }
     if sized.item.is_a_button {
         let is_selected = marked.is_some() && marked == sized.item.index;
@@ -335,7 +335,7 @@ fn draw_beside_a_thumbnail(frame: &mut Frame, row: Rect, app: &mut App, sized: M
     }
 }
 
-fn draw_value(frame: &mut Frame, row: Rect, app: &mut App, item: &Item, place: Rect) {
+fn draw_value(frame: &mut Frame, row: Rect, app: &mut App, item: &ListItem, place: Rect) {
     let place = place.intersection(row);
     if let Some(target) = item.on_value.clone() {
         app.hits.add(place, target);
@@ -390,6 +390,6 @@ fn draw_text(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured) {
     }
 }
 
-pub fn blank() -> Item {
-    Item::text(Span::raw(""))
+pub fn blank() -> ListItem {
+    ListItem::text(Span::raw(""))
 }

@@ -1,10 +1,10 @@
-use mcman_kdl::{Choice, EntryDescription, Reader, ValueKind};
+use mcman_kdl::{AllowedValue, EntryDescription, Reader, ValueKind};
 
 pub(super) const INSTALL: EntryDescription = EntryDescription::new(
     "install",
     ValueKind::OneOf(&[
-        Choice::new(InstallKind::Server.name(), "a server, ready to start"),
-        Choice::new(InstallKind::Client.name(), "a launcher's game folder"),
+        AllowedValue::new(InstallKind::Server.name(), "a server, ready to start"),
+        AllowedValue::new(InstallKind::Client.name(), "a launcher's game folder"),
     ]),
     "Install a server or a client",
 );

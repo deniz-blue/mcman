@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, Release};
+use mcman_edit::{Entry, ReleaseFile};
 use mcman_editing::find::NextStep;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
@@ -15,18 +15,18 @@ use crate::{
         is_a_client_target, is_a_target, AddFocus, App, ConfirmRow, Game, Naming, Page, PlayFocus,
         PlayView, ProjectFocus, ProjectView, SaveAsPage, Tab,
     },
-    hits::Target,
+    hits::ClickTarget,
     icons::{Icon, IconSet},
     view::{bold, controls::underlining},
 };
 
-pub struct Hint {
+pub struct KeyHint {
     key: &'static str,
     label: String,
     press: KeyEvent,
 }
 
-impl Hint {
+impl KeyHint {
     fn letter_in_the_label(&self) -> Option<char> {
         let mut key = self.key.chars();
         let (Some(letter), None) = (key.next(), key.next()) else {
@@ -68,11 +68,11 @@ impl Hint {
 }
 
 #[derive(Default)]
-struct Hints(Vec<Hint>);
+struct Hints(Vec<KeyHint>);
 
 impl Hints {
     fn key(&mut self, key: &'static str, label: &str, press: KeyEvent) {
-        self.0.push(Hint {
+        self.0.push(KeyHint {
             key,
             label: label.to_owned(),
             press,
@@ -202,7 +202,7 @@ fn result_hints(app: &App, hints: &mut Hints) {
     }
 }
 
-fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a Release> {
+fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a ReleaseFile> {
     let is_listed = view.tab == Tab::Versions && app.project_focus(view) == ProjectFocus::Body;
     if !is_listed {
         return None;
@@ -331,7 +331,7 @@ fn scroll_hint(app: &App, hints: &mut Hints) {
     }
 }
 
-fn hints(app: &App) -> Vec<Hint> {
+fn hints(app: &App) -> Vec<KeyHint> {
     let mut hints = Hints::default();
 
     if app.asking_before_editing.is_some() {
@@ -394,7 +394,7 @@ pub fn status(app: &App) -> Option<Text<'static>> {
     })
 }
 
-pub fn rows(app: &App, width: u16) -> Vec<Vec<Hint>> {
+pub fn rows(app: &App, width: u16) -> Vec<Vec<KeyHint>> {
     let mut rows = vec![Vec::new()];
     let mut used = 0;
 
@@ -412,7 +412,7 @@ pub fn rows(app: &App, width: u16) -> Vec<Vec<Hint>> {
     rows
 }
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<Hint>>) {
+pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<KeyHint>>) {
     for (line, row) in rows.into_iter().enumerate() {
         let y = area.y + line as u16;
         if y >= area.bottom() {
@@ -429,7 +429,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<Hint>>) 
             } else {
                 Style::new()
             };
-            app.hits.add(place, Target::Key(hint.press));
+            app.hits.add(place, ClickTarget::Key(hint.press));
             frame.render_widget(Line::from(hint.spans(app)).style(under), place);
             x += width;
         }

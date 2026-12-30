@@ -7,7 +7,7 @@ use crate::{
     settings::Setting,
     view::{
         bold,
-        list::{self, blank, Item},
+        list::{self, blank, ListItem},
         results::source_icon,
     },
 };
@@ -76,11 +76,11 @@ pub fn draw(frame: &mut Frame, body: Rect, app: &mut App) {
         if !items.is_empty() {
             items.push(blank());
         }
-        items.push(Item::text(Span::styled(heading, bold())));
+        items.push(ListItem::text(Span::styled(heading, bold())));
         for &setting in settings {
             let value = setting.choices()[setting.chosen(&app.settings, app.icons())];
             let mark = setting.opens_a_page().then_some(Icon::Next);
-            let item = Item::choice(index, format!("  {}", setting.label()))
+            let item = ListItem::choice(index, format!("  {}", setting.label()))
                 .with_field(value, mark)
                 .with_below(Span::styled(example(app, setting), app.colors.dim), 2);
             items.push(item);
@@ -114,7 +114,7 @@ pub fn choice(frame: &mut Frame, body: Rect, app: &mut App) {
                 }
                 _ => name.to_owned(),
             };
-            let mut item = Item::choice(index, name);
+            let mut item = ListItem::choice(index, name);
             if index == chosen {
                 let mark = Span::styled(icons.icon(Icon::Chosen), app.colors.accent);
                 item = item.with_value(mark);

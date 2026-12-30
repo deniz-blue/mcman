@@ -4,7 +4,7 @@ mod common;
 
 use common::ftp::{compared, publish, with_causes, FtpServer, Sabotage, PASSWORD};
 use mcman_output::TaskReporter;
-use mcman_publish::upload::Server;
+use mcman_publish::upload::RemoteServer;
 use mcman_resolve::context::Credentials;
 use mcman_test_support::scratch_project::ScratchProject;
 
@@ -162,7 +162,7 @@ async fn ftp_without_a_password_needs_someone_to_ask_for_it() {
     let server = FtpServer::start(None);
     let address = server.address("ftp").parse().expect("an address");
 
-    let error = Server::connect(address, &Credentials::default(), None)
+    let error = RemoteServer::connect(address, &Credentials::default(), None)
         .await
         .err()
         .expect("refused");
@@ -180,9 +180,9 @@ async fn a_password_that_is_already_set_is_used_without_asking() {
     let address = || server.address("ftp").parse().expect("an address");
     let asked = |_: &str| panic!("asked for the password");
 
-    let with_a_terminal = Server::connect(address(), &set(PASSWORD), Some(&asked)).await;
-    let without_one = Server::connect(address(), &set(PASSWORD), None).await;
-    let wrong = Server::connect(address(), &set("letmein"), None)
+    let with_a_terminal = RemoteServer::connect(address(), &set(PASSWORD), Some(&asked)).await;
+    let without_one = RemoteServer::connect(address(), &set(PASSWORD), None).await;
+    let wrong = RemoteServer::connect(address(), &set("letmein"), None)
         .await
         .err()
         .expect("refused");

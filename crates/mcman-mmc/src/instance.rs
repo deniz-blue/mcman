@@ -5,7 +5,7 @@ use mcman_types::ModLoader;
 use serde_json::{json, Value};
 
 use crate::{
-    config::{settings_text, Settings},
+    config::{settings_text, InstanceConfig},
     MmcError,
 };
 
@@ -39,7 +39,7 @@ pub struct Instance {
 
 impl Instance {
     pub fn read(folder: &Path) -> Result<Self, MmcError> {
-        let Some(settings) = Settings::read(&folder.join(INSTANCE_CONFIG))? else {
+        let Some(settings) = InstanceConfig::read(&folder.join(INSTANCE_CONFIG))? else {
             return Err(MmcError::NotAnInstance {
                 folder: folder.to_owned(),
             });
@@ -83,13 +83,13 @@ impl Instance {
 
     // Prism writes `lastLaunchTime` here right before it tells Java to start the game.
     pub(crate) fn last_launch(&self) -> Result<Option<String>, MmcError> {
-        let settings = Settings::read(&self.folder.join(INSTANCE_CONFIG))?;
+        let settings = InstanceConfig::read(&self.folder.join(INSTANCE_CONFIG))?;
 
         Ok(settings.and_then(|settings| settings.get("lastLaunchTime").map(str::to_owned)))
     }
 
     pub fn updates_from_a_pack(&self) -> Result<bool, MmcError> {
-        let settings = Settings::read(&self.folder.join(INSTANCE_CONFIG))?;
+        let settings = InstanceConfig::read(&self.folder.join(INSTANCE_CONFIG))?;
         let setting = |key| settings.as_ref().and_then(|settings| settings.get(key));
         let is_an_updater = |text: &str| {
             let text = text.to_lowercase();

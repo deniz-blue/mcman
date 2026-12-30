@@ -12,7 +12,7 @@ use crate::{
     app::{App, Page},
     art,
     colors::Colors,
-    hits::Target,
+    hits::ClickTarget,
     icons::Icon,
     view::{
         add_menu, column, commands, draw_beside_a_name,
@@ -250,13 +250,13 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
         let place = Rect::new(area.x, y, area.width, heights[index]).intersection(area);
         y += heights[index];
-        app.hits.add(place, Target::Row(index));
+        app.hits.add(place, ClickTarget::Row(index));
         if index == app.cursor {
             selected_row = Some(place);
         }
         if let Some((offset, width)) = folds[index - 1] {
-            let arrow = Rect::new(area.x + offset, place.y, width, 1);
-            app.hits.add(arrow.intersection(area), Target::Fold(index));
+            let arrow = Rect::new(area.x + offset, place.y, width, 1).intersection(area);
+            app.hits.add(arrow, ClickTarget::Fold(index));
         }
         let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
         if let Some((offset, art)) = &arts[index - 1] {

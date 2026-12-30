@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mcman_edit::{kdl::KdlPack, Release};
+use mcman_edit::{kdl::KdlPack, ReleaseFile};
 use mcman_editing::{
     address::ProjectAddress,
     find::{NextStep, SearchResult},
@@ -13,7 +13,7 @@ use mcman_ops::convert::pack_file::PackFile;
 use crate::{
     app::{AddFocus, App, ChoosePage, Page, Results},
     icons::Icon,
-    worker::Command,
+    worker::WorkerRequest,
 };
 
 pub(crate) const DOWNLOADING: &str = "downloading";
@@ -95,7 +95,7 @@ impl App {
         })));
     }
 
-    pub(crate) fn save_file(&mut self, release: Release) {
+    pub(crate) fn save_file(&mut self, release: ReleaseFile) {
         let Some(browsing) = &self.browsing else {
             return;
         };
@@ -104,7 +104,8 @@ impl App {
         }
         let folder = browsing.folder.clone();
         self.busy = Some(DOWNLOADING);
-        self.commands.push(Command::Download { release, folder });
+        self.commands
+            .push(WorkerRequest::Download { release, folder });
     }
 
     pub(crate) fn downloaded(&mut self, saved: Result<PathBuf, String>) {

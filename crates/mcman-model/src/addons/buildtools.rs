@@ -1,4 +1,4 @@
-use mcman_kdl::{Choice, EntryDescription, ValueKind};
+use mcman_kdl::{AllowedValue, EntryDescription, ValueKind};
 use thiserror::Error;
 
 use crate::addons::AddonKind;
@@ -8,8 +8,8 @@ use crate::value::ModelValue;
 const SOFTWARE: EntryDescription = EntryDescription::new(
     "software",
     ValueKind::OneOf(&[
-        Choice::new(ServerSoftware::Spigot.into_str(), "the Spigot server"),
-        Choice::new(
+        AllowedValue::new(ServerSoftware::Spigot.into_str(), "the Spigot server"),
+        AllowedValue::new(
             ServerSoftware::CraftBukkit.into_str(),
             "the CraftBukkit server",
         ),

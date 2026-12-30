@@ -6,7 +6,7 @@ use tui_input::Input;
 use crate::{
     app::{can_be_renamed, is_a_client_target, keys::moved, App, Page},
     icons::Icon,
-    worker::Command,
+    worker::WorkerRequest,
 };
 
 pub(crate) struct Shortcut {
@@ -474,6 +474,6 @@ impl App {
 
     pub(crate) fn reload_from_disk(&mut self) {
         self.busy = Some("reloading");
-        self.commands.push(Command::Reload(self.file.clone()));
+        self.commands.push(WorkerRequest::Reload(self.file.clone()));
     }
 }

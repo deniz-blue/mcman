@@ -1,4 +1,4 @@
-use mcman_edit::{Edit, Release};
+use mcman_edit::{Edit, ReleaseFile};
 use mcman_editing::{
     candidate::Candidate,
     find::{NextStep, SearchResult},
@@ -37,7 +37,7 @@ impl App {
         is_to_add && view.loaded().is_some() && self.entry_shown(view).is_none()
     }
 
-    pub(crate) fn release_to_use<'a>(&self, view: &'a ProjectView) -> Option<&'a Release> {
+    pub(crate) fn release_to_use<'a>(&self, view: &'a ProjectView) -> Option<&'a ReleaseFile> {
         let release = &view.loaded()?.releases.get(view.version)?.dated.release;
         let can_take_it = match self.entry_shown(view) {
             Some(entry) => {
@@ -55,7 +55,7 @@ impl App {
 
     fn candidate_of(
         view: &ProjectView,
-        picked: Option<Release>,
+        picked: Option<ReleaseFile>,
     ) -> Option<(SearchResult, Candidate)> {
         let found = view.found.as_ref()?;
         let NextStep::Add(mut candidate) = found.next_step.clone() else {
@@ -77,7 +77,7 @@ impl App {
         Some((found.clone(), candidate))
     }
 
-    pub(super) fn add_project(&mut self, picked: Option<Release>) {
+    pub(super) fn add_project(&mut self, picked: Option<ReleaseFile>) {
         let Some(view) = self.project() else {
             return;
         };

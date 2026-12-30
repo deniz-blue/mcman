@@ -6,7 +6,10 @@ use std::{
     sync::Arc,
 };
 
-use mcman_edit::{Edit, EntryId, Listing, ModrinthFile, NewAddon, PinnedDownload, Place, Release};
+use mcman_edit::{
+    Edit, EntryId, InsertionPoint, ModrinthPin, NewAddon, PinnedDownload, ProviderListing,
+    ReleaseFile,
+};
 use mcman_editing::{
     open::{open_pack, OpenPack},
     save::{plan_save, write_pack},
@@ -154,8 +157,8 @@ fn id(id: &str) -> EntryId {
     EntryId(id.to_owned())
 }
 
-fn release(number: &str) -> Release {
-    Release {
+fn release(number: &str) -> ReleaseFile {
+    ReleaseFile {
         version_id: "NewVers1".into(),
         version_number: number.into(),
         file_name: format!("sodium-{number}.jar"),
@@ -168,7 +171,7 @@ fn release(number: &str) -> Release {
     }
 }
 
-fn downloaded(name: &str, url: &str, listing: Listing) -> NewAddon {
+fn downloaded(name: &str, url: &str, listing: ProviderListing) -> NewAddon {
     let checksums = Checksums::new(ChecksumAlgorithm::Sha512, sha512(JAR))
         .unwrap()
         .merge(
@@ -202,7 +205,7 @@ fn downloaded(name: &str, url: &str, listing: Listing) -> NewAddon {
 }
 
 fn identify_the_old_sodium(open: &mut OpenPack) {
-    let found = ModrinthFile {
+    let found = ModrinthPin {
         project: "AANobbMI".into(),
         version: "OldVers1".into(),
     };
@@ -376,11 +379,11 @@ async fn an_mrpack_edit_keeps_what_it_does_not_touch() {
     apply(
         &mut open,
         &Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(downloaded(
                 "fresh",
                 "https://example.com/fresh.jar",
-                Listing::Url,
+                ProviderListing::Url,
             )),
         },
     );
@@ -526,7 +529,7 @@ fn edit_the_curseforge_pack(open: &mut OpenPack, server: &str) {
         open,
         &Edit::SetVersion {
             id: id("project:238222"),
-            release: Release {
+            release: ReleaseFile {
                 version_id: "200".into(),
                 ..release("2")
             },
@@ -538,14 +541,14 @@ fn edit_the_curseforge_pack(open: &mut OpenPack, server: &str) {
             id: id("project:306612"),
         },
     );
-    let listing = Listing::CurseForge {
+    let listing = ProviderListing::CurseForge {
         project: 32274,
         file: 55,
     };
     apply(
         open,
         &Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(downloaded(
                 "journeymap",
                 "https://example.com/j.jar",
@@ -556,11 +559,11 @@ fn edit_the_curseforge_pack(open: &mut OpenPack, server: &str) {
     apply(
         open,
         &Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(downloaded(
                 "fresh",
                 &format!("{server}/fresh.jar"),
-                Listing::Url,
+                ProviderListing::Url,
             )),
         },
     );
@@ -621,11 +624,11 @@ async fn a_download_that_fails_changes_nothing() {
     apply(
         &mut open,
         &Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(downloaded(
                 "fresh",
                 &format!("{}/fresh.jar", server.url),
-                Listing::Url,
+                ProviderListing::Url,
             )),
         },
     );
@@ -696,11 +699,11 @@ fn edit_the_packweave_pack(open: &mut OpenPack) {
     apply(
         open,
         &Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(downloaded(
                 "fresh",
                 "https://example.com/fresh.jar",
-                Listing::Url,
+                ProviderListing::Url,
             )),
         },
     );
@@ -876,12 +879,12 @@ async fn a_data_pack_is_added_to_a_packweave_pack_with_its_own_folder_for_them()
     let mut datapack = downloaded(
         "terralith",
         "https://example.invalid/terralith.zip",
-        Listing::Url,
+        ProviderListing::Url,
     );
     datapack.folder = "datapacks";
 
     let edit = Edit::Add {
-        place: Place::End,
+        place: InsertionPoint::End,
         addon: Box::new(datapack),
     };
     apply(&mut open, &edit);

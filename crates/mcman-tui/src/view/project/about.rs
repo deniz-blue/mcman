@@ -12,15 +12,15 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{bases_of, App, ProjectView, ROWS_KEPT_FOR_A_LATE_PICTURE},
-    hits::Target,
-    markdown::{self, Block, BodyPicture},
+    hits::ClickTarget,
+    markdown::{self, BodyPicture, MarkdownBlock},
     pictures::{Held, PictureKey},
     view::{column::Visible, project::picture},
 };
 
 const GAP: u16 = 1;
 
-pub struct Placed {
+pub struct PlacedPicture {
     x: u16,
     y: u16,
     columns: u16,
@@ -29,9 +29,9 @@ pub struct Placed {
     picture: BodyPicture,
 }
 
-pub enum Item<'a> {
+pub enum AboutPart<'a> {
     Line(u16, &'a Line<'static>),
-    Picture(Placed),
+    Picture(PlacedPicture),
 }
 
 fn words_of(app: &App, picture: &BodyPicture, key: &PictureKey) -> Option<u16> {
@@ -40,19 +40,23 @@ fn words_of(app: &App, picture: &BodyPicture, key: &PictureKey) -> Option<u16> {
     is_words.then(|| picture.alt.width() as u16)
 }
 
-pub fn flow<'a>(app: &mut App, blocks: &'a [Block], width: u16) -> (Vec<Item<'a>>, u16) {
+pub fn flow<'a>(
+    app: &mut App,
+    blocks: &'a [MarkdownBlock],
+    width: u16,
+) -> (Vec<AboutPart<'a>>, u16) {
     let mut items = Vec::new();
     let mut y = 0;
     let mut last_painted = None;
 
     for block in blocks {
         let pictures = match block {
-            Block::Text(line) => {
-                items.push(Item::Line(y, line));
+            MarkdownBlock::Text(line) => {
+                items.push(AboutPart::Line(y, line));
                 y += 1;
                 continue;
             }
-            Block::Pictures(pictures) => pictures,
+            MarkdownBlock::Pictures(pictures) => pictures,
         };
         let (mut x, mut tallest) = (0, 0);
 
@@ -70,7 +74,7 @@ pub fn flow<'a>(app: &mut App, blocks: &'a [Block], width: u16) -> (Vec<Item<'a>
             if x > 0 && x + columns > width {
                 (x, y, tallest) = (0, y + tallest, 0);
             }
-            items.push(Item::Picture(Placed {
+            items.push(AboutPart::Picture(PlacedPicture {
                 x,
                 y,
                 columns,
@@ -87,7 +91,7 @@ pub fn flow<'a>(app: &mut App, blocks: &'a [Block], width: u16) -> (Vec<Item<'a>
     (items, y)
 }
 
-pub fn laid_out(app: &mut App, width: u16) -> Option<Rc<[Block]>> {
+pub fn laid_out(app: &mut App, width: u16) -> Option<Rc<[MarkdownBlock]>> {
     let view = app.project()?;
     if let Some((for_width, blocks)) = &view.laid_out {
         if *for_width == width {
@@ -95,14 +99,14 @@ pub fn laid_out(app: &mut App, width: u16) -> Option<Rc<[Block]>> {
         }
     }
     let page = view.loaded()?;
-    let blocks: Rc<[Block]> =
+    let blocks: Rc<[MarkdownBlock]> =
         markdown::blocks(&page.body, &bases_of(page), width, &app.colors).into();
     app.project_mut()?.laid_out = Some((width, Rc::clone(&blocks)));
 
     Some(blocks)
 }
 
-fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &Placed, scroll: u16) {
+fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &PlacedPicture, scroll: u16) {
     let skipped = scroll.saturating_sub(placed.y);
     if skipped >= placed.rows {
         return;
@@ -129,7 +133,7 @@ fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &Placed, sc
         &placed.picture.alt,
     );
     if let Some(link) = &placed.picture.link {
-        app.hits.add(place, Target::Link(link.clone()));
+        app.hits.add(place, ClickTarget::Link(link.clone()));
         if !matches!(app.pictures.get(&placed.key), Some(Held::Ready(_))) {
             let style = app.colors.accent.add_modifier(Modifier::UNDERLINED);
             frame.buffer_mut().set_style(place, style);
@@ -166,16 +170,16 @@ fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
         .collect()
 }
 
-fn draw_items(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<Item>, scroll: u16) {
+fn draw_items(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<AboutPart>, scroll: u16) {
     for item in items {
         match item {
-            Item::Line(y, line) => {
+            AboutPart::Line(y, line) => {
                 if y >= scroll && y - scroll < area.height {
                     let place = Rect::new(area.x, area.y + y - scroll, area.width, 1);
                     frame.render_widget(line, place);
                 }
             }
-            Item::Picture(placed) => {
+            AboutPart::Picture(placed) => {
                 if placed.y < scroll.saturating_add(area.height) {
                     draw_placed(frame, area, app, &placed, scroll);
                 }

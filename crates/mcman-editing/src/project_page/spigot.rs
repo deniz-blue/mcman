@@ -1,7 +1,7 @@
 use base64::{engine::general_purpose::STANDARD, Engine};
 use jiff::Timestamp;
 use mcman_api::spiget::{SpigetClient, SpigetResource, SpigetVersion};
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
@@ -114,7 +114,7 @@ fn release(
 
     PageRelease {
         dated: DatedRelease {
-            release: Release {
+            release: ReleaseFile {
                 version_id: version.id.to_string(),
                 file_name: file_name(resource, &version),
                 version_number: version.name,

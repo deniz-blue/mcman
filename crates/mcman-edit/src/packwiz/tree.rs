@@ -8,7 +8,7 @@ use crate::{
     directories::in_directories,
     entry::modrinth_source,
     packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
-    Actions, Entry, EntryId, EntryKind, EntrySource, ModrinthRef, PackHeader, Setting,
+    Actions, Entry, EntryId, EntryKind, EntrySource, Inheritable, ModrinthRef, PackHeader,
 };
 
 pub fn header(pack: &PackwizFolderPack) -> PackHeader {
@@ -69,7 +69,7 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
     entry.kind = EntryKind::Addon;
     entry.name = string(metafile.get("name")).unwrap_or_else(|| entry.name.clone());
     entry.pinned = pinned;
-    entry.side = Setting {
+    entry.side = Inheritable {
         own: string(metafile.get("side")).and_then(|side| side.parse().ok()),
         inherited: None,
     };

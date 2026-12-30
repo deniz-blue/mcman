@@ -13,7 +13,7 @@ mod target;
 mod write;
 
 pub use directory::Directory;
-pub use entry::EntryKind;
+pub use entry::EntryNodeKind;
 pub use group::Group;
 pub use include::{
     CurseForgeInclude, Exclude, Include, IncludedFrom, IncludedPack, MrpackInclude, PackFormat,

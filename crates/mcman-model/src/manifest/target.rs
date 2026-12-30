@@ -1,7 +1,9 @@
 use std::{fmt::Display, path::PathBuf, str::FromStr};
 
 use kdl::KdlNode;
-use mcman_kdl::{Choice, EntryDescription, KdlNamedNode, KdlRead, KdlWrite, Reader, ValueKind};
+use mcman_kdl::{
+    AllowedValue, EntryDescription, KdlNamedNode, KdlRead, KdlWrite, Reader, ValueKind,
+};
 use mcman_types::Side;
 use miette::Diagnostic;
 use thiserror::Error;
@@ -105,18 +107,18 @@ const PACKWIZ_SIDE: EntryDescription = EntryDescription::new(
 )
 .with_default("any");
 
-const TARGET_TYPES: &[Choice] = &[
-    Choice::new(TargetType::Files.type_name(), "All files"),
-    Choice::new(TargetType::Client.type_name(), "Client files"),
-    Choice::new(TargetType::Server.type_name(), "Server files"),
-    Choice::new(
+const TARGET_TYPES: &[AllowedValue] = &[
+    AllowedValue::new(TargetType::Files.type_name(), "All files"),
+    AllowedValue::new(TargetType::Client.type_name(), "Client files"),
+    AllowedValue::new(TargetType::Server.type_name(), "Server files"),
+    AllowedValue::new(
         TargetType::Packwiz { side: Side::Both }.type_name(),
         "packwiz modpack",
     ),
-    Choice::new(TargetType::Mrpack.type_name(), "mrpack modpack"),
-    Choice::new(TargetType::CurseForge.type_name(), "CurseForge modpack"),
-    Choice::new(TargetType::Packweave.type_name(), "packweave modpack"),
-    Choice::new(TargetType::Unsup.type_name(), "unsup modpack"),
+    AllowedValue::new(TargetType::Mrpack.type_name(), "mrpack modpack"),
+    AllowedValue::new(TargetType::CurseForge.type_name(), "CurseForge modpack"),
+    AllowedValue::new(TargetType::Packweave.type_name(), "packweave modpack"),
+    AllowedValue::new(TargetType::Unsup.type_name(), "unsup modpack"),
 ];
 
 impl TargetType {

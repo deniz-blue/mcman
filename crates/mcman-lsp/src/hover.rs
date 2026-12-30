@@ -1,16 +1,20 @@
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use mcman_editing::{
     describe::{describer, AddonInfo, AddonVersionInfo, Support},
     releases::{DatedRelease, ListedChannel},
 };
 use mcman_kdl::{EntryDescription, KdlNamedNode, ValueKind};
-use mcman_kdl_lsp::{Document, Place};
+use mcman_kdl_lsp::{CompletionSite, Document};
 use mcman_model::{addons::Addon, manifest::Manifest, value::ModelValue};
 use mcman_resolve::context::AppContext;
 
 use crate::{entries::PackEntries, lookups, pack::Surroundings};
 
-pub async fn about(context: &AppContext, document: &Document, place: &Place) -> Option<String> {
+pub async fn about(
+    context: &AppContext,
+    document: &Document,
+    place: &CompletionSite,
+) -> Option<String> {
     if place.node.name != Addon::NODE_NAME || !is_about_the_addon(place) {
         return None;
     }
@@ -29,7 +33,7 @@ pub async fn about(context: &AppContext, document: &Document, place: &Place) -> 
     Some(card(&info, version))
 }
 
-fn is_about_the_addon(place: &Place) -> bool {
+fn is_about_the_addon(place: &CompletionSite) -> bool {
     match place.entry.values {
         ValueKind::Variant => !place
             .node
@@ -60,7 +64,7 @@ fn names_the_addon(entry: &EntryDescription) -> bool {
 async fn newer_releases(
     context: &AppContext,
     document: &Document,
-    place: &Place,
+    place: &CompletionSite,
     project: &str,
 ) -> String {
     let manifest = Manifest::read_text(&document.text).manifest;
@@ -136,7 +140,7 @@ fn version_line(
     releases: &[DatedRelease],
     pinned: Option<&str>,
     latest: Option<&DatedRelease>,
-    update: Option<&Release>,
+    update: Option<&ReleaseFile>,
 ) -> String {
     let is_pinned =
         |found: &&DatedRelease| pinned.is_some_and(|pinned| found.release.is_written_as(pinned));

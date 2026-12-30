@@ -1,6 +1,6 @@
 use crate::{
     app::{App, ProjectFocus, ProjectView, Tab},
-    hits::Target,
+    hits::ClickTarget,
     view::tab_strip::TabStrip,
 };
 
@@ -20,7 +20,7 @@ pub fn strip(app: &App, view: &ProjectView) -> TabStrip {
     let chosen = tabs.iter().position(|tab| *tab == view.tab).unwrap_or(0);
     let tabs = tabs
         .into_iter()
-        .map(|tab| (label(view, tab), Target::Tab(tab)))
+        .map(|tab| (label(view, tab), ClickTarget::Tab(tab)))
         .collect();
 
     TabStrip {

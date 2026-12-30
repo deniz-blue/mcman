@@ -1,4 +1,4 @@
-use mcman_kdl::Choice;
+use mcman_kdl::AllowedValue;
 use mcman_types::Side;
 
 use crate::addons::AddonKind;
@@ -19,7 +19,7 @@ pub enum ModelValue {
 }
 
 impl ModelValue {
-    pub fn suggestions(self) -> &'static [Choice] {
+    pub fn suggestions(self) -> &'static [AllowedValue] {
         match self {
             Self::ModLoader => MOD_LOADERS,
             Self::InstallFolder => INSTALL_FOLDERS,
@@ -30,45 +30,45 @@ impl ModelValue {
     }
 }
 
-pub(crate) const SIDES: &[Choice] = &[
-    Choice::new(Side::Client.name(), "only on clients"),
-    Choice::new(Side::Server.name(), "only on the server"),
-    Choice::new(Side::Both.name(), "on clients and the server"),
+pub(crate) const SIDES: &[AllowedValue] = &[
+    AllowedValue::new(Side::Client.name(), "only on clients"),
+    AllowedValue::new(Side::Server.name(), "only on the server"),
+    AllowedValue::new(Side::Both.name(), "on clients and the server"),
 ];
 
-const MOD_LOADERS: &[Choice] = &[
-    Choice::new("fabric", "a Fabric mod"),
-    Choice::new("quilt", "a Quilt mod"),
-    Choice::new("neoforge", "a NeoForge mod"),
-    Choice::new("forge", "a Forge mod"),
-    Choice::new("paper", "a Paper plugin"),
-    Choice::new("purpur", "a Purpur plugin"),
-    Choice::new("folia", "a Folia plugin"),
-    Choice::new("spigot", "a Spigot plugin"),
-    Choice::new("bukkit", "a Bukkit plugin"),
-    Choice::new("sponge", "a Sponge plugin"),
-    Choice::new("velocity", "a Velocity plugin"),
-    Choice::new("bungeecord", "a BungeeCord plugin"),
-    Choice::new("datapack", "a data pack"),
-    Choice::new("minecraft", "a resource pack"),
-    Choice::new("iris", "a shader for Iris"),
-    Choice::new("optifine", "a shader for OptiFine"),
+const MOD_LOADERS: &[AllowedValue] = &[
+    AllowedValue::new("fabric", "a Fabric mod"),
+    AllowedValue::new("quilt", "a Quilt mod"),
+    AllowedValue::new("neoforge", "a NeoForge mod"),
+    AllowedValue::new("forge", "a Forge mod"),
+    AllowedValue::new("paper", "a Paper plugin"),
+    AllowedValue::new("purpur", "a Purpur plugin"),
+    AllowedValue::new("folia", "a Folia plugin"),
+    AllowedValue::new("spigot", "a Spigot plugin"),
+    AllowedValue::new("bukkit", "a Bukkit plugin"),
+    AllowedValue::new("sponge", "a Sponge plugin"),
+    AllowedValue::new("velocity", "a Velocity plugin"),
+    AllowedValue::new("bungeecord", "a BungeeCord plugin"),
+    AllowedValue::new("datapack", "a data pack"),
+    AllowedValue::new("minecraft", "a resource pack"),
+    AllowedValue::new("iris", "a shader for Iris"),
+    AllowedValue::new("optifine", "a shader for OptiFine"),
 ];
 
-const INSTALL_FOLDERS: &[Choice] = &[
-    Choice::new("mods", "mod jars"),
-    Choice::new("plugins", "server plugins"),
-    Choice::new("config", "settings files"),
-    Choice::new("resourcepacks", "resource packs"),
-    Choice::new("shaderpacks", "shader packs"),
-    Choice::new("datapacks", "data packs"),
+const INSTALL_FOLDERS: &[AllowedValue] = &[
+    AllowedValue::new("mods", "mod jars"),
+    AllowedValue::new("plugins", "server plugins"),
+    AllowedValue::new("config", "settings files"),
+    AllowedValue::new("resourcepacks", "resource packs"),
+    AllowedValue::new("shaderpacks", "shader packs"),
+    AllowedValue::new("datapacks", "data packs"),
 ];
 
-const LATEST_VERSION: &[Choice] = &[Choice::new(LATEST, "latest release")];
+const LATEST_VERSION: &[AllowedValue] = &[AllowedValue::new(LATEST, "latest release")];
 
-const PAPERMC_PROJECTS: &[Choice] = &[
-    Choice::new("paper", "the Paper server"),
-    Choice::new("folia", "the Folia server"),
-    Choice::new("velocity", "the Velocity proxy"),
-    Choice::new("waterfall", "the Waterfall proxy"),
+const PAPERMC_PROJECTS: &[AllowedValue] = &[
+    AllowedValue::new("paper", "the Paper server"),
+    AllowedValue::new("folia", "the Folia server"),
+    AllowedValue::new("velocity", "the Velocity proxy"),
+    AllowedValue::new("waterfall", "the Waterfall proxy"),
 ];

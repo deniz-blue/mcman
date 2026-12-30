@@ -1,14 +1,14 @@
 use std::{fmt, str::FromStr};
 
-use mcman_kdl::{Choice, EntryDescription, ValueKind};
+use mcman_kdl::{AllowedValue, EntryDescription, ValueKind};
 use thiserror::Error;
 
 pub(super) const CHANNEL: EntryDescription = EntryDescription::new(
     "channel",
     ValueKind::OneOf(&[
-        Choice::new(Channel::Stable.name(), "releases only"),
-        Choice::new(Channel::Beta.name(), "latest beta or release"),
-        Choice::new(Channel::Alpha.name(), "latest of any kind"),
+        AllowedValue::new(Channel::Stable.name(), "releases only"),
+        AllowedValue::new(Channel::Beta.name(), "latest beta or release"),
+        AllowedValue::new(Channel::Alpha.name(), "latest of any kind"),
     ]),
     "Releases to take the latest of",
 )

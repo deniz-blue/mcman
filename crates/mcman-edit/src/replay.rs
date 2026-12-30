@@ -1,7 +1,7 @@
-use crate::{EditError, FileChange, FileContents};
+use crate::{EditError, FileContents, FileRewrite};
 
 pub fn replayed(
-    change: &FileChange,
+    change: &FileRewrite,
     disk: Option<&FileContents>,
 ) -> Result<Option<FileContents>, EditError> {
     let conflict = || EditError::ChangedOnDisk(change.path.display().to_string());

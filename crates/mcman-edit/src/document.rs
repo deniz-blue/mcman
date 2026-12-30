@@ -8,7 +8,7 @@ use mcman_model::{
 };
 use mcman_types::Side;
 
-use crate::{Edit, EditError, Entry, EntryId, FileContents, Place};
+use crate::{Edit, EditError, Entry, EntryId, FileContents, InsertionPoint};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackHeader {
@@ -16,7 +16,7 @@ pub struct PackHeader {
     pub minecraft: Option<String>,
     pub loaders: Vec<String>,
     pub platforms: Vec<Platform>,
-    pub targets: Vec<TargetName>,
+    pub targets: Vec<TargetSummary>,
 }
 
 impl PackHeader {
@@ -43,31 +43,31 @@ impl PackHeader {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Problem {
+pub struct LineProblem {
     pub line: usize,
     pub message: String,
 }
 
-impl fmt::Display for Problem {
+impl fmt::Display for LineProblem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "line {}: {}", self.line, self.message)
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TargetName {
+pub struct TargetSummary {
     pub name: String,
     pub kind: TargetType,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ModrinthFile {
+pub struct ModrinthPin {
     pub project: String,
     pub version: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FileChange {
+pub struct FileRewrite {
     pub path: PathBuf,
     pub before: Option<FileContents>,
     pub after: Option<FileContents>,
@@ -133,19 +133,19 @@ pub trait PackDocument: DynClone + Send + Sync {
         Vec::new()
     }
 
-    fn identify_files(&mut self, _by_sha512: &HashMap<String, ModrinthFile>) {}
+    fn identify_files(&mut self, _by_sha512: &HashMap<String, ModrinthPin>) {}
 
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError>;
 
-    fn changes(&self) -> Vec<FileChange>;
+    fn changes(&self) -> Vec<FileRewrite>;
 
-    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError>;
+    fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError>;
 
-    fn projects_present(&self, _place: &Place, side: Side) -> Vec<String> {
+    fn projects_present(&self, _place: &InsertionPoint, side: Side) -> Vec<String> {
         Entry::modrinth_projects(&self.entries(), side)
     }
 
-    fn problems(&self) -> Vec<Problem> {
+    fn problems(&self) -> Vec<LineProblem> {
         Vec::new()
     }
 

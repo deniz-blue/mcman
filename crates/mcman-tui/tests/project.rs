@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use common::*;
 use mcman_editing::project_page::Picture;
-use mcman_tui::{App, Command, Page, Painter, Reply};
+use mcman_tui::{App, Page, Painter, Reply, WorkerRequest};
 use ratatui::crossterm::event::KeyCode;
 
 const SIZE: (u16, u16) = (100, 32);
@@ -259,7 +259,7 @@ fn a_page_that_cannot_load_says_why() {
         .take_commands(later())
         .into_iter()
         .find_map(|command| match command {
-            Command::ProjectPage(request) => Some(request),
+            WorkerRequest::ProjectPage(request) => Some(request),
             _ => None,
         })
         .unwrap();
@@ -325,7 +325,7 @@ fn a_packwiz_curseforge_mod_is_asked_for_by_its_project_number() {
         .take_commands(later())
         .into_iter()
         .find_map(|command| match command {
-            Command::ProjectPage(request) => Some(request),
+            WorkerRequest::ProjectPage(request) => Some(request),
             _ => None,
         })
         .expect("a project page");

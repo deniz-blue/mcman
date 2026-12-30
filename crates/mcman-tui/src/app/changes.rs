@@ -3,13 +3,13 @@ use std::{
     path::Path,
 };
 
-use mcman_edit::{Edit, Entry, EntryId, ModrinthFile, PackDocument, Release};
+use mcman_edit::{Edit, Entry, EntryId, ModrinthPin, PackDocument, ReleaseFile};
 use mcman_editing::{describe::DescriptionKey, lookup::EntryKey};
 
 use crate::{
     app::{contents_summary, AfterSaving, App, Lookup, Page, SAVING},
     icons::Icon,
-    worker::{Command, DiskRead, SaveCommand},
+    worker::{DiskRead, SaveCommand, WorkerRequest},
 };
 
 impl App {
@@ -29,7 +29,7 @@ impl App {
         }
         if is_previewed {
             self.commands
-                .push(Command::Disk(DiskRead::Preview(file.to_owned())));
+                .push(WorkerRequest::Disk(DiskRead::Preview(file.to_owned())));
         }
         if let Some(problem) = problem {
             self.complain(problem);
@@ -37,7 +37,7 @@ impl App {
     }
 
     pub(crate) fn look_up(&mut self) {
-        self.commands.push(Command::LookUp {
+        self.commands.push(WorkerRequest::LookUp {
             header: self.header.clone(),
             entries: self.entries.clone(),
         });
@@ -49,11 +49,11 @@ impl App {
         hashes.retain(|hash| self.asked_to_identify.insert(hash.clone()));
 
         if !hashes.is_empty() {
-            self.commands.push(Command::IdentifyFiles(hashes));
+            self.commands.push(WorkerRequest::IdentifyFiles(hashes));
         }
     }
 
-    pub(crate) fn files_identified(&mut self, found: HashMap<String, ModrinthFile>) {
+    pub(crate) fn files_identified(&mut self, found: HashMap<String, ModrinthPin>) {
         self.identified.extend(found);
         self.document.identify_files(&self.identified);
         for (document, _) in &mut self.history {
@@ -131,7 +131,7 @@ impl App {
         self.lookups.extend(asked);
 
         if !new.is_empty() {
-            self.commands.push(Command::DescribeRows(new));
+            self.commands.push(WorkerRequest::DescribeRows(new));
         }
     }
 
@@ -171,7 +171,7 @@ impl App {
         }
     }
 
-    pub(crate) fn newer(&self, entry: &Entry) -> Option<Release> {
+    pub(crate) fn newer(&self, entry: &Entry) -> Option<ReleaseFile> {
         let release = self.info(entry)?.newer.clone()?;
 
         (entry.version.as_deref() != Some(release.version_number.as_str())).then_some(release)
@@ -211,7 +211,7 @@ impl App {
     }
 
     pub(crate) fn update_entries(&mut self, ids: Vec<EntryId>) {
-        let updates: Vec<(EntryId, Release)> = ids
+        let updates: Vec<(EntryId, ReleaseFile)> = ids
             .into_iter()
             .filter_map(|id| {
                 let entry = Entry::find(&self.entries, &id)?;
@@ -293,7 +293,7 @@ impl App {
         }
         self.after_saving = then;
         self.busy = Some("preparing");
-        self.commands.push(Command::Save(SaveCommand::Plan {
+        self.commands.push(WorkerRequest::Save(SaveCommand::Plan {
             file: self.file.clone(),
             document: self.document.duplicate(),
         }));
@@ -306,7 +306,7 @@ impl App {
         if let Some(Page::Diff { plan, .. }) = self.pages.pop() {
             self.busy = Some(SAVING);
             self.lock_problem = plan.lock_problem.clone();
-            self.commands.push(Command::Save(SaveCommand::Write {
+            self.commands.push(WorkerRequest::Save(SaveCommand::Write {
                 file: self.file.clone(),
                 plan,
             }));

@@ -2,11 +2,11 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{
     keys::scrolled,
-    play::{holds_separate_files, ChoiceRow, Chooser, PlayFocus, PlayView, Session},
+    play::{holds_separate_files, ChoiceRow, Chooser, PlayFocus, PlaySession, PlayView},
     App, Page,
 };
 
-fn unfold(session: &mut Session, open: bool) -> bool {
+fn unfold(session: &mut PlaySession, open: bool) -> bool {
     let Some(focus) = session.selected() else {
         return false;
     };

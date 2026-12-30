@@ -8,7 +8,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::App,
     icons::Icon,
-    view::list::{self, Item},
+    view::list::{self, ListItem},
 };
 
 const BETWEEN_COLUMNS: usize = 3;
@@ -31,7 +31,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     };
     let labels = shown.iter().map(|option| option.label.width()).max();
     let column = labels.unwrap_or(0) + BETWEEN_COLUMNS;
-    let mut items: Vec<Item> = shown
+    let mut items: Vec<ListItem> = shown
         .into_iter()
         .enumerate()
         .map(|(index, option)| {
@@ -39,10 +39,10 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             let note = Span::styled(option.note, app.colors.dim);
             let line = Line::from(vec![Span::raw(option.label), Span::raw(gap), note]);
 
-            Item::choice(index, line)
+            ListItem::choice(index, line)
         })
         .collect();
-    items.extend(status.map(Item::text));
+    items.extend(status.map(ListItem::text));
 
     let area = match typed {
         None => area,

@@ -2,7 +2,7 @@ use kdl::{KdlEntry, KdlNode, KdlValue};
 use mcman_kdl::{DescribedEntry, NodeDescription, Position, ValueKind};
 use mcman_model::{addons::AddonSource, platform::DOES_NOTHING_YET, value::ModelValue};
 
-use crate::{kdl::describe, Choice, Field, FieldKind};
+use crate::{kdl::describe, AllowedValue, EntryField, FieldKind};
 
 fn text_of(value: &KdlValue) -> Option<String> {
     match value {
@@ -54,7 +54,7 @@ fn kind_of(entry: &DescribedEntry, description: &NodeDescription) -> FieldKind {
             description
                 .variants
                 .iter()
-                .map(|variant| Choice::new(variant.name, variant.meaning))
+                .map(|variant| AllowedValue::new(variant.name, variant.meaning))
                 .collect(),
         ),
         ValueKind::Domain(_) => match entry.entry.values.domain::<ModelValue>() {
@@ -65,8 +65,8 @@ fn kind_of(entry: &DescribedEntry, description: &NodeDescription) -> FieldKind {
     }
 }
 
-fn field_of(node: &KdlNode, entry: &DescribedEntry, description: &NodeDescription) -> Field {
-    Field {
+fn field_of(node: &KdlNode, entry: &DescribedEntry, description: &NodeDescription) -> EntryField {
+    EntryField {
         name: entry.entry.name.to_owned(),
         value: written(node, entry.entry.name, entry.position),
         default: entry.entry.default.map(str::to_owned),
@@ -76,12 +76,12 @@ fn field_of(node: &KdlNode, entry: &DescribedEntry, description: &NodeDescriptio
     }
 }
 
-fn undescribed(node: &KdlNode, known: &[Field]) -> Vec<Field> {
+fn undescribed(node: &KdlNode, known: &[EntryField]) -> Vec<EntryField> {
     node.entries()
         .iter()
         .filter_map(|entry| Some((entry.name()?.value(), entry.value())))
         .filter(|(name, _)| !known.iter().any(|field| field.name == *name))
-        .map(|(name, value)| Field {
+        .map(|(name, value)| EntryField {
             name: name.to_owned(),
             value: text_of(value),
             default: None,
@@ -92,9 +92,9 @@ fn undescribed(node: &KdlNode, known: &[Field]) -> Vec<Field> {
         .collect()
 }
 
-pub fn of(node: &KdlNode, description: &NodeDescription) -> Vec<Field> {
+pub fn of(node: &KdlNode, description: &NodeDescription) -> Vec<EntryField> {
     let entries = describe::entries_of(node, description);
-    let mut fields: Vec<Field> = entries
+    let mut fields: Vec<EntryField> = entries
         .iter()
         .filter(|entry| applies(node, entry, &entries))
         .filter(|entry| {
@@ -124,7 +124,7 @@ pub fn of_source(
     source: &AddonSource,
     node: &KdlNode,
     description: &NodeDescription,
-) -> Vec<Field> {
+) -> Vec<EntryField> {
     let version = source.version_entry().map(|version| version.name);
 
     describe::entries_of(node, description)
@@ -135,7 +135,7 @@ pub fn of_source(
         })
         .filter(|entry| !entry.entry.name.starts_with("meta:"))
         .filter(|entry| Some(entry.entry.name) != version)
-        .map(|entry| Field {
+        .map(|entry| EntryField {
             default: default_of(source, entry.entry.name),
             ..field_of(node, entry, description)
         })

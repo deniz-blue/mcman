@@ -14,9 +14,9 @@ use crate::{
         describe, fields, header,
         line::entry_of,
         nodes,
-        problems::{self, Problem},
+        problems::{self, KdlProblem},
     },
-    Actions, Entry, EntryId, EntryKind, Field, PackHeader, Setting,
+    Actions, Entry, EntryField, EntryId, EntryKind, Inheritable, PackHeader,
 };
 
 #[derive(Clone, Default)]
@@ -31,7 +31,7 @@ struct Inherited {
 
 struct Reading<'a> {
     updated: &'a BTreeMap<String, String>,
-    problems: Vec<Problem>,
+    problems: Vec<KdlProblem>,
 }
 
 pub fn entries(text: &str, updated: &BTreeMap<String, String>) -> Vec<Entry> {
@@ -85,7 +85,7 @@ pub fn root_metas(nodes: &[KdlNode]) -> impl Iterator<Item = &KdlNode> {
         .filter(|node| node.name().value() == TargetMeta::NODE_NAME)
 }
 
-fn overlay(fields: &mut Vec<Field>, over: Vec<Field>) {
+fn overlay(fields: &mut Vec<EntryField>, over: Vec<EntryField>) {
     for field in over.into_iter().filter(|field| field.value.is_some()) {
         match fields.iter_mut().find(|known| known.name == field.name) {
             Some(known) => known.value = field.value,
@@ -178,11 +178,11 @@ fn dress(
     });
     let meta = AddonMeta::read_node(node, &mut Errors::default());
 
-    entry.side = Setting {
+    entry.side = Inheritable {
         own: meta.side,
         inherited: inherited.side,
     };
-    entry.overwrite = Setting {
+    entry.overwrite = Inheritable {
         own: meta.overwrite,
         inherited: inherited.overwrite,
     };

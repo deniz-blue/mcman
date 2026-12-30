@@ -1,10 +1,12 @@
 use mcman_api::hangar::{HangarClient, HangarPlatform, HangarProject, HangarVersion};
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
     find::hangar::platform_of,
-    project_page::{Dependency, Licence, Need, PageLink, PageRelease, PageRequest, ProjectPage},
+    project_page::{
+        Licence, Need, PageLink, PageRelease, PageRequest, ProjectDependency, ProjectPage,
+    },
     releases::{DatedRelease, ListedChannel},
 };
 use mcman_resolve::context::AppContext;
@@ -109,7 +111,7 @@ fn release(version: HangarVersion, platform: HangarPlatform) -> Option<PageRelea
         .into_iter()
         .flatten()
         .filter(|wanted| wanted.project_id.is_some())
-        .map(|wanted| Dependency {
+        .map(|wanted| ProjectDependency {
             project: wanted.name.clone(),
             title: wanted.name.clone(),
             need: if wanted.required {
@@ -132,7 +134,7 @@ fn release(version: HangarVersion, platform: HangarPlatform) -> Option<PageRelea
         loaders: vec![platform.name().to_lowercase()],
         other_files: Vec::new(),
         dated: DatedRelease {
-            release: Release {
+            release: ReleaseFile {
                 version_id: version.name.clone(),
                 version_number: version.name.clone(),
                 file_name: download

@@ -1,4 +1,4 @@
-use mcman_edit::{Choice, Edit, Entry, EntryId, Field, FieldKind, FieldValue};
+use mcman_edit::{AllowedValue, Edit, Entry, EntryField, EntryId, FieldKind, FieldValue};
 use mcman_types::Side;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -11,7 +11,7 @@ use crate::{
 };
 
 pub(crate) enum ValueOf {
-    Field { id: EntryId, field: Field },
+    Field { id: EntryId, field: EntryField },
     Overwrite(EntryId),
     Side(SideOf),
 }
@@ -48,10 +48,10 @@ fn option(name: &str, note: &str, default: Option<&str>) -> PickOption {
 }
 
 impl App {
-    pub(crate) fn choose_for_field(&mut self, entry: &Entry, field: Field) {
-        let choices: Vec<Choice> = match &field.kind {
+    pub(crate) fn choose_for_field(&mut self, entry: &Entry, field: EntryField) {
+        let choices: Vec<AllowedValue> = match &field.kind {
             FieldKind::Choice(choices) => choices.clone(),
-            FieldKind::YesOrNo => vec![Choice::new("yes", ""), Choice::new("no", "")],
+            FieldKind::YesOrNo => vec![AllowedValue::new("yes", ""), AllowedValue::new("no", "")],
             _ => return,
         };
         let default = field.default.as_deref();

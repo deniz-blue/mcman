@@ -2,12 +2,14 @@ use std::collections::HashMap;
 
 use futures::future::join_all;
 use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeMod, CurseForgeRelation};
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
     find::curseforge::{client, loader_type},
-    project_page::{Dependency, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage},
+    project_page::{
+        Need, PageLink, PageRelease, PageRequest, Picture, ProjectDependency, ProjectPage,
+    },
     releases::{DatedRelease, ListedChannel},
 };
 use mcman_resolve::context::AppContext;
@@ -148,7 +150,7 @@ fn releases(
                 let project = wanted.mod_id.to_string();
                 let title = titles.get(&wanted.mod_id).unwrap_or(&project).clone();
 
-                Some(Dependency {
+                Some(ProjectDependency {
                     need: need(wanted.relation_type)?,
                     project,
                     title,
@@ -156,7 +158,7 @@ fn releases(
             });
             PageRelease {
                 dated: DatedRelease {
-                    release: Release {
+                    release: ReleaseFile {
                         version_id: file.id.to_string(),
                         version_number: file.name().to_owned(),
                         file_name: file.file_name.clone(),

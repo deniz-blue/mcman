@@ -1,4 +1,4 @@
-use mcman_kdl::{Choice, EntryDescription, ValueKind};
+use mcman_kdl::{AllowedValue, EntryDescription, ValueKind};
 
 use crate::addons::{channel::Channel, AddonKind};
 use crate::value::ModelValue;
@@ -23,9 +23,9 @@ pub(super) const BUILD: EntryDescription = EntryDescription::new(
 const CHANNEL: EntryDescription = EntryDescription::new(
     "channel",
     ValueKind::OneOf(&[
-        Choice::new(Channel::Stable.name(), "stable builds only"),
-        Choice::new(Channel::Beta.name(), "beta and stable builds"),
-        Choice::new(Channel::Alpha.name(), "any build"),
+        AllowedValue::new(Channel::Stable.name(), "stable builds only"),
+        AllowedValue::new(Channel::Beta.name(), "beta and stable builds"),
+        AllowedValue::new(Channel::Alpha.name(), "any build"),
     ]),
     "Builds to take the latest of, without `build`",
 )

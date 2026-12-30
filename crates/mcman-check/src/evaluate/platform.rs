@@ -8,7 +8,7 @@ use crate::{
     },
     finding::{Fix, Problem, Severity},
     loader::JarLoader,
-    metadata::WantedMod,
+    metadata::ModRequirement,
 };
 
 #[derive(PartialEq, Eq, Hash)]
@@ -19,7 +19,7 @@ pub(super) struct PlatformComplaint<'a> {
 }
 
 pub(super) struct PlatformMismatch<'s> {
-    wanted: &'s WantedMod,
+    wanted: &'s ModRequirement,
     platform: &'static str,
     platform_entry: &'static str,
     found: &'s str,
@@ -27,7 +27,7 @@ pub(super) struct PlatformMismatch<'s> {
 
 impl<'s> DependencyState<'s> {
     pub fn of_platform(
-        wanted: &'s WantedMod,
+        wanted: &'s ModRequirement,
         found: Option<&'s str>,
         also_accepted: Option<&str>,
         platform: &'static str,

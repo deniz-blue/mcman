@@ -13,11 +13,11 @@ use ratatui::{
 use crate::view::project::count_of;
 use crate::{
     app::{AddFocus, AddPage, App, Page, Results},
-    hits::Target,
+    hits::ClickTarget,
     icons::{Icon, IconSet},
     pictures::PictureKey,
     view::{
-        list::{self, Item},
+        list::{self, ListItem},
         rule,
         tab_strip::TabStrip,
         text_field,
@@ -66,7 +66,7 @@ fn source_strip(app: &App, add: &AddPage, width: u16, has_keys: bool) -> TabStri
 
             (
                 source_label(app.icons(), *source, is_short),
-                Target::Source(index),
+                ClickTarget::Source(index),
             )
         });
 
@@ -95,7 +95,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage, has_k
     if is_focused {
         frame.buffer_mut().set_style(area, app.colors.selected);
     }
-    app.hits.add(area, Target::Input);
+    app.hits.add(area, ClickTarget::Input);
 
     frame.render_widget(
         Span::styled(
@@ -130,7 +130,7 @@ fn thumbnail(found: &SearchResult) -> Thumbnail {
     }
 }
 
-fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> Item {
+fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> ListItem {
     let icons = app.icons();
     let mut spans = vec![Span::raw(found.title.clone())];
     let extras = [
@@ -140,7 +140,7 @@ fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> I
     for extra in extras.into_iter().flatten() {
         spans.push(Span::styled(format!("  {extra}"), app.colors.dim));
     }
-    let item = Item::choice(index, Line::from(spans));
+    let item = ListItem::choice(index, Line::from(spans));
     let item = if has_thumbnail {
         item.with_thumbnail(thumbnail(found))
     } else {
@@ -159,7 +159,7 @@ fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> I
             };
             let button = Span::styled(format!(" {}", icons.icon(icon)), style);
 
-            item.with_button(button, Target::QuickAdd(index))
+            item.with_button(button, ClickTarget::QuickAdd(index))
         }
         _ => item.with_value(Span::styled(icons.icon(Icon::Next), app.colors.dim)),
     };
@@ -184,7 +184,11 @@ fn message(app: &App, results: &Results, has_typed: bool) -> Option<Line<'static
     is_nothing.then(|| Line::styled("nothing found", app.colors.dim))
 }
 
-fn found_items(app: &App, results: &Results, has_typed: bool) -> Result<Vec<Item>, Line<'static>> {
+fn found_items(
+    app: &App,
+    results: &Results,
+    has_typed: bool,
+) -> Result<Vec<ListItem>, Line<'static>> {
     if let Some(message) = message(app, results, has_typed) {
         return Err(message);
     }
@@ -204,7 +208,7 @@ fn draw_found(
     frame: &mut Frame,
     area: Rect,
     app: &mut App,
-    found: Result<Vec<Item>, Line<'static>>,
+    found: Result<Vec<ListItem>, Line<'static>>,
     at: list::At,
 ) {
     match found {

@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, EntryKind, Field, FieldKind};
+use mcman_edit::{Entry, EntryField, EntryKind, FieldKind};
 use mcman_model::addons::AddonMeta;
 use mcman_types::Side;
 use ratatui::{
@@ -15,7 +15,7 @@ use crate::{
         contents_summary, entries_by_id, version_is_picked_from_a_list, yes_or_no, App, PageRow,
         OVERWRITE_PROPERTY,
     },
-    hits::Target,
+    hits::ClickTarget,
     icons::{Icon, IconSet},
     view::{
         after_icon,
@@ -26,7 +26,7 @@ use crate::{
         },
         minecraft_mark, text_field,
         tree::{
-            self, addon_icon, contents_of, known_version, source_value, Listed, BEFORE_A_VERSION,
+            self, addon_icon, contents_of, known_version, source_value, ListedRow, BEFORE_A_VERSION,
         },
         tree_layout::draw_art,
         wrapped,
@@ -44,12 +44,15 @@ struct FieldShown {
     picks: bool,
 }
 
-enum Content {
+enum PageElement {
     Problem(Paragraph<'static>),
     Field(FieldBox),
     Button(ButtonFace),
     Heading(String),
-    Listed { row: Listed, version_at: (u16, u16) },
+    Listed {
+        row: ListedRow,
+        version_at: (u16, u16),
+    },
     Fact(Fact),
 }
 
@@ -67,9 +70,9 @@ struct Fact {
     value_x: u16,
 }
 
-struct Placed {
+struct PlacedElement {
     area: Rect,
-    content: Content,
+    content: PageElement,
     index: Option<usize>,
 }
 
@@ -101,7 +104,7 @@ fn written_or_dim(app: &App, text: &str, is_written: bool) -> Line<'static> {
     }
 }
 
-fn label_of<'a>(entry: &Entry, field: &'a Field) -> &'a str {
+fn label_of<'a>(entry: &Entry, field: &'a EntryField) -> &'a str {
     let label = field.name.trim_start_matches("meta:");
     let after_the_node = label
         .strip_prefix(entry.node)
@@ -110,7 +113,7 @@ fn label_of<'a>(entry: &Entry, field: &'a Field) -> &'a str {
     after_the_node.unwrap_or(label)
 }
 
-fn value_of(app: &App, entry: &Entry, field: &Field) -> Line<'static> {
+fn value_of(app: &App, entry: &Entry, field: &EntryField) -> Line<'static> {
     let is_written = field.value.is_some();
 
     match field.name.as_str() {
@@ -288,11 +291,11 @@ impl Widths {
     }
 }
 
-struct Block {
+struct PageBlock {
     x: u16,
     width: u16,
     height: u16,
-    content: Content,
+    content: PageElement,
 }
 
 struct Blocks<'a> {
@@ -300,11 +303,11 @@ struct Blocks<'a> {
     entry: &'a Entry,
     widths: Widths,
     width: u16,
-    listed: std::vec::IntoIter<Listed>,
+    listed: std::vec::IntoIter<ListedRow>,
 }
 
 impl Blocks<'_> {
-    fn block_of(&mut self, row: &PageRow) -> Option<Block> {
+    fn block_of(&mut self, row: &PageRow) -> Option<PageBlock> {
         if let Some(field) = field_of(self.app, self.entry, row) {
             return Some(self.field(field));
         }
@@ -317,14 +320,16 @@ impl Blocks<'_> {
 
         match row {
             PageRow::Problem(problem) => Some(self.problem(problem)),
-            PageRow::Heading(heading) => Some(self.across(1, Content::Heading(heading.clone()))),
+            PageRow::Heading(heading) => {
+                Some(self.across(1, PageElement::Heading(heading.clone())))
+            }
             PageRow::Listed(_) => self.listed.next().map(|row| self.listed(row)),
             _ => None,
         }
     }
 
-    fn across(&self, height: u16, content: Content) -> Block {
-        Block {
+    fn across(&self, height: u16, content: PageElement) -> PageBlock {
+        PageBlock {
             x: 0,
             width: self.width,
             height,
@@ -332,10 +337,10 @@ impl Blocks<'_> {
         }
     }
 
-    fn field(&self, field: FieldShown) -> Block {
+    fn field(&self, field: FieldShown) -> PageBlock {
         let value = wrapped(field.value);
         let height = lines_of(&value, self.widths.box_width - IN_A_BOX);
-        let content = Content::Field(FieldBox {
+        let content = PageElement::Field(FieldBox {
             label: field.label,
             value,
             x: self.widths.box_x,
@@ -346,28 +351,28 @@ impl Blocks<'_> {
         self.across(height, content)
     }
 
-    fn button(&self, face: ButtonFace) -> Block {
+    fn button(&self, face: ButtonFace) -> PageBlock {
         let natural = columns(face.words.width()) + BUTTON_PADDING * 2;
         let width = natural.min(self.width.saturating_sub(EDGE));
         let inside = width.saturating_sub(BUTTON_PADDING * 2);
         let height = lines_of(&wrapped(face.words.clone()), inside);
 
-        Block {
+        PageBlock {
             x: EDGE,
             width,
             height,
-            content: Content::Button(face),
+            content: PageElement::Button(face),
         }
     }
 
-    fn fact(&self, label: Line<'static>, value: Line<'static>) -> Block {
+    fn fact(&self, label: Line<'static>, value: Line<'static>) -> PageBlock {
         let value_x = match label.width() {
             0 => EDGE,
             _ => self.widths.fact_values_x,
         };
         let value = wrapped(value);
         let height = lines_of(&value, self.width.saturating_sub(value_x));
-        let content = Content::Fact(Fact {
+        let content = PageElement::Fact(Fact {
             label,
             value,
             value_x,
@@ -376,19 +381,19 @@ impl Blocks<'_> {
         self.across(height, content)
     }
 
-    fn problem(&self, problem: &str) -> Block {
+    fn problem(&self, problem: &str) -> PageBlock {
         let text = wrapped(Line::styled(problem.to_owned(), self.app.colors.bad));
         let width = self.width.saturating_sub(EDGE * 2);
 
-        Block {
+        PageBlock {
             x: EDGE,
             width,
             height: lines_of(&text, width),
-            content: Content::Problem(text),
+            content: PageElement::Problem(text),
         }
     }
 
-    fn listed(&self, row: Listed) -> Block {
+    fn listed(&self, row: ListedRow) -> PageBlock {
         let version_width = columns(row.version.width());
         let lines = columns(row.lines.len()).max(1);
         let end = row.lines.first().map_or(0, Line::width);
@@ -401,7 +406,7 @@ impl Blocks<'_> {
         };
         let height = lines.max(version_at.1 + 1);
 
-        self.across(height, Content::Listed { row, version_at })
+        self.across(height, PageElement::Listed { row, version_at })
     }
 }
 
@@ -444,7 +449,7 @@ impl<'a> Flow<'a> {
         self.previous = Some(row);
     }
 
-    fn area_of(&mut self, block: &Block) -> Rect {
+    fn area_of(&mut self, block: &PageBlock) -> Rect {
         if self.previous.is_some_and(PageRow::is_a_button) {
             return self.area_of_a_button(block.width, block.height);
         }
@@ -471,7 +476,13 @@ impl<'a> Flow<'a> {
     }
 }
 
-fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) -> Vec<Placed> {
+fn lay_out(
+    app: &App,
+    entry: &Entry,
+    rows: &[PageRow],
+    width: u16,
+    fills: bool,
+) -> Vec<PlacedElement> {
     let by_id = entries_by_id(&app.entries);
     let reached: Vec<&Entry> = rows
         .iter()
@@ -499,7 +510,7 @@ fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) 
         let area = flow.area_of(&block);
         let index = row.is_selectable(entry).then_some(selectable);
         selectable += usize::from(index.is_some());
-        placed.push(Placed {
+        placed.push(PlacedElement {
             area,
             content: block.content,
             index,
@@ -509,7 +520,7 @@ fn lay_out(app: &App, entry: &Entry, rows: &[PageRow], width: u16, fills: bool) 
     placed
 }
 
-fn scrolled_to_show(placed: &[Placed], selected: usize, height: u16, kept: u16) -> u16 {
+fn scrolled_to_show(placed: &[PlacedElement], selected: usize, height: u16, kept: u16) -> u16 {
     let Some(at) = placed.iter().position(|item| item.index == Some(selected)) else {
         return 0;
     };
@@ -544,7 +555,7 @@ fn draw_typed(frame: &mut Frame, app: &App, value: Rect) {
 struct ItemShown {
     place: Rect,
     skipped: u16,
-    target: Option<Target>,
+    target: Option<ClickTarget>,
     marked: Option<Style>,
     is_selected: bool,
 }
@@ -621,7 +632,7 @@ impl ItemShown {
         }
     }
 
-    fn draw_listed(self, frame: &mut Frame, app: &mut App, row: Listed, version_at: (u16, u16)) {
+    fn draw_listed(self, frame: &mut Frame, app: &mut App, row: ListedRow, version_at: (u16, u16)) {
         let place = self.place;
         if let Some(target) = &self.target {
             app.hits.add(place, target.clone());
@@ -661,7 +672,13 @@ impl ItemShown {
     }
 }
 
-fn draw_item(frame: &mut Frame, app: &mut App, visible: Visible, item: Placed, is_selected: bool) {
+fn draw_item(
+    frame: &mut Frame,
+    app: &mut App,
+    visible: Visible,
+    item: PlacedElement,
+    is_selected: bool,
+) {
     let Visible { place, skipped } = visible;
     let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
     let marked = match (is_selected, hovered) {
@@ -672,18 +689,18 @@ fn draw_item(frame: &mut Frame, app: &mut App, visible: Visible, item: Placed, i
     let shown = ItemShown {
         place,
         skipped,
-        target: item.index.map(Target::Item),
+        target: item.index.map(ClickTarget::Item),
         marked,
         is_selected,
     };
 
     match item.content {
-        Content::Problem(text) => frame.render_widget(text.scroll((skipped, 0)), place),
-        Content::Button(face) => shown.draw_button(frame, app, face),
-        Content::Heading(heading) => shown.draw_heading(frame, app, &heading),
-        Content::Field(field) => shown.draw_field(frame, app, field),
-        Content::Listed { row, version_at } => shown.draw_listed(frame, app, row, version_at),
-        Content::Fact(fact) => shown.draw_fact(frame, app, fact),
+        PageElement::Problem(text) => frame.render_widget(text.scroll((skipped, 0)), place),
+        PageElement::Button(face) => shown.draw_button(frame, app, face),
+        PageElement::Heading(heading) => shown.draw_heading(frame, app, &heading),
+        PageElement::Field(field) => shown.draw_field(frame, app, field),
+        PageElement::Listed { row, version_at } => shown.draw_listed(frame, app, row, version_at),
+        PageElement::Fact(fact) => shown.draw_fact(frame, app, fact),
     }
 }
 

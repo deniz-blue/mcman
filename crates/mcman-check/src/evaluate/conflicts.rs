@@ -8,7 +8,7 @@ use crate::{
         Findings, TargetJar,
     },
     finding::{Problem, Severity},
-    metadata::{Relation, WantedMod},
+    metadata::{ModRequirement, Relation},
 };
 
 struct Clash {
@@ -63,7 +63,7 @@ impl<'a> LoadedMods<'a> {
         }
     }
 
-    fn clash_with(&self, wanted: &WantedMod) -> Option<Clash> {
+    fn clash_with(&self, wanted: &ModRequirement) -> Option<Clash> {
         if wanted.id == "minecraft" {
             let game = self
                 .game_release()

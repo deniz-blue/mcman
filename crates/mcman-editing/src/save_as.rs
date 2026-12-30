@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_edit::{Entry, EntryKind, FileChange, PackDocument};
+use mcman_edit::{Entry, EntryKind, FileRewrite, PackDocument};
 use mcman_model::{addons::AddonSource, lockfile::lockfile_path, manifest::PackFormat};
 use mcman_modpack::kind::ModpackKind;
 use mcman_output::TaskReporter;
@@ -177,7 +177,7 @@ async fn edited_copy(
                 ),
             };
 
-            Ok(FileChange { path, ..change })
+            Ok(FileRewrite { path, ..change })
         })
         .collect::<Result<Vec<_>>>()?;
     let mut copied = open_document(&copy)?;

@@ -12,7 +12,7 @@ use crate::{
     icons::{Icon, IconSet},
     view::{
         after_icon, bold,
-        list::{self, blank, Item},
+        list::{self, blank, ListItem},
         results::downloads,
         tree::source_value,
     },
@@ -60,11 +60,11 @@ fn labelled(app: &App, label: &str, value: impl Into<Span<'static>>) -> Line<'st
     ])
 }
 
-fn field(app: &App, label: &str, value: impl Into<Span<'static>>) -> Item {
-    Item::text(labelled(app, label, value))
+fn field(app: &App, label: &str, value: impl Into<Span<'static>>) -> ListItem {
+    ListItem::text(labelled(app, label, value))
 }
 
-fn planned_items(app: &App, addition: &Addition) -> Vec<Item> {
+fn planned_items(app: &App, addition: &Addition) -> Vec<ListItem> {
     let icons = app.icons();
     let version = addition
         .addons
@@ -82,23 +82,23 @@ fn planned_items(app: &App, addition: &Addition) -> Vec<Item> {
     if !addition.unavailable.is_empty() {
         let missing = format!("no version of {}", addition.unavailable.join(", "));
         let missing = icons.before(Icon::Error, &missing);
-        items.push(Item::text(Span::styled(missing, app.colors.bad)));
+        items.push(ListItem::text(Span::styled(missing, app.colors.bad)));
     }
 
     items
 }
 
-fn items(app: &App, page: &ConfirmPage) -> Vec<Item> {
+fn items(app: &App, page: &ConfirmPage) -> Vec<ListItem> {
     let icons = app.icons();
     let found = &page.found;
     let title = icons.before(Icon::Box, &found.title);
-    let mut items = vec![Item::text(Span::styled(title, bold()))];
+    let mut items = vec![ListItem::text(Span::styled(title, bold()))];
     if !found.description.is_empty() {
         let description = found.description.replace(['\r', '\n'], " ");
-        items.push(Item::text(description));
+        items.push(ListItem::text(description));
     }
     if let Some(downloads) = downloads(app, found) {
-        items.push(Item::text(Span::styled(downloads, app.colors.dim)));
+        items.push(ListItem::text(Span::styled(downloads, app.colors.dim)));
     }
     items.push(blank());
     let kind = page.candidate.source.kind();
@@ -106,13 +106,13 @@ fn items(app: &App, page: &ConfirmPage) -> Vec<Item> {
     source
         .spans
         .extend(source_value(app, kind, &page.candidate.entry_name(), false).spans);
-    items.push(Item::text(source));
+    items.push(ListItem::text(source));
     match &page.plan {
         None => items.push(field(app, "version", icons.icon(Icon::Busy))),
         Some(Ok(addition)) => items.extend(planned_items(app, addition)),
         Some(Err(error)) => {
             let error = icons.before(Icon::Error, error);
-            items.push(Item::text(Span::styled(error, app.colors.bad)));
+            items.push(ListItem::text(Span::styled(error, app.colors.bad)));
         }
     }
     items.push(blank());
@@ -121,7 +121,7 @@ fn items(app: &App, page: &ConfirmPage) -> Vec<Item> {
     items
 }
 
-fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
+fn rows(app: &App, page: &ConfirmPage) -> Vec<ListItem> {
     let icons = app.icons();
     let (source, kind) = app
         .add_page()
@@ -142,7 +142,7 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
 
                 let path = Line::from(path_text(app, &lineage, folder));
 
-                Item::choice(index, labelled(app, "into", ""))
+                ListItem::choice(index, labelled(app, "into", ""))
                     .with_field_after_the_title(path, Some(Icon::Next))
             }
             ConfirmRow::Side => {
@@ -151,7 +151,7 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
                     .map_or("inherit", |side| side.name())
                     .to_owned();
 
-                Item::choice(index, labelled(app, "side", ""))
+                ListItem::choice(index, labelled(app, "side", ""))
                     .with_field_after_the_title(side, Some(Icon::Opened))
             }
             ConfirmRow::Add => {
@@ -161,7 +161,7 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<Item> {
                     "Add".to_owned()
                 };
 
-                Item::button(index, add)
+                ListItem::button(index, add)
             }
         });
     }
@@ -198,7 +198,7 @@ pub fn destinations(frame: &mut Frame, body: Rect, app: &mut App) {
             } else {
                 path_text(app, &lineage, "")
             };
-            let item = Item::choice(index, Line::from(label));
+            let item = ListItem::choice(index, Line::from(label));
 
             if lineage.last().map(|entry| entry.id.clone()) == shown {
                 item.with_value(Span::styled(icons.icon(Icon::Chosen), app.colors.accent))

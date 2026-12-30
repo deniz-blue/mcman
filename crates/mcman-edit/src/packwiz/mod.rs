@@ -4,7 +4,7 @@ use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 
 use crate::{
-    files::PackFiles, DocumentKind, Edit, EditError, Entry, EntryId, FileChange, FileContents,
+    files::PackFiles, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
     PackDocument, PackHeader,
 };
 
@@ -64,11 +64,11 @@ impl PackDocument for PackwizFolderPack {
         apply::apply(self, edit)
     }
 
-    fn changes(&self) -> Vec<FileChange> {
+    fn changes(&self) -> Vec<FileRewrite> {
         self.files.changes(&[INDEX_TOML, PACK_TOML])
     }
 
-    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
+    fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError> {
         let mut files = self.files.replayed(changes, &[PACK_TOML, INDEX_TOML])?;
         if !changes.is_empty() {
             index::refresh(&mut files)?;

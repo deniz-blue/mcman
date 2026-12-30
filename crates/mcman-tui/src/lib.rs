@@ -14,7 +14,7 @@ mod view;
 mod worker;
 
 pub use app::{
-    AddPage, App, Browsing, ChoosePage, ConfirmPage, Details, Listing, Page, PlayPage, Preview,
+    AddPage, App, Browsing, ChoosePage, ConfirmPage, Details, Page, PlayOptions, PlayPage, Preview,
     Results, SideSetting,
 };
 pub use colors::{Colors, Rgb};
@@ -24,4 +24,4 @@ pub use play_jobs::{PlayCommand, PlayJob, PlayReply};
 pub use settings::{Settings, SortOrder, VersionStyle};
 pub use terminal::{browse, run};
 pub use view::draw;
-pub use worker::{answer, Command, DiskRead, ManifestCommand, Reply, SaveCommand};
+pub use worker::{answer, DiskRead, ManifestCommand, Reply, SaveCommand, WorkerRequest};

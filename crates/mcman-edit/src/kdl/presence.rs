@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use mcman_types::Side;
 
-use crate::{kdl::tree, Entry, EntryId, EntryKind, Place};
+use crate::{kdl::tree, Entry, EntryId, EntryKind, InsertionPoint};
 
 struct Reach {
     groups: Vec<EntryId>,
@@ -14,7 +14,7 @@ struct Found<'a> {
     reach: Reach,
 }
 
-pub fn projects_present(text: &str, place: &Place, side: Side) -> Vec<String> {
+pub fn projects_present(text: &str, place: &InsertionPoint, side: Side) -> Vec<String> {
     let entries = tree::entries(text, &BTreeMap::default());
     let mut found = Vec::new();
     walk(&entries, &[], &mut found);
@@ -35,7 +35,7 @@ pub fn projects_present(text: &str, place: &Place, side: Side) -> Vec<String> {
         .collect()
 }
 
-pub fn inherited_side(text: &str, place: &Place) -> Side {
+pub fn inherited_side(text: &str, place: &InsertionPoint) -> Side {
     let entries = tree::entries(text, &BTreeMap::default());
     let mut found = Vec::new();
     walk(&entries, &[], &mut found);
@@ -62,13 +62,13 @@ fn walk<'a>(entries: &'a [Entry], groups: &[EntryId], found: &mut Vec<Found<'a>>
     }
 }
 
-fn reach_of(found: &[Found], place: &Place) -> Reach {
+fn reach_of(found: &[Found], place: &InsertionPoint) -> Reach {
     let (anchor, into) = match place {
-        Place::Into(id) => (found.iter().find(|found| found.entry.id == *id), true),
-        Place::Before(id) | Place::After(id) => {
+        InsertionPoint::Into(id) => (found.iter().find(|found| found.entry.id == *id), true),
+        InsertionPoint::Before(id) | InsertionPoint::After(id) => {
             (found.iter().find(|found| found.entry.id == *id), false)
         }
-        Place::End => (None, false),
+        InsertionPoint::End => (None, false),
     };
     let Some(anchor) = anchor else {
         return Reach {

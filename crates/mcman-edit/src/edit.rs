@@ -6,7 +6,7 @@ use thiserror::Error;
 use crate::EntryId;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Place {
+pub enum InsertionPoint {
     Into(EntryId),
     Before(EntryId),
     After(EntryId),
@@ -14,7 +14,7 @@ pub enum Place {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Release {
+pub struct ReleaseFile {
     pub version_id: String,
     pub version_number: String,
     pub file_name: String,
@@ -24,7 +24,7 @@ pub struct Release {
     pub size: Option<u64>,
 }
 
-impl Release {
+impl ReleaseFile {
     pub fn is_written_as(&self, written: &str) -> bool {
         self.version_id == written || self.version_number == written
     }
@@ -47,11 +47,11 @@ pub struct PinnedDownload {
     pub url: String,
     pub checksums: Checksums,
     pub size: Option<u64>,
-    pub listing: Listing,
+    pub listing: ProviderListing,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Listing {
+pub enum ProviderListing {
     Modrinth { project: String, version: String },
     CurseForge { project: u64, file: u64 },
     Url,
@@ -67,11 +67,11 @@ pub enum FieldValue {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
     Add {
-        place: Place,
+        place: InsertionPoint,
         addon: Box<NewAddon>,
     },
     AddNode {
-        place: Place,
+        place: InsertionPoint,
         node: String,
         fields: Vec<(String, FieldValue)>,
     },
@@ -80,7 +80,7 @@ pub enum Edit {
     },
     Move {
         id: EntryId,
-        place: Place,
+        place: InsertionPoint,
     },
     SetSide {
         id: EntryId,
@@ -88,14 +88,14 @@ pub enum Edit {
     },
     SetVersion {
         id: EntryId,
-        release: Release,
+        release: ReleaseFile,
     },
     ClearVersion {
         id: EntryId,
     },
     Pin {
         id: EntryId,
-        release: Release,
+        release: ReleaseFile,
     },
     SetField {
         id: EntryId,

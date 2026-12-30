@@ -7,16 +7,16 @@ use mcman_kdl::{
 
 use crate::{
     lockfile::{LockedAddon, LockedInclude, LockedPackage},
-    manifest::{EntryKind, TargetMeta, TargetName, TargetType, TARGET_NAME},
+    manifest::{EntryNodeKind, TargetMeta, TargetName, TargetType, TARGET_NAME},
     package::{ResolvedPackage, ResolvedPackageHash},
     platform::Platform,
 };
 
-const TARGET_NODES: &[&str] = &[TargetMeta::NODE_NAME, EntryKind::Platform.node_name()];
+const TARGET_NODES: &[&str] = &[TargetMeta::NODE_NAME, EntryNodeKind::Platform.node_name()];
 
 pub struct PackageEntry<'a> {
     pub id: ResolvedPackageHash,
-    pub kind: EntryKind,
+    pub kind: EntryNodeKind,
     pub label: String,
     pub directory: &'a RelativePath,
     pub package: &'a ResolvedPackage,
@@ -37,15 +37,15 @@ impl LockedTarget {
     pub fn package_entries(&self) -> impl Iterator<Item = PackageEntry<'_>> {
         let addons = self.addons.iter().flat_map(|addon| {
             package_entries(
-                EntryKind::Use,
-                EntryKind::Use.label(&addon.resolved),
+                EntryNodeKind::Use,
+                EntryNodeKind::Use.label(&addon.resolved),
                 &addon.directory,
                 &addon.packages,
             )
         });
         let includes = self.includes.iter().flat_map(|include| {
             package_entries(
-                EntryKind::Include,
+                EntryNodeKind::Include,
                 include.resolved.label(),
                 &include.directory,
                 &include.packages,
@@ -53,8 +53,8 @@ impl LockedTarget {
         });
         let declared = self.packages.iter().flat_map(|declared| {
             package_entries(
-                EntryKind::Package,
-                EntryKind::Package.label(&declared.resolved.name),
+                EntryNodeKind::Package,
+                EntryNodeKind::Package.label(&declared.resolved.name),
                 &declared.directory,
                 &declared.packages,
             )
@@ -82,8 +82,10 @@ impl LockedTarget {
         for child in children {
             let name = child.name().value();
 
-            match EntryKind::from_node_name(name) {
-                Some(EntryKind::Platform) => target.platforms.extend(Platform::read(child, errors)),
+            match EntryNodeKind::from_node_name(name) {
+                Some(EntryNodeKind::Platform) => {
+                    target.platforms.extend(Platform::read(child, errors));
+                }
                 _ if name == TargetMeta::NODE_NAME => {
                     target.meta.extend(&TargetMeta::read_node(child, errors));
                 }
@@ -109,12 +111,12 @@ impl KdlWrite for LockedTarget {
             push_child(node, self.meta.to_named_kdl());
         }
 
-        push_children(node, EntryKind::Platform.node_name(), &self.platforms);
+        push_children(node, EntryNodeKind::Platform.node_name(), &self.platforms);
     }
 }
 
 fn package_entries<'a>(
-    kind: EntryKind,
+    kind: EntryNodeKind,
     label: String,
     directory: &'a RelativePath,
     packages: &'a [ResolvedPackage],

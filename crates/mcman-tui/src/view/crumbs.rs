@@ -12,18 +12,18 @@ use crate::{
         crumbs::{Crumb, Go},
         App,
     },
-    hits::Target,
+    hits::ClickTarget,
     icons::{Icon, IconSet},
     view::{bold, minecraft_mark, tinted},
 };
 
-struct Shown {
+struct ShownCrumb {
     icons: Vec<Icon>,
     label: String,
     go: Go,
 }
 
-impl Shown {
+impl ShownCrumb {
     fn width(&self, set: IconSet) -> usize {
         let icons: usize = self
             .icons
@@ -50,7 +50,7 @@ impl Shown {
     }
 }
 
-fn shown(app: &App, crumb: Crumb) -> Shown {
+fn shown(app: &App, crumb: Crumb) -> ShownCrumb {
     let is_a_plain_folder =
         app.icons() == IconSet::Plain && crumb.icons.first() == Some(&Icon::FolderOpen);
     let label = if is_a_plain_folder {
@@ -64,7 +64,7 @@ fn shown(app: &App, crumb: Crumb) -> Shown {
         Vec::new()
     };
 
-    Shown {
+    ShownCrumb {
         icons,
         label,
         go: crumb.go,
@@ -114,7 +114,7 @@ fn right_side(app: &App, with_platform: bool) -> Line<'static> {
     Line::from(spans)
 }
 
-fn width_of(crumbs: &[Shown], set: IconSet, between: usize) -> usize {
+fn width_of(crumbs: &[ShownCrumb], set: IconSet, between: usize) -> usize {
     let text: usize = crumbs.iter().map(|crumb| crumb.width(set)).sum();
 
     1 + text + between * crumbs.len().saturating_sub(1)
@@ -122,7 +122,7 @@ fn width_of(crumbs: &[Shown], set: IconSet, between: usize) -> usize {
 
 const GAP: &str = "…";
 
-fn drop_the_middle(crumbs: &mut Vec<Shown>, set: IconSet, between: usize, room: usize) {
+fn drop_the_middle(crumbs: &mut Vec<ShownCrumb>, set: IconSet, between: usize, room: usize) {
     while width_of(crumbs, set, between) > room {
         let destination = crumbs.iter().rposition(|crumb| crumb.go == Go::Destination);
         let droppable = (1..crumbs.len().saturating_sub(1))
@@ -140,7 +140,7 @@ fn drop_the_middle(crumbs: &mut Vec<Shown>, set: IconSet, between: usize, room: 
 }
 
 struct TitleBar {
-    crumbs: Vec<Shown>,
+    crumbs: Vec<ShownCrumb>,
     version: String,
     right: Line<'static>,
 }
@@ -148,7 +148,7 @@ struct TitleBar {
 impl TitleBar {
     fn fitting(app: &App, width: u16) -> Self {
         let between = separator(app).width();
-        let mut crumbs: Vec<Shown> = app
+        let mut crumbs: Vec<ShownCrumb> = app
             .crumbs()
             .into_iter()
             .map(|crumb| shown(app, crumb))
@@ -189,7 +189,7 @@ fn separator(app: &App) -> String {
     format!(" {} ", app.icons().icon(Icon::Next))
 }
 
-fn draw_crumbs(frame: &mut Frame, area: Rect, app: &mut App, crumbs: Vec<Shown>) -> u16 {
+fn draw_crumbs(frame: &mut Frame, area: Rect, app: &mut App, crumbs: Vec<ShownCrumb>) -> u16 {
     let separator = separator(app);
     let between = separator.width();
     let set = app.icons();
@@ -212,7 +212,7 @@ fn draw_crumbs(frame: &mut Frame, area: Rect, app: &mut App, crumbs: Vec<Shown>)
             _ => Style::new(),
         };
         if !app.shows_the_tree() {
-            app.hits.add(place, Target::Crumb(crumb.go.clone()));
+            app.hits.add(place, ClickTarget::Crumb(crumb.go.clone()));
         }
         frame.render_widget(crumb.line(app, style), place);
         x += width;
@@ -234,7 +234,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     frame.render_widget(Span::raw(version), place);
     x += width;
     if app.shows_the_tree() {
-        app.hits.add(area, Target::Row(0));
+        app.hits.add(area, ClickTarget::Row(0));
     }
 
     let width = right.width() as u16;

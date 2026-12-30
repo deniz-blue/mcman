@@ -9,7 +9,7 @@ use mcman_model::addons::AddonKind;
 
 use crate::{
     app::App,
-    worker::{Command, DiskRead},
+    worker::{DiskRead, WorkerRequest},
 };
 
 #[derive(Default)]
@@ -146,7 +146,7 @@ impl App {
         if !self.disk.counts.contains_key(&folder) {
             self.disk.counts.insert(folder.clone(), None);
             self.commands
-                .push(Command::Disk(DiskRead::Count(folder.clone())));
+                .push(WorkerRequest::Disk(DiskRead::Count(folder.clone())));
         }
         if !self.folded.contains(&entry.id) {
             entry.children = self.on_disk(&folder, &entry.folder, seen);
@@ -162,7 +162,7 @@ impl App {
         let Some(listing) = self.disk.listings.get(folder) else {
             self.disk.listings.insert(folder.to_owned(), None);
             self.commands
-                .push(Command::Disk(DiskRead::List(folder.to_owned())));
+                .push(WorkerRequest::Disk(DiskRead::List(folder.to_owned())));
             return Vec::new();
         };
         let Some(Ok(items)) = listing.clone() else {

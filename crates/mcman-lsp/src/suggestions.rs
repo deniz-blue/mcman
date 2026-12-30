@@ -7,7 +7,7 @@ use mcman_editing::{
     releases::DatedRelease,
     source_kind::SourceKind,
 };
-use mcman_kdl_lsp::{Document, Place, Suggestion, SuggestionKind};
+use mcman_kdl_lsp::{CompletionSite, Document, Suggestion, SuggestionKind};
 use mcman_model::{
     addons::{AddonKind, AddonSource},
     manifest::Manifest,
@@ -21,7 +21,7 @@ use crate::{lookups, pack::Surroundings};
 pub async fn for_place(
     context: &AppContext,
     document: &Document,
-    place: &Place,
+    place: &CompletionSite,
 ) -> Vec<Suggestion> {
     let Some(value) = place.entry.values.domain::<ModelValue>().copied() else {
         return Vec::new();
@@ -56,7 +56,7 @@ pub async fn for_place(
 async fn projects(
     context: &AppContext,
     document: &Document,
-    place: &Place,
+    place: &CompletionSite,
     surroundings: &Surroundings,
     kind: AddonKind,
 ) -> Vec<Suggestion> {
@@ -127,7 +127,7 @@ fn abbreviated_count(count: u64) -> String {
 
 async fn versions(
     context: &AppContext,
-    place: &Place,
+    place: &CompletionSite,
     surroundings: &Surroundings,
 ) -> Vec<Suggestion> {
     let Some(project) = lookups::modrinth_project(&place.node) else {
@@ -140,7 +140,7 @@ async fn versions(
     releases.into_iter().map(release_by_id).collect()
 }
 
-async fn spigot_versions(context: &AppContext, place: &Place) -> Vec<Suggestion> {
+async fn spigot_versions(context: &AppContext, place: &CompletionSite) -> Vec<Suggestion> {
     let written = lookups::written_as(&place.node, ModelValue::AddonProject(AddonKind::Spigot));
     let Some(resource) = written else {
         return Vec::new();
@@ -172,7 +172,7 @@ fn release_by_id(found: DatedRelease) -> Suggestion {
     }
 }
 
-async fn github_releases(context: &AppContext, place: &Place) -> Vec<SearchResult> {
+async fn github_releases(context: &AppContext, place: &CompletionSite) -> Vec<SearchResult> {
     let repository = lookups::written_as(&place.node, ModelValue::AddonProject(AddonKind::GitHub));
     let Some(repository) = repository else {
         return Vec::new();
@@ -185,7 +185,7 @@ async fn github_releases(context: &AppContext, place: &Place) -> Vec<SearchResul
     open(context, &listing).await.unwrap_or_default()
 }
 
-async fn github_tags(context: &AppContext, place: &Place) -> Vec<Suggestion> {
+async fn github_tags(context: &AppContext, place: &CompletionSite) -> Vec<Suggestion> {
     github_releases(context, place)
         .await
         .into_iter()
@@ -196,7 +196,7 @@ async fn github_tags(context: &AppContext, place: &Place) -> Vec<Suggestion> {
         .collect()
 }
 
-async fn github_files(context: &AppContext, place: &Place) -> Vec<Suggestion> {
+async fn github_files(context: &AppContext, place: &CompletionSite) -> Vec<Suggestion> {
     let written = lookups::written_as(&place.node, ModelValue::AddonVersion(AddonKind::GitHub));
     let wanted = github_releases(context, place)
         .await

@@ -6,10 +6,10 @@ use std::{
 };
 
 use mcman_check::{report::check_targets, summary::CheckSummary};
-use mcman_edit::{Entry, ModrinthFile, PackDocument, PackHeader, Release};
+use mcman_edit::{Entry, ModrinthPin, PackDocument, PackHeader, ReleaseFile};
 use mcman_editing::{
     additions::{plan_addition, Addition, AdditionRequest},
-    describe::{self, describe_rows, Descriptions},
+    describe::{self, listed_addons, Descriptions},
     disk::{count_files, list_folder, preview_file, DiskItem, FilePreview},
     download::download_release,
     find::{self, open, FindRequest, GitHubListing, SearchResult},
@@ -45,7 +45,7 @@ use crate::{
     play_jobs::{self, PlayCommand, PlayReply},
 };
 
-pub enum Command {
+pub enum WorkerRequest {
     LookUp {
         header: PackHeader,
         entries: Vec<Entry>,
@@ -74,7 +74,7 @@ pub enum Command {
     Disk(DiskRead),
     Save(SaveCommand),
     Download {
-        release: Release,
+        release: ReleaseFile,
         folder: PathBuf,
     },
     Play(Box<PlayCommand>),
@@ -166,7 +166,7 @@ impl ManifestCommand {
 
 pub enum Reply {
     LookedUp(Result<Projects, String>),
-    FilesIdentified(Result<HashMap<String, ModrinthFile>, String>),
+    FilesIdentified(Result<HashMap<String, ModrinthPin>, String>),
     Described(Descriptions),
     Found(u64, Result<Vec<SearchResult>, String>),
     Planned(u64, Result<Addition, String>),
@@ -247,7 +247,11 @@ fn crashed(error: JoinError) -> Reply {
     Reply::Crashed(message)
 }
 
-pub fn serve(ctx: &AppContext, mut commands: UnboundedReceiver<Command>, replies: &Sender<Reply>) {
+pub fn serve(
+    ctx: &AppContext,
+    mut commands: UnboundedReceiver<WorkerRequest>,
+    replies: &Sender<Reply>,
+) {
     let runtime = runtime::Builder::new_current_thread().enable_all().build();
     let Ok(runtime) = runtime else {
         return;
@@ -265,64 +269,64 @@ pub fn serve(ctx: &AppContext, mut commands: UnboundedReceiver<Command>, replies
     });
 }
 
-pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
+pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
     match command {
-        Command::LookUp { header, entries } => {
+        WorkerRequest::LookUp { header, entries } => {
             Reply::LookedUp(look_up(ctx, &header, &entries).await.map_err(message))
         }
-        Command::IdentifyFiles(hashes) => {
+        WorkerRequest::IdentifyFiles(hashes) => {
             Reply::FilesIdentified(identify_files(ctx, &hashes).await.map_err(message))
         }
-        Command::DescribeRows(addons) => Reply::Described(describe_rows(ctx, &addons).await),
-        Command::DescribeOpened(addon) => {
+        WorkerRequest::DescribeRows(addons) => Reply::Described(listed_addons(ctx, &addons).await),
+        WorkerRequest::DescribeOpened(addon) => {
             Reply::Described(describe::all(ctx, std::slice::from_ref(&*addon)).await)
         }
-        Command::Find {
+        WorkerRequest::Find {
             generation,
             request,
         } => Reply::Found(
             generation,
             find::search(ctx, &request).await.map_err(message),
         ),
-        Command::Open {
+        WorkerRequest::Open {
             generation,
             listing,
         } => Reply::Found(generation, open(ctx, &listing).await.map_err(message)),
-        Command::Plan {
+        WorkerRequest::Plan {
             generation,
             request,
         } => Reply::Planned(
             generation,
             plan_addition(ctx, &request).await.map_err(message),
         ),
-        Command::ProjectPage(request) => {
+        WorkerRequest::ProjectPage(request) => {
             let page = project_page::load(ctx, &request).await.map(Box::new);
             Reply::ProjectPage(request, page.map_err(message))
         }
-        Command::PlatformVersions(wanted) => {
+        WorkerRequest::PlatformVersions(wanted) => {
             let minecraft = wanted.minecraft.as_deref();
             let found = platform_versions::list(ctx, wanted.platform, minecraft).await;
             Reply::PlatformVersions(wanted, found.map_err(message))
         }
-        Command::Picture { key, painter } => {
+        WorkerRequest::Picture { key, painter } => {
             let painted = paint(ctx, &key, painter).await.map(Box::new);
             Reply::Picture(key, painted)
         }
-        Command::Disk(read) => read.answer().await,
-        Command::Save(save) => save.answer(ctx).await,
-        Command::Download { release, folder } => {
+        WorkerRequest::Disk(read) => read.answer().await,
+        WorkerRequest::Save(save) => save.answer(ctx).await,
+        WorkerRequest::Download { release, folder } => {
             let saved = download_release(ctx, &release, &folder).await;
             Reply::Downloaded(saved.map_err(message))
         }
-        Command::Play(command) => {
+        WorkerRequest::Play(command) => {
             let generation = command.generation;
             Reply::Play(
                 generation,
                 play_jobs::run(ctx, *command, message_with_a_reason_per_line).await,
             )
         }
-        Command::Manifest(command) => command.answer(ctx).await,
-        Command::Reload(file) => Reply::Reloaded(open_pack(file).map_err(message)),
+        WorkerRequest::Manifest(command) => command.answer(ctx).await,
+        WorkerRequest::Reload(file) => Reply::Reloaded(open_pack(file).map_err(message)),
     }
 }
 

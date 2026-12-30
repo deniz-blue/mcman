@@ -22,7 +22,7 @@ pub enum ValueKind {
     Text,
     Number,
     Boolean,
-    OneOf(&'static [Choice]),
+    OneOf(&'static [AllowedValue]),
     Variant,
     Path(PathKind),
     Location,
@@ -47,7 +47,7 @@ pub enum PathKind {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Choice {
+pub struct AllowedValue {
     pub name: &'static str,
     pub meaning: &'static str,
 }
@@ -116,7 +116,7 @@ impl EntryDescription {
     }
 }
 
-impl Choice {
+impl AllowedValue {
     pub const fn new(name: &'static str, meaning: &'static str) -> Self {
         Self { name, meaning }
     }

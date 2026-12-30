@@ -3,7 +3,7 @@ mod common;
 use common::building::build_all_with;
 use std::path::PathBuf;
 
-use mcman_edit::{Edit, EntryKind, Place};
+use mcman_edit::{Edit, EntryKind, InsertionPoint};
 use mcman_editing::{
     additions::{plan_addition, AdditionRequest, NamesBySide},
     candidate::Candidate,
@@ -112,8 +112,8 @@ impl Pack {
 
         for addon in addition.addons {
             let place = match &directory {
-                Some(directory) => Place::Into(directory.id.clone()),
-                None => Place::End,
+                Some(directory) => InsertionPoint::Into(directory.id.clone()),
+                None => InsertionPoint::End,
             };
             pack.document
                 .apply(&Edit::Add {

@@ -49,9 +49,9 @@ struct QuiltLoader {
     id: String,
     version: Option<String>,
     #[serde(default)]
-    metadata: Metadata,
+    metadata: QuiltMetadata,
     #[serde(default)]
-    provides: Vec<Reference>,
+    provides: Vec<QuiltDependency>,
     #[serde(default)]
     depends: Vec<References>,
     #[serde(default)]
@@ -61,20 +61,20 @@ struct QuiltLoader {
 }
 
 #[derive(Deserialize, Default)]
-struct Metadata {
+struct QuiltMetadata {
     name: Option<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum References {
-    AnyOf(Vec<Reference>),
-    One(Reference),
+    AnyOf(Vec<QuiltDependency>),
+    One(QuiltDependency),
 }
 
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum Reference {
+enum QuiltDependency {
     Id(String),
     Detailed {
         id: String,
@@ -120,7 +120,7 @@ struct Mentioned {
     unless: Vec<String>,
 }
 
-impl Reference {
+impl QuiltDependency {
     fn mentioned(self) -> Mentioned {
         let (id, versions, is_optional, unless) = match self {
             Self::Id(id) => (id, None, false, None),
@@ -165,7 +165,7 @@ impl References {
                 (vec![mentioned], is_optional)
             }
             Self::AnyOf(listed) => (
-                listed.into_iter().map(Reference::mentioned).collect(),
+                listed.into_iter().map(QuiltDependency::mentioned).collect(),
                 false,
             ),
         };

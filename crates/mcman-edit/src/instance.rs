@@ -15,8 +15,9 @@ use crate::{
     files::PackFiles,
     modpack::{check_project_is_new, file_name, folder_at, joined},
     packwiz::metafile,
-    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange,
-    FileContents, ModrinthFile, ModrinthRef, NewAddon, PackDocument, PackHeader, Place, Release,
+    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
+    FileRewrite, InsertionPoint, ModrinthPin, ModrinthRef, NewAddon, PackDocument, PackHeader,
+    ReleaseFile,
 };
 
 pub const CONTENT_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -37,16 +38,16 @@ pub struct InstanceDocument {
     game_folder: String,
     files: PackFiles,
     installed: BTreeMap<String, InstalledJar>,
-    identified: HashMap<String, ModrinthFile>,
+    identified: HashMap<String, ModrinthPin>,
     warning: Option<&'static str>,
 }
 
-struct Content<'a> {
+struct InstanceFile<'a> {
     folder: &'a str,
     file_name: &'a str,
 }
 
-impl<'a> Content<'a> {
+impl<'a> InstanceFile<'a> {
     fn name_when_enabled(&self) -> &'a str {
         self.file_name
             .strip_suffix(DISABLED_SUFFIX)
@@ -83,12 +84,12 @@ impl InstanceDocument {
         self
     }
 
-    fn content_of<'a>(&self, path: &'a str) -> Option<Content<'a>> {
+    fn content_of<'a>(&self, path: &'a str) -> Option<InstanceFile<'a>> {
         let inside = path.strip_prefix(&self.game_folder)?.strip_prefix('/')?;
         let (folder, file_name) = inside.split_once('/')?;
         let is_content = CONTENT_FOLDERS.contains(&folder) && !file_name.contains('/');
 
-        is_content.then_some(Content { folder, file_name })
+        is_content.then_some(InstanceFile { folder, file_name })
     }
 
     fn index_folder(&self, folder: &str) -> String {
@@ -137,7 +138,7 @@ impl InstanceDocument {
         }
     }
 
-    fn entry(&self, path: &str, content: &Content, indexed: Option<&Indexed>) -> Entry {
+    fn entry(&self, path: &str, content: &InstanceFile, indexed: Option<&Indexed>) -> Entry {
         let installed = self.installed.get(path);
         let base = content.name_when_enabled();
         let source = indexed
@@ -236,7 +237,7 @@ impl InstanceDocument {
         Ok(())
     }
 
-    fn add(&mut self, place: &Place, addon: &NewAddon) -> Result<EntryId, EditError> {
+    fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
         let name = file_name(&download.file_name)?;
@@ -282,7 +283,7 @@ impl InstanceDocument {
         Ok(())
     }
 
-    fn set_version(&mut self, id: &EntryId, release: &Release) -> Result<EntryId, EditError> {
+    fn set_version(&mut self, id: &EntryId, release: &ReleaseFile) -> Result<EntryId, EditError> {
         let content = self.content_of(&id.0).ok_or(EditError::Unsupported)?;
         let folder = content.folder.to_owned();
         let is_disabled = content.file_name != content.name_when_enabled();
@@ -406,7 +407,7 @@ impl PackDocument for InstanceDocument {
             .collect()
     }
 
-    fn identify_files(&mut self, by_sha512: &HashMap<String, ModrinthFile>) {
+    fn identify_files(&mut self, by_sha512: &HashMap<String, ModrinthPin>) {
         for hash in self.hashes_to_identify() {
             if let Some(found) = by_sha512.get(&hash) {
                 self.identified.insert(hash, found.clone());
@@ -431,11 +432,11 @@ impl PackDocument for InstanceDocument {
         })
     }
 
-    fn changes(&self) -> Vec<FileChange> {
+    fn changes(&self) -> Vec<FileRewrite> {
         self.files.changes(&[])
     }
 
-    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
+    fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError> {
         self.files.current = self.files.replayed(changes, &[])?;
 
         Ok(())

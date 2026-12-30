@@ -11,7 +11,7 @@ enum Rule {
     Any,
     AnyOf(Vec<Rule>),
     AllOf(Vec<Rule>),
-    Compare(VersionOperator, Reference),
+    Compare(VersionOperator, VersionBound),
     Interval {
         lower: Option<Bound>,
         upper: Option<Bound>,
@@ -36,7 +36,7 @@ struct Bound {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-enum Reference {
+enum VersionBound {
     Semantic(SemanticVersion),
     Text(String),
 }
@@ -160,7 +160,9 @@ impl Rule {
             Self::Compare(_, reference) => {
                 !self.accepts(version)
                     && match (SemanticVersion::parse(version), reference) {
-                        (Some(ours), Reference::Semantic(theirs)) => ours.compare(theirs).is_le(),
+                        (Some(ours), VersionBound::Semantic(theirs)) => {
+                            ours.compare(theirs).is_le()
+                        }
                         _ => false,
                     }
             }
@@ -173,14 +175,14 @@ impl Rule {
 }
 
 impl VersionOperator {
-    fn in_words(self, reference: &Reference) -> String {
+    fn in_words(self, reference: &VersionBound) -> String {
         let version = reference.written().trim_end_matches('-');
         let below_next = |index| match reference {
-            Reference::Semantic(semantic) => format!(
+            VersionBound::Semantic(semantic) => format!(
                 "{version} or newer, below {}",
                 semantic.raised(index).written
             ),
-            Reference::Text(_) => format!("exactly {version}"),
+            VersionBound::Text(_) => format!("exactly {version}"),
         };
 
         match self {
@@ -194,9 +196,9 @@ impl VersionOperator {
         }
     }
 
-    fn holds(self, version: &str, reference: &Reference) -> bool {
+    fn holds(self, version: &str, reference: &VersionBound) -> bool {
         let inclusive = !matches!(self, Self::Above | Self::Below);
-        let (Some(ours), Reference::Semantic(theirs)) =
+        let (Some(ours), VersionBound::Semantic(theirs)) =
             (SemanticVersion::parse(version), reference)
         else {
             return inclusive && version == reference.written();
@@ -219,7 +221,7 @@ impl VersionOperator {
     }
 }
 
-impl Reference {
+impl VersionBound {
     fn read(text: &str) -> Self {
         match SemanticVersion::parse_with_wildcards(text) {
             Some(version) => Self::Semantic(version),
@@ -382,8 +384,8 @@ fn fabric_term(term: &str) -> Result<Rule, String> {
     let (operator, written) = split_operator(term);
     let comparison = operator.unwrap_or(VersionOperator::Equal);
 
-    match Reference::read(written) {
-        Reference::Semantic(version) if version.components.contains(&None) => {
+    match VersionBound::read(written) {
+        VersionBound::Semantic(version) if version.components.contains(&None) => {
             if comparison != VersionOperator::Equal {
                 return Err(format!("bad version `{term}`"));
             }
@@ -409,15 +411,15 @@ fn wildcard_rule(version: &SemanticVersion) -> Rule {
     floor.written = parts.join(".");
 
     match fixed {
-        1 => Rule::Compare(VersionOperator::SameMajor, Reference::Semantic(floor)),
-        2 => Rule::Compare(VersionOperator::SameMinor, Reference::Semantic(floor)),
+        1 => Rule::Compare(VersionOperator::SameMajor, VersionBound::Semantic(floor)),
+        2 => Rule::Compare(VersionOperator::SameMinor, VersionBound::Semantic(floor)),
         _ => {
             let mut ceiling = floor.raised(fixed - 1);
             ceiling.prerelease = Some(String::new());
 
             all_of(vec![
-                Rule::Compare(VersionOperator::AtLeast, Reference::Semantic(floor)),
-                Rule::Compare(VersionOperator::Below, Reference::Semantic(ceiling)),
+                Rule::Compare(VersionOperator::AtLeast, VersionBound::Semantic(floor)),
+                Rule::Compare(VersionOperator::Below, VersionBound::Semantic(ceiling)),
             ])
         }
     }
@@ -451,8 +453,8 @@ fn quilt_specifier(specifier: &str) -> Rule {
     }
 
     let (operator, written) = split_operator(specifier);
-    let reference = Reference::read(written);
-    let Reference::Semantic(version) = &reference else {
+    let reference = VersionBound::read(written);
+    let VersionBound::Semantic(version) = &reference else {
         return Rule::Compare(operator.unwrap_or(VersionOperator::Equal), reference);
     };
     if version.components.contains(&None) {
@@ -474,8 +476,8 @@ fn quilt_specifier(specifier: &str) -> Rule {
 
 fn between(floor: SemanticVersion, ceiling: SemanticVersion) -> Rule {
     all_of(vec![
-        Rule::Compare(VersionOperator::AtLeast, Reference::Semantic(floor)),
-        Rule::Compare(VersionOperator::Below, Reference::Semantic(ceiling)),
+        Rule::Compare(VersionOperator::AtLeast, VersionBound::Semantic(floor)),
+        Rule::Compare(VersionOperator::Below, VersionBound::Semantic(ceiling)),
     ])
 }
 

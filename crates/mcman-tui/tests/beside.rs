@@ -8,7 +8,7 @@ use mcman_editing::{
     project_page::PageRequest,
     source_kind::SourceKind,
 };
-use mcman_tui::{App, Command, Page, Painter, Reply, Settings};
+use mcman_tui::{App, Page, Painter, Reply, Settings, WorkerRequest};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind},
     style::Modifier,
@@ -69,7 +69,7 @@ fn asked_after_resting(app: &mut App) -> Vec<PageRequest> {
         .into_iter()
         .chain(rested)
         .filter_map(|command| match command {
-            Command::ProjectPage(request) => Some(request),
+            WorkerRequest::ProjectPage(request) => Some(request),
             _ => None,
         })
         .collect()
@@ -105,7 +105,7 @@ fn the_selected_result_is_shown_beside_the_results_once_the_cursor_rests() {
     assert!(app
         .take_commands(start)
         .iter()
-        .all(|command| !matches!(command, Command::ProjectPage(_))));
+        .all(|command| !matches!(command, WorkerRequest::ProjectPage(_))));
 
     let screen = render(&mut app, WIDE);
     assert!(screen.contains("balm"), "{screen}");

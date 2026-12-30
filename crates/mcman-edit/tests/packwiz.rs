@@ -6,7 +6,8 @@ use common::modrinth_addon;
 
 use mcman_edit::{
     packwiz::{PackwizFolderPack, PackwizIgnore},
-    Edit, EditError, EntryId, FileContents, NewAddon, PackDocument, PackHeader, Place, Release,
+    Edit, EditError, EntryId, FileContents, InsertionPoint, NewAddon, PackDocument, PackHeader,
+    ReleaseFile,
 };
 use mcman_types::Side;
 
@@ -38,8 +39,8 @@ fn after(pack: &PackwizFolderPack, path: &str) -> Option<String> {
         .and_then(|contents| contents.text().map(str::to_owned))
 }
 
-fn release() -> Release {
-    Release {
+fn release() -> ReleaseFile {
+    ReleaseFile {
         version_id: "new".into(),
         version_number: "6.0.10".into(),
         file_name: "create-6.0.10.jar".into(),
@@ -113,7 +114,7 @@ fn removing_drops_the_file_and_its_line() {
 fn moving_and_adding() {
     let moved = apply(&Edit::Move {
         id: id("mods/create.pw.toml"),
-        place: Place::Into(id("config/")),
+        place: InsertionPoint::Into(id("config/")),
     });
     assert_eq!(
         after(&moved, "config/create.pw.toml").as_deref(),
@@ -121,7 +122,7 @@ fn moving_and_adding() {
     );
 
     let added = apply(&Edit::Add {
-        place: Place::After(id("mods/create.pw.toml")),
+        place: InsertionPoint::After(id("mods/create.pw.toml")),
         addon: Box::new(modrinth_addon(
             "appleskin",
             "AppleSkin",
@@ -180,7 +181,7 @@ fn packwizignore_and_the_defaults() {
 #[test]
 fn with_nothing_to_point_at_packwiz_folders_apply() {
     let added = apply(&Edit::Add {
-        place: Place::End,
+        place: InsertionPoint::End,
         addon: Box::new(NewAddon {
             side: Some(Side::Client),
             ..modrinth_addon("fresh", "Fresh", "P", "resourcepacks", release())
@@ -202,7 +203,7 @@ fn the_first_file_of_an_index_is_listed_as_packwiz_writes_it() {
     let files = BTreeMap::from(files.map(|(path, contents)| (path.to_owned(), contents)));
     let mut pack = PackwizFolderPack::new("/pack".into(), PackwizIgnore::new(""), files).unwrap();
     pack.apply(&Edit::Add {
-        place: Place::End,
+        place: InsertionPoint::End,
         addon: Box::new(modrinth_addon("first", "First", "P", "mods", release())),
     })
     .unwrap();
@@ -281,7 +282,7 @@ fn a_slug_with_a_slash_is_refused() {
     let mut addon = appleskin();
     addon.name = "../../escaped".into();
     let edit = Edit::Add {
-        place: Place::End,
+        place: InsertionPoint::End,
         addon: Box::new(addon),
     };
 
@@ -296,7 +297,7 @@ fn appleskin() -> NewAddon {
 fn index_and_pack_are_written_after_the_metafiles() {
     let mut pack = pack();
     pack.apply(&Edit::Add {
-        place: Place::Into(id("resourcepacks/")),
+        place: InsertionPoint::Into(id("resourcepacks/")),
         addon: Box::new(appleskin()),
     })
     .unwrap();

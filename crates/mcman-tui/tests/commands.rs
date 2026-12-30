@@ -5,7 +5,7 @@ use mcman_check::{
     finding::Severity,
     summary::{CheckSummary, TargetsWithTheSameFindings},
 };
-use mcman_tui::{App, Command, IconSet, ManifestCommand, Page, Reply};
+use mcman_tui::{App, IconSet, ManifestCommand, Page, Reply, WorkerRequest};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const SIZE: (u16, u16) = (80, 40);
@@ -169,7 +169,7 @@ fn reload_from_disk_asks_for_the_file_again() {
     assert!(
         asked
             .iter()
-            .any(|command| matches!(command, Command::Reload(_))),
+            .any(|command| matches!(command, WorkerRequest::Reload(_))),
         "nothing asked to reload"
     );
     app.on_reply(Reply::Reloaded(Err("no such file".to_owned())));
@@ -187,7 +187,7 @@ fn check_is_asked_for_and_a_clean_answer_is_said_below() {
     assert!(
         asked
             .iter()
-            .any(|command| matches!(command, Command::Manifest(ManifestCommand::Check(_)))),
+            .any(|command| matches!(command, WorkerRequest::Manifest(ManifestCommand::Check(_)))),
         "nothing asked to check"
     );
 }

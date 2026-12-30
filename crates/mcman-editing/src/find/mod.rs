@@ -1,7 +1,7 @@
 use mcman_model::addons::github::RepositoryName;
 use std::path::PathBuf;
 
-use mcman_edit::{PackHeader, Release};
+use mcman_edit::{PackHeader, ReleaseFile};
 use miette::Result;
 
 use crate::{candidate::Candidate, link::Link, source_kind::SourceKind};
@@ -73,7 +73,7 @@ pub enum NextStep {
     Add(Candidate),
     Open(GitHubListing),
     Type(String),
-    Download(Release),
+    Download(ReleaseFile),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

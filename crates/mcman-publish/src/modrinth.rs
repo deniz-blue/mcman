@@ -5,7 +5,7 @@ use mcman_api::modrinth::{
 };
 use miette::{bail, Result};
 
-use crate::release::{Release, ReleaseUpload};
+use crate::release::{PackRelease, ReleaseUpload};
 use mcman_resolve::context::AppContext;
 
 pub(crate) struct ModrinthUpload {
@@ -19,7 +19,7 @@ fn client(ctx: &AppContext, token: Option<String>) -> ModrinthClient {
 }
 
 impl ModrinthUpload {
-    pub async fn prepare(ctx: &AppContext, slug: &str, release: &Release) -> Result<Self> {
+    pub async fn prepare(ctx: &AppContext, slug: &str, release: &PackRelease) -> Result<Self> {
         let client = client(ctx, ctx.credentials.modrinth_token.clone());
         let Some(project) = client.project(&ModrinthProjectId(slug.to_owned())).await? else {
             bail!("Modrinth has no project `{slug}`, or the token cannot see it");
@@ -54,7 +54,7 @@ impl ModrinthUpload {
 
 #[async_trait]
 impl ReleaseUpload for ModrinthUpload {
-    async fn send(&self, release: &Release, token: &str) -> Result<String> {
+    async fn send(&self, release: &PackRelease, token: &str) -> Result<String> {
         let version = ModrinthNewVersion {
             project_id: self.project.id.clone(),
             name: format!("{} {}", release.pack_name, release.version),

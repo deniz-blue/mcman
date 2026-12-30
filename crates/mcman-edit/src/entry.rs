@@ -1,7 +1,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::Choice;
+use mcman_kdl::AllowedValue;
 use mcman_model::{
     addons::{
         channel::Channel, download::DownloadAddon, modrinth::ModrinthAddon,
@@ -102,7 +102,7 @@ pub fn entry_name(source: &AddonSource) -> String {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct Setting<T> {
+pub struct Inheritable<T> {
     pub own: Option<T>,
     pub inherited: Option<T>,
 }
@@ -131,12 +131,12 @@ pub enum FieldKind {
     Text,
     Number,
     YesOrNo,
-    Choice(Vec<Choice>),
+    Choice(Vec<AllowedValue>),
     PlatformVersion(PlatformKind),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Field {
+pub struct EntryField {
     pub name: String,
     pub value: Option<String>,
     pub default: Option<String>,
@@ -183,14 +183,14 @@ pub struct Entry {
     pub addon: Option<AddonSource>,
     pub is_missing_its_name: bool,
     pub problem: Option<String>,
-    pub side: Setting<Side>,
-    pub overwrite: Setting<bool>,
+    pub side: Inheritable<Side>,
+    pub overwrite: Inheritable<bool>,
     pub modrinth: Option<ModrinthRef>,
     pub folder: String,
     pub details: Vec<(&'static str, String)>,
     pub on_disk: Option<OnDisk>,
     pub version_field: Option<&'static str>,
-    pub fields: Vec<Field>,
+    pub fields: Vec<EntryField>,
     pub actions: Actions,
     pub node: &'static str,
     pub takes: Vec<&'static str>,
@@ -212,8 +212,8 @@ impl Entry {
             addon: None,
             is_missing_its_name: false,
             problem: None,
-            side: Setting::default(),
-            overwrite: Setting::default(),
+            side: Inheritable::default(),
+            overwrite: Inheritable::default(),
             modrinth: None,
             folder: String::new(),
             details: Vec::new(),
@@ -258,7 +258,7 @@ impl Entry {
             .collect()
     }
 
-    pub fn field(&self, name: &str) -> Option<&Field> {
+    pub fn field(&self, name: &str) -> Option<&EntryField> {
         self.fields.iter().find(|field| field.name == name)
     }
 

@@ -7,7 +7,7 @@ use similar::{DiffTag, TextDiff};
 
 use crate::pull::{
     cache::ChangeCache,
-    change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},
+    change::{ByHandReason, Change, Event, NewUse, ProjectCopy, PullAction},
     compare::ComparedFolder,
     folder::listed_under,
     target_in_project::TargetInProject,
@@ -58,7 +58,7 @@ pub async fn edit_change(
     let is_picked_by_default =
         copy.is_declared && !is_conflict && installed.overwrite != Some(false);
     let also_reaches = target.also_reached(next, &copy);
-    let action = Action::CopyToProject {
+    let action = PullAction::CopyToProject {
         copies: vec![copy],
         folder: None,
     };
@@ -141,7 +141,7 @@ pub async fn new_file_change(
 
     let also_reaches = target.in_manifest_order(&reached);
     let is_conflict = copies.iter().any(ProjectCopy::overwrites);
-    let action = Action::CopyToProject {
+    let action = PullAction::CopyToProject {
         copies,
         folder: new_folder.map(|new_folder| NewUse::of_project_folder(listed.clone(), &new_folder)),
     };

@@ -1,6 +1,6 @@
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, sync::Arc};
 
-use mcman_edit::{Edit, EntryId, FileChange, FileContents, NewAddon, Place};
+use mcman_edit::{Edit, EntryId, FileContents, FileRewrite, InsertionPoint, NewAddon};
 use mcman_editing::{
     disk::{preview_file, FilePreview},
     open::open_pack,
@@ -66,8 +66,8 @@ async fn an_edit_is_written_only_over_what_was_read() {
     assert!(!index.contains("tools") && !index.contains(".git") && !index.contains("a.pw"));
 }
 
-fn change(path: &Path, before: Option<&str>, after: &str) -> FileChange {
-    FileChange {
+fn change(path: &Path, before: Option<&str>, after: &str) -> FileRewrite {
+    FileRewrite {
         path: path.to_owned(),
         before: before.map(FileContents::from),
         after: Some(after.into()),
@@ -171,7 +171,7 @@ async fn an_entry_no_target_installs_does_not_fail_the_lock() {
     };
     open.document
         .apply(&Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(addon),
         })
         .unwrap();
@@ -211,7 +211,7 @@ async fn a_save_locks_every_entry_that_is_not_broken() {
     };
     open.document
         .apply(&Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(addon),
         })
         .unwrap();

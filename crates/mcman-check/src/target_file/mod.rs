@@ -2,7 +2,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::OptionalInstall,
     lockfile::{LockedTarget, PackageEntry},
-    manifest::{EntryKind, TargetType},
+    manifest::{EntryNodeKind, TargetType},
     package::source::download::Download,
 };
 use mcman_types::Side;
@@ -20,14 +20,14 @@ pub struct TargetFile {
     pub display_name: Option<String>,
     pub metafile: Option<String>,
     pub optional: Option<OptionalInstall>,
-    pub kind: EntryKind,
+    pub kind: EntryNodeKind,
     pub declared_by: String,
     pub declaring_directory: RelativePath,
-    pub contents: FileContents,
+    pub contents: TargetFileContents,
 }
 
 #[derive(Debug)]
-pub enum FileContents {
+pub enum TargetFileContents {
     Download {
         download: Download,
         cached: Option<ObjectFile>,
@@ -99,7 +99,7 @@ impl TargetFile {
             return Ok(downloads
                 .into_iter()
                 .map(|download| {
-                    let contents = FileContents::Download {
+                    let contents = TargetFileContents::Download {
                         download: download.clone(),
                         cached: cached.find_file(entry, &download.path).cloned(),
                     };
@@ -112,7 +112,7 @@ impl TargetFile {
             .files_of(entry)?
             .iter()
             .map(|file| {
-                let contents = FileContents::Cached {
+                let contents = TargetFileContents::Cached {
                     file: file.clone(),
                     download: entry.package.download_of_local_file(&file.path),
                 };
@@ -122,7 +122,7 @@ impl TargetFile {
     }
 }
 
-impl FileContents {
+impl TargetFileContents {
     pub fn download(&self) -> Option<&Download> {
         match self {
             Self::Download { download, .. } => Some(download),

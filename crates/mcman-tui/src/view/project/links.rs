@@ -10,7 +10,7 @@ use url::Url;
 
 use crate::{
     app::{App, ProjectFocus},
-    hits::Target,
+    hits::ClickTarget,
     icons::Icon,
     view::column,
 };
@@ -88,7 +88,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             (_, true) => frame.buffer_mut().set_style(row, app.colors.hover),
             _ => {}
         }
-        app.hits.add(row, Target::Link(url));
+        app.hits.add(row, ClickTarget::Link(url));
         let name_place = Rect {
             x: row.x + 1,
             width: names,

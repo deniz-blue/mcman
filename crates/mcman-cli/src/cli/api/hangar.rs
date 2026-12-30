@@ -17,8 +17,8 @@ pub enum HangarCommand {
         /// Project name
         project: String,
         /// Server software the plugin runs on
-        #[arg(long, value_enum, default_value_t = Platform::Paper)]
-        platform: Platform,
+        #[arg(long, value_enum, default_value_t = HangarPlatformArg::Paper)]
+        platform: HangarPlatformArg,
         /// Restrict to a Minecraft version, or a Velocity or Waterfall version
         #[arg(long, value_name = "VERSION")]
         game_version: Option<String>,
@@ -33,18 +33,18 @@ pub enum HangarCommand {
 }
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
-pub enum Platform {
+pub enum HangarPlatformArg {
     Paper,
     Velocity,
     Waterfall,
 }
 
-impl From<Platform> for HangarPlatform {
-    fn from(platform: Platform) -> Self {
+impl From<HangarPlatformArg> for HangarPlatform {
+    fn from(platform: HangarPlatformArg) -> Self {
         match platform {
-            Platform::Paper => Self::Paper,
-            Platform::Velocity => Self::Velocity,
-            Platform::Waterfall => Self::Waterfall,
+            HangarPlatformArg::Paper => Self::Paper,
+            HangarPlatformArg::Velocity => Self::Velocity,
+            HangarPlatformArg::Waterfall => Self::Waterfall,
         }
     }
 }

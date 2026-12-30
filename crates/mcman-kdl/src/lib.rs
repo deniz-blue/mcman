@@ -11,7 +11,7 @@ mod unknown;
 mod variants;
 
 pub use description::{
-    AskEntries, ChildDescription, Choice, DescribedEntry, DomainValue, EntryDescription,
+    AllowedValue, AskEntries, ChildDescription, DescribedEntry, DomainValue, EntryDescription,
     NodeDescription, PathKind, Position, ValueKind,
 };
 pub use errors::{DecodeError, DecodeErrors, Errors, KdlParseError};

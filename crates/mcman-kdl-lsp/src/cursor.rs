@@ -7,7 +7,7 @@ use mcman_kdl::{
 
 use crate::{NodeAt, Written};
 
-pub enum Target<'a> {
+pub enum CursorTarget<'a> {
     NodeName(Option<&'a LooseNode>),
     PropertyName {
         node: &'a LooseNode,
@@ -25,7 +25,7 @@ pub struct ValueAt<'a> {
 
 pub struct Cursor<'a> {
     pub ancestors: Vec<&'a LooseNode>,
-    pub target: Target<'a>,
+    pub target: CursorTarget<'a>,
 }
 
 impl<'a> Cursor<'a> {
@@ -58,7 +58,7 @@ impl<'a> Cursor<'a> {
 
         Some(Self {
             ancestors,
-            target: Target::NodeName(None),
+            target: CursorTarget::NodeName(None),
         })
     }
 
@@ -69,9 +69,9 @@ impl<'a> Cursor<'a> {
     }
 }
 
-fn target_in_header(node: &LooseNode, offset: usize) -> Target<'_> {
+fn target_in_header(node: &LooseNode, offset: usize) -> CursorTarget<'_> {
     if offset <= node.name.range.end {
-        return Target::NodeName(Some(node));
+        return CursorTarget::NodeName(Some(node));
     }
 
     let before: Vec<&LooseEntry> = node
@@ -91,7 +91,7 @@ fn target_in_header(node: &LooseNode, offset: usize) -> Target<'_> {
     });
 
     let Some(entry) = touching else {
-        return Target::Value(ValueAt {
+        return CursorTarget::Value(ValueAt {
             node,
             key: None,
             index: arguments(&before),
@@ -100,11 +100,11 @@ fn target_in_header(node: &LooseNode, offset: usize) -> Target<'_> {
     };
 
     match &entry.key {
-        Some(key) if offset <= key.range.end => Target::PropertyName {
+        Some(key) if offset <= key.range.end => CursorTarget::PropertyName {
             node,
             typed: key.range.clone(),
         },
-        Some(key) => Target::Value(ValueAt {
+        Some(key) => CursorTarget::Value(ValueAt {
             node,
             key: Some(&key.text),
             index: 0,
@@ -113,7 +113,7 @@ fn target_in_header(node: &LooseNode, offset: usize) -> Target<'_> {
                 .as_ref()
                 .map_or(offset..offset, |value| value.range.clone()),
         }),
-        None => Target::Value(ValueAt {
+        None => CursorTarget::Value(ValueAt {
             node,
             key: None,
             index: arguments(&before[..before.len() - 1]),

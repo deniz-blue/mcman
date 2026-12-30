@@ -4,7 +4,7 @@ use mcman_kdl::Spanned;
 use mcman_model::{
     flat::FlatTarget,
     lockfile::LockedTarget,
-    manifest::EntryKind,
+    manifest::EntryNodeKind,
     platform::{Platform, PlatformKind},
     satisfies::{Satisfies, LATEST},
 };
@@ -134,7 +134,7 @@ async fn lock_platform(
     let task = resolve_run
         .entry_tasks
         .task_for(platform.type_name(), &shared_entry.targets);
-    let label = EntryKind::Platform.label(platform);
+    let label = EntryNodeKind::Platform.label(platform);
     let resolve = async |_: &TaskHandle| -> Result<_, ProviderError> {
         let minecraft = shared_entry.key.minecraft.as_deref();
         let resolved = resolve_platform(resolve_run.app, platform, minecraft).await?;

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use common::*;
 use mcman_editing::{find::FindRequest, project_page::PageRequest, source_kind::SourceKind};
-use mcman_tui::{App, Browsing, Command, Page, Reply};
+use mcman_tui::{App, Browsing, Page, Reply, WorkerRequest};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const SIZE: (u16, u16) = (80, 24);
@@ -27,7 +27,7 @@ fn searched(app: &mut App) -> FindRequest {
     app.take_commands(later())
         .into_iter()
         .find_map(|command| match command {
-            Command::Find { request, .. } => Some(*request),
+            WorkerRequest::Find { request, .. } => Some(*request),
             _ => None,
         })
         .expect("a search")
@@ -37,7 +37,7 @@ fn asked_for(app: &mut App) -> PageRequest {
     app.take_commands(later())
         .into_iter()
         .find_map(|command| match command {
-            Command::ProjectPage(request) => Some(request),
+            WorkerRequest::ProjectPage(request) => Some(request),
             _ => None,
         })
         .expect("a project page")
@@ -47,7 +47,9 @@ fn downloads(app: &mut App) -> Vec<(String, String)> {
     app.take_commands(later())
         .into_iter()
         .filter_map(|command| match command {
-            Command::Download { release, .. } => Some((release.version_number, release.file_name)),
+            WorkerRequest::Download { release, .. } => {
+                Some((release.version_number, release.file_name))
+            }
             _ => None,
         })
         .collect()

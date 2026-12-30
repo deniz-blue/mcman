@@ -5,7 +5,7 @@ use mcman_api::{
 };
 use miette::{bail, Result};
 
-use crate::release::{Release, ReleaseUpload};
+use crate::release::{PackRelease, ReleaseUpload};
 use mcman_resolve::context::AppContext;
 
 pub(crate) struct CurseForgeUpload {
@@ -15,7 +15,7 @@ pub(crate) struct CurseForgeUpload {
 }
 
 impl CurseForgeUpload {
-    pub async fn prepare(ctx: &AppContext, project: u64, release: &Release) -> Result<Self> {
+    pub async fn prepare(ctx: &AppContext, project: u64, release: &PackRelease) -> Result<Self> {
         let Some(core) = ctx.curseforge() else {
             bail!("publishing to CurseForge also needs the API key, to see what the project already has: set `CURSEFORGE_API_KEY`, or `curseforge_api_key` in the config file");
         };
@@ -74,7 +74,7 @@ impl CurseForgeUpload {
     }
 }
 
-fn display_name(release: &Release) -> String {
+fn display_name(release: &PackRelease) -> String {
     format!("{} {}", release.pack_name, release.version)
 }
 
@@ -84,7 +84,7 @@ impl ReleaseUpload for CurseForgeUpload {
         Some("CurseForge reviews a new file before it shows.".to_owned())
     }
 
-    async fn send(&self, release: &Release, token: &str) -> Result<String> {
+    async fn send(&self, release: &PackRelease, token: &str) -> Result<String> {
         let client = CurseForgeUploadClient::with_base_url(
             self.ctx.publishing_http.clone(),
             &self.ctx.api_urls.curseforge_upload,

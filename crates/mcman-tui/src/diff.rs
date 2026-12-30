@@ -1,6 +1,6 @@
 use std::{borrow::Cow, path::Path};
 
-use mcman_edit::{FileChange, FileContents};
+use mcman_edit::{FileContents, FileRewrite};
 use similar::TextDiff;
 use textwrap::{Options, WrapAlgorithm};
 
@@ -13,7 +13,7 @@ pub enum LineKind {
     Same,
 }
 
-pub fn lines(changes: &[FileChange], root: &Path) -> Vec<(LineKind, String)> {
+pub fn lines(changes: &[FileRewrite], root: &Path) -> Vec<(LineKind, String)> {
     let mut lines = Vec::new();
 
     for change in changes {
@@ -48,7 +48,7 @@ pub fn rows_repeating_marker(line: &str, width: usize) -> Vec<String> {
         .collect()
 }
 
-fn file_lines(change: &FileChange, lines: &mut Vec<(LineKind, String)>) {
+fn file_lines(change: &FileRewrite, lines: &mut Vec<(LineKind, String)>) {
     let text_of = |contents: &Option<FileContents>| {
         let text = contents.as_ref().and_then(FileContents::text);
 

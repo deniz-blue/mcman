@@ -9,14 +9,14 @@ use crate::{
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EntryKind {
+pub enum EntryNodeKind {
     Platform,
     Use,
     Include,
     Package,
 }
 
-impl EntryKind {
+impl EntryNodeKind {
     const ALL: [Self; 4] = [Self::Platform, Self::Use, Self::Include, Self::Package];
 
     pub fn from_node_name(name: &str) -> Option<Self> {

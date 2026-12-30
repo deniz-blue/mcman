@@ -38,7 +38,7 @@ pub struct CurseForgeNewFile {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Metadata<'a> {
+struct UploadMetadata<'a> {
     #[serde(flatten)]
     file: &'a CurseForgeNewFile,
     changelog_type: ChangelogType,
@@ -93,7 +93,7 @@ impl CurseForgeUploadClient {
         file: &CurseForgeNewFile,
         upload: FileUpload,
     ) -> Result<u64, ApiError> {
-        let metadata = serde_json::to_string(&Metadata {
+        let metadata = serde_json::to_string(&UploadMetadata {
             file,
             changelog_type: ChangelogType::Markdown,
         })

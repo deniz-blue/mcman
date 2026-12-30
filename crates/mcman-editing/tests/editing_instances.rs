@@ -7,8 +7,8 @@ use std::{
 };
 
 use mcman_edit::{
-    Edit, Entry, EntryId, EntryKind, Listing, ModrinthFile, NewAddon, PinnedDownload, Place,
-    Release,
+    Edit, Entry, EntryId, EntryKind, InsertionPoint, ModrinthPin, NewAddon, PinnedDownload,
+    ProviderListing, ReleaseFile,
 };
 use mcman_editing::{
     lookup::identify_files,
@@ -119,7 +119,7 @@ fn added(url: String) -> NewAddon {
             checksums: Checksums::new(ChecksumAlgorithm::Sha512, sha512(ADDED_JAR))
                 .expect("a checksum"),
             size: Some(ADDED_JAR.len() as u64),
-            listing: Listing::Modrinth {
+            listing: ProviderListing::Modrinth {
                 project: "P7dR8mSH".to_owned(),
                 version: "FreshVr1".to_owned(),
             },
@@ -127,8 +127,8 @@ fn added(url: String) -> NewAddon {
     }
 }
 
-fn newer(url: String) -> Release {
-    Release {
+fn newer(url: String) -> ReleaseFile {
+    ReleaseFile {
         version_id: "NewVers1".to_owned(),
         version_number: "2.0".to_owned(),
         file_name: "indexed-2.jar".to_owned(),
@@ -190,7 +190,7 @@ async fn saving_an_instance_changes_only_what_the_edit_is_about() {
             release: newer(format!("{}/new.jar", server.url)),
         },
         Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(added(format!("{}/fresh.jar", server.url))),
         },
         Edit::Remove {
@@ -240,11 +240,11 @@ async fn a_jar_without_an_index_entry_gets_one_named_after_the_mod() {
     let server = FakeServer::start([("/new.jar", NEW_JAR)]);
     let context = project.context().await;
     let mut open = opened(&project);
-    let held = ModrinthFile {
+    let held = ModrinthPin {
         project: "AANobbMI".to_owned(),
         version: "OldVers1".to_owned(),
     };
-    let found: HashMap<String, ModrinthFile> = open
+    let found: HashMap<String, ModrinthPin> = open
         .document
         .hashes_to_identify()
         .into_iter()
@@ -314,7 +314,7 @@ async fn a_failed_download_changes_nothing() {
             id: entry(&open, "unknown.jar").id,
         },
         Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(added(format!("{}/missing.jar", server.url))),
         },
     ] {

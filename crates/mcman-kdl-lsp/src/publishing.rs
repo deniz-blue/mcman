@@ -15,7 +15,7 @@ use lsp_types::{
 use similar::{capture_diff_slices, Algorithm, DiffTag};
 use tokio::{runtime::Handle, task::AbortHandle};
 
-use crate::{documents::OpenDocument, paths, Dialect, Finding, Severity};
+use crate::{documents::OpenDocument, paths, Dialect, DocumentFinding, DocumentSeverity};
 
 const SETTLE: Duration = Duration::from_millis(600);
 
@@ -26,25 +26,25 @@ pub struct Publisher {
 }
 
 struct Published {
-    shown: Arc<Mutex<Shown>>,
+    shown: Arc<Mutex<PublishedDocument>>,
     slow_task: Option<AbortHandle>,
     saved_file_task: Option<AbortHandle>,
 }
 
-struct Shown {
+struct PublishedDocument {
     uri: Uri,
     source: &'static str,
     sender: Sender<Message>,
     open: OpenDocument,
-    from_text: Vec<Finding>,
-    slow: Vec<Finding>,
+    from_text: Vec<DocumentFinding>,
+    slow: Vec<DocumentFinding>,
     saved_file: Option<SavedFileFindings>,
     is_closed: bool,
 }
 
 struct SavedFileFindings {
     text: Arc<str>,
-    findings: Vec<Finding>,
+    findings: Vec<DocumentFinding>,
 }
 
 impl Publisher {
@@ -64,7 +64,7 @@ impl Publisher {
             .published
             .entry(uri.clone())
             .or_insert_with(|| Published {
-                shown: Arc::new(Mutex::new(Shown {
+                shown: Arc::new(Mutex::new(PublishedDocument {
                     uri,
                     source: dialect.name(),
                     sender: self.sender.clone(),
@@ -141,7 +141,7 @@ impl Publisher {
     }
 }
 
-impl Shown {
+impl PublishedDocument {
     fn send(&self) {
         if self.is_closed {
             return;
@@ -159,9 +159,9 @@ impl Shown {
             .map(|finding| Diagnostic {
                 range: self.open.range(&finding.range),
                 severity: Some(match finding.severity {
-                    Severity::Error => DiagnosticSeverity::ERROR,
-                    Severity::Warning => DiagnosticSeverity::WARNING,
-                    Severity::Information => DiagnosticSeverity::INFORMATION,
+                    DocumentSeverity::Error => DiagnosticSeverity::ERROR,
+                    DocumentSeverity::Warning => DiagnosticSeverity::WARNING,
+                    DocumentSeverity::Information => DiagnosticSeverity::INFORMATION,
                 }),
                 source: Some(self.source.to_owned()),
                 message: finding.message,
@@ -176,7 +176,7 @@ impl Shown {
     }
 }
 
-fn on_unchanged_lines(saved: &SavedFileFindings, now: &str) -> Vec<Finding> {
+fn on_unchanged_lines(saved: &SavedFileFindings, now: &str) -> Vec<DocumentFinding> {
     let before: Vec<&str> = saved.text.lines().collect();
     let after: Vec<&str> = now.lines().collect();
     let diff = capture_diff_slices(Algorithm::Myers, &before, &after);
@@ -204,7 +204,7 @@ fn on_unchanged_lines(saved: &SavedFileFindings, now: &str) -> Vec<Finding> {
         .findings
         .iter()
         .filter_map(|finding| {
-            Some(Finding {
+            Some(DocumentFinding {
                 range: moved(&finding.range)?,
                 ..finding.clone()
             })
@@ -212,7 +212,7 @@ fn on_unchanged_lines(saved: &SavedFileFindings, now: &str) -> Vec<Finding> {
         .collect()
 }
 
-fn locked(shown: &Mutex<Shown>) -> MutexGuard<'_, Shown> {
+fn locked(shown: &Mutex<PublishedDocument>) -> MutexGuard<'_, PublishedDocument> {
     shown.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

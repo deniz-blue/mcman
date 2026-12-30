@@ -4,7 +4,7 @@ use mcman_api::modrinth::{
     ModrinthClient, ModrinthDependencyType, ModrinthProject, ModrinthProjectId, ModrinthVersion,
     ModrinthVersionType,
 };
-use mcman_edit::{Listing, NewAddon, PackHeader, PinnedDownload};
+use mcman_edit::{NewAddon, PackHeader, PinnedDownload, ProviderListing};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
@@ -138,7 +138,7 @@ async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<Ne
         .clone()
         .or_else(|| version_of(&resolved.resolved));
     let listing = match (candidate.curseforge_project_id, &resolved.resolved) {
-        (Some(project), AddonSource::CurseForge(file)) => Listing::CurseForge {
+        (Some(project), AddonSource::CurseForge(file)) => ProviderListing::CurseForge {
             project,
             file: file
                 .version
@@ -146,7 +146,7 @@ async fn resolved_once(ctx: &AppContext, request: &AdditionRequest) -> Result<Ne
                 .and_then(|id| id.parse().ok())
                 .ok_or_else(|| miette!("CurseForge named no file"))?,
         },
-        _ => Listing::Url,
+        _ => ProviderListing::Url,
     };
 
     Ok(NewAddon {
@@ -329,7 +329,7 @@ fn new_addon(
             url: file.url.clone(),
             checksums,
             size: Some(file.size),
-            listing: Listing::Modrinth {
+            listing: ProviderListing::Modrinth {
                 project: project.id.to_string(),
                 version: version.id.0.clone(),
             },

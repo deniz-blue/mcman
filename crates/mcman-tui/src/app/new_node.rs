@@ -1,7 +1,8 @@
 use std::collections::HashSet;
 
 use mcman_edit::{
-    kdl::blank_fields, Choice, Edit, Entry, EntryId, EntryKind, Field, FieldKind, FieldValue, Place,
+    kdl::blank_fields, AllowedValue, Edit, Entry, EntryField, EntryId, EntryKind, FieldKind,
+    FieldValue, InsertionPoint,
 };
 use mcman_editing::source_kind::SourceKind;
 use mcman_model::project_kind::ProjectKind;
@@ -107,7 +108,7 @@ const KINDS: [MenuChoice; 6] = [
 
 pub struct AddMenu {
     pub container: EntryId,
-    pub place: Place,
+    pub place: InsertionPoint,
     pub choices: Vec<MenuChoice>,
     pub selected: usize,
 }
@@ -162,7 +163,7 @@ fn text(name: &str, value: impl Into<String>) -> (String, FieldValue) {
     (name.to_owned(), FieldValue::Text(value.into()))
 }
 
-fn variants_of(node: &str) -> Option<(String, Vec<Choice>)> {
+fn variants_of(node: &str) -> Option<(String, Vec<AllowedValue>)> {
     if ![ADDON, "platform", "include", "target"].contains(&node) {
         return None;
     }
@@ -193,7 +194,7 @@ fn source_named(type_name: &str) -> Option<SourceKind> {
         .find(|source| type_name_of(*source) == type_name)
 }
 
-pub(crate) fn format_logo(entry: &Entry, field: &Field, choice: &str) -> Option<Icon> {
+pub(crate) fn format_logo(entry: &Entry, field: &EntryField, choice: &str) -> Option<Icon> {
     let node = match entry.kind {
         EntryKind::Target => "target",
         EntryKind::Include => "include",
@@ -207,18 +208,18 @@ pub(crate) fn format_logo(entry: &Entry, field: &Field, choice: &str) -> Option<
 }
 
 impl App {
-    fn place_of_a_new_node(&self) -> (&Entry, Place) {
+    fn place_of_a_new_node(&self) -> (&Entry, InsertionPoint) {
         let anchor = self.anchor_for_placing();
         let (container, place) = match anchor {
-            None => (&self.top, Place::End),
+            None => (&self.top, InsertionPoint::End),
             Some(entry) if entry.holds_entries() && entry.kind != EntryKind::Include => {
-                (entry, Place::Into(entry.id.clone()))
+                (entry, InsertionPoint::Into(entry.id.clone()))
             }
             Some(entry) => {
                 let above = lineage(&self.entries, &entry.id).unwrap_or_default();
                 let parent = above.iter().rev().nth(1).copied().unwrap_or(&self.top);
 
-                (parent, Place::After(entry.id.clone()))
+                (parent, InsertionPoint::After(entry.id.clone()))
             }
         };
 
@@ -314,16 +315,16 @@ impl App {
     fn ask_which_variant(
         &mut self,
         kind: MenuChoice,
-        variants: &[Choice],
+        variants: &[AllowedValue],
         container: &Entry,
-        place: Place,
+        place: InsertionPoint,
     ) {
         let node = kind.node;
         let declared = match node {
             "platform" => self.platforms_above_and_below(container),
             _ => HashSet::new(),
         };
-        let offered: Vec<&Choice> = match node {
+        let offered: Vec<&AllowedValue> = match node {
             ADDON => self
                 .sources_offered()
                 .into_iter()
@@ -468,7 +469,7 @@ impl App {
         Some(NewNode { written, to_type })
     }
 
-    fn add_node(&mut self, choice: MenuChoice, container: &Entry, place: Place) {
+    fn add_node(&mut self, choice: MenuChoice, container: &Entry, place: InsertionPoint) {
         let Some(NewNode { written, to_type }) = self.node_to_add(&choice, container) else {
             return;
         };

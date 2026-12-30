@@ -3,7 +3,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
@@ -28,7 +28,7 @@ fn plain_file_name(name: &str) -> Result<String> {
         .ok_or_else(|| miette!("`{name}` is not a file name"))
 }
 
-fn expected_checksums(release: &Release) -> Result<Option<Checksums>> {
+fn expected_checksums(release: &ReleaseFile) -> Result<Option<Checksums>> {
     if release.sha512.is_empty() {
         return Ok(None);
     }
@@ -40,7 +40,7 @@ fn expected_checksums(release: &Release) -> Result<Option<Checksums>> {
 
 pub async fn download_release(
     ctx: &AppContext,
-    release: &Release,
+    release: &ReleaseFile,
     folder: &Path,
 ) -> Result<PathBuf> {
     if release.url.is_empty() || release.file_name.is_empty() {

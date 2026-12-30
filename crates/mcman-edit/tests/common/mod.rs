@@ -1,4 +1,4 @@
-use mcman_edit::{Listing, NewAddon, PinnedDownload, Release};
+use mcman_edit::{NewAddon, PinnedDownload, ProviderListing, ReleaseFile};
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_types::Side;
@@ -8,7 +8,7 @@ pub fn modrinth_addon(
     title: &str,
     project: &str,
     folder: &'static str,
-    release: Release,
+    release: ReleaseFile,
 ) -> NewAddon {
     NewAddon {
         name: name.into(),
@@ -28,7 +28,7 @@ pub fn modrinth_addon(
             url: release.url,
             checksums: Checksums::of_bytes(ChecksumAlgorithm::Sha512, release.sha512.as_bytes()),
             size: None,
-            listing: Listing::Modrinth {
+            listing: ProviderListing::Modrinth {
                 project: project.into(),
                 version: release.version_id,
             },

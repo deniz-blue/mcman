@@ -13,8 +13,8 @@ mod requests;
 mod server;
 
 pub use dialect::{
-    Action, Dialect, Document, Finding, Hint, Link, NodeAt, Place, Severity, Suggestion,
-    SuggestionKind, Written,
+    CompletionSite, Dialect, Document, DocumentFinding, DocumentSeverity, InlineHint, NodeAt,
+    QuickFix, Suggestion, SuggestionKind, TextLink, Written,
 };
 pub use nodes::nodes;
 pub use server::{serve, serve_stdio, ServeError};

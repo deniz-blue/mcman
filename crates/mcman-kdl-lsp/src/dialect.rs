@@ -10,16 +10,16 @@ pub struct Document {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Severity {
+pub enum DocumentSeverity {
     Error,
     Warning,
     Information,
 }
 
 #[derive(Clone, Debug)]
-pub struct Finding {
+pub struct DocumentFinding {
     pub range: Range<usize>,
-    pub severity: Severity,
+    pub severity: DocumentSeverity,
     pub message: String,
 }
 
@@ -45,7 +45,7 @@ impl NodeAt {
 }
 
 #[derive(Clone, Debug)]
-pub struct Place {
+pub struct CompletionSite {
     pub node: NodeAt,
     pub entry: &'static EntryDescription,
     pub typed: String,
@@ -76,20 +76,20 @@ pub struct Suggestion {
 }
 
 #[derive(Clone, Debug)]
-pub struct Hint {
+pub struct InlineHint {
     pub offset: usize,
     pub label: String,
     pub tooltip: Option<String>,
 }
 
 #[derive(Clone, Debug)]
-pub struct Action {
+pub struct QuickFix {
     pub title: String,
     pub new_text: String,
 }
 
 #[derive(Clone, Debug)]
-pub struct Link {
+pub struct TextLink {
     pub range: Range<usize>,
     pub target: Url,
 }
@@ -99,23 +99,26 @@ pub trait Dialect: Send + Sync + 'static {
 
     fn root(&self) -> NodeDescription;
 
-    fn diagnostics(&self, document: &Document) -> Vec<Finding>;
+    fn diagnostics(&self, document: &Document) -> Vec<DocumentFinding>;
 
-    fn slow_diagnostics(&self, _document: &Document) -> impl Future<Output = Vec<Finding>> + Send {
+    fn slow_diagnostics(
+        &self,
+        _document: &Document,
+    ) -> impl Future<Output = Vec<DocumentFinding>> + Send {
         async { Vec::new() }
     }
 
     fn saved_file_diagnostics(
         &self,
         _document: &Document,
-    ) -> impl Future<Output = Vec<Finding>> + Send {
+    ) -> impl Future<Output = Vec<DocumentFinding>> + Send {
         async { Vec::new() }
     }
 
     fn suggestions(
         &self,
         _document: &Document,
-        _place: &Place,
+        _place: &CompletionSite,
     ) -> impl Future<Output = Vec<Suggestion>> + Send {
         async { Vec::new() }
     }
@@ -123,12 +126,12 @@ pub trait Dialect: Send + Sync + 'static {
     fn hover(
         &self,
         _document: &Document,
-        _place: &Place,
+        _place: &CompletionSite,
     ) -> impl Future<Output = Option<String>> + Send {
         async { None }
     }
 
-    fn hints(&self, _document: &Document) -> impl Future<Output = Vec<Hint>> + Send {
+    fn hints(&self, _document: &Document) -> impl Future<Output = Vec<InlineHint>> + Send {
         async { Vec::new() }
     }
 
@@ -136,11 +139,11 @@ pub trait Dialect: Send + Sync + 'static {
         &self,
         _document: &Document,
         _selected: Range<usize>,
-    ) -> impl Future<Output = Vec<Action>> + Send {
+    ) -> impl Future<Output = Vec<QuickFix>> + Send {
         async { Vec::new() }
     }
 
-    fn links(&self, _document: &Document) -> Vec<Link> {
+    fn links(&self, _document: &Document) -> Vec<TextLink> {
         Vec::new()
     }
 }

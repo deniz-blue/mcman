@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use mcman_tui::{App, Command, IconSet, Page};
+use mcman_tui::{App, IconSet, Page, WorkerRequest};
 use ratatui::crossterm::event::KeyCode;
 
 const SIZE: (u16, u16) = (80, 24);
@@ -363,7 +363,7 @@ fn the_source_row_opens_the_page_of_the_mod() {
 
     assert!(matches!(app.page(), Page::Project(_)));
     assert!(app.take_commands(later()).iter().any(
-        |command| matches!(command, Command::ProjectPage(request) if request.project == "create")
+        |command| matches!(command, WorkerRequest::ProjectPage(request) if request.project == "create")
     ));
     press(&mut app, &[KeyCode::Esc]);
     assert!(is_on_an_addon_page(&app));

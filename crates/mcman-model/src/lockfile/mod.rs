@@ -6,7 +6,7 @@ use mcman_kdl::{
     KdlWrite, Reader, ValueKind,
 };
 
-use crate::manifest::EntryKind;
+use crate::manifest::EntryNodeKind;
 
 mod entry;
 mod package;
@@ -22,9 +22,9 @@ const LOCKFILE_NAME: &str = "mcman.lock";
 const LOCKFILE_NODES: &[&str] = &[
     LockfileHeader::NODE_NAME,
     LockedTarget::NODE_NAME,
-    EntryKind::Use.node_name(),
-    EntryKind::Include.node_name(),
-    EntryKind::Package.node_name(),
+    EntryNodeKind::Use.node_name(),
+    EntryNodeKind::Include.node_name(),
+    EntryNodeKind::Package.node_name(),
 ];
 const DIRECTORY: EntryDescription = EntryDescription::new(
     "lock:dir",
@@ -117,14 +117,14 @@ impl KdlRead for Lockfile {
         for node in children {
             match node.name().value() {
                 LockfileHeader::NODE_NAME | LockedTarget::NODE_NAME => {}
-                name => match EntryKind::from_node_name(name) {
-                    Some(EntryKind::Use) => {
+                name => match EntryNodeKind::from_node_name(name) {
+                    Some(EntryNodeKind::Use) => {
                         read_entry(node, errors, targets, |target| &mut target.addons);
                     }
-                    Some(EntryKind::Include) => {
+                    Some(EntryNodeKind::Include) => {
                         read_entry(node, errors, targets, |target| &mut target.includes);
                     }
-                    Some(EntryKind::Package) => {
+                    Some(EntryNodeKind::Package) => {
                         read_entry(node, errors, targets, |target| &mut target.packages);
                     }
                     _ => reject_node(node, errors, LOCKFILE_NODES),
@@ -145,11 +145,11 @@ impl KdlWrite for Lockfile {
         for target in &targets {
             push_child(node, target.to_named_kdl());
         }
-        push_entries(node, EntryKind::Use, &targets, |target| &target.addons);
-        push_entries(node, EntryKind::Include, &targets, |target| {
+        push_entries(node, EntryNodeKind::Use, &targets, |target| &target.addons);
+        push_entries(node, EntryNodeKind::Include, &targets, |target| {
             &target.includes
         });
-        push_entries(node, EntryKind::Package, &targets, |target| {
+        push_entries(node, EntryNodeKind::Package, &targets, |target| {
             &target.packages
         });
     }
@@ -187,7 +187,7 @@ fn read_entry<D: KdlMaybeRead + Clone>(
 
 fn push_entries<D: KdlWrite + PartialEq>(
     node: &mut KdlNode,
-    kind: EntryKind,
+    kind: EntryNodeKind,
     targets: &[&LockedTarget],
     entries_of: impl Fn(&LockedTarget) -> &Vec<Locked<D>>,
 ) {

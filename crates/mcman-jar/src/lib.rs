@@ -235,7 +235,7 @@ impl JarMetadata {
 
 fn jarjar_paths(text: &str) -> Result<Vec<String>, SyntaxError> {
     #[derive(serde::Deserialize)]
-    struct Listed {
+    struct NestedJarList {
         jars: Vec<Contained>,
     }
     #[derive(serde::Deserialize)]
@@ -243,7 +243,7 @@ fn jarjar_paths(text: &str) -> Result<Vec<String>, SyntaxError> {
         path: String,
     }
 
-    let listed: Listed = syntax::json(text)?;
+    let listed: NestedJarList = syntax::json(text)?;
 
     Ok(listed.jars.into_iter().map(|jar| jar.path).collect())
 }

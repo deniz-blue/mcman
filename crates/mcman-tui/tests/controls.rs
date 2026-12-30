@@ -3,7 +3,7 @@ mod common;
 use common::*;
 use mcman_editing::{lock::LockedVersions, open::OpenPack, source_kind::SourceKind};
 use mcman_ops::convert::pack_file::PackFile;
-use mcman_tui::{App, Command, ManifestCommand, Page, Reply, SaveCommand};
+use mcman_tui::{App, ManifestCommand, Page, Reply, SaveCommand, WorkerRequest};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     style::Modifier,
@@ -143,7 +143,7 @@ fn addon_is_first_on_a_mod_and_enter_goes_to_the_search() {
 fn planned(app: &mut App) -> bool {
     app.take_commands(later())
         .iter()
-        .any(|command| matches!(command, Command::Save(SaveCommand::Plan { .. })))
+        .any(|command| matches!(command, WorkerRequest::Save(SaveCommand::Plan { .. })))
 }
 
 #[test]
@@ -402,9 +402,10 @@ fn a_save_that_is_dropped_does_not_build_after_a_later_one() {
     saved(&mut app);
 
     let asked = app.take_commands(later());
-    assert!(!asked
-        .iter()
-        .any(|command| matches!(command, Command::Manifest(ManifestCommand::Build { .. }))));
+    assert!(!asked.iter().any(|command| matches!(
+        command,
+        WorkerRequest::Manifest(ManifestCommand::Build { .. })
+    )));
 }
 
 #[test]

@@ -1,4 +1,4 @@
-use mcman_kdl::{Choice, DescribedEntry, NodeDescription, ValueKind};
+use mcman_kdl::{AllowedValue, DescribedEntry, NodeDescription, ValueKind};
 
 use crate::{
     markdown::{prose, table},
@@ -14,7 +14,7 @@ pub fn pages(node: &NodeDescription) -> Vec<ReferencePage> {
     [overview(node)].into_iter().chain(types).collect()
 }
 
-fn types_of(node: &NodeDescription) -> &'static [Choice] {
+fn types_of(node: &NodeDescription) -> &'static [AllowedValue] {
     node.entries
         .iter()
         .find_map(|entry| match entry.entry.values {
@@ -53,7 +53,7 @@ fn overview(node: &NodeDescription) -> ReferencePage {
     }
 }
 
-fn type_page(node: &NodeDescription, kind: &Choice) -> ReferencePage {
+fn type_page(node: &NodeDescription, kind: &AllowedValue) -> ReferencePage {
     let entries: Vec<DescribedEntry> = node
         .entries
         .iter()

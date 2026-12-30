@@ -1,5 +1,5 @@
 use mcman_api::github::{GitHubRelease, GitHubRepository};
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use mcman_model::addons::github::RepositoryName;
 use miette::{miette, IntoDiagnostic, Result};
 
@@ -110,7 +110,7 @@ fn listed(release: &GitHubRelease) -> Option<PageRelease> {
     let mut files = installable(release).into_iter().filter_map(|file| {
         let asset = release.assets.iter().find(|asset| asset.name == file)?;
 
-        Some(Release {
+        Some(ReleaseFile {
             version_id: release.tag_name.clone(),
             version_number: release.tag_name.clone(),
             url: asset.browser_download_url.clone(),

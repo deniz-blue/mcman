@@ -5,7 +5,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_edit::{instance::DISABLED_SUFFIX, FileChange, FileContents, PackDocument};
+use mcman_edit::{instance::DISABLED_SUFFIX, FileContents, FileRewrite, PackDocument};
 use mcman_io::{
     fs::{canonicalize_if_exists, read_text_if_exists, remove_file_if_exists},
     kdl_file::read_kdl_file_or_default,
@@ -42,7 +42,7 @@ pub enum SaveError {
 }
 
 pub struct SavePlan {
-    pub changes: Vec<FileChange>,
+    pub changes: Vec<FileRewrite>,
     pub lock_problem: Option<LockProblem>,
 }
 
@@ -86,14 +86,14 @@ pub async fn plan_save(
 }
 
 struct LockChange {
-    change: Option<FileChange>,
+    change: Option<FileRewrite>,
     problem: Option<LockProblem>,
 }
 
 async fn lock_change(
     ctx: &AppContext,
     manifest_path: &Path,
-    changes: &[FileChange],
+    changes: &[FileRewrite],
     again: Vec<String>,
 ) -> Result<LockChange> {
     let first = changes.first().and_then(|change| change.after.as_ref());
@@ -124,7 +124,7 @@ async fn lock_change(
     let broken = resolution.broken;
     let problem = (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.summaries()));
     let lockfile = Lockfile::default().with_targets(resolution.targets);
-    let change = (!lockfile.has_the_same_targets_as(&held)).then(|| FileChange {
+    let change = (!lockfile.has_the_same_targets_as(&held)).then(|| FileRewrite {
         path,
         before: before.map(FileContents::Text),
         after: Some(FileContents::Text(lockfile.to_kdl_str())),
@@ -133,7 +133,7 @@ async fn lock_change(
     Ok(LockChange { change, problem })
 }
 
-async fn fetch_downloads(ctx: &AppContext, changes: &mut [FileChange]) -> Result<()> {
+async fn fetch_downloads(ctx: &AppContext, changes: &mut [FileRewrite]) -> Result<()> {
     for change in changes {
         let Some(FileContents::Download {
             url,
@@ -168,7 +168,7 @@ fn bytes_to_write(contents: &FileContents) -> Result<Vec<u8>> {
     }
 }
 
-pub async fn write_pack(file: &PackFile, changes: &[FileChange]) -> Result<()> {
+pub async fn write_pack(file: &PackFile, changes: &[FileRewrite]) -> Result<()> {
     if let PackFile::Instance(config) = file {
         check_game_is_closed(config)?;
     }
@@ -179,7 +179,7 @@ pub async fn write_pack(file: &PackFile, changes: &[FileChange]) -> Result<()> {
     }
 }
 
-async fn is_as_before(change: &FileChange) -> Result<bool> {
+async fn is_as_before(change: &FileRewrite) -> Result<bool> {
     Ok(match &change.before {
         None => !change.path.try_exists().into_diagnostic()?,
         Some(FileContents::Text(text)) => {
@@ -192,7 +192,7 @@ async fn is_as_before(change: &FileChange) -> Result<bool> {
     })
 }
 
-pub async fn write_changes(changes: &[FileChange]) -> Result<()> {
+pub async fn write_changes(changes: &[FileRewrite]) -> Result<()> {
     for change in changes {
         if !is_as_before(change).await? {
             return Err(SaveError::ChangedOnDisk(change.path.clone()).into());
@@ -222,7 +222,7 @@ pub async fn write_changes(changes: &[FileChange]) -> Result<()> {
     Ok(())
 }
 
-async fn save_into_archive(path: &Path, changes: &[FileChange]) -> Result<()> {
+async fn save_into_archive(path: &Path, changes: &[FileRewrite]) -> Result<()> {
     if changes.is_empty() {
         return Ok(());
     }
@@ -240,7 +240,7 @@ async fn save_into_archive(path: &Path, changes: &[FileChange]) -> Result<()> {
     Ok(())
 }
 
-fn rewrite(path: &Path, output: File, changes: &[FileChange]) -> Result<()> {
+fn rewrite(path: &Path, output: File, changes: &[FileRewrite]) -> Result<()> {
     let changed_on_disk = || SaveError::ChangedOnDisk(path.to_owned());
     let mut old = ZipArchive::new(File::open(path).into_diagnostic()?).into_diagnostic()?;
     let mut wanted = BTreeMap::new();

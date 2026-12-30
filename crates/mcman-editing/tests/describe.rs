@@ -5,7 +5,7 @@ use std::{path::Path, process::Command};
 
 use mcman_edit::{kdl::KdlPack, Entry, PackDocument};
 use mcman_editing::{
-    describe::{self, describe_rows, describer, DescriptionKey, Support},
+    describe::{self, describer, listed_addons, DescriptionKey, Support},
     lock::locked_versions,
     releases::ListedChannel,
 };
@@ -307,7 +307,7 @@ async fn a_pack_is_described_in_one_request_per_service_that_takes_many() {
     let project = ScratchProject::new("");
     let context = context_of(&project, &server).await;
 
-    let found = describe_rows(&context, &a_pack()).await;
+    let found = listed_addons(&context, &a_pack()).await;
 
     assert_eq!(
         paths(&server.requests()),
@@ -345,7 +345,7 @@ async fn github_is_looked_up_for_every_row_only_with_a_token() {
     let mut context = context_of(&project, &server).await;
     context.credentials.github_token = Some("a-test-token".to_owned());
 
-    describe_rows(&context, &[addon("use github \"owner/repo\"")]).await;
+    listed_addons(&context, &[addon("use github \"owner/repo\"")]).await;
 
     assert_eq!(paths(&server.requests()), ["/github/repos/owner/repo"]);
 }

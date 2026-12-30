@@ -1,6 +1,6 @@
 use mcman_edit::{
-    kdl::KdlPack, Edit, Entry, EntryId, EntryKind, FieldValue, NewAddon, PackDocument, Place,
-    Release,
+    kdl::KdlPack, Edit, Entry, EntryId, EntryKind, FieldValue, InsertionPoint, NewAddon,
+    PackDocument, ReleaseFile,
 };
 use mcman_io::relative_path::RelativePath;
 use mcman_types::Side;
@@ -82,10 +82,10 @@ impl ManifestLayout {
             .max_by_key(|line| (line.side == side, line.side.is_none(), line.groups.len()))
     }
 
-    fn last_group_of(&self, target: &str) -> Place {
+    fn last_group_of(&self, target: &str) -> InsertionPoint {
         match self.groups_of(target).last() {
-            Some(group) => Place::Into(group.clone()),
-            None => Place::End,
+            Some(group) => InsertionPoint::Into(group.clone()),
+            None => InsertionPoint::End,
         }
     }
 
@@ -97,7 +97,7 @@ impl ManifestLayout {
         new: &NewUse,
     ) -> Side {
         let place = match self.dir_line(target, &new.directory, new.side, target_side) {
-            Some(line) => Place::Into(line.id.clone()),
+            Some(line) => InsertionPoint::Into(line.id.clone()),
             None => self.last_group_of(target),
         };
 
@@ -129,7 +129,7 @@ pub fn add_use(pack: &mut KdlPack, target: &str, target_side: Side, new: &NewUse
 
     let line = layout.dir_line(target, &new.directory, new.side, target_side);
     let place = match line {
-        Some(line) => Place::Into(line.id.clone()),
+        Some(line) => InsertionPoint::Into(line.id.clone()),
         None if new.directory.is_root() => layout.last_group_of(target),
         None => {
             let folder = FieldValue::Text(new.directory.to_string());
@@ -142,7 +142,7 @@ pub fn add_use(pack: &mut KdlPack, target: &str, target_side: Side, new: &NewUse
                 },
             )?;
 
-            Place::Into(added.ok_or_else(|| miette!("could not add a `dir`"))?)
+            InsertionPoint::Into(added.ok_or_else(|| miette!("could not add a `dir`"))?)
         }
     };
 
@@ -158,7 +158,7 @@ pub fn remove_entry(pack: &mut KdlPack, span: SourceSpan) -> Result<()> {
     Ok(())
 }
 
-pub fn set_version(pack: &mut KdlPack, span: SourceSpan, release: &Release) -> Result<()> {
+pub fn set_version(pack: &mut KdlPack, span: SourceSpan, release: &ReleaseFile) -> Result<()> {
     let entry = entry_at(pack, span)?;
     let id = entry.id;
     let release = release.clone();
@@ -178,7 +178,7 @@ pub fn replace_entry(pack: &mut KdlPack, span: SourceSpan, with: &NewUse) -> Res
     pack.replace_source(&id, &with.source).into_diagnostic()
 }
 
-fn add(place: Place, new: &NewUse) -> Edit {
+fn add(place: InsertionPoint, new: &NewUse) -> Edit {
     let name = mcman_edit::entry_name(&new.source);
 
     Edit::Add {

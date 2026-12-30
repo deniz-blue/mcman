@@ -8,9 +8,9 @@ use crate::{
     manifest::{Directory, Group, Manifest},
 };
 
-struct Section(Vec<KdlNode>);
+struct NodeSection(Vec<KdlNode>);
 
-impl KdlWrite for Section {
+impl KdlWrite for NodeSection {
     fn write(&self, node: &mut KdlNode) {
         for child in &self.0 {
             push_child(node, child.clone());
@@ -18,7 +18,7 @@ impl KdlWrite for Section {
     }
 }
 
-impl Section {
+impl NodeSection {
     fn of_side(side: Side, directories: &[&Directory]) -> Self {
         let inside: Vec<KdlNode> = directories
             .iter()
@@ -44,7 +44,7 @@ impl Section {
 }
 
 impl Group {
-    fn sections(&self) -> impl Iterator<Item = Section> {
+    fn sections(&self) -> impl Iterator<Item = NodeSection> {
         let Self {
             label: _,
             platforms,
@@ -71,16 +71,19 @@ impl Group {
         let targets = targets.iter().map(|target| target.value.to_named_kdl());
 
         [
-            Section(platforms.collect()),
-            Section(includes.collect()),
-            Section(unlifted.collect()),
+            NodeSection(platforms.collect()),
+            NodeSection(includes.collect()),
+            NodeSection(unlifted.collect()),
         ]
         .into_iter()
         .chain(
             [Side::Both, Side::Client, Side::Server]
-                .map(|side| Section::of_side(side, &directories)),
+                .map(|side| NodeSection::of_side(side, &directories)),
         )
-        .chain([Section(subgroups.collect()), Section(targets.collect())])
+        .chain([
+            NodeSection(subgroups.collect()),
+            NodeSection(targets.collect()),
+        ])
         .filter(|section| !section.0.is_empty())
     }
 }
@@ -101,7 +104,7 @@ impl KdlWrite for Group {
 
 impl fmt::Display for Manifest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let meta = Section(vec![self.root.meta.to_manifest_kdl()]);
+        let meta = NodeSection(vec![self.root.meta.to_manifest_kdl()]);
         let sections: Vec<String> = once(meta)
             .chain(self.root.sections())
             .map(|section| section.to_kdl_str())

@@ -7,7 +7,7 @@ use ratatui::{
 
 use crate::{
     app::{App, PageAction, ProjectFocus},
-    hits::Target,
+    hits::ClickTarget,
     view::{
         controls::{button, ButtonFace},
         project::runs_on,
@@ -35,7 +35,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
     };
     let words = Paragraph::new(Line::styled(words, app.colors.dim)).wrap(Wrap { trim: true });
     let line = Rect { height: 1, ..area }.intersection(area);
-    let target = Some(Target::PageAction);
+    let target = Some(ClickTarget::PageAction);
     let face = ButtonFace {
         is_selected: is_focused,
         ..label.into()

@@ -1,10 +1,10 @@
 use std::{collections::HashSet, path::PathBuf};
 
-use mcman_edit::{Edit, Entry, EntryId, EntryKind, Place};
+use mcman_edit::{Edit, Entry, EntryId, EntryKind, InsertionPoint};
 
 use crate::{
     app::{confirm::lineage, disk::path_of, App, Details, Page, Preview, SideOf, SideSetting},
-    worker::{Command, DiskRead},
+    worker::{DiskRead, WorkerRequest},
 };
 
 impl App {
@@ -149,14 +149,14 @@ impl App {
         self.step(1);
     }
 
-    fn place_at_cursor(&self, held: &str) -> Place {
+    fn place_at_cursor(&self, held: &str) -> InsertionPoint {
         match self.anchor_for_placing() {
-            None => Place::End,
+            None => InsertionPoint::End,
             Some(entry) => {
                 if entry.takes.contains(&held) {
-                    Place::Into(entry.id.clone())
+                    InsertionPoint::Into(entry.id.clone())
                 } else {
-                    Place::After(entry.id.clone())
+                    InsertionPoint::After(entry.id.clone())
                 }
             }
         }
@@ -179,7 +179,8 @@ impl App {
         let held = Entry::find(&self.entries, &id).map_or("", |entry| entry.node);
         let place = self.place_at_cursor(held);
 
-        if matches!(&place, Place::Into(target) | Place::After(target) if *target == id) {
+        if matches!(&place, InsertionPoint::Into(target) | InsertionPoint::After(target) if *target == id)
+        {
             return;
         }
         if let Some(moved) = self.edit(&Edit::Move { id, place }) {
@@ -230,7 +231,7 @@ impl App {
 
     pub(crate) fn preview(&mut self, id: EntryId, path: PathBuf) {
         self.commands
-            .push(Command::Disk(DiskRead::Preview(path.clone())));
+            .push(WorkerRequest::Disk(DiskRead::Preview(path.clone())));
         self.open_page(Page::Preview(Preview {
             id,
             path,

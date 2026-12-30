@@ -10,7 +10,7 @@ use miette::Result;
 
 use crate::pull::{
     cache::{open_jar, ChangeCache},
-    change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},
+    change::{ByHandReason, Change, Event, NewUse, ProjectCopy, PullAction},
     compare::ComparedFolder,
     copy_change::new_file_change,
     folder::addon_folder,
@@ -130,7 +130,7 @@ impl ChangedJar {
         let new_version = self.jar.version().map(str::to_owned);
         let action = self.into_version_action(cache, target, next, entry).await?;
         let is_conflict = folder.changed_since_last_build(next.files_of_same_entry(&old));
-        let can_be_taken = !matches!(action, Action::ByHand { .. });
+        let can_be_taken = !matches!(action, PullAction::ByHand { .. });
         let also_reaches = if can_be_taken {
             target.others_declaring(entry.written.span)
         } else {
@@ -153,7 +153,7 @@ impl ChangedJar {
         target: &TargetInProject<'_>,
         next_build: &NextBuild<'_>,
         entry: &DeclaredEntry<'_>,
-    ) -> Result<Action> {
+    ) -> Result<PullAction> {
         let old = self.replaces.as_ref();
         let installed = old.and_then(|old| next_build.files.get(old));
         let replaces: Vec<RelativePath> = old
@@ -163,18 +163,18 @@ impl ChangedJar {
             .collect();
         let line = match line_taking_a_new_version(entry, replaces.len()) {
             Ok(line) => line,
-            Err(reason) => return Ok(Action::ByHand { reason }),
+            Err(reason) => return Ok(PullAction::ByHand { reason }),
         };
         let written = entry.written.clone();
         if let Some(found) = self.jar.release_of_line(line, installed) {
             return Ok(match found.release() {
-                Some(release) => Action::SetVersion {
+                Some(release) => PullAction::SetVersion {
                     entry: written,
                     release,
                     file: self.file,
                     replaces,
                 },
-                None => Action::ByHand {
+                None => PullAction::ByHand {
                     reason: ByHandReason::VersionWithoutFile {
                         entry: written.name,
                     },
@@ -186,7 +186,7 @@ impl ChangedJar {
             .into_new_use(cache, target, next_build, next_to)
             .await?;
 
-        Ok(Action::Replace {
+        Ok(PullAction::Replace {
             entry: written,
             with,
             replaces,
@@ -229,7 +229,7 @@ impl ChangedJar {
             also_reaches: target.others_reached(&directory, side),
             is_conflict,
             is_picked_by_default: !is_conflict,
-            ..Change::new(&path, Event::Added, Action::Add(added))
+            ..Change::new(&path, Event::Added, PullAction::Add(added))
         })
     }
 

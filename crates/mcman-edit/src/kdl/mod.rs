@@ -9,8 +9,8 @@ use mcman_model::{
 use mcman_types::Side;
 
 use crate::{
-    replay::replayed, DocumentKind, Edit, EditError, Entry, EntryId, FileChange, FileContents,
-    PackDocument, PackHeader, Place, Problem,
+    replay::replayed, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
+    InsertionPoint, LineProblem, PackDocument, PackHeader,
 };
 
 mod apply;
@@ -69,7 +69,7 @@ impl KdlPack {
         apply::replace_source(self, id, source)
     }
 
-    pub fn inherited_side(&self, place: &Place) -> Side {
+    pub fn inherited_side(&self, place: &InsertionPoint) -> Side {
         presence::inherited_side(&self.text, place)
     }
 
@@ -122,19 +122,19 @@ impl PackDocument for KdlPack {
         apply::apply(self, edit)
     }
 
-    fn changes(&self) -> Vec<FileChange> {
+    fn changes(&self) -> Vec<FileRewrite> {
         if self.text == self.original {
             return Vec::new();
         }
 
-        vec![FileChange {
+        vec![FileRewrite {
             path: self.path.clone(),
             before: Some(self.original.clone().into()),
             after: Some(self.text.clone().into()),
         }]
     }
 
-    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
+    fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError> {
         for change in changes.iter().filter(|change| change.path == self.path) {
             let on_disk = FileContents::from(self.text.clone());
             let replayed = replayed(change, Some(&on_disk))?;
@@ -150,11 +150,11 @@ impl PackDocument for KdlPack {
         Ok(())
     }
 
-    fn projects_present(&self, place: &Place, side: Side) -> Vec<String> {
+    fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
         presence::projects_present(&self.text, place, side)
     }
 
-    fn problems(&self) -> Vec<Problem> {
+    fn problems(&self) -> Vec<LineProblem> {
         problems::in_text(&self.text)
     }
 

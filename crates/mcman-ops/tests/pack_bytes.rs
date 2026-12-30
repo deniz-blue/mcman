@@ -5,7 +5,7 @@ use std::{
 };
 
 use expect_test::expect_file;
-use mcman_check::target_file::{FileContents, TargetFile};
+use mcman_check::target_file::{TargetFile, TargetFileContents};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
@@ -15,7 +15,7 @@ use mcman_kdl::KdlRead;
 use mcman_model::{
     addons::OptionalInstall,
     lockfile::{LockedTarget, Lockfile},
-    manifest::{EntryKind, TargetType},
+    manifest::{EntryNodeKind, TargetType},
     package::source::{curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin},
 };
 use mcman_modpack::{
@@ -70,7 +70,7 @@ impl Packing {
 
     async fn loose(&self, at: &str, side: Side, contents: &str) -> TargetFile {
         let file = self.stored(at, contents, at.ends_with(".sh")).await;
-        let contents = FileContents::Cached {
+        let contents = TargetFileContents::Cached {
             file,
             download: None,
         };
@@ -80,7 +80,7 @@ impl Packing {
 
     async fn downloaded(&self, at: &str, side: Side, download: Download) -> TargetFile {
         let cached = self.stored(at, &format!("bytes of {at}\n"), false).await;
-        let contents = FileContents::Download {
+        let contents = TargetFileContents::Download {
             download,
             cached: Some(cached),
         };
@@ -194,7 +194,7 @@ fn target(kind: TargetType) -> LockedTarget {
     }
 }
 
-fn target_file(at: &str, side: Side, contents: FileContents) -> TargetFile {
+fn target_file(at: &str, side: Side, contents: TargetFileContents) -> TargetFile {
     TargetFile {
         path: path(at),
         side,
@@ -202,7 +202,7 @@ fn target_file(at: &str, side: Side, contents: FileContents) -> TargetFile {
         display_name: None,
         metafile: None,
         optional: None,
-        kind: EntryKind::Use,
+        kind: EntryNodeKind::Use,
         declared_by: format!("use {at}"),
         declaring_directory: RelativePath::default(),
         contents,

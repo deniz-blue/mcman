@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, folder::FolderAddon, AddonSource};
 use mcman_store::ObjectKey;
@@ -16,7 +16,7 @@ pub struct Change {
     pub changed_lines: Option<usize>,
     pub files: Vec<RelativePath>,
     pub event: Event,
-    pub action: Action,
+    pub action: PullAction,
     pub is_conflict: bool,
     pub also_reaches: Vec<String>,
     pub is_picked_by_default: bool,
@@ -33,11 +33,11 @@ pub enum Event {
 }
 
 #[derive(Clone, Debug)]
-pub enum Action {
+pub enum PullAction {
     Add(NewUse),
     SetVersion {
         entry: WrittenEntry,
-        release: Release,
+        release: ReleaseFile,
         file: ObjectFile,
         replaces: Vec<RelativePath>,
     },
@@ -98,7 +98,7 @@ pub struct ProjectCopy {
 }
 
 impl Change {
-    pub fn new(path: &RelativePath, event: Event, action: Action) -> Self {
+    pub fn new(path: &RelativePath, event: Event, action: PullAction) -> Self {
         Self {
             path: path.to_string(),
             display_name: path.to_string(),
@@ -114,17 +114,17 @@ impl Change {
     }
 
     pub(crate) fn by_hand(path: &RelativePath, event: Event, reason: ByHandReason) -> Self {
-        Self::new(path, event, Action::ByHand { reason })
+        Self::new(path, event, PullAction::ByHand { reason })
     }
 
     pub fn can_be_taken(&self) -> bool {
-        !matches!(self.action, Action::ByHand { .. })
+        !matches!(self.action, PullAction::ByHand { .. })
     }
 
     pub fn is_taken_with_all(&self) -> bool {
         let takes_from_another = matches!(
             self.action,
-            Action::Remove {
+            PullAction::Remove {
                 is_used_by_another_non_pack_target: true,
                 ..
             }
@@ -134,7 +134,7 @@ impl Change {
     }
 }
 
-impl Action {
+impl PullAction {
     pub(crate) fn project_copies(&self) -> Vec<&ProjectCopy> {
         match self {
             Self::CopyToProject { copies, .. } => copies.iter().collect(),

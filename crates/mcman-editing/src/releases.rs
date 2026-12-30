@@ -2,7 +2,7 @@ use mcman_api::{
     curseforge::CurseForgeReleaseType,
     modrinth::{ModrinthProjectId, ModrinthVersion, ModrinthVersionQuery, ModrinthVersionType},
 };
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use mcman_model::addons::version_request::VersionRequest;
 use miette::{IntoDiagnostic, Result};
 
@@ -60,15 +60,15 @@ impl TryFrom<CurseForgeReleaseType> for ListedChannel {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DatedRelease {
-    pub release: Release,
+    pub release: ReleaseFile,
     pub date: String,
     pub channel: ListedChannel,
 }
 
-pub(super) fn release_of(version: &ModrinthVersion) -> Option<Release> {
+pub(super) fn release_of(version: &ModrinthVersion) -> Option<ReleaseFile> {
     let file = version.primary_file()?;
 
-    Some(Release {
+    Some(ReleaseFile {
         version_id: version.id.0.clone(),
         version_number: version.version_number.clone(),
         file_name: file.filename.clone(),

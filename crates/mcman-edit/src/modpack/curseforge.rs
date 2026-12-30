@@ -16,8 +16,8 @@ use crate::{
         file_entry, file_name, folder_at, inside_the_pack, joined, json, pack_entry_of,
         set_pack_field, PackField,
     },
-    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange,
-    FileContents, Listing, NewAddon, PackDocument, PackHeader, Place, Release,
+    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
+    FileRewrite, InsertionPoint, NewAddon, PackDocument, PackHeader, ProviderListing, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -86,10 +86,10 @@ impl CurseForgeDocument {
             .is_some_and(|manifest| manifest.files.iter().any(|file| file.project_id == project))
     }
 
-    fn add(&mut self, place: &Place, addon: &NewAddon) -> Result<EntryId, EditError> {
+    fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
 
-        if let Listing::CurseForge { project, file } = download.listing {
+        if let ProviderListing::CurseForge { project, file } = download.listing {
             if self.is_listed(project) {
                 return Err(EditError::AlreadyExists(addon.title.clone()));
             }
@@ -138,7 +138,7 @@ impl CurseForgeDocument {
         }
     }
 
-    fn set_version(&mut self, id: &EntryId, release: &Release) -> Result<(), EditError> {
+    fn set_version(&mut self, id: &EntryId, release: &ReleaseFile) -> Result<(), EditError> {
         let project = listed_project(id).ok_or(EditError::Unsupported)?;
         let file: u64 = release.version_id.parse().map_err(|_| {
             EditError::Invalid(format!("`{}` is not a CurseForge file", release.version_id))
@@ -278,11 +278,11 @@ impl PackDocument for CurseForgeDocument {
         })
     }
 
-    fn changes(&self) -> Vec<FileChange> {
+    fn changes(&self) -> Vec<FileRewrite> {
         self.files.changes(&[MANIFEST_NAME])
     }
 
-    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
+    fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError> {
         self.files.current = self.files.replayed(changes, &[])?;
 
         Ok(())

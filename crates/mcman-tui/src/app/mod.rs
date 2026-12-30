@@ -7,7 +7,9 @@ use std::{
     time::Instant,
 };
 
-use mcman_edit::{Entry, EntryId, EntryKind, ModrinthFile, PackDocument, PackHeader, Place};
+use mcman_edit::{
+    Entry, EntryId, EntryKind, InsertionPoint, ModrinthPin, PackDocument, PackHeader,
+};
 use mcman_editing::{
     candidate::Candidate,
     describe::{AddonInfo, DescriptionKey, Descriptions},
@@ -25,12 +27,12 @@ use crate::{
     app::confirm::lineage,
     art::IconArt,
     colors::Colors,
-    hits::{Hits, Target},
+    hits::{ClickTarget, Hits},
     icons::{Icon, IconSet},
     pictures::{Painter, Pictures},
-    rows::{below, folded_at_first, Row},
+    rows::{below, folded_at_first, EntryRow},
     settings::{Setting, Settings, SortOrder},
-    worker::Command,
+    worker::WorkerRequest,
 };
 
 mod add;
@@ -81,9 +83,9 @@ pub use pick::{PickOption, PickPage, VersionsWanted};
 pub(crate) use play::LauncherSearch;
 pub(crate) use play::{
     holds_separate_files, is_a_client_target, is_a_target, AfterSaving, ChoiceRow, Chooser, Game,
-    PlayFocus, PlayView, Question, Session,
+    PlayFocus, PlaySession, PlayView, Question,
 };
-pub use play::{Listing, PlayPage};
+pub use play::{PlayOptions, PlayPage};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
 pub use project::{ProjectFocus, ProjectView, Tab};
 pub use save_as::SaveAsPage;
@@ -105,7 +107,7 @@ pub(crate) struct ToOpen {
 
 pub(crate) struct QuickAdd {
     generation: u64,
-    place: Place,
+    place: InsertionPoint,
     candidate: Candidate,
 }
 
@@ -124,7 +126,7 @@ pub struct App {
     pub(crate) problems: Vec<String>,
     pub(crate) top: Entry,
     pub(crate) projects: Projects,
-    pub(crate) identified: HashMap<String, ModrinthFile>,
+    pub(crate) identified: HashMap<String, ModrinthPin>,
     pub(crate) asked_to_identify: HashSet<String>,
     pub(crate) descriptions: Descriptions,
     pub(crate) lookups: HashMap<DescriptionKey, Lookup>,
@@ -147,7 +149,7 @@ pub struct App {
     pub(crate) pages: Vec<Page>,
     pub(crate) notice: Option<Notice>,
     pub(crate) busy: Option<&'static str>,
-    pub(crate) commands: Vec<Command>,
+    pub(crate) commands: Vec<WorkerRequest>,
     pub(crate) generations: u64,
     pub(crate) quick_add: Option<QuickAdd>,
     pub(crate) browsing: Option<Browsing>,
@@ -158,7 +160,7 @@ pub struct App {
     pub(crate) colors: Colors,
     pub(crate) hits: Hits,
     pub(crate) pointer: Option<Position>,
-    pub(crate) last_click: Option<(Instant, Target)>,
+    pub(crate) last_click: Option<(Instant, ClickTarget)>,
     pub(crate) to_open: ToOpen,
     pub(crate) launcher_search: LauncherSearch,
     pub(crate) after_saving: Option<AfterSaving>,
@@ -333,7 +335,7 @@ impl App {
         self.document.as_ref()
     }
 
-    pub fn take_commands(&mut self, now: Instant) -> Vec<Command> {
+    pub fn take_commands(&mut self, now: Instant) -> Vec<WorkerRequest> {
         self.watch_the_cursor(now);
         self.search_when_due(now);
         self.follow_the_selected_result(now);
@@ -356,7 +358,7 @@ impl App {
         };
         let asked = self.pictures.take_asked();
         self.commands
-            .extend(asked.into_iter().map(|key| Command::Picture {
+            .extend(asked.into_iter().map(|key| WorkerRequest::Picture {
                 key,
                 painter: painter.clone(),
             }));
@@ -511,7 +513,7 @@ impl App {
         entry.holds_entries() && !self.is_the_pack(&entry.id)
     }
 
-    pub(crate) fn rows(&self) -> Vec<Row<'_>> {
+    pub(crate) fn rows(&self) -> Vec<EntryRow<'_>> {
         let wanted = self.filter.value().to_lowercase();
         let matches = |entry: &Entry| {
             self.title(entry).to_lowercase().contains(&wanted)

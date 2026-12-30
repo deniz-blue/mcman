@@ -9,7 +9,7 @@ use mcman_kdl::{
 
 use crate::{
     addons::{AddonMeta, AddonSource},
-    manifest::EntryKind,
+    manifest::EntryNodeKind,
     package::{build::PackageBuild, kdl_hash},
 };
 
@@ -116,7 +116,7 @@ impl Package {
             ..self.clone()
         };
 
-        kdl_hash(content.to_kdl(EntryKind::Package.node_name()))
+        kdl_hash(content.to_kdl(EntryNodeKind::Package.node_name()))
             .to_hex()
             .to_string()
     }
@@ -166,7 +166,7 @@ impl KdlWrite for Package {
         self.meta.write(node);
 
         for input in &self.inputs {
-            push_child(node, input.value.to_kdl(EntryKind::Use.node_name()));
+            push_child(node, input.value.to_kdl(EntryNodeKind::Use.node_name()));
         }
 
         if let Some(build) = &self.build {

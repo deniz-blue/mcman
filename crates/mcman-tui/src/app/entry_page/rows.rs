@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
+use mcman_edit::{Entry, EntryField, EntryId, EntryKind, FieldKind};
 use mcman_editing::project_page::has_project_page;
 use mcman_model::addons::AddonKind;
 
@@ -12,7 +12,7 @@ pub(crate) enum PageRow {
     Problem(String),
     Version(&'static str),
     Side,
-    Field(Field),
+    Field(EntryField),
     Overwrite,
     Update(String),
     UpdateAll(usize),
@@ -76,7 +76,7 @@ impl PageParts {
     }
 }
 
-fn is_listed(field: &Field) -> bool {
+fn is_listed(field: &EntryField) -> bool {
     let name = field.name.as_str();
     let is_seldom_set = field.kind == FieldKind::Number
         || ADDON_FIELDS_SELDOM_SET.contains(&name)
@@ -108,7 +108,7 @@ fn where_it_comes_from(entry: &Entry) -> Option<PageRow> {
 
 fn node_parts(entry: &Entry) -> PageParts {
     let is_unwritten_checksum =
-        |field: &&Field| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());
+        |field: &&EntryField| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());
     let fields = entry
         .fields
         .iter()

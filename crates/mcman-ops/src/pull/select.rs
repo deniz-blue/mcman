@@ -4,7 +4,7 @@ use mcman_io::relative_path::RelativePath;
 use miette::{bail, Result};
 
 use crate::pull::{
-    change::{Action, Change},
+    change::{Change, PullAction},
     FolderChanges,
 };
 
@@ -50,7 +50,7 @@ impl FolderChanges {
 }
 
 fn narrowed(change: &Change, files: &BTreeSet<RelativePath>) -> Change {
-    let Action::CopyToProject { copies, .. } = &change.action else {
+    let PullAction::CopyToProject { copies, .. } = &change.action else {
         return change.clone();
     };
     if files.len() == change.files.len() {
@@ -73,7 +73,7 @@ fn narrowed(change: &Change, files: &BTreeSet<RelativePath>) -> Change {
         is_conflict: copies
             .iter()
             .any(|copy| !copy.is_declared && copy.overwrites()),
-        action: Action::CopyToProject {
+        action: PullAction::CopyToProject {
             copies,
             folder: None,
         },

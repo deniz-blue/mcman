@@ -11,12 +11,12 @@ use mcman_ops::{
     play::{own_files::OwnFiles, ListedInstance, PlayAnswers},
     pull::{
         cache::ChangeCache,
-        change::{Action, Change},
+        change::{Change, PullAction},
         FolderChanges,
     },
 };
 
-use crate::app::play::Listing;
+use crate::app::play::PlayOptions;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Game {
@@ -75,8 +75,8 @@ pub(crate) enum PlayFocus {
     Backup,
 }
 
-pub(crate) struct Session {
-    pub listing: Listing,
+pub(crate) struct PlaySession {
+    pub listing: PlayOptions,
     pub played_in: ListedInstance,
     pub game: Game,
     pub pending_launch: Option<Box<PendingLaunch>>,
@@ -98,11 +98,11 @@ pub(crate) struct Session {
 }
 
 pub(crate) fn holds_separate_files(change: &Change) -> bool {
-    matches!(change.action, Action::CopyToProject { .. }) && change.files.len() > 1
+    matches!(change.action, PullAction::CopyToProject { .. }) && change.files.len() > 1
 }
 
-impl Session {
-    pub fn new(listing: Listing, played_in: ListedInstance) -> Self {
+impl PlaySession {
+    pub fn new(listing: PlayOptions, played_in: ListedInstance) -> Self {
         Self {
             listing,
             played_in,

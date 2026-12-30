@@ -36,7 +36,7 @@ pub enum ServeError {
     Stopped(#[from] tokio::task::JoinError),
 }
 
-pub(crate) struct Server<D> {
+pub(crate) struct LanguageServer<D> {
     dialect: Arc<D>,
     documents: Documents,
     requests: Requests,
@@ -57,7 +57,7 @@ pub fn serve<D: Dialect>(
     });
     connection.initialize_finish(id, initialized)?;
 
-    let mut server = Server {
+    let mut server = LanguageServer {
         dialect: Arc::new(dialect),
         documents: Documents::new(encoding),
         requests: Requests::new(connection.sender.clone(), runtime.clone()),
@@ -89,7 +89,7 @@ pub async fn serve_stdio<D: Dialect>(dialect: D) -> Result<(), ServeError> {
     served?
 }
 
-impl<D: Dialect> Server<D> {
+impl<D: Dialect> LanguageServer<D> {
     fn notification(&mut self, notification: Notification) {
         let Notification { method, params } = notification;
 

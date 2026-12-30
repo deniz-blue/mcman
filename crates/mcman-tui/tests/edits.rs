@@ -10,7 +10,7 @@ use mcman_editing::{
 };
 use mcman_ops::convert::pack_file::PackFile;
 use mcman_resolve::broken::BrokenEntrySummary;
-use mcman_tui::{App, Command, Page, Reply, SaveCommand, Settings, SortOrder};
+use mcman_tui::{App, Page, Reply, SaveCommand, Settings, SortOrder, WorkerRequest};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use std::path::Path;
 
@@ -262,7 +262,7 @@ fn saving_without_the_lockfile_says_so() {
     let mut app = manifest_app();
     keys(&mut app, "jdw");
     app.on_reply(Reply::SavePlanned(Ok(SavePlan {
-        changes: vec![mcman_edit::FileChange {
+        changes: vec![mcman_edit::FileRewrite {
             path: "mcman.kdl".into(),
             before: Some("a\n".into()),
             after: Some("b\n".into()),
@@ -294,7 +294,7 @@ fn every_entry_that_was_not_locked_is_named_with_its_reason() {
     let mut app = manifest_app();
     keys(&mut app, "jdw");
     app.on_reply(Reply::SavePlanned(Ok(SavePlan {
-        changes: vec![mcman_edit::FileChange {
+        changes: vec![mcman_edit::FileRewrite {
             path: "mcman.kdl".into(),
             before: Some("a\n".into()),
             after: Some("b\n".into()),
@@ -337,7 +337,7 @@ fn save_as_asks_for_a_path_and_lists_what_is_left_behind() {
 
     press(&mut app, &[KeyCode::Enter]);
     let asked_to_write = app.take_commands(later()).into_iter().any(|command| {
-        matches!(command, Command::Save(SaveCommand::WriteAs { output, .. }) if output == Path::new("/nowhere/copy.zip"))
+        matches!(command, WorkerRequest::Save(SaveCommand::WriteAs { output, .. }) if output == Path::new("/nowhere/copy.zip"))
     });
     assert!(asked_to_write);
 }

@@ -2,7 +2,7 @@ use crate::{
     files::FilesByPath,
     modpack::joined,
     packwiz::{index, metafile, PackwizFolderPack, METAFILE_SUFFIX},
-    Edit, EditError, EntryId, FileContents, NewAddon, Place,
+    Edit, EditError, EntryId, FileContents, InsertionPoint, NewAddon,
 };
 use mcman_model::addons::AddonSource;
 
@@ -60,23 +60,23 @@ fn take(files: &mut FilesByPath, id: &EntryId) -> Result<FileContents, EditError
     files.remove(&id.0).ok_or(EditError::NoSuchEntry)
 }
 
-fn folder_of(place: &Place) -> &str {
+fn folder_of(place: &InsertionPoint) -> &str {
     let parent = |path: &'_ str| path.rfind('/').unwrap_or(0);
 
     match place {
-        Place::Into(EntryId(folder)) => folder.trim_end_matches('/'),
-        Place::Before(EntryId(path)) | Place::After(EntryId(path)) => {
+        InsertionPoint::Into(EntryId(folder)) => folder.trim_end_matches('/'),
+        InsertionPoint::Before(EntryId(path)) | InsertionPoint::After(EntryId(path)) => {
             let path = path.trim_end_matches('/');
             &path[..parent(path)]
         }
-        Place::End => "",
+        InsertionPoint::End => "",
     }
 }
 
 fn put(
     pack: &PackwizFolderPack,
     files: &mut FilesByPath,
-    place: &Place,
+    place: &InsertionPoint,
     name: &str,
     contents: FileContents,
 ) -> Result<EntryId, EditError> {
@@ -98,7 +98,7 @@ fn put(
 fn add(
     pack: &PackwizFolderPack,
     files: &mut FilesByPath,
-    place: &Place,
+    place: &InsertionPoint,
     addon: &NewAddon,
 ) -> Result<EntryId, EditError> {
     let separator = match &addon.source {
@@ -120,7 +120,7 @@ fn add(
     let contents = FileContents::Text(metafile::written(addon)?);
 
     let place = match place {
-        Place::End => Place::Into(EntryId(addon.folder.to_owned())),
+        InsertionPoint::End => InsertionPoint::Into(EntryId(addon.folder.to_owned())),
         place => place.clone(),
     };
 
@@ -131,7 +131,7 @@ fn relocate(
     pack: &PackwizFolderPack,
     files: &mut FilesByPath,
     id: &EntryId,
-    place: &Place,
+    place: &InsertionPoint,
 ) -> Result<EntryId, EditError> {
     let contents = take(files, id)?;
     let name = id.0.rsplit('/').next().unwrap_or_default();

@@ -1,6 +1,6 @@
 use mcman_editing::describe::describer;
 use mcman_kdl::KdlNode;
-use mcman_kdl_lsp::{nodes, Document, Link as Clickable, NodeAt};
+use mcman_kdl_lsp::{nodes, Document, NodeAt, TextLink as Clickable};
 use mcman_model::{
     addons::AddonSource,
     manifest::{Line, Manifest},

@@ -5,7 +5,7 @@ use std::{
 
 use mcman_io::checksum::Checksums;
 
-use crate::{replay::replayed, EditError, FileChange};
+use crate::{replay::replayed, EditError, FileRewrite};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FileContents {
@@ -69,13 +69,13 @@ impl PackFiles {
             .filter(|path| self.original.get(*path) != self.current.get(*path))
     }
 
-    pub fn changes(&self, written_last: &[&str]) -> Vec<FileChange> {
+    pub fn changes(&self, written_last: &[&str]) -> Vec<FileRewrite> {
         let mut paths: Vec<&String> = self.changed_paths().collect();
         paths.sort_by_key(|path| written_last.iter().position(|last| *path == last));
 
         paths
             .into_iter()
-            .map(|path| FileChange {
+            .map(|path| FileRewrite {
                 path: self.root.join(path),
                 before: self.original.get(path).cloned(),
                 after: self.current.get(path).cloned(),
@@ -85,7 +85,7 @@ impl PackFiles {
 
     pub fn replayed(
         &self,
-        changes: &[FileChange],
+        changes: &[FileRewrite],
         rebuilt: &[&str],
     ) -> Result<FilesByPath, EditError> {
         let mut files = self.current.clone();

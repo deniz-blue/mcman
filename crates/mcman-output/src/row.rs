@@ -20,27 +20,27 @@ const GAUGE: &str = "{bar:28.#d9a14e.on_#4a443d/#4a443d.on_#4a443d}";
 const COUNT: &str = "{bar:28.#d9a14e.on_#4a443d/#4a443d.on_#4a443d} {pos}/{len}";
 
 #[derive(Default)]
-pub struct Shown {
+pub struct RowText {
     pub name: String,
     pub note: Option<String>,
     bytes: String,
     output: VecDeque<String>,
 }
 
-pub struct Row {
+pub struct ProgressRow {
     pub screen: Screen,
     bar: ProgressBar,
     delayed: Arc<DelayedBar>,
     depth: usize,
-    shown: Mutex<Shown>,
+    shown: Mutex<RowText>,
 }
 
-impl Row {
-    pub fn open(screen: &Screen, parent: Option<&Row>, name: String) -> Self {
+impl ProgressRow {
+    pub fn open(screen: &Screen, parent: Option<&ProgressRow>, name: String) -> Self {
         let depth = parent.map_or(1, |parent| parent.depth + 1);
-        let shown = Shown {
+        let shown = RowText {
             name,
-            ..Shown::default()
+            ..RowText::default()
         };
         let bar = ProgressBar::hidden();
         let delayed = DelayedBar::new(bar.clone(), parent.map(|parent| parent.delayed.clone()));
@@ -68,7 +68,7 @@ impl Row {
         Self::open(&self.screen, Some(self), name)
     }
 
-    pub fn change(&self, change: impl FnOnce(&mut Shown)) {
+    pub fn change(&self, change: impl FnOnce(&mut RowText)) {
         let mut shown = self.shown();
         change(&mut shown);
         self.bar.set_prefix(self.title(&shown));
@@ -111,7 +111,7 @@ impl Row {
             .print(&outcome.line(&shown.name, amount, &note.unwrap_or_default()));
     }
 
-    fn shown(&self) -> MutexGuard<'_, Shown> {
+    fn shown(&self) -> MutexGuard<'_, RowText> {
         self.shown.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
@@ -132,7 +132,7 @@ impl Row {
         2 + self.depth.saturating_sub(3) * 2
     }
 
-    fn title(&self, shown: &Shown) -> String {
+    fn title(&self, shown: &RowText) -> String {
         if self.depth == 1 {
             return ORANGE
                 .apply_to(format!("{:>GUTTER$}", shown.name))
@@ -152,7 +152,7 @@ impl Row {
         )
     }
 
-    fn message(&self, shown: &Shown) -> String {
+    fn message(&self, shown: &RowText) -> String {
         let mut message = String::new();
         if !shown.bytes.is_empty() {
             let _ = write!(message, " {}", GRAY.apply_to(&shown.bytes));
@@ -175,7 +175,7 @@ impl Row {
     }
 }
 
-impl Drop for Row {
+impl Drop for ProgressRow {
     fn drop(&mut self) {
         self.bar.finish_and_clear();
         if let Some(parent) = &self.delayed.parent {

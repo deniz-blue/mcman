@@ -10,9 +10,9 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{bases_of, App, ProjectFocus},
-    hits::Target,
+    hits::ClickTarget,
     icons::IconSet,
-    markdown::{self, Bases, Block},
+    markdown::{self, Bases, MarkdownBlock},
     view::{bold, column, project::runs_on, version_style},
 };
 
@@ -45,7 +45,7 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
             (_, true) => app.colors.hover,
             _ => Style::default(),
         };
-        app.hits.add(place, Target::Item(index));
+        app.hits.add(place, ClickTarget::Item(index));
         frame.render_widget(Paragraph::new(lines).style(style), place);
     }
 }
@@ -108,8 +108,8 @@ fn changelog(app: &App, text: &str, bases: &Bases, width: u16) -> Vec<Line<'stat
     markdown::blocks(text, bases, width, &app.colors)
         .into_iter()
         .map(|block| match block {
-            Block::Text(line) => line,
-            Block::Pictures(pictures) => {
+            MarkdownBlock::Text(line) => line,
+            MarkdownBlock::Pictures(pictures) => {
                 let words: Vec<String> = pictures.into_iter().map(|picture| picture.alt).collect();
 
                 Line::styled(words.join(" "), app.colors.dim)

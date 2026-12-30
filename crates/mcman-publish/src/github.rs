@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use mcman_api::github::{GitHubAssetState, GitHubClient, GitHubNewRelease, GitHubRelease};
 use miette::{bail, Result};
 
-use crate::release::{Channel, Release, ReleaseUpload};
+use crate::release::{PackRelease, ReleaseUpload, UploadChannel};
 use mcman_model::addons::github::RepositoryName;
 use mcman_resolve::context::AppContext;
 
@@ -18,7 +18,7 @@ impl GitHubUpload {
     pub async fn prepare(
         ctx: &AppContext,
         repository: &RepositoryName,
-        release: &Release,
+        release: &PackRelease,
     ) -> Result<Self> {
         let (owner, name) = (repository.owner(), repository.name());
         let client = client(ctx, ctx.credentials.github_token.clone());
@@ -73,7 +73,7 @@ impl ReleaseUpload for GitHubUpload {
         self.found.is_none()
     }
 
-    async fn send(&self, release: &Release, token: &str) -> Result<String> {
+    async fn send(&self, release: &PackRelease, token: &str) -> Result<String> {
         let client = client(&self.ctx, Some(token.to_owned()));
         let (owner, name) = (self.repository.owner(), self.repository.name());
         let filled = if let Some(found) = &self.found {
@@ -83,7 +83,7 @@ impl ReleaseUpload for GitHubUpload {
                 tag_name: release.version.clone(),
                 name: format!("{} {}", release.pack_name, release.version),
                 body: release.changelog.clone(),
-                prerelease: release.channel != Channel::Release,
+                prerelease: release.channel != UploadChannel::Release,
             };
             client.create_draft_release(owner, name, &new).await?
         };

@@ -2,7 +2,7 @@ use mcman_mmc::LauncherKind;
 use mcman_ops::play::ListedInstance;
 use tui_input::Input;
 
-use crate::app::play::{Listing, Session};
+use crate::app::play::{PlayOptions, PlaySession};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ChoiceRow {
@@ -19,15 +19,15 @@ impl ChoiceRow {
 }
 
 pub(crate) struct Chooser {
-    pub listing: Listing,
+    pub listing: PlayOptions,
     pub filter: Input,
     pub shows_others: bool,
     pub selected: usize,
-    pub was_playing: Option<Box<Session>>,
+    pub was_playing: Option<Box<PlaySession>>,
 }
 
 impl Chooser {
-    pub fn new(listing: Listing, was_playing: Option<Box<Session>>) -> Self {
+    pub fn new(listing: PlayOptions, was_playing: Option<Box<PlaySession>>) -> Self {
         Self {
             listing,
             filter: Input::default(),

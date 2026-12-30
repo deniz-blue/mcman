@@ -7,7 +7,7 @@ use ratatui::{
 
 use crate::{
     app::{App, ProjectFocus},
-    hits::Target,
+    hits::ClickTarget,
     pictures::{Fill, PictureKey},
     view::{bold, project::picture},
 };
@@ -47,9 +47,9 @@ impl Caption {
                 ARROW,
                 1,
             );
-            app.hits.add(previous, Target::TurnPicture(-1));
+            app.hits.add(previous, ClickTarget::TurnPicture(-1));
             app.hits
-                .add(next.intersection(area), Target::TurnPicture(1));
+                .add(next.intersection(area), ClickTarget::TurnPicture(1));
         }
         let words = [Line::from(spans), Line::styled(self.words, app.colors.dim)];
         let place =

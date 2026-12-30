@@ -6,9 +6,9 @@ use crate::MmcError;
 
 const SECTION: &str = "General";
 
-pub(crate) struct Settings(Ini);
+pub(crate) struct InstanceConfig(Ini);
 
-impl Settings {
+impl InstanceConfig {
     pub fn read(path: &Path) -> Result<Option<Self>, MmcError> {
         let options = ParseOption {
             enabled_quote: true,
@@ -77,7 +77,7 @@ fn escaped(value: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{settings_text, Settings};
+    use super::{settings_text, InstanceConfig};
 
     // Written by Qt 6 with `QSettings`.
     const WRITTEN_BY_QT: &str = r#"[General]
@@ -119,7 +119,9 @@ unicode=ąčę ✓ モッド
         let path = folder.path().join("written.cfg");
         std::fs::write(&path, WRITTEN_BY_QT).expect("writes");
 
-        let settings = Settings::read(&path).expect("reads").expect("is there");
+        let settings = InstanceConfig::read(&path)
+            .expect("reads")
+            .expect("is there");
 
         for (key, value) in VALUES {
             assert_eq!(settings.get(key), Some(value), "{key}");
@@ -132,7 +134,9 @@ unicode=ąčę ✓ モッド
         let path = folder.path().join("instance.cfg");
         std::fs::write(&path, "InstanceType=OneSix\nname=Old one\n").expect("writes");
 
-        let settings = Settings::read(&path).expect("reads").expect("is there");
+        let settings = InstanceConfig::read(&path)
+            .expect("reads")
+            .expect("is there");
 
         assert_eq!(settings.get("name"), Some("Old one"));
     }

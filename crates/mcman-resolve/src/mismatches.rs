@@ -1,6 +1,6 @@
 use mcman_model::{
     lockfile::{Locked, LockedTarget},
-    manifest::EntryKind,
+    manifest::EntryNodeKind,
 };
 use miette::{Diagnostic, LabeledSpan, Report, Result};
 use thiserror::Error;
@@ -46,13 +46,13 @@ impl Mismatches {
                 self.line(format!("`{name}` has other platforms locked"));
             }
             self.compare_entries(&held.addons, &now.addons, &failed, |source| {
-                (source.entry_name(), EntryKind::Use.label(source))
+                (source.entry_name(), EntryNodeKind::Use.label(source))
             });
             self.compare_entries(&held.includes, &now.includes, &failed, |include| {
                 (include.entry_name(), include.label())
             });
             self.compare_entries(&held.packages, &now.packages, &failed, |package| {
-                let label = EntryKind::Package.label(&package.name);
+                let label = EntryNodeKind::Package.label(&package.name);
                 (package.name.clone(), label)
             });
         }

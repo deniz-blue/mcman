@@ -16,8 +16,8 @@ use mcman_publish::{
     certificate::CertificateFingerprint,
     changelog::{previous_release, PreviousRelease},
     destination::{Destination, ReleasePage, ServerDestination},
-    release::{Channel, PendingRelease},
-    upload::{PasswordPrompt, Server, Upload},
+    release::{PendingRelease, UploadChannel},
+    upload::{PasswordPrompt, RemoteServer, Upload},
 };
 use mcman_resolve::{
     context::AppContext, package_cache::object_file::ObjectFile, project::Project,
@@ -52,7 +52,7 @@ pub struct PublishArgs {
     pub changelog: Option<PathBuf>,
     /// Kind of modpack release [default: release]
     #[arg(long)]
-    pub channel: Option<Channel>,
+    pub channel: Option<UploadChannel>,
 }
 
 struct Changelog {
@@ -126,7 +126,7 @@ impl PublishArgs {
         };
         let ask_password: Option<&PasswordPrompt> =
             if terminal { Some(&ask_password) } else { None };
-        let server = Server::connect(destination, &ctx.credentials, ask_password).await?;
+        let server = RemoteServer::connect(destination, &ctx.credentials, ask_password).await?;
         let mut upload = server.compare(ctx, built, &TaskReporter::open()).await?;
         print_stdout(&plan(&upload))?;
 

@@ -10,14 +10,14 @@ pub struct ModMetadata {
     pub id: String,
     pub name: String,
     pub version: String,
-    pub provides: Vec<ProvidedMod>,
+    pub provides: Vec<ProvidedModVersion>,
     pub relations: Vec<Relation>,
     pub runs_on: Side,
     pub api_version: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ProvidedMod {
+pub struct ProvidedModVersion {
     pub id: String,
     pub version: String,
 }
@@ -25,14 +25,14 @@ pub struct ProvidedMod {
 #[derive(Clone, Debug)]
 pub struct Relation {
     pub kind: DependencyKind,
-    pub any_of: Vec<WantedMod>,
+    pub any_of: Vec<ModRequirement>,
     pub side: Side,
     pub unless: Vec<String>,
     pub met_by_disabled_mods: bool,
 }
 
 #[derive(Clone, Debug)]
-pub struct WantedMod {
+pub struct ModRequirement {
     pub id: String,
     pub versions: VersionRule,
 }
@@ -50,7 +50,7 @@ impl ModMetadata {
                 String::new()
             }
         });
-        let provides = declared.provides.iter().map(|provided| ProvidedMod {
+        let provides = declared.provides.iter().map(|provided| ProvidedModVersion {
             id: provided.id.clone(),
             version: provided.version.clone().unwrap_or_else(|| version.clone()),
         });
@@ -79,7 +79,7 @@ impl Relation {
             .any_of
             .iter()
             .map(|wanted| {
-                Ok(WantedMod {
+                Ok(ModRequirement {
                     id: wanted.id.clone(),
                     versions: VersionRule::written_in(file, &wanted.versions)?,
                 })

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use mcman_io::relative_path::RelativePath;
-use mcman_model::manifest::EntryKind;
+use mcman_model::manifest::EntryNodeKind;
 use mcman_types::Side;
 use miette::Diagnostic;
 use thiserror::Error;
@@ -30,7 +30,7 @@ pub(super) fn one_file_per_path(
             files.sort_by_key(|file| file.side != Side::Both);
         }
     }
-    let mut merged = FilesByPath {
+    let mut merged = MergedFiles {
         files: Vec::with_capacity(declared.len() + included.len()),
         at_path: HashMap::new(),
         holds_a_file_per_side,
@@ -44,14 +44,14 @@ pub(super) fn one_file_per_path(
     Ok(merged.files)
 }
 
-struct FilesByPath {
+struct MergedFiles {
     files: Vec<TargetFile>,
     at_path: HashMap<RelativePath, Vec<usize>>,
     holds_a_file_per_side: bool,
     writes_metafiles: bool,
 }
 
-impl FilesByPath {
+impl MergedFiles {
     fn add(&mut self, mut file: TargetFile) -> Result<(), TwoFilesAtOnePath> {
         if is_included(&file) {
             let Some(side) = self.side_not_replaced(&file) else {
@@ -133,7 +133,7 @@ impl FilesByPath {
 }
 
 fn is_included(file: &TargetFile) -> bool {
-    file.kind == EntryKind::Include
+    file.kind == EntryNodeKind::Include
 }
 
 fn absorb(held: &mut TargetFile, added: &TargetFile) {

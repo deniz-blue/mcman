@@ -12,7 +12,7 @@ use mcman_model::{
 use crate::{
     entry_name,
     kdl::{fields, nodes},
-    Entry, EntryId, EntryKind, EntrySource, Field, FieldKind, ModrinthRef,
+    Entry, EntryField, EntryId, EntryKind, EntrySource, FieldKind, ModrinthRef,
 };
 
 pub fn entry_of(node: &KdlNode, id: EntryId, description: Option<&NodeDescription>) -> Entry {
@@ -68,7 +68,7 @@ fn kind_of(node_name: &str) -> EntryKind {
     }
 }
 
-fn is_a_version(field: &Field) -> bool {
+fn is_a_version(field: &EntryField) -> bool {
     matches!(field.kind, FieldKind::PlatformVersion(_))
         || ["version", "build"].contains(&field.name.as_str())
 }

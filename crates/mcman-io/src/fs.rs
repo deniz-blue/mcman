@@ -218,12 +218,15 @@ pub fn is_executable(_metadata: &std::fs::Metadata) -> bool {
 pub const GIT_DIRECTORY: &str = ".git";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Listed {
+pub struct FolderEntry {
     pub path: PathBuf,
     pub is_directory: bool,
 }
 
-pub async fn entries_in(directory: &Path, skipped_names: &[&str]) -> Result<Vec<Listed>, FsError> {
+pub async fn entries_in(
+    directory: &Path,
+    skipped_names: &[&str],
+) -> Result<Vec<FolderEntry>, FsError> {
     let mut entries = tokio::fs::read_dir(directory)
         .await
         .map_err(FsError::wrap("could not read", directory))?;
@@ -240,7 +243,7 @@ pub async fn entries_in(directory: &Path, skipped_names: &[&str]) -> Result<Vec<
 
         let path = entry.path();
         let is_directory = metadata(&path).await?.is_dir();
-        listed.push(Listed { path, is_directory });
+        listed.push(FolderEntry { path, is_directory });
     }
 
     Ok(listed)

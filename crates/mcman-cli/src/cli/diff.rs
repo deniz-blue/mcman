@@ -72,7 +72,7 @@ pub(crate) enum Format {
     Markdown,
 }
 
-struct Section {
+struct DiffSection {
     title: &'static str,
     lines: Vec<String>,
 }
@@ -100,7 +100,7 @@ impl Format {
         })
     }
 
-    fn block(self, section: &Section) -> String {
+    fn block(self, section: &DiffSection) -> String {
         let mut block = match self {
             Self::Terminal => format!("{}\n", section.title.to_lowercase()),
             Self::Markdown => format!("### {}\n", section.title),
@@ -129,7 +129,7 @@ impl Format {
         added.chain(removed).collect()
     }
 
-    fn sections(self, diff: &LockfileDiff) -> [Section; 7] {
+    fn sections(self, diff: &LockfileDiff) -> [DiffSection; 7] {
         let mut addons: Vec<&TargetedChange<AddonChange>> = diff.addons.iter().collect();
         addons.sort_by_key(|targeted| targeted.change.current().title.to_lowercase());
 
@@ -141,7 +141,7 @@ impl Format {
                 .collect()
         };
         [
-            Section {
+            DiffSection {
                 title: "Platform",
                 lines: diff
                     .platforms
@@ -151,29 +151,29 @@ impl Format {
                     })
                     .collect(),
             },
-            Section {
+            DiffSection {
                 title: "Added",
                 lines: addon_lines(|change| matches!(change, AddonChange::Added(_))),
             },
-            Section {
+            DiffSection {
                 title: "Updated",
                 lines: addon_lines(|change| {
                     matches!(change, AddonChange::Changed { before, after }
                         if !before.has_same_files_as(after))
                 }),
             },
-            Section {
+            DiffSection {
                 title: "Changed",
                 lines: addon_lines(|change| {
                     matches!(change, AddonChange::Changed { before, after }
                         if before.has_same_files_as(after))
                 }),
             },
-            Section {
+            DiffSection {
                 title: "Removed",
                 lines: addon_lines(|change| matches!(change, AddonChange::Removed(_))),
             },
-            Section {
+            DiffSection {
                 title: "Files",
                 lines: diff
                     .files
@@ -183,7 +183,7 @@ impl Format {
                     })
                     .collect(),
             },
-            Section {
+            DiffSection {
                 title: "Targets",
                 lines: self.target_lines(diff),
             },

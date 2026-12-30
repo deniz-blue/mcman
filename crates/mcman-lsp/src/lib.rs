@@ -2,7 +2,8 @@ use std::ops::Range;
 
 use mcman_kdl::NodeDescription;
 use mcman_kdl_lsp::{
-    serve_stdio, Action, Dialect, Document, Finding, Hint, Link, Place, ServeError, Suggestion,
+    serve_stdio, CompletionSite, Dialect, Document, DocumentFinding, InlineHint, QuickFix,
+    ServeError, Suggestion, TextLink,
 };
 use mcman_model::manifest::Manifest;
 use mcman_resolve::context::AppContext;
@@ -41,15 +42,15 @@ impl Dialect for McmanDialect {
         Manifest::describe()
     }
 
-    fn diagnostics(&self, document: &Document) -> Vec<Finding> {
+    fn diagnostics(&self, document: &Document) -> Vec<DocumentFinding> {
         findings::in_text(&document.text)
     }
 
-    async fn slow_diagnostics(&self, document: &Document) -> Vec<Finding> {
+    async fn slow_diagnostics(&self, document: &Document) -> Vec<DocumentFinding> {
         findings::from_services(&self.context, document).await
     }
 
-    async fn saved_file_diagnostics(&self, document: &Document) -> Vec<Finding> {
+    async fn saved_file_diagnostics(&self, document: &Document) -> Vec<DocumentFinding> {
         let (context, document) = (self.context.clone(), document.clone());
         let runtime = Handle::current();
         let checked =
@@ -58,23 +59,23 @@ impl Dialect for McmanDialect {
         checked.await.unwrap_or_default()
     }
 
-    async fn suggestions(&self, document: &Document, place: &Place) -> Vec<Suggestion> {
+    async fn suggestions(&self, document: &Document, place: &CompletionSite) -> Vec<Suggestion> {
         suggestions::for_place(&self.context, document, place).await
     }
 
-    async fn hover(&self, document: &Document, place: &Place) -> Option<String> {
+    async fn hover(&self, document: &Document, place: &CompletionSite) -> Option<String> {
         hover::about(&self.context, document, place).await
     }
 
-    async fn hints(&self, document: &Document) -> Vec<Hint> {
+    async fn hints(&self, document: &Document) -> Vec<InlineHint> {
         hints::of_versions(&self.context, document).await
     }
 
-    async fn actions(&self, document: &Document, selected: Range<usize>) -> Vec<Action> {
+    async fn actions(&self, document: &Document, selected: Range<usize>) -> Vec<QuickFix> {
         actions::for_selection(&self.context, document, selected).await
     }
 
-    fn links(&self, document: &Document) -> Vec<Link> {
+    fn links(&self, document: &Document) -> Vec<TextLink> {
         links::to_pages(document)
     }
 }

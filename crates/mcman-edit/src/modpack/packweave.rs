@@ -18,9 +18,9 @@ use crate::{
         check_project_is_new, file_entry, file_name, folder_at, joined, json, pack_entry_of,
         set_pack_field, PackField,
     },
-    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange,
-    FileContents, Listing, ModrinthRef, NewAddon, PackDocument, PackHeader, PinnedDownload, Place,
-    Release, Setting,
+    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
+    FileRewrite, Inheritable, InsertionPoint, ModrinthRef, NewAddon, PackDocument, PackHeader,
+    PinnedDownload, ProviderListing, ReleaseFile,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -96,7 +96,7 @@ fn details_of(
 }
 
 fn content_type_at(
-    place: &Place,
+    place: &InsertionPoint,
     manifest: &PackweaveManifest,
     addon_folder: &str,
     folder: &str,
@@ -104,7 +104,7 @@ fn content_type_at(
     PackweaveContentType::ALL
         .into_iter()
         .find(|kind| match place {
-            Place::End => kind.folder_in_game() == addon_folder,
+            InsertionPoint::End => kind.folder_in_game() == addon_folder,
             _ => manifest
                 .folder_in_game(*kind)
                 .is_ok_and(|of| of.to_string() == folder),
@@ -135,7 +135,7 @@ fn source_of_addition(
     };
 
     Ok(match &download.listing {
-        Listing::Modrinth { project, version } => (
+        ProviderListing::Modrinth { project, version } => (
             PackweaveProvider::Modrinth,
             PackweaveSource {
                 id: Some(project.clone()),
@@ -143,7 +143,7 @@ fn source_of_addition(
                 ..file
             },
         ),
-        Listing::CurseForge { project, file: id } => (
+        ProviderListing::CurseForge { project, file: id } => (
             PackweaveProvider::Curseforge,
             PackweaveSource {
                 id: Some(project.to_string()),
@@ -151,7 +151,7 @@ fn source_of_addition(
                 ..file
             },
         ),
-        Listing::Url => (
+        ProviderListing::Url => (
             PackweaveProvider::Url,
             PackweaveSource {
                 url: Some(download.url.clone()),
@@ -214,7 +214,7 @@ impl PackweaveDocument {
             .map(|folder| folder.to_string())
             .unwrap_or_default();
         entry.node = Addon::NODE_NAME;
-        entry.side = Setting {
+        entry.side = Inheritable {
             own: Some(content.runs_on()),
             inherited: None,
         };
@@ -259,7 +259,7 @@ impl PackweaveDocument {
         }
     }
 
-    fn add(&mut self, place: &Place, addon: &NewAddon) -> Result<EntryId, EditError> {
+    fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
         let manifest = self.manifest().ok_or(EditError::Unsupported)?;
@@ -282,7 +282,9 @@ impl PackweaveDocument {
         }
         let mut written = serde_json::to_value(&content)
             .map_err(|error| EditError::Invalid(error.to_string()))?;
-        if let (Some(number), Listing::Modrinth { .. }) = (&addon.version, &download.listing) {
+        if let (Some(number), ProviderListing::Modrinth { .. }) =
+            (&addon.version, &download.listing)
+        {
             written["sources"]["modrinth"]["versionNumber"] = json!(number);
         }
         let text = json::new_document(&written)?;
@@ -368,7 +370,7 @@ impl PackweaveDocument {
         })
     }
 
-    fn set_version(&mut self, id: &EntryId, release: &Release) -> Result<(), EditError> {
+    fn set_version(&mut self, id: &EntryId, release: &ReleaseFile) -> Result<(), EditError> {
         let content = self.content(&id.0).ok_or(EditError::Unsupported)?;
         let provider = json!(content.preferred);
         let provider = provider.as_str().unwrap_or_default().to_owned();
@@ -594,11 +596,11 @@ impl PackDocument for PackweaveDocument {
         Ok(applied)
     }
 
-    fn changes(&self) -> Vec<FileChange> {
+    fn changes(&self) -> Vec<FileRewrite> {
         self.files.changes(&[INDEX_JSON, MODPACK_JSON])
     }
 
-    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
+    fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError> {
         let mut files = self.files.replayed(changes, &[INDEX_JSON])?;
         if files != self.files.current {
             refresh_index(&self.files.current, &mut files)?;

@@ -9,7 +9,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     describe::Support,
     project_page::{
-        Dependency, Licence, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
+        Licence, Need, PageLink, PageRelease, PageRequest, Picture, ProjectDependency, ProjectPage,
     },
     releases::dated_release,
 };
@@ -80,7 +80,7 @@ fn releases(versions: &[ModrinthVersion], titles: &HashMap<String, String>) -> V
                 let need = need(wanted.dependency_type)?;
                 let title = titles.get(&project).unwrap_or(&project).clone();
 
-                Some(Dependency {
+                Some(ProjectDependency {
                     project,
                     title,
                     need,

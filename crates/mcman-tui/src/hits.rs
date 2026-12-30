@@ -6,7 +6,7 @@ use ratatui::{
 use crate::app::{crumbs::Go, PlayFocus, Tab};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum Target {
+pub(crate) enum ClickTarget {
     Row(usize),
     Fold(usize),
     Key(KeyEvent),
@@ -27,18 +27,18 @@ pub(crate) enum Target {
 }
 
 #[derive(Default)]
-pub(crate) struct Hits(Vec<(Rect, Target)>);
+pub(crate) struct Hits(Vec<(Rect, ClickTarget)>);
 
 impl Hits {
     pub fn clear(&mut self) {
         self.0.clear();
     }
 
-    pub fn add(&mut self, area: Rect, target: Target) {
+    pub fn add(&mut self, area: Rect, target: ClickTarget) {
         self.0.push((area, target));
     }
 
-    pub fn area_of(&self, wanted: &Target) -> Option<Rect> {
+    pub fn area_of(&self, wanted: &ClickTarget) -> Option<Rect> {
         self.0
             .iter()
             .rev()
@@ -46,7 +46,7 @@ impl Hits {
             .map(|(area, _)| *area)
     }
 
-    pub fn at(&self, position: Position) -> Option<&(Rect, Target)> {
+    pub fn at(&self, position: Position) -> Option<&(Rect, ClickTarget)> {
         self.0
             .iter()
             .rev()

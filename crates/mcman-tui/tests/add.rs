@@ -9,7 +9,7 @@ use mcman_editing::{
     source_kind::SourceKind,
 };
 use mcman_model::addons::{papermc::PaperMcAddon, AddonSource};
-use mcman_tui::{App, Browsing, Command, IconSet, Page, Painter, Settings};
+use mcman_tui::{App, Browsing, IconSet, Page, Painter, Settings, WorkerRequest};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui_image::picker::{Picker, ProtocolType};
 
@@ -33,7 +33,7 @@ fn search_waits_for_a_pause_and_shows_results() {
     assert!(app.take_commands(Instant::now()).is_empty());
 
     let sent = answer_search(&mut app, vec![hit("Iris Shaders")]);
-    let Command::Find { request, .. } = sent else {
+    let WorkerRequest::Find { request, .. } = sent else {
         panic!("a search")
     };
     assert_eq!(request.text, "io");
@@ -142,7 +142,7 @@ fn a_link_the_pack_cannot_hold_says_so() {
     assert!(app
         .take_commands(later())
         .iter()
-        .all(|command| !matches!(command, Command::Find { .. })));
+        .all(|command| !matches!(command, WorkerRequest::Find { .. })));
 }
 
 #[test]
@@ -184,7 +184,7 @@ fn an_answer_to_an_older_search_is_dropped() {
     let mut app = manifest_app();
     search(&mut app, "ab");
     let sent = app.take_commands(later());
-    let Some(Command::Find { generation, .. }) = sent.last() else {
+    let Some(WorkerRequest::Find { generation, .. }) = sent.last() else {
         panic!("a search")
     };
     keys(&mut app, "c");

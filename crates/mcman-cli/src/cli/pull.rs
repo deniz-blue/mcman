@@ -34,9 +34,9 @@ pub struct PullArgs {
     pub dry_run: bool,
 }
 
-struct Choice(Change);
+struct ChangeChoice(Change);
 
-impl fmt::Display for Choice {
+impl fmt::Display for ChangeChoice {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&line(&self.0))
     }
@@ -128,7 +128,7 @@ fn ask(project: &Project, found: &FolderChanges) -> Result<Option<Vec<Change>>> 
         .map(|(index, _)| index)
         .collect();
     let question = format!("Take which from {}?", shown(project, found));
-    let answer = MultiSelect::new(&question, choices.into_iter().map(Choice).collect())
+    let answer = MultiSelect::new(&question, choices.into_iter().map(ChangeChoice).collect())
         .with_default(&picked)
         .with_page_size(LONGEST_PROMPT)
         .with_formatter(&|chosen| format!("{} chosen", chosen.len()))

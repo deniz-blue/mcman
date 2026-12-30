@@ -3,7 +3,7 @@ mod common;
 use common::*;
 use mcman_editing::platform_versions::PlatformVersion;
 use mcman_model::{manifest::TargetType, platform::PlatformKind};
-use mcman_tui::{App, Command, IconSet, Page, Reply};
+use mcman_tui::{App, IconSet, Page, Reply, WorkerRequest};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 const SIZE: (u16, u16) = (80, 24);
@@ -119,7 +119,7 @@ fn versions(app: &mut App, listed: &[&str]) {
         .take_commands(std::time::Instant::now())
         .into_iter()
         .find_map(|command| match command {
-            Command::PlatformVersions(wanted) => Some(wanted),
+            WorkerRequest::PlatformVersions(wanted) => Some(wanted),
             _ => None,
         })
         .unwrap();

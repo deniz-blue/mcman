@@ -3,7 +3,7 @@ use mcman_kdl::Spanned;
 use mcman_model::{
     addons::AddonSource,
     lockfile::{Locked, LockedPackage},
-    manifest::{EntryKind, Package},
+    manifest::{EntryNodeKind, Package},
     package::{folder::PinnedFolder, recipe::BuildRecipe, source::PinnedInput, ResolvedPackage},
 };
 
@@ -68,7 +68,7 @@ impl ResolveContext<'_> {
         let resolved: Vec<Vec<PinnedInput>> = stream::iter(declared)
             .then(|input| async move {
                 self.resolve_input(&input.value).await.map_err(|source| {
-                    let label = EntryKind::Use.label(&input.value);
+                    let label = EntryNodeKind::Use.label(&input.value);
 
                     ResolveError::provider(&label, input.span, source)
                 })
@@ -119,7 +119,7 @@ pub async fn recipe_of(
     .await
     .map_err(|source| {
         ResolveError::provider(
-            &EntryKind::Package.label(&declaration.name),
+            &EntryNodeKind::Package.label(&declaration.name),
             declaration.span,
             source,
         )

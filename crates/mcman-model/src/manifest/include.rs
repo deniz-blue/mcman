@@ -3,11 +3,11 @@ use std::fmt;
 use kdl::KdlNode;
 use mcman_io::{checksum::Checksums, location::Location};
 use mcman_kdl::{
-    kdl_variants, push_child, ChildNode, Choice, EntryDescription, KdlMaybeRead, KdlNamedNode,
-    KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
+    kdl_variants, push_child, AllowedValue, ChildNode, EntryDescription, KdlMaybeRead,
+    KdlNamedNode, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
 };
 
-use crate::{addons::AddonSource, manifest::EntryKind};
+use crate::{addons::AddonSource, manifest::EntryNodeKind};
 
 const PACK_FORMAT: EntryDescription =
     EntryDescription::new("pack format", ValueKind::Variant, "the format of the pack");
@@ -19,9 +19,9 @@ const LOCATION: EntryDescription = EntryDescription::new(
 const EXCLUDED_BY: EntryDescription = EntryDescription::new(
     "excluded by",
     ValueKind::OneOf(&[
-        Choice::new(Exclude::MODRINTH, "a Modrinth project of the pack"),
-        Choice::new(Exclude::CURSEFORGE, "a CurseForge project of the pack"),
-        Choice::new(Exclude::FILE, "files by where they're installed"),
+        AllowedValue::new(Exclude::MODRINTH, "a Modrinth project of the pack"),
+        AllowedValue::new(Exclude::CURSEFORGE, "a CurseForge project of the pack"),
+        AllowedValue::new(Exclude::FILE, "files by where they're installed"),
     ]),
     "What names the thing to leave out",
 );
@@ -103,12 +103,12 @@ impl Include {
             IncludedFrom::Location(location) => {
                 let unpinned = IncludedPack::at(location.clone());
 
-                EntryKind::Include.label(&self.kind().holding(unpinned))
+                EntryNodeKind::Include.label(&self.kind().holding(unpinned))
             }
             IncludedFrom::Use(source) => format!(
                 "{} {{ {} }}",
-                EntryKind::Include.label(&self.type_name()),
-                EntryKind::Use.label(source),
+                EntryNodeKind::Include.label(&self.type_name()),
+                EntryNodeKind::Use.label(source),
             ),
         }
     }

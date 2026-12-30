@@ -29,7 +29,7 @@ pub struct AddonState {
     identity: AddonIdentity,
     file_names: Vec<String>,
     aliases: Vec<String>,
-    contents: Vec<Content>,
+    contents: Vec<AddonContent>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,7 +39,7 @@ struct AddonIdentity {
 }
 
 #[derive(Clone, Debug)]
-enum Content {
+enum AddonContent {
     Download(Download),
     Commit(String),
     Archive(Checksums),
@@ -47,8 +47,8 @@ enum Content {
     LocalFile(Checksums),
 }
 
-impl Content {
-    fn is_same_as(&self, other: &Content) -> bool {
+impl AddonContent {
+    fn is_same_as(&self, other: &AddonContent) -> bool {
         match (self, other) {
             (Self::Download(one), Self::Download(other)) => one.is_same_file_as(other),
             (Self::Commit(one), Self::Commit(other))
@@ -137,7 +137,7 @@ impl AddonState {
 
     fn shares_a_file_with(&self, other: &AddonState) -> bool {
         self.contents.iter().any(|content| {
-            matches!(content, Content::Download(_))
+            matches!(content, AddonContent::Download(_))
                 && other.contents.iter().any(|held| content.is_same_as(held))
         })
     }
@@ -252,7 +252,7 @@ impl AddonState {
                 .iter()
                 .filter_map(|input| match input {
                     PinnedInput::Archive(archive) => {
-                        Some(Content::Archive(archive.checksums.clone()))
+                        Some(AddonContent::Archive(archive.checksums.clone()))
                     }
                     _ => None,
                 })
@@ -422,21 +422,21 @@ fn aliases_of(
     .collect()
 }
 
-fn contents_of(packages: &[ResolvedPackage]) -> Vec<Content> {
+fn contents_of(packages: &[ResolvedPackage]) -> Vec<AddonContent> {
     packages
         .iter()
         .flat_map(|package| &package.inputs)
         .flat_map(|input| match input {
-            PinnedInput::Download(download) => vec![Content::Download(download.clone())],
-            PinnedInput::Git(git) => vec![Content::Commit(git.commit.clone())],
-            PinnedInput::Text(text) => vec![Content::LocalText(text.contents.clone())],
+            PinnedInput::Download(download) => vec![AddonContent::Download(download.clone())],
+            PinnedInput::Git(git) => vec![AddonContent::Commit(git.commit.clone())],
+            PinnedInput::Text(text) => vec![AddonContent::LocalText(text.contents.clone())],
             PinnedInput::Archive(archive) => {
-                vec![Content::Archive(archive.checksums.clone())]
+                vec![AddonContent::Archive(archive.checksums.clone())]
             }
             PinnedInput::Folder(folder) => folder
                 .files
                 .iter()
-                .map(|file| Content::LocalFile(file.checksums.clone()))
+                .map(|file| AddonContent::LocalFile(file.checksums.clone()))
                 .collect(),
         })
         .collect()

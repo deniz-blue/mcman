@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use mcman_edit::{kdl::KdlPack, Edit, Entry, PackDocument, PackHeader, Release};
+use mcman_edit::{kdl::KdlPack, Edit, Entry, PackDocument, PackHeader, ReleaseFile};
 use mcman_editing::{
     lock::locked_versions,
     lookup::{look_up, EntryKey, ProjectInfo, Projects},
@@ -63,7 +63,7 @@ impl PackEntries {
         self.projects.get(&EntryKey::of(entry)?)
     }
 
-    pub fn update_for(&self, entry: &Entry) -> Option<&Release> {
+    pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
         self.info(entry)?
             .update_for(entry)
             .filter(|_| entry.actions.update)

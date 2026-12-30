@@ -6,7 +6,7 @@ use tui_input::Input;
 
 use crate::{
     app::{keys::scrolled, App, Page},
-    worker::{Command, SaveCommand},
+    worker::{SaveCommand, WorkerRequest},
 };
 
 pub(crate) const SAVING_AS: &str = "saving";
@@ -97,10 +97,11 @@ impl App {
 
     fn write_as(&mut self, output: PathBuf) {
         self.busy = Some(SAVING_AS);
-        self.commands.push(Command::Save(SaveCommand::WriteAs {
-            file: self.file.clone(),
-            document: self.document.duplicate(),
-            output,
-        }));
+        self.commands
+            .push(WorkerRequest::Save(SaveCommand::WriteAs {
+                file: self.file.clone(),
+                document: self.document.duplicate(),
+                output,
+            }));
     }
 }

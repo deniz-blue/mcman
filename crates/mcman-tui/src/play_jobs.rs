@@ -21,7 +21,7 @@ use mcman_resolve::{context::AppContext, project::Project};
 use miette::{bail, IntoDiagnostic, Result};
 use tokio::task::spawn_blocking;
 
-use crate::app::Listing;
+use crate::app::PlayOptions;
 
 const PATIENCE_BEFORE_FORCING: Duration = Duration::from_secs(10);
 
@@ -67,7 +67,7 @@ pub enum Sighting {
 }
 
 pub enum PlayReply {
-    Listed(Result<Listing, String>),
+    Listed(Result<PlayOptions, String>),
     Created(Result<(), String>),
     Picked(Result<(), String>),
     Launched(Result<PlayOutcome, String>),
@@ -82,7 +82,7 @@ async fn listing(
     manifest: PathBuf,
     target: &str,
     places: &LauncherPlaces,
-) -> Result<Listing> {
+) -> Result<PlayOptions> {
     let project = Project::load(manifest).await?;
     let target = PlayTarget::resolve(ctx, &project, target, &TaskReporter::silent()).await?;
     let launchers = Launcher::installed_in(places);
@@ -91,7 +91,7 @@ async fn listing(
     }
     let instances = list_instances(&project, &target, &launchers).await?;
 
-    Ok(Listing {
+    Ok(PlayOptions {
         target,
         launchers,
         instances,

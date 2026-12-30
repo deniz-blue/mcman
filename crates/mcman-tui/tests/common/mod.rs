@@ -10,7 +10,8 @@ use std::{
 use mcman_edit::{
     kdl::KdlPack,
     packwiz::{PackwizFolderPack, PackwizIgnore},
-    Entry, FileChange, FileContents, Listing, NewAddon, PackDocument, PinnedDownload, Release,
+    Entry, FileContents, FileRewrite, NewAddon, PackDocument, PinnedDownload, ProviderListing,
+    ReleaseFile,
 };
 use mcman_editing::{
     additions::{Addition, AdditionRequest},
@@ -20,14 +21,16 @@ use mcman_editing::{
     lock::LockedVersions,
     lookup::{EntryKey, ProjectInfo, Projects},
     open::OpenPack,
-    project_page::{Dependency, Licence, Need, PageLink, PageRelease, PageRequest, ProjectPage},
+    project_page::{
+        Licence, Need, PageLink, PageRelease, PageRequest, ProjectDependency, ProjectPage,
+    },
     releases::{DatedRelease, ListedChannel},
     save::SavePlan,
 };
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::convert::pack_file::PackFile;
-use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
+use mcman_tui::{draw, App, IconSet, Reply, Settings, WorkerRequest};
 use mcman_types::Side;
 use ratatui::{
     backend::TestBackend,
@@ -236,8 +239,8 @@ pub fn open_mod_page(app: &mut App) {
     click(app, (100, 40), "Modrinth");
 }
 
-pub fn newer(number: &str) -> Release {
-    Release {
+pub fn newer(number: &str) -> ReleaseFile {
+    ReleaseFile {
         version_id: "new".into(),
         version_number: number.into(),
         file_name: "f.jar".into(),
@@ -311,7 +314,7 @@ pub fn modrinth_addon(name: &str, folder: &'static str) -> NewAddon {
             url: format!("https://example.com/{name}.jar"),
             checksums: Checksums::of_bytes(ChecksumAlgorithm::Sha512, name.as_bytes()),
             size: None,
-            listing: Listing::Modrinth {
+            listing: ProviderListing::Modrinth {
                 project: name.into(),
                 version: "AbCdEfGh".into(),
             },
@@ -346,11 +349,13 @@ pub fn hit(name: &str) -> SearchResult {
     found
 }
 
-pub fn answer_search(app: &mut App, found: Vec<SearchResult>) -> Command {
+pub fn answer_search(app: &mut App, found: Vec<SearchResult>) -> WorkerRequest {
     let mut sent = app.take_commands(later());
     let command = sent.pop().expect("a search");
     let generation = match &command {
-        Command::Find { generation, .. } | Command::Open { generation, .. } => *generation,
+        WorkerRequest::Find { generation, .. } | WorkerRequest::Open { generation, .. } => {
+            *generation
+        }
         _ => panic!("not a search"),
     };
     app.on_reply(Reply::Found(generation, Ok(found)));
@@ -363,7 +368,7 @@ pub fn answer_plan(app: &mut App, planned: Result<Addition, String>) -> Addition
         .take_commands(later())
         .into_iter()
         .find_map(|command| match command {
-            Command::Plan {
+            WorkerRequest::Plan {
                 generation,
                 request,
             } => Some((generation, *request)),
@@ -393,7 +398,7 @@ pub fn add_from_search(app: &mut App) {
 
 pub fn plan(before: &str, after: &str) -> Reply {
     Reply::SavePlanned(Ok(SavePlan {
-        changes: vec![FileChange {
+        changes: vec![FileRewrite {
             path: "mcman.kdl".into(),
             before: Some(before.into()),
             after: Some(after.into()),
@@ -416,7 +421,7 @@ pub fn project_page() -> ProjectPage {
             channel: ListedChannel::Release,
         },
         changelog: changelog.into(),
-        dependencies: vec![Dependency {
+        dependencies: vec![ProjectDependency {
             project: "flywheel".into(),
             title: "Flywheel".into(),
             need: Need::Required,
@@ -456,7 +461,7 @@ pub fn answer_project(app: &mut App, page: ProjectPage) -> PageRequest {
         .take_commands(later())
         .into_iter()
         .find_map(|command| match command {
-            Command::ProjectPage(request) => Some(request),
+            WorkerRequest::ProjectPage(request) => Some(request),
             _ => None,
         })
         .expect("a project page");

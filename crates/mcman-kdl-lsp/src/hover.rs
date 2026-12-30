@@ -3,14 +3,14 @@ use std::ops::Range;
 use mcman_kdl::{loose::LooseDocument, DescribedEntry, NodeDescription, ValueKind};
 
 use crate::{
-    cursor::{node_at, Cursor, Target, ValueAt},
-    Document, NodeAt, Place,
+    cursor::{node_at, Cursor, CursorTarget, ValueAt},
+    CompletionSite, Document, NodeAt,
 };
 
 pub struct Hovered {
     pub range: Range<usize>,
     pub text: String,
-    pub ask: Option<Place>,
+    pub ask: Option<CompletionSite>,
 }
 
 pub fn hover(root: NodeDescription, document: &Document, offset: usize) -> Option<Hovered> {
@@ -25,7 +25,7 @@ pub fn hover(root: NodeDescription, document: &Document, offset: usize) -> Optio
     let parent = cursor.enclosing(root)?;
 
     match cursor.target {
-        Target::NodeName(node) => {
+        CursorTarget::NodeName(node) => {
             let node = node?;
             let description = parent.child(&node.name.text)?;
 
@@ -35,7 +35,7 @@ pub fn hover(root: NodeDescription, document: &Document, offset: usize) -> Optio
                 ask: None,
             })
         }
-        Target::PropertyName { node, typed } => {
+        CursorTarget::PropertyName { node, typed } => {
             let (description, at) = node_at(&parent, node)?;
             let key = text.get(typed.clone())?;
             let entry = described(&description, &at, Some(key), 0)?;
@@ -46,7 +46,7 @@ pub fn hover(root: NodeDescription, document: &Document, offset: usize) -> Optio
                 ask: None,
             })
         }
-        Target::Value(at) => hover_value(&parent, at),
+        CursorTarget::Value(at) => hover_value(&parent, at),
     }
 }
 
@@ -80,7 +80,7 @@ fn hover_value(
         }
         _ => about(entry.entry.name, &entry.entry.meaning_with_default()),
     };
-    let ask = Some(Place {
+    let ask = Some(CompletionSite {
         node: at.clone(),
         entry: entry.entry,
         typed: written,

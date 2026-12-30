@@ -3,7 +3,7 @@ mod common;
 use common::modrinth_addon;
 use mcman_edit::{
     kdl::blank_fields, kdl::KdlPack, Edit, EditError, EntryId, EntryKind, FieldValue, FileContents,
-    NewAddon, PackDocument, Place, Release,
+    InsertionPoint, NewAddon, PackDocument, ReleaseFile,
 };
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
@@ -39,8 +39,8 @@ fn id(id: &str) -> EntryId {
     EntryId(id.to_owned())
 }
 
-fn release(number: &str) -> Release {
-    Release {
+fn release(number: &str) -> ReleaseFile {
+    ReleaseFile {
         version_id: "AbCd1234".into(),
         version_number: number.into(),
         file_name: "x.jar".into(),
@@ -66,7 +66,7 @@ fn edited(text: &str, edit: &Edit) -> String {
     pack.text().to_owned()
 }
 
-fn add(text: &str, place: Place) -> String {
+fn add(text: &str, place: InsertionPoint) -> String {
     edited(
         text,
         &Edit::Add {
@@ -125,7 +125,7 @@ fn a_broken_file_can_be_mended_but_not_broken_further() {
     .unwrap();
     let again = pack.apply(&Edit::Move {
         id: id("1/1"),
-        place: Place::Into(id("0")),
+        place: InsertionPoint::Into(id("0")),
     });
     assert!(matches!(again, Err(EditError::Invalid(_))), "{again:?}");
 
@@ -153,7 +153,7 @@ fn clearing_a_version_leaves_the_rest_of_the_line() {
 
 #[test]
 fn pinning_writes_the_release_onto_the_line() {
-    let release = Release {
+    let release = ReleaseFile {
         version_id: "AANobbMI".to_owned(),
         version_number: "0.6.0".to_owned(),
         file_name: String::new(),
@@ -199,39 +199,42 @@ fn removing_takes_the_comment_of_a_lone_entry_only() {
 
 #[test]
 fn adding_into_and_after() {
-    let into = add(PACK, Place::Into(id("2")));
+    let into = add(PACK, InsertionPoint::Into(id("2")));
     assert_eq!(
         into,
         PACK.replace("spacing */\n", "spacing */\n\tuse modrinth iris\n")
     );
 
-    let after = add(PACK, Place::After(id("2/0")));
+    let after = add(PACK, InsertionPoint::After(id("2/0")));
     assert_eq!(
         after,
         PACK.replace("// beside\n", "// beside\n\tuse modrinth iris\n")
     );
 
-    let deep = add(PACK, Place::Into(id("3/1/0")));
+    let deep = add(PACK, InsertionPoint::Into(id("3/1/0")));
     assert_eq!(
         deep,
         PACK.replace(".conf\"\n", ".conf\"\n\t\t\tuse modrinth iris\n")
     );
 
-    assert_eq!(add(PACK, Place::End), into);
+    assert_eq!(add(PACK, InsertionPoint::End), into);
 }
 
 #[test]
 fn adding_keeps_spaces_and_fills_empty_blocks() {
     assert_eq!(
-        add("dir mods {\n    use modrinth a\n}\n", Place::Into(id("0"))),
+        add(
+            "dir mods {\n    use modrinth a\n}\n",
+            InsertionPoint::Into(id("0"))
+        ),
         "dir mods {\n    use modrinth a\n    use modrinth iris\n}\n"
     );
     assert_eq!(
-        add("dir mods {}\n", Place::Into(id("0"))),
+        add("dir mods {}\n", InsertionPoint::Into(id("0"))),
         "dir mods {\n\tuse modrinth iris\n}\n"
     );
     assert_eq!(
-        add("dir mods // c\n", Place::Into(id("0"))),
+        add("dir mods // c\n", InsertionPoint::Into(id("0"))),
         "dir mods {\n\tuse modrinth iris\n} // c\n"
     );
 }
@@ -241,7 +244,7 @@ fn a_loader_is_written() {
     let text = edited(
         "dir resourcepacks {\n}\n",
         &Edit::Add {
-            place: Place::Into(id("0")),
+            place: InsertionPoint::Into(id("0")),
             addon: Box::new(addon("fresh", Some("minecraft"))),
         },
     );
@@ -258,7 +261,7 @@ fn a_moved_entry_takes_the_new_depth_and_its_comment() {
         PACK,
         &Edit::Move {
             id: id("2/0"),
-            place: Place::Into(id("3/1/0")),
+            place: InsertionPoint::Into(id("3/1/0")),
         },
     );
     let block =
@@ -278,7 +281,7 @@ fn a_block_moves_whole() {
         PACK,
         &Edit::Move {
             id: id("3/1"),
-            place: Place::After(id("2")),
+            place: InsertionPoint::After(id("2")),
         },
     );
 
@@ -291,7 +294,7 @@ fn a_block_moves_whole() {
 fn nothing_moves_into_itself() {
     let edit = Edit::Move {
         id: id("3"),
-        place: Place::Into(id("3/1")),
+        place: InsertionPoint::Into(id("3/1")),
     };
 
     assert_eq!(pack(PACK).apply(&edit), Err(EditError::IntoItself));
@@ -355,7 +358,7 @@ fn a_shared_line_is_left_alone() {
 fn an_edit_that_breaks_the_manifest_is_refused() {
     let edit = Edit::Move {
         id: id("1"),
-        place: Place::Into(id("2")),
+        place: InsertionPoint::Into(id("2")),
     };
     let mut pack = pack(PACK);
 
@@ -367,7 +370,7 @@ fn an_edit_that_breaks_the_manifest_is_refused() {
 fn present_means_wherever_the_new_entry_would_be() {
     let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrinth common\n\tuse modrinth shader meta:side=client\n}\ngroup server {\n\tdir mods {\n\t\tuse modrinth backup\n\t}\n}\n";
     let pack = pack(text);
-    let at = |place: &str| pack.projects_present(&Place::Into(id(place)), Side::Both);
+    let at = |place: &str| pack.projects_present(&InsertionPoint::Into(id(place)), Side::Both);
 
     assert_eq!(at("1"), ["common"]);
     assert_eq!(at("2/0"), ["common", "backup"]);
@@ -389,7 +392,7 @@ fn an_added_entry_is_resolved_until_it_is_removed_again() {
     let mut pack = pack(PACK);
     let added = pack
         .apply(&Edit::Add {
-            place: Place::Into(id("2")),
+            place: InsertionPoint::Into(id("2")),
             addon: Box::new(addon("iris", None)),
         })
         .unwrap()
@@ -408,7 +411,7 @@ fn spaces_and_comments_survive_a_move_to_another_depth() {
         text,
         &Edit::Move {
             id: id("0/0"),
-            place: Place::Into(id("0/1")),
+            place: InsertionPoint::Into(id("0/1")),
         },
     );
 
@@ -491,7 +494,7 @@ fn a_moved_entry_takes_its_block_comment_to_the_new_depth() {
         text,
         &Edit::Move {
             id: id("0/0"),
-            place: Place::Into(id("0/1")),
+            place: InsertionPoint::Into(id("0/1")),
         },
     );
 
@@ -506,7 +509,7 @@ fn windows_line_endings_stay() {
     let text = "dir mods {\r\n\tuse modrinth a\r\n}\r\n";
 
     assert_eq!(
-        add(text, Place::Into(id("0"))),
+        add(text, InsertionPoint::Into(id("0"))),
         "dir mods {\r\n\tuse modrinth a\r\n\tuse modrinth iris\r\n}\r\n"
     );
 }
@@ -532,14 +535,14 @@ fn edits_replayed_on_a_changed_manifest_keep_what_changed_there() {
 fn a_refused_edit_says_why_without_dumping_the_parser() {
     let edit = Edit::Move {
         id: id("1"),
-        place: Place::Into(id("2")),
+        place: InsertionPoint::Into(id("2")),
     };
     let message = pack(PACK).apply(&edit).unwrap_err().to_string();
 
     assert!(!message.contains('{'), "{message}");
 }
 
-fn add_with(text: &str, side: impl Into<Option<Side>>, place: Place) -> String {
+fn add_with(text: &str, side: impl Into<Option<Side>>, place: InsertionPoint) -> String {
     let addon = NewAddon {
         side: side.into(),
         ..addon("iris", None)
@@ -570,7 +573,7 @@ fn a_side_is_written_when_it_differs_from_the_inherited_one() {
         (client, None, ""),
     ] {
         assert_eq!(
-            add_with(text, side, Place::Into(id("0"))),
+            add_with(text, side, InsertionPoint::Into(id("0"))),
             text.replace("{\n", &format!("{{\n\tuse modrinth iris{written}\n"))
         );
     }
@@ -581,7 +584,7 @@ fn a_side_is_inherited_through_nested_directories() {
     let text = "dir . meta:side=server {\n\tdir mods {\n\t\tuse modrinth a\n\t}\n}\n";
 
     assert_eq!(
-        add_with(text, Side::Server, Place::After(id("0/0/0"))),
+        add_with(text, Side::Server, InsertionPoint::After(id("0/0/0"))),
         text.replace(
             "use modrinth a\n",
             "use modrinth a\n\t\tuse modrinth iris\n"
@@ -594,11 +597,11 @@ fn a_folder_is_made_when_the_pack_has_none_that_fits() {
     let text = "dir config {\n}\ndir . meta:side=server {\n\tdir mods {\n\t}\n}\ngroup extra {\n\tdir mods {\n\t}\n}\n";
 
     assert_eq!(
-        add_with(text, Side::Both, Place::End),
+        add_with(text, Side::Both, InsertionPoint::End),
         format!("{text}dir mods {{\n\tuse modrinth iris\n}}\n")
     );
     assert_eq!(
-        add_with(text, Side::Server, Place::End),
+        add_with(text, Side::Server, InsertionPoint::End),
         text.replacen("\tdir mods {\n", "\tdir mods {\n\t\tuse modrinth iris\n", 1)
     );
 }
@@ -609,8 +612,13 @@ fn a_side_already_there_counts_for_a_one_sided_addition() {
         "dir mods {\n}\ndir . meta:side=client {\n\tdir mods {\n\t\tuse modrinth sodium\n\t}\n}\n";
     let pack = pack(text);
 
-    assert_eq!(pack.projects_present(&Place::End, Side::Client), ["sodium"]);
-    assert!(pack.projects_present(&Place::End, Side::Both).is_empty());
+    assert_eq!(
+        pack.projects_present(&InsertionPoint::End, Side::Client),
+        ["sodium"]
+    );
+    assert!(pack
+        .projects_present(&InsertionPoint::End, Side::Both)
+        .is_empty());
 }
 
 #[test]
@@ -618,7 +626,7 @@ fn an_entry_of_the_section_counts_as_there_for_a_mod_of_both_sides() {
     let pack = pack("dir mods meta:side=client {\n\tuse modrinth minimap\n}\n");
 
     assert_eq!(
-        pack.projects_present(&Place::Into(id("0")), Side::Both),
+        pack.projects_present(&InsertionPoint::Into(id("0")), Side::Both),
         ["minimap"]
     );
 }
@@ -871,7 +879,7 @@ group client {
     assert_eq!(entries[1].header_here, None, "outside every group");
 }
 
-fn added_node(text: &str, place: Place, node: &str, fields: &[(&str, &str)]) -> String {
+fn added_node(text: &str, place: InsertionPoint, node: &str, fields: &[(&str, &str)]) -> String {
     let fields = fields
         .iter()
         .map(|(name, value)| ((*name).to_owned(), FieldValue::Text((*value).to_owned())))
@@ -894,7 +902,7 @@ const ONE_GROUP: &str =
 fn a_new_node_is_written_where_it_was_asked_for() {
     let target = added_node(
         ONE_GROUP,
-        Place::Into(id("1")),
+        InsertionPoint::Into(id("1")),
         "target",
         &[
             ("target name", "server"),
@@ -912,7 +920,7 @@ fn a_new_node_is_written_where_it_was_asked_for() {
 
     let folder = added_node(
         ONE_GROUP,
-        Place::Into(id("1")),
+        InsertionPoint::Into(id("1")),
         "dir",
         &[("folder", "plugins")],
     );
@@ -920,7 +928,7 @@ fn a_new_node_is_written_where_it_was_asked_for() {
 
     let platform = added_node(
         ONE_GROUP,
-        Place::After(id("0")),
+        InsertionPoint::After(id("0")),
         "platform",
         &[("platform", "fabric")],
     );
@@ -928,7 +936,7 @@ fn a_new_node_is_written_where_it_was_asked_for() {
 
     let include = added_node(
         ONE_GROUP,
-        Place::End,
+        InsertionPoint::End,
         "include",
         &[("pack format", "packwiz")],
     );
@@ -953,7 +961,7 @@ fn a_line_moves_before_another_with_its_indent() {
         text,
         &Edit::Move {
             id: id("1"),
-            place: Place::Before(id("0/0")),
+            place: InsertionPoint::Before(id("0/0")),
         },
     );
     assert_eq!(
@@ -987,11 +995,11 @@ fn a_block_on_one_line_opens_when_it_changes() {
     let pack = "dir mods { use modrinth a }\ndir config { use modrinth b; }\n";
 
     assert_eq!(
-        add(pack, Place::Into(id("0"))),
+        add(pack, InsertionPoint::Into(id("0"))),
         "dir mods {\n\tuse modrinth a\n\tuse modrinth iris\n}\ndir config { use modrinth b; }\n"
     );
     assert_eq!(
-        add(pack, Place::Before(id("0/0"))),
+        add(pack, InsertionPoint::Before(id("0/0"))),
         "dir mods {\n\tuse modrinth iris\n\tuse modrinth a\n}\ndir config { use modrinth b; }\n"
     );
     assert_eq!(
@@ -999,7 +1007,7 @@ fn a_block_on_one_line_opens_when_it_changes() {
             pack,
             &Edit::Move {
                 id: id("1/0"),
-                place: Place::Into(id("0"))
+                place: InsertionPoint::Into(id("0"))
             }
         ),
         "dir mods {\n\tuse modrinth a\n\tuse modrinth b\n}\ndir config {\n}\n"

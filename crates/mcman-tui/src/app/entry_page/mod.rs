@@ -3,7 +3,7 @@ mod keys;
 mod reached;
 mod rows;
 
-use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
+use mcman_edit::{Entry, EntryField, EntryId, EntryKind, FieldKind};
 use mcman_editing::describe::DescriptionKey;
 use tui_input::Input;
 
@@ -14,7 +14,7 @@ pub(crate) use rows::{version_is_picked_from_a_list, PageRow};
 
 use crate::{
     app::{App, Lookup, Page},
-    worker::Command,
+    worker::WorkerRequest,
 };
 
 pub struct Typing {
@@ -34,7 +34,7 @@ pub(crate) fn can_be_renamed(entry: &Entry) -> bool {
     name_field(entry).is_some()
 }
 
-fn name_field(entry: &Entry) -> Option<&Field> {
+fn name_field(entry: &Entry) -> Option<&EntryField> {
     if entry.addon_kind().is_some() || entry.kind == EntryKind::Addon {
         return None;
     }
@@ -67,7 +67,8 @@ impl App {
         if let Some(addon) = entry.addon {
             self.lookups
                 .insert(DescriptionKey::of(&addon), Lookup::OfTheOpened);
-            self.commands.push(Command::DescribeOpened(Box::new(addon)));
+            self.commands
+                .push(WorkerRequest::DescribeOpened(Box::new(addon)));
         }
     }
 

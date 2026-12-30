@@ -1,6 +1,6 @@
 use indicatif::MultiProgress;
 
-use crate::{row::Row, screen::Screen};
+use crate::{row::ProgressRow, screen::Screen};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, strum::Display)]
 pub enum Outcome {
@@ -45,7 +45,7 @@ impl TaskReporter {
             row: self
                 .screen
                 .as_ref()
-                .map(|screen| Row::open(screen, None, name.into())),
+                .map(|screen| ProgressRow::open(screen, None, name.into())),
         }
     }
 
@@ -57,7 +57,7 @@ impl TaskReporter {
 }
 
 pub struct TaskHandle {
-    row: Option<Row>,
+    row: Option<ProgressRow>,
 }
 
 impl TaskHandle {

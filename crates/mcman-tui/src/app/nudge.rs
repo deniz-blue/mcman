@@ -1,4 +1,4 @@
-use mcman_edit::{Edit, Entry, Place};
+use mcman_edit::{Edit, Entry, InsertionPoint};
 
 use crate::{
     app::{confirm::lineage, App},
@@ -34,7 +34,7 @@ impl App {
         }
     }
 
-    fn place_one_row_away(&self, is_up: bool) -> Option<Place> {
+    fn place_one_row_away(&self, is_up: bool) -> Option<InsertionPoint> {
         let entry = self.current().filter(|entry| entry.actions.relocate)?;
         let above = lineage(&self.entries, &entry.id)?;
         let mut outward = above.iter().rev().skip(1).copied();
@@ -58,19 +58,19 @@ impl App {
                 let first = next.children.iter().find(|child| !child.kind.is_on_disk());
 
                 Some(match first {
-                    Some(first) if !is_up => Place::Before(first.id.clone()),
-                    _ => Place::Into(next.id.clone()),
+                    Some(first) if !is_up => InsertionPoint::Before(first.id.clone()),
+                    _ => InsertionPoint::Into(next.id.clone()),
                 })
             }
-            Some(next) if is_up => Some(Place::Before(next.id.clone())),
-            Some(next) => Some(Place::After(next.id.clone())),
+            Some(next) if is_up => Some(InsertionPoint::Before(next.id.clone())),
+            Some(next) => Some(InsertionPoint::After(next.id.clone())),
             None => {
                 let parent = parent.filter(|_| takes_it(grandparent))?;
 
                 Some(if is_up {
-                    Place::Before(parent.id.clone())
+                    InsertionPoint::Before(parent.id.clone())
                 } else {
-                    Place::After(parent.id.clone())
+                    InsertionPoint::After(parent.id.clone())
                 })
             }
         }

@@ -32,7 +32,7 @@ use mcman_resolve::{
 
 pub type PasswordPrompt = dyn Fn(&str) -> Result<String> + Send + Sync;
 
-pub struct Server {
+pub struct RemoteServer {
     pub folder: Box<dyn RemoteFolder>,
     pub destination: ServerDestination,
 }
@@ -43,7 +43,7 @@ pub struct Upload {
     pub changed_there: Vec<ObjectFile>,
     pub left_alone: Vec<RelativePath>,
     pub removed: Vec<RelativePath>,
-    server: Server,
+    server: RemoteServer,
     target: String,
     files: Vec<ObjectFile>,
     installed: InstalledTargets,
@@ -84,7 +84,7 @@ enum Standing {
     NotAFile,
 }
 
-impl Server {
+impl RemoteServer {
     pub async fn connect(
         destination: ServerDestination,
         credentials: &Credentials,

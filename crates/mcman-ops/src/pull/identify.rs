@@ -3,7 +3,7 @@ use std::{collections::HashMap, fs::File, io::BufReader, path::PathBuf};
 use mcman_api::modrinth::{
     ModrinthFile, ModrinthHashAlgorithm, ModrinthProject, ModrinthProjectId, ModrinthVersion,
 };
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use mcman_io::{
     checksum::{ChecksumAlgorithm, ChecksumHasher},
     relative_path::RelativePath,
@@ -113,10 +113,10 @@ impl OnModrinth {
             .find(|file| file.hashes.sha1 == self.sha1)
     }
 
-    pub fn release(&self) -> Option<Release> {
+    pub fn release(&self) -> Option<ReleaseFile> {
         let file = self.file()?;
 
-        Some(Release {
+        Some(ReleaseFile {
             version_id: self.version.id.to_string(),
             version_number: self.version.version_number.clone(),
             file_name: file.filename.clone(),

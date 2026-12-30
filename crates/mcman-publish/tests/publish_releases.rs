@@ -8,7 +8,7 @@ use mcman_output::TaskReporter;
 use mcman_publish::{
     changelog::{previous_release, PreviousRelease},
     destination::ReleasePage,
-    release::{Channel, PendingRelease},
+    release::{PendingRelease, UploadChannel},
 };
 use mcman_resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection};
 use mcman_test_support::scratch_project::ScratchProject;
@@ -99,7 +99,7 @@ async fn to_modrinth(
         &context,
         page,
         built,
-        Channel::Beta,
+        UploadChannel::Beta,
         "what changed".to_owned(),
     )
     .await
@@ -296,7 +296,7 @@ async fn to_curseforge(
         &context,
         page,
         built,
-        Channel::Alpha,
+        UploadChannel::Alpha,
         "what changed".to_owned(),
     )
     .await
@@ -479,7 +479,7 @@ async fn to_github(
         &context,
         page,
         built,
-        Channel::Beta,
+        UploadChannel::Beta,
         "what changed".to_owned(),
     )
     .await

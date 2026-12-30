@@ -2,7 +2,9 @@ use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::{Addon, AddonSource, PackageMeta},
     lockfile::PackageEntry,
-    manifest::{EntryKind, Group, Include, IncludedPack, Manifest, PackFormat, Target, TargetMeta},
+    manifest::{
+        EntryNodeKind, Group, Include, IncludedPack, Manifest, PackFormat, Target, TargetMeta,
+    },
     package::{source::download::Download, ResolvedPackage},
     platform::Platform,
 };
@@ -111,7 +113,7 @@ async fn sort_packages(
         } else {
             let entry = PackageEntry {
                 id: package.id(),
-                kind: EntryKind::Include,
+                kind: EntryNodeKind::Include,
                 label: loose_files_folder(package.meta.side).to_owned(),
                 directory: &root,
                 package,

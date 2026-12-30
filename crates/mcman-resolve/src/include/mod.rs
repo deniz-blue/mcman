@@ -7,7 +7,7 @@ use mcman_api::{
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::{AddonSource, PackageMeta},
-    manifest::{EntryKind, Include, IncludedFrom, IncludedPack, PackFormat},
+    manifest::{EntryNodeKind, Include, IncludedFrom, IncludedPack, PackFormat},
     package::{
         archive::Archive,
         artifact::PackageArtifact,
@@ -126,7 +126,7 @@ async fn used_pack(
         ..*context
     };
     let resolved = source.resolve(&context).await?;
-    let used = EntryKind::Use.label(source);
+    let used = EntryNodeKind::Use.label(source);
     let downloads: Vec<&Download> = resolved
         .packages
         .iter()

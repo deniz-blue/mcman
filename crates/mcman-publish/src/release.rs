@@ -17,37 +17,37 @@ use mcman_resolve::context::{AppContext, Credentials};
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::Display)]
 #[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
 #[strum(serialize_all = "lowercase")]
-pub enum Channel {
+pub enum UploadChannel {
     #[default]
     Release,
     Beta,
     Alpha,
 }
 
-impl From<Channel> for ModrinthVersionType {
-    fn from(channel: Channel) -> Self {
+impl From<UploadChannel> for ModrinthVersionType {
+    fn from(channel: UploadChannel) -> Self {
         match channel {
-            Channel::Release => Self::Release,
-            Channel::Beta => Self::Beta,
-            Channel::Alpha => Self::Alpha,
+            UploadChannel::Release => Self::Release,
+            UploadChannel::Beta => Self::Beta,
+            UploadChannel::Alpha => Self::Alpha,
         }
     }
 }
 
-impl From<Channel> for CurseForgeReleaseType {
-    fn from(channel: Channel) -> Self {
+impl From<UploadChannel> for CurseForgeReleaseType {
+    fn from(channel: UploadChannel) -> Self {
         match channel {
-            Channel::Release => Self::Release,
-            Channel::Beta => Self::Beta,
-            Channel::Alpha => Self::Alpha,
+            UploadChannel::Release => Self::Release,
+            UploadChannel::Beta => Self::Beta,
+            UploadChannel::Alpha => Self::Alpha,
         }
     }
 }
 
-pub struct Release {
+pub struct PackRelease {
     pub pack_name: String,
     pub version: String,
-    pub channel: Channel,
+    pub channel: UploadChannel,
     pub changelog: String,
     pub file_name: String,
     pub size: u64,
@@ -66,17 +66,17 @@ pub(crate) trait ReleaseUpload: Send + Sync {
         true
     }
 
-    async fn send(&self, release: &Release, token: &str) -> Result<String>;
+    async fn send(&self, release: &PackRelease, token: &str) -> Result<String>;
 }
 
 pub struct PendingRelease {
-    pub release: Release,
+    pub release: PackRelease,
     pub page: ReleasePage,
     credentials: Credentials,
     upload: Box<dyn ReleaseUpload>,
 }
 
-impl Release {
+impl PackRelease {
     pub async fn contents(&self) -> Result<Body> {
         let file = tokio::fs::File::open(&self.file)
             .await
@@ -89,7 +89,7 @@ impl Release {
     fn of(
         ctx: &AppContext,
         built: &BuiltTarget,
-        channel: Channel,
+        channel: UploadChannel,
         changelog: String,
     ) -> Result<Self> {
         let Some(version) = built.meta.get("version").cloned() else {
@@ -130,10 +130,10 @@ impl PendingRelease {
         ctx: &AppContext,
         page: ReleasePage,
         built: BuiltTarget,
-        channel: Channel,
+        channel: UploadChannel,
         changelog: String,
     ) -> Result<Self> {
-        let release = Release::of(ctx, &built, channel, changelog)?;
+        let release = PackRelease::of(ctx, &built, channel, changelog)?;
         let upload: Box<dyn ReleaseUpload> = match &page {
             ReleasePage::Modrinth { project } => {
                 Box::new(ModrinthUpload::prepare(ctx, project, &release).await?)

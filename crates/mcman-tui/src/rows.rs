@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use mcman_edit::{Entry, EntryId, EntryKind};
 use mcman_model::addons::AddonKind;
 
-pub struct Row<'a> {
+pub struct EntryRow<'a> {
     pub entry: &'a Entry,
     pub depth: usize,
     pub parent: Option<&'a EntryId>,
@@ -16,12 +16,12 @@ pub fn below<'a>(
     folded: &HashSet<EntryId>,
     matches: &dyn Fn(&Entry) -> bool,
     filtering: bool,
-) -> Vec<Row<'a>> {
+) -> Vec<EntryRow<'a>> {
     let mut walk = Walk {
         folded,
         matches,
         filtering,
-        rows: vec![Row {
+        rows: vec![EntryRow {
             entry: top,
             depth: 0,
             parent: None,
@@ -37,7 +37,7 @@ struct Walk<'a, 'f> {
     folded: &'f HashSet<EntryId>,
     matches: &'f dyn Fn(&Entry) -> bool,
     filtering: bool,
-    rows: Vec<Row<'a>>,
+    rows: Vec<EntryRow<'a>>,
 }
 
 impl<'a> Walk<'a, '_> {
@@ -50,7 +50,7 @@ impl<'a> Walk<'a, '_> {
     ) {
         for entry in entries {
             let start = self.rows.len();
-            self.rows.push(Row {
+            self.rows.push(EntryRow {
                 entry,
                 depth,
                 parent,

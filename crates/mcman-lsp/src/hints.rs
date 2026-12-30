@@ -1,10 +1,10 @@
-use mcman_kdl_lsp::{nodes, Document, Hint, NodeAt};
+use mcman_kdl_lsp::{nodes, Document, InlineHint, NodeAt};
 use mcman_model::manifest::Manifest;
 use mcman_resolve::context::AppContext;
 
 use crate::{entries::PackEntries, lookups};
 
-pub async fn of_versions(context: &AppContext, document: &Document) -> Vec<Hint> {
+pub async fn of_versions(context: &AppContext, document: &Document) -> Vec<InlineHint> {
     let Some(entries) = PackEntries::look_up(context, document).await else {
         return Vec::new();
     };
@@ -15,7 +15,7 @@ pub async fn of_versions(context: &AppContext, document: &Document) -> Vec<Hint>
         .collect()
 }
 
-fn hint(entries: &PackEntries, text: &str, node: &NodeAt) -> Option<Hint> {
+fn hint(entries: &PackEntries, text: &str, node: &NodeAt) -> Option<InlineHint> {
     let written = lookups::modrinth_version(node)?;
     let entry = entries.at(node.range.start)?;
     let info = entries.info(&entry)?;
@@ -28,7 +28,7 @@ fn hint(entries: &PackEntries, text: &str, node: &NodeAt) -> Option<Hint> {
         .map(|release| format!("↑ {}", release.version_number));
     let parts: Vec<String> = readable.into_iter().chain(update).collect();
 
-    (!parts.is_empty()).then(|| Hint {
+    (!parts.is_empty()).then(|| InlineHint {
         offset: text[..written.range.end].len(),
         label: parts.join("  "),
         tooltip: None,

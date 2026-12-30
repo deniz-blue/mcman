@@ -3,7 +3,7 @@ use mcman_model::{
     platform::{Platform, PlatformKind},
 };
 
-use crate::{PackHeader, TargetName};
+use crate::{PackHeader, TargetSummary};
 
 pub fn header(text: &str, name: &str) -> PackHeader {
     let mut header = PackHeader {
@@ -37,7 +37,7 @@ fn collect_header(group: &Group, header: &mut PackHeader) {
         .targets
         .iter()
         .filter(|target| !target.value.name.is_empty());
-    header.targets.extend(named.map(|target| TargetName {
+    header.targets.extend(named.map(|target| TargetSummary {
         name: target.value.name.clone(),
         kind: target.value.kind,
     }));

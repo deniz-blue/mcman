@@ -6,12 +6,12 @@ use mcman_model::manifest::Manifest;
 
 use crate::{
     kdl::{fields, nodes},
-    Field,
+    EntryField,
 };
 
 static MANIFEST: LazyLock<NodeDescription> = LazyLock::new(Manifest::describe);
 
-pub fn blank_fields(node: &str) -> Vec<Field> {
+pub fn blank_fields(node: &str) -> Vec<EntryField> {
     MANIFEST.child(node).map_or_else(Vec::new, |description| {
         fields::of(&KdlNode::new(node), &description)
     })

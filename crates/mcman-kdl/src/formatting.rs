@@ -39,7 +39,7 @@ pub fn format(text: &str) -> Result<String, FormatError> {
     }
 }
 
-struct Placed<'a> {
+struct SourceToken<'a> {
     kind: TokenKind,
     text: &'a str,
     newlines_before: usize,
@@ -54,7 +54,7 @@ fn lay_out(text: &str) -> String {
     let mut previous = None;
     let mut is_continued = false;
 
-    let tokens: Vec<Placed> = placed_tokens(text).collect();
+    let tokens: Vec<SourceToken> = placed_tokens(text).collect();
     let on_a_one_line_block = on_a_one_line_block(&tokens);
 
     for (token, stays_on_the_line) in tokens.iter().zip(on_a_one_line_block) {
@@ -96,7 +96,7 @@ fn lay_out(text: &str) -> String {
     laid_out
 }
 
-fn on_a_one_line_block(tokens: &[Placed]) -> Vec<bool> {
+fn on_a_one_line_block(tokens: &[SourceToken]) -> Vec<bool> {
     let mut staying = vec![false; tokens.len()];
 
     for (open, _) in tokens
@@ -130,7 +130,7 @@ fn on_a_one_line_block(tokens: &[Placed]) -> Vec<bool> {
     staying
 }
 
-fn newlines_between(previous: TokenKind, next: &Placed) -> usize {
+fn newlines_between(previous: TokenKind, next: &SourceToken) -> usize {
     use TokenKind::{Close, LineComment, Open, OpenParen, QuotedString, Word};
 
     let must_break = match (previous, next.kind) {
@@ -169,7 +169,7 @@ fn indent_of(text: &str) -> &'static str {
     }
 }
 
-fn placed_tokens(text: &str) -> impl Iterator<Item = Placed<'_>> {
+fn placed_tokens(text: &str) -> impl Iterator<Item = SourceToken<'_>> {
     let mut newlines_before = 0;
     let mut follows_semicolon = false;
 
@@ -179,7 +179,7 @@ fn placed_tokens(text: &str) -> impl Iterator<Item = Placed<'_>> {
             TokenKind::Newline => newlines_before += 1,
             TokenKind::Semicolon => follows_semicolon = true,
             kind => {
-                return Some(Placed {
+                return Some(SourceToken {
                     kind,
                     text: &text[token.range],
                     newlines_before: std::mem::take(&mut newlines_before),

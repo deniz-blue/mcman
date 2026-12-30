@@ -1,4 +1,4 @@
-use mcman_edit::{Edit, Entry, Field, FieldKind, FieldValue};
+use mcman_edit::{Edit, Entry, EntryField, FieldKind, FieldValue};
 use mcman_model::addons::AddonMeta;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
@@ -131,7 +131,7 @@ impl App {
         }
     }
 
-    fn act_on_field(&mut self, entry: &Entry, field: Field) {
+    fn act_on_field(&mut self, entry: &Entry, field: EntryField) {
         match field.name.as_str() {
             AddonMeta::SIDE_PROPERTY => return self.choose_side_on_page(),
             OVERWRITE_PROPERTY => return self.choose_overwrite(entry),

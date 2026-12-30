@@ -26,12 +26,12 @@ use crate::{
 };
 
 pub(crate) struct FtpFolder {
-    session: Mutex<Session>,
+    session: Mutex<FtpSession>,
     folder: String,
     encrypted: bool,
 }
 
-struct Session {
+struct FtpSession {
     stream: AsyncRustlsFtpStream,
     made_folders: HashSet<String>,
     listings: HashMap<String, Option<HashSet<String>>>,
@@ -83,7 +83,7 @@ impl FtpFolder {
         prepare(&mut stream).await?;
 
         Ok(Self {
-            session: Mutex::new(Session {
+            session: Mutex::new(FtpSession {
                 stream,
                 made_folders: HashSet::new(),
                 listings: HashMap::new(),
@@ -160,7 +160,7 @@ async fn open(destination: &FtpDestination) -> Result<(AsyncRustlsFtpStream, boo
     }
 }
 
-impl Session {
+impl FtpSession {
     fn stream_forgetting_listings(&mut self) -> &mut AsyncRustlsFtpStream {
         self.listings.clear();
 

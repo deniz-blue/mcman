@@ -1,12 +1,12 @@
 use std::ops::Range;
 
-use mcman_edit::{Edit, Entry, PackDocument, Place};
+use mcman_edit::{Edit, Entry, InsertionPoint, PackDocument};
 use mcman_editing::{
     additions::{plan_addition, AdditionRequest, NamesBySide},
     candidate::Candidate,
     releases::release_taken,
 };
-use mcman_kdl_lsp::{Action, Document};
+use mcman_kdl_lsp::{Document, QuickFix};
 use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
@@ -18,7 +18,7 @@ pub async fn for_selection(
     context: &AppContext,
     document: &Document,
     selected: Range<usize>,
-) -> Vec<Action> {
+) -> Vec<QuickFix> {
     let Some(entries) = PackEntries::look_up(context, document).await else {
         return Vec::new();
     };
@@ -35,14 +35,14 @@ pub async fn for_selection(
     actions
 }
 
-fn action(entries: &PackEntries, title: String, edits: Vec<Edit>) -> Option<Action> {
-    Some(Action {
+fn action(entries: &PackEntries, title: String, edits: Vec<Edit>) -> Option<QuickFix> {
+    Some(QuickFix {
         new_text: entries.edited(edits)?,
         title,
     })
 }
 
-fn update(entries: &PackEntries, entry: &Entry) -> Option<Action> {
+fn update(entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
     let release = entries.update_for(entry)?.clone();
     let title = format!("Update {} to {}", entry.name, release.version_number);
     let edit = Edit::SetVersion {
@@ -53,7 +53,7 @@ fn update(entries: &PackEntries, entry: &Entry) -> Option<Action> {
     action(entries, title, vec![edit])
 }
 
-fn update_all(entries: &PackEntries) -> Option<Action> {
+fn update_all(entries: &PackEntries) -> Option<QuickFix> {
     let edits: Vec<Edit> = entries
         .all()
         .into_iter()
@@ -76,7 +76,7 @@ fn update_all(entries: &PackEntries) -> Option<Action> {
     )
 }
 
-async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Option<Action> {
+async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
     let modrinth = entry.modrinth.as_ref().filter(|_| !entry.pinned)?;
     let header = entries.header();
     let loaders = match &modrinth.loader {
@@ -103,7 +103,7 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
     action(entries, title, vec![edit])
 }
 
-fn unpin(entries: &PackEntries, entry: &Entry) -> Option<Action> {
+fn unpin(entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
     if !entry.pinned {
         return None;
     }
@@ -114,11 +114,15 @@ fn unpin(entries: &PackEntries, entry: &Entry) -> Option<Action> {
     action(entries, format!("Unpin {}", entry.name), vec![edit])
 }
 
-async fn add_needed(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Option<Action> {
+async fn add_needed(
+    context: &AppContext,
+    entries: &PackEntries,
+    entry: &Entry,
+) -> Option<QuickFix> {
     let modrinth = entry.modrinth.as_ref()?;
     let info = entries.info(entry)?;
     let header = entries.header();
-    let place = Place::After(entry.id.clone());
+    let place = InsertionPoint::After(entry.id.clone());
     let is_itself = |name: &String| *name == modrinth.project || *name == info.project_id;
     let present = |side| {
         let mut names = entries.pack().projects_present(&place, side);

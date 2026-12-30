@@ -8,7 +8,7 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
-use crate::{app::App, hits::Target, icons::IconSet, view::column};
+use crate::{app::App, hits::ClickTarget, icons::IconSet, view::column};
 
 pub const BORDERS: u16 = 2;
 
@@ -175,7 +175,7 @@ pub fn bordered(frame: &mut Frame, place: Rect, app: &mut App) -> Rect {
     end_the_wide_characters_left_of(frame, place);
     frame.render_widget(Clear, place);
     frame.render_widget(block, place);
-    app.hits.add(place, Target::Popup);
+    app.hits.add(place, ClickTarget::Popup);
 
     inner
 }
@@ -199,7 +199,7 @@ pub fn list(
             (_, true) => app.colors.hover,
             _ => Style::default(),
         };
-        app.hits.add(row, Target::MenuItem(index));
+        app.hits.add(row, ClickTarget::MenuItem(index));
         frame.render_widget(line.style(style), row);
     }
 }

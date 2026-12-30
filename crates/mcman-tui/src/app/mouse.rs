@@ -7,7 +7,7 @@ use ratatui::{
 
 use crate::{
     app::{keys::moved, AddFocus, App, Page, ProjectFocus, Tab},
-    hits::Target,
+    hits::ClickTarget,
 };
 
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
@@ -28,7 +28,7 @@ impl App {
 
     fn click(&mut self, position: Position, now: Instant) {
         let target = self.hits.at(position).map(|(_, target)| target.clone());
-        if self.is_asking_a_question() && !matches!(target, Some(Target::Key(_))) {
+        if self.is_asking_a_question() && !matches!(target, Some(ClickTarget::Key(_))) {
             return;
         }
         if self.value_menu.is_some() {
@@ -37,7 +37,7 @@ impl App {
         if self.has_a_popup_on_the_tree() && self.click_beside_the_popup(target.as_ref()) {
             return;
         }
-        if !matches!(target, Some(Target::Key(_) | Target::Crumb(_))) {
+        if !matches!(target, Some(ClickTarget::Key(_) | ClickTarget::Crumb(_))) {
             self.cross_to_the_side_clicked(position);
         }
         let Some(target) = target else {
@@ -46,55 +46,55 @@ impl App {
         let is_second = self.is_second_click(&target, now);
 
         match target {
-            Target::Row(row) => {
+            ClickTarget::Row(row) => {
                 self.leave_the_panel();
                 self.click_row(row, is_second);
             }
-            Target::Fold(row) => {
+            ClickTarget::Fold(row) => {
                 self.leave_the_panel();
                 self.cursor = row;
                 self.toggle_fold();
             }
-            Target::Key(key) => self.on_key(key),
-            Target::Crumb(go) => self.go(go),
-            Target::Source(source) => {
+            ClickTarget::Key(key) => self.on_key(key),
+            ClickTarget::Crumb(go) => self.go(go),
+            ClickTarget::Source(source) => {
                 self.focus_add(AddFocus::Types);
                 self.switch_source(source);
             }
-            Target::Input => self.focus_add(AddFocus::Input),
-            Target::Tab(tab) => self.show_tab(tab),
-            Target::PageAction => {
+            ClickTarget::Input => self.focus_add(AddFocus::Input),
+            ClickTarget::Tab(tab) => self.show_tab(tab),
+            ClickTarget::PageAction => {
                 self.focus_project(ProjectFocus::Button);
                 self.take_page_action();
             }
-            Target::TurnPicture(by) => {
+            ClickTarget::TurnPicture(by) => {
                 self.focus_project(ProjectFocus::Body);
                 self.turn_gallery(by);
             }
-            Target::Item(index) => self.click_page_item(index, is_second),
-            Target::MenuItem(index) => self.click_menu_item(index),
-            Target::Popup => {}
-            Target::Play(focus) => self.click_play_focus(&focus),
-            Target::Choice(index) => self.click_choice(index),
-            Target::Unfold(path) => self.click_unfold(path),
-            Target::Link(url) => self.open_link(url),
-            Target::QuickAdd(index) => {
+            ClickTarget::Item(index) => self.click_page_item(index, is_second),
+            ClickTarget::MenuItem(index) => self.click_menu_item(index),
+            ClickTarget::Popup => {}
+            ClickTarget::Play(focus) => self.click_play_focus(&focus),
+            ClickTarget::Choice(index) => self.click_choice(index),
+            ClickTarget::Unfold(path) => self.click_unfold(path),
+            ClickTarget::Link(url) => self.open_link(url),
+            ClickTarget::QuickAdd(index) => {
                 self.select(index);
                 self.open_result(true);
             }
         }
     }
 
-    fn click_on_the_value_menu(&mut self, target: Option<&Target>) {
+    fn click_on_the_value_menu(&mut self, target: Option<&ClickTarget>) {
         match target {
-            Some(Target::MenuItem(index)) => {
+            Some(ClickTarget::MenuItem(index)) => {
                 if let Some(menu) = &mut self.value_menu {
                     menu.selected = *index;
                 }
                 self.take_value();
             }
-            Some(Target::Popup) => {}
-            Some(Target::Key(key)) => self.on_key(*key),
+            Some(ClickTarget::Popup) => {}
+            Some(ClickTarget::Key(key)) => self.on_key(*key),
             _ => self.value_menu = None,
         }
     }
@@ -131,15 +131,20 @@ impl App {
         }
     }
 
-    fn click_beside_the_popup(&mut self, target: Option<&Target>) -> bool {
+    fn click_beside_the_popup(&mut self, target: Option<&ClickTarget>) -> bool {
         let is_the_row_being_named =
-            self.naming().is_some() && target == Some(&Target::Row(self.cursor));
+            self.naming().is_some() && target == Some(&ClickTarget::Row(self.cursor));
         if is_the_row_being_named {
             return true;
         }
         let is_outside_the_popup = !matches!(
             target,
-            Some(Target::MenuItem(_) | Target::Popup | Target::Key(_) | Target::Crumb(_))
+            Some(
+                ClickTarget::MenuItem(_)
+                    | ClickTarget::Popup
+                    | ClickTarget::Key(_)
+                    | ClickTarget::Crumb(_)
+            )
         );
         if is_outside_the_popup {
             self.back();
@@ -148,7 +153,7 @@ impl App {
         is_outside_the_popup
     }
 
-    fn is_second_click(&mut self, target: &Target, now: Instant) -> bool {
+    fn is_second_click(&mut self, target: &ClickTarget, now: Instant) -> bool {
         let is_second = self.last_click.take().is_some_and(|(at, clicked)| {
             clicked == *target && now.duration_since(at) < DOUBLE_CLICK
         });

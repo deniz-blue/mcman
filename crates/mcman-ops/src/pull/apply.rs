@@ -10,7 +10,7 @@ use miette::{bail, IntoDiagnostic, Result, SourceSpan};
 use crate::{
     install::{installed::InstalledTarget, path_content::PathContent},
     pull::{
-        change::{Action, Change, ProjectCopy},
+        change::{Change, ProjectCopy, PullAction},
         manifest::{add_use, remove_entry, replace_entry, set_version},
         save_record, FolderChanges,
     },
@@ -110,22 +110,24 @@ fn edited_manifest(project: &Project, found: &FolderChanges, taken: &[Change]) -
     )
     .into_diagnostic()?;
 
-    let mut rewrites: Vec<(SourceSpan, &Action)> = taken
+    let mut rewrites: Vec<(SourceSpan, &PullAction)> = taken
         .iter()
         .filter_map(|change| match &change.action {
-            Action::SetVersion { entry, .. }
-            | Action::Replace { entry, .. }
-            | Action::Remove { entry, .. } => Some((entry.span, &change.action)),
-            Action::Add(_) | Action::CopyToProject { .. } | Action::ByHand { .. } => None,
+            PullAction::SetVersion { entry, .. }
+            | PullAction::Replace { entry, .. }
+            | PullAction::Remove { entry, .. } => Some((entry.span, &change.action)),
+            PullAction::Add(_) | PullAction::CopyToProject { .. } | PullAction::ByHand { .. } => {
+                None
+            }
         })
         .collect();
     rewrites.sort_by_key(|(span, _)| Reverse(span.offset()));
     for (span, action) in rewrites {
         match action {
-            Action::SetVersion { release, .. } => set_version(&mut pack, span, release)?,
-            Action::Replace { with, .. } => replace_entry(&mut pack, span, with)?,
-            Action::Remove { .. } => remove_entry(&mut pack, span)?,
-            Action::Add(_) | Action::CopyToProject { .. } | Action::ByHand { .. } => {}
+            PullAction::SetVersion { release, .. } => set_version(&mut pack, span, release)?,
+            PullAction::Replace { with, .. } => replace_entry(&mut pack, span, with)?,
+            PullAction::Remove { .. } => remove_entry(&mut pack, span)?,
+            PullAction::Add(_) | PullAction::CopyToProject { .. } | PullAction::ByHand { .. } => {}
         }
     }
 
@@ -151,30 +153,30 @@ fn record_after(found: &FolderChanges, taken: &[Change]) -> InstalledTarget {
 
     for change in taken {
         match &change.action {
-            Action::Add(added) => {
+            PullAction::Add(added) => {
                 if let Some(file) = added.installed_file() {
                     record(&mut files, file);
                 }
             }
-            Action::SetVersion { file, replaces, .. } => {
+            PullAction::SetVersion { file, replaces, .. } => {
                 forget_gone(&mut files, replaces);
                 record(&mut files, file);
             }
-            Action::Replace { with, replaces, .. } => {
+            PullAction::Replace { with, replaces, .. } => {
                 forget_gone(&mut files, replaces);
                 if let Some(file) = with.installed_file() {
                     record(&mut files, file);
                 }
             }
-            Action::Remove { .. } => {
+            PullAction::Remove { .. } => {
                 files.extend(change.files.iter().map(|path| (path.clone(), None)));
             }
-            Action::CopyToProject { copies, .. } => {
+            PullAction::CopyToProject { copies, .. } => {
                 for copy in copies {
                     record(&mut files, &copy.file);
                 }
             }
-            Action::ByHand { .. } => {}
+            PullAction::ByHand { .. } => {}
         }
     }
 

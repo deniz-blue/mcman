@@ -6,7 +6,7 @@ use ratatui::{
     Frame,
 };
 
-use crate::{app::App, hits::Target, icons::Icon};
+use crate::{app::App, hits::ClickTarget, icons::Icon};
 
 pub(crate) const BUTTON_PADDING: u16 = 2;
 pub(crate) const IN_A_BOX: u16 = 4;
@@ -55,7 +55,7 @@ pub(crate) fn button(
     app: &mut App,
     area: Rect,
     face: impl Into<ButtonFace>,
-    target: Option<Target>,
+    target: Option<ClickTarget>,
 ) -> u16 {
     let ButtonFace {
         mut words,

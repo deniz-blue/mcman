@@ -15,11 +15,11 @@ use lsp_types::{
 use serde::de::DeserializeOwned;
 
 use crate::{
-    completion, documents::OpenDocument, edits::Replacing, hover, outline, paths, server::Server,
-    Dialect, Link, Suggestion,
+    completion, documents::OpenDocument, edits::Replacing, hover, outline, paths,
+    server::LanguageServer, Dialect, Suggestion, TextLink,
 };
 
-impl<D: Dialect> Server<D> {
+impl<D: Dialect> LanguageServer<D> {
     pub(super) fn request(&mut self, request: Request) {
         let Request { id, method, params } = request;
 
@@ -201,7 +201,7 @@ impl<D: Dialect> Server<D> {
         });
     }
 
-    fn all_links(&self, open: &OpenDocument) -> Vec<Link> {
+    fn all_links(&self, open: &OpenDocument) -> Vec<TextLink> {
         let mut links = paths::links(&self.dialect.root(), &open.document);
         links.extend(self.dialect.links(&open.document));
 

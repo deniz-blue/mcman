@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use mcman_check::report::{check_without_downloading, CheckedTarget};
 use mcman_editing::releases::releases_of;
-use mcman_kdl_lsp::{nodes, Document, Finding, NodeAt, Severity};
+use mcman_kdl_lsp::{nodes, Document, DocumentFinding, DocumentSeverity, NodeAt};
 use mcman_model::{
     addons::channel::Channel, flat::from_manifest_collecting, manifest::Manifest,
     satisfies::exact_version,
@@ -14,10 +14,10 @@ use crate::{lookups, pack::Surroundings};
 
 const AT_ONCE: usize = 4;
 
-pub fn in_text(text: &str) -> Vec<Finding> {
+pub fn in_text(text: &str) -> Vec<DocumentFinding> {
     let read = Manifest::read_text(text);
     let (flat, errors) = from_manifest_collecting(&read.manifest);
-    let finding = |range: Range<usize>, severity, message: String| Finding {
+    let finding = |range: Range<usize>, severity, message: String| DocumentFinding {
         range: without_padding(text, range),
         severity,
         message,
@@ -25,7 +25,7 @@ pub fn in_text(text: &str) -> Vec<Finding> {
     let unreadable = read.errors.iter().map(|error| {
         let range = error.at.offset()..error.at.offset() + error.at.len();
 
-        finding(range, Severity::Error, error.message.clone())
+        finding(range, DocumentSeverity::Error, error.message.clone())
     });
     let conflicting = errors.iter().map(|error| {
         let range = error
@@ -37,13 +37,13 @@ pub fn in_text(text: &str) -> Vec<Finding> {
             None => error.to_string(),
         };
 
-        finding(range, Severity::Error, message)
+        finding(range, DocumentSeverity::Error, message)
     });
     let doubtful = flat.warnings.iter().map(|warning| {
         let span = warning.span();
         let range = span.offset()..span.offset() + span.len();
 
-        finding(range, Severity::Warning, warning.to_string())
+        finding(range, DocumentSeverity::Warning, warning.to_string())
     });
 
     unreadable.chain(conflicting).chain(doubtful).collect()
@@ -60,7 +60,7 @@ fn without_padding(text: &str, range: Range<usize>) -> Range<usize> {
     start + lead..start + lead + written.trim().len()
 }
 
-pub async fn from_lockfile(context: &AppContext, document: &Document) -> Vec<Finding> {
+pub async fn from_lockfile(context: &AppContext, document: &Document) -> Vec<DocumentFinding> {
     let Some(path) = &document.path else {
         return Vec::new();
     };
@@ -74,14 +74,14 @@ pub async fn from_lockfile(context: &AppContext, document: &Document) -> Vec<Fin
     }
 }
 
-fn on_declaring_nodes(text: &str, targets: &[CheckedTarget]) -> Vec<Finding> {
-    let mut found: Vec<(Finding, Vec<&str>)> = Vec::new();
+fn on_declaring_nodes(text: &str, targets: &[CheckedTarget]) -> Vec<DocumentFinding> {
+    let mut found: Vec<(DocumentFinding, Vec<&str>)> = Vec::new();
 
     for target in targets {
         for finding in &target.findings {
             let severity = match finding.severity {
-                mcman_check::finding::Severity::Error => Severity::Error,
-                mcman_check::finding::Severity::Warning => Severity::Warning,
+                mcman_check::finding::Severity::Error => DocumentSeverity::Error,
+                mcman_check::finding::Severity::Warning => DocumentSeverity::Warning,
             };
             let message = finding.to_string();
 
@@ -94,7 +94,7 @@ fn on_declaring_nodes(text: &str, targets: &[CheckedTarget]) -> Vec<Finding> {
                 if let Some((_, names)) = held {
                     names.push(&target.name);
                 } else {
-                    let finding = Finding {
+                    let finding = DocumentFinding {
                         range,
                         severity,
                         message: message.clone(),
@@ -109,7 +109,7 @@ fn on_declaring_nodes(text: &str, targets: &[CheckedTarget]) -> Vec<Finding> {
         .into_iter()
         .map(|(finding, names)| match targets.len() {
             1 => finding,
-            _ => Finding {
+            _ => DocumentFinding {
                 message: format!("{}\nin {}", finding.message, names.join(", ")),
                 ..finding
             },
@@ -125,7 +125,7 @@ fn first_line(text: &str, node: SourceSpan) -> Range<usize> {
     range.start..range.start + line.len()
 }
 
-pub async fn from_services(context: &AppContext, document: &Document) -> Vec<Finding> {
+pub async fn from_services(context: &AppContext, document: &Document) -> Vec<DocumentFinding> {
     let manifest = Manifest::read_text(&document.text).manifest;
     let entries = nodes(&Manifest::describe(), &document.text);
 
@@ -173,11 +173,11 @@ fn nothing_to_take(project: &str, place: &str, has_releases: bool) -> String {
     }
 }
 
-async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Option<Finding> {
+async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Option<DocumentFinding> {
     let project = lookups::modrinth_project(&node)?;
     let surroundings = Surroundings::of(manifest, node.range.start);
     let finding = |range: &Range<usize>, severity, message| {
-        Some(Finding {
+        Some(DocumentFinding {
             range: range.clone(),
             severity,
             message,
@@ -190,7 +190,7 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
         .is_none()
     {
         let message = format!("Modrinth has no project `{}`", project.text);
-        return finding(&project.range, Severity::Error, message);
+        return finding(&project.range, DocumentSeverity::Error, message);
     }
 
     let fitting = lookups::releases(context, &surroundings, &node, &project.text)
@@ -206,7 +206,8 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
             .ok()?;
         let message = nothing_to_take(&project.text, &place, !fitting.is_empty());
 
-        return finding(&project.range, Severity::Warning, message).filter(|_| taken.is_none());
+        return finding(&project.range, DocumentSeverity::Warning, message)
+            .filter(|_| taken.is_none());
     };
     if fitting
         .iter()
@@ -224,7 +225,7 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
         .any(|found| found.release.is_written_as(&pinned.text))
     {
         let message = format!("version `{}` is not for {place}", pinned.text);
-        finding(&pinned.range, Severity::Warning, message)
+        finding(&pinned.range, DocumentSeverity::Warning, message)
     } else {
         let way_out = Channel::meant_by_version(&pinned.text)
             .map(|channel| format!("; write channel={channel}"))
@@ -233,6 +234,6 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
             "`{}` has no version `{}`{way_out}",
             project.text, pinned.text
         );
-        finding(&pinned.range, Severity::Error, message)
+        finding(&pinned.range, DocumentSeverity::Error, message)
     }
 }

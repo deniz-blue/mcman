@@ -151,7 +151,7 @@ async fn cache_projects_and_list_unreachable<'a>(
     unreachable
 }
 
-pub async fn describe_rows(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
+pub async fn listed_addons(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
     let allowed: Vec<AddonSource> = addons
         .iter()
         .filter(|addon| may_be_looked_up_unasked(ctx, addon.kind()))

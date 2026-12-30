@@ -13,7 +13,7 @@ mod keys;
 
 use crate::{
     app::{AddFocus, AddPage, App, ChoosePage, Page, PagesBeside, Results},
-    worker::Command,
+    worker::WorkerRequest,
 };
 
 fn pause_for(source: SourceKind) -> Duration {
@@ -159,7 +159,7 @@ impl App {
             text: add.input.value().to_owned(),
             root,
         };
-        self.commands.push(Command::Find {
+        self.commands.push(WorkerRequest::Find {
             generation,
             request: Box::new(request),
         });
@@ -167,7 +167,7 @@ impl App {
 
     pub(crate) fn open_listing(&mut self, title: String, listing: GitHubListing) {
         let generation = self.next_generation();
-        self.commands.push(Command::Open {
+        self.commands.push(WorkerRequest::Open {
             generation,
             listing,
         });

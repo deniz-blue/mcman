@@ -18,8 +18,8 @@ use url::Url;
 
 use crate::{
     app::{App, Page},
-    markdown::{Bases, Block},
-    worker::Command,
+    markdown::{Bases, MarkdownBlock},
+    worker::WorkerRequest,
 };
 
 pub(crate) use actions::PageAction;
@@ -61,7 +61,7 @@ pub struct ProjectView {
     pub is_body_shown: bool,
     pub is_asked_for: bool,
     pub waits_to_be_opened: bool,
-    pub laid_out: Option<(u16, Rc<[Block]>)>,
+    pub laid_out: Option<(u16, Rc<[MarkdownBlock]>)>,
 }
 
 pub(crate) fn bases_of(page: &ProjectPage) -> Bases {
@@ -229,7 +229,7 @@ impl App {
             view.is_asked_for = true;
             view.waits_to_be_opened = false;
             self.commands
-                .push(Command::ProjectPage(view.request.clone()));
+                .push(WorkerRequest::ProjectPage(view.request.clone()));
         }
     }
 

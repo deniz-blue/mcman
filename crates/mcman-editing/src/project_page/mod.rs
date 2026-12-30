@@ -4,7 +4,7 @@ pub(super) mod hangar;
 pub(super) mod modrinth;
 pub(super) mod spigot;
 
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use miette::{miette, Result};
 
 use crate::{describe::Support, releases::DatedRelease, source_kind::SourceKind};
@@ -64,14 +64,14 @@ pub struct Picture {
 pub struct PageRelease {
     pub dated: DatedRelease,
     pub changelog: String,
-    pub dependencies: Vec<Dependency>,
+    pub dependencies: Vec<ProjectDependency>,
     pub minecraft: Vec<String>,
     pub loaders: Vec<String>,
-    pub other_files: Vec<Release>,
+    pub other_files: Vec<ReleaseFile>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Dependency {
+pub struct ProjectDependency {
     pub project: String,
     pub title: String,
     pub need: Need,

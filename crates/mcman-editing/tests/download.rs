@@ -1,10 +1,10 @@
-use mcman_edit::Release;
+use mcman_edit::ReleaseFile;
 use mcman_editing::download::download_release;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 
-fn release(url: String, file_name: &str, sha512: String) -> Release {
-    Release {
+fn release(url: String, file_name: &str, sha512: String) -> ReleaseFile {
+    ReleaseFile {
         version_id: "1".into(),
         version_number: "1.0".into(),
         file_name: file_name.into(),

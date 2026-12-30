@@ -3,7 +3,7 @@ use std::iter::once;
 use clap::Args;
 use mcman_model::{
     flat::FlatTarget,
-    manifest::{Directory, EntryKind},
+    manifest::{Directory, EntryNodeKind},
 };
 use mcman_resolve::selection::TargetSelection;
 use miette::Result;
@@ -37,12 +37,12 @@ fn target_lines(target: &FlatTarget) -> Vec<String> {
     let entries = scope
         .platforms
         .iter()
-        .map(|platform| EntryKind::Platform.label(&platform.value))
+        .map(|platform| EntryNodeKind::Platform.label(&platform.value))
         .chain(
             scope
                 .includes
                 .iter()
-                .map(|include| EntryKind::Include.label(&include.value)),
+                .map(|include| EntryNodeKind::Include.label(&include.value)),
         )
         .chain(scope.directories.iter().flat_map(directory_lines))
         .map(|line| format!("  {line}"));
@@ -56,12 +56,12 @@ fn directory_lines(directory: &Directory) -> Vec<String> {
     let entries = directory
         .addons
         .iter()
-        .map(|addon| EntryKind::Use.label(&addon.value))
+        .map(|addon| EntryNodeKind::Use.label(&addon.value))
         .chain(
             directory
                 .packages
                 .iter()
-                .map(|package| EntryKind::Package.label(&package.value)),
+                .map(|package| EntryNodeKind::Package.label(&package.value)),
         )
         .map(|line| format!("  {line}"));
 

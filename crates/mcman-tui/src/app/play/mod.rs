@@ -17,7 +17,7 @@ use crate::{
     app::{changes::same_entry, App, Page},
     icons::Icon,
     play_jobs::{PlayCommand, PlayJob, PlayReply, Sighting},
-    worker::{Command, ManifestCommand},
+    worker::{ManifestCommand, WorkerRequest},
 };
 
 mod chooser;
@@ -25,14 +25,14 @@ mod keys;
 mod session;
 
 pub(crate) use chooser::{ChoiceRow, Chooser};
-pub(crate) use session::{holds_separate_files, Game, PlayFocus, Question, Session};
+pub(crate) use session::{holds_separate_files, Game, PlayFocus, PlaySession, Question};
 
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 const BETWEEN_LOOKS_WHILE_STARTING: Duration = Duration::from_millis(300);
 const NO_GAME_CAME: &str = "the game did not start, check Prism";
 
 #[derive(Clone)]
-pub struct Listing {
+pub struct PlayOptions {
     pub target: PlayTarget,
     pub launchers: Vec<Launcher>,
     pub instances: Vec<ListedInstance>,
@@ -41,7 +41,7 @@ pub struct Listing {
 pub(crate) enum PlayView {
     Listing,
     Choosing(Box<Chooser>),
-    Playing(Box<Session>),
+    Playing(Box<PlaySession>),
     Unavailable(String),
 }
 
@@ -129,14 +129,14 @@ impl App {
         addon_named(&self.entries, name)?.addon_kind()
     }
 
-    pub(crate) fn session(&self) -> Option<&Session> {
+    pub(crate) fn session(&self) -> Option<&PlaySession> {
         match &self.play_page()?.view {
             PlayView::Playing(session) => Some(session),
             _ => None,
         }
     }
 
-    pub(crate) fn session_mut(&mut self) -> Option<&mut Session> {
+    pub(crate) fn session_mut(&mut self) -> Option<&mut PlaySession> {
         match &mut self.play_page_mut()?.view {
             PlayView::Playing(session) => Some(session),
             _ => None,
@@ -184,7 +184,7 @@ impl App {
             target: page.target.clone(),
             job,
         };
-        self.commands.push(Command::Play(Box::new(command)));
+        self.commands.push(WorkerRequest::Play(Box::new(command)));
     }
 
     pub(crate) fn open_play(&mut self, target: &Entry) {
@@ -209,7 +209,7 @@ impl App {
         self.notice = None;
         self.busy = Some("building");
         self.commands
-            .push(Command::Manifest(ManifestCommand::Build {
+            .push(WorkerRequest::Manifest(ManifestCommand::Build {
                 manifest: self.file_path().to_owned(),
                 target: target.name.clone(),
             }));
@@ -221,9 +221,10 @@ impl App {
         }
         self.notice = None;
         self.busy = Some("checking");
-        self.commands.push(Command::Manifest(ManifestCommand::Check(
-            self.file_path().to_owned(),
-        )));
+        self.commands
+            .push(WorkerRequest::Manifest(ManifestCommand::Check(
+                self.file_path().to_owned(),
+            )));
     }
 
     pub(crate) fn checked(&mut self, checked: Result<(CheckSummary, Option<String>), String>) {
@@ -257,7 +258,7 @@ impl App {
 
     pub(crate) fn read_the_lockfile_again(&mut self) {
         self.commands
-            .push(Command::Manifest(ManifestCommand::ReadLockfile(
+            .push(WorkerRequest::Manifest(ManifestCommand::ReadLockfile(
                 self.file_path().to_owned(),
             )));
     }
@@ -325,7 +326,7 @@ impl App {
         }
     }
 
-    fn listed_instances(&mut self, listing: Result<Listing, String>) {
+    fn listed_instances(&mut self, listing: Result<PlayOptions, String>) {
         let Some(page) = self.play_page_mut() else {
             return;
         };
@@ -345,7 +346,7 @@ impl App {
             PlayView::Listing => {
                 let picked = listing.instances.iter().find(|listed| listed.is_picked);
                 page.view = match picked.cloned() {
-                    Some(picked) => PlayView::Playing(Box::new(Session::new(listing, picked))),
+                    Some(picked) => PlayView::Playing(Box::new(PlaySession::new(listing, picked))),
                     None => PlayView::Choosing(Box::new(Chooser::new(listing, None))),
                 };
             }
@@ -410,7 +411,7 @@ impl App {
                         session.forget_what_was_asked_for();
                         session
                     }
-                    None => Box::new(Session::new(listing, listed)),
+                    None => Box::new(PlaySession::new(listing, listed)),
                 };
                 page.view = PlayView::Playing(session);
                 self.send(PlayJob::Pick(instance));
@@ -440,7 +441,7 @@ impl App {
     }
 
     pub(crate) fn activate_play_focus(&mut self) {
-        let Some(focus) = self.session().and_then(Session::selected) else {
+        let Some(focus) = self.session().and_then(PlaySession::selected) else {
             return;
         };
         match focus {

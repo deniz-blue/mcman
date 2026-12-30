@@ -3,15 +3,15 @@ use std::ops::Range;
 use mcman_kdl::{loose::LooseDocument, DescribedEntry, NodeDescription, ValueKind};
 
 use crate::{
-    cursor::{node_at, Cursor, Target, ValueAt},
+    cursor::{node_at, Cursor, CursorTarget, ValueAt},
     edits::property_snippet,
-    files, Document, NodeAt, Place, Suggestion, SuggestionKind,
+    files, CompletionSite, Document, NodeAt, Suggestion, SuggestionKind,
 };
 
 pub struct Completion {
     pub typed: Range<usize>,
     pub known: Vec<Suggestion>,
-    pub ask: Option<Place>,
+    pub ask: Option<CompletionSite>,
 }
 
 impl Completion {
@@ -30,17 +30,17 @@ pub fn complete(root: NodeDescription, document: &Document, offset: usize) -> Op
     let parent = cursor.enclosing(root)?;
 
     match cursor.target {
-        Target::NodeName(node) => {
+        CursorTarget::NodeName(node) => {
             let typed = node.map_or(offset..offset, |node| node.name.range.clone());
 
             Some(Completion::of(typed, node_names(&parent)))
         }
-        Target::PropertyName { node, typed } => {
+        CursorTarget::PropertyName { node, typed } => {
             let (description, at) = node_at(&parent, node)?;
 
             Some(Completion::of(typed, property_names(&description, &at)))
         }
-        Target::Value(at) => value(&parent, document, at),
+        CursorTarget::Value(at) => value(&parent, document, at),
     }
 }
 
@@ -67,7 +67,7 @@ fn value(
     if let Some(expected) = expected {
         completion.known = values(&description, expected, document, &prefix);
         if matches!(expected.entry.values, ValueKind::Domain(_)) {
-            completion.ask = Some(Place {
+            completion.ask = Some(CompletionSite {
                 node: at.clone(),
                 entry: expected.entry,
                 typed: prefix,

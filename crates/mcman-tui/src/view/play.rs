@@ -5,7 +5,7 @@ use mcman_mmc::{Instance, LauncherKind};
 use mcman_model::addons::AddonKind;
 use mcman_ops::{
     play::{own_files::OwnFiles, ListedInstance},
-    pull::change::{Action, Change, Event},
+    pull::change::{Change, Event, PullAction},
 };
 use ratatui::{
     layout::Rect,
@@ -19,9 +19,10 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
-        holds_separate_files, App, ChoiceRow, Chooser, Game, PlayFocus, PlayView, Question, Session,
+        holds_separate_files, App, ChoiceRow, Chooser, Game, PlayFocus, PlaySession, PlayView,
+        Question,
     },
-    hits::Target,
+    hits::ClickTarget,
     icons::{Icon, IconSet},
     view::{
         addon_icon, after_icon, below, bold,
@@ -51,7 +52,7 @@ struct Cell {
     x: u16,
     width: u16,
     drawn: Drawn,
-    target: Option<Target>,
+    target: Option<ClickTarget>,
 }
 
 struct Button {
@@ -64,7 +65,7 @@ enum Part {
     Gap,
     Row {
         cells: Vec<Cell>,
-        target: Option<Target>,
+        target: Option<ClickTarget>,
         is_selected: bool,
     },
     Buttons(Vec<Button>),
@@ -226,7 +227,7 @@ fn chooser_parts(app: &App, chooser: &Chooser, width: u16) -> Vec<Part> {
         }
         parts.push(Part::Row {
             cells: choice_cells(app, chooser, row, width, column),
-            target: index.map(Target::Choice),
+            target: index.map(ClickTarget::Choice),
             is_selected: index == Some(chooser.selected),
         });
         if row == ChoiceRow::New && chooser.listing.instances.is_empty() {
@@ -247,7 +248,7 @@ fn running_for(started: SystemTime) -> String {
     }
 }
 
-fn instance_row(app: &App, session: &Session, width: u16) -> Part {
+fn instance_row(app: &App, session: &PlaySession, width: u16) -> Part {
     let instance = &session.played_in.instance;
     let column = second_column(instance.name.width() + 5, 9, width, SECOND_COLUMN);
     let mut name = after_launcher_icon(app, session.played_in.launcher.kind, &instance.name);
@@ -283,12 +284,12 @@ fn instance_row(app: &App, session: &Session, width: u16) -> Part {
 
     Part::Row {
         cells,
-        target: Some(Target::Play(PlayFocus::Instance)),
+        target: Some(ClickTarget::Play(PlayFocus::Instance)),
         is_selected: session.selected() == Some(PlayFocus::Instance),
     }
 }
 
-fn buttons(session: &Session, focuses: &[(PlayFocus, String)]) -> Part {
+fn buttons(session: &PlaySession, focuses: &[(PlayFocus, String)]) -> Part {
     let selected = session.selected();
     let buttons = focuses.iter().map(|(focus, label)| Button {
         label: label.clone(),
@@ -320,7 +321,7 @@ fn of_its_own(own: &OwnFiles) -> String {
     format!("{what} of its own")
 }
 
-fn own_files_parts(app: &App, session: &Session, own: &OwnFiles, width: u16) -> Vec<Part> {
+fn own_files_parts(app: &App, session: &PlaySession, own: &OwnFiles, width: u16) -> Vec<Part> {
     let answers = [
         (PlayFocus::Keep, "Keep them".to_owned()),
         (PlayFocus::Replace, "Replace them".to_owned()),
@@ -346,11 +347,13 @@ fn kind_of_the_mod(app: &App, change: &Change) -> Option<AddonKind> {
         return None;
     }
     match &change.action {
-        Action::Add(added) | Action::Replace { with: added, .. } => Some(added.source.kind()),
-        Action::SetVersion { entry, .. } | Action::Remove { entry, .. } => {
+        PullAction::Add(added) | PullAction::Replace { with: added, .. } => {
+            Some(added.source.kind())
+        }
+        PullAction::SetVersion { entry, .. } | PullAction::Remove { entry, .. } => {
             app.kind_of_the_addon_named(&entry.name)
         }
-        Action::CopyToProject { .. } | Action::ByHand { .. } => None,
+        PullAction::CopyToProject { .. } | PullAction::ByHand { .. } => None,
     }
 }
 
@@ -394,7 +397,7 @@ fn checkbox(app: &App, picked: usize, of: usize) -> Line<'static> {
 
 fn notes_about(change: &Change, is_selected: bool) -> Vec<String> {
     let mut notes = Vec::new();
-    if let Action::ByHand { reason } = &change.action {
+    if let PullAction::ByHand { reason } = &change.action {
         notes.push(reason.to_string());
     }
     if change.is_conflict {
@@ -407,7 +410,7 @@ fn notes_about(change: &Change, is_selected: bool) -> Vec<String> {
     notes
 }
 
-fn change_row(app: &App, session: &Session, change: &Change, width: u16, column: u16) -> Part {
+fn change_row(app: &App, session: &PlaySession, change: &Change, width: u16, column: u16) -> Part {
     let focus = PlayFocus::Change(change.path.clone());
     let is_selected = session.selected().as_ref() == Some(&focus);
     let name = name_of_the_change(change);
@@ -423,7 +426,7 @@ fn change_row(app: &App, session: &Session, change: &Change, width: u16, column:
     if change.can_be_taken() {
         let picked = session.picked_files(change).count();
         let mut checkbox = cell(0, CHECKBOX, checkbox(app, picked, change.files.len()));
-        checkbox.target = Some(Target::Play(focus.clone()));
+        checkbox.target = Some(ClickTarget::Play(focus.clone()));
         cells.push(checkbox);
     }
     let unfolds = holds_separate_files(change);
@@ -447,7 +450,7 @@ fn change_row(app: &App, session: &Session, change: &Change, width: u16, column:
             1,
             Line::styled(app.icons().icon(sign), app.colors.dim),
         );
-        sign.target = Some(Target::Unfold(change.path.clone()));
+        sign.target = Some(ClickTarget::Unfold(change.path.clone()));
         cells.push(sign);
     }
     if !notes.is_empty() {
@@ -466,14 +469,14 @@ fn change_row(app: &App, session: &Session, change: &Change, width: u16, column:
 
     Part::Row {
         cells,
-        target: change.can_be_taken().then_some(Target::Play(focus)),
+        target: change.can_be_taken().then_some(ClickTarget::Play(focus)),
         is_selected,
     }
 }
 
 fn file_row(
     app: &App,
-    session: &Session,
+    session: &PlaySession,
     change: &Change,
     file: &RelativePath,
     width: u16,
@@ -495,12 +498,12 @@ fn file_row(
                 Line::raw(inside.display().to_string()),
             ),
         ],
-        target: Some(Target::Play(focus.clone())),
+        target: Some(ClickTarget::Play(focus.clone())),
         is_selected: session.selected() == Some(focus),
     }
 }
 
-fn change_parts(app: &App, session: &Session, width: u16) -> Vec<Part> {
+fn change_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
     let changes = session.listed_changes();
     if changes.is_empty() {
         return Vec::new();
@@ -537,7 +540,7 @@ fn change_parts(app: &App, session: &Session, width: u16) -> Vec<Part> {
     parts
 }
 
-fn backup_row(app: &App, session: &Session, width: u16) -> Option<Part> {
+fn backup_row(app: &App, session: &PlaySession, width: u16) -> Option<Part> {
     let backup = session.backup.as_ref()?;
     let shown = backup
         .strip_prefix(&session.played_in.instance.folder)
@@ -555,12 +558,12 @@ fn backup_row(app: &App, session: &Session, width: u16) -> Option<Part> {
             ),
             cell(width.saturating_sub(1), 1, sign),
         ],
-        target: Some(Target::Play(PlayFocus::Backup)),
+        target: Some(ClickTarget::Play(PlayFocus::Backup)),
         is_selected: session.selected() == Some(PlayFocus::Backup),
     })
 }
 
-fn launch_buttons(app: &App, session: &Session) -> Part {
+fn launch_buttons(app: &App, session: &PlaySession) -> Part {
     let focuses: Vec<(PlayFocus, String)> = session
         .focus_rows()
         .get(1)
@@ -581,7 +584,7 @@ fn launch_buttons(app: &App, session: &Session) -> Part {
     buttons(session, &focuses)
 }
 
-fn session_parts(app: &App, session: &Session, width: u16) -> Vec<Part> {
+fn session_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
     let mut parts = vec![instance_row(app, session, width), Part::Gap];
     if let Some(Question::OwnFiles(own)) = &session.question {
         if !session.is_building {
@@ -748,7 +751,7 @@ fn draw_buttons(
         if at.is_empty() {
             continue;
         }
-        let target = Some(Target::Play(one.focus));
+        let target = Some(ClickTarget::Play(one.focus));
         let face = ButtonFace {
             is_selected: one.is_selected,
             ..one.label.clone().into()

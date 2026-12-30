@@ -3,7 +3,7 @@ use mcman_kdl::Spanned;
 use mcman_model::{
     addons::{Addon, AddonSource},
     lockfile::{DeclaredPackage, Locked, LockedPackage},
-    manifest::{EntryKind, Include, IncludedFrom, IncludedPack, Package},
+    manifest::{EntryNodeKind, Include, IncludedFrom, IncludedPack, Package},
     platform::Platform,
 };
 use mcman_output::TaskHandle;
@@ -90,7 +90,7 @@ impl ResolvableEntry for AddonKey<'_> {
     }
 
     fn label(&self) -> String {
-        EntryKind::Use.label(&self.declared.source)
+        EntryNodeKind::Use.label(&self.declared.source)
     }
 
     fn span(&self) -> SourceSpan {
@@ -226,7 +226,7 @@ impl ResolvableEntry for PackageKey<'_> {
     }
 
     fn label(&self) -> String {
-        EntryKind::Package.label(&self.declared.name)
+        EntryNodeKind::Package.label(&self.declared.name)
     }
 
     fn span(&self) -> SourceSpan {

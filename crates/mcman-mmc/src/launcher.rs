@@ -10,7 +10,7 @@ use mcman_io::fs::FsError;
 use tokio::process::Command;
 
 use crate::{
-    config::Settings,
+    config::InstanceConfig,
     instance::INSTANCE_CONFIG,
     process::{resource_use_apart_from_games, ResourceUse},
     Instance, MmcError, NewInstance, PendingLaunch,
@@ -114,7 +114,7 @@ impl Launcher {
     }
 
     pub fn instance_folders(&self) -> Result<Vec<PathBuf>, MmcError> {
-        let settings = Settings::read(&self.data_folder.join(LAUNCHER_CONFIG))?;
+        let settings = InstanceConfig::read(&self.data_folder.join(LAUNCHER_CONFIG))?;
         let setting = |key| settings.as_ref().and_then(|settings| settings.get(key));
 
         let first = setting("InstanceDir")

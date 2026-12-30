@@ -6,7 +6,7 @@ use std::{path::Path, sync::LazyLock};
 
 use common::ftp::{publish, publish_to, with_causes, Certificate, FtpServer, PASSWORD};
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_publish::{destination::ServerDestination, upload::Server};
+use mcman_publish::{destination::ServerDestination, upload::RemoteServer};
 use mcman_resolve::context::Credentials;
 use mcman_test_support::scratch_project::ScratchProject;
 use rcgen::{date_time_ymd, CertificateParams, DnType, KeyPair};
@@ -93,7 +93,7 @@ async fn an_unknown_certificate_is_refused_before_any_password_with_the_option_t
 
     for scheme in ["ftp", "ftps"] {
         let address = server.address(scheme).parse().expect("an address");
-        let error = Server::connect(address, &Credentials::default(), Some(&asked))
+        let error = RemoteServer::connect(address, &Credentials::default(), Some(&asked))
             .await
             .err()
             .expect("refused");

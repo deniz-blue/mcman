@@ -2,27 +2,27 @@ use kdl::{KdlDocument, KdlNode};
 
 use crate::{
     kdl::{blocks, nodes},
-    EditError, EntryId, Place,
+    EditError, EntryId, InsertionPoint,
 };
 
 pub fn insert(
     text: &str,
-    place: &Place,
+    place: &InsertionPoint,
     block: &str,
     from: &str,
 ) -> Result<(String, EntryId), EditError> {
     let text = &match place {
-        Place::Into(id) => blocks::opened(text, id)?,
-        Place::Before(id) | Place::After(id) => blocks::opened_around(text, id)?,
-        Place::End => text.to_owned(),
+        InsertionPoint::Into(id) => blocks::opened(text, id)?,
+        InsertionPoint::Before(id) | InsertionPoint::After(id) => blocks::opened_around(text, id)?,
+        InsertionPoint::End => text.to_owned(),
     };
     let document = nodes::document(text)?;
 
     match place {
-        Place::End => Ok(append(text, &document, block, from)),
-        Place::Before(id) => before(text, &document, id, block, from),
-        Place::After(id) => after(text, &document, id, block, from),
-        Place::Into(id) => into(text, &document, id, block, from),
+        InsertionPoint::End => Ok(append(text, &document, block, from)),
+        InsertionPoint::Before(id) => before(text, &document, id, block, from),
+        InsertionPoint::After(id) => after(text, &document, id, block, from),
+        InsertionPoint::Into(id) => into(text, &document, id, block, from),
     }
 }
 

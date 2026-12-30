@@ -11,17 +11,17 @@ use mcman_types::Side;
 use toml_edit::{value, DocumentMut, Item, Value};
 
 use crate::{
-    line_endings::with_line_endings_of, packwiz::index::invalid, EditError, Listing, NewAddon,
-    PinnedDownload, Release,
+    line_endings::with_line_endings_of, packwiz::index::invalid, EditError, NewAddon,
+    PinnedDownload, ProviderListing, ReleaseFile,
 };
 
 const PRISM_VERSION_NUMBER: &str = "x-prismlauncher-version-number";
 
-pub fn checksums_of(release: &Release) -> Result<Checksums, EditError> {
+pub fn checksums_of(release: &ReleaseFile) -> Result<Checksums, EditError> {
     Checksums::new(ChecksumAlgorithm::Sha512, release.sha512.clone()).map_err(invalid)
 }
 
-pub fn of_release(project: &str, title: &str, release: &Release) -> Result<String, EditError> {
+pub fn of_release(project: &str, title: &str, release: &ReleaseFile) -> Result<String, EditError> {
     let filename = RelativePath::parse(&release.file_name).map_err(invalid)?;
     let mut metafile =
         PackwizMetafile::new(&filename, release.url.clone(), &checksums_of(release)?);
@@ -47,17 +47,17 @@ pub fn written(addon: &NewAddon) -> Result<String, EditError> {
     let (hash_format, hash) = download.checksums.strongest();
 
     let update = match &download.listing {
-        Listing::CurseForge { project, file } => {
+        ProviderListing::CurseForge { project, file } => {
             return curseforge(name, filename, side, download, (*project, *file));
         }
-        Listing::Modrinth { project, version } => Some(PackwizMetafileUpdate {
+        ProviderListing::Modrinth { project, version } => Some(PackwizMetafileUpdate {
             modrinth: Some(PackwizModrinthUpdate {
                 mod_id: project.clone(),
                 version: version.clone(),
             }),
             curseforge: None,
         }),
-        Listing::Url => None,
+        ProviderListing::Url => None,
     };
     let metafile = PackwizMetafile {
         name,
@@ -142,7 +142,7 @@ fn insert_after_filename(metafile: &mut DocumentMut, key: &str, new: impl Into<V
     metafile.sort_values_by(|left, _, right, _| rank(left.get()).cmp(&rank(right.get())));
 }
 
-pub fn with_release(text: &str, release: &Release) -> Result<String, EditError> {
+pub fn with_release(text: &str, release: &ReleaseFile) -> Result<String, EditError> {
     let mut metafile: DocumentMut = text.parse().map_err(invalid)?;
 
     replace(&mut metafile["filename"], &release.file_name);

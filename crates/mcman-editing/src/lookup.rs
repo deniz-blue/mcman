@@ -5,7 +5,7 @@ use mcman_api::modrinth::{
     ModrinthClient, ModrinthFileUpdates, ModrinthHashAlgorithm, ModrinthProject, ModrinthProjectId,
     ModrinthVersion, ModrinthVersionId, ModrinthVersionType,
 };
-use mcman_edit::{Entry, EntryId, ModrinthFile, PackHeader, Release};
+use mcman_edit::{Entry, EntryId, ModrinthPin, PackHeader, ReleaseFile};
 use mcman_model::addons::{channel::Channel, version_request::VersionRequest};
 use miette::{IntoDiagnostic, Result};
 
@@ -28,7 +28,7 @@ pub struct ProjectInfo {
     pub version_number: Option<String>,
     pub latest_matching: Option<String>,
     pub why_no_version_matches: Option<String>,
-    pub newer: Option<Release>,
+    pub newer: Option<ReleaseFile>,
     pub requires: Vec<String>,
 }
 
@@ -63,7 +63,7 @@ impl EntryKey {
 }
 
 impl ProjectInfo {
-    pub fn update_for(&self, entry: &Entry) -> Option<&Release> {
+    pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
         self.newer
             .as_ref()
             .filter(|release| entry.version.as_deref() != Some(release.version_number.as_str()))
@@ -101,14 +101,14 @@ fn add_lookups<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<Pr
 pub async fn identify_files(
     ctx: &AppContext,
     sha512: &[String],
-) -> Result<HashMap<String, ModrinthFile>> {
+) -> Result<HashMap<String, ModrinthPin>> {
     let mut files = HashMap::new();
     let mut unknown = Vec::new();
     for hash in sha512 {
         let records = ctx.store.packages();
         match records.read_record_of_file(hash).await.into_diagnostic()? {
             Some((project, version)) => {
-                files.insert(hash.clone(), ModrinthFile { project, version });
+                files.insert(hash.clone(), ModrinthPin { project, version });
             }
             None => unknown.push(hash.clone()),
         }
@@ -123,7 +123,7 @@ pub async fn identify_files(
         .await
         .into_diagnostic()?;
     files.extend(found.into_iter().map(|(hash, version)| {
-        let file = ModrinthFile {
+        let file = ModrinthPin {
             project: version.project_id.to_string(),
             version: version.id.0,
         };

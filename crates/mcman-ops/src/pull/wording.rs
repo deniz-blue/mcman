@@ -2,7 +2,7 @@ use std::{fmt, path::Path};
 
 use mcman_edit::kdl::use_line;
 
-use crate::pull::change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy};
+use crate::pull::change::{ByHandReason, Change, Event, NewUse, ProjectCopy, PullAction};
 
 impl fmt::Display for Event {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -48,7 +48,7 @@ impl fmt::Display for Change {
     }
 }
 
-impl fmt::Display for Action {
+impl fmt::Display for PullAction {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Add(added) => write!(f, "{added}"),

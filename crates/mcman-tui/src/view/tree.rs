@@ -232,7 +232,7 @@ pub(super) fn side_letter(app: &App, entry: &Entry) -> Option<Span<'static>> {
     Some(Span::styled(letter, app.colors.dim))
 }
 
-fn name(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Name {
+fn name(app: &App, row: &rows::EntryRow, filtering: bool, has_formats: bool) -> Name {
     let entry = row.entry;
     let icons = app.icons();
     let mark_width = icons.icon(Icon::Marked).width();
@@ -360,7 +360,7 @@ fn art_beside(
 pub(super) const BEFORE_A_VERSION: u16 = 2;
 const LEAST_ROOM_FOR_A_NAME: usize = 12;
 
-pub(super) struct Listed {
+pub(super) struct ListedRow {
     pub lines: Vec<Line<'static>>,
     pub indent: u16,
     pub version: Line<'static>,
@@ -373,7 +373,7 @@ pub(super) struct ListedArt {
     pub art: RowArt,
 }
 
-pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<Listed> {
+pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<ListedRow> {
     let has_formats = entries.iter().any(|entry| format_icon(entry).is_some());
 
     entries
@@ -428,7 +428,7 @@ pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<Listed> {
                 line.spans.extend(after.spans);
             }
 
-            Listed {
+            ListedRow {
                 lines,
                 indent: before.width() as u16,
                 version,
@@ -579,7 +579,7 @@ fn source(app: &App, entry: &Entry) -> String {
     }
 }
 
-pub(super) fn cells(app: &App, row: &rows::Row, filtering: bool, has_formats: bool) -> Cells {
+pub(super) fn cells(app: &App, row: &rows::EntryRow, filtering: bool, has_formats: bool) -> Cells {
     let mut name = name(app, row, filtering, has_formats);
     let entry = row.entry;
     if app.naming().is_some_and(|naming| naming.id == entry.id) {

@@ -5,8 +5,8 @@ use mcman_types::Side;
 
 use crate::{files::FilesByPath, EditError};
 use crate::{
-    Entry, EntryId, EntryKind, EntrySource, Field, FieldKind, FieldValue, Listing, NewAddon,
-    PackHeader, Place, Setting,
+    Entry, EntryField, EntryId, EntryKind, EntrySource, FieldKind, FieldValue, Inheritable,
+    InsertionPoint, NewAddon, PackHeader, ProviderListing,
 };
 
 mod curseforge;
@@ -28,7 +28,7 @@ fn pack_entry_of(header: &PackHeader, manifest: &serde_json::Value, fields: &[Pa
     let mut entry = header.pack_entry();
     entry.fields = fields
         .iter()
-        .map(|field| Field {
+        .map(|field| EntryField {
             name: field.label.to_owned(),
             value: manifest[field.key].as_str().map(str::to_owned),
             default: None,
@@ -78,7 +78,7 @@ fn file_entry(id: &str, shown_at: &str, side: Option<Side>) -> Entry {
     entry.folder = folder.to_owned();
     entry.source = Some(EntrySource::Addon(AddonKind::File));
     entry.node = Addon::NODE_NAME;
-    entry.side = Setting {
+    entry.side = Inheritable {
         own: side,
         inherited: None,
     };
@@ -103,7 +103,7 @@ pub(crate) fn file_name(name: &str) -> Result<&str, EditError> {
 
 pub(crate) fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Result<(), EditError> {
     let listing = addon.download.as_ref().map(|download| &download.listing);
-    let Some(Listing::Modrinth { project, .. }) = listing else {
+    let Some(ProviderListing::Modrinth { project, .. }) = listing else {
         return Ok(());
     };
     let sides: &[Side] = match addon.side {
@@ -130,18 +130,20 @@ fn inside_the_pack(path: &str) -> Result<(), EditError> {
 
 pub(crate) fn folder_at(
     entries: &[Entry],
-    place: &Place,
+    place: &InsertionPoint,
     unplaced: &str,
 ) -> Result<String, EditError> {
     Ok(match place {
-        Place::Into(id) if id.0.is_empty() || *id == EntryId::of_the_pack() => String::new(),
-        Place::Into(id) => id.0.trim_end_matches('/').to_owned(),
-        Place::Before(id) | Place::After(id) => {
+        InsertionPoint::Into(id) if id.0.is_empty() || *id == EntryId::of_the_pack() => {
+            String::new()
+        }
+        InsertionPoint::Into(id) => id.0.trim_end_matches('/').to_owned(),
+        InsertionPoint::Before(id) | InsertionPoint::After(id) => {
             Entry::find(entries, id)
                 .ok_or(EditError::NoSuchEntry)?
                 .folder
         }
-        Place::End => unplaced.to_owned(),
+        InsertionPoint::End => unplaced.to_owned(),
     })
 }
 

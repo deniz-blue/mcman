@@ -3,7 +3,7 @@ use std::{ops::Range, path::PathBuf};
 use mcman_kdl::{NodeDescription, PathKind, ValueKind};
 use url::Url;
 
-use crate::{nodes::nodes, Document, Finding, Link, Severity};
+use crate::{nodes::nodes, Document, DocumentFinding, DocumentSeverity, TextLink};
 
 struct PathValue {
     range: Range<usize>,
@@ -11,7 +11,7 @@ struct PathValue {
     path: PathBuf,
 }
 
-pub fn missing(root: &NodeDescription, document: &Document) -> Vec<Finding> {
+pub fn missing(root: &NodeDescription, document: &Document) -> Vec<DocumentFinding> {
     path_values(root, document)
         .into_iter()
         .filter_map(|value| {
@@ -22,21 +22,21 @@ pub fn missing(root: &NodeDescription, document: &Document) -> Vec<Finding> {
                 _ => return None,
             };
 
-            Some(Finding {
+            Some(DocumentFinding {
                 message: format!("{message} at {}", value.path.display()),
-                severity: Severity::Error,
+                severity: DocumentSeverity::Error,
                 range: value.range,
             })
         })
         .collect()
 }
 
-pub fn links(root: &NodeDescription, document: &Document) -> Vec<Link> {
+pub fn links(root: &NodeDescription, document: &Document) -> Vec<TextLink> {
     path_values(root, document)
         .into_iter()
         .filter(|value| value.path.exists())
         .filter_map(|value| {
-            Some(Link {
+            Some(TextLink {
                 target: Url::from_file_path(&value.path).ok()?,
                 range: value.range,
             })

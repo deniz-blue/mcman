@@ -21,7 +21,7 @@ use mcman_ops::project::targets;
 use mcman_output::TaskReporter;
 use mcman_publish::{
     destination::ServerDestination,
-    upload::{Server, Upload},
+    upload::{RemoteServer, Upload},
 };
 use mcman_resolve::{
     context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
@@ -357,7 +357,8 @@ pub async fn compared(
     .expect("one target");
     let password = password.to_owned();
     let ask_password = move |_: &str| Ok(password.clone());
-    let server = Server::connect(destination, &context.credentials, Some(&ask_password)).await?;
+    let server =
+        RemoteServer::connect(destination, &context.credentials, Some(&ask_password)).await?;
     let upload = server
         .compare(&context, built, &TaskReporter::silent())
         .await?;

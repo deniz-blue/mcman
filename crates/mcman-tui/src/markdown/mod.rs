@@ -26,7 +26,7 @@ pub struct BodyPicture {
 }
 
 #[derive(Clone, Debug)]
-pub enum Block {
+pub enum MarkdownBlock {
     Text(Line<'static>),
     Pictures(Vec<BodyPicture>),
 }
@@ -133,7 +133,7 @@ fn pictures_alone(parts: &[Marked], source: &Source) -> Option<Vec<BodyPicture>>
     (!pictures.is_empty()).then_some(pictures)
 }
 
-fn block_of(line: &TaggedLine<Vec<Mark>>, source: &Source, colors: &Colors) -> Block {
+fn block_of(line: &TaggedLine<Vec<Mark>>, source: &Source, colors: &Colors) -> MarkdownBlock {
     let parts: Vec<Marked> = line
         .tagged_strings()
         .map(|part| Marked {
@@ -143,17 +143,17 @@ fn block_of(line: &TaggedLine<Vec<Mark>>, source: &Source, colors: &Colors) -> B
         .collect();
 
     match pictures_alone(&parts, source) {
-        Some(pictures) => Block::Pictures(pictures),
-        None => Block::Text(text_line(&parts, colors)),
+        Some(pictures) => MarkdownBlock::Pictures(pictures),
+        None => MarkdownBlock::Text(text_line(&parts, colors)),
     }
 }
 
-fn is_blank(block: &Block) -> bool {
-    matches!(block, Block::Text(line) if line.spans.iter().all(|span| is_space(&span.content)))
+fn is_blank(block: &MarkdownBlock) -> bool {
+    matches!(block, MarkdownBlock::Text(line) if line.spans.iter().all(|span| is_space(&span.content)))
 }
 
-fn without_doubled_gaps(blocks: Vec<Block>) -> Vec<Block> {
-    let mut kept: Vec<Block> = Vec::with_capacity(blocks.len());
+fn without_doubled_gaps(blocks: Vec<MarkdownBlock>) -> Vec<MarkdownBlock> {
+    let mut kept: Vec<MarkdownBlock> = Vec::with_capacity(blocks.len());
 
     for block in blocks {
         if !is_blank(&block) || kept.last().is_some_and(|last| !is_blank(last)) {
@@ -167,7 +167,7 @@ fn without_doubled_gaps(blocks: Vec<Block>) -> Vec<Block> {
     kept
 }
 
-pub fn blocks(markdown: &str, bases: &Bases, width: u16, colors: &Colors) -> Vec<Block> {
+pub fn blocks(markdown: &str, bases: &Bases, width: u16, colors: &Colors) -> Vec<MarkdownBlock> {
     let source = Source {
         html: html::from_markdown(markdown),
         bases: Arc::new(bases.clone()),
@@ -187,7 +187,7 @@ pub fn blocks(markdown: &str, bases: &Bases, width: u16, colors: &Colors) -> Vec
         }
         Err(_) => markdown
             .lines()
-            .map(|line| Block::Text(Line::from(line.to_owned())))
+            .map(|line| MarkdownBlock::Text(Line::from(line.to_owned())))
             .collect(),
     }
 }
@@ -196,8 +196,8 @@ pub fn pictures_in(markdown: &str, bases: &Bases) -> Vec<BodyPicture> {
     blocks(markdown, bases, 100, &Colors::default())
         .into_iter()
         .flat_map(|block| match block {
-            Block::Pictures(pictures) => pictures,
-            Block::Text(_) => Vec::new(),
+            MarkdownBlock::Pictures(pictures) => pictures,
+            MarkdownBlock::Text(_) => Vec::new(),
         })
         .collect()
 }
@@ -210,8 +210,8 @@ mod tests {
         blocks(markdown, &Bases::default(), 60, &Colors::default())
             .into_iter()
             .map(|block| match block {
-                Block::Text(line) => line.to_string(),
-                Block::Pictures(pictures) => pictures
+                MarkdownBlock::Text(line) => line.to_string(),
+                MarkdownBlock::Pictures(pictures) => pictures
                     .iter()
                     .map(|picture| format!("<{}>", picture.url))
                     .collect(),

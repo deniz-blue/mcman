@@ -6,13 +6,13 @@ use ratatui::{
 };
 use unicode_width::UnicodeWidthStr;
 
-use crate::{app::App, hits::Target};
+use crate::{app::App, hits::ClickTarget};
 
 const GAP: u16 = 3;
 const LEFT: u16 = 1;
 
 pub struct TabStrip {
-    pub tabs: Vec<(String, Target)>,
+    pub tabs: Vec<(String, ClickTarget)>,
     pub chosen: usize,
     pub is_focused: bool,
 }

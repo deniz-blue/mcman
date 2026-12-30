@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, NewAddon, Place};
+use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, InsertionPoint, NewAddon};
 use mcman_editing::{
     additions::{Addition, AdditionRequest, NamesBySide},
     candidate::Candidate,
@@ -14,7 +14,7 @@ use mcman_types::Side;
 use crate::{
     app::{changes::name_paths, App, ConfirmPage, Notice, Page, QuickAdd, SideOf, SideSetting},
     icons::Icon,
-    worker::Command,
+    worker::WorkerRequest,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -82,7 +82,11 @@ impl App {
         }
     }
 
-    fn send_plan(&mut self, generation: u64, candidate: Candidate) -> Result<Place, String> {
+    fn send_plan(
+        &mut self,
+        generation: u64,
+        candidate: Candidate,
+    ) -> Result<InsertionPoint, String> {
         let kind = self
             .add_page()
             .map(|add| add.kind)
@@ -96,7 +100,7 @@ impl App {
         let place = self.destination(candidate.install_folder(kind), source);
         let present = |side| self.document.projects_present(&place, side);
 
-        self.commands.push(Command::Plan {
+        self.commands.push(WorkerRequest::Plan {
             generation,
             request: Box::new(AdditionRequest {
                 header: self.header_here().as_ref().clone(),
@@ -214,10 +218,10 @@ impl App {
         self.add(addition, place, side, candidate);
     }
 
-    fn chosen_destination(&self) -> Option<Place> {
+    fn chosen_destination(&self) -> Option<InsertionPoint> {
         let wanted = self.add_page()?.destination.as_ref()?;
         if wanted.is_empty() {
-            return Some(Place::End);
+            return Some(InsertionPoint::End);
         }
         let mut paths = Vec::new();
         name_paths(&self.entries, &[], Entry::holds_entries, &mut paths);
@@ -225,25 +229,25 @@ impl App {
         paths
             .into_iter()
             .find(|(_, path)| path == wanted)
-            .map(|(id, _)| Place::Into(id))
+            .map(|(id, _)| InsertionPoint::Into(id))
     }
 
-    pub(crate) fn destination(&self, folder: &str, source: AddonKind) -> Place {
+    pub(crate) fn destination(&self, folder: &str, source: AddonKind) -> InsertionPoint {
         self.chosen_destination()
             .unwrap_or_else(|| self.place_for(folder, source))
     }
 
-    pub(crate) fn destination_lineage(&self, place: &Place, folder: &str) -> Vec<&Entry> {
+    pub(crate) fn destination_lineage(&self, place: &InsertionPoint, folder: &str) -> Vec<&Entry> {
         match place {
-            Place::Into(id) => lineage(&self.entries, id).unwrap_or_default(),
-            Place::Before(id) | Place::After(id) => {
+            InsertionPoint::Into(id) => lineage(&self.entries, id).unwrap_or_default(),
+            InsertionPoint::Before(id) | InsertionPoint::After(id) => {
                 let mut above = lineage(&self.entries, id).unwrap_or_default();
                 above.pop();
 
                 above
             }
-            Place::End if folder.is_empty() => Vec::new(),
-            Place::End => {
+            InsertionPoint::End if folder.is_empty() => Vec::new(),
+            InsertionPoint::End => {
                 let directories = Entry::directories_installing_to(&self.entries, folder);
                 let side = |entry: &Entry| entry.side.own.or(entry.side.inherited);
                 let found = directories
@@ -343,7 +347,7 @@ impl App {
         if folder == self.folder_holding(&id) {
             return;
         }
-        let place = folder.map_or(Place::End, Place::Into);
+        let place = folder.map_or(InsertionPoint::End, InsertionPoint::Into);
         if let Some(moved) = self.edit(&Edit::Move { id, place }) {
             self.reveal(&moved);
             if let Some(page) = self.entry_page_mut() {
@@ -421,27 +425,27 @@ impl App {
             .or(Some(anchor))
     }
 
-    fn place_for(&self, folder: &str, source: AddonKind) -> Place {
+    fn place_for(&self, folder: &str, source: AddonKind) -> InsertionPoint {
         match source {
             AddonKind::PaperMc | AddonKind::Fabric | AddonKind::NeoForge | AddonKind::Forge => {
-                Place::End
+                InsertionPoint::End
             }
             AddonKind::File | AddonKind::Folder => self.place_beside_cursor(),
             _ => self.place_in(folder),
         }
     }
 
-    fn place_beside_cursor(&self) -> Place {
+    fn place_beside_cursor(&self) -> InsertionPoint {
         match self.anchor_for_placing() {
-            None => Place::End,
+            None => InsertionPoint::End,
             Some(entry) => match entry.kind {
-                EntryKind::Directory | EntryKind::Group => Place::Into(entry.id.clone()),
-                _ => Place::After(entry.id.clone()),
+                EntryKind::Directory | EntryKind::Group => InsertionPoint::Into(entry.id.clone()),
+                _ => InsertionPoint::After(entry.id.clone()),
             },
         }
     }
 
-    fn place_in(&self, folder: &str) -> Place {
+    fn place_in(&self, folder: &str) -> InsertionPoint {
         let current = self.anchor_for_placing();
         let lineage = current
             .and_then(|entry| lineage(&self.entries, &entry.id))
@@ -456,12 +460,12 @@ impl App {
 
         match current {
             Some(entry) if already_in && !in_package => match entry.kind {
-                EntryKind::Directory | EntryKind::Group => Place::Into(entry.id.clone()),
-                _ => Place::After(entry.id.clone()),
+                EntryKind::Directory | EntryKind::Group => InsertionPoint::Into(entry.id.clone()),
+                _ => InsertionPoint::After(entry.id.clone()),
             },
             _ => match directory_nearby(&lineage, folder) {
-                Some(id) => Place::Into(id),
-                None => Place::End,
+                Some(id) => InsertionPoint::Into(id),
+                None => InsertionPoint::End,
             },
         }
     }
@@ -469,7 +473,7 @@ impl App {
     pub(crate) fn add(
         &mut self,
         mut addition: Addition,
-        chosen_place: Place,
+        chosen_place: InsertionPoint,
         side: Option<SideSetting>,
         candidate: Candidate,
     ) {
@@ -477,7 +481,7 @@ impl App {
             primary.side = side;
         }
         let before = self.document.duplicate();
-        let mut places: HashMap<&str, Place> = HashMap::new();
+        let mut places: HashMap<&str, InsertionPoint> = HashMap::new();
         if let Some(primary) = addition.addons.first() {
             places.insert(primary.folder, chosen_place);
         }
@@ -486,7 +490,10 @@ impl App {
         let mut problems = Vec::new();
 
         for addon in addition.addons {
-            let place = places.get(addon.folder).cloned().unwrap_or(Place::End);
+            let place = places
+                .get(addon.folder)
+                .cloned()
+                .unwrap_or(InsertionPoint::End);
             let edit = Edit::Add {
                 place,
                 addon: Box::new(addon.clone()),
@@ -496,7 +503,7 @@ impl App {
                 Ok(id) => {
                     if let Some(id) = id {
                         first.get_or_insert_with(|| id.clone());
-                        places.insert(addon.folder, Place::After(id));
+                        places.insert(addon.folder, InsertionPoint::After(id));
                     }
                     added.push(addon);
                 }

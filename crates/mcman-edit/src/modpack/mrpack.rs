@@ -18,9 +18,9 @@ use crate::{
         check_project_is_new, file_entry, file_name, folder_at, inside_the_pack, joined, json,
         pack_entry_of, set_pack_field, PackField,
     },
-    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileChange,
-    Listing, ModrinthFile, ModrinthRef, NewAddon, PackDocument, PackHeader, Place, Release,
-    Setting,
+    Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileRewrite,
+    Inheritable, InsertionPoint, ModrinthPin, ModrinthRef, NewAddon, PackDocument, PackHeader,
+    ProviderListing, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -44,7 +44,7 @@ const FIELDS: [PackField; 3] = [
 #[derive(Clone)]
 pub struct MrpackDocument {
     files: PackFiles,
-    identified: HashMap<String, ModrinthFile>,
+    identified: HashMap<String, ModrinthPin>,
 }
 
 impl MrpackDocument {
@@ -104,7 +104,7 @@ impl MrpackDocument {
         })
     }
 
-    fn add(&mut self, place: &Place, addon: &NewAddon) -> Result<EntryId, EditError> {
+    fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
         let name = file_name(&download.file_name)?;
@@ -136,7 +136,7 @@ impl MrpackDocument {
 
             Ok(())
         })?;
-        if let Listing::Modrinth { project, version } = &download.listing {
+        if let ProviderListing::Modrinth { project, version } = &download.listing {
             self.identify(
                 download.checksums.get(ChecksumAlgorithm::Sha512),
                 project,
@@ -162,7 +162,7 @@ impl MrpackDocument {
         })
     }
 
-    fn relocate(&mut self, id: &EntryId, place: &Place) -> Result<EntryId, EditError> {
+    fn relocate(&mut self, id: &EntryId, place: &InsertionPoint) -> Result<EntryId, EditError> {
         let file = self.listed_file(id).ok_or(EditError::Unsupported)?;
         let folder = folder_at(&self.entries(), place, "")?;
         let path = joined(&folder, file.path.file_name().unwrap_or_default());
@@ -201,7 +201,7 @@ impl MrpackDocument {
         })
     }
 
-    fn set_version(&mut self, id: &EntryId, release: &Release) -> Result<EntryId, EditError> {
+    fn set_version(&mut self, id: &EntryId, release: &ReleaseFile) -> Result<EntryId, EditError> {
         let file = self.listed_file(id).ok_or(EditError::Unsupported)?;
         let folder = file.path.parent().map(|folder| folder.to_string());
         let name = file_name(&release.file_name)?;
@@ -237,7 +237,7 @@ impl MrpackDocument {
 
     fn identify(&mut self, sha512: Option<&str>, project: &str, version: &str) {
         if let Some(sha512) = sha512 {
-            let found = ModrinthFile {
+            let found = ModrinthPin {
                 project: project.to_owned(),
                 version: version.to_owned(),
             };
@@ -278,7 +278,7 @@ fn env_for(side: Side, held: Option<MrpackEnv>) -> MrpackEnv {
     }
 }
 
-fn download_entry(file: &MrpackFile, found: Option<&ModrinthFile>) -> Entry {
+fn download_entry(file: &MrpackFile, found: Option<&ModrinthPin>) -> Entry {
     let path = file.path.to_string();
     let (folder, name) = path.rsplit_once('/').unwrap_or(("", &path));
     let url = file.url().unwrap_or_default();
@@ -286,7 +286,7 @@ fn download_entry(file: &MrpackFile, found: Option<&ModrinthFile>) -> Entry {
     let mut entry = Entry::new(EntryId(path.clone()), EntryKind::Addon, name);
     entry.folder = folder.to_owned();
     entry.node = Addon::NODE_NAME;
-    entry.side = Setting {
+    entry.side = Inheritable {
         own: file.env.map(|_| file.side()),
         inherited: None,
     };
@@ -396,7 +396,7 @@ impl PackDocument for MrpackDocument {
             .collect()
     }
 
-    fn identify_files(&mut self, by_sha512: &HashMap<String, ModrinthFile>) {
+    fn identify_files(&mut self, by_sha512: &HashMap<String, ModrinthPin>) {
         for hash in self.hashes_to_identify() {
             if let Some(found) = by_sha512.get(&hash) {
                 self.identified.insert(hash, found.clone());
@@ -434,11 +434,11 @@ impl PackDocument for MrpackDocument {
         })
     }
 
-    fn changes(&self) -> Vec<FileChange> {
+    fn changes(&self) -> Vec<FileRewrite> {
         self.files.changes(&[INDEX_NAME])
     }
 
-    fn replay(&mut self, changes: &[FileChange]) -> Result<(), EditError> {
+    fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError> {
         self.files.current = self.files.replayed(changes, &[])?;
 
         Ok(())

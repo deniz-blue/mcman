@@ -14,7 +14,7 @@ use ratatui::{
 use crate::{
     app::{commands::COMMANDS, readable_size, replies::lines_about, App, Page, Preview},
     diff::{self, LineKind},
-    hits::Target,
+    hits::ClickTarget,
     icons::Icon,
     view::{bold, tinted},
 };
@@ -171,7 +171,7 @@ fn draw_open_in_editor(frame: &mut Frame, area: Rect, app: &mut App) -> Rect {
         ..row
     };
     app.hits
-        .add(button, Target::Key(KeyEvent::from(KeyCode::Enter)));
+        .add(button, ClickTarget::Key(KeyEvent::from(KeyCode::Enter)));
     frame.render_widget(words, button);
 
     Rect {

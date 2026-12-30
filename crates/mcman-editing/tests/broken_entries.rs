@@ -1,7 +1,7 @@
 mod common;
 
 use common::building::build_all;
-use mcman_edit::{Edit, EntryId, NewAddon, Place};
+use mcman_edit::{Edit, EntryId, InsertionPoint, NewAddon};
 use mcman_editing::{
     open::open_pack,
     save::{plan_save, write_pack, LockProblem},
@@ -232,7 +232,7 @@ async fn a_save_says_why_each_entry_is_not_locked_and_what_to_set() {
     };
     open.document
         .apply(&Edit::Add {
-            place: Place::End,
+            place: InsertionPoint::End,
             addon: Box::new(added),
         })
         .expect("the file is added");

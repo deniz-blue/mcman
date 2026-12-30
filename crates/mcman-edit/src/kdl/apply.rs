@@ -16,7 +16,7 @@ use crate::{
         problems, properties::set_property, tree, use_line, KdlPack,
     },
     line_endings::with_line_endings_of,
-    Edit, EditError, Entry, EntryId, FieldValue, NewAddon, Place, Release,
+    Edit, EditError, Entry, EntryId, FieldValue, InsertionPoint, NewAddon, ReleaseFile,
 };
 
 pub fn check(before: &str, after: &str) -> Result<(), String> {
@@ -131,7 +131,7 @@ fn written_value(value: &FieldValue) -> KdlValue {
 
 fn with_node(
     text: &str,
-    place: &Place,
+    place: &InsertionPoint,
     node: &str,
     fields: &[(String, FieldValue)],
 ) -> Result<(String, Option<EntryId>), EditError> {
@@ -154,13 +154,13 @@ fn with_node(
 
 fn with_added(
     text: &str,
-    place: &Place,
+    place: &InsertionPoint,
     addon: &NewAddon,
 ) -> Result<(String, Option<EntryId>), EditError> {
     let (place, is_new_directory) = match place {
-        Place::End if !addon.folder.is_empty() => match directory_for(text, addon) {
-            Some(directory) => (Place::Into(directory), false),
-            None => (Place::End, true),
+        InsertionPoint::End if !addon.folder.is_empty() => match directory_for(text, addon) {
+            Some(directory) => (InsertionPoint::Into(directory), false),
+            None => (InsertionPoint::End, true),
         },
         place => (place.clone(), false),
     };
@@ -209,7 +209,11 @@ fn without(text: &str, id: &EntryId) -> Result<String, EditError> {
     Ok(format!("{}{}", &text[..lines.start], &text[lines.end..]))
 }
 
-fn moved(text: &str, id: &EntryId, place: &Place) -> Result<(String, Option<EntryId>), EditError> {
+fn moved(
+    text: &str,
+    id: &EntryId,
+    place: &InsertionPoint,
+) -> Result<(String, Option<EntryId>), EditError> {
     let text = &blocks::opened_around(text, id)?;
     let document = nodes::document(text)?;
     let node = nodes::node(&document, id)?;
@@ -222,7 +226,7 @@ fn moved(text: &str, id: &EntryId, place: &Place) -> Result<(String, Option<Entr
     Ok((text, Some(id)))
 }
 
-fn after_removal(place: &Place, removed: &EntryId) -> Result<Place, EditError> {
+fn after_removal(place: &InsertionPoint, removed: &EntryId) -> Result<InsertionPoint, EditError> {
     let removed = nodes::indices(removed)?;
     let shifted = |id: &EntryId| -> Result<EntryId, EditError> {
         let mut target = nodes::indices(id)?;
@@ -243,10 +247,10 @@ fn after_removal(place: &Place, removed: &EntryId) -> Result<Place, EditError> {
     };
 
     Ok(match place {
-        Place::Into(id) => Place::Into(shifted(id)?),
-        Place::Before(id) => Place::Before(shifted(id)?),
-        Place::After(id) => Place::After(shifted(id)?),
-        Place::End => Place::End,
+        InsertionPoint::Into(id) => InsertionPoint::Into(shifted(id)?),
+        InsertionPoint::Before(id) => InsertionPoint::Before(shifted(id)?),
+        InsertionPoint::After(id) => InsertionPoint::After(shifted(id)?),
+        InsertionPoint::End => InsertionPoint::End,
     })
 }
 
@@ -286,7 +290,7 @@ fn with_version(
 fn set_version(
     pack: &mut KdlPack,
     id: &EntryId,
-    release: &Release,
+    release: &ReleaseFile,
 ) -> Result<Option<EntryId>, EditError> {
     let document = nodes::document(&pack.text)?;
     let node: &KdlNode = nodes::node(&document, id)?;

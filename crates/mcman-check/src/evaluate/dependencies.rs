@@ -10,7 +10,7 @@ use crate::{
         Findings, Runtime,
     },
     finding::{Fix, Problem, Severity},
-    metadata::{Relation, WantedMod, UNKNOWN_VERSION},
+    metadata::{ModRequirement, Relation, UNKNOWN_VERSION},
 };
 
 #[derive(Default)]
@@ -27,7 +27,7 @@ pub(super) enum DependencyState<'s> {
 }
 
 pub(super) struct VersionMismatch<'s> {
-    wanted: &'s WantedMod,
+    wanted: &'s ModRequirement,
     copies: &'s [PresentVersion<'s>],
 }
 
@@ -100,7 +100,7 @@ impl VersionMismatch<'_> {
 }
 
 impl LoadedMods<'_> {
-    fn state_of<'s>(&'s self, wanted: &'s WantedMod) -> DependencyState<'s> {
+    fn state_of<'s>(&'s self, wanted: &'s ModRequirement) -> DependencyState<'s> {
         let runtime: &Runtime = self.runtime;
         let loader = runtime.loader;
         let also = runtime

@@ -3,7 +3,7 @@ use miette::Result;
 
 use crate::pull::{
     cache::ChangeCache,
-    change::{Action, ByHandReason, Change, Event},
+    change::{ByHandReason, Change, Event, PullAction},
     compare::ComparedFolder,
     folder::addon_folder,
     next_build::NextBuild,
@@ -95,7 +95,7 @@ impl TargetInProject<'_> {
         } else {
             Event::Removed
         };
-        let action = Action::Remove {
+        let action = PullAction::Remove {
             entry: entry.written.clone(),
             is_used_by_another_non_pack_target,
         };

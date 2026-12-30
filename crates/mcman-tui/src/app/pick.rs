@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, EntryId, Field, FieldValue};
+use mcman_edit::{Entry, EntryField, EntryId, FieldValue};
 use mcman_editing::platform_versions::PlatformVersion;
 use mcman_model::platform::PlatformKind;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -7,7 +7,7 @@ use tui_input::Input;
 use crate::{
     app::{keys::moved, App, Page},
     icons::Icon,
-    worker::Command,
+    worker::WorkerRequest,
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,7 +71,12 @@ impl PickPage {
 }
 
 impl App {
-    pub(crate) fn pick_version(&mut self, entry: &Entry, field: &Field, platform: PlatformKind) {
+    pub(crate) fn pick_version(
+        &mut self,
+        entry: &Entry,
+        field: &EntryField,
+        platform: PlatformKind,
+    ) {
         let wanted = VersionsWanted {
             platform,
             minecraft: self.header_of(Some(entry)).minecraft.clone(),
@@ -83,7 +88,7 @@ impl App {
             logos: Vec::new(),
         });
         self.commands
-            .push(Command::PlatformVersions(wanted.clone()));
+            .push(WorkerRequest::PlatformVersions(wanted.clone()));
         self.open_page(Page::Pick(Box::new(PickPage {
             id: entry.id.clone(),
             field: field.name.clone(),
