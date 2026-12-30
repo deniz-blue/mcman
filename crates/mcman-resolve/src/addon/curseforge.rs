@@ -15,6 +15,7 @@ use mcman_model::{
         source::{curseforge::CurseForgeOrigin, download::Download},
         ResolvedPackage,
     },
+    platform::Platform,
     project_kind::ProjectKind,
 };
 
@@ -49,11 +50,22 @@ impl ResolveAddon for CurseForgeAddon {
     }
 }
 
+pub fn class_of(kind: ProjectKind) -> CurseForgeClass {
+    match kind {
+        ProjectKind::Mod => CurseForgeClass::Mods,
+        ProjectKind::Plugin => CurseForgeClass::BukkitPlugins,
+        ProjectKind::ResourcePack => CurseForgeClass::ResourcePacks,
+        ProjectKind::Shader => CurseForgeClass::ShaderPacks,
+        ProjectKind::DataPack => CurseForgeClass::DataPacks,
+    }
+}
+
 pub async fn find_project(
     client: &CurseForgeClient,
     id_or_slug: &str,
+    section: CurseForgeClass,
 ) -> Result<CurseForgeMod, ProviderError> {
-    let found = client.mod_by_id_or_slug(id_or_slug).await?;
+    let found = client.mod_by_id_or_slug(id_or_slug, section).await?;
 
     found.ok_or_else(|| ProviderError::NotFound {
         kind: "CurseForge project",
@@ -85,7 +97,9 @@ impl<'a> CurseForgeLookup<'a> {
         let client = client.ok_or_else(|| ProviderError::NoCurseForgeKey {
             name: addon.project.clone(),
         })?;
-        let project = find_project(&client, &addon.project).await?;
+        let declared = Platform::loaders(context.platforms);
+        let kind = ProjectKind::in_folder(&context.folder.to_string(), &declared);
+        let project = find_project(&client, &addon.project, class_of(kind)).await?;
 
         Ok(Self {
             context,
@@ -171,7 +185,7 @@ impl<'a> CurseForgeLookup<'a> {
     }
 
     fn download_of(&self, file: &CurseForgeFile) -> Result<DownloadAddon, ProviderError> {
-        let url = download_url_of(file, &self.addon.project)?;
+        let url = download_url_of(file, &self.project.slug)?;
         let checksums = file
             .sha1()
             .map(|digest| Checksums::new(ChecksumAlgorithm::Sha1, digest.to_owned()))

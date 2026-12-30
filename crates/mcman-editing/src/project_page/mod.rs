@@ -5,6 +5,7 @@ pub(super) mod modrinth;
 pub(super) mod spigot;
 
 use mcman_edit::ReleaseFile;
+use mcman_model::project_kind::ProjectKind;
 use miette::{miette, Result};
 
 use crate::{describe::Support, releases::DatedRelease, source_kind::SourceKind};
@@ -14,6 +15,7 @@ use mcman_resolve::context::AppContext;
 pub struct PageRequest {
     pub source: SourceKind,
     pub project: String,
+    pub kind: ProjectKind,
     pub loaders: Vec<String>,
     pub minecraft: Option<String>,
 }

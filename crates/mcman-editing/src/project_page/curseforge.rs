@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use futures::future::join_all;
-use mcman_api::curseforge::{CurseForgeClient, CurseForgeFile, CurseForgeMod, CurseForgeRelation};
+use mcman_api::curseforge::{
+    CurseForgeClass, CurseForgeClient, CurseForgeFile, CurseForgeMod, CurseForgeRelation,
+};
 use mcman_edit::ReleaseFile;
 use miette::{miette, IntoDiagnostic, Result};
 
@@ -12,14 +14,15 @@ use crate::{
     },
     releases::{DatedRelease, ListedChannel},
 };
-use mcman_resolve::context::AppContext;
+use mcman_resolve::{addon::curseforge::class_of, context::AppContext};
 
 const CHANGELOGS_FETCHED: usize = 10;
 const LOADERS: [&str; 4] = ["forge", "neoforge", "fabric", "quilt"];
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     let client = client(ctx)?;
-    let found = mod_named(&client, &request.project).await?;
+    let section = class_of(request.kind);
+    let found = mod_named(&client, &request.project, section).await?;
     let loader = loader_type(&request.loaders);
     let (description, files) = futures::join!(
         client.description(found.id),
@@ -38,8 +41,13 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
     })
 }
 
-async fn mod_named(client: &CurseForgeClient, project: &str) -> Result<CurseForgeMod> {
-    let found = client.mod_by_id_or_slug(project).await.into_diagnostic()?;
+async fn mod_named(
+    client: &CurseForgeClient,
+    project: &str,
+    section: CurseForgeClass,
+) -> Result<CurseForgeMod> {
+    let found = client.mod_by_id_or_slug(project, section).await;
+    let found = found.into_diagnostic()?;
 
     found.ok_or_else(|| miette!("CurseForge has no project `{project}`"))
 }

@@ -187,6 +187,93 @@ target out path="./out"
 }
 
 #[tokio::test]
+async fn excluding_a_slug_leaves_out_the_project_of_any_section() {
+    let textures = r#"{"id":238222,"slug":"x","name":"X Textures","classId":12}"#;
+    let projects =
+        format!(r#"{{"data":[{{"id":1,"slug":"x","name":"X Mod","classId":6}},{textures}]}}"#);
+    let sha1 = mcman_io::checksum::ChecksumAlgorithm::Sha1.digest(JEI.as_bytes());
+    let file = FILE.replace("d2e83d0cc5c6b51e8a0ec9a0cbbc7cc5cd2b8c0a", &sha1);
+    let api = FakeServer::start([
+        ("/mods/search", leaked(projects)),
+        ("/mods/files", leaked(format!(r#"{{"data":[{file}]}}"#))),
+        ("/mods", leaked(format!(r#"{{"data":[{textures}]}}"#))),
+        ("/jei.jar", JEI),
+    ]);
+    let project = ScratchProject::new(
+        r#"
+platform minecraft version="1.21.1"
+platform neoforge loader="21.1.77"
+include curseforge "./pack.zip" {
+    exclude curseforge x
+}
+target out path="./out"
+"#,
+    );
+    write_pack(&project);
+    let context = context_for(&project, &api.url, Some(KEY)).await;
+
+    build_all_with(&project, &context, LockfileReuse::Prefer)
+        .await
+        .expect("the project builds");
+
+    assert!(!project.path("out/resourcepacks/jei.jar").exists());
+}
+
+#[tokio::test]
+async fn an_included_curseforge_slug_is_read_as_a_modpack() {
+    let project = ScratchProject::new(
+        r#"
+platform minecraft version="1.21.1"
+platform neoforge loader="21.1.77"
+include curseforge {
+    use curseforge x
+}
+target out path="./out"
+"#,
+    );
+    write_pack(&project);
+    let pack = std::fs::read(project.path("pack.zip")).expect("the zip");
+    let sha1_of = |bytes: &[u8]| mcman_io::checksum::ChecksumAlgorithm::Sha1.digest(bytes);
+    let file = |id: u32, name: &str, length: usize, sha1: String| {
+        format!(
+            r#"{{"id":{id},"fileName":"{name}","fileLength":{length},"downloadUrl":"{{server}}/{name}","releaseType":1,"fileDate":"2026-01-01T00:00:00Z","gameVersions":["1.21.1"],"hashes":[{{"algo":1,"value":"{sha1}"}}]}}"#
+        )
+    };
+    let of_pack = file(55, "pack.zip", pack.len(), sha1_of(&pack));
+    let jar = file(11, "jei.jar", JEI.len(), sha1_of(JEI.as_bytes()));
+    let the_mod = r#"{"id":1,"slug":"x","name":"X Mod","classId":6}"#;
+    let modpack = r#"{"id":5,"slug":"x","name":"X Pack","classId":4471}"#;
+    let jei = r#"{"id":238222,"slug":"jei","name":"JEI","classId":6}"#;
+    let data = |inside: String| leaked(format!(r#"{{"data":{inside}}}"#));
+    let api = FakeServer::start_with_files(
+        [
+            ("/mods/search", data(format!("[{the_mod},{modpack}]"))),
+            ("/mods/1", data(the_mod.to_owned())),
+            ("/mods/5", data(modpack.to_owned())),
+            ("/mods/1/files", data(format!("[{jar}]"))),
+            ("/mods/5/files", data(format!("[{of_pack}]"))),
+            (
+                "/mods/files",
+                data(format!(
+                    "[{}]",
+                    file(111, "jei.jar", JEI.len(), sha1_of(JEI.as_bytes()))
+                )),
+            ),
+            ("/mods", data(format!("[{jei}]"))),
+            ("/jei.jar", JEI),
+        ],
+        [("/pack.zip", pack)],
+    );
+    let context = context_for(&project, &api.url, Some(KEY)).await;
+
+    build_all_with(&project, &context, LockfileReuse::Prefer)
+        .await
+        .expect("the project builds");
+
+    assert_eq!(project.read("out/mods/jei.jar"), JEI);
+}
+
+#[tokio::test]
 async fn an_included_curseforge_pack_without_a_key_installs_nothing() {
     let api = fake_curseforge();
     let project = ScratchProject::new(

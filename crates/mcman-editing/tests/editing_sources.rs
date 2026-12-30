@@ -402,10 +402,62 @@ async fn curseforge_against_a_stand_in() {
     }
 }
 
+const SHARED_SLUG: &str = r#"{"data":[{"id":1,"name":"X Mod","slug":"x","classId":6},{"id":2,"name":"X Textures","slug":"x","classId":12}]}"#;
+
+#[tokio::test]
+async fn a_curseforge_slug_is_read_in_the_section_of_its_folder() {
+    let sha1 = ChecksumAlgorithm::Sha1.digest(b"jar bytes");
+    let leaked = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+    let file = |id: u32, project: u32, name: &str| {
+        format!(
+            r#"{{"id":{id},"modId":{project},"fileName":"{name}","fileLength":9,"downloadUrl":"{{server}}/{name}","releaseType":1,"fileDate":"2026-01-01T00:00:00Z","gameVersions":["1.21.1","NeoForge"],"hashes":[{{"algo":1,"value":"{sha1}"}}]}}"#
+        )
+    };
+    let (of_mod, of_textures) = (file(11, 1, "x.jar"), file(22, 2, "x.zip"));
+    let textures = leaked(format!(r#"{{"data":[{of_textures}]}}"#));
+    let server = FakeServer::start([
+        ("/mods/search", SHARED_SLUG),
+        ("/mods", SHARED_SLUG),
+        ("/mods/files", textures),
+        ("/mods/1/files", leaked(format!(r#"{{"data":[{of_mod}]}}"#))),
+        ("/mods/2/files", textures),
+        (
+            "/mods/2/files/22",
+            leaked(format!(r#"{{"data":{of_textures}}}"#)),
+        ),
+        ("/mods/1/description", r#"{"data":""}"#),
+        ("/mods/2/description", r#"{"data":""}"#),
+        ("/mods/1/files/11/changelog", r#"{"data":""}"#),
+        ("/mods/2/files/22/changelog", r#"{"data":""}"#),
+        ("/x.jar", "jar bytes"),
+        ("/x.zip", "jar bytes"),
+    ]);
+    let pack = Pack::new(Format::Kdl, NEOFORGE);
+    let mut context = pack.project.context().await;
+    context.api_urls.curseforge = server.url.clone();
+    context.credentials.curseforge_api_key = Some("stand-in".to_owned());
+    let kind = ProjectKind::ResourcePack;
+    let found = pack
+        .found(&context, SourceKind::CurseForge, kind, "x")
+        .await;
+
+    pack.add(&context, kind, addon_titled(&found, "X Textures"))
+        .await;
+    pack.builds_to(&context, "resourcepacks", "x.zip").await;
+    let request = PageRequest {
+        kind,
+        ..page_of(SourceKind::CurseForge, "x", "minecraft")
+    };
+    let page = project_page::load(&context, &request).await.unwrap();
+
+    assert_eq!(page.title, "X Textures");
+}
+
 fn page_of(source: SourceKind, project: &str, loader: &str) -> PageRequest {
     PageRequest {
         source,
         project: project.to_owned(),
+        kind: ProjectKind::Mod,
         loaders: vec![loader.to_owned()],
         minecraft: Some("1.21.1".to_owned()),
     }

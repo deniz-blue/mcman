@@ -11,6 +11,7 @@ use mcman_model::{
     addons::{AddonKind, AddonSource},
     manifest::Manifest,
     platform::PlatformKind,
+    project_kind::ProjectKind,
     value::ModelValue,
 };
 use mcman_resolve::context::AppContext;
@@ -148,6 +149,7 @@ async fn spigot_versions(context: &AppContext, place: &CompletionSite) -> Vec<Su
     let request = PageRequest {
         source: SourceKind::Spigot,
         project: resource.text.clone(),
+        kind: ProjectKind::Plugin,
         loaders: Vec::new(),
         minecraft: None,
     };

@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use mcman_api::{
-    curseforge::{CurseForgeClient, CurseForgeMod},
+    curseforge::{CurseForgeClass, CurseForgeClient, CurseForgeMod},
     ApiError,
 };
 use tokio::sync::Mutex;
@@ -85,7 +85,7 @@ impl ProjectLookups {
         for (project, file) in &unasked {
             let found = match id_of(project, *file) {
                 Some(id) => mods.iter().find(|found| found.id == id).cloned(),
-                None => client.mod_with_slug(project).await?,
+                None => client.mod_with_slug(project, CurseForgeClass::Mods).await?,
             };
             self.found.insert(project.clone(), found);
         }

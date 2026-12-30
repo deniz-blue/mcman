@@ -8,11 +8,11 @@ use mcman_model::{
     package::{source::PinnedInput, ResolvedPackage},
 };
 
-use crate::{addon::curseforge::find_project, context::AppContext, error::ProviderError};
+use crate::{context::AppContext, error::ProviderError};
 
 enum Excluded {
     Modrinth(String),
-    CurseForge(u64),
+    CurseForge(Vec<u64>),
     Files(Pattern),
 }
 
@@ -44,7 +44,18 @@ impl Excluded {
                         name: project.clone(),
                     })?;
 
-                Self::CurseForge(find_project(&client, project).await?.id)
+                let found = match project.parse() {
+                    Ok(id) => client.mod_by_id(id).await?.into_iter().collect(),
+                    Err(_) => client.mods_with_slug(project).await?,
+                };
+                if found.is_empty() {
+                    return Err(ProviderError::NotFound {
+                        kind: "CurseForge project",
+                        name: project.clone(),
+                    });
+                }
+
+                Self::CurseForge(found.into_iter().map(|found| found.id).collect())
             }
             Exclude::File(pattern) => Self::Files(Pattern::new(pattern).map_err(|source| {
                 ProviderError::InvalidPattern {
@@ -58,7 +69,9 @@ impl Excluded {
     fn matches(&self, file: &FileOfThePack<'_>) -> bool {
         match self {
             Self::Modrinth(project) => file.modrinth_project == Some(project.as_str()),
-            Self::CurseForge(project) => file.curseforge_project == Some(*project),
+            Self::CurseForge(projects) => file
+                .curseforge_project
+                .is_some_and(|id| projects.contains(&id)),
             Self::Files(pattern) => pattern.matches(&file.path.to_string()),
         }
     }

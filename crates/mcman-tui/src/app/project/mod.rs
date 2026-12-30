@@ -246,7 +246,8 @@ impl App {
             Some(loader) => vec![loader],
             None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
         };
-        let request = page_request(source, project, loaders, &header);
+        let kind = ProjectKind::in_folder(&entry.folder, &header.loaders);
+        let request = page_request(source, project, kind, loaders, &header);
         let mut view = ProjectView::new(request, self.title(entry).clone());
         view.opened_from = Some(entry.id.clone());
 
@@ -274,8 +275,9 @@ impl App {
     pub(crate) fn view_of_result(&self, found: &SearchResult) -> Option<ProjectView> {
         let (source, project) = project_of_result(found)?;
         let header = self.header_here();
-        let loaders = self.kind_being_added().loaders(&header.loaders);
-        let request = page_request(source, project, loaders, &header);
+        let kind = self.kind_being_added();
+        let loaders = kind.loaders(&header.loaders);
+        let request = page_request(source, project, kind, loaders, &header);
         let mut view = ProjectView::new(request, found.title.clone());
         view.found = Some(found.clone());
 
@@ -295,7 +297,9 @@ impl App {
     pub(crate) fn open_address(&mut self, address: ProjectAddress) {
         let header = self.header_here();
         let loaders = header.loaders.clone();
-        let request = page_request(address.source, address.project.clone(), loaders, &header);
+        let (source, project) = (address.source, address.project.clone());
+        let kind = self.kind_being_added();
+        let request = page_request(source, project, kind, loaders, &header);
         let mut view = ProjectView::new(request, address.project);
         view.wanted_version = address.version;
         self.open_project(view);
@@ -370,12 +374,14 @@ impl App {
 fn page_request(
     source: SourceKind,
     project: String,
+    kind: ProjectKind,
     loaders: Vec<String>,
     header: &PackHeader,
 ) -> PageRequest {
     PageRequest {
         source,
         project,
+        kind,
         loaders,
         minecraft: header.minecraft.clone(),
     }

@@ -1,5 +1,5 @@
 use clap::Subcommand;
-use mcman_api::curseforge::CurseForgeClient;
+use mcman_api::curseforge::{CurseForgeClass, CurseForgeClient};
 use mcman_resolve::{addon::curseforge::find_project, error::ProviderError};
 use mcman_types::ModLoader;
 use miette::Result;
@@ -52,7 +52,9 @@ impl CurseForgeCommand {
                 })?;
         let client = CurseForgeClient::new(http, key);
         let asked = self.project().to_owned();
-        let project = find_project(&client, &asked).await?.id;
+        let project = find_project(&client, &asked, CurseForgeClass::Mods)
+            .await?
+            .id;
 
         match self {
             Self::Project { .. } => ApiResponse::found(

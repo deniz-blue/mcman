@@ -304,15 +304,30 @@ impl CurseForgeClient {
     pub async fn mod_by_id_or_slug(
         &self,
         id_or_slug: &str,
+        section: CurseForgeClass,
     ) -> Result<Option<CurseForgeMod>, ApiError> {
         match id_or_slug.parse() {
             Ok(id) => self.mod_by_id(id).await,
-            Err(_) => self.mod_with_slug(id_or_slug).await,
+            Err(_) => self.mod_with_slug(id_or_slug, section).await,
         }
     }
 
-    /// A slug is only unique within a section, so this takes the one in Mods first.
-    pub async fn mod_with_slug(&self, slug: &str) -> Result<Option<CurseForgeMod>, ApiError> {
+    pub async fn mod_with_slug(
+        &self,
+        slug: &str,
+        section: CurseForgeClass,
+    ) -> Result<Option<CurseForgeMod>, ApiError> {
+        let found = self.mods_with_slug(slug).await?;
+
+        Ok(found.into_iter().min_by_key(|found| {
+            let class = found.class_id;
+
+            (class != Some(section), class != Some(CurseForgeClass::Mods))
+        }))
+    }
+
+    /// A slug is only unique within a section.
+    pub async fn mods_with_slug(&self, slug: &str) -> Result<Vec<CurseForgeMod>, ApiError> {
         let mut found: Vec<CurseForgeMod> = self
             .get(
                 "mods/search",
@@ -321,9 +336,8 @@ impl CurseForgeClient {
             .await?
             .unwrap_or_default();
         found.retain(|found| found.slug == slug);
-        found.sort_by_key(|found| found.class_id != Some(CurseForgeClass::Mods));
 
-        Ok(found.into_iter().next())
+        Ok(found)
     }
 
     /// HTML.

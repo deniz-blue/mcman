@@ -6,7 +6,7 @@ use mcman_api::{
 };
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::{
-    addons::{AddonSource, PackageMeta},
+    addons::{curseforge::CurseForgeAddon, AddonSource, PackageMeta},
     manifest::{EntryNodeKind, Include, IncludedFrom, IncludedPack, PackFormat},
     package::{
         archive::Archive,
@@ -118,14 +118,17 @@ async fn used_pack(
             from: IncludedFrom::Use(Box::new(source.clone())),
         });
     }
-    check_is_a_modpack(context.app, source).await?;
+    let wanted = modpack_of(context.app, source).await?;
 
     let root = RelativePath::root();
     let context = ResolveContext {
         folder: &root,
         ..*context
     };
-    let resolved = source.resolve(&context).await?;
+    let mut resolved = wanted.resolve(&context).await?;
+    if let AddonSource::CurseForge(addon) = &mut resolved.resolved {
+        addon.project = source.name();
+    }
     let used = EntryNodeKind::Use.label(source);
     let downloads: Vec<&Download> = resolved
         .packages
@@ -145,8 +148,8 @@ async fn used_pack(
     })
 }
 
-async fn check_is_a_modpack(ctx: &AppContext, source: &AddonSource) -> Result<(), ProviderError> {
-    let (name, is_a_modpack) = match source {
+async fn modpack_of(ctx: &AppContext, source: &AddonSource) -> Result<AddonSource, ProviderError> {
+    let (name, is_a_modpack, found) = match source {
         AddonSource::Modrinth(addon) => {
             let project = ctx
                 .modrinth_projects
@@ -160,6 +163,7 @@ async fn check_is_a_modpack(ctx: &AppContext, source: &AddonSource) -> Result<()
             (
                 &addon.id,
                 project.project_type == Some(ModrinthProjectType::Modpack),
+                source.clone(),
             )
         }
         AddonSource::CurseForge(addon) => {
@@ -168,18 +172,24 @@ async fn check_is_a_modpack(ctx: &AppContext, source: &AddonSource) -> Result<()
                 .ok_or_else(|| ProviderError::NoCurseForgeKey {
                     name: addon.project.clone(),
                 })?;
-            let project = find_project(&client, &addon.project).await?;
+            let section = CurseForgeClass::Modpacks;
+            let project = find_project(&client, &addon.project, section).await?;
+            let numbered = CurseForgeAddon {
+                project: project.id.to_string(),
+                ..addon.clone()
+            };
 
             (
                 &addon.project,
-                project.class_id == Some(CurseForgeClass::Modpacks),
+                project.class_id == Some(section),
+                AddonSource::CurseForge(numbered),
             )
         }
-        _ => return Ok(()),
+        _ => return Ok(source.clone()),
     };
 
     if is_a_modpack {
-        Ok(())
+        Ok(found)
     } else {
         Err(ProviderError::NotAModpack { name: name.clone() })
     }

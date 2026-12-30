@@ -1,4 +1,4 @@
-use mcman_api::curseforge::{CurseForgeClass, CurseForgeClient, CurseForgeSearch};
+use mcman_api::curseforge::{CurseForgeClient, CurseForgeSearch};
 use mcman_model::addons::{curseforge::CurseForgeAddon, AddonSource};
 use mcman_types::ModLoader;
 use miette::{miette, IntoDiagnostic, Result};
@@ -8,17 +8,7 @@ use crate::{
     link::Link,
 };
 use mcman_model::project_kind::ProjectKind;
-use mcman_resolve::context::AppContext;
-
-fn class_of(kind: ProjectKind) -> CurseForgeClass {
-    match kind {
-        ProjectKind::Mod => CurseForgeClass::Mods,
-        ProjectKind::Plugin => CurseForgeClass::BukkitPlugins,
-        ProjectKind::ResourcePack => CurseForgeClass::ResourcePacks,
-        ProjectKind::Shader => CurseForgeClass::ShaderPacks,
-        ProjectKind::DataPack => CurseForgeClass::DataPacks,
-    }
-}
+use mcman_resolve::{addon::curseforge::class_of, context::AppContext};
 
 pub(crate) fn loader_type(loaders: &[String]) -> Option<ModLoader> {
     loaders.iter().find_map(|loader| loader.parse().ok())
