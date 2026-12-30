@@ -1,48 +1,21 @@
-use std::{collections::HashMap, path::Path};
+use std::path::Path;
 
-use mcman_edit::{entry_name, Entry, EntrySource, ModrinthRef, PackHeader};
+use mcman_edit::{entry_name, Entry};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlRead;
 use mcman_model::{
     addons::AddonSource,
     lockfile::{lockfile_path, LockedAddon, LockedTarget, Lockfile},
-    package::source::PinnedInput,
+    package::source::{download::Download, PinnedInput},
     satisfies::exact_version,
 };
 use miette::{IntoDiagnostic, Result};
 
 use crate::additions::version_of;
 
-type Key = (String, String, Option<String>);
-
-#[derive(PartialEq)]
-struct LockedVersion {
-    number: Option<String>,
-    version_id: String,
-    sha512: Option<String>,
-    file_name: String,
-}
-
-pub type Named = (String, &'static str, String);
-
-#[derive(Default)]
-struct LockedInTarget {
-    modrinth: HashMap<Key, LockedVersion>,
-    others: HashMap<Named, AddonSource>,
-}
-
-impl LockedInTarget {
-    fn of(target: &LockedTarget) -> Self {
-        Self {
-            modrinth: target.addons.iter().filter_map(locked).collect(),
-            others: target.addons.iter().map(locked_by_name).collect(),
-        }
-    }
-}
-
 #[derive(Default)]
 pub struct LockedVersions {
-    targets: HashMap<String, LockedInTarget>,
+    targets: Vec<LockedTarget>,
 }
 
 pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
@@ -51,175 +24,114 @@ pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
         return Ok(LockedVersions::default());
     }
     let text = std::fs::read_to_string(&path).into_diagnostic()?;
-    let lockfile = Lockfile::parse_from_str(&path.to_string_lossy(), &text)?;
-    let targets = lockfile
-        .targets
-        .iter()
-        .map(|target| (target.name.clone(), LockedInTarget::of(target)))
-        .collect();
+    let targets = Lockfile::parse_from_str(&path.to_string_lossy(), &text)?.targets;
 
     Ok(LockedVersions { targets })
-}
-
-fn locked_by_name(addon: &LockedAddon) -> (Named, AddonSource) {
-    let folder = root_as_empty(&addon.directory.to_string());
-    let source = addon.resolved.kind().type_name();
-    let name = entry_name(&addon.resolved);
-
-    ((folder, source, name), at_the_locked_commit(addon))
-}
-
-fn at_the_locked_commit(addon: &LockedAddon) -> AddonSource {
-    let mut resolved = addon.resolved.clone();
-    let commit = addon
-        .packages
-        .iter()
-        .flat_map(|package| &package.inputs)
-        .find_map(|input| match input {
-            PinnedInput::Git(git) => Some(git.commit.clone()),
-            _ => None,
-        });
-    if let AddonSource::Git(git) = &mut resolved {
-        git.rev = git.rev.take().or(commit);
-    }
-
-    resolved
-}
-
-fn root_as_empty(path: &str) -> String {
-    match path {
-        "." => String::new(),
-        path => path.to_owned(),
-    }
-}
-
-fn locked(addon: &LockedAddon) -> Option<(Key, LockedVersion)> {
-    let AddonSource::Modrinth(modrinth) = &addon.resolved else {
-        return None;
-    };
-    let download = addon
-        .packages
-        .iter()
-        .flat_map(|package| &package.inputs)
-        .find_map(|input| match input {
-            PinnedInput::Download(download) if download.modrinth.is_some() => Some(download),
-            _ => None,
-        })?;
-    let origin = download.modrinth.as_ref()?;
-    let key = (
-        root_as_empty(&addon.directory.to_string()),
-        modrinth.id.clone(),
-        modrinth.loader.clone(),
-    );
-    let version = LockedVersion {
-        number: modrinth.version.clone(),
-        version_id: origin.version_id.clone(),
-        sha512: download
-            .checksums
-            .get(ChecksumAlgorithm::Sha512)
-            .map(str::to_owned),
-        file_name: download.path.to_string(),
-    };
-
-    Some((key, version))
 }
 
 impl LockedVersions {
     pub fn fill(&self, entries: &mut [Entry]) {
         for entry in entries {
             self.fill(&mut entry.children);
-
-            match entry.modrinth {
-                Some(_) => self.fill_modrinth(entry),
-                None => self.fill_by_name(entry),
-            }
+            self.fill_row(entry);
         }
     }
 
-    fn reached_from<'a>(
-        &'a self,
-        here: Option<&'a PackHeader>,
-    ) -> impl Iterator<Item = &'a LockedInTarget> {
-        let named = here.into_iter().flat_map(|here| &here.targets);
-        let everywhere = here.is_none().then(|| self.targets.values());
+    fn found_for<'a>(&'a self, entry: &Entry, written: &AddonSource) -> Vec<&'a LockedAddon> {
+        let reached = entry.header_here.as_deref();
 
-        named
-            .filter_map(|target| self.targets.get(&target.name))
-            .chain(everywhere.into_iter().flatten())
+        self.targets
+            .iter()
+            .filter(|target| {
+                reached.is_none_or(|here| here.targets.iter().any(|it| it.name == target.name))
+            })
+            .filter_map(|target| {
+                target.addons.iter().find(|locked| {
+                    is_in(locked, &entry.folder) && is_the_same_project(&locked.resolved, written)
+                })
+            })
+            .collect()
     }
 
-    fn fill_modrinth(&self, entry: &mut Entry) {
-        let Some(modrinth) = &entry.modrinth else {
+    fn fill_row(&self, entry: &mut Entry) {
+        let Some(written) = &entry.addon else {
             return;
         };
-        let key = (
-            entry.folder.clone(),
-            modrinth.project.clone(),
-            modrinth.loader.clone(),
-        );
-        let here = entry.header_here.clone();
-        let found = self
-            .reached_from(here.as_deref())
-            .filter_map(|target| target.modrinth.get(&key));
-        let Some(locked) = the_same_in_all(found).filter(|locked| locked.matches(entry)) else {
+        let found = self.found_for(entry, written);
+        let Some(&locked) = found.first() else {
             return;
         };
-        let version = entry.version.take().or_else(|| locked.number.clone());
-        entry.version = version;
-        entry.details.push(("file", locked.file_name.clone()));
-        if let Some(hash) = &locked.sha512 {
+        let pinned = at_the_locked_commit(locked);
+        let download = modrinth_download(locked);
+        let agree = found.iter().all(|other| {
+            at_the_locked_commit(other) == pinned && modrinth_download(other) == download
+        });
+        let origin = download.and_then(|download| download.modrinth.as_ref());
+        let is_pinned_to_it = exact_version(written.version()).is_none_or(|pin| {
+            locked.resolved.version() == Some(pin)
+                || origin.is_some_and(|origin| origin.version_id == pin)
+        });
+        if !agree || !is_pinned_to_it {
+            return;
+        }
+
+        if let Some(version) = version_of(&locked.resolved) {
+            entry.version.get_or_insert(version);
+        }
+        let (Some(download), Some(origin)) = (download, origin) else {
+            entry.addon = Some(pinned);
+            return;
+        };
+        let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
+        entry.details.push(("file", download.path.to_string()));
+        if let Some(hash) = sha512 {
             entry.details.push(("hash", format!("sha512 {hash}")));
         }
         if let Some(modrinth) = &mut entry.modrinth {
-            apply(locked, modrinth);
+            modrinth.version_id = Some(origin.version_id.clone());
+            modrinth.sha512 = sha512.map(str::to_owned);
         }
         if let Some(AddonSource::Modrinth(addon)) = &mut entry.addon {
-            addon.version = Some(locked.version_id.clone());
-        }
-    }
-
-    fn fill_by_name(&self, entry: &mut Entry) {
-        let Some(source) = entry.source.map(EntrySource::type_name) else {
-            return;
-        };
-        let key = (entry.folder.clone(), source, entry.name.clone());
-        let here = entry.header_here.clone();
-        let found: Vec<&AddonSource> = self
-            .reached_from(here.as_deref())
-            .filter_map(|target| target.others.get(&key))
-            .collect();
-        let versions = found.iter().filter_map(|locked| version_of(locked));
-
-        if let Some(version) = the_same_in_all(versions) {
-            entry.version.get_or_insert(version);
-        }
-        let locked = the_same_in_all(found.into_iter());
-        if let (Some(locked), Some(written)) = (locked, &mut entry.addon) {
-            if answers(locked, written) {
-                *written = locked.clone();
-            }
+            addon.version = Some(origin.version_id.clone());
         }
     }
 }
 
-impl LockedVersion {
-    fn matches(&self, entry: &Entry) -> bool {
-        exact_version(entry.version.as_deref())
-            .is_none_or(|pin| pin == self.version_id || Some(pin) == self.number.as_deref())
+fn is_in(locked: &LockedAddon, folder: &str) -> bool {
+    let directory = locked.directory.to_string();
+
+    directory == folder || (directory == "." && folder.is_empty())
+}
+
+fn is_the_same_project(locked: &AddonSource, written: &AddonSource) -> bool {
+    match (locked, written) {
+        (AddonSource::Modrinth(locked), AddonSource::Modrinth(written)) => {
+            locked.id == written.id && locked.loader == written.loader
+        }
+        _ => locked.kind() == written.kind() && entry_name(locked) == entry_name(written),
     }
 }
 
-fn the_same_in_all<T: PartialEq>(mut found: impl Iterator<Item = T>) -> Option<T> {
-    let first = found.next()?;
-
-    found.all(|other| other == first).then_some(first)
+fn inputs(locked: &LockedAddon) -> impl Iterator<Item = &PinnedInput> {
+    locked.packages.iter().flat_map(|package| &package.inputs)
 }
 
-fn answers(locked: &AddonSource, written: &AddonSource) -> bool {
-    exact_version(written.version()).is_none_or(|pin| locked.version() == Some(pin))
+fn modrinth_download(locked: &LockedAddon) -> Option<&Download> {
+    inputs(locked).find_map(|input| match input {
+        PinnedInput::Download(download) if download.modrinth.is_some() => Some(download),
+        _ => None,
+    })
 }
 
-fn apply(locked: &LockedVersion, modrinth: &mut ModrinthRef) {
-    modrinth.version_id = Some(locked.version_id.clone());
-    modrinth.sha512 = locked.sha512.clone();
+fn at_the_locked_commit(locked: &LockedAddon) -> AddonSource {
+    let mut resolved = locked.resolved.clone();
+    let commit = inputs(locked).find_map(|input| match input {
+        PinnedInput::Git(git) => Some(git.commit.clone()),
+        _ => None,
+    });
+    if let AddonSource::Git(git) = &mut resolved {
+        git.rev = git.rev.take().or(commit);
+    }
+
+    resolved
 }
