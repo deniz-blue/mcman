@@ -35,6 +35,8 @@ tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"
 tokio-stream.workspace = true
 tokio-util = { workspace = true, features = ["io"] }
 url = "2"
+walkdir = "2"
+zip.workspace = true
 
 [dev-dependencies]
 tiny_http = "0.12"

@@ -6,7 +6,7 @@ use std::{
     process::Stdio,
 };
 
-use mcman_io::fs::FsError;
+use mcman_io::fs::{paths_in, FsError};
 use tokio::process::Command;
 
 use crate::{
@@ -145,14 +145,7 @@ impl Launcher {
         let mut instances = Vec::new();
 
         for folder in &folders {
-            let entries = match std::fs::read_dir(folder) {
-                Ok(entries) => entries,
-                Err(error) if error.kind() == ErrorKind::NotFound => continue,
-                Err(error) => return Err(FsError::wrap("could not read", folder)(error).into()),
-            };
-            for entry in entries {
-                let entry = entry.map_err(FsError::wrap("could not read", folder))?;
-                let path = entry.path();
+            for path in paths_in(folder)? {
                 if !path.join(INSTANCE_CONFIG).is_file() || links_into(&path, &roots) {
                     continue;
                 }

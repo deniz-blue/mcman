@@ -1,5 +1,6 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
+use mcman_io::fs::paths_in;
 use mcman_kdl::PathKind;
 
 use crate::{Suggestion, SuggestionKind};
@@ -9,15 +10,12 @@ pub fn suggestions(document: &Path, typed: &str, wanted: PathKind) -> Vec<Sugges
         return Vec::new();
     };
     let folder = typed.rfind('/').map_or("", |slash| &typed[..=slash]);
-    let Ok(entries) = fs::read_dir(beside.join(folder)) else {
-        return Vec::new();
-    };
-
-    entries
-        .filter_map(Result::ok)
-        .filter_map(|entry| {
-            let name = entry.file_name().into_string().ok()?;
-            let is_folder = entry.path().is_dir();
+    paths_in(&beside.join(folder))
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|path| {
+            let name = path.file_name()?.to_str()?.to_owned();
+            let is_folder = path.is_dir();
             let is_offered = !name.starts_with('.') && (is_folder || wanted != PathKind::Folder);
 
             is_offered.then(|| suggestion(folder, &name, is_folder))

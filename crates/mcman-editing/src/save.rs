@@ -1,12 +1,13 @@
 use std::{
     collections::BTreeMap,
     fs::File,
-    io::{BufWriter, Read, Write},
+    io::{BufWriter, Write},
     path::{Path, PathBuf},
 };
 
 use mcman_edit::{instance::DISABLED_SUFFIX, FileContents, FileRewrite, PackDocument};
 use mcman_io::{
+    folder_or_zip::{open_zip, FolderOrZip},
     fs::{canonicalize_if_exists, read_text_if_exists, remove_file_if_exists},
     kdl_file::read_kdl_file_or_default,
     location::Location,
@@ -18,13 +19,9 @@ use mcman_output::TaskHandle;
 use miette::{bail, miette, Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
 use url::Url;
-use zip::{write::FileOptions, DateTime, ZipArchive, ZipWriter};
+use zip::{write::FileOptions, DateTime, ZipWriter};
 
-use crate::{
-    instance::check_game_is_closed,
-    modpack_files::{digest_in_archive, digest_of_file},
-    open::open_document,
-};
+use crate::{instance::check_game_is_closed, modpack_files::contents_of, open::open_document};
 use mcman_ops::convert::pack_file::PackFile;
 use mcman_resolve::{
     broken::{with_causes, BrokenEntrySummary},
@@ -179,22 +176,22 @@ pub async fn write_pack(file: &PackFile, changes: &[FileRewrite]) -> Result<()> 
     }
 }
 
-async fn is_as_before(change: &FileRewrite) -> Result<bool> {
+fn is_as_before(source: &mut FolderOrZip, name: &str, change: &FileRewrite) -> Result<bool> {
     Ok(match &change.before {
-        None => !change.path.try_exists().into_diagnostic()?,
-        Some(FileContents::Text(text)) => {
-            read_text_if_exists(&change.path).await?.as_ref() == Some(text)
-        }
+        None => !source.has(name),
         Some(before) => {
-            change.path.is_file()
-                && *before == digest_of_file(&std::fs::read(&change.path).into_diagnostic()?)
+            source.has(name)
+                && contents_of(source, name, matches!(before, FileContents::Text(_)))? == *before
         }
     })
 }
 
 pub async fn write_changes(changes: &[FileRewrite]) -> Result<()> {
     for change in changes {
-        if !is_as_before(change).await? {
+        let folder = change.path.parent().unwrap_or(Path::new(""));
+        let name = change.path.file_name().unwrap_or_default();
+        let mut disk = FolderOrZip::Folder(folder.to_owned());
+        if !is_as_before(&mut disk, &name.to_string_lossy(), change)? {
             return Err(SaveError::ChangedOnDisk(change.path.clone()).into());
         }
     }
@@ -241,13 +238,17 @@ async fn save_into_archive(path: &Path, changes: &[FileRewrite]) -> Result<()> {
 }
 
 fn rewrite(path: &Path, output: File, changes: &[FileRewrite]) -> Result<()> {
-    let changed_on_disk = || SaveError::ChangedOnDisk(path.to_owned());
-    let mut old = ZipArchive::new(File::open(path).into_diagnostic()?).into_diagnostic()?;
+    let mut checked = FolderOrZip::open(path)?;
     let mut wanted = BTreeMap::new();
     for change in changes {
         let name = change.path.strip_prefix(path).into_diagnostic()?;
-        wanted.insert(name.to_string_lossy().into_owned(), change);
+        let name = name.to_string_lossy().into_owned();
+        if !is_as_before(&mut checked, &name, change)? {
+            return Err(SaveError::ChangedOnDisk(path.to_owned()).into());
+        }
+        wanted.insert(name, change);
     }
+    let mut old = open_zip(path)?;
     let mut new = ZipWriter::new(BufWriter::new(output));
     new.set_raw_comment(old.comment().to_vec());
 
@@ -258,39 +259,19 @@ fn rewrite(path: &Path, output: File, changes: &[FileRewrite]) -> Result<()> {
             new.raw_copy_file(entry).into_diagnostic()?;
             continue;
         };
-        let digest = digest_in_archive(entry.crc32(), entry.size());
-        let mut options = FileOptions::default()
-            .compression_method(entry.compression())
-            .last_modified_time(entry.last_modified());
-        if let Some(mode) = entry.unix_mode() {
-            options = options.unix_permissions(mode);
-        }
-        drop(entry);
-        let is_as_before = match &change.before {
-            Some(FileContents::Text(before)) => {
-                let mut text = String::new();
-                old.by_index(index)
-                    .into_diagnostic()?
-                    .read_to_string(&mut text)
-                    .into_diagnostic()?;
-
-                text == *before
-            }
-            before => before.as_ref() == Some(&digest),
-        };
-        if !is_as_before {
-            return Err(changed_on_disk().into());
-        }
         if let Some(contents) = &change.after {
+            let mut options = FileOptions::default()
+                .compression_method(entry.compression())
+                .last_modified_time(entry.last_modified());
+            if let Some(mode) = entry.unix_mode() {
+                options = options.unix_permissions(mode);
+            }
             new.start_file(name, options).into_diagnostic()?;
             new.write_all(&bytes_to_write(contents)?)
                 .into_diagnostic()?;
         }
     }
     for (name, change) in wanted {
-        if change.before.is_some() {
-            return Err(changed_on_disk().into());
-        }
         if let Some(contents) = &change.after {
             let options = FileOptions::default().last_modified_time(DateTime::default());
             new.start_file(name, options).into_diagnostic()?;

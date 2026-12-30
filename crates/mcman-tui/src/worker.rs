@@ -112,20 +112,22 @@ pub enum ManifestCommand {
 
 impl DiskRead {
     async fn answer(self) -> Reply {
-        match self {
+        let read = spawn_blocking(move || match self {
             Self::List(folder) => {
-                let listed = list_folder(&folder).await.map_err(message);
+                let listed = list_folder(&folder).map_err(message);
                 Reply::Listed(folder, listed)
             }
             Self::Count(folder) => {
-                let counted = count_files(&folder).await.map_err(message);
+                let counted = count_files(&folder).map_err(message);
                 Reply::Counted(folder, counted)
             }
             Self::Preview(path) => {
                 let preview = preview_file(&path).map_err(message);
                 Reply::Previewed(path, preview)
             }
-        }
+        });
+
+        read.await.unwrap_or_else(crashed)
     }
 }
 

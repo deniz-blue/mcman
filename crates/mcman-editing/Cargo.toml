@@ -40,6 +40,7 @@ thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
 url = "2"
 zip.workspace = true
+walkdir = "2"
 
 [dev-dependencies]
 mcman-store.workspace = true

@@ -1,6 +1,6 @@
 use std::{
     collections::BTreeMap,
-    io::{Cursor, ErrorKind},
+    io::Cursor,
     path::{Path, PathBuf},
 };
 
@@ -8,12 +8,15 @@ use mcman_edit::{
     instance::{InstalledJar, InstanceDocument, CONTENT_FOLDERS, DISABLED_SUFFIX},
     FileContents, PackHeader,
 };
-use mcman_io::checksum::ChecksumAlgorithm;
+use mcman_io::{
+    checksum::ChecksumAlgorithm,
+    folder_or_zip::FILE_DIGEST,
+    fs::{paths_in, read},
+};
 use mcman_jar::JarMetadata;
 use mcman_mmc::Instance;
-use miette::{bail, Context, IntoDiagnostic, Result};
+use miette::{bail, IntoDiagnostic, Result};
 
-use crate::modpack_files::digest_of_file;
 use mcman_ops::convert::pack_file::folder_of;
 
 const CONNECTED_TO_A_MODPACK: &str =
@@ -38,7 +41,10 @@ pub(super) fn open_instance(instance_config: &Path) -> Result<InstanceDocument> 
         for (name, path) in archives_in(&game.join(content_folder))? {
             let bytes = read(&path)?;
             let key = format!("{game_name}/{content_folder}/{name}");
-            files.insert(key.clone(), digest_of_file(&bytes));
+            files.insert(
+                key.clone(),
+                FileContents::Digest(FILE_DIGEST.digest(&bytes)),
+            );
             installed.insert(key, installed_jar(&name, &bytes));
         }
         for entry in instance.index_of(content_folder).into_diagnostic()? {
@@ -79,35 +85,17 @@ pub(super) fn check_game_is_closed(instance_config: &Path) -> Result<()> {
     Ok(())
 }
 
-fn read(path: &Path) -> Result<Vec<u8>> {
-    std::fs::read(path)
-        .into_diagnostic()
-        .wrap_err_with(|| format!("could not read `{}`", path.display()))
-}
-
 fn archives_in(folder: &Path) -> Result<Vec<(String, PathBuf)>> {
-    let entries = match std::fs::read_dir(folder) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => {
-            return Err(error)
-                .into_diagnostic()
-                .wrap_err_with(|| format!("could not read `{}`", folder.display()))
-        }
-    };
+    Ok(paths_in(folder)?
+        .into_iter()
+        .filter_map(|path| {
+            let name = path.file_name()?.to_string_lossy().into_owned();
+            let enabled = name.strip_suffix(DISABLED_SUFFIX).unwrap_or(&name);
+            let is_an_archive = enabled.ends_with(".jar") || enabled.ends_with(".zip");
 
-    let mut found = Vec::new();
-    for entry in entries {
-        let entry = entry.into_diagnostic()?;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let enabled = name.strip_suffix(DISABLED_SUFFIX).unwrap_or(&name);
-        let is_an_archive = enabled.ends_with(".jar") || enabled.ends_with(".zip");
-        if is_an_archive && entry.path().is_file() {
-            found.push((name, entry.path()));
-        }
-    }
-
-    Ok(found)
+            (is_an_archive && path.is_file()).then_some((name, path))
+        })
+        .collect())
 }
 
 fn installed_jar(name: &str, bytes: &[u8]) -> InstalledJar {

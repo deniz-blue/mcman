@@ -70,23 +70,9 @@ fn files_with_extension(folder: &Path, extension: &str) -> io::Result<Vec<PathBu
 }
 
 pub(crate) fn files_under(folder: &Path) -> io::Result<Vec<PathBuf>> {
-    let mut files = Vec::new();
-
     if !folder.is_dir() {
-        return Ok(files);
+        return Ok(Vec::new());
     }
 
-    for entry in fs::read_dir(folder)? {
-        let path = entry?.path();
-
-        if path.is_dir() {
-            if path.file_name().is_some_and(|name| name != "node_modules") {
-                files.extend(files_under(&path)?);
-            }
-        } else {
-            files.push(path);
-        }
-    }
-
-    Ok(files)
+    mcman_io::fs::files_under(folder, &["node_modules"]).map_err(io::Error::other)
 }

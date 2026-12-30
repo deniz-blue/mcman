@@ -1,10 +1,9 @@
 use std::{
     collections::HashSet,
-    io::ErrorKind,
     path::{Path, PathBuf},
 };
 
-use mcman_io::{fs::FsError, location::Location, relative_path::RelativePath};
+use mcman_io::{fs::paths_in, location::Location, relative_path::RelativePath};
 use mcman_modpack::packwiz::PackwizListedMetafile;
 
 use crate::{Instance, MmcError};
@@ -25,23 +24,16 @@ impl Instance {
     pub fn index_of(&self, content_folder: &str) -> Result<Vec<IndexEntry>, MmcError> {
         let relative = Path::new(content_folder).join(INDEX);
         let index = self.game_folder().join(&relative);
-        let entries = match std::fs::read_dir(&index) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-            Err(error) => return Err(FsError::wrap("could not read", index)(error).into()),
-        };
-
         let mut found = Vec::new();
-        for entry in entries {
-            let entry = entry.map_err(FsError::wrap("could not read", &index))?;
-            let name = entry.file_name();
+        for path in paths_in(&index)? {
+            let name = path.file_name().unwrap_or_default().to_owned();
             if !name.to_string_lossy().ends_with(METAFILE) {
                 continue;
             }
-            let Ok(bytes) = std::fs::read(entry.path()) else {
+            let Ok(bytes) = std::fs::read(&path) else {
                 continue;
             };
-            let location = Location::Path(entry.path());
+            let location = Location::Path(path);
             let Ok(metafile) = PackwizListedMetafile::parse(&location, &bytes) else {
                 continue;
             };

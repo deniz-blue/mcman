@@ -5,9 +5,11 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use mcman_io::fs::{files_found_by, paths_in, read, slashed_name};
 use mcman_model::manifest::PackFormat;
 use mcman_types::Side;
 use miette::{IntoDiagnostic, Result};
+use walkdir::WalkDir;
 use zip::ZipArchive;
 
 use crate::{
@@ -115,7 +117,7 @@ impl ModpackKind {
                 .map(|side| override_directory(side).to_owned())
                 .to_vec(),
             Self::CurseForge => {
-                let bytes = std::fs::read(folder.join(MANIFEST_NAME)).into_diagnostic()?;
+                let bytes = read(&folder.join(MANIFEST_NAME))?;
                 let manifest: CurseForgeManifest =
                     serde_json::from_slice(&bytes).into_diagnostic()?;
 
@@ -123,11 +125,10 @@ impl ModpackKind {
             }
             Self::Packweave => {
                 names.insert(INDEX_JSON.to_owned());
-                for entry in std::fs::read_dir(folder).into_diagnostic()? {
-                    let name = entry.into_diagnostic()?.file_name();
-                    let name = name.to_string_lossy();
+                for path in paths_in(folder)? {
+                    let name = slashed_name(folder, &path);
                     if name.to_lowercase().ends_with(".md") {
-                        names.insert(name.into_owned());
+                        names.insert(name);
                     }
                 }
 
@@ -135,29 +136,13 @@ impl ModpackKind {
             }
         };
         for inside in folders {
-            names.extend(names_under(folder, &inside)?);
+            let under = folder.join(&inside);
+            if inside.split('/').all(|part| part != "..") && under.is_dir() {
+                let files = files_found_by(WalkDir::new(under), |_| true)?;
+                names.extend(files.iter().map(|file| slashed_name(folder, file)));
+            }
         }
 
         Ok(names.into_iter().collect())
     }
-}
-
-fn names_under(root: &Path, inside: &str) -> Result<Vec<String>> {
-    let folder = root.join(inside);
-    if inside.split('/').any(|part| part == "..") || !folder.is_dir() {
-        return Ok(Vec::new());
-    }
-    let mut names = Vec::new();
-
-    for entry in std::fs::read_dir(&folder).into_diagnostic()? {
-        let entry = entry.into_diagnostic()?;
-        let name = format!("{inside}/{}", entry.file_name().to_string_lossy());
-        if entry.file_type().into_diagnostic()?.is_dir() {
-            names.extend(names_under(root, &name)?);
-        } else if entry.path().is_file() {
-            names.push(name);
-        }
-    }
-
-    Ok(names)
 }

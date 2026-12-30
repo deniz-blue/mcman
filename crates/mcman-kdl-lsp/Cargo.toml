@@ -13,6 +13,7 @@ crossbeam-channel = "0.5"
 line-index = "0.1"
 lsp-server = "0.10"
 lsp-types = "0.97"
+mcman-io.workspace = true
 mcman-kdl.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -4,12 +4,12 @@ use std::{
 };
 
 use mcman_edit::{Entry, EntryKind, FileRewrite, PackDocument};
+use mcman_io::{folder_or_zip::unzip, fs::files_under};
 use mcman_model::{addons::AddonSource, lockfile::lockfile_path, manifest::PackFormat};
 use mcman_modpack::kind::ModpackKind;
 use mcman_output::TaskReporter;
 use mcman_types::Side;
 use miette::{bail, miette, Context, IntoDiagnostic, Result};
-use zip::ZipArchive;
 
 use crate::{
     open::{files_of_packwiz, open_document},
@@ -63,14 +63,14 @@ pub async fn write(
         }
         _ => {
             let target = output.parent().unwrap_or(Path::new(""));
-            let moves: Vec<(PathBuf, PathBuf)> = files_under(&folder)?
+            let moves: Vec<(PathBuf, PathBuf)> = files_under(&folder, &[])?
                 .into_iter()
-                .map(|name| {
-                    let from = folder.join(&name);
+                .map(|from| {
+                    let below = from.strip_prefix(&folder).expect("listed under the folder");
                     let to = if from == copy.path() {
                         output.to_owned()
                     } else {
-                        target.join(&name)
+                        target.join(below)
                     };
 
                     (from, to)
@@ -234,11 +234,7 @@ fn copy_of(file: &PackFile, folder: &Path) -> Result<PackFile> {
             }
         }
         PackFile::Archive(ModpackKind::Packweave, path) => {
-            let archive = fs::File::open(path).into_diagnostic()?;
-            ZipArchive::new(archive)
-                .into_diagnostic()?
-                .extract(folder)
-                .into_diagnostic()?;
+            unzip(path, folder)?;
 
             PackFile::Unpacked(
                 ModpackKind::Packweave,
@@ -299,20 +295,4 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     }
 
     Ok(())
-}
-
-fn files_under(folder: &Path) -> Result<Vec<PathBuf>> {
-    let mut found = Vec::new();
-    for entry in fs::read_dir(folder).into_diagnostic()? {
-        let entry = entry.into_diagnostic()?;
-        let name = PathBuf::from(entry.file_name());
-        if entry.file_type().into_diagnostic()?.is_dir() {
-            let inside = files_under(&entry.path())?;
-            found.extend(inside.into_iter().map(|path| name.join(path)));
-        } else {
-            found.push(name);
-        }
-    }
-
-    Ok(found)
 }

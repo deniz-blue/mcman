@@ -152,7 +152,7 @@ async fn store_artifacts(
             continue;
         }
 
-        for file in files_under(&source, &input_logs).await? {
+        for file in files_under(&source, &input_logs)? {
             let inside = file.strip_prefix(&source).into_diagnostic()?;
             let inside = RelativePath::parse(&inside.to_string_lossy()).into_diagnostic()?;
             files.push(built_file(ctx, artifact.destination().join(&inside), &file).await?);

@@ -5,6 +5,7 @@ use std::{
 };
 
 use mcman_io::{
+    folder_or_zip::unzip,
     fs::{create_parent, write_atomically},
     location::Location,
 };
@@ -12,7 +13,7 @@ use mcman_model::manifest::PackFormat;
 use mcman_modpack::{packweave::MODPACK_JSON, packwiz::PACK_TOML};
 use mcman_output::TaskReporter;
 use miette::{bail, miette, Context, IntoDiagnostic, Result};
-use zip::{write::FileOptions, ZipArchive, ZipWriter};
+use zip::{write::FileOptions, ZipWriter};
 
 pub mod pack_file;
 mod server_toml;
@@ -173,12 +174,7 @@ fn as_includable(file: &PackFile, scratch: &Path) -> Result<Location> {
         }
         PackFile::Archive(ModpackKind::Packweave, _) => {
             let folder = scratch.join("packweave");
-            let archive = File::open(&path).into_diagnostic()?;
-            ZipArchive::new(archive)
-                .into_diagnostic()?
-                .extract(&folder)
-                .into_diagnostic()
-                .wrap_err_with(|| format!("could not unpack `{}`", path.display()))?;
+            unzip(&path, &folder)?;
 
             folder.join(MODPACK_JSON)
         }

@@ -4,7 +4,10 @@ use std::{
 };
 
 use mcman_io::{
-    fs::{canonicalize_if_exists, create_directory, metadata_if_exists, remove_file_if_exists},
+    fs::{
+        canonicalize_if_exists, create_directory, metadata_if_exists, paths_in,
+        remove_file_if_exists,
+    },
     location::Location,
     relative_path::RelativePath,
 };
@@ -274,12 +277,9 @@ async fn leave_out_mods_the_player_has(
 }
 
 fn jars_in_mods(game: &Path) -> Result<Vec<RelativePath>> {
-    let Ok(entries) = std::fs::read_dir(game.join(MODS)) else {
-        return Ok(Vec::new());
-    };
     let mut jars = Vec::new();
-    for entry in entries.flatten() {
-        if let Some(name) = entry.file_name().to_str() {
+    for found in paths_in(&game.join(MODS)).unwrap_or_default() {
+        if let Some(name) = found.file_name().and_then(|name| name.to_str()) {
             let path = RelativePath::parse(&format!("{MODS}/{name}"))?;
             if is_mod_jar(&path) {
                 jars.push(path);

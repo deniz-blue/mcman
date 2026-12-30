@@ -42,7 +42,7 @@ impl ResolveAddon for FolderAddon {
         let folder = context.local_path(&self.from)?;
         let mut files = Vec::new();
 
-        for path in files_under(&folder, &[GIT_DIRECTORY]).await? {
+        for path in files_under(&folder, &[GIT_DIRECTORY])? {
             let inside = path
                 .strip_prefix(&folder)
                 .expect("files_under only lists paths under the folder");

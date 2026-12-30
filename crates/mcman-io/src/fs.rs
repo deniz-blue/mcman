@@ -6,6 +6,7 @@ use std::{
 use miette::Diagnostic;
 use tempfile::NamedTempFile;
 use thiserror::Error;
+use walkdir::{DirEntry, WalkDir};
 
 use crate::staged_file::StagedFile;
 
@@ -217,61 +218,54 @@ pub fn is_executable(_metadata: &std::fs::Metadata) -> bool {
 
 pub const GIT_DIRECTORY: &str = ".git";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct FolderEntry {
-    pub path: PathBuf,
-    pub is_directory: bool,
+pub fn read(path: &Path) -> Result<Vec<u8>, FsError> {
+    std::fs::read(path).map_err(FsError::wrap("could not read", path))
 }
 
-pub async fn entries_in(
-    directory: &Path,
-    skipped_names: &[&str],
-) -> Result<Vec<FolderEntry>, FsError> {
-    let mut entries = tokio::fs::read_dir(directory)
-        .await
-        .map_err(FsError::wrap("could not read", directory))?;
-    let mut listed = Vec::new();
-
-    while let Some(entry) = entries
-        .next_entry()
-        .await
-        .map_err(FsError::wrap("could not read", directory))?
-    {
-        if skipped_names.iter().any(|name| entry.file_name() == *name) {
-            continue;
-        }
-
-        let path = entry.path();
-        let is_directory = metadata(&path).await?.is_dir();
-        listed.push(FolderEntry { path, is_directory });
+pub fn paths_in(folder: &Path) -> Result<Vec<PathBuf>, FsError> {
+    match std::fs::read_dir(folder) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        listing => listing
+            .and_then(|entries| entries.map(|entry| Ok(entry?.path())).collect())
+            .map_err(FsError::wrap("could not read", folder)),
     }
-
-    Ok(listed)
 }
 
-pub async fn files_under(folder: &Path, skipped_names: &[&str]) -> Result<Vec<PathBuf>, FsError> {
+pub fn files_under(folder: &Path, skipped_names: &[&str]) -> Result<Vec<PathBuf>, FsError> {
+    files_found_by(WalkDir::new(folder).follow_links(true), |entry| {
+        !skipped_names.iter().any(|name| entry.file_name() == *name)
+    })
+}
+
+pub fn files_found_by(
+    walk: WalkDir,
+    enters: impl Fn(&DirEntry) -> bool,
+) -> Result<Vec<PathBuf>, FsError> {
     let mut files = Vec::new();
-    let mut pending = vec![(folder.to_owned(), Vec::new())];
+    for entry in walk
+        .into_iter()
+        .filter_entry(|entry| entry.depth() == 0 || enters(entry))
+    {
+        let entry = entry.map_err(|error| {
+            let path = error.path().map(Path::to_owned).unwrap_or_default();
 
-    while let Some((directory, mut above)) = pending.pop() {
-        let real = tokio::fs::canonicalize(&directory)
-            .await
-            .map_err(FsError::wrap("could not read", &directory))?;
-        if above.contains(&real) {
-            let loops = std::io::Error::other("it links back to a folder that holds it");
-            return Err(FsError::wrap("could not read", &directory)(loops));
-        }
-        above.push(real);
-
-        for listed in entries_in(&directory, skipped_names).await? {
-            if listed.is_directory {
-                pending.push((listed.path, above.clone()));
-            } else {
-                files.push(listed.path);
-            }
+            FsError::wrap("could not read", path)(error.into())
+        })?;
+        if entry.path().is_file() {
+            files.push(entry.into_path());
         }
     }
 
     files.sort();
     Ok(files)
+}
+
+pub fn slashed_name(folder: &Path, file: &Path) -> String {
+    let below = file.strip_prefix(folder).unwrap_or(file);
+
+    below
+        .iter()
+        .map(|part| part.to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/")
 }

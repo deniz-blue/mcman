@@ -1,13 +1,14 @@
 use std::{
-    fs::File,
     io::{Cursor, Read, Seek},
     path::{Path, PathBuf},
 };
 
-use mcman_io::fs::{entries_in, files_under, GIT_DIRECTORY};
+use mcman_io::{
+    folder_or_zip::FolderOrZip,
+    fs::{files_under, paths_in, GIT_DIRECTORY},
+};
 use mcman_jar::{JarMetadata, Loader};
 use miette::{IntoDiagnostic, Result};
-use zip::ZipArchive;
 
 const PREVIEWED_BYTES: u64 = 64 * 1024;
 
@@ -26,19 +27,18 @@ pub enum FilePreview {
     Binary { size: u64 },
 }
 
-pub async fn list_folder(folder: &Path) -> Result<Vec<DiskItem>> {
-    let mut items: Vec<DiskItem> = entries_in(folder, &[GIT_DIRECTORY])
-        .await?
+pub fn list_folder(folder: &Path) -> Result<Vec<DiskItem>> {
+    let mut items: Vec<DiskItem> = paths_in(folder)?
         .into_iter()
-        .map(|listed| DiskItem {
-            name: listed
-                .path
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default(),
-            is_folder: listed.is_directory,
-            size: std::fs::metadata(&listed.path).map_or(0, |found| found.len()),
-            path: listed.path,
+        .filter_map(|path| {
+            let name = path.file_name().filter(|name| *name != GIT_DIRECTORY)?;
+
+            Some(DiskItem {
+                name: name.to_string_lossy().into_owned(),
+                is_folder: path.is_dir(),
+                size: std::fs::metadata(&path).map_or(0, |found| found.len()),
+                path,
+            })
         })
         .collect();
     items.sort_by_cached_key(|item| (!item.is_folder, item.name.to_lowercase()));
@@ -46,37 +46,29 @@ pub async fn list_folder(folder: &Path) -> Result<Vec<DiskItem>> {
     Ok(items)
 }
 
-pub async fn count_files(folder: &Path) -> Result<usize> {
-    Ok(files_under(folder, &[GIT_DIRECTORY]).await?.len())
+pub fn count_files(folder: &Path) -> Result<usize> {
+    Ok(files_under(folder, &[GIT_DIRECTORY])?.len())
 }
 
 pub fn preview_file(path: &Path) -> Result<FilePreview> {
     let is_a_jar = path.extension().is_some_and(|extension| extension == "jar");
-
-    if let Some((archive, inside)) = in_an_archive(path) {
-        let file = File::open(archive).into_diagnostic()?;
-        let mut archive = ZipArchive::new(file).into_diagnostic()?;
-        let entry = archive.by_name(&inside).into_diagnostic()?;
-        let size = entry.size();
-        let read = if is_a_jar { size } else { PREVIEWED_BYTES };
-        let mut bytes = Vec::new();
-        entry.take(read).read_to_end(&mut bytes).into_diagnostic()?;
-
-        return preview(Cursor::new(bytes), is_a_jar, size);
-    }
-    let size = std::fs::metadata(path).into_diagnostic()?.len();
-
-    preview(File::open(path).into_diagnostic()?, is_a_jar, size)
-}
-
-fn in_an_archive(path: &Path) -> Option<(&Path, String)> {
-    let archive = path
+    let holder = path
         .ancestors()
         .skip(1)
-        .find(|ancestor| ancestor.is_file())?;
-    let inside = path.strip_prefix(archive).ok()?;
+        .find(|ancestor| ancestor.exists())
+        .unwrap_or(path);
+    let inside = path.strip_prefix(holder).into_diagnostic()?;
 
-    Some((archive, inside.to_string_lossy().into_owned()))
+    let mut holder = FolderOrZip::open(holder)?;
+    let (size, contents) = holder.entry(&inside.to_string_lossy())?;
+    let read = if is_a_jar { size } else { PREVIEWED_BYTES };
+    let mut bytes = Vec::new();
+    contents
+        .take(read)
+        .read_to_end(&mut bytes)
+        .into_diagnostic()?;
+
+    preview(Cursor::new(bytes), is_a_jar, size)
 }
 
 fn preview(mut contents: impl Read + Seek, is_a_jar: bool, size: u64) -> Result<FilePreview> {
