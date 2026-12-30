@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use mcman_ops::editing::{
+use mcman_editing::{
     disk::FilePreview,
     find::SearchResult,
     open::OpenPack,

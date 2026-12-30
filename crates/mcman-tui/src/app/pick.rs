@@ -1,6 +1,6 @@
 use mcman_edit::{Entry, EntryId, Field, FieldValue};
+use mcman_editing::platform_versions::PlatformVersion;
 use mcman_model::platform::PlatformKind;
-use mcman_ops::editing::platform_versions::PlatformVersion;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
 

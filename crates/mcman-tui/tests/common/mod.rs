@@ -12,25 +12,21 @@ use mcman_edit::{
     packwiz::{PackwizFolderPack, PackwizIgnore},
     Entry, FileChange, FileContents, Listing, NewAddon, PackDocument, PinnedDownload, Release,
 };
+use mcman_editing::{
+    additions::{Addition, AdditionRequest},
+    candidate::Candidate,
+    describe::{AddonInfo, DescriptionKey, Descriptions, Support},
+    find::{NextStep, SearchResult},
+    lock::LockedVersions,
+    lookup::{EntryKey, ProjectInfo, Projects},
+    open::OpenPack,
+    project_page::{Dependency, Licence, Need, PageLink, PageRelease, PageRequest, ProjectPage},
+    releases::{DatedRelease, ListedChannel},
+    save::SavePlan,
+};
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
-use mcman_ops::{
-    convert::pack_file::PackFile,
-    editing::{
-        additions::{Addition, AdditionRequest},
-        candidate::Candidate,
-        describe::{AddonInfo, DescriptionKey, Descriptions, Support},
-        find::{NextStep, SearchResult},
-        lock::LockedVersions,
-        lookup::{EntryKey, ProjectInfo, Projects},
-        open::OpenPack,
-        project_page::{
-            Dependency, Licence, Need, PageLink, PageRelease, PageRequest, ProjectPage,
-        },
-        releases::{DatedRelease, ListedChannel},
-        save::SavePlan,
-    },
-};
+use mcman_ops::convert::pack_file::PackFile;
 use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
 use mcman_types::Side;
 use ratatui::{

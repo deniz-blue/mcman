@@ -1,3 +1,4 @@
+use mcman_editing::describe::describer;
 use mcman_kdl::KdlNode;
 use mcman_kdl_lsp::{nodes, Document, Link as Clickable, NodeAt};
 use mcman_model::{
@@ -6,7 +7,6 @@ use mcman_model::{
     satisfies::exact_version,
     value::ModelValue,
 };
-use mcman_ops::editing::describe::describer;
 
 use crate::lookups;
 

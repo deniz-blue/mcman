@@ -35,6 +35,7 @@ unnecessary_wraps = "allow"
 mcman-api = { path = "crates/mcman-api" }
 mcman-check = { path = "crates/mcman-check" }
 mcman-edit = { path = "crates/mcman-edit" }
+mcman-editing = { path = "crates/mcman-editing" }
 mcman-io = { path = "crates/mcman-io" }
 mcman-jar = { path = "crates/mcman-jar" }
 mcman-kdl = { path = "crates/mcman-kdl" }

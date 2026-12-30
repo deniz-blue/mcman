@@ -1,0 +1,63 @@
+use async_trait::async_trait;
+use mcman_api::hangar::{HangarProject, HangarVersion};
+use mcman_model::{addons::hangar::HangarAddon, satisfies::exact_version};
+use miette::{IntoDiagnostic, Result};
+use url::Url;
+
+use crate::{
+    describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+    project_page::hangar::named,
+    releases::ListedChannel,
+};
+use mcman_resolve::context::AppContext;
+
+impl From<HangarProject> for AddonInfo {
+    fn from(project: HangarProject) -> Self {
+        Self {
+            page: Url::parse(&project.page_url()).ok(),
+            title: project.name,
+            summary: Some(project.description).filter(|summary| !summary.is_empty()),
+            icon: project.avatar_url,
+            downloads: Some(project.stats.downloads),
+            ..Self::default()
+        }
+    }
+}
+
+impl From<HangarVersion> for AddonVersionInfo {
+    fn from(version: HangarVersion) -> Self {
+        let channel = version
+            .channel
+            .map(|channel| ListedChannel::of_hangar(&channel.name));
+
+        Self {
+            name: version.name,
+            channel,
+            published: Some(version.created_at).filter(|date| !date.is_empty()),
+            changelog: version.description.filter(|text| !text.is_empty()),
+            ..Self::default()
+        }
+    }
+}
+
+#[async_trait]
+impl DescribeAddon for HangarAddon {
+    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
+        let project = named(&ctx.hangar(), &self.project).await?;
+
+        Ok(project.into())
+    }
+
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
+        let Some(version) = exact_version(self.version.as_deref()) else {
+            return Ok(None);
+        };
+        let found = ctx
+            .hangar()
+            .version(&self.project, version)
+            .await
+            .into_diagnostic()?;
+
+        Ok(found.map(AddonVersionInfo::from))
+    }
+}

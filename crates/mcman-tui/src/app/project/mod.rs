@@ -5,15 +5,15 @@ mod keys;
 use std::{rc::Rc, time::Instant};
 
 use mcman_edit::{Entry, EntryId, PackHeader};
-use mcman_model::addons::{AddonKind, AddonSource};
-use mcman_model::project_kind::ProjectKind;
-use mcman_ops::editing::{
+use mcman_editing::{
     address::ProjectAddress,
     find::{GitHubListing, NextStep, SearchResult},
     project_page::{PageRelease, PageRequest, ProjectPage},
     releases::ListedChannel,
     source_kind::SourceKind,
 };
+use mcman_model::addons::{AddonKind, AddonSource};
+use mcman_model::project_kind::ProjectKind;
 use url::Url;
 
 use crate::{

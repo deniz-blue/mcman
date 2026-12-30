@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use clap::Args;
-use mcman_ops::editing::{formatting::plan_formatting, save::write_changes};
+use mcman_editing::{formatting::plan_formatting, save::write_changes};
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 

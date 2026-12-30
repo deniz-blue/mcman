@@ -1,6 +1,6 @@
 use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
+use mcman_editing::project_page::has_project_page;
 use mcman_model::addons::AddonKind;
-use mcman_ops::editing::project_page::has_project_page;
 
 use crate::app::{disk_path as path_of, is_a_client_target, project_of, App};
 

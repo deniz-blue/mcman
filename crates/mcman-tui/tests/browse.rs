@@ -3,7 +3,7 @@ mod common;
 use std::path::PathBuf;
 
 use common::*;
-use mcman_ops::editing::{find::FindRequest, project_page::PageRequest, source_kind::SourceKind};
+use mcman_editing::{find::FindRequest, project_page::PageRequest, source_kind::SourceKind};
 use mcman_tui::{App, Browsing, Command, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

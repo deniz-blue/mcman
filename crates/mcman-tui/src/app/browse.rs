@@ -1,16 +1,14 @@
 use std::path::PathBuf;
 
 use mcman_edit::{kdl::KdlPack, Release};
-use mcman_ops::{
-    convert::pack_file::PackFile,
-    editing::{
-        address::ProjectAddress,
-        find::{NextStep, SearchResult},
-        lock::LockedVersions,
-        open::OpenPack,
-        project_page::PageRelease,
-    },
+use mcman_editing::{
+    address::ProjectAddress,
+    find::{NextStep, SearchResult},
+    lock::LockedVersions,
+    open::OpenPack,
+    project_page::PageRelease,
 };
+use mcman_ops::convert::pack_file::PackFile;
 
 use crate::{
     app::{AddFocus, App, ChoosePage, Page, Results},

@@ -1,4 +1,4 @@
-use mcman_ops::editing::source_kind::SourceKind;
+use mcman_editing::source_kind::SourceKind;
 use ratatui::{layout::Rect, text::Span, Frame};
 
 use crate::{

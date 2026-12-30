@@ -12,8 +12,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+use mcman_editing::open::open_pack;
 use mcman_mmc::{Launcher, LauncherPlaces, NewInstance};
-use mcman_ops::{convert::pack_file::PackFile, editing::open::open_pack, play::PlayTarget};
+use mcman_ops::{convert::pack_file::PackFile, play::PlayTarget};
 use mcman_output::TaskReporter;
 use mcman_resolve::{context::AppContext, project::Project};
 use mcman_store::Store;

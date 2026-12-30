@@ -6,11 +6,11 @@ use std::{
 
 use mcman_check::summary::CheckSummary;
 use mcman_edit::{Entry, EntryId, EntryKind};
+use mcman_editing::{lock::LockedVersions, open::OpenPack};
 use mcman_mmc::{Launcher, LauncherPlaces, LAUNCHER_QUIET_LIMIT};
 use mcman_model::addons::AddonKind;
-use mcman_ops::{
-    editing::{lock::LockedVersions, open::OpenPack},
-    play::{own_files::OwnFilesAnswer, ListedInstance, PlayAnswers, PlayOutcome, PlayTarget},
+use mcman_ops::play::{
+    own_files::OwnFilesAnswer, ListedInstance, PlayAnswers, PlayOutcome, PlayTarget,
 };
 
 use crate::{

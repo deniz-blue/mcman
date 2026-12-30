@@ -1,4 +1,4 @@
-use mcman_ops::editing::{
+use mcman_editing::{
     find::{NextStep, SearchResult},
     source_kind::SourceKind,
 };

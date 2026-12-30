@@ -1,6 +1,6 @@
 use mcman_check::finding::Severity;
 use mcman_edit::Entry;
-use mcman_ops::editing::disk::FilePreview;
+use mcman_editing::disk::FilePreview;
 use mcman_types::Side;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent},

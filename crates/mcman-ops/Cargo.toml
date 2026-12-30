@@ -8,24 +8,19 @@ authors.workspace = true
 license.workspace = true
 
 [dependencies]
-mcman-check.workspace = true
-mcman-resolve.workspace = true
-async-trait = "0.1"
-base64 = "0.22"
-cacache = { version = "13", default-features = false }
 mcman-api.workspace = true
+mcman-check.workspace = true
 mcman-edit.workspace = true
 mcman-io = { workspace = true, features = ["kdl"] }
-mcman-jar.workspace = true
 mcman-kdl.workspace = true
 mcman-mmc.workspace = true
 mcman-model.workspace = true
 mcman-modpack.workspace = true
 mcman-output.workspace = true
+mcman-resolve.workspace = true
 mcman-store.workspace = true
 mcman-types.workspace = true
 futures = "0.3"
-glob = "0.3"
 ignore = "0.4"
 jiff = { version = "1", default-features = false, features = [
 	"std",
@@ -36,20 +31,18 @@ jiff = { version = "1", default-features = false, features = [
 miette.workspace = true
 path-clean.workspace = true
 pathdiff = "0.2"
-reqwest-middleware.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 similar = "2.7"
-strum = { version = "0.28", features = ["derive"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
 toml.workspace = true
-url = "2"
 zip.workspace = true
 
 [dev-dependencies]
 mcman-test-support.workspace = true
 expect-test = "1"
+glob = "0.3"
 tempfile.workspace = true
 tiny_http = "0.12"
 tokio = { workspace = true, features = ["macros", "test-util"] }

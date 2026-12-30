@@ -3,7 +3,7 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use mcman_ops::editing::{
+use mcman_editing::{
     find::{GitHubListing, NextStep, SearchResult},
     project_page::PageRequest,
     source_kind::SourceKind,

@@ -1,14 +1,14 @@
 use std::ops::Range;
 
 use mcman_edit::{Edit, Entry, PackDocument, Place};
-use mcman_kdl_lsp::{Action, Document};
-use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
-use mcman_model::project_kind::ProjectKind;
-use mcman_ops::editing::{
+use mcman_editing::{
     additions::{plan_addition, AdditionRequest, NamesBySide},
     candidate::Candidate,
     releases::release_taken,
 };
+use mcman_kdl_lsp::{Action, Document};
+use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
+use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 use mcman_types::Side;
 

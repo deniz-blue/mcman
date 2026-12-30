@@ -1,12 +1,12 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
+use mcman_editing::open::{open_pack, OpenPack};
 use mcman_mmc::{
     GameProcess, Instance, LaunchProgress, Launcher, LauncherPlaces, MmcError, NewInstance,
     PendingLaunch,
 };
 use mcman_ops::{
     convert::pack_file::PackFile,
-    editing::open::{open_pack, OpenPack},
     play::{
         list_instances, pick_instance, play, ListedInstance, PlayAnswers, PlayOutcome, PlayRequest,
         PlayTarget,

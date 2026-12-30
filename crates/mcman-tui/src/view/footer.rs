@@ -1,5 +1,5 @@
 use mcman_edit::{Entry, Release};
-use mcman_ops::editing::find::NextStep;
+use mcman_editing::find::NextStep;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     layout::Rect,

@@ -83,7 +83,7 @@ pub fn pack_at(path: &Path) -> Option<PackFile> {
     }
 }
 
-pub(crate) fn folder_of(path: &Path) -> &Path {
+pub fn folder_of(path: &Path) -> &Path {
     match path.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent,
         _ => Path::new("."),

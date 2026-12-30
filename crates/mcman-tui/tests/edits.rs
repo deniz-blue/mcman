@@ -2,15 +2,13 @@ mod common;
 
 use common::*;
 use mcman_edit::NewAddon;
-use mcman_ops::{
-    convert::pack_file::PackFile,
-    editing::{
-        describe::{DescriptionKey, Descriptions},
-        lock::LockedVersions,
-        open::OpenPack,
-        save::{LockProblem, SavePlan},
-    },
+use mcman_editing::{
+    describe::{DescriptionKey, Descriptions},
+    lock::LockedVersions,
+    open::OpenPack,
+    save::{LockProblem, SavePlan},
 };
+use mcman_ops::convert::pack_file::PackFile;
 use mcman_resolve::broken::BrokenEntrySummary;
 use mcman_tui::{App, Command, Page, Reply, SaveCommand, Settings, SortOrder};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};

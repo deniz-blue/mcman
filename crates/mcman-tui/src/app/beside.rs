@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use mcman_ops::editing::project_page::{PageRequest, ProjectPage};
+use mcman_editing::project_page::{PageRequest, ProjectPage};
 
 use crate::app::{
     panel::{NARROWEST_WITH_A_PANEL, SETTLES_AFTER},

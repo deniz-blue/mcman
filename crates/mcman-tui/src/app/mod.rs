@@ -8,18 +8,16 @@ use std::{
 };
 
 use mcman_edit::{Entry, EntryId, EntryKind, ModrinthFile, PackDocument, PackHeader, Place};
-use mcman_model::addons::AddonKind;
-use mcman_ops::{
-    convert::pack_file::PackFile,
-    editing::{
-        candidate::Candidate,
-        describe::{AddonInfo, DescriptionKey, Descriptions},
-        lock::LockedVersions,
-        lookup::{EntryKey, ProjectInfo, Projects},
-        open::OpenPack,
-        save::LockProblem,
-    },
+use mcman_editing::{
+    candidate::Candidate,
+    describe::{AddonInfo, DescriptionKey, Descriptions},
+    lock::LockedVersions,
+    lookup::{EntryKey, ProjectInfo, Projects},
+    open::OpenPack,
+    save::LockProblem,
 };
+use mcman_model::addons::AddonKind;
+use mcman_ops::convert::pack_file::PackFile;
 use ratatui::layout::{Position, Rect};
 use tui_input::Input;
 

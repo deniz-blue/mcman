@@ -3,9 +3,9 @@ use std::collections::HashSet;
 use mcman_edit::{
     kdl::blank_fields, Choice, Edit, Entry, EntryId, EntryKind, Field, FieldKind, FieldValue, Place,
 };
+use mcman_editing::source_kind::SourceKind;
 use mcman_model::project_kind::ProjectKind;
 use mcman_model::{manifest::TargetType, platform::PlatformKind};
-use mcman_ops::editing::source_kind::SourceKind;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::{

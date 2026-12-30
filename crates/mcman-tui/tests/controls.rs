@@ -1,10 +1,8 @@
 mod common;
 
 use common::*;
-use mcman_ops::{
-    convert::pack_file::PackFile,
-    editing::{lock::LockedVersions, open::OpenPack, source_kind::SourceKind},
-};
+use mcman_editing::{lock::LockedVersions, open::OpenPack, source_kind::SourceKind};
+use mcman_ops::convert::pack_file::PackFile;
 use mcman_tui::{App, Command, ManifestCommand, Page, Reply, SaveCommand};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},

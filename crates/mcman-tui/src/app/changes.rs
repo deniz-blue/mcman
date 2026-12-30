@@ -4,7 +4,7 @@ use std::{
 };
 
 use mcman_edit::{Edit, Entry, EntryId, ModrinthFile, PackDocument, Release};
-use mcman_ops::editing::{describe::DescriptionKey, lookup::EntryKey};
+use mcman_editing::{describe::DescriptionKey, lookup::EntryKey};
 
 use crate::{
     app::{contents_summary, AfterSaving, App, Lookup, Page, SAVING},

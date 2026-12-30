@@ -1,10 +1,10 @@
 use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId};
+use mcman_editing::releases::{release_taken, releases_of, DatedRelease};
 use mcman_kdl_lsp::{NodeAt, Written};
 use mcman_model::{
     addons::{version_request::VersionRequest, AddonKind},
     value::ModelValue,
 };
-use mcman_ops::editing::releases::{release_taken, releases_of, DatedRelease};
 use mcman_resolve::context::AppContext;
 use miette::{IntoDiagnostic, Result};
 

@@ -1,6 +1,6 @@
 use std::{io, path::Path};
 
-use mcman_ops::editing::source_kind::SourceKind;
+use mcman_editing::source_kind::SourceKind;
 use serde::{Deserialize, Serialize};
 
 use crate::icons::IconSet;

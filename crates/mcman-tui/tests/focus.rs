@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use mcman_ops::editing::source_kind::SourceKind;
+use mcman_editing::source_kind::SourceKind;
 use mcman_tui::{App, Browsing, Colors, Page};
 use ratatui::crossterm::event::KeyCode;
 

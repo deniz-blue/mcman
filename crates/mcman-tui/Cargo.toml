@@ -10,6 +10,7 @@ license.workspace = true
 [dependencies]
 mcman-check.workspace = true
 mcman-edit.workspace = true
+mcman-editing.workspace = true
 mcman-io.workspace = true
 mcman-mmc.workspace = true
 mcman-model.workspace = true

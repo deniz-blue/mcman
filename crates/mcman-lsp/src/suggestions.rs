@@ -1,18 +1,18 @@
 use mcman_edit::PackHeader;
-use mcman_kdl_lsp::{Document, Place, Suggestion, SuggestionKind};
-use mcman_model::{
-    addons::{AddonKind, AddonSource},
-    manifest::Manifest,
-    platform::PlatformKind,
-    value::ModelValue,
-};
-use mcman_ops::editing::{
+use mcman_editing::{
     candidate::Candidate,
     find::{find, open, FindRequest, GitHubListing, NextStep, SearchResult},
     platform_versions::platform_versions,
     project_page::{project_page, PageRequest},
     releases::DatedRelease,
     source_kind::SourceKind,
+};
+use mcman_kdl_lsp::{Document, Place, Suggestion, SuggestionKind};
+use mcman_model::{
+    addons::{AddonKind, AddonSource},
+    manifest::Manifest,
+    platform::PlatformKind,
+    value::ModelValue,
 };
 use mcman_resolve::context::AppContext;
 

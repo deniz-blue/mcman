@@ -1,12 +1,12 @@
 use std::ops::Range;
 
 use mcman_check::report::{check_without_downloading, CheckedTarget};
+use mcman_editing::releases::releases_of;
 use mcman_kdl_lsp::{nodes, Document, Finding, NodeAt, Severity};
 use mcman_model::{
     addons::channel::Channel, flat::from_manifest_collecting, manifest::Manifest,
     satisfies::exact_version,
 };
-use mcman_ops::editing::releases::releases_of;
 use mcman_resolve::{concurrency::join_at_most, context::AppContext, project::Project};
 use miette::{Diagnostic, SourceSpan};
 

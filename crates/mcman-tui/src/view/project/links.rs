@@ -1,4 +1,4 @@
-use mcman_ops::editing::project_page::PageLink;
+use mcman_editing::project_page::PageLink;
 use ratatui::{
     layout::Rect,
     text::{Line, Span},

@@ -1,4 +1,4 @@
-use mcman_ops::editing::{project_page::PageRelease, releases::ListedChannel};
+use mcman_editing::{project_page::PageRelease, releases::ListedChannel};
 use ratatui::{
     layout::{Margin, Rect},
     style::Style,

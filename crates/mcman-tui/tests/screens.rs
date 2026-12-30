@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use mcman_ops::editing::lookup::{EntryKey, ProjectInfo, Projects};
+use mcman_editing::lookup::{EntryKey, ProjectInfo, Projects};
 use mcman_tui::{App, IconSet, Painter, Reply, Settings};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},

@@ -3,7 +3,7 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use mcman_ops::editing::project_page::Picture;
+use mcman_editing::project_page::Picture;
 use mcman_tui::{App, Command, Page, Painter, Reply};
 use ratatui::crossterm::event::KeyCode;
 
