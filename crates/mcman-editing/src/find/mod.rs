@@ -88,7 +88,7 @@ pub enum GitHubListing {
     },
 }
 
-pub async fn find(ctx: &AppContext, request: &FindRequest) -> Result<Vec<SearchResult>> {
+pub async fn search(ctx: &AppContext, request: &FindRequest) -> Result<Vec<SearchResult>> {
     let link =
         Link::read(&request.text).filter(|link| link.source(&request.root) == request.source);
 

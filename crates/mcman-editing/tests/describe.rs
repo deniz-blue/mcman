@@ -5,7 +5,7 @@ use std::{path::Path, process::Command};
 
 use mcman_edit::{kdl::KdlPack, Entry, PackDocument};
 use mcman_editing::{
-    describe::{describe, describe_rows, describer, DescriptionKey, Support},
+    describe::{self, describe_rows, describer, DescriptionKey, Support},
     lock::locked_versions,
     releases::ListedChannel,
 };
@@ -365,7 +365,7 @@ async fn a_service_that_fails_is_asked_once_and_leaves_no_description() {
     ]
     .map(addon);
 
-    let found = describe(&context, &addons).await;
+    let found = describe::all(&context, &addons).await;
 
     assert_eq!(
         paths(&server.requests()),
@@ -483,7 +483,7 @@ async fn describing_a_pack_leaves_the_lockfile_as_it_was() {
         .expect("the build");
     let before = project.read("mcman.lock");
 
-    let found = describe(&context, &[addon(line)]).await;
+    let found = describe::all(&context, &[addon(line)]).await;
     describer(&addon(line))
         .version_info(&context)
         .await

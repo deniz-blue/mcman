@@ -28,7 +28,7 @@ use mcman_resolve::{
     update::{locked_as_declared, update_lockfile, LockUpdate},
 };
 
-use crate::evaluate::{evaluate, Declaration, Runtime, TargetJar};
+use crate::evaluate::{self, Declaration, Runtime, TargetJar};
 use crate::finding::Finding;
 use crate::finding::Fix;
 use crate::finding::ManifestEntry;
@@ -317,7 +317,7 @@ fn findings_of(target: &TargetWithJars<'_>, all: &[TargetWithJars<'_>]) -> Vec<F
     let mut findings: Vec<Finding> = Vec::new();
 
     for runtime in runtimes(target) {
-        for mut finding in evaluate(&runtime, &target.jars) {
+        for mut finding in evaluate::findings(&runtime, &target.jars) {
             if let (Problem::MissingDependency { id, .. }, None) = (&finding.problem, &finding.fix)
             {
                 finding.fix = provided_elsewhere(id, &runtime, target, all);

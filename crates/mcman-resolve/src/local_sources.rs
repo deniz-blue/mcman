@@ -18,22 +18,24 @@ pub struct LocalSources {
     pub outside: Vec<PathBuf>,
 }
 
-pub fn local_sources(manifest_path: &Path) -> Result<LocalSources> {
-    let text = std::fs::read_to_string(manifest_path).into_diagnostic()?;
-    let manifest = Manifest::parse_from_str(&manifest_path.to_string_lossy(), &text)?;
-    let mut named = BTreeSet::new();
-    collect(&manifest.root, &mut named);
+impl LocalSources {
+    pub fn read(manifest_path: &Path) -> Result<Self> {
+        let text = std::fs::read_to_string(manifest_path).into_diagnostic()?;
+        let manifest = Manifest::parse_from_str(&manifest_path.to_string_lossy(), &text)?;
+        let mut named = BTreeSet::new();
+        collect(&manifest.root, &mut named);
 
-    let mut sources = LocalSources::default();
-    for path in named.into_iter().filter(|path| path.is_relative()) {
-        let path = path_clean::clean(path);
-        match path.components().next() {
-            Some(Component::ParentDir) => sources.outside.push(path),
-            _ => sources.inside.push(path),
+        let mut sources = Self::default();
+        for path in named.into_iter().filter(|path| path.is_relative()) {
+            let path = path_clean::clean(path);
+            match path.components().next() {
+                Some(Component::ParentDir) => sources.outside.push(path),
+                _ => sources.inside.push(path),
+            }
         }
-    }
 
-    Ok(sources)
+        Ok(sources)
+    }
 }
 
 pub fn path_read_by(source: &AddonSource) -> Option<&Path> {

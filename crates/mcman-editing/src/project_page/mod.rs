@@ -85,7 +85,7 @@ pub enum Need {
     Included,
 }
 
-pub async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
+pub async fn load(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     match request.source {
         SourceKind::Modrinth => modrinth::project_page(ctx, request).await,
         SourceKind::CurseForge => curseforge::project_page(ctx, request).await,

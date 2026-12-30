@@ -8,7 +8,7 @@ use mcman_mmc::{
 use mcman_ops::{
     convert::pack_file::PackFile,
     play::{
-        list_instances, pick_instance, play, ListedInstance, PlayAnswers, PlayOutcome, PlayRequest,
+        self, list_instances, pick_instance, ListedInstance, PlayAnswers, PlayOutcome, PlayRequest,
         PlayTarget,
     },
     pull::{
@@ -124,7 +124,7 @@ async fn launch(
     let project = Project::load(manifest).await?;
     let reporter = TaskReporter::silent();
 
-    play(ctx, &project, &request, cache, &reporter).await
+    play::launch(ctx, &project, &request, cache, &reporter).await
 }
 
 async fn changes(

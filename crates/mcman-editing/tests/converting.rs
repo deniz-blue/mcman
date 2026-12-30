@@ -7,12 +7,12 @@ use std::{
 use mcman_edit::{Edit, EntryId};
 use mcman_editing::{
     open::{open_pack, OpenPack},
-    save_as::{left_behind_by_saving_as, save_as},
+    save_as::{self, left_behind_by_saving_as},
 };
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
-    convert::{convert, pack_file::pack_at, PackSource},
-    project::build::build,
+    convert::{self, pack_file::pack_at, PackSource},
+    project::targets,
 };
 use mcman_output::TaskReporter;
 use mcman_resolve::{
@@ -46,7 +46,7 @@ async fn context_for(project: &ScratchProject, server: &FakeServer) -> AppContex
 
 async fn converted(context: &AppContext, from: &Path, to: &Path) -> miette::Result<()> {
     let source = PackSource::parse(&from.display().to_string())?;
-    convert(context, &source, to, &TaskReporter::open()).await?;
+    convert::pack(context, &source, to, &TaskReporter::open()).await?;
 
     Ok(())
 }
@@ -385,7 +385,7 @@ fn opened(path: &Path) -> OpenPack {
 }
 
 async fn saved_as(context: &AppContext, open: &OpenPack, output: &Path) -> miette::Result<()> {
-    save_as(
+    save_as::write(
         context,
         &open.file,
         open.document.as_ref(),
@@ -518,7 +518,7 @@ async fn convert_old_server(project: &ScratchProject, server: &FakeServer) -> Ve
     let source =
         PackSource::parse(&project.path("old/smp").display().to_string()).expect("a server folder");
 
-    convert(
+    convert::pack(
         &context,
         &source,
         &project.path("new/mcman.kdl"),
@@ -612,7 +612,7 @@ async fn the_old_config_folder_is_built_from_where_it_is() {
     let loaded = Project::load(project.path("new/mcman.kdl"))
         .await
         .expect("loads");
-    build(
+    targets::build(
         &context,
         &loaded,
         &TargetSelection::All,

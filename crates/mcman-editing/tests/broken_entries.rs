@@ -8,7 +8,7 @@ use mcman_editing::{
 };
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, AddonSource};
-use mcman_ops::{convert::pack_file::pack_at, project::build::build};
+use mcman_ops::{convert::pack_file::pack_at, project::targets};
 use mcman_output::TaskReporter;
 use mcman_resolve::{
     project::Project, reuse::LockfileReuse, selection::TargetSelection, update::update_lockfile,
@@ -21,7 +21,7 @@ async fn build_named(project: &ScratchProject, names: &[&str]) -> miette::Result
         .expect("the manifest loads");
     let names = names.iter().map(|name| (*name).to_owned()).collect();
 
-    build(
+    targets::build(
         &project.context().await,
         &loaded,
         &TargetSelection::from_names(names),

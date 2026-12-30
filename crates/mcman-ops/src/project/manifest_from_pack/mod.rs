@@ -40,52 +40,55 @@ pub struct ManifestFromPack {
     pub loose_files: Vec<ObjectFile>,
 }
 
-pub async fn manifest_from_pack(
-    ctx: &AppContext,
-    manifest: &Location,
-    pack: &Location,
-    parent: &TaskHandle,
-) -> Result<ManifestFromPack> {
-    let include = include_of(pack);
-    let details = read_pack_details(ctx, manifest, include.kind(), pack).await?;
-    let platforms = platforms_of_loader_versions(&details.loader_versions)?;
-    let this_run = FetchedThisRun::default();
-    let root = RelativePath::root();
-    let context = ResolveContext {
-        app: ctx,
-        manifest,
-        platforms: &[],
-        folder: &root,
-        this_run: &this_run,
-        parent,
-    };
-    let resolved = resolve_include(&context, &include, Side::Both).await?;
+impl ManifestFromPack {
+    pub async fn read(
+        ctx: &AppContext,
+        manifest: &Location,
+        pack: &Location,
+        parent: &TaskHandle,
+    ) -> Result<Self> {
+        let include = include_of(pack);
+        let details = read_pack_details(ctx, manifest, include.kind(), pack).await?;
+        let platforms = platforms_of_loader_versions(&details.loader_versions)?;
+        let this_run = FetchedThisRun::default();
+        let root = RelativePath::root();
+        let context = ResolveContext {
+            app: ctx,
+            manifest,
+            platforms: &[],
+            folder: &root,
+            this_run: &this_run,
+            parent,
+        };
+        let resolved = resolve_include(&context, &include, Side::Both).await?;
 
-    let (downloads, loose_files) = sort_packages(ctx, manifest, &resolved.packages, parent).await?;
-    let mut directories = directories_of(placed_addons(ctx, &downloads, &platforms).await?);
-    directories.extend(directories_using(&loose_files)?);
-    let target = Target {
-        name: "pack".to_owned(),
-        path: Some("./out/pack".into()),
-        kind: include.kind().into(),
-    };
-    let written = Manifest {
-        root: Group {
-            meta: TargetMeta::from(&details),
-            platforms: platforms.into_iter().map(Into::into).collect(),
-            directories,
-            targets: vec![target.into()],
-            ..Group::default()
-        },
-    };
+        let (downloads, loose_files) =
+            sort_packages(ctx, manifest, &resolved.packages, parent).await?;
+        let mut directories = directories_of(placed_addons(ctx, &downloads, &platforms).await?);
+        directories.extend(directories_using(&loose_files)?);
+        let target = Target {
+            name: "pack".to_owned(),
+            path: Some("./out/pack".into()),
+            kind: include.kind().into(),
+        };
+        let written = Manifest {
+            root: Group {
+                meta: TargetMeta::from(&details),
+                platforms: platforms.into_iter().map(Into::into).collect(),
+                directories,
+                targets: vec![target.into()],
+                ..Group::default()
+            },
+        };
 
-    Ok(ManifestFromPack {
-        manifest: written.to_string(),
-        loose_files: loose_files
-            .iter()
-            .map(LooseFile::in_project)
-            .collect::<Result<_, _>>()?,
-    })
+        Ok(Self {
+            manifest: written.to_string(),
+            loose_files: loose_files
+                .iter()
+                .map(LooseFile::in_project)
+                .collect::<Result<_, _>>()?,
+        })
+    }
 }
 
 async fn sort_packages(

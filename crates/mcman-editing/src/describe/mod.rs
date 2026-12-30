@@ -98,7 +98,7 @@ pub fn may_be_looked_up_unasked(ctx: &AppContext, kind: AddonKind) -> bool {
 
 pub type Descriptions = HashMap<DescriptionKey, Option<Arc<AddonInfo>>>;
 
-pub async fn describe(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
+pub async fn all(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
     let wanted: HashMap<DescriptionKey, &AddonSource> = addons
         .iter()
         .map(|addon| (DescriptionKey::of(addon), addon))
@@ -148,5 +148,5 @@ pub async fn describe_rows(ctx: &AppContext, addons: &[AddonSource]) -> Descript
         .cloned()
         .collect();
 
-    describe(ctx, &allowed).await
+    all(ctx, &allowed).await
 }

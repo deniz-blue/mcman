@@ -18,8 +18,8 @@ use crate::{
         LocalFolder, Replaceable,
     },
     project::{
-        build::{BuiltTarget, SelectedTarget},
-        target_files::{overwritten_paths, paths_left_to_players, target_files, TargetFolder},
+        target_files::{self, overwritten_paths, paths_left_to_players, TargetFolder},
+        targets::{BuiltTarget, SelectedTarget},
     },
 };
 use mcman_check::target_file::TargetFile;
@@ -94,7 +94,8 @@ impl<'a> TargetBuilder<'a> {
                         built_before: self.installed.get(&locked.name),
                         after_warnings: &after_warnings,
                     };
-                    let exported = target_files(self.ctx, locked, &files, &into, &task).await?;
+                    let exported =
+                        target_files::export(self.ctx, locked, &files, &into, &task).await?;
                     let label = match exported.unsup_version {
                         Some(version) => format!("{} version {version}", locked.name),
                         None => locked.name.clone(),

@@ -1,9 +1,9 @@
 use mcman_edit::PackHeader;
 use mcman_editing::{
     candidate::Candidate,
-    find::{find, open, FindRequest, GitHubListing, NextStep, SearchResult},
-    platform_versions::platform_versions,
-    project_page::{project_page, PageRequest},
+    find::{self, open, FindRequest, GitHubListing, NextStep, SearchResult},
+    platform_versions,
+    project_page::{self, PageRequest},
     releases::DatedRelease,
     source_kind::SourceKind,
 };
@@ -83,7 +83,7 @@ async fn projects(
         root,
     };
 
-    match find(context, &request).await {
+    match find::search(context, &request).await {
         Ok(found) => found
             .into_iter()
             .filter_map(|found| project(found, &place.typed))
@@ -151,7 +151,7 @@ async fn spigot_versions(context: &AppContext, place: &Place) -> Vec<Suggestion>
         loaders: Vec::new(),
         minecraft: None,
     };
-    let Ok(page) = project_page(context, &request).await else {
+    let Ok(page) = project_page::load(context, &request).await else {
         return Vec::new();
     };
 
@@ -237,7 +237,7 @@ async fn versions_of_platform(
     platform: PlatformKind,
     minecraft: Option<&str>,
 ) -> Vec<Suggestion> {
-    let Ok(versions) = platform_versions(context, platform, minecraft).await else {
+    let Ok(versions) = platform_versions::list(context, platform, minecraft).await else {
         return Vec::new();
     };
 

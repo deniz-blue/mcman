@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use clap::Args;
-use mcman_ops::project::build::build;
+use mcman_ops::project::targets;
 use mcman_output::TaskReporter;
 use mcman_resolve::{reuse::LockfileReuse, selection::TargetSelection};
 use miette::Result;
@@ -31,7 +31,7 @@ impl BuildArgs {
         };
         let selection = TargetSelection::from_names(self.targets);
 
-        build(&ctx, &project, &selection, &reuse, &TaskReporter::open())
+        targets::build(&ctx, &project, &selection, &reuse, &TaskReporter::open())
             .await
             .map(drop)
     }

@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use clap::Args;
 use mcman_ops::{
-    convert::{convert, OutputFormat, PackSource},
+    convert::{self, OutputFormat, PackSource},
     install::installed::STATE_FILE_NAME,
 };
 use mcman_output::TaskReporter;
@@ -29,7 +29,7 @@ impl ConvertArgs {
         let converted = {
             let reporter = TaskReporter::open();
 
-            convert(&ctx, &source, &self.output, &reporter).await?
+            convert::pack(&ctx, &source, &self.output, &reporter).await?
         };
 
         println!("wrote {}", self.output.display());

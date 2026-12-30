@@ -15,7 +15,7 @@ use std::{
 use mcman_mmc::{Instance, Launcher};
 use mcman_ops::{
     play::{
-        list_instances, own_files::OwnFilesAnswer, pick_instance, play, ListedInstance,
+        self, list_instances, own_files::OwnFilesAnswer, pick_instance, ListedInstance,
         PlayAnswers, PlayOutcome, PlayRequest, PlayTarget,
     },
     pull::{
@@ -161,7 +161,7 @@ impl Playground {
             listed: &self.listed(instance).await,
             answers,
         };
-        play(
+        play::launch(
             &self.context().await,
             &self.loaded().await,
             &request,

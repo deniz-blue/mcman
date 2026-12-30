@@ -180,7 +180,7 @@ pub async fn pick_instance(project: &Project, target: &str, instance: &Instance)
     Ok(())
 }
 
-pub async fn play(
+pub async fn launch(
     ctx: &AppContext,
     project: &Project,
     request: &PlayRequest<'_>,

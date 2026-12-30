@@ -28,7 +28,7 @@ fn marked_stable(version: String, is_stable: bool) -> PlatformVersion {
     PlatformVersion { version, note }
 }
 
-pub async fn platform_versions(
+pub async fn list(
     ctx: &AppContext,
     platform: PlatformKind,
     minecraft: Option<&str>,

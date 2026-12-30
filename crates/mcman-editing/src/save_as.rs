@@ -16,11 +16,11 @@ use crate::{
     save::{plan_save, write_pack},
 };
 use mcman_ops::convert::{
-    check_is_free, convert,
+    self, check_is_free,
     pack_file::{folder_of, PackFile},
     zip_up, OutputFormat, PackSource,
 };
-use mcman_resolve::{context::AppContext, local_sources::local_sources};
+use mcman_resolve::{context::AppContext, local_sources::LocalSources};
 
 fn format_of(file: &PackFile) -> Option<OutputFormat> {
     Some(match file {
@@ -33,7 +33,7 @@ fn format_of(file: &PackFile) -> Option<OutputFormat> {
     })
 }
 
-pub async fn save_as(
+pub async fn write(
     ctx: &AppContext,
     file: &PackFile,
     document: &dyn PackDocument,
@@ -49,7 +49,7 @@ pub async fn save_as(
     let copy = edited_copy(ctx, file, document, &folder).await?;
 
     if Some(format) != format_of(file) {
-        convert(ctx, &PackSource::Local(copy), output, reporter).await?;
+        convert::pack(ctx, &PackSource::Local(copy), output, reporter).await?;
 
         return Ok(());
     }
@@ -95,7 +95,7 @@ pub fn left_behind_by_saving_as(
 
     if let PackFile::Manifest(manifest) = file {
         if format == OutputFormat::Project && !is_in_the_same_folder(manifest, output)? {
-            let outside = local_sources(manifest)?.outside;
+            let outside = LocalSources::read(manifest)?.outside;
             left.extend(
                 outside
                     .into_iter()
@@ -204,7 +204,7 @@ fn copy_of(file: &PackFile, folder: &Path) -> Result<PackFile> {
             if lockfile.is_file() {
                 copy_new(&lockfile, &lockfile_path(&copy))?;
             }
-            let sources = local_sources(manifest)?.inside;
+            let sources = LocalSources::read(manifest)?.inside;
             for source in sources {
                 copy_tree(&root.join(&source), &folder.join(&source))?;
             }

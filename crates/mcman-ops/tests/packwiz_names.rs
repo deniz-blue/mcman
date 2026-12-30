@@ -2,7 +2,7 @@ mod common;
 
 use common::building::{build_all, build_all_with};
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
-use mcman_ops::project::manifest_from_pack::manifest_from_pack;
+use mcman_ops::project::manifest_from_pack::ManifestFromPack;
 use mcman_output::TaskHandle;
 use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
 use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
@@ -107,7 +107,7 @@ async fn a_project_made_from_a_pack_keeps_its_metafiles() {
     let project = ScratchProject::new("");
     source_pack(&project, &server.url);
 
-    let made = manifest_from_pack(
+    let made = ManifestFromPack::read(
         &project.context().await,
         &Location::Path(project.path("mcman.kdl")),
         &Location::Path(project.path("source/pack.toml")),
@@ -328,7 +328,7 @@ async fn a_project_made_from_a_pack_writes_the_same_values() {
     write_source_pack(&project, &metafiles);
     let context = context_for(&project, &server.url).await;
 
-    let made = manifest_from_pack(
+    let made = ManifestFromPack::read(
         &context,
         &Location::Path(project.path("mcman.kdl")),
         &Location::Path(project.path("source/pack.toml")),

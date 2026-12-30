@@ -9,23 +9,23 @@ use mcman_check::{report::check_targets, summary::CheckSummary};
 use mcman_edit::{Entry, ModrinthFile, PackDocument, PackHeader, Release};
 use mcman_editing::{
     additions::{plan_addition, Addition, AdditionRequest},
-    describe::{describe, describe_rows, Descriptions},
+    describe::{self, describe_rows, Descriptions},
     disk::{count_files, list_folder, preview_file, DiskItem, FilePreview},
     download::download_release,
-    find::{find, open, FindRequest, GitHubListing, SearchResult},
+    find::{self, open, FindRequest, GitHubListing, SearchResult},
     lock::{locked_versions, LockedVersions},
     lookup::{identify_files, look_up, Projects},
     open::{open_pack, OpenPack},
     picture::picture_bytes,
-    platform_versions::{platform_versions, PlatformVersion},
-    project_page::{project_page, PageRequest, ProjectPage},
+    platform_versions::{self, PlatformVersion},
+    project_page::{self, PageRequest, ProjectPage},
     save::{plan_save, write_pack, SavePlan},
-    save_as::save_as,
+    save_as,
 };
 use mcman_model::addons::AddonSource;
 use mcman_ops::{
     convert::pack_file::{pack_at, PackFile},
-    project::build::build,
+    project::targets,
 };
 use mcman_output::TaskReporter;
 use mcman_resolve::{
@@ -275,12 +275,15 @@ pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
         }
         Command::DescribeRows(addons) => Reply::Described(describe_rows(ctx, &addons).await),
         Command::DescribeOpened(addon) => {
-            Reply::Described(describe(ctx, std::slice::from_ref(&*addon)).await)
+            Reply::Described(describe::all(ctx, std::slice::from_ref(&*addon)).await)
         }
         Command::Find {
             generation,
             request,
-        } => Reply::Found(generation, find(ctx, &request).await.map_err(message)),
+        } => Reply::Found(
+            generation,
+            find::search(ctx, &request).await.map_err(message),
+        ),
         Command::Open {
             generation,
             listing,
@@ -293,12 +296,12 @@ pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
             plan_addition(ctx, &request).await.map_err(message),
         ),
         Command::ProjectPage(request) => {
-            let page = project_page(ctx, &request).await.map(Box::new);
+            let page = project_page::load(ctx, &request).await.map(Box::new);
             Reply::ProjectPage(request, page.map_err(message))
         }
         Command::PlatformVersions(wanted) => {
             let minecraft = wanted.minecraft.as_deref();
-            let found = platform_versions(ctx, wanted.platform, minecraft).await;
+            let found = platform_versions::list(ctx, wanted.platform, minecraft).await;
             Reply::PlatformVersions(wanted, found.map_err(message))
         }
         Command::Picture { key, painter } => {
@@ -329,7 +332,7 @@ async fn save_and_open_as(
     document: &dyn PackDocument,
     output: &Path,
 ) -> miette::Result<OpenPack> {
-    save_as(ctx, file, document, output, &TaskReporter::silent()).await?;
+    save_as::write(ctx, file, document, output, &TaskReporter::silent()).await?;
     let saved = pack_at(output)
         .ok_or_else(|| miette!("`{}` was written but does not open", output.display()))?;
 
@@ -340,7 +343,7 @@ async fn build_target(ctx: &AppContext, manifest: PathBuf, target: String) -> mi
     let project = Project::load(manifest).await?;
     let selection = TargetSelection::from_names(vec![target]);
 
-    build(
+    targets::build(
         ctx,
         &project,
         &selection,

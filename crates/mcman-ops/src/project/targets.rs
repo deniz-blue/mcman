@@ -12,7 +12,7 @@ use miette::Result;
 
 use crate::project::{
     builder::TargetBuilder,
-    target_files::{needed_packages, target_files, TargetFolder},
+    target_files::{self, needed_packages, TargetFolder},
 };
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{
@@ -118,7 +118,7 @@ pub(crate) async fn exported_files(
         built_before: None,
         after_warnings: "",
     };
-    let exported = target_files(ctx, locked, &files, &into, &task).await?;
+    let exported = target_files::export(ctx, locked, &files, &into, &task).await?;
 
     Ok(exported.files)
 }

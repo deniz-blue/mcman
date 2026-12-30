@@ -50,7 +50,7 @@ pub struct TargetFolder<'a> {
     pub after_warnings: &'a str,
 }
 
-pub async fn target_files(
+pub async fn export(
     ctx: &AppContext,
     target: &LockedTarget,
     files: &[TargetFile],

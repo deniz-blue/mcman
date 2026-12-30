@@ -23,9 +23,8 @@ use crate::{
     convert::pack_file::{pack_at, PackFile, PACKS_THAT_OPEN},
     install::installed::ignore_state_file,
     project::{
-        build::exported_files,
-        loose_files::LOOSE_FILES_FOLDERS,
-        manifest_from_pack::{manifest_from_pack, ManifestFromPack},
+        loose_files::LOOSE_FILES_FOLDERS, manifest_from_pack::ManifestFromPack,
+        targets::exported_files,
     },
 };
 use mcman_modpack::kind::ModpackKind;
@@ -102,7 +101,7 @@ enum Readable {
     OldServer(PathBuf),
 }
 
-pub async fn convert(
+pub async fn pack(
     ctx: &AppContext,
     source: &PackSource,
     output: &Path,
@@ -219,7 +218,7 @@ async fn write_project(
             let ManifestFromPack {
                 manifest: text,
                 loose_files,
-            } = manifest_from_pack(
+            } = ManifestFromPack::read(
                 ctx,
                 &Location::Path(manifest.clone()),
                 pack,

@@ -1,4 +1,4 @@
-use mcman_ops::project::build::build;
+use mcman_ops::project::targets;
 use mcman_output::TaskReporter;
 use mcman_resolve::{
     context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
@@ -18,7 +18,7 @@ pub async fn build_all_with(
         .await
         .expect("the manifest loads");
 
-    build(
+    targets::build(
         context,
         &project,
         &TargetSelection::All,

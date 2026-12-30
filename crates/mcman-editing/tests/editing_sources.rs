@@ -7,9 +7,9 @@ use mcman_edit::{Edit, EntryKind, Place};
 use mcman_editing::{
     additions::{plan_addition, AdditionRequest, NamesBySide},
     candidate::Candidate,
-    find::{find, open, FindRequest, NextStep, SearchResult},
+    find::{self, open, FindRequest, NextStep, SearchResult},
     open::open_pack,
-    project_page::{project_page, Need, PageRequest},
+    project_page::{self, Need, PageRequest},
     releases::ListedChannel,
     save::{plan_save, write_changes},
     source_kind::SourceKind,
@@ -88,7 +88,7 @@ impl Pack {
             root: self.root(),
         };
 
-        find(context, &request).await.unwrap()
+        find::search(context, &request).await.unwrap()
     }
 
     async fn add(&self, context: &AppContext, kind: ProjectKind, candidate: Candidate) {
@@ -441,7 +441,7 @@ async fn a_curseforge_page_against_a_stand_in() {
     context.credentials.curseforge_api_key = Some("stand-in".to_owned());
 
     let request = page_of(SourceKind::CurseForge, "x-mod", "neoforge");
-    let page = project_page(&context, &request).await.unwrap();
+    let page = project_page::load(&context, &request).await.unwrap();
     let release = &page.releases[0];
 
     assert_eq!((page.id.as_str(), page.title.as_str()), ("456", "X Mod"));
@@ -467,7 +467,7 @@ async fn hangar_and_github_pages() {
         (SourceKind::GitHub, "EssentialsX/Essentials"),
     ] {
         let request = page_of(source, project, "paper");
-        let page = project_page(&context, &request).await.unwrap();
+        let page = project_page::load(&context, &request).await.unwrap();
 
         assert!(!page.body.is_empty() && !page.releases.is_empty());
         assert!(page.icon.is_some() && page.downloads.is_some());

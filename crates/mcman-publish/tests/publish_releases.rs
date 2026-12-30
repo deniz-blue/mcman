@@ -3,7 +3,7 @@ mod common;
 use std::process::Command;
 
 use common::recording_server::{Received, RecordingServer};
-use mcman_ops::project::build::{build, BuiltTarget};
+use mcman_ops::project::targets::{self, BuiltTarget};
 use mcman_output::TaskReporter;
 use mcman_publish::{
     changelog::{previous_release, PreviousRelease},
@@ -69,7 +69,7 @@ async fn built(project: &ScratchProject, target: &str) -> BuiltTarget {
         .await
         .unwrap_or_else(|error| panic!("{}", said(&error)));
 
-    build(
+    targets::build(
         &project.context().await,
         &loaded,
         &TargetSelection::Named(vec![target.to_owned()]),

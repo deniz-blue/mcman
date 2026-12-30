@@ -4,7 +4,7 @@ use common::building::build_all_with;
 use std::{fs::File, io::Write};
 
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
-use mcman_ops::project::manifest_from_pack::manifest_from_pack;
+use mcman_ops::project::manifest_from_pack::ManifestFromPack;
 use mcman_output::TaskHandle;
 use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
 use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
@@ -93,7 +93,7 @@ fn write_mrpack(project: &ScratchProject, server: &str) {
 }
 
 async fn import(project: &ScratchProject, context: &AppContext, pack: &str) -> String {
-    let made = manifest_from_pack(
+    let made = ManifestFromPack::read(
         context,
         &Location::Path(project.path("mcman.kdl")),
         &Location::Path(project.path(pack)),

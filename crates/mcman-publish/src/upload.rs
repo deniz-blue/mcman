@@ -22,7 +22,7 @@ use mcman_ops::{
         path_content::PathContent,
         PutAction, Replaceable,
     },
-    project::build::BuiltTarget,
+    project::targets::BuiltTarget,
 };
 use mcman_resolve::{
     concurrency::join_at_most,

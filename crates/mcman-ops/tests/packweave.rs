@@ -4,7 +4,7 @@ use std::{
     sync::Arc,
 };
 
-use mcman_ops::project::build::build;
+use mcman_ops::project::targets;
 use mcman_output::TaskReporter;
 use mcman_resolve::{
     context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
@@ -56,7 +56,7 @@ target "pack" path="./out" type="packweave"
     let project = Project::load(manifest_path)
         .await
         .expect("the manifest loads");
-    build(
+    targets::build(
         &context,
         &project,
         &TargetSelection::All,

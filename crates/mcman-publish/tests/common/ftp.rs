@@ -17,7 +17,7 @@ use libunftp::{
     storage::{ErrorKind, Fileinfo, Result as Stored, StorageBackend},
     ServerBuilder,
 };
-use mcman_ops::project::build::build;
+use mcman_ops::project::targets;
 use mcman_output::TaskReporter;
 use mcman_publish::{
     destination::ServerDestination,
@@ -345,7 +345,7 @@ pub async fn compared(
 ) -> miette::Result<(AppContext, Upload)> {
     let loaded = Project::load(project.path("mcman.kdl")).await?;
     let context = project.context().await;
-    let built = build(
+    let built = targets::build(
         &context,
         &loaded,
         &TargetSelection::All,

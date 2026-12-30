@@ -7,7 +7,7 @@ use std::{
 };
 
 use mcman_io::location::Location;
-use mcman_ops::project::manifest_from_pack::manifest_from_pack;
+use mcman_ops::project::manifest_from_pack::ManifestFromPack;
 use mcman_output::TaskHandle;
 use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
 use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
@@ -215,7 +215,7 @@ async fn a_curseforge_pack_becomes_a_manifest() {
     write_pack(&project);
     let context = context_for(&project, &api.url, Some(KEY)).await;
 
-    let converted = manifest_from_pack(
+    let converted = ManifestFromPack::read(
         &context,
         &Location::Path(project.path("mcman.kdl")),
         &Location::Path(project.path("pack.zip")),

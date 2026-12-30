@@ -75,7 +75,7 @@ impl Findings {
     }
 }
 
-pub fn evaluate(runtime: &Runtime, jars: &[TargetJar]) -> Vec<Finding> {
+pub fn findings(runtime: &Runtime, jars: &[TargetJar]) -> Vec<Finding> {
     let mods = LoadedMods::read(runtime, jars);
     let mut findings = Findings::default();
     for jar in &mods.jars {

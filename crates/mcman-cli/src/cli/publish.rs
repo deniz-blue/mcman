@@ -9,7 +9,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::lockfile::lockfile_path;
 use mcman_ops::{
     diff::{revision::LockfileVersion, LockfileDiff},
-    project::build::{build, BuiltTarget},
+    project::targets::{self, BuiltTarget},
 };
 use mcman_output::{bytes, TaskReporter};
 use mcman_publish::{
@@ -94,7 +94,7 @@ impl PublishArgs {
     }
 
     async fn built(&self, ctx: &AppContext, project: &Project) -> Result<BuiltTarget> {
-        build(
+        targets::build(
             ctx,
             project,
             &self.selection(),
