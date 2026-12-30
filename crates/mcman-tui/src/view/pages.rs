@@ -1,5 +1,5 @@
 use mcman_edit::Entry;
-use mcman_ops::{check::Severity, editing::FilePreview};
+use mcman_ops::{check::finding::Severity, editing::disk::FilePreview};
 use mcman_types::Side;
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent},

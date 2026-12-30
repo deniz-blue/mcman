@@ -16,8 +16,9 @@ use crate::{
         addon::{
             exact, installer::package_from_installer, ResolveAddon, ResolveContext, ResolvedAddon,
         },
-        platform::latest_forge,
-        ProviderError, Resolved,
+        error::ProviderError,
+        platform::latest::latest_forge,
+        Resolved,
     },
 };
 

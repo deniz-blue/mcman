@@ -6,15 +6,21 @@ use common::{fake_server::FakeServer, ScratchProject};
 use mcman_edit::{Edit, EntryKind, Place};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::addons::AddonSource;
+use mcman_model::project_kind::ProjectKind;
 use mcman_ops::{
     context::AppContext,
     convert::pack_file::pack_at,
     editing::{
-        find, open, open_pack, plan_addition, plan_save, project_page, write_changes,
-        AdditionRequest, Candidate, FindRequest, ListedChannel, NamesBySide, Need, NextStep,
-        PageRequest, ProjectKind, SearchResult, SourceKind,
+        additions::{plan_addition, AdditionRequest, NamesBySide},
+        candidate::Candidate,
+        find::{find, open, FindRequest, NextStep, SearchResult},
+        open::open_pack,
+        project_page::{project_page, Need, PageRequest},
+        releases::ListedChannel,
+        save::{plan_save, write_changes},
+        source_kind::SourceKind,
     },
-    resolve::LockfileReuse,
+    resolve::reuse::LockfileReuse,
 };
 
 #[derive(Clone, Copy, Debug)]

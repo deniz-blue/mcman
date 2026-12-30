@@ -1,4 +1,7 @@
-use mcman_ops::editing::{NextStep, SearchResult, SourceKind};
+use mcman_ops::editing::{
+    find::{NextStep, SearchResult},
+    source_kind::SourceKind,
+};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::Style,

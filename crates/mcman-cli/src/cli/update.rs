@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use clap::Args;
-use mcman_ops::resolve::{update::update_lockfile, LockfileReuse};
+use mcman_ops::resolve::{reuse::LockfileReuse, update::update_lockfile};
 use mcman_output::TaskReporter;
 use miette::Result;
 

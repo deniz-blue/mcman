@@ -1,7 +1,12 @@
 use std::time::{Duration, Instant};
 
 use mcman_edit::Entry;
-use mcman_ops::editing::{FindRequest, GitHubListing, Link, NextStep, ProjectKind, SourceKind};
+use mcman_model::project_kind::ProjectKind;
+use mcman_ops::editing::{
+    find::{FindRequest, GitHubListing, NextStep},
+    link::Link,
+    source_kind::SourceKind,
+};
 use tui_input::Input;
 
 mod keys;

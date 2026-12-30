@@ -8,8 +8,8 @@ use mcman_types::Side;
 use miette::{Result, SourceSpan};
 
 use crate::{
-    install::PathContent,
-    package_cache::ObjectFile,
+    install::path_content::PathContent,
+    package_cache::object_file::ObjectFile,
     project::loose_files::loose_files_folder,
     pull::{
         cache::ChangeCache,

@@ -10,7 +10,7 @@ use mcman_model::{
 
 use crate::{
     context::AppContext,
-    resolve::{addon::curseforge::find_project, ProviderError},
+    resolve::{addon::curseforge::find_project, error::ProviderError},
 };
 
 enum Excluded {

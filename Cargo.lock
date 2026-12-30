@@ -3010,6 +3010,7 @@ dependencies = [
  "lol_html",
  "mcman-edit",
  "mcman-io",
+ "mcman-mmc",
  "mcman-model",
  "mcman-ops",
  "mcman-output",

@@ -9,10 +9,11 @@ use mcman_output::TaskHandle;
 use crate::{
     context::AppContext,
     resolve::{
+        fetched_this_run::FetchedThisRun,
         jobs::{EntryTasks, Failure, Failures},
         platform::{resolve_platforms, DeclaredPlatforms},
+        reuse::LockfileReuse,
         targets::{plan::ResolvePlan, settle::TargetLockBuilder},
-        FetchedThisRun, LockfileReuse,
     },
 };
 

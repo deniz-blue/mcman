@@ -7,8 +7,8 @@ use miette::{bail, miette, IntoDiagnostic, Result};
 
 use crate::{
     context::AppContext,
-    install::{load_installed, write_installed},
-    pull::{find_changes, BuiltFolder, ChangeCache, FolderChanges},
+    install::installed::{load_installed, write_installed},
+    pull::{cache::ChangeCache, find_changes, BuiltFolder, FolderChanges},
     resolve::{
         project::Project,
         selection::declared_target,
@@ -17,17 +17,19 @@ use crate::{
 };
 
 mod build;
-mod own_files;
+pub mod own_files;
 
 const MODS: &str = "mods";
 
-pub use mcman_mmc::{
-    GameProcess, Instance, LaunchProgress, Launcher, LauncherKind, LauncherPlaces, LoaderVersion,
-    MmcError, NewInstance, PendingLaunch, Stopped, LAUNCHER_QUIET_LIMIT,
-};
-pub use own_files::{OwnFiles, OwnFilesAnswer};
-
+use crate::play::own_files::OwnFiles;
+use crate::play::own_files::OwnFilesAnswer;
 use build::{build_into_instance, BuildOutcome};
+use mcman_mmc::GameProcess;
+use mcman_mmc::Instance;
+use mcman_mmc::Launcher;
+use mcman_mmc::LoaderVersion;
+use mcman_mmc::NewInstance;
+use mcman_mmc::PendingLaunch;
 
 #[derive(Clone, Debug)]
 pub struct PlayTarget {

@@ -8,7 +8,7 @@ use mcman_model::{
 
 use crate::{
     context::AppContext,
-    resolve::{git::files_in_commit, ProviderError},
+    resolve::{error::ProviderError, git::files_in_commit},
 };
 
 pub async fn artifacts_of_selections(

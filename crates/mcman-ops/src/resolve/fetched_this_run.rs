@@ -18,7 +18,7 @@ use crate::{
     package_cache::download::{
         copy_into_store, download_into_store, record_stored_object, StoreDownloadError,
     },
-    resolve::ProviderError,
+    resolve::error::ProviderError,
 };
 
 type CopyRequest = (Location, Option<Checksums>);

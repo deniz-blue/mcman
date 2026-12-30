@@ -13,7 +13,8 @@ use miette::{miette, Result};
 use crate::{
     context::AppContext,
     resolve::{
-        broken::BrokenEntries, project::Project, resolve_all, resolve_targets, LockfileReuse,
+        broken::BrokenEntries, project::Project, resolve_all, reuse::LockfileReuse,
+        targets::resolve_targets,
     },
 };
 

@@ -3,7 +3,7 @@ mod common;
 use common::*;
 use mcman_ops::{
     convert::pack_file::PackFile,
-    editing::{LockedVersions, OpenPack, SourceKind},
+    editing::{lock::LockedVersions, open::OpenPack, source_kind::SourceKind},
 };
 use mcman_tui::{App, Command, ManifestCommand, Page, Reply, SaveCommand};
 use ratatui::{

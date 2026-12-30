@@ -6,8 +6,9 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
+        candidate::Candidate,
         find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS},
-        Candidate, Link,
+        link::Link,
     },
     resolve::addon::github::owner_and_name,
 };

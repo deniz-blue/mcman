@@ -6,7 +6,7 @@ use common::ScratchProject;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     convert::pack_file::pack_at,
-    editing::{open_pack, save_as},
+    editing::{open::open_pack, save_as::save_as},
 };
 use mcman_output::TaskReporter;
 

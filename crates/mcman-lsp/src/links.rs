@@ -6,7 +6,7 @@ use mcman_model::{
     satisfies::exact_version,
     value::ModelValue,
 };
-use mcman_ops::editing::describer;
+use mcman_ops::editing::describe::describer;
 
 use crate::lookups;
 

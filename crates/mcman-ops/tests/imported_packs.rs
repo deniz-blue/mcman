@@ -4,7 +4,10 @@ use std::{fs::File, io::Write};
 
 use common::{fake_server::FakeServer, ScratchProject};
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
-use mcman_ops::{context::AppContext, project::manifest_from_pack, resolve::LockfileReuse};
+use mcman_ops::{
+    context::AppContext, project::manifest_from_pack::manifest_from_pack,
+    resolve::reuse::LockfileReuse,
+};
 use mcman_output::TaskHandle;
 use serde_json::json;
 use zip::{write::FileOptions, ZipWriter};

@@ -9,7 +9,7 @@ use mcman_model::{
 };
 use miette::SourceSpan;
 
-use crate::resolve::{find_locked, EntryName};
+use crate::resolve::{reuse::EntryName, targets::find_locked};
 
 #[derive(Clone, Debug)]
 pub struct WrittenEntry {

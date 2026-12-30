@@ -30,7 +30,8 @@ use mcman_model::{
 
 use crate::resolve::{
     addon::{ResolveAddon, ResolveContext, ResolvedAddon},
-    ProviderError, Resolved,
+    error::ProviderError,
+    Resolved,
 };
 
 #[async_trait]

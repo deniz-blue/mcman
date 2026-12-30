@@ -6,10 +6,13 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, AddonSource};
 use mcman_ops::{
     convert::pack_file::pack_at,
-    editing::{open_pack, plan_save, LockProblem},
-    project::build,
+    editing::{
+        open::open_pack,
+        save::{plan_save, LockProblem},
+    },
+    project::build::build,
     resolve::{
-        project::Project, selection::TargetSelection, update::update_lockfile, LockfileReuse,
+        project::Project, reuse::LockfileReuse, selection::TargetSelection, update::update_lockfile,
     },
 };
 use mcman_output::TaskReporter;

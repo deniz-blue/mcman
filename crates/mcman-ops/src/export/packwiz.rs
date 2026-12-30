@@ -24,7 +24,7 @@ use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use crate::{
     context::AppContext,
     export::{loaders::loader_versions, store_texts},
-    package_cache::ObjectFile,
+    package_cache::object_file::ObjectFile,
     target_file::TargetFile,
 };
 

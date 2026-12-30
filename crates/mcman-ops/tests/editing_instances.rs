@@ -24,7 +24,11 @@ use mcman_model::{
 use mcman_ops::{
     context::AppContext,
     convert::pack_file::{pack_at, PackFile},
-    editing::{identify_files, open_pack, plan_save, write_pack, OpenPack},
+    editing::{
+        lookup::identify_files,
+        open::{open_pack, OpenPack},
+        save::{plan_save, write_pack},
+    },
     package_cache::download::record_stored_object,
 };
 use mcman_types::Side;

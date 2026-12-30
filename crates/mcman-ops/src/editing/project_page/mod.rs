@@ -9,7 +9,7 @@ use miette::{miette, Result};
 
 use crate::{
     context::AppContext,
-    editing::{DatedRelease, SourceKind, Support},
+    editing::{describe::Support, releases::DatedRelease, source_kind::SourceKind},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]

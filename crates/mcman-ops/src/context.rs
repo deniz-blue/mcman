@@ -21,7 +21,10 @@ use mcman_io::{
 use mcman_store::Store;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::resolve::{CurseForgeProjects, ModrinthProjects, ModrinthVersions};
+use crate::resolve::{
+    curseforge_projects::CurseForgeProjects, modrinth_projects::ModrinthProjects,
+    modrinth_versions::ModrinthVersions,
+};
 
 pub const CONCURRENCY: usize = 8;
 pub const REQUESTS_IN_FLIGHT: usize = 8;

@@ -14,13 +14,14 @@ use crate::{
     editing::{
         additions::required_by,
         releases::{compatible_versions, release_of},
-        ProjectKind,
     },
     resolve::{
         addon::modrinth::{least_stable_taken_by, select_version},
-        fetch_versions, ProviderError,
+        error::ProviderError,
+        modrinth_versions::fetch_versions,
     },
 };
+use mcman_model::project_kind::ProjectKind;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectInfo {

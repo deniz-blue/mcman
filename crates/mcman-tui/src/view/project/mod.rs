@@ -7,7 +7,7 @@ mod lists;
 mod picture;
 mod tabs;
 
-use mcman_ops::editing::PageRelease;
+use mcman_ops::editing::project_page::PageRelease;
 use ratatui::{
     layout::Rect,
     text::Line,

@@ -5,19 +5,18 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    editing::{Candidate, Link, ProjectKind, SourceKind},
+    editing::{candidate::Candidate, link::Link, source_kind::SourceKind},
 };
+use mcman_model::project_kind::ProjectKind;
 
 pub(super) mod curseforge;
 pub(super) mod github;
 pub(super) mod hangar;
-mod local;
+pub mod local;
 mod maven;
 mod modrinth;
 mod server;
 mod spigot;
-
-pub use local::typed_path;
 
 const RESULTS: u32 = 20;
 

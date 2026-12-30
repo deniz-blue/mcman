@@ -7,7 +7,7 @@ use std::{
 };
 
 use common::ScratchProject;
-use mcman_ops::resolve::LockfileReuse;
+use mcman_ops::resolve::reuse::LockfileReuse;
 use mcman_store::Store;
 
 const MANIFEST: &str = r#"

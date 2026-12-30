@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use clap::Args;
 use mcman_ops::{
     convert::{convert, OutputFormat, PackSource},
-    install::STATE_FILE_NAME,
+    install::installed::STATE_FILE_NAME,
 };
 use mcman_output::TaskReporter;
 use miette::Result;

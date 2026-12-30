@@ -16,10 +16,10 @@ use crate::{
     context::AppContext,
     resolve::{
         addon::{curseforge::download_url_of, ResolveContext},
+        error::ProviderError,
         include::{
             curseforge::sha1_of, extracted, store_pack, IncludedDownload, NamedPack, ReadPack,
         },
-        ProviderError,
     },
 };
 

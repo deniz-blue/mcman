@@ -1,4 +1,5 @@
-use mcman_ops::play::{LauncherKind, ListedInstance};
+use mcman_mmc::LauncherKind;
+use mcman_ops::play::ListedInstance;
 use tui_input::Input;
 
 use crate::app::play::{Listing, Session};

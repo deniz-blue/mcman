@@ -4,7 +4,7 @@ use std::thread;
 
 use common::ScratchProject;
 use mcman_api::modrinth::{ModrinthClient, ModrinthProjectId};
-use mcman_ops::resolve::ModrinthProjects;
+use mcman_ops::resolve::modrinth_projects::ModrinthProjects;
 use tiny_http::{Response, Server};
 
 const SODIUM: &str = r#"[{"id":"AANobbMI","slug":"sodium","title":"Sodium","description":"","client_side":"required","server_side":"unsupported","game_versions":[],"loaders":[],"versions":[]}]"#;

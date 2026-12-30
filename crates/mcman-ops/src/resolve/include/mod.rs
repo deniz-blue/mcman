@@ -29,8 +29,9 @@ use crate::{
     context::AppContext,
     resolve::{
         addon::{curseforge::find_project, ResolveAddon, ResolveContext},
+        error::ProviderError,
         include::details::PackDetails,
-        ProviderError, Resolved,
+        Resolved,
     },
 };
 use mcman_modpack::kind::ModpackKind;

@@ -3,7 +3,13 @@ use std::path::PathBuf;
 use mcman_edit::{kdl::KdlPack, Release};
 use mcman_ops::{
     convert::pack_file::PackFile,
-    editing::{LockedVersions, NextStep, OpenPack, PageRelease, ProjectAddress, SearchResult},
+    editing::{
+        address::ProjectAddress,
+        find::{NextStep, SearchResult},
+        lock::LockedVersions,
+        open::OpenPack,
+        project_page::PageRelease,
+    },
 };
 
 use crate::{

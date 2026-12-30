@@ -10,7 +10,7 @@ use reqwest::Body;
 use crate::{
     context::{AppContext, Credentials},
     export::loaders::loader_versions,
-    project::BuiltTarget,
+    project::build::BuiltTarget,
     publish::{
         curseforge::CurseForgeUpload, destination::ReleasePage, github::GitHubUpload,
         modrinth::ModrinthUpload,

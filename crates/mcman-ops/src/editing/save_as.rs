@@ -20,7 +20,7 @@ use crate::{
     },
     editing::{
         open::{files_of_packwiz, open_document},
-        plan_save, write_pack,
+        save::{plan_save, write_pack},
     },
     resolve::local_sources::local_sources,
 };

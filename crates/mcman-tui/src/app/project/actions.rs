@@ -1,6 +1,9 @@
 use mcman_edit::{Edit, Release};
 use mcman_model::addons::AddonSource;
-use mcman_ops::editing::{Candidate, NextStep, SearchResult};
+use mcman_ops::editing::{
+    candidate::Candidate,
+    find::{NextStep, SearchResult},
+};
 
 use crate::app::{App, ProjectView, Tab};
 

@@ -11,7 +11,7 @@ use common::{
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     context::Credentials,
-    publish::{Server, ServerDestination},
+    publish::{destination::ServerDestination, upload::Server},
 };
 use rcgen::{date_time_ymd, CertificateParams, DnType, KeyPair};
 use tempfile::TempDir;

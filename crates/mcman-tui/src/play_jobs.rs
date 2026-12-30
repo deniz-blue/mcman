@@ -1,15 +1,21 @@
 use std::{path::PathBuf, sync::Arc, time::Duration};
 
+use mcman_mmc::{
+    GameProcess, Instance, LaunchProgress, Launcher, LauncherPlaces, MmcError, NewInstance,
+    PendingLaunch,
+};
 use mcman_ops::{
     context::AppContext,
     convert::pack_file::PackFile,
-    editing::{open_pack, OpenPack},
+    editing::open::{open_pack, OpenPack},
     play::{
-        list_instances, pick_instance, play, GameProcess, Instance, LaunchProgress, Launcher,
-        LauncherPlaces, ListedInstance, MmcError, NewInstance, PendingLaunch, PlayAnswers,
-        PlayOutcome, PlayRequest, PlayTarget,
+        list_instances, pick_instance, play, ListedInstance, PlayAnswers, PlayOutcome, PlayRequest,
+        PlayTarget,
     },
-    pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
+    pull::{
+        apply::apply_changes, cache::ChangeCache, change::Change, find_changes, BuiltFolder,
+        FolderChanges,
+    },
     resolve::project::Project,
 };
 use mcman_output::TaskReporter;

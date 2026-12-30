@@ -12,14 +12,16 @@ use miette::Result;
 use crate::{
     context::AppContext,
     install::{
-        self, load_installed, write_installed, Blacklist, InstalledTarget, InstalledTargets,
-        LocalFolder, Replaceable, SeenFiles,
+        self,
+        blacklist::Blacklist,
+        installed::{load_installed, write_installed, InstalledTarget, InstalledTargets},
+        seen_files::SeenFiles,
+        LocalFolder, Replaceable,
     },
-    package_cache::{CachedPackages, ObjectFile},
+    package_cache::{object_file::ObjectFile, CachedPackages},
     project::{
-        build::SelectedTarget,
+        build::{BuiltTarget, SelectedTarget},
         target_files::{overwritten_paths, paths_left_to_players, target_files, TargetFolder},
-        BuiltTarget,
     },
     resolve::{affected_targets::after_a_warning, broken::BrokenEntries, project::Project},
     target_file::TargetFile,

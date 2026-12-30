@@ -8,9 +8,9 @@ use crate::{
     context::AppContext,
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+        link::Link,
         project_page::modrinth::support,
         releases::compatible_versions,
-        Link,
     },
 };
 

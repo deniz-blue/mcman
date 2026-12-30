@@ -4,13 +4,13 @@ use mcman_model::{
 };
 
 use crate::resolve::{
+    error::ResolveError,
     jobs::{EntryResults, Failures, LockedOrPending, SharedEntries},
     targets::{
         entry::ResolvableEntry,
         plan::{PlannedTarget, ResolvePlan, ResolvedEntries, TargetEntry},
         TargetResolution,
     },
-    ResolveError,
 };
 
 pub(super) struct TargetLockBuilder<'a> {

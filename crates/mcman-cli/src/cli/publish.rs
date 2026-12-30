@@ -9,15 +9,17 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::lockfile::lockfile_path;
 use mcman_ops::{
     context::AppContext,
-    diff::{LockfileDiff, LockfileVersion},
-    package_cache::ObjectFile,
-    project::{build, BuiltTarget},
+    diff::{revision::LockfileVersion, LockfileDiff},
+    package_cache::object_file::ObjectFile,
+    project::build::{build, BuiltTarget},
     publish::{
-        certificate::CertificateFingerprint, previous_release, Channel, Destination,
-        PasswordPrompt, PendingRelease, PreviousRelease, ReleasePage, Server, ServerDestination,
-        Upload,
+        certificate::CertificateFingerprint,
+        changelog::{previous_release, PreviousRelease},
+        destination::{Destination, ReleasePage, ServerDestination},
+        release::{Channel, PendingRelease},
+        upload::{PasswordPrompt, Server, Upload},
     },
-    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
+    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
 };
 use mcman_output::{bytes, TaskReporter};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};

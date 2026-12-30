@@ -26,8 +26,8 @@ use crate::{
     resolve::{
         addon::ResolveContext,
         concurrency::join_at_most,
+        error::ProviderError,
         include::{fetch_pack, folder_of, IncludedDownload, NamedPack, ReadPack},
-        ProviderError,
     },
 };
 

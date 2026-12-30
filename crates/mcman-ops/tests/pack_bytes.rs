@@ -27,7 +27,7 @@ use mcman_modpack::{
 use mcman_ops::{
     context::AppContext,
     export::{curseforge, mrpack, packweave, packwiz, unsup},
-    package_cache::ObjectFile,
+    package_cache::object_file::ObjectFile,
     target_file::{FileContents, TargetFile},
 };
 use mcman_output::TaskHandle;

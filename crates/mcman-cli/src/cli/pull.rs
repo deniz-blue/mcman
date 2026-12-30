@@ -7,7 +7,10 @@ use std::{
 use clap::Args;
 use inquire::{InquireError, MultiSelect};
 use mcman_ops::{
-    pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
+    pull::{
+        apply::apply_changes, cache::ChangeCache, change::Change, find_changes, BuiltFolder,
+        FolderChanges,
+    },
     resolve::project::Project,
 };
 use mcman_output::TaskReporter;

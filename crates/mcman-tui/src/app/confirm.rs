@@ -2,8 +2,12 @@ use std::collections::HashMap;
 
 use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, NewAddon, Place};
 use mcman_model::addons::{AddonKind, AddonSource};
+use mcman_model::project_kind::ProjectKind;
 use mcman_ops::editing::{
-    Addition, AdditionRequest, Candidate, NamesBySide, ProjectKind, SearchResult, SourceKind,
+    additions::{Addition, AdditionRequest, NamesBySide},
+    candidate::Candidate,
+    find::SearchResult,
+    source_kind::SourceKind,
 };
 use mcman_types::Side;
 

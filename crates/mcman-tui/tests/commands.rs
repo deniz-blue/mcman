@@ -1,7 +1,10 @@
 mod common;
 
 use common::*;
-use mcman_ops::check::{CheckSummary, Severity, TargetsWithTheSameFindings};
+use mcman_ops::check::{
+    finding::Severity,
+    summary::{CheckSummary, TargetsWithTheSameFindings},
+};
 use mcman_tui::{App, Command, IconSet, ManifestCommand, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

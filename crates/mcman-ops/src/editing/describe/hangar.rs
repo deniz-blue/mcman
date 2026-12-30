@@ -9,7 +9,7 @@ use crate::{
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
         project_page::hangar::named,
-        ListedChannel,
+        releases::ListedChannel,
     },
 };
 

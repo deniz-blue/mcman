@@ -4,7 +4,11 @@ use std::time::Instant;
 
 use common::*;
 use mcman_model::addons::{papermc::PaperMcAddon, AddonSource};
-use mcman_ops::editing::{Candidate, NextStep, SearchResult, SourceKind};
+use mcman_ops::editing::{
+    candidate::Candidate,
+    find::{NextStep, SearchResult},
+    source_kind::SourceKind,
+};
 use mcman_tui::{App, Browsing, Command, IconSet, Page, Painter, Settings};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui_image::picker::{Picker, ProtocolType};
@@ -147,7 +151,7 @@ fn a_drilled_list_goes_back_to_the_results_before_it() {
     search(&mut app, "repo");
     let repository = SearchResult::new(
         "owner/repo",
-        NextStep::Open(mcman_ops::editing::GitHubListing::Releases {
+        NextStep::Open(mcman_ops::editing::find::GitHubListing::Releases {
             repository: "owner/repo".into(),
         }),
     );

@@ -9,8 +9,8 @@ use miette::{bail, IntoDiagnostic, Result, SourceSpan};
 
 use crate::{
     context::AppContext,
-    install::{InstalledTarget, PathContent},
-    package_cache::ObjectFile,
+    install::{installed::InstalledTarget, path_content::PathContent},
+    package_cache::object_file::ObjectFile,
     pull::{
         change::{Action, Change, ProjectCopy},
         manifest::{add_use, remove_entry, replace_entry, set_version},

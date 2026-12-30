@@ -11,11 +11,13 @@ use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use crate::{
     context::{AppContext, Credentials, CONCURRENCY},
     install::{
-        holds_recorded, InstalledTarget, InstalledTargets, PathContent, PutAction, Replaceable,
-        STATE_FILE_NAME,
+        holds_recorded,
+        installed::{InstalledTarget, InstalledTargets, STATE_FILE_NAME},
+        path_content::PathContent,
+        PutAction, Replaceable,
     },
-    package_cache::ObjectFile,
-    project::BuiltTarget,
+    package_cache::object_file::ObjectFile,
+    project::build::BuiltTarget,
     publish::{
         destination::ServerDestination,
         ftp::FtpFolder,

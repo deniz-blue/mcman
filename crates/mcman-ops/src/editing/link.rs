@@ -2,7 +2,7 @@ use std::path::Path;
 
 use url::Url;
 
-use crate::{editing::SourceKind, resolve::addon::spigot::resource_id};
+use crate::{editing::source_kind::SourceKind, resolve::addon::spigot::resource_id};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Link {

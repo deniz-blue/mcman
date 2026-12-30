@@ -1,7 +1,7 @@
 mod common;
 
 use common::ScratchProject;
-use mcman_ops::resolve::LockfileReuse;
+use mcman_ops::resolve::reuse::LockfileReuse;
 
 async fn built_with_a_local_folder() -> ScratchProject {
     let project = ScratchProject::new(

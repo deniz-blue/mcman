@@ -8,19 +8,26 @@ use std::{
 use mcman_edit::{Entry, ModrinthFile, PackDocument, PackHeader, Release};
 use mcman_model::addons::AddonSource;
 use mcman_ops::{
-    check::{check_targets, CheckSummary},
+    check::{check_targets, summary::CheckSummary},
     context::AppContext,
     convert::pack_file::{pack_at, PackFile},
     editing::{
-        count_files, describe, describe_rows, download_release, find, identify_files, list_folder,
-        locked_versions, look_up, open, open_pack, picture_bytes, plan_addition, plan_save,
-        platform_versions, preview_file, project_page, save_as, write_pack, Addition,
-        AdditionRequest, Descriptions, DiskItem, FilePreview, FindRequest, GitHubListing,
-        LockedVersions, OpenPack, PageRequest, PlatformVersion, ProjectPage, Projects, SavePlan,
-        SearchResult,
+        additions::{plan_addition, Addition, AdditionRequest},
+        describe::{describe, describe_rows, Descriptions},
+        disk::{count_files, list_folder, preview_file, DiskItem, FilePreview},
+        download::download_release,
+        find::{find, open, FindRequest, GitHubListing, SearchResult},
+        lock::{locked_versions, LockedVersions},
+        lookup::{identify_files, look_up, Projects},
+        open::{open_pack, OpenPack},
+        picture::picture_bytes,
+        platform_versions::{platform_versions, PlatformVersion},
+        project_page::{project_page, PageRequest, ProjectPage},
+        save::{plan_save, write_pack, SavePlan},
+        save_as::save_as,
     },
-    project::build,
-    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
+    project::build::build,
+    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;
 use miette::miette;

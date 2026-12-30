@@ -13,9 +13,11 @@ use mcman_model::{
 use mcman_ops::{
     context::AppContext,
     editing::{
-        describe, describe_rows, describer, locked_versions, DescriptionKey, ListedChannel, Support,
+        describe::{describe, describe_rows, describer, DescriptionKey, Support},
+        lock::locked_versions,
+        releases::ListedChannel,
     },
-    resolve::LockfileReuse,
+    resolve::reuse::LockfileReuse,
 };
 use url::Url;
 

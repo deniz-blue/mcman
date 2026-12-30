@@ -5,8 +5,8 @@ use mcman_types::Side;
 
 use crate::resolve::{
     addon::ResolveContext,
+    error::ProviderError,
     include::{extracted, store_pack, IncludedDownload, NamedPack, ReadPack},
-    ProviderError,
 };
 
 pub(super) async fn read(

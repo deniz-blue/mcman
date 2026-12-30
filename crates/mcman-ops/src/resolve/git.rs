@@ -16,7 +16,8 @@ use thiserror::Error;
 use crate::resolve::{
     addon::{ResolveAddon, ResolveContext, ResolvedAddon},
     artifacts::artifacts_of_selections,
-    ProviderError, Resolved,
+    error::ProviderError,
+    Resolved,
 };
 
 #[derive(Debug, Error, Diagnostic)]

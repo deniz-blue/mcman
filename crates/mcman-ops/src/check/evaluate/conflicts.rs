@@ -7,8 +7,8 @@ use crate::check::{
         loaded_mods::{LoadedMod, LoadedMods},
         Findings, TargetJar,
     },
+    finding::{Problem, Severity},
     metadata::{Relation, WantedMod},
-    Problem, Severity,
 };
 
 struct Clash {

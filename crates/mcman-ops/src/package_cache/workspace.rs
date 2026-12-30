@@ -16,9 +16,9 @@ use thiserror::Error;
 use crate::{
     context::AppContext,
     package_cache::{
-        build::{fetch_git, run_build, BuildLog, ExecuteError},
+        build::{execute::ExecuteError, git::fetch_git, log::BuildLog, run_build},
         download::{download_object, find_or_copy_into_store},
-        ObjectFile,
+        object_file::ObjectFile,
     },
 };
 

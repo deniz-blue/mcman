@@ -8,7 +8,7 @@ use mcman_model::{
 };
 use mcman_types::Side;
 
-use crate::{package_cache::ObjectFile, project::placed::PlacedAddon};
+use crate::{package_cache::object_file::ObjectFile, project::placed::PlacedAddon};
 
 pub(crate) const LOOSE_FILES_FOLDERS: [&str; 3] = [
     loose_files_folder(Side::Both),

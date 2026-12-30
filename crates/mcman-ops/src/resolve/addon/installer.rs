@@ -15,7 +15,7 @@ use mcman_model::{
 };
 use mcman_store::StoredObject;
 
-use crate::resolve::{addon::ResolveContext, ProviderError};
+use crate::resolve::{addon::ResolveContext, error::ProviderError};
 
 const SERVER_FOLDER: &str = "server";
 const GAME_FOLDER: &str = "client";

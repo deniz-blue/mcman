@@ -1,7 +1,7 @@
 mod common;
 
 use common::{fake_server::FakeServer, ScratchProject};
-use mcman_ops::resolve::LockfileReuse;
+use mcman_ops::resolve::reuse::LockfileReuse;
 
 #[tokio::test]
 async fn targets_share_one_download_of_the_same_url() {

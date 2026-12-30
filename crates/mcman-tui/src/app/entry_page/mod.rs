@@ -4,7 +4,7 @@ mod reached;
 mod rows;
 
 use mcman_edit::{Entry, EntryId, EntryKind, Field, FieldKind};
-use mcman_ops::editing::DescriptionKey;
+use mcman_ops::editing::describe::DescriptionKey;
 use tui_input::Input;
 
 pub(crate) use inside::contents_summary;

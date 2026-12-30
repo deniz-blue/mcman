@@ -7,7 +7,7 @@ use mcman_model::{
 use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::{bail, Result, SourceSpan};
 
-use crate::resolve::{ProviderError, ResolveError};
+use crate::resolve::error::{ProviderError, ResolveError};
 
 pub(super) struct NewlyResolved<H> {
     pub resolved: H,

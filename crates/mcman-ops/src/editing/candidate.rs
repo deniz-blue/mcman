@@ -2,7 +2,7 @@ use mcman_edit::entry_name;
 use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_types::Side;
 
-use crate::editing::ProjectKind;
+use mcman_model::project_kind::ProjectKind;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Candidate {

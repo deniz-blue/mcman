@@ -7,7 +7,7 @@ use crate::{
     editing::{
         find::github::installable,
         project_page::{Licence, PageLink, PageRelease, PageRequest, ProjectPage},
-        DatedRelease, ListedChannel,
+        releases::{DatedRelease, ListedChannel},
     },
     resolve::addon::github::owner_and_name,
 };

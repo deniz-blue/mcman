@@ -5,7 +5,7 @@ use std::{fs::File, io::Write};
 use common::{error_code, fake_server::FakeServer, ScratchProject};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::manifest::Manifest;
-use mcman_ops::resolve::LockfileReuse;
+use mcman_ops::resolve::reuse::LockfileReuse;
 use miette::Report;
 use serde_json::json;
 use zip::{write::FileOptions, ZipWriter};

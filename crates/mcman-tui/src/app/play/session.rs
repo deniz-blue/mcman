@@ -6,9 +6,14 @@ use std::{
 };
 
 use mcman_io::relative_path::RelativePath;
+use mcman_mmc::{GameProcess, PendingLaunch};
 use mcman_ops::{
-    play::{GameProcess, ListedInstance, OwnFiles, PendingLaunch, PlayAnswers},
-    pull::{Action, Change, ChangeCache, FolderChanges},
+    play::{own_files::OwnFiles, ListedInstance, PlayAnswers},
+    pull::{
+        cache::ChangeCache,
+        change::{Action, Change},
+        FolderChanges,
+    },
 };
 
 use crate::app::play::Listing;

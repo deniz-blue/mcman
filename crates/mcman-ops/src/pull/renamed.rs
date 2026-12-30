@@ -10,8 +10,8 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    install::PathContent,
-    package_cache::ObjectFile,
+    install::path_content::PathContent,
+    package_cache::object_file::ObjectFile,
     pull::{cache::ChangeCache, change::Event, folder::addon_folder, identify::IdentifiedJar},
 };
 

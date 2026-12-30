@@ -4,8 +4,11 @@ use common::{error_code, fake_server::FakeServer, help_of, ScratchProject};
 use mcman_edit::{kdl::KdlPack, PackDocument};
 use mcman_ops::{
     convert::pack_file::PackFile,
-    editing::{look_up, open_pack, EntryKey},
-    resolve::{project::Project, update::update_lockfile, LockfileReuse},
+    editing::{
+        lookup::{look_up, EntryKey},
+        open::open_pack,
+    },
+    resolve::{project::Project, reuse::LockfileReuse, update::update_lockfile},
 };
 use mcman_output::TaskReporter;
 use miette::Result;

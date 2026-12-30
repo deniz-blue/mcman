@@ -16,7 +16,7 @@ use crate::{
     resolve::{
         downloads::{HostedFile, PackageDownloads},
         file_name::{differing_parts, FileName},
-        EntryName,
+        reuse::EntryName,
     },
 };
 

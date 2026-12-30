@@ -2,7 +2,7 @@ use std::{fmt::Write, path::Path};
 
 use clap::Args;
 use mcman_ops::{
-    check::{check_targets, CheckSummary},
+    check::{check_targets, summary::CheckSummary},
     resolve::selection::TargetSelection,
 };
 use mcman_output::TaskReporter;

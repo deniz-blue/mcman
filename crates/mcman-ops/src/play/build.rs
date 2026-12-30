@@ -14,23 +14,34 @@ use miette::Result;
 use crate::{
     context::AppContext,
     install::{
-        self, load_installed, write_installed, Blacklist, HashedFile, InstalledTarget,
-        InstalledTargets, LocalFolder, PathContent, Replaceable,
+        self,
+        blacklist::Blacklist,
+        installed::{
+            load_installed, write_installed, HashedFile, InstalledTarget, InstalledTargets,
+        },
+        path_content::PathContent,
+        LocalFolder, Replaceable,
     },
-    package_cache::{ObjectFile, TargetPackages},
-    play::{Instance, OwnFiles, OwnFilesAnswer, PlayRequest, MODS},
+    package_cache::{object_file::ObjectFile, TargetPackages},
+    play::{
+        own_files::{OwnFiles, OwnFilesAnswer},
+        PlayRequest, MODS,
+    },
     project::target_files::{needed_packages, overwritten_paths},
     pull::{
-        addon_folder, deleted_files_the_pack_renamed, files_of_the_pack, open_jar, ChangeCache,
+        cache::{open_jar, ChangeCache},
+        folder::{addon_folder, files_of_the_pack},
+        renamed::deleted_files_the_pack_renamed,
     },
     resolve::{
         broken::BrokenEntries,
         project::Project,
+        reuse::LockfileReuse,
         update::{locked_target, update_lockfile},
-        LockfileReuse,
     },
     target_file::TargetFile,
 };
+use mcman_mmc::Instance;
 
 pub enum BuildOutcome {
     AskAboutOwnFiles(OwnFiles),

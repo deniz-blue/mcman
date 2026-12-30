@@ -1,7 +1,7 @@
 use glob::Pattern;
 use mcman_model::project_kind::ProjectKind;
 
-use crate::resolve::{addon::ResolveContext, ProviderError};
+use crate::resolve::{addon::ResolveContext, error::ProviderError};
 
 impl ResolveContext<'_> {
     pub fn select_build<'a, T>(

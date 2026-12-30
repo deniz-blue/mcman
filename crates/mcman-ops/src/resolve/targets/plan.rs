@@ -14,12 +14,11 @@ use crate::{
     resolve::{
         jobs::{EntryResults, Failures, LockedOrPending, SharedEntries},
         platform::LockedPlatforms,
-        reuse::EntryName,
+        reuse::{EntryName, LockfileReuse},
         targets::{
             entry::{AddonKey, IncludeKey, PackageKey, ResolvableEntry},
             find_locked, ResolveRun,
         },
-        LockfileReuse,
     },
 };
 

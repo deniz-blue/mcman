@@ -12,8 +12,12 @@ use mcman_model::addons::AddonKind;
 use mcman_ops::{
     convert::pack_file::PackFile,
     editing::{
-        AddonInfo, Candidate, DescriptionKey, Descriptions, EntryKey, LockProblem, LockedVersions,
-        OpenPack, ProjectInfo, Projects,
+        candidate::Candidate,
+        describe::{AddonInfo, DescriptionKey, Descriptions},
+        lock::LockedVersions,
+        lookup::{EntryKey, ProjectInfo, Projects},
+        open::OpenPack,
+        save::LockProblem,
     },
 };
 use ratatui::layout::{Position, Rect};

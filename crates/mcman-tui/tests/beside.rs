@@ -3,7 +3,11 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use mcman_ops::editing::{GitHubListing, NextStep, PageRequest, SearchResult, SourceKind};
+use mcman_ops::editing::{
+    find::{GitHubListing, NextStep, SearchResult},
+    project_page::PageRequest,
+    source_kind::SourceKind,
+};
 use mcman_tui::{App, Command, Page, Painter, Reply, Settings};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind},

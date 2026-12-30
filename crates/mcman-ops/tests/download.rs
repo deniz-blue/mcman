@@ -3,7 +3,7 @@ mod common;
 use common::{fake_server::FakeServer, ScratchProject};
 use mcman_edit::Release;
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_ops::editing::download_release;
+use mcman_ops::editing::download::download_release;
 
 fn release(url: String, file_name: &str, sha512: String) -> Release {
     Release {

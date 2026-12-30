@@ -6,7 +6,7 @@ use mcman_model::lockfile::{lockfile_path, Lockfile};
 use miette::Diagnostic;
 use thiserror::Error;
 
-use crate::resolve::{run_git, GitError};
+use crate::resolve::git::{run_git, GitError};
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum LockfileVersionError {

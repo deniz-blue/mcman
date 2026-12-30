@@ -12,8 +12,8 @@ use crate::{
     resolve::{
         addon::{ResolveAddon, ResolveContext},
         artifacts::artifacts_of_selections,
+        error::{ProviderError, ResolveError},
         git::pin_git,
-        ProviderError, ResolveError,
     },
 };
 

@@ -14,17 +14,18 @@ use tokio::sync::Semaphore;
 use crate::{
     context::{AppContext, CONCURRENCY},
     resolve::{
+        error::{ProviderError, ResolveError},
         jobs::{EntryResults, Failures, LockedOrPending, SharedEntries, SharedEntry},
-        reuse::NewlyResolved,
+        reuse::{LockfileReuse, NewlyResolved},
         targets::ResolveRun,
-        LockfileReuse, ProviderError, ResolveError,
     },
 };
 
+use crate::resolve::platform::latest::latest_forge;
+use crate::resolve::platform::latest::latest_neoforge;
 use latest::{latest_fabric_loader, latest_minecraft_release, latest_quilt_loader};
-pub(super) use latest::{latest_forge, latest_neoforge};
 
-mod latest;
+pub(super) mod latest;
 
 pub(super) struct DeclaredPlatforms<'a> {
     pub requested: &'a [Spanned<Platform>],

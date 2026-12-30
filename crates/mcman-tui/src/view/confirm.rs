@@ -1,5 +1,6 @@
 use mcman_edit::{Entry, EntryKind};
-use mcman_ops::editing::{Addition, ProjectKind, SourceKind};
+use mcman_model::project_kind::ProjectKind;
+use mcman_ops::editing::{additions::Addition, source_kind::SourceKind};
 use ratatui::{
     layout::Rect,
     text::{Line, Span},

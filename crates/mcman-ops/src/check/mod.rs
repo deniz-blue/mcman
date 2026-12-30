@@ -23,24 +23,25 @@ use crate::{
         broken::BrokenEntries,
         declared::{declared_entries, DeclaredSource},
         project::Project,
+        reuse::LockfileReuse,
         selection::TargetSelection,
         update::{locked_as_declared, update_lockfile, LockUpdate},
-        LockfileReuse,
     },
     target_file::TargetFile,
 };
 
 mod evaluate;
-mod finding;
+pub mod finding;
 pub(crate) mod jar;
 mod loader;
 mod metadata;
-mod summary;
+pub mod summary;
 mod version;
 
-pub use finding::{Finding, Fix, ManifestEntry, Problem, Severity};
-pub use summary::{CheckSummary, TargetsWithTheSameFindings};
-
+use crate::check::finding::Finding;
+use crate::check::finding::Fix;
+use crate::check::finding::ManifestEntry;
+use crate::check::finding::Problem;
 use evaluate::{evaluate, Declaration, Runtime, TargetJar};
 use jar::Jar;
 use loader::JarLoader;

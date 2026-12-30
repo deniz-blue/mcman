@@ -6,9 +6,9 @@ use crate::check::{
         loaded_mods::{is_release, LoadedMod, LoadedMods},
         Findings, TargetJar,
     },
+    finding::{Fix, Problem, Severity},
     loader::JarLoader,
     metadata::WantedMod,
-    Fix, Problem, Severity,
 };
 
 #[derive(PartialEq, Eq, Hash)]

@@ -21,7 +21,7 @@ use url::Url;
 
 use crate::{
     context::{AppContext, CONCURRENCY},
-    editing::ListedChannel,
+    editing::releases::ListedChannel,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

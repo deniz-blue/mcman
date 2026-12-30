@@ -6,7 +6,7 @@ use common::{
     ftp::{compared, publish, with_causes, FtpServer, Sabotage, PASSWORD},
     ScratchProject,
 };
-use mcman_ops::{context::Credentials, publish::Server};
+use mcman_ops::{context::Credentials, publish::upload::Server};
 use mcman_output::TaskReporter;
 
 const MANIFEST: &str = r#"

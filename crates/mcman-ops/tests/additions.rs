@@ -5,9 +5,14 @@ use expect_test::expect;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNode};
 use mcman_model::addons::{channel::Channel, Addon, AddonSource};
+use mcman_model::project_kind::ProjectKind;
 use mcman_ops::{
     convert::pack_file::pack_at,
-    editing::{open_pack, plan_addition, AdditionRequest, Candidate, NamesBySide, ProjectKind},
+    editing::{
+        additions::{plan_addition, AdditionRequest, NamesBySide},
+        candidate::Candidate,
+        open::open_pack,
+    },
 };
 use serde_json::{json, Value};
 

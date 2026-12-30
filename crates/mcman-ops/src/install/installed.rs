@@ -9,7 +9,7 @@ use miette::Diagnostic;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::package_cache::ObjectFile;
+use crate::package_cache::object_file::ObjectFile;
 
 pub const STATE_FILE_NAME: &str = ".mcman.state.json";
 const STATE_VERSION: u32 = 1;

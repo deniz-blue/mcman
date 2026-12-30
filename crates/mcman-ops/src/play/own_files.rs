@@ -14,11 +14,9 @@ use mcman_store::ObjectKey;
 use miette::Result;
 
 use crate::{
-    install,
-    package_cache::ObjectFile,
-    play::{Instance, MODS},
-    pull::files_of_the_pack,
+    install, package_cache::object_file::ObjectFile, play::MODS, pull::folder::files_of_the_pack,
 };
+use mcman_mmc::Instance;
 
 const ASKED_ABOUT: [&str; 2] = [MODS, "config"];
 const NEVER_TOUCHED: [&str; 2] = ["resourcepacks", "shaderpacks"];

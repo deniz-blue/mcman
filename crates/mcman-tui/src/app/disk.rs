@@ -5,7 +5,7 @@ use std::{
 
 use mcman_edit::{Entry, EntryId, EntryKind, OnDisk};
 use mcman_model::addons::AddonKind;
-use mcman_ops::editing::DiskItem;
+use mcman_ops::editing::disk::DiskItem;
 
 use crate::{
     app::App,

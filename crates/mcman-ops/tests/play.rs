@@ -11,14 +11,18 @@ use std::{
     time::Duration,
 };
 
+use mcman_mmc::{Instance, Launcher};
 use mcman_ops::{
     context::AppContext,
     play::{
-        list_instances, pick_instance, play, Instance, Launcher, ListedInstance, OwnFilesAnswer,
+        list_instances, own_files::OwnFilesAnswer, pick_instance, play, ListedInstance,
         PlayAnswers, PlayOutcome, PlayRequest, PlayTarget,
     },
-    pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
-    resolve::{project::Project, LockfileReuse},
+    pull::{
+        apply::apply_changes, cache::ChangeCache, change::Change, find_changes, BuiltFolder,
+        FolderChanges,
+    },
+    resolve::{project::Project, reuse::LockfileReuse},
 };
 use mcman_output::TaskReporter;
 use tempfile::TempDir;
@@ -237,7 +241,7 @@ async fn playing_builds_into_the_instance_and_leaves_the_target_alone() {
     assert_eq!(target.project_name, "neko");
     let other = playground
         .launcher()
-        .create_instance(&mcman_ops::play::NewInstance {
+        .create_instance(&mcman_mmc::NewInstance {
             minecraft: "1.20.1".to_owned(),
             ..target.new_instance("aardvark")
         })

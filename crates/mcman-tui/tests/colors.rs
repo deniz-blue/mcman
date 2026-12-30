@@ -1,7 +1,7 @@
 mod common;
 
 use common::*;
-use mcman_ops::editing::FilePreview;
+use mcman_ops::editing::disk::FilePreview;
 use mcman_tui::{App, Colors, IconSet, Page, Reply, Rgb};
 use ratatui::{
     buffer::Buffer,

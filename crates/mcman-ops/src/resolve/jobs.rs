@@ -4,7 +4,7 @@ use futures::future::join_all;
 use mcman_output::TaskHandle;
 use tokio::sync::Semaphore;
 
-use crate::resolve::{affected_targets::bracketed_unless_all, ResolveError};
+use crate::resolve::{affected_targets::bracketed_unless_all, error::ResolveError};
 
 pub(super) struct SharedEntries<Key>(Vec<SharedEntry<Key>>);
 

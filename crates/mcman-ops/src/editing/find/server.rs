@@ -4,8 +4,9 @@ use mcman_model::addons::{
 };
 
 use crate::editing::{
+    candidate::Candidate,
     find::{FindRequest, NextStep, SearchResult},
-    Candidate, SourceKind,
+    source_kind::SourceKind,
 };
 
 const PAPERMC_PROJECTS: [(&str, &str); 4] = [

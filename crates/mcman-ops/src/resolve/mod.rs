@@ -7,6 +7,8 @@ use mcman_model::{
 use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::Result;
 
+use crate::resolve::reuse::LockfileReuse;
+use crate::resolve::targets::resolve_targets;
 use crate::{
     context::AppContext,
     resolve::{broken::BrokenEntries, mismatches::Mismatches, project::Project},
@@ -18,40 +20,26 @@ mod artifacts;
 mod batch;
 pub mod broken;
 pub mod concurrency;
-mod curseforge_projects;
+pub mod curseforge_projects;
 pub mod declared;
 pub(crate) mod downloads;
-mod error;
-mod fetched_this_run;
+pub mod error;
+pub mod fetched_this_run;
 pub(crate) mod file_name;
-mod git;
+pub mod git;
 pub mod include;
 mod jobs;
 pub(crate) mod local_sources;
 mod mismatches;
-mod modrinth_projects;
-mod modrinth_versions;
+pub mod modrinth_projects;
+pub mod modrinth_versions;
 mod package;
 mod platform;
 pub mod project;
-mod reuse;
+pub mod reuse;
 pub mod selection;
-mod targets;
+pub(crate) mod targets;
 pub mod update;
-
-pub use curseforge_projects::CurseForgeProjects;
-pub use error::{ProviderError, ResolveError};
-pub use fetched_this_run::FetchedThisRun;
-pub(crate) use git::run_git;
-pub use git::GitError;
-pub(crate) use modrinth_projects::fetch_projects;
-pub use modrinth_projects::ModrinthProjects;
-pub(crate) use modrinth_versions::fetch_versions;
-pub use modrinth_versions::ModrinthVersions;
-pub use reuse::LockfileReuse;
-pub(crate) use reuse::{has_entry_named, EntryName};
-pub(crate) use targets::find_locked;
-pub(crate) use targets::resolve_targets;
 
 pub struct Resolution {
     pub targets: Vec<LockedTarget>,

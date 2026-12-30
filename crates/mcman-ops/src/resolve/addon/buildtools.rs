@@ -24,7 +24,8 @@ use mcman_model::{
 
 use crate::resolve::{
     addon::{exact, jenkins, ResolveAddon, ResolveContext, ResolvedAddon},
-    ProviderError, Resolved,
+    error::ProviderError,
+    Resolved,
 };
 
 #[async_trait]

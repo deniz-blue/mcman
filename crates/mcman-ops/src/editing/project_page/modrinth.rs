@@ -9,13 +9,13 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
+        describe::Support,
         project_page::{
             Dependency, Licence, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
         },
         releases::dated_release,
-        Support,
     },
-    resolve::fetch_projects,
+    resolve::modrinth_projects::fetch_projects,
 };
 
 pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {

@@ -11,7 +11,7 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    install::{PathContent, SeenFiles},
+    install::{path_content::PathContent, seen_files::SeenFiles},
     pull::identify::{on_modrinth, IdentifiedJar, OnModrinth},
 };
 

@@ -19,9 +19,12 @@ use libunftp::{
 };
 use mcman_ops::{
     context::AppContext,
-    project::build,
-    publish::{Server, ServerDestination, Upload},
-    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
+    project::build::build,
+    publish::{
+        destination::ServerDestination,
+        upload::{Server, Upload},
+    },
+    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;
 use tempfile::TempDir;
@@ -378,7 +381,7 @@ pub async fn publish_to(
 ) -> miette::Result<Published> {
     let (context, upload) = compared(project, destination, password).await?;
 
-    let paths = |files: &[mcman_ops::package_cache::ObjectFile]| {
+    let paths = |files: &[mcman_ops::package_cache::object_file::ObjectFile]| {
         files.iter().map(|file| file.path.to_string()).collect()
     };
     let published = Published {

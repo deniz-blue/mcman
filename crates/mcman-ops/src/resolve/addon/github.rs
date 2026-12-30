@@ -14,7 +14,8 @@ use crate::{
     context::AppContext,
     resolve::{
         addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
-        ProviderError, Resolved,
+        error::ProviderError,
+        Resolved,
     },
 };
 

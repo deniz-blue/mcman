@@ -9,8 +9,9 @@ use crate::resolve::{
     addon::{
         exact, installer::package_from_installer, ResolveAddon, ResolveContext, ResolvedAddon,
     },
-    platform::latest_neoforge,
-    ProviderError, Resolved,
+    error::ProviderError,
+    platform::latest::latest_neoforge,
+    Resolved,
 };
 
 #[async_trait]

@@ -7,7 +7,7 @@ use similar::{DiffTag, TextDiff};
 
 use crate::{
     context::AppContext,
-    package_cache::ObjectFile,
+    package_cache::object_file::ObjectFile,
     pull::{
         cache::ChangeCache,
         change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},

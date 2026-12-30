@@ -1,10 +1,11 @@
 use std::time::SystemTime;
 
 use mcman_io::relative_path::RelativePath;
+use mcman_mmc::{Instance, LauncherKind};
 use mcman_model::addons::AddonKind;
 use mcman_ops::{
-    play::{Instance, LauncherKind, ListedInstance, OwnFiles},
-    pull::{Action, Change, Event},
+    play::{own_files::OwnFiles, ListedInstance},
+    pull::change::{Action, Change, Event},
 };
 use ratatui::{
     layout::Rect,

@@ -4,8 +4,8 @@ use mcman_model::lockfile::Lockfile;
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
-    diff::{LockfileVersion, LockfileVersionError},
-    resolve::run_git,
+    diff::revision::{LockfileVersion, LockfileVersionError},
+    resolve::git::run_git,
 };
 
 pub enum PreviousRelease {

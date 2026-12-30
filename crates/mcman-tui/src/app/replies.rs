@@ -1,7 +1,12 @@
 use std::path::Path;
 
 use mcman_ops::{
-    editing::{FilePreview, LockProblem, OpenPack, SavePlan, SearchResult},
+    editing::{
+        disk::FilePreview,
+        find::SearchResult,
+        open::OpenPack,
+        save::{LockProblem, SavePlan},
+    },
     resolve::broken::BrokenEntrySummary,
 };
 

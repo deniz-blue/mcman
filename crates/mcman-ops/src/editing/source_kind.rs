@@ -2,7 +2,7 @@ use mcman_edit::PackHeader;
 use mcman_model::addons::AddonKind;
 use serde::{Deserialize, Serialize};
 
-use crate::editing::has_project_page;
+use crate::editing::project_page::has_project_page;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]

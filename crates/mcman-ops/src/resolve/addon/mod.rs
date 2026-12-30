@@ -12,7 +12,7 @@ use mcman_output::TaskHandle;
 
 use crate::{
     context::AppContext,
-    resolve::{FetchedThisRun, ProviderError, Resolved},
+    resolve::{error::ProviderError, fetched_this_run::FetchedThisRun, Resolved},
 };
 
 pub mod buildtools;

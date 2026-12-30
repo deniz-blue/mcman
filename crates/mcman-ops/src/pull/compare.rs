@@ -14,8 +14,11 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    install::{load_installed, InstalledTarget, PathContent, STATE_FILE_NAME},
-    package_cache::ObjectFile,
+    install::{
+        installed::{load_installed, InstalledTarget, STATE_FILE_NAME},
+        path_content::PathContent,
+    },
+    package_cache::object_file::ObjectFile,
     pull::{
         cache::ChangeCache,
         folder::files_of_the_pack,

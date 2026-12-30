@@ -17,7 +17,7 @@ use mcman_store::ObjectKey;
 use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{check::jar::Jar, context::AppContext, resolve::fetch_projects};
+use crate::{check::jar::Jar, context::AppContext, resolve::modrinth_projects::fetch_projects};
 
 #[derive(Clone)]
 pub struct IdentifiedJar {

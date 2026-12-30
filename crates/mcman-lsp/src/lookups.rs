@@ -6,7 +6,7 @@ use mcman_model::{
 };
 use mcman_ops::{
     context::AppContext,
-    editing::{release_taken, releases_of, DatedRelease},
+    editing::releases::{release_taken, releases_of, DatedRelease},
 };
 use miette::{IntoDiagnostic, Result};
 

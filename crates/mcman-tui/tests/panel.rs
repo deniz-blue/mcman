@@ -4,7 +4,10 @@ use std::{path::Path, sync::Arc};
 
 use common::*;
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
-use mcman_ops::editing::{AddonInfo, DescriptionKey, Descriptions, DiskItem};
+use mcman_ops::editing::{
+    describe::{AddonInfo, DescriptionKey, Descriptions},
+    disk::DiskItem,
+};
 use mcman_tui::{App, Page, Painter, Reply};
 use ratatui::{buffer::Buffer, crossterm::event::KeyCode, style::Style};
 

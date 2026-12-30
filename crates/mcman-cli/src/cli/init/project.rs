@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use clap::Args;
 use mcman_io::fs::write_atomically;
-use mcman_ops::install::{ignore_state_file, STATE_FILE_NAME};
+use mcman_ops::install::installed::{ignore_state_file, STATE_FILE_NAME};
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 

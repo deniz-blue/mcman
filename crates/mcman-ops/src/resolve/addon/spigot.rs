@@ -15,7 +15,8 @@ use crate::{
     package_cache::download::{find_stored_object, is_a_zip, StoreDownloadError},
     resolve::{
         addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
-        ProviderError, Resolved,
+        error::ProviderError,
+        Resolved,
     },
 };
 

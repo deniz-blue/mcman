@@ -8,7 +8,7 @@ use std::{
 
 use common::ScratchProject;
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_ops::{context::AppContext, resolve::LockfileReuse};
+use mcman_ops::{context::AppContext, resolve::reuse::LockfileReuse};
 use miette::{Diagnostic, Report};
 
 const JAR: &str = "jar bytes";

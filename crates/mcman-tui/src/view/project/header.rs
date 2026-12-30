@@ -1,4 +1,4 @@
-use mcman_ops::editing::ProjectPage;
+use mcman_ops::editing::project_page::ProjectPage;
 use ratatui::{
     layout::Rect,
     text::Line,

@@ -9,8 +9,8 @@ use crate::check::{
         platform::{PlatformComplaint, PlatformMismatch},
         Findings, Runtime,
     },
+    finding::{Fix, Problem, Severity},
     metadata::{Relation, WantedMod, UNKNOWN_VERSION},
-    Fix, Problem, Severity,
 };
 
 #[derive(Default)]

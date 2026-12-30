@@ -10,7 +10,7 @@ use miette::{bail, Result};
 use crate::{
     context::AppContext,
     export::{loaders::loader_versions, store_archive},
-    package_cache::ObjectFile,
+    package_cache::object_file::ObjectFile,
     target_file::TargetFile,
 };
 

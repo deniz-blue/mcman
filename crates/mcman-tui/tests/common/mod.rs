@@ -17,10 +17,18 @@ use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::{
     convert::pack_file::PackFile,
     editing::{
-        Addition, AdditionRequest, AddonInfo, Candidate, DatedRelease, Dependency, DescriptionKey,
-        Descriptions, EntryKey, Licence, ListedChannel, LockedVersions, Need, NextStep, OpenPack,
-        PageLink, PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects, SavePlan,
-        SearchResult, Support,
+        additions::{Addition, AdditionRequest},
+        candidate::Candidate,
+        describe::{AddonInfo, DescriptionKey, Descriptions, Support},
+        find::{NextStep, SearchResult},
+        lock::LockedVersions,
+        lookup::{EntryKey, ProjectInfo, Projects},
+        open::OpenPack,
+        project_page::{
+            Dependency, Licence, Need, PageLink, PageRelease, PageRequest, ProjectPage,
+        },
+        releases::{DatedRelease, ListedChannel},
+        save::SavePlan,
     },
 };
 use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};

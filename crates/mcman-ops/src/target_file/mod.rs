@@ -8,11 +8,9 @@ use mcman_model::{
 use mcman_types::Side;
 use miette::{miette, Result};
 
-use crate::package_cache::{CachedPackages, ObjectFile};
+use crate::package_cache::{object_file::ObjectFile, CachedPackages};
 
-mod merge;
-
-pub use merge::TwoFilesAtOnePath;
+pub mod merge;
 
 #[derive(Debug)]
 pub struct TargetFile {

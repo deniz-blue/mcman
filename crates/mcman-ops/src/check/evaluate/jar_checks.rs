@@ -5,7 +5,7 @@ use mcman_types::Side;
 
 use crate::check::{
     evaluate::{loaded_mods::LoadedMods, Findings, TargetJar},
-    Fix, Problem, Severity,
+    finding::{Fix, Problem, Severity},
 };
 
 impl LoadedMods<'_> {

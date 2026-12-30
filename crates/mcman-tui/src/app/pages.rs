@@ -1,9 +1,11 @@
 use std::{path::PathBuf, time::Instant};
 
 use mcman_edit::EntryId;
-use mcman_ops::check::CheckSummary;
+use mcman_model::project_kind::ProjectKind;
+use mcman_ops::check::summary::CheckSummary;
 use mcman_ops::editing::{
-    Addition, Candidate, FilePreview, ProjectKind, SavePlan, SearchResult, SourceKind,
+    additions::Addition, candidate::Candidate, disk::FilePreview, find::SearchResult,
+    save::SavePlan, source_kind::SourceKind,
 };
 use mcman_types::Side;
 use tui_input::Input;

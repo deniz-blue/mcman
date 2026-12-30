@@ -8,7 +8,7 @@ use mcman_model::lockfile::lockfile_path;
 use miette::{Diagnostic, Result};
 use thiserror::Error;
 
-use crate::install::{installed::state_path, InstalledTarget};
+use crate::install::installed::{state_path, InstalledTarget};
 
 const BLACKLISTED_DIRECTORIES: &[&str] = &[GIT_DIRECTORY];
 

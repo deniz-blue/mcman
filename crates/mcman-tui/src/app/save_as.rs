@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use mcman_ops::editing::{left_behind_by_saving_as, typed_path};
+use mcman_ops::editing::{find::local::typed_path, save_as::left_behind_by_saving_as};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
 

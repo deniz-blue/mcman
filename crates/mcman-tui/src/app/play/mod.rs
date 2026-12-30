@@ -5,14 +5,12 @@ use std::{
 };
 
 use mcman_edit::{Entry, EntryId, EntryKind};
+use mcman_mmc::{Launcher, LauncherPlaces, LAUNCHER_QUIET_LIMIT};
 use mcman_model::addons::AddonKind;
-use mcman_ops::check::CheckSummary;
+use mcman_ops::check::summary::CheckSummary;
 use mcman_ops::{
-    editing::{LockedVersions, OpenPack},
-    play::{
-        Launcher, LauncherPlaces, ListedInstance, OwnFilesAnswer, PlayAnswers, PlayOutcome,
-        PlayTarget, LAUNCHER_QUIET_LIMIT,
-    },
+    editing::{lock::LockedVersions, open::OpenPack},
+    play::{own_files::OwnFilesAnswer, ListedInstance, PlayAnswers, PlayOutcome, PlayTarget},
 };
 
 use crate::{

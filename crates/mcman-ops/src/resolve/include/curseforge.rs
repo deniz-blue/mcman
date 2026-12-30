@@ -10,7 +10,9 @@ use mcman_modpack::packwiz::PackwizCurseForgeMetafile;
 
 use crate::{
     context::AppContext,
-    resolve::{addon::curseforge::download_url_of, include::IncludedDownload, ProviderError},
+    resolve::{
+        addon::curseforge::download_url_of, error::ProviderError, include::IncludedDownload,
+    },
 };
 
 pub(super) struct CurseForgeEntry {

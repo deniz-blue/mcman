@@ -6,8 +6,8 @@ use crate::check::{
         loaded_mods::{LoadedMod, LoadedMods},
         Findings, TargetJar,
     },
+    finding::{Fix, Problem, Severity},
     metadata::Relation,
-    Fix, Problem, Severity,
 };
 
 pub(super) struct MissingMod<'a> {

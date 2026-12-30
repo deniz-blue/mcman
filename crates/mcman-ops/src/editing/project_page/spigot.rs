@@ -9,7 +9,7 @@ use crate::{
     context::AppContext,
     editing::{
         project_page::{PageLink, PageRelease, PageRequest, ProjectPage},
-        DatedRelease, ListedChannel,
+        releases::{DatedRelease, ListedChannel},
     },
     resolve::addon::spigot::{file_name, find_resource},
 };

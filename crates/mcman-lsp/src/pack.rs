@@ -1,8 +1,8 @@
+use mcman_model::project_kind::ProjectKind;
 use mcman_model::{
     manifest::{Group, Manifest},
     platform::Platform,
 };
-use mcman_ops::editing::ProjectKind;
 
 pub struct Surroundings {
     platforms: Vec<Platform>,

@@ -12,7 +12,7 @@ use crate::{
         project_page::{
             Dependency, Need, PageLink, PageRelease, PageRequest, Picture, ProjectPage,
         },
-        DatedRelease, ListedChannel,
+        releases::{DatedRelease, ListedChannel},
     },
 };
 

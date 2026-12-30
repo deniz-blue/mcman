@@ -5,8 +5,9 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
+        candidate::Candidate,
         find::{FindRequest, NextStep, SearchResult},
-        Candidate, Link,
+        link::Link,
     },
 };
 

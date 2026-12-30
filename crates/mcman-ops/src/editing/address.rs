@@ -1,4 +1,4 @@
-use crate::editing::{Link, SourceKind};
+use crate::editing::{link::Link, source_kind::SourceKind};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectAddress {

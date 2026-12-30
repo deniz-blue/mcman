@@ -2,7 +2,7 @@ mod common;
 
 use common::*;
 use mcman_model::{manifest::TargetType, platform::PlatformKind};
-use mcman_ops::editing::PlatformVersion;
+use mcman_ops::editing::platform_versions::PlatformVersion;
 use mcman_tui::{App, Command, IconSet, Page, Reply};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 

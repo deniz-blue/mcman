@@ -13,7 +13,7 @@ use thiserror::Error;
 use tokio::io::AsyncWriteExt;
 use tokio_util::io::InspectWriter;
 
-use crate::{context::AppContext, package_cache::ObjectFile, resolve::addon::spigot};
+use crate::{context::AppContext, package_cache::object_file::ObjectFile, resolve::addon::spigot};
 
 const ZIP_START: &[u8] = b"PK";
 

@@ -8,11 +8,11 @@ use std::{
     time::{Duration, Instant},
 };
 
+use mcman_mmc::LauncherPlaces;
 use mcman_ops::{
     context::AppContext,
     convert::pack_file::PackFile,
-    editing::{may_be_looked_up_unasked, open_pack},
-    play::LauncherPlaces,
+    editing::{describe::may_be_looked_up_unasked, open::open_pack},
 };
 use miette::{IntoDiagnostic, Result};
 use ratatui::{

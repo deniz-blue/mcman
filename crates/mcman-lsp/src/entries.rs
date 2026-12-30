@@ -4,7 +4,10 @@ use mcman_edit::{kdl::KdlPack, Edit, Entry, PackDocument, PackHeader, Release};
 use mcman_kdl_lsp::Document;
 use mcman_ops::{
     context::AppContext,
-    editing::{locked_versions, look_up, EntryKey, ProjectInfo, Projects},
+    editing::{
+        lock::locked_versions,
+        lookup::{look_up, EntryKey, ProjectInfo, Projects},
+    },
 };
 
 pub struct PackEntries {

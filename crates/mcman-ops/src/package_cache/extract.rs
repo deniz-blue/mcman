@@ -11,7 +11,7 @@ use zip::ZipArchive;
 
 use crate::{
     context::AppContext,
-    package_cache::{download::find_or_copy_into_store, ObjectFile},
+    package_cache::{download::find_or_copy_into_store, object_file::ObjectFile},
 };
 
 pub(crate) async fn extract_artifacts(

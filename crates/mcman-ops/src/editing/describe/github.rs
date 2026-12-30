@@ -8,8 +8,9 @@ use crate::{
     context::AppContext,
     editing::{
         describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+        link::Link,
         project_page::github::repository,
-        Link, ListedChannel,
+        releases::ListedChannel,
     },
     resolve::addon::github::owner_and_name,
 };

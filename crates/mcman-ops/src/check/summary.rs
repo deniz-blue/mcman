@@ -1,6 +1,9 @@
 use std::collections::HashSet;
 
-use crate::check::{CheckedTarget, Finding, Problem, Severity};
+use crate::check::{
+    finding::{Finding, Problem, Severity},
+    CheckedTarget,
+};
 
 pub struct TargetsWithTheSameFindings {
     pub targets: Vec<String>,

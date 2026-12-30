@@ -5,8 +5,8 @@ use crate::check::{
         loaded_mods::{latest_first, LoadedMod, LoadedMods},
         Findings, TargetJar,
     },
+    finding::{Problem, Severity},
     loader::{JarLoader, SecondCopy},
-    Problem, Severity,
 };
 
 type CopiesById<'a> = BTreeMap<&'a str, Vec<LoadedMod<'a>>>;

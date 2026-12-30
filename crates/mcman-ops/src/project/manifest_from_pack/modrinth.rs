@@ -14,7 +14,7 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    resolve::{fetch_projects, fetch_versions},
+    resolve::{modrinth_projects::fetch_projects, modrinth_versions::fetch_versions},
 };
 
 pub(super) struct ModrinthFiles {

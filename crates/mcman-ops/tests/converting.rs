@@ -12,9 +12,12 @@ use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     context::AppContext,
     convert::{convert, pack_file::pack_at, PackSource},
-    editing::{left_behind_by_saving_as, open_pack, save_as, OpenPack},
-    project::build,
-    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
+    editing::{
+        open::{open_pack, OpenPack},
+        save_as::{left_behind_by_saving_as, save_as},
+    },
+    project::build::build,
+    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;
 use serde_json::{json, Value};

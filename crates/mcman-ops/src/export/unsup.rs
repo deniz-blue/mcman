@@ -9,8 +9,8 @@ use mcman_modpack::unsup::{
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
-    context::AppContext, export::store_texts, install::InstalledTarget, package_cache::ObjectFile,
-    target_file::TargetFile,
+    context::AppContext, export::store_texts, install::installed::InstalledTarget,
+    package_cache::object_file::ObjectFile, target_file::TargetFile,
 };
 
 pub async fn export(

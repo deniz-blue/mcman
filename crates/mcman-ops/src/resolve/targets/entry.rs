@@ -13,11 +13,12 @@ use miette::SourceSpan;
 use crate::resolve::{
     addon::{ResolveAddon, ResolveContext},
     downloads::version_label,
+    error::{ProviderError, ResolveError},
     include::resolve_include,
     jobs::SharedEntry,
     reuse::{resolve_again, EntryName, IntoResolveError, NewlyResolved},
     targets::ResolveRun,
-    ProviderError, ResolveError, Resolved,
+    Resolved,
 };
 
 pub(super) trait ResolvableEntry: PartialEq {

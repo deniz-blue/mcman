@@ -4,7 +4,10 @@ use mcman_kdl_lsp::{Document, Place};
 use mcman_model::{addons::Addon, manifest::Manifest, value::ModelValue};
 use mcman_ops::{
     context::AppContext,
-    editing::{describer, AddonInfo, AddonVersionInfo, DatedRelease, ListedChannel, Support},
+    editing::{
+        describe::{describer, AddonInfo, AddonVersionInfo, Support},
+        releases::{DatedRelease, ListedChannel},
+    },
 };
 
 use crate::{entries::PackEntries, lookups, pack::Surroundings};

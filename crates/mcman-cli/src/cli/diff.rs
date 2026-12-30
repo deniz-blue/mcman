@@ -7,8 +7,11 @@ use clap::Args;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{lockfile::lockfile_path, lockfile::Lockfile, platform::Platform};
 use mcman_ops::diff::{
-    AddonChange, AddonState, FileChange, LockfileDiff, LockfileVersion, PlatformChange,
-    TargetedChange,
+    addon::{AddonChange, AddonState},
+    files::FileChange,
+    platform::PlatformChange,
+    revision::LockfileVersion,
+    LockfileDiff, TargetedChange,
 };
 use mcman_types::Side;
 use miette::Result;

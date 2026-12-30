@@ -10,7 +10,7 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    package_cache::ObjectFile,
+    package_cache::object_file::ObjectFile,
     pull::{
         cache::{open_jar, ChangeCache},
         change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},

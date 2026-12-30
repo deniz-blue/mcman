@@ -7,8 +7,10 @@ use mcman_model::addons::{
 use miette::{IntoDiagnostic, Result, WrapErr};
 
 use crate::editing::{
+    candidate::Candidate,
     find::{FindRequest, NextStep, SearchResult},
-    Candidate, Link, SourceKind,
+    link::Link,
+    source_kind::SourceKind,
 };
 
 const PACK_FILES: [&str; 2] = ["mcman.kdl", "mcman.lock"];

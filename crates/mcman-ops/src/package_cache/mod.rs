@@ -22,11 +22,10 @@ use crate::{
 mod build;
 pub mod download;
 pub(crate) mod extract;
-mod object_file;
+pub mod object_file;
 mod workspace;
 
-pub use object_file::ObjectFile;
-
+use crate::package_cache::object_file::ObjectFile;
 use crate::package_cache::{
     download::{download_object, find_or_copy_into_store},
     extract::extract_artifacts,

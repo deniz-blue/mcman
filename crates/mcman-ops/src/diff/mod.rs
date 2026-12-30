@@ -3,16 +3,14 @@ use mcman_model::{
     platform::Platform,
 };
 
-mod addon;
-mod files;
-mod platform;
-mod revision;
+pub mod addon;
+pub mod files;
+pub mod platform;
+pub mod revision;
 
-pub use addon::{AddonChange, AddonState};
-pub use files::FileChange;
-pub use platform::PlatformChange;
-pub use revision::{LockfileVersion, LockfileVersionError};
-
+use crate::diff::addon::AddonChange;
+use crate::diff::files::FileChange;
+use crate::diff::platform::PlatformChange;
 use files::OwnFile;
 
 #[derive(Debug, PartialEq)]

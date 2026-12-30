@@ -4,7 +4,7 @@ use std::io::{Cursor, Write};
 
 use common::{fake_server::FakeServer, ScratchProject};
 use mcman_ops::{
-    check::{check_targets, check_without_downloading, CheckedTarget, Finding},
+    check::{check_targets, check_without_downloading, finding::Finding, CheckedTarget},
     resolve::{project::Project, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;

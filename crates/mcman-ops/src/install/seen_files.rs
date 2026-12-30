@@ -15,7 +15,7 @@ use mcman_store::ObjectKey;
 use miette::{IntoDiagnostic, Result};
 use serde::{Deserialize, Serialize};
 
-use crate::install::PathContent;
+use crate::install::path_content::PathContent;
 
 const RECORD_VERSION: u32 = 1;
 

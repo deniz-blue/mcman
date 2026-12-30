@@ -8,7 +8,7 @@ use mcman_api::{
 use mcman_model::satisfies::LATEST;
 use reqwest_middleware::ClientWithMiddleware;
 
-use crate::{context::AppContext, resolve::ProviderError};
+use crate::{context::AppContext, resolve::error::ProviderError};
 
 pub async fn latest_minecraft_release(
     http: &ClientWithMiddleware,

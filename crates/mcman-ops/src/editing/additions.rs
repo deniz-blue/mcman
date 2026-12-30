@@ -20,13 +20,15 @@ use miette::{bail, miette, IntoDiagnostic, Result};
 
 use crate::{
     context::AppContext,
-    editing::{releases::compatible_versions, Candidate, ProjectKind},
+    editing::{candidate::Candidate, releases::compatible_versions},
     package_cache::download::download_into_store,
     resolve::{
         addon::{ResolveAddon, ResolveContext},
-        fetch_projects, FetchedThisRun,
+        fetched_this_run::FetchedThisRun,
+        modrinth_projects::fetch_projects,
     },
 };
+use mcman_model::project_kind::ProjectKind;
 
 #[derive(Clone, Debug, Default)]
 pub struct NamesBySide {

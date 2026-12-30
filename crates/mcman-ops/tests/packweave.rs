@@ -6,8 +6,8 @@ use std::{
 
 use mcman_ops::{
     context::AppContext,
-    project::build,
-    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
+    project::build::build,
+    resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;
 use mcman_store::Store;

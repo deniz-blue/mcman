@@ -7,20 +7,15 @@ use mcman_io::{
 use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::Result;
 
-use crate::{context::AppContext, package_cache::ObjectFile};
+use crate::install::installed::InstalledTarget;
+use crate::install::path_content::PathContent;
+use crate::install::seen_files::SeenFiles;
+use crate::{context::AppContext, package_cache::object_file::ObjectFile};
 
-mod blacklist;
-mod installed;
-mod path_content;
-mod seen_files;
-
-pub use blacklist::Blacklist;
-pub use installed::{
-    ignore_state_file, load_installed, write_installed, HashedFile, InstalledTarget,
-    InstalledTargets, PickedInstance, StateFileError, STATE_FILE_NAME,
-};
-pub(crate) use path_content::PathContent;
-pub use seen_files::{SeenFile, SeenFiles};
+pub mod blacklist;
+pub mod installed;
+pub(crate) mod path_content;
+pub mod seen_files;
 
 pub struct LocalFolder<'a> {
     pub root: &'a Path,

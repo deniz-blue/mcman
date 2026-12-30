@@ -9,8 +9,12 @@ use mcman_model::{
 use mcman_ops::{
     context::AppContext,
     editing::{
-        find, open, platform_versions, project_page, Candidate, DatedRelease, FindRequest,
-        GitHubListing, NextStep, PageRequest, SearchResult, SourceKind,
+        candidate::Candidate,
+        find::{find, open, FindRequest, GitHubListing, NextStep, SearchResult},
+        platform_versions::platform_versions,
+        project_page::{project_page, PageRequest},
+        releases::DatedRelease,
+        source_kind::SourceKind,
     },
 };
 

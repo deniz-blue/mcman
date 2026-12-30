@@ -22,9 +22,11 @@ use server_toml::OldServer;
 use crate::{
     context::AppContext,
     convert::pack_file::{pack_at, PackFile, PACKS_THAT_OPEN},
-    install::ignore_state_file,
+    install::installed::ignore_state_file,
     project::{
-        exported_files, loose_files::LOOSE_FILES_FOLDERS, manifest_from_pack, ManifestFromPack,
+        build::exported_files,
+        loose_files::LOOSE_FILES_FOLDERS,
+        manifest_from_pack::{manifest_from_pack, ManifestFromPack},
     },
     resolve::project::Project,
 };

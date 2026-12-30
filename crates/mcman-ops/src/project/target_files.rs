@@ -11,8 +11,8 @@ use miette::Result;
 use crate::{
     context::AppContext,
     export::{curseforge, mrpack, packweave, packwiz, unsup},
-    install::InstalledTarget,
-    package_cache::ObjectFile,
+    install::installed::InstalledTarget,
+    package_cache::object_file::ObjectFile,
     target_file::TargetFile,
 };
 

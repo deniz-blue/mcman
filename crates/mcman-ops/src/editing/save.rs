@@ -31,9 +31,9 @@ use crate::{
     package_cache::download::{find_or_copy_into_store, is_a_zip},
     resolve::{
         broken::{with_causes, BrokenEntrySummary},
-        has_entry_named,
         project::Project,
-        resolve_all, LockfileReuse,
+        resolve_all,
+        reuse::{has_entry_named, LockfileReuse},
     },
 };
 

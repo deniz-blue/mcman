@@ -13,7 +13,7 @@ use miette::{bail, IntoDiagnostic, Result};
 
 use crate::{
     context::AppContext,
-    install::{load_installed, write_installed, InstalledTarget},
+    install::installed::{load_installed, write_installed, InstalledTarget},
     package_cache::TargetPackages,
     resolve::{
         broken::BrokenEntries,
@@ -23,30 +23,25 @@ use crate::{
     },
 };
 
-mod apply;
-mod cache;
-mod change;
+pub mod apply;
+pub mod cache;
+pub mod change;
 mod compare;
 mod copy_change;
-mod folder;
+pub(crate) mod folder;
 mod identify;
 mod jar_change;
 mod manifest;
 mod next_build;
 mod plan;
 mod removal;
-mod renamed;
+pub(crate) mod renamed;
 mod select;
 mod target_in_project;
 mod wording;
 
-pub use apply::apply_changes;
-pub(crate) use cache::open_jar;
-pub use cache::ChangeCache;
-pub use change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy};
-pub(crate) use folder::{addon_folder, files_of_the_pack};
-pub(crate) use renamed::deleted_files_the_pack_renamed;
-
+use crate::pull::cache::ChangeCache;
+use crate::pull::change::Change;
 use compare::compare;
 use manifest::ManifestLayout;
 use next_build::NextBuild;

@@ -5,10 +5,12 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
+        candidate::Candidate,
         find::{FindRequest, NextStep, SearchResult, RESULTS},
-        Candidate, Link, ProjectKind,
+        link::Link,
     },
 };
+use mcman_model::project_kind::ProjectKind;
 
 fn add_project(project: String, slug: String, version: Option<String>) -> NextStep {
     NextStep::Add(Candidate {

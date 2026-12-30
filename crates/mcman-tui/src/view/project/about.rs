@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use mcman_ops::editing::{ProjectPage, Support};
+use mcman_ops::editing::{describe::Support, project_page::ProjectPage};
 use ratatui::{
     layout::Rect,
     style::Modifier,

@@ -1,4 +1,4 @@
-use mcman_ops::editing::Link;
+use mcman_ops::editing::link::Link;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
