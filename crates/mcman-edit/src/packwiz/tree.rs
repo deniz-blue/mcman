@@ -3,12 +3,12 @@ use mcman_model::addons::{
     curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonKind, AddonSource,
 };
 use mcman_modpack::packwiz::{PackwizPack, INDEX_TOML, PACK_TOML};
-use toml_edit::{DocumentMut, Item};
+use toml_edit::{DocumentMut, Item as TomlItem};
 
 use crate::{
     directories::in_directories,
     packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
-    AddonRow, Entry, EntryId, FileRow, Listing, PackHeader, Row, Version,
+    AddonItem, Entry, EntryId, Item, Listing, PackHeader,
 };
 
 pub fn header(pack: &PackwizFolderPack) -> PackHeader {
@@ -34,17 +34,26 @@ pub fn entries(pack: &PackwizFolderPack) -> Vec<Entry> {
     in_directories(files)
 }
 
-fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
-    let metafile = path
+fn metafile_at(pack: &PackwizFolderPack, path: &str) -> Option<DocumentMut> {
+    let text = path
         .ends_with(METAFILE_SUFFIX)
         .then(|| pack.text(path))
-        .flatten()
-        .and_then(|text| text.parse::<DocumentMut>().ok());
+        .flatten()?;
+
+    text.parse().ok()
+}
+
+fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
     let id = EntryId(path.to_owned());
-    let mut entry = match metafile {
-        Some(metafile) => described(id, name, &metafile),
-        None => Entry::new(id, name, Row::File(FileRow::default())),
-    };
+    let described = metafile_at(pack, path).map(|metafile| described(id.clone(), name, &metafile));
+    let mut entry = described.unwrap_or_else(|| {
+        let item = Item::File {
+            version: None,
+            is_disabled: false,
+        };
+
+        Entry::new(id, name, item)
+    });
     entry.folder = path[..path.len() - name.len()]
         .trim_end_matches('/')
         .to_owned();
@@ -52,60 +61,72 @@ fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
     entry
 }
 
-fn string(item: Option<&Item>) -> Option<String> {
-    item.and_then(Item::as_str).map(str::to_owned)
+pub fn details(pack: &PackwizFolderPack, id: &EntryId) -> Vec<(&'static str, String)> {
+    metafile_at(pack, &id.0)
+        .map(|metafile| file_details(&metafile))
+        .unwrap_or_default()
+}
+
+fn string(item: Option<&TomlItem>) -> Option<String> {
+    item.and_then(TomlItem::as_str).map(str::to_owned)
+}
+
+fn downloaded(metafile: &DocumentMut, key: &str) -> Option<String> {
+    string(
+        metafile
+            .get("download")
+            .and_then(|download| download.get(key)),
+    )
+}
+
+fn file_details(metafile: &DocumentMut) -> Vec<(&'static str, String)> {
+    let project = metafile
+        .get("update")
+        .and_then(|update| update.get("curseforge"))
+        .and_then(|curseforge| curseforge.get("project-id"))
+        .and_then(TomlItem::as_integer);
+    let hash_format = downloaded(metafile, "hash-format").unwrap_or_default();
+    let details = [
+        ("curseforge", project.map(|id| id.to_string())),
+        ("file", string(metafile.get("filename"))),
+        ("url", downloaded(metafile, "url")),
+        (
+            "hash",
+            downloaded(metafile, "hash").map(|hash| format!("{hash_format} {hash}")),
+        ),
+    ];
+
+    details
+        .into_iter()
+        .filter_map(|(label, value)| Some((label, value?)))
+        .collect()
 }
 
 fn described(id: EntryId, file_name: &str, metafile: &DocumentMut) -> Entry {
-    let download = metafile.get("download");
     let update = metafile.get("update");
-    let hash_format = string(download.and_then(|d| d.get("hash-format")));
-    let hash = string(download.and_then(|d| d.get("hash")));
-    let curseforge = update.and_then(|update| update.get("curseforge"));
-    let project = curseforge
-        .and_then(|curseforge| curseforge.get("project-id"))
-        .and_then(Item::as_integer);
-    let unnamed = if curseforge.is_some() {
+    let unnamed = if update.and_then(|update| update.get("curseforge")).is_some() {
         AddonKind::CurseForge
     } else {
         AddonKind::Download
     };
     let listing = updated_from(update).map_or(Listing::Unnamed(unnamed), Listing::Addon);
-    let is_pinned = metafile.get("pin").and_then(Item::as_bool) == Some(true);
-    let sha512 = hash
-        .clone()
-        .filter(|_| hash_format.as_deref() == Some(ChecksumAlgorithm::Sha512.name()));
-    let details = [
-        ("curseforge", project.map(|id| id.to_string())),
-        ("file", string(metafile.get("filename"))),
-        ("url", string(download.and_then(|d| d.get("url")))),
-        (
-            "hash",
-            hash.map(|hash| format!("{} {hash}", hash_format.unwrap_or_default())),
-        ),
-    ];
-    let row = AddonRow {
-        version: if is_pinned {
-            Version::Pinned(None)
-        } else {
-            Version::Other(None)
-        },
-        sha512,
-        details: details
-            .into_iter()
-            .filter_map(|(label, value)| Some((label, value?)))
-            .collect(),
-        ..AddonRow::of(listing)
-    };
+    let is_pinned = metafile.get("pin").and_then(TomlItem::as_bool) == Some(true);
+    let hash_format = downloaded(metafile, "hash-format");
+    let is_sha512 = hash_format.as_deref() == Some(ChecksumAlgorithm::Sha512.name());
+    let item = Item::Addon(AddonItem {
+        sha512: downloaded(metafile, "hash").filter(|_| is_sha512),
+        is_pinned,
+        ..AddonItem::of(listing)
+    });
 
     let name = string(metafile.get("name")).unwrap_or_else(|| file_name.to_owned());
-    let mut entry = Entry::new(id, name, Row::Addon(row));
-    entry.side = string(metafile.get("side")).and_then(|side| side.parse().ok());
+    let mut entry = Entry::new(id, name, item);
+    entry.meta.side = string(metafile.get("side")).and_then(|side| side.parse().ok());
 
     entry
 }
 
-fn updated_from(update: Option<&Item>) -> Option<AddonSource> {
+fn updated_from(update: Option<&TomlItem>) -> Option<AddonSource> {
     let update = update?;
     let modrinth = update.get("modrinth").and_then(|modrinth| {
         let project = string(modrinth.get("mod-id"))?;
@@ -116,7 +137,7 @@ fn updated_from(update: Option<&Item>) -> Option<AddonSource> {
         return Some(AddonSource::Modrinth(modrinth));
     }
     let curseforge = update.get("curseforge")?;
-    let number = |key| curseforge.get(key).and_then(Item::as_integer);
+    let number = |key| curseforge.get(key).and_then(TomlItem::as_integer);
 
     Some(AddonSource::CurseForge(CurseForgeAddon {
         project: number("project-id")?.to_string(),

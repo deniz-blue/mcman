@@ -1,6 +1,7 @@
 use std::{collections::HashMap, rc::Rc};
 
-use mcman_edit::{Entry, EntryId, Row};
+use mcman_edit::{Entry, EntryId, Item};
+use mcman_model::manifest::Line;
 
 use crate::app::App;
 
@@ -31,7 +32,7 @@ impl App {
         let includes = reached
             .iter()
             .filter_map(|id| entries.get(id))
-            .filter(|entry| matches!(entry.row, Row::Include(..)))
+            .filter(|entry| matches!(entry.item, Item::Line(Line::Include(_))))
             .count();
         let addons = counted(reached.len() - includes, "addon");
 

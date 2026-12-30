@@ -7,7 +7,7 @@ use std::{
     time::Instant,
 };
 
-use mcman_edit::{Entry, EntryId, InsertionPoint, PackDocument, PackHeader, Row};
+use mcman_edit::{Entry, EntryId, InsertionPoint, Item, PackDocument, PackHeader};
 use mcman_editing::{
     describe::{AddonInfo, DescriptionKey, Descriptions},
     lock::LockedVersions,
@@ -16,6 +16,7 @@ use mcman_editing::{
     save::LockProblem,
 };
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonKind, AddonSource};
+use mcman_model::manifest::Line;
 use mcman_ops::convert::pack_file::PackFile;
 use ratatui::layout::{Position, Rect};
 use tui_input::Input;
@@ -64,8 +65,7 @@ pub use disk::Disk;
 pub(crate) use disk::{path_of as disk_path, readable_size};
 pub use entry_page::EntryPage;
 pub(crate) use entry_page::{
-    can_be_renamed, contents_summary, entries_by_id, version_is_picked_from_a_list, PageRow,
-    OVERWRITE_PROPERTY,
+    contents_summary, entries_by_id, version_is_picked_from_a_list, PageRow, OVERWRITE_PROPERTY,
 };
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
@@ -430,14 +430,7 @@ impl App {
     }
 
     pub(crate) fn info(&self, entry: &Entry) -> Option<&ProjectInfo> {
-        self.projects.get(&self.key_of(entry)?)
-    }
-
-    fn key_of(&self, entry: &Entry) -> Option<EntryKey> {
-        entry.modrinth()?;
-        let here = Entry::header_above(&self.entries, &entry.id).map(Arc::as_ref);
-
-        EntryKey::of(entry, here)
+        self.projects.get(&EntryKey::of(entry)?)
     }
 
     pub(crate) fn problem_of(&self, entry: &Entry) -> Option<String> {
@@ -476,8 +469,7 @@ impl App {
     }
 
     pub(crate) fn header_for(&self, id: Option<&EntryId>) -> Arc<PackHeader> {
-        id.and_then(|id| Entry::header_above(&self.entries, id))
-            .cloned()
+        id.and_then(|id| Entry::find(&self.entries, id)?.group_header)
             .unwrap_or_else(|| Arc::new(self.header.clone()))
     }
 
@@ -534,9 +526,8 @@ impl App {
         let rows = self.rows();
         let is_setting = |entry: &Entry| {
             matches!(
-                entry.row,
-                Row::Pack { .. }
-                    | Row::Setting(mcman_edit::Setting::Platform | mcman_edit::Setting::Meta, _)
+                entry.item,
+                Item::Pack { .. } | Item::Line(Line::Platform(_) | Line::Meta(_))
             )
         };
 
@@ -558,9 +549,9 @@ impl App {
 }
 
 fn rank_by_name(entry: &Entry) -> u8 {
-    match entry.row {
-        Row::Setting(mcman_edit::Setting::Platform | mcman_edit::Setting::Meta, _) => 0,
-        Row::Setting(mcman_edit::Setting::Target, _) => 3,
+    match entry.item {
+        Item::Line(Line::Platform(_) | Line::Meta(_)) => 0,
+        Item::Line(Line::Target(_)) => 3,
         _ if entry.holds_entries() => 1,
         _ => 2,
     }

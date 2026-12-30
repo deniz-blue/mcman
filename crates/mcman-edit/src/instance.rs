@@ -14,9 +14,8 @@ use crate::{
     files::PackFiles,
     modpack::{check_project_is_new, file_name, folder_at, joined},
     packwiz::metafile,
-    Actions, AddonRow, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
-    FileRow, InsertionPoint, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile, Row,
-    Version,
+    Actions, AddonItem, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
+    InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 pub const CONTENT_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -153,40 +152,23 @@ impl InstanceDocument {
             Some(_) => base.to_owned(),
             None => declared.clone().unwrap_or_else(|| base.to_owned()),
         };
-        let number = installed.and_then(|jar| jar.version.clone());
+        let is_from_modrinth = matches!(source, Some(AddonSource::Modrinth(_)));
+        let sha512 = self.sha512_of(path).filter(|_| is_from_modrinth);
+        let version = installed.and_then(|jar| jar.version.clone());
         let is_disabled = content.file_name != base;
-        let details = [
-            (
-                "file",
-                Some(format!("{}/{}", content.folder, content.file_name)),
-            ),
-            ("name in jar", declared),
-            ("version in jar", number.clone()),
-        ]
-        .into_iter()
-        .filter_map(|(label, value)| Some((label, value?)))
-        .collect();
-        let row = match source {
-            Some(source) => {
-                let is_from_modrinth = matches!(source, AddonSource::Modrinth(_));
-                let sha512 = self.sha512_of(path).filter(|_| is_from_modrinth);
-
-                Row::Addon(AddonRow {
-                    version: Version::Other(number),
-                    is_disabled,
-                    sha512: sha512.map(str::to_owned),
-                    details,
-                    ..AddonRow::of(Listing::Addon(source))
-                })
-            }
-            None => Row::File(FileRow {
-                version: number,
+        let item = match source {
+            Some(source) => Item::Addon(AddonItem {
+                version,
                 is_disabled,
-                details,
-                on_disk: None,
+                sha512: sha512.map(str::to_owned),
+                ..AddonItem::of(Listing::Addon(source))
             }),
+            None => Item::File {
+                version,
+                is_disabled,
+            },
         };
-        let mut entry = Entry::new(EntryId(path.to_owned()), name, row);
+        let mut entry = Entry::new(EntryId(path.to_owned()), name, item);
         entry.folder = content.folder.to_owned();
 
         entry
@@ -372,27 +354,39 @@ impl PackDocument for InstanceDocument {
         in_directories(files)
     }
 
-    fn actions(&self, entry: &Entry) -> Actions {
-        match &entry.row {
-            Row::Addon(_) => {
-                let is_modrinth = entry.modrinth().is_some();
+    fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
+        if *id == EntryId::of_the_pack() {
+            return self.header.version_details();
+        }
+        let is_there = self.files.current.contains_key(&id.0);
+        let Some(content) = self.content_of(&id.0).filter(|_| is_there) else {
+            return Vec::new();
+        };
+        let installed = self.installed.get(&id.0);
+        let file = format!("{}/{}", content.folder, content.file_name);
+        let details = [
+            ("file", Some(file)),
+            ("name in jar", installed.and_then(|jar| jar.name.clone())),
+            (
+                "version in jar",
+                installed.and_then(|jar| jar.version.clone()),
+            ),
+        ];
 
-                Actions {
-                    remove: true,
-                    update: is_modrinth,
-                    version_field: is_modrinth.then_some("version"),
-                    ..Actions::NONE
-                }
-            }
-            Row::File(_) => Actions {
-                remove: true,
-                ..Actions::NONE
-            },
-            Row::Pack { .. }
-            | Row::Folder(..)
-            | Row::Setting(..)
-            | Row::Include(..)
-            | Row::OnDisk(_) => Actions::NONE,
+        details
+            .into_iter()
+            .filter_map(|(label, value)| Some((label, value?)))
+            .collect()
+    }
+
+    fn actions(&self, entry: &Entry) -> Actions {
+        let is_modrinth = entry.modrinth().is_some();
+
+        Actions {
+            remove: entry.is_an_addon(),
+            update: is_modrinth,
+            version_field: is_modrinth.then_some("version"),
+            ..Actions::NONE
         }
     }
 

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use mcman_types::Side;
 
-use crate::{kdl::tree, Entry, EntryId, Folder, InsertionPoint, Row};
+use crate::{kdl::tree, Entry, EntryId, InsertionPoint};
 
 struct Reach {
     groups: Vec<EntryId>,
@@ -51,7 +51,7 @@ fn walk<'a>(
     found: &mut Vec<Found<'a>>,
 ) {
     for entry in entries {
-        let side = entry.side.unwrap_or(side_above);
+        let side = entry.meta.side.unwrap_or(side_above);
         found.push(Found {
             entry,
             reach: Reach {
@@ -61,10 +61,10 @@ fn walk<'a>(
             side_above,
         });
 
-        if entry.group_header().is_some() {
+        if entry.is_a_group() {
             let inner: Vec<EntryId> = groups.iter().chain([&entry.id]).cloned().collect();
             walk(&entry.children, &inner, side, found);
-        } else if matches!(entry.row, Row::Folder(Folder::Directory, _)) {
+        } else if entry.is_a_directory() {
             walk(&entry.children, groups, side, found);
         }
     }
@@ -86,7 +86,7 @@ fn reach_of(found: &[Found], place: &InsertionPoint) -> Reach {
     };
     let mut groups = anchor.reach.groups.clone();
 
-    if into && anchor.entry.group_header().is_some() {
+    if into && anchor.entry.is_a_group() {
         groups.push(anchor.entry.id.clone());
     }
     let side = if into {

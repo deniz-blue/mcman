@@ -5,7 +5,7 @@ use mcman_types::Side;
 
 use crate::{
     files::PackFiles, Actions, DocumentKind, Edit, EditError, Entry, EntryId, FileContents,
-    FileRewrite, PackDocument, PackHeader, Row,
+    FileRewrite, PackDocument, PackHeader,
 };
 
 mod apply;
@@ -56,26 +56,27 @@ impl PackDocument for PackwizFolderPack {
         tree::entries(self)
     }
 
-    fn actions(&self, entry: &Entry) -> Actions {
-        match &entry.row {
-            Row::Addon(_) => {
-                let is_modrinth = entry.modrinth().is_some();
+    fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
+        if *id == EntryId::of_the_pack() {
+            self.header().version_details()
+        } else {
+            tree::details(self, id)
+        }
+    }
 
-                Actions {
-                    remove: true,
-                    relocate: true,
-                    set_side: true,
-                    update: is_modrinth && !entry.is_pinned(),
-                    version_field: is_modrinth.then_some("version"),
-                    ..Actions::NONE
-                }
-            }
-            Row::Pack { .. }
-            | Row::Folder(..)
-            | Row::Setting(..)
-            | Row::Include(..)
-            | Row::File(_)
-            | Row::OnDisk(_) => Actions::NONE,
+    fn actions(&self, entry: &Entry) -> Actions {
+        if entry.addon_item().is_none() {
+            return Actions::NONE;
+        }
+        let is_modrinth = entry.modrinth().is_some();
+
+        Actions {
+            remove: true,
+            relocate: true,
+            set_side: true,
+            update: is_modrinth && !entry.is_pinned(),
+            version_field: is_modrinth.then_some("version"),
+            ..Actions::NONE
         }
     }
 

@@ -17,11 +17,11 @@ use crate::{
     entry_name,
     files::{FilesByPath, PackFiles},
     modpack::{
-        check_project_is_new, file_entry, file_name, folder_at, is_override, joined, json,
-        pack_entry_of, set_pack_field, PackField,
+        check_project_is_new, file_entry, file_name, folder_at, in_pack, is_override, joined, json,
+        pack_fields, set_pack_field, PackField,
     },
-    Actions, AddonRow, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
-    InsertionPoint, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile, Row, Version,
+    Actions, AddonItem, DocumentKind, Edit, EditError, Entry, EntryField, EntryId, FileContents,
+    FileRewrite, InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -202,26 +202,21 @@ impl PackweaveDocument {
             Some(AddonSource::CurseForge(addon)) => addon.version.clone(),
             _ => None,
         };
-        let version = if written["pinned"].as_bool() == Some(true) {
-            Version::Pinned(number)
-        } else {
-            Version::Other(number)
-        };
         let listing = addon.map_or(Listing::Unnamed(AddonKind::Download), Listing::Addon);
-        let row = AddonRow {
-            version,
-            is_disabled: content.disabled,
+        let item = Item::Addon(AddonItem {
+            version: number,
             sha512: source.sha512.clone(),
-            details: details_of(path, &content, &source, &written),
-            ..AddonRow::of(listing)
-        };
+            is_pinned: written["pinned"].as_bool() == Some(true),
+            is_disabled: content.disabled,
+            ..AddonItem::of(listing)
+        });
 
-        let mut entry = Entry::new(EntryId(path.to_owned()), name, Row::Addon(row));
+        let mut entry = Entry::new(EntryId(path.to_owned()), name, item);
         entry.folder = manifest
             .folder_in_game(kind)
             .map(|folder| folder.to_string())
             .unwrap_or_default();
-        entry.side = Some(content.runs_on());
+        entry.meta.side = Some(content.runs_on());
 
         Some(entry)
     }
@@ -515,39 +510,41 @@ impl PackDocument for PackweaveDocument {
         in_directories(files)
     }
 
-    fn pack_entry(&self) -> Entry {
-        let manifest = json::parsed(&self.files.current, MODPACK_JSON).unwrap_or_default();
+    fn fields(&self, id: &EntryId) -> Vec<EntryField> {
+        pack_fields(id, &self.files.current, MODPACK_JSON, &FIELDS)
+    }
 
-        pack_entry_of(&self.header(), &manifest, &FIELDS)
+    fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
+        if *id == EntryId::of_the_pack() {
+            return self.header().version_details();
+        }
+        let Some(content) = self.content(&id.0) else {
+            return in_pack(&self.files.current, id, inside_overrides(&id.0).is_some());
+        };
+        let written = json::parsed(&self.files.current, &id.0).unwrap_or_default();
+        let source = content.preferred_source().cloned().unwrap_or_default();
+
+        details_of(&id.0, &content, &source, &written)
     }
 
     fn actions(&self, entry: &Entry) -> Actions {
-        match &entry.row {
-            Row::Addon(row) => {
-                let is_known = row.listing.addon().is_some();
+        let Item::Addon(addon) = &entry.item else {
+            let is_listed = entry.is_a_file() && is_override(entry);
 
-                Actions {
-                    remove: true,
-                    set_side: true,
-                    update: is_known && !entry.is_pinned(),
-                    version_field: is_known.then_some("version"),
-                    ..Actions::NONE
-                }
-            }
-            Row::File(_) => {
-                let is_listed = is_override(entry);
+            return Actions {
+                remove: is_listed,
+                set_side: is_listed,
+                ..Actions::NONE
+            };
+        };
+        let is_known = addon.listing.addon().is_some();
 
-                Actions {
-                    remove: is_listed,
-                    set_side: is_listed,
-                    ..Actions::NONE
-                }
-            }
-            Row::Pack { .. }
-            | Row::Folder(..)
-            | Row::Setting(..)
-            | Row::Include(..)
-            | Row::OnDisk(_) => Actions::NONE,
+        Actions {
+            remove: true,
+            set_side: true,
+            update: is_known && !addon.is_pinned,
+            version_field: is_known.then_some("version"),
+            ..Actions::NONE
         }
     }
 

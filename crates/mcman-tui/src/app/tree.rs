@@ -255,8 +255,9 @@ impl App {
         let Some(first) = targets.first() else {
             return;
         };
-        let shared = targets.iter().all(|target| target.side == first.side);
-        let written = shared.then_some(SideSetting(first.side));
+        let side = first.meta.side;
+        let shared = targets.iter().all(|target| target.meta.side == side);
+        let written = shared.then_some(SideSetting(side));
         let ids = targets.into_iter().map(|target| target.id).collect();
 
         self.choose_side(SideOf::Entries(ids), written);

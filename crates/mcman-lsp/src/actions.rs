@@ -134,7 +134,6 @@ async fn add_needed(
         &modrinth.id,
         entry
             .version()
-            .number()
             .map(str::to_owned)
             .filter(|_| entry.is_pinned()),
     ));

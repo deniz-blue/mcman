@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use mcman_edit::{
     kdl::{self, KdlPack},
     Edit, Entry, PackDocument, PackHeader, ReleaseFile,
@@ -61,10 +59,7 @@ impl PackEntries {
     }
 
     pub fn info(&self, entry: &Entry) -> Option<&ProjectInfo> {
-        let header = Entry::header_above(&self.entries, &entry.id);
-
-        self.projects
-            .get(&EntryKey::of(entry, header.map(Arc::as_ref))?)
+        self.projects.get(&EntryKey::of(entry)?)
     }
 
     pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {

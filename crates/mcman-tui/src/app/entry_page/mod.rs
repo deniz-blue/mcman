@@ -30,23 +30,20 @@ pub struct EntryPage {
     pub scroll: u16,
 }
 
-pub(crate) fn can_be_renamed(entry: &Entry) -> bool {
-    name_field(entry).is_some()
-}
-
-fn name_field(entry: &Entry) -> Option<&EntryField> {
-    if entry.is_an_addon() {
-        return None;
-    }
-    let argument = entry
-        .fields()
-        .iter()
-        .find(|field| field.is_argument && field.kind == FieldKind::Text);
-
-    argument.or_else(|| entry.field("name"))
-}
-
 impl App {
+    pub(crate) fn name_field(&self, entry: &Entry) -> Option<EntryField> {
+        if entry.is_an_addon() {
+            return None;
+        }
+        let mut fields = self.document.fields(&entry.id);
+        let argument = fields
+            .iter()
+            .position(|field| field.is_argument && field.kind == FieldKind::Text);
+        let position = argument.or_else(|| fields.iter().position(|field| field.name == "name"))?;
+
+        Some(fields.swap_remove(position))
+    }
+
     pub(crate) fn open_entry(&mut self, id: EntryId) {
         self.open_page(Page::Entry(EntryPage {
             id,
@@ -102,7 +99,7 @@ impl App {
         let Some(entry) = self.entry_on_page() else {
             return;
         };
-        let Some(field) = name_field(&entry).cloned() else {
+        let Some(field) = self.name_field(&entry) else {
             return;
         };
         self.select_page_row(
@@ -119,7 +116,8 @@ impl App {
     }
 
     pub(crate) fn rename_at_cursor(&mut self) {
-        let Some(entry) = self.current().filter(|entry| name_field(entry).is_some()) else {
+        let is_named = |entry: &&Entry| self.name_field(entry).is_some();
+        let Some(entry) = self.current().filter(is_named) else {
             return;
         };
         let id = entry.id.clone();

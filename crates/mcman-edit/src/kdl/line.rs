@@ -1,129 +1,93 @@
-use std::sync::Arc;
-
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{Errors, KdlNamedNode, KdlRead, NodeDescription, Position};
 use mcman_model::{
     addons::{file::FileAddon, Addon, AddonSource},
-    manifest::{Exclude, Group, IncludedFrom, Line, PackageSelection, Target, TargetMeta},
+    manifest::{IncludedFrom, Line, PackageSelection},
     package::build::{steps::execute::ExecuteStep, PackageBuild},
-    platform::Platform,
     satisfies::exact_version,
 };
 
 use crate::{
     entry_name,
-    kdl::{fields, header, nodes},
-    AddonRow, Entry, EntryId, Folder, Listing, Row, Setting, Version,
+    kdl::{fields, nodes},
+    AddonItem, Entry, EntryId, Item, Listing,
 };
 
-pub fn entry_of(
-    node: &KdlNode,
-    id: EntryId,
-    description: Option<&NodeDescription>,
-    platforms_above: &[Platform],
-) -> Entry {
+pub fn entry_of(node: &KdlNode, id: EntryId, description: Option<&NodeDescription>) -> Entry {
     let Some(description) = description else {
-        let unknown = Row::Setting(Setting::Unknown(""), Vec::new());
-
-        return Entry::new(id, as_written(node), unknown);
+        return Entry::new(id, as_written(node), Item::AsWritten(""));
     };
-    let fields = || fields::of(node, description);
-
-    match Line::read(node) {
-        Some(Line::Directory { path, .. }) => {
-            let row = Row::Folder(Folder::Directory, fields());
-
-            Entry::new(id, path.to_string(), row)
-        }
-        Some(Line::Group(label)) => {
-            let group = Group::read_node(node, &mut Errors::default());
-            let header = Arc::new(header::within(platforms_above, &group));
-            let row = Row::Folder(Folder::Group(header), fields());
-
-            Entry::new(id, label.unwrap_or_default(), row)
-        }
-        Some(Line::Package(package)) => {
-            Entry::new(id, package.name, Row::Folder(Folder::Package, fields()))
-        }
-        Some(Line::Use(addon)) => used(id, &addon.source, node, description),
-        Some(Line::Include(include)) => {
-            let name = match &include.pack().from {
-                IncludedFrom::Location(location) => location.to_string(),
-                IncludedFrom::Use(source) => entry_name(source),
-            };
-
-            Entry::new(id, name, Row::Include(include.kind(), fields()))
-        }
-        Some(Line::Platform(_) | Line::Target(_) | Line::Meta(_)) | None => {
-            by_name(node, id, description)
-        }
-    }
-}
-
-fn setting_of(node_name: &'static str) -> Setting {
-    match node_name {
-        Platform::NODE_NAME => Setting::Platform,
-        Target::NODE_NAME => Setting::Target,
-        TargetMeta::NODE_NAME => Setting::Meta,
-        PackageBuild::NODE_NAME => Setting::Build,
-        ExecuteStep::NODE_NAME => Setting::Execute,
-        PackageSelection::NODE_NAME => Setting::Select,
-        Exclude::NODE_NAME => Setting::Exclude,
-        other => Setting::Unknown(other),
-    }
-}
-
-fn by_name(node: &KdlNode, id: EntryId, description: &NodeDescription) -> Entry {
-    if description.name == Addon::NODE_NAME {
-        let unreadable = Row::Addon(AddonRow::of(Listing::Unreadable));
-
-        return Entry::new(id, as_written(node), unreadable);
-    }
-    let setting = setting_of(description.name);
-    let name = match setting {
-        Setting::Exclude | Setting::Unknown(_) => as_written(node),
-        Setting::Platform
-        | Setting::Target
-        | Setting::Meta
-        | Setting::Build
-        | Setting::Execute
-        | Setting::Select => nodes::argument(node, 0)
-            .unwrap_or(description.name)
-            .to_owned(),
+    let Some(line) = Line::read(node) else {
+        return unread(node, id, description.name);
     };
-    let row = Row::Setting(setting, fields::of(node, description));
+    let name = match &line {
+        Line::Use(addon) => return used(id, &addon.source, node),
+        Line::Directory { path, .. } => path.to_string(),
+        Line::Group(label) => label.clone().unwrap_or_default(),
+        Line::Package(package) => package.name.clone(),
+        Line::Include(include) => match &include.pack().from {
+            IncludedFrom::Location(location) => location.to_string(),
+            IncludedFrom::Use(source) => entry_name(source),
+        },
+        Line::Platform(_) | Line::Target(_) | Line::Meta(_) => {
+            first_argument(node, description.name)
+        }
+    };
 
-    Entry::new(id, name, row)
+    Entry::new(id, name, Item::Line(line))
 }
 
-fn used(id: EntryId, source: &AddonSource, node: &KdlNode, description: &NodeDescription) -> Entry {
+fn first_argument(node: &KdlNode, node_name: &str) -> String {
+    nodes::argument(node, 0).unwrap_or(node_name).to_owned()
+}
+
+fn unread(node: &KdlNode, id: EntryId, node_name: &'static str) -> Entry {
+    let (name, item) = match node_name {
+        Addon::NODE_NAME => {
+            let unreadable = AddonItem::of(Listing::Unreadable);
+
+            (as_written(node), Item::Addon(unreadable))
+        }
+        PackageSelection::NODE_NAME => {
+            let selection = PackageSelection::read_node(node, &mut Errors::default());
+
+            (first_argument(node, node_name), Item::Select(selection))
+        }
+        PackageBuild::NODE_NAME | ExecuteStep::NODE_NAME => {
+            (first_argument(node, node_name), Item::AsWritten(node_name))
+        }
+        _ => (as_written(node), Item::AsWritten(node_name)),
+    };
+
+    Entry::new(id, name, item)
+}
+
+fn used(id: EntryId, source: &AddonSource, node: &KdlNode) -> Entry {
     let written_name = entry_name(source);
     let (name, listing) = if written_name.is_empty() {
         (as_written(node), Listing::Unnamed(source.kind()))
     } else {
         (written_name, Listing::Addon(source.clone()))
     };
-    let number = source.version().map(str::to_owned);
-    let version = if exact_version(source.version()).is_some() {
-        Version::Pinned(number)
-    } else if source.follows_latest() {
-        Version::Latest(number)
-    } else {
-        Version::Other(number)
+    let item = Item::Addon(AddonItem {
+        version: source.version().map(str::to_owned),
+        is_pinned: exact_version(source.version()).is_some(),
+        ..AddonItem::of(listing)
+    });
+
+    Entry::new(id, name, item)
+}
+
+pub fn details(node: &KdlNode) -> Vec<(&'static str, String)> {
+    let Some(Line::Use(addon)) = Line::read(node) else {
+        return Vec::new();
     };
-    let details = match source {
-        AddonSource::File(file) => installed_as(file),
-        _ => None,
-    };
-    let row = AddonRow {
-        version,
-        fields: fields::of_source(source, node, description),
-        details: details.into_iter().collect(),
-        ..AddonRow::of(listing)
+    let AddonSource::File(file) = &addon.source else {
+        return Vec::new();
     };
 
-    Entry::new(id, name, Row::Addon(row))
+    installed_as(file).into_iter().collect()
 }
 
 fn installed_as(file: &FileAddon) -> Option<(&'static str, String)> {

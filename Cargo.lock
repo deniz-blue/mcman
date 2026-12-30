@@ -3140,6 +3140,7 @@ dependencies = [
  "mcman-edit",
  "mcman-editing",
  "mcman-io",
+ "mcman-kdl",
  "mcman-mmc",
  "mcman-model",
  "mcman-ops",

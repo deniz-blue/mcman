@@ -265,6 +265,16 @@ impl Platform {
         self.kind.type_name()
     }
 
+    pub fn follows_latest(&self) -> bool {
+        let facts = self.kind.facts();
+        let takes_one = [&facts.version, &facts.build]
+            .into_iter()
+            .flatten()
+            .any(|entry| entry.meaning != DOES_NOTHING_YET);
+
+        takes_one && self.version.is_none() && self.build.is_none()
+    }
+
     pub fn title(&self) -> &'static str {
         self.kind.facts().title
     }

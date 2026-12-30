@@ -158,7 +158,6 @@ impl TitleBar {
         let mut version = app
             .top
             .version()
-            .number()
             .filter(|_| app.shows_the_tree())
             .map(|version| format!(" {version}"))
             .unwrap_or_default();

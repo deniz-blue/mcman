@@ -4,7 +4,7 @@ use std::{
 };
 
 use mcman_edit::{Edit, Entry, EntryId, PackDocument, ReleaseFile};
-use mcman_editing::describe::DescriptionKey;
+use mcman_editing::{describe::DescriptionKey, lookup::EntryKey};
 use mcman_model::addons::modrinth::ModrinthAddon;
 
 use crate::{
@@ -90,6 +90,13 @@ impl App {
         self.marks.clear();
     }
 
+    pub(crate) fn details_of(&self, entry: &Entry) -> Vec<(&'static str, String)> {
+        let mut details = self.document.details(&entry.id);
+        details.extend(self.locked.details(entry));
+
+        details
+    }
+
     pub(crate) fn read_entries(&self) -> Vec<Entry> {
         let mut entries = self.document.entries();
         self.locked.fill(&mut entries);
@@ -143,10 +150,8 @@ impl App {
     }
 
     fn any_unknown(&self, entries: &[Entry]) -> bool {
-        Entry::walk(entries).any(|entry| {
-            self.key_of(entry)
-                .is_some_and(|key| !self.projects.contains_key(&key))
-        })
+        Entry::walk(entries)
+            .any(|entry| EntryKey::of(entry).is_some_and(|key| !self.projects.contains_key(&key)))
     }
 
     pub(crate) fn undo(&mut self) {
@@ -177,7 +182,7 @@ impl App {
     pub(crate) fn newer(&self, entry: &Entry) -> Option<ReleaseFile> {
         let release = self.info(entry)?.newer.clone()?;
 
-        (entry.version().number() != Some(release.version_number.as_str())).then_some(release)
+        (entry.version() != Some(release.version_number.as_str())).then_some(release)
     }
 
     pub(crate) fn updatable(&self) -> Vec<EntryId> {

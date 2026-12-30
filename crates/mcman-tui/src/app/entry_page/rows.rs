@@ -1,6 +1,7 @@
-use mcman_edit::{Entry, EntryField, EntryId, FieldKind, Listing, Row, Setting};
+use mcman_edit::{Entry, EntryField, EntryId, FieldKind, Item, Listing};
 use mcman_editing::project_page::has_project_page;
 use mcman_model::addons::AddonKind;
+use mcman_model::manifest::Line;
 
 use crate::app::{disk_path as path_of, is_a_client_target, project_of, App};
 
@@ -95,8 +96,8 @@ fn is_of_your_own_files(entry: &Entry) -> bool {
 fn where_it_comes_from(entry: &Entry) -> Option<PageRow> {
     if is_of_your_own_files(entry) {
         let is_unnamed = entry
-            .addon_row()
-            .is_some_and(|row| matches!(row.listing, Listing::Unnamed(_)));
+            .addon_item()
+            .is_some_and(|addon| matches!(addon.listing, Listing::Unnamed(_)));
 
         return (!is_unnamed).then(|| PageRow::From(entry.name.clone()));
     }
@@ -106,31 +107,31 @@ fn where_it_comes_from(entry: &Entry) -> Option<PageRow> {
     Some(PageRow::Source { kind, has_page })
 }
 
-fn node_parts(entry: &Entry) -> PageParts {
-    let is_unwritten_checksum =
-        |field: &&EntryField| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());
-    let fields = entry
-        .fields()
-        .iter()
-        .filter(|field| !is_unwritten_checksum(field))
-        .cloned()
-        .map(PageRow::Field);
-
-    PageParts {
-        problems: entry
-            .problem
-            .clone()
-            .map(PageRow::Problem)
-            .into_iter()
-            .collect(),
-        fields: fields.collect(),
-        ..PageParts::default()
-    }
-}
-
 impl App {
+    fn node_parts(&self, entry: &Entry) -> PageParts {
+        let is_unwritten_checksum =
+            |field: &EntryField| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());
+        let fields = self
+            .document
+            .fields(&entry.id)
+            .into_iter()
+            .filter(|field| !is_unwritten_checksum(field))
+            .map(PageRow::Field);
+
+        PageParts {
+            problems: entry
+                .problem
+                .clone()
+                .map(PageRow::Problem)
+                .into_iter()
+                .collect(),
+            fields: fields.collect(),
+            ..PageParts::default()
+        }
+    }
+
     fn target_parts(&self, target: &Entry) -> PageParts {
-        let mut parts = node_parts(target);
+        let mut parts = self.node_parts(target);
         if self.document.builds_targets() {
             parts
                 .buttons
@@ -148,10 +149,10 @@ impl App {
     }
 
     fn pack_parts(&self, pack: &Entry) -> PageParts {
-        let made_for = pack
-            .details()
-            .iter()
-            .map(|(label, value)| PageRow::Info(label, value.clone()));
+        let made_for = self
+            .details_of(pack)
+            .into_iter()
+            .map(|(label, value)| PageRow::Info(label, value));
         let info = [
             PageRow::Info("format", self.file.format_name().to_owned()),
             PageRow::Info("path", self.file_path().display().to_string()),
@@ -164,7 +165,12 @@ impl App {
                 .cloned()
                 .map(PageRow::Problem)
                 .collect(),
-            fields: pack.fields().iter().cloned().map(PageRow::Field).collect(),
+            fields: self
+                .document
+                .fields(&pack.id)
+                .into_iter()
+                .map(PageRow::Field)
+                .collect(),
             buttons: (updatable > 0)
                 .then_some(PageRow::UpdateAll(updatable))
                 .into_iter()
@@ -197,8 +203,12 @@ impl App {
         parts
             .fields
             .extend(actions.set_side.then_some(PageRow::Side));
-        let listed = entry.fields().iter().filter(|field| is_listed(field));
-        parts.fields.extend(listed.cloned().map(PageRow::Field));
+        let listed = self
+            .document
+            .fields(&entry.id)
+            .into_iter()
+            .filter(is_listed);
+        parts.fields.extend(listed.map(PageRow::Field));
         let says_overwrite = Entry::effective_overwrite(&self.entries, &entry.id).is_some();
         if is_of_your_own_files(entry) || says_overwrite {
             parts.fields.push(PageRow::Overwrite);
@@ -221,12 +231,12 @@ impl App {
     }
 
     pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
-        let mut parts = match entry.row {
-            Row::Pack { .. } => self.pack_parts(entry),
-            Row::Setting(Setting::Target, _) => self.target_parts(entry),
-            Row::Addon(_) | Row::File(_) => self.addon_parts(entry),
-            Row::Folder(..) | Row::Setting(..) | Row::Include(..) | Row::OnDisk(_) => {
-                node_parts(entry)
+        let mut parts = match entry.item {
+            Item::Pack { .. } => self.pack_parts(entry),
+            Item::Line(Line::Target(_)) => self.target_parts(entry),
+            Item::Addon(_) | Item::File { .. } => self.addon_parts(entry),
+            Item::Line(_) | Item::Select(_) | Item::Folder | Item::OnDisk | Item::AsWritten(_) => {
+                self.node_parts(entry)
             }
         };
         if self.can_be_moved_elsewhere(entry) {

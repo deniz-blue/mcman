@@ -156,7 +156,7 @@ impl App {
         if version_is_picked_from_a_list(entry) {
             self.open_versions_of_entry(entry);
         } else {
-            let written = entry.version().number().map(str::to_owned);
+            let written = entry.version().map(str::to_owned);
             self.start_typing(field.to_owned(), FieldKind::Text, written);
         }
     }
@@ -180,7 +180,7 @@ impl App {
             matches!(row, PageRow::Side)
                 || matches!(row, PageRow::Field(field) if field.name == AddonMeta::SIDE_PROPERTY)
         });
-        let written = Some(SideSetting(entry.side));
+        let written = Some(SideSetting(entry.meta.side));
         self.choose_side(SideOf::Entries(vec![entry.id]), written);
     }
 

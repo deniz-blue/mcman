@@ -13,11 +13,11 @@ use crate::{
     directories::in_directories,
     files::{FilesByPath, PackFiles},
     modpack::{
-        check_project_is_new, file_entry, file_name, folder_at, inside_the_pack, is_override,
-        joined, json, pack_entry_of, set_pack_field, PackField,
+        check_project_is_new, file_entry, file_name, folder_at, in_pack, inside_the_pack,
+        is_override, joined, json, pack_fields, set_pack_field, PackField,
     },
-    Actions, AddonRow, DocumentKind, Edit, EditError, Entry, EntryId, FileRewrite, InsertionPoint,
-    Listing, NewAddon, PackDocument, PackHeader, ReleaseFile, Row,
+    Actions, AddonItem, DocumentKind, Edit, EditError, Entry, EntryField, EntryId, FileRewrite,
+    InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -276,11 +276,26 @@ fn env_for(side: Side, held: Option<MrpackEnv>) -> MrpackEnv {
 fn download_entry(file: &MrpackFile, found: Option<&ModrinthAddon>) -> Entry {
     let path = file.path.to_string();
     let (folder, name) = path.rsplit_once('/').unwrap_or(("", &path));
-    let url = file.url().unwrap_or_default();
     let listing = match found {
         Some(addon) => Listing::Addon(AddonSource::Modrinth(addon.clone())),
         None => Listing::Unnamed(AddonKind::Download),
     };
+    let item = Item::Addon(AddonItem {
+        sha512: file
+            .hashes
+            .get(ChecksumAlgorithm::Sha512)
+            .map(str::to_owned),
+        ..AddonItem::of(listing)
+    });
+
+    let mut entry = Entry::new(EntryId(path.clone()), name, item);
+    entry.folder = folder.to_owned();
+    entry.meta.side = file.env.map(|_| file.side());
+
+    entry
+}
+
+fn download_details(file: &MrpackFile) -> Vec<(&'static str, String)> {
     let env = file.env.map(|env| {
         let word = |support| match support {
             MrpackSupport::Required => "required",
@@ -293,29 +308,17 @@ fn download_entry(file: &MrpackFile, found: Option<&ModrinthAddon>) -> Entry {
     });
     let (algorithm, hash) = file.hashes.strongest();
     let details = [
-        ("file", Some(path.clone())),
-        ("url", Some(url.to_owned())),
+        ("file", Some(file.path.to_string())),
+        ("url", Some(file.url().unwrap_or_default().to_owned())),
         ("hash", Some(format!("{} {hash}", algorithm.name()))),
         ("size", Some(format!("{} bytes", file.file_size))),
         ("env", env),
     ];
-    let row = AddonRow {
-        sha512: file
-            .hashes
-            .get(ChecksumAlgorithm::Sha512)
-            .map(str::to_owned),
-        details: details
-            .into_iter()
-            .filter_map(|(label, value)| Some((label, value?)))
-            .collect(),
-        ..AddonRow::of(listing)
-    };
 
-    let mut entry = Entry::new(EntryId(path.clone()), name, Row::Addon(row));
-    entry.folder = folder.to_owned();
-    entry.side = file.env.map(|_| file.side());
-
-    entry
+    details
+        .into_iter()
+        .filter_map(|(label, value)| Some((label, value?)))
+        .collect()
 }
 
 fn entry_of_file(name: &str) -> Entry {
@@ -351,35 +354,39 @@ impl PackDocument for MrpackDocument {
         )
     }
 
-    fn pack_entry(&self) -> Entry {
-        let index = json::parsed(&self.files.current, INDEX_NAME).unwrap_or_default();
+    fn fields(&self, id: &EntryId) -> Vec<EntryField> {
+        pack_fields(id, &self.files.current, INDEX_NAME, &FIELDS)
+    }
 
-        pack_entry_of(&self.header(), &index, &FIELDS)
+    fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
+        if *id == EntryId::of_the_pack() {
+            return self.header().version_details();
+        }
+
+        match self.listed_file(id) {
+            Some(file) => download_details(&file),
+            None => in_pack(&self.files.current, id, override_path(&id.0).is_some()),
+        }
     }
 
     fn actions(&self, entry: &Entry) -> Actions {
-        match &entry.row {
-            Row::Addon(row) => {
-                let is_known = row.listing.addon().is_some();
+        let Item::Addon(addon) = &entry.item else {
+            let remove = entry.is_a_file() && is_override(entry);
 
-                Actions {
-                    remove: true,
-                    relocate: true,
-                    set_side: true,
-                    update: is_known,
-                    pin: false,
-                    version_field: is_known.then_some("version"),
-                }
-            }
-            Row::File(_) => Actions {
-                remove: is_override(entry),
+            return Actions {
+                remove,
                 ..Actions::NONE
-            },
-            Row::Pack { .. }
-            | Row::Folder(..)
-            | Row::Setting(..)
-            | Row::Include(..)
-            | Row::OnDisk(_) => Actions::NONE,
+            };
+        };
+        let is_known = addon.listing.addon().is_some();
+
+        Actions {
+            remove: true,
+            relocate: true,
+            set_side: true,
+            update: is_known,
+            pin: false,
+            version_field: is_known.then_some("version"),
         }
     }
 

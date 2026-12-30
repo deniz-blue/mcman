@@ -4,7 +4,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tui_input::Input;
 
 use crate::{
-    app::{can_be_renamed, is_a_client_target, keys::moved, App, Page},
+    app::{is_a_client_target, keys::moved, App, Page},
     icons::Icon,
     worker::WorkerRequest,
 };
@@ -245,7 +245,10 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
             Shortcut::of("F2", KeyCode::F(2)),
             Shortcut::letter("r", 'r'),
         ],
-        |app| app.current().is_some_and(can_be_renamed),
+        |app| {
+            app.current()
+                .is_some_and(|entry| app.name_field(entry).is_some())
+        },
         App::rename_at_cursor,
     ),
     MOVE,
@@ -466,10 +469,7 @@ impl App {
 
     pub(crate) fn folder_of_the_target(&self) -> Option<PathBuf> {
         let target = self.target_under_the_cursor()?;
-        let written = target
-            .field("path")
-            .and_then(|field| field.value.as_ref().or(field.default.as_ref()));
-        let folder = self.root().join(written.map_or("./", String::as_str));
+        let folder = self.root().join(target.target()?.path.as_ref()?);
 
         folder.is_dir().then_some(folder)
     }

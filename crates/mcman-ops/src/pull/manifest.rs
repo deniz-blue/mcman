@@ -1,6 +1,6 @@
 use mcman_edit::{
-    kdl::KdlPack, Edit, Entry, EntryId, FieldValue, Folder, InsertionPoint, NewAddon, PackDocument,
-    ReleaseFile, Row, Setting,
+    kdl::KdlPack, Edit, Entry, EntryId, FieldValue, InsertionPoint, NewAddon, PackDocument,
+    ReleaseFile,
 };
 use mcman_io::relative_path::RelativePath;
 use mcman_types::Side;
@@ -31,10 +31,10 @@ impl ManifestLayout {
 
     fn read(&mut self, entries: &[Entry], groups: &mut Vec<EntryId>, side_above: Option<Side>) {
         for entry in entries {
-            let side = entry.side.or(side_above);
-            if matches!(entry.row, Row::Setting(Setting::Target, _)) {
+            let side = entry.meta.side.or(side_above);
+            if entry.target().is_some() {
                 self.targets.push((entry.name.clone(), groups.clone()));
-            } else if matches!(entry.row, Row::Folder(Folder::Directory, _)) {
+            } else if entry.is_a_directory() {
                 self.folders.push(DirLine {
                     id: entry.id.clone(),
                     groups: groups.clone(),
@@ -42,7 +42,7 @@ impl ManifestLayout {
                     side,
                 });
                 self.read(&entry.children, groups, side);
-            } else if entry.group_header().is_some() {
+            } else if entry.is_a_group() {
                 groups.push(entry.id.clone());
                 self.read(&entry.children, groups, side);
                 groups.pop();

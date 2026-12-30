@@ -266,14 +266,14 @@ async fn an_mrpack_is_edited_in_place_and_keeps_the_rest() {
     open.document
         .identify_files(&HashMap::from([(sha512("old"), found)]));
     assert_eq!(open.document.header().loaders, ["fabric"]);
-    assert_eq!(open.document.pack_entry().version().number(), None);
+    assert_eq!(open.document.pack_entry().version(), None);
     for (entry, own) in [
         ("mods/sodium.jar", Some(Side::Client)),
         ("client-overrides/config/b.toml", Some(Side::Client)),
         ("server-overrides/server.properties", Some(Side::Server)),
         ("overrides/config/a.toml", None),
     ] {
-        assert_eq!(row(&open, entry).side, own, "{entry}");
+        assert_eq!(row(&open, entry).meta.side, own, "{entry}");
     }
     assert_eq!(
         row(&open, "mods/sodium.jar").modrinth_version_id(),
@@ -368,11 +368,11 @@ async fn a_curseforge_zip_is_edited_and_carries_other_mods_as_files() {
     zip_of(&path, &curseforge_files());
     let mut open = opened(&path);
     assert_eq!(open.document.header().loaders, ["forge"]);
-    assert_eq!(open.document.pack_entry().version().number(), None);
+    assert_eq!(open.document.pack_entry().version(), None);
     let listed = row(&open, "project:238222");
     let actions = open.document.actions(&listed);
     assert_eq!((actions.set_side, actions.update), (false, true));
-    assert_eq!(listed.version().number(), Some("100"));
+    assert_eq!(listed.version(), Some("100"));
 
     let mut journeymap = download("journeymap", "https://example.com/j.jar");
     journeymap.curseforge = Some(CurseForgeOrigin {
@@ -476,9 +476,9 @@ async fn a_packweave_pack_is_edited_with_its_index() {
     }
     let folder = project.path("weave");
     let mut open = opened(&folder);
-    assert_eq!(open.document.pack_entry().version().number(), None);
+    assert_eq!(open.document.pack_entry().version(), None);
     assert_eq!(
-        row(&open, "overrides/config/client.toml").side,
+        row(&open, "overrides/config/client.toml").meta.side,
         Some(Side::Client)
     );
 
@@ -689,7 +689,7 @@ async fn an_instance_is_edited_jar_by_jar() {
     assert_eq!(indexed.modrinth().expect("known").id, "AANobbMI");
     let unknown = row(&open, UNKNOWN);
     assert_eq!(
-        (unknown.name.as_str(), unknown.version().number()),
+        (unknown.name.as_str(), unknown.version()),
         ("Unknown Mod", Some("1.0"))
     );
     assert!(row(&open, OFF).is_disabled());
@@ -878,7 +878,7 @@ async fn a_manifest_opens_with_its_lockfile_and_is_saved_with_it() {
     open.locked.fill(&mut entries);
     let lithium_of = |group: usize| {
         let lithium = &entries[group].children[1].children[0];
-        lithium.version().number().map(str::to_owned)
+        lithium.version().map(str::to_owned)
     };
     assert_eq!(lithium_of(1).as_deref(), Some("1-neoforge"));
     assert_eq!(lithium_of(2).as_deref(), Some("1-fabric"));

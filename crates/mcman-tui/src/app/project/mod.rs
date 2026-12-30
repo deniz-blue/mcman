@@ -355,7 +355,7 @@ impl App {
     pub(crate) fn version_held(&self, entry: &Entry) -> Option<String> {
         let locked = || self.info(entry)?.version_number.clone();
 
-        entry.version().number().map(str::to_owned).or_else(locked)
+        entry.version().map(str::to_owned).or_else(locked)
     }
 }
 

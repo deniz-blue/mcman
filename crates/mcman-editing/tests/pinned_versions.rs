@@ -195,10 +195,7 @@ fn another_channel_is_looked_up_again() {
             .expect("it parses");
         let entries = pack.entries();
 
-        entries
-            .iter()
-            .find_map(|entry| EntryKey::of(entry, None))
-            .expect("a mod")
+        entries.iter().find_map(EntryKey::of).expect("a mod")
     };
 
     assert_ne!(

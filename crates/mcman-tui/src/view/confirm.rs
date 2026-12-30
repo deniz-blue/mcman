@@ -24,13 +24,14 @@ fn folder_label(app: &App, entry: &Entry) -> Vec<Span<'static>> {
         "." => "./".to_owned(),
         name => format!("{}/", name.trim_start_matches("./").trim_end_matches('/')),
     };
-    let mut label = match (entry.group_header(), icons) {
-        (Some(_), _) => after_icon(app, Icon::Group, &entry.name),
-        (_, IconSet::Plain) => vec![Span::raw(name)],
+    let mut label = match icons {
+        _ if entry.is_a_group() => after_icon(app, Icon::Group, &entry.name),
+        IconSet::Plain => vec![Span::raw(name)],
         _ => after_icon(app, Icon::FolderOpen, &name),
     };
     label.extend(
         entry
+            .meta
             .side
             .map(|side| Span::raw(format!(" ({})", side.name()))),
     );

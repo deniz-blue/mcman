@@ -2,10 +2,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_types::Side;
 
 use crate::{files::FilesByPath, EditError};
-use crate::{
-    Entry, EntryField, EntryId, FieldKind, FieldValue, FileRow, InsertionPoint, NewAddon,
-    PackHeader, Row,
-};
+use crate::{Entry, EntryField, EntryId, FieldKind, FieldValue, InsertionPoint, Item, NewAddon};
 
 mod curseforge;
 mod json;
@@ -22,25 +19,28 @@ struct PackField {
     required: bool,
 }
 
-fn pack_entry_of(header: &PackHeader, manifest: &serde_json::Value, fields: &[PackField]) -> Entry {
-    let fields = fields
+fn pack_fields(
+    id: &EntryId,
+    files: &FilesByPath,
+    manifest: &str,
+    fields: &[PackField],
+) -> Vec<EntryField> {
+    if *id != EntryId::of_the_pack() {
+        return Vec::new();
+    }
+    let written: serde_json::Value = json::parsed(files, manifest).unwrap_or_default();
+
+    fields
         .iter()
         .map(|field| EntryField {
             name: field.label.to_owned(),
-            value: manifest[field.key].as_str().map(str::to_owned),
+            value: written[field.key].as_str().map(str::to_owned),
             default: None,
             kind: FieldKind::Text,
             required: field.required,
             is_argument: false,
         })
-        .collect();
-    let row = Row::Pack {
-        version: None,
-        fields,
-        details: header.version_details(),
-    };
-
-    Entry::new(EntryId::of_the_pack(), header.name.clone(), row)
+        .collect()
 }
 
 fn set_pack_field(
@@ -76,20 +76,26 @@ fn set_pack_field(
 
 fn file_entry(id: &str, shown_at: &str, side: Option<Side>) -> Entry {
     let (folder, name) = shown_at.rsplit_once('/').unwrap_or(("", shown_at));
-    let details = (id != shown_at).then(|| ("in pack", id.to_owned()));
-    let row = Row::File(FileRow {
-        details: details.into_iter().collect(),
-        ..FileRow::default()
-    });
-    let mut entry = Entry::new(EntryId(id.to_owned()), name, row);
+    let item = Item::File {
+        version: None,
+        is_disabled: false,
+    };
+    let mut entry = Entry::new(EntryId(id.to_owned()), name, item);
     entry.folder = folder.to_owned();
-    entry.side = side;
+    entry.meta.side = side;
 
     entry
 }
 
 fn is_override(entry: &Entry) -> bool {
     entry.id.0 != joined(&entry.folder, &entry.name)
+}
+
+fn in_pack(files: &FilesByPath, id: &EntryId, is_an_override: bool) -> Vec<(&'static str, String)> {
+    (is_an_override && files.contains_key(&id.0))
+        .then(|| ("in pack", id.0.clone()))
+        .into_iter()
+        .collect()
 }
 
 pub(crate) fn file_name(name: &str) -> Result<&str, EditError> {

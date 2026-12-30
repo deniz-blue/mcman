@@ -171,7 +171,14 @@ impl App {
         let Some(entry) = self.entry_by_id(&id) else {
             return;
         };
-        let written = |field: &str| entry.field(field)?.value.clone();
+        let fields = self.document.fields(&entry.id);
+        let written = |name: &str| {
+            fields
+                .iter()
+                .find(|field| field.name == name)?
+                .value
+                .clone()
+        };
         let old = written(&field);
 
         if old.as_deref() != Some(name) {

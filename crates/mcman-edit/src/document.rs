@@ -14,7 +14,9 @@ use mcman_model::{
 };
 use mcman_types::Side;
 
-use crate::{Actions, Edit, EditError, Entry, EntryId, FileContents, InsertionPoint, Row};
+use crate::{
+    Actions, Edit, EditError, Entry, EntryField, EntryId, FileContents, InsertionPoint, Item,
+};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackHeader {
@@ -97,12 +99,23 @@ pub trait PackDocument: DynClone + Send + Sync {
 
     fn actions(&self, entry: &Entry) -> Actions;
 
+    fn fields(&self, _id: &EntryId) -> Vec<EntryField> {
+        Vec::new()
+    }
+
+    fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
+        if *id == EntryId::of_the_pack() {
+            self.header().version_details()
+        } else {
+            Vec::new()
+        }
+    }
+
     fn takes(&self, entry: &Entry) -> Vec<&'static str> {
-        match entry.row {
-            Row::Pack { .. } | Row::Folder(..) => vec![Addon::NODE_NAME],
-            Row::Setting(..) | Row::Include(..) | Row::Addon(_) | Row::File(_) | Row::OnDisk(_) => {
-                Vec::new()
-            }
+        if matches!(entry.item, Item::Pack { .. } | Item::Folder) {
+            vec![Addon::NODE_NAME]
+        } else {
+            Vec::new()
         }
     }
 

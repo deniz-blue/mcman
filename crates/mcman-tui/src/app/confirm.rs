@@ -1,10 +1,9 @@
 use std::collections::HashMap;
 
-use mcman_edit::{
-    entry_name, Edit, EditError, Entry, EntryId, Folder, InsertionPoint, NewAddon, Row,
-};
+use mcman_edit::{entry_name, Edit, EditError, Entry, EntryId, InsertionPoint, Item, NewAddon};
 use mcman_editing::{additions::PlannedAddons, find::SearchResult, source_kind::SourceKind};
 use mcman_model::addons::{AddonKind, AddonSource};
+use mcman_model::manifest::Line;
 use mcman_model::project_kind::ProjectKind;
 use mcman_types::Side;
 
@@ -258,7 +257,7 @@ impl App {
             .map(|moved| moved.node_name());
         let is_offered = |holder: &Entry| match moved_node {
             Some(node) => self.document.takes(holder).contains(&node),
-            None => matches!(holder.row, Row::Folder(Folder::Directory, _)),
+            None => holder.is_a_directory(),
         };
         let is_offered_at_the_top =
             moved_node.is_none_or(|node| self.document.takes(&self.top).contains(&node));
@@ -414,7 +413,7 @@ impl App {
 
         Entry::lineage(&self.entries, &anchor.id)?
             .into_iter()
-            .find(|entry| matches!(entry.row, Row::Include(..)))
+            .find(|entry| matches!(entry.item, Item::Line(Line::Include(_))))
             .or(Some(anchor))
     }
 
@@ -446,7 +445,7 @@ impl App {
             .iter()
             .rev()
             .skip(1)
-            .any(|entry| matches!(entry.row, Row::Folder(Folder::Package, _)));
+            .any(|entry| matches!(entry.item, Item::Line(Line::Package(_))));
         let already_in = inside.split('/').any(|segment| segment == folder);
 
         match current {
@@ -548,10 +547,7 @@ fn holds(entries: &[Entry], kind: AddonKind, name: &str) -> bool {
 }
 
 fn is_directory_or_group(entry: &Entry) -> bool {
-    matches!(
-        entry.row,
-        Row::Folder(Folder::Directory | Folder::Group(_), _)
-    )
+    entry.is_a_directory() || entry.is_a_group()
 }
 
 fn folders_below<'a>(
@@ -576,9 +572,7 @@ fn folders_below<'a>(
 
 fn directory_nearby(lineage: &[&Entry], folder: &str) -> Option<EntryId> {
     let is_section = |entry: &&&Entry| {
-        matches!(entry.row, Row::Folder(Folder::Group(_), _))
-            || matches!(entry.row, Row::Folder(Folder::Directory, _))
-                && entry.inner_folder() == entry.folder
+        entry.is_a_group() || entry.is_a_directory() && entry.inner_folder() == entry.folder
     };
 
     lineage.iter().rev().filter(is_section).find_map(|section| {

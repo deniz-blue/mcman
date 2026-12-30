@@ -1,4 +1,6 @@
-use mcman_edit::{Entry, EntryId, Folder, Row, Setting};
+use mcman_edit::{Entry, EntryId, Item};
+use mcman_kdl::KdlNamedNode;
+use mcman_model::{manifest::Line, package::build::PackageBuild};
 
 use crate::{
     app::{App, EntryPage, Page},
@@ -122,10 +124,8 @@ impl App {
             crumbs.push(self.folder_crumb(folder, Go::Entry(folder.id.clone())));
         }
         let is_a_node_with_its_own_icon = matches!(
-            entry.row,
-            Row::Setting(Setting::Target | Setting::Platform, _)
-                | Row::Include(..)
-                | Row::Folder(Folder::Group(_), _)
+            entry.item,
+            Item::Line(Line::Target(_) | Line::Platform(_) | Line::Include(_) | Line::Group(_))
         );
         let icons = if is_a_node_with_its_own_icon {
             icons_of(self, entry).collect()
@@ -140,11 +140,11 @@ impl App {
     }
 
     fn folder_crumb(&self, entry: &Entry, go: Go) -> Crumb {
-        let icon = match entry.row {
-            Row::Folder(Folder::Group(_), _) => Icon::Group,
-            Row::Folder(Folder::Package, _) => Icon::Box,
+        let icon = match entry.item {
+            Item::Line(Line::Group(_)) => Icon::Group,
+            Item::Line(Line::Package(_)) => Icon::Box,
             _ if entry.is_copied_folder() => Icon::Box,
-            Row::Setting(Setting::Build, _) => Icon::Build,
+            Item::AsWritten(PackageBuild::NODE_NAME) => Icon::Build,
             _ => Icon::FolderOpen,
         };
         let name = match entry.name.as_str() {

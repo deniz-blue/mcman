@@ -1,21 +1,21 @@
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{Errors, KdlNamedNode, KdlRead, NodeDescription};
 use mcman_model::{
-    addons::AddonMeta,
-    manifest::{Group, Manifest, TargetMeta},
+    addons::{Addon, AddonMeta},
+    manifest::{Group, Line, Manifest, TargetMeta},
     platform::Platform,
 };
 
 use crate::{
     kdl::{
-        describe, fields,
-        line::entry_of,
+        describe, fields, header,
+        line::{self, entry_of},
         nodes,
         problems::{self, KdlProblem},
     },
-    Entry, EntryField, EntryId, Folder, ListedIn, Row,
+    Entry, EntryField, EntryId, Item, ListedIn, PackHeader,
 };
 
 #[derive(Clone, Default)]
@@ -23,6 +23,7 @@ struct Inherited {
     folder: String,
     listed_in: ListedIn,
     platforms: Vec<Platform>,
+    group_header: Option<Arc<PackHeader>>,
 }
 
 struct Reading<'a> {
@@ -51,28 +52,56 @@ pub fn entries(text: &str, updated: &BTreeMap<String, String>) -> Vec<Entry> {
 }
 
 pub fn pack_entry(text: &str, name: &str) -> Entry {
-    let document = Manifest::read_text(text).document;
-    let mut fields = Vec::new();
-    if let Some(meta) = describe::of_the_file().child(TargetMeta::NODE_NAME) {
-        fields = fields::of(&KdlNode::new(TargetMeta::NODE_NAME), &meta);
-        for node in root_metas(document.nodes()) {
-            overlay(&mut fields, fields::of(node, &meta));
-        }
-    }
-    let written = fields.iter().find(|field| field.name == "name");
-    let written = written.and_then(|field| field.value.clone());
-    let version = fields.iter().find(|field| field.name == "version");
-    let row = Row::Pack {
-        version: version.and_then(|field| field.value.clone()),
-        fields,
-        details: Vec::new(),
+    let fields = pack_fields(text);
+    let written = |wanted: &str| {
+        let field = fields.iter().find(|field| field.name == wanted);
+
+        field.and_then(|field| field.value.clone())
+    };
+    let name = written("name").unwrap_or_else(|| name.to_owned());
+    let pack = Item::Pack {
+        version: written("version"),
     };
 
-    Entry::new(
-        EntryId::of_the_pack(),
-        written.unwrap_or_else(|| name.to_owned()),
-        row,
-    )
+    Entry::new(EntryId::of_the_pack(), name, pack)
+}
+
+fn pack_fields(text: &str) -> Vec<EntryField> {
+    let document = Manifest::read_text(text).document;
+    let Some(meta) = describe::of_the_file().child(TargetMeta::NODE_NAME) else {
+        return Vec::new();
+    };
+    let mut fields = fields::of(&KdlNode::new(TargetMeta::NODE_NAME), &meta);
+    for node in root_metas(document.nodes()) {
+        overlay(&mut fields, fields::of(node, &meta));
+    }
+
+    fields
+}
+
+pub fn fields(text: &str, id: &EntryId) -> Vec<EntryField> {
+    if *id == EntryId::of_the_pack() {
+        return pack_fields(text);
+    }
+    let document = Manifest::read_text(text).document;
+    let Ok(chain) = nodes::chain(&document, id) else {
+        return Vec::new();
+    };
+    let (Some(node), Some(description)) = (chain.last(), describe::of_chain(&chain)) else {
+        return Vec::new();
+    };
+
+    match Line::read(node) {
+        Some(Line::Use(addon)) => fields::of_source(&addon.source, node, &description),
+        _ if description.name == Addon::NODE_NAME => Vec::new(),
+        _ => fields::of(node, &description),
+    }
+}
+
+pub fn details(text: &str, id: &EntryId) -> Vec<(&'static str, String)> {
+    let document = Manifest::read_text(text).document;
+
+    nodes::node(&document, id).map_or_else(|_| Vec::new(), line::details)
 }
 
 pub fn root_metas(nodes: &[KdlNode]) -> impl Iterator<Item = &KdlNode> {
@@ -116,12 +145,7 @@ impl Reading<'_> {
             .map(|(index, node)| {
                 let indices: Vec<usize> = above.iter().copied().chain([index]).collect();
                 let description = parent.and_then(|parent| parent.child(node.name().value()));
-                let mut entry = entry_of(
-                    node,
-                    nodes::id_of(&indices),
-                    description.as_ref(),
-                    &inherited.platforms,
-                );
+                let mut entry = entry_of(node, nodes::id_of(&indices), description.as_ref());
                 self.update_version(&mut entry);
                 dress(&mut entry, node, inherited);
                 let inner = inside(&entry, node, inherited);
@@ -138,8 +162,8 @@ impl Reading<'_> {
 
     fn update_version(&self, entry: &mut Entry) {
         let updated = self.updated.get(&entry.name);
-        if let (Row::Addon(row), Some(number)) = (&mut entry.row, updated) {
-            row.version = row.version.clone().with_number(number.clone());
+        if let (Item::Addon(addon), Some(number)) = (&mut entry.item, updated) {
+            addon.version = Some(number.clone());
         }
     }
 
@@ -164,13 +188,16 @@ impl Reading<'_> {
 }
 
 fn dress(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
-    let meta = AddonMeta::read_node(node, &mut Errors::default());
-
-    entry.side = meta.side;
-    entry.overwrite = meta.overwrite;
+    entry.meta = AddonMeta::read_node(node, &mut Errors::default());
     entry.folder.clone_from(&inherited.folder);
-    if let Row::Addon(row) = &mut entry.row {
-        row.listed_in = inherited.listed_in;
+    entry.group_header.clone_from(&inherited.group_header);
+    if let Item::Addon(addon) = &mut entry.item {
+        addon.listed_in = inherited.listed_in;
+    }
+    if entry.is_a_group() {
+        let group = Group::read_node(node, &mut Errors::default());
+        let header = header::within(&inherited.platforms, &group);
+        entry.group_header = Some(Arc::new(header));
     }
 }
 
@@ -184,15 +211,21 @@ fn platforms_of(group: &Group) -> Vec<Platform> {
 
 fn inside(entry: &Entry, node: &KdlNode, inherited: &Inherited) -> Inherited {
     let mut inner = inherited.clone();
-    if entry.group_header().is_some() {
-        let group = Group::read_node(node, &mut Errors::default());
-        inner.platforms.extend(platforms_of(&group));
-    }
-    if matches!(entry.row, Row::Folder(Folder::Package, _)) {
-        inner.listed_in = ListedIn::Package;
-    }
-    if matches!(entry.row, Row::Include(..)) {
-        inner.listed_in = ListedIn::Include;
+    inner.group_header.clone_from(&entry.group_header);
+    if let Item::Line(line) = &entry.item {
+        match line {
+            Line::Group(_) => {
+                let group = Group::read_node(node, &mut Errors::default());
+                inner.platforms.extend(platforms_of(&group));
+            }
+            Line::Package(_) => inner.listed_in = ListedIn::Package,
+            Line::Include(_) => inner.listed_in = ListedIn::Include,
+            Line::Directory { .. }
+            | Line::Use(_)
+            | Line::Platform(_)
+            | Line::Target(_)
+            | Line::Meta(_) => {}
+        }
     }
     inner.folder = entry.inner_folder();
 

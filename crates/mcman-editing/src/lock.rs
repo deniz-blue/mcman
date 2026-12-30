@@ -1,10 +1,10 @@
-use std::{path::Path, sync::Arc};
+use std::path::Path;
 
-use mcman_edit::{entry_name, Entry, Listing, PackHeader, Row};
+use mcman_edit::{entry_name, Entry, Item, Listing};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlRead;
 use mcman_model::{
-    addons::AddonSource,
+    addons::{modrinth::ModrinthAddon, AddonSource},
     lockfile::{lockfile_path, LockedAddon, LockedTarget, Lockfile},
     package::source::{download::Download, PinnedInput},
     satisfies::exact_version,
@@ -31,23 +31,15 @@ pub fn locked_versions(manifest: &Path) -> Result<LockedVersions> {
 
 impl LockedVersions {
     pub fn fill(&self, entries: &mut [Entry]) {
-        self.fill_under(entries, None);
-    }
-
-    fn fill_under(&self, entries: &mut [Entry], above: Option<&Arc<PackHeader>>) {
         for entry in entries {
-            let here = entry.group_header().or(above).cloned();
-            self.fill_under(&mut entry.children, here.as_ref());
-            self.fill_row(entry, here.as_deref());
+            self.fill(&mut entry.children);
+            self.fill_row(entry);
         }
     }
 
-    fn found_for<'a>(
-        &'a self,
-        entry: &Entry,
-        written: &AddonSource,
-        reached: Option<&PackHeader>,
-    ) -> Vec<&'a LockedAddon> {
+    fn found_for<'a>(&'a self, entry: &Entry, written: &AddonSource) -> Vec<&'a LockedAddon> {
+        let reached = entry.group_header.as_deref();
+
         self.targets
             .iter()
             .filter(|target| {
@@ -61,14 +53,10 @@ impl LockedVersions {
             .collect()
     }
 
-    fn fill_row(&self, entry: &mut Entry, reached: Option<&PackHeader>) {
-        let Some(written) = entry.addon() else {
-            return;
-        };
-        let found = self.found_for(entry, written, reached);
-        let Some(&locked) = found.first() else {
-            return;
-        };
+    fn agreed_on(&self, entry: &Entry) -> Option<&LockedAddon> {
+        let written = entry.addon_item()?.listing.addon()?;
+        let found = self.found_for(entry, written);
+        let &locked = found.first()?;
         let pinned = at_the_locked_commit(locked);
         let download = modrinth_download(locked);
         let agree = found.iter().all(|other| {
@@ -79,31 +67,46 @@ impl LockedVersions {
             locked.resolved.version() == Some(pin)
                 || origin.is_some_and(|origin| origin.version_id == pin)
         });
-        if !agree || !is_pinned_to_it {
+
+        (agree && is_pinned_to_it).then_some(locked)
+    }
+
+    fn fill_row(&self, entry: &mut Entry) {
+        let Some(locked) = self.agreed_on(entry) else {
             return;
+        };
+        let Item::Addon(addon) = &mut entry.item else {
+            return;
+        };
+        let version = addon.version.take();
+        addon.version = version.or_else(|| version_of(&locked.resolved));
+        let download = modrinth_download(locked);
+        let origin = download.and_then(|download| download.modrinth.as_ref());
+        let (Some(download), Some(origin)) = (download, origin) else {
+            addon.locked = Some(at_the_locked_commit(locked));
+            return;
+        };
+        if let Listing::Addon(AddonSource::Modrinth(written)) = &addon.listing {
+            addon.locked = Some(AddonSource::Modrinth(ModrinthAddon {
+                version: Some(origin.version_id.clone()),
+                ..written.clone()
+            }));
+            let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
+            addon.sha512 = sha512.map(str::to_owned);
+        }
+    }
+
+    pub fn details(&self, entry: &Entry) -> Vec<(&'static str, String)> {
+        let locked = self.agreed_on(entry);
+        let Some(download) = locked.and_then(modrinth_download) else {
+            return Vec::new();
+        };
+        let mut details = vec![("file", download.path.to_string())];
+        if let Some(hash) = download.checksums.get(ChecksumAlgorithm::Sha512) {
+            details.push(("hash", format!("sha512 {hash}")));
         }
 
-        let Row::Addon(row) = &mut entry.row else {
-            return;
-        };
-        if let Some(version) = version_of(&locked.resolved) {
-            if row.version.number().is_none() {
-                row.version = row.version.clone().with_number(version);
-            }
-        }
-        let (Some(download), Some(origin)) = (download, origin) else {
-            row.listing = Listing::Addon(pinned);
-            return;
-        };
-        let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
-        row.details.push(("file", download.path.to_string()));
-        if let Some(hash) = sha512 {
-            row.details.push(("hash", format!("sha512 {hash}")));
-        }
-        if let Listing::Addon(AddonSource::Modrinth(addon)) = &mut row.listing {
-            addon.version = Some(origin.version_id.clone());
-            row.sha512 = sha512.map(str::to_owned);
-        }
+        details
     }
 }
 

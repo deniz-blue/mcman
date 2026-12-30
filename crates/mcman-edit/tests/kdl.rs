@@ -70,9 +70,8 @@ fn edited(text: &str, edit: &Edit) -> String {
 fn list(pack: &KdlPack, entries: &[Entry], depth: usize, shown: &mut String) {
     for entry in entries {
         let actions = pack.actions(entry);
-        let version = entry.version();
-        let number = version
-            .number()
+        let number = entry
+            .version()
             .map_or_else(String::new, |number| format!(" {number}"));
         let marks: String = [
             (" pinned", entry.is_pinned()),
@@ -151,15 +150,12 @@ server
 "
     );
     let top = pack.pack_entry();
-    assert_eq!(
-        (top.name.as_str(), top.version().number()),
-        ("neko", Some("1.0"))
-    );
+    assert_eq!((top.name.as_str(), top.version()), ("neko", Some("1.0")));
     let luckperms = &entries[5].children[1].children[0];
-    let here = Entry::header_above(&entries, &luckperms.id).expect("inside a group");
+    let here = luckperms.group_header.as_ref().expect("inside a group");
     assert!(here.loaders.contains(&"paper".to_owned()), "{here:?}");
     assert_eq!(here.targets.len(), 1, "{here:?}");
-    assert_eq!(Entry::header_above(&entries, &entries[0].id), None);
+    assert_eq!(entries[0].group_header, None);
     let at = |needle: &str| pack.entry_at(EVERY_NODE.find(needle).unwrap());
     assert_eq!(at("jei"), Some(id("4/1")));
     assert!(pack.problems()[0].to_string().starts_with("line 11: "));

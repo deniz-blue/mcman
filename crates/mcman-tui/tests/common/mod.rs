@@ -267,8 +267,7 @@ pub fn looked_up(app: &mut App) {
     let mut descriptions = Descriptions::new();
     let entries = app.document().entries();
     for entry in Entry::walk(&entries) {
-        let here = Entry::header_above(&entries, &entry.id).map(Arc::as_ref);
-        let Some(key) = EntryKey::of(entry, here) else {
+        let Some(key) = EntryKey::of(entry) else {
             continue;
         };
         let (title, version, update) = match entry.name.as_str() {

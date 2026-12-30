@@ -16,8 +16,8 @@ pub use document::{
 };
 pub use edit::{Edit, EditError, FieldValue, InsertionPoint, NewAddon, ReleaseFile};
 pub use entry::{
-    entry_name, Actions, AddonRow, Entry, EntryField, EntryId, FieldKind, FileRow, Folder,
-    ListedIn, Listing, OnDisk, Row, Setting, Version,
+    entry_name, Actions, AddonItem, Entry, EntryField, EntryId, FieldKind, Item, ListedIn, Listing,
+    OnDisk,
 };
 pub use files::FileContents;
 pub use mcman_kdl::AllowedValue;

@@ -1,7 +1,4 @@
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::Arc,
-};
+use std::collections::{BTreeMap, HashMap};
 
 use futures::{stream, StreamExt};
 use mcman_api::modrinth::{
@@ -50,13 +47,14 @@ pub struct EntryKey {
 }
 
 impl EntryKey {
-    pub fn of(entry: &Entry, here: Option<&PackHeader>) -> Option<EntryKey> {
+    pub fn of(entry: &Entry) -> Option<EntryKey> {
         let modrinth = entry.modrinth()?;
+        let here = entry.group_header.as_deref();
 
         Some(EntryKey {
             project: modrinth.id.clone(),
             version_id: entry.modrinth_version_id().map(str::to_owned),
-            version: entry.version().number().map(str::to_owned),
+            version: entry.version().map(str::to_owned),
             channel: entry.channel(),
             loader: modrinth.loader.clone(),
             folder: entry.folder.clone(),
@@ -70,7 +68,7 @@ impl ProjectInfo {
     pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
         self.newer
             .as_ref()
-            .filter(|release| entry.version().number() != Some(release.version_number.as_str()))
+            .filter(|release| entry.version() != Some(release.version_number.as_str()))
     }
 }
 
@@ -78,37 +76,29 @@ pub type Projects = HashMap<EntryKey, ProjectInfo>;
 
 struct ProjectLookup<'a> {
     entry: &'a Entry,
-    here: Option<&'a PackHeader>,
     project: &'a str,
     loaders: Vec<String>,
     minecraft: Option<String>,
 }
 
-fn add_lookups<'a>(
-    entries: &'a [Entry],
-    above: Option<&'a PackHeader>,
-    pack: &PackHeader,
-    found: &mut Vec<ProjectLookup<'a>>,
-) {
-    for entry in entries {
-        let here = entry.group_header().map(Arc::as_ref).or(above);
-        if let Some(modrinth) = entry.modrinth() {
-            let header = here.unwrap_or(pack);
+fn wanted_in<'a>(entries: &'a [Entry], pack: &PackHeader) -> Vec<ProjectLookup<'a>> {
+    Entry::walk(entries)
+        .filter_map(|entry| {
+            let modrinth = entry.modrinth()?;
+            let header = entry.group_header.as_deref().unwrap_or(pack);
             let loaders = match &modrinth.loader {
                 Some(loader) => vec![loader.clone()],
                 None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
             };
 
-            found.push(ProjectLookup {
+            Some(ProjectLookup {
                 entry,
-                here,
                 project: &modrinth.id,
                 loaders,
                 minecraft: header.minecraft.clone(),
-            });
-        }
-        add_lookups(&entry.children, here, pack, found);
-    }
+            })
+        })
+        .collect()
 }
 
 pub async fn identify_files(
@@ -150,8 +140,7 @@ pub async fn identify_files(
 
 pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -> Result<Projects> {
     let client = ctx.modrinth();
-    let mut found = Vec::new();
-    add_lookups(entries, None, header, &mut found);
+    let found = wanted_in(entries, header);
 
     let ids: Vec<ModrinthProjectId> = found
         .iter()
@@ -179,7 +168,7 @@ pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -
                 None => {}
             }
 
-            Some((EntryKey::of(wanted.entry, wanted.here)?, info))
+            Some((EntryKey::of(wanted.entry)?, info))
         })
         .collect())
 }
@@ -328,8 +317,7 @@ async fn latest_by_project(
 
     while let Some(answer) = requests.next().await {
         let (wanted, versions) = answer?;
-        let version = wanted.entry.version();
-        let pin = version.number();
+        let pin = wanted.entry.version();
         let channel = wanted.entry.channel().unwrap_or_default();
         let taken = select_version(&versions, VersionRequest::Latest(channel));
         let pinned_at = versions.iter().position(|version| {

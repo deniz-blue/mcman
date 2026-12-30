@@ -12,11 +12,11 @@ use crate::{
     directories::in_directories,
     files::{FilesByPath, PackFiles},
     modpack::{
-        file_entry, file_name, folder_at, inside_the_pack, is_override, joined, json,
-        pack_entry_of, set_pack_field, PackField,
+        file_entry, file_name, folder_at, in_pack, inside_the_pack, is_override, joined, json,
+        pack_fields, set_pack_field, PackField,
     },
-    Actions, AddonRow, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
-    InsertionPoint, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile, Row, Version,
+    Actions, AddonItem, DocumentKind, Edit, EditError, Entry, EntryField, EntryId, FileContents,
+    FileRewrite, InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -180,16 +180,24 @@ fn listed_entry(file: &CurseForgeManifestFile) -> Entry {
         version: Some(version.clone()),
         channel: None,
     });
-    let mut row = AddonRow {
-        version: Version::Other(Some(version.clone())),
-        details: vec![("curseforge", project.clone()), ("file id", version)],
-        ..AddonRow::of(Listing::Addon(addon))
-    };
+    let item = Item::Addon(AddonItem {
+        version: Some(version),
+        ..AddonItem::of(Listing::Addon(addon))
+    });
+
+    Entry::new(listed_id(file.project_id), project, item)
+}
+
+fn listed_details(file: &CurseForgeManifestFile) -> Vec<(&'static str, String)> {
+    let mut details = vec![
+        ("curseforge", file.project_id.to_string()),
+        ("file id", file.file_id.to_string()),
+    ];
     if !file.required {
-        row.details.push(("required", "no".to_owned()));
+        details.push(("required", "no".to_owned()));
     }
 
-    Entry::new(listed_id(file.project_id), project, Row::Addon(row))
+    details
 }
 
 impl PackDocument for CurseForgeDocument {
@@ -227,29 +235,44 @@ impl PackDocument for CurseForgeDocument {
         )
     }
 
-    fn pack_entry(&self) -> Entry {
-        let manifest = json::parsed(&self.files.current, MANIFEST_NAME).unwrap_or_default();
+    fn fields(&self, id: &EntryId) -> Vec<EntryField> {
+        pack_fields(id, &self.files.current, MANIFEST_NAME, &FIELDS)
+    }
 
-        pack_entry_of(&self.header(), &manifest, &FIELDS)
+    fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
+        if *id == EntryId::of_the_pack() {
+            return self.header().version_details();
+        }
+        let listed = listed_project(id).and_then(|project| {
+            let files = self.manifest()?.files;
+
+            files.into_iter().find(|file| file.project_id == project)
+        });
+
+        if let Some(file) = listed {
+            return listed_details(&file);
+        }
+        let inside = id.0.strip_prefix(&self.overrides());
+        let is_an_override = inside.is_some_and(|rest| rest.starts_with('/'));
+
+        in_pack(&self.files.current, id, is_an_override)
     }
 
     fn actions(&self, entry: &Entry) -> Actions {
-        match &entry.row {
-            Row::Addon(_) => Actions {
-                remove: true,
-                update: true,
-                version_field: Some("version"),
+        if entry.addon_item().is_none() {
+            let remove = entry.is_a_file() && is_override(entry);
+
+            return Actions {
+                remove,
                 ..Actions::NONE
-            },
-            Row::File(_) => Actions {
-                remove: is_override(entry),
-                ..Actions::NONE
-            },
-            Row::Pack { .. }
-            | Row::Folder(..)
-            | Row::Setting(..)
-            | Row::Include(..)
-            | Row::OnDisk(_) => Actions::NONE,
+            };
+        }
+
+        Actions {
+            remove: true,
+            update: true,
+            version_field: Some("version"),
+            ..Actions::NONE
         }
     }
 

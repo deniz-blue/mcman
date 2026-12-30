@@ -154,7 +154,7 @@ fn field_of(app: &App, entry: &Entry, row: &PageRow) -> Option<FieldShown> {
             version_is_picked_from_a_list(entry),
         ),
         PageRow::Side => {
-            let is_written = entry.side.is_some();
+            let is_written = entry.meta.side.is_some();
 
             shown(
                 "side",
@@ -163,7 +163,7 @@ fn field_of(app: &App, entry: &Entry, row: &PageRow) -> Option<FieldShown> {
             )
         }
         PageRow::Overwrite => {
-            let is_written = entry.overwrite.is_some();
+            let is_written = entry.meta.overwrite.is_some();
             let value = written_or_dim(app, overwrite_of(app, entry), is_written);
 
             shown("overwrite", value, true)

@@ -6,18 +6,18 @@ use mcman_model::{addons::Addon, manifest::Manifest};
 
 use crate::{
     kdl::{fields, nodes},
-    Entry, EntryField, Row,
+    Entry, EntryField, Item,
 };
 
 static MANIFEST: LazyLock<NodeDescription> = LazyLock::new(Manifest::describe);
 static NODES: LazyLock<Vec<NodeDescription>> = LazyLock::new(|| MANIFEST.reachable_nodes());
 
 pub fn of_row(entry: &Entry) -> Option<&'static NodeDescription> {
-    match entry.row {
-        Row::Pack { .. } => Some(&MANIFEST),
-        Row::File(_) | Row::OnDisk(_) => None,
-        Row::Addon(_) => NODES.iter().find(|node| node.meaning == Addon::MEANING),
-        Row::Folder(..) | Row::Setting(..) | Row::Include(..) => {
+    match entry.item {
+        Item::Pack { .. } => Some(&MANIFEST),
+        Item::OnDisk | Item::File { .. } => None,
+        Item::Addon(_) => NODES.iter().find(|node| node.meaning == Addon::MEANING),
+        Item::Line(_) | Item::Select(_) | Item::Folder | Item::AsWritten(_) => {
             NODES.iter().find(|node| node.name == entry.node_name())
         }
     }
@@ -34,10 +34,17 @@ pub fn of_the_file() -> &'static NodeDescription {
 }
 
 pub fn of_chain(chain: &[&KdlNode]) -> Option<NodeDescription> {
-    let mut names = chain.iter().map(|node| node.name().value());
-    let first = MANIFEST.child(names.next()?)?;
+    let (first, below) = chain.split_first()?;
+    let first = MANIFEST.child(first.name().value())?;
 
-    names.try_fold(first, |parent, name| parent.child(name))
+    below
+        .iter()
+        .zip(chain)
+        .try_fold(first, |parent, (node, above)| {
+            parent
+                .as_variant(nodes::argument(above, 0))
+                .child(node.name().value())
+        })
 }
 
 pub fn entries_of(node: &KdlNode, description: &NodeDescription) -> Vec<DescribedEntry> {

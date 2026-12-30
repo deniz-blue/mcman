@@ -78,10 +78,10 @@ fn detail_lines(app: &App, entry: &Entry) -> Vec<Line<'static>> {
         let side = Entry::effective_side(&app.entries, &entry.id);
         lines.push(field(app, "side", side.unwrap_or(Side::Both).name()));
     }
-    for (label, value) in entry.details() {
-        lines.push(field(app, label, value));
+    for (label, value) in app.details_of(entry) {
+        lines.push(field(app, label, &value));
     }
-    if let Some(found) = entry.on_disk() {
+    if let Some(found) = &entry.on_disk {
         lines.push(field(app, "on disk", &found.path().display().to_string()));
         if let OnDisk::File {
             size: Some(size), ..

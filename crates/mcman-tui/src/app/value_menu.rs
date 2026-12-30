@@ -87,9 +87,9 @@ impl App {
             .iter()
             .rev()
             .skip(1)
-            .find_map(|above| above.overwrite);
+            .find_map(|above| above.meta.overwrite);
         let unwritten = inherited.unwrap_or(true);
-        let written = entry.overwrite.unwrap_or(unwritten);
+        let written = entry.meta.overwrite.unwrap_or(unwritten);
         let choices = [true, false];
         let current = choices.iter().position(|yes| *yes == written);
         let options = choices

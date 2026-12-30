@@ -11,14 +11,11 @@ use mcman_model::{
         download::DownloadAddon,
         modrinth::{looks_like_version_id, ModrinthAddon},
         version_request::VersionRequest,
-        Addon, AddonKind, AddonSource,
+        Addon, AddonKind, AddonMeta, AddonSource,
     },
-    manifest::{
-        Directory, Exclude, Group, Include, PackFormat, Package, PackageSelection, Target,
-        TargetMeta,
-    },
-    package::build::{steps::execute::ExecuteStep, PackageBuild},
-    platform::{Platform, PlatformKind},
+    manifest::{Directory, Line, PackageSelection, Target},
+    package::build::PackageBuild,
+    platform::PlatformKind,
     satisfies::exact_version,
 };
 use mcman_types::Side;
@@ -65,82 +62,57 @@ pub struct EntryField {
     pub is_argument: bool,
 }
 
-impl EntryField {
-    pub fn is_a_version(&self) -> bool {
-        matches!(self.kind, FieldKind::PlatformVersion(_))
-            || ["version", "build"].contains(&self.name.as_str())
-    }
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Entry {
     pub id: EntryId,
     pub name: String,
-    pub problem: Option<String>,
-    pub side: Option<Side>,
-    pub overwrite: Option<bool>,
     pub folder: String,
-    pub row: Row,
+    pub problem: Option<String>,
+    pub meta: AddonMeta,
+    pub group_header: Option<Arc<PackHeader>>,
+    pub item: Item,
+    pub on_disk: Option<OnDisk>,
     pub children: Vec<Entry>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Row {
+pub enum Item {
     Pack {
         version: Option<String>,
-        fields: Vec<EntryField>,
-        details: Vec<(&'static str, String)>,
     },
-    Folder(Folder, Vec<EntryField>),
-    Setting(Setting, Vec<EntryField>),
-    Include(PackFormat, Vec<EntryField>),
-    Addon(AddonRow),
-    File(FileRow),
-    OnDisk(OnDisk),
+    Line(Line),
+    Select(PackageSelection),
+    Addon(AddonItem),
+    File {
+        version: Option<String>,
+        is_disabled: bool,
+    },
+    Folder,
+    OnDisk,
+    AsWritten(&'static str),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Folder {
-    Directory,
-    Group(Arc<PackHeader>),
-    Package,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Setting {
-    Platform,
-    Target,
-    Meta,
-    Build,
-    Execute,
-    Select,
-    Exclude,
-    Unknown(&'static str),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AddonRow {
+pub struct AddonItem {
     pub listing: Listing,
-    pub version: Version,
-    pub is_disabled: bool,
+    pub locked: Option<AddonSource>,
+    pub version: Option<String>,
     pub sha512: Option<String>,
-    pub fields: Vec<EntryField>,
-    pub details: Vec<(&'static str, String)>,
     pub listed_in: ListedIn,
-    pub on_disk: Option<OnDisk>,
+    pub is_pinned: bool,
+    pub is_disabled: bool,
 }
 
-impl AddonRow {
+impl AddonItem {
     pub fn of(listing: Listing) -> Self {
         Self {
             listing,
-            version: Version::Other(None),
-            is_disabled: false,
+            locked: None,
+            version: None,
             sha512: None,
-            fields: Vec::new(),
-            details: Vec::new(),
             listed_in: ListedIn::Pack,
-            on_disk: None,
+            is_pinned: false,
+            is_disabled: false,
         }
     }
 }
@@ -175,37 +147,6 @@ impl Listing {
             Self::Unreadable => None,
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Version {
-    Latest(Option<String>),
-    Pinned(Option<String>),
-    Other(Option<String>),
-}
-
-impl Version {
-    pub fn with_number(self, number: String) -> Self {
-        match self {
-            Self::Latest(_) => Self::Latest(Some(number)),
-            Self::Pinned(_) => Self::Pinned(Some(number)),
-            Self::Other(_) => Self::Other(Some(number)),
-        }
-    }
-
-    pub fn number(&self) -> Option<&str> {
-        match self {
-            Self::Latest(number) | Self::Pinned(number) | Self::Other(number) => number.as_deref(),
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FileRow {
-    pub version: Option<String>,
-    pub is_disabled: bool,
-    pub details: Vec<(&'static str, String)>,
-    pub on_disk: Option<OnDisk>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -247,49 +188,64 @@ impl Actions {
 }
 
 impl Entry {
-    pub fn new(id: EntryId, name: impl Into<String>, row: Row) -> Self {
+    pub fn new(id: EntryId, name: impl Into<String>, item: Item) -> Self {
         Self {
             id,
             name: name.into(),
-            problem: None,
-            side: None,
-            overwrite: None,
             folder: String::new(),
-            row,
+            problem: None,
+            meta: AddonMeta::default(),
+            group_header: None,
+            item,
+            on_disk: None,
             children: Vec::new(),
         }
     }
 
-    pub fn addon_row(&self) -> Option<&AddonRow> {
-        match &self.row {
-            Row::Addon(row) => Some(row),
-            Row::Pack { .. }
-            | Row::Folder(..)
-            | Row::Setting(..)
-            | Row::Include(..)
-            | Row::File(_)
-            | Row::OnDisk(_) => None,
-        }
+    pub fn addon_item(&self) -> Option<&AddonItem> {
+        let Item::Addon(addon) = &self.item else {
+            return None;
+        };
+
+        Some(addon)
     }
 
     pub fn addon(&self) -> Option<&AddonSource> {
-        self.addon_row()?.listing.addon()
+        let addon = self.addon_item()?;
+
+        addon.locked.as_ref().or_else(|| addon.listing.addon())
+    }
+
+    pub fn target(&self) -> Option<&Target> {
+        let Item::Line(Line::Target(target)) = &self.item else {
+            return None;
+        };
+
+        Some(target)
     }
 
     pub fn is_an_addon(&self) -> bool {
-        matches!(self.row, Row::Addon(_) | Row::File(_))
+        matches!(self.item, Item::Addon(_) | Item::File { .. })
+    }
+
+    pub fn is_a_file(&self) -> bool {
+        matches!(self.item, Item::File { .. })
+    }
+
+    pub fn is_a_group(&self) -> bool {
+        matches!(self.item, Item::Line(Line::Group(_)))
+    }
+
+    pub fn is_a_directory(&self) -> bool {
+        matches!(self.item, Item::Folder | Item::Line(Line::Directory { .. }))
     }
 
     pub fn addon_kind(&self) -> Option<AddonKind> {
-        match &self.row {
-            Row::Addon(row) => row.listing.kind(),
-            Row::File(_) => Some(AddonKind::File),
-            Row::Pack { .. }
-            | Row::Folder(..)
-            | Row::Setting(..)
-            | Row::Include(..)
-            | Row::OnDisk(_) => None,
+        if self.is_a_file() {
+            return Some(AddonKind::File);
         }
+
+        self.addon_item()?.listing.kind()
     }
 
     pub fn modrinth(&self) -> Option<&ModrinthAddon> {
@@ -309,130 +265,89 @@ impl Entry {
         self.addon().and_then(AddonSource::channel)
     }
 
-    pub fn version(&self) -> Version {
-        match &self.row {
-            Row::Addon(row) => row.version.clone(),
-            Row::Pack { version, .. } => Version::Other(version.clone()),
-            Row::Setting(setting, fields) => {
-                let mut versions = fields.iter().filter(|field| field.is_a_version());
-                let has_one = versions.clone().next().is_some();
-                match versions.find_map(|field| field.value.clone()) {
-                    None if has_one && *setting == Setting::Platform => Version::Latest(None),
-                    written => Version::Other(written),
-                }
+    pub fn version(&self) -> Option<&str> {
+        match &self.item {
+            Item::Pack { version } | Item::File { version, .. } => version.as_deref(),
+            Item::Addon(addon) => addon.version.as_deref(),
+            Item::Line(Line::Platform(platform)) => {
+                platform.version.as_deref().or(platform.build.as_deref())
             }
-            Row::Folder(_, fields) | Row::Include(_, fields) => Version::Other(
-                fields
-                    .iter()
-                    .filter(|field| field.is_a_version())
-                    .find_map(|field| field.value.clone()),
-            ),
-            Row::File(row) => Version::Other(row.version.clone()),
-            Row::OnDisk(_) => Version::Other(None),
+            Item::Line(Line::Meta(meta)) => meta.get("version").map(String::as_str),
+            Item::Line(_) | Item::Select(_) | Item::Folder | Item::OnDisk | Item::AsWritten(_) => {
+                None
+            }
         }
     }
 
     pub fn is_pinned(&self) -> bool {
-        matches!(self.version(), Version::Pinned(_))
+        self.addon_item().is_some_and(|addon| addon.is_pinned)
     }
 
     pub fn follows_latest(&self) -> bool {
-        matches!(self.version(), Version::Latest(_))
+        if let Item::Line(Line::Platform(platform)) = &self.item {
+            return platform.follows_latest();
+        }
+        let written = self.addon_item().and_then(|addon| addon.listing.addon());
+
+        !self.is_pinned() && written.is_some_and(AddonSource::follows_latest)
     }
 
     pub fn version_request(&self) -> VersionRequest<'_> {
-        let version = self.addon_row().and_then(|row| row.version.number());
+        let version = self.addon_item().and_then(|addon| addon.version.as_deref());
 
         VersionRequest::of(version, self.channel())
     }
 
     pub fn sha512(&self) -> Option<&str> {
-        self.addon_row()?.sha512.as_deref()
+        self.addon_item()?.sha512.as_deref()
     }
 
     pub fn is_disabled(&self) -> bool {
-        match &self.row {
-            Row::Addon(row) => row.is_disabled,
-            Row::File(row) => row.is_disabled,
-            Row::Pack { .. }
-            | Row::Folder(..)
-            | Row::Setting(..)
-            | Row::Include(..)
-            | Row::OnDisk(_) => false,
-        }
-    }
-
-    pub fn fields(&self) -> &[EntryField] {
-        match &self.row {
-            Row::Pack { fields, .. }
-            | Row::Folder(_, fields)
-            | Row::Setting(_, fields)
-            | Row::Include(_, fields) => fields,
-            Row::Addon(row) => &row.fields,
-            Row::File(_) | Row::OnDisk(_) => &[],
-        }
-    }
-
-    pub fn field(&self, name: &str) -> Option<&EntryField> {
-        self.fields().iter().find(|field| field.name == name)
-    }
-
-    pub fn details(&self) -> &[(&'static str, String)] {
-        match &self.row {
-            Row::Pack { details, .. } => details,
-            Row::Addon(row) => &row.details,
-            Row::File(row) => &row.details,
-            Row::Folder(..) | Row::Setting(..) | Row::Include(..) | Row::OnDisk(_) => &[],
-        }
-    }
-
-    pub fn on_disk(&self) -> Option<&OnDisk> {
-        match &self.row {
-            Row::OnDisk(found) => Some(found),
-            Row::Addon(row) => row.on_disk.as_ref(),
-            Row::File(row) => row.on_disk.as_ref(),
-            Row::Pack { .. } | Row::Folder(..) | Row::Setting(..) | Row::Include(..) => None,
-        }
+        matches!(
+            self.item,
+            Item::Addon(AddonItem {
+                is_disabled: true,
+                ..
+            }) | Item::File {
+                is_disabled: true,
+                ..
+            }
+        )
     }
 
     pub fn node_name(&self) -> &'static str {
-        match &self.row {
-            Row::Pack { .. } | Row::OnDisk(_) => "",
-            Row::Folder(Folder::Directory, _) => Directory::NODE_NAME,
-            Row::Folder(Folder::Group(_), _) => Group::NODE_NAME,
-            Row::Folder(Folder::Package, _) => Package::NODE_NAME,
-            Row::Include(..) => Include::NODE_NAME,
-            Row::Addon(_) | Row::File(_) => Addon::NODE_NAME,
-            Row::Setting(setting, _) => match setting {
-                Setting::Platform => Platform::NODE_NAME,
-                Setting::Target => Target::NODE_NAME,
-                Setting::Meta => TargetMeta::NODE_NAME,
-                Setting::Build => PackageBuild::NODE_NAME,
-                Setting::Execute => ExecuteStep::NODE_NAME,
-                Setting::Select => PackageSelection::NODE_NAME,
-                Setting::Exclude => Exclude::NODE_NAME,
-                Setting::Unknown(node) => node,
-            },
+        match &self.item {
+            Item::Pack { .. } | Item::OnDisk => "",
+            Item::Folder => Directory::NODE_NAME,
+            Item::Line(line) => line.node_name(),
+            Item::Select(_) => PackageSelection::NODE_NAME,
+            Item::Addon(_) | Item::File { .. } => Addon::NODE_NAME,
+            Item::AsWritten(node) => node,
         }
     }
 
     pub fn is_on_disk(&self) -> bool {
-        matches!(self.row, Row::OnDisk(_))
+        matches!(self.item, Item::OnDisk)
+    }
+
+    pub fn is_a_folder_on_disk(&self) -> bool {
+        self.is_on_disk() && matches!(self.on_disk, Some(OnDisk::Folder(_)))
     }
 
     pub fn is_copied_folder(&self) -> bool {
-        self.addon_row()
-            .is_some_and(|row| row.listing.kind() == Some(AddonKind::Folder))
+        self.addon_item()
+            .is_some_and(|addon| addon.listing.kind() == Some(AddonKind::Folder))
     }
 
     pub fn holds_entries(&self) -> bool {
-        let can_hold = match &self.row {
-            Row::Pack { .. }
-            | Row::Folder(..)
-            | Row::Setting(Setting::Build, _)
-            | Row::OnDisk(OnDisk::Folder(_)) => true,
-            Row::Addon(_) => self.is_copied_folder(),
-            Row::Setting(..) | Row::Include(..) | Row::File(_) | Row::OnDisk(_) => false,
+        let can_hold = match &self.item {
+            Item::Pack { .. }
+            | Item::Folder
+            | Item::Line(Line::Group(_) | Line::Directory { .. } | Line::Package(_)) => true,
+            Item::Addon(_) => self.is_copied_folder(),
+            Item::OnDisk => self.is_a_folder_on_disk(),
+            Item::AsWritten(node) => *node == PackageBuild::NODE_NAME,
+            Item::Line(_) | Item::Select(_) | Item::File { .. } => false,
         };
 
         can_hold || !self.children.is_empty()
@@ -464,32 +379,19 @@ impl Entry {
     pub fn effective_side(entries: &[Entry], id: &EntryId) -> Option<Side> {
         let lineage = Entry::lineage(entries, id)?;
 
-        lineage.iter().rev().find_map(|entry| entry.side)
+        lineage.iter().rev().find_map(|entry| entry.meta.side)
     }
 
     pub fn effective_overwrite(entries: &[Entry], id: &EntryId) -> Option<bool> {
         let lineage = Entry::lineage(entries, id)?;
 
-        lineage.iter().rev().find_map(|entry| entry.overwrite)
-    }
-
-    pub fn header_above<'a>(entries: &'a [Entry], id: &EntryId) -> Option<&'a Arc<PackHeader>> {
-        let lineage = Entry::lineage(entries, id)?;
-
-        lineage.iter().rev().find_map(|entry| entry.group_header())
-    }
-
-    pub fn group_header(&self) -> Option<&Arc<PackHeader>> {
-        match &self.row {
-            Row::Folder(Folder::Group(header), _) => Some(header),
-            _ => None,
-        }
+        lineage.iter().rev().find_map(|entry| entry.meta.overwrite)
     }
 
     pub fn modrinth_projects(entries: &[Entry], side: Side) -> Vec<String> {
         Entry::walk(entries)
             .filter(|entry| {
-                let own = entry.side.unwrap_or_default();
+                let own = entry.meta.side.unwrap_or_default();
 
                 own == Side::Both || own == side
             })
@@ -498,7 +400,7 @@ impl Entry {
     }
 
     pub fn inner_folder(&self) -> String {
-        if !matches!(self.row, Row::Folder(Folder::Directory, _)) {
+        if !self.is_a_directory() {
             return self.folder.clone();
         }
         let parsed = |folder: &str| RelativePath::parse(folder).unwrap_or_default();
@@ -514,10 +416,7 @@ impl Entry {
     pub fn directories_installing_to<'a>(entries: &'a [Entry], folder: &str) -> Vec<&'a Entry> {
         let mut found = Vec::new();
 
-        for entry in entries
-            .iter()
-            .filter(|entry| matches!(entry.row, Row::Folder(Folder::Directory, _)))
-        {
+        for entry in entries.iter().filter(|entry| entry.is_a_directory()) {
             if entry.inner_folder() == folder {
                 found.push(entry);
             }

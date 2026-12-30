@@ -5,10 +5,10 @@ use std::{
 };
 
 use mcman_check::summary::CheckSummary;
-use mcman_edit::{Entry, EntryId, Row, Setting};
+use mcman_edit::{Entry, EntryId};
 use mcman_editing::{lock::LockedVersions, open::OpenPack};
 use mcman_mmc::{Launcher, LauncherPlaces, LAUNCHER_QUIET_LIMIT};
-use mcman_model::addons::AddonKind;
+use mcman_model::{addons::AddonKind, manifest::TargetType};
 use mcman_ops::play::{
     own_files::OwnFilesAnswer, ListedInstance, PlayAnswers, PlayOutcome, PlayTarget,
 };
@@ -75,15 +75,13 @@ pub(crate) enum AfterSaving {
 }
 
 pub(crate) fn is_a_target(entry: &Entry) -> bool {
-    matches!(entry.row, Row::Setting(Setting::Target, _))
+    entry.target().is_some()
 }
 
 pub(crate) fn is_a_client_target(entry: &Entry) -> bool {
-    let type_of = entry
-        .field("type")
-        .and_then(|field| field.value.as_ref().or(field.default.as_ref()));
-
-    is_a_target(entry) && type_of.is_some_and(|kind| kind == "client")
+    entry
+        .target()
+        .is_some_and(|target| target.kind == TargetType::Client)
 }
 
 fn target_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
@@ -92,7 +90,7 @@ fn target_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
 
 fn addon_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
     Entry::walk(entries).find(|entry| {
-        entry.addon_row().is_some() && !entry.is_copied_folder() && entry.name == name
+        entry.addon_item().is_some() && !entry.is_copied_folder() && entry.name == name
     })
 }
 

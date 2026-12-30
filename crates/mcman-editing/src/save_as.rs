@@ -110,7 +110,7 @@ pub fn left_behind_by_saving_as(
     let entries = document.entries();
     let addons = || {
         Entry::walk(&entries)
-            .filter(|entry| entry.addon_row().is_some() && !entry.is_copied_folder())
+            .filter(|entry| entry.addon_item().is_some() && !entry.is_copied_folder())
     };
     if matches!(file, PackFile::Manifest(_)) {
         let targets = document.header().targets;

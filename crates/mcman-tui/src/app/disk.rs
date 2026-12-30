@@ -1,9 +1,10 @@
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
-use mcman_edit::{Entry, EntryId, OnDisk, Row};
+use mcman_edit::{Entry, EntryId, Item, OnDisk, PackHeader};
 use mcman_editing::disk::DiskItem;
 use mcman_model::addons::AddonKind;
 
@@ -46,7 +47,7 @@ pub fn readable_size(bytes: u64) -> String {
 }
 
 pub(crate) fn path_of(entry: &Entry) -> Option<PathBuf> {
-    entry.on_disk().map(|found| found.path().to_owned())
+    entry.on_disk.as_ref().map(|found| found.path().to_owned())
 }
 
 impl App {
@@ -90,9 +91,8 @@ impl App {
                 self.folded.insert(id.clone());
                 self.disk.opened.remove(id);
             }
-            let entry = Entry::find(&self.entries, id).filter(|entry| {
-                entry.is_copied_folder() || matches!(entry.row, Row::OnDisk(OnDisk::Folder(_)))
-            });
+            let entry = Entry::find(&self.entries, id)
+                .filter(|entry| entry.is_copied_folder() || entry.is_a_folder_on_disk());
             if let Some(folder) = entry.as_ref().and_then(path_of) {
                 if open {
                     self.disk.listings.remove(&folder);
@@ -116,25 +116,26 @@ impl App {
 
     fn graft(&mut self, entries: &mut [Entry], seen: &mut HashMap<PathBuf, usize>) {
         for entry in entries {
-            match &mut entry.row {
-                Row::Addon(row) if row.listing.kind() == Some(AddonKind::Folder) => {
+            match entry.item {
+                Item::File { .. } => {
+                    let path = self.file.contents_root().join(&entry.id.0);
+                    entry.on_disk = Some(OnDisk::File { path, size: None });
+                }
+                Item::Addon(_) if entry.is_copied_folder() => {
                     let folder = self.root().join(&entry.name);
-                    row.on_disk = Some(OnDisk::Folder(folder.clone()));
+                    entry.on_disk = Some(OnDisk::Folder(folder.clone()));
                     self.graft_copied_folder(entry, &folder, seen);
                 }
-                Row::Addon(row) if row.listing.kind() == Some(AddonKind::File) => {
-                    row.on_disk = Some(self.describe_file(&entry.name));
+                Item::Addon(_) if entry.addon_kind() == Some(AddonKind::File) => {
+                    entry.on_disk = Some(self.describe_file(&entry.name));
                 }
-                Row::File(row) => {
-                    let path = self.file.contents_root().join(&entry.id.0);
-                    row.on_disk = Some(OnDisk::File { path, size: None });
-                }
-                Row::Pack { .. }
-                | Row::Folder(..)
-                | Row::Setting(..)
-                | Row::Include(..)
-                | Row::Addon(_)
-                | Row::OnDisk(_) => self.graft(&mut entry.children, seen),
+                Item::Pack { .. }
+                | Item::Line(_)
+                | Item::Select(_)
+                | Item::Addon(_)
+                | Item::Folder
+                | Item::OnDisk
+                | Item::AsWritten(_) => self.graft(&mut entry.children, seen),
             }
         }
     }
@@ -163,7 +164,7 @@ impl App {
                 .push(WorkerRequest::Disk(DiskRead::Count(folder.to_owned())));
         }
         if !self.folded.contains(&entry.id) {
-            entry.children = self.on_disk(folder, &entry.folder, seen);
+            entry.children = self.on_disk(folder, &entry.folder, entry.group_header.as_ref(), seen);
         }
     }
 
@@ -171,6 +172,7 @@ impl App {
         &mut self,
         folder: &Path,
         installs_into: &str,
+        group_header: Option<&Arc<PackHeader>>,
         seen: &mut HashMap<PathBuf, usize>,
     ) -> Vec<Entry> {
         let Some(listing) = self.disk.listings.get(folder) else {
@@ -197,8 +199,10 @@ impl App {
                         size: Some(Ok(item.size)),
                     }
                 };
-                let mut entry = Entry::new(id, item.name, Row::OnDisk(found));
-                entry.folder = installs_into.to_owned();
+                let mut entry = Entry::new(id, item.name, Item::OnDisk);
+                entry.on_disk = Some(found);
+                entry.group_header = group_header.cloned();
+                installs_into.clone_into(&mut entry.folder);
 
                 if item.is_folder {
                     if self.disk.opened.contains(&entry.id) {
@@ -207,7 +211,7 @@ impl App {
                             "" => entry.name.clone(),
                             above => format!("{above}/{}", entry.name),
                         };
-                        entry.children = self.on_disk(&item.path, &inside, seen);
+                        entry.children = self.on_disk(&item.path, &inside, group_header, seen);
                     } else {
                         self.folded.insert(entry.id.clone());
                     }

@@ -7,13 +7,14 @@ use kdl::KdlDocument;
 use mcman_kdl::{KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{Addon, AddonKind, AddonMeta, AddonSource},
-    manifest::Manifest,
+    manifest::{Line, Manifest},
 };
 use mcman_types::Side;
 
 use crate::{
-    replay::replayed, Actions, DocumentKind, Edit, EditError, Entry, EntryId, FileContents,
-    FileRewrite, InsertionPoint, LineProblem, ListedIn, PackDocument, PackHeader, Row,
+    replay::replayed, Actions, DocumentKind, Edit, EditError, Entry, EntryField, EntryId,
+    FileContents, FileRewrite, InsertionPoint, Item, LineProblem, ListedIn, PackDocument,
+    PackHeader,
 };
 
 mod apply;
@@ -45,12 +46,12 @@ pub fn use_line(source: &AddonSource, side: Option<Side>) -> String {
 }
 
 pub fn actions(entry: &Entry) -> Actions {
-    if matches!(entry.row, Row::Pack { .. } | Row::OnDisk(_)) {
+    if matches!(entry.item, Item::Pack { .. } | Item::OnDisk) {
         return Actions::NONE;
     }
     let is_free = !entry
-        .addon_row()
-        .is_some_and(|row| row.listed_in == ListedIn::Package);
+        .addon_item()
+        .is_some_and(|addon| addon.listed_in == ListedIn::Package);
     let is_pinned_by_hand = matches!(
         entry.addon_kind(),
         Some(AddonKind::CurseForge | AddonKind::Hangar | AddonKind::Spigot | AddonKind::GitHub)
@@ -69,8 +70,8 @@ pub fn actions(entry: &Entry) -> Actions {
 
 fn takes_a_side(entry: &Entry) -> bool {
     let names_a_source = entry
-        .addon_row()
-        .is_some_and(|row| row.listed_in != ListedIn::Pack);
+        .addon_item()
+        .is_some_and(|addon| addon.listed_in != ListedIn::Pack);
 
     !names_a_source
         && describe::of_row(entry).is_some_and(|description| {
@@ -153,8 +154,16 @@ impl PackDocument for KdlPack {
         actions(entry)
     }
 
+    fn fields(&self, id: &EntryId) -> Vec<EntryField> {
+        tree::fields(&self.text, id)
+    }
+
+    fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
+        tree::details(&self.text, id)
+    }
+
     fn takes(&self, entry: &Entry) -> Vec<&'static str> {
-        let has_its_source = matches!(entry.row, Row::Include(..));
+        let has_its_source = matches!(entry.item, Item::Line(Line::Include(_)));
         let taken = describe::of_row(entry)
             .into_iter()
             .flat_map(|description| &description.children);
