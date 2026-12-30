@@ -23,7 +23,7 @@ impl Jar {
         }
     }
 
-    pub fn declared_in(&self, file: MetadataFile) -> Option<&[ModMetadata]> {
+    pub fn mods_in(&self, file: MetadataFile) -> Option<&[ModMetadata]> {
         self.declared
             .iter()
             .find(|(declared, _)| *declared == file)
@@ -47,7 +47,7 @@ impl From<JarMetadata> for Jar {
             .map(|(file, mods)| {
                 let mods = mods
                     .iter()
-                    .map(|declared| ModMetadata::declared_in(file, declared))
+                    .map(|declared| ModMetadata::parse(file, declared))
                     .collect::<Result<Vec<_>, _>>()
                     .unwrap_or_else(|reason| {
                         unreadable = Some(format!("bad {}: {reason}", file.path()));

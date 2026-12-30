@@ -38,7 +38,7 @@ pub struct WantedMod {
 }
 
 impl ModMetadata {
-    pub fn declared_in(file: MetadataFile, declared: &DeclaredMod) -> Result<Self, String> {
+    pub fn parse(file: MetadataFile, declared: &DeclaredMod) -> Result<Self, String> {
         let is_a_forge_file = matches!(
             file,
             MetadataFile::NeoForgeModsToml | MetadataFile::ForgeModsToml
@@ -58,7 +58,7 @@ impl ModMetadata {
             .dependencies
             .iter()
             .filter(|dependency| dependency.kind != DependencyKind::Suggested)
-            .map(|dependency| Relation::declared_in(file, dependency))
+            .map(|dependency| Relation::parse(file, dependency))
             .collect::<Result<Vec<_>, _>>()?;
 
         Ok(Self {
@@ -74,7 +74,7 @@ impl ModMetadata {
 }
 
 impl Relation {
-    fn declared_in(file: MetadataFile, dependency: &Dependency) -> Result<Self, String> {
+    fn parse(file: MetadataFile, dependency: &Dependency) -> Result<Self, String> {
         let any_of = dependency
             .any_of
             .iter()

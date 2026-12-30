@@ -150,7 +150,7 @@ async fn checked_targets(
                 .filter_map(|file| {
                     Some(TargetJar {
                         jar: jars.get(&file.key)?.clone(),
-                        declared_in: declarations.get(&file.declaration).cloned(),
+                        declaration: declarations.get(&file.declaration).cloned(),
                         file: file.file,
                         folder: file.folder,
                         side: file.side,
@@ -361,7 +361,7 @@ fn provided_elsewhere(
         .flat_map(|other| &other.jars)
         .find(|installed| provides(installed) && !installed.side.overlaps(runtime.side));
     if let Some(installed) = left_out {
-        let entry = installed.declared_in.as_ref()?.entry.name.clone();
+        let entry = installed.declaration.as_ref()?.entry.name.clone();
         let side = installed.side;
 
         return Some(Fix::LeftOutBySide { entry, side });
@@ -375,7 +375,7 @@ fn provided_elsewhere(
             let installed = other.jars.iter().find(|installed| provides(installed))?;
             entry = entry
                 .take()
-                .or_else(|| Some(installed.declared_in.as_ref()?.entry.name.clone()));
+                .or_else(|| Some(installed.declaration.as_ref()?.entry.name.clone()));
 
             Some(other.locked.name.clone())
         })
