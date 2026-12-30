@@ -23,7 +23,6 @@ use mcman_modpack::{
     packwiz::PackwizPackReader,
 };
 use mcman_ops::export::{curseforge, mrpack, packweave, packwiz, unsup};
-use mcman_output::TaskHandle;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 use mcman_test_support::scratch_project::ScratchProject;
 use mcman_types::Side;
@@ -333,9 +332,10 @@ async fn a_packwiz_pack() {
     files.extend([kept, kept_config, flavors]);
     let locked = target(TargetType::Packwiz { side: Side::Both });
 
-    let pack = packwiz::export(&packing.ctx, &locked, &files, &TaskHandle::silent(), "")
+    let pack = packwiz::export(&packing.ctx, &locked, &files)
         .await
-        .expect("exported");
+        .expect("exported")
+        .files;
 
     expect_file!["fixtures/pack_bytes/packwiz.txt"].assert_eq(&packing.listing(&pack));
 

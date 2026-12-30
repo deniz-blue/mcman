@@ -9,7 +9,11 @@ use mcman_output::TaskHandle;
 use miette::Result;
 
 use crate::{
-    export::{curseforge, mrpack, packweave, packwiz, unsup},
+    export::{
+        curseforge, mrpack, packweave,
+        packwiz::{self, PackwizFiles},
+        unsup,
+    },
     install::installed::InstalledTarget,
 };
 use mcman_check::target_file::TargetFile;
@@ -68,9 +72,12 @@ pub async fn export(
             .map(TargetFile::cached_at_path)
             .collect::<Result<_>>()
             .map(ExportedFiles::of),
-        TargetType::Packwiz { .. } => packwiz::export(ctx, target, files, task, only_in)
-            .await
-            .map(ExportedFiles::of),
+        TargetType::Packwiz { .. } => {
+            let export = packwiz::export(ctx, target, files).await?;
+            warn_about_unsup_toml(task, &export, only_in);
+
+            Ok(ExportedFiles::of(export.files))
+        }
         TargetType::Mrpack => {
             let archive = mrpack::export(ctx, target, files).await?;
             warn_about_player_edits(task, PackFormat::Mrpack, files, only_in);
@@ -133,6 +140,20 @@ fn paths_marked(
         .filter(|file| file.overwrite == Some(overwrite))
         .map(|file| file.path.clone())
         .collect()
+}
+
+fn warn_about_unsup_toml(parent: &TaskHandle, export: &PackwizFiles, only_in: &str) {
+    if export.lacks_unsup_version {
+        parent.warn(format!(
+            "unsup only reads `unsup.toml` when the pack says which unsup it is for, so add `meta unsup=\"…\"` with the version your players run{only_in}"
+        ));
+    }
+    if !export.flavors_without_metafile.is_empty() {
+        parent.warn(format!(
+            "`unsup.toml` gives flavors to metafiles the pack does not have, so they do nothing{only_in}: {}",
+            export.flavors_without_metafile.join(", ")
+        ));
+    }
 }
 
 fn warn_about_lost_versions(parent: &TaskHandle, folder: &Path, code: u32, only_in: &str) {

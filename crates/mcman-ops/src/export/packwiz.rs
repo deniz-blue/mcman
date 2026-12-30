@@ -17,7 +17,6 @@ use mcman_modpack::{
     },
     Insertion,
 };
-use mcman_output::TaskHandle;
 use mcman_types::Side;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
@@ -29,13 +28,17 @@ pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
     entry.package.plain_downloads().is_none()
 }
 
+pub struct PackwizFiles {
+    pub files: Vec<ObjectFile>,
+    pub lacks_unsup_version: bool,
+    pub flavors_without_metafile: Vec<String>,
+}
+
 pub async fn export(
     ctx: &AppContext,
     target: &LockedTarget,
     files: &[TargetFile],
-    parent: &TaskHandle,
-    only_in: &str,
-) -> Result<Vec<ObjectFile>> {
+) -> Result<PackwizFiles> {
     let mut export = PackwizExport {
         ctx,
         builder: PackwizPackBuilder::default(),
@@ -57,31 +60,23 @@ pub async fn export(
     let unsup = target.meta.get(UNSUP_VERSION);
     let mut versions = loader_versions(&target.platforms, PackFormat::Packwiz)?;
     versions.extend(unsup.map(|version| (UNSUP_VERSION.to_owned(), version.clone())));
+    let mut lacks_unsup_version = false;
+    let mut flavors_without_metafile = Vec::new();
 
     if let Some(flavors) = flavors {
         let packwiz_ignore = RelativePath::parse(PACKWIZ_IGNORE).into_diagnostic()?;
         if !files.iter().any(|file| file.path == packwiz_ignore) {
             export.builder.keep_out_of_index(unsup_toml);
         }
-        if unsup.is_none() {
-            parent.warn(format!(
-                "unsup only reads `unsup.toml` when the pack says which unsup it is for, so add `meta unsup=\"…\"` with the version your players run{only_in}"
-            ));
-        }
-        let missing = export
+        lacks_unsup_version = unsup.is_none();
+        flavors_without_metafile = export
             .builder
             .metafiles_missing_from(&flavors)
             .into_diagnostic()
             .wrap_err("could not read `unsup.toml`")?;
-        if !missing.is_empty() {
-            parent.warn(format!(
-                "`unsup.toml` gives flavors to metafiles the pack does not have, so they do nothing{only_in}: {}",
-                missing.join(", ")
-            ));
-        }
     }
 
-    export
+    let files = export
         .finish(PackwizPackHeader {
             name: target.meta.pack_name(&target.name).to_owned(),
             author: target.meta.get("author").cloned(),
@@ -89,7 +84,13 @@ pub async fn export(
             description: target.meta.get("description").cloned(),
             versions,
         })
-        .await
+        .await?;
+
+    Ok(PackwizFiles {
+        files,
+        lacks_unsup_version,
+        flavors_without_metafile,
+    })
 }
 
 fn as_modrinth_metafile(metafile: PackwizMetafile, origin: &ModrinthOrigin) -> PackwizMetafile {
