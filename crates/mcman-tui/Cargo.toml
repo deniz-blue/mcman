@@ -56,7 +56,6 @@ url = "2"
 
 [dev-dependencies]
 mcman-store.workspace = true
-serde_json.workspace = true
 tempfile.workspace = true
 tiny_http = "0.12"
 tokio = { workspace = true, features = ["macros", "rt"] }

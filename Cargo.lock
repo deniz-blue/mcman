@@ -3154,7 +3154,6 @@ dependencies = [
  "ratatui-image",
  "resvg",
  "serde",
- "serde_json",
  "shell-words",
  "similar",
  "tempfile",
