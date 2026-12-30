@@ -31,7 +31,7 @@ pub struct FindRequest {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Found {
+pub struct SearchResult {
     pub title: String,
     pub note: String,
     pub downloads: Option<u64>,
@@ -41,7 +41,7 @@ pub struct Found {
     pub can_be_added: bool,
 }
 
-impl Found {
+impl SearchResult {
     pub fn new(title: impl Into<String>, next_step: NextStep) -> Self {
         Self {
             title: title.into(),
@@ -91,7 +91,7 @@ pub enum GitHubListing {
     },
 }
 
-pub async fn find(ctx: &AppContext, request: &FindRequest) -> Result<Vec<Found>> {
+pub async fn find(ctx: &AppContext, request: &FindRequest) -> Result<Vec<SearchResult>> {
     let link =
         Link::read(&request.text).filter(|link| link.source(&request.root) == request.source);
 
@@ -110,7 +110,7 @@ pub async fn find(ctx: &AppContext, request: &FindRequest) -> Result<Vec<Found>>
     }
 }
 
-pub async fn open(ctx: &AppContext, listing: &GitHubListing) -> Result<Vec<Found>> {
+pub async fn open(ctx: &AppContext, listing: &GitHubListing) -> Result<Vec<SearchResult>> {
     match listing {
         GitHubListing::Releases { repository } => github::releases(ctx, repository).await,
         GitHubListing::Assets {

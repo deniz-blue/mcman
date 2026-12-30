@@ -49,7 +49,7 @@ pub(crate) async fn fetch_versions(
     Ok(versions)
 }
 
-pub(super) fn declared_in(manifest: &FlatManifest) -> Vec<String> {
+pub(super) fn ids_in_manifest(manifest: &FlatManifest) -> Vec<String> {
     declared_addons(manifest)
         .filter_map(|addon| exact_version(addon.version.as_deref()))
         .filter(|pin| looks_like_version_id(pin))

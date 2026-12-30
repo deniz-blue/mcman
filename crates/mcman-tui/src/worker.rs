@@ -15,8 +15,9 @@ use mcman_ops::{
         count_files, describe, describe_rows, download_release, find, identify_files, list_folder,
         locked_versions, look_up, open, open_pack, picture_bytes, plan_addition, plan_save,
         platform_versions, preview_file, project_page, save_as, write_pack, Addition,
-        AdditionRequest, Descriptions, DiskItem, FilePreview, FindRequest, Found, GitHubListing,
+        AdditionRequest, Descriptions, DiskItem, FilePreview, FindRequest, GitHubListing,
         LockedVersions, OpenPack, PageRequest, PlatformVersion, ProjectPage, Projects, SavePlan,
+        SearchResult,
     },
     project::build,
     resolve::{project::Project, selection::TargetSelection, LockfileReuse},
@@ -159,7 +160,7 @@ pub enum Reply {
     LookedUp(Result<Projects, String>),
     FilesIdentified(Result<HashMap<String, ModrinthFile>, String>),
     Described(Descriptions),
-    Found(u64, Result<Vec<Found>, String>),
+    Found(u64, Result<Vec<SearchResult>, String>),
     Planned(u64, Result<Addition, String>),
     ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
     PlatformVersions(VersionsWanted, Result<Vec<PlatformVersion>, String>),
@@ -350,7 +351,7 @@ async fn check(
     let selection = TargetSelection::All;
     let report = check_targets(ctx, &project, &selection, &TaskReporter::silent()).await?;
     let summary = CheckSummary::of(&report.targets);
-    let problem = report.broken.into_result().err().map(message);
+    let problem = report.broken.into_all_errors().err().map(message);
 
     Ok((summary, problem))
 }

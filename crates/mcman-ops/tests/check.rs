@@ -143,7 +143,10 @@ async fn check(project: &ScratchProject) -> Vec<String> {
     )
     .await
     .expect("checks");
-    report.broken.into_result().expect("everything resolves");
+    report
+        .broken
+        .into_all_errors()
+        .expect("everything resolves");
 
     report
         .targets

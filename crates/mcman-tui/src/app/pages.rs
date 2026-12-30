@@ -3,7 +3,7 @@ use std::{path::PathBuf, time::Instant};
 use mcman_edit::EntryId;
 use mcman_ops::check::CheckSummary;
 use mcman_ops::editing::{
-    Addition, Candidate, FilePreview, Found, ProjectKind, SavePlan, SourceKind,
+    Addition, Candidate, FilePreview, ProjectKind, SavePlan, SearchResult, SourceKind,
 };
 use mcman_types::Side;
 use tui_input::Input;
@@ -69,7 +69,7 @@ pub struct Preview {
 
 #[derive(Default)]
 pub struct Results {
-    pub found: Vec<Found>,
+    pub found: Vec<SearchResult>,
     pub selected: usize,
     pub generation: u64,
     pub searching: bool,
@@ -77,7 +77,7 @@ pub struct Results {
 }
 
 impl Results {
-    pub fn current(&self) -> Option<&Found> {
+    pub fn current(&self) -> Option<&SearchResult> {
         self.found.get(self.selected)
     }
 }
@@ -134,7 +134,7 @@ pub struct ChoosePage {
 pub struct SideSetting(pub Option<Side>);
 
 pub struct ConfirmPage {
-    pub found: Found,
+    pub found: SearchResult,
     pub candidate: Candidate,
     pub plan: Option<Result<Addition, String>>,
     pub generation: u64,

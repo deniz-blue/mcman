@@ -20,7 +20,7 @@ mod save;
 mod save_as;
 mod source_kind;
 
-pub use additions::{plan_addition, Addition, AdditionRequest, Present};
+pub use additions::{plan_addition, Addition, AdditionRequest, NamesBySide};
 pub use address::ProjectAddress;
 pub use candidate::Candidate;
 pub use describe::{
@@ -29,7 +29,7 @@ pub use describe::{
 };
 pub use disk::{count_files, list_folder, preview_file, DiskItem, FilePreview};
 pub use download::download_release;
-pub use find::{find, open, typed_path, FindRequest, Found, GitHubListing, NextStep};
+pub use find::{find, open, typed_path, FindRequest, GitHubListing, NextStep, SearchResult};
 pub use formatting::plan_formatting;
 pub use link::Link;
 pub use lock::{locked_versions, LockedVersions};

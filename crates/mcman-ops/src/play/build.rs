@@ -171,7 +171,7 @@ async fn files_of(
     };
     let mut broken = BrokenEntries::default();
     let cached = packages.cache(ctx, |_| true, reporter, &mut broken).await;
-    broken.into_first_result()?;
+    broken.into_first_error()?;
 
     let target_files = TargetFile::of_target(locked, &cached)?;
     let files = target_files

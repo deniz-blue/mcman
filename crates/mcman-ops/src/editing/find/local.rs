@@ -7,13 +7,13 @@ use mcman_model::addons::{
 use miette::{IntoDiagnostic, Result, WrapErr};
 
 use crate::editing::{
-    find::{FindRequest, Found, NextStep},
+    find::{FindRequest, NextStep, SearchResult},
     Candidate, Link, SourceKind,
 };
 
 const PACK_FILES: [&str; 2] = ["mcman.kdl", "mcman.lock"];
 
-pub fn url(request: &FindRequest) -> Vec<Found> {
+pub fn url(request: &FindRequest) -> Vec<SearchResult> {
     let link = match Link::read(&request.text) {
         Some(Link::Url(url)) => url,
         _ if request.text.trim().starts_with("http") => request.text.trim().to_owned(),
@@ -29,7 +29,7 @@ pub fn url(request: &FindRequest) -> Vec<Found> {
         size: None,
     }));
 
-    vec![Found::new(candidate.entry_name(), NextStep::Add(candidate)).with_description(link)]
+    vec![SearchResult::new(candidate.entry_name(), NextStep::Add(candidate)).with_description(link)]
 }
 
 fn split(text: &str) -> (&str, &str) {
@@ -46,7 +46,7 @@ pub fn typed_path(root: &Path, typed: &str) -> PathBuf {
     }
 }
 
-pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
+pub fn browse(request: &FindRequest) -> Result<Vec<SearchResult>> {
     let (folder, wanted) = split(request.text.trim());
     let folder = folder.strip_prefix("./").unwrap_or(folder);
     let directory = typed_path(&request.root, folder);
@@ -78,13 +78,13 @@ pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
         let path = folder.trim_end_matches('/').to_owned();
         let candidate = Candidate::from(AddonSource::Folder(FolderAddon { from: path.into() }));
 
-        Found::new(format!("this folder, {folder}"), NextStep::Add(candidate))
+        SearchResult::new(format!("this folder, {folder}"), NextStep::Add(candidate))
     });
     let entries = names.into_iter().filter_map(|(is_dir, name)| {
         let path = format!("{folder}{name}");
 
         if is_dir {
-            return Some(Found::new(
+            return Some(SearchResult::new(
                 format!("{name}/"),
                 NextStep::Type(format!("{path}/")),
             ));
@@ -95,7 +95,7 @@ pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
             url: None,
         }));
 
-        Some(Found::new(name, NextStep::Add(candidate)))
+        Some(SearchResult::new(name, NextStep::Add(candidate)))
     });
 
     Ok(this_folder.into_iter().chain(entries).collect())

@@ -5,7 +5,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, NextStep},
+        find::{FindRequest, NextStep, SearchResult},
         Candidate, Link,
     },
 };
@@ -25,7 +25,7 @@ pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
     link: Option<Link>,
-) -> Result<Vec<Found>> {
+) -> Result<Vec<SearchResult>> {
     let wanted = match link {
         Some(Link::Maven {
             group,
@@ -62,7 +62,7 @@ pub async fn find(
     };
     let latest = metadata.release.clone().or(metadata.latest.clone());
     let latest =
-        Found::new("latest release", version_of(None)).with_note(latest.unwrap_or_default());
+        SearchResult::new("latest release", version_of(None)).with_note(latest.unwrap_or_default());
 
     Ok([latest]
         .into_iter()
@@ -72,7 +72,7 @@ pub async fn find(
                 .iter()
                 .rev()
                 .take(LISTED)
-                .map(|version| Found::new(version, version_of(Some(version.clone())))),
+                .map(|version| SearchResult::new(version, version_of(Some(version.clone())))),
         )
         .collect())
 }

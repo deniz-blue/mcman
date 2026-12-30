@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use mcman_ops::{
-    editing::{FilePreview, Found, LockProblem, OpenPack, SavePlan},
-    resolve::broken::UnlockedEntry,
+    editing::{FilePreview, LockProblem, OpenPack, SavePlan, SearchResult},
+    resolve::broken::BrokenEntrySummary,
 };
 
 use crate::{
@@ -72,7 +72,7 @@ impl App {
         }
     }
 
-    fn on_found(&mut self, generation: u64, found: Result<Vec<Found>, String>) {
+    fn on_found(&mut self, generation: u64, found: Result<Vec<SearchResult>, String>) {
         let waiting = self.pages.iter_mut().find_map(|page| {
             let results = match page {
                 Page::Add(add) => &mut add.results,
@@ -229,7 +229,7 @@ pub(crate) fn lines_about(problem: &LockProblem, most_entries: usize) -> Vec<Str
     lines
 }
 
-fn described(entry: &UnlockedEntry) -> String {
+fn described(entry: &BrokenEntrySummary) -> String {
     if entry.reason.starts_with(&format!("`{}`", entry.name)) {
         entry.reason.clone()
     } else {

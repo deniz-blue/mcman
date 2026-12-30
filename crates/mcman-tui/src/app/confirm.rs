@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, NewAddon, Place};
 use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_ops::editing::{
-    Addition, AdditionRequest, Candidate, Found, Present, ProjectKind, SourceKind,
+    Addition, AdditionRequest, Candidate, NamesBySide, ProjectKind, SearchResult, SourceKind,
 };
 use mcman_types::Side;
 
@@ -46,7 +46,7 @@ impl App {
         }
     }
 
-    pub(crate) fn ask_to_add(&mut self, found: Found, candidate: Candidate) {
+    pub(crate) fn ask_to_add(&mut self, found: SearchResult, candidate: Candidate) {
         let selected = if self.document.side_choices().is_empty() {
             1
         } else {
@@ -97,7 +97,7 @@ impl App {
             request: Box::new(AdditionRequest {
                 header: self.header_here().as_ref().clone(),
                 kind,
-                present: Present {
+                present: NamesBySide {
                     client: present(Side::Client),
                     server: present(Side::Server),
                     both: present(Side::Both),

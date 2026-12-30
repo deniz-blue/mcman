@@ -12,20 +12,20 @@ use tokio::sync::Semaphore;
 use crate::{
     context::CONCURRENCY,
     resolve::{
-        jobs::{Failures, Jobs, Outcomes, Planned},
+        jobs::{EntryResults, Failures, LockedOrPending, SharedEntries},
         platform::LockedPlatforms,
         reuse::EntryName,
         targets::{
-            entry::{AddonKey, DeclaredEntry, IncludeKey, PackageKey},
-            find_locked, Runner,
+            entry::{AddonKey, IncludeKey, PackageKey, ResolvableEntry},
+            find_locked, ResolveRun,
         },
         LockfileReuse,
     },
 };
 
-pub(super) struct Wanted<D> {
+pub(super) struct TargetEntry<D> {
     pub held: Option<Locked<D>>,
-    pub source: Planned<Locked<D>>,
+    pub lock: LockedOrPending<Locked<D>>,
     pub meta: Option<PackageMeta>,
 }
 
@@ -33,37 +33,37 @@ pub(super) struct PlannedTarget {
     pub platforms: Vec<Platform>,
     pub is_reusable: bool,
     pub failed: Vec<usize>,
-    pub addons: Vec<Wanted<AddonSource>>,
-    pub includes: Vec<Wanted<Include>>,
-    pub packages: Vec<Wanted<DeclaredPackage>>,
+    pub addons: Vec<TargetEntry<AddonSource>>,
+    pub includes: Vec<TargetEntry<Include>>,
+    pub packages: Vec<TargetEntry<DeclaredPackage>>,
 }
 
-pub(super) struct Fetched {
-    pub addons: Outcomes<Locked<AddonSource>>,
-    pub includes: Outcomes<Locked<Include>>,
-    pub packages: Outcomes<Locked<DeclaredPackage>>,
+pub(super) struct ResolvedEntries {
+    pub addons: EntryResults<Locked<AddonSource>>,
+    pub includes: EntryResults<Locked<Include>>,
+    pub packages: EntryResults<Locked<DeclaredPackage>>,
 }
 
-pub(super) struct Plan<'a> {
+pub(super) struct ResolvePlan<'a> {
     pub reuse: &'a LockfileReuse,
     root: &'a RelativePath,
-    pub addons: Jobs<AddonKey<'a>>,
-    pub includes: Jobs<IncludeKey<'a>>,
-    pub packages: Jobs<PackageKey<'a>>,
+    pub addons: SharedEntries<AddonKey<'a>>,
+    pub includes: SharedEntries<IncludeKey<'a>>,
+    pub packages: SharedEntries<PackageKey<'a>>,
 }
 
-impl<'a> Plan<'a> {
+impl<'a> ResolvePlan<'a> {
     pub fn new(reuse: &'a LockfileReuse, root: &'a RelativePath) -> Self {
         Self {
             reuse,
             root,
-            addons: Jobs::new(),
-            includes: Jobs::new(),
-            packages: Jobs::new(),
+            addons: SharedEntries::new(),
+            includes: SharedEntries::new(),
+            packages: SharedEntries::new(),
         }
     }
 
-    pub fn target(
+    pub fn add_target(
         &mut self,
         index: usize,
         target: &'a FlatTarget,
@@ -83,22 +83,22 @@ impl<'a> Plan<'a> {
         let held = reusable.unwrap_or(&empty);
 
         Ok(PlannedTarget {
-            addons: self.addons(index, target, held, &platforms),
-            includes: self.includes(index, target, held, &platforms),
-            packages: self.packages(index, target, held, &platforms),
+            addons: self.add_addons(index, target, held, &platforms),
+            includes: self.add_includes(index, target, held, &platforms),
+            packages: self.add_packages(index, target, held, &platforms),
             is_reusable: reusable.is_some(),
             failed: resolved.failed,
             platforms,
         })
     }
 
-    fn addons(
+    fn add_addons(
         &mut self,
         index: usize,
         target: &'a FlatTarget,
         held: &LockedTarget,
         platforms: &[Platform],
-    ) -> Vec<Wanted<AddonSource>> {
+    ) -> Vec<TargetEntry<AddonSource>> {
         let addons = target.scope.addons().map(|(addon, folder)| {
             let meta = PackageMeta::from(&addon.meta);
             let held = find_locked(&held.addons, &addon.source, folder)
@@ -114,9 +114,9 @@ impl<'a> Plan<'a> {
                 .then(|| self.reuse.held(&addon.value, held.as_ref()))
                 .flatten();
 
-            Wanted {
+            TargetEntry {
                 held,
-                source: self.addons.plan(index, key, reused),
+                lock: self.addons.add_unless_locked(index, key, reused),
                 meta: Some(meta),
             }
         });
@@ -124,13 +124,13 @@ impl<'a> Plan<'a> {
         addons.collect()
     }
 
-    fn includes(
+    fn add_includes(
         &mut self,
         index: usize,
         target: &'a FlatTarget,
         held: &LockedTarget,
         platforms: &[Platform],
-    ) -> Vec<Wanted<Include>> {
+    ) -> Vec<TargetEntry<Include>> {
         let includes = target.scope.includes.iter().map(|include| {
             let locked_use = locked_use_of(&held.includes, &include.value)
                 .filter(|_| self.reuse.reuses(&include.value.entry_name()));
@@ -147,9 +147,9 @@ impl<'a> Plan<'a> {
             };
             let reused = self.reuse.held(&include.value, held.as_ref());
 
-            Wanted {
+            TargetEntry {
                 held,
-                source: self.includes.plan(index, key, reused),
+                lock: self.includes.add_unless_locked(index, key, reused),
                 meta: None,
             }
         });
@@ -157,13 +157,13 @@ impl<'a> Plan<'a> {
         includes.collect()
     }
 
-    fn packages(
+    fn add_packages(
         &mut self,
         index: usize,
         target: &'a FlatTarget,
         held: &LockedTarget,
         platforms: &[Platform],
-    ) -> Vec<Wanted<DeclaredPackage>> {
+    ) -> Vec<TargetEntry<DeclaredPackage>> {
         let packages = target.scope.packages().map(|(declaration, folder)| {
             let requested = DeclaredPackage {
                 name: declaration.name.clone(),
@@ -186,9 +186,9 @@ impl<'a> Plan<'a> {
                 recipe_may_change: self.reuse.resolves(),
             };
 
-            Wanted {
+            TargetEntry {
                 held,
-                source: self.packages.plan(index, key, reused),
+                lock: self.packages.add_unless_locked(index, key, reused),
                 meta: Some(PackageMeta::from(&declaration.meta)),
             }
         });
@@ -196,15 +196,22 @@ impl<'a> Plan<'a> {
         packages.collect()
     }
 
-    pub async fn fetch(&self, runner: &Runner<'_>, failures: &mut Failures) -> Fetched {
+    pub async fn resolve_entries(
+        &self,
+        resolve_run: &ResolveRun<'_>,
+        failures: &mut Failures,
+    ) -> ResolvedEntries {
         let limit = Semaphore::new(CONCURRENCY);
         let (addons, includes, packages) = tokio::join!(
-            self.addons.run(&limit, |job| runner.entry(job)),
-            self.includes.run(&limit, |job| runner.entry(job)),
-            self.packages.run(&limit, |job| runner.entry(job)),
+            self.addons.run(&limit, |shared_entry| resolve_run
+                .resolve_shared(shared_entry)),
+            self.includes.run(&limit, |shared_entry| resolve_run
+                .resolve_shared(shared_entry)),
+            self.packages.run(&limit, |shared_entry| resolve_run
+                .resolve_shared(shared_entry)),
         );
 
-        Fetched {
+        ResolvedEntries {
             addons: self
                 .addons
                 .record_failures(addons, failures, AddonKey::name),

@@ -5,7 +5,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, NextStep, RESULTS},
+        find::{FindRequest, NextStep, SearchResult, RESULTS},
         Candidate, Link,
     },
 };
@@ -20,16 +20,16 @@ pub(in crate::editing) fn platform_of(loaders: &[String]) -> HangarPlatform {
     }
 }
 
-fn found_project(project: HangarProject, version: Option<String>) -> Found {
+fn found_project(project: HangarProject, version: Option<String>) -> SearchResult {
     let candidate = Candidate::from(AddonSource::Hangar(HangarAddon {
         project: project.namespace.slug,
         version: version.clone(),
     }));
 
-    Found {
+    SearchResult {
         downloads: Some(project.stats.downloads),
         icon: project.avatar_url,
-        ..Found::new(project.name, NextStep::Add(candidate))
+        ..SearchResult::new(project.name, NextStep::Add(candidate))
             .with_description(project.description)
             .with_note(version.unwrap_or_default())
     }
@@ -39,7 +39,7 @@ pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
     link: Option<Link>,
-) -> Result<Vec<Found>> {
+) -> Result<Vec<SearchResult>> {
     let client = ctx.hangar();
 
     if let Some(Link::Hangar { project, version }) = link {

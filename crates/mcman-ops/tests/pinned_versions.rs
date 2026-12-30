@@ -54,7 +54,7 @@ async fn lock(uses: &str, server: &FakeServer) -> (ScratchProject, Result<()>) {
 
     (
         scratch,
-        update.and_then(|update| update.broken.into_result()),
+        update.and_then(|update| update.broken.into_all_errors()),
     )
 }
 

@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use common::*;
 use mcman_model::addons::{papermc::PaperMcAddon, AddonSource};
-use mcman_ops::editing::{Candidate, Found, NextStep, SourceKind};
+use mcman_ops::editing::{Candidate, NextStep, SearchResult, SourceKind};
 use mcman_tui::{App, Browsing, Command, IconSet, Page, Painter, Settings};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui_image::picker::{Picker, ProtocolType};
@@ -145,7 +145,7 @@ fn a_link_the_pack_cannot_hold_says_so() {
 fn a_drilled_list_goes_back_to_the_results_before_it() {
     let mut app = manifest_app();
     search(&mut app, "repo");
-    let repository = Found::new(
+    let repository = SearchResult::new(
         "owner/repo",
         NextStep::Open(mcman_ops::editing::GitHubListing::Releases {
             repository: "owner/repo".into(),
@@ -297,7 +297,10 @@ fn a_server_jar_is_picked_with_one_more_enter() {
         build: None,
         channel: None,
     }));
-    answer_search(&mut app, vec![Found::new("paper", NextStep::Add(paper))]);
+    answer_search(
+        &mut app,
+        vec![SearchResult::new("paper", NextStep::Add(paper))],
+    );
     press(&mut app, &[KeyCode::Enter]);
 
     assert!(matches!(app.page(), Page::Confirm(_)));

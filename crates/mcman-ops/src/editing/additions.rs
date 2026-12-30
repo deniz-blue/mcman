@@ -29,13 +29,13 @@ use crate::{
 };
 
 #[derive(Clone, Debug, Default)]
-pub struct Present {
+pub struct NamesBySide {
     pub client: Vec<String>,
     pub server: Vec<String>,
     pub both: Vec<String>,
 }
 
-impl Present {
+impl NamesBySide {
     fn on(&self, side: Side) -> &[String] {
         match side {
             Side::Client => &self.client,
@@ -50,7 +50,7 @@ pub struct AdditionRequest {
     pub header: PackHeader,
     pub kind: ProjectKind,
     pub candidate: Candidate,
-    pub present: Present,
+    pub present: NamesBySide,
     pub manifest: PathBuf,
     pub listed_checksums: &'static [ChecksumAlgorithm],
 }

@@ -6,7 +6,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, NextStep, RESULTS},
+        find::{FindRequest, NextStep, SearchResult, RESULTS},
         Candidate, Link, ProjectKind,
     },
 };
@@ -37,7 +37,7 @@ pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
     link: Option<Link>,
-) -> Result<Vec<Found>> {
+) -> Result<Vec<SearchResult>> {
     let client = client(ctx)?;
     let (slug, file) = match &link {
         Some(Link::CurseForge { slug, file }) => (Some(slug.as_str()), file.clone()),
@@ -79,9 +79,9 @@ pub async fn find(
                 }))
             };
 
-            Found {
+            SearchResult {
                 downloads: Some(hit.download_count as u64),
-                ..Found::new(hit.name, NextStep::Add(candidate))
+                ..SearchResult::new(hit.name, NextStep::Add(candidate))
                     .with_description(hit.summary)
                     .with_icon(logo)
             }

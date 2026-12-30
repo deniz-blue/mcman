@@ -27,7 +27,7 @@ impl CheckArgs {
         let summary = CheckSummary::of(&report.targets);
 
         print_stdout(&listing(&summary))?;
-        report.broken.into_result()?;
+        report.broken.into_all_errors()?;
 
         match summary.errors {
             0 => print_stdout(&format!("{}\n", summary.counts())),

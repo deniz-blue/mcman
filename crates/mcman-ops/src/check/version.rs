@@ -11,7 +11,7 @@ enum Rule {
     Any,
     AnyOf(Vec<Rule>),
     AllOf(Vec<Rule>),
-    Compare(Comparison, Reference),
+    Compare(VersionOperator, Reference),
     Interval {
         lower: Option<Bound>,
         upper: Option<Bound>,
@@ -19,7 +19,7 @@ enum Rule {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Comparison {
+enum VersionOperator {
     Equal,
     AtLeast,
     Above,
@@ -156,7 +156,7 @@ impl Rule {
         match self {
             Self::AnyOf(rules) => rules.iter().all(|rule| rule.needs_newer_than(version)),
             Self::AllOf(rules) => rules.iter().any(|rule| rule.needs_newer_than(version)),
-            Self::Any | Self::Compare(Comparison::AtMost | Comparison::Below, _) => false,
+            Self::Any | Self::Compare(VersionOperator::AtMost | VersionOperator::Below, _) => false,
             Self::Compare(_, reference) => {
                 !self.accepts(version)
                     && match (SemanticVersion::parse(version), reference) {
@@ -172,7 +172,7 @@ impl Rule {
     }
 }
 
-impl Comparison {
+impl VersionOperator {
     fn in_words(self, reference: &Reference) -> String {
         let version = reference.written().trim_end_matches('-');
         let below_next = |index| match reference {
@@ -347,15 +347,15 @@ fn all_of(mut rules: Vec<Rule>) -> Rule {
     }
 }
 
-fn split_operator(term: &str) -> (Option<Comparison>, &str) {
-    const OPERATORS: [(&str, Comparison); 7] = [
-        (">=", Comparison::AtLeast),
-        ("<=", Comparison::AtMost),
-        (">", Comparison::Above),
-        ("<", Comparison::Below),
-        ("=", Comparison::Equal),
-        ("~", Comparison::SameMinor),
-        ("^", Comparison::SameMajor),
+fn split_operator(term: &str) -> (Option<VersionOperator>, &str) {
+    const OPERATORS: [(&str, VersionOperator); 7] = [
+        (">=", VersionOperator::AtLeast),
+        ("<=", VersionOperator::AtMost),
+        (">", VersionOperator::Above),
+        ("<", VersionOperator::Below),
+        ("=", VersionOperator::Equal),
+        ("~", VersionOperator::SameMinor),
+        ("^", VersionOperator::SameMajor),
     ];
 
     OPERATORS
@@ -380,11 +380,11 @@ fn fabric_predicate(predicate: &str) -> Result<Rule, String> {
 
 fn fabric_term(term: &str) -> Result<Rule, String> {
     let (operator, written) = split_operator(term);
-    let comparison = operator.unwrap_or(Comparison::Equal);
+    let comparison = operator.unwrap_or(VersionOperator::Equal);
 
     match Reference::read(written) {
         Reference::Semantic(version) if version.components.contains(&None) => {
-            if comparison != Comparison::Equal {
+            if comparison != VersionOperator::Equal {
                 return Err(format!("bad version `{term}`"));
             }
 
@@ -409,15 +409,15 @@ fn wildcard_rule(version: &SemanticVersion) -> Rule {
     floor.written = parts.join(".");
 
     match fixed {
-        1 => Rule::Compare(Comparison::SameMajor, Reference::Semantic(floor)),
-        2 => Rule::Compare(Comparison::SameMinor, Reference::Semantic(floor)),
+        1 => Rule::Compare(VersionOperator::SameMajor, Reference::Semantic(floor)),
+        2 => Rule::Compare(VersionOperator::SameMinor, Reference::Semantic(floor)),
         _ => {
             let mut ceiling = floor.raised(fixed - 1);
             ceiling.prerelease = Some(String::new());
 
             all_of(vec![
-                Rule::Compare(Comparison::AtLeast, Reference::Semantic(floor)),
-                Rule::Compare(Comparison::Below, Reference::Semantic(ceiling)),
+                Rule::Compare(VersionOperator::AtLeast, Reference::Semantic(floor)),
+                Rule::Compare(VersionOperator::Below, Reference::Semantic(ceiling)),
             ])
         }
     }
@@ -453,7 +453,7 @@ fn quilt_specifier(specifier: &str) -> Rule {
     let (operator, written) = split_operator(specifier);
     let reference = Reference::read(written);
     let Reference::Semantic(version) = &reference else {
-        return Rule::Compare(operator.unwrap_or(Comparison::Equal), reference);
+        return Rule::Compare(operator.unwrap_or(VersionOperator::Equal), reference);
     };
     if version.components.contains(&None) {
         let mut floor = version.clone();
@@ -466,16 +466,16 @@ fn quilt_specifier(specifier: &str) -> Rule {
 
     let floor = version.clone();
     match operator {
-        None | Some(Comparison::SameMajor) => between(floor.clone(), floor.raised(0)),
-        Some(Comparison::SameMinor) => between(floor.clone(), floor.raised(1)),
+        None | Some(VersionOperator::SameMajor) => between(floor.clone(), floor.raised(0)),
+        Some(VersionOperator::SameMinor) => between(floor.clone(), floor.raised(1)),
         Some(comparison) => Rule::Compare(comparison, reference),
     }
 }
 
 fn between(floor: SemanticVersion, ceiling: SemanticVersion) -> Rule {
     all_of(vec![
-        Rule::Compare(Comparison::AtLeast, Reference::Semantic(floor)),
-        Rule::Compare(Comparison::Below, Reference::Semantic(ceiling)),
+        Rule::Compare(VersionOperator::AtLeast, Reference::Semantic(floor)),
+        Rule::Compare(VersionOperator::Below, Reference::Semantic(ceiling)),
     ])
 }
 

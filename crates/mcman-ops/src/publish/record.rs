@@ -12,7 +12,7 @@ use crate::publish::remote::RemoteEntry;
 const RECORD_VERSION: u32 = 1;
 
 #[derive(Serialize, Deserialize)]
-pub(crate) struct Uploaded {
+pub(crate) struct UploadRecord {
     version: u32,
     files: BTreeMap<RelativePath, UploadedFile>,
 }
@@ -24,7 +24,7 @@ struct UploadedFile {
     key: ObjectKey,
 }
 
-impl Default for Uploaded {
+impl Default for UploadRecord {
     fn default() -> Self {
         Self {
             version: RECORD_VERSION,
@@ -33,7 +33,7 @@ impl Default for Uploaded {
     }
 }
 
-impl Uploaded {
+impl UploadRecord {
     pub async fn load(record: &Path) -> Self {
         let text = read_text_if_exists(record).await.ok().flatten();
 

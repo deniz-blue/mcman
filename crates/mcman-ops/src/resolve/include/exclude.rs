@@ -73,7 +73,7 @@ struct Exclusion {
 }
 
 impl Exclusion {
-    fn keeps(
+    fn strip_excluded_from(
         &mut self,
         input: &mut PinnedInput,
         projects_by_hash: &HashMap<String, String>,
@@ -86,7 +86,7 @@ impl Exclusion {
                     .and_then(|hash| projects_by_hash.get(hash));
                 let listed = download.modrinth.as_ref().map(|origin| &origin.project_id);
 
-                !self.leaves_out(&FileOfThePack {
+                !self.note_exclusion_of(&FileOfThePack {
                     path: &download.path,
                     modrinth_project: listed.or(by_hash).map(String::as_str),
                     curseforge_project: download
@@ -97,7 +97,7 @@ impl Exclusion {
             }
             PinnedInput::Folder(folder) => {
                 folder.files.retain(|file| {
-                    !self.leaves_out(&FileOfThePack {
+                    !self.note_exclusion_of(&FileOfThePack {
                         path: &file.destination,
                         modrinth_project: None,
                         curseforge_project: None,
@@ -110,17 +110,17 @@ impl Exclusion {
         }
     }
 
-    fn leaves_out(&mut self, file: &FileOfThePack<'_>) -> bool {
-        let mut is_left_out = false;
+    fn note_exclusion_of(&mut self, file: &FileOfThePack<'_>) -> bool {
+        let mut is_excluded = false;
 
         for (index, excluded) in self.excluded.iter().enumerate() {
             if excluded.matches(file) {
                 self.matched.insert(index);
-                is_left_out = true;
+                is_excluded = true;
             }
         }
 
-        is_left_out
+        is_excluded
     }
 }
 
@@ -151,7 +151,7 @@ pub(super) async fn leave_out(
     packages.retain_mut(|package| {
         let artifacts_before = package.recipe.artifacts.len();
         package.recipe.artifacts.retain(|artifact| {
-            !exclusion.leaves_out(&FileOfThePack {
+            !exclusion.note_exclusion_of(&FileOfThePack {
                 path: artifact.to.as_ref().unwrap_or(&artifact.from),
                 modrinth_project: None,
                 curseforge_project: None,
@@ -161,7 +161,7 @@ pub(super) async fn leave_out(
 
         package
             .inputs
-            .retain_mut(|input| exclusion.keeps(input, &projects_by_hash));
+            .retain_mut(|input| exclusion.strip_excluded_from(input, &projects_by_hash));
 
         !lost_every_artifact && !package.inputs.is_empty()
     });

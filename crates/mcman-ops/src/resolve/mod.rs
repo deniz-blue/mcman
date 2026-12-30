@@ -68,10 +68,10 @@ pub async fn resolve_all(
     let flat = &project.flat;
     reuse.check_names(flat)?;
     ctx.modrinth_projects
-        .include_in_next_fetch(modrinth_projects::declared_in(flat))
+        .include_in_next_fetch(modrinth_projects::ids_in_manifest(flat))
         .await;
     ctx.modrinth_versions
-        .include_in_next_fetch(modrinth_versions::declared_in(flat))
+        .include_in_next_fetch(modrinth_versions::ids_in_manifest(flat))
         .await;
 
     let location = Location::Path(project.manifest_path.clone());
@@ -99,7 +99,7 @@ pub async fn resolve_all(
             name.clone()
         });
         if reuse.resolves() {
-            broken.add(failure.name, names.collect(), failure.error.into());
+            broken.merge(failure.name, names.collect(), failure.error.into());
         } else {
             let is_locked = failure.targets.iter().any(|&at| targets[at].1.is_some());
             mismatches.declare(failure.error, is_locked);

@@ -161,7 +161,7 @@ async fn open(destination: &FtpDestination) -> Result<(AsyncRustlsFtpStream, boo
 }
 
 impl Session {
-    fn changing_stream(&mut self) -> &mut AsyncRustlsFtpStream {
+    fn stream_forgetting_listings(&mut self) -> &mut AsyncRustlsFtpStream {
         self.listings.clear();
 
         &mut self.stream
@@ -254,7 +254,7 @@ impl Session {
         self.make_folders(full).await;
         let unfinished = format!("{full}{UNFINISHED}");
         let mut upload = self
-            .changing_stream()
+            .stream_forgetting_listings()
             .put_with_stream(&unfinished)
             .await
             .into_diagnostic()?;
@@ -278,18 +278,18 @@ impl Session {
     }
 
     async fn replace(&mut self, from: &str, to: &str) -> Result<()> {
-        let Err(refused) = self.changing_stream().rename(from, to).await else {
+        let Err(refused) = self.stream_forgetting_listings().rename(from, to).await else {
             return Ok(());
         };
         // Some FTP servers refuse to rename onto a file that exists.
         let deleted_the_file_in_the_way = matches!(refused, FtpError::UnexpectedResponse(_))
             && matches!(self.size_of(to).await, Ok(Some(_)))
-            && self.changing_stream().rm(to).await.is_ok();
+            && self.stream_forgetting_listings().rm(to).await.is_ok();
         if !deleted_the_file_in_the_way {
             return Err(refused).into_diagnostic();
         }
 
-        self.changing_stream()
+        self.stream_forgetting_listings()
             .rename(from, to)
             .await
             .into_diagnostic()
@@ -396,7 +396,7 @@ impl RemoteFolder for FtpFolder {
         let mut session = self.session.lock().await;
         if session.size_of(&unfinished).await?.is_some() {
             session
-                .changing_stream()
+                .stream_forgetting_listings()
                 .rm(&unfinished)
                 .await
                 .into_diagnostic()?;
@@ -409,7 +409,7 @@ impl RemoteFolder for FtpFolder {
         self.session
             .lock()
             .await
-            .changing_stream()
+            .stream_forgetting_listings()
             .rm(path_in(&self.folder, path))
             .await
             .into_diagnostic()
@@ -420,7 +420,7 @@ impl RemoteFolder for FtpFolder {
         self.session
             .lock()
             .await
-            .changing_stream()
+            .stream_forgetting_listings()
             .rmdir(path_in(&self.folder, path))
             .await
             .is_ok()

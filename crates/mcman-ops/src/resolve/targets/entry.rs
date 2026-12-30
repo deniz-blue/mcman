@@ -14,13 +14,13 @@ use crate::resolve::{
     addon::{ResolveAddon, ResolveContext},
     downloads::version_label,
     include::resolve_include,
-    jobs::Job,
-    reuse::{resolve_again, EntryName, Found, IntoResolveError},
-    targets::Runner,
+    jobs::SharedEntry,
+    reuse::{resolve_again, EntryName, IntoResolveError, NewlyResolved},
+    targets::ResolveRun,
     ProviderError, ResolveError, Resolved,
 };
 
-pub(super) trait DeclaredEntry: PartialEq {
+pub(super) trait ResolvableEntry: PartialEq {
     type Resolved: Clone + PartialEq;
     type Error: IntoResolveError;
 
@@ -33,16 +33,16 @@ pub(super) trait DeclaredEntry: PartialEq {
     async fn resolve(
         &self,
         context: &ResolveContext<'_>,
-    ) -> Result<Found<Locked<Self::Resolved>>, Self::Error>;
+    ) -> Result<NewlyResolved<Locked<Self::Resolved>>, Self::Error>;
 }
 
-impl Runner<'_> {
-    pub(super) async fn entry<K: DeclaredEntry>(
+impl ResolveRun<'_> {
+    pub(super) async fn resolve_shared<K: ResolvableEntry>(
         &self,
-        job: &Job<K>,
+        shared_entry: &SharedEntry<K>,
     ) -> Result<Locked<K::Resolved>, ResolveError> {
-        let key = &job.key;
-        let task = self.rows.row(key.name(), &job.targets);
+        let key = &shared_entry.key;
+        let task = self.entry_tasks.task_for(key.name(), &shared_entry.targets);
         let resolve = async |task: &TaskHandle| {
             let context = ResolveContext {
                 app: self.app,
@@ -80,7 +80,7 @@ impl PartialEq for AddonKey<'_> {
     }
 }
 
-impl DeclaredEntry for AddonKey<'_> {
+impl ResolvableEntry for AddonKey<'_> {
     type Resolved = AddonSource;
     type Error = ProviderError;
 
@@ -111,22 +111,22 @@ impl DeclaredEntry for AddonKey<'_> {
     async fn resolve(
         &self,
         context: &ResolveContext<'_>,
-    ) -> Result<Found<Locked<AddonSource>>, ProviderError> {
+    ) -> Result<NewlyResolved<Locked<AddonSource>>, ProviderError> {
         let resolved = self.declared.source.resolve(context).await?;
         let version = resolved
             .version_number
             .clone()
             .or_else(|| version_label(&resolved.resolved, &resolved.packages));
         let name = self.name();
-        let row = match version {
+        let shown_as = match version {
             Some(version) => format!("{name} {version}"),
             None => name,
         };
 
-        Ok(Found {
+        Ok(NewlyResolved {
             size: resolved.download_size(),
             resolved: resolved.locked_in(self.folder),
-            row,
+            shown_as,
         })
     }
 }
@@ -148,7 +148,7 @@ impl PartialEq for IncludeKey<'_> {
     }
 }
 
-impl DeclaredEntry for IncludeKey<'_> {
+impl ResolvableEntry for IncludeKey<'_> {
     type Resolved = Include;
     type Error = ProviderError;
 
@@ -179,7 +179,7 @@ impl DeclaredEntry for IncludeKey<'_> {
     async fn resolve(
         &self,
         context: &ResolveContext<'_>,
-    ) -> Result<Found<Locked<Include>>, ProviderError> {
+    ) -> Result<NewlyResolved<Locked<Include>>, ProviderError> {
         let declared = &self.declared.value;
         let include = match &self.locked_use {
             Some(source) => declared.kind().holding(IncludedPack {
@@ -190,10 +190,10 @@ impl DeclaredEntry for IncludeKey<'_> {
         };
         let resolved = resolve_include(context, &include, self.side).await?;
 
-        Ok(Found {
+        Ok(NewlyResolved {
             size: resolved.download_size(),
             resolved: resolved.locked_in(self.folder),
-            row: self.name(),
+            shown_as: self.name(),
         })
     }
 }
@@ -216,7 +216,7 @@ impl PartialEq for PackageKey<'_> {
     }
 }
 
-impl DeclaredEntry for PackageKey<'_> {
+impl ResolvableEntry for PackageKey<'_> {
     type Resolved = DeclaredPackage;
     type Error = ResolveError;
 
@@ -247,7 +247,7 @@ impl DeclaredEntry for PackageKey<'_> {
     async fn resolve(
         &self,
         context: &ResolveContext<'_>,
-    ) -> Result<Found<LockedPackage>, ResolveError> {
+    ) -> Result<NewlyResolved<LockedPackage>, ResolveError> {
         let resolved = if let Some(held) = &self.reread {
             context
                 .reread_package(self.declared, held, self.recipe_may_change)
@@ -258,9 +258,9 @@ impl DeclaredEntry for PackageKey<'_> {
             Resolved::new(self.requested.clone(), package).locked_in(self.folder)
         };
 
-        Ok(Found {
+        Ok(NewlyResolved {
             resolved,
-            row: self.name(),
+            shown_as: self.name(),
             size: None,
         })
     }

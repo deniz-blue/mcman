@@ -1,6 +1,6 @@
 use mcman_edit::{Edit, Release};
 use mcman_model::addons::AddonSource;
-use mcman_ops::editing::{Candidate, Found, NextStep};
+use mcman_ops::editing::{Candidate, NextStep, SearchResult};
 
 use crate::app::{App, ProjectView, Tab};
 
@@ -50,7 +50,10 @@ impl App {
         can_take_it.then_some(release)
     }
 
-    fn candidate_of(view: &ProjectView, picked: Option<Release>) -> Option<(Found, Candidate)> {
+    fn candidate_of(
+        view: &ProjectView,
+        picked: Option<Release>,
+    ) -> Option<(SearchResult, Candidate)> {
         let found = view.found.as_ref()?;
         let NextStep::Add(mut candidate) = found.next_step.clone() else {
             return None;

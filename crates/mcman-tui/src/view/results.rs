@@ -1,4 +1,4 @@
-use mcman_ops::editing::{Found, NextStep, SourceKind};
+use mcman_ops::editing::{NextStep, SearchResult, SourceKind};
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::Style,
@@ -114,20 +114,20 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage, has_k
     }
 }
 
-pub(super) fn downloads(app: &App, found: &Found) -> Option<String> {
+pub(super) fn downloads(app: &App, found: &SearchResult) -> Option<String> {
     let downloads = found.downloads?;
 
     Some(app.icons().before(Icon::Downloads, &count_of(downloads)))
 }
 
-fn thumbnail(found: &Found) -> Thumbnail {
+fn thumbnail(found: &SearchResult) -> Thumbnail {
     match &found.icon {
         Some(url) => Thumbnail::Picture(PictureKey::thumbnail(url.clone())),
         None => Thumbnail::Empty,
     }
 }
 
-fn item(app: &App, index: usize, found: &Found, has_thumbnail: bool) -> Item {
+fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> Item {
     let icons = app.icons();
     let mut spans = vec![Span::raw(found.title.clone())];
     let extras = [

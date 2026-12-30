@@ -18,7 +18,7 @@ use crate::{
         target_files::{needed_packages, target_files, TargetFolder},
     },
     resolve::{
-        broken::{quoted, BrokenEntries},
+        broken::BrokenEntries,
         project::Project,
         selection::{declared_target, TargetSelection},
         update::{locked_target, resolve_lockfile, update_lockfile, LockUpdate},
@@ -82,7 +82,7 @@ pub async fn build(
         reporter.warn(format!("not built: {}", quoted(&not_built)));
     }
 
-    broken.into_result()?;
+    broken.into_all_errors()?;
 
     Ok(built)
 }
@@ -100,7 +100,7 @@ pub(crate) async fn exported_files(
         mut broken,
     } = resolve_lockfile(ctx, project, reporter).await?;
     broken.take_unasked(&selection);
-    broken.into_result()?;
+    broken.into_all_errors()?;
 
     let locked = locked_target(&lockfile, target)?;
     let listed = [(target, needed_packages(locked))];
@@ -111,7 +111,7 @@ pub(crate) async fn exported_files(
     };
     let mut uncached = BrokenEntries::default();
     let cached = packages.cache(ctx, |_| true, reporter, &mut uncached).await;
-    uncached.into_result()?;
+    uncached.into_all_errors()?;
 
     let files = TargetFile::of_target(locked, &cached)?;
     let task = reporter.task("Exporting");
@@ -153,4 +153,9 @@ fn locked_targets<'f, 'l>(
         .into_iter()
         .map(|flat| Ok((flat, locked_target(lockfile, &flat.target.name)?)))
         .collect()
+}
+
+fn quoted(targets: &[&str]) -> String {
+    let names: Vec<String> = targets.iter().map(|name| format!("`{name}`")).collect();
+    names.join(", ")
 }

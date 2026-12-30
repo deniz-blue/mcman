@@ -2,7 +2,7 @@ mod common;
 
 use common::*;
 use mcman_edit::NewAddon;
-use mcman_ops::resolve::broken::UnlockedEntry;
+use mcman_ops::resolve::broken::BrokenEntrySummary;
 use mcman_ops::{
     convert::pack_file::PackFile,
     editing::{DescriptionKey, Descriptions, LockProblem, LockedVersions, OpenPack, SavePlan},
@@ -283,7 +283,7 @@ fn saving_without_the_lockfile_says_so() {
 #[test]
 fn every_entry_that_was_not_locked_is_named_with_its_reason() {
     let names = ["sodium", "lithium", "iris", "chunky", "spark", "create"];
-    let unlocked = names.map(|name| UnlockedEntry {
+    let unlocked = names.map(|name| BrokenEntrySummary {
         name: name.to_owned(),
         reason: format!("404 Not Found for {name}"),
         help: Some("Try again later.".to_owned()),

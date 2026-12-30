@@ -34,6 +34,6 @@ impl UpdateArgs {
             reporter.warn("the broken entries keep what mcman.lock had for them");
         }
 
-        broken.into_result()
+        broken.into_all_errors()
     }
 }

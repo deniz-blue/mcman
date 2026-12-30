@@ -99,7 +99,7 @@ pub async fn check_targets(
         }
         match jar_files(locked, &cached) {
             Ok(files) => listed.push((flat, locked, files)),
-            Err(error) => broken.push_target(&flat.target.name, "check", error),
+            Err(error) => broken.push_broken_target(&flat.target.name, "check", error),
         }
     }
 

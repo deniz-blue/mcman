@@ -4,25 +4,25 @@ use mcman_model::{
 };
 
 use crate::resolve::{
-    jobs::{Failures, Jobs, Outcomes, Planned},
+    jobs::{EntryResults, Failures, LockedOrPending, SharedEntries},
     targets::{
-        entry::DeclaredEntry,
-        plan::{Fetched, Plan, PlannedTarget, Wanted},
+        entry::ResolvableEntry,
+        plan::{PlannedTarget, ResolvePlan, ResolvedEntries, TargetEntry},
         TargetResolution,
     },
     ResolveError,
 };
 
-pub(super) struct Settling<'a> {
+pub(super) struct TargetLockBuilder<'a> {
     pub failures: &'a mut Failures,
-    pub plan: &'a Plan<'a>,
-    pub fetched: &'a Fetched,
+    pub resolve_plan: &'a ResolvePlan<'a>,
+    pub resolved_entries: &'a ResolvedEntries,
     pub target: usize,
     pub failed: Vec<usize>,
 }
 
-impl Settling<'_> {
-    pub fn target(
+impl TargetLockBuilder<'_> {
+    pub fn build(
         mut self,
         target: &FlatTarget,
         locked: Option<&LockedTarget>,
@@ -38,14 +38,26 @@ impl Settling<'_> {
             }
         };
         self.failed = planned.failed;
-        let (plan, fetched) = (self.plan, self.fetched);
+        let (resolve_plan, resolved_entries) = (self.resolve_plan, self.resolved_entries);
         let resolved = LockedTarget {
             name: target.target.name.clone(),
             kind: target.target.kind,
             platforms: planned.platforms,
-            addons: self.entries(planned.addons, &plan.addons, &fetched.addons),
-            includes: self.entries(planned.includes, &plan.includes, &fetched.includes),
-            packages: self.entries(planned.packages, &plan.packages, &fetched.packages),
+            addons: self.locked_entries(
+                planned.addons,
+                &resolve_plan.addons,
+                &resolved_entries.addons,
+            ),
+            includes: self.locked_entries(
+                planned.includes,
+                &resolve_plan.includes,
+                &resolved_entries.includes,
+            ),
+            packages: self.locked_entries(
+                planned.packages,
+                &resolve_plan.packages,
+                &resolved_entries.packages,
+            ),
             meta: target.scope.meta.clone(),
         };
         let failed = self.failures.names_of(&self.failed);
@@ -60,41 +72,41 @@ impl Settling<'_> {
         }
     }
 
-    fn entries<K: DeclaredEntry>(
+    fn locked_entries<K: ResolvableEntry>(
         &mut self,
-        wanted: Vec<Wanted<K::Resolved>>,
-        jobs: &Jobs<K>,
-        outcomes: &Outcomes<Locked<K::Resolved>>,
+        target_entries: Vec<TargetEntry<K::Resolved>>,
+        shared_entries: &SharedEntries<K>,
+        results: &EntryResults<Locked<K::Resolved>>,
     ) -> Vec<Locked<K::Resolved>> {
-        wanted
+        target_entries
             .into_iter()
-            .filter_map(|wanted| self.entry(wanted, jobs, outcomes))
+            .filter_map(|target_entry| self.locked_entry(target_entry, shared_entries, results))
             .collect()
     }
 
-    fn entry<K: DeclaredEntry>(
+    fn locked_entry<K: ResolvableEntry>(
         &mut self,
-        wanted: Wanted<K::Resolved>,
-        jobs: &Jobs<K>,
-        outcomes: &Outcomes<Locked<K::Resolved>>,
+        target_entry: TargetEntry<K::Resolved>,
+        shared_entries: &SharedEntries<K>,
+        results: &EntryResults<Locked<K::Resolved>>,
     ) -> Option<Locked<K::Resolved>> {
-        let Wanted { held, source, meta } = wanted;
+        let TargetEntry { held, lock, meta } = target_entry;
         let with_meta = |locked: Locked<K::Resolved>| match &meta {
             Some(meta) => locked.with_meta(meta),
             None => locked,
         };
         let held = held.map(with_meta);
-        let job = match source {
-            Planned::Locked(locked) => return Some(with_meta(locked)),
-            Planned::Job(job) => job,
+        let shared_entry = match lock {
+            LockedOrPending::Locked(locked) => return Some(with_meta(locked)),
+            LockedOrPending::Pending(shared_entry) => shared_entry,
         };
-        let failure = match &outcomes[job] {
+        let failure = match &results[shared_entry] {
             None => return held,
             Some(Err(failure)) => *failure,
-            Some(Ok(found)) => {
-                let now = with_meta(found.clone());
-                let key = &jobs.get(job).key;
-                let may_differ = !key.reads_local_files() || self.plan.reuse.resolves();
+            Some(Ok(resolved)) => {
+                let now = with_meta(resolved.clone());
+                let key = &shared_entries.get(shared_entry).key;
+                let may_differ = !key.reads_local_files() || self.resolve_plan.reuse.resolves();
                 if may_differ || held.as_ref() == Some(&now) {
                     return Some(now);
                 }

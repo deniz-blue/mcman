@@ -122,7 +122,7 @@ impl<'a> TargetBuilder<'a> {
                 .into_iter()
                 .filter_map(|(name, export)| {
                     export
-                        .map_err(|error| broken.push_target(name, "export", error))
+                        .map_err(|error| broken.push_broken_target(name, "export", error))
                         .ok()
                 })
                 .collect(),
@@ -160,7 +160,7 @@ impl<'a> TargetBuilder<'a> {
                     self.record(installed).await?;
                     task.finish_target(label, Amount::Bytes(size), written_path);
                 }
-                Err(error) => broken.push_target(&installed.name, "install", error),
+                Err(error) => broken.push_broken_target(&installed.name, "install", error),
             }
         }
 
@@ -223,7 +223,7 @@ impl<'a> TargetBuilder<'a> {
 
         for installed in undeclared {
             if let Err(error) = self.uninstall(&installed).await {
-                broken.push_target(&installed.name, "remove", error);
+                broken.push_broken_target(&installed.name, "remove", error);
                 continue;
             }
             self.installed.remove(&installed.name);

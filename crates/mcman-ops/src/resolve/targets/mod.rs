@@ -9,9 +9,9 @@ use mcman_output::TaskHandle;
 use crate::{
     context::AppContext,
     resolve::{
-        jobs::{Failure, Failures, Rows},
+        jobs::{EntryTasks, Failure, Failures},
         platform::{resolve_platforms, DeclaredPlatforms},
-        targets::{plan::Plan, settle::Settling},
+        targets::{plan::ResolvePlan, settle::TargetLockBuilder},
         FetchedThisRun, LockfileReuse,
     },
 };
@@ -31,12 +31,12 @@ pub struct Resolutions {
     pub reused_entries: usize,
 }
 
-pub(super) struct Runner<'a> {
+pub(super) struct ResolveRun<'a> {
     pub app: &'a AppContext,
     pub manifest: &'a Location,
     pub this_run: &'a FetchedThisRun,
     pub reuse: &'a LockfileReuse,
-    pub rows: Rows<'a>,
+    pub entry_tasks: EntryTasks<'a>,
 }
 
 pub async fn resolve_targets(
@@ -50,12 +50,12 @@ pub async fn resolve_targets(
         .iter()
         .map(|(target, _)| target.target.name.as_str());
     let this_run = FetchedThisRun::default();
-    let runner = Runner {
+    let resolve_run = ResolveRun {
         app: ctx,
         manifest,
         this_run: &this_run,
         reuse,
-        rows: Rows {
+        entry_tasks: EntryTasks {
             phase: parent,
             targets: names.collect(),
         },
@@ -67,45 +67,46 @@ pub async fn resolve_targets(
     let declared: Vec<DeclaredPlatforms> = targets
         .iter()
         .zip(&held)
-        .map(|((target, _), held)| DeclaredPlatforms {
-            requested: &target.scope.platforms,
-            held: held.map_or(&[][..], |held| held.platforms.as_slice()),
-        })
+        .map(|((target, _), held)| DeclaredPlatforms::new(target, *held))
         .collect();
     let mut failures = Failures::default();
-    let platforms = resolve_platforms(&runner, &declared, &mut failures).await;
+    let platforms = resolve_platforms(&resolve_run, &declared, &mut failures).await;
 
     let root = RelativePath::root();
-    let mut plan = Plan::new(reuse, &root);
+    let mut resolve_plan = ResolvePlan::new(reuse, &root);
     let planned: Vec<_> = targets
         .iter()
         .zip(platforms.targets)
         .enumerate()
-        .map(|(index, ((target, _), platforms))| plan.target(index, target, held[index], platforms))
+        .map(|(index, ((target, _), platforms))| {
+            resolve_plan.add_target(index, target, held[index], platforms)
+        })
         .collect();
-    let fetched = plan.fetch(&runner, &mut failures).await;
+    let resolved_entries = resolve_plan
+        .resolve_entries(&resolve_run, &mut failures)
+        .await;
 
     let targets = planned
         .into_iter()
         .zip(targets)
         .enumerate()
         .map(|(index, (planned, (target, locked)))| {
-            let settling = Settling {
+            let lock_builder = TargetLockBuilder {
                 failures: &mut failures,
-                plan: &plan,
-                fetched: &fetched,
+                resolve_plan: &resolve_plan,
+                resolved_entries: &resolved_entries,
                 target: index,
                 failed: Vec::new(),
             };
 
-            settling.target(target, *locked, planned)
+            lock_builder.build(target, *locked, planned)
         })
         .collect();
 
     Resolutions {
         targets,
         failures: failures.into_hit(),
-        reused_entries: platforms.reused + plan.count_never_needed(),
+        reused_entries: platforms.reused + resolve_plan.count_never_needed(),
     }
 }
 

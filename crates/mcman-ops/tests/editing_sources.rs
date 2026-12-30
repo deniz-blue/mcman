@@ -11,8 +11,8 @@ use mcman_ops::{
     convert::pack_file::pack_at,
     editing::{
         find, open, open_pack, plan_addition, plan_save, project_page, write_changes,
-        AdditionRequest, Candidate, FindRequest, Found, ListedChannel, Need, NextStep, PageRequest,
-        Present, ProjectKind, SourceKind,
+        AdditionRequest, Candidate, FindRequest, ListedChannel, NamesBySide, Need, NextStep,
+        PageRequest, ProjectKind, SearchResult, SourceKind,
     },
     resolve::LockfileReuse,
 };
@@ -74,7 +74,7 @@ impl Pack {
         source: SourceKind,
         kind: ProjectKind,
         text: &str,
-    ) -> Vec<Found> {
+    ) -> Vec<SearchResult> {
         let file = pack_at(&self.root()).unwrap();
         let request = FindRequest {
             header: open_pack(file).unwrap().document.header(),
@@ -95,7 +95,7 @@ impl Pack {
             header: pack.document.header(),
             kind,
             candidate,
-            present: Present::default(),
+            present: NamesBySide::default(),
             manifest: self.project.path("mcman.kdl"),
             listed_checksums: &[],
         };
@@ -143,7 +143,7 @@ impl Pack {
     }
 }
 
-fn candidate(found: &[Found], title: &str) -> Candidate {
+fn candidate(found: &[SearchResult], title: &str) -> Candidate {
     let found = found
         .iter()
         .find(|found| found.title.contains(title))

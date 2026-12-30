@@ -18,9 +18,9 @@ use mcman_ops::{
     convert::pack_file::PackFile,
     editing::{
         Addition, AdditionRequest, AddonInfo, Candidate, DatedRelease, Dependency, DescriptionKey,
-        Descriptions, EntryKey, Found, Licence, ListedChannel, LockedVersions, Need, NextStep,
-        OpenPack, PageLink, PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects, SavePlan,
-        Support,
+        Descriptions, EntryKey, Licence, ListedChannel, LockedVersions, Need, NextStep, OpenPack,
+        PageLink, PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects, SavePlan,
+        SearchResult, Support,
     },
 };
 use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
@@ -322,8 +322,8 @@ pub fn addition() -> Addition {
     }
 }
 
-pub fn hit(name: &str) -> Found {
-    let mut found = Found::new(
+pub fn hit(name: &str) -> SearchResult {
+    let mut found = SearchResult::new(
         name,
         NextStep::Add(Candidate {
             slug: Some(name.into()),
@@ -342,7 +342,7 @@ pub fn hit(name: &str) -> Found {
     found
 }
 
-pub fn answer_search(app: &mut App, found: Vec<Found>) -> Command {
+pub fn answer_search(app: &mut App, found: Vec<SearchResult>) -> Command {
     let mut sent = app.take_commands(later());
     let command = sent.pop().expect("a search");
     let generation = match &command {

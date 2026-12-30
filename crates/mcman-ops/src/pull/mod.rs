@@ -166,7 +166,7 @@ pub async fn find_changes(
     };
     let mut broken = BrokenEntries::default();
     let cached = packages.cache(ctx, |_| true, reporter, &mut broken).await;
-    broken.into_first_result()?;
+    broken.into_first_error()?;
 
     let next_build = NextBuild::of(flat, locked, &cached)?;
     let pack = KdlPack::parse(

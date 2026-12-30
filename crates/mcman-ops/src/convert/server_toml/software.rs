@@ -16,7 +16,7 @@ use mcman_model::{
 use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result};
 
-use super::format::{Jar, Software, VersionOrLatest};
+use super::format::{Software, TomlJar, VersionOrLatest};
 use crate::project::placed::PlacedAddon;
 
 const BUNGEECORD_JENKINS: &str = "https://ci.md-5.net";
@@ -27,7 +27,7 @@ pub(super) struct ServerJar {
     pub source: Option<AddonSource>,
 }
 
-impl Jar {
+impl TomlJar {
     pub fn into_server_jar(self, minecraft: Option<&str>) -> Result<ServerJar> {
         match self {
             Self::Software(software) => software.into_server_jar(minecraft),

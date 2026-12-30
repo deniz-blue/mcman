@@ -76,15 +76,15 @@ trait Compared: Sized + Clone + PartialEq {
 
     fn is_subject_of(&self, change: &Self::Change) -> bool;
 
-    fn absorb_implied(_found: &mut Vec<Found<'_, Self::Change>>) {}
+    fn absorb_implied(_found: &mut Vec<ChangeInTargets<'_, Self::Change>>) {}
 }
 
-struct Found<'a, T> {
+struct ChangeInTargets<'a, T> {
     change: T,
     targets: Vec<&'a LockedTarget>,
 }
 
-impl<'a, T: PartialEq> Found<'a, T> {
+impl<'a, T: PartialEq> ChangeInTargets<'a, T> {
     fn record(found: &mut Vec<Self>, change: T, target: &'a LockedTarget) {
         match found.iter_mut().find(|known| known.change == change) {
             Some(known) => {
@@ -140,7 +140,7 @@ fn targeted_changes<I: Compared>(
 
     for (old, new) in &shared {
         for change in I::changes(old.items.clone(), new.items.clone()) {
-            Found::record(&mut found, change, new.target);
+            ChangeInTargets::record(&mut found, change, new.target);
         }
     }
     record_unshared(&before, &after, &mut found);
@@ -149,7 +149,7 @@ fn targeted_changes<I: Compared>(
     found
         .into_iter()
         .filter(|found| !found.targets.is_empty())
-        .map(|Found { change, targets }| {
+        .map(|ChangeInTargets { change, targets }| {
             let names: Vec<String> = targets.iter().map(|target| target.name.clone()).collect();
             let left_out = shared.iter().any(|(old, new)| {
                 !names.contains(&new.target.name)
@@ -167,7 +167,7 @@ fn targeted_changes<I: Compared>(
 fn record_unshared<'a, I: Compared>(
     before: &[TargetItems<'a, I>],
     after: &[TargetItems<'a, I>],
-    found: &mut Vec<Found<'a, I::Change>>,
+    found: &mut Vec<ChangeInTargets<'a, I::Change>>,
 ) {
     let unshared = |held: &'_ [TargetItems<'a, I>], other: &[TargetItems<'a, I>]| {
         held.iter()
@@ -207,7 +207,7 @@ fn record_unshared<'a, I: Compared>(
         };
 
         for target in targets {
-            Found::record(found, change.clone(), target);
+            ChangeInTargets::record(found, change.clone(), target);
         }
     }
 }

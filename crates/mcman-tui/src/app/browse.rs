@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use mcman_edit::{kdl::KdlPack, Release};
 use mcman_ops::{
     convert::pack_file::PackFile,
-    editing::{Found, LockedVersions, NextStep, OpenPack, PageRelease, ProjectAddress},
+    editing::{LockedVersions, NextStep, OpenPack, PageRelease, ProjectAddress, SearchResult},
 };
 
 use crate::{
@@ -79,7 +79,7 @@ impl App {
         let title = first.version_number.clone();
         let found = std::iter::once(first)
             .chain(release.other_files.iter().cloned())
-            .map(|file| Found::new(file.file_name.clone(), NextStep::Download(file)))
+            .map(|file| SearchResult::new(file.file_name.clone(), NextStep::Download(file)))
             .collect();
 
         self.open_page(Page::Choose(Box::new(ChoosePage {

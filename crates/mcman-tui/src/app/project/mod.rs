@@ -7,8 +7,8 @@ use std::{rc::Rc, time::Instant};
 use mcman_edit::{Entry, EntryId, PackHeader};
 use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_ops::editing::{
-    Found, GitHubListing, ListedChannel, NextStep, PageRelease, PageRequest, ProjectAddress,
-    ProjectKind, ProjectPage, SourceKind,
+    GitHubListing, ListedChannel, NextStep, PageRelease, PageRequest, ProjectAddress, ProjectKind,
+    ProjectPage, SearchResult, SourceKind,
 };
 use url::Url;
 
@@ -43,7 +43,7 @@ pub struct ProjectView {
     pub request: PageRequest,
     pub title: String,
     pub opened_from: Option<EntryId>,
-    pub found: Option<Found>,
+    pub found: Option<SearchResult>,
     pub wanted_version: Option<String>,
     pub page: Option<Result<Box<ProjectPage>, String>>,
     pub tab: Tab,
@@ -91,7 +91,7 @@ pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
     Some((source, name.clone()))
 }
 
-fn project_of_result(found: &Found) -> Option<(SourceKind, String)> {
+fn project_of_result(found: &SearchResult) -> Option<(SourceKind, String)> {
     Some(match &found.next_step {
         NextStep::Add(candidate) => match &candidate.source {
             AddonSource::Modrinth(modrinth) => (SourceKind::Modrinth, modrinth.id.clone()),
@@ -270,7 +270,7 @@ impl App {
         }
     }
 
-    pub(crate) fn view_of_result(&self, found: &Found) -> Option<ProjectView> {
+    pub(crate) fn view_of_result(&self, found: &SearchResult) -> Option<ProjectView> {
         let (source, project) = project_of_result(found)?;
         let header = self.header_here();
         let loaders = self.kind_being_added().loaders(&header.loaders);
@@ -281,7 +281,7 @@ impl App {
         Some(view)
     }
 
-    pub(crate) fn open_project_of_result(&mut self, found: &Found) -> bool {
+    pub(crate) fn open_project_of_result(&mut self, found: &SearchResult) -> bool {
         let Some(view) = self.view_of_result(found) else {
             return false;
         };

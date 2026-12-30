@@ -12,7 +12,7 @@ use mcman_model::{
 use mcman_types::Side;
 
 use crate::{
-    diff::{Compared, Found},
+    diff::{ChangeInTargets, Compared},
     resolve::{
         downloads::{HostedFile, PackageDownloads},
         file_name::{differing_parts, FileName},
@@ -186,7 +186,7 @@ impl AddonState {
         })
     }
 
-    fn declared_in(target: &LockedTarget) -> Vec<AddonState> {
+    fn all_of_target(target: &LockedTarget) -> Vec<AddonState> {
         let addons = target
             .addons
             .iter()
@@ -267,7 +267,7 @@ impl Compared for AddonState {
     type Change = AddonChange;
 
     fn all_in(target: &LockedTarget) -> Vec<Self> {
-        Self::declared_in(target)
+        Self::all_of_target(target)
     }
 
     fn changes(before: Vec<Self>, after: Vec<Self>) -> Vec<AddonChange> {
@@ -318,11 +318,11 @@ impl Compared for AddonState {
         }
     }
 
-    fn absorb_implied(found: &mut Vec<Found<'_, AddonChange>>) {
+    fn absorb_implied(found: &mut Vec<ChangeInTargets<'_, AddonChange>>) {
         let changes: Vec<AddonChange> = found.iter().map(|found| found.change.clone()).collect();
         let mut absorbed = Vec::new();
 
-        for Found { change, targets } in found.iter_mut() {
+        for ChangeInTargets { change, targets } in found.iter_mut() {
             targets.retain(|target| {
                 let side = target.kind.side();
                 let implied_by = changes.iter().position(|other| match change {

@@ -23,7 +23,7 @@ mod format;
 mod mapping;
 mod software;
 
-use format::{Jar, ServerToml, Software};
+use format::{ServerToml, Software, TomlJar};
 
 const SERVER_TOML: &str = "server.toml";
 const NETWORK_TOML: &str = "network.toml";
@@ -80,7 +80,7 @@ impl OldServer {
 
     pub async fn into_manifest(self, ctx: &AppContext, manifest_folder: &Path) -> Result<Manifest> {
         let config = self.config_entry(manifest_folder);
-        let is_vanilla = matches!(self.toml.jar, Jar::Software(Software::Vanilla));
+        let is_vanilla = matches!(self.toml.jar, TomlJar::Software(Software::Vanilla));
         let meta = TargetMeta::from(&self.toml);
         let minecraft: Option<String> = self.toml.mc_version.into();
         let jar = self.toml.jar.into_server_jar(minecraft.as_deref())?;

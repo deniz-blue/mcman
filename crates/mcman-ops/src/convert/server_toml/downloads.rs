@@ -8,7 +8,7 @@ use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Report, Result};
 
 use super::format::{
-    Addons, ClientSideMod, Download, GithubRelease, Jenkins, Maven, Project, Url, World,
+    Addons, ClientSideMod, GithubRelease, Jenkins, Maven, TomlDownload, TomlProject, TomlUrl, World,
 };
 use crate::project::placed::PlacedAddon;
 
@@ -41,7 +41,7 @@ impl World {
     }
 }
 
-impl Download {
+impl TomlDownload {
     pub fn into_entry(self, directory: &str, side: Side) -> Result<PlacedAddon> {
         let directory = RelativePath::parse(directory).into_diagnostic()?;
 
@@ -63,29 +63,29 @@ impl TryFrom<ClientSideMod> for PlacedAddon {
     }
 }
 
-impl TryFrom<Download> for AddonSource {
+impl TryFrom<TomlDownload> for AddonSource {
     type Error = Report;
 
-    fn try_from(download: Download) -> Result<Self> {
+    fn try_from(download: TomlDownload) -> Result<Self> {
         Ok(match download {
-            Download::Url(url) => Self::Download(url.try_into()?),
-            Download::Modrinth(project) => Self::Modrinth(project.into()),
-            Download::CurseRinth(project) | Download::CurseForge(project) => {
+            TomlDownload::Url(url) => Self::Download(url.try_into()?),
+            TomlDownload::Modrinth(project) => Self::Modrinth(project.into()),
+            TomlDownload::CurseRinth(project) | TomlDownload::CurseForge(project) => {
                 Self::CurseForge(project.into())
             }
-            Download::Spigot(project) => Self::Spigot(project.into()),
-            Download::Hangar(project) => Self::Hangar(project.into()),
-            Download::GithubRelease(release) => Self::GitHub(release.into()),
-            Download::Jenkins(job) => Self::Jenkins(job.into()),
-            Download::Maven(artifact) => Self::Maven(artifact.into()),
+            TomlDownload::Spigot(project) => Self::Spigot(project.into()),
+            TomlDownload::Hangar(project) => Self::Hangar(project.into()),
+            TomlDownload::GithubRelease(release) => Self::GitHub(release.into()),
+            TomlDownload::Jenkins(job) => Self::Jenkins(job.into()),
+            TomlDownload::Maven(artifact) => Self::Maven(artifact.into()),
         })
     }
 }
 
-impl TryFrom<Url> for DownloadAddon {
+impl TryFrom<TomlUrl> for DownloadAddon {
     type Error = Report;
 
-    fn try_from(Url { url, filename }: Url) -> Result<Self> {
+    fn try_from(TomlUrl { url, filename }: TomlUrl) -> Result<Self> {
         let path = match filename {
             Some(name) => RelativePath::parse(&name).into_diagnostic()?,
             None => Self::file_name_of(&url)
@@ -101,8 +101,8 @@ impl TryFrom<Url> for DownloadAddon {
     }
 }
 
-impl From<Project> for ModrinthAddon {
-    fn from(project: Project) -> Self {
+impl From<TomlProject> for ModrinthAddon {
+    fn from(project: TomlProject) -> Self {
         let (version, channel) = project.version.version_and_channel();
 
         Self {
@@ -115,8 +115,8 @@ impl From<Project> for ModrinthAddon {
     }
 }
 
-impl From<Project> for CurseForgeAddon {
-    fn from(project: Project) -> Self {
+impl From<TomlProject> for CurseForgeAddon {
+    fn from(project: TomlProject) -> Self {
         let (version, channel) = project.version.version_and_channel();
 
         Self {
@@ -127,8 +127,8 @@ impl From<Project> for CurseForgeAddon {
     }
 }
 
-impl From<Project> for SpigotAddon {
-    fn from(project: Project) -> Self {
+impl From<TomlProject> for SpigotAddon {
+    fn from(project: TomlProject) -> Self {
         Self {
             resource: project.id,
             version: project.version.into(),
@@ -136,8 +136,8 @@ impl From<Project> for SpigotAddon {
     }
 }
 
-impl From<Project> for HangarAddon {
-    fn from(project: Project) -> Self {
+impl From<TomlProject> for HangarAddon {
+    fn from(project: TomlProject) -> Self {
         let slug = project.id.rsplit('/').next().unwrap_or_default();
 
         Self {

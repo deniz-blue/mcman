@@ -30,7 +30,7 @@ use crate::{
     },
     package_cache::download::{find_or_copy_into_store, is_a_zip},
     resolve::{
-        broken::{with_causes, UnlockedEntry},
+        broken::{with_causes, BrokenEntrySummary},
         has_entry_named,
         project::Project,
         resolve_all, LockfileReuse,
@@ -51,7 +51,7 @@ pub struct SavePlan {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum LockProblem {
     LockfileNotUpdated(String),
-    EntriesNotLocked(Vec<UnlockedEntry>),
+    EntriesNotLocked(Vec<BrokenEntrySummary>),
 }
 
 pub async fn plan_save(
@@ -124,7 +124,7 @@ async fn lock_change(
     };
     let resolution = resolve_all(ctx, &project, &held, &reuse, &TaskHandle::silent()).await?;
     let broken = resolution.broken;
-    let problem = (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.unlocked()));
+    let problem = (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.summaries()));
     let lockfile = Lockfile::default().with_targets(resolution.targets);
     let change = (!lockfile.has_the_same_targets_as(&held)).then(|| FileChange {
         path,

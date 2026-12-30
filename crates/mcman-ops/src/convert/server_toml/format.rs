@@ -9,7 +9,7 @@ pub(super) struct ServerToml {
     pub name: String,
     pub mc_version: VersionOrLatest,
     #[serde(default)]
-    pub jar: Jar,
+    pub jar: TomlJar,
     #[serde(flatten)]
     pub addons: Addons,
     #[serde(flatten)]
@@ -19,8 +19,8 @@ pub(super) struct ServerToml {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub(super) struct Addons {
-    pub mods: Vec<Download>,
-    pub plugins: Vec<Download>,
+    pub mods: Vec<TomlDownload>,
+    pub plugins: Vec<TomlDownload>,
     pub clientsidemods: Vec<ClientSideMod>,
     pub worlds: BTreeMap<String, World>,
 }
@@ -28,7 +28,7 @@ pub(super) struct Addons {
 #[derive(Default, Deserialize)]
 #[serde(default)]
 pub(super) struct World {
-    pub datapacks: Vec<Download>,
+    pub datapacks: Vec<TomlDownload>,
     #[serde(flatten)]
     pub unmapped: toml::Table,
 }
@@ -36,7 +36,7 @@ pub(super) struct World {
 #[derive(Deserialize)]
 pub(super) struct ClientSideMod {
     #[serde(flatten)]
-    pub download: Download,
+    pub download: TomlDownload,
     #[serde(default)]
     pub optional: bool,
     pub desc: Option<String>,
@@ -44,18 +44,18 @@ pub(super) struct ClientSideMod {
 
 #[derive(Deserialize)]
 #[serde(try_from = "toml::Table")]
-pub(super) enum Jar {
+pub(super) enum TomlJar {
     Software(Software),
-    Download(Download),
+    Download(TomlDownload),
 }
 
-impl Default for Jar {
+impl Default for TomlJar {
     fn default() -> Self {
         Self::Software(Software::Vanilla)
     }
 }
 
-impl TryFrom<toml::Table> for Jar {
+impl TryFrom<toml::Table> for TomlJar {
     type Error = String;
 
     fn try_from(table: toml::Table) -> Result<Self, Self::Error> {
@@ -110,16 +110,16 @@ pub(super) enum Software {
 
 #[derive(Deserialize)]
 #[serde(tag = "type", rename_all = "lowercase")]
-pub(super) enum Download {
-    Url(Url),
+pub(super) enum TomlDownload {
+    Url(TomlUrl),
     #[serde(alias = "mr")]
-    Modrinth(Project),
+    Modrinth(TomlProject),
     #[serde(alias = "cr")]
-    CurseRinth(Project),
+    CurseRinth(TomlProject),
     #[serde(alias = "cf")]
-    CurseForge(Project),
-    Spigot(Project),
-    Hangar(Project),
+    CurseForge(TomlProject),
+    Spigot(TomlProject),
+    Hangar(TomlProject),
     #[serde(rename = "ghrel")]
     GithubRelease(GithubRelease),
     Jenkins(Jenkins),
@@ -127,13 +127,13 @@ pub(super) enum Download {
 }
 
 #[derive(Deserialize)]
-pub(super) struct Url {
+pub(super) struct TomlUrl {
     pub url: String,
     pub filename: Option<String>,
 }
 
 #[derive(Deserialize)]
-pub(super) struct Project {
+pub(super) struct TomlProject {
     pub id: String,
     pub version: VersionOrLatest,
 }

@@ -9,9 +9,9 @@ use miette::{bail, Result, SourceSpan};
 
 use crate::resolve::{ProviderError, ResolveError};
 
-pub(super) struct Found<H> {
+pub(super) struct NewlyResolved<H> {
     pub resolved: H,
-    pub row: String,
+    pub shown_as: String,
     pub size: Option<Amount>,
 }
 
@@ -46,7 +46,7 @@ impl LockfileReuse {
         task: TaskHandle,
         label: String,
         at: SourceSpan,
-        resolve: impl AsyncFnOnce(&TaskHandle) -> Result<Found<H>, E>,
+        resolve: impl AsyncFnOnce(&TaskHandle) -> Result<NewlyResolved<H>, E>,
     ) -> Result<H, ResolveError> {
         if !self.resolves() {
             return Err(ResolveError::not_locked(&label, at));
@@ -78,15 +78,15 @@ pub(super) async fn resolve_again<H, E: IntoResolveError>(
     task: TaskHandle,
     label: String,
     at: SourceSpan,
-    resolve: impl AsyncFnOnce(&TaskHandle) -> Result<Found<H>, E>,
+    resolve: impl AsyncFnOnce(&TaskHandle) -> Result<NewlyResolved<H>, E>,
 ) -> Result<H, ResolveError> {
-    let found = resolve(&task)
+    let newly_resolved = resolve(&task)
         .await
         .map_err(|error| error.into_resolve_error(&label, at))?;
-    task.rename(found.row);
-    task.finish(Outcome::Resolved, found.size);
+    task.rename(newly_resolved.shown_as);
+    task.finish(Outcome::Resolved, newly_resolved.size);
 
-    Ok(found.resolved)
+    Ok(newly_resolved.resolved)
 }
 
 pub(super) trait IntoResolveError {

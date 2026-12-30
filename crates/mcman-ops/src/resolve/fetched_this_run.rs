@@ -23,8 +23,8 @@ use crate::{
 
 type CopyRequest = (Location, Option<Checksums>);
 type DownloadRequest = (String, Option<Checksums>, Option<u64>);
-type Fetched = (Checksums, StoredObject);
-type FetchedOnce<K> = Mutex<HashMap<K, Arc<OnceCell<Fetched>>>>;
+type ChecksummedObject = (Checksums, StoredObject);
+type FetchedOnce<K> = Mutex<HashMap<K, Arc<OnceCell<ChecksummedObject>>>>;
 
 #[derive(Debug, Default)]
 pub struct FetchedThisRun {
@@ -38,7 +38,7 @@ impl FetchedThisRun {
         ctx: &AppContext,
         location: &Location,
         expected: Option<&Checksums>,
-    ) -> Result<Fetched, StoreDownloadError> {
+    ) -> Result<ChecksummedObject, StoreDownloadError> {
         cell_of(&self.copies, (location.clone(), expected.cloned()))
             .get_or_try_init(|| copy_into_store(ctx, location, expected))
             .await
@@ -91,7 +91,7 @@ impl FetchedThisRun {
     }
 }
 
-fn cell_of<K: Eq + Hash>(fetched: &FetchedOnce<K>, request: K) -> Arc<OnceCell<Fetched>> {
+fn cell_of<K: Eq + Hash>(fetched: &FetchedOnce<K>, request: K) -> Arc<OnceCell<ChecksummedObject>> {
     fetched
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -104,7 +104,7 @@ async fn find_or_download(
     ctx: &AppContext,
     request: &DownloadAddon,
     parent: &TaskHandle,
-) -> Result<Fetched, ProviderError> {
+) -> Result<ChecksummedObject, ProviderError> {
     let declared = request.checksums.as_ref();
     let stored = match declared {
         Some(declared) => ctx.store.objects().find(declared).await?,

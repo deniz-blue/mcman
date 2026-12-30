@@ -5,7 +5,7 @@ use mcman_kdl_lsp::{Action, Document};
 use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
 use mcman_ops::{
     context::AppContext,
-    editing::{plan_addition, release_taken, AdditionRequest, Candidate, Present, ProjectKind},
+    editing::{plan_addition, release_taken, AdditionRequest, Candidate, NamesBySide, ProjectKind},
 };
 use mcman_types::Side;
 
@@ -135,7 +135,7 @@ async fn add_needed(context: &AppContext, entries: &PackEntries, entry: &Entry) 
                 files: Vec::new(),
             }))
         },
-        present: Present {
+        present: NamesBySide {
             client: present(Side::Client),
             server: present(Side::Server),
             both: present(Side::Both),

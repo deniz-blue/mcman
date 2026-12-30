@@ -25,7 +25,7 @@ pub struct LockUpdate {
 impl LockUpdate {
     pub(crate) fn lockfile_unless_broken(self, target: &str) -> Result<Lockfile> {
         if self.broken.includes_target(target) {
-            self.broken.into_result()?;
+            self.broken.into_all_errors()?;
         }
 
         Ok(self.lockfile)

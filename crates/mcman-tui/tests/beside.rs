@@ -3,7 +3,7 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use mcman_ops::editing::{Found, GitHubListing, NextStep, PageRequest, SourceKind};
+use mcman_ops::editing::{GitHubListing, NextStep, PageRequest, SearchResult, SourceKind};
 use mcman_tui::{App, Command, Page, Painter, Reply, Settings};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind},
@@ -14,7 +14,7 @@ use ratatui_image::picker::{Picker, ProtocolType};
 const WIDE: (u16, u16) = (150, 40);
 const NARROW: (u16, u16) = (100, 30);
 
-fn searching_for(mut app: App, size: (u16, u16), found: Vec<Found>) -> App {
+fn searching_for(mut app: App, size: (u16, u16), found: Vec<SearchResult>) -> App {
     render(&mut app, size);
     search(&mut app, "");
     answer_search(&mut app, found);
@@ -233,7 +233,7 @@ fn the_wheel_over_the_page_beside_leaves_the_selection_alone() {
 
 #[test]
 fn github_without_a_token_is_looked_up_only_once_opened() {
-    let repository = Found::new(
+    let repository = SearchResult::new(
         "owner/tool",
         NextStep::Open(GitHubListing::Releases {
             repository: "owner/tool".into(),
@@ -281,7 +281,7 @@ fn a_result_that_cannot_be_added_offers_no_add() {
 
 #[test]
 fn a_result_that_would_be_cut_in_half_is_left_out() {
-    let found: Vec<Found> = (0..30)
+    let found: Vec<SearchResult> = (0..30)
         .map(|number| {
             let mut found = hit(&format!("mod-{number:02}"));
             found.description = format!("about number {number:02}");

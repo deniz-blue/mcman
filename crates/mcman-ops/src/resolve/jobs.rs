@@ -6,19 +6,19 @@ use tokio::sync::Semaphore;
 
 use crate::resolve::{affected_targets::bracketed_unless_all, ResolveError};
 
-pub(super) struct Jobs<Key>(Vec<Job<Key>>);
+pub(super) struct SharedEntries<Key>(Vec<SharedEntry<Key>>);
 
-pub(super) struct Job<Key> {
+pub(super) struct SharedEntry<Key> {
     pub key: Key,
     pub targets: Vec<usize>,
     is_needed: bool,
 }
 
-pub(super) type Outcomes<R> = Vec<Option<Result<R, usize>>>;
+pub(super) type EntryResults<R> = Vec<Option<Result<R, usize>>>;
 
-pub(super) enum Planned<L> {
+pub(super) enum LockedOrPending<L> {
     Locked(L),
-    Job(usize),
+    Pending(usize),
 }
 
 pub struct Failure {
@@ -68,27 +68,36 @@ impl Failures {
     }
 }
 
-impl<Key: PartialEq> Jobs<Key> {
+impl<Key: PartialEq> SharedEntries<Key> {
     pub fn new() -> Self {
         Self(Vec::new())
     }
 
-    pub fn plan<L>(&mut self, target: usize, key: Key, locked: Option<L>) -> Planned<L> {
+    pub fn add_unless_locked<L>(
+        &mut self,
+        target: usize,
+        key: Key,
+        locked: Option<L>,
+    ) -> LockedOrPending<L> {
         let at = self.index_of(target, key);
 
         if let Some(locked) = locked {
-            Planned::Locked(locked)
+            LockedOrPending::Locked(locked)
         } else {
             self.0[at].is_needed = true;
-            Planned::Job(at)
+            LockedOrPending::Pending(at)
         }
     }
 
     fn index_of(&mut self, target: usize, key: Key) -> usize {
-        let at = if let Some(at) = self.0.iter().position(|job| job.key == key) {
+        let at = if let Some(at) = self
+            .0
+            .iter()
+            .position(|shared_entry| shared_entry.key == key)
+        {
             at
         } else {
-            self.0.push(Job {
+            self.0.push(SharedEntry {
                 key,
                 targets: Vec::new(),
                 is_needed: false,
@@ -103,24 +112,27 @@ impl<Key: PartialEq> Jobs<Key> {
         at
     }
 
-    pub fn get(&self, at: usize) -> &Job<Key> {
+    pub fn get(&self, at: usize) -> &SharedEntry<Key> {
         &self.0[at]
     }
 
     pub fn count_never_needed(&self) -> usize {
-        self.0.iter().filter(|job| !job.is_needed).count()
+        self.0
+            .iter()
+            .filter(|shared_entry| !shared_entry.is_needed)
+            .count()
     }
 
     pub async fn run<'j, R, F>(
         &'j self,
         limit: &Semaphore,
-        run: impl Fn(&'j Job<Key>) -> F,
+        run: impl Fn(&'j SharedEntry<Key>) -> F,
     ) -> Vec<Option<Result<R, ResolveError>>>
     where
         F: Future<Output = Result<R, ResolveError>>,
     {
-        let tasks = self.0.iter().map(|job| {
-            let running = job.is_needed.then(|| run(job));
+        let tasks = self.0.iter().map(|shared_entry| {
+            let running = shared_entry.is_needed.then(|| run(shared_entry));
             async move {
                 let running = running?;
                 let _permit = limit.acquire().await.expect("never closed");
@@ -137,24 +149,26 @@ impl<Key: PartialEq> Jobs<Key> {
         results: Vec<Option<Result<R, ResolveError>>>,
         failures: &mut Failures,
         name_of: impl Fn(&Key) -> String,
-    ) -> Outcomes<R> {
+    ) -> EntryResults<R> {
         results
             .into_iter()
             .zip(&self.0)
-            .map(|(result, job)| {
-                result.map(|result| result.map_err(|error| failures.add(name_of(&job.key), error)))
+            .map(|(result, shared_entry)| {
+                result.map(|result| {
+                    result.map_err(|error| failures.add(name_of(&shared_entry.key), error))
+                })
             })
             .collect()
     }
 }
 
-pub(super) struct Rows<'a> {
+pub(super) struct EntryTasks<'a> {
     pub phase: &'a TaskHandle,
     pub targets: Vec<&'a str>,
 }
 
-impl Rows<'_> {
-    pub fn row(&self, name: impl Into<String>, targets: &[usize]) -> TaskHandle {
+impl EntryTasks<'_> {
+    pub fn task_for(&self, name: impl Into<String>, targets: &[usize]) -> TaskHandle {
         let task = self.phase.task(name);
         let names: Vec<&str> = targets.iter().map(|&at| self.targets[at]).collect();
         if let Some(note) = bracketed_unless_all(&names, self.targets.len()) {

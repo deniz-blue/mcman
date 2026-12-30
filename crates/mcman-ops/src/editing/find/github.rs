@@ -6,7 +6,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, GitHubListing, NextStep, RESULTS},
+        find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS},
         Candidate, Link,
     },
     resolve::addon::github::owner_and_name,
@@ -26,8 +26,8 @@ fn is_repository(text: &str) -> bool {
         .is_some_and(|(owner, name)| is_name(owner) && is_name(name))
 }
 
-fn repository(name: &str) -> Found {
-    Found::new(
+fn repository(name: &str) -> SearchResult {
+    SearchResult::new(
         name,
         NextStep::Open(GitHubListing::Releases {
             repository: name.to_owned(),
@@ -39,7 +39,7 @@ pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
     link: Option<Link>,
-) -> Result<Vec<Found>> {
+) -> Result<Vec<SearchResult>> {
     let text = request.text.trim();
 
     match link {
@@ -78,7 +78,7 @@ async fn tagged(
     repository: &str,
     tag: &str,
     asset: Option<String>,
-) -> Result<Vec<Found>> {
+) -> Result<Vec<SearchResult>> {
     let (owner, name) = owner_and_name(repository)?;
     let release = ctx
         .github()
@@ -115,7 +115,7 @@ pub(in crate::editing) fn installable(release: &GitHubRelease) -> Vec<String> {
     names
 }
 
-pub async fn releases(ctx: &AppContext, repository: &str) -> Result<Vec<Found>> {
+pub async fn releases(ctx: &AppContext, repository: &str) -> Result<Vec<SearchResult>> {
     let (owner, name) = owner_and_name(repository)?;
     let releases = ctx
         .github()
@@ -132,7 +132,7 @@ pub async fn releases(ctx: &AppContext, repository: &str) -> Result<Vec<Found>> 
     Ok(listed)
 }
 
-fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<Found> {
+fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<SearchResult> {
     let latest = releases
         .iter()
         .find(|release| !release.draft && !release.prerelease)
@@ -169,19 +169,25 @@ fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<Found> {
                 _ => "",
             };
 
-            Found::new(tag, then).with_note(format!("{date}{channel}"))
+            SearchResult::new(tag, then).with_note(format!("{date}{channel}"))
         })
         .collect()
 }
 
-pub fn assets(repository: &str, tag: &str, is_latest: bool, all: &[String]) -> Vec<Found> {
+pub fn assets(repository: &str, tag: &str, is_latest: bool, all: &[String]) -> Vec<SearchResult> {
     all.iter()
         .filter(|name| is_installable(name))
         .map(|name| picked(repository, tag, is_latest, all, name))
         .collect()
 }
 
-fn picked(repository: &str, tag: &str, is_latest: bool, all: &[String], name: &str) -> Found {
+fn picked(
+    repository: &str,
+    tag: &str,
+    is_latest: bool,
+    all: &[String],
+    name: &str,
+) -> SearchResult {
     let floating = is_latest
         .then(|| pattern_across_releases(tag, name, all))
         .flatten();
@@ -192,7 +198,7 @@ fn picked(repository: &str, tag: &str, is_latest: bool, all: &[String], name: &s
         (_, None) => Some(Pattern::escape(name)),
     };
 
-    Found::new(
+    SearchResult::new(
         name,
         NextStep::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
             repository: repository.to_owned(),

@@ -9,8 +9,8 @@ use mcman_model::{
 use mcman_ops::{
     context::AppContext,
     editing::{
-        find, open, platform_versions, project_page, Candidate, DatedRelease, FindRequest, Found,
-        GitHubListing, NextStep, PageRequest, SourceKind,
+        find, open, platform_versions, project_page, Candidate, DatedRelease, FindRequest,
+        GitHubListing, NextStep, PageRequest, SearchResult, SourceKind,
     },
 };
 
@@ -90,7 +90,7 @@ async fn projects(
     }
 }
 
-fn project(found: Found, typed: &str) -> Option<Suggestion> {
+fn project(found: SearchResult, typed: &str) -> Option<Suggestion> {
     let value = match &found.next_step {
         NextStep::Add(candidate) => candidate.entry_name(),
         NextStep::Open(GitHubListing::Releases { repository }) => repository.clone(),
@@ -170,7 +170,7 @@ fn release_by_id(found: DatedRelease) -> Suggestion {
     }
 }
 
-async fn github_releases(context: &AppContext, place: &Place) -> Vec<Found> {
+async fn github_releases(context: &AppContext, place: &Place) -> Vec<SearchResult> {
     let repository = lookups::written_as(&place.node, ModelValue::AddonProject(AddonKind::GitHub));
     let Some(repository) = repository else {
         return Vec::new();

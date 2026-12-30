@@ -5,7 +5,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, NextStep, RESULTS},
+        find::{FindRequest, NextStep, SearchResult, RESULTS},
         Candidate, Link, ProjectKind,
     },
 };
@@ -27,7 +27,7 @@ pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
     link: Option<Link>,
-) -> Result<Vec<Found>> {
+) -> Result<Vec<SearchResult>> {
     let client = ctx.modrinth();
 
     if let Some(Link::Modrinth { project, version }) = link {
@@ -40,7 +40,7 @@ pub async fn find(
             .ok_or_else(|| miette!("Modrinth has no project `{project}`"))?;
         let note = version.clone().unwrap_or_default();
 
-        return Ok(vec![Found::new(
+        return Ok(vec![SearchResult::new(
             found.title,
             add_project(found.id.to_string(), found.slug, version),
         )
@@ -53,9 +53,9 @@ pub async fn find(
 
     Ok(hits
         .into_iter()
-        .map(|hit| Found {
+        .map(|hit| SearchResult {
             downloads: Some(hit.downloads),
-            ..Found::new(hit.title, add_project(hit.project_id.0, hit.slug, None))
+            ..SearchResult::new(hit.title, add_project(hit.project_id.0, hit.slug, None))
                 .with_description(hit.description)
                 .with_icon(hit.icon_url)
         })

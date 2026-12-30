@@ -89,7 +89,7 @@ pub(super) fn declared_addons(manifest: &FlatManifest) -> impl Iterator<Item = &
         })
 }
 
-pub(super) fn declared_in(manifest: &FlatManifest) -> Vec<ModrinthProjectId> {
+pub(super) fn ids_in_manifest(manifest: &FlatManifest) -> Vec<ModrinthProjectId> {
     let ids: BTreeSet<&str> = declared_addons(manifest)
         .map(|addon| addon.id.as_str())
         .collect();

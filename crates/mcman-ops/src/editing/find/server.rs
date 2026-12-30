@@ -4,7 +4,7 @@ use mcman_model::addons::{
 };
 
 use crate::editing::{
-    find::{FindRequest, Found, NextStep},
+    find::{FindRequest, NextStep, SearchResult},
     Candidate, SourceKind,
 };
 
@@ -23,19 +23,20 @@ const BY_INSTALLER: [&str; 2] = [
 fn server_and_client(
     loader: fn(InstallKind) -> AddonSource,
     descriptions: [&str; 2],
-) -> Vec<Found> {
+) -> Vec<SearchResult> {
     InstallKind::ALL
         .into_iter()
         .zip(descriptions)
         .map(|(install, description)| {
             let candidate = Candidate::from(loader(install));
 
-            Found::new(candidate.title(), NextStep::Add(candidate)).with_description(description)
+            SearchResult::new(candidate.title(), NextStep::Add(candidate))
+                .with_description(description)
         })
         .collect()
 }
 
-pub fn find(request: &FindRequest) -> Vec<Found> {
+pub fn find(request: &FindRequest) -> Vec<SearchResult> {
     let wanted = request.text.trim().to_lowercase();
     let in_pack = |name: &str| request.header.loaders.iter().any(|loader| loader == name);
 
@@ -96,7 +97,7 @@ pub fn find(request: &FindRequest) -> Vec<Found> {
                 channel: None,
             }));
 
-            Found::new(name, NextStep::Add(candidate)).with_description(what)
+            SearchResult::new(name, NextStep::Add(candidate)).with_description(what)
         })
         .collect()
 }

@@ -7,7 +7,7 @@ use mcman_kdl::{Errors, KdlMaybeRead, KdlNode};
 use mcman_model::addons::{channel::Channel, Addon, AddonSource};
 use mcman_ops::{
     convert::pack_file::pack_at,
-    editing::{open_pack, plan_addition, AdditionRequest, Candidate, Present, ProjectKind},
+    editing::{open_pack, plan_addition, AdditionRequest, Candidate, NamesBySide, ProjectKind},
 };
 use serde_json::{json, Value};
 
@@ -94,7 +94,7 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
         header: open_pack(file).expect("opens").document.header(),
         kind: ProjectKind::Mod,
         candidate: modrinth("veinminer", "veinminer"),
-        present: Present::default(),
+        present: NamesBySide::default(),
         manifest: scratch.path("mcman.kdl"),
         listed_checksums: &[],
     };
@@ -130,7 +130,7 @@ async fn a_mod_with_only_betas_is_added_with_the_beta_channel() {
         header: open_pack(file).expect("opens").document.header(),
         kind: ProjectKind::Mod,
         candidate: modrinth("veinminer", "veinminer"),
-        present: Present::default(),
+        present: NamesBySide::default(),
         manifest: scratch.path("mcman.kdl"),
         listed_checksums: &[],
     };

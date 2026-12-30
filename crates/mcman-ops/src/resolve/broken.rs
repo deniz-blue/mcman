@@ -27,7 +27,7 @@ impl BrokenEntry {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct UnlockedEntry {
+pub struct BrokenEntrySummary {
     pub name: String,
     pub reason: String,
     pub help: Option<String>,
@@ -60,7 +60,7 @@ impl BrokenEntries {
         targets
     }
 
-    pub(crate) fn add(&mut self, name: String, targets: Vec<String>, error: Report) {
+    pub(crate) fn merge(&mut self, name: String, targets: Vec<String>, error: Report) {
         let same = self
             .0
             .iter_mut()
@@ -89,7 +89,7 @@ impl BrokenEntries {
         self.0.push(entry);
     }
 
-    pub(crate) fn push_target(&mut self, target: &str, failed_to: &str, error: Report) {
+    pub(crate) fn push_broken_target(&mut self, target: &str, failed_to: &str, error: Report) {
         self.push(BrokenEntry {
             name: target.to_owned(),
             targets: vec![target.to_owned()],
@@ -98,18 +98,17 @@ impl BrokenEntries {
     }
 
     pub(crate) fn take_unasked(&mut self, asked_for: &TargetSelection) -> Vec<BrokenEntry> {
-        let (asked, unasked) = std::mem::take(&mut self.0)
-            .into_iter()
-            .partition(|entry| entry.targets.iter().any(|name| asked_for.includes(name)));
-        self.0 = asked;
-
-        unasked
+        self.0
+            .extract_if(.., |entry| {
+                !entry.targets.iter().any(|name| asked_for.includes(name))
+            })
+            .collect()
     }
 
-    pub(crate) fn unlocked(&self) -> Vec<UnlockedEntry> {
+    pub(crate) fn summaries(&self) -> Vec<BrokenEntrySummary> {
         self.0
             .iter()
-            .map(|entry| UnlockedEntry {
+            .map(|entry| BrokenEntrySummary {
                 name: entry.name.clone(),
                 reason: root_cause(&entry.error),
                 help: deepest_help(&entry.error),
@@ -117,14 +116,14 @@ impl BrokenEntries {
             .collect()
     }
 
-    pub(crate) fn into_first_result(self) -> Result<()> {
+    pub(crate) fn into_first_error(self) -> Result<()> {
         match self.0.into_iter().next() {
             Some(entry) => Err(entry.error),
             None => Ok(()),
         }
     }
 
-    pub fn into_result(self) -> Result<()> {
+    pub fn into_all_errors(self) -> Result<()> {
         let mut errors: Vec<Report> = self.0.into_iter().map(|entry| entry.error).collect();
 
         match errors.len() {
@@ -162,11 +161,6 @@ fn deepest_help(error: &Report) -> Option<String> {
         .filter_map(Diagnostic::help)
         .map(|help| help.to_string())
         .last()
-}
-
-pub(crate) fn quoted(targets: &[impl std::fmt::Display]) -> String {
-    let names: Vec<String> = targets.iter().map(|name| format!("`{name}`")).collect();
-    names.join(", ")
 }
 
 fn identity(error: &Report) -> (String, Vec<usize>) {

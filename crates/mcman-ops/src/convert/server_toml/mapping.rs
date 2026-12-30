@@ -1,6 +1,6 @@
 use mcman_model::manifest::TargetMeta;
 
-use super::format::{Addons, Download, Jar, ServerToml, Software};
+use super::format::{Addons, ServerToml, Software, TomlDownload, TomlJar};
 
 impl From<&ServerToml> for TargetMeta {
     fn from(toml: &ServerToml) -> Self {
@@ -40,7 +40,7 @@ impl Addons {
     }
 }
 
-impl Jar {
+impl TomlJar {
     fn unmapped_field(&self) -> Option<String> {
         match self {
             Self::Software(Software::Quilt { .. }) => Some("jar.type".to_owned()),
@@ -51,7 +51,7 @@ impl Jar {
     }
 }
 
-impl Download {
+impl TomlDownload {
     fn unmapped_filename(&self, list: &str) -> Option<String> {
         let Self::Maven(maven) = self else {
             return None;

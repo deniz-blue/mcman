@@ -5,7 +5,7 @@ use miette::{IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, NextStep, RESULTS},
+        find::{FindRequest, NextStep, SearchResult, RESULTS},
         Candidate, Link,
     },
     resolve::addon::spigot::find_resource,
@@ -15,7 +15,7 @@ fn found_resource(
     client: &SpigetClient,
     resource: SpigetResource,
     version: Option<String>,
-) -> Found {
+) -> SearchResult {
     let candidate = Candidate {
         listed_title: Some(resource.name.clone()),
         ..Candidate::from(AddonSource::Spigot(SpigotAddon {
@@ -31,11 +31,11 @@ fn found_resource(
     let can_be_added = refusal.is_none();
     let note = refusal.map_or_else(|| version.unwrap_or_default(), str::to_owned);
 
-    Found {
+    SearchResult {
         can_be_added,
         downloads: Some(resource.downloads),
         icon: Some(client.icon_url(resource.id)),
-        ..Found::new(resource.name, NextStep::Add(candidate))
+        ..SearchResult::new(resource.name, NextStep::Add(candidate))
             .with_description(resource.tag)
             .with_note(note)
     }
@@ -45,7 +45,7 @@ pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
     link: Option<Link>,
-) -> Result<Vec<Found>> {
+) -> Result<Vec<SearchResult>> {
     let client = ctx.spiget();
 
     if let Some(Link::Spigot { resource, version }) = link {
