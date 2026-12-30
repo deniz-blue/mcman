@@ -1,7 +1,8 @@
 mod common;
 
-use common::ScratchProject;
+use common::building::build_all;
 use mcman_resolve::reuse::LockfileReuse;
+use mcman_test_support::scratch_project::ScratchProject;
 
 async fn built_with_a_local_folder() -> ScratchProject {
     let project = ScratchProject::new(
@@ -13,8 +14,7 @@ target "files" path="./out"
 "#,
     );
     project.write("config/a.toml", "a = 1");
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the first build");
     project
@@ -24,8 +24,7 @@ target "files" path="./out"
 async fn a_locked_build_accepts_local_files_that_have_not_changed() {
     let project = built_with_a_local_folder().await;
 
-    project
-        .build(LockfileReuse::Only)
+    build_all(&project, LockfileReuse::Only)
         .await
         .expect("nothing changed");
 }
@@ -35,8 +34,7 @@ async fn a_locked_build_refuses_an_edited_local_file() {
     let project = built_with_a_local_folder().await;
     project.write("config/a.toml", "a = 2");
 
-    let error = project
-        .build(LockfileReuse::Only)
+    let error = build_all(&project, LockfileReuse::Only)
         .await
         .expect_err("the lockfile pins the old contents");
 
@@ -52,8 +50,7 @@ async fn a_locked_build_refuses_a_new_file_in_a_local_folder() {
     let project = built_with_a_local_folder().await;
     project.write("config/b.toml", "b = 1");
 
-    let error = project
-        .build(LockfileReuse::Only)
+    let error = build_all(&project, LockfileReuse::Only)
         .await
         .expect_err("the lockfile does not list the new file");
 
@@ -75,8 +72,7 @@ target "files" path="./out"
     );
     project.write("config/a.toml", "a = 1");
     project.write("motd.txt", "hello");
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the first build");
     project
@@ -87,8 +83,7 @@ async fn an_edited_file_inside_a_package_reaches_the_next_build() {
     let project = built_with_local_files_in_a_package().await;
     project.write("motd.txt", "changed");
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the second build");
 
@@ -99,14 +94,12 @@ async fn an_edited_file_inside_a_package_reaches_the_next_build() {
 #[tokio::test]
 async fn a_locked_build_checks_the_files_inside_a_package() {
     let project = built_with_local_files_in_a_package().await;
-    project
-        .build(LockfileReuse::Only)
+    build_all(&project, LockfileReuse::Only)
         .await
         .expect("nothing changed");
     project.write("config/b.toml", "b = 1");
 
-    let error = project
-        .build(LockfileReuse::Only)
+    let error = build_all(&project, LockfileReuse::Only)
         .await
         .expect_err("the lockfile does not list the new file");
 
@@ -129,8 +122,7 @@ target "files" path="./out"
     for name in ["a.txt", "b.txt", "c.txt"] {
         project.write(name, "old");
     }
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the first build");
     let locked = project.read("mcman.lock");
@@ -147,8 +139,7 @@ target "files" path="./out"
 "#,
     );
 
-    let error = project
-        .build(LockfileReuse::Only)
+    let error = build_all(&project, LockfileReuse::Only)
         .await
         .expect_err("four things differ");
 
@@ -174,8 +165,7 @@ async fn built_with_two_local_files() -> ScratchProject {
     let project = ScratchProject::new(TWO_LOCAL_FILES);
     project.write("a.txt", "a");
     project.write("b.txt", "b");
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the first build");
     project
@@ -194,8 +184,7 @@ use file "./a.txt"
 target "files" path="./out"
 "#,
     );
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the second build");
 
@@ -216,8 +205,7 @@ async fn a_lockfile_that_differs_only_in_order_is_not_rewritten() {
     );
     project.write("mcman.lock", &swapped);
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the second build");
 
@@ -231,8 +219,7 @@ async fn a_locked_build_accepts_lines_and_targets_in_another_order() {
         "mcman.kdl",
         &format!("{TWO_LOCAL_FILES}target \"also\" path=\"./also\"\n"),
     );
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("both targets are locked");
 
@@ -246,8 +233,7 @@ target "files" path="./out"
 "#,
     );
 
-    project
-        .build(LockfileReuse::Only)
+    build_all(&project, LockfileReuse::Only)
         .await
         .expect("the same things are locked");
 }
@@ -268,8 +254,7 @@ target "files" path="./out"
     );
     project.write("noise.sh", "printf '\\377\\n'\necho made > made.txt\n");
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the build");
 

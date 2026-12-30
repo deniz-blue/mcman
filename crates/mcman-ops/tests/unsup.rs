@@ -1,16 +1,16 @@
 mod common;
 
-use common::{fake_server::FakeServer, ScratchProject};
+use common::building::build_all;
 use mcman_modpack::unsup::{
     UnsupBootstrap, UnsupChange, UnsupEnv, UnsupManifest, UnsupUpdate, UnsupVersion,
 };
 use mcman_resolve::reuse::LockfileReuse;
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 
 const BOTH: [UnsupEnv; 2] = [UnsupEnv::Client, UnsupEnv::Server];
 
 async fn build(project: &ScratchProject) {
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(project, LockfileReuse::Prefer)
         .await
         .expect("the build");
 }
@@ -146,8 +146,7 @@ target "pack" path="./out" type=unsup
     build(&project).await;
     std::fs::remove_file(project.path("out/versions/2.json")).expect("removes the update");
 
-    let error = project
-        .build(LockfileReuse::Prefer)
+    let error = build_all(&project, LockfileReuse::Prefer)
         .await
         .expect_err("the history has a hole");
 

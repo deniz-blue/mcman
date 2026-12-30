@@ -1,14 +1,15 @@
 mod common;
 
+use common::building::build_all_with;
 use std::{
     io::{BufRead, BufReader, Read, Write},
     net::{TcpListener, TcpStream},
     thread,
 };
 
-use common::ScratchProject;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
+use mcman_test_support::scratch_project::ScratchProject;
 use miette::{Diagnostic, Report};
 
 const JAR: &str = "jar bytes";
@@ -150,15 +151,13 @@ async fn a_curseforge_mod_is_downloaded_with_the_api_key_and_then_locked() {
     let api = fake_curseforge(true);
     let with_key = context_for(&project, &api, Some(KEY)).await;
 
-    project
-        .build_with(&with_key, LockfileReuse::Prefer)
+    build_all_with(&project, &with_key, LockfileReuse::Prefer)
         .await
         .expect("the project builds");
 
     assert_eq!(project.read("out/mods/x.jar"), JAR);
     let without_key = context_for(&project, &api, None).await;
-    project
-        .build_with(&without_key, LockfileReuse::Only)
+    build_all_with(&project, &without_key, LockfileReuse::Only)
         .await
         .expect("the lockfile already has the url");
 }
@@ -168,8 +167,7 @@ async fn a_curseforge_mod_without_a_key_says_so() {
     let project = project_including_a_curseforge_mod();
     let context = context_for(&project, &fake_curseforge(true), None).await;
 
-    let error = project
-        .build_with(&context, LockfileReuse::Prefer)
+    let error = build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect_err("there is no key");
 
@@ -181,8 +179,7 @@ async fn a_curseforge_mod_its_author_keeps_on_curseforge_says_so() {
     let project = project_including_a_curseforge_mod();
     let context = context_for(&project, &fake_curseforge(false), Some(KEY)).await;
 
-    let error = project
-        .build_with(&context, LockfileReuse::Prefer)
+    let error = build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect_err("there is no url to download");
 

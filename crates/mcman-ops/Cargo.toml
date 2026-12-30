@@ -59,6 +59,7 @@ url = "2"
 zip.workspace = true
 
 [dev-dependencies]
+mcman-test-support.workspace = true
 expect-test = "1"
 tempfile.workspace = true
 tiny_http = "0.12"

@@ -2,13 +2,11 @@
 
 mod common;
 
-use common::{
-    ftp::{compared, publish, with_causes, FtpServer, Sabotage, PASSWORD},
-    ScratchProject,
-};
+use common::ftp::{compared, publish, with_causes, FtpServer, Sabotage, PASSWORD};
 use mcman_ops::publish::upload::Server;
 use mcman_output::TaskReporter;
 use mcman_resolve::context::Credentials;
+use mcman_test_support::scratch_project::ScratchProject;
 
 const MANIFEST: &str = r#"
 use file "./options.txt"

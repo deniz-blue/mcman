@@ -1,5 +1,3 @@
-mod common;
-
 use std::{
     collections::{BTreeMap, HashMap},
     fs,
@@ -8,7 +6,6 @@ use std::{
     sync::Arc,
 };
 
-use common::fake_server::FakeServer;
 use mcman_edit::{Edit, EntryId, Listing, ModrinthFile, NewAddon, PinnedDownload, Place, Release};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
@@ -25,6 +22,7 @@ use mcman_ops::{
 };
 use mcman_resolve::context::AppContext;
 use mcman_store::Store;
+use mcman_test_support::fake_server::FakeServer;
 use mcman_types::Side;
 use serde_json::{json, Value};
 use tempfile::TempDir;

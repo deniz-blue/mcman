@@ -1,8 +1,8 @@
 mod common;
 
+use common::building::build_all_with;
 use std::path::PathBuf;
 
-use common::{fake_server::FakeServer, ScratchProject};
 use mcman_edit::{Edit, EntryKind, Place};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::addons::AddonSource;
@@ -21,6 +21,7 @@ use mcman_ops::{
     },
 };
 use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 
 #[derive(Clone, Copy, Debug)]
 enum Format {
@@ -131,8 +132,7 @@ impl Pack {
     }
 
     async fn builds_to(&self, context: &AppContext, folder: &str, prefix: &str) {
-        self.project
-            .build_with(context, LockfileReuse::Prefer)
+        build_all_with(&self.project, context, LockfileReuse::Prefer)
             .await
             .unwrap();
         let folder = self.project.path("out").join(folder);

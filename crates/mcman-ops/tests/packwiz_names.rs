@@ -1,10 +1,11 @@
 mod common;
 
-use common::{fake_server::FakeServer, ScratchProject};
+use common::building::{build_all, build_all_with};
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
 use mcman_ops::project::manifest_from_pack::manifest_from_pack;
 use mcman_output::TaskHandle;
 use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 
 const JAR: &str = "jar bytes";
 const PROJECT: &str = r#"{"id":"PROJ","slug":"known","title":"Known","description":"","client_side":"optional","server_side":"required","game_versions":[],"loaders":[],"versions":[]}"#;
@@ -90,14 +91,12 @@ target "pack" path="./out" type="packwiz"
     );
     source_pack(&project, &server.url);
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the build");
     assert_keeps_the_metafiles(&project, "out");
 
-    project
-        .build(LockfileReuse::Only)
+    build_all(&project, LockfileReuse::Only)
         .await
         .expect("the names are read back from the lockfile");
 }
@@ -126,8 +125,7 @@ async fn a_project_made_from_a_pack_keeps_its_metafiles() {
     }
     project.write("mcman.kdl", &made.manifest);
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the build");
     assert_keeps_the_metafiles(&project, "out/pack");
@@ -149,8 +147,7 @@ target "pack" path="./out" type="packwiz"
         url = server.url
     ));
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the build");
 
@@ -312,14 +309,12 @@ target "pack" path="./out" type="packwiz"
     write_source_pack(&project, &metafiles);
     let context = context_for(&project, &server.url).await;
 
-    project
-        .build_with(&context, LockfileReuse::Prefer)
+    build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the build");
     assert_same_values(&project, &metafiles, "out");
 
-    project
-        .build_with(&context, LockfileReuse::Only)
+    build_all_with(&project, &context, LockfileReuse::Only)
         .await
         .expect("everything is read back from the lockfile");
     assert_same_values(&project, &metafiles, "out");
@@ -360,15 +355,13 @@ async fn a_project_made_from_a_pack_writes_the_same_values() {
     );
     project.write("mcman.kdl", &made.manifest);
 
-    project
-        .build_with(&context, LockfileReuse::Prefer)
+    build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the build");
     assert_same_values(&project, &metafiles, "out/pack");
 
     let asked = server.requests();
-    project
-        .build_with(&context, LockfileReuse::Only)
+    build_all_with(&project, &context, LockfileReuse::Only)
         .await
         .expect("everything is read back from the lockfile");
     assert_same_values(&project, &metafiles, "out/pack");
@@ -389,13 +382,13 @@ target "pack" path="./out" type="packwiz"
 "#,
     );
 
-    project
-        .build_with(
-            &context_for(&project, &server.url).await,
-            LockfileReuse::Prefer,
-        )
-        .await
-        .expect("the build");
+    build_all_with(
+        &project,
+        &context_for(&project, &server.url).await,
+        LockfileReuse::Prefer,
+    )
+    .await
+    .expect("the build");
 
     let written = project.read("out/mods/jei.pw.toml");
     assert!(written.contains("name = \"JEI\""), "{written}");

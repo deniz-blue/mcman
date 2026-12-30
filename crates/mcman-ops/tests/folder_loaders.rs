@@ -1,12 +1,13 @@
 mod common;
 
+use common::building::{build_all, build_all_with};
 use std::{sync::Arc, sync::Mutex, thread};
 
-use common::{fake_server::FakeServer, ScratchProject};
 use mcman_output::TaskReporter;
 use mcman_resolve::{
     context::AppContext, project::Project, reuse::LockfileReuse, update::update_lockfile,
 };
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use miette::{Diagnostic, Report};
 use tiny_http::{Response, Server};
 
@@ -101,8 +102,7 @@ target "out" path="./out"
     ));
     let context = context(&project, &server.url).await;
 
-    project
-        .build_with(&context, LockfileReuse::Prefer)
+    build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the build");
 
@@ -112,8 +112,7 @@ target "out" path="./out"
 
     let locked = project.read("mcman.lock");
     let asked_before = server.asked.lock().expect("the request list").len();
-    project
-        .build_with(&context, LockfileReuse::Only)
+    build_all_with(&project, &context, LockfileReuse::Only)
         .await
         .expect("the lockfile still fits");
     let asked_after = server.asked.lock().expect("the request list").len();
@@ -141,8 +140,7 @@ async fn outside_the_folders_a_project_with_both_builds_is_not_guessed() {
     ));
     let context = context(&project, &server.url).await;
 
-    let report = project
-        .build_with(&context, LockfileReuse::Prefer)
+    let report = build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect_err("both builds are in reach");
 
@@ -162,8 +160,7 @@ target "out" path="./out"
     ));
     let context = context(&project, &server.url).await;
 
-    project
-        .build_with(&context, LockfileReuse::Prefer)
+    build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the build");
 
@@ -195,8 +192,7 @@ target "out" path="./out"
     ));
     let context = context(&project, &server.url).await;
 
-    project
-        .build_with(&context, LockfileReuse::Prefer)
+    build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the build");
 
@@ -215,8 +211,7 @@ target "out" path="./out"
 "#
     ));
 
-    let report = project
-        .build(LockfileReuse::Prefer)
+    let report = build_all(&project, LockfileReuse::Prefer)
         .await
         .expect_err("hangar has no mods");
 

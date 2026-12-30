@@ -1,12 +1,9 @@
-mod common;
-
 use std::{
     fs::File,
     io::{Read, Write},
     path::Path,
 };
 
-use common::{fake_server::FakeServer, ScratchProject};
 use mcman_edit::{Edit, EntryId};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
@@ -21,6 +18,7 @@ use mcman_output::TaskReporter;
 use mcman_resolve::{
     context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
 };
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use serde_json::{json, Value};
 use zip::{write::FileOptions, ZipArchive, ZipWriter};
 

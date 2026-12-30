@@ -1,5 +1,3 @@
-mod common;
-
 use std::{
     io::{BufRead, BufReader, Write},
     net::{TcpListener, TcpStream},
@@ -11,10 +9,10 @@ use std::{
     time::Duration,
 };
 
-use common::ScratchProject;
 use futures::future::try_join_all;
 use mcman_io::location::Location;
 use mcman_resolve::context::REQUESTS_IN_FLIGHT;
+use mcman_test_support::scratch_project::ScratchProject;
 
 const BODY: &str = "body";
 const BODY_DELAY: Duration = Duration::from_millis(50);

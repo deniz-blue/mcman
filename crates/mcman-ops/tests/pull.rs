@@ -1,5 +1,6 @@
 mod common;
 
+use common::building::build_all_with;
 use std::{
     collections::BTreeMap,
     io::{Cursor, Write},
@@ -13,9 +14,8 @@ use mcman_ops::pull::{
 };
 use mcman_output::TaskReporter;
 use mcman_resolve::{context::AppContext, project::Project, reuse::LockfileReuse};
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use zip::{write::FileOptions, ZipWriter};
-
-use crate::common::{fake_server::FakeServer, ScratchProject};
 
 const HEADER: &str = r#"platform minecraft version="1.21.1"
 platform neoforge loader="21.1.1"
@@ -173,8 +173,7 @@ impl Pack {
     }
 
     async fn build(&self) {
-        self.project
-            .build_with(&self.context().await, LockfileReuse::Prefer)
+        build_all_with(&self.project, &self.context().await, LockfileReuse::Prefer)
             .await
             .expect("the pack builds");
     }

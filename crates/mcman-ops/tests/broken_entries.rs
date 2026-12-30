@@ -1,6 +1,6 @@
 mod common;
 
-use common::{fake_server::FakeServer, ScratchProject};
+use common::building::build_all;
 use mcman_edit::{Edit, NewAddon, Place};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, AddonSource};
@@ -16,6 +16,7 @@ use mcman_output::TaskReporter;
 use mcman_resolve::{
     project::Project, reuse::LockfileReuse, selection::TargetSelection, update::update_lockfile,
 };
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 
 async fn build_named(project: &ScratchProject, names: &[&str]) -> miette::Result<()> {
     let loaded = Project::load(project.path("mcman.kdl"))
@@ -134,8 +135,7 @@ fn one_target_using(server: &FakeServer, files: &[&str]) -> String {
 async fn an_update_keeps_the_old_lock_of_a_broken_entry_and_locks_the_rest() {
     let server = FakeServer::start([("/a.jar", "a"), ("/b.jar", "b"), ("/c.jar", "c")]);
     let project = ScratchProject::new(&one_target_using(&server, &["a.jar", "b.jar"]));
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the first build");
     server.stop_serving("/b.jar");
@@ -188,8 +188,7 @@ async fn a_new_minecraft_version_keeps_the_whole_old_lock_of_a_broken_target() {
         "platform minecraft version=\"1.21.1\"\n{}",
         one_target_using(&server, &["a.jar", "b.jar"])
     ));
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the first build");
     let before = project.read("mcman.lock");
@@ -203,8 +202,7 @@ async fn a_new_minecraft_version_keeps_the_whole_old_lock_of_a_broken_target() {
         ),
     );
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect_err("one entry is gone");
 

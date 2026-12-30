@@ -2,10 +2,7 @@ mod common;
 
 use std::process::Command;
 
-use common::{
-    recording_server::{Received, RecordingServer},
-    ScratchProject,
-};
+use common::recording_server::{Received, RecordingServer};
 use mcman_ops::{
     project::build::{build, BuiltTarget},
     publish::{
@@ -16,6 +13,7 @@ use mcman_ops::{
 };
 use mcman_output::TaskReporter;
 use mcman_resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection};
+use mcman_test_support::scratch_project::ScratchProject;
 
 const MANIFEST: &str = r#"
 platform minecraft version="1.21.1"

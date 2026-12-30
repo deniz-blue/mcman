@@ -1,12 +1,9 @@
-mod common;
-
 use std::{
     fmt::Write,
     fs,
     io::{Cursor, Read},
 };
 
-use common::ScratchProject;
 use expect_test::expect_file;
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
@@ -30,6 +27,7 @@ use mcman_ops::{
 };
 use mcman_output::TaskHandle;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
+use mcman_test_support::scratch_project::ScratchProject;
 use mcman_types::Side;
 use tempfile::TempDir;
 use zip::ZipArchive;

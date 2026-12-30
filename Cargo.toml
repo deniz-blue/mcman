@@ -46,6 +46,7 @@ mcman-ops = { path = "crates/mcman-ops" }
 mcman-output = { path = "crates/mcman-output" }
 mcman-resolve = { path = "crates/mcman-resolve" }
 mcman-store = { path = "crates/mcman-store" }
+mcman-test-support = { path = "crates/mcman-test-support" }
 mcman-tui = { path = "crates/mcman-tui" }
 mcman-types = { path = "crates/mcman-types" }
 blake3 = "1.8.5"

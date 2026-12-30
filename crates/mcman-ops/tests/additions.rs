@@ -1,6 +1,3 @@
-mod common;
-
-use common::{fake_server::FakeServer, ScratchProject};
 use expect_test::expect;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNode};
@@ -14,6 +11,7 @@ use mcman_ops::{
         open::open_pack,
     },
 };
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use serde_json::{json, Value};
 
 fn found(line: &str) -> Candidate {

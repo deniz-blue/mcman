@@ -1,7 +1,8 @@
 mod common;
 
-use common::ScratchProject;
+use common::building::build_all;
 use mcman_resolve::{project::Project, reuse::LockfileReuse};
+use mcman_test_support::scratch_project::ScratchProject;
 
 fn pack_with_one_jar_listed_twice(first_side: &str, second_side: &str) -> ScratchProject {
     let jar = r#"use file "./x.jar" url="https://example.com/x.jar""#;
@@ -24,8 +25,7 @@ target "pack" path="./out" type="packwiz"
 async fn a_jar_listed_for_each_side_is_packed_once_for_both() {
     let project = pack_with_one_jar_listed_twice("client", "server");
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the project builds");
 
@@ -39,8 +39,7 @@ async fn a_jar_listed_for_each_side_is_packed_once_for_both() {
 async fn a_jar_listed_twice_the_same_way_is_indexed_once() {
     let project = pack_with_one_jar_listed_twice("client", "client");
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the project builds");
 
@@ -69,8 +68,7 @@ target "pack" path="./out" type="packwiz"
         project.write(&format!("files/{path}"), path);
     }
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the project builds");
 
@@ -128,8 +126,7 @@ target "pack" path="./out" type="packwiz"
         project.write(file, file);
     }
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the project builds");
 
@@ -170,8 +167,7 @@ target "pack" path="./out" type="packwiz"
     );
     first.write("a.txt", "a");
     first.write("unsup.toml", FLAVORS);
-    first
-        .build(LockfileReuse::Prefer)
+    build_all(&first, LockfileReuse::Prefer)
         .await
         .expect("the export");
     assert_is_for_unsup(&first);
@@ -190,8 +186,7 @@ target "pack" path="./out" type="packwiz"
             &first.read(&format!("out/{name}")),
         );
     }
-    second
-        .build(LockfileReuse::Prefer)
+    build_all(&second, LockfileReuse::Prefer)
         .await
         .expect("the include");
     assert_is_for_unsup(&second);

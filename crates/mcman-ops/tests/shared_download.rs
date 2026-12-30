@@ -1,7 +1,8 @@
 mod common;
 
-use common::{fake_server::FakeServer, ScratchProject};
+use common::building::build_all;
 use mcman_resolve::reuse::LockfileReuse;
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 
 #[tokio::test]
 async fn targets_share_one_download_of_the_same_url() {
@@ -21,8 +22,7 @@ group b {{
         url = server.url
     ));
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the build");
 

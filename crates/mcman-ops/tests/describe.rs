@@ -1,8 +1,8 @@
 mod common;
 
+use common::building::build_all_with;
 use std::{path::Path, process::Command};
 
-use common::{fake_server::FakeServer, ScratchProject};
 use mcman_edit::{kdl::KdlPack, Entry, PackDocument};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlNode;
@@ -16,6 +16,7 @@ use mcman_ops::editing::{
     releases::ListedChannel,
 };
 use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use url::Url;
 
 const PROJECTS: &str = r#"[{"id":"AANobbMI","slug":"sodium","title":"Sodium","description":"Fast rendering","client_side":"required","server_side":"unsupported","game_versions":[],"loaders":[],"versions":[],"icon_url":"{server}/sodium.png"},{"id":"P7dR8mSH","slug":"fabric-api","title":"Fabric API","description":"","client_side":"optional","server_side":"optional","game_versions":[],"loaders":[],"versions":[]}]"#;
@@ -428,8 +429,7 @@ async fn an_unpinned_addon_is_on_the_version_in_the_lockfile() {
     );
     project.write("mcman.kdl", &manifest);
     let context = context_of(&project, &server).await;
-    project
-        .build_with(&context, LockfileReuse::Prefer)
+    build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the build");
 
@@ -477,8 +477,7 @@ async fn describing_a_pack_leaves_the_lockfile_as_it_was() {
         "platform minecraft version=\"1.21.1\"\nplatform fabric loader=\"0.16.0\"\ndir mods {{\n    {line}\n}}\ntarget out path=\"./out\" type=server\n"
     ));
     let context = context_of(&project, &server).await;
-    project
-        .build_with(&context, LockfileReuse::Prefer)
+    build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the build");
     let before = project.read("mcman.lock");
@@ -489,8 +488,7 @@ async fn describing_a_pack_leaves_the_lockfile_as_it_was() {
         .await
         .unwrap()
         .unwrap();
-    project
-        .build_with(&context, LockfileReuse::Prefer)
+    build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the second build");
 

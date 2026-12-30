@@ -1,11 +1,13 @@
 mod common;
 
+use common::building::{build_all, build_all_with};
 use std::{fs::File, io::Write};
 
-use common::{error_code, fake_server::FakeServer, ScratchProject};
+use common::diagnostics::error_code;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::manifest::Manifest;
 use mcman_resolve::reuse::LockfileReuse;
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use miette::Report;
 use serde_json::json;
 use zip::{write::FileOptions, ZipWriter};
@@ -106,7 +108,7 @@ async fn build(manifest: &str) -> (ScratchProject, FakeServer, Result<(), Report
     write_mrpack(&project, &server);
     let mut context = project.context().await;
     context.api_urls.modrinth = server.url.clone();
-    let built = project.build_with(&context, LockfileReuse::Prefer).await;
+    let built = build_all_with(&project, &context, LockfileReuse::Prefer).await;
 
     (project, server, built)
 }
@@ -140,8 +142,7 @@ target out path="./out" type=files
     let lockfile = project.read("mcman.lock");
     assert!(lockfile.contains("exclude modrinth sodium"), "{lockfile}");
 
-    project
-        .build(LockfileReuse::Only)
+    build_all(&project, LockfileReuse::Only)
         .await
         .expect("the lockfile holds it");
 }
@@ -187,8 +188,7 @@ target out path="./out" type=files
         &[("manifest.json", manifest.to_string())],
     );
 
-    let report = project
-        .build(LockfileReuse::Prefer)
+    let report = build_all(&project, LockfileReuse::Prefer)
         .await
         .expect_err("the build is refused");
 
@@ -218,8 +218,7 @@ target out path="./out" type=files
     let lockfile = project.read("mcman.lock");
     assert!(lockfile.contains("use file"), "{lockfile}");
 
-    project
-        .build(LockfileReuse::Only)
+    build_all(&project, LockfileReuse::Only)
         .await
         .expect("the lockfile holds it");
 }

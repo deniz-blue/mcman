@@ -34,7 +34,9 @@ url = "2"
 zip.workspace = true
 
 [dev-dependencies]
+mcman-test-support.workspace = true
 tokio = { workspace = true, features = ["macros", "test-util"] }
+tiny_http = "0.12"
 
 [lints]
 workspace = true

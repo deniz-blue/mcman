@@ -4,13 +4,11 @@ mod common;
 
 use std::{path::Path, sync::LazyLock};
 
-use common::{
-    ftp::{publish, publish_to, with_causes, Certificate, FtpServer, PASSWORD},
-    ScratchProject,
-};
+use common::ftp::{publish, publish_to, with_causes, Certificate, FtpServer, PASSWORD};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::publish::{destination::ServerDestination, upload::Server};
 use mcman_resolve::context::Credentials;
+use mcman_test_support::scratch_project::ScratchProject;
 use rcgen::{date_time_ymd, CertificateParams, DnType, KeyPair};
 use tempfile::TempDir;
 

@@ -1,0 +1,18 @@
+[package]
+name = "mcman-test-support"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+mcman-resolve.workspace = true
+mcman-store.workspace = true
+tempfile.workspace = true
+tiny_http = "0.12"
+
+[lints]
+workspace = true

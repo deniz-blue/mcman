@@ -1,6 +1,6 @@
 mod common;
 
-use common::{error_code, fake_server::FakeServer, help_of, ScratchProject};
+use common::diagnostics::{error_code, help_of};
 use mcman_edit::{kdl::KdlPack, PackDocument};
 use mcman_ops::{
     convert::pack_file::PackFile,
@@ -11,6 +11,7 @@ use mcman_ops::{
 };
 use mcman_output::TaskReporter;
 use mcman_resolve::{project::Project, reuse::LockfileReuse, update::update_lockfile};
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use miette::Result;
 
 const PROJECTS: &str = r#"[{"id":"AANobbMI","slug":"sodium","title":"Sodium","description":"","client_side":"required","server_side":"unsupported","game_versions":[],"loaders":[],"versions":[]},{"id":"gvQqBUqZ","slug":"lithium","title":"Lithium","description":"","client_side":"optional","server_side":"optional","game_versions":[],"loaders":[],"versions":[]}]"#;

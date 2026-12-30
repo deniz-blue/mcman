@@ -1,9 +1,10 @@
 mod common;
 
+use common::building::build_all;
 use std::{fs::File, io::Read};
 
-use common::ScratchProject;
 use mcman_resolve::reuse::LockfileReuse;
+use mcman_test_support::scratch_project::ScratchProject;
 
 async fn pack_with_options() -> ScratchProject {
     let pack = ScratchProject::new(
@@ -14,7 +15,7 @@ target "pack" path="./pack" type="packwiz"
 "#,
     );
     pack.write("options.txt", "from the pack");
-    pack.build(LockfileReuse::Prefer)
+    build_all(&pack, LockfileReuse::Prefer)
         .await
         .expect("the pack builds");
     pack
@@ -42,8 +43,7 @@ async fn a_use_replaces_an_included_file_on_every_build() {
     );
 
     for _ in 0..3 {
-        project
-            .build(LockfileReuse::Prefer)
+        build_all(&project, LockfileReuse::Prefer)
             .await
             .expect("the project builds");
 
@@ -63,8 +63,7 @@ target out path="./out" type=mrpack
 "#,
     );
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the project builds");
 
@@ -95,8 +94,7 @@ target out path="./out"
     project.write("a/options.txt", "a");
     project.write("b/options.txt", "b");
 
-    let error = project
-        .build(LockfileReuse::Prefer)
+    let error = build_all(&project, LockfileReuse::Prefer)
         .await
         .expect_err("only one of them can be installed");
 

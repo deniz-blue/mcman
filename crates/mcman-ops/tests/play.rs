@@ -2,6 +2,7 @@
 
 mod common;
 
+use common::building::build_all_with;
 use std::{
     io::{Cursor, Write},
     os::unix::fs::PermissionsExt,
@@ -24,10 +25,9 @@ use mcman_ops::{
 };
 use mcman_output::TaskReporter;
 use mcman_resolve::{context::AppContext, project::Project, reuse::LockfileReuse};
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use tempfile::TempDir;
 use zip::{write::FileOptions, ZipWriter};
-
-use crate::common::{fake_server::FakeServer, ScratchProject};
 
 const MANIFEST: &str = r#"
 meta name="neko"
@@ -107,6 +107,12 @@ impl Playground {
         Project::load(self.project.path("mcman.kdl"))
             .await
             .expect("the manifest loads")
+    }
+
+    async fn build_the_target(&self) {
+        build_all_with(&self.project, &self.context().await, LockfileReuse::Prefer)
+            .await
+            .expect("a plain build");
     }
 
     fn launcher(&self) -> Launcher {
@@ -285,11 +291,7 @@ async fn playing_builds_into_the_instance_and_leaves_the_target_alone() {
     assert!(!playground.project.read("mcman.kdl").contains("instances"));
     assert!(!playground.project.read("mcman.lock").contains("instances"));
 
-    playground
-        .project
-        .build_with(&playground.context().await, LockfileReuse::Prefer)
-        .await
-        .expect("a plain build");
+    playground.build_the_target().await;
     assert!(playground
         .project
         .path("build/client/mods/own.jar")

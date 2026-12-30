@@ -35,7 +35,7 @@ use tokio::{
 };
 use unftp_sbe_fs::{Filesystem, Meta};
 
-use super::ScratchProject;
+use mcman_test_support::scratch_project::ScratchProject;
 
 pub const PASSWORD: &str = "hunter2";
 

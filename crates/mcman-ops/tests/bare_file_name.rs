@@ -1,14 +1,12 @@
-mod common;
-
 use std::path::Path;
 
-use common::ScratchProject;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     convert::pack_file::pack_at,
     editing::{open::open_pack, save_as::save_as},
 };
 use mcman_output::TaskReporter;
+use mcman_test_support::scratch_project::ScratchProject;
 
 #[tokio::test]
 async fn a_pack_opened_by_its_file_name_alone_can_be_saved_as() {

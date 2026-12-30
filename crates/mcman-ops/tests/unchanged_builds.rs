@@ -1,14 +1,15 @@
 mod common;
 
+use common::building::build_all;
 use std::{
     fs::File,
     path::PathBuf,
     time::{Duration, SystemTime},
 };
 
-use common::ScratchProject;
 use mcman_resolve::reuse::LockfileReuse;
 use mcman_store::Store;
+use mcman_test_support::scratch_project::ScratchProject;
 
 const MANIFEST: &str = r#"
 use file "./options.txt"
@@ -25,7 +26,9 @@ async fn built_twice() -> ScratchProject {
 }
 
 async fn build(project: &ScratchProject) {
-    project.build(LockfileReuse::Prefer).await.expect("builds");
+    build_all(project, LockfileReuse::Prefer)
+        .await
+        .expect("builds");
 }
 
 fn modified(project: &ScratchProject, relative: &str) -> SystemTime {

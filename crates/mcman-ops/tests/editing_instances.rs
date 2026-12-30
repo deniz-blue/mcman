@@ -1,5 +1,3 @@
-mod common;
-
 use std::{
     collections::HashMap,
     fs,
@@ -8,7 +6,6 @@ use std::{
     process::{Child, Command},
 };
 
-use common::{fake_server::FakeServer, ScratchProject};
 use mcman_edit::{
     Edit, Entry, EntryId, EntryKind, Listing, ModrinthFile, NewAddon, PinnedDownload, Place,
     Release,
@@ -30,6 +27,7 @@ use mcman_ops::{
     },
 };
 use mcman_resolve::{context::AppContext, package_cache::download::record_stored_object};
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use mcman_types::Side;
 use zip::{write::FileOptions, DateTime, ZipWriter};
 

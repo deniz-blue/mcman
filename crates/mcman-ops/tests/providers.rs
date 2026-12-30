@@ -1,11 +1,13 @@
 mod common;
 
+use common::building::{build_all, build_all_with};
 use std::io::{Cursor, Write};
 
-use common::{error_code, fake_server::FakeServer, help_of, ScratchProject};
+use common::diagnostics::{error_code, help_of};
 use mcman_io::checksum::{ChecksumAlgorithm, ChecksumHasher};
 use mcman_output::TaskReporter;
 use mcman_resolve::{project::Project, reuse::LockfileReuse, update::update_lockfile};
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use miette::Report;
 use zip::{write::FileOptions, ZipWriter};
 
@@ -27,7 +29,7 @@ async fn build(manifest: &str, server: &FakeServer) -> (ScratchProject, miette::
     context.api_urls.curseforge = server.url.clone();
     context.credentials.curseforge_api_key = Some("test-key".to_owned());
 
-    let built = project.build_with(&context, LockfileReuse::Prefer).await;
+    let built = build_all_with(&project, &context, LockfileReuse::Prefer).await;
     (project, built)
 }
 
@@ -438,8 +440,7 @@ target "out" path="./out"
     let mut context = project.context().await;
     context.api_urls.spiget = server.url.clone();
 
-    let report = project
-        .build_with(&context, LockfileReuse::Prefer)
+    let report = build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect_err("the build is refused");
 
@@ -687,8 +688,7 @@ target "out" path="./out"
 "#,
     );
 
-    let report = project
-        .build(LockfileReuse::Prefer)
+    let report = build_all(&project, LockfileReuse::Prefer)
         .await
         .expect_err("there is no key");
 

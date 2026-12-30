@@ -1,9 +1,10 @@
 mod common;
 
+use common::building::build_all;
 use std::{fs::File, io::Read};
 
-use common::ScratchProject;
 use mcman_resolve::reuse::LockfileReuse;
+use mcman_test_support::scratch_project::ScratchProject;
 
 #[tokio::test]
 async fn a_local_file_with_a_url_is_downloaded_by_the_mrpack() {
@@ -21,8 +22,7 @@ target out path="./out" type=mrpack
     project.write("x.jar", "jar bytes");
     project.write("y.jar", "other jar bytes");
 
-    project
-        .build(LockfileReuse::Prefer)
+    build_all(&project, LockfileReuse::Prefer)
         .await
         .expect("the project builds");
 

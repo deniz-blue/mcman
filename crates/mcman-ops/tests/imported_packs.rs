@@ -1,12 +1,13 @@
 mod common;
 
+use common::building::build_all_with;
 use std::{fs::File, io::Write};
 
-use common::{fake_server::FakeServer, ScratchProject};
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
 use mcman_ops::project::manifest_from_pack::manifest_from_pack;
 use mcman_output::TaskHandle;
 use mcman_resolve::{context::AppContext, reuse::LockfileReuse};
+use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
 use serde_json::json;
 use zip::{write::FileOptions, ZipWriter};
 
@@ -126,8 +127,7 @@ async fn a_server_built_from_an_imported_mrpack_has_each_file_where_the_pack_put
         "mcman.kdl",
         &format!("{manifest}\ntarget server path=\"./out/server\" type=server\n"),
     );
-    project
-        .build_with(&context, LockfileReuse::Prefer)
+    build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the build");
 
