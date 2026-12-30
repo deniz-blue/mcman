@@ -1,0 +1,2 @@
+does not open: `modrinth.index.json`: invalid type: integer `4`, expected a sequence at line 1 column 31
+does not open: `modrinth.index.json`: invalid type: integer `4`, expected a sequence at line 1 column 31

@@ -1,0 +1,366 @@
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| pack Looks
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | name       Looks
+     jar local.jar                                                                                                               file| version    1.0
+     use download optional.jar                                                                                                       | summary    a pack
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new     | [ update all (1) ] [ Save as ]
+ v dir resourcepacks/
+     use download pretty.zip                                                                                                         | file -----------------------------------------------------------
+   server.properties S                                                                                                           file| minecraft   1.21.1
+                                                                                                                                     | loader      fabric
+                                                                                                                                     | format      mrpack
+                                                                                                                                     | path        <root>/modrinth.index.json
+ enter edit   add   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir config/
+     b.toml C                                                                                                                    file| 2 addons
+ v dir mods/
+     jar local.jar                                                                                                               file| side       both
+     use download optional.jar
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new
+ v dir resourcepacks/
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ enter fold   add   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| a.toml
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ open in editor ] [ Delete ]
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | a.toml >
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| b.toml
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ open in editor ] [ Delete ]
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | b.toml >
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir mods/
+     b.toml C                                                                                                                    file| 4 addons
+ v dir mods/
+     jar local.jar                                                                                                               file| side       both
+     use download optional.jar
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new
+ v dir resourcepacks/
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ enter fold   add   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| jar local.jar
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ open in editor ] [ Delete ]
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | local.jar >
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| use url optional.jar
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | side    both                                                  v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ Move ] [ Delete ]
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | URL
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| use url other.jar
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | side    both                                                  v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ Move ] [ Delete ]
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | URL
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| modrinth sodium.jar
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | version    1.0.0                                              v
+     jar local.jar                                                                                                               file| side       client                                             v
+     use download optional.jar
+     use download other.jar                                                                                                          | [ update to 2.0.0 ] [ Move ] [ Delete ]
+     use modrinth sodium.jar C                                                                                         1.0.0 new
+ v dir resourcepacks/                                                                                                                | from -----------------------------------------------------------
+     use download pretty.zip                                                                                                         | Modrinth >
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir resourcepacks/
+     b.toml C                                                                                                                    file| 1 addon
+ v dir mods/
+     jar local.jar                                                                                                               file| side       both
+     use download optional.jar
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new
+ v dir resourcepacks/
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ enter fold   add   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| use url pretty.zip
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | side    both                                                  v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ Move ] [ Delete ]
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | URL
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| server.properties
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ open in editor ] [ Delete ]
+     use download other.jar
+     use modrinth sodium.jar C                                                                                         1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | server.properties >
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| pack Looks
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | name       Looks
+     jar local.jar                                                                                                               file| version    1.0
+     use download optional.jar                                                                                                       | summary    a pack
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new     | [ update all (1) ] [ Save as ]
+ v dir resourcepacks/
+     use download pretty.zip                                                                                                         | file -----------------------------------------------------------
+   server.properties S                                                                                                           file| minecraft   1.21.1
+                                                                                                                                     | loader      fabric
+                                                                                                                                     | format      mrpack
+                                                                                                                                     | path        <root>/modrinth.index.json
+ enter edit   add   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir config/
+     b.toml C                                                                                                                    file| 2 addons
+ v dir mods/
+     jar local.jar                                                                                                               file| side       both
+     use download optional.jar
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new
+ v dir resourcepacks/
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ enter fold   add   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| a.toml
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ open in editor ] [ Delete ]
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | a.toml >
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| b.toml
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ open in editor ] [ Delete ]
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | b.toml >
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir mods/
+     b.toml C                                                                                                                    file| 4 addons
+ v dir mods/
+     jar local.jar                                                                                                               file| side       both
+     use download optional.jar
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new
+ v dir resourcepacks/
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ enter fold   add   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| jar local.jar
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ open in editor ] [ Delete ]
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | local.jar >
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| use url optional.jar
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | side    both                                                  v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ Move ] [ Delete ]
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | URL
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| use url other.jar
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | side    both                                                  v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ Move ] [ Delete ]
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | URL
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| modrinth Title of AANobbMI
+     b.toml C                                                                                                                    file
+ v dir mods/
+     jar local.jar                                                                                                               file
+     use download optional.jar
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new     | version    1.0.0                                              v
+ v dir resourcepacks/                                                                                                                | side       client                                             v
+     use download pretty.zip
+   server.properties S                                                                                                           file| [ update to 2.0.0 ] [ Move ] [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | Modrinth >
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir resourcepacks/
+     b.toml C                                                                                                                    file| 1 addon
+ v dir mods/
+     jar local.jar                                                                                                               file| side       both
+     use download optional.jar
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new
+ v dir resourcepacks/
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ enter fold   add   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| use url pretty.zip
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | side    both                                                  v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ Move ] [ Delete ]
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | URL
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys
+=== next row
+ Looks                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| server.properties
+     b.toml C                                                                                                                    file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     jar local.jar                                                                                                               file
+     use download optional.jar                                                                                                       | [ open in editor ] [ Delete ]
+     use download other.jar
+     use modrinth Title of AANobbMI C                                                                                  1.0.0 new     | from -----------------------------------------------------------
+ v dir resourcepacks/                                                                                                                | server.properties >
+     use download pretty.zip
+   server.properties S                                                                                                           file
+ l edit   add   delete   ? keys

@@ -1,0 +1,170 @@
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| pack Curse
+ v dir mods/
+     jar local.jar                                                                                                               file| name       Curse
+   use curseforge 238222                                                                                                     100     | version    3
+   use curseforge 306612                                                                                                       7     | author     someone
+                                                                                                                                     | [ Save as ]
+                                                                                                                                     | file -----------------------------------------------------------
+                                                                                                                                     | minecraft   1.20.1
+                                                                                                                                     | loader      forge
+                                                                                                                                     | format      curseforge
+                                                                                                                                     | path        <root>/manifest.json
+ enter edit   add   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir config/
+ v dir mods/                                                                                                                         | 1 addon
+     jar local.jar                                                                                                               file
+   use curseforge 238222                                                                                                     100
+   use curseforge 306612                                                                                                       7
+ enter fold   add   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| a.toml
+ v dir mods/
+     jar local.jar                                                                                                               file| overwrite    yes                                              v
+   use curseforge 238222                                                                                                     100
+   use curseforge 306612                                                                                                       7     | [ open in editor ] [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | a.toml >
+ l edit   add   delete   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir mods/
+ v dir mods/                                                                                                                         | 1 addon
+     jar local.jar                                                                                                               file
+   use curseforge 238222                                                                                                     100
+   use curseforge 306612                                                                                                       7
+ enter fold   add   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| jar local.jar
+ v dir mods/
+     jar local.jar                                                                                                               file| overwrite    yes                                              v
+   use curseforge 238222                                                                                                     100
+   use curseforge 306612                                                                                                       7     | [ open in editor ] [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | local.jar >
+ l edit   add   delete   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| curseforge 238222
+ v dir mods/
+     jar local.jar                                                                                                               file| version    100                                                v
+   use curseforge 238222                                                                                                     100
+   use curseforge 306612                                                                                                       7     | [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | CurseForge >
+ l edit   add   delete   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| curseforge 306612
+ v dir mods/
+     jar local.jar                                                                                                               file| version    7                                                  v
+   use curseforge 238222                                                                                                     100
+   use curseforge 306612                                                                                                       7     | [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | CurseForge >
+ l edit   add   delete   ? keys
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| pack Curse
+ v dir mods/
+     jar local.jar                                                                                                               file| name       Curse
+   use curseforge Title of 238222                                                                                            100     | version    3
+   use curseforge Title of 306612                                                                                              7     | author     someone
+                                                                                                                                     | [ Save as ]
+                                                                                                                                     | file -----------------------------------------------------------
+                                                                                                                                     | minecraft   1.20.1
+                                                                                                                                     | loader      forge
+                                                                                                                                     | format      curseforge
+                                                                                                                                     | path        <root>/manifest.json
+ enter edit   add   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir config/
+ v dir mods/                                                                                                                         | 1 addon
+     jar local.jar                                                                                                               file
+   use curseforge Title of 238222                                                                                            100
+   use curseforge Title of 306612                                                                                              7
+ enter fold   add   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| a.toml
+ v dir mods/
+     jar local.jar                                                                                                               file| overwrite    yes                                              v
+   use curseforge Title of 238222                                                                                            100
+   use curseforge Title of 306612                                                                                              7     | [ open in editor ] [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | a.toml >
+ l edit   add   delete   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| dir mods/
+ v dir mods/                                                                                                                         | 1 addon
+     jar local.jar                                                                                                               file
+   use curseforge Title of 238222                                                                                            100
+   use curseforge Title of 306612                                                                                              7
+ enter fold   add   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| jar local.jar
+ v dir mods/
+     jar local.jar                                                                                                               file| overwrite    yes                                              v
+   use curseforge Title of 238222                                                                                            100
+   use curseforge Title of 306612                                                                                              7     | [ open in editor ] [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | local.jar >
+ l edit   add   delete   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| curseforge Title of 238222
+ v dir mods/
+     jar local.jar                                                                                                               file
+   use curseforge Title of 238222                                                                                            100
+   use curseforge Title of 306612                                                                                              7
+                                                                                                                                     | version    100                                                v
+                                                                                                                                     | [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | CurseForge >
+ l edit   add   delete   ? keys
+=== next row
+ Curse                                                                                                                                                                                   1.20.1 - forge
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     a.toml                                                                                                                      file| curseforge Title of 306612
+ v dir mods/
+     jar local.jar                                                                                                               file
+   use curseforge Title of 238222                                                                                            100
+   use curseforge Title of 306612                                                                                              7
+                                                                                                                                     | version    7                                                  v
+                                                                                                                                     | [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | CurseForge >
+ l edit   add   delete   ? keys

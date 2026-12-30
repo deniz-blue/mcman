@@ -1,0 +1,700 @@
+=== problems
+[
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(1),
+                "character": Number(9),
+            },
+            "end": Object {
+                "line": Number(1),
+                "character": Number(27),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unknown side `sideways`, expected one of: client, server, both"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(2),
+                "character": Number(4),
+            },
+            "end": Object {
+                "line": Number(2),
+                "character": Number(16),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("`id` is required"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(3),
+                "character": Number(24),
+            },
+            "end": Object {
+                "line": Number(3),
+                "character": Number(39),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unknown channel `nightly`, expected `release`, `beta` or `alpha`"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(4),
+                "character": Number(24),
+            },
+            "end": Object {
+                "line": Number(4),
+                "character": Number(33),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unexpected property `unknown`"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(5),
+                "character": Number(4),
+            },
+            "end": Object {
+                "line": Number(5),
+                "character": Number(12),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("`source path` is required"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(6),
+                "character": Number(4),
+            },
+            "end": Object {
+                "line": Number(6),
+                "character": Number(21),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unknown source `nowhere`, expected one of: modrinth, papermc, fabric, neoforge, forge, hangar, spigot, curseforge, github, maven, download, jenkins, buildtools, file, folder, git"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(7),
+                "character": Number(4),
+            },
+            "end": Object {
+                "line": Number(7),
+                "character": Number(24),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unexpected node `frobnicate`, expected one of: dir, use, package"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(9),
+                "character": Number(0),
+            },
+            "end": Object {
+                "line": Number(9),
+                "character": Number(15),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unknown pack format `nothing`, expected one of: mrpack, curseforge, packwiz, packweave"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(10),
+                "character": Number(0),
+            },
+            "end": Object {
+                "line": Number(10),
+                "character": Number(6),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("`target name` is required"),
+    },
+]
+=== problems after looking up
+[
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(1),
+                "character": Number(9),
+            },
+            "end": Object {
+                "line": Number(1),
+                "character": Number(27),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unknown side `sideways`, expected one of: client, server, both"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(2),
+                "character": Number(4),
+            },
+            "end": Object {
+                "line": Number(2),
+                "character": Number(16),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("`id` is required"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(3),
+                "character": Number(24),
+            },
+            "end": Object {
+                "line": Number(3),
+                "character": Number(39),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unknown channel `nightly`, expected `release`, `beta` or `alpha`"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(4),
+                "character": Number(24),
+            },
+            "end": Object {
+                "line": Number(4),
+                "character": Number(33),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unexpected property `unknown`"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(5),
+                "character": Number(4),
+            },
+            "end": Object {
+                "line": Number(5),
+                "character": Number(12),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("`source path` is required"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(6),
+                "character": Number(4),
+            },
+            "end": Object {
+                "line": Number(6),
+                "character": Number(21),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unknown source `nowhere`, expected one of: modrinth, papermc, fabric, neoforge, forge, hangar, spigot, curseforge, github, maven, download, jenkins, buildtools, file, folder, git"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(7),
+                "character": Number(4),
+            },
+            "end": Object {
+                "line": Number(7),
+                "character": Number(24),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unexpected node `frobnicate`, expected one of: dir, use, package"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(9),
+                "character": Number(0),
+            },
+            "end": Object {
+                "line": Number(9),
+                "character": Number(15),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("unknown pack format `nothing`, expected one of: mrpack, curseforge, packwiz, packweave"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(10),
+                "character": Number(0),
+            },
+            "end": Object {
+                "line": Number(10),
+                "character": Number(6),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("`target name` is required"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(11),
+                "character": Number(13),
+            },
+            "end": Object {
+                "line": Number(11),
+                "character": Number(17),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("Modrinth has no project `nope`"),
+    },
+]
+=== hints
+[]
+=== line 0: platform minecraft version="1.21.1"
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**platform**\n\nMinecraft version, mod loader or server software"
+  },
+  "range": {
+    "start": {
+      "line": 0,
+      "character": 0
+    },
+    "end": {
+      "line": 0,
+      "character": 8
+    }
+  }
+}
+actions: []
+hover at 9: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**minecraft**\n\nMinecraft version\n\n- `version`: Minecraft version (default: Latest release)"
+  },
+  "range": {
+    "start": {
+      "line": 0,
+      "character": 9
+    },
+    "end": {
+      "line": 0,
+      "character": 18
+    }
+  }
+}
+actions: []
+=== line 1: dir mods meta:side=sideways {
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**dir**\n\nCreate a folder\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one"
+  },
+  "range": {
+    "start": {
+      "line": 1,
+      "character": 0
+    },
+    "end": {
+      "line": 1,
+      "character": 3
+    }
+  }
+}
+actions: []
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**folder**\n\nFolder name, or `.` for the current folder"
+  },
+  "range": {
+    "start": {
+      "line": 1,
+      "character": 4
+    },
+    "end": {
+      "line": 1,
+      "character": 8
+    }
+  }
+}
+actions: []
+=== line 2:     use modrinth
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 2,
+      "character": 4
+    },
+    "end": {
+      "line": 2,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**modrinth**\n\nA Modrinth project\n\n- `id`: Modrinth project slug or ID\n- `version`: Version name or ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)\n- `loader`: Override platform filtering (default: auto)\n- `files`: Override picked file (default: default)"
+  },
+  "range": {
+    "start": {
+      "line": 2,
+      "character": 8
+    },
+    "end": {
+      "line": 2,
+      "character": 16
+    }
+  }
+}
+actions: []
+=== line 3:     use modrinth sodium channel=nightly
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 3,
+      "character": 4
+    },
+    "end": {
+      "line": 3,
+      "character": 7
+    }
+  }
+}
+actions: [
+  {
+    "title": "Pin sodium to 0.8.15",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "<manifest>": [
+          {
+            "range": {
+              "start": {
+                "line": 3,
+                "character": 24
+              },
+              "end": {
+                "line": 3,
+                "character": 39
+              }
+            },
+            "newText": "version=NewSod15"
+          }
+        ]
+      }
+    }
+  }
+]
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**modrinth**\n\nA Modrinth project\n\n- `id`: Modrinth project slug or ID\n- `version`: Version name or ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)\n- `loader`: Override platform filtering (default: auto)\n- `files`: Override picked file (default: default)"
+  },
+  "range": {
+    "start": {
+      "line": 3,
+      "character": 8
+    },
+    "end": {
+      "line": 3,
+      "character": 16
+    }
+  }
+}
+actions: [
+  {
+    "title": "Pin sodium to 0.8.15",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "<manifest>": [
+          {
+            "range": {
+              "start": {
+                "line": 3,
+                "character": 24
+              },
+              "end": {
+                "line": 3,
+                "character": 39
+              }
+            },
+            "newText": "version=NewSod15"
+          }
+        ]
+      }
+    }
+  }
+]
+=== line 4:     use modrinth sodium unknown=2
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 4,
+      "character": 4
+    },
+    "end": {
+      "line": 4,
+      "character": 7
+    }
+  }
+}
+actions: [
+  {
+    "title": "Pin sodium to 0.8.15",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "<manifest>": [
+          {
+            "range": {
+              "start": {
+                "line": 4,
+                "character": 33
+              },
+              "end": {
+                "line": 4,
+                "character": 33
+              }
+            },
+            "newText": " version=NewSod15"
+          }
+        ]
+      }
+    }
+  }
+]
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**modrinth**\n\nA Modrinth project\n\n- `id`: Modrinth project slug or ID\n- `version`: Version name or ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)\n- `loader`: Override platform filtering (default: auto)\n- `files`: Override picked file (default: default)"
+  },
+  "range": {
+    "start": {
+      "line": 4,
+      "character": 8
+    },
+    "end": {
+      "line": 4,
+      "character": 16
+    }
+  }
+}
+actions: [
+  {
+    "title": "Pin sodium to 0.8.15",
+    "kind": "quickfix",
+    "edit": {
+      "changes": {
+        "<manifest>": [
+          {
+            "range": {
+              "start": {
+                "line": 4,
+                "character": 33
+              },
+              "end": {
+                "line": 4,
+                "character": 33
+              }
+            },
+            "newText": " version=NewSod15"
+          }
+        ]
+      }
+    }
+  }
+]
+=== line 5:     use file
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 5,
+      "character": 4
+    },
+    "end": {
+      "line": 5,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**file**\n\nUse a local file\n\n- `path`: Output file name (default: Same name)\n- `url`: URL for modpacks to download the file from (default: File is included in the modpack)"
+  },
+  "range": {
+    "start": {
+      "line": 5,
+      "character": 8
+    },
+    "end": {
+      "line": 5,
+      "character": 12
+    }
+  }
+}
+actions: []
+=== line 6:     use nowhere thing
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 6,
+      "character": 4
+    },
+    "end": {
+      "line": 6,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: null
+actions: []
+=== line 7:     frobnicate something
+hover at 4: null
+actions: []
+hover at 15: null
+actions: []
+=== line 8: }
+hover at 0: null
+actions: []
+=== line 9: include nothing
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**include**\n\nInclude a modpack"
+  },
+  "range": {
+    "start": {
+      "line": 9,
+      "character": 0
+    },
+    "end": {
+      "line": 9,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: null
+actions: []
+=== line 10: target
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**target**\n\nOutput files in a specific format\n\n- `path`: Output folder (default: Folder of the manifest)\n- `type`: choose what to write (default: files)\n- `side`: Restrict to client or server (default: any)"
+  },
+  "range": {
+    "start": {
+      "line": 10,
+      "character": 0
+    },
+    "end": {
+      "line": 10,
+      "character": 6
+    }
+  }
+}
+actions: []
+=== line 11: use modrinth nope
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 11,
+      "character": 0
+    },
+    "end": {
+      "line": 11,
+      "character": 3
+    }
+  }
+}
+actions: []
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**modrinth**\n\nA Modrinth project\n\n- `id`: Modrinth project slug or ID\n- `version`: Version name or ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)\n- `loader`: Override platform filtering (default: auto)\n- `files`: Override picked file (default: default)"
+  },
+  "range": {
+    "start": {
+      "line": 11,
+      "character": 4
+    },
+    "end": {
+      "line": 11,
+      "character": 12
+    }
+  }
+}
+actions: []

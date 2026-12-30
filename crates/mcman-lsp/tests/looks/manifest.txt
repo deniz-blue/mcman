@@ -1,0 +1,811 @@
+=== problems
+[
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(9),
+                "character": Number(15),
+            },
+            "end": Object {
+                "line": Number(9),
+                "character": Number(25),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("`owner/repo` needs quotes"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(11),
+                "character": Number(13),
+            },
+            "end": Object {
+                "line": Number(11),
+                "character": Number(26),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("there is no file at <root>/./local.jar"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(12),
+                "character": Number(15),
+            },
+            "end": Object {
+                "line": Number(12),
+                "character": Number(25),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("there is no folder at <root>/./extras"),
+    },
+]
+=== problems after looking up
+[
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(9),
+                "character": Number(15),
+            },
+            "end": Object {
+                "line": Number(9),
+                "character": Number(25),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("`owner/repo` needs quotes"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(11),
+                "character": Number(13),
+            },
+            "end": Object {
+                "line": Number(11),
+                "character": Number(26),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("there is no file at <root>/./local.jar"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(12),
+                "character": Number(15),
+            },
+            "end": Object {
+                "line": Number(12),
+                "character": Number(25),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("there is no folder at <root>/./extras"),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(6),
+                "character": Number(17),
+            },
+            "end": Object {
+                "line": Number(6),
+                "character": Number(24),
+            },
+        },
+        "severity": Number(2),
+        "source": String("mcman"),
+        "message": String("`nightly` has only early versions for Minecraft 1.21.1 on fabric; write channel=\"beta\" or \"alpha\""),
+    },
+    Object {
+        "range": Object {
+            "start": Object {
+                "line": Number(21),
+                "character": Number(13),
+            },
+            "end": Object {
+                "line": Number(21),
+                "character": Number(17),
+            },
+        },
+        "severity": Number(1),
+        "source": String("mcman"),
+        "message": String("Modrinth has no project `nope`"),
+    },
+]
+=== hints
+[
+  {
+    "position": {
+      "line": 4,
+      "character": 42
+    },
+    "label": "0.8.13  ↑ 0.8.15",
+    "paddingLeft": true
+  }
+]
+=== line 0: platform minecraft version="1.21.1"
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**platform**\n\nMinecraft version, mod loader or server software"
+  },
+  "range": {
+    "start": {
+      "line": 0,
+      "character": 0
+    },
+    "end": {
+      "line": 0,
+      "character": 8
+    }
+  }
+}
+actions: []
+hover at 9: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**minecraft**\n\nMinecraft version\n\n- `version`: Minecraft version (default: Latest release)"
+  },
+  "range": {
+    "start": {
+      "line": 0,
+      "character": 9
+    },
+    "end": {
+      "line": 0,
+      "character": 18
+    }
+  }
+}
+actions: []
+=== line 1: platform fabric loader="0.16.10"
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**platform**\n\nMinecraft version, mod loader or server software"
+  },
+  "range": {
+    "start": {
+      "line": 1,
+      "character": 0
+    },
+    "end": {
+      "line": 1,
+      "character": 8
+    }
+  }
+}
+actions: []
+hover at 9: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**fabric**\n\nFabric mods\n\n- `loader`: Fabric loader version (default: Latest version)"
+  },
+  "range": {
+    "start": {
+      "line": 1,
+      "character": 9
+    },
+    "end": {
+      "line": 1,
+      "character": 15
+    }
+  }
+}
+actions: []
+=== line 2: meta name="looks"
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**meta**\n\nDefines metadata\n\n- `name`: Modpack name (default: Target name)\n- `version`: Modpack version, needed for mrpack and CurseForge\n- `author`: Modpack author, in packwiz and CurseForge\n- `description`: Modpack description, in packwiz and mrpack\n- `unsup`: Version of unsup your players run, in packwiz"
+  },
+  "range": {
+    "start": {
+      "line": 2,
+      "character": 0
+    },
+    "end": {
+      "line": 2,
+      "character": 4
+    }
+  }
+}
+actions: []
+hover at 5: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**name**\n\nModpack name (default: Target name)"
+  },
+  "range": {
+    "start": {
+      "line": 2,
+      "character": 5
+    },
+    "end": {
+      "line": 2,
+      "character": 9
+    }
+  }
+}
+actions: []
+=== line 3: dir mods {
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**dir**\n\nCreate a folder\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one"
+  },
+  "range": {
+    "start": {
+      "line": 3,
+      "character": 0
+    },
+    "end": {
+      "line": 3,
+      "character": 3
+    }
+  }
+}
+actions: []
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**folder**\n\nFolder name, or `.` for the current folder"
+  },
+  "range": {
+    "start": {
+      "line": 3,
+      "character": 4
+    },
+    "end": {
+      "line": 3,
+      "character": 8
+    }
+  }
+}
+actions: []
+=== line 4:     use modrinth sodium version="OldSod13"
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 4,
+      "character": 4
+    },
+    "end": {
+      "line": 4,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**modrinth**\n\nA Modrinth project\n\n- `id`: Modrinth project slug or ID\n- `version`: Version name or ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)\n- `loader`: Override platform filtering (default: auto)\n- `files`: Override picked file (default: default)"
+  },
+  "range": {
+    "start": {
+      "line": 4,
+      "character": 8
+    },
+    "end": {
+      "line": 4,
+      "character": 16
+    }
+  }
+}
+actions: []
+=== line 5:     use modrinth fabric-api
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 5,
+      "character": 4
+    },
+    "end": {
+      "line": 5,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**modrinth**\n\nA Modrinth project\n\n- `id`: Modrinth project slug or ID\n- `version`: Version name or ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)\n- `loader`: Override platform filtering (default: auto)\n- `files`: Override picked file (default: default)"
+  },
+  "range": {
+    "start": {
+      "line": 5,
+      "character": 8
+    },
+    "end": {
+      "line": 5,
+      "character": 16
+    }
+  }
+}
+actions: []
+=== line 6:     use modrinth nightly
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 6,
+      "character": 4
+    },
+    "end": {
+      "line": 6,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**modrinth**\n\nA Modrinth project\n\n- `id`: Modrinth project slug or ID\n- `version`: Version name or ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)\n- `loader`: Override platform filtering (default: auto)\n- `files`: Override picked file (default: default)"
+  },
+  "range": {
+    "start": {
+      "line": 6,
+      "character": 8
+    },
+    "end": {
+      "line": 6,
+      "character": 16
+    }
+  }
+}
+actions: []
+=== line 7:     use modrinth sodium meta:side=client
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 7,
+      "character": 4
+    },
+    "end": {
+      "line": 7,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**modrinth**\n\nA Modrinth project\n\n- `id`: Modrinth project slug or ID\n- `version`: Version name or ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)\n- `loader`: Override platform filtering (default: auto)\n- `files`: Override picked file (default: default)"
+  },
+  "range": {
+    "start": {
+      "line": 7,
+      "character": 8
+    },
+    "end": {
+      "line": 7,
+      "character": 16
+    }
+  }
+}
+actions: []
+=== line 8:     use curseforge jei
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 8,
+      "character": 4
+    },
+    "end": {
+      "line": 8,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**curseforge**\n\nCurseForge project\n\n- `project`: CurseForge project slug or ID\n- `version`: File ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)"
+  },
+  "range": {
+    "start": {
+      "line": 8,
+      "character": 8
+    },
+    "end": {
+      "line": 8,
+      "character": 18
+    }
+  }
+}
+actions: []
+=== line 9:     use github owner/repo tag="v1"
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 9,
+      "character": 4
+    },
+    "end": {
+      "line": 9,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**github**\n\nGitHub release files\n\n- `repository`: GitHub repository as `owner/name`\n- `tag`: Release tag (default: Latest release)\n- `asset`: File name, `*` matches anything. Required if the release has multiple files. (default: Only file in the release)"
+  },
+  "range": {
+    "start": {
+      "line": 9,
+      "character": 8
+    },
+    "end": {
+      "line": 9,
+      "character": 14
+    }
+  }
+}
+actions: []
+=== line 10:     use download "https://example.com/files/thing.jar"
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 10,
+      "character": 4
+    },
+    "end": {
+      "line": 10,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**download**\n\nDownload from URL\n\n- `path`: Output file name (default: File name from URL)\n- `sha1`: Expected SHA-1 hash\n- `sha256`: Expected SHA-256 hash\n- `sha512`: Expected SHA-512 hash\n- `size`: Expected size in bytes"
+  },
+  "range": {
+    "start": {
+      "line": 10,
+      "character": 8
+    },
+    "end": {
+      "line": 10,
+      "character": 16
+    }
+  }
+}
+actions: []
+=== line 11:     use file "./local.jar"
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 11,
+      "character": 4
+    },
+    "end": {
+      "line": 11,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**file**\n\nUse a local file\n\n- `path`: Output file name (default: Same name)\n- `url`: URL for modpacks to download the file from (default: File is included in the modpack)"
+  },
+  "range": {
+    "start": {
+      "line": 11,
+      "character": 8
+    },
+    "end": {
+      "line": 11,
+      "character": 12
+    }
+  }
+}
+actions: []
+=== line 12:     use folder "./extras"
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 12,
+      "character": 4
+    },
+    "end": {
+      "line": 12,
+      "character": 7
+    }
+  }
+}
+actions: []
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**folder**\n\nUse files from a local folder"
+  },
+  "range": {
+    "start": {
+      "line": 12,
+      "character": 8
+    },
+    "end": {
+      "line": 12,
+      "character": 14
+    }
+  }
+}
+actions: []
+=== line 13:     package tools {
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**package**\n\nDefine a process to obtain files\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one"
+  },
+  "range": {
+    "start": {
+      "line": 13,
+      "character": 4
+    },
+    "end": {
+      "line": 13,
+      "character": 11
+    }
+  }
+}
+actions: []
+hover at 12: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**package name**\n\nPackage name"
+  },
+  "range": {
+    "start": {
+      "line": 13,
+      "character": 12
+    },
+    "end": {
+      "line": 13,
+      "character": 17
+    }
+  }
+}
+actions: []
+=== line 14:         use download "https://example.com/tool.zip"
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nadds what the package is made from"
+  },
+  "range": {
+    "start": {
+      "line": 14,
+      "character": 8
+    },
+    "end": {
+      "line": 14,
+      "character": 11
+    }
+  }
+}
+actions: []
+hover at 12: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**download**\n\nDownload from URL\n\n- `path`: Output file name (default: File name from URL)\n- `sha1`: Expected SHA-1 hash\n- `sha256`: Expected SHA-256 hash\n- `sha512`: Expected SHA-512 hash\n- `size`: Expected size in bytes"
+  },
+  "range": {
+    "start": {
+      "line": 14,
+      "character": 12
+    },
+    "end": {
+      "line": 14,
+      "character": 20
+    }
+  }
+}
+actions: []
+=== line 15:         select "a.jar"
+hover at 8: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**select**\n\nPick files from the package"
+  },
+  "range": {
+    "start": {
+      "line": 15,
+      "character": 8
+    },
+    "end": {
+      "line": 15,
+      "character": 14
+    }
+  }
+}
+actions: []
+hover at 15: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**source path**\n\nFile or folder path in the package"
+  },
+  "range": {
+    "start": {
+      "line": 15,
+      "character": 15
+    },
+    "end": {
+      "line": 15,
+      "character": 22
+    }
+  }
+}
+actions: []
+=== line 16:     }
+hover at 4: null
+actions: []
+=== line 17: }
+hover at 0: null
+actions: []
+=== line 18: group server {
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**group**\n\nDefine boundaries for targets"
+  },
+  "range": {
+    "start": {
+      "line": 18,
+      "character": 0
+    },
+    "end": {
+      "line": 18,
+      "character": 5
+    }
+  }
+}
+actions: []
+hover at 6: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**label**\n\nGroup name"
+  },
+  "range": {
+    "start": {
+      "line": 18,
+      "character": 6
+    },
+    "end": {
+      "line": 18,
+      "character": 12
+    }
+  }
+}
+actions: []
+=== line 19:     target server path="./server" type=server
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**target**\n\nOutput files in a specific format\n\n- `path`: Output folder (default: Folder of the manifest)\n- `type`: choose what to write (default: files)\n- `side`: Restrict to client or server (default: any)"
+  },
+  "range": {
+    "start": {
+      "line": 19,
+      "character": 4
+    },
+    "end": {
+      "line": 19,
+      "character": 10
+    }
+  }
+}
+actions: []
+hover at 11: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**target name**\n\nTarget name"
+  },
+  "range": {
+    "start": {
+      "line": 19,
+      "character": 11
+    },
+    "end": {
+      "line": 19,
+      "character": 17
+    }
+  }
+}
+actions: []
+=== line 20: }
+hover at 0: null
+actions: []
+=== line 21: use modrinth nope
+hover at 0: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**use**\n\nAn addon such as a mod, plugin, resource pack, data pack, config file, or anything else\n\n- `meta:side`: Restrict to client or server (default: any)\n- `meta:overwrite`: Overwrite if changed in output\n- `meta:optional`: Players choose whether to install it, in a packwiz pack\n- `meta:on-by-default`: An optional one starts turned on\n- `meta:optional-description`: What players read beside the choice of an optional one\n- `meta:display-name`: Name players see for this entry, in a packwiz pack\n- `meta:metafile`: Name of this entry's metafile in a packwiz pack"
+  },
+  "range": {
+    "start": {
+      "line": 21,
+      "character": 0
+    },
+    "end": {
+      "line": 21,
+      "character": 3
+    }
+  }
+}
+actions: []
+hover at 4: {
+  "contents": {
+    "kind": "markdown",
+    "value": "**modrinth**\n\nA Modrinth project\n\n- `id`: Modrinth project slug or ID\n- `version`: Version name or ID. The latest of the channel when missing or `latest`. (default: Latest version)\n- `channel`: Releases to take the latest of (default: release)\n- `loader`: Override platform filtering (default: auto)\n- `files`: Override picked file (default: default)"
+  },
+  "range": {
+    "start": {
+      "line": 21,
+      "character": 4
+    },
+    "end": {
+      "line": 21,
+      "character": 12
+    }
+  }
+}
+actions: []

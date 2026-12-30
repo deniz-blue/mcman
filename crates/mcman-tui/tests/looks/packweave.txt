@@ -1,0 +1,282 @@
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| pack Weave
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | name       Weave
+     use curseforge jei                                                                                             OldVers1         | version    1.0.0
+     use modrinth pinned C                                                                                          disabled new
+     use download plain                                                                                                              | [ update all (1) ] [ Save as ]
+     use modrinth sodium                                                                                               1.0.0 new
+   readme.md                                                                                                                     file| file -----------------------------------------------------------
+                                                                                                                                     | minecraft   1.21.1
+                                                                                                                                     | loader      fabric
+                                                                                                                                     | format      packweave
+                                                                                                                                     | path        <root>/modpack.json
+ enter edit   add   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| dir config/
+     client.toml C                                                                                                               file| 2 addons
+ v dir mods/
+     use curseforge jei                                                                                             OldVers1         | side       both
+     use modrinth pinned C                                                                                          disabled new
+     use download plain
+     use modrinth sodium                                                                                               1.0.0 new
+   readme.md                                                                                                                     file
+ enter fold   add   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| both.toml
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | side         both                                             v
+     use curseforge jei                                                                                             OldVers1         | overwrite    yes                                              v
+     use modrinth pinned C                                                                                          disabled new
+     use download plain                                                                                                              | [ open in editor ] [ Delete ]
+     use modrinth sodium                                                                                               1.0.0 new
+   readme.md                                                                                                                     file| from -----------------------------------------------------------
+                                                                                                                                     | both.toml >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| client.toml
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | side         client                                           v
+     use curseforge jei                                                                                             OldVers1         | overwrite    yes                                              v
+     use modrinth pinned C                                                                                          disabled new
+     use download plain                                                                                                              | [ open in editor ] [ Delete ]
+     use modrinth sodium                                                                                               1.0.0 new
+   readme.md                                                                                                                     file| from -----------------------------------------------------------
+                                                                                                                                     | client.toml >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| dir mods/
+     client.toml C                                                                                                               file| 4 addons
+ v dir mods/
+     use curseforge jei                                                                                             OldVers1         | side       both
+     use modrinth pinned C                                                                                          disabled new
+     use download plain
+     use modrinth sodium                                                                                               1.0.0 new
+   readme.md                                                                                                                     file
+ enter fold   add   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| curseforge jei
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | version    OldVers1                                           v
+     use curseforge jei                                                                                             OldVers1         | side       both                                               v
+     use modrinth pinned C                                                                                          disabled new
+     use download plain                                                                                                              | [ Delete ]
+     use modrinth sodium                                                                                               1.0.0 new
+   readme.md                                                                                                                     file| from -----------------------------------------------------------
+                                                                                                                                     | CurseForge >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| modrinth pinned
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | version    1.0.0                                              v
+     use curseforge jei                                                                                             OldVers1         | side       client                                             v
+     use modrinth pinned C                                                                                          disabled new
+     use download plain                                                                                                              | [ Delete ]
+     use modrinth sodium                                                                                               1.0.0 new
+   readme.md                                                                                                                     file| from -----------------------------------------------------------
+                                                                                                                                     | Modrinth >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| use url plain
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | side    both                                                  v
+     use curseforge jei                                                                                             OldVers1
+     use modrinth pinned C                                                                                          disabled new     | [ Delete ]
+     use download plain
+     use modrinth sodium                                                                                               1.0.0 new     | from -----------------------------------------------------------
+   readme.md                                                                                                                     file| URL
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| modrinth sodium
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | version    1.0.0                                              v
+     use curseforge jei                                                                                             OldVers1         | side       both                                               v
+     use modrinth pinned C                                                                                          disabled new
+     use download plain                                                                                                              | [ update to 2.0.0 ] [ Delete ]
+     use modrinth sodium                                                                                               1.0.0 new
+   readme.md                                                                                                                     file| from -----------------------------------------------------------
+                                                                                                                                     | Modrinth >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| readme.md
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     use curseforge jei                                                                                             OldVers1
+     use modrinth pinned C                                                                                          disabled new     | [ open in editor ]
+     use download plain
+     use modrinth sodium                                                                                               1.0.0 new     | from -----------------------------------------------------------
+   readme.md                                                                                                                     file| readme.md >
+ l edit   add   ? keys
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| pack Weave
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | name       Weave
+     use curseforge Title of 238222                                                                                 OldVers1         | version    1.0.0
+     use modrinth Title of PINNED01 C                                                                               disabled new
+     use download plain                                                                                                              | [ update all (1) ] [ Save as ]
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new
+   readme.md                                                                                                                     file| file -----------------------------------------------------------
+                                                                                                                                     | minecraft   1.21.1
+                                                                                                                                     | loader      fabric
+                                                                                                                                     | format      packweave
+                                                                                                                                     | path        <root>/modpack.json
+ enter edit   add   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| dir config/
+     client.toml C                                                                                                               file| 2 addons
+ v dir mods/
+     use curseforge Title of 238222                                                                                 OldVers1         | side       both
+     use modrinth Title of PINNED01 C                                                                               disabled new
+     use download plain
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new
+   readme.md                                                                                                                     file
+ enter fold   add   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| both.toml
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | side         both                                             v
+     use curseforge Title of 238222                                                                                 OldVers1         | overwrite    yes                                              v
+     use modrinth Title of PINNED01 C                                                                               disabled new
+     use download plain                                                                                                              | [ open in editor ] [ Delete ]
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new
+   readme.md                                                                                                                     file| from -----------------------------------------------------------
+                                                                                                                                     | both.toml >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| client.toml
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | side         client                                           v
+     use curseforge Title of 238222                                                                                 OldVers1         | overwrite    yes                                              v
+     use modrinth Title of PINNED01 C                                                                               disabled new
+     use download plain                                                                                                              | [ open in editor ] [ Delete ]
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new
+   readme.md                                                                                                                     file| from -----------------------------------------------------------
+                                                                                                                                     | client.toml >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| dir mods/
+     client.toml C                                                                                                               file| 4 addons
+ v dir mods/
+     use curseforge Title of 238222                                                                                 OldVers1         | side       both
+     use modrinth Title of PINNED01 C                                                                               disabled new
+     use download plain
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new
+   readme.md                                                                                                                     file
+ enter fold   add   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| curseforge Title of 238222
+     client.toml C                                                                                                               file
+ v dir mods/
+     use curseforge Title of 238222                                                                                 OldVers1
+     use modrinth Title of PINNED01 C                                                                               disabled new
+     use download plain
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new     | version    OldVers1                                           v
+   readme.md                                                                                                                     file| side       both                                               v
+                                                                                                                                     | [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | CurseForge >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| modrinth Title of PINNED01
+     client.toml C                                                                                                               file
+ v dir mods/
+     use curseforge Title of 238222                                                                                 OldVers1
+     use modrinth Title of PINNED01 C                                                                               disabled new
+     use download plain
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new     | version    1.0.0                                              v
+   readme.md                                                                                                                     file| side       client                                             v
+                                                                                                                                     | [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | Modrinth >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| use url plain
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | side    both                                                  v
+     use curseforge Title of 238222                                                                                 OldVers1
+     use modrinth Title of PINNED01 C                                                                               disabled new     | [ Delete ]
+     use download plain
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new     | from -----------------------------------------------------------
+   readme.md                                                                                                                     file| URL
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| modrinth Title of AANobbMI
+     client.toml C                                                                                                               file
+ v dir mods/
+     use curseforge Title of 238222                                                                                 OldVers1
+     use modrinth Title of PINNED01 C                                                                               disabled new
+     use download plain
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new     | version    1.0.0                                              v
+   readme.md                                                                                                                     file| side       both                                               v
+                                                                                                                                     | [ update to 2.0.0 ] [ Delete ]
+                                                                                                                                     | from -----------------------------------------------------------
+                                                                                                                                     | Modrinth >
+ l edit   add   delete   ? keys
+=== next row
+ Weave                                                                                                                                                                                  1.21.1 - fabric
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ v dir config/
+     both.toml                                                                                                                   file| readme.md
+     client.toml C                                                                                                               file
+ v dir mods/                                                                                                                         | overwrite    yes                                              v
+     use curseforge Title of 238222                                                                                 OldVers1
+     use modrinth Title of PINNED01 C                                                                               disabled new     | [ open in editor ]
+     use download plain
+     use modrinth Title of AANobbMI                                                                                    1.0.0 new     | from -----------------------------------------------------------
+   readme.md                                                                                                                     file| readme.md >
+ l edit   add   ? keys

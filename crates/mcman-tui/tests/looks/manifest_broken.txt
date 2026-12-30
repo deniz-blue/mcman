@@ -1,0 +1,458 @@
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | pack broken
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | line 3: unknown side `sideways`, expected one of: client,
+     use modrinth iris                                                                                                    ! new      | server, both
+     use file use file                                                                                                    !          | line 4: `id` is required
+     use use nowhere thing                                                                                                !          | line 5: unknown channel `nightly`, expected `release`, `beta` or
+     ? frobnicate something                                                                                               !          | `alpha`
+   v use                                                                                                                  !          | line 6: unexpected property `unknown`
+   ? include nothing                                                                                                      !          | line 7: `source path` is required
+ v group group                                                                                                                       | line 8: unknown source `nowhere`, expected one of: modrinth,
+   target target                                                                                                          !     files| papermc, fabric, neoforge, forge, hangar, spigot, curseforge,
+                                                                                                                                     | github, maven, download, jenkins, buildtools, file, folder, git
+                                                                                                                                     | line 9: unexpected node `frobnicate`, expected one of: dir, use,
+                                                                                                                                     | package
+                                                                                                                                     | line 10: `package name` is required
+                                                                                                                                     | line 13: unknown pack format `nothing`, expected one of: mrpack,
+                                                                                                                                     | curseforge, packwiz, packweave
+                                                                                                                                     | line 16: `target name` is required
+                                                                                                                                     | name           broken
+                                                                                                                                     | version        not set
+                                                                                                                                     | author         not set
+                                                                                                                                     | description    not set
+                                                                                                                                     | unsup          not set
+                                                                                                                                     | [ update all (2) ] [ Save as ]
+                                                                                                                                     | file -----------------------------------------------------------
+                                                                                                                                     | format   mcman
+                                                                                                                                     | path     <root>/mcman.kdl
+ enter edit   add   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | platform platform minecraft
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | platform    minecraft                                         v
+     use modrinth iris                                                                                                    ! new      | version     1.21.1                                            v
+     use file use file                                                                                                    !
+     use use nowhere thing                                                                                                !          | [ Move ] [ Delete ]
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | dir mods/
+     use modrinth use modrinth                                                                                            !          | 5 addons and 1 package
+     use modrinth sodium                                                                                                  ! new
+     use modrinth iris                                                                                                    ! new      | unknown side `sideways`, expected one of: client, server, both
+     use file use file                                                                                                    !
+     use use nowhere thing                                                                                                !          | folder       mods
+     ? frobnicate something                                                                                               !          | side         both                                             v
+   v use                                                                                                                  !          | overwrite    yes                                              v
+   ? include nothing                                                                                                      !          | optional     not set                                          v
+ v group group
+   target target                                                                                                          !     files| [ Move ] [ Delete with 5 addons and 1 package ]
+ enter fold   edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | use modrinth use modrinth
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | `id` is required
+     use modrinth iris                                                                                                    ! new
+     use file use file                                                                                                    !          | [ Move ] [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !          | from -----------------------------------------------------------
+   v use                                                                                                                  !          | Modrinth
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | modrinth sodium
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | unknown channel `nightly`, expected `release`, `beta` or `alpha`
+     use modrinth iris                                                                                                    ! new
+     use file use file                                                                                                    !          | [ Move ] [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !          | from -----------------------------------------------------------
+   v use                                                                                                                  !          | Modrinth >
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | modrinth iris
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | unexpected property `unknown`
+     use modrinth iris                                                                                                    ! new
+     use file use file                                                                                                    !          | [ Move ] [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !          | from -----------------------------------------------------------
+   v use                                                                                                                  !          | Modrinth >
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | use use file
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | `source path` is required
+     use modrinth iris                                                                                                    ! new
+     use file use file                                                                                                    !          | [ Move ] [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | use use nowhere thing
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | unknown source `nowhere`, expected one of: modrinth, papermc,
+     use modrinth iris                                                                                                    ! new      | fabric, neoforge, forge, hangar, spigot, curseforge, github,
+     use file use file                                                                                                    !          | maven, download, jenkins, buildtools, file, folder, git
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !          | [ Move ] [ Delete ]
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | ? frobnicate something
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | unexpected node `frobnicate`, expected one of: dir, use, package
+     use modrinth iris                                                                                                    ! new
+     use file use file                                                                                                    !          | [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | use
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | `package name` is required
+     use modrinth iris                                                                                                    ! new
+     use file use file                                                                                                    !          | name         not set
+     use use nowhere thing                                                                                                !          | side         both                                             v
+     ? frobnicate something                                                                                               !          | overwrite    yes                                              v
+   v use                                                                                                                  !          | optional     not set                                          v
+   ? include nothing                                                                                                      !
+ v group group                                                                                                                       | [ Move ] [ Delete ]
+   target target                                                                                                          !     files
+ enter fold   edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | ? include nothing
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | unknown pack format `nothing`, expected one of: mrpack,
+     use modrinth iris                                                                                                    ! new      | curseforge, packwiz, packweave
+     use file use file                                                                                                    !
+     use use nowhere thing                                                                                                !          | pack format    nothing                                        v
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !          | [ Move ] [ Delete ]
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | group group
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | label    not set
+     use modrinth iris                                                                                                    ! new
+     use file use file                                                                                                    !          | [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ enter fold   edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | target dir target
+     use modrinth use modrinth                                                                                            !
+     use modrinth sodium                                                                                                  ! new      | `target name` is required
+     use modrinth iris                                                                                                    ! new
+     use file use file                                                                                                    !          | name    not set
+     use use nowhere thing                                                                                                !          | path    Folder of the manifest
+     ? frobnicate something                                                                                               !          | type    files                                                 v
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !          | [ Build ] [ Move ] [ Delete ]
+ v group group
+   target target                                                                                                          !     files| 5 addons -------------------------------------------------------
+                                                                                                                                     | use modrinth use modrinth                                      !
+                                                                                                                                     | use modrinth sodium                                        ! new
+                                                                                                                                     | use modrinth iris                                          ! new
+                                                                                                                                     | use file use file                                              !
+                                                                                                                                     | use                                                            !
+ l edit   build   add   delete   ? keys
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | pack broken
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | line 3: unknown side `sideways`, expected one of: client,
+     use modrinth Title of iris                                                                                           ! new      | server, both
+     use file use file                                                                                                    !          | line 4: `id` is required
+     use use nowhere thing                                                                                                !          | line 5: unknown channel `nightly`, expected `release`, `beta` or
+     ? frobnicate something                                                                                               !          | `alpha`
+   v use                                                                                                                  !          | line 6: unexpected property `unknown`
+   ? include nothing                                                                                                      !          | line 7: `source path` is required
+ v group group                                                                                                                       | line 8: unknown source `nowhere`, expected one of: modrinth,
+   target target                                                                                                          !     files| papermc, fabric, neoforge, forge, hangar, spigot, curseforge,
+                                                                                                                                     | github, maven, download, jenkins, buildtools, file, folder, git
+                                                                                                                                     | line 9: unexpected node `frobnicate`, expected one of: dir, use,
+                                                                                                                                     | package
+                                                                                                                                     | line 10: `package name` is required
+                                                                                                                                     | line 13: unknown pack format `nothing`, expected one of: mrpack,
+                                                                                                                                     | curseforge, packwiz, packweave
+                                                                                                                                     | line 16: `target name` is required
+                                                                                                                                     | name           broken
+                                                                                                                                     | version        not set
+                                                                                                                                     | author         not set
+                                                                                                                                     | description    not set
+                                                                                                                                     | unsup          not set
+                                                                                                                                     | [ update all (2) ] [ Save as ]
+                                                                                                                                     | file -----------------------------------------------------------
+                                                                                                                                     | format   mcman
+                                                                                                                                     | path     <root>/mcman.kdl
+ enter edit   add   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | platform platform minecraft
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | platform    minecraft                                         v
+     use modrinth Title of iris                                                                                           ! new      | version     1.21.1                                            v
+     use file use file                                                                                                    !
+     use use nowhere thing                                                                                                !          | [ Move ] [ Delete ]
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | dir mods/
+     use modrinth use modrinth                                                                                            !          | 5 addons and 1 package
+     use modrinth Title of sodium                                                                                         ! new
+     use modrinth Title of iris                                                                                           ! new      | unknown side `sideways`, expected one of: client, server, both
+     use file use file                                                                                                    !
+     use use nowhere thing                                                                                                !          | folder       mods
+     ? frobnicate something                                                                                               !          | side         both                                             v
+   v use                                                                                                                  !          | overwrite    yes                                              v
+   ? include nothing                                                                                                      !          | optional     not set                                          v
+ v group group
+   target target                                                                                                          !     files| [ Move ] [ Delete with 5 addons and 1 package ]
+ enter fold   edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | use modrinth use modrinth
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | `id` is required
+     use modrinth Title of iris                                                                                           ! new
+     use file use file                                                                                                    !          | [ Move ] [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !          | from -----------------------------------------------------------
+   v use                                                                                                                  !          | Modrinth
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | modrinth Title of sodium
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new
+     use modrinth Title of iris                                                                                           ! new
+     use file use file                                                                                                    !
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !          | unknown channel `nightly`, expected `release`, `beta` or `alpha`
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !          | [ Move ] [ Delete ]
+ v group group
+   target target                                                                                                          !     files| from -----------------------------------------------------------
+                                                                                                                                     | Modrinth >
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | modrinth Title of iris
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new
+     use modrinth Title of iris                                                                                           ! new
+     use file use file                                                                                                    !
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !          | unexpected property `unknown`
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !          | [ Move ] [ Delete ]
+ v group group
+   target target                                                                                                          !     files| from -----------------------------------------------------------
+                                                                                                                                     | Modrinth >
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | use use file
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | `source path` is required
+     use modrinth Title of iris                                                                                           ! new
+     use file use file                                                                                                    !          | [ Move ] [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | use use nowhere thing
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | unknown source `nowhere`, expected one of: modrinth, papermc,
+     use modrinth Title of iris                                                                                           ! new      | fabric, neoforge, forge, hangar, spigot, curseforge, github,
+     use file use file                                                                                                    !          | maven, download, jenkins, buildtools, file, folder, git
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !          | [ Move ] [ Delete ]
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | ? frobnicate something
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | unexpected node `frobnicate`, expected one of: dir, use, package
+     use modrinth Title of iris                                                                                           ! new
+     use file use file                                                                                                    !          | [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | use
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | `package name` is required
+     use modrinth Title of iris                                                                                           ! new
+     use file use file                                                                                                    !          | name         not set
+     use use nowhere thing                                                                                                !          | side         both                                             v
+     ? frobnicate something                                                                                               !          | overwrite    yes                                              v
+   v use                                                                                                                  !          | optional     not set                                          v
+   ? include nothing                                                                                                      !
+ v group group                                                                                                                       | [ Move ] [ Delete ]
+   target target                                                                                                          !     files
+ enter fold   edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | ? include nothing
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | unknown pack format `nothing`, expected one of: mrpack,
+     use modrinth Title of iris                                                                                           ! new      | curseforge, packwiz, packweave
+     use file use file                                                                                                    !
+     use use nowhere thing                                                                                                !          | pack format    nothing                                        v
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !          | [ Move ] [ Delete ]
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ l edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | group group
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | label    not set
+     use modrinth Title of iris                                                                                           ! new
+     use file use file                                                                                                    !          | [ Delete ]
+     use use nowhere thing                                                                                                !
+     ? frobnicate something                                                                                               !
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !
+ v group group
+   target target                                                                                                          !     files
+ enter fold   edit   add   delete   ? keys
+=== next row
+ broken
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   platform minecraft                                                                                                1.21.1
+ v dir mods/                                                                                                              !          | target dir target
+     use modrinth use modrinth                                                                                            !
+     use modrinth Title of sodium                                                                                         ! new      | `target name` is required
+     use modrinth Title of iris                                                                                           ! new
+     use file use file                                                                                                    !          | name    not set
+     use use nowhere thing                                                                                                !          | path    Folder of the manifest
+     ? frobnicate something                                                                                               !          | type    files                                                 v
+   v use                                                                                                                  !
+   ? include nothing                                                                                                      !          | [ Build ] [ Move ] [ Delete ]
+ v group group
+   target target                                                                                                          !     files| 5 addons -------------------------------------------------------
+                                                                                                                                     | use modrinth use modrinth                                      !
+                                                                                                                                     | use modrinth Title of sodium                               ! new
+                                                                                                                                     | use modrinth Title of iris                                 ! new
+                                                                                                                                     | use file use file                                              !
+                                                                                                                                     | use                                                            !
+ l edit   build   add   delete   ? keys
