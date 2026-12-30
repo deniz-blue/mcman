@@ -9,6 +9,7 @@ use mcman_edit::{
     Edit, EditError, EntryId, FileContents, InsertionPoint, NewAddon, PackDocument, PackHeader,
     ReleaseFile,
 };
+use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_types::Side;
 
 const PACK: &str = "name = \"test\"\npack-format = \"packwiz:1.1.0\"\n\n[index]\nfile = \"index.toml\"\nhash-format = \"sha256\"\nhash = \"old\"\n\n[versions]\nminecraft = \"1.21.1\"\nneoforge = \"21.1.1\"\n";
@@ -280,7 +281,7 @@ fn a_new_side_goes_after_the_filename() {
 #[test]
 fn a_slug_with_a_slash_is_refused() {
     let mut addon = appleskin();
-    addon.name = "../../escaped".into();
+    addon.source = AddonSource::Modrinth(ModrinthAddon::new("../../escaped", None));
     let edit = Edit::Add {
         place: InsertionPoint::End,
         addon: Box::new(addon),

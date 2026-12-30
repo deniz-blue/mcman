@@ -10,13 +10,7 @@ use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
 fn add_project(slug: String, version: Option<String>) -> NextStep {
-    NextStep::Add(AddonSource::Modrinth(ModrinthAddon {
-        id: slug,
-        version,
-        channel: None,
-        loader: None,
-        files: Vec::new(),
-    }))
+    NextStep::Add(AddonSource::Modrinth(ModrinthAddon::new(slug, version)))
 }
 
 pub async fn find(

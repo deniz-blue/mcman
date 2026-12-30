@@ -12,12 +12,9 @@ pub mod packwiz;
 mod replay;
 
 pub use document::{
-    DocumentKind, FileRewrite, LineProblem, ModrinthPin, PackDocument, PackHeader, TargetSummary,
+    DocumentKind, FileRewrite, LineProblem, PackDocument, PackHeader, TargetSummary,
 };
-pub use edit::{
-    Edit, EditError, FieldValue, InsertionPoint, NewAddon, PinnedDownload, ProviderListing,
-    ReleaseFile,
-};
+pub use edit::{Edit, EditError, FieldValue, InsertionPoint, NewAddon, ReleaseFile};
 pub use entry::{
     entry_name, Actions, Entry, EntryField, EntryId, EntryKind, EntrySource, FieldKind,
     Inheritable, ModrinthRef, OnDisk,

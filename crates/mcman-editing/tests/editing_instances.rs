@@ -6,10 +6,7 @@ use std::{
     process::{Child, Command},
 };
 
-use mcman_edit::{
-    Edit, Entry, EntryId, EntryKind, InsertionPoint, ModrinthPin, NewAddon, PinnedDownload,
-    ProviderListing, ReleaseFile,
-};
+use mcman_edit::{Edit, Entry, EntryId, EntryKind, InsertionPoint, NewAddon, ReleaseFile};
 use mcman_editing::{
     lookup::identify_files,
     open::{open_pack, OpenPack},
@@ -20,7 +17,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{download::DownloadAddon, AddonSource},
+    addons::{download::DownloadAddon, modrinth::ModrinthAddon, AddonSource},
     package::source::{download::Download, modrinth::ModrinthOrigin},
 };
 use mcman_ops::convert::pack_file::{pack_at, PackFile};
@@ -102,7 +99,6 @@ fn entry(open: &OpenPack, file: &str) -> Entry {
 
 fn added(url: String) -> NewAddon {
     NewAddon {
-        name: "fresh".to_owned(),
         title: "Fresh".to_owned(),
         source: AddonSource::Download(DownloadAddon {
             url: url.clone(),
@@ -113,16 +109,19 @@ fn added(url: String) -> NewAddon {
         side: Some(Side::Both),
         folder: "mods",
         version: None,
-        download: Some(PinnedDownload {
-            file_name: "fresh.jar".to_owned(),
+        download: Some(Download {
             url,
+            path: RelativePath::parse("fresh.jar").expect("a path"),
             checksums: Checksums::new(ChecksumAlgorithm::Sha512, sha512(ADDED_JAR))
                 .expect("a checksum"),
             size: Some(ADDED_JAR.len() as u64),
-            listing: ProviderListing::Modrinth {
-                project: "P7dR8mSH".to_owned(),
-                version: "FreshVr1".to_owned(),
-            },
+            modrinth: Some(ModrinthOrigin {
+                project_id: "P7dR8mSH".to_owned(),
+                project_slug: Some("fresh".to_owned()),
+                project_title: "Fresh".to_owned(),
+                version_id: "FreshVr1".to_owned(),
+            }),
+            curseforge: None,
         }),
     }
 }
@@ -211,7 +210,7 @@ async fn saving_an_instance_changes_only_what_the_edit_is_about() {
     assert_eq!(project.read("instance/minecraft/mods/fresh.jar"), ADDED_JAR);
     assert_the_index_names_the_new_version(&project);
     assert!(project
-        .read("instance/minecraft/mods/.index/fresh.pw.toml")
+        .read("instance/minecraft/mods/.index/fresh-jar.pw.toml")
         .contains("P7dR8mSH"));
     assert_eq!(fs::read(mods.join("unknown.jar")).expect("reads"), unknown);
     assert_eq!(
@@ -240,11 +239,8 @@ async fn a_jar_without_an_index_entry_gets_one_named_after_the_mod() {
     let server = FakeServer::start([("/new.jar", NEW_JAR)]);
     let context = project.context().await;
     let mut open = opened(&project);
-    let held = ModrinthPin {
-        project: "AANobbMI".to_owned(),
-        version: "OldVers1".to_owned(),
-    };
-    let found: HashMap<String, ModrinthPin> = open
+    let held = ModrinthAddon::new("AANobbMI", Some("OldVers1".to_owned()));
+    let found: HashMap<String, ModrinthAddon> = open
         .document
         .hashes_to_identify()
         .into_iter()
@@ -297,8 +293,8 @@ async fn the_store_answers_for_a_jar_it_downloaded_from_modrinth() {
         .await
         .expect("identifies");
 
-    assert_eq!(found[&hash].project, "P7dR8mSH");
-    assert_eq!(found[&hash].version, "FreshVr1");
+    assert_eq!(found[&hash].id, "P7dR8mSH");
+    assert_eq!(found[&hash].version.as_deref(), Some("FreshVr1"));
 }
 
 #[tokio::test]

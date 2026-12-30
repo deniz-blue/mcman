@@ -179,13 +179,10 @@ pub fn replace_entry(pack: &mut KdlPack, span: SourceSpan, with: &NewUse) -> Res
 }
 
 fn add(place: InsertionPoint, new: &NewUse) -> Edit {
-    let name = mcman_edit::entry_name(&new.source);
-
     Edit::Add {
         place,
         addon: Box::new(NewAddon {
-            title: name.clone(),
-            name,
+            title: mcman_edit::entry_name(&new.source),
             source: new.source.clone(),
             side: new.side,
             folder: "",

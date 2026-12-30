@@ -145,9 +145,6 @@ impl OnModrinth {
                 .any(|loader| wanted.contains(loader));
 
         Some(AddonSource::Modrinth(ModrinthAddon {
-            id: self.project.slug.clone(),
-            version: Some(self.version.id.to_string()),
-            channel: None,
             loader: if is_offered {
                 None
             } else {
@@ -158,6 +155,7 @@ impl OnModrinth {
             } else {
                 vec![file.filename.clone()]
             },
+            ..ModrinthAddon::new(&self.project.slug, Some(self.version.id.to_string()))
         }))
     }
 }

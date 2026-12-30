@@ -2,6 +2,7 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
+use mcman_model::package::source::{curseforge::CurseForgeOrigin, download::Download};
 use mcman_modpack::packwiz::{
     PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
     PackwizCurseForgeUpdates, PackwizDownloadMode, PackwizHashFormat, PackwizMetafile,
@@ -11,8 +12,7 @@ use mcman_types::Side;
 use toml_edit::{value, DocumentMut, Item, Value};
 
 use crate::{
-    line_endings::with_line_endings_of, packwiz::index::invalid, EditError, NewAddon,
-    PinnedDownload, ProviderListing, ReleaseFile,
+    line_endings::with_line_endings_of, packwiz::index::invalid, EditError, NewAddon, ReleaseFile,
 };
 
 const PRISM_VERSION_NUMBER: &str = "x-prismlauncher-version-number";
@@ -42,23 +42,23 @@ pub fn written(addon: &NewAddon) -> Result<String, EditError> {
         return Err(EditError::Unsupported);
     };
     let name = addon.title.clone();
-    let filename = RelativePath::parse(&download.file_name).map_err(invalid)?;
+    let filename = download.path.clone();
     let side = addon.side.unwrap_or_default();
     let (hash_format, hash) = download.checksums.strongest();
 
-    let update = match &download.listing {
-        ProviderListing::CurseForge { project, file } => {
-            return curseforge(name, filename, side, download, (*project, *file));
-        }
-        ProviderListing::Modrinth { project, version } => Some(PackwizMetafileUpdate {
+    if let Some(listed) = &download.curseforge {
+        return curseforge(name, filename, side, download, listed);
+    }
+    let update = download
+        .modrinth
+        .as_ref()
+        .map(|listed| PackwizMetafileUpdate {
             modrinth: Some(PackwizModrinthUpdate {
-                mod_id: project.clone(),
-                version: version.clone(),
+                mod_id: listed.project_id.clone(),
+                version: listed.version_id.clone(),
             }),
             curseforge: None,
-        }),
-        ProviderListing::Url => None,
-    };
+        });
     let metafile = PackwizMetafile {
         name,
         filename,
@@ -79,8 +79,8 @@ fn curseforge(
     name: String,
     filename: RelativePath,
     side: Side,
-    download: &PinnedDownload,
-    (project_id, file_id): (u64, u64),
+    download: &Download,
+    listed: &CurseForgeOrigin,
 ) -> Result<String, EditError> {
     let sha1 = download
         .checksums
@@ -97,8 +97,8 @@ fn curseforge(
         },
         update: PackwizCurseForgeUpdates {
             curseforge: PackwizCurseForgeUpdate {
-                file_id,
-                project_id,
+                file_id: listed.file_id,
+                project_id: listed.project_id,
             },
         },
         option: None,

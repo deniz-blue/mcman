@@ -130,20 +130,17 @@ async fn add_needed(
         .map_or(InsertionPoint::End, |(parent, _)| {
             InsertionPoint::Into(EntryId(parent.to_owned()))
         });
-    let wanted = AddonSource::Modrinth(ModrinthAddon {
-        id: modrinth.project.clone(),
-        version: entry.version.clone().filter(|_| entry.pinned),
-        channel: None,
-        loader: None,
-        files: Vec::new(),
-    });
+    let wanted = AddonSource::Modrinth(ModrinthAddon::new(
+        &modrinth.project,
+        entry.version.clone().filter(|_| entry.pinned),
+    ));
     let kind = ProjectKind::in_folder(&entry.folder, &entries.header().loaders);
     let needed: Vec<_> = plan_addition(context, &without, &wanted, &beside, kind)
         .await
         .ok()?
         .into_iter()
         .flatten()
-        .filter(|addon| addon.name != info.slug)
+        .filter(|addon| addon.source.name() != info.slug)
         .collect();
 
     if needed.is_empty() {

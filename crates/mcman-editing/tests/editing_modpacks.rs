@@ -6,10 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use mcman_edit::{
-    Edit, EntryId, InsertionPoint, ModrinthPin, NewAddon, PinnedDownload, ProviderListing,
-    ReleaseFile,
-};
+use mcman_edit::{Edit, EntryId, InsertionPoint, NewAddon, ReleaseFile};
 use mcman_editing::{
     open::{open_pack, OpenPack},
     save::{plan_save, write_pack},
@@ -18,7 +15,10 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_model::addons::{download::DownloadAddon, AddonSource};
+use mcman_model::{
+    addons::{download::DownloadAddon, modrinth::ModrinthAddon, AddonSource},
+    package::source::{curseforge::CurseForgeOrigin, download::Download},
+};
 use mcman_modpack::kind::ModpackKind;
 use mcman_ops::convert::pack_file::{pack_at, PackFile};
 use mcman_resolve::context::AppContext;
@@ -171,7 +171,7 @@ fn release(number: &str) -> ReleaseFile {
     }
 }
 
-fn downloaded(name: &str, url: &str, listing: ProviderListing) -> NewAddon {
+fn downloaded(name: &str, url: &str) -> NewAddon {
     let checksums = Checksums::new(ChecksumAlgorithm::Sha512, sha512(JAR))
         .unwrap()
         .merge(
@@ -183,7 +183,6 @@ fn downloaded(name: &str, url: &str, listing: ProviderListing) -> NewAddon {
         );
 
     NewAddon {
-        name: name.into(),
         title: name.into(),
         source: AddonSource::Download(DownloadAddon {
             url: url.into(),
@@ -194,21 +193,19 @@ fn downloaded(name: &str, url: &str, listing: ProviderListing) -> NewAddon {
         side: Some(Side::Client),
         folder: "mods",
         version: Some("2.0".into()),
-        download: Some(PinnedDownload {
-            file_name: format!("{name}.jar"),
+        download: Some(Download {
             url: url.into(),
+            path: RelativePath::parse(&format!("{name}.jar")).unwrap(),
             checksums,
             size: Some(JAR.len() as u64),
-            listing,
+            modrinth: None,
+            curseforge: None,
         }),
     }
 }
 
 fn identify_the_old_sodium(open: &mut OpenPack) {
-    let found = ModrinthPin {
-        project: "AANobbMI".into(),
-        version: "OldVers1".into(),
-    };
+    let found = ModrinthAddon::new("AANobbMI", Some("OldVers1".into()));
     open.document
         .identify_files(&HashMap::from([(sha512("old"), found)]));
 }
@@ -380,11 +377,7 @@ async fn an_mrpack_edit_keeps_what_it_does_not_touch() {
         &mut open,
         &Edit::Add {
             place: InsertionPoint::End,
-            addon: Box::new(downloaded(
-                "fresh",
-                "https://example.com/fresh.jar",
-                ProviderListing::Url,
-            )),
+            addon: Box::new(downloaded("fresh", "https://example.com/fresh.jar")),
         },
     );
     scratch.save(&open).await.unwrap();
@@ -541,30 +534,24 @@ fn edit_the_curseforge_pack(open: &mut OpenPack, server: &str) {
             id: id("project:306612"),
         },
     );
-    let listing = ProviderListing::CurseForge {
-        project: 32274,
-        file: 55,
-    };
+    let mut journeymap = downloaded("journeymap", "https://example.com/j.jar");
+    journeymap.download.as_mut().unwrap().curseforge = Some(CurseForgeOrigin {
+        project_id: 32274,
+        project_title: None,
+        file_id: 55,
+    });
     apply(
         open,
         &Edit::Add {
             place: InsertionPoint::End,
-            addon: Box::new(downloaded(
-                "journeymap",
-                "https://example.com/j.jar",
-                listing,
-            )),
+            addon: Box::new(journeymap),
         },
     );
     apply(
         open,
         &Edit::Add {
             place: InsertionPoint::End,
-            addon: Box::new(downloaded(
-                "fresh",
-                &format!("{server}/fresh.jar"),
-                ProviderListing::Url,
-            )),
+            addon: Box::new(downloaded("fresh", &format!("{server}/fresh.jar"))),
         },
     );
     apply(
@@ -625,11 +612,7 @@ async fn a_download_that_fails_changes_nothing() {
         &mut open,
         &Edit::Add {
             place: InsertionPoint::End,
-            addon: Box::new(downloaded(
-                "fresh",
-                &format!("{}/fresh.jar", server.url),
-                ProviderListing::Url,
-            )),
+            addon: Box::new(downloaded("fresh", &format!("{}/fresh.jar", server.url))),
         },
     );
 
@@ -700,11 +683,7 @@ fn edit_the_packweave_pack(open: &mut OpenPack) {
         open,
         &Edit::Add {
             place: InsertionPoint::End,
-            addon: Box::new(downloaded(
-                "fresh",
-                "https://example.com/fresh.jar",
-                ProviderListing::Url,
-            )),
+            addon: Box::new(downloaded("fresh", "https://example.com/fresh.jar")),
         },
     );
     apply(
@@ -876,11 +855,7 @@ async fn a_data_pack_is_added_to_a_packweave_pack_with_its_own_folder_for_them()
         write(&folder, path, &text);
     }
     let mut open = opened(&folder);
-    let mut datapack = downloaded(
-        "terralith",
-        "https://example.invalid/terralith.zip",
-        ProviderListing::Url,
-    );
+    let mut datapack = downloaded("terralith", "https://example.invalid/terralith.zip");
     datapack.folder = "datapacks";
 
     let edit = Edit::Add {

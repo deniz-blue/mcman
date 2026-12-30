@@ -155,15 +155,8 @@ async fn an_entry_no_target_installs_does_not_fail_the_lock() {
     let file = pack_at(root.path()).unwrap();
     let mut open = open_pack(file.clone()).unwrap();
     let addon = NewAddon {
-        name: "sodium".into(),
         title: "Sodium".into(),
-        source: AddonSource::Modrinth(ModrinthAddon {
-            id: "sodium".into(),
-            version: None,
-            channel: None,
-            loader: None,
-            files: Vec::new(),
-        }),
+        source: AddonSource::Modrinth(ModrinthAddon::new("sodium", None)),
         side: Some(Side::Client),
         folder: "mods",
         version: None,
@@ -197,7 +190,6 @@ async fn a_save_locks_every_entry_that_is_not_broken() {
     let file = pack_at(root.path()).unwrap();
     let mut open = open_pack(file.clone()).unwrap();
     let addon = NewAddon {
-        name: "there".into(),
         title: "There".into(),
         source: AddonSource::File(FileAddon {
             from: "there.txt".into(),

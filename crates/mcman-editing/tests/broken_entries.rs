@@ -218,7 +218,6 @@ async fn a_save_says_why_each_entry_is_not_locked_and_what_to_set() {
     let file = pack_at(&project.path("")).expect("a manifest");
     let mut open = open_pack(file.clone()).expect("the manifest opens");
     let added = NewAddon {
-        name: "there".into(),
         title: "There".into(),
         source: AddonSource::File(FileAddon {
             from: "there.txt".into(),

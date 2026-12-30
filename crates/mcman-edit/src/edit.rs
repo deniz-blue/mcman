@@ -1,5 +1,4 @@
-use mcman_io::checksum::Checksums;
-use mcman_model::addons::AddonSource;
+use mcman_model::{addons::AddonSource, package::source::download::Download};
 use mcman_types::Side;
 use thiserror::Error;
 
@@ -32,29 +31,12 @@ impl ReleaseFile {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewAddon {
-    pub name: String,
     pub title: String,
     pub source: AddonSource,
     pub side: Option<Side>,
     pub folder: &'static str,
     pub version: Option<String>,
-    pub download: Option<PinnedDownload>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PinnedDownload {
-    pub file_name: String,
-    pub url: String,
-    pub checksums: Checksums,
-    pub size: Option<u64>,
-    pub listing: ProviderListing,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum ProviderListing {
-    Modrinth { project: String, version: String },
-    CurseForge { project: u64, file: u64 },
-    Url,
+    pub download: Option<Download>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -4,10 +4,7 @@ use mcman_api::modrinth::{
     ModrinthClient, ModrinthDependencyType, ModrinthProject, ModrinthProjectId, ModrinthVersion,
     ModrinthVersionType,
 };
-use mcman_edit::{
-    entry_name, Entry, InsertionPoint, NewAddon, PackDocument, PackHeader, PinnedDownload,
-    ProviderListing,
-};
+use mcman_edit::{entry_name, Entry, InsertionPoint, NewAddon, PackDocument, PackHeader};
 use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
@@ -15,7 +12,7 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{channel::Channel, modrinth::ModrinthAddon, AddonSource},
-    package::source::PinnedInput,
+    package::source::{download::Download, modrinth::ModrinthOrigin, PinnedInput},
 };
 use mcman_output::TaskHandle;
 use mcman_types::Side;
@@ -77,7 +74,7 @@ fn header_at(document: &dyn PackDocument, place: &InsertionPoint) -> PackHeader 
 
 async fn complete(
     ctx: &AppContext,
-    download: &mut PinnedDownload,
+    download: &mut Download,
     listed: &[ChecksumAlgorithm],
 ) -> Result<()> {
     let has_every_one = listed
@@ -146,25 +143,14 @@ async fn resolved_once(
             .and_then(|origin| origin.project_title.clone())
             .unwrap_or_else(|| title_of(addon)),
     };
-    let listing = origin.map_or(ProviderListing::Url, |origin| ProviderListing::CurseForge {
-        project: origin.project_id,
-        file: origin.file_id,
-    });
 
     Ok(NewAddon {
-        name: entry_name(addon),
         title,
         source: addon.clone(),
         side: addon.kind().runs_only_on(),
         folder: into,
         version,
-        download: download.map(|download| PinnedDownload {
-            file_name: download.path.to_string(),
-            url: download.url.clone(),
-            checksums: download.checksums.clone(),
-            size: download.size,
-            listing,
-        }),
+        download: download.cloned(),
     })
 }
 
@@ -323,27 +309,27 @@ fn new_addon(
     }
 
     Some(NewAddon {
-        name: project.slug.clone(),
         title: project.title.clone(),
         source: AddonSource::Modrinth(ModrinthAddon {
-            id: project.slug.clone(),
-            version: picked.map(str::to_owned),
             channel: channel.filter(|_| picked.is_none()),
             loader: kind.declared_loader().map(str::to_owned),
-            files: Vec::new(),
+            ..ModrinthAddon::new(&project.slug, picked.map(str::to_owned))
         }),
         side: project.side(),
         folder: kind.folder(),
         version: Some(version.version_number.clone()),
-        download: Some(PinnedDownload {
-            file_name: file.filename.clone(),
+        download: Some(Download {
             url: file.url.clone(),
+            path: RelativePath::parse(&file.filename).ok()?,
             checksums,
             size: Some(file.size),
-            listing: ProviderListing::Modrinth {
-                project: project.id.to_string(),
-                version: version.id.0.clone(),
-            },
+            modrinth: Some(ModrinthOrigin {
+                project_id: project.id.to_string(),
+                project_slug: Some(project.slug.clone()),
+                project_title: project.title.clone(),
+                version_id: version.id.0.clone(),
+            }),
+            curseforge: None,
         }),
     })
 }

@@ -1,6 +1,12 @@
-use mcman_edit::{NewAddon, PinnedDownload, ProviderListing, ReleaseFile};
-use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
-use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
+use mcman_edit::{NewAddon, ReleaseFile};
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    relative_path::RelativePath,
+};
+use mcman_model::{
+    addons::{modrinth::ModrinthAddon, AddonSource},
+    package::source::{download::Download, modrinth::ModrinthOrigin},
+};
 use mcman_types::Side;
 
 pub fn modrinth_addon(
@@ -11,27 +17,23 @@ pub fn modrinth_addon(
     release: ReleaseFile,
 ) -> NewAddon {
     NewAddon {
-        name: name.into(),
         title: title.into(),
-        source: AddonSource::Modrinth(ModrinthAddon {
-            id: name.into(),
-            version: None,
-            channel: None,
-            loader: None,
-            files: Vec::new(),
-        }),
+        source: AddonSource::Modrinth(ModrinthAddon::new(name, None)),
         side: Some(Side::Both),
         folder,
         version: Some(release.version_number),
-        download: Some(PinnedDownload {
-            file_name: release.file_name,
+        download: Some(Download {
             url: release.url,
+            path: RelativePath::parse(&release.file_name).unwrap(),
             checksums: Checksums::of_bytes(ChecksumAlgorithm::Sha512, release.sha512.as_bytes()),
             size: None,
-            listing: ProviderListing::Modrinth {
-                project: project.into(),
-                version: release.version_id,
-            },
+            modrinth: Some(ModrinthOrigin {
+                project_id: project.into(),
+                project_slug: Some(name.into()),
+                project_title: title.into(),
+                version_id: release.version_id,
+            }),
+            curseforge: None,
         }),
     }
 }

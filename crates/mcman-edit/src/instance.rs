@@ -5,19 +5,20 @@ use std::{
 
 use mcman_io::{checksum::ChecksumAlgorithm, location::Location};
 use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{curseforge::CurseForgeAddon, Addon, AddonKind, AddonSource};
+use mcman_model::addons::{
+    curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource,
+};
 use mcman_modpack::packwiz::PackwizListedMetafile;
 use mcman_types::Side;
 
 use crate::{
     directories::in_directories,
-    entry::modrinth_source,
+    entry_name,
     files::PackFiles,
     modpack::{check_project_is_new, file_name, folder_at, joined},
     packwiz::metafile,
     Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
-    FileRewrite, InsertionPoint, ModrinthPin, ModrinthRef, NewAddon, PackDocument, PackHeader,
-    ReleaseFile,
+    FileRewrite, InsertionPoint, ModrinthRef, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 pub const CONTENT_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -38,7 +39,7 @@ pub struct InstanceDocument {
     game_folder: String,
     files: PackFiles,
     installed: BTreeMap<String, InstalledJar>,
-    identified: HashMap<String, ModrinthPin>,
+    identified: HashMap<String, ModrinthAddon>,
     warning: Option<&'static str>,
 }
 
@@ -146,7 +147,7 @@ impl InstanceDocument {
             .or_else(|| {
                 let found = self.identified.get(self.sha512_of(path)?)?;
 
-                Some(modrinth_source(&found.project, Some(found.version.clone())))
+                Some(AddonSource::Modrinth(found.clone()))
             });
 
         let declared = installed.and_then(|jar| jar.name.clone());
@@ -230,7 +231,7 @@ impl InstanceDocument {
     }
 
     fn add_metafile(&mut self, folder: &str, addon: &NewAddon) -> Result<(), EditError> {
-        let path = self.free_metafile(folder, &addon.name);
+        let path = self.free_metafile(folder, &entry_name(&addon.source));
         let text = metafile::written(addon)?;
         self.files.current.insert(path, FileContents::Text(text));
 
@@ -240,7 +241,8 @@ impl InstanceDocument {
     fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
-        let name = file_name(&download.file_name)?;
+        let written = download.path.to_string();
+        let name = file_name(&written)?;
         let folder = folder_at(&self.entries(), place, addon.folder)?;
         if !CONTENT_FOLDERS.contains(&folder.as_str()) {
             return Err(EditError::Invalid(format!(
@@ -334,7 +336,10 @@ fn source_of(metafile: &PackwizListedMetafile) -> Option<AddonSource> {
         PackwizListedMetafile::ByUrl(metafile) => {
             let found = metafile.update.as_ref()?.modrinth.as_ref()?;
 
-            modrinth_source(&found.mod_id, Some(found.version.clone()))
+            AddonSource::Modrinth(ModrinthAddon::new(
+                &found.mod_id,
+                Some(found.version.clone()),
+            ))
         }
         PackwizListedMetafile::OnCurseForge(metafile) => AddonSource::CurseForge(CurseForgeAddon {
             project: metafile.update.curseforge.project_id.to_string(),
@@ -407,7 +412,7 @@ impl PackDocument for InstanceDocument {
             .collect()
     }
 
-    fn identify_files(&mut self, by_sha512: &HashMap<String, ModrinthPin>) {
+    fn identify_files(&mut self, by_sha512: &HashMap<String, ModrinthAddon>) {
         for hash in self.hashes_to_identify() {
             if let Some(found) = by_sha512.get(&hash) {
                 self.identified.insert(hash, found.clone());

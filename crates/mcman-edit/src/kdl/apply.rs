@@ -37,7 +37,8 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
     let (text, id) = match edit {
         Edit::Add { place, addon } => {
             if let Some(version) = &addon.version {
-                pack.updated.insert(addon.name.clone(), version.clone());
+                pack.updated
+                    .insert(entry_name(&addon.source), version.clone());
             }
             with_added(&pack.text, place, addon)?
         }

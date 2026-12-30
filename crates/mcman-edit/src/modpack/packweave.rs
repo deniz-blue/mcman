@@ -2,7 +2,10 @@ use std::{collections::BTreeMap, path::PathBuf};
 
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{curseforge::CurseForgeAddon, Addon, AddonKind, AddonSource};
+use mcman_model::{
+    addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, Addon, AddonKind, AddonSource},
+    package::source::download::Download,
+};
 use mcman_modpack::packweave::{
     PackweaveContent, PackweaveContentType, PackweaveIndex, PackweaveManifest, PackweaveProvider,
     PackweaveSide, PackweaveSource, CONTENT_FOLDER, INDEX_JSON, MODPACK_JSON, OVERRIDES_FOLDER,
@@ -12,7 +15,7 @@ use serde_json::{json, Map, Value};
 
 use crate::{
     directories::in_directories,
-    entry::modrinth_source,
+    entry_name,
     files::{FilesByPath, PackFiles},
     modpack::{
         check_project_is_new, file_entry, file_name, folder_at, joined, json, pack_entry_of,
@@ -20,7 +23,7 @@ use crate::{
     },
     Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
     FileRewrite, Inheritable, InsertionPoint, ModrinthRef, NewAddon, PackDocument, PackHeader,
-    PinnedDownload, ProviderListing, ReleaseFile,
+    ReleaseFile,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -50,7 +53,10 @@ fn addon_of(
                 loader: None,
             });
 
-            Some(modrinth_source(id, source.version_id.clone()))
+            Some(AddonSource::Modrinth(ModrinthAddon::new(
+                id,
+                source.version_id.clone(),
+            )))
         }
         (PackweaveProvider::Curseforge, Some(id)) => {
             entry.version = source.version_id.clone();
@@ -121,12 +127,12 @@ fn content_type_at(
 
 fn source_of_addition(
     name: &str,
-    download: &PinnedDownload,
+    download: &Download,
 ) -> Result<(PackweaveProvider, PackweaveSource), EditError> {
     let checksum = |algorithm| download.checksums.get(algorithm).map(str::to_owned);
     let file = PackweaveSource {
         slug: name.to_owned(),
-        filename: file_name(&download.file_name)?.to_owned(),
+        filename: file_name(&download.path.to_string())?.to_owned(),
         download_url: download.url.clone(),
         sha1: checksum(ChecksumAlgorithm::Sha1),
         sha512: checksum(ChecksumAlgorithm::Sha512),
@@ -134,24 +140,24 @@ fn source_of_addition(
         ..PackweaveSource::default()
     };
 
-    Ok(match &download.listing {
-        ProviderListing::Modrinth { project, version } => (
+    Ok(match (&download.modrinth, &download.curseforge) {
+        (Some(listed), _) => (
             PackweaveProvider::Modrinth,
             PackweaveSource {
-                id: Some(project.clone()),
-                version_id: Some(version.clone()),
+                id: Some(listed.project_id.clone()),
+                version_id: Some(listed.version_id.clone()),
                 ..file
             },
         ),
-        ProviderListing::CurseForge { project, file: id } => (
+        (None, Some(listed)) => (
             PackweaveProvider::Curseforge,
             PackweaveSource {
-                id: Some(project.to_string()),
-                version_id: Some(id.to_string()),
+                id: Some(listed.project_id.to_string()),
+                version_id: Some(listed.file_id.to_string()),
                 ..file
             },
         ),
-        ProviderListing::Url => (
+        (None, None) => (
             PackweaveProvider::Url,
             PackweaveSource {
                 url: Some(download.url.clone()),
@@ -265,7 +271,7 @@ impl PackweaveDocument {
         let manifest = self.manifest().ok_or(EditError::Unsupported)?;
         let folder = folder_at(&self.entries(), place, addon.folder)?;
         let kind = content_type_at(place, &manifest, addon.folder, &folder)?;
-        let (provider, source) = source_of_addition(&addon.name, download)?;
+        let (provider, source) = source_of_addition(&entry_name(&addon.source), download)?;
         let content = PackweaveContent::added_by_author(
             addon.title.clone(),
             addon.side.unwrap_or(Side::Both),
@@ -282,9 +288,7 @@ impl PackweaveDocument {
         }
         let mut written = serde_json::to_value(&content)
             .map_err(|error| EditError::Invalid(error.to_string()))?;
-        if let (Some(number), ProviderListing::Modrinth { .. }) =
-            (&addon.version, &download.listing)
-        {
+        if let (Some(number), Some(_)) = (&addon.version, &download.modrinth) {
             written["sources"]["modrinth"]["versionNumber"] = json!(number);
         }
         let text = json::new_document(&written)?;

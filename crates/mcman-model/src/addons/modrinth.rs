@@ -48,6 +48,16 @@ addon_source! {
 }
 
 impl ModrinthAddon {
+    pub fn new(id: impl Into<String>, version: Option<String>) -> Self {
+        Self {
+            id: id.into(),
+            version,
+            channel: None,
+            loader: None,
+            files: Vec::new(),
+        }
+    }
+
     pub fn version_request(&self) -> VersionRequest<'_> {
         VersionRequest::of(self.version.as_deref(), self.channel)
     }

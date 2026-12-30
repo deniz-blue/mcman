@@ -7,6 +7,7 @@ use std::{
 use dyn_clone::DynClone;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{
+    addons::modrinth::ModrinthAddon,
     manifest::TargetType,
     platform::{Platform, PlatformKind},
 };
@@ -62,12 +63,6 @@ impl fmt::Display for LineProblem {
 pub struct TargetSummary {
     pub name: String,
     pub kind: TargetType,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ModrinthPin {
-    pub project: String,
-    pub version: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -141,7 +136,7 @@ pub trait PackDocument: DynClone + Send + Sync {
         Vec::new()
     }
 
-    fn identify_files(&mut self, _by_sha512: &HashMap<String, ModrinthPin>) {}
+    fn identify_files(&mut self, _by_sha512: &HashMap<String, ModrinthAddon>) {}
 
     fn apply(&mut self, edit: &Edit) -> Result<Option<EntryId>, EditError>;
 

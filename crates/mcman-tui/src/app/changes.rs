@@ -3,8 +3,9 @@ use std::{
     path::Path,
 };
 
-use mcman_edit::{Edit, Entry, EntryId, ModrinthPin, PackDocument, ReleaseFile};
+use mcman_edit::{Edit, Entry, EntryId, PackDocument, ReleaseFile};
 use mcman_editing::{describe::DescriptionKey, lookup::EntryKey};
+use mcman_model::addons::modrinth::ModrinthAddon;
 
 use crate::{
     app::{contents_summary, AfterSaving, App, Lookup, Page, SAVING},
@@ -53,7 +54,7 @@ impl App {
         }
     }
 
-    pub(crate) fn files_identified(&mut self, found: HashMap<String, ModrinthPin>) {
+    pub(crate) fn files_identified(&mut self, found: HashMap<String, ModrinthAddon>) {
         self.identified.extend(found);
         self.document.identify_files(&self.identified);
         for (document, _) in &mut self.history {

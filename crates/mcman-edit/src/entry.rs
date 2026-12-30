@@ -4,8 +4,8 @@ use mcman_io::relative_path::RelativePath;
 use mcman_kdl::AllowedValue;
 use mcman_model::{
     addons::{
-        channel::Channel, download::DownloadAddon, modrinth::ModrinthAddon,
-        version_request::VersionRequest, AddonKind, AddonSource,
+        channel::Channel, download::DownloadAddon, version_request::VersionRequest, AddonKind,
+        AddonSource,
     },
     manifest::PackFormat,
     platform::PlatformKind,
@@ -13,16 +13,6 @@ use mcman_model::{
 use mcman_types::Side;
 
 use crate::PackHeader;
-
-pub(crate) fn modrinth_source(project: &str, version: Option<String>) -> AddonSource {
-    AddonSource::Modrinth(ModrinthAddon {
-        id: project.to_owned(),
-        version,
-        channel: None,
-        loader: None,
-        files: Vec::new(),
-    })
-}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct EntryId(pub String);

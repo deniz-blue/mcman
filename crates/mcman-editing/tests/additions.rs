@@ -108,10 +108,10 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
     context.api_urls.modrinth = server.url.clone();
     let planned = plan_into(&scratch, &context, "").await.expect("planned");
 
-    let added: Vec<&str> = planned
+    let added: Vec<String> = planned
         .iter()
         .flatten()
-        .map(|addon| addon.name.as_str())
+        .map(|addon| addon.source.name())
         .collect();
     assert_eq!(added, ["veinminer", "fabric-language-kotlin", "fabric-api"]);
     let on_the_client = "\tuse modrinth MINER001 meta:side=client\n";

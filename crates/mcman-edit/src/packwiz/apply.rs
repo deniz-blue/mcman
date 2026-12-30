@@ -1,4 +1,5 @@
 use crate::{
+    entry_name,
     files::FilesByPath,
     modpack::joined,
     packwiz::{index, metafile, PackwizFolderPack, METAFILE_SUFFIX},
@@ -106,15 +107,13 @@ fn add(
         AddonSource::Maven(_) => Some(':'),
         _ => None,
     };
+    let name = entry_name(&addon.source);
     let stem = separator
-        .and_then(|separator| addon.name.rsplit_once(separator))
-        .map_or(addon.name.as_str(), |(_, last)| last);
+        .and_then(|separator| name.rsplit_once(separator))
+        .map_or(name.as_str(), |(_, last)| last);
     let is_file_name = !["", ".", ".."].contains(&stem) && !stem.contains(['/', '\\']);
     if !is_file_name {
-        return Err(EditError::Invalid(format!(
-            "`{}` is not a file name",
-            addon.name
-        )));
+        return Err(EditError::Invalid(format!("`{name}` is not a file name")));
     }
     let name = format!("{stem}{METAFILE_SUFFIX}");
     let contents = FileContents::Text(metafile::written(addon)?);

@@ -6,7 +6,7 @@ use std::{
 };
 
 use mcman_check::{report::check_targets, summary::CheckSummary};
-use mcman_edit::{Entry, InsertionPoint, ModrinthPin, PackDocument, PackHeader, ReleaseFile};
+use mcman_edit::{Entry, InsertionPoint, PackDocument, PackHeader, ReleaseFile};
 use mcman_editing::{
     additions::{plan_addition, PlannedAddons},
     describe::{self, listed_addons, Descriptions},
@@ -22,7 +22,10 @@ use mcman_editing::{
     save::{plan_save, write_pack, SavePlan},
     save_as,
 };
-use mcman_model::{addons::AddonSource, project_kind::ProjectKind};
+use mcman_model::{
+    addons::{modrinth::ModrinthAddon, AddonSource},
+    project_kind::ProjectKind,
+};
 use mcman_ops::{
     convert::pack_file::{pack_at, PackFile},
     project::targets,
@@ -180,7 +183,7 @@ impl ManifestCommand {
 
 pub enum Reply {
     LookedUp(Result<Projects, String>),
-    FilesIdentified(Result<HashMap<String, ModrinthPin>, String>),
+    FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
     Described(Descriptions),
     Found(u64, Result<Vec<SearchResult>, String>),
     Planned(u64, Result<PlannedAddons, String>),

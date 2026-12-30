@@ -17,7 +17,7 @@ use crate::{
         set_pack_field, PackField,
     },
     Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
-    FileRewrite, InsertionPoint, NewAddon, PackDocument, PackHeader, ProviderListing, ReleaseFile,
+    FileRewrite, InsertionPoint, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -89,7 +89,8 @@ impl CurseForgeDocument {
     fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
 
-        if let ProviderListing::CurseForge { project, file } = download.listing {
+        if let Some(listed) = &download.curseforge {
+            let (project, file) = (listed.project_id, listed.file_id);
             if self.is_listed(project) {
                 return Err(EditError::AlreadyExists(addon.title.clone()));
             }
@@ -103,7 +104,7 @@ impl CurseForgeDocument {
         }
 
         let folder = folder_at(&self.entries(), place, addon.folder)?;
-        let inside = joined(&folder, file_name(&download.file_name)?);
+        let inside = joined(&folder, file_name(&download.path.to_string())?);
         let path = joined(&self.overrides(), &inside);
         inside_the_pack(&path)?;
         if self.files.current.contains_key(&path) {

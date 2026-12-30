@@ -10,8 +10,7 @@ use std::{
 use mcman_edit::{
     kdl::KdlPack,
     packwiz::{PackwizFolderPack, PackwizIgnore},
-    Entry, FileContents, FileRewrite, NewAddon, PackDocument, PinnedDownload, ProviderListing,
-    ReleaseFile,
+    Entry, FileContents, FileRewrite, NewAddon, PackDocument, ReleaseFile,
 };
 use mcman_editing::{
     additions::PlannedAddons,
@@ -26,8 +25,14 @@ use mcman_editing::{
     releases::{DatedRelease, ListedChannel},
     save::SavePlan,
 };
-use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
-use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    relative_path::RelativePath,
+};
+use mcman_model::{
+    addons::{modrinth::ModrinthAddon, AddonSource},
+    package::source::{download::Download, modrinth::ModrinthOrigin},
+};
 use mcman_ops::convert::pack_file::PackFile;
 use mcman_tui::{draw, App, IconSet, Reply, Settings, WorkerRequest};
 use mcman_types::Side;
@@ -296,27 +301,23 @@ pub fn looked_up(app: &mut App) {
 
 pub fn modrinth_addon(name: &str, folder: &'static str) -> NewAddon {
     NewAddon {
-        name: name.into(),
         title: name.into(),
-        source: AddonSource::Modrinth(ModrinthAddon {
-            id: name.into(),
-            version: Some("AbCdEfGh".into()),
-            channel: None,
-            loader: None,
-            files: Vec::new(),
-        }),
+        source: AddonSource::Modrinth(ModrinthAddon::new(name, Some("AbCdEfGh".into()))),
         side: Some(Side::Both),
         folder,
         version: Some("3.0".into()),
-        download: Some(PinnedDownload {
-            file_name: format!("{name}.jar"),
+        download: Some(Download {
             url: format!("https://example.com/{name}.jar"),
+            path: RelativePath::parse(&format!("{name}.jar")).unwrap(),
             checksums: Checksums::of_bytes(ChecksumAlgorithm::Sha512, name.as_bytes()),
             size: None,
-            listing: ProviderListing::Modrinth {
-                project: name.into(),
-                version: "AbCdEfGh".into(),
-            },
+            modrinth: Some(ModrinthOrigin {
+                project_id: name.into(),
+                project_slug: Some(name.into()),
+                project_title: name.into(),
+                version_id: "AbCdEfGh".into(),
+            }),
+            curseforge: None,
         }),
     }
 }

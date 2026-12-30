@@ -7,9 +7,7 @@ use std::{
     time::Instant,
 };
 
-use mcman_edit::{
-    Entry, EntryId, EntryKind, InsertionPoint, ModrinthPin, PackDocument, PackHeader,
-};
+use mcman_edit::{Entry, EntryId, EntryKind, InsertionPoint, PackDocument, PackHeader};
 use mcman_editing::{
     describe::{AddonInfo, DescriptionKey, Descriptions},
     lock::LockedVersions,
@@ -17,7 +15,7 @@ use mcman_editing::{
     open::OpenPack,
     save::LockProblem,
 };
-use mcman_model::addons::{AddonKind, AddonSource};
+use mcman_model::addons::{modrinth::ModrinthAddon, AddonKind, AddonSource};
 use mcman_ops::convert::pack_file::PackFile;
 use ratatui::layout::{Position, Rect};
 use tui_input::Input;
@@ -125,7 +123,7 @@ pub struct App {
     pub(crate) problems: Vec<String>,
     pub(crate) top: Entry,
     pub(crate) projects: Projects,
-    pub(crate) identified: HashMap<String, ModrinthPin>,
+    pub(crate) identified: HashMap<String, ModrinthAddon>,
     pub(crate) asked_to_identify: HashSet<String>,
     pub(crate) descriptions: Descriptions,
     pub(crate) lookups: HashMap<DescriptionKey, Lookup>,

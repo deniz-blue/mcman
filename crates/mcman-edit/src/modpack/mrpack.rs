@@ -2,7 +2,7 @@ use std::{collections::HashMap, path::PathBuf};
 
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::{Addon, AddonKind};
+use mcman_model::addons::{modrinth::ModrinthAddon, Addon, AddonKind, AddonSource};
 use mcman_modpack::mrpack::{
     override_path, MrpackEnv, MrpackFile, MrpackGame, MrpackIndex, MrpackSupport, FORMAT_VERSION,
     INDEX_CHECKSUMS, INDEX_NAME,
@@ -12,15 +12,13 @@ use serde_json::{json, Map, Value};
 
 use crate::{
     directories::in_directories,
-    entry::modrinth_source,
     files::{FilesByPath, PackFiles},
     modpack::{
         check_project_is_new, file_entry, file_name, folder_at, inside_the_pack, joined, json,
         pack_entry_of, set_pack_field, PackField,
     },
     Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileRewrite,
-    Inheritable, InsertionPoint, ModrinthPin, ModrinthRef, NewAddon, PackDocument, PackHeader,
-    ProviderListing, ReleaseFile,
+    Inheritable, InsertionPoint, ModrinthRef, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -44,7 +42,7 @@ const FIELDS: [PackField; 3] = [
 #[derive(Clone)]
 pub struct MrpackDocument {
     files: PackFiles,
-    identified: HashMap<String, ModrinthPin>,
+    identified: HashMap<String, ModrinthAddon>,
 }
 
 impl MrpackDocument {
@@ -107,7 +105,8 @@ impl MrpackDocument {
     fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
-        let name = file_name(&download.file_name)?;
+        let written = download.path.to_string();
+        let name = file_name(&written)?;
         let folder = folder_at(&self.entries(), place, addon.folder)?;
         let path = joined(&folder, name);
         self.check_free(&path)?;
@@ -136,11 +135,11 @@ impl MrpackDocument {
 
             Ok(())
         })?;
-        if let ProviderListing::Modrinth { project, version } = &download.listing {
+        if let Some(listed) = &download.modrinth {
             self.identify(
                 download.checksums.get(ChecksumAlgorithm::Sha512),
-                project,
-                version,
+                &listed.project_id,
+                &listed.version_id,
             );
         }
 
@@ -228,7 +227,7 @@ impl MrpackDocument {
         })?;
         let held = file.hashes.get(ChecksumAlgorithm::Sha512);
         let project = held.and_then(|hash| self.identified.get(hash));
-        if let Some(project) = project.map(|found| found.project.clone()) {
+        if let Some(project) = project.map(|found| found.id.clone()) {
             self.identify(Some(&release.sha512), &project, &release.version_id);
         }
 
@@ -237,10 +236,7 @@ impl MrpackDocument {
 
     fn identify(&mut self, sha512: Option<&str>, project: &str, version: &str) {
         if let Some(sha512) = sha512 {
-            let found = ModrinthPin {
-                project: project.to_owned(),
-                version: version.to_owned(),
-            };
+            let found = ModrinthAddon::new(project, Some(version.to_owned()));
             self.identified.insert(sha512.to_owned(), found);
         }
     }
@@ -278,7 +274,7 @@ fn env_for(side: Side, held: Option<MrpackEnv>) -> MrpackEnv {
     }
 }
 
-fn download_entry(file: &MrpackFile, found: Option<&ModrinthPin>) -> Entry {
+fn download_entry(file: &MrpackFile, found: Option<&ModrinthAddon>) -> Entry {
     let path = file.path.to_string();
     let (folder, name) = path.rsplit_once('/').unwrap_or(("", &path));
     let url = file.url().unwrap_or_default();
@@ -295,10 +291,10 @@ fn download_entry(file: &MrpackFile, found: Option<&ModrinthPin>) -> Entry {
         None => AddonKind::Download,
     };
     entry.source = Some(EntrySource::Addon(kind));
-    entry.addon = found.map(|found| modrinth_source(&found.project, Some(found.version.clone())));
+    entry.addon = found.cloned().map(AddonSource::Modrinth);
     entry.modrinth = found.map(|found| ModrinthRef {
-        project: found.project.clone(),
-        version_id: Some(found.version.clone()),
+        project: found.id.clone(),
+        version_id: found.version.clone(),
         sha512: file
             .hashes
             .get(ChecksumAlgorithm::Sha512)
@@ -396,7 +392,7 @@ impl PackDocument for MrpackDocument {
             .collect()
     }
 
-    fn identify_files(&mut self, by_sha512: &HashMap<String, ModrinthPin>) {
+    fn identify_files(&mut self, by_sha512: &HashMap<String, ModrinthAddon>) {
         for hash in self.hashes_to_identify() {
             if let Some(found) = by_sha512.get(&hash) {
                 self.identified.insert(hash, found.clone());
