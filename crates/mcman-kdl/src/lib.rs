@@ -15,7 +15,7 @@ pub use description::{
     NodeDescription, PathKind, Position, ValueKind,
 };
 pub use errors::{DecodeError, DecodeErrors, Errors, KdlParseError};
-pub use formatting::{format, FormatError};
+pub use formatting::{format, format_at_depth, FormatError};
 pub use kdl::{KdlDocument, KdlNode, KdlValue};
 pub use reader::{ChildNode, Reader};
 pub use recover::{parse_recovering, Recovered};

@@ -24,16 +24,28 @@ pub enum FormatError {
 }
 
 pub fn format(text: &str) -> Result<String, FormatError> {
-    let before: KdlDocument = text.parse()?;
+    let written: KdlDocument = text.parse()?;
     let body = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
     let mark = &text[..text.len() - body.len()];
-    let formatted = format!("{mark}{}", lay_out(body));
-    let says_the_same = formatted
+    let laid_out = lay_out(body, indent_of(body), 0, quoted_only_if_needed);
+
+    unchanged_in_meaning(&written, format!("{mark}{laid_out}"))
+}
+
+pub fn format_at_depth(text: &str, indent: &str, depth: usize) -> Result<String, FormatError> {
+    let written: KdlDocument = text.parse()?;
+    let laid_out = lay_out(text, indent, depth, |word| word.into());
+
+    unchanged_in_meaning(&written, laid_out)
+}
+
+fn unchanged_in_meaning(written: &KdlDocument, laid_out: String) -> Result<String, FormatError> {
+    let says_the_same = laid_out
         .parse()
-        .is_ok_and(|after| same_content(&before, &after));
+        .is_ok_and(|read| same_content(written, &read));
 
     if says_the_same {
-        Ok(formatted)
+        Ok(laid_out)
     } else {
         Err(FormatError::WouldChangeMeaning)
     }
@@ -46,11 +58,14 @@ struct SourceToken<'a> {
     follows_semicolon: bool,
 }
 
-fn lay_out(text: &str) -> String {
-    let indent = indent_of(text);
+fn lay_out(
+    text: &str,
+    indent: &str,
+    mut depth: usize,
+    requoted: fn(&str) -> Cow<'_, str>,
+) -> String {
     let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut laid_out = String::with_capacity(text.len());
-    let mut depth = 0usize;
+    let mut laid_out = indent.repeat(depth);
     let mut previous = None;
     let mut is_continued = false;
 
@@ -80,7 +95,7 @@ fn lay_out(text: &str) -> String {
         }
         match token.kind {
             TokenKind::Word | TokenKind::QuotedString { .. } => {
-                laid_out.push_str(&quoted_only_if_needed(token.text));
+                laid_out.push_str(&requoted(token.text));
             }
             TokenKind::LineComment => laid_out.push_str(token.text.trim_end()),
             _ => laid_out.push_str(token.text),
