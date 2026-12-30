@@ -22,7 +22,10 @@ use crate::{
     context::AppContext,
     editing::{files_of_unpacked, pack_at, ModpackKind, PackFile, PACKS_THAT_OPEN},
     install::ignore_state_file,
-    project::{exported_files, manifest_from_pack, ManifestFromPack, Project, LOOSE_FILES_FOLDERS},
+    project::{
+        exported_files, loose_files::LOOSE_FILES_FOLDERS, manifest_from_pack, ManifestFromPack,
+        Project,
+    },
 };
 
 pub const PACKS_THAT_CAN_BE_WRITTEN: &str = "x.mrpack, x.zip (CurseForge), \

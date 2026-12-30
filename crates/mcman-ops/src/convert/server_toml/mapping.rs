@@ -1,39 +1,18 @@
-use mcman_kdl::KdlNode;
-use miette::{Report, Result};
+use mcman_model::manifest::TargetMeta;
 
 use super::format::{Addons, Download, Jar, ServerToml, Software};
-use crate::project::NewManifest;
 
-impl TryFrom<ServerToml> for NewManifest {
-    type Error = Report;
-
-    fn try_from(toml: ServerToml) -> Result<Self> {
-        let meta = toml.meta_node();
-        let minecraft: Option<String> = toml.mc_version.into();
-        let jar = toml.jar.into_server_jar(minecraft.as_deref())?;
-        let (platforms, server_jar) = jar.into_platforms_and_entry(minecraft);
-        let addons = toml.addons.into_entries()?;
-
-        Ok(Self {
-            meta,
-            platforms,
-            entries: addons.into_iter().chain(server_jar).collect(),
-            loose_files: Vec::new(),
-            target: Self::target("server", "./server", "server"),
-        })
+impl From<&ServerToml> for TargetMeta {
+    fn from(toml: &ServerToml) -> Self {
+        Some(&toml.name)
+            .filter(|name| !name.is_empty())
+            .map(|name| ("name".to_owned(), name.clone()))
+            .into_iter()
+            .collect()
     }
 }
 
 impl ServerToml {
-    fn meta_node(&self) -> KdlNode {
-        let mut meta = KdlNode::new("meta");
-        if !self.name.is_empty() {
-            meta.push(("name", self.name.as_str()));
-        }
-
-        meta
-    }
-
     pub fn unmapped_fields(&self) -> Vec<String> {
         self.unmapped
             .keys()

@@ -27,6 +27,10 @@ const UNSUP: EntryDescription = EntryDescription::new(
     "Version of unsup your players run, in packwiz",
 );
 
+const DECLARED: [&EntryDescription; 5] = [&NAME, &VERSION, &AUTHOR, &DESCRIPTION, &UNSUP];
+const IN_A_MANIFEST: [&EntryDescription; DECLARED.len()] =
+    [&NAME, &AUTHOR, &VERSION, &DESCRIPTION, &UNSUP];
+
 #[derive(Clone, PartialEq, Eq, Default)]
 pub struct TargetMeta(BTreeMap<String, String>);
 
@@ -52,6 +56,29 @@ impl TargetMeta {
     pub fn extend(&mut self, other: &TargetMeta) {
         self.0.extend(other.0.clone());
     }
+
+    pub(super) fn to_manifest_kdl(&self) -> KdlNode {
+        let mut entries: Vec<(&String, &String)> = self.0.iter().collect();
+        entries.sort_by_key(|(key, _)| {
+            let listed = IN_A_MANIFEST
+                .iter()
+                .position(|entry| entry.name == key.as_str());
+
+            listed.unwrap_or(IN_A_MANIFEST.len())
+        });
+        let mut node = KdlNode::new(Self::NODE_NAME);
+        for (key, value) in entries {
+            node.push((key.as_str(), value.as_str()));
+        }
+
+        node
+    }
+}
+
+impl FromIterator<(String, String)> for TargetMeta {
+    fn from_iter<T: IntoIterator<Item = (String, String)>>(properties: T) -> Self {
+        Self(properties.into_iter().collect())
+    }
 }
 
 impl KdlNamedNode for TargetMeta {
@@ -61,7 +88,7 @@ impl KdlNamedNode for TargetMeta {
 
 impl KdlRead for TargetMeta {
     fn read(reader: &mut Reader) -> Self {
-        Self(reader.any_properties(&[&NAME, &VERSION, &AUTHOR, &DESCRIPTION, &UNSUP]))
+        Self(reader.any_properties(&DECLARED))
     }
 }
 

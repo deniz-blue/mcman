@@ -6,7 +6,8 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{download::DownloadAddon, folder::FolderAddon, AddonMeta, AddonSource},
+    addons::{download::DownloadAddon, folder::FolderAddon, AddonSource},
+    manifest::{Group, Manifest, Target, TargetMeta, TargetType},
     platform::Platform,
 };
 use mcman_types::Side;
@@ -14,7 +15,7 @@ use miette::{miette, Context, IntoDiagnostic, Result};
 
 use crate::{
     context::AppContext,
-    project::{ManifestEntry, NewManifest},
+    project::placed::{directories_of, PlacedAddon},
 };
 
 mod downloads;
@@ -77,25 +78,38 @@ impl OldServer {
             .collect()
     }
 
-    pub async fn into_manifest(
-        self,
-        ctx: &AppContext,
-        manifest_folder: &Path,
-    ) -> Result<NewManifest> {
+    pub async fn into_manifest(self, ctx: &AppContext, manifest_folder: &Path) -> Result<Manifest> {
         let config = self.config_entry(manifest_folder);
         let is_vanilla = matches!(self.toml.jar, Jar::Software(Software::Vanilla));
-        let mut manifest = NewManifest::try_from(self.toml)?;
-        manifest.entries.extend(config);
+        let meta = TargetMeta::from(&self.toml);
+        let minecraft: Option<String> = self.toml.mc_version.into();
+        let jar = self.toml.jar.into_server_jar(minecraft.as_deref())?;
+        let (platforms, server_jar) = jar.into_platforms_and_entry(minecraft);
+        let mut placed = self.toml.addons.into_entries()?;
+        placed.extend(server_jar);
+        placed.extend(config);
         if is_vanilla {
-            let minecraft = Platform::minecraft_version(&manifest.platforms);
-            let jar = ManifestEntry::vanilla_server_jar(ctx, minecraft).await?;
-            manifest.entries.push(jar);
+            let minecraft = Platform::minecraft_version(&platforms);
+            placed.push(PlacedAddon::vanilla_server_jar(ctx, minecraft).await?);
         }
+        let target = Target {
+            name: "server".to_owned(),
+            path: Some("./server".into()),
+            kind: TargetType::Server,
+        };
 
-        Ok(manifest)
+        Ok(Manifest {
+            root: Group {
+                meta,
+                platforms: platforms.into_iter().map(Into::into).collect(),
+                directories: directories_of(placed),
+                targets: vec![target.into()],
+                ..Group::default()
+            },
+        })
     }
 
-    fn config_entry(&self, manifest_folder: &Path) -> Option<ManifestEntry> {
+    fn config_entry(&self, manifest_folder: &Path) -> Option<PlacedAddon> {
         let config = self.folder.join("config");
         if !config.is_dir() {
             return None;
@@ -107,19 +121,15 @@ impl OldServer {
         .unwrap_or(config);
         let from = from.to_string_lossy().replace(MAIN_SEPARATOR, "/");
 
-        Some(ManifestEntry {
-            directory: RelativePath::root(),
-            side: Side::Both,
-            meta: AddonMeta {
-                overwrite: Some(true),
-                ..AddonMeta::default()
-            },
-            source: AddonSource::Folder(FolderAddon { from: from.into() }),
-        })
+        let source = AddonSource::Folder(FolderAddon { from: from.into() });
+        let mut config = PlacedAddon::new(RelativePath::root(), Side::Both, source);
+        config.addon.meta.overwrite = Some(true);
+
+        Some(config)
     }
 }
 
-impl ManifestEntry {
+impl PlacedAddon {
     async fn vanilla_server_jar(ctx: &AppContext, minecraft: Option<&str>) -> Result<Self> {
         let mojang = MojangClient::new(ctx.http.clone());
         let manifest = mojang.version_manifest().await?;

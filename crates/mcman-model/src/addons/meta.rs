@@ -108,10 +108,8 @@ impl KdlRead for PackageMeta {
 
 impl KdlWrite for PackageMeta {
     fn write(&self, node: &mut KdlNode) {
-        let narrowed_side = Some(self.side).filter(|side| *side != Side::Both);
-
         AddonMeta {
-            side: narrowed_side,
+            side: self.side.narrowed(),
             overwrite: self.overwrite,
             display_name: self.display_name.clone(),
             metafile: self.metafile.clone(),

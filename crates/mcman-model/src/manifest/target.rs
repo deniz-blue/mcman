@@ -6,7 +6,7 @@ use mcman_types::Side;
 use miette::Diagnostic;
 use thiserror::Error;
 
-use crate::value::SIDES;
+use crate::{manifest::PackFormat, value::SIDES};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Target {
@@ -30,6 +30,16 @@ impl KdlRead for Target {
             path: reader.property(&OUTPUT).map(PathBuf::from),
             kind: KdlRead::read(reader),
         }
+    }
+}
+
+impl KdlWrite for Target {
+    fn write(&self, node: &mut KdlNode) {
+        node.push(self.name.as_str());
+        if let Some(path) = &self.path {
+            node.push((OUTPUT.name, path.to_string_lossy().as_ref()));
+        }
+        self.kind.write(node);
     }
 }
 
@@ -154,6 +164,17 @@ impl TargetType {
             Self::Client | Self::CurseForge => Side::Client,
             Self::Packwiz { side } => *side,
             Self::Files | Self::Mrpack | Self::Packweave | Self::Unsup => Side::Both,
+        }
+    }
+}
+
+impl From<PackFormat> for TargetType {
+    fn from(format: PackFormat) -> Self {
+        match format {
+            PackFormat::Packwiz => Self::Packwiz { side: Side::Both },
+            PackFormat::Mrpack => Self::Mrpack,
+            PackFormat::CurseForge => Self::CurseForge,
+            PackFormat::Packweave => Self::Packweave,
         }
     }
 }

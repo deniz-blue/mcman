@@ -10,6 +10,7 @@ mod line;
 mod meta;
 mod package;
 mod target;
+mod write;
 
 pub use directory::Directory;
 pub use entry::EntryKind;

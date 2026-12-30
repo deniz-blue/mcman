@@ -9,7 +9,7 @@ use mcman_model::{
         jenkins::JenkinsAddon,
         neoforge::NeoForgeAddon,
         papermc::PaperMcAddon,
-        AddonMeta, AddonSource,
+        AddonSource,
     },
     platform::{Platform, PlatformKind},
 };
@@ -17,7 +17,7 @@ use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Result};
 
 use super::format::{Jar, Software, VersionOrLatest};
-use crate::project::ManifestEntry;
+use crate::project::placed::PlacedAddon;
 
 const BUNGEECORD_JENKINS: &str = "https://ci.md-5.net";
 const PURPUR_API: &str = "https://api.purpurmc.org/v2/purpur";
@@ -77,7 +77,7 @@ impl ServerJar {
     pub fn into_platforms_and_entry(
         self,
         minecraft: Option<String>,
-    ) -> (Vec<Platform>, Option<ManifestEntry>) {
+    ) -> (Vec<Platform>, Option<PlacedAddon>) {
         let mut platforms = vec![Platform {
             version: minecraft,
             ..Platform::unpinned(PlatformKind::Minecraft)
@@ -86,7 +86,7 @@ impl ServerJar {
             platforms.push(self.platform);
         }
 
-        (platforms, self.source.map(ManifestEntry::server_jar))
+        (platforms, self.source.map(PlacedAddon::server_jar))
     }
 
     fn fabric(loader: Option<String>, installer: Option<String>) -> Self {
@@ -176,13 +176,8 @@ impl ServerJar {
     }
 }
 
-impl ManifestEntry {
+impl PlacedAddon {
     pub fn server_jar(source: AddonSource) -> Self {
-        Self {
-            directory: RelativePath::root(),
-            side: Side::Server,
-            meta: AddonMeta::default(),
-            source,
-        }
+        Self::new(RelativePath::root(), Side::Server, source)
     }
 }

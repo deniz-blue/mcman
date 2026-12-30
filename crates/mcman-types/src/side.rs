@@ -4,7 +4,7 @@ use miette::Diagnostic;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Side {
     Client,
@@ -22,6 +22,10 @@ impl Side {
             Self::Server => "server",
             Self::Both => "both",
         }
+    }
+
+    pub fn narrowed(self) -> Option<Self> {
+        Some(self).filter(|side| *side != Self::Both)
     }
 
     pub fn overlaps(self, other: Side) -> bool {

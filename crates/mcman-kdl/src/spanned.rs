@@ -14,6 +14,12 @@ impl<T> Spanned<T> {
     }
 }
 
+impl<T> From<T> for Spanned<T> {
+    fn from(value: T) -> Self {
+        Self::new(value, SourceSpan::from((0, 0)))
+    }
+}
+
 impl<T> Deref for Spanned<T> {
     type Target = T;
 

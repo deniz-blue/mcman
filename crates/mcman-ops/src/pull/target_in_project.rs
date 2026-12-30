@@ -10,7 +10,7 @@ use miette::{Result, SourceSpan};
 use crate::{
     install::PathContent,
     package_cache::ObjectFile,
-    project::{Project, LOOSE_FILES_FOLDERS},
+    project::{loose_files::loose_files_folder, Project},
     pull::{
         cache::ChangeCache,
         change::{NewUse, ProjectCopy},
@@ -103,7 +103,7 @@ impl TargetInProject<'_> {
     }
 
     pub async fn unused_folder(&self, listed: &RelativePath) -> Result<Option<PathBuf>> {
-        let base = self.loose_files_folder(&self.others_reached(listed, None));
+        let base = self.loose_files_folder_for(&self.others_reached(listed, None));
         let own = self.own_files_folder();
 
         for base in [base, own.as_str()] {
@@ -139,7 +139,7 @@ impl TargetInProject<'_> {
         file: ObjectFile,
     ) -> Result<ProjectCopy> {
         let directory = file.path.parent().unwrap_or_default();
-        let base = self.loose_files_folder(&self.others_reached(&directory, None));
+        let base = self.loose_files_folder_for(&self.others_reached(&directory, None));
         let first = Path::new(base).join(&file.path);
         let own = Path::new(&self.own_files_folder()).join(&file.path);
 
@@ -162,7 +162,7 @@ impl TargetInProject<'_> {
         format!("{}-files", self.flat.target.name)
     }
 
-    fn loose_files_folder(&self, others: &[String]) -> &'static str {
+    fn loose_files_folder_for(&self, others: &[String]) -> &'static str {
         let mut sides = self
             .project
             .flat
@@ -175,13 +175,8 @@ impl TargetInProject<'_> {
         let only = sides
             .next()
             .filter(|first| sides.all(|side| side == *first));
-        let [any, client, server] = LOOSE_FILES_FOLDERS;
 
-        match only {
-            Some(Side::Client) => client,
-            Some(Side::Server) => server,
-            Some(Side::Both) | None => any,
-        }
+        loose_files_folder(only.unwrap_or_default())
     }
 
     async fn content_at(&self, cache: &ChangeCache, path: &Path) -> Result<Option<ObjectKey>> {

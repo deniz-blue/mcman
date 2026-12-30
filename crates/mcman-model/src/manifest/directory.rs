@@ -2,7 +2,8 @@ use std::iter::once;
 
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{
-    ChildNode, EntryDescription, KdlMaybeRead, KdlNamedNode, KdlRead, Reader, Spanned, ValueKind,
+    push_child, ChildNode, EntryDescription, KdlMaybeRead, KdlNamedNode, KdlNode, KdlRead,
+    KdlWrite, Reader, Spanned, ValueKind,
 };
 use mcman_types::Side;
 
@@ -28,6 +29,15 @@ pub struct Directory {
 impl KdlNamedNode for Directory {
     const NODE_NAME: &'static str = "dir";
     const MEANING: &'static str = "Create a folder";
+}
+
+impl KdlWrite for Directory {
+    fn write(&self, node: &mut KdlNode) {
+        node.push(self.path.to_string());
+        for child in self.entry_nodes() {
+            push_child(node, child);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -86,6 +96,45 @@ impl DirectoryReading {
 impl Directory {
     pub fn is_empty(&self) -> bool {
         self.addons.is_empty() && self.packages.is_empty()
+    }
+
+    pub fn shared_side(&self) -> Option<Side> {
+        let addons = self.addons.iter().map(|addon| addon.meta.side);
+        let packages = self.packages.iter().map(|package| package.meta.side);
+        let mut sides = addons.chain(packages);
+        let first = sides.next()?;
+
+        first.filter(|_| sides.all(|side| side == first))
+    }
+
+    pub(super) fn without_sides(&self) -> Self {
+        let mut unsided = self.clone();
+        for addon in &mut unsided.addons {
+            addon.value.meta.side = None;
+        }
+        for package in &mut unsided.packages {
+            package.value.meta.side = None;
+        }
+
+        unsided
+    }
+
+    pub(super) fn nodes_in_parent(&self) -> Vec<KdlNode> {
+        if self.path.is_root() {
+            self.entry_nodes()
+        } else {
+            vec![self.to_named_kdl()]
+        }
+    }
+
+    fn entry_nodes(&self) -> Vec<KdlNode> {
+        let addons = self.addons.iter().map(|addon| addon.value.to_named_kdl());
+        let packages = self
+            .packages
+            .iter()
+            .map(|package| package.value.to_named_kdl());
+
+        addons.chain(packages).collect()
     }
 
     pub(crate) fn retain_installed_on(&mut self, target_side: Side) {

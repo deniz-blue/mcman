@@ -2,7 +2,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{
     curseforge::CurseForgeAddon, download::DownloadAddon, github::GitHubAddon, hangar::HangarAddon,
     jenkins::JenkinsAddon, maven::MavenAddon, modrinth::ModrinthAddon, spigot::SpigotAddon,
-    AddonMeta, AddonSource, OptionalInstall,
+    AddonSource, OptionalInstall,
 };
 use mcman_types::Side;
 use miette::{miette, IntoDiagnostic, Report, Result};
@@ -10,13 +10,13 @@ use miette::{miette, IntoDiagnostic, Report, Result};
 use super::format::{
     Addons, ClientSideMod, Download, GithubRelease, Jenkins, Maven, Project, Url, World,
 };
-use crate::project::ManifestEntry;
+use crate::project::placed::PlacedAddon;
 
 impl Addons {
-    pub fn into_entries(self) -> Result<Vec<ManifestEntry>> {
+    pub fn into_entries(self) -> Result<Vec<PlacedAddon>> {
         let mods = self.mods.into_iter();
         let mods = mods.map(|download| download.into_entry("mods", Side::Both));
-        let clientside = self.clientsidemods.into_iter().map(ManifestEntry::try_from);
+        let clientside = self.clientsidemods.into_iter().map(PlacedAddon::try_from);
         let plugins = self.plugins.into_iter();
         let plugins = plugins.map(|download| download.into_entry("plugins", Side::Both));
         let datapacks = self
@@ -32,7 +32,7 @@ impl Addons {
 }
 
 impl World {
-    fn into_datapack_entries(self, name: &str) -> impl Iterator<Item = Result<ManifestEntry>> {
+    fn into_datapack_entries(self, name: &str) -> impl Iterator<Item = Result<PlacedAddon>> {
         let directory = format!("{name}/datapacks");
 
         self.datapacks
@@ -42,22 +42,19 @@ impl World {
 }
 
 impl Download {
-    pub fn into_entry(self, directory: &str, side: Side) -> Result<ManifestEntry> {
-        Ok(ManifestEntry {
-            directory: RelativePath::parse(directory).into_diagnostic()?,
-            side,
-            meta: AddonMeta::default(),
-            source: self.try_into()?,
-        })
+    pub fn into_entry(self, directory: &str, side: Side) -> Result<PlacedAddon> {
+        let directory = RelativePath::parse(directory).into_diagnostic()?;
+
+        Ok(PlacedAddon::new(directory, side, self.try_into()?))
     }
 }
 
-impl TryFrom<ClientSideMod> for ManifestEntry {
+impl TryFrom<ClientSideMod> for PlacedAddon {
     type Error = Report;
 
     fn try_from(client_mod: ClientSideMod) -> Result<Self> {
         let mut entry = client_mod.download.into_entry("mods", Side::Client)?;
-        entry.meta.optional = client_mod.optional.then(|| OptionalInstall {
+        entry.addon.meta.optional = client_mod.optional.then(|| OptionalInstall {
             on_by_default: false,
             description: client_mod.desc.filter(|text| !text.is_empty()),
         });
