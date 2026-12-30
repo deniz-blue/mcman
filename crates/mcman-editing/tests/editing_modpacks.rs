@@ -281,7 +281,7 @@ async fn an_mrpack_shows_downloads_and_overrides_with_their_sides() {
         Some(PackFile::Archive(ModpackKind::Mrpack, path.clone()))
     );
     let mut open = opened(&path);
-    assert!(entry(&open, "mods/sodium.jar").modrinth.is_none());
+    assert!(entry(&open, "mods/sodium.jar").modrinth().is_none());
     assert_eq!(
         open.document.hashes_to_identify(),
         [sha512("old"), sha512("other")]
@@ -294,9 +294,8 @@ async fn an_mrpack_shows_downloads_and_overrides_with_their_sides() {
     assert_eq!(header.loaders, ["fabric"]);
     let sodium = entry(&open, "mods/sodium.jar");
     assert_eq!(sodium.side.own, Some(Side::Client));
-    let modrinth = sodium.modrinth.unwrap();
-    assert_eq!(modrinth.project, "AANobbMI");
-    assert_eq!(modrinth.version_id.as_deref(), Some("OldVers1"));
+    assert_eq!(sodium.modrinth().unwrap().id, "AANobbMI");
+    assert_eq!(sodium.modrinth_version_id(), Some("OldVers1"));
     assert_eq!(
         entry(&open, "client-overrides/config/b.toml").side.own,
         Some(Side::Client)
@@ -358,8 +357,8 @@ async fn an_mrpack_edit_keeps_what_it_does_not_touch() {
             release: release("2"),
         },
     );
-    let updated = entry(&open, "mods/sodium-2.jar").modrinth.expect("known");
-    assert_eq!(updated.version_id.as_deref(), Some("NewVers1"));
+    let updated = entry(&open, "mods/sodium-2.jar");
+    assert_eq!(updated.modrinth_version_id(), Some("NewVers1"));
     apply(
         &mut open,
         &Edit::SetSide {

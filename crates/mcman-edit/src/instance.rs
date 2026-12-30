@@ -18,7 +18,7 @@ use crate::{
     modpack::{check_project_is_new, file_name, folder_at, joined},
     packwiz::metafile,
     Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
-    FileRewrite, InsertionPoint, ModrinthRef, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    FileRewrite, InsertionPoint, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 pub const CONTENT_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -168,16 +168,11 @@ impl InstanceDocument {
             Some(source) => source.kind(),
             None => AddonKind::File,
         }));
-        if let Some(AddonSource::Modrinth(found)) = &source {
-            entry.modrinth = Some(ModrinthRef {
-                project: found.id.clone(),
-                version_id: found.version.clone(),
-                sha512: self.sha512_of(path).map(str::to_owned),
-                loader: None,
-            });
+        entry.addon = source;
+        if entry.modrinth().is_some() {
+            entry.sha512 = self.sha512_of(path).map(str::to_owned);
             entry.version_field = Some("version");
         }
-        entry.addon = source;
         entry.details = [
             (
                 "file",
@@ -191,7 +186,7 @@ impl InstanceDocument {
         .collect();
         entry.actions = Actions {
             remove: true,
-            update: entry.modrinth.is_some(),
+            update: entry.modrinth().is_some(),
             ..Actions::NONE
         };
 
@@ -291,7 +286,7 @@ impl InstanceDocument {
         let is_disabled = content.file_name != content.name_when_enabled();
         let indexed = self.indexed_at(&id.0);
         let entry = Entry::find(&self.entries(), id).ok_or(EditError::NoSuchEntry)?;
-        let held = entry.modrinth.ok_or(EditError::Unsupported)?;
+        let held = entry.modrinth().ok_or(EditError::Unsupported)?;
 
         let name = file_name(&release.file_name)?;
         let suffix = if is_disabled { DISABLED_SUFFIX } else { "" };
@@ -323,7 +318,7 @@ impl InstanceDocument {
                 .unwrap_or(&entry.name)
                 .to_owned();
             let at = self.free_metafile(&folder, &title);
-            let text = metafile::of_release(&held.project, &title, release)?;
+            let text = metafile::of_release(&held.id, &title, release)?;
             self.files.current.insert(at, FileContents::Text(text));
         }
 

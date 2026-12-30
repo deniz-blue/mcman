@@ -4,11 +4,15 @@ use mcman_io::relative_path::RelativePath;
 use mcman_kdl::AllowedValue;
 use mcman_model::{
     addons::{
-        channel::Channel, download::DownloadAddon, version_request::VersionRequest, AddonKind,
-        AddonSource,
+        channel::Channel,
+        download::DownloadAddon,
+        modrinth::{looks_like_version_id, ModrinthAddon},
+        version_request::VersionRequest,
+        AddonKind, AddonSource,
     },
     manifest::PackFormat,
     platform::PlatformKind,
+    satisfies::exact_version,
 };
 use mcman_types::Side;
 
@@ -135,14 +139,6 @@ pub struct EntryField {
     pub is_argument: bool,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ModrinthRef {
-    pub project: String,
-    pub version_id: Option<String>,
-    pub sha512: Option<String>,
-    pub loader: Option<String>,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OnDisk {
     pub path: PathBuf,
@@ -175,7 +171,7 @@ pub struct Entry {
     pub problem: Option<String>,
     pub side: Inheritable<Side>,
     pub overwrite: Inheritable<bool>,
-    pub modrinth: Option<ModrinthRef>,
+    pub sha512: Option<String>,
     pub folder: String,
     pub details: Vec<(&'static str, String)>,
     pub on_disk: Option<OnDisk>,
@@ -204,7 +200,7 @@ impl Entry {
             problem: None,
             side: Inheritable::default(),
             overwrite: Inheritable::default(),
-            modrinth: None,
+            sha512: None,
             folder: String::new(),
             details: Vec::new(),
             on_disk: None,
@@ -216,6 +212,19 @@ impl Entry {
             header_here: None,
             children: Vec::new(),
         }
+    }
+
+    pub fn modrinth(&self) -> Option<&ModrinthAddon> {
+        match &self.addon {
+            Some(AddonSource::Modrinth(addon)) => Some(addon),
+            _ => None,
+        }
+    }
+
+    pub fn modrinth_version_id(&self) -> Option<&str> {
+        let pin = exact_version(self.modrinth()?.version.as_deref())?;
+
+        looks_like_version_id(pin).then_some(pin)
     }
 
     pub fn channel(&self) -> Option<Channel> {
@@ -244,7 +253,7 @@ impl Entry {
 
                 own == Side::Both || own == side
             })
-            .filter_map(|entry| Some(entry.modrinth.as_ref()?.project.clone()))
+            .filter_map(|entry| Some(entry.modrinth()?.id.clone()))
             .collect()
     }
 

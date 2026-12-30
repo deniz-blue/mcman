@@ -48,12 +48,12 @@ pub struct EntryKey {
 
 impl EntryKey {
     pub fn of(entry: &Entry) -> Option<EntryKey> {
-        let modrinth = entry.modrinth.as_ref()?;
+        let modrinth = entry.modrinth()?;
         let here = entry.header_here.as_deref();
 
         Some(EntryKey {
-            project: modrinth.project.clone(),
-            version_id: modrinth.version_id.clone(),
+            project: modrinth.id.clone(),
+            version_id: entry.modrinth_version_id().map(str::to_owned),
             version: entry.version.clone(),
             channel: entry.channel(),
             loader: modrinth.loader.clone(),
@@ -83,7 +83,7 @@ struct ProjectLookup<'a> {
 
 fn add_lookups<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<ProjectLookup<'a>>) {
     for entry in Entry::walk(entries) {
-        if let Some(modrinth) = &entry.modrinth {
+        if let Some(modrinth) = entry.modrinth() {
             let here = entry.header_here.as_deref().unwrap_or(header);
             let loaders = match &modrinth.loader {
                 Some(loader) => vec![loader.clone()],
@@ -92,7 +92,7 @@ fn add_lookups<'a>(entries: &'a [Entry], header: &PackHeader, found: &mut Vec<Pr
 
             found.push(ProjectLookup {
                 entry,
-                project: &modrinth.project,
+                project: &modrinth.id,
                 loaders,
                 minecraft: here.minecraft.clone(),
             });
@@ -185,8 +185,8 @@ async fn held_versions(
 ) -> Result<Vec<ModrinthVersion>> {
     let ids: Vec<ModrinthVersionId> = wanted
         .iter()
-        .filter_map(|wanted| wanted.entry.modrinth.as_ref()?.version_id.clone())
-        .map(ModrinthVersionId)
+        .filter_map(|wanted| wanted.entry.modrinth_version_id())
+        .map(|id| ModrinthVersionId(id.to_owned()))
         .collect();
     fetch_versions(client, &ids).await.into_diagnostic()
 }
@@ -195,9 +195,9 @@ fn current_of<'a>(
     wanted: &ProjectLookup,
     held: &'a [ModrinthVersion],
 ) -> Option<&'a ModrinthVersion> {
-    let id = wanted.entry.modrinth.as_ref()?.version_id.as_ref()?;
+    let id = wanted.entry.modrinth_version_id()?;
 
-    held.iter().find(|version| &version.id.0 == id)
+    held.iter().find(|version| version.id.0 == id)
 }
 
 fn describe(
@@ -258,8 +258,7 @@ async fn latest_by_hash(
     let mut groups: BTreeMap<Filters, Vec<(&ProjectLookup, &String)>> = BTreeMap::new();
 
     for wanted in wanted {
-        let modrinth = wanted.entry.modrinth.as_ref();
-        if let Some(hash) = modrinth.and_then(|modrinth| modrinth.sha512.as_ref()) {
+        if let Some(hash) = &wanted.entry.sha512 {
             let types = types_from(least_stable_to_offer(wanted, held)).len();
             let filters = (wanted.loaders.clone(), wanted.minecraft.clone(), types);
             let group = groups.entry(filters);
@@ -301,10 +300,8 @@ async fn latest_by_project(
     held: &[ModrinthVersion],
 ) -> Result<HashMap<EntryId, Latest>> {
     let unhashed = wanted.iter().filter(|wanted| {
-        let modrinth = wanted.entry.modrinth.as_ref();
-
         current_of(wanted, held).is_none() && wanted.entry.pinned
-            || modrinth.is_some_and(|m| m.sha512.is_none() && m.version_id.is_some())
+            || wanted.entry.sha512.is_none() && wanted.entry.modrinth_version_id().is_some()
     });
     let asked: Vec<_> = unhashed
         .map(|wanted| async move {

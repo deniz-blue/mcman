@@ -95,7 +95,7 @@ fn overlay(fields: &mut Vec<EntryField>, over: Vec<EntryField>) {
 }
 
 pub fn has_project(entries: &[Entry], name: &str) -> bool {
-    Entry::walk(entries).any(|entry| entry.name == name && entry.modrinth.is_some())
+    Entry::walk(entries).any(|entry| entry.name == name && entry.modrinth().is_some())
 }
 
 fn children(node: &KdlNode) -> &[KdlNode] {
@@ -191,7 +191,7 @@ fn dress(
         remove: true,
         relocate: true,
         set_side: takes_a_side,
-        update: entry.modrinth.is_some() && !inherited.in_package,
+        update: entry.modrinth().is_some() && !inherited.in_package,
         pin: !inherited.in_package
             && matches!(
                 entry.addon_kind(),

@@ -41,9 +41,8 @@ impl App {
         match addon {
             AddonSource::Modrinth(modrinth) => Entry::walk(&self.entries).any(|entry| {
                 entry
-                    .modrinth
-                    .as_ref()
-                    .is_some_and(|written| written.project == modrinth.id)
+                    .modrinth()
+                    .is_some_and(|written| written.id == modrinth.id)
                     || self
                         .info(entry)
                         .is_some_and(|info| info.slug == modrinth.id)

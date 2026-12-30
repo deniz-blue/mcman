@@ -22,8 +22,7 @@ use crate::{
         set_pack_field, PackField,
     },
     Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileContents,
-    FileRewrite, Inheritable, InsertionPoint, ModrinthRef, NewAddon, PackDocument, PackHeader,
-    ReleaseFile,
+    FileRewrite, Inheritable, InsertionPoint, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -45,19 +44,10 @@ fn addon_of(
     entry: &mut Entry,
 ) -> Option<AddonSource> {
     match (provider, &source.id) {
-        (PackweaveProvider::Modrinth, Some(id)) => {
-            entry.modrinth = Some(ModrinthRef {
-                project: id.clone(),
-                version_id: source.version_id.clone(),
-                sha512: source.sha512.clone(),
-                loader: None,
-            });
-
-            Some(AddonSource::Modrinth(ModrinthAddon::new(
-                id,
-                source.version_id.clone(),
-            )))
-        }
+        (PackweaveProvider::Modrinth, Some(id)) => Some(AddonSource::Modrinth(ModrinthAddon::new(
+            id,
+            source.version_id.clone(),
+        ))),
         (PackweaveProvider::Curseforge, Some(id)) => {
             entry.version = source.version_id.clone();
 
@@ -227,6 +217,7 @@ impl PackweaveDocument {
         entry.is_disabled = content.disabled;
         entry.pinned = written["pinned"].as_bool() == Some(true);
         entry.addon = addon_of(content.preferred, &source, &mut entry);
+        entry.sha512 = source.sha512.clone();
         let kind = entry
             .addon
             .as_ref()

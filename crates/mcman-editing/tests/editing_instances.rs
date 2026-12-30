@@ -151,7 +151,7 @@ async fn an_instance_shows_what_each_jar_is() {
     assert_eq!(header.loaders, ["fabric"]);
     let indexed = entry(&open, "indexed.jar");
     assert_eq!(indexed.kind, EntryKind::Addon);
-    assert_eq!(indexed.modrinth.expect("known").project, "AANobbMI");
+    assert_eq!(indexed.modrinth().expect("known").id, "AANobbMI");
     assert_eq!(entry(&open, "unknown.jar").name, "Unknown Mod");
     assert_eq!(entry(&open, "unknown.jar").kind, EntryKind::File);
     assert!(entry(&open, "off.jar.disabled").is_disabled);
@@ -224,11 +224,8 @@ async fn saving_an_instance_changes_only_what_the_edit_is_about() {
 
     let again = opened(&project);
     assert_eq!(
-        entry(&again, "fresh.jar")
-            .modrinth
-            .expect("known")
-            .version_id,
-        Some("FreshVr1".to_owned())
+        entry(&again, "fresh.jar").modrinth_version_id(),
+        Some("FreshVr1")
     );
 }
 

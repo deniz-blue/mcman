@@ -9,7 +9,7 @@ use toml_edit::{DocumentMut, Item};
 use crate::{
     directories::in_directories,
     packwiz::{PackwizFolderPack, METAFILE_SUFFIX},
-    Actions, Entry, EntryId, EntryKind, EntrySource, Inheritable, ModrinthRef, PackHeader,
+    Actions, Entry, EntryId, EntryKind, EntrySource, Inheritable, PackHeader,
 };
 
 pub fn header(pack: &PackwizFolderPack) -> PackHeader {
@@ -62,7 +62,6 @@ fn string(item: Option<&Item>) -> Option<String> {
 fn describe(entry: &mut Entry, metafile: &DocumentMut) {
     let download = metafile.get("download");
     let update = metafile.get("update");
-    let modrinth = update.and_then(|update| update.get("modrinth"));
     let pinned = metafile.get("pin").and_then(Item::as_bool) == Some(true);
     let hash_format = string(download.and_then(|d| d.get("hash-format")));
     let hash = string(download.and_then(|d| d.get("hash")));
@@ -74,24 +73,17 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
         own: string(metafile.get("side")).and_then(|side| side.parse().ok()),
         inherited: None,
     };
-    entry.modrinth = modrinth.and_then(|modrinth| {
-        Some(ModrinthRef {
-            project: string(modrinth.get("mod-id"))?,
-            version_id: string(modrinth.get("version")),
-            sha512: hash
-                .clone()
-                .filter(|_| hash_format.as_deref() == Some(ChecksumAlgorithm::Sha512.name())),
-            loader: None,
-        })
-    });
-    let kind = match (&entry.modrinth, update.and_then(|u| u.get("curseforge"))) {
+    entry.addon = updated_from(update);
+    entry.sha512 = hash
+        .clone()
+        .filter(|_| hash_format.as_deref() == Some(ChecksumAlgorithm::Sha512.name()));
+    let kind = match (entry.modrinth(), update.and_then(|u| u.get("curseforge"))) {
         (Some(_), _) => AddonKind::Modrinth,
         (None, Some(_)) => AddonKind::CurseForge,
         (None, None) => AddonKind::Download,
     };
     entry.source = Some(EntrySource::Addon(kind));
-    entry.addon = updated_from(entry.modrinth.as_ref(), update);
-    entry.version_field = entry.modrinth.is_some().then_some("version");
+    entry.version_field = entry.modrinth().is_some().then_some("version");
     let curseforge = update
         .and_then(|update| update.get("curseforge"))
         .and_then(|curseforge| curseforge.get("project-id"))
@@ -113,19 +105,22 @@ fn describe(entry: &mut Entry, metafile: &DocumentMut) {
         remove: true,
         relocate: true,
         set_side: true,
-        update: entry.modrinth.is_some() && !pinned,
+        update: entry.modrinth().is_some() && !pinned,
         pin: false,
     };
 }
 
-fn updated_from(modrinth: Option<&ModrinthRef>, update: Option<&Item>) -> Option<AddonSource> {
+fn updated_from(update: Option<&Item>) -> Option<AddonSource> {
+    let update = update?;
+    let modrinth = update.get("modrinth").and_then(|modrinth| {
+        let project = string(modrinth.get("mod-id"))?;
+
+        Some(ModrinthAddon::new(project, string(modrinth.get("version"))))
+    });
     if let Some(modrinth) = modrinth {
-        return Some(AddonSource::Modrinth(ModrinthAddon::new(
-            &modrinth.project,
-            modrinth.version_id.clone(),
-        )));
+        return Some(AddonSource::Modrinth(modrinth));
     }
-    let curseforge = update?.get("curseforge")?;
+    let curseforge = update.get("curseforge")?;
     let number = |key| curseforge.get(key).and_then(Item::as_integer);
 
     Some(AddonSource::CurseForge(CurseForgeAddon {

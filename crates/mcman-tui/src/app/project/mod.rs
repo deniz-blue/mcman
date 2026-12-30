@@ -77,8 +77,8 @@ pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
     if entry.is_missing_its_name {
         return None;
     }
-    if let Some(modrinth) = &entry.modrinth {
-        return Some((SourceKind::Modrinth, modrinth.project.clone()));
+    if let Some(modrinth) = entry.modrinth() {
+        return Some((SourceKind::Modrinth, modrinth.id.clone()));
     }
     let source = match entry.addon_kind()? {
         AddonKind::CurseForge => SourceKind::CurseForge,
@@ -238,8 +238,7 @@ impl App {
     fn view_of_entry(&self, entry: &Entry) -> Option<ProjectView> {
         let (source, project) = project_of(entry)?;
         let loader = entry
-            .modrinth
-            .as_ref()
+            .modrinth()
             .and_then(|modrinth| modrinth.loader.clone());
         let header = self.header_of(Some(entry));
         let loaders = match loader {

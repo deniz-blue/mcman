@@ -72,17 +72,17 @@ fn update_all(entries: &PackEntries) -> Option<QuickFix> {
 }
 
 async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
-    let modrinth = entry.modrinth.as_ref().filter(|_| !entry.pinned)?;
+    let modrinth = entry.modrinth().filter(|_| !entry.pinned)?;
     let header = entries.header();
     let loaders = match &modrinth.loader {
         Some(loader) => vec![loader.clone()],
         None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
     };
-    let locked = modrinth.version_id.as_deref();
+    let locked = entry.modrinth_version_id();
     let request = locked.map_or_else(|| entry.version_request(), VersionRequest::Exact);
     let found = release_taken(
         context,
-        &modrinth.project,
+        &modrinth.id,
         loaders,
         header.minecraft.as_deref(),
         request,
@@ -114,7 +114,7 @@ async fn add_needed(
     entries: &PackEntries,
     entry: &Entry,
 ) -> Option<QuickFix> {
-    let modrinth = entry.modrinth.as_ref()?;
+    let modrinth = entry.modrinth()?;
     let info = entries.info(entry)?;
     let place = InsertionPoint::After(entry.id.clone());
     let mut without = entries.pack().clone();
@@ -131,7 +131,7 @@ async fn add_needed(
             InsertionPoint::Into(EntryId(parent.to_owned()))
         });
     let wanted = AddonSource::Modrinth(ModrinthAddon::new(
-        &modrinth.project,
+        &modrinth.id,
         entry.version.clone().filter(|_| entry.pinned),
     ));
     let kind = ProjectKind::in_folder(&entry.folder, &entries.header().loaders);

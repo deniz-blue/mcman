@@ -30,8 +30,8 @@ pub fn projects_present(text: &str, place: &InsertionPoint, side: Side) -> Vec<S
     found
         .iter()
         .filter(|existing| covers(&existing.reach, &inherited) || covers(&existing.reach, &own))
-        .filter_map(|existing| existing.entry.modrinth.as_ref())
-        .map(|modrinth| modrinth.project.clone())
+        .filter_map(|existing| existing.entry.modrinth())
+        .map(|modrinth| modrinth.id.clone())
         .collect()
 }
 

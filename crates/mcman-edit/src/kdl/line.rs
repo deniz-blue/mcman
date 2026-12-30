@@ -2,7 +2,7 @@ use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{KdlNamedNode, NodeDescription, Position};
 use mcman_model::{
-    addons::{file::FileAddon, modrinth::looks_like_version_id, Addon, AddonKind, AddonSource},
+    addons::{file::FileAddon, Addon, AddonKind, AddonSource},
     manifest::{Exclude, IncludedFrom, Line, PackageSelection, Target, TargetMeta},
     package::build::{steps::execute::ExecuteStep, PackageBuild},
     platform::Platform,
@@ -12,7 +12,7 @@ use mcman_model::{
 use crate::{
     entry_name,
     kdl::{fields, nodes},
-    Entry, EntryField, EntryId, EntryKind, EntrySource, FieldKind, ModrinthRef,
+    Entry, EntryField, EntryId, EntryKind, EntrySource, FieldKind,
 };
 
 pub fn entry_of(node: &KdlNode, id: EntryId, description: Option<&NodeDescription>) -> Entry {
@@ -118,19 +118,8 @@ fn used(id: EntryId, source: &AddonSource, node: &KdlNode, description: &NodeDes
     entry.version_field = source.version_entry().map(|version| version.name);
     entry.fields = fields::of_source(source, node, description);
 
-    match source {
-        AddonSource::File(file) => entry.details.extend(installed_as(file)),
-        AddonSource::Modrinth(modrinth) => {
-            entry.modrinth = Some(ModrinthRef {
-                version_id: exact_version(modrinth.version.as_deref())
-                    .filter(|pin| looks_like_version_id(pin))
-                    .map(str::to_owned),
-                project: modrinth.id.clone(),
-                loader: modrinth.loader.clone(),
-                ..ModrinthRef::default()
-            });
-        }
-        _ => {}
+    if let AddonSource::File(file) = source {
+        entry.details.extend(installed_as(file));
     }
 
     entry

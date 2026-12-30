@@ -18,7 +18,7 @@ use crate::{
         pack_entry_of, set_pack_field, PackField,
     },
     Actions, DocumentKind, Edit, EditError, Entry, EntryId, EntryKind, EntrySource, FileRewrite,
-    Inheritable, InsertionPoint, ModrinthRef, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Inheritable, InsertionPoint, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -292,15 +292,10 @@ fn download_entry(file: &MrpackFile, found: Option<&ModrinthAddon>) -> Entry {
     };
     entry.source = Some(EntrySource::Addon(kind));
     entry.addon = found.cloned().map(AddonSource::Modrinth);
-    entry.modrinth = found.map(|found| ModrinthRef {
-        project: found.id.clone(),
-        version_id: found.version.clone(),
-        sha512: file
-            .hashes
-            .get(ChecksumAlgorithm::Sha512)
-            .map(str::to_owned),
-        loader: None,
-    });
+    entry.sha512 = file
+        .hashes
+        .get(ChecksumAlgorithm::Sha512)
+        .map(str::to_owned);
     entry.version_field = found.is_some().then_some("version");
     let env = file.env.map(|env| {
         let word = |support| match support {
@@ -327,7 +322,7 @@ fn download_entry(file: &MrpackFile, found: Option<&ModrinthAddon>) -> Entry {
         remove: true,
         relocate: true,
         set_side: true,
-        update: entry.modrinth.is_some(),
+        update: entry.modrinth().is_some(),
         pin: false,
     };
 

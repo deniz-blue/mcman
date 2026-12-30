@@ -17,7 +17,7 @@ pub use document::{
 pub use edit::{Edit, EditError, FieldValue, InsertionPoint, NewAddon, ReleaseFile};
 pub use entry::{
     entry_name, Actions, Entry, EntryField, EntryId, EntryKind, EntrySource, FieldKind,
-    Inheritable, ModrinthRef, OnDisk,
+    Inheritable, OnDisk,
 };
 pub use files::FileContents;
 pub use mcman_kdl::AllowedValue;

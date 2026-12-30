@@ -87,12 +87,9 @@ impl LockedVersions {
         if let Some(hash) = sha512 {
             entry.details.push(("hash", format!("sha512 {hash}")));
         }
-        if let Some(modrinth) = &mut entry.modrinth {
-            modrinth.version_id = Some(origin.version_id.clone());
-            modrinth.sha512 = sha512.map(str::to_owned);
-        }
         if let Some(AddonSource::Modrinth(addon)) = &mut entry.addon {
             addon.version = Some(origin.version_id.clone());
+            entry.sha512 = sha512.map(str::to_owned);
         }
     }
 }
