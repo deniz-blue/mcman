@@ -69,7 +69,7 @@ fn it_opens_on_a_search_of_every_site_with_nothing_filtered() {
 
     assert_eq!(request.source, SourceKind::Modrinth);
     assert_eq!(request.kind, None);
-    assert_eq!(request.header.minecraft, None);
+    assert_eq!(request.header.minecraft(), None);
     assert!(request.header.loaders.is_empty());
     let screen = render(&mut app, SIZE);
     for part in [
@@ -99,7 +99,7 @@ fn words_are_searched_for_within_the_filters() {
     let request = searched(&mut app);
 
     assert_eq!(request.text, "create");
-    assert_eq!(request.header.minecraft.as_deref(), Some("1.21.1"));
+    assert_eq!(request.header.minecraft(), Some("1.21.1"));
     assert_eq!(request.header.loaders, ["fabric"]);
     assert!(render(&mut app, SIZE).contains("1.21.1 · fabric"));
 }

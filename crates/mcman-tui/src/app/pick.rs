@@ -79,7 +79,7 @@ impl App {
     ) {
         let wanted = VersionsWanted {
             platform,
-            minecraft: self.header_of(Some(entry)).minecraft.clone(),
+            minecraft: self.header_of(Some(entry)).minecraft().map(str::to_owned),
         };
         let latest = (!field.required).then(|| PickOption {
             label: "latest".to_owned(),

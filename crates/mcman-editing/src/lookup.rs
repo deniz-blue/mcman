@@ -59,7 +59,7 @@ impl EntryKey {
             loader: modrinth.loader.clone(),
             folder: entry.folder.clone(),
             loaders_here: here.map(|here| here.loaders.clone()).unwrap_or_default(),
-            minecraft_here: here.and_then(|here| here.minecraft.clone()),
+            minecraft_here: here.and_then(|here| here.minecraft().map(str::to_owned)),
         })
     }
 }
@@ -95,7 +95,7 @@ fn wanted_in<'a>(entries: &'a [Entry], pack: &PackHeader) -> Vec<ProjectLookup<'
                 entry,
                 project: &modrinth.id,
                 loaders,
-                minecraft: header.minecraft.clone(),
+                minecraft: header.minecraft().map(str::to_owned),
             })
         })
         .collect()

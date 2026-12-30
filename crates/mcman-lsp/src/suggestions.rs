@@ -65,7 +65,7 @@ async fn projects(
         return Vec::new();
     };
     let header = PackHeader {
-        minecraft: surroundings.minecraft().map(str::to_owned),
+        platforms: surroundings.platforms.clone(),
         loaders: surroundings.platform_loaders(),
         ..PackHeader::default()
     };

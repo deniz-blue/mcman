@@ -15,7 +15,7 @@ impl PackHeader {
 
     pub(crate) fn version_details(&self) -> Vec<(&'static str, String)> {
         [
-            ("minecraft", self.minecraft.clone().unwrap_or_default()),
+            ("minecraft", self.minecraft().unwrap_or_default().to_owned()),
             ("loader", self.loaders.join(", ")),
         ]
         .into_iter()
@@ -32,7 +32,6 @@ impl PackHeader {
         Self {
             targets: Vec::new(),
             name,
-            minecraft: versions.get("minecraft").map(|&version| version.clone()),
             platforms: versions
                 .iter()
                 .filter_map(|(platform, version)| platform_named(platform, version))

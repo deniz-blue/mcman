@@ -215,7 +215,7 @@ async fn plan_modrinth(
             ctx,
             project.id.as_str(),
             kind.loaders(&header.loaders),
-            header.minecraft.as_deref(),
+            header.minecraft(),
         )
         .await?;
 

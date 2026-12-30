@@ -5,7 +5,7 @@ use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlNamedNode;
 use mcman_model::{
     addons::{modrinth::ModrinthAddon, Addon},
-    manifest::TargetType,
+    manifest::Target,
     platform::{Platform, PlatformKind},
 };
 use mcman_types::Side;
@@ -18,13 +18,16 @@ use crate::{
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PackHeader {
     pub name: String,
-    pub minecraft: Option<String>,
     pub loaders: Vec<String>,
     pub platforms: Vec<Platform>,
-    pub targets: Vec<TargetSummary>,
+    pub targets: Vec<Target>,
 }
 
 impl PackHeader {
+    pub fn minecraft(&self) -> Option<&str> {
+        Platform::minecraft_version(&self.platforms)
+    }
+
     pub fn platform_names(&self) -> Vec<&str> {
         let mut names: Vec<&str> = self
             .platforms
@@ -32,7 +35,7 @@ impl PackHeader {
             .filter(|platform| platform.kind != PlatformKind::Minecraft)
             .map(Platform::type_name)
             .collect();
-        if self.platforms.is_empty() {
+        if names.is_empty() {
             names = self.loaders.iter().map(String::as_str).collect();
         }
         let mut seen = Vec::new();
@@ -57,12 +60,6 @@ impl fmt::Display for LineProblem {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "line {}: {}", self.line, self.message)
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct TargetSummary {
-    pub name: String,
-    pub kind: TargetType,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -42,11 +42,7 @@ pub async fn find(
         },
         slug,
         class_id: class_of(kind),
-        game_version: request
-            .header
-            .minecraft
-            .as_deref()
-            .filter(|_| slug.is_none()),
+        game_version: request.header.minecraft().filter(|_| slug.is_none()),
         mod_loader_type: match kind {
             ProjectKind::Mod if slug.is_none() => loader_type(&request.header.loaders),
             _ => None,

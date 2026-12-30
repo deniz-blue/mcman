@@ -80,15 +80,9 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
     };
     let locked = entry.modrinth_version_id();
     let request = locked.map_or_else(|| entry.version_request(), VersionRequest::Exact);
-    let found = release_taken(
-        context,
-        &modrinth.id,
-        loaders,
-        header.minecraft.as_deref(),
-        request,
-    )
-    .await
-    .ok()??;
+    let found = release_taken(context, &modrinth.id, loaders, header.minecraft(), request)
+        .await
+        .ok()??;
     let title = format!("Pin {} to {}", entry.name, found.release.version_number);
     let edit = Edit::Pin {
         id: entry.id.clone(),

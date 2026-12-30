@@ -77,7 +77,7 @@ fn made_for(app: &App) -> Vec<Span<'static>> {
         return Vec::new();
     }
     let header = app.header_here();
-    let minecraft = header.minecraft.clone();
+    let minecraft = header.minecraft().map(str::to_owned);
     let platforms = Some(header.platform_names().join(", ")).filter(|names| !names.is_empty());
     let between = match app.icons() {
         IconSet::Plain => " - ",

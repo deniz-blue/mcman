@@ -70,7 +70,7 @@ fn search_of(request: &FindRequest) -> ModrinthSearch {
         text: request.text.trim().to_owned(),
         project_type,
         loaders,
-        game_versions: header.minecraft.clone().into_iter().collect(),
+        game_versions: header.minecraft().map(str::to_owned).into_iter().collect(),
         limit: RESULTS,
     }
 }

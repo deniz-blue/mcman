@@ -371,6 +371,6 @@ fn page_request(
         project,
         kind,
         loaders,
-        minecraft: header.minecraft.clone(),
+        minecraft: header.minecraft().map(str::to_owned),
     }
 }

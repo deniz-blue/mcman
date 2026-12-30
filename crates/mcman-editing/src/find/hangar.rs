@@ -53,8 +53,7 @@ pub async fn find(
     let platform = platform_of(&request.header.loaders);
     let minecraft = request
         .header
-        .minecraft
-        .as_deref()
+        .minecraft()
         .filter(|_| platform == HangarPlatform::Paper);
     let projects = client
         .search(request.text.trim(), platform, minecraft, RESULTS)

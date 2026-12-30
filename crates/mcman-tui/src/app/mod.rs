@@ -15,8 +15,11 @@ use mcman_editing::{
     open::OpenPack,
     save::LockProblem,
 };
-use mcman_model::addons::{modrinth::ModrinthAddon, AddonKind, AddonSource};
-use mcman_model::manifest::Line;
+use mcman_model::{
+    addons::{modrinth::ModrinthAddon, AddonKind, AddonSource},
+    manifest::Line,
+    platform::{Platform, PlatformKind},
+};
 use mcman_ops::convert::pack_file::PackFile;
 use ratatui::layout::{Position, Rect};
 use tui_input::Input;
@@ -248,7 +251,11 @@ impl App {
     pub(crate) fn read_header(&mut self) {
         self.header = self.document.header();
         if let Some(browsing) = &self.browsing {
-            self.header.minecraft.clone_from(&browsing.minecraft);
+            let minecraft = browsing.minecraft.clone().map(|version| Platform {
+                version: Some(version),
+                ..Platform::unpinned(PlatformKind::Minecraft)
+            });
+            self.header.platforms = minecraft.into_iter().collect();
             self.header.loaders = browsing.loader.iter().cloned().collect();
         }
     }

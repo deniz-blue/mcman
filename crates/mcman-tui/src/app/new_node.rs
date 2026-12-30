@@ -395,7 +395,7 @@ impl App {
             ADDON => type_name_of(self.settings.add_from),
             "target" if serves_plugins || has_a_client => "server",
             "target" => "client",
-            "platform" if header.minecraft.is_none() => PlatformKind::Minecraft.type_name(),
+            "platform" if header.minecraft().is_none() => PlatformKind::Minecraft.type_name(),
             "platform" if header.platform_names().is_empty() => PlatformKind::NeoForge.type_name(),
             "platform" => PlatformKind::Fabric.type_name(),
             _ => "packwiz",

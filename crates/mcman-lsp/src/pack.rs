@@ -5,7 +5,7 @@ use mcman_model::{
 };
 
 pub struct Surroundings {
-    platforms: Vec<Platform>,
+    pub platforms: Vec<Platform>,
     folder: String,
 }
 
