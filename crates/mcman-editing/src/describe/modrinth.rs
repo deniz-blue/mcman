@@ -95,20 +95,17 @@ impl DescribeAddon for ModrinthAddon {
     fn offline_version_page(&self) -> Option<Url> {
         page_of(&self.id, Some(exact_version(self.version.as_deref())?))
     }
+}
 
-    async fn include_in_next_fetch(&self, ctx: &AppContext) {
-        let id = ModrinthProjectId(self.id.clone());
+pub(super) async fn cache_projects(ctx: &AppContext, addons: &[&ModrinthAddon]) -> Result<()> {
+    let ids: Vec<ModrinthProjectId> = addons
+        .iter()
+        .map(|addon| ModrinthProjectId(addon.id.clone()))
+        .collect();
 
-        ctx.modrinth_projects.include_in_next_fetch(vec![id]).await;
-    }
-
-    async fn fetch_included(&self, ctx: &AppContext) -> Result<()> {
-        let client = ctx.modrinth();
-
-        ctx.modrinth_projects
-            .projects(&client, &[])
-            .await
-            .map(drop)
-            .into_diagnostic()
-    }
+    ctx.modrinth_projects
+        .projects(&ctx.modrinth(), &ids)
+        .await
+        .map(drop)
+        .into_diagnostic()
 }

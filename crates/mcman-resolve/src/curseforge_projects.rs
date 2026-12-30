@@ -16,13 +16,14 @@ struct ProjectLookups {
 }
 
 impl CurseForgeProjects {
-    pub async fn include_in_next_fetch(&self, id_or_slug: &str, file: Option<u64>) {
+    pub async fn cache_projects(
+        &self,
+        client: &CurseForgeClient,
+        pinned_files: HashMap<String, Option<u64>>,
+    ) -> Result<(), ApiError> {
         let mut lookups = self.0.lock().await;
-        lookups.wanted.insert(id_or_slug.to_owned(), file);
-    }
-
-    pub async fn fetch_included(&self, client: &CurseForgeClient) -> Result<(), ApiError> {
-        self.0.lock().await.fetch_wanted(client).await
+        lookups.wanted.extend(pinned_files);
+        lookups.fetch_wanted(client).await
     }
 
     pub async fn project(

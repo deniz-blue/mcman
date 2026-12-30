@@ -62,12 +62,6 @@ pub trait DescribeAddon: Send + Sync {
     fn offline_version_page(&self) -> Option<Url> {
         None
     }
-
-    async fn include_in_next_fetch(&self, _ctx: &AppContext) {}
-
-    async fn fetch_included(&self, _ctx: &AppContext) -> Result<()> {
-        Ok(())
-    }
 }
 
 pub fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
@@ -104,20 +98,7 @@ pub async fn all(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
         .map(|addon| (DescriptionKey::of(addon), addon))
         .collect();
 
-    for addon in wanted.values() {
-        describer(addon).include_in_next_fetch(ctx).await;
-    }
-    let one_of_each_kind: HashMap<AddonKind, &AddonSource> = wanted
-        .values()
-        .map(|addon| (addon.kind(), *addon))
-        .collect();
-    let mut unreachable = HashSet::new();
-
-    for (kind, addon) in one_of_each_kind {
-        if describer(addon).fetch_included(ctx).await.is_err() {
-            unreachable.insert(kind);
-        }
-    }
+    let unreachable = cache_projects_and_list_unreachable(ctx, wanted.values().copied()).await;
     let asked: Vec<_> = wanted
         .into_iter()
         .map(|(key, addon)| {
@@ -139,6 +120,35 @@ pub async fn all(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
         .buffer_unordered(CONCURRENCY)
         .collect()
         .await
+}
+
+async fn cache_projects_and_list_unreachable<'a>(
+    ctx: &AppContext,
+    addons: impl Iterator<Item = &'a AddonSource>,
+) -> HashSet<AddonKind> {
+    let mut on_modrinth = Vec::new();
+    let mut on_curseforge = Vec::new();
+    for addon in addons {
+        if let AddonSource::Modrinth(addon) = addon {
+            on_modrinth.push(addon);
+        } else if let AddonSource::CurseForge(addon) = addon {
+            on_curseforge.push(addon);
+        }
+    }
+
+    let mut unreachable = HashSet::new();
+    if !on_modrinth.is_empty() && modrinth::cache_projects(ctx, &on_modrinth).await.is_err() {
+        unreachable.insert(AddonKind::Modrinth);
+    }
+    if !on_curseforge.is_empty()
+        && curseforge::cache_projects(ctx, &on_curseforge)
+            .await
+            .is_err()
+    {
+        unreachable.insert(AddonKind::CurseForge);
+    }
+
+    unreachable
 }
 
 pub async fn describe_rows(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {

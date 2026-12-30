@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use async_trait::async_trait;
 use mcman_api::curseforge::{CurseForgeFile, CurseForgeMod};
 use mcman_model::{addons::curseforge::CurseForgeAddon, satisfies::exact_version};
@@ -61,19 +63,17 @@ impl DescribeAddon for CurseForgeAddon {
 
         Ok(found.remove(&file).map(AddonVersionInfo::from))
     }
+}
 
-    async fn include_in_next_fetch(&self, ctx: &AppContext) {
-        ctx.curseforge_projects
-            .include_in_next_fetch(&self.project, file_pinned(self))
-            .await;
-    }
+pub(super) async fn cache_projects(ctx: &AppContext, addons: &[&CurseForgeAddon]) -> Result<()> {
+    let client = client(ctx)?;
+    let pinned_files: HashMap<String, Option<u64>> = addons
+        .iter()
+        .map(|addon| (addon.project.clone(), file_pinned(addon)))
+        .collect();
 
-    async fn fetch_included(&self, ctx: &AppContext) -> Result<()> {
-        let client = client(ctx)?;
-
-        ctx.curseforge_projects
-            .fetch_included(&client)
-            .await
-            .into_diagnostic()
-    }
+    ctx.curseforge_projects
+        .cache_projects(&client, pinned_files)
+        .await
+        .into_diagnostic()
 }
