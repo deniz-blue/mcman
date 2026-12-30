@@ -106,13 +106,14 @@ pub(crate) fn check_project_is_new(entries: &[Entry], addon: &NewAddon) -> Resul
     let Some(ProviderListing::Modrinth { project, .. }) = listing else {
         return Ok(());
     };
-    let side = addon.side.unwrap_or_default();
-    let is_there = Entry::walk(entries).any(|entry| {
-        let modrinth = entry.modrinth.as_ref();
-
-        entry.side.own.unwrap_or_default().overlaps(side)
-            && modrinth.is_some_and(|there| there.project == *project)
-    });
+    let sides: &[Side] = match addon.side {
+        Some(Side::Client) => &[Side::Client],
+        Some(Side::Server) => &[Side::Server],
+        Some(Side::Both) | None => &[Side::Client, Side::Server],
+    };
+    let is_there = sides
+        .iter()
+        .any(|side| Entry::modrinth_projects(entries, *side).contains(project));
 
     if is_there {
         Err(EditError::AlreadyExists(addon.title.clone()))

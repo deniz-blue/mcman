@@ -97,12 +97,9 @@ pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
 
 fn project_of_result(found: &SearchResult) -> Option<(SourceKind, String)> {
     Some(match &found.next_step {
-        NextStep::Add(candidate) => match &candidate.source {
+        NextStep::Add(addon) => match addon {
             AddonSource::Modrinth(modrinth) => (SourceKind::Modrinth, modrinth.id.clone()),
-            AddonSource::CurseForge(_) => (
-                SourceKind::CurseForge,
-                candidate.curseforge_project_id?.to_string(),
-            ),
+            AddonSource::CurseForge(found) => (SourceKind::CurseForge, found.project.clone()),
             AddonSource::Hangar(hangar) => (SourceKind::Hangar, hangar.project.clone()),
             AddonSource::Spigot(spigot) => (SourceKind::Spigot, spigot.resource.clone()),
             _ => return None,

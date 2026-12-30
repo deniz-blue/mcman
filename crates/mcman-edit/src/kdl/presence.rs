@@ -1,6 +1,5 @@
 use std::collections::BTreeMap;
 
-use mcman_model::addons::Addon;
 use mcman_types::Side;
 
 use crate::{kdl::tree, Entry, EntryId, EntryKind, InsertionPoint};
@@ -15,20 +14,24 @@ struct Found<'a> {
     reach: Reach,
 }
 
-pub fn projects_present(text: &str, place: &InsertionPoint) -> Vec<Addon> {
+pub fn projects_present(text: &str, place: &InsertionPoint, side: Side) -> Vec<String> {
     let entries = tree::entries(text, &BTreeMap::default());
     let mut found = Vec::new();
     walk(&entries, &[], &mut found);
     let inherited = reach_of(&found, place);
+    let own = Reach {
+        groups: inherited.groups.clone(),
+        side: match side {
+            Side::Both => inherited.side,
+            one_sided => one_sided,
+        },
+    };
 
     found
         .iter()
-        .filter(|existing| inherited.groups.starts_with(&existing.reach.groups))
-        .filter_map(|existing| {
-            let one_side = Some(existing.reach.side).filter(|side| *side != inherited.side);
-
-            existing.entry.modrinth_addon_on(one_side)
-        })
+        .filter(|existing| covers(&existing.reach, &inherited) || covers(&existing.reach, &own))
+        .filter_map(|existing| existing.entry.modrinth.as_ref())
+        .map(|modrinth| modrinth.project.clone())
         .collect()
 }
 
@@ -85,4 +88,9 @@ fn reach_of(found: &[Found], place: &InsertionPoint) -> Reach {
     };
 
     Reach { groups, side }
+}
+
+fn covers(existing: &Reach, new: &Reach) -> bool {
+    new.groups.starts_with(&existing.groups)
+        && (existing.side == Side::Both || existing.side == new.side)
 }

@@ -153,7 +153,7 @@ fn a_picked_version_is_the_version_added() {
 
     press(&mut app, &[KeyCode::Enter]);
     let request = answer_plan(&mut app, Ok(addition()));
-    let written = format!("{:?}", request.candidate);
+    let written = format!("{request:?}");
     assert!(written.contains("6.0.10"), "{written}");
 }
 

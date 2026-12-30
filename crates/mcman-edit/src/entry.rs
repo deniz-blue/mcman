@@ -5,7 +5,7 @@ use mcman_kdl::AllowedValue;
 use mcman_model::{
     addons::{
         channel::Channel, download::DownloadAddon, modrinth::ModrinthAddon,
-        version_request::VersionRequest, Addon, AddonKind, AddonMeta, AddonSource,
+        version_request::VersionRequest, AddonKind, AddonSource,
     },
     manifest::PackFormat,
     platform::PlatformKind,
@@ -247,17 +247,15 @@ impl Entry {
         })
     }
 
-    pub(crate) fn modrinth_addon_on(&self, side: Option<Side>) -> Option<Addon> {
-        let source = self
-            .addon
-            .clone()
-            .filter(|source| source.kind() == AddonKind::Modrinth)?;
-        let meta = AddonMeta {
-            side,
-            ..AddonMeta::default()
-        };
+    pub fn modrinth_projects(entries: &[Entry], side: Side) -> Vec<String> {
+        Entry::walk(entries)
+            .filter(|entry| {
+                let own = entry.side.own.unwrap_or_default();
 
-        Some(Addon { source, meta })
+                own == Side::Both || own == side
+            })
+            .filter_map(|entry| Some(entry.modrinth.as_ref()?.project.clone()))
+            .collect()
     }
 
     pub fn field(&self, name: &str) -> Option<&EntryField> {

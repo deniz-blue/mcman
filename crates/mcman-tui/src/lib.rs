@@ -24,6 +24,4 @@ pub use play_jobs::{PlayCommand, PlayJob, PlayReply};
 pub use settings::{Settings, SortOrder, VersionStyle};
 pub use terminal::{browse, run};
 pub use view::draw;
-pub use worker::{
-    answer, DiskRead, ManifestCommand, PlanCommand, Reply, SaveCommand, WorkerRequest,
-};
+pub use worker::{answer, DiskRead, ManifestCommand, Reply, SaveCommand, WorkerRequest};

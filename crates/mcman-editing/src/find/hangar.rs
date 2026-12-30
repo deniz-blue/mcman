@@ -3,7 +3,6 @@ use mcman_model::addons::{hangar::HangarAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
-    candidate::Candidate,
     find::{FindRequest, NextStep, SearchResult, RESULTS},
     link::Link,
 };
@@ -20,15 +19,15 @@ pub(crate) fn platform_of(loaders: &[String]) -> HangarPlatform {
 }
 
 fn found_project(project: HangarProject, version: Option<String>) -> SearchResult {
-    let candidate = Candidate::from(AddonSource::Hangar(HangarAddon {
+    let addon = AddonSource::Hangar(HangarAddon {
         project: project.namespace.slug,
         version: version.clone(),
-    }));
+    });
 
     SearchResult {
         downloads: Some(project.stats.downloads),
         icon: project.avatar_url,
-        ..SearchResult::new(project.name, NextStep::Add(candidate))
+        ..SearchResult::new(project.name, NextStep::Add(addon))
             .with_description(project.description)
             .with_note(version.unwrap_or_default())
     }

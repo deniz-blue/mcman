@@ -3,10 +3,10 @@ use std::{path::PathBuf, time::Instant};
 use mcman_check::summary::CheckSummary;
 use mcman_edit::EntryId;
 use mcman_editing::{
-    additions::PlannedAddons, candidate::Candidate, disk::FilePreview, find::SearchResult,
-    save::SavePlan, source_kind::SourceKind,
+    additions::PlannedAddons, disk::FilePreview, find::SearchResult, save::SavePlan,
+    source_kind::SourceKind,
 };
-use mcman_model::project_kind::ProjectKind;
+use mcman_model::{addons::AddonSource, project_kind::ProjectKind};
 use mcman_types::Side;
 use tui_input::Input;
 
@@ -137,7 +137,7 @@ pub struct SideSetting(pub Option<Side>);
 
 pub struct ConfirmPage {
     pub found: SearchResult,
-    pub candidate: Candidate,
+    pub addon: AddonSource,
     pub plan: Option<Result<PlannedAddons, String>>,
     pub generation: u64,
     pub side: Option<SideSetting>,

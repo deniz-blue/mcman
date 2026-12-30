@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 
-use mcman_edit::{Edit, EditError, Entry, EntryId, EntryKind, InsertionPoint, NewAddon};
-use mcman_editing::{
-    additions::PlannedAddons, candidate::Candidate, find::SearchResult, source_kind::SourceKind,
+use mcman_edit::{
+    entry_name, Edit, EditError, Entry, EntryId, EntryKind, InsertionPoint, NewAddon,
 };
+use mcman_editing::{additions::PlannedAddons, find::SearchResult, source_kind::SourceKind};
 use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_model::project_kind::ProjectKind;
 use mcman_types::Side;
@@ -11,7 +11,7 @@ use mcman_types::Side;
 use crate::{
     app::{changes::name_paths, App, ConfirmPage, Notice, Page, QuickAdd, SideOf, SideSetting},
     icons::Icon,
-    worker::{PlanCommand, WorkerRequest},
+    worker::WorkerRequest,
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -37,17 +37,22 @@ impl App {
         rows
     }
 
-    pub(crate) fn is_in_the_pack(&self, candidate: &Candidate) -> bool {
-        let name = candidate.entry_name();
-        match &candidate.source {
-            AddonSource::Modrinth(modrinth) => {
-                holds_modrinth(&self.entries, [modrinth.id.as_str(), &name])
-            }
-            source => holds(&self.entries, source.kind(), &name),
+    pub(crate) fn is_in_the_pack(&self, addon: &AddonSource) -> bool {
+        match addon {
+            AddonSource::Modrinth(modrinth) => Entry::walk(&self.entries).any(|entry| {
+                entry
+                    .modrinth
+                    .as_ref()
+                    .is_some_and(|written| written.project == modrinth.id)
+                    || self
+                        .info(entry)
+                        .is_some_and(|info| info.slug == modrinth.id)
+            }),
+            addon => holds(&self.entries, addon.kind(), &entry_name(addon)),
         }
     }
 
-    pub(crate) fn ask_to_add(&mut self, found: SearchResult, candidate: Candidate) {
+    pub(crate) fn ask_to_add(&mut self, found: SearchResult, addon: AddonSource) {
         let selected = if self.document.side_choices().is_empty() {
             1
         } else {
@@ -55,7 +60,7 @@ impl App {
         };
         self.open_page(Page::Confirm(Box::new(ConfirmPage {
             found,
-            candidate,
+            addon,
             plan: None,
             generation: 0,
             side: None,
@@ -69,9 +74,9 @@ impl App {
         let Page::Confirm(confirm) = self.page() else {
             return;
         };
-        let candidate = confirm.candidate.clone();
+        let (title, addon) = (confirm.found.title.clone(), confirm.addon.clone());
         let generation = self.next_generation();
-        let refused = self.send_plan(generation, candidate).err();
+        let refused = self.send_plan(generation, &title, addon).err();
 
         if let Some(Page::Confirm(confirm)) = self.page_mut() {
             confirm.generation = generation;
@@ -82,46 +87,41 @@ impl App {
     fn send_plan(
         &mut self,
         generation: u64,
-        candidate: Candidate,
+        title: &str,
+        addon: AddonSource,
     ) -> Result<InsertionPoint, String> {
         let kind = self
             .add_page()
             .map(|add| add.kind)
             .ok_or_else(|| "nothing is being added".to_owned())?;
-        let source = candidate.source.kind();
-        let is_there =
-            source != AddonKind::Modrinth && holds(&self.entries, source, &candidate.entry_name());
-        if is_there {
-            return Err(format!("{} is already there", candidate.title()));
+        let source = addon.kind();
+        if source != AddonKind::Modrinth && holds(&self.entries, source, &entry_name(&addon)) {
+            return Err(format!("{title} is already there"));
         }
-        let place = self.destination(candidate.install_folder(kind), source);
+        let place = self.destination(kind.install_folder(source), source);
         self.commands.push(WorkerRequest::Plan {
             generation,
-            command: Box::new(PlanCommand {
-                header: self.header_here().as_ref().clone(),
-                kind,
-                present: self.document.projects_present(&place),
-                manifest: self.file.path().to_owned(),
-                listed_checksums: self.document.listed_checksums(),
-                candidate,
-            }),
+            document: self.document.duplicate(),
+            addon: Box::new(addon),
+            place: place.clone(),
+            kind,
         });
 
         Ok(place)
     }
 
-    pub(crate) fn add_straight_away(&mut self, candidate: Candidate) {
+    pub(crate) fn add_straight_away(&mut self, title: &str, addon: AddonSource) {
         if self.busy.is_some() {
             return;
         }
         let generation = self.next_generation();
 
-        match self.send_plan(generation, candidate.clone()) {
+        match self.send_plan(generation, title, addon.clone()) {
             Ok(place) => {
                 self.quick_add = Some(QuickAdd {
                     generation,
                     place,
-                    candidate,
+                    addon,
                 });
                 self.busy = Some("adding");
             }
@@ -136,7 +136,7 @@ impl App {
         {
             self.busy = None;
             match planned {
-                Ok(planned) => self.add(planned, quick.place, None, quick.candidate),
+                Ok(planned) => self.add(planned, quick.place, None, quick.addon),
                 Err(error) => self.complain(error),
             }
             return;
@@ -183,7 +183,7 @@ impl App {
         confirm.side.map_or_else(
             || match &confirm.plan {
                 Some(Ok(planned)) => planned.iter().flatten().find_map(|addon| addon.side),
-                _ => confirm.candidate.side(),
+                _ => confirm.addon.kind().runs_only_on(),
             },
             |SideSetting(side)| side,
         )
@@ -193,20 +193,20 @@ impl App {
         let Some(Page::Confirm(confirm)) = self.page_mut() else {
             return;
         };
-        let (planned, side, candidate) = match &confirm.plan {
+        let (planned, side, addon) = match &confirm.plan {
             None => {
                 confirm.adds_when_planned = true;
                 return;
             }
             Some(Err(_)) => return,
-            Some(Ok(planned)) => (planned.clone(), confirm.side, confirm.candidate.clone()),
+            Some(Ok(planned)) => (planned.clone(), confirm.side, confirm.addon.clone()),
         };
         let Some(kind) = self.add_page().map(|add| add.kind) else {
             return;
         };
-        let place = self.destination(candidate.install_folder(kind), candidate.source.kind());
+        let place = self.destination(kind.install_folder(addon.kind()), addon.kind());
         self.back();
-        self.add(planned, place, side, candidate);
+        self.add(planned, place, side, addon);
     }
 
     fn chosen_destination(&self) -> Option<InsertionPoint> {
@@ -466,7 +466,7 @@ impl App {
         planned: PlannedAddons,
         chosen_place: InsertionPoint,
         side: Option<SideSetting>,
-        candidate: Candidate,
+        source: AddonSource,
     ) {
         let unavailable: Vec<String> = planned
             .iter()
@@ -511,7 +511,7 @@ impl App {
         }
         if !added.is_empty() {
             self.remember(before);
-            self.added.push(candidate);
+            self.added.push(source);
         }
         self.reread();
         if let Some(id) = first {
@@ -538,15 +538,6 @@ impl App {
             is_problem,
         });
     }
-}
-
-fn holds_modrinth(entries: &[Entry], names: [&str; 2]) -> bool {
-    Entry::walk(entries).any(|entry| {
-        entry
-            .modrinth
-            .as_ref()
-            .is_some_and(|modrinth| names.contains(&modrinth.project.as_str()))
-    })
 }
 
 fn holds(entries: &[Entry], kind: AddonKind, name: &str) -> bool {

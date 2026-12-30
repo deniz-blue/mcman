@@ -150,9 +150,9 @@ fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> L
         NextStep::Download(_) => {
             item.with_value(Span::styled(icons.icon(Icon::Downloads), app.colors.accent))
         }
-        NextStep::Add(candidate) if !app.is_browsing() && found.can_be_added => {
-            let was_just_added = app.added.contains(candidate);
-            let (icon, style) = match (was_just_added, app.is_in_the_pack(candidate)) {
+        NextStep::Add(addon) if !app.is_browsing() && found.can_be_added => {
+            let was_just_added = app.added.contains(addon);
+            let (icon, style) = match (was_just_added, app.is_in_the_pack(addon)) {
                 (true, _) => (Icon::Done, app.colors.good),
                 (false, true) => (Icon::Done, app.colors.dim),
                 (false, false) => (Icon::Add, app.colors.accent),

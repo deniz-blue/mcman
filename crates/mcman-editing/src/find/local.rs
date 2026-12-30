@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use mcman_edit::entry_name;
 use mcman_io::{fs::paths_in, relative_path::RelativePath};
 use mcman_model::addons::{
     download::DownloadAddon, file::FileAddon, folder::FolderAddon, AddonSource,
@@ -7,7 +8,6 @@ use mcman_model::addons::{
 use miette::Result;
 
 use crate::{
-    candidate::Candidate,
     find::{FindRequest, NextStep, SearchResult},
     link::Link,
     source_kind::SourceKind,
@@ -24,14 +24,14 @@ pub fn url(request: &FindRequest) -> Vec<SearchResult> {
     let Some(path) = DownloadAddon::file_name_of(&link) else {
         return Vec::new();
     };
-    let candidate = Candidate::from(AddonSource::Download(DownloadAddon {
+    let addon = AddonSource::Download(DownloadAddon {
         url: link.clone(),
         path,
         checksums: None,
         size: None,
-    }));
+    });
 
-    vec![SearchResult::new(candidate.entry_name(), NextStep::Add(candidate)).with_description(link)]
+    vec![SearchResult::new(entry_name(&addon), NextStep::Add(addon)).with_description(link)]
 }
 
 fn split(text: &str) -> (&str, &str) {
@@ -76,9 +76,9 @@ pub fn browse(request: &FindRequest) -> Result<Vec<SearchResult>> {
 
     let this_folder = (only_folders && !folder.is_empty() && wanted.is_empty()).then(|| {
         let path = folder.trim_end_matches('/').to_owned();
-        let candidate = Candidate::from(AddonSource::Folder(FolderAddon { from: path.into() }));
+        let addon = AddonSource::Folder(FolderAddon { from: path.into() });
 
-        SearchResult::new(format!("this folder, {folder}"), NextStep::Add(candidate))
+        SearchResult::new(format!("this folder, {folder}"), NextStep::Add(addon))
     });
     let entries = names.into_iter().filter_map(|(is_dir, name)| {
         let path = format!("{folder}{name}");
@@ -89,13 +89,13 @@ pub fn browse(request: &FindRequest) -> Result<Vec<SearchResult>> {
                 NextStep::Type(format!("{path}/")),
             ));
         }
-        let candidate = Candidate::from(AddonSource::File(FileAddon {
+        let addon = AddonSource::File(FileAddon {
             path: RelativePath::parse(&name).ok()?,
             from: path.into(),
             url: None,
-        }));
+        });
 
-        Some(SearchResult::new(name, NextStep::Add(candidate)))
+        Some(SearchResult::new(name, NextStep::Add(addon)))
     });
 
     Ok(this_folder.into_iter().chain(entries).collect())

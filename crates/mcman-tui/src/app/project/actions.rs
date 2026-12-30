@@ -1,8 +1,5 @@
 use mcman_edit::{Edit, ReleaseFile};
-use mcman_editing::{
-    candidate::Candidate,
-    find::{NextStep, SearchResult},
-};
+use mcman_editing::find::{NextStep, SearchResult};
 use mcman_model::addons::AddonSource;
 
 use crate::app::{App, ProjectView, Tab};
@@ -53,28 +50,28 @@ impl App {
         can_take_it.then_some(release)
     }
 
-    fn candidate_of(
+    fn addition_of(
         view: &ProjectView,
         picked: Option<ReleaseFile>,
-    ) -> Option<(SearchResult, Candidate)> {
+    ) -> Option<(SearchResult, AddonSource)> {
         let found = view.found.as_ref()?;
-        let NextStep::Add(mut candidate) = found.next_step.clone() else {
+        let NextStep::Add(mut addon) = found.next_step.clone() else {
             return None;
         };
         let number = picked
             .as_ref()
             .map(|release| release.version_number.clone());
         let file_id = picked.map(|release| release.version_id);
-        let (version, chosen) = match &mut candidate.source {
+        let (version, chosen) = match &mut addon {
             AddonSource::Modrinth(addon) => (&mut addon.version, number),
             AddonSource::Hangar(addon) => (&mut addon.version, number),
             AddonSource::CurseForge(addon) => (&mut addon.version, file_id),
             AddonSource::Spigot(addon) => (&mut addon.version, file_id),
-            _ => return Some((found.clone(), candidate)),
+            _ => return Some((found.clone(), addon)),
         };
         *version = chosen.or(version.take());
 
-        Some((found.clone(), candidate))
+        Some((found.clone(), addon))
     }
 
     pub(super) fn add_project(&mut self, picked: Option<ReleaseFile>) {
@@ -90,17 +87,17 @@ impl App {
             }
         }
         let source = view.request.source;
-        let Some((found, candidate)) = Self::candidate_of(view, picked) else {
+        let Some((found, addon)) = Self::addition_of(view, picked) else {
             return;
         };
         if self.add_page().is_some() {
-            return self.ask_to_add(found, candidate);
+            return self.ask_to_add(found, addon);
         }
         self.start_adding(source);
         if let Some(add) = self.add_page_mut() {
             add.due = None;
         }
-        self.ask_to_add(found, candidate);
+        self.ask_to_add(found, addon);
     }
 
     fn take_release(&mut self) {

@@ -3,7 +3,6 @@ use mcman_model::addons::{maven::MavenAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
-    candidate::Candidate,
     find::{FindRequest, NextStep, SearchResult},
     link::Link,
 };
@@ -50,14 +49,14 @@ pub async fn find(
         });
     };
     let version_of = |version: Option<String>| {
-        NextStep::Add(Candidate::from(AddonSource::Maven(MavenAddon {
+        NextStep::Add(AddonSource::Maven(MavenAddon {
             group: group.clone(),
             artifact: artifact.clone(),
             repository: repository.clone(),
             version,
             classifier: None,
             extension: None,
-        })))
+        }))
     };
     let latest = metadata.release.clone().or(metadata.latest.clone());
     let latest =

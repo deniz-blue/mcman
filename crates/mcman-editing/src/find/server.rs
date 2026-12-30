@@ -4,7 +4,7 @@ use mcman_model::addons::{
 };
 
 use crate::{
-    candidate::Candidate,
+    additions::title_of,
     find::{FindRequest, NextStep, SearchResult},
     source_kind::SourceKind,
 };
@@ -29,10 +29,9 @@ fn server_and_client(
         .into_iter()
         .zip(descriptions)
         .map(|(install, description)| {
-            let candidate = Candidate::from(loader(install));
+            let addon = loader(install);
 
-            SearchResult::new(candidate.title(), NextStep::Add(candidate))
-                .with_description(description)
+            SearchResult::new(title_of(&addon), NextStep::Add(addon)).with_description(description)
         })
         .collect()
 }
@@ -91,14 +90,14 @@ pub fn find(request: &FindRequest) -> Vec<SearchResult> {
     projects
         .into_iter()
         .map(|(name, what)| {
-            let candidate = Candidate::from(AddonSource::PaperMc(PaperMcAddon {
+            let addon = AddonSource::PaperMc(PaperMcAddon {
                 project: name.to_owned(),
                 version: None,
                 build: None,
                 channel: None,
-            }));
+            });
 
-            SearchResult::new(name, NextStep::Add(candidate)).with_description(what)
+            SearchResult::new(name, NextStep::Add(addon)).with_description(what)
         })
         .collect()
 }

@@ -1,6 +1,5 @@
-use mcman_edit::PackHeader;
+use mcman_edit::{entry_name, PackHeader};
 use mcman_editing::{
-    candidate::Candidate,
     find::{self, open, FindRequest, GitHubListing, NextStep, SearchResult},
     platform_versions,
     project_page::{self, PageRequest},
@@ -94,7 +93,7 @@ async fn projects(
 
 fn project(found: SearchResult, typed: &str) -> Option<Suggestion> {
     let value = match &found.next_step {
-        NextStep::Add(candidate) => candidate.entry_name(),
+        NextStep::Add(addon) => entry_name(addon),
         NextStep::Open(GitHubListing::Releases { repository }) => repository.to_string(),
         NextStep::Open(GitHubListing::Assets { .. }) | NextStep::Download(_) => return None,
         NextStep::Type(text) => text.clone(),
@@ -111,8 +110,9 @@ fn project(found: SearchResult, typed: &str) -> Option<Suggestion> {
         detail: Some(detail),
         description: (!found.note.is_empty()).then_some(found.note),
         documentation: Some(found.description),
-        snippet: matches!(&found.next_step, NextStep::Add(candidate) if candidate.source.kind() == AddonKind::Spigot)
-            .then(|| value.clone()),
+        snippet:
+            matches!(&found.next_step, NextStep::Add(addon) if addon.kind() == AddonKind::Spigot)
+                .then(|| value.clone()),
         value,
     })
 }
@@ -219,10 +219,7 @@ async fn github_files(context: &AppContext, place: &CompletionSite) -> Vec<Sugge
         .unwrap_or_default()
         .into_iter()
         .filter_map(|found| match found.next_step {
-            NextStep::Add(Candidate {
-                source: AddonSource::GitHub(github),
-                ..
-            }) => Some(Suggestion {
+            NextStep::Add(AddonSource::GitHub(github)) => Some(Suggestion {
                 label: found.title,
                 value: github.asset?,
                 kind: SuggestionKind::File,

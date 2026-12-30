@@ -4,7 +4,6 @@ use mcman_types::ModLoader;
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
-    candidate::Candidate,
     find::{FindRequest, NextStep, SearchResult, RESULTS},
     link::Link,
 };
@@ -69,19 +68,15 @@ pub async fn find(
         .into_iter()
         .map(|hit| {
             let logo = hit.icon_url().map(str::to_owned);
-            let candidate = Candidate {
-                listed_title: Some(hit.name.clone()),
-                curseforge_project_id: Some(hit.id),
-                ..Candidate::from(AddonSource::CurseForge(CurseForgeAddon {
-                    project: hit.slug,
-                    version: file.clone(),
-                    channel: None,
-                }))
-            };
+            let addon = AddonSource::CurseForge(CurseForgeAddon {
+                project: hit.slug,
+                version: file.clone(),
+                channel: None,
+            });
 
             SearchResult {
                 downloads: Some(hit.download_count as u64),
-                ..SearchResult::new(hit.name, NextStep::Add(candidate))
+                ..SearchResult::new(hit.name, NextStep::Add(addon))
                     .with_description(hit.summary)
                     .with_icon(logo)
             }

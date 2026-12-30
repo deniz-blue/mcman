@@ -5,8 +5,7 @@ use std::path::PathBuf;
 
 use mcman_edit::{Edit, EntryKind, InsertionPoint};
 use mcman_editing::{
-    additions::{plan_modrinth, plan_resolved},
-    candidate::Candidate,
+    additions::plan_addition,
     find::{self, open, FindRequest, NextStep, SearchResult},
     open::open_pack,
     project_page::{self, Need, PageRequest},
@@ -91,21 +90,15 @@ impl Pack {
         find::search(context, &request).await.unwrap()
     }
 
-    async fn add(&self, context: &AppContext, kind: ProjectKind, candidate: Candidate) {
+    async fn add(&self, context: &AppContext, kind: ProjectKind, addon: AddonSource) {
         let file = pack_at(&self.root()).unwrap();
         let mut pack = open_pack(file.clone()).unwrap();
-        let folder = candidate.install_folder(kind);
-        let header = pack.document.header();
-        let planned = if let AddonSource::Modrinth(addon) = &candidate.source {
-            plan_modrinth(context, &header, kind, addon, &[])
-                .await
-                .unwrap()
-        } else {
-            let manifest = self.project.path("mcman.kdl");
-            let resolved = plan_resolved(context, &header, kind, &candidate, &manifest);
-
-            vec![Ok(resolved.await.unwrap())]
-        };
+        let folder = kind.install_folder(addon.kind());
+        let document = pack.document.as_ref();
+        let place = InsertionPoint::End;
+        let planned = plan_addition(context, document, &addon, &place, kind)
+            .await
+            .unwrap();
         let directory = pack
             .document
             .entries()
@@ -148,14 +141,14 @@ impl Pack {
     }
 }
 
-fn candidate(found: &[SearchResult], title: &str) -> Candidate {
+fn addon_titled(found: &[SearchResult], title: &str) -> AddonSource {
     let found = found
         .iter()
         .find(|found| found.title.contains(title))
         .unwrap_or_else(|| panic!("no {title} in {found:?}"));
 
     match &found.next_step {
-        NextStep::Add(candidate) => candidate.clone(),
+        NextStep::Add(addon) => addon.clone(),
         other => panic!("{other:?}"),
     }
 }
@@ -168,7 +161,7 @@ async fn into_both_formats(source: SourceKind, text: &str, title: &str, file_pre
         let context = pack.project.context().await;
         let found = pack.found(&context, source, ProjectKind::Mod, text).await;
 
-        pack.add(&context, ProjectKind::Mod, candidate(&found, title))
+        pack.add(&context, ProjectKind::Mod, addon_titled(&found, title))
             .await;
         pack.builds_to(&context, "mods", file_prefix).await;
     }
@@ -222,11 +215,7 @@ async fn a_release_link_names_the_jar_beside_its_checksum() {
         )
         .await;
 
-    let NextStep::Add(Candidate {
-        source: AddonSource::GitHub(github),
-        ..
-    }) = &found[0].next_step
-    else {
+    let NextStep::Add(AddonSource::GitHub(github)) = &found[0].next_step else {
         panic!("{found:?}")
     };
     assert_eq!(github.asset.as_deref(), Some("mod.jar"));
@@ -255,7 +244,7 @@ async fn github() {
         };
         let assets = open(&context, assets).await.unwrap();
 
-        pack.add(&context, ProjectKind::Mod, candidate(&assets, "Spawn"))
+        pack.add(&context, ProjectKind::Mod, addon_titled(&assets, "Spawn"))
             .await;
         pack.builds_to(&context, "mods", "EssentialsXSpawn").await;
     }
@@ -278,7 +267,7 @@ async fn hangar() {
     pack.add(
         &context,
         ProjectKind::Plugin,
-        candidate(&found, "ViaVersion"),
+        addon_titled(&found, "ViaVersion"),
     )
     .await;
     pack.builds_to(&context, "plugins", "ViaVersion").await;
@@ -297,9 +286,9 @@ async fn a_loader_is_offered_as_a_server_and_as_a_client() {
         let titles: Vec<&str> = found.iter().map(|found| found.title.as_str()).collect();
 
         assert_eq!(titles, [format!("{name} server"), format!("{name} client")]);
-        let client = candidate(&found, &format!("{name} client"));
-        assert_eq!(client.side(), None);
-        assert_eq!(client.source.name(), "client", "{client:?}");
+        let client = addon_titled(&found, &format!("{name} client"));
+        assert_eq!(client.kind().runs_only_on(), None);
+        assert_eq!(client.name(), "client", "{client:?}");
     }
 }
 
@@ -319,7 +308,7 @@ async fn server_jars() {
         let context = pack.project.context().await;
         let found = pack.found(&context, source, ProjectKind::Mod, "").await;
 
-        pack.add(&context, ProjectKind::Mod, candidate(&found, title))
+        pack.add(&context, ProjectKind::Mod, addon_titled(&found, title))
             .await;
         pack.builds_to(&context, "", prefix).await;
     }
@@ -368,7 +357,7 @@ async fn files_and_folders_from_the_pack() {
         let context = pack.project.context().await;
         let found = pack.found(&context, source, ProjectKind::Mod, text).await;
 
-        pack.add(&context, ProjectKind::Mod, candidate(&found, title))
+        pack.add(&context, ProjectKind::Mod, addon_titled(&found, title))
             .await;
         pack.builds_to(&context, "", built).await;
     }
@@ -403,7 +392,7 @@ async fn curseforge_against_a_stand_in() {
             .found(&context, SourceKind::CurseForge, ProjectKind::Mod, "x")
             .await;
 
-        pack.add(&context, ProjectKind::Mod, candidate(&found, "X Mod"))
+        pack.add(&context, ProjectKind::Mod, addon_titled(&found, "X Mod"))
             .await;
         pack.builds_to(&context, "mods", "x.jar").await;
         if matches!(format, Format::Packwiz) {

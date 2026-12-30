@@ -1,10 +1,10 @@
-use mcman_model::addons::github::RepositoryName;
+use mcman_model::addons::{github::RepositoryName, AddonSource};
 use std::path::PathBuf;
 
 use mcman_edit::{PackHeader, ReleaseFile};
 use miette::Result;
 
-use crate::{candidate::Candidate, link::Link, source_kind::SourceKind};
+use crate::{link::Link, source_kind::SourceKind};
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
@@ -70,7 +70,7 @@ impl SearchResult {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum NextStep {
-    Add(Candidate),
+    Add(AddonSource),
     Open(GitHubListing),
     Type(String),
     Download(ReleaseFile),

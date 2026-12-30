@@ -15,7 +15,6 @@ use mcman_edit::{
 };
 use mcman_editing::{
     additions::PlannedAddons,
-    candidate::Candidate,
     describe::{AddonInfo, DescriptionKey, Descriptions, Support},
     find::{NextStep, SearchResult},
     lock::LockedVersions,
@@ -30,7 +29,7 @@ use mcman_editing::{
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::convert::pack_file::PackFile;
-use mcman_tui::{draw, App, IconSet, PlanCommand, Reply, Settings, WorkerRequest};
+use mcman_tui::{draw, App, IconSet, Reply, Settings, WorkerRequest};
 use mcman_types::Side;
 use ratatui::{
     backend::TestBackend,
@@ -329,16 +328,13 @@ pub fn addition() -> PlannedAddons {
 pub fn hit(name: &str) -> SearchResult {
     let mut found = SearchResult::new(
         name,
-        NextStep::Add(Candidate {
-            slug: Some(name.into()),
-            ..Candidate::from(AddonSource::Modrinth(ModrinthAddon {
-                id: name.into(),
-                version: None,
-                channel: None,
-                loader: None,
-                files: Vec::new(),
-            }))
-        }),
+        NextStep::Add(AddonSource::Modrinth(ModrinthAddon {
+            id: name.into(),
+            version: None,
+            channel: None,
+            loader: None,
+            files: Vec::new(),
+        })),
     );
     found.downloads = Some(1_200_000);
     found.description = "a mod".into();
@@ -360,15 +356,14 @@ pub fn answer_search(app: &mut App, found: Vec<SearchResult>) -> WorkerRequest {
     command
 }
 
-pub fn answer_plan(app: &mut App, planned: Result<PlannedAddons, String>) -> PlanCommand {
+pub fn answer_plan(app: &mut App, planned: Result<PlannedAddons, String>) -> AddonSource {
     let (generation, sent) = app
         .take_commands(later())
         .into_iter()
         .find_map(|command| match command {
             WorkerRequest::Plan {
-                generation,
-                command,
-            } => Some((generation, *command)),
+                generation, addon, ..
+            } => Some((generation, *addon)),
             _ => None,
         })
         .expect("a plan");

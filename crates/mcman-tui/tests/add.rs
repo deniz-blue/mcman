@@ -4,7 +4,6 @@ use std::time::Instant;
 
 use common::*;
 use mcman_editing::{
-    candidate::Candidate,
     find::{NextStep, SearchResult},
     source_kind::SourceKind,
 };
@@ -295,12 +294,12 @@ fn a_server_jar_is_picked_with_one_more_enter() {
     keys(&mut app, "A");
     press(&mut app, &[KeyCode::End, KeyCode::Enter]);
     assert_eq!(window_of(&app).0, SourceKind::PaperMc);
-    let paper = Candidate::from(AddonSource::PaperMc(PaperMcAddon {
+    let paper = AddonSource::PaperMc(PaperMcAddon {
         project: "paper".to_owned(),
         version: None,
         build: None,
         channel: None,
-    }));
+    });
     answer_search(
         &mut app,
         vec![SearchResult::new("paper", NextStep::Add(paper))],

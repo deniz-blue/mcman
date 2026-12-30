@@ -1,6 +1,5 @@
 pub mod additions;
 pub mod address;
-pub mod candidate;
 pub mod describe;
 pub mod disk;
 pub mod download;

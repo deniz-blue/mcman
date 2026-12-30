@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, EntryKind};
+use mcman_edit::{entry_name, Entry, EntryKind};
 use mcman_editing::{additions::PlannedAddons, source_kind::SourceKind};
 use mcman_model::project_kind::ProjectKind;
 use ratatui::{
@@ -105,11 +105,11 @@ fn items(app: &App, page: &ConfirmPage) -> Vec<ListItem> {
         items.push(ListItem::text(Span::styled(downloads, app.colors.dim)));
     }
     items.push(blank());
-    let kind = page.candidate.source.kind();
+    let kind = page.addon.kind();
     let mut source = labelled(app, "source", "");
     source
         .spans
-        .extend(source_value(app, kind, &page.candidate.entry_name(), false).spans);
+        .extend(source_value(app, kind, &entry_name(&page.addon), false).spans);
     items.push(ListItem::text(source));
     match &page.plan {
         None => items.push(field(app, "version", icons.icon(Icon::Busy))),
@@ -140,7 +140,7 @@ fn rows(app: &App, page: &ConfirmPage) -> Vec<ListItem> {
         }
         items.push(match row {
             ConfirmRow::Into => {
-                let folder = page.candidate.install_folder(kind);
+                let folder = kind.install_folder(page.addon.kind());
                 let place = app.destination(folder, source.addon_kind());
                 let lineage = app.destination_lineage(&place, folder);
 

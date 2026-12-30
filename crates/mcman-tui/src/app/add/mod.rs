@@ -191,11 +191,11 @@ impl App {
         let is_without_asking = is_without_asking && found.can_be_added && !self.is_browsing();
         match found.next_step.clone() {
             NextStep::Download(release) => self.save_file(release),
-            NextStep::Add(candidate) => {
+            NextStep::Add(addon) => {
                 if is_without_asking {
-                    self.add_straight_away(candidate);
+                    self.add_straight_away(&found.title, addon);
                 } else if !self.open_project_of_result(&found) {
-                    self.ask_to_add(found, candidate);
+                    self.ask_to_add(found, addon);
                 }
             }
             NextStep::Open(listing) => {

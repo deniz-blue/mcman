@@ -1,7 +1,7 @@
 use std::ops::Range;
 
-use mcman_edit::{Edit, Entry, InsertionPoint, PackDocument};
-use mcman_editing::{additions::plan_modrinth, releases::release_taken};
+use mcman_edit::{Edit, Entry, EntryId, InsertionPoint, PackDocument};
+use mcman_editing::{additions::plan_addition, releases::release_taken};
 use mcman_kdl_lsp::{Document, QuickFix};
 use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
 use mcman_model::project_kind::ProjectKind;
@@ -116,22 +116,29 @@ async fn add_needed(
 ) -> Option<QuickFix> {
     let modrinth = entry.modrinth.as_ref()?;
     let info = entries.info(entry)?;
-    let header = entries.header();
     let place = InsertionPoint::After(entry.id.clone());
-    let is_itself = |name: &String| *name == modrinth.project || *name == info.project_id;
-    let mut present = entries.pack().projects_present(&place);
-    present.retain(
-        |there| !matches!(&there.source, AddonSource::Modrinth(there) if is_itself(&there.id)),
-    );
-    let kind = ProjectKind::in_folder(&entry.folder, &header.loaders);
-    let addon = ModrinthAddon {
+    let mut without = entries.pack().clone();
+    without
+        .apply(&Edit::Remove {
+            id: entry.id.clone(),
+        })
+        .ok()?;
+    let beside = entry
+        .id
+        .0
+        .rsplit_once('/')
+        .map_or(InsertionPoint::End, |(parent, _)| {
+            InsertionPoint::Into(EntryId(parent.to_owned()))
+        });
+    let wanted = AddonSource::Modrinth(ModrinthAddon {
         id: modrinth.project.clone(),
         version: entry.version.clone().filter(|_| entry.pinned),
         channel: None,
         loader: None,
         files: Vec::new(),
-    };
-    let needed: Vec<_> = plan_modrinth(context, &header, kind, &addon, &present)
+    });
+    let kind = ProjectKind::in_folder(&entry.folder, &entries.header().loaders);
+    let needed: Vec<_> = plan_addition(context, &without, &wanted, &beside, kind)
         .await
         .ok()?
         .into_iter()

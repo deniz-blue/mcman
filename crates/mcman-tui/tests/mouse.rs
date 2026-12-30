@@ -89,7 +89,7 @@ fn search_results_are_clickable() {
     assert!(matches!(app.page(), Page::Project(_)));
     keys(&mut app, "a");
     let request = answer_plan(&mut app, Ok(addition()));
-    assert_eq!(request.candidate.entry_name(), "second");
+    assert_eq!(request.name(), "second");
     assert!(matches!(app.page(), Page::Confirm(_)));
 }
 

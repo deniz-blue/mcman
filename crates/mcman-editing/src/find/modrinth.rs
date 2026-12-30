@@ -3,24 +3,20 @@ use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
-    candidate::Candidate,
     find::{FindRequest, NextStep, SearchResult, RESULTS},
     link::Link,
 };
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
-fn add_project(project: String, slug: String, version: Option<String>) -> NextStep {
-    NextStep::Add(Candidate {
-        slug: Some(slug),
-        ..Candidate::from(AddonSource::Modrinth(ModrinthAddon {
-            id: project,
-            version,
-            channel: None,
-            loader: None,
-            files: Vec::new(),
-        }))
-    })
+fn add_project(slug: String, version: Option<String>) -> NextStep {
+    NextStep::Add(AddonSource::Modrinth(ModrinthAddon {
+        id: slug,
+        version,
+        channel: None,
+        loader: None,
+        files: Vec::new(),
+    }))
 }
 
 pub async fn find(
@@ -42,7 +38,7 @@ pub async fn find(
 
         return Ok(vec![SearchResult::new(
             found.title,
-            add_project(found.id.to_string(), found.slug, version),
+            add_project(found.slug, version),
         )
         .with_description(found.description)
         .with_note(note)
@@ -55,7 +51,7 @@ pub async fn find(
         .into_iter()
         .map(|hit| SearchResult {
             downloads: Some(hit.downloads),
-            ..SearchResult::new(hit.title, add_project(hit.project_id.0, hit.slug, None))
+            ..SearchResult::new(hit.title, add_project(hit.slug, None))
                 .with_description(hit.description)
                 .with_icon(hit.icon_url)
         })

@@ -3,7 +3,6 @@ use mcman_model::addons::{spigot::SpigotAddon, AddonSource};
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
-    candidate::Candidate,
     find::{FindRequest, NextStep, SearchResult, RESULTS},
     link::Link,
 };
@@ -14,13 +13,10 @@ fn found_resource(
     resource: SpigetResource,
     version: Option<String>,
 ) -> SearchResult {
-    let candidate = Candidate {
-        listed_title: Some(resource.name.clone()),
-        ..Candidate::from(AddonSource::Spigot(SpigotAddon {
-            resource: resource.id.to_string(),
-            version: version.clone(),
-        }))
-    };
+    let addon = AddonSource::Spigot(SpigotAddon {
+        resource: resource.id.to_string(),
+        version: version.clone(),
+    });
     let refusal = match (resource.premium, resource.external) {
         (true, _) => Some("paid"),
         (false, true) => Some("not hosted on SpigotMC"),
@@ -33,7 +29,7 @@ fn found_resource(
         can_be_added,
         downloads: Some(resource.downloads),
         icon: Some(client.icon_url(resource.id)),
-        ..SearchResult::new(resource.name, NextStep::Add(candidate))
+        ..SearchResult::new(resource.name, NextStep::Add(addon))
             .with_description(resource.tag)
             .with_note(note)
     }

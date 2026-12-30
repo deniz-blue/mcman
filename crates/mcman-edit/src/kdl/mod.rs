@@ -1,4 +1,7 @@
-use std::{collections::BTreeMap, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 use kdl::KdlDocument;
 use mcman_kdl::{KdlNamedNode, KdlWrite};
@@ -97,6 +100,10 @@ impl PackDocument for KdlPack {
         header::header(&self.text, &self.name)
     }
 
+    fn manifest(&self) -> Option<&Path> {
+        Some(&self.path)
+    }
+
     fn entries(&self) -> Vec<Entry> {
         tree::entries(&self.text, &self.updated)
     }
@@ -150,8 +157,8 @@ impl PackDocument for KdlPack {
         Ok(())
     }
 
-    fn projects_present(&self, place: &InsertionPoint) -> Vec<Addon> {
-        presence::projects_present(&self.text, place)
+    fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
+        presence::projects_present(&self.text, place, side)
     }
 
     fn problems(&self) -> Vec<LineProblem> {

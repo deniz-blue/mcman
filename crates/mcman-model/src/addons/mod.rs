@@ -8,6 +8,7 @@ use mcman_kdl::{
     kdl_variants, write_entries, EntryDescription, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite,
     Reader, ValueKind,
 };
+use mcman_types::Side;
 
 use crate::addons::{channel::Channel, version_request::VersionRequest};
 use crate::satisfies::exact_version;
@@ -136,6 +137,10 @@ macro_rules! match_addon_source {
 }
 
 impl AddonKind {
+    pub fn runs_only_on(self) -> Option<Side> {
+        (self == Self::PaperMc).then_some(Side::Server)
+    }
+
     pub const fn source_name(self) -> &'static str {
         match self {
             Self::Modrinth => "Modrinth",

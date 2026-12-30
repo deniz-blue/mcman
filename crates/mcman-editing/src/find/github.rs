@@ -7,7 +7,6 @@ use mcman_model::addons::{
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
-    candidate::Candidate,
     find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS},
     link::Link,
 };
@@ -139,11 +138,11 @@ fn listed(repository: &RepositoryName, releases: &[GitHubRelease]) -> Vec<Search
             let is_latest = latest == Some(tag.as_str());
             let names = installable(release);
             let then = match (release.assets.len(), names.as_slice()) {
-                (1, [_]) => NextStep::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
+                (1, [_]) => NextStep::Add(AddonSource::GitHub(GitHubAddon {
                     repository: repository.clone(),
                     tag: (!is_latest).then(|| tag.clone()),
                     asset: None,
-                }))),
+                })),
                 _ => NextStep::Open(GitHubListing::Assets {
                     repository: repository.clone(),
                     tag: tag.clone(),
@@ -198,11 +197,11 @@ fn picked(
 
     SearchResult::new(
         name,
-        NextStep::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
+        NextStep::Add(AddonSource::GitHub(GitHubAddon {
             repository: repository.clone(),
             tag,
             asset,
-        }))),
+        })),
     )
 }
 

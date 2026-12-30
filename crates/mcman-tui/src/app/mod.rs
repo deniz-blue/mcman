@@ -11,14 +11,13 @@ use mcman_edit::{
     Entry, EntryId, EntryKind, InsertionPoint, ModrinthPin, PackDocument, PackHeader,
 };
 use mcman_editing::{
-    candidate::Candidate,
     describe::{AddonInfo, DescriptionKey, Descriptions},
     lock::LockedVersions,
     lookup::{EntryKey, ProjectInfo, Projects},
     open::OpenPack,
     save::LockProblem,
 };
-use mcman_model::addons::AddonKind;
+use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_ops::convert::pack_file::PackFile;
 use ratatui::layout::{Position, Rect};
 use tui_input::Input;
@@ -108,7 +107,7 @@ pub(crate) struct ToOpen {
 pub(crate) struct QuickAdd {
     generation: u64,
     place: InsertionPoint,
-    candidate: Candidate,
+    addon: AddonSource,
 }
 
 pub(crate) enum Lookup {
@@ -153,7 +152,7 @@ pub struct App {
     pub(crate) generations: u64,
     pub(crate) quick_add: Option<QuickAdd>,
     pub(crate) browsing: Option<Browsing>,
-    pub(crate) added: Vec<Candidate>,
+    pub(crate) added: Vec<AddonSource>,
     pub(crate) lock_problem: Option<LockProblem>,
     pub(crate) settings: Settings,
     settings_file: Option<PathBuf>,

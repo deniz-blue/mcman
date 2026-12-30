@@ -1,9 +1,12 @@
-use std::{collections::HashMap, fmt, path::PathBuf};
+use std::{
+    collections::HashMap,
+    fmt,
+    path::{Path, PathBuf},
+};
 
 use dyn_clone::DynClone;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{
-    addons::Addon,
     manifest::TargetType,
     platform::{Platform, PlatformKind},
 };
@@ -86,6 +89,10 @@ pub trait PackDocument: DynClone + Send + Sync {
 
     fn header(&self) -> PackHeader;
 
+    fn manifest(&self) -> Option<&Path> {
+        None
+    }
+
     fn entries(&self) -> Vec<Entry>;
 
     fn pack_entry(&self) -> Entry {
@@ -142,10 +149,8 @@ pub trait PackDocument: DynClone + Send + Sync {
 
     fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError>;
 
-    fn projects_present(&self, _place: &InsertionPoint) -> Vec<Addon> {
-        Entry::walk(&self.entries())
-            .filter_map(|entry| entry.modrinth_addon_on(entry.side.own))
-            .collect()
+    fn projects_present(&self, _place: &InsertionPoint, side: Side) -> Vec<String> {
+        Entry::modrinth_projects(&self.entries(), side)
     }
 
     fn problems(&self) -> Vec<LineProblem> {

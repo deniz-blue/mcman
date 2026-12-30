@@ -1,37 +1,26 @@
 use expect_test::expect;
-use mcman_editing::{additions::plan_modrinth, candidate::Candidate, open::open_pack};
+use mcman_edit::{entry_name, InsertionPoint};
+use mcman_editing::{
+    additions::{plan_addition, title_of, PlannedAddons},
+    open::open_pack,
+};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNode};
-use mcman_model::addons::{channel::Channel, modrinth::ModrinthAddon, Addon, AddonSource};
+use mcman_model::addons::{channel::Channel, Addon, AddonSource};
 use mcman_model::project_kind::ProjectKind;
 use mcman_ops::convert::pack_file::pack_at;
+use mcman_resolve::context::AppContext;
 use mcman_test_support::{fake_server::FakeServer, scratch_project::ScratchProject};
+use miette::Result;
 use serde_json::{json, Value};
 
-fn written(line: &str) -> Addon {
+fn addon(line: &str) -> AddonSource {
     format!("use {line}")
         .parse::<KdlNode>()
         .ok()
         .and_then(|node| Addon::read(&node, &mut Errors::default()))
+        .map(|addon| addon.source)
         .expect("an addon")
-}
-
-fn found(line: &str) -> Candidate {
-    Candidate::from(written(line).source)
-}
-
-fn asked(id: &str) -> ModrinthAddon {
-    match written(&format!("modrinth {id}")).source {
-        AddonSource::Modrinth(addon) => addon,
-        other => panic!("{other:?}"),
-    }
-}
-
-fn modrinth(id: &str, slug: &str) -> Candidate {
-    Candidate {
-        slug: Some(slug.to_owned()),
-        ..found(&format!("modrinth {id}"))
-    }
 }
 
 fn leaked(body: &Value) -> &'static str {
@@ -67,6 +56,27 @@ fn versions(project: &str, requires: &[&str]) -> Value {
     }])
 }
 
+async fn plan_into(
+    scratch: &ScratchProject,
+    context: &AppContext,
+    mods: &str,
+) -> Result<PlannedAddons> {
+    let manifest =
+        format!("platform minecraft version=\"1.21.1\"\nplatform fabric\ndir mods {{\n{mods}}}\n");
+    std::fs::write(scratch.path("mcman.kdl"), manifest).unwrap();
+    let file = pack_at(&scratch.path("")).expect("a pack");
+    let pack = open_pack(file).expect("opens");
+
+    plan_addition(
+        context,
+        pack.document.as_ref(),
+        &addon("modrinth veinminer"),
+        &InsertionPoint::End,
+        ProjectKind::Mod,
+    )
+    .await
+}
+
 #[tokio::test]
 async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
     let server = FakeServer::start([
@@ -96,19 +106,7 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
     );
     let mut context = scratch.context().await;
     context.api_urls.modrinth = server.url.clone();
-    let file = pack_at(&scratch.path("")).expect("a pack");
-    let header = open_pack(file).expect("opens").document.header();
-    let plan = |present: Vec<Addon>| {
-        let (context, header) = (&context, &header);
-
-        async move {
-            let veinminer = asked("veinminer");
-
-            plan_modrinth(context, header, ProjectKind::Mod, &veinminer, &present).await
-        }
-    };
-
-    let planned = plan(Vec::new()).await.expect("planned");
+    let planned = plan_into(&scratch, &context, "").await.expect("planned");
 
     let added: Vec<&str> = planned
         .iter()
@@ -116,10 +114,11 @@ async fn adding_a_mod_adds_what_it_requires_and_what_that_requires() {
         .map(|addon| addon.name.as_str())
         .collect();
     assert_eq!(added, ["veinminer", "fabric-language-kotlin", "fabric-api"]);
-    let on_the_client = written("modrinth MINER001 meta:side=client");
-    assert_eq!(plan(vec![on_the_client]).await.expect("planned").len(), 3);
-    let refused = plan(vec![written("modrinth MINER001")]).await.unwrap_err();
-    assert_eq!(refused.to_string(), "it is already there");
+    let on_the_client = "\tuse modrinth MINER001 meta:side=client\n";
+    let planned = plan_into(&scratch, &context, on_the_client).await;
+    assert_eq!(planned.expect("planned").len(), 3);
+    let on_both = plan_into(&scratch, &context, "\tuse modrinth MINER001\n").await;
+    assert_eq!(on_both.unwrap_err().to_string(), "it is already there");
 }
 
 #[tokio::test]
@@ -138,18 +137,8 @@ async fn a_mod_with_only_betas_is_added_with_the_beta_channel() {
     );
     let mut context = scratch.context().await;
     context.api_urls.modrinth = server.url.clone();
-    let file = pack_at(&scratch.path("")).expect("a pack");
-    let header = open_pack(file).expect("opens").document.header();
 
-    let planned = plan_modrinth(
-        &context,
-        &header,
-        ProjectKind::Mod,
-        &asked("veinminer"),
-        &[],
-    )
-    .await
-    .expect("planned");
+    let planned = plan_into(&scratch, &context, "").await.expect("planned");
 
     let first = planned.into_iter().flatten().next().expect("an addon");
     let AddonSource::Modrinth(added) = &first.source else {
@@ -162,48 +151,40 @@ async fn a_mod_with_only_betas_is_added_with_the_beta_channel() {
 }
 
 #[test]
-fn a_candidate_is_named_and_placed_by_its_source() {
-    let candidates = [
-        modrinth("P7dR8mSH", "fabric-api"),
-        Candidate {
-            listed_title: Some("X Mod".to_owned()),
-            curseforge_project_id: Some(456),
-            ..found("curseforge x-mod")
-        },
-        found("hangar ViaVersion"),
-        Candidate {
-            listed_title: Some("ProtocolLib".to_owned()),
-            ..found("spigot 1997")
-        },
-        found("github \"EssentialsX/Essentials\""),
-        found("maven org.slf4j slf4j-api"),
-        found("download \"https://example.com/files/some-mod-1.0.jar\""),
-        found("file \"files/options.txt\""),
-        found("folder \"files/config\""),
-        found("papermc paper"),
-        found("fabric server"),
-        found("neoforge client"),
-        found("forge server"),
-    ];
-
-    let described: String = candidates
-        .iter()
-        .map(|candidate| {
-            format!(
-                "{} | {} | {:?} | {:?}\n",
-                candidate.entry_name(),
-                candidate.title(),
-                candidate.install_folder(ProjectKind::Mod),
-                candidate.side()
-            )
-        })
-        .collect();
+fn an_addon_is_named_and_placed_by_its_source() {
+    let described: String = [
+        "modrinth fabric-api",
+        "curseforge x-mod",
+        "hangar ViaVersion",
+        "spigot 1997",
+        "github \"EssentialsX/Essentials\"",
+        "maven org.slf4j slf4j-api",
+        "download \"https://example.com/files/some-mod-1.0.jar\"",
+        "file \"files/options.txt\"",
+        "folder \"files/config\"",
+        "papermc paper",
+        "fabric server",
+        "neoforge client",
+        "forge server",
+    ]
+    .iter()
+    .map(|line| addon(line))
+    .map(|addon| {
+        format!(
+            "{} | {} | {:?} | {:?}\n",
+            entry_name(&addon),
+            title_of(&addon),
+            ProjectKind::Mod.install_folder(addon.kind()),
+            addon.kind().runs_only_on()
+        )
+    })
+    .collect();
 
     expect![[r#"
         fabric-api | fabric-api | "mods" | None
-        x-mod | X Mod | "mods" | None
+        x-mod | x-mod | "mods" | None
         ViaVersion | ViaVersion | "plugins" | None
-        1997 | ProtocolLib | "plugins" | None
+        1997 | 1997 | "plugins" | None
         EssentialsX/Essentials | Essentials | "mods" | None
         org.slf4j:slf4j-api | slf4j-api | "mods" | None
         some-mod-1.0.jar | some-mod-1.0.jar | "mods" | None
