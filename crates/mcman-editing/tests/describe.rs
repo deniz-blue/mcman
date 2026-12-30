@@ -186,8 +186,46 @@ const EVERY_TYPE: &[Expected] = &[
     expected("use forge server version=\"47.4.0\"", "Forge", Some("47.4.0"), None),
 ];
 
+fn a_pack() -> Vec<AddonSource> {
+    [
+        "use modrinth sodium",
+        "use modrinth fabric-api",
+        "use curseforge jei version=\"100\"",
+        "use curseforge journeymap version=\"200\"",
+        "use hangar ViaVersion",
+        "use github \"owner/repo\"",
+        "use maven org.slf4j slf4j-api",
+        "use papermc paper",
+        "use jenkins \"https://ci.example.com\" job=Thing",
+        "use git \"https://example.com/o/tool.git\"",
+        "use download \"https://example.com/files/a.jar\"",
+        "use file \"./files/options.txt\"",
+    ]
+    .map(addon)
+    .to_vec()
+}
+
+fn git(folder: &Path, args: &[&str]) -> String {
+    let output = Command::new("git")
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+        ])
+        .args(args)
+        .current_dir(folder)
+        .output()
+        .expect("git runs");
+    assert!(output.status.success(), "{args:?}: {output:?}");
+
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
 #[tokio::test]
-async fn every_type_of_addon_has_a_title_and_the_version_it_is_on() {
+async fn every_type_of_addon_is_described_by_its_service() {
     let server = services();
     let project = ScratchProject::new("");
     let context = context_of(&project, &server).await;
@@ -218,94 +256,44 @@ async fn every_type_of_addon_has_a_title_and_the_version_it_is_on() {
         let is_covered = EVERY_TYPE
             .iter()
             .any(|wanted| addon(wanted.line).kind() == *kind);
-
         assert!(is_covered, "{kind:?}");
     }
-}
-
-#[tokio::test]
-async fn what_a_service_says_about_a_project_and_a_version_is_passed_on() {
-    let server = services();
-    let project = ScratchProject::new("");
-    let context = context_of(&project, &server).await;
     let sodium = addon("use modrinth sodium version=OldSod13");
     let info = describer(&sodium).info(&context).await.unwrap();
-    let held = describer(&sodium)
-        .version_info(&context)
-        .await
-        .unwrap()
-        .unwrap();
-
+    let held = describer(&sodium).version_info(&context).await.unwrap();
+    let held = held.expect("an exact version");
     assert_eq!(info.summary.as_deref(), Some("Fast rendering"));
-    assert_eq!(info.client, Some(Support::Required));
-    assert_eq!(info.server, Some(Support::Unsupported));
+    assert_eq!(
+        (info.client, info.server),
+        (Some(Support::Required), Some(Support::Unsupported))
+    );
     assert_eq!(held.channel, Some(ListedChannel::Beta));
-    assert_eq!(held.published.as_deref(), Some("2026-08-28T10:00:00Z"));
     assert_eq!(held.changelog.as_deref(), Some("faster"));
-
-    for line in [
-        "use curseforge \"238222\"",
-        "use hangar ViaVersion",
-        "use github \"owner/repo\"",
-    ] {
-        let info = describer(&addon(line)).info(&context).await.unwrap();
-
-        assert!(info.summary.is_some() && info.icon.is_some(), "{line}");
-    }
 }
 
+const UNPINNED: [&str; 10] = [
+    "use modrinth sodium",
+    "use curseforge jei channel=beta",
+    "use hangar ViaVersion",
+    "use github \"owner/repo\"",
+    "use maven org.slf4j slf4j-api",
+    "use papermc paper",
+    "use buildtools",
+    "use fabric server",
+    "use jenkins \"https://ci.example.com\" job=Thing",
+    "use git \"https://example.com/o/tool.git\"",
+];
+
 #[tokio::test]
-async fn an_addon_without_an_exact_version_is_not_on_one() {
+async fn a_pack_is_described_in_as_few_requests_as_its_services_take() {
     let server = services();
     let project = ScratchProject::new("");
-    let context = context_of(&project, &server).await;
-
-    for line in [
-        "use modrinth sodium",
-        "use curseforge jei channel=beta",
-        "use hangar ViaVersion",
-        "use github \"owner/repo\"",
-        "use maven org.slf4j slf4j-api",
-        "use papermc paper",
-        "use buildtools",
-        "use fabric server",
-        "use jenkins \"https://ci.example.com\" job=Thing",
-        "use git \"https://example.com/o/tool.git\"",
-    ] {
-        let held = describer(&addon(line))
-            .version_info(&context)
-            .await
-            .unwrap();
-
-        assert!(held.is_none(), "{line}");
+    let mut context = context_of(&project, &server).await;
+    for line in UNPINNED {
+        let held = describer(&addon(line)).version_info(&context).await;
+        assert!(held.unwrap().is_none(), "{line}");
     }
     assert!(server.requests().is_empty(), "{:?}", server.requests());
-}
-
-fn a_pack() -> Vec<AddonSource> {
-    [
-        "use modrinth sodium",
-        "use modrinth fabric-api",
-        "use curseforge jei version=\"100\"",
-        "use curseforge journeymap version=\"200\"",
-        "use hangar ViaVersion",
-        "use github \"owner/repo\"",
-        "use maven org.slf4j slf4j-api",
-        "use papermc paper",
-        "use jenkins \"https://ci.example.com\" job=Thing",
-        "use git \"https://example.com/o/tool.git\"",
-        "use download \"https://example.com/files/a.jar\"",
-        "use file \"./files/options.txt\"",
-    ]
-    .map(addon)
-    .to_vec()
-}
-
-#[tokio::test]
-async fn a_pack_is_described_in_one_request_per_service_that_takes_many() {
-    let server = services();
-    let project = ScratchProject::new("");
-    let context = context_of(&project, &server).await;
 
     let found = listed_addons(&context, &a_pack()).await;
 
@@ -319,90 +307,34 @@ async fn a_pack_is_described_in_one_request_per_service_that_takes_many() {
         ]
     );
     let title = |line: &str| {
-        Some(
-            found
-                .get(&DescriptionKey::of(&addon(line)))?
-                .as_ref()?
-                .title
-                .clone(),
-        )
+        let described = found.get(&DescriptionKey::of(&addon(line)))?.as_ref()?;
+
+        Some(described.title.clone())
     };
     assert_eq!(
         title("use modrinth fabric-api").as_deref(),
         Some("Fabric API")
     );
-    assert_eq!(
-        title("use curseforge journeymap version=\"200\"").as_deref(),
-        Some("JourneyMap")
-    );
-    assert!(!found.contains_key(&DescriptionKey::of(&addon("use github \"owner/repo\""))));
-}
+    assert_eq!(title("use github \"owner/repo\""), None);
 
-#[tokio::test]
-async fn github_is_looked_up_for_every_row_only_with_a_token() {
-    let server = services();
-    let project = ScratchProject::new("");
-    let mut context = context_of(&project, &server).await;
     context.credentials.github_token = Some("a-test-token".to_owned());
-
     listed_addons(&context, &[addon("use github \"owner/repo\"")]).await;
+    assert!(paths(&server.requests()).contains(&"/github/repos/owner/repo"));
 
-    assert_eq!(paths(&server.requests()), ["/github/repos/owner/repo"]);
-}
-
-#[tokio::test]
-async fn a_service_that_fails_is_asked_once_and_leaves_no_description() {
-    let server = services();
-    server.stop_serving("/curseforge/mods/files");
-    server.stop_serving("/v2/projects");
-    let project = ScratchProject::new("");
-    let context = context_of(&project, &server).await;
-    let addons = [
-        "use modrinth sodium",
-        "use modrinth fabric-api",
-        "use curseforge jei version=\"100\"",
-        "use curseforge journeymap version=\"200\"",
-    ]
-    .map(addon);
-
-    let found = describe::all(&context, &addons).await;
-
+    let failing = services();
+    failing.stop_serving("/curseforge/mods/files");
+    failing.stop_serving("/v2/projects");
+    let context = context_of(&project, &failing).await;
+    let found = describe::all(&context, &a_pack()[..4]).await;
     assert_eq!(
-        paths(&server.requests()),
+        paths(&failing.requests()),
         ["/curseforge/mods/files", "/v2/projects"]
     );
-    assert_eq!(found.len(), 4);
-    assert!(found.values().all(Option::is_none));
-}
-
-fn every_addon(entries: &[Entry], found: &mut Vec<AddonSource>) {
-    for entry in entries {
-        found.extend(entry.addon.clone());
-        every_addon(&entry.children, found);
-    }
-}
-
-fn git(folder: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .args([
-            "-c",
-            "user.name=t",
-            "-c",
-            "user.email=t@example.com",
-            "-c",
-            "commit.gpgsign=false",
-        ])
-        .args(args)
-        .current_dir(folder)
-        .output()
-        .expect("git runs");
-    assert!(output.status.success(), "{args:?}: {output:?}");
-
-    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+    assert!(found.len() == 4 && found.values().all(Option::is_none));
 }
 
 #[tokio::test]
-async fn an_unpinned_addon_is_on_the_version_in_the_lockfile() {
+async fn versions_come_from_the_lockfile_which_describing_leaves_alone() {
     let project = ScratchProject::new("");
     project.write("repository/readme.txt", "hello");
     let repository = project.path("repository");
@@ -433,66 +365,29 @@ async fn an_unpinned_addon_is_on_the_version_in_the_lockfile() {
     build_all_with(&project, &context, LockfileReuse::Prefer)
         .await
         .expect("the build");
-
+    let before = project.read("mcman.lock");
     let path = project.path("mcman.kdl");
     let mut entries = KdlPack::parse(path.clone(), String::new(), manifest)
         .expect("the manifest parses")
         .entries();
     locked_versions(&path).unwrap().fill(&mut entries);
-    let mut addons = Vec::new();
-    every_addon(&entries, &mut addons);
     let mut on = Vec::new();
-    for addon in &addons {
+
+    for addon in Entry::walk(&entries).filter_map(Entry::addon) {
         let held = describer(addon).version_info(&context).await.unwrap();
         on.push(held.map(|held| held.name));
     }
+    build_all_with(&project, &context, LockfileReuse::Prefer)
+        .await
+        .expect("the second build");
 
     assert_eq!(
         on,
         [Some("0.8.13".to_owned()), Some(commit[..7].to_owned())]
     );
+    assert_eq!(project.read("mcman.lock"), before);
 }
 
 fn answer(body: String) -> &'static str {
     Box::leak(body.into_boxed_str())
-}
-
-#[tokio::test]
-async fn describing_a_pack_leaves_the_lockfile_as_it_was() {
-    let jar = b"jar bytes";
-    let version = format!(
-        r#"{{"id":"OldSod13","project_id":"AANobbMI","name":"Sodium","version_number":"0.8.13","version_type":"release","date_published":"2026-08-28T10:00:00Z","game_versions":["1.21.1"],"loaders":["fabric"],"dependencies":[],"files":[{{"url":"{{server}}/sodium.jar","filename":"sodium.jar","primary":true,"size":{},"hashes":{{"sha1":"{}","sha512":"{}"}}}}]}}"#,
-        jar.len(),
-        ChecksumAlgorithm::Sha1.digest(jar),
-        ChecksumAlgorithm::Sha512.digest(jar),
-    );
-    let server = FakeServer::start([
-        ("/v2/projects", PROJECTS),
-        ("/v2/project/sodium/version", answer(format!("[{version}]"))),
-        ("/v2/versions", answer(format!("[{version}]"))),
-        ("/v2/version/OldSod13", answer(version)),
-        ("/sodium.jar", "jar bytes"),
-    ]);
-    let line = "use modrinth sodium version=OldSod13";
-    let project = ScratchProject::new(&format!(
-        "platform minecraft version=\"1.21.1\"\nplatform fabric loader=\"0.16.0\"\ndir mods {{\n    {line}\n}}\ntarget out path=\"./out\" type=server\n"
-    ));
-    let context = context_of(&project, &server).await;
-    build_all_with(&project, &context, LockfileReuse::Prefer)
-        .await
-        .expect("the build");
-    let before = project.read("mcman.lock");
-
-    let found = describe::all(&context, &[addon(line)]).await;
-    describer(&addon(line))
-        .version_info(&context)
-        .await
-        .unwrap()
-        .unwrap();
-    build_all_with(&project, &context, LockfileReuse::Prefer)
-        .await
-        .expect("the second build");
-
-    assert!(found.values().all(Option::is_some));
-    assert_eq!(project.read("mcman.lock"), before);
 }

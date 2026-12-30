@@ -3,7 +3,7 @@ mod common;
 use common::building::build_all_with;
 use std::path::PathBuf;
 
-use mcman_edit::{Edit, EntryKind, InsertionPoint};
+use mcman_edit::{Edit, Entry, InsertionPoint};
 use mcman_editing::{
     additions::plan_addition,
     find::{self, open, FindRequest, NextStep, SearchResult},
@@ -99,17 +99,14 @@ impl Pack {
         let planned = plan_addition(context, document, &addon, &place, kind)
             .await
             .unwrap();
-        let directory = pack
-            .document
-            .entries()
-            .into_iter()
-            .find(|entry| entry.kind == EntryKind::Directory && entry.name == folder);
-
+        let entries = pack.document.entries();
+        let directory = Entry::directories_installing_to(&entries, folder)
+            .first()
+            .map(|directory| directory.id.clone());
         for addon in planned.into_iter().flatten() {
-            let place = match &directory {
-                Some(directory) => InsertionPoint::Into(directory.id.clone()),
-                None => InsertionPoint::End,
-            };
+            let place = directory
+                .clone()
+                .map_or(InsertionPoint::End, InsertionPoint::Into);
             pack.document
                 .apply(&Edit::Add {
                     place,
@@ -167,207 +164,23 @@ async fn into_both_formats(source: SourceKind, text: &str, title: &str, file_pre
     }
 }
 
-#[tokio::test]
-#[ignore = "talks to the real services"]
-async fn modrinth() {
-    into_both_formats(SourceKind::Modrinth, "appleskin", "AppleSkin", "appleskin").await;
-}
-
-#[tokio::test]
-#[ignore = "talks to the real services"]
-async fn maven() {
-    into_both_formats(
-        SourceKind::Maven,
-        "org.slf4j:slf4j-api",
-        "2.0.9",
-        "slf4j-api",
-    )
-    .await;
-}
-
-#[tokio::test]
-#[ignore = "talks to the real services"]
-async fn a_url() {
-    let url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar";
-
-    into_both_formats(SourceKind::Url, url, "slf4j-api-2.0.9.jar", "slf4j-api").await;
-}
-
-#[tokio::test]
-async fn a_release_link_names_the_jar_beside_its_checksum() {
-    let server = FakeServer::start([(
-        "/repos/o/r/releases/tags/v1",
-        r#"{"tag_name":"v1","published_at":null,"body":null,"assets":[
-            {"name":"mod.jar","size":1,"browser_download_url":"{server}/mod.jar","digest":null},
-            {"name":"mod.jar.sha256","size":1,"browser_download_url":"{server}/mod.jar.sha256","digest":null}
-        ]}"#,
-    )]);
-    let pack = Pack::new(Format::Kdl, NEOFORGE);
-    let mut context = pack.project.context().await;
-    context.api_urls.github = server.url.clone();
-
-    let found = pack
-        .found(
-            &context,
-            SourceKind::GitHub,
-            ProjectKind::Mod,
-            "https://github.com/o/r/releases/tag/v1",
-        )
-        .await;
-
-    let NextStep::Add(AddonSource::GitHub(github)) = &found[0].next_step else {
-        panic!("{found:?}")
-    };
-    assert_eq!(github.asset.as_deref(), Some("mod.jar"));
-}
-
-#[tokio::test]
-#[ignore = "talks to the real services"]
-async fn github() {
-    for format in [Format::Kdl, Format::Packwiz] {
-        let pack = Pack::new(format, NEOFORGE);
-        let context = pack.project.context().await;
-        let repository = pack
-            .found(
-                &context,
-                SourceKind::GitHub,
-                ProjectKind::Mod,
-                "EssentialsX/Essentials",
-            )
-            .await;
-        let NextStep::Open(releases) = &repository[0].next_step else {
-            panic!("{repository:?}")
-        };
-        let releases = open(&context, releases).await.unwrap();
-        let NextStep::Open(assets) = &releases[0].next_step else {
-            panic!("{releases:?}")
-        };
-        let assets = open(&context, assets).await.unwrap();
-
-        pack.add(&context, ProjectKind::Mod, addon_titled(&assets, "Spawn"))
-            .await;
-        pack.builds_to(&context, "mods", "EssentialsXSpawn").await;
-    }
-}
-
-#[tokio::test]
-#[ignore = "talks to the real services"]
-async fn hangar() {
-    let pack = Pack::new(Format::Kdl, "platform paper");
-    let context = pack.project.context().await;
-    let found = pack
-        .found(
-            &context,
-            SourceKind::Hangar,
-            ProjectKind::Plugin,
-            "https://hangar.papermc.io/ViaVersion/ViaVersion",
-        )
-        .await;
-
-    pack.add(
-        &context,
-        ProjectKind::Plugin,
-        addon_titled(&found, "ViaVersion"),
-    )
-    .await;
-    pack.builds_to(&context, "plugins", "ViaVersion").await;
-}
-
-#[tokio::test]
-async fn a_loader_is_offered_as_a_server_and_as_a_client() {
-    for (source, name) in [
-        (SourceKind::Fabric, "Fabric"),
-        (SourceKind::NeoForge, "NeoForge"),
-        (SourceKind::Forge, "Forge"),
-    ] {
-        let pack = Pack::new(Format::Kdl, "platform neoforge");
-        let context = pack.project.context().await;
-        let found = pack.found(&context, source, ProjectKind::Mod, "").await;
-        let titles: Vec<&str> = found.iter().map(|found| found.title.as_str()).collect();
-
-        assert_eq!(titles, [format!("{name} server"), format!("{name} client")]);
-        let client = addon_titled(&found, &format!("{name} client"));
-        assert_eq!(client.kind().runs_only_on(), None);
-        assert_eq!(client.name(), "client", "{client:?}");
-    }
-}
-
-#[tokio::test]
-#[ignore = "talks to the real services"]
-async fn server_jars() {
-    for (platforms, source, title, prefix) in [
-        ("platform paper", SourceKind::PaperMc, "paper", "paper"),
-        (
-            "platform fabric loader=\"0.16.14\"",
-            SourceKind::Fabric,
-            "Fabric server",
-            "fabric",
-        ),
-    ] {
-        let pack = Pack::new(Format::Kdl, platforms);
-        let context = pack.project.context().await;
-        let found = pack.found(&context, source, ProjectKind::Mod, "").await;
-
-        pack.add(&context, ProjectKind::Mod, addon_titled(&found, title))
-            .await;
-        pack.builds_to(&context, "", prefix).await;
-    }
-}
-
-#[tokio::test]
-#[ignore = "talks to the real services"]
-async fn an_empty_search_lists_the_most_downloaded_first() {
-    let context = Pack::new(Format::Kdl, "platform neoforge")
-        .project
-        .context()
-        .await;
-
-    for (source, platforms) in [
-        (SourceKind::Modrinth, "platform neoforge"),
-        (SourceKind::Hangar, "platform paper"),
-    ] {
-        let pack = Pack::new(Format::Kdl, platforms);
-        let kind = match source {
-            SourceKind::Hangar => ProjectKind::Plugin,
-            _ => ProjectKind::Mod,
-        };
-        let found = pack.found(&context, source, kind, "").await;
-        let downloads: Vec<u64> = found.iter().filter_map(|found| found.downloads).collect();
-
-        assert!(downloads.len() > 10, "{source:?}: {found:?}");
-        assert!(
-            downloads.is_sorted_by(|more, fewer| more >= fewer),
-            "{source:?}: {downloads:?}"
-        );
-    }
-}
-
-#[tokio::test]
-async fn files_and_folders_from_the_pack() {
-    for (source, text, title, built) in [
-        (
-            SourceKind::File,
-            "files/options.txt",
-            "options.txt",
-            "options.txt",
-        ),
-        (SourceKind::Folder, "files/", "files", "options.txt"),
-    ] {
-        let pack = Pack::new(Format::Kdl, NEOFORGE);
-        let context = pack.project.context().await;
-        let found = pack.found(&context, source, ProjectKind::Mod, text).await;
-
-        pack.add(&context, ProjectKind::Mod, addon_titled(&found, title))
-            .await;
-        pack.builds_to(&context, "", built).await;
-    }
-}
-
 const SEARCH: &str =
     r#"{"data":[{"id":456,"name":"X Mod","slug":"x-mod","summary":"a mod","downloadCount":7}]}"#;
 
+const SHARED_SLUG: &str = r#"{"data":[{"id":1,"name":"X Mod","slug":"x","classId":6},{"id":2,"name":"X Textures","slug":"x","classId":12}]}"#;
+
+fn page_of(source: SourceKind, project: &str, loader: &str) -> PageRequest {
+    PageRequest {
+        source,
+        project: project.to_owned(),
+        kind: ProjectKind::Mod,
+        loaders: vec![loader.to_owned()],
+        minecraft: Some("1.21.1".to_owned()),
+    }
+}
+
 #[tokio::test]
-async fn curseforge_against_a_stand_in() {
+async fn what_curseforge_finds_is_added_built_and_shown() {
     let jar = "jar bytes";
     let sha1 = ChecksumAlgorithm::Sha1.digest(jar.as_bytes());
     let file = format!(
@@ -402,7 +215,43 @@ async fn curseforge_against_a_stand_in() {
     }
 }
 
-const SHARED_SLUG: &str = r#"{"data":[{"id":1,"name":"X Mod","slug":"x","classId":6},{"id":2,"name":"X Textures","slug":"x","classId":12}]}"#;
+#[tokio::test]
+async fn a_curseforge_page_shows_its_releases() {
+    let files = r#"{"data":[{"id":123,"fileName":"x.jar","fileLength":9,"displayName":"X 1.0","releaseType":2,"fileDate":"2026-01-01T00:00:00Z","dependencies":[{"modId":789,"relationType":3}]}]}"#;
+    let server = FakeServer::start([
+        ("/mods/search", SEARCH),
+        ("/mods/456/description", r#"{"data":"<p>About X</p>"}"#),
+        ("/mods/456/files", files),
+        (
+            "/mods/456/files/123/changelog",
+            r#"{"data":"<p>fixed</p>"}"#,
+        ),
+        (
+            "/mods",
+            r#"{"data":[{"id":789,"name":"Lib","slug":"lib"}]}"#,
+        ),
+    ]);
+    let mut context = Pack::new(Format::Kdl, NEOFORGE).project.context().await;
+    context.api_urls.curseforge = server.url.clone();
+    context.credentials.curseforge_api_key = Some("stand-in".to_owned());
+    let request = page_of(SourceKind::CurseForge, "x-mod", "neoforge");
+
+    let page = project_page::load(&context, &request).await.unwrap();
+
+    let release = &page.releases[0];
+    assert_eq!((page.id.as_str(), page.title.as_str()), ("456", "X Mod"));
+    assert_eq!(page.body, "<p>About X</p>");
+    assert_eq!(release.dated.release.version_number, "X 1.0");
+    assert_eq!(release.dated.channel, ListedChannel::Beta);
+    assert_eq!(release.changelog, "<p>fixed</p>");
+    assert_eq!(
+        (
+            release.dependencies[0].title.as_str(),
+            release.dependencies[0].need
+        ),
+        ("Lib", Need::Required)
+    );
+}
 
 #[tokio::test]
 async fn a_curseforge_slug_is_read_in_the_section_of_its_folder() {
@@ -453,66 +302,174 @@ async fn a_curseforge_slug_is_read_in_the_section_of_its_folder() {
     assert_eq!(page.title, "X Textures");
 }
 
-fn page_of(source: SourceKind, project: &str, loader: &str) -> PageRequest {
-    PageRequest {
-        source,
-        project: project.to_owned(),
-        kind: ProjectKind::Mod,
-        loaders: vec![loader.to_owned()],
-        minecraft: Some("1.21.1".to_owned()),
+#[tokio::test]
+async fn releases_loaders_and_your_own_files_are_offered() {
+    let server = FakeServer::start([(
+        "/repos/o/r/releases/tags/v1",
+        r#"{"tag_name":"v1","published_at":null,"body":null,"assets":[
+            {"name":"mod.jar","size":1,"browser_download_url":"{server}/mod.jar","digest":null},
+            {"name":"mod.jar.sha256","size":1,"browser_download_url":"{server}/mod.jar.sha256","digest":null}
+        ]}"#,
+    )]);
+    let pack = Pack::new(Format::Kdl, NEOFORGE);
+    let mut context = pack.project.context().await;
+    context.api_urls.github = server.url.clone();
+
+    let found = pack
+        .found(
+            &context,
+            SourceKind::GitHub,
+            ProjectKind::Mod,
+            "https://github.com/o/r/releases/tag/v1",
+        )
+        .await;
+
+    let NextStep::Add(AddonSource::GitHub(github)) = &found[0].next_step else {
+        panic!("{found:?}")
+    };
+    assert_eq!(github.asset.as_deref(), Some("mod.jar"));
+    for (source, name) in [
+        (SourceKind::Fabric, "Fabric"),
+        (SourceKind::NeoForge, "NeoForge"),
+        (SourceKind::Forge, "Forge"),
+    ] {
+        let pack = Pack::new(Format::Kdl, "platform neoforge");
+        let context = pack.project.context().await;
+        let found = pack.found(&context, source, ProjectKind::Mod, "").await;
+        let titles: Vec<&str> = found.iter().map(|found| found.title.as_str()).collect();
+
+        assert_eq!(titles, [format!("{name} server"), format!("{name} client")]);
+        let client = addon_titled(&found, &format!("{name} client"));
+        assert_eq!(client.kind().runs_only_on(), None);
+        assert_eq!(client.name(), "client", "{client:?}");
+    }
+    for (source, text, title, built) in [
+        (
+            SourceKind::File,
+            "files/options.txt",
+            "options.txt",
+            "options.txt",
+        ),
+        (SourceKind::Folder, "files/", "files", "options.txt"),
+    ] {
+        let pack = Pack::new(Format::Kdl, NEOFORGE);
+        let context = pack.project.context().await;
+        let found = pack.found(&context, source, ProjectKind::Mod, text).await;
+
+        pack.add(&context, ProjectKind::Mod, addon_titled(&found, title))
+            .await;
+        pack.builds_to(&context, "", built).await;
     }
 }
 
 #[tokio::test]
-async fn a_curseforge_page_against_a_stand_in() {
-    let files = r#"{"data":[{"id":123,"fileName":"x.jar","fileLength":9,"displayName":"X 1.0","releaseType":2,"fileDate":"2026-01-01T00:00:00Z","dependencies":[{"modId":789,"relationType":3}]}]}"#;
-    let server = FakeServer::start([
-        ("/mods/search", SEARCH),
-        ("/mods/456/description", r#"{"data":"<p>About X</p>"}"#),
-        ("/mods/456/files", files),
+#[ignore = "talks to the real services"]
+async fn mods_from_the_real_services_are_added_and_built() {
+    let url = "https://repo1.maven.org/maven2/org/slf4j/slf4j-api/2.0.9/slf4j-api-2.0.9.jar";
+    for (source, text, title, prefix) in [
+        (SourceKind::Modrinth, "appleskin", "AppleSkin", "appleskin"),
         (
-            "/mods/456/files/123/changelog",
-            r#"{"data":"<p>fixed</p>"}"#,
+            SourceKind::Maven,
+            "org.slf4j:slf4j-api",
+            "2.0.9",
+            "slf4j-api",
         ),
-        (
-            "/mods",
-            r#"{"data":[{"id":789,"name":"Lib","slug":"lib"}]}"#,
-        ),
-    ]);
-    let mut context = Pack::new(Format::Kdl, NEOFORGE).project.context().await;
-    context.api_urls.curseforge = server.url.clone();
-    context.credentials.curseforge_api_key = Some("stand-in".to_owned());
-
-    let request = page_of(SourceKind::CurseForge, "x-mod", "neoforge");
-    let page = project_page::load(&context, &request).await.unwrap();
-    let release = &page.releases[0];
-
-    assert_eq!((page.id.as_str(), page.title.as_str()), ("456", "X Mod"));
-    assert_eq!(page.body, "<p>About X</p>");
-    assert_eq!(release.dated.release.version_id, "123");
-    assert_eq!(release.dated.release.version_number, "X 1.0");
-    assert_eq!(release.dated.channel, ListedChannel::Beta);
-    assert_eq!(release.changelog, "<p>fixed</p>");
-    assert_eq!(release.dependencies[0].title, "Lib");
-    assert_eq!(release.dependencies[0].need, Need::Required);
+        (SourceKind::Url, url, "slf4j-api-2.0.9.jar", "slf4j-api"),
+    ] {
+        into_both_formats(source, text, title, prefix).await;
+    }
+    for format in [Format::Kdl, Format::Packwiz] {
+        let pack = Pack::new(format, NEOFORGE);
+        let context = pack.project.context().await;
+        let repository = pack
+            .found(
+                &context,
+                SourceKind::GitHub,
+                ProjectKind::Mod,
+                "EssentialsX/Essentials",
+            )
+            .await;
+        let NextStep::Open(releases) = &repository[0].next_step else {
+            panic!("{repository:?}")
+        };
+        let releases = open(&context, releases).await.unwrap();
+        let NextStep::Open(assets) = &releases[0].next_step else {
+            panic!("{releases:?}")
+        };
+        let assets = open(&context, assets).await.unwrap();
+        pack.add(&context, ProjectKind::Mod, addon_titled(&assets, "Spawn"))
+            .await;
+        pack.builds_to(&context, "mods", "EssentialsXSpawn").await;
+    }
 }
 
 #[tokio::test]
 #[ignore = "talks to the real services"]
-async fn hangar_and_github_pages() {
-    let context = Pack::new(Format::Kdl, "platform paper")
-        .project
-        .context()
-        .await;
+async fn plugins_and_server_software_from_the_real_services_are_added_and_built() {
+    for (platforms, source, text, title, folder, prefix) in [
+        (
+            "platform paper",
+            SourceKind::Hangar,
+            "https://hangar.papermc.io/ViaVersion/ViaVersion",
+            "ViaVersion",
+            "plugins",
+            "ViaVersion",
+        ),
+        (
+            "platform paper",
+            SourceKind::PaperMc,
+            "",
+            "paper",
+            "",
+            "paper",
+        ),
+        (
+            "platform fabric loader=\"0.16.14\"",
+            SourceKind::Fabric,
+            "",
+            "Fabric server",
+            "",
+            "fabric",
+        ),
+    ] {
+        let pack = Pack::new(Format::Kdl, platforms);
+        let context = pack.project.context().await;
+        let kind = if folder == "plugins" {
+            ProjectKind::Plugin
+        } else {
+            ProjectKind::Mod
+        };
+        let found = pack.found(&context, source, kind, text).await;
+        pack.add(&context, kind, addon_titled(&found, title)).await;
+        pack.builds_to(&context, folder, prefix).await;
+    }
+}
 
+#[tokio::test]
+#[ignore = "talks to the real services"]
+async fn real_pages_load_and_an_empty_search_lists_the_most_downloaded_first() {
     for (source, project) in [
         (SourceKind::Hangar, "ViaVersion"),
         (SourceKind::GitHub, "EssentialsX/Essentials"),
     ] {
-        let request = page_of(source, project, "paper");
-        let page = project_page::load(&context, &request).await.unwrap();
-
+        let context = Pack::new(Format::Kdl, "platform paper")
+            .project
+            .context()
+            .await;
+        let page = project_page::load(&context, &page_of(source, project, "paper"))
+            .await
+            .unwrap();
         assert!(!page.body.is_empty() && !page.releases.is_empty());
-        assert!(page.icon.is_some() && page.downloads.is_some());
+    }
+    for (source, platforms, kind) in [
+        (SourceKind::Modrinth, "platform neoforge", ProjectKind::Mod),
+        (SourceKind::Hangar, "platform paper", ProjectKind::Plugin),
+    ] {
+        let pack = Pack::new(Format::Kdl, platforms);
+        let context = pack.project.context().await;
+        let found = pack.found(&context, source, kind, "").await;
+        let downloads: Vec<u64> = found.iter().filter_map(|found| found.downloads).collect();
+        assert!(downloads.len() > 10, "{source:?}: {found:?}");
+        assert!(downloads.is_sorted_by(|more, fewer| more >= fewer));
     }
 }

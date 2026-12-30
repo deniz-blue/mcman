@@ -263,38 +263,37 @@ pub fn titled(title: &str) -> Arc<AddonInfo> {
 }
 
 pub fn looked_up(app: &mut App) {
-    fn collect(entries: &[Entry], projects: &mut Projects, descriptions: &mut Descriptions) {
-        for entry in entries {
-            if let Some(key) = EntryKey::of(entry) {
-                let (title, version, update) = match entry.name.as_str() {
-                    "create" => ("Create", Some("6.0.10"), None),
-                    "create-aeronautics" => ("Create: Aeronautics", Some("1.2.0"), Some("1.3.0")),
-                    "spark" => ("spark", None, None),
-                    name => (name, Some("1.0.0"), None),
-                };
-                if let Some(addon) = &entry.addon {
-                    descriptions.insert(DescriptionKey::of(addon), Some(titled(title)));
-                }
-                let info = ProjectInfo {
-                    slug: entry.name.clone(),
-                    project_id: entry.name.clone(),
-                    version_number: version.map(Into::into),
-                    latest_matching: version.is_none().then(|| "9.9.9".into()),
-                    why_no_version_matches: None,
-                    newer: update.map(newer),
-                    requires: match title {
-                        "Create: Aeronautics" => vec!["create".into()],
-                        _ => Vec::new(),
-                    },
-                };
-                projects.insert(key, info);
-            }
-            collect(&entry.children, projects, descriptions);
-        }
-    }
     let mut projects = Projects::new();
     let mut descriptions = Descriptions::new();
-    collect(&app.document().entries(), &mut projects, &mut descriptions);
+    let entries = app.document().entries();
+    for entry in Entry::walk(&entries) {
+        let here = Entry::header_above(&entries, &entry.id).map(Arc::as_ref);
+        let Some(key) = EntryKey::of(entry, here) else {
+            continue;
+        };
+        let (title, version, update) = match entry.name.as_str() {
+            "create" => ("Create", Some("6.0.10"), None),
+            "create-aeronautics" => ("Create: Aeronautics", Some("1.2.0"), Some("1.3.0")),
+            "spark" => ("spark", None, None),
+            name => (name, Some("1.0.0"), None),
+        };
+        if let Some(addon) = entry.addon() {
+            descriptions.insert(DescriptionKey::of(addon), Some(titled(title)));
+        }
+        let info = ProjectInfo {
+            slug: entry.name.clone(),
+            project_id: entry.name.clone(),
+            version_number: version.map(Into::into),
+            latest_matching: version.is_none().then(|| "9.9.9".into()),
+            why_no_version_matches: None,
+            newer: update.map(newer),
+            requires: match title {
+                "Create: Aeronautics" => vec!["create".into()],
+                _ => Vec::new(),
+            },
+        };
+        projects.insert(key, info);
+    }
     app.on_reply(Reply::LookedUp(Ok(projects)));
     app.on_reply(Reply::Described(descriptions));
 }

@@ -306,7 +306,7 @@ fn an_addon_no_version_matches_is_marked_and_says_why() {
     let entries = app.document().entries();
     let key = entries
         .iter()
-        .find_map(EntryKey::of)
+        .find_map(|entry| EntryKey::of(entry, None))
         .expect("a Modrinth entry");
     let info = ProjectInfo {
         slug: "incendium".into(),
