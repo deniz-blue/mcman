@@ -317,7 +317,7 @@ impl App {
             .as_ref()
             .and_then(|id| Entry::find(&self.entries, id))
         {
-            return Some(entry);
+            return Some(entry.clone());
         }
         let page = view.loaded()?;
         let names = [page.id.as_str(), page.slug.as_str()];

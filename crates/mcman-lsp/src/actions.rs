@@ -20,10 +20,10 @@ pub async fn for_selection(
     let mut actions = Vec::new();
 
     if let Some(entry) = entries.at(selected.start) {
-        actions.extend(update(&entries, &entry));
-        actions.extend(pin(context, &entries, &entry).await);
-        actions.extend(unpin(&entries, &entry));
-        actions.extend(add_needed(context, &entries, &entry).await);
+        actions.extend(update(&entries, entry));
+        actions.extend(pin(context, &entries, entry).await);
+        actions.extend(unpin(&entries, entry));
+        actions.extend(add_needed(context, &entries, entry).await);
     }
     actions.extend(update_all(&entries));
 

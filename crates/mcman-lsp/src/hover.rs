@@ -82,7 +82,7 @@ async fn newer_releases(
     let update = entries.as_ref().and_then(|entries| {
         let entry = entries.at(place.node.range.start)?;
 
-        entries.update_for(&entry)
+        entries.update_for(entry)
     });
 
     version_line(&releases, written, latest.as_ref(), update)

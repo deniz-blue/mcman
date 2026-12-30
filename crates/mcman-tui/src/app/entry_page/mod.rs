@@ -87,7 +87,7 @@ impl App {
         if self.is_the_pack(id) {
             Some(self.top.clone())
         } else {
-            Entry::find(&self.entries, id)
+            Entry::find(&self.entries, id).cloned()
         }
     }
 

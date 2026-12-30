@@ -254,7 +254,7 @@ impl App {
     pub(crate) fn destinations(&self, moving: Option<&EntryId>) -> Vec<Vec<&Entry>> {
         let moved_node = moving
             .and_then(|id| Entry::find(&self.entries, id))
-            .map(|moved| moved.node_name());
+            .map(Entry::node_name);
         let is_offered = |holder: &Entry| match moved_node {
             Some(node) => self.document.takes(holder).contains(&node),
             None => holder.is_a_directory(),

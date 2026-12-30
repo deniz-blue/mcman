@@ -93,7 +93,7 @@ impl App {
             }
             let entry = Entry::find(&self.entries, id)
                 .filter(|entry| entry.is_copied_folder() || entry.is_a_folder_on_disk());
-            if let Some(folder) = entry.as_ref().and_then(path_of) {
+            if let Some(folder) = entry.and_then(path_of) {
                 if open {
                     self.disk.listings.remove(&folder);
                 }

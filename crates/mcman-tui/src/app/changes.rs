@@ -230,8 +230,8 @@ impl App {
             .into_iter()
             .filter_map(|id| {
                 let entry = Entry::find(&self.entries, &id)?;
-                let update = self.document.actions(&entry).update;
-                let release = self.newer(&entry).filter(|_| update)?;
+                let update = self.document.actions(entry).update;
+                let release = self.newer(entry).filter(|_| update)?;
 
                 Some((id, release))
             })
@@ -274,6 +274,7 @@ impl App {
             .iter()
             .filter_map(|id| Entry::find(&self.entries, id))
             .filter(|entry| self.document.actions(entry).set_side)
+            .cloned()
             .collect()
     }
 
@@ -286,9 +287,9 @@ impl App {
         ids.sort_by_key(|id| std::cmp::Reverse(sort_key(id)));
         let took_more = match ids.as_slice() {
             [only] => Entry::find(&self.entries, only).and_then(|entry| {
-                let inside = contents_summary(&entry)?;
+                let inside = contents_summary(entry)?;
 
-                Some(format!("deleted {} with {inside}", self.title(&entry)))
+                Some(format!("deleted {} with {inside}", self.title(entry)))
             }),
             _ => None,
         };

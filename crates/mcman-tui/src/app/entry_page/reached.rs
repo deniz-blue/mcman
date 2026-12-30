@@ -23,7 +23,14 @@ impl App {
         self.reached_by_targets
             .borrow_mut()
             .entry(target.clone())
-            .or_insert_with(|| self.document.entries_in_target(target).into())
+            .or_insert_with(|| {
+                let manifest = self.document.manifest();
+
+                manifest
+                    .map(|manifest| manifest.entries_in_target(target))
+                    .unwrap_or_default()
+                    .into()
+            })
             .clone()
     }
 

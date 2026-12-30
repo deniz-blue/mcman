@@ -113,7 +113,7 @@ pub fn details(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(entry) = Entry::find(&app.entries, &details.id) else {
         return;
     };
-    let lines = detail_lines(app, &entry);
+    let lines = detail_lines(app, entry);
     if let Some(Page::Details(details)) = app.page_mut() {
         let drawn = scrolled(frame, area, lines, details.scroll);
         details.scroll = drawn.to;

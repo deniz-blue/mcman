@@ -7,7 +7,7 @@ use std::{
     time::Instant,
 };
 
-use mcman_edit::{Entry, EntryId, InsertionPoint, Item, PackDocument, PackHeader};
+use mcman_edit::{kdl::KdlPack, Entry, EntryId, InsertionPoint, Item, PackDocument, PackHeader};
 use mcman_editing::{
     describe::{AddonInfo, DescriptionKey, Descriptions},
     lock::LockedVersions,
@@ -422,7 +422,9 @@ impl App {
     pub(crate) fn is_unsaved(&self) -> bool {
         let document = self.document_as_kept();
 
-        !document.changes().is_empty() || !document.entries_to_resolve_again().is_empty()
+        let resolves_again = |manifest: &KdlPack| !manifest.entries_to_resolve_again().is_empty();
+
+        !document.changes().is_empty() || document.manifest().is_some_and(resolves_again)
     }
 
     pub(crate) fn file_path(&self) -> &Path {
@@ -476,7 +478,7 @@ impl App {
     }
 
     pub(crate) fn header_for(&self, id: Option<&EntryId>) -> Arc<PackHeader> {
-        id.and_then(|id| Entry::find(&self.entries, id)?.group_header)
+        id.and_then(|id| Entry::find(&self.entries, id)?.group_header.clone())
             .unwrap_or_else(|| Arc::new(self.header.clone()))
     }
 

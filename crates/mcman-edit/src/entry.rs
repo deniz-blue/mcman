@@ -378,7 +378,7 @@ impl Entry {
         found
     }
 
-    pub fn find(entries: &[Entry], id: &EntryId) -> Option<Entry> {
-        Entry::walk(entries).find(|entry| entry.id == *id).cloned()
+    pub fn find<'a>(entries: &'a [Entry], id: &EntryId) -> Option<&'a Entry> {
+        Entry::walk(entries).find(|entry| entry.id == *id)
     }
 }

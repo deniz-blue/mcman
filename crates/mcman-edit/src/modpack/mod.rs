@@ -144,11 +144,10 @@ pub(crate) fn folder_at(
             String::new()
         }
         InsertionPoint::Into(id) => id.0.trim_end_matches('/').to_owned(),
-        InsertionPoint::Before(id) | InsertionPoint::After(id) => {
-            Entry::find(entries, id)
-                .ok_or(EditError::NoSuchEntry)?
-                .folder
-        }
+        InsertionPoint::Before(id) | InsertionPoint::After(id) => Entry::find(entries, id)
+            .ok_or(EditError::NoSuchEntry)?
+            .folder
+            .clone(),
         InsertionPoint::End => unplaced.to_owned(),
     })
 }

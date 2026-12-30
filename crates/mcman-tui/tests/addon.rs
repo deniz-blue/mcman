@@ -251,7 +251,8 @@ fn a_newer_version_is_marked_and_u_takes_it() {
     assert!(screen.contains("update to 1.3.0"), "{screen}");
 
     keys(&mut app, "u");
-    assert_eq!(app.document().entries_to_resolve_again().len(), 1);
+    let manifest = app.document().manifest().expect("a manifest");
+    assert_eq!(manifest.entries_to_resolve_again().len(), 1);
     let screen = render(&mut app, SIZE);
     assert!(menu_of(&screen)[0].starts_with("version 1.3.0"), "{screen}");
     assert!(screen.contains("🆙 1"), "and says so:\n{screen}");

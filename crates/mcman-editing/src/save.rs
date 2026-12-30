@@ -5,7 +5,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use mcman_edit::{instance::DISABLED_SUFFIX, FileContents, FileRewrite, PackDocument};
+use mcman_edit::{
+    instance::DISABLED_SUFFIX, kdl::KdlPack, FileContents, FileRewrite, PackDocument,
+};
 use mcman_io::{
     folder_or_zip::FolderOrZip,
     fs::{canonicalize_if_exists, read_text_if_exists, remove_file_if_exists},
@@ -61,7 +63,10 @@ pub async fn plan_save(
     let mut lock_problem = None;
 
     if let PackFile::Manifest(path) = file {
-        let again = document.entries_to_resolve_again();
+        let again = document
+            .manifest()
+            .map(KdlPack::entries_to_resolve_again)
+            .unwrap_or_default();
         if !changes.is_empty() || !again.is_empty() {
             match lock_change(ctx, path, &changes, again).await {
                 Ok(locked) => {

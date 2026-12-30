@@ -207,5 +207,6 @@ fn entry_at(pack: &KdlPack, span: SourceSpan) -> Result<Entry> {
     let id = entry_id(pack, span)?;
 
     Entry::find(&pack.entries(), &id)
+        .cloned()
         .ok_or_else(|| miette!("the line to change is no longer in the manifest"))
 }

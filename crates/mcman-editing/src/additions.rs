@@ -39,7 +39,12 @@ pub async fn plan_addition(
 ) -> Result<PlannedAddons> {
     let header = header_at(document, place);
     let mut planned = if let AddonSource::Modrinth(addon) = addon {
-        let present = |side| document.projects_present(place, side);
+        let present = |side| {
+            document.manifest().map_or_else(
+                || Entry::modrinth_projects(&document.entries(), side),
+                |manifest| manifest.projects_present(place, side),
+            )
+        };
 
         plan_modrinth(ctx, &header, kind, addon, present).await?
     } else {
@@ -72,7 +77,7 @@ fn header_at(document: &dyn PackDocument, place: &InsertionPoint) -> PackHeader 
     let entries = document.entries();
 
     anchor
-        .and_then(|id| Entry::find(&entries, id)?.group_header)
+        .and_then(|id| Entry::find(&entries, id)?.group_header.clone())
         .map_or_else(|| document.header(), |header| header.as_ref().clone())
 }
 

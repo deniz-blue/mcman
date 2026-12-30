@@ -509,7 +509,7 @@ fn what_is_already_there_and_what_a_target_gets() {
     let reached: Vec<String> = pack
         .entries_in_target(&id("2/1/0"))
         .iter()
-        .map(|id| Entry::find(&entries, id).expect("listed").name)
+        .map(|id| Entry::find(&entries, id).expect("listed").name.clone())
         .collect();
 
     assert_eq!(reached, ["everywhere", "both"]);

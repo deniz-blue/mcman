@@ -127,7 +127,9 @@ fn id(id: &str) -> EntryId {
 }
 
 fn row(open: &OpenPack, wanted: &str) -> Entry {
-    Entry::find(&open.document.entries(), &id(wanted)).expect(wanted)
+    Entry::find(&open.document.entries(), &id(wanted))
+        .expect(wanted)
+        .clone()
 }
 
 fn problem_count(open: &OpenPack) -> usize {

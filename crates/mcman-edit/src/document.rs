@@ -11,8 +11,7 @@ use mcman_model::{
 use mcman_types::Side;
 
 use crate::{
-    kdl::KdlPack, Actions, Edit, EditError, Entry, EntryField, EntryId, FileContents,
-    InsertionPoint, Item,
+    kdl::KdlPack, Actions, Edit, EditError, Entry, EntryField, EntryId, FileContents, Item,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -123,24 +122,5 @@ impl dyn PackDocument {
             .then_some(Addon::NODE_NAME)
             .into_iter()
             .collect()
-    }
-
-    pub fn entries_in_target(&self, target: &EntryId) -> Vec<EntryId> {
-        self.manifest()
-            .map(|manifest| manifest.entries_in_target(target))
-            .unwrap_or_default()
-    }
-
-    pub fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
-        self.manifest().map_or_else(
-            || Entry::modrinth_projects(&self.entries(), side),
-            |manifest| manifest.projects_present(place, side),
-        )
-    }
-
-    pub fn entries_to_resolve_again(&self) -> Vec<String> {
-        self.manifest()
-            .map(KdlPack::entries_to_resolve_again)
-            .unwrap_or_default()
     }
 }

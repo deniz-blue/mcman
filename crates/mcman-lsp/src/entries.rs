@@ -50,7 +50,7 @@ impl PackEntries {
         &self.pack
     }
 
-    pub fn at(&self, offset: usize) -> Option<Entry> {
+    pub fn at(&self, offset: usize) -> Option<&Entry> {
         Entry::find(&self.entries, &self.pack.entry_at(offset)?)
     }
 

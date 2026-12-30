@@ -263,7 +263,8 @@ impl InstanceDocument {
         let folder = content.folder.to_owned();
         let is_disabled = content.file_name != content.name_when_enabled();
         let indexed = self.indexed_at(&id.0);
-        let entry = Entry::find(&self.entries(), id).ok_or(EditError::NoSuchEntry)?;
+        let entries = self.entries();
+        let entry = Entry::find(&entries, id).ok_or(EditError::NoSuchEntry)?;
         let held = entry.modrinth().ok_or(EditError::Unsupported)?;
 
         let name = file_name(&release.file_name)?;

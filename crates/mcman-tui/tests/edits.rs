@@ -18,13 +18,19 @@ fn changed_then_undone(app: &mut App, edit: impl FnOnce(&mut App)) {
     let before = app.document().entries();
     edit(app);
     let document = app.document();
-    assert!(!document.changes().is_empty() || !document.entries_to_resolve_again().is_empty());
+    let resolves_again = document
+        .manifest()
+        .is_some_and(|manifest| !manifest.entries_to_resolve_again().is_empty());
+    assert!(!document.changes().is_empty() || resolves_again);
 
     assert!(render(app, (80, 24)).contains("💾"));
 
     undo(app);
     assert!(app.document().changes().is_empty());
-    assert!(app.document().entries_to_resolve_again().is_empty());
+    assert!(app
+        .document()
+        .manifest()
+        .is_none_or(|manifest| manifest.entries_to_resolve_again().is_empty()));
     assert_eq!(app.document().entries(), before);
 }
 
