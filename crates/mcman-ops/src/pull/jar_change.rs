@@ -161,7 +161,7 @@ impl ChangedJar {
             .flat_map(|old| next_build.files_of_same_entry(old))
             .cloned()
             .collect();
-        let line = match entry.line_taking_a_new_version(replaces.len()) {
+        let line = match line_taking_a_new_version(entry, replaces.len()) {
             Ok(line) => line,
             Err(reason) => return Ok(Action::ByHand { reason }),
         };
@@ -264,27 +264,26 @@ impl ChangedJar {
     }
 }
 
-impl<'a> DeclaredEntry<'a> {
-    fn line_taking_a_new_version(&self, files: usize) -> Result<&'a Addon, ByHandReason> {
-        let entry = || self.written.name.clone();
+fn line_taking_a_new_version<'a>(
+    entry: &DeclaredEntry<'a>,
+    files: usize,
+) -> Result<&'a Addon, ByHandReason> {
+    let name = || entry.written.name.clone();
 
-        match self.source {
-            DeclaredSource::Use(line) => {
-                if let AddonSource::Folder(folder) = &line.source {
-                    Err(ByHandReason::NewVersionInFolder {
-                        folder: folder.from.clone(),
-                    })
-                } else if files == 1 {
-                    Ok(line)
-                } else {
-                    Err(ByHandReason::NewVersionOfOneFile { entry: entry() })
-                }
-            }
-            DeclaredSource::Include => Err(ByHandReason::NewVersionFromInclude { entry: entry() }),
-            DeclaredSource::Package => {
-                Err(ByHandReason::NewVersionFromPackage { package: entry() })
+    match entry.source {
+        DeclaredSource::Use(line) => {
+            if let AddonSource::Folder(folder) = &line.source {
+                Err(ByHandReason::NewVersionInFolder {
+                    folder: folder.from.clone(),
+                })
+            } else if files == 1 {
+                Ok(line)
+            } else {
+                Err(ByHandReason::NewVersionOfOneFile { entry: name() })
             }
         }
+        DeclaredSource::Include => Err(ByHandReason::NewVersionFromInclude { entry: name() }),
+        DeclaredSource::Package => Err(ByHandReason::NewVersionFromPackage { package: name() }),
     }
 }
 

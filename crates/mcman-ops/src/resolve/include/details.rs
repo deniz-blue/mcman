@@ -1,11 +1,11 @@
 use std::collections::BTreeMap;
 
-use mcman_model::satisfies::LATEST;
+use mcman_model::{manifest::TargetMeta, satisfies::LATEST};
 use mcman_modpack::{
     curseforge::CurseForgeManifest,
     mrpack::MrpackIndex,
     packweave::{PackweaveLoader, PackweaveManifest},
-    packwiz::PackwizPack,
+    packwiz::{PackwizPack, UNSUP_VERSION},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,6 +15,21 @@ pub struct PackDetails {
     pub version: Option<String>,
     pub description: Option<String>,
     pub loader_versions: BTreeMap<String, String>,
+}
+
+impl From<&PackDetails> for TargetMeta {
+    fn from(pack: &PackDetails) -> Self {
+        [
+            ("name", Some(&pack.name)),
+            ("author", pack.author.as_ref()),
+            ("version", pack.version.as_ref()),
+            ("description", pack.description.as_ref()),
+            (UNSUP_VERSION, pack.loader_versions.get(UNSUP_VERSION)),
+        ]
+        .into_iter()
+        .filter_map(|(key, value)| Some((key.to_owned(), value?.clone())))
+        .collect()
+    }
 }
 
 impl From<&PackwizPack> for PackDetails {

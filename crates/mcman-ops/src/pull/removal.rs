@@ -47,9 +47,9 @@ pub async fn removals(
             && !entry.is_a_folder();
         if !is_the_whole_line {
             changes.extend(
-                files
-                    .iter()
-                    .map(|file| by_hand(file, entry.how_to_remove(&file.in_next_build))),
+                files.iter().map(|file| {
+                    by_hand(file, ByHandReason::for_removing(entry, &file.in_next_build))
+                }),
             );
             continue;
         }
@@ -111,22 +111,22 @@ impl TargetInProject<'_> {
     }
 }
 
-impl DeclaredEntry<'_> {
-    fn how_to_remove(&self, installed: &RelativePath) -> ByHandReason {
-        let entry = self.written.name.clone();
+impl ByHandReason {
+    fn for_removing(entry: &DeclaredEntry<'_>, installed: &RelativePath) -> Self {
+        let name = entry.written.name.clone();
 
-        match self.source {
+        match entry.source {
             DeclaredSource::Use(_) => {
-                match self
+                match entry
                     .project_path_of(installed)
-                    .filter(|_| self.is_a_folder())
+                    .filter(|_| entry.is_a_folder())
                 {
-                    Some(file) => ByHandReason::DeleteInProject { file },
-                    None => ByHandReason::LineInstallsOtherFiles { entry },
+                    Some(file) => Self::DeleteInProject { file },
+                    None => Self::LineInstallsOtherFiles { entry: name },
                 }
             }
-            DeclaredSource::Include => ByHandReason::RemoveFromInclude { entry },
-            DeclaredSource::Package => ByHandReason::MadeByPackage { package: entry },
+            DeclaredSource::Include => Self::RemoveFromInclude { entry: name },
+            DeclaredSource::Package => Self::MadeByPackage { package: name },
         }
     }
 }

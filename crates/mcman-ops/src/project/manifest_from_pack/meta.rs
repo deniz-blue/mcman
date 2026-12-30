@@ -1,11 +1,5 @@
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{
-    addons::{AddonMeta, AddonSource, PackageMeta},
-    manifest::TargetMeta,
-};
-use mcman_modpack::packwiz::UNSUP_VERSION;
-
-use crate::resolve::include::details::PackDetails;
+use mcman_model::addons::{AddonMeta, AddonSource, PackageMeta};
 
 pub(super) fn declared_meta(
     source: &AddonSource,
@@ -31,20 +25,5 @@ pub(super) fn declared_meta(
             .filter(|name| Some(name.as_str()) != name_without_a_pack),
         optional: pack.optional.clone(),
         ..AddonMeta::default()
-    }
-}
-
-impl From<&PackDetails> for TargetMeta {
-    fn from(pack: &PackDetails) -> Self {
-        [
-            ("name", Some(&pack.name)),
-            ("author", pack.author.as_ref()),
-            ("version", pack.version.as_ref()),
-            ("description", pack.description.as_ref()),
-            (UNSUP_VERSION, pack.loader_versions.get(UNSUP_VERSION)),
-        ]
-        .into_iter()
-        .filter_map(|(key, value)| Some((key.to_owned(), value?.clone())))
-        .collect()
     }
 }
