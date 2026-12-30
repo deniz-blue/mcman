@@ -35,9 +35,7 @@ pub use link::Link;
 pub use lock::{locked_versions, LockedVersions};
 pub use lookup::{identify_files, look_up, EntryKey, ProjectInfo, Projects};
 pub use mcman_model::project_kind::ProjectKind;
-pub(crate) use modpack_files::files_of_unpacked;
-pub use modpack_files::ModpackKind;
-pub use open::{open_pack, pack_at, OpenPack, PackFile, PACKS_THAT_OPEN};
+pub use open::{open_pack, OpenPack};
 pub use picture::picture_bytes;
 pub use platform_versions::{platform_versions, PlatformVersion};
 pub use project_page::{

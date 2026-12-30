@@ -4,7 +4,7 @@ const LOADER_WORDS: [&str; 10] = [
 const SEPARATORS: [char; 4] = ['-', '_', '+', ' '];
 const EXTENSIONS: [&str; 2] = [".jar", ".zip"];
 
-pub(super) struct FileName<'a> {
+pub(crate) struct FileName<'a> {
     pub project: &'a str,
     pub version: Option<&'a str>,
 }
@@ -28,7 +28,7 @@ impl<'a> FileName<'a> {
     }
 }
 
-pub(super) fn differing_parts(before: &str, after: &str) -> Option<(String, String)> {
+pub(crate) fn differing_parts(before: &str, after: &str) -> Option<(String, String)> {
     let (before, after) = (without_extension(before), without_extension(after));
     let old: Vec<(usize, &str)> = words(before).collect();
     let new: Vec<(usize, &str)> = words(after).collect();

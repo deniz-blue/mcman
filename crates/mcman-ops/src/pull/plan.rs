@@ -3,7 +3,6 @@ use miette::Result;
 use crate::{
     context::AppContext,
     package_cache::ObjectFile,
-    project::declared::DeclaredEntry,
     pull::{
         cache::ChangeCache,
         change::Change,
@@ -14,6 +13,7 @@ use crate::{
         removal::removals,
         target_in_project::TargetInProject,
     },
+    resolve::declared::DeclaredEntry,
 };
 
 impl FolderDifferences<'_> {

@@ -9,7 +9,6 @@ use mcman_store::ObjectKey;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
-    concurrency::join_at_most,
     context::{AppContext, Credentials, CONCURRENCY},
     install::{
         holds_recorded, InstalledTarget, InstalledTargets, PathContent, PutAction, Replaceable,
@@ -24,6 +23,7 @@ use crate::{
         remote::{RemoteEntry, RemoteFolder},
         ssh::SshFolder,
     },
+    resolve::concurrency::join_at_most,
 };
 
 pub type PasswordPrompt = dyn Fn(&str) -> Result<String> + Send + Sync;

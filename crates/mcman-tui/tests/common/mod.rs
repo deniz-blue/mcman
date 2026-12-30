@@ -14,11 +14,14 @@ use mcman_edit::{
 };
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
-use mcman_ops::editing::{
-    Addition, AdditionRequest, AddonInfo, Candidate, DatedRelease, Dependency, DescriptionKey,
-    Descriptions, EntryKey, Found, Licence, ListedChannel, LockedVersions, Need, NextStep,
-    OpenPack, PackFile, PageLink, PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects,
-    SavePlan, Support,
+use mcman_ops::{
+    convert::pack_file::PackFile,
+    editing::{
+        Addition, AdditionRequest, AddonInfo, Candidate, DatedRelease, Dependency, DescriptionKey,
+        Descriptions, EntryKey, Found, Licence, ListedChannel, LockedVersions, Need, NextStep,
+        OpenPack, PageLink, PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects, SavePlan,
+        Support,
+    },
 };
 use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
 use mcman_types::Side;

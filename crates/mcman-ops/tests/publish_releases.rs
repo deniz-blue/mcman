@@ -7,9 +7,9 @@ use common::{
     ScratchProject,
 };
 use mcman_ops::{
-    project::{build, BuiltTarget, Project, TargetSelection},
+    project::{build, BuiltTarget},
     publish::{previous_release, Channel, PendingRelease, PreviousRelease, ReleasePage},
-    resolve::LockfileReuse,
+    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
 };
 use mcman_output::TaskReporter;
 

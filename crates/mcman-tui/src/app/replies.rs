@@ -1,8 +1,8 @@
 use std::path::Path;
 
 use mcman_ops::{
-    broken::UnlockedEntry,
     editing::{FilePreview, Found, LockProblem, OpenPack, SavePlan},
+    resolve::broken::UnlockedEntry,
 };
 
 use crate::{

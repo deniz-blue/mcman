@@ -10,13 +10,14 @@ use miette::{Result, SourceSpan};
 use crate::{
     install::PathContent,
     package_cache::ObjectFile,
-    project::{loose_files::loose_files_folder, Project},
+    project::loose_files::loose_files_folder,
     pull::{
         cache::ChangeCache,
         change::{NewUse, ProjectCopy},
         manifest::ManifestLayout,
         next_build::NextBuild,
     },
+    resolve::project::Project,
 };
 
 pub struct TargetInProject<'a> {

@@ -8,8 +8,9 @@ use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::addons::AddonSource;
 use mcman_ops::{
     context::AppContext,
+    convert::pack_file::pack_at,
     editing::{
-        find, open, open_pack, pack_at, plan_addition, plan_save, project_page, write_changes,
+        find, open, open_pack, plan_addition, plan_save, project_page, write_changes,
         AdditionRequest, Candidate, FindRequest, Found, ListedChannel, Need, NextStep, PageRequest,
         Present, ProjectKind, SourceKind,
     },

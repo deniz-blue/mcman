@@ -13,7 +13,6 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    editing::ModpackKind,
     export::loaders::platforms_of_loader_versions,
     package_cache::{cache_package, ObjectFile},
     project::{
@@ -26,6 +25,7 @@ use crate::{
         FetchedThisRun,
     },
 };
+use mcman_modpack::kind::ModpackKind;
 
 mod curseforge;
 mod meta;

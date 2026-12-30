@@ -5,10 +5,8 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::{
     context::AppContext,
-    editing::{
-        open_pack, pack_at, plan_save, preview_file, write_changes, FilePreview, LockProblem,
-        PackFile,
-    },
+    convert::pack_file::{pack_at, PackFile},
+    editing::{open_pack, plan_save, preview_file, write_changes, FilePreview, LockProblem},
 };
 use mcman_store::Store;
 use mcman_types::Side;

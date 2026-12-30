@@ -23,7 +23,8 @@ use mcman_model::{
 };
 use mcman_ops::{
     context::AppContext,
-    editing::{identify_files, open_pack, pack_at, plan_save, write_pack, OpenPack, PackFile},
+    convert::pack_file::{pack_at, PackFile},
+    editing::{identify_files, open_pack, plan_save, write_pack, OpenPack},
     package_cache::download::record_stored_object,
 };
 use mcman_types::Side;

@@ -11,10 +11,10 @@ use mcman_output::{TaskHandle, TaskReporter};
 use miette::{miette, Result};
 
 use crate::{
-    broken::BrokenEntries,
     context::AppContext,
-    project::Project,
-    resolve::{resolve_all, resolve_targets, LockfileReuse},
+    resolve::{
+        broken::BrokenEntries, project::Project, resolve_all, resolve_targets, LockfileReuse,
+    },
 };
 
 pub struct LockUpdate {

@@ -11,16 +11,19 @@ use mcman_output::TaskReporter;
 use miette::Result;
 
 use crate::{
-    broken::{quoted, BrokenEntries},
     context::AppContext,
     package_cache::{CachedPackages, ObjectFile, TargetPackages},
     project::{
         builder::TargetBuilder,
-        declared_target, locked_target, resolve_lockfile,
         target_files::{needed_packages, target_files, TargetFolder},
-        update_lockfile, LockUpdate, Project, TargetSelection,
     },
-    resolve::LockfileReuse,
+    resolve::{
+        broken::{quoted, BrokenEntries},
+        project::Project,
+        selection::{declared_target, TargetSelection},
+        update::{locked_target, resolve_lockfile, update_lockfile, LockUpdate},
+        LockfileReuse,
+    },
     target_file::TargetFile,
 };
 

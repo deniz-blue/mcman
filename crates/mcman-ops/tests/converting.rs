@@ -11,10 +11,10 @@ use mcman_edit::{Edit, EntryId};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     context::AppContext,
-    convert::{convert, PackSource},
-    editing::{left_behind_by_saving_as, open_pack, pack_at, save_as, OpenPack},
-    project::{build, Project, TargetSelection},
-    resolve::LockfileReuse,
+    convert::{convert, pack_file::pack_at, PackSource},
+    editing::{left_behind_by_saving_as, open_pack, save_as, OpenPack},
+    project::build,
+    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
 };
 use mcman_output::TaskReporter;
 use serde_json::{json, Value};

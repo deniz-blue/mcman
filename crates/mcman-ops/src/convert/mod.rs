@@ -14,19 +14,21 @@ use mcman_output::TaskReporter;
 use miette::{bail, miette, Context, IntoDiagnostic, Result};
 use zip::{write::FileOptions, ZipArchive, ZipWriter};
 
+pub mod pack_file;
 mod server_toml;
 
 use server_toml::OldServer;
 
 use crate::{
     context::AppContext,
-    editing::{files_of_unpacked, pack_at, ModpackKind, PackFile, PACKS_THAT_OPEN},
+    convert::pack_file::{pack_at, PackFile, PACKS_THAT_OPEN},
     install::ignore_state_file,
     project::{
         exported_files, loose_files::LOOSE_FILES_FOLDERS, manifest_from_pack, ManifestFromPack,
-        Project,
     },
+    resolve::project::Project,
 };
+use mcman_modpack::kind::ModpackKind;
 
 pub const PACKS_THAT_CAN_BE_WRITTEN: &str = "x.mrpack, x.zip (CurseForge), \
     folder/pack.toml (packwiz), folder/modpack.json (packweave) or folder/mcman.kdl";
@@ -165,7 +167,7 @@ fn as_includable(file: &PackFile, scratch: &Path) -> Result<Location> {
         PackFile::Unpacked(kind @ (ModpackKind::Mrpack | ModpackKind::CurseForge), _) => {
             let folder = path.parent().unwrap_or(Path::new("."));
             let archive = scratch.join("pack.zip");
-            zip_up(folder, &files_of_unpacked(*kind, folder)?, &archive)?;
+            zip_up(folder, &kind.files_of_unpacked(folder)?, &archive)?;
 
             archive
         }
@@ -189,8 +191,11 @@ pub(crate) fn zip_up(folder: &Path, names: &[String], archive: &Path) -> Result<
     for name in names {
         zip.start_file(name, FileOptions::default())
             .into_diagnostic()?;
-        let mut file = File::open(folder.join(name)).into_diagnostic()?;
-        std::io::copy(&mut file, &mut zip).into_diagnostic()?;
+        let path = folder.join(name);
+        File::open(&path)
+            .and_then(|mut file| std::io::copy(&mut file, &mut zip))
+            .into_diagnostic()
+            .wrap_err_with(|| format!("could not read `{}`", path.display()))?;
     }
     zip.finish().into_diagnostic()?;
 

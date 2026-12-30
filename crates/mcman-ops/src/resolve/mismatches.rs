@@ -5,10 +5,7 @@ use mcman_model::{
 use miette::{Diagnostic, LabeledSpan, Report, Result};
 use thiserror::Error;
 
-use crate::{
-    resolve::{reuse::EntryName, ResolveError},
-    with_causes,
-};
+use crate::resolve::{broken::with_causes, reuse::EntryName, ResolveError};
 
 #[derive(Debug, Error, Diagnostic)]
 #[error("the lockfile does not match the manifest, and `--locked` was given:{list}")]

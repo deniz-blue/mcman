@@ -17,14 +17,16 @@ use mcman_types::Side;
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
-    broken::BrokenEntries,
     context::{AppContext, CONCURRENCY},
     package_cache::{packages_in_store, CachedPackages, TargetPackages},
-    project::{
+    resolve::{
+        broken::BrokenEntries,
         declared::{declared_entries, DeclaredSource},
-        locked_as_declared, update_lockfile, LockUpdate, Project, TargetSelection,
+        project::Project,
+        selection::TargetSelection,
+        update::{locked_as_declared, update_lockfile, LockUpdate},
+        LockfileReuse,
     },
-    resolve::LockfileReuse,
     target_file::TargetFile,
 };
 

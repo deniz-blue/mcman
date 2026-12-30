@@ -5,9 +5,12 @@ use mcman_edit::{Edit, NewAddon, Place};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::{file::FileAddon, AddonSource};
 use mcman_ops::{
-    editing::{open_pack, pack_at, plan_save, LockProblem},
-    project::{build, update_lockfile, Project, TargetSelection},
-    resolve::LockfileReuse,
+    convert::pack_file::pack_at,
+    editing::{open_pack, plan_save, LockProblem},
+    project::build,
+    resolve::{
+        project::Project, selection::TargetSelection, update::update_lockfile, LockfileReuse,
+    },
 };
 use mcman_output::TaskReporter;
 

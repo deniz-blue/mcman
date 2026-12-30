@@ -3,7 +3,6 @@ use miette::Result;
 
 use crate::{
     context::AppContext,
-    project::declared::{DeclaredEntry, DeclaredSource},
     pull::{
         cache::ChangeCache,
         change::{Action, ByHandReason, Change, Event},
@@ -13,6 +12,7 @@ use crate::{
         renamed::DeletedFile,
         target_in_project::TargetInProject,
     },
+    resolve::declared::{DeclaredEntry, DeclaredSource},
 };
 
 pub async fn removals(

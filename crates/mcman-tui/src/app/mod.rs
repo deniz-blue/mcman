@@ -9,9 +9,12 @@ use std::{
 
 use mcman_edit::{Entry, EntryId, EntryKind, ModrinthFile, PackDocument, PackHeader, Place};
 use mcman_model::addons::AddonKind;
-use mcman_ops::editing::{
-    AddonInfo, Candidate, DescriptionKey, Descriptions, EntryKey, LockProblem, LockedVersions,
-    OpenPack, PackFile, ProjectInfo, Projects,
+use mcman_ops::{
+    convert::pack_file::PackFile,
+    editing::{
+        AddonInfo, Candidate, DescriptionKey, Descriptions, EntryKey, LockProblem, LockedVersions,
+        OpenPack, ProjectInfo, Projects,
+    },
 };
 use ratatui::layout::{Position, Rect};
 use tui_input::Input;

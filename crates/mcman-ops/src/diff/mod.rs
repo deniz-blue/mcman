@@ -4,7 +4,6 @@ use mcman_model::{
 };
 
 mod addon;
-mod file_name;
 mod files;
 mod platform;
 mod revision;

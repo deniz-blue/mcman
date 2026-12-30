@@ -2,7 +2,7 @@ use miette::{Diagnostic, NamedSource, Report, Result};
 use reqwest::StatusCode;
 use thiserror::Error;
 
-use crate::{after_a_warning, project::TargetSelection, with_causes};
+use crate::resolve::{affected_targets::after_a_warning, selection::TargetSelection};
 
 #[derive(Debug)]
 pub struct BrokenEntry {
@@ -178,4 +178,9 @@ fn identity(error: &Report) -> (String, Vec<usize>) {
         .collect();
 
     (with_causes(error), declared_at)
+}
+
+pub(crate) fn with_causes(report: &miette::Report) -> String {
+    let causes: Vec<String> = report.chain().map(ToString::to_string).collect();
+    causes.join(": ")
 }

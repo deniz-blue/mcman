@@ -5,6 +5,7 @@ use std::{
 
 use mcman_edit::{Entry, EntryKind, FileChange, PackDocument};
 use mcman_model::{addons::AddonSource, lockfile::lockfile_path, manifest::PackFormat};
+use mcman_modpack::kind::ModpackKind;
 use mcman_output::TaskReporter;
 use mcman_types::Side;
 use miette::{bail, miette, Context, IntoDiagnostic, Result};
@@ -12,13 +13,16 @@ use zip::ZipArchive;
 
 use crate::{
     context::AppContext,
-    convert::{check_is_free, convert, zip_up, OutputFormat, PackSource},
+    convert::{
+        check_is_free, convert,
+        pack_file::{folder_of, PackFile},
+        zip_up, OutputFormat, PackSource,
+    },
     editing::{
-        modpack_files::{files_of_unpacked, ModpackKind},
-        open::{files_of_packwiz, folder_of, open_document, PackFile},
+        open::{files_of_packwiz, open_document},
         plan_save, write_pack,
     },
-    project::local_sources,
+    resolve::local_sources::local_sources,
 };
 
 fn format_of(file: &PackFile) -> Option<OutputFormat> {
@@ -216,7 +220,7 @@ fn copy_of(file: &PackFile, folder: &Path) -> Result<PackFile> {
             PackFile::Packwiz(folder.join(pack_toml.file_name().unwrap_or_default()))
         }
         PackFile::Unpacked(kind, manifest) => {
-            let names = files_of_unpacked(*kind, root)?;
+            let names = kind.files_of_unpacked(root)?;
             match kind {
                 ModpackKind::Packweave => {
                     copy_files(&names)?;

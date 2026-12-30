@@ -10,8 +10,6 @@ use mcman_output::{Amount, TaskHandle, TaskReporter};
 use miette::Result;
 
 use crate::{
-    after_a_warning,
-    broken::BrokenEntries,
     context::AppContext,
     install::{
         self, load_installed, write_installed, Blacklist, InstalledTarget, InstalledTargets,
@@ -21,8 +19,9 @@ use crate::{
     project::{
         build::SelectedTarget,
         target_files::{overwritten_paths, paths_left_to_players, target_files, TargetFolder},
-        BuiltTarget, Project,
+        BuiltTarget,
     },
+    resolve::{affected_targets::after_a_warning, broken::BrokenEntries, project::Project},
     target_file::TargetFile,
 };
 

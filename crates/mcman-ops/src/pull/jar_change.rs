@@ -11,7 +11,6 @@ use miette::Result;
 use crate::{
     context::AppContext,
     package_cache::ObjectFile,
-    project::declared::{DeclaredEntry, DeclaredSource},
     pull::{
         cache::{open_jar, ChangeCache},
         change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},
@@ -22,6 +21,7 @@ use crate::{
         next_build::{BuildFile, NextBuild},
         target_in_project::TargetInProject,
     },
+    resolve::declared::{DeclaredEntry, DeclaredSource},
 };
 
 pub struct ChangedJar {

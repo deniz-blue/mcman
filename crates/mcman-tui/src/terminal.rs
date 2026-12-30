@@ -10,7 +10,8 @@ use std::{
 
 use mcman_ops::{
     context::AppContext,
-    editing::{may_be_looked_up_unasked, open_pack, PackFile},
+    convert::pack_file::PackFile,
+    editing::{may_be_looked_up_unasked, open_pack},
     play::LauncherPlaces,
 };
 use miette::{IntoDiagnostic, Result};

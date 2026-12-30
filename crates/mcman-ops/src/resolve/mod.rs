@@ -8,25 +8,36 @@ use mcman_output::{Amount, Outcome, TaskHandle};
 use miette::Result;
 
 use crate::{
-    broken::BrokenEntries, context::AppContext, project::Project, resolve::mismatches::Mismatches,
+    context::AppContext,
+    resolve::{broken::BrokenEntries, mismatches::Mismatches, project::Project},
 };
 
 pub mod addon;
+pub(crate) mod affected_targets;
 mod artifacts;
 mod batch;
+pub mod broken;
+pub mod concurrency;
 mod curseforge_projects;
+pub mod declared;
+pub(crate) mod downloads;
 mod error;
 mod fetched_this_run;
+pub(crate) mod file_name;
 mod git;
 pub mod include;
 mod jobs;
+pub(crate) mod local_sources;
 mod mismatches;
 mod modrinth_projects;
 mod modrinth_versions;
 mod package;
 mod platform;
+pub mod project;
 mod reuse;
+pub mod selection;
 mod targets;
+pub mod update;
 
 pub use curseforge_projects::CurseForgeProjects;
 pub use error::{ProviderError, ResolveError};

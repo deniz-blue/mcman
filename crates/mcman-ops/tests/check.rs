@@ -5,7 +5,7 @@ use std::io::{Cursor, Write};
 use common::{fake_server::FakeServer, ScratchProject};
 use mcman_ops::{
     check::{check_targets, check_without_downloading, CheckedTarget, Finding},
-    project::{Project, TargetSelection},
+    resolve::{project::Project, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;
 use zip::{write::FileOptions, ZipWriter};

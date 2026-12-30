@@ -2912,6 +2912,7 @@ name = "mcman-modpack"
 version = "0.6.0"
 dependencies = [
  "mcman-io",
+ "mcman-model",
  "mcman-types",
  "miette 7.6.0",
  "reqwest-middleware",

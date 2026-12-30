@@ -4,7 +4,10 @@ use std::path::Path;
 
 use common::ScratchProject;
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_ops::editing::{open_pack, pack_at, save_as};
+use mcman_ops::{
+    convert::pack_file::pack_at,
+    editing::{open_pack, save_as},
+};
 use mcman_output::TaskReporter;
 
 #[tokio::test]

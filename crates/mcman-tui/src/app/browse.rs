@@ -1,8 +1,9 @@
 use std::path::PathBuf;
 
 use mcman_edit::{kdl::KdlPack, Release};
-use mcman_ops::editing::{
-    Found, LockedVersions, NextStep, OpenPack, PackFile, PageRelease, ProjectAddress,
+use mcman_ops::{
+    convert::pack_file::PackFile,
+    editing::{Found, LockedVersions, NextStep, OpenPack, PageRelease, ProjectAddress},
 };
 
 use crate::{

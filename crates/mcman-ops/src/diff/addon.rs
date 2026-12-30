@@ -10,14 +10,14 @@ use mcman_model::{
     },
 };
 use mcman_types::Side;
-use url::Url;
 
 use crate::{
-    diff::{
+    diff::{Compared, Found},
+    resolve::{
+        downloads::{HostedFile, PackageDownloads},
         file_name::{differing_parts, FileName},
-        Compared, Found,
+        EntryName,
     },
-    resolve::EntryName,
 };
 
 #[derive(Clone, Debug)]
@@ -116,14 +116,6 @@ impl AddonState {
                 .all(|content| other.contents.iter().any(|held| content.is_same_as(held)))
     }
 
-    pub(crate) fn version_of(
-        source: &AddonSource,
-        folder: &RelativePath,
-        packages: &[ResolvedPackage],
-    ) -> Option<String> {
-        Self::of_packages(Some(source), folder, packages)?.version_label()
-    }
-
     pub fn version_label(&self) -> Option<String> {
         self.version.clone().or_else(|| {
             let file_name = self.file_names.first()?;
@@ -166,17 +158,17 @@ impl AddonState {
         packages: &[ResolvedPackage],
     ) -> Option<Self> {
         let package = packages.first()?;
-        let downloads = Downloads::of(packages);
-        let (identity, source) = downloads.identity(declared);
+        let downloads = PackageDownloads::of(packages);
+        let (identity, source) = identity_of(&downloads, declared);
         let title = package
             .meta
             .display_name
             .clone()
-            .or_else(|| downloads.title(declared))
+            .or_else(|| title_of(&downloads, declared))
             .unwrap_or_else(|| identity.key.clone());
 
         Some(Self {
-            version: downloads.version(declared).or_else(|| commit_of(packages)),
+            version: downloads.version(declared),
             page: page_of(
                 downloads.modrinth(),
                 downloads.curseforge(),
@@ -187,7 +179,7 @@ impl AddonState {
             folder: downloads.folder_under(directory),
             side: package.meta.side,
             identity,
-            aliases: downloads.aliases(&title, declared),
+            aliases: aliases_of(&downloads, &title, declared),
             file_names: downloads.file_names,
             contents: contents_of(packages),
             title,
@@ -350,176 +342,86 @@ impl Compared for AddonState {
     }
 }
 
-enum HostedFile {
-    Modrinth {
-        project: String,
-    },
-    GitHub {
-        repository: String,
-        tag: String,
-    },
-    Hangar {
-        owner: String,
-        project: String,
-        version: String,
-    },
-}
+fn identity_of(
+    downloads: &PackageDownloads<'_>,
+    declared: Option<&AddonSource>,
+) -> (AddonIdentity, &'static str) {
+    let project_in_name = downloads.project_in_name.as_deref();
+    let by_origin = (
+        downloads.modrinth(),
+        downloads.curseforge(),
+        &downloads.hosted,
+        declared,
+    );
 
-impl HostedFile {
-    fn of_url(url: &str) -> Option<Self> {
-        let url = Url::parse(url).ok()?;
-        let segments: Vec<&str> = url.path_segments()?.collect();
-
-        match (url.host_str()?, segments.as_slice()) {
-            ("cdn.modrinth.com", ["data", project, "versions", _, _]) => Some(Self::Modrinth {
-                project: (*project).to_owned(),
-            }),
-            ("github.com", [owner, repository, "releases", "download", tag, _]) => {
-                Some(Self::GitHub {
-                    repository: format!("{owner}/{repository}"),
-                    tag: (*tag).to_owned(),
-                })
-            }
-            ("hangarcdn.papermc.io", ["plugins", owner, project, "versions", version, _, _]) => {
-                Some(Self::Hangar {
-                    owner: (*owner).to_owned(),
-                    project: (*project).to_owned(),
-                    version: (*version).to_owned(),
-                })
-            }
-            _ => None,
+    match by_origin {
+        (Some(origin), ..) => (identity("modrinth", &origin.project_id), "Modrinth"),
+        (None, Some(origin), ..) => (
+            identity("curseforge", origin.project_id.to_string()),
+            "CurseForge",
+        ),
+        (None, None, Some(HostedFile::Modrinth { project }), _) => {
+            (identity("modrinth", project), "Modrinth")
         }
-    }
-}
-
-struct Downloads<'a> {
-    main: Option<&'a Download>,
-    hosted: Option<HostedFile>,
-    file_names: Vec<String>,
-    project_in_name: Option<String>,
-}
-
-impl<'a> Downloads<'a> {
-    fn of(packages: &'a [ResolvedPackage]) -> Self {
-        let downloads: Vec<&Download> = packages
-            .iter()
-            .flat_map(ResolvedPackage::downloads)
-            .collect();
-        let main = downloads
-            .iter()
-            .find(|download| download.modrinth.is_some() || download.curseforge.is_some())
-            .or_else(|| downloads.first())
-            .copied();
-        let file_names = downloads
-            .iter()
-            .filter_map(|download| download.path.file_name())
-            .map(str::to_owned)
-            .collect();
-        let project_in_name = main
-            .and_then(|download| download.path.file_name())
-            .map(|name| FileName::read(name).project.to_owned());
-
-        Self {
-            main,
-            hosted: main.and_then(|download| HostedFile::of_url(&download.url)),
-            file_names,
-            project_in_name,
-        }
-    }
-
-    fn modrinth(&self) -> Option<&'a ModrinthOrigin> {
-        self.main.and_then(|download| download.modrinth.as_ref())
-    }
-
-    fn curseforge(&self) -> Option<&'a CurseForgeOrigin> {
-        self.main.and_then(|download| download.curseforge.as_ref())
-    }
-
-    fn folder_under(&self, directory: &RelativePath) -> RelativePath {
-        match self.main {
-            Some(download) => directory.join(&download.path.parent().unwrap_or_default()),
-            None => directory.clone(),
-        }
-    }
-
-    fn identity(&self, declared: Option<&AddonSource>) -> (AddonIdentity, &'static str) {
-        let project_in_name = self.project_in_name.as_deref();
-        let by_origin = (self.modrinth(), self.curseforge(), &self.hosted, declared);
-
-        match by_origin {
-            (Some(origin), ..) => (identity("modrinth", &origin.project_id), "Modrinth"),
-            (None, Some(origin), ..) => (
-                identity("curseforge", origin.project_id.to_string()),
-                "CurseForge",
-            ),
-            (None, None, Some(HostedFile::Modrinth { project }), _) => {
-                (identity("modrinth", project), "Modrinth")
-            }
-            (None, None, Some(HostedFile::GitHub { repository, .. }), _) => (
-                identity(
-                    "github",
-                    format!(
-                        "{} {}",
-                        repository.to_lowercase(),
-                        project_in_name.unwrap_or_default()
-                    ),
+        (None, None, Some(HostedFile::GitHub { repository, .. }), _) => (
+            identity(
+                "github",
+                format!(
+                    "{} {}",
+                    repository.to_lowercase(),
+                    project_in_name.unwrap_or_default()
                 ),
-                "GitHub",
             ),
-            (None, None, Some(HostedFile::Hangar { project, .. }), _) => {
-                (identity("hangar", project.to_lowercase()), "Hangar")
-            }
-            (None, None, None, Some(declared)) => (
-                identity_of_source(declared, project_in_name),
-                declared.kind().source_name(),
-            ),
-            (None, None, None, None) => {
-                (identity("file", project_in_name.unwrap_or_default()), "URL")
-            }
+            "GitHub",
+        ),
+        (None, None, Some(HostedFile::Hangar { project, .. }), _) => {
+            (identity("hangar", project.to_lowercase()), "Hangar")
         }
+        (None, None, None, Some(declared)) => (
+            identity_of_source(declared, project_in_name),
+            declared.kind().source_name(),
+        ),
+        (None, None, None, None) => (identity("file", project_in_name.unwrap_or_default()), "URL"),
     }
+}
 
-    fn title(&self, declared: Option<&AddonSource>) -> Option<String> {
-        self.modrinth()
-            .map(|origin| origin.project_title.clone())
-            .or_else(|| {
-                self.curseforge()
-                    .and_then(|origin| origin.project_title.clone())
-            })
-            .or_else(|| match declared {
-                Some(AddonSource::GitHub(_) | AddonSource::Spigot(_)) => {
-                    self.project_in_name.clone()
-                }
-                declared => declared.and_then(title_of_source),
-            })
-            .or_else(|| self.project_in_name.clone())
-            .or_else(|| declared.map(AddonSource::name))
-    }
+fn title_of(downloads: &PackageDownloads<'_>, declared: Option<&AddonSource>) -> Option<String> {
+    downloads
+        .modrinth()
+        .map(|origin| origin.project_title.clone())
+        .or_else(|| {
+            downloads
+                .curseforge()
+                .and_then(|origin| origin.project_title.clone())
+        })
+        .or_else(|| match declared {
+            Some(AddonSource::GitHub(_) | AddonSource::Spigot(_)) => {
+                downloads.project_in_name.clone()
+            }
+            declared => declared.and_then(title_of_source),
+        })
+        .or_else(|| downloads.project_in_name.clone())
+        .or_else(|| declared.map(AddonSource::name))
+}
 
-    fn version(&self, declared: Option<&AddonSource>) -> Option<String> {
-        declared
-            .and_then(|declared| version_of_source(declared, self.main))
-            .or_else(|| match &self.hosted {
-                Some(HostedFile::GitHub { tag, .. }) => Some(tag.clone()),
-                Some(HostedFile::Hangar { version, .. }) => Some(version.clone()),
-                _ => None,
-            })
-    }
-
-    fn aliases(&self, title: &str, declared: Option<&AddonSource>) -> Vec<String> {
-        [
-            Some(title.to_owned()),
-            self.modrinth()
-                .and_then(|origin| origin.project_slug.clone()),
-            self.project_in_name.clone(),
-            declared.and_then(title_of_source),
-        ]
-        .into_iter()
-        .flatten()
-        .map(|alias| normalized(&alias))
-        .filter(|alias| !alias.is_empty())
-        .collect()
-    }
+fn aliases_of(
+    downloads: &PackageDownloads<'_>,
+    title: &str,
+    declared: Option<&AddonSource>,
+) -> Vec<String> {
+    [
+        Some(title.to_owned()),
+        downloads
+            .modrinth()
+            .and_then(|origin| origin.project_slug.clone()),
+        downloads.project_in_name.clone(),
+        declared.and_then(title_of_source),
+    ]
+    .into_iter()
+    .flatten()
+    .map(|alias| normalized(&alias))
+    .filter(|alias| !alias.is_empty())
+    .collect()
 }
 
 fn contents_of(packages: &[ResolvedPackage]) -> Vec<Content> {
@@ -540,15 +442,6 @@ fn contents_of(packages: &[ResolvedPackage]) -> Vec<Content> {
                 .collect(),
         })
         .collect()
-}
-
-fn commit_of(packages: &[ResolvedPackage]) -> Option<String> {
-    let mut inputs = packages.iter().flat_map(|package| &package.inputs);
-
-    inputs.find_map(|input| match input {
-        PinnedInput::Git(git) => Some(git.commit.chars().take(7).collect()),
-        _ => None,
-    })
 }
 
 fn identity(kind: &'static str, key: impl Into<String>) -> AddonIdentity {
@@ -619,28 +512,6 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
             .next()
             .map(str::to_owned),
         AddonSource::Download(_) | AddonSource::File(_) | AddonSource::Folder(_) => None,
-    }
-}
-
-fn version_of_source(source: &AddonSource, main: Option<&Download>) -> Option<String> {
-    let version = source.version()?;
-
-    match source {
-        AddonSource::Modrinth(_) => main
-            .and_then(|download| download.modrinth.as_ref())
-            .is_none_or(|origin| origin.version_id != version)
-            .then(|| version.to_owned()),
-        AddonSource::CurseForge(_) | AddonSource::Spigot(_) | AddonSource::Git(_) => None,
-        AddonSource::PaperMc(addon) => Some(match &addon.version {
-            Some(game) => format!("{game} build {version}"),
-            None => format!("build {version}"),
-        }),
-        AddonSource::BuildTools(addon) => Some(match &addon.version {
-            Some(game) => format!("{game} build {version}"),
-            None => format!("build {version}"),
-        }),
-        AddonSource::Jenkins(_) => Some(format!("build {version}")),
-        _ => Some(version.to_owned()),
     }
 }
 

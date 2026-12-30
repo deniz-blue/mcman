@@ -4,7 +4,7 @@ use futures::future::join_all;
 use mcman_output::TaskHandle;
 use tokio::sync::Semaphore;
 
-use crate::{bracketed_unless_all, resolve::ResolveError};
+use crate::resolve::{affected_targets::bracketed_unless_all, ResolveError};
 
 pub(super) struct Jobs<Key>(Vec<Job<Key>>);
 

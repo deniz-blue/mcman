@@ -2,14 +2,15 @@ use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use mcman_ops::{
     context::AppContext,
-    editing::{open_pack, OpenPack, PackFile},
+    convert::pack_file::PackFile,
+    editing::{open_pack, OpenPack},
     play::{
         list_instances, pick_instance, play, GameProcess, Instance, LaunchProgress, Launcher,
         LauncherPlaces, ListedInstance, MmcError, NewInstance, PendingLaunch, PlayAnswers,
         PlayOutcome, PlayRequest, PlayTarget,
     },
-    project::Project,
     pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
+    resolve::project::Project,
 };
 use mcman_output::TaskReporter;
 use miette::{bail, IntoDiagnostic, Result};

@@ -13,7 +13,7 @@ use mcman_jar::JarMetadata;
 use mcman_mmc::Instance;
 use miette::{bail, Context, IntoDiagnostic, Result};
 
-use crate::editing::{modpack_files::digest_of_file, open::folder_of};
+use crate::{convert::pack_file::folder_of, editing::modpack_files::digest_of_file};
 
 const CONNECTED_TO_A_MODPACK: &str =
     "This instance is connected to a modpack. Are you sure you want to proceed?";

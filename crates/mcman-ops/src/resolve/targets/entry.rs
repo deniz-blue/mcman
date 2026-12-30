@@ -10,16 +10,14 @@ use mcman_output::TaskHandle;
 use mcman_types::Side;
 use miette::SourceSpan;
 
-use crate::{
-    diff::AddonState,
-    resolve::{
-        addon::{ResolveAddon, ResolveContext},
-        include::resolve_include,
-        jobs::Job,
-        reuse::{resolve_again, EntryName, Found, IntoResolveError},
-        targets::Runner,
-        ProviderError, ResolveError, Resolved,
-    },
+use crate::resolve::{
+    addon::{ResolveAddon, ResolveContext},
+    downloads::version_label,
+    include::resolve_include,
+    jobs::Job,
+    reuse::{resolve_again, EntryName, Found, IntoResolveError},
+    targets::Runner,
+    ProviderError, ResolveError, Resolved,
 };
 
 pub(super) trait DeclaredEntry: PartialEq {
@@ -115,9 +113,10 @@ impl DeclaredEntry for AddonKey<'_> {
         context: &ResolveContext<'_>,
     ) -> Result<Found<Locked<AddonSource>>, ProviderError> {
         let resolved = self.declared.source.resolve(context).await?;
-        let version = resolved.version_number.clone().or_else(|| {
-            AddonState::version_of(&resolved.resolved, self.folder, &resolved.packages)
-        });
+        let version = resolved
+            .version_number
+            .clone()
+            .or_else(|| version_label(&resolved.resolved, &resolved.packages));
         let name = self.name();
         let row = match version {
             Some(version) => format!("{name} {version}"),

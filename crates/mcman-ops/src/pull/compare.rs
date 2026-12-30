@@ -16,7 +16,6 @@ use crate::{
     context::AppContext,
     install::{load_installed, InstalledTarget, PathContent, STATE_FILE_NAME},
     package_cache::ObjectFile,
-    project::{path_read_by, Project},
     pull::{
         cache::ChangeCache,
         folder::files_of_the_pack,
@@ -24,6 +23,7 @@ use crate::{
         renamed::{deleted_files_the_pack_renamed, DeletedFile},
         BuiltFolder,
     },
+    resolve::{local_sources::path_read_by, project::Project},
 };
 
 pub struct ComparedFolder<'a> {

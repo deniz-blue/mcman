@@ -11,12 +11,12 @@ use crate::{
     context::AppContext,
     install::{InstalledTarget, PathContent},
     package_cache::ObjectFile,
-    project::Project,
     pull::{
         change::{Action, Change, ProjectCopy},
         manifest::{add_use, remove_entry, replace_entry, set_version},
         save_record, FolderChanges,
     },
+    resolve::project::Project,
 };
 
 pub async fn apply_changes(

@@ -6,7 +6,7 @@ use common::Editor;
 use mcman_ops::{
     check::check_targets,
     context::AppContext,
-    project::{Project, TargetSelection},
+    resolve::{project::Project, selection::TargetSelection},
 };
 use mcman_output::TaskReporter;
 use mcman_store::Store;

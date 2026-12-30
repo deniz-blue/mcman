@@ -10,8 +10,8 @@ use miette::Result;
 
 use crate::{
     package_cache::CachedPackages,
-    project::declared::{declared_entries, DeclaredEntry},
     pull::{folder::addon_folder, identify::OnModrinth},
+    resolve::declared::{declared_entries, DeclaredEntry},
     target_file::TargetFile,
 };
 

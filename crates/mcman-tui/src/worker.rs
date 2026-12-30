@@ -10,16 +10,16 @@ use mcman_model::addons::AddonSource;
 use mcman_ops::{
     check::{check_targets, CheckSummary},
     context::AppContext,
+    convert::pack_file::{pack_at, PackFile},
     editing::{
         count_files, describe, describe_rows, download_release, find, identify_files, list_folder,
-        locked_versions, look_up, open, open_pack, pack_at, picture_bytes, plan_addition,
-        plan_save, platform_versions, preview_file, project_page, save_as, write_pack, Addition,
+        locked_versions, look_up, open, open_pack, picture_bytes, plan_addition, plan_save,
+        platform_versions, preview_file, project_page, save_as, write_pack, Addition,
         AdditionRequest, Descriptions, DiskItem, FilePreview, FindRequest, Found, GitHubListing,
-        LockedVersions, OpenPack, PackFile, PageRequest, PlatformVersion, ProjectPage, Projects,
-        SavePlan,
+        LockedVersions, OpenPack, PageRequest, PlatformVersion, ProjectPage, Projects, SavePlan,
     },
-    project::{build, Project, TargetSelection},
-    resolve::LockfileReuse,
+    project::build,
+    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
 };
 use mcman_output::TaskReporter;
 use miette::miette;

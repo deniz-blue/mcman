@@ -6,7 +6,7 @@ use mcman_model::addons::{file::FileAddon, folder::FolderAddon, AddonSource};
 use mcman_store::ObjectKey;
 use mcman_types::Side;
 
-use crate::{package_cache::ObjectFile, project::declared::WrittenEntry};
+use crate::{package_cache::ObjectFile, resolve::declared::WrittenEntry};
 
 #[derive(Clone, Debug)]
 pub struct Change {

@@ -5,8 +5,7 @@ use std::{sync::Arc, sync::Mutex, thread};
 use common::{fake_server::FakeServer, ScratchProject};
 use mcman_ops::{
     context::AppContext,
-    project::{update_lockfile, Project},
-    resolve::LockfileReuse,
+    resolve::{project::Project, update::update_lockfile, LockfileReuse},
 };
 use mcman_output::TaskReporter;
 use miette::{Diagnostic, Report};

@@ -12,7 +12,6 @@ use mcman_output::{TaskHandle, TaskReporter};
 use miette::Result;
 
 use crate::{
-    broken::BrokenEntries,
     context::AppContext,
     install::{
         self, load_installed, write_installed, Blacklist, HashedFile, InstalledTarget,
@@ -20,15 +19,16 @@ use crate::{
     },
     package_cache::{ObjectFile, TargetPackages},
     play::{Instance, OwnFiles, OwnFilesAnswer, PlayRequest, MODS},
-    project::{
-        locked_target,
-        target_files::{needed_packages, overwritten_paths},
-        update_lockfile, Project,
-    },
+    project::target_files::{needed_packages, overwritten_paths},
     pull::{
         addon_folder, deleted_files_the_pack_renamed, files_of_the_pack, open_jar, ChangeCache,
     },
-    resolve::LockfileReuse,
+    resolve::{
+        broken::BrokenEntries,
+        project::Project,
+        update::{locked_target, update_lockfile},
+        LockfileReuse,
+    },
     target_file::TargetFile,
 };
 

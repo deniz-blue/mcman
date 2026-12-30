@@ -12,11 +12,15 @@ use mcman_types::Side;
 use miette::{bail, IntoDiagnostic, Result};
 
 use crate::{
-    broken::BrokenEntries,
     context::AppContext,
     install::{load_installed, write_installed, InstalledTarget},
     package_cache::TargetPackages,
-    project::{declared_target, locked_target, resolve_lockfile, Project},
+    resolve::{
+        broken::BrokenEntries,
+        project::Project,
+        selection::declared_target,
+        update::{locked_target, resolve_lockfile},
+    },
 };
 
 mod apply;

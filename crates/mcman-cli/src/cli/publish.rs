@@ -11,13 +11,13 @@ use mcman_ops::{
     context::AppContext,
     diff::{LockfileDiff, LockfileVersion},
     package_cache::ObjectFile,
-    project::{build, BuiltTarget, Project, TargetSelection},
+    project::{build, BuiltTarget},
     publish::{
         certificate::CertificateFingerprint, previous_release, Channel, Destination,
         PasswordPrompt, PendingRelease, PreviousRelease, ReleasePage, Server, ServerDestination,
         Upload,
     },
-    resolve::LockfileReuse,
+    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
 };
 use mcman_output::{bytes, TaskReporter};
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};

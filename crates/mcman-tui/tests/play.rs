@@ -14,9 +14,10 @@ use std::{
 
 use mcman_ops::{
     context::AppContext,
-    editing::{open_pack, PackFile},
+    convert::pack_file::PackFile,
+    editing::open_pack,
     play::{Launcher, LauncherPlaces, NewInstance, PlayTarget},
-    project::Project,
+    resolve::project::Project,
 };
 use mcman_output::TaskReporter;
 use mcman_store::Store;

@@ -9,9 +9,8 @@ use std::{
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_ops::{
     context::AppContext,
-    project::Project,
     pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
-    resolve::LockfileReuse,
+    resolve::{project::Project, LockfileReuse},
 };
 use mcman_output::TaskReporter;
 use zip::{write::FileOptions, ZipWriter};

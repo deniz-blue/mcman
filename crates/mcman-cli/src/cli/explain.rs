@@ -5,7 +5,7 @@ use mcman_model::{
     flat::FlatTarget,
     manifest::{Directory, EntryKind},
 };
-use mcman_ops::project::TargetSelection;
+use mcman_ops::resolve::selection::TargetSelection;
 use miette::Result;
 
 use crate::cli::{manifest::load, stdout::print_stdout, ManifestArgs};

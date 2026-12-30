@@ -8,7 +8,6 @@ use similar::{DiffTag, TextDiff};
 use crate::{
     context::AppContext,
     package_cache::ObjectFile,
-    project::declared::DeclaredSource,
     pull::{
         cache::ChangeCache,
         change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy},
@@ -16,6 +15,7 @@ use crate::{
         folder::listed_under,
         target_in_project::TargetInProject,
     },
+    resolve::declared::DeclaredSource,
 };
 
 const LARGEST_COMPARED_TEXT: u64 = 1024 * 1024;

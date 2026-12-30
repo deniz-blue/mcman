@@ -4,7 +4,7 @@ use std::{
 };
 
 use clap::Args;
-use mcman_ops::editing::{pack_at, PACKS_THAT_OPEN};
+use mcman_ops::convert::pack_file::{pack_at, PACKS_THAT_OPEN};
 use miette::{bail, Result};
 
 use crate::cli::{open_context, settings_file};

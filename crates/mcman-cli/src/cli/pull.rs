@@ -7,8 +7,8 @@ use std::{
 use clap::Args;
 use inquire::{InquireError, MultiSelect};
 use mcman_ops::{
-    project::Project,
     pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
+    resolve::project::Project,
 };
 use mcman_output::TaskReporter;
 use miette::{IntoDiagnostic, Result};

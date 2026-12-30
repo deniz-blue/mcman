@@ -22,10 +22,10 @@ use mcman_output::Outcome;
 use mcman_types::Side;
 
 use crate::{
-    concurrency::join_at_most,
     context::CONCURRENCY,
     resolve::{
         addon::ResolveContext,
+        concurrency::join_at_most,
         include::{fetch_pack, folder_of, IncludedDownload, NamedPack, ReadPack},
         ProviderError,
     },

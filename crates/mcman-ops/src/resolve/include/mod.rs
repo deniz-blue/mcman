@@ -27,13 +27,13 @@ use mcman_types::Side;
 
 use crate::{
     context::AppContext,
-    editing::ModpackKind,
     resolve::{
         addon::{curseforge::find_project, ResolveAddon, ResolveContext},
         include::details::PackDetails,
         ProviderError, Resolved,
     },
 };
+use mcman_modpack::kind::ModpackKind;
 
 mod curseforge;
 pub mod curseforge_zip;

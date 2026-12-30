@@ -8,8 +8,12 @@ use miette::{bail, miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     install::{load_installed, write_installed},
-    project::{declared_target, locked_target, resolve_lockfile, Project},
     pull::{find_changes, BuiltFolder, ChangeCache, FolderChanges},
+    resolve::{
+        project::Project,
+        selection::declared_target,
+        update::{locked_target, resolve_lockfile},
+    },
 };
 
 mod build;

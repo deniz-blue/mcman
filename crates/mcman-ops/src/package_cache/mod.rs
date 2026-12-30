@@ -11,10 +11,12 @@ use mcman_output::{TaskHandle, TaskReporter};
 use miette::{bail, miette, Result};
 
 use crate::{
-    bracketed_unless_all,
-    broken::{BrokenEntries, BrokenEntry},
-    concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
+    resolve::{
+        affected_targets::bracketed_unless_all,
+        broken::{BrokenEntries, BrokenEntry},
+        concurrency::join_at_most,
+    },
 };
 
 mod build;

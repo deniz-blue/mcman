@@ -19,9 +19,9 @@ use libunftp::{
 };
 use mcman_ops::{
     context::AppContext,
-    project::{build, Project, TargetSelection},
+    project::build,
     publish::{Server, ServerDestination, Upload},
-    resolve::LockfileReuse,
+    resolve::{project::Project, selection::TargetSelection, LockfileReuse},
 };
 use mcman_output::TaskReporter;
 use tempfile::TempDir;

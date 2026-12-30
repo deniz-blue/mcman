@@ -1,7 +1,7 @@
 mod common;
 
 use common::ScratchProject;
-use mcman_ops::{project::Project, resolve::LockfileReuse};
+use mcman_ops::resolve::{project::Project, LockfileReuse};
 
 fn pack_with_one_jar_listed_twice(first_side: &str, second_side: &str) -> ScratchProject {
     let jar = r#"use file "./x.jar" url="https://example.com/x.jar""#;

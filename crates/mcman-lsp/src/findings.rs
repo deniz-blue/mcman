@@ -7,10 +7,9 @@ use mcman_model::{
 };
 use mcman_ops::{
     check::{check_without_downloading, CheckedTarget},
-    concurrency::join_at_most,
     context::AppContext,
     editing::releases_of,
-    project::Project,
+    resolve::{concurrency::join_at_most, project::Project},
 };
 use miette::{Diagnostic, SourceSpan};
 

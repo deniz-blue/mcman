@@ -5,8 +5,9 @@ use expect_test::expect;
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNode};
 use mcman_model::addons::{channel::Channel, Addon, AddonSource};
-use mcman_ops::editing::{
-    open_pack, pack_at, plan_addition, AdditionRequest, Candidate, Present, ProjectKind,
+use mcman_ops::{
+    convert::pack_file::pack_at,
+    editing::{open_pack, plan_addition, AdditionRequest, Candidate, Present, ProjectKind},
 };
 use serde_json::{json, Value};
 

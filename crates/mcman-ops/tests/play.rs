@@ -17,9 +17,8 @@ use mcman_ops::{
         list_instances, pick_instance, play, Instance, Launcher, ListedInstance, OwnFilesAnswer,
         PlayAnswers, PlayOutcome, PlayRequest, PlayTarget,
     },
-    project::Project,
     pull::{apply_changes, find_changes, BuiltFolder, Change, ChangeCache, FolderChanges},
-    resolve::LockfileReuse,
+    resolve::{project::Project, LockfileReuse},
 };
 use mcman_output::TaskReporter;
 use tempfile::TempDir;

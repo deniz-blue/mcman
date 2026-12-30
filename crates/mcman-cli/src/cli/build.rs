@@ -2,8 +2,8 @@ use std::path::Path;
 
 use clap::Args;
 use mcman_ops::{
-    project::{build, TargetSelection},
-    resolve::LockfileReuse,
+    project::build,
+    resolve::{selection::TargetSelection, LockfileReuse},
 };
 use mcman_output::TaskReporter;
 use miette::Result;

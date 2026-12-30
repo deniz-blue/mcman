@@ -4,10 +4,7 @@ use std::io::{Cursor, Write};
 
 use common::{error_code, fake_server::FakeServer, help_of, ScratchProject};
 use mcman_io::checksum::{ChecksumAlgorithm, ChecksumHasher};
-use mcman_ops::{
-    project::{update_lockfile, Project},
-    resolve::LockfileReuse,
-};
+use mcman_ops::resolve::{project::Project, update::update_lockfile, LockfileReuse};
 use mcman_output::TaskReporter;
 use miette::Report;
 use zip::{write::FileOptions, ZipWriter};

@@ -1,5 +1,6 @@
 pub mod curseforge;
 mod files_by_install_path;
+pub mod kind;
 pub mod mrpack;
 pub mod packweave;
 pub mod packwiz;

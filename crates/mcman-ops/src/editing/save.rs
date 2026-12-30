@@ -21,18 +21,20 @@ use url::Url;
 use zip::{write::FileOptions, DateTime, ZipArchive, ZipWriter};
 
 use crate::{
-    broken::UnlockedEntry,
     context::AppContext,
+    convert::pack_file::PackFile,
     editing::{
         instance::check_game_is_closed,
         modpack_files::{digest_in_archive, digest_of_file},
         open::open_document,
-        PackFile,
     },
     package_cache::download::{find_or_copy_into_store, is_a_zip},
-    project::Project,
-    resolve::{has_entry_named, resolve_all, LockfileReuse},
-    with_causes,
+    resolve::{
+        broken::{with_causes, UnlockedEntry},
+        has_entry_named,
+        project::Project,
+        resolve_all, LockfileReuse,
+    },
 };
 
 #[derive(Debug, Error, Diagnostic)]

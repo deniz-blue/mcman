@@ -21,10 +21,10 @@ use mcman_output::{Outcome, TaskHandle};
 use mcman_types::Side;
 
 use crate::{
-    concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
     resolve::{
         addon::ResolveContext,
+        concurrency::join_at_most,
         include::{
             curseforge::{downloads_from_curseforge, CurseForgeEntry},
             fetch_pack, folder_of, IncludedDownload, NamedPack, ReadPack,
