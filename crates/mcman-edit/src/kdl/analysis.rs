@@ -49,7 +49,7 @@ impl Analysis {
     }
 }
 
-fn map_starts(lines: &[KdlNode], above: &mut Vec<usize>, found: &mut HashMap<usize, EntryId>) {
+pub fn map_starts(lines: &[KdlNode], above: &mut Vec<usize>, found: &mut HashMap<usize, EntryId>) {
     for (index, line) in lines.iter().enumerate() {
         above.push(index);
         found.insert(nodes::start(line), nodes::id_of(above));

@@ -1,4 +1,4 @@
-use kdl::{KdlDocument, KdlNode};
+use kdl::{KdlDocument, KdlEntry, KdlNode};
 
 use crate::{EditError, EntryId};
 
@@ -6,13 +6,6 @@ pub fn indices(id: &EntryId) -> Result<Vec<usize>, EditError> {
     id.0.split('/')
         .map(|index| index.parse().map_err(|_| EditError::NoSuchEntry))
         .collect()
-}
-
-pub fn block_and_position(id: &EntryId) -> Result<(Vec<usize>, usize), EditError> {
-    let mut block = indices(id)?;
-    let position = block.pop().ok_or(EditError::NoSuchEntry)?;
-
-    Ok((block, position))
 }
 
 pub fn id_of(indices: &[usize]) -> EntryId {
@@ -42,12 +35,15 @@ pub fn children(node: &KdlNode) -> &[KdlNode] {
     node.children().map(KdlDocument::nodes).unwrap_or_default()
 }
 
-pub fn argument(node: &KdlNode, index: usize) -> Option<&str> {
+pub fn argument_entry(node: &KdlNode, index: usize) -> Option<&KdlEntry> {
     node.entries()
         .iter()
         .filter(|entry| entry.name().is_none())
         .nth(index)
-        .and_then(|entry| entry.value().as_string())
+}
+
+pub fn argument(node: &KdlNode, index: usize) -> Option<&str> {
+    argument_entry(node, index).and_then(|entry| entry.value().as_string())
 }
 
 pub fn start(node: &KdlNode) -> usize {

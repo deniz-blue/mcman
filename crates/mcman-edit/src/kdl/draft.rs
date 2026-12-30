@@ -1,292 +1,277 @@
-use std::mem;
+use std::{collections::HashMap, ops::Range};
 
 use kdl::{KdlDocument, KdlError, KdlNode};
-use mcman_kdl::loose::{tokens, TokenKind};
-use mcman_model::manifest::ReadManifest;
+use mcman_kdl::{
+    indent_unit,
+    loose::{tokens, LooseDocument, TokenKind},
+    newline_of,
+};
+use miette::SourceSpan;
 
-use crate::{kdl::nodes, line_endings::with_line_endings_of, EditError, EntryId, InsertionPoint};
+use crate::{
+    kdl::{analysis::map_starts, nodes},
+    EditError, EntryId, InsertionPoint,
+};
 
 #[derive(Clone, Copy)]
-pub enum CommentsAbove {
+enum CommentsAbove {
     Stay,
     Move,
 }
 
 pub struct ManifestDraft {
+    pub text: String,
     pub document: KdlDocument,
-    indent: String,
 }
 
 impl ManifestDraft {
-    pub fn of(read: &ReadManifest) -> Result<Self, EditError> {
-        if let Some(error) = &read.syntax_error {
-            return Err(EditError::Invalid(error.message.clone()));
-        }
-
+    pub fn of(text: &str) -> Result<Self, EditError> {
         Ok(Self {
-            document: read.document.clone(),
-            indent: indent_unit(&read.document).to_owned(),
+            document: parsed(text)?,
+            text: text.to_owned(),
         })
     }
 
-    pub fn written_like(&self, old: &str) -> String {
-        with_line_endings_of(old, self.document.to_string())
+    pub fn replace(&mut self, range: Range<usize>, with: &str) -> Result<(), EditError> {
+        let mut text = self.text.clone();
+        text.replace_range(range, with);
+        self.document = parsed(&text)?;
+        self.text = text;
+
+        Ok(())
     }
 
-    pub fn line_mut(&mut self, id: &EntryId) -> Result<&mut KdlNode, EditError> {
-        let (path, at) = nodes::block_and_position(id)?;
+    pub fn remove_line(&mut self, id: &EntryId) -> Result<(), EditError> {
+        let line = nodes::node(&self.document, id)?;
 
-        self.block_mut(&path)?
-            .nodes_mut()
-            .get_mut(at)
-            .ok_or(EditError::NoSuchEntry)
-    }
-
-    pub fn cut(&mut self, id: &EntryId, comments: CommentsAbove) -> Result<KdlNode, EditError> {
-        let (path, at) = nodes::block_and_position(id)?;
-        let block = self.block_mut(&path)?;
-        if at >= block.nodes().len() {
-            return Err(EditError::NoSuchEntry);
-        }
-        let mut line = block.nodes_mut().remove(at);
-        let ended_its_line = ends_line(&line);
-        let Some(format) = line.format_mut() else {
-            return Ok(line);
-        };
-        let written_up_to = format.leading.trim_end_matches([' ', '\t']).len();
-        let indent = format.leading[written_up_to..].to_owned();
-        let follows_brace = at == 0 && !path.is_empty();
-        let staying = staying_length(&format.leading, follows_brace, comments);
-        let above: String = format.leading.drain(..staying).collect();
-
-        if let Some(spacing) = spacing_before(block, at) {
-            if ended_its_line {
-                spacing.insert_str(0, &above);
-            } else {
-                *spacing = format!("{above}{indent}{}", spacing.trim_start());
-            }
-        }
-        if ended_its_line && !above.contains('\n') {
-            if let Some(before) = at.checked_sub(1) {
-                end_line(&mut block.nodes_mut()[before]);
-            }
-        }
-
-        Ok(line)
+        self.replace(self.range_of(line, CommentsAbove::Stay), "")
     }
 
     pub fn put_line(
         &mut self,
         place: &InsertionPoint,
-        line: KdlNode,
+        written: &str,
     ) -> Result<EntryId, EditError> {
-        let (mut path, at, pushes_down) = self.spot(place)?;
-        let depth = path.len();
-        let one_line_owner = self.outermost_one_line_owner(&path);
-        let mut line = formatted(&line, &self.indent, depth)?;
-        let indent = self.indent.clone();
-        let block = self.block_mut(&path)?;
-        let at = at.unwrap_or(block.nodes().len());
-        if at > block.nodes().len() {
-            return Err(EditError::NoSuchEntry);
+        if let InsertionPoint::Into(id) = place {
+            self.open_block(id)?;
         }
+        let (offset, indent) = self.place_of(place)?;
+        self.insert(
+            offset,
+            &reindented(written, "", &indent, newline_of(&self.text)),
+        )?;
 
-        if block.nodes().is_empty() {
-            move_comments_of_empty_block(block, &mut line);
-        }
-        if at > 0 && !ends_line(&block.nodes()[at - 1]) {
-            end_line(&mut block.nodes_mut()[at - 1]);
-            let depth_after = if at < block.nodes().len() {
-                depth
-            } else {
-                depth.saturating_sub(1)
-            };
-            if let Some(spacing) = spacing_before(block, at) {
-                start_new_line(spacing, &indent.repeat(depth_after));
-            }
-        }
-        if pushes_down {
-            if let Some(spacing) = spacing_before(block, at) {
-                let follows_brace = at == 0 && depth > 0;
-                let staying = staying_length(spacing, follows_brace, CommentsAbove::Move);
-                let above: String = spacing.drain(..staying).collect();
-                prepend(&mut line, &above);
-            }
-        }
-        block.nodes_mut().insert(at, line);
-        path.push(at);
-        if let Some(length) = one_line_owner {
-            self.format_line(&path[..length])?;
-        }
-
-        Ok(nodes::id_of(&path))
+        self.entry_after(offset)
     }
 
-    fn spot(
+    pub fn move_line(
         &mut self,
+        id: &EntryId,
         place: &InsertionPoint,
-    ) -> Result<(Vec<usize>, Option<usize>, bool), EditError> {
+    ) -> Result<EntryId, EditError> {
+        if let InsertionPoint::Into(target) = place {
+            self.open_block(target)?;
+        }
+        let line = nodes::node(&self.document, id)?;
+        let cut = self.range_of(line, CommentsAbove::Move);
+        let (offset, indent) = self.place_of(place)?;
+        if cut.start < offset && offset < cut.end {
+            return Err(EditError::IntoItself);
+        }
+        let written = reindented(
+            &self.text[cut.clone()],
+            self.indent_of(line),
+            &indent,
+            newline_of(&self.text),
+        );
+
+        let offset = if offset < cut.end {
+            offset
+        } else {
+            offset - cut.len()
+        };
+        self.replace(cut, "")?;
+        self.insert(offset, &written)?;
+
+        self.entry_after(offset)
+    }
+
+    fn place_of(&self, place: &InsertionPoint) -> Result<(usize, String), EditError> {
         Ok(match place {
-            InsertionPoint::End => (Vec::new(), None, false),
-            InsertionPoint::Into(id) => {
-                self.line_mut(id)?.ensure_children();
-                (nodes::indices(id)?, None, false)
-            }
             InsertionPoint::Before(id) => {
-                let (path, at) = nodes::block_and_position(id)?;
-                (path, Some(at), true)
+                let line = nodes::node(&self.document, id)?;
+                let offset = self.range_of(line, CommentsAbove::Move).start;
+
+                (offset, self.indent_of(line).to_owned())
             }
             InsertionPoint::After(id) => {
-                let (path, at) = nodes::block_and_position(id)?;
-                (path, Some(at + 1), false)
+                let line = nodes::node(&self.document, id)?;
+                let offset = row_end(&self.text, end_of(line.span()));
+
+                (offset, self.indent_of(line).to_owned())
             }
+            InsertionPoint::Into(id) => {
+                let owner = nodes::node(&self.document, id)?;
+                let close = self.closing_brace(owner)?;
+                let indent = match nodes::children(owner).last() {
+                    Some(last) => self.indent_of(last).to_owned(),
+                    None => format!("{}{}", self.indent_of(owner), indent_unit(&self.text)),
+                };
+                let offset = self.text[..close].trim_end_matches([' ', '\t']).len();
+
+                (offset, indent)
+            }
+            InsertionPoint::End => (self.text.len(), String::new()),
         })
     }
 
-    fn outermost_one_line_owner(&self, path: &[usize]) -> Option<usize> {
-        (1..=path.len())
-            .rev()
-            .take_while(|&length| {
-                let owner = nodes::node(&self.document, &nodes::id_of(&path[..length]));
-
-                owner
-                    .ok()
-                    .and_then(KdlNode::children)
-                    .is_some_and(is_empty_or_on_one_line)
-            })
-            .last()
-    }
-
-    fn format_line(&mut self, path: &[usize]) -> Result<(), EditError> {
-        let depth = path.len() - 1;
-        let follows_brace = depth > 0 && path[depth] == 0;
-        let indent = self.indent.clone();
-        let line = self.line_mut(&nodes::id_of(path))?;
-        let mut above = String::new();
-        if let Some(format) = line.format_mut() {
-            let staying = staying_length(&format.leading, follows_brace, CommentsAbove::Move);
-            above = format.leading.drain(..staying).collect();
-        }
-        *line = formatted(line, &indent, depth)?;
-        prepend(line, &above);
-
-        Ok(())
-    }
-
-    fn block_mut(&mut self, path: &[usize]) -> Result<&mut KdlDocument, EditError> {
-        let mut block = &mut self.document;
-        for &index in path {
-            block = block
-                .nodes_mut()
-                .get_mut(index)
-                .and_then(|line| line.children_mut().as_mut())
-                .ok_or(EditError::NoSuchEntry)?;
+    fn range_of(&self, line: &KdlNode, comments: CommentsAbove) -> Range<usize> {
+        let leading = line.format().map_or("", |format| format.leading.as_str());
+        let above = nodes::start(line) - leading.len();
+        let from = above + staying_length(leading, !self.starts_a_row(above), comments);
+        let mut to = row_end(&self.text, end_of(line.span()));
+        if !self.starts_a_row(from) {
+            to = from + self.text[from..to].trim_end_matches(['\r', '\n']).len();
         }
 
-        Ok(block)
+        from..to
+    }
+
+    fn insert(&mut self, offset: usize, rows: &str) -> Result<(), EditError> {
+        if self.starts_a_row(offset) {
+            self.replace(offset..offset, rows)
+        } else {
+            let broken = format!("{}{rows}", newline_of(&self.text));
+
+            self.replace(offset..offset, &broken)
+        }
+    }
+
+    fn starts_a_row(&self, at: usize) -> bool {
+        self.text[..at].ends_with('\n') || self.text[..at].trim_start_matches('\u{feff}').is_empty()
+    }
+
+    fn indent_of(&self, line: &KdlNode) -> &str {
+        let before = &self.text[..nodes::start(line)];
+        let row = &before[before.rfind('\n').map_or(0, |newline| newline + 1)..];
+
+        &row[..row.len() - row.trim_start_matches([' ', '\t']).len()]
+    }
+
+    fn open_block(&mut self, id: &EntryId) -> Result<(), EditError> {
+        let line = nodes::node(&self.document, id)?;
+        if line.children().is_some() {
+            return Ok(());
+        }
+        let start = nodes::start(line);
+        let header_end = start + self.text[start..end_of(line.span())].trim_end().len();
+        let block = format!(" {{{}{}}}", newline_of(&self.text), self.indent_of(line));
+
+        self.replace(header_end..header_end, &block)
+    }
+
+    fn closing_brace(&self, owner: &KdlNode) -> Result<usize, EditError> {
+        let name_start = owner.name().span().offset();
+        let loose = LooseDocument::parse(&self.text);
+        let found = loose
+            .walk()
+            .into_iter()
+            .find(|(_, node)| node.name.range.start == name_start);
+
+        found
+            .and_then(|(_, node)| node.block.as_ref()?.close)
+            .ok_or(EditError::NoSuchEntry)
+    }
+
+    fn entry_after(&self, offset: usize) -> Result<EntryId, EditError> {
+        let mut ids = HashMap::new();
+        map_starts(self.document.nodes(), &mut Vec::new(), &mut ids);
+
+        ids.into_iter()
+            .filter(|(start, _)| *start >= offset)
+            .min_by_key(|(start, _)| *start)
+            .map(|(_, id)| id)
+            .ok_or(EditError::NoSuchEntry)
     }
 }
 
-fn indent_unit(document: &KdlDocument) -> &str {
-    let nested = document.nodes().iter().flat_map(nodes::children);
-    let mut indents = nested.filter_map(|line| {
-        let (_, indented) = line.format()?.leading.rsplit_once('\n')?;
-        let width = indented.len() - indented.trim_start_matches([' ', '\t']).len();
-
-        (width > 0).then(|| &indented[..width])
-    });
-
-    indents.next().unwrap_or("\t")
+pub fn end_of(span: SourceSpan) -> usize {
+    span.offset() + span.len()
 }
 
-fn formatted(line: &KdlNode, indent: &str, depth: usize) -> Result<KdlNode, EditError> {
-    let text = mcman_kdl::format_at_depth(&line.to_string(), indent, depth)
-        .map_err(|error| EditError::Invalid(error.to_string()))?;
-    let document: KdlDocument = text
-        .parse()
-        .map_err(|error: KdlError| EditError::Invalid(error.to_string()))?;
-
-    document.into_iter().next().ok_or(EditError::NoSuchEntry)
+fn parsed(text: &str) -> Result<KdlDocument, EditError> {
+    text.parse()
+        .map_err(|error: KdlError| EditError::Invalid(error.to_string()))
 }
 
-fn staying_length(spacing: &str, follows_brace: bool, comments: CommentsAbove) -> usize {
-    let (mut staying, mut depth) = (0, 0_usize);
-    let (mut line_is_blank, mut on_brace_line) = (true, follows_brace);
+fn row_end(text: &str, at: usize) -> usize {
+    let mut own_end = at;
 
-    for token in tokens(spacing) {
+    for token in tokens(&text[at..]) {
+        match token.kind {
+            TokenKind::Newline => return at + token.range.end,
+            TokenKind::Semicolon => own_end = at + token.range.end,
+            TokenKind::Space | TokenKind::LineComment | TokenKind::BlockComment { .. } => {}
+            _ => return own_end,
+        }
+    }
+
+    text.len()
+}
+
+fn staying_length(leading: &str, starts_mid_row: bool, comments: CommentsAbove) -> usize {
+    let (mut staying, mut depth, mut is_disabling) = (0, 0_usize, false);
+    let (mut row_is_blank, mut mid_row) = (true, starts_mid_row);
+
+    for token in tokens(leading) {
         match token.kind {
             TokenKind::Space => {}
             TokenKind::Newline => {
-                let splits_here = match comments {
-                    CommentsAbove::Stay => true,
-                    CommentsAbove::Move => line_is_blank || on_brace_line,
-                };
-                if splits_here && depth == 0 {
+                let splits = mid_row || row_is_blank || matches!(comments, CommentsAbove::Stay);
+                if splits && depth == 0 && !is_disabling {
                     staying = token.range.end;
                 }
-                (line_is_blank, on_brace_line) = (true, false);
+                (row_is_blank, mid_row) = (true, false);
             }
+            TokenKind::LineComment | TokenKind::BlockComment { .. } => row_is_blank = false,
             kind => {
-                line_is_blank = false;
+                row_is_blank = false;
+                is_disabling = kind == TokenKind::Slashdash;
                 depth += usize::from(kind == TokenKind::Open);
                 depth = depth.saturating_sub(usize::from(kind == TokenKind::Close));
             }
         }
     }
 
-    staying
-}
-
-fn spacing_before(block: &mut KdlDocument, at: usize) -> Option<&mut String> {
-    if at < block.nodes().len() {
-        block.nodes_mut()[at]
-            .format_mut()
-            .map(|format| &mut format.leading)
+    if mid_row {
+        leading.len()
     } else {
-        block.format_mut().map(|format| &mut format.trailing)
+        staying
     }
 }
 
-fn move_comments_of_empty_block(block: &mut KdlDocument, line: &mut KdlNode) {
-    let Some(format) = block.format_mut() else {
-        return;
-    };
-    let mut above = mem::take(&mut format.leading) + &mem::take(&mut format.trailing);
-    above.truncate(above.trim_end_matches([' ', '\t']).len());
-    if !above.is_empty() && !above.ends_with('\n') {
-        above.push('\n');
-    }
-    prepend(line, &above);
-}
+fn reindented(written: &str, old: &str, indent: &str, newline: &str) -> String {
+    let keeps_its_rows = tokens(written).into_iter().any(|token| {
+        matches!(token.kind, TokenKind::QuotedString { .. })
+            && written[token.range]
+                .rsplit_once('\n')
+                .is_some_and(|(_, closing)| !closing.starts_with(old))
+    });
 
-fn is_empty_or_on_one_line(block: &KdlDocument) -> bool {
-    block.nodes().is_empty() || !block.to_string().contains('\n')
-}
-
-fn ends_line(line: &KdlNode) -> bool {
-    line.format()
-        .is_some_and(|format| format.terminator.ends_with('\n'))
-}
-
-fn end_line(line: &mut KdlNode) {
-    if !ends_line(line) {
-        if let Some(format) = line.format_mut() {
-            format.terminator.push('\n');
-        }
-    }
-}
-
-fn start_new_line(spacing: &mut String, indent: &str) {
-    let rest = spacing.trim_start_matches([' ', '\t', '\r']);
-
-    *spacing = match rest.strip_prefix('\n') {
-        Some(below) => below.to_owned(),
-        None => format!("{indent}{rest}"),
-    };
-}
-
-fn prepend(line: &mut KdlNode, above: &str) {
-    if let Some(format) = line.format_mut() {
-        format.leading.insert_str(0, above);
-    }
+    written
+        .trim_end()
+        .lines()
+        .enumerate()
+        .map(|(number, row)| {
+            let rest = match number {
+                0 => Some(row.trim_start_matches([' ', '\t'])),
+                _ if keeps_its_rows => None,
+                _ => row.strip_prefix(old),
+            };
+            match rest.filter(|rest| !rest.is_empty()) {
+                Some(rest) => format!("{indent}{rest}{newline}"),
+                None => format!("{row}{newline}"),
+            }
+        })
+        .collect()
 }

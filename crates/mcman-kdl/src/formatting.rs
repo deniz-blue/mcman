@@ -24,28 +24,16 @@ pub enum FormatError {
 }
 
 pub fn format(text: &str) -> Result<String, FormatError> {
-    let written: KdlDocument = text.parse()?;
+    let before: KdlDocument = text.parse()?;
     let body = text.strip_prefix(BYTE_ORDER_MARK).unwrap_or(text);
     let mark = &text[..text.len() - body.len()];
-    let laid_out = lay_out(body, indent_of(body), 0, quoted_only_if_needed);
-
-    unchanged_in_meaning(&written, format!("{mark}{laid_out}"))
-}
-
-pub fn format_at_depth(text: &str, indent: &str, depth: usize) -> Result<String, FormatError> {
-    let written: KdlDocument = text.parse()?;
-    let laid_out = lay_out(text, indent, depth, |word| word.into());
-
-    unchanged_in_meaning(&written, laid_out)
-}
-
-fn unchanged_in_meaning(written: &KdlDocument, laid_out: String) -> Result<String, FormatError> {
-    let says_the_same = laid_out
+    let formatted = format!("{mark}{}", lay_out(body));
+    let says_the_same = formatted
         .parse()
-        .is_ok_and(|read| same_content(written, &read));
+        .is_ok_and(|after| same_content(&before, &after));
 
     if says_the_same {
-        Ok(laid_out)
+        Ok(formatted)
     } else {
         Err(FormatError::WouldChangeMeaning)
     }
@@ -58,14 +46,11 @@ struct SourceToken<'a> {
     follows_semicolon: bool,
 }
 
-fn lay_out(
-    text: &str,
-    indent: &str,
-    mut depth: usize,
-    requoted: fn(&str) -> Cow<'_, str>,
-) -> String {
-    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut laid_out = indent.repeat(depth);
+fn lay_out(text: &str) -> String {
+    let indent = indent_unit(text);
+    let newline = newline_of(text);
+    let mut laid_out = String::with_capacity(text.len());
+    let mut depth = 0usize;
     let mut previous = None;
     let mut is_continued = false;
 
@@ -95,7 +80,7 @@ fn lay_out(
         }
         match token.kind {
             TokenKind::Word | TokenKind::QuotedString { .. } => {
-                laid_out.push_str(&requoted(token.text));
+                laid_out.push_str(&quoted_only_if_needed(token.text));
             }
             TokenKind::LineComment => laid_out.push_str(token.text.trim_end()),
             _ => laid_out.push_str(token.text),
@@ -170,7 +155,15 @@ fn is_joined(previous: TokenKind, next: TokenKind) -> bool {
         )
 }
 
-fn indent_of(text: &str) -> &'static str {
+pub fn newline_of(text: &str) -> &'static str {
+    if text.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    }
+}
+
+pub fn indent_unit(text: &str) -> &'static str {
     let lines_starting_with = |indent: char| {
         text.lines()
             .filter(|line| line.starts_with(indent) && !line.trim().is_empty())

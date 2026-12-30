@@ -165,10 +165,14 @@ impl KdlPack {
             .collect()
     }
 
-    fn set_text(&mut self, text: String, updated: BTreeMap<String, String>) {
-        self.analysis = Analysis::of(&text, &updated);
+    fn keep(&mut self, analysis: Analysis, text: String, updated: BTreeMap<String, String>) {
+        self.analysis = analysis;
         self.text = text;
         self.updated = updated;
+    }
+
+    fn set_text(&mut self, text: String, updated: BTreeMap<String, String>) {
+        self.keep(Analysis::of(&text, &updated), text, updated);
     }
 
     fn set_checked_text(
@@ -187,9 +191,7 @@ impl KdlPack {
 
             return Err(EditError::Invalid(messages.join("; ")));
         }
-        self.analysis = analysis;
-        self.text = text;
-        self.updated = updated;
+        self.keep(analysis, text, updated);
 
         Ok(())
     }

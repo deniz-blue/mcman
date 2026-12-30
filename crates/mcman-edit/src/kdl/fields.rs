@@ -2,7 +2,10 @@ use kdl::{KdlEntry, KdlNode, KdlValue};
 use mcman_kdl::{DescribedEntry, NodeDescription, Position, ValueKind};
 use mcman_model::{addons::AddonSource, platform::DOES_NOTHING_YET, value::ModelValue};
 
-use crate::{kdl::describe, AllowedValue, EntryField, FieldKind};
+use crate::{
+    kdl::{describe, nodes},
+    AllowedValue, EntryField, FieldKind,
+};
 
 fn text_of(value: &KdlValue) -> Option<String> {
     match value {
@@ -15,19 +18,12 @@ fn text_of(value: &KdlValue) -> Option<String> {
     }
 }
 
-fn positional(node: &KdlNode, index: usize) -> Option<&KdlValue> {
-    node.entries()
-        .iter()
-        .filter(|entry| entry.name().is_none())
-        .nth(index)
-        .map(KdlEntry::value)
-}
-
 pub fn written(node: &KdlNode, name: &str, position: Position) -> Option<String> {
+    let positional = |index| nodes::argument_entry(node, index).map(KdlEntry::value);
     let value = match position {
-        Position::Argument(index) => positional(node, index),
+        Position::Argument(index) => positional(index),
         Position::Property => node.get(name),
-        Position::ArgumentOrProperty(index) => node.get(name).or_else(|| positional(node, index)),
+        Position::ArgumentOrProperty(index) => node.get(name).or_else(|| positional(index)),
     };
 
     value.and_then(text_of)
