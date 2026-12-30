@@ -15,7 +15,7 @@ use crate::{
         field_edit::{remove_entry, set_property},
         nodes, spacing, use_node, KdlPack,
     },
-    Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon, PackDocument, ReleaseFile,
+    Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon, ReleaseFile,
 };
 
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
@@ -70,11 +70,10 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
 
     let text = draft.written_like(&pack.text);
     if matches!(edit, Edit::AddNode { .. }) {
-        pack.set_text(text);
+        pack.set_text(text, updated);
     } else {
-        pack.set_checked_text(text)?;
+        pack.set_checked_text(text, updated)?;
     }
-    pack.updated = updated;
 
     Ok(id)
 }
@@ -92,7 +91,7 @@ impl KdlPack {
             line.entries_mut().insert(at, entry.clone());
         }
 
-        self.set_checked_text(draft.written_like(&self.text))
+        self.set_checked_text(draft.written_like(&self.text), self.updated.clone())
     }
 }
 
@@ -131,7 +130,7 @@ fn add(
 ) -> Result<EntryId, EditError> {
     let (mut place, new_folder) = match place {
         InsertionPoint::End if !addon.folder.is_empty() => {
-            match directory_for(&pack.entries(), addon) {
+            match directory_for(&pack.analysis.entries, addon) {
                 Some(directory) => (InsertionPoint::Into(directory), None),
                 None => (InsertionPoint::End, Some(addon.folder)),
             }

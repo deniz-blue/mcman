@@ -1,104 +1,75 @@
 use mcman_types::Side;
 
-use crate::{kdl::KdlPack, Entry, EntryId, InsertionPoint, PackDocument};
-
-struct Reach {
-    groups: Vec<EntryId>,
-    side: Side,
-}
-
-struct Found<'a> {
-    entry: &'a Entry,
-    reach: Reach,
-    side_above: Side,
-}
+use crate::{kdl::KdlPack, Entry, EntryId, InsertionPoint};
 
 impl KdlPack {
     pub fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
-        let entries = self.entries();
-        let mut found = Vec::new();
-        walk(&entries, &[], Side::Both, &mut found);
-        let inherited = reach_of(&found, place);
-        let own = Reach {
-            groups: inherited.groups.clone(),
-            side: match side {
-                Side::Both => inherited.side,
-                one_sided => one_sided,
-            },
+        let holders = self.holders(place);
+        let inherited = side_within(&holders);
+        let own = match side {
+            Side::Both => inherited,
+            one_sided => one_sided,
         };
+        let groups: Vec<&EntryId> = holders
+            .iter()
+            .filter(|holder| holder.is_a_group())
+            .map(|holder| &holder.id)
+            .collect();
+        let mut found = Vec::new();
+        present(
+            &self.analysis.entries,
+            Side::Both,
+            &groups,
+            [inherited, own],
+            &mut found,
+        );
 
         found
-            .iter()
-            .filter(|existing| covers(&existing.reach, &inherited) || covers(&existing.reach, &own))
-            .filter_map(|existing| existing.entry.modrinth())
-            .map(|modrinth| modrinth.id.clone())
-            .collect()
     }
 
     pub fn inherited_side(&self, place: &InsertionPoint) -> Side {
-        let entries = self.entries();
-        let mut found = Vec::new();
-        walk(&entries, &[], Side::Both, &mut found);
+        side_within(&self.holders(place))
+    }
 
-        reach_of(&found, place).side
+    fn holders(&self, place: &InsertionPoint) -> Vec<&Entry> {
+        let holder = match place {
+            InsertionPoint::Into(id) => Some(id.clone()),
+            InsertionPoint::Before(id) | InsertionPoint::After(id) => {
+                let parent = id.0.rsplit_once('/');
+
+                parent.map(|(parent, _)| EntryId(parent.to_owned()))
+            }
+            InsertionPoint::End => None,
+        };
+
+        holder
+            .and_then(|id| Entry::lineage(&self.analysis.entries, &id))
+            .unwrap_or_default()
     }
 }
 
-fn walk<'a>(
-    entries: &'a [Entry],
-    groups: &[EntryId],
+fn side_within(holders: &[&Entry]) -> Side {
+    holders
+        .iter()
+        .rev()
+        .find_map(|holder| holder.meta.side)
+        .unwrap_or(Side::Both)
+}
+
+fn present(
+    entries: &[Entry],
     side_above: Side,
-    found: &mut Vec<Found<'a>>,
+    groups: &[&EntryId],
+    sides: [Side; 2],
+    found: &mut Vec<String>,
 ) {
     for entry in entries {
         let side = entry.meta.side.unwrap_or(side_above);
-        found.push(Found {
-            entry,
-            reach: Reach {
-                groups: groups.to_vec(),
-                side,
-            },
-            side_above,
-        });
-
-        if entry.is_a_group() {
-            let inner: Vec<EntryId> = groups.iter().chain([&entry.id]).cloned().collect();
-            walk(&entry.children, &inner, side, found);
-        } else if entry.is_a_directory() {
-            walk(&entry.children, groups, side, found);
+        if side == Side::Both || sides.contains(&side) {
+            found.extend(entry.modrinth().map(|modrinth| modrinth.id.clone()));
+        }
+        if entry.is_a_directory() || groups.contains(&&entry.id) {
+            present(&entry.children, side, groups, sides, found);
         }
     }
-}
-
-fn reach_of(found: &[Found], place: &InsertionPoint) -> Reach {
-    let (anchor, into) = match place {
-        InsertionPoint::Into(id) => (found.iter().find(|found| found.entry.id == *id), true),
-        InsertionPoint::Before(id) | InsertionPoint::After(id) => {
-            (found.iter().find(|found| found.entry.id == *id), false)
-        }
-        InsertionPoint::End => (None, false),
-    };
-    let Some(anchor) = anchor else {
-        return Reach {
-            groups: Vec::new(),
-            side: Side::Both,
-        };
-    };
-    let mut groups = anchor.reach.groups.clone();
-
-    if into && anchor.entry.is_a_group() {
-        groups.push(anchor.entry.id.clone());
-    }
-    let side = if into {
-        anchor.reach.side
-    } else {
-        anchor.side_above
-    };
-
-    Reach { groups, side }
-}
-
-fn covers(existing: &Reach, new: &Reach) -> bool {
-    new.groups.starts_with(&existing.groups)
-        && (existing.side == Side::Both || existing.side == new.side)
 }

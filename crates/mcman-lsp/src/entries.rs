@@ -18,8 +18,7 @@ pub struct PackEntries {
 impl PackEntries {
     pub fn read(document: &Document) -> Option<Self> {
         let manifest = document.path.clone()?;
-        let pack =
-            KdlPack::parse(manifest.clone(), String::new(), document.text.to_string()).ok()?;
+        let pack = KdlPack::new(manifest.clone(), String::new(), document.text.to_string());
         let mut entries = pack.entries();
 
         if let Ok(locked) = locked_versions(&manifest) {

@@ -1,4 +1,7 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{DecodeError, Errors, KdlNamedNode, KdlRead, NodeDescription};
@@ -12,7 +15,7 @@ use crate::{
     kdl::{
         describe, fields, header,
         line::{self, entry_of},
-        nodes, problems,
+        nodes,
     },
     Entry, EntryField, EntryId, Item, ListedIn, PackHeader,
 };
@@ -27,13 +30,21 @@ struct Inherited {
 
 struct Reading<'a> {
     updated: &'a BTreeMap<String, String>,
-    problems: Vec<DecodeError>,
+    problems: &'a [DecodeError],
+    groups: HashMap<usize, &'a Group>,
 }
 
-pub fn entries(read: &ReadManifest, updated: &BTreeMap<String, String>) -> Vec<Entry> {
+pub fn entries(
+    read: &ReadManifest,
+    updated: &BTreeMap<String, String>,
+    problems: &[DecodeError],
+) -> Vec<Entry> {
+    let mut groups = HashMap::new();
+    groups_by_start(&read.manifest.root, &mut groups);
     let reading = Reading {
         updated,
-        problems: problems::of(read),
+        problems,
+        groups,
     };
 
     let at_the_root = Inherited {
@@ -49,18 +60,11 @@ pub fn entries(read: &ReadManifest, updated: &BTreeMap<String, String>) -> Vec<E
     )
 }
 
-pub fn pack_entry(document: &KdlDocument, name: &str) -> Entry {
-    let fields = pack_fields(document);
-    let written = |wanted: &str| {
-        let field = fields.iter().find(|field| field.name == wanted);
-
-        field.and_then(|field| field.value.clone())
-    };
-    let name = written("name").unwrap_or_else(|| name.to_owned());
-    let mut entry = Entry::new(EntryId::of_the_pack(), name, Item::Pack);
-    entry.version = written("version");
-
-    entry
+fn groups_by_start<'a>(group: &'a Group, found: &mut HashMap<usize, &'a Group>) {
+    for subgroup in &group.subgroups {
+        found.insert(subgroup.span.offset(), &subgroup.value);
+        groups_by_start(&subgroup.value, found);
+    }
 }
 
 fn pack_fields(document: &KdlDocument) -> Vec<EntryField> {
@@ -116,10 +120,6 @@ pub fn has_project(entries: &[Entry], name: &str) -> bool {
     Entry::walk(entries).any(|entry| entry.name == name && entry.modrinth().is_some())
 }
 
-fn children(node: &KdlNode) -> &[KdlNode] {
-    node.children().map(KdlDocument::nodes).unwrap_or_default()
-}
-
 impl Reading<'_> {
     fn list(
         &self,
@@ -139,14 +139,18 @@ impl Reading<'_> {
                 let indices: Vec<usize> = above.iter().copied().chain([index]).collect();
                 let description = parent.and_then(|parent| parent.child(node.name().value()));
                 let mut entry = entry_of(node, nodes::id_of(&indices), description.as_ref());
+                let group = self.groups.get(&nodes::start(node)).copied();
                 self.update_version(&mut entry);
-                inherit(&mut entry, node, inherited);
-                let inner = inside(&entry, node, inherited);
+                inherited.mark(&mut entry, node, group);
                 let of_its_variant =
                     description.map(|found| found.as_variant(nodes::argument(node, 0)));
-                entry.children =
-                    self.list(children(node), of_its_variant.as_ref(), &indices, &inner);
-                entry.problem = self.problem_of(node, &entry);
+                entry.children = self.list(
+                    nodes::children(node),
+                    of_its_variant.as_ref(),
+                    &indices,
+                    &inherited.below(&entry, group),
+                );
+                entry.problem = self.problem_of(node);
 
                 entry
             })
@@ -160,19 +164,12 @@ impl Reading<'_> {
         }
     }
 
-    fn problem_of(&self, node: &KdlNode, entry: &Entry) -> Option<String> {
-        let lines_below: Vec<&KdlNode> = entry
-            .children
-            .iter()
-            .filter_map(|child| nodes::indices(&child.id).ok()?.pop())
-            .filter_map(|index| children(node).get(index))
-            .collect();
-
+    fn problem_of(&self, node: &KdlNode) -> Option<String> {
         self.problems
             .iter()
             .filter(|problem| nodes::contains(node, problem.at.offset()))
             .find(|problem| {
-                !lines_below
+                !nodes::children(node)
                     .iter()
                     .any(|line| nodes::contains(line, problem.at.offset()))
             })
@@ -180,17 +177,40 @@ impl Reading<'_> {
     }
 }
 
-fn inherit(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
-    entry.meta = AddonMeta::read_node(node, &mut Errors::default());
-    entry.folder.clone_from(&inherited.folder);
-    entry.group_header.clone_from(&inherited.group_header);
-    if let Item::Addon(addon) = &mut entry.item {
-        addon.listed_in = inherited.listed_in;
+impl Inherited {
+    fn mark(&self, entry: &mut Entry, node: &KdlNode, group: Option<&Group>) {
+        entry.meta = AddonMeta::read_node(node, &mut Errors::default());
+        entry.folder.clone_from(&self.folder);
+        entry.group_header = match group {
+            Some(group) => Some(Arc::new(header::within(&self.platforms, group))),
+            None => self.group_header.clone(),
+        };
+        if let Item::Addon(addon) = &mut entry.item {
+            addon.listed_in = self.listed_in;
+        }
     }
-    if entry.is_a_group() {
-        let group = Group::read_node(node, &mut Errors::default());
-        let header = header::within(&inherited.platforms, &group);
-        entry.group_header = Some(Arc::new(header));
+
+    fn below(&self, entry: &Entry, group: Option<&Group>) -> Inherited {
+        let mut inner = self.clone();
+        inner.group_header.clone_from(&entry.group_header);
+        inner
+            .platforms
+            .extend(group.into_iter().flat_map(platforms_of));
+        if let Item::Line(line) = &entry.item {
+            match line {
+                Line::Package(_) => inner.listed_in = ListedIn::Package,
+                Line::Include(_) => inner.listed_in = ListedIn::Include,
+                Line::Group(_)
+                | Line::Directory { .. }
+                | Line::Use(_)
+                | Line::Platform(_)
+                | Line::Target(_)
+                | Line::Meta(_) => {}
+            }
+        }
+        inner.folder = entry.inner_folder();
+
+        inner
     }
 }
 
@@ -200,27 +220,4 @@ fn platforms_of(group: &Group) -> Vec<Platform> {
         .iter()
         .map(|found| found.value.clone())
         .collect()
-}
-
-fn inside(entry: &Entry, node: &KdlNode, inherited: &Inherited) -> Inherited {
-    let mut inner = inherited.clone();
-    inner.group_header.clone_from(&entry.group_header);
-    if let Item::Line(line) = &entry.item {
-        match line {
-            Line::Group(_) => {
-                let group = Group::read_node(node, &mut Errors::default());
-                inner.platforms.extend(platforms_of(&group));
-            }
-            Line::Package(_) => inner.listed_in = ListedIn::Package,
-            Line::Include(_) => inner.listed_in = ListedIn::Include,
-            Line::Directory { .. }
-            | Line::Use(_)
-            | Line::Platform(_)
-            | Line::Target(_)
-            | Line::Meta(_) => {}
-        }
-    }
-    inner.folder = entry.inner_folder();
-
-    inner
 }

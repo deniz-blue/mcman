@@ -81,7 +81,7 @@ fn open_manifest(path: &Path) -> Result<KdlPack> {
 
     let text = read_text(path)?;
 
-    KdlPack::parse(path.to_owned(), name, text).into_diagnostic()
+    Ok(KdlPack::new(path.to_owned(), name, text))
 }
 
 fn read_text(path: &Path) -> Result<String> {

@@ -29,8 +29,7 @@ pub struct Browsing {
 impl App {
     pub fn browsing(browsing: Browsing) -> Self {
         let file = browsing.folder.join("mcman.kdl");
-        let document = KdlPack::parse(file.clone(), "browse".to_owned(), String::new())
-            .expect("an empty manifest reads");
+        let document = KdlPack::new(file.clone(), "browse".to_owned(), String::new());
         let mut app = App::new(OpenPack {
             file: PackFile::Manifest(file),
             document: Box::new(document),

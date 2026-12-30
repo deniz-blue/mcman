@@ -1,18 +1,20 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
-use kdl::{KdlDocument, KdlNode};
+use kdl::KdlNode;
 use mcman_kdl::{DecodeError, KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{Addon, AddonKind, AddonMeta, AddonSource},
-    manifest::{Line, Manifest, ReadManifest},
+    manifest::{Line, TargetMeta},
 };
 use mcman_types::Side;
 
 use crate::{
-    introduced_problems, replay::replayed, Actions, Edit, EditError, Entry, EntryField, EntryId,
-    FileContents, FileRewrite, Item, ListedIn, PackDocument, PackHeader,
+    introduced_problems, kdl::analysis::Analysis, replay::replayed, Actions, Edit, EditError,
+    Entry, EntryField, EntryId, FileContents, FileRewrite, Item, ListedIn, PackDocument,
+    PackHeader,
 };
 
+mod analysis;
 mod apply;
 mod comments;
 mod describe;
@@ -23,7 +25,6 @@ mod header;
 mod line;
 mod nodes;
 mod presence;
-mod problems;
 mod reach;
 mod spacing;
 mod tree;
@@ -88,20 +89,22 @@ pub struct KdlPack {
     name: String,
     original: String,
     text: String,
-    read: ReadManifest,
+    analysis: Analysis,
     updated: BTreeMap<String, String>,
 }
 
 impl KdlPack {
-    pub fn parse(path: PathBuf, name: String, text: String) -> Result<Self, EditError> {
-        Ok(Self {
+    pub fn new(path: PathBuf, name: String, text: String) -> Self {
+        let updated = BTreeMap::new();
+
+        Self {
             path,
             name,
             original: text.clone(),
-            read: Manifest::read_text(&text),
+            analysis: Analysis::of(&text, &updated),
             text,
-            updated: BTreeMap::new(),
-        })
+            updated,
+        }
     }
 
     pub fn text(&self) -> &str {
@@ -109,11 +112,29 @@ impl KdlPack {
     }
 
     pub fn entry_at(&self, byte_offset: usize) -> Option<EntryId> {
-        innermost(&self.entries(), &self.read.document, byte_offset)
+        let mut lines = self.analysis.read.document.nodes();
+        let mut path = Vec::new();
+        while let Some(at) = lines
+            .iter()
+            .position(|line| nodes::contains(line, byte_offset))
+        {
+            if path.is_empty() && lines[at].name().value() == TargetMeta::NODE_NAME {
+                break;
+            }
+            path.push(at);
+            lines = nodes::children(&lines[at]);
+        }
+
+        (!path.is_empty()).then(|| nodes::id_of(&path))
     }
 
     pub fn pack_entry(&self) -> Entry {
-        tree::pack_entry(&self.read.document, &self.header().name)
+        let meta = &self.analysis.read.manifest.root.meta;
+        let name = meta.pack_name(&self.name).to_owned();
+        let mut entry = Entry::new(EntryId::of_the_pack(), name, Item::Pack);
+        entry.version = meta.get("version").cloned();
+
+        entry
     }
 
     pub fn takes(&self, entry: &Entry) -> Vec<&'static str> {
@@ -129,7 +150,7 @@ impl KdlPack {
     }
 
     pub fn problems(&self) -> Vec<DecodeError> {
-        problems::of(&self.read)
+        self.analysis.problems.clone()
     }
 
     pub fn line_of(&self, problem: &DecodeError) -> usize {
@@ -139,23 +160,27 @@ impl KdlPack {
     }
 
     pub fn entries_to_resolve_again(&self) -> Vec<String> {
-        let entries = self.entries();
-
         self.updated
             .keys()
-            .filter(|name| tree::has_project(&entries, name))
+            .filter(|name| tree::has_project(&self.analysis.entries, name))
             .cloned()
             .collect()
     }
 
-    fn set_text(&mut self, text: String) {
-        self.read = Manifest::read_text(&text);
+    fn set_text(&mut self, text: String, updated: BTreeMap<String, String>) {
+        self.analysis = Analysis::of(&text, &updated);
         self.text = text;
+        self.updated = updated;
     }
 
-    fn set_checked_text(&mut self, text: String) -> Result<(), EditError> {
-        let read = Manifest::read_text(&text);
-        let introduced = introduced_problems(problems::of(&self.read), problems::of(&read));
+    fn set_checked_text(
+        &mut self,
+        text: String,
+        updated: BTreeMap<String, String>,
+    ) -> Result<(), EditError> {
+        let analysis = Analysis::of(&text, &updated);
+        let introduced =
+            introduced_problems(self.analysis.problems.clone(), analysis.problems.clone());
         if !introduced.is_empty() {
             let messages: Vec<String> = introduced
                 .into_iter()
@@ -164,24 +189,17 @@ impl KdlPack {
 
             return Err(EditError::Invalid(messages.join("; ")));
         }
-        self.read = read;
+        self.analysis = analysis;
         self.text = text;
+        self.updated = updated;
 
         Ok(())
     }
 }
 
-fn innermost(entries: &[Entry], document: &KdlDocument, at: usize) -> Option<EntryId> {
-    let holding = entries.iter().find(|entry| {
-        nodes::node(document, &entry.id).is_ok_and(|node| nodes::contains(node, at))
-    })?;
-
-    Some(innermost(&holding.children, document, at).unwrap_or_else(|| holding.id.clone()))
-}
-
 impl PackDocument for KdlPack {
     fn header(&self) -> PackHeader {
-        header::header(&self.read.manifest.root, &self.name)
+        header::header(&self.analysis.read.manifest.root, &self.name)
     }
 
     fn manifest(&self) -> Option<&KdlPack> {
@@ -189,7 +207,7 @@ impl PackDocument for KdlPack {
     }
 
     fn entries(&self) -> Vec<Entry> {
-        tree::entries(&self.read, &self.updated)
+        self.analysis.entries.clone()
     }
 
     fn actions(&self, entry: &Entry) -> Actions {
@@ -197,11 +215,11 @@ impl PackDocument for KdlPack {
     }
 
     fn fields(&self, id: &EntryId) -> Vec<EntryField> {
-        tree::fields(&self.read.document, id)
+        tree::fields(&self.analysis.read.document, id)
     }
 
     fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
-        tree::details(&self.read.document, id)
+        tree::details(&self.analysis.read.document, id)
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {
@@ -241,7 +259,7 @@ impl PackDocument for KdlPack {
                 .and_then(FileContents::text)
                 .unwrap_or_default()
                 .to_owned();
-            self.set_checked_text(text)?;
+            self.set_checked_text(text, self.updated.clone())?;
         }
 
         Ok(())

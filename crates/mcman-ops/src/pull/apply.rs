@@ -103,12 +103,11 @@ async fn write_copy(
 }
 
 fn edited_manifest(project: &Project, found: &FolderChanges, taken: &[Change]) -> Result<String> {
-    let mut pack = KdlPack::parse(
+    let mut pack = KdlPack::new(
         project.manifest_path.clone(),
         found.target().to_owned(),
         found.manifest.clone(),
-    )
-    .into_diagnostic()?;
+    );
 
     let mut rewrites: Vec<(SourceSpan, &PullAction)> = taken
         .iter()

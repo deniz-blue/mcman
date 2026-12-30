@@ -9,7 +9,7 @@ use mcman_mmc::Instance;
 use mcman_model::manifest::TargetType;
 use mcman_output::TaskReporter;
 use mcman_types::Side;
-use miette::{bail, IntoDiagnostic, Result};
+use miette::{bail, Result};
 
 use crate::install::installed::{load_installed, write_installed, InstalledTarget};
 use mcman_resolve::{
@@ -162,12 +162,11 @@ pub async fn find_changes(
     broken.into_first_error()?;
 
     let next_build = NextBuild::of(flat, locked, &cached)?;
-    let pack = KdlPack::parse(
+    let pack = KdlPack::new(
         project.manifest_path.clone(),
         target.clone(),
         manifest.clone(),
-    )
-    .into_diagnostic()?;
+    );
     let in_project = TargetInProject {
         project,
         flat,

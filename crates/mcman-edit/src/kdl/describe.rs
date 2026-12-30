@@ -11,12 +11,14 @@ use crate::{
 
 static MANIFEST: LazyLock<NodeDescription> = LazyLock::new(Manifest::describe);
 static NODES: LazyLock<Vec<NodeDescription>> = LazyLock::new(|| MANIFEST.reachable_nodes());
+static ADDON: LazyLock<Option<NodeDescription>> =
+    LazyLock::new(|| MANIFEST.child(Addon::NODE_NAME));
 
 pub fn of_row(entry: &Entry) -> Option<&'static NodeDescription> {
     match entry.item {
         Item::Pack => Some(&MANIFEST),
         Item::OnDisk | Item::File => None,
-        Item::Addon(_) => NODES.iter().find(|node| node.meaning == Addon::MEANING),
+        Item::Addon(_) => ADDON.as_ref(),
         Item::Line(_) | Item::Select(_) | Item::Folder | Item::AsWritten(_) => {
             NODES.iter().find(|node| node.name == entry.node_name())
         }

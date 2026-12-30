@@ -38,6 +38,10 @@ pub fn node<'a>(document: &'a KdlDocument, id: &EntryId) -> Result<&'a KdlNode, 
     chain(document, id)?.pop().ok_or(EditError::NoSuchEntry)
 }
 
+pub fn children(node: &KdlNode) -> &[KdlNode] {
+    node.children().map(KdlDocument::nodes).unwrap_or_default()
+}
+
 pub fn argument(node: &KdlNode, index: usize) -> Option<&str> {
     node.entries()
         .iter()
