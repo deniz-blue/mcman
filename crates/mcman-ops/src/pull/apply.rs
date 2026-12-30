@@ -1,6 +1,6 @@
 use std::{cmp::Reverse, collections::BTreeMap};
 
-use mcman_edit::kdl::KdlPack;
+use mcman_edit::{kdl::KdlPack, Edit, PackDocument};
 use mcman_io::{
     fs::{make_executable, read_text, write_atomically},
     relative_path::RelativePath,
@@ -11,7 +11,7 @@ use crate::{
     install::{installed::InstalledTarget, path_content::PathContent},
     pull::{
         change::{Change, ProjectCopy, PullAction},
-        manifest::{add_use, remove_entry, replace_entry, set_version},
+        manifest::{add_use, entry_id, set_version},
         save_record, FolderChanges,
     },
 };
@@ -122,11 +122,19 @@ fn edited_manifest(project: &Project, found: &FolderChanges, taken: &[Change]) -
         })
         .collect();
     rewrites.sort_by_key(|(span, _)| Reverse(span.offset()));
-    for (span, action) in rewrites {
+    let rewrites = rewrites
+        .into_iter()
+        .map(|(span, action)| Ok((entry_id(&pack, span)?, action)))
+        .collect::<Result<Vec<_>>>()?;
+    for (id, action) in rewrites {
         match action {
-            PullAction::SetVersion { release, .. } => set_version(&mut pack, span, release)?,
-            PullAction::Replace { with, .. } => replace_entry(&mut pack, span, with)?,
-            PullAction::Remove { .. } => remove_entry(&mut pack, span)?,
+            PullAction::SetVersion { release, .. } => set_version(&mut pack, id, release)?,
+            PullAction::Replace { with, .. } => {
+                pack.replace_source(&id, &with.source).into_diagnostic()?
+            }
+            PullAction::Remove { .. } => {
+                pack.apply(&Edit::Remove { id }).into_diagnostic()?;
+            }
             PullAction::Add(_) | PullAction::CopyToProject { .. } | PullAction::ByHand { .. } => {}
         }
     }

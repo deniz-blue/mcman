@@ -1,36 +1,40 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
-use kdl::KdlDocument;
+use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{DecodeError, KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{Addon, AddonKind, AddonMeta, AddonSource},
-    manifest::{Line, Manifest},
+    manifest::{Line, Manifest, ReadManifest},
 };
 use mcman_types::Side;
 
 use crate::{
-    replay::replayed, Actions, Edit, EditError, Entry, EntryField, EntryId, FileContents,
-    FileRewrite, InsertionPoint, Item, ListedIn, PackDocument, PackHeader,
+    introduced_problems, replay::replayed, Actions, Edit, EditError, Entry, EntryField, EntryId,
+    FileContents, FileRewrite, Item, ListedIn, PackDocument, PackHeader,
 };
 
 mod apply;
-mod blocks;
+mod comments;
 mod describe;
+mod draft;
 mod field_edit;
 mod fields;
 mod header;
-mod insert;
 mod line;
 mod nodes;
 mod presence;
 mod problems;
-mod properties;
 mod reach;
+mod spacing;
 mod tree;
 
 pub use describe::blank_fields;
 
 pub fn use_line(source: &AddonSource, side: Option<Side>) -> String {
+    use_node(source, side).to_string().trim().to_owned()
+}
+
+fn use_node(source: &AddonSource, side: Option<Side>) -> KdlNode {
     let mut node = source.to_kdl(Addon::NODE_NAME);
     let meta = AddonMeta {
         side,
@@ -38,7 +42,7 @@ pub fn use_line(source: &AddonSource, side: Option<Side>) -> String {
     };
     meta.write(&mut node);
 
-    node.to_string().trim().to_owned()
+    node
 }
 
 pub fn actions(entry: &Entry) -> Actions {
@@ -84,6 +88,7 @@ pub struct KdlPack {
     name: String,
     original: String,
     text: String,
+    read: ReadManifest,
     updated: BTreeMap<String, String>,
 }
 
@@ -93,6 +98,7 @@ impl KdlPack {
             path,
             name,
             original: text.clone(),
+            read: Manifest::read_text(&text),
             text,
             updated: BTreeMap::new(),
         })
@@ -102,22 +108,12 @@ impl KdlPack {
         &self.text
     }
 
-    pub fn replace_source(&mut self, id: &EntryId, source: &AddonSource) -> Result<(), EditError> {
-        apply::replace_source(self, id, source)
-    }
-
-    pub fn inherited_side(&self, place: &InsertionPoint) -> Side {
-        presence::inherited_side(&self.text, place)
-    }
-
     pub fn entry_at(&self, byte_offset: usize) -> Option<EntryId> {
-        let document = Manifest::read_text(&self.text).document;
-
-        innermost(&self.entries(), &document, byte_offset)
+        innermost(&self.entries(), &self.read.document, byte_offset)
     }
 
     pub fn pack_entry(&self) -> Entry {
-        tree::pack_entry(&self.text, &self.header().name)
+        tree::pack_entry(&self.read.document, &self.header().name)
     }
 
     pub fn takes(&self, entry: &Entry) -> Vec<&'static str> {
@@ -132,16 +128,8 @@ impl KdlPack {
             .collect()
     }
 
-    pub fn entries_in_target(&self, target: &EntryId) -> Vec<EntryId> {
-        reach::entries_in_target(&self.text, target)
-    }
-
-    pub fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
-        presence::projects_present(&self.text, place, side)
-    }
-
     pub fn problems(&self) -> Vec<DecodeError> {
-        problems::of(&Manifest::read_text(&self.text))
+        problems::of(&self.read)
     }
 
     pub fn line_of(&self, problem: &DecodeError) -> usize {
@@ -159,6 +147,28 @@ impl KdlPack {
             .cloned()
             .collect()
     }
+
+    fn set_text(&mut self, text: String) {
+        self.read = Manifest::read_text(&text);
+        self.text = text;
+    }
+
+    fn set_checked_text(&mut self, text: String) -> Result<(), EditError> {
+        let read = Manifest::read_text(&text);
+        let introduced = introduced_problems(problems::of(&self.read), problems::of(&read));
+        if !introduced.is_empty() {
+            let messages: Vec<String> = introduced
+                .into_iter()
+                .map(|problem| problem.message)
+                .collect();
+
+            return Err(EditError::Invalid(messages.join("; ")));
+        }
+        self.read = read;
+        self.text = text;
+
+        Ok(())
+    }
 }
 
 fn innermost(entries: &[Entry], document: &KdlDocument, at: usize) -> Option<EntryId> {
@@ -171,7 +181,7 @@ fn innermost(entries: &[Entry], document: &KdlDocument, at: usize) -> Option<Ent
 
 impl PackDocument for KdlPack {
     fn header(&self) -> PackHeader {
-        header::header(&self.text, &self.name)
+        header::header(&self.read.manifest.root, &self.name)
     }
 
     fn manifest(&self) -> Option<&KdlPack> {
@@ -179,7 +189,7 @@ impl PackDocument for KdlPack {
     }
 
     fn entries(&self) -> Vec<Entry> {
-        tree::entries(&self.text, &self.updated)
+        tree::entries(&self.read, &self.updated)
     }
 
     fn actions(&self, entry: &Entry) -> Actions {
@@ -187,11 +197,11 @@ impl PackDocument for KdlPack {
     }
 
     fn fields(&self, id: &EntryId) -> Vec<EntryField> {
-        tree::fields(&self.text, id)
+        tree::fields(&self.read.document, id)
     }
 
     fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
-        tree::details(&self.text, id)
+        tree::details(&self.read.document, id)
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {
@@ -220,7 +230,10 @@ impl PackDocument for KdlPack {
     }
 
     fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError> {
-        for change in changes.iter().filter(|change| change.path == self.path) {
+        for change in changes {
+            if change.path != self.path {
+                continue;
+            }
             let on_disk = FileContents::from(self.text.clone());
             let replayed = replayed(change, Some(&on_disk))?;
             let text = replayed
@@ -228,8 +241,7 @@ impl PackDocument for KdlPack {
                 .and_then(FileContents::text)
                 .unwrap_or_default()
                 .to_owned();
-            apply::check(&self.text, &text).map_err(EditError::Invalid)?;
-            self.text = text;
+            self.set_checked_text(text)?;
         }
 
         Ok(())

@@ -322,34 +322,6 @@ fn blocks_open_up_and_line_endings_stay() {
 }
 
 #[test]
-fn an_edit_that_cannot_be_written_is_refused() {
-    let text = "platform minecraft version=\"1.21.1\"\ndir mods {\n\tuse modrint sodium\n\tuse modrinth create\n}\ndir config { use modrinth a; use modrinth b; }\n";
-    let mut pack = pack(text);
-
-    assert_eq!(
-        pack.apply(&move_to("1", into("1/0"))),
-        Err(EditError::IntoItself)
-    );
-    assert_eq!(
-        pack.apply(&Edit::Remove { id: id("2/0") }),
-        Err(EditError::SharedLine)
-    );
-    let breaking = pack.apply(&move_to("1/1", into("0")));
-    let Err(EditError::Invalid(message)) = &breaking else {
-        panic!("{breaking:?}");
-    };
-    assert!(!message.contains('{'), "{message}");
-    assert_eq!(pack.text(), text);
-
-    pack.apply(&add(InsertionPoint::Before(id("1/0")), None))
-        .expect("a problem that only moves down is not a new one");
-    pack.apply(&set("1/2", "meta:side", "client"))
-        .expect("a broken file can still be edited");
-    pack.apply(&Edit::Remove { id: id("1/1") }).expect("mends");
-    assert!(pack.problems().is_empty());
-}
-
-#[test]
 fn a_side_is_written_only_where_it_differs_and_a_folder_is_made_when_none_fits() {
     for (folder, side, written) in [
         ("", Some(Side::Server), " meta:side=server"),

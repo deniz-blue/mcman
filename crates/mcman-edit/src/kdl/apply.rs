@@ -1,190 +1,152 @@
-use std::collections::BTreeMap;
-
 use kdl::{KdlNode, KdlValue};
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{modrinth::looks_like_version_id, Addon, AddonMeta, AddonSource},
-    manifest::{Directory, Manifest},
+    manifest::Directory,
     satisfies::exact_version,
 };
 use mcman_types::Side;
 
 use crate::{
-    entry_name, introduced_problems,
+    entry_name,
     kdl::{
-        blocks, describe, field_edit::with_field, insert::insert, nodes, presence::inherited_side,
-        problems, properties::set_property, tree, use_line, KdlPack,
+        describe, draft::ManifestDraft, field_edit::set_property, nodes, spacing, use_node, KdlPack,
     },
-    line_endings::with_line_endings_of,
-    Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon, ReleaseFile,
+    Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon, PackDocument, ReleaseFile,
 };
 
-pub fn check(before: &str, after: &str) -> Result<(), String> {
-    let problems_in = |text: &str| problems::of(&Manifest::read_text(text));
-    let introduced = introduced_problems(problems_in(before), problems_in(after));
-
-    if introduced.is_empty() {
-        Ok(())
-    } else {
-        Err(introduced
-            .into_iter()
-            .map(|problem| problem.message)
-            .collect::<Vec<_>>()
-            .join("; "))
-    }
-}
-
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
-    let (text, id) = match edit {
+    let mut draft = ManifestDraft::parse(&pack.text)?;
+    let mut updated = pack.updated.clone();
+    let id = match edit {
         Edit::Add { place, addon } => {
             if let Some(version) = &addon.version {
-                pack.updated
-                    .insert(entry_name(&addon.source), version.clone());
+                updated.insert(entry_name(&addon.source), version.clone());
             }
-            with_added(&pack.text, place, addon)?
+            Some(add(&mut draft, pack, place, addon)?)
         }
         Edit::AddNode {
             place,
             node,
             fields,
-        } => with_node(&pack.text, place, node, fields)?,
-        Edit::Remove { id } => (without(&pack.text, id)?, None),
-        Edit::Move { id, place } => moved(&pack.text, id, place)?,
+        } => Some(add_node(&mut draft, place, node, fields)?),
+        Edit::Remove { id } => {
+            draft.take_line(id)?;
+            None
+        }
+        Edit::Move { id, place } => {
+            let place = after_removal(place, id)?;
+            let line = draft.take_line(id)?;
+            Some(draft.put_line(&place, line)?)
+        }
         Edit::SetSide { id, side } => {
-            let side = side.map(Side::name);
-            let side = side.map(|side| KdlValue::String(side.to_owned()));
-
-            (
-                with_property(&pack.text, id, AddonMeta::SIDE_PROPERTY, side)?,
-                Some(id.clone()),
-            )
+            let side = side.map(|side| KdlValue::String(side.name().to_owned()));
+            set_property(draft.line_mut(id)?, AddonMeta::SIDE_PROPERTY, side);
+            Some(id.clone())
         }
         Edit::SetField { id, name, value } => {
-            let value = value.clone();
-
-            (with_field(&pack.text, id, name, value)?, Some(id.clone()))
+            draft.set_field(id, name, value.clone())?;
+            Some(id.clone())
         }
-        Edit::SetVersion { id, release } => return set_version(pack, id, release),
-        Edit::ClearVersion { id } => (with_version(pack, id, None)?, Some(id.clone())),
+        Edit::ClearVersion { id } => {
+            updated.remove(&write_version(&mut draft, id, None)?);
+            Some(id.clone())
+        }
         Edit::Pin { id, release } => {
-            let text = with_version(pack, id, Some(&release.version_id))?;
-
-            (text, Some(id.clone()))
+            let version = Some(release.version_id.as_str());
+            updated.remove(&write_version(&mut draft, id, version)?);
+            Some(id.clone())
+        }
+        Edit::SetVersion { id, release } => {
+            if let Some(name) = rewrite_pin(&mut draft, id, release)? {
+                updated.insert(name, release.version_number.clone());
+            }
+            Some(id.clone())
         }
     };
 
-    let text = with_line_endings_of(&pack.text, text);
-    let is_unfinished = matches!(edit, Edit::AddNode { .. });
-    if !is_unfinished {
-        check(&pack.text, &text).map_err(EditError::Invalid)?;
+    let text = draft.written_like(&pack.text);
+    if matches!(edit, Edit::AddNode { .. }) {
+        pack.set_text(text);
+    } else {
+        pack.set_checked_text(text)?;
     }
-    pack.text = text;
+    pack.updated = updated;
 
     Ok(id)
 }
 
-pub fn replace_source(
-    pack: &mut KdlPack,
-    id: &EntryId,
-    source: &AddonSource,
-) -> Result<(), EditError> {
-    let document = nodes::document(&pack.text)?;
-    let node = nodes::node(&document, id)?;
-    written_source(node)?;
-    let end = node
-        .entries()
-        .last()
-        .map(|entry| entry.span().offset() + entry.span().len())
-        .ok_or(EditError::Unsupported)?;
-    let settings: String = node
-        .entries()
-        .iter()
-        .filter(|entry| {
+impl KdlPack {
+    pub fn replace_source(&mut self, id: &EntryId, source: &AddonSource) -> Result<(), EditError> {
+        let mut draft = ManifestDraft::parse(&self.text)?;
+        let line = draft.line_mut(id)?;
+        written_source(line)?;
+        let settings = line.entries().iter().filter(|entry| {
             entry
                 .name()
                 .is_some_and(|name| name.value().starts_with("meta:"))
-        })
-        .map(|entry| {
-            let span = entry.span();
-            format!(" {}", &pack.text[span.offset()..span.offset() + span.len()])
-        })
-        .collect();
-    let written = source.to_kdl(Addon::NODE_NAME).to_string();
-    let start = nodes::start(node);
-    let text = format!(
-        "{}{}{settings}{}",
-        &pack.text[..start],
-        written.trim(),
-        &pack.text[end..]
-    );
-    check(&pack.text, &text).map_err(EditError::Invalid)?;
-    pack.text = text;
+        });
+        let mut entries = source.to_kdl(Addon::NODE_NAME).entries().to_vec();
+        entries.extend(settings.cloned());
+        *line.entries_mut() = entries;
 
-    Ok(())
+        self.set_checked_text(draft.written_like(&self.text))
+    }
 }
 
-fn with_node(
-    text: &str,
+fn add_node(
+    draft: &mut ManifestDraft,
     place: &InsertionPoint,
-    node: &str,
+    name: &str,
     fields: &[(String, KdlValue)],
-) -> Result<(String, Option<EntryId>), EditError> {
+) -> Result<EntryId, EditError> {
+    let mut line = spacing::on_its_own_line(KdlNode::new(name));
     let takes_children = describe::of_the_file()
-        .child(node)
+        .child(name)
         .is_some_and(|description| !description.children.is_empty());
-    let block = if takes_children {
-        format!("{node} {{\n}}")
-    } else {
-        node.to_owned()
-    };
-    let (mut text, id) = insert(text, place, &block, "")?;
-
-    for (name, value) in fields {
-        text = with_field(&text, &id, name, Some(value.clone()))?;
+    if takes_children {
+        spacing::ensure_block(&mut line);
+    }
+    let id = draft.put_line(place, line)?;
+    for (field, value) in fields {
+        draft.set_field(&id, field, Some(value.clone()))?;
     }
 
-    Ok((text, Some(id)))
+    Ok(id)
 }
 
-fn with_added(
-    text: &str,
+fn add(
+    draft: &mut ManifestDraft,
+    pack: &KdlPack,
     place: &InsertionPoint,
     addon: &NewAddon,
-) -> Result<(String, Option<EntryId>), EditError> {
-    let (place, is_new_directory) = match place {
-        InsertionPoint::End if !addon.folder.is_empty() => match directory_for(text, addon) {
-            Some(directory) => (InsertionPoint::Into(directory), false),
-            None => (InsertionPoint::End, true),
-        },
-        place => (place.clone(), false),
+) -> Result<EntryId, EditError> {
+    let (mut place, new_folder) = match place {
+        InsertionPoint::End if !addon.folder.is_empty() => {
+            match directory_for(&pack.entries(), addon) {
+                Some(directory) => (InsertionPoint::Into(directory), None),
+                None => (InsertionPoint::End, Some(addon.folder)),
+            }
+        }
+        place => (place.clone(), None),
     };
     let side = addon
         .side
-        .filter(|side| *side != inherited_side(text, &place));
-    let line = use_line(&addon.source, side);
-    let block = if is_new_directory {
-        let (folder, indent) = (addon.folder, blocks::indent_unit(text));
-        let dir = Directory::NODE_NAME;
-
-        format!("{dir} {folder} {{\n{indent}{line}\n}}")
-    } else {
-        line
-    };
-    let (text, mut id) = insert(text, &place, &block, "")?;
-
-    if is_new_directory {
-        let mut indices = nodes::indices(&id)?;
-        indices.push(0);
-        id = nodes::id_of(&indices);
+        .filter(|side| *side != pack.inherited_side(&place));
+    if let Some(folder) = new_folder {
+        let mut directory = spacing::on_its_own_line(KdlNode::new(Directory::NODE_NAME));
+        directory.push(folder);
+        spacing::ensure_block(&mut directory);
+        place = InsertionPoint::Into(draft.put_line(&place, directory)?);
     }
+    let line = spacing::on_its_own_line(use_node(&addon.source, side));
 
-    Ok((text, Some(id)))
+    draft.put_line(&place, line)
 }
 
-fn directory_for(text: &str, addon: &NewAddon) -> Option<EntryId> {
-    let entries = tree::entries(text, &BTreeMap::default());
-    let directories = Entry::directories_installing_to(&entries, addon.folder);
-    let side_of = |directory: &Entry| Entry::effective_side(&entries, &directory.id);
+fn directory_for(entries: &[Entry], addon: &NewAddon) -> Option<EntryId> {
+    let directories = Entry::directories_installing_to(entries, addon.folder);
+    let side_of = |directory: &Entry| Entry::effective_side(entries, &directory.id);
     let reaches_both = |directory: &&&Entry| matches!(side_of(directory), None | Some(Side::Both));
     let matches_side = |directory: &&&Entry| side_of(directory) == addon.side;
 
@@ -193,31 +155,6 @@ fn directory_for(text: &str, addon: &NewAddon) -> Option<EntryId> {
         .find(reaches_both)
         .or_else(|| directories.iter().find(matches_side))
         .map(|directory| directory.id.clone())
-}
-
-fn without(text: &str, id: &EntryId) -> Result<String, EditError> {
-    let text = &blocks::opened_around(text, id)?;
-    let document = nodes::document(text)?;
-    let lines = blocks::block(text, nodes::node(&document, id)?)?;
-
-    Ok(format!("{}{}", &text[..lines.start], &text[lines.end..]))
-}
-
-fn moved(
-    text: &str,
-    id: &EntryId,
-    place: &InsertionPoint,
-) -> Result<(String, Option<EntryId>), EditError> {
-    let text = &blocks::opened_around(text, id)?;
-    let document = nodes::document(text)?;
-    let node = nodes::node(&document, id)?;
-    let lines = blocks::block(text, node)?;
-    let indent = blocks::indent_of(text, nodes::start(node));
-    let place = after_removal(place, id)?;
-    let remaining = format!("{}{}", &text[..lines.start], &text[lines.end..]);
-    let (text, id) = insert(&remaining, &place, &text[lines], indent)?;
-
-    Ok((text, Some(id)))
 }
 
 fn after_removal(place: &InsertionPoint, removed: &EntryId) -> Result<InsertionPoint, EditError> {
@@ -248,66 +185,42 @@ fn after_removal(place: &InsertionPoint, removed: &EntryId) -> Result<InsertionP
     })
 }
 
-fn with_property(
-    text: &str,
-    id: &EntryId,
-    name: &str,
-    value: Option<KdlValue>,
-) -> Result<String, EditError> {
-    let document = nodes::document(text)?;
-
-    Ok(set_property(text, nodes::node(&document, id)?, name, value))
-}
-
-fn written_source(node: &KdlNode) -> Result<AddonSource, EditError> {
-    <Addon as KdlMaybeRead>::read(node, &mut Errors::default())
+fn written_source(line: &KdlNode) -> Result<AddonSource, EditError> {
+    <Addon as KdlMaybeRead>::read(line, &mut Errors::default())
         .map(|addon| addon.source)
         .ok_or(EditError::Unsupported)
 }
 
-fn with_version(
-    pack: &mut KdlPack,
+fn write_version(
+    draft: &mut ManifestDraft,
     id: &EntryId,
     version: Option<&str>,
 ) -> Result<String, EditError> {
-    let document = nodes::document(&pack.text)?;
-    let node = nodes::node(&document, id)?;
-    let source = written_source(node)?;
+    let source = written_source(draft.line_mut(id)?)?;
     let property = source.version_entry().ok_or(EditError::Unsupported)?.name;
-    pack.updated.remove(&entry_name(&source));
-
     let version = version.map(|version| KdlValue::String(version.to_owned()));
+    draft.set_field(id, property, version)?;
 
-    with_field(&pack.text, id, property, version)
+    Ok(entry_name(&source))
 }
 
-fn set_version(
-    pack: &mut KdlPack,
+fn rewrite_pin(
+    draft: &mut ManifestDraft,
     id: &EntryId,
     release: &ReleaseFile,
-) -> Result<Option<EntryId>, EditError> {
-    let document = nodes::document(&pack.text)?;
-    let node: &KdlNode = nodes::node(&document, id)?;
-    let source = written_source(node)?;
+) -> Result<Option<String>, EditError> {
+    let line = draft.line_mut(id)?;
+    let source = written_source(line)?;
     let property = source.version_entry().ok_or(EditError::Unsupported)?.name;
+    let Some(pin) = exact_version(source.version()) else {
+        return Ok(Some(entry_name(&source)));
+    };
+    let version = if looks_like_version_id(pin) {
+        &release.version_id
+    } else {
+        &release.version_number
+    };
+    set_property(line, property, Some(KdlValue::String(version.clone())));
 
-    match exact_version(source.version()) {
-        Some(pin) => {
-            let value = if looks_like_version_id(pin) {
-                &release.version_id
-            } else {
-                &release.version_number
-            };
-            let value = KdlValue::String(value.clone());
-            let text = set_property(&pack.text, node, property, Some(value));
-            check(&pack.text, &text).map_err(EditError::Invalid)?;
-            pack.text = text;
-        }
-        None => {
-            pack.updated
-                .insert(entry_name(&source), release.version_number.clone());
-        }
-    }
-
-    Ok(Some(id.clone()))
+    Ok(None)
 }

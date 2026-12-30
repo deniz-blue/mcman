@@ -1,8 +1,6 @@
-use std::collections::BTreeMap;
-
 use mcman_types::Side;
 
-use crate::{kdl::tree, Entry, EntryId, InsertionPoint};
+use crate::{kdl::KdlPack, Entry, EntryId, InsertionPoint, PackDocument};
 
 struct Reach {
     groups: Vec<EntryId>,
@@ -15,33 +13,35 @@ struct Found<'a> {
     side_above: Side,
 }
 
-pub fn projects_present(text: &str, place: &InsertionPoint, side: Side) -> Vec<String> {
-    let entries = tree::entries(text, &BTreeMap::default());
-    let mut found = Vec::new();
-    walk(&entries, &[], Side::Both, &mut found);
-    let inherited = reach_of(&found, place);
-    let own = Reach {
-        groups: inherited.groups.clone(),
-        side: match side {
-            Side::Both => inherited.side,
-            one_sided => one_sided,
-        },
-    };
+impl KdlPack {
+    pub fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
+        let entries = self.entries();
+        let mut found = Vec::new();
+        walk(&entries, &[], Side::Both, &mut found);
+        let inherited = reach_of(&found, place);
+        let own = Reach {
+            groups: inherited.groups.clone(),
+            side: match side {
+                Side::Both => inherited.side,
+                one_sided => one_sided,
+            },
+        };
 
-    found
-        .iter()
-        .filter(|existing| covers(&existing.reach, &inherited) || covers(&existing.reach, &own))
-        .filter_map(|existing| existing.entry.modrinth())
-        .map(|modrinth| modrinth.id.clone())
-        .collect()
-}
+        found
+            .iter()
+            .filter(|existing| covers(&existing.reach, &inherited) || covers(&existing.reach, &own))
+            .filter_map(|existing| existing.entry.modrinth())
+            .map(|modrinth| modrinth.id.clone())
+            .collect()
+    }
 
-pub fn inherited_side(text: &str, place: &InsertionPoint) -> Side {
-    let entries = tree::entries(text, &BTreeMap::default());
-    let mut found = Vec::new();
-    walk(&entries, &[], Side::Both, &mut found);
+    pub fn inherited_side(&self, place: &InsertionPoint) -> Side {
+        let entries = self.entries();
+        let mut found = Vec::new();
+        walk(&entries, &[], Side::Both, &mut found);
 
-    reach_of(&found, place).side
+        reach_of(&found, place).side
+    }
 }
 
 fn walk<'a>(

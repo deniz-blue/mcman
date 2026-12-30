@@ -2,15 +2,17 @@ use kdl::{KdlDocument, KdlNode};
 
 use crate::{EditError, EntryId};
 
-pub fn document(text: &str) -> Result<KdlDocument, EditError> {
-    text.parse()
-        .map_err(|error: kdl::KdlError| EditError::Invalid(error.to_string()))
-}
-
 pub fn indices(id: &EntryId) -> Result<Vec<usize>, EditError> {
     id.0.split('/')
         .map(|index| index.parse().map_err(|_| EditError::NoSuchEntry))
         .collect()
+}
+
+pub fn block_and_position(id: &EntryId) -> Result<(Vec<usize>, usize), EditError> {
+    let mut block = indices(id)?;
+    let position = block.pop().ok_or(EditError::NoSuchEntry)?;
+
+    Ok((block, position))
 }
 
 pub fn id_of(indices: &[usize]) -> EntryId {
@@ -48,10 +50,6 @@ pub fn start(node: &KdlNode) -> usize {
     node.span().offset()
 }
 
-pub fn end(node: &KdlNode) -> usize {
-    node.span().offset() + node.span().len()
-}
-
 pub fn contains(node: &KdlNode, at: usize) -> bool {
-    (start(node)..end(node)).contains(&at)
+    (start(node)..start(node) + node.span().len()).contains(&at)
 }

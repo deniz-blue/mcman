@@ -148,36 +148,19 @@ pub fn add_use(pack: &mut KdlPack, target: &str, target_side: Side, new: &NewUse
     Ok(())
 }
 
-pub fn remove_entry(pack: &mut KdlPack, span: SourceSpan) -> Result<()> {
-    let id = entry_id(pack, span)?;
-    apply(pack, &Edit::Remove { id })?;
-
-    Ok(())
-}
-
-pub fn set_version(pack: &mut KdlPack, span: SourceSpan, release: &ReleaseFile) -> Result<()> {
-    let entry = entry_at(pack, span)?;
+pub fn set_version(pack: &mut KdlPack, id: EntryId, release: &ReleaseFile) -> Result<()> {
+    let is_pinned = Entry::find(&pack.entries(), &id)
+        .ok_or_else(|| miette!("the line to change is no longer in the manifest"))?
+        .is_pinned();
     let release = release.clone();
-    let edit = if entry.is_pinned() {
-        Edit::SetVersion {
-            id: entry.id,
-            release,
-        }
+    let edit = if is_pinned {
+        Edit::SetVersion { id, release }
     } else {
-        Edit::Pin {
-            id: entry.id,
-            release,
-        }
+        Edit::Pin { id, release }
     };
     apply(pack, &edit)?;
 
     Ok(())
-}
-
-pub fn replace_entry(pack: &mut KdlPack, span: SourceSpan, with: &NewUse) -> Result<()> {
-    let id = entry_id(pack, span)?;
-
-    pack.replace_source(&id, &with.source).into_diagnostic()
 }
 
 fn add(place: InsertionPoint, new: &NewUse) -> Edit {
@@ -198,15 +181,7 @@ fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>> {
     pack.apply(edit).into_diagnostic()
 }
 
-fn entry_id(pack: &KdlPack, span: SourceSpan) -> Result<EntryId> {
+pub fn entry_id(pack: &KdlPack, span: SourceSpan) -> Result<EntryId> {
     pack.entry_at(span.offset())
-        .ok_or_else(|| miette!("the line to change is no longer in the manifest"))
-}
-
-fn entry_at(pack: &KdlPack, span: SourceSpan) -> Result<Entry> {
-    let id = entry_id(pack, span)?;
-
-    Entry::find(&pack.entries(), &id)
-        .cloned()
         .ok_or_else(|| miette!("the line to change is no longer in the manifest"))
 }

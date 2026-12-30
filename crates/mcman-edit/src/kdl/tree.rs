@@ -4,7 +4,7 @@ use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{DecodeError, Errors, KdlNamedNode, KdlRead, NodeDescription};
 use mcman_model::{
     addons::{Addon, AddonMeta},
-    manifest::{Group, Line, Manifest, TargetMeta},
+    manifest::{Group, Line, ReadManifest, TargetMeta},
     platform::Platform,
 };
 
@@ -30,11 +30,10 @@ struct Reading<'a> {
     problems: Vec<DecodeError>,
 }
 
-pub fn entries(text: &str, updated: &BTreeMap<String, String>) -> Vec<Entry> {
-    let read = Manifest::read_text(text);
+pub fn entries(read: &ReadManifest, updated: &BTreeMap<String, String>) -> Vec<Entry> {
     let reading = Reading {
         updated,
-        problems: problems::of(&read),
+        problems: problems::of(read),
     };
 
     let at_the_root = Inherited {
@@ -50,8 +49,8 @@ pub fn entries(text: &str, updated: &BTreeMap<String, String>) -> Vec<Entry> {
     )
 }
 
-pub fn pack_entry(text: &str, name: &str) -> Entry {
-    let fields = pack_fields(text);
+pub fn pack_entry(document: &KdlDocument, name: &str) -> Entry {
+    let fields = pack_fields(document);
     let written = |wanted: &str| {
         let field = fields.iter().find(|field| field.name == wanted);
 
@@ -64,8 +63,7 @@ pub fn pack_entry(text: &str, name: &str) -> Entry {
     entry
 }
 
-fn pack_fields(text: &str) -> Vec<EntryField> {
-    let document = Manifest::read_text(text).document;
+fn pack_fields(document: &KdlDocument) -> Vec<EntryField> {
     let Some(meta) = describe::of_the_file().child(TargetMeta::NODE_NAME) else {
         return Vec::new();
     };
@@ -77,12 +75,11 @@ fn pack_fields(text: &str) -> Vec<EntryField> {
     fields
 }
 
-pub fn fields(text: &str, id: &EntryId) -> Vec<EntryField> {
+pub fn fields(document: &KdlDocument, id: &EntryId) -> Vec<EntryField> {
     if *id == EntryId::of_the_pack() {
-        return pack_fields(text);
+        return pack_fields(document);
     }
-    let document = Manifest::read_text(text).document;
-    let Ok(chain) = nodes::chain(&document, id) else {
+    let Ok(chain) = nodes::chain(document, id) else {
         return Vec::new();
     };
     let (Some(node), Some(description)) = (chain.last(), describe::of_chain(&chain)) else {
@@ -96,13 +93,11 @@ pub fn fields(text: &str, id: &EntryId) -> Vec<EntryField> {
     }
 }
 
-pub fn details(text: &str, id: &EntryId) -> Vec<(&'static str, String)> {
-    let document = Manifest::read_text(text).document;
-
-    nodes::node(&document, id).map_or_else(|_| Vec::new(), line::details)
+pub fn details(document: &KdlDocument, id: &EntryId) -> Vec<(&'static str, String)> {
+    nodes::node(document, id).map_or_else(|_| Vec::new(), line::details)
 }
 
-pub fn root_metas(nodes: &[KdlNode]) -> impl Iterator<Item = &KdlNode> {
+fn root_metas(nodes: &[KdlNode]) -> impl Iterator<Item = &KdlNode> {
     nodes
         .iter()
         .filter(|node| node.name().value() == TargetMeta::NODE_NAME)
@@ -145,7 +140,7 @@ impl Reading<'_> {
                 let description = parent.and_then(|parent| parent.child(node.name().value()));
                 let mut entry = entry_of(node, nodes::id_of(&indices), description.as_ref());
                 self.update_version(&mut entry);
-                dress(&mut entry, node, inherited);
+                inherit(&mut entry, node, inherited);
                 let inner = inside(&entry, node, inherited);
                 let of_its_variant =
                     description.map(|found| found.as_variant(nodes::argument(node, 0)));
@@ -185,7 +180,7 @@ impl Reading<'_> {
     }
 }
 
-fn dress(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
+fn inherit(entry: &mut Entry, node: &KdlNode, inherited: &Inherited) {
     entry.meta = AddonMeta::read_node(node, &mut Errors::default());
     entry.folder.clone_from(&inherited.folder);
     entry.group_header.clone_from(&inherited.group_header);

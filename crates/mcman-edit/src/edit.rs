@@ -86,8 +86,6 @@ pub enum EditError {
     NoSuchEntry,
     #[error("this format cannot do that here")]
     Unsupported,
-    #[error("it shares a line with something else, edit the file by hand")]
-    SharedLine,
     #[error("cannot move something into itself")]
     IntoItself,
     #[error("`{0}` already exists")]

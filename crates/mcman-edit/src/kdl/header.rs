@@ -1,15 +1,14 @@
 use mcman_model::{
-    manifest::{Group, Manifest, Target},
+    manifest::{Group, Target},
     platform::Platform,
 };
 
 use crate::PackHeader;
 
-pub fn header(text: &str, name: &str) -> PackHeader {
-    let root = Manifest::read_text(text).manifest.root;
+pub fn header(root: &Group, name: &str) -> PackHeader {
     let name = root.meta.pack_name(name).to_owned();
 
-    header_of(name, Vec::new(), &root)
+    header_of(name, Vec::new(), root)
 }
 
 pub fn within(declared_above: &[Platform], group: &Group) -> PackHeader {

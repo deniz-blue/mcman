@@ -30,6 +30,7 @@ pub struct Manifest {
     pub root: Group,
 }
 
+#[derive(Clone)]
 pub struct ReadManifest {
     pub document: KdlDocument,
     pub manifest: Manifest,
