@@ -137,8 +137,8 @@ pub enum ProviderError {
     NoStableRelease { minecraft: String },
 
     #[error("{project} {version} has no {wanted}")]
-    #[diagnostic(code(mcman::no_stable_build), help("{way_out}"))]
-    NoStableBuild {
+    #[diagnostic(code(mcman::no_build_in_channel), help("{way_out}"))]
+    NoBuildInChannel {
         project: Box<str>,
         version: Box<str>,
         wanted: &'static str,

@@ -6,7 +6,7 @@ use mcman_api::modrinth::{
 use miette::{bail, Result};
 
 use crate::release::{PackRelease, ReleaseUpload};
-use mcman_resolve::context::AppContext;
+use mcman_resolve::{addon::modrinth::version_type_of, context::AppContext};
 
 pub(crate) struct ModrinthUpload {
     ctx: AppContext,
@@ -60,7 +60,7 @@ impl ReleaseUpload for ModrinthUpload {
             name: format!("{} {}", release.pack_name, release.version),
             version_number: release.version.clone(),
             changelog: release.changelog.clone(),
-            version_type: release.channel.into(),
+            version_type: version_type_of(release.channel),
             game_versions: vec![release.minecraft.clone()],
             loaders: if release.loaders.is_empty() {
                 vec!["minecraft".to_owned()]

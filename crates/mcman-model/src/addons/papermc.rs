@@ -23,13 +23,13 @@ pub(super) const BUILD: EntryDescription = EntryDescription::new(
 const CHANNEL: EntryDescription = EntryDescription::new(
     "channel",
     ValueKind::OneOf(&[
-        AllowedValue::new(Channel::Stable.name(), "stable builds only"),
-        AllowedValue::new(Channel::Beta.name(), "beta and stable builds"),
+        AllowedValue::new(Channel::Release.name(), "release builds only"),
+        AllowedValue::new(Channel::Beta.name(), "beta and release builds"),
         AllowedValue::new(Channel::Alpha.name(), "any build"),
     ]),
     "Builds to take the latest of, without `build`",
 )
-.with_default("stable");
+.with_default("release");
 
 addon_source! {
     PaperMcAddon("papermc", "PaperMC projects: Paper, Folia or Velocity") {

@@ -20,7 +20,7 @@ use papermc paper version="26.4.1" channel=beta  // beta builds too
 | `<project>` | PaperMC project: `paper`, `folia`, `velocity` or `waterfall` | required |
 | `version=` | Project version | Minecraft version, or latest for Velocity |
 | `build=` | Build number | Latest build of the channel |
-| `channel=` | Builds to take the latest of, without `build` | stable |
+| `channel=` | Builds to take the latest of, without `build` | release |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
 | `meta:on-by-default=` | An optional one starts turned on |  |

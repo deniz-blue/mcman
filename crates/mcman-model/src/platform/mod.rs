@@ -106,7 +106,7 @@ platforms! {
         accepts: &["paper", "spigot", "bukkit"],
         version: None,
         build: Some(property("build", &Build(Paper), "Build number for `use papermc paper`")
-            .with_default("Latest stable build")),
+            .with_default("Latest release build")),
     },
     Purpur: PlatformFacts {
         type_name: "purpur",
@@ -125,7 +125,7 @@ platforms! {
         accepts: &["folia"],
         version: None,
         build: Some(property("build", &Build(Folia), "Build number for `use papermc folia`")
-            .with_default("Latest stable build")),
+            .with_default("Latest release build")),
     },
     Sponge: PlatformFacts {
         type_name: "sponge",
@@ -145,7 +145,7 @@ platforms! {
         version: Some(property("version", &Version(Velocity), "Version for `use papermc velocity`")
             .with_default("Latest version")),
         build: Some(property("build", &Build(Velocity), "Build number for `use papermc velocity`")
-            .with_default("Latest stable build")),
+            .with_default("Latest release build")),
     },
     BungeeCord: PlatformFacts {
         type_name: "bungeecord",

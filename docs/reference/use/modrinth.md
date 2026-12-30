@@ -17,7 +17,7 @@ use modrinth modmenu loader=fabric      // override filtering
 | --- | --- | --- |
 | `<id>` | Modrinth project slug or ID | required |
 | `version=` | Version name or ID. The latest of the channel when missing or `latest`. | Latest version |
-| `channel=` | Releases to take the latest of | stable |
+| `channel=` | Releases to take the latest of | release |
 | `loader=` | Override platform filtering | auto |
 | `files=` | Override picked file | default |
 | `meta:side=` | Restrict to client or server | any |

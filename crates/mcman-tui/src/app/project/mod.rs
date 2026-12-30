@@ -195,12 +195,12 @@ impl ProjectView {
                 wanted == release.version_number || wanted == release.version_id
             })
         };
-        let is_stable = |release: &&PageRelease| release.dated.channel == ListedChannel::Release;
+        let is_release = |release: &&PageRelease| release.dated.channel == ListedChannel::Release;
 
         releases
             .iter()
             .find(is_wanted)
-            .or_else(|| releases.iter().find(is_stable))
+            .or_else(|| releases.iter().find(is_release))
             .or_else(|| releases.first())
     }
 }

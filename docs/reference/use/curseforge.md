@@ -16,7 +16,7 @@ use curseforge "238222" version="5846880"   // pinned version
 | --- | --- | --- |
 | `<project>` | CurseForge project slug or ID | required |
 | `version=` | File ID. The latest of the channel when missing or `latest`. | Latest version |
-| `channel=` | Releases to take the latest of | stable |
+| `channel=` | Releases to take the latest of | release |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
 | `meta:on-by-default=` | An optional one starts turned on |  |

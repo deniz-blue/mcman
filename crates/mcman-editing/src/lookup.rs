@@ -15,7 +15,7 @@ use crate::{
 };
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::{
-    addon::modrinth::{least_stable_taken_by, select_version},
+    addon::modrinth::{select_version, version_type_of},
     context::{AppContext, CONCURRENCY},
     error::ProviderError,
     modrinth_versions::fetch_versions,
@@ -230,7 +230,7 @@ struct Latest {
 fn least_stable_to_offer(wanted: &ProjectLookup, held: &[ModrinthVersion]) -> ModrinthVersionType {
     match current_of(wanted, held) {
         Some(current) if !wanted.entry.follows_latest => current.version_type,
-        _ => least_stable_taken_by(wanted.entry.channel().unwrap_or_default()),
+        _ => version_type_of(wanted.entry.channel().unwrap_or_default()),
     }
 }
 

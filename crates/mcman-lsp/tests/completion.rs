@@ -71,7 +71,7 @@ fn channels_are_listed_for_channel_and_not_for_version() {
 
     assert_eq!(
         editor.completions("use curseforge jei channel=|\n"),
-        ["stable", "beta", "alpha"]
+        ["release", "beta", "alpha"]
     );
     assert_eq!(
         editor.completions("use curseforge jei version=|\n"),

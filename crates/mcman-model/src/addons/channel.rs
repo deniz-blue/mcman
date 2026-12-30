@@ -6,29 +6,29 @@ use thiserror::Error;
 pub(super) const CHANNEL: EntryDescription = EntryDescription::new(
     "channel",
     ValueKind::OneOf(&[
-        AllowedValue::new(Channel::Stable.name(), "releases only"),
+        AllowedValue::new(Channel::Release.name(), "releases only"),
         AllowedValue::new(Channel::Beta.name(), "latest beta or release"),
         AllowedValue::new(Channel::Alpha.name(), "latest of any kind"),
     ]),
     "Releases to take the latest of",
 )
-.with_default("stable")
+.with_default("release")
 .instead_of("version");
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Channel {
     #[default]
-    Stable,
+    Release,
     Beta,
     Alpha,
 }
 
 impl Channel {
-    pub const ALL: [Self; 3] = [Self::Stable, Self::Beta, Self::Alpha];
+    pub const ALL: [Self; 3] = [Self::Release, Self::Beta, Self::Alpha];
 
     pub const fn name(self) -> &'static str {
         match self {
-            Self::Stable => "stable",
+            Self::Release => "release",
             Self::Beta => "beta",
             Self::Alpha => "alpha",
         }
@@ -38,7 +38,7 @@ impl Channel {
         version
             .parse()
             .ok()
-            .filter(|channel| *channel != Self::Stable)
+            .filter(|channel| *channel != Self::Release)
     }
 }
 
@@ -49,7 +49,7 @@ impl fmt::Display for Channel {
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
-#[error("unknown channel `{name}`, expected `stable`, `beta` or `alpha`")]
+#[error("unknown channel `{name}`, expected `release`, `beta` or `alpha`")]
 pub struct UnknownChannel {
     pub name: String,
 }

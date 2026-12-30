@@ -3038,7 +3038,6 @@ version = "0.6.0"
 dependencies = [
  "async-trait",
  "blake3",
- "clap",
  "jiff 1.1.1",
  "libunftp",
  "mcman-api",

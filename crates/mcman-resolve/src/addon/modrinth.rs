@@ -202,9 +202,9 @@ pub fn select_version<'a>(
     versions.iter().find(|version| answers(version, request))
 }
 
-pub fn least_stable_taken_by(channel: Channel) -> ModrinthVersionType {
+pub fn version_type_of(channel: Channel) -> ModrinthVersionType {
     match channel {
-        Channel::Stable => ModrinthVersionType::Release,
+        Channel::Release => ModrinthVersionType::Release,
         Channel::Beta => ModrinthVersionType::Beta,
         Channel::Alpha => ModrinthVersionType::Alpha,
     }
@@ -212,9 +212,9 @@ pub fn least_stable_taken_by(channel: Channel) -> ModrinthVersionType {
 
 fn answers(version: &ModrinthVersion, request: VersionRequest<'_>) -> bool {
     match request {
-        VersionRequest::Latest(channel) => version
-            .version_type
-            .is_at_least(least_stable_taken_by(channel)),
+        VersionRequest::Latest(channel) => {
+            version.version_type.is_at_least(version_type_of(channel))
+        }
         VersionRequest::Exact(requested) => {
             version.version_number == requested || version.id.0 == requested
         }

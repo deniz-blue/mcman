@@ -14,7 +14,7 @@ impl<'a> VersionRequest<'a> {
 
     pub fn label(self) -> &'a str {
         match self {
-            Self::Latest(Channel::Stable) => LATEST,
+            Self::Latest(Channel::Release) => LATEST,
             Self::Latest(channel) => channel.name(),
             Self::Exact(version) => version,
         }

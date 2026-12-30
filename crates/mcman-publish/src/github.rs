@@ -2,8 +2,8 @@ use async_trait::async_trait;
 use mcman_api::github::{GitHubAssetState, GitHubClient, GitHubNewRelease, GitHubRelease};
 use miette::{bail, Result};
 
-use crate::release::{PackRelease, ReleaseUpload, UploadChannel};
-use mcman_model::addons::github::RepositoryName;
+use crate::release::{PackRelease, ReleaseUpload};
+use mcman_model::addons::{channel::Channel, github::RepositoryName};
 use mcman_resolve::context::AppContext;
 
 // What GitHub leaves in a release when an upload to it fails.
@@ -83,7 +83,7 @@ impl ReleaseUpload for GitHubUpload {
                 tag_name: release.version.clone(),
                 name: format!("{} {}", release.pack_name, release.version),
                 body: release.changelog.clone(),
-                prerelease: release.channel != UploadChannel::Release,
+                prerelease: release.channel != Channel::Release,
             };
             client.create_draft_release(owner, name, &new).await?
         };

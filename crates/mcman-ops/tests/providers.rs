@@ -79,7 +79,7 @@ fn paper_service() -> FakeServer {
 }
 
 #[tokio::test]
-async fn paper_takes_the_latest_stable_build_for_the_minecraft_version() {
+async fn paper_takes_the_latest_release_build_for_the_minecraft_version() {
     let server = paper_service();
 
     let project = built(
@@ -113,7 +113,7 @@ target "out" path="./out"
         &server,
     )
     .await;
-    assert_eq!(code, "mcman::no_stable_build");
+    assert_eq!(code, "mcman::no_build_in_channel");
 
     let project = built(
         r#"
@@ -157,7 +157,7 @@ target "out" path="./out"
         &server,
     )
     .await;
-    assert_eq!(code, "mcman::no_stable_build");
+    assert_eq!(code, "mcman::no_build_in_channel");
 }
 
 #[tokio::test]
@@ -201,7 +201,7 @@ target "out" path="./out"
 }
 
 #[tokio::test]
-async fn velocity_takes_its_latest_version_that_has_a_stable_build() {
+async fn velocity_takes_its_latest_version_that_has_a_release_build() {
     let server = paper_service();
 
     let project = built(

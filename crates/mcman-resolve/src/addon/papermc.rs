@@ -149,7 +149,7 @@ impl<'a> PaperMcLookup<'a> {
     async fn latest_build(&self, version: &str) -> Result<Option<PaperMcBuild>, ProviderError> {
         let project = &self.addon.project;
         let floor = match self.channel() {
-            Channel::Stable => PaperMcChannel::Stable,
+            Channel::Release => PaperMcChannel::Stable,
             Channel::Beta => PaperMcChannel::Beta,
             Channel::Alpha => PaperMcChannel::Alpha,
         };
@@ -189,18 +189,18 @@ impl<'a> PaperMcLookup<'a> {
 
     fn no_build(&self, version: &str) -> ProviderError {
         let (wanted, way_out) = match self.channel() {
-            Channel::Stable => (
-                "stable build",
+            Channel::Release => (
+                "release build",
                 "Set `channel=beta` or `channel=alpha`, or name a build with `build=`.",
             ),
             Channel::Beta => (
-                "stable or beta build",
+                "release or beta build",
                 "Set `channel=alpha`, or name a build with `build=`.",
             ),
             Channel::Alpha => ("build", "Set `version=` to a version that has one."),
         };
 
-        ProviderError::NoStableBuild {
+        ProviderError::NoBuildInChannel {
             project: self.addon.project.as_str().into(),
             version: version.into(),
             wanted,

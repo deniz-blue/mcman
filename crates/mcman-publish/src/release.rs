@@ -1,8 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use mcman_api::{curseforge::CurseForgeReleaseType, modrinth::ModrinthVersionType};
-use mcman_model::manifest::PackFormat;
+use mcman_model::{addons::channel::Channel, manifest::PackFormat};
 use mcman_output::{Amount, Outcome, TaskReporter};
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use reqwest::Body;
@@ -14,40 +13,10 @@ use crate::{
 use mcman_ops::{export::loaders::loader_versions, project::targets::BuiltTarget};
 use mcman_resolve::context::{AppContext, Credentials};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::Display)]
-#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
-#[strum(serialize_all = "lowercase")]
-pub enum UploadChannel {
-    #[default]
-    Release,
-    Beta,
-    Alpha,
-}
-
-impl From<UploadChannel> for ModrinthVersionType {
-    fn from(channel: UploadChannel) -> Self {
-        match channel {
-            UploadChannel::Release => Self::Release,
-            UploadChannel::Beta => Self::Beta,
-            UploadChannel::Alpha => Self::Alpha,
-        }
-    }
-}
-
-impl From<UploadChannel> for CurseForgeReleaseType {
-    fn from(channel: UploadChannel) -> Self {
-        match channel {
-            UploadChannel::Release => Self::Release,
-            UploadChannel::Beta => Self::Beta,
-            UploadChannel::Alpha => Self::Alpha,
-        }
-    }
-}
-
 pub struct PackRelease {
     pub pack_name: String,
     pub version: String,
-    pub channel: UploadChannel,
+    pub channel: Channel,
     pub changelog: String,
     pub file_name: String,
     pub size: u64,
@@ -89,7 +58,7 @@ impl PackRelease {
     fn of(
         ctx: &AppContext,
         built: &BuiltTarget,
-        channel: UploadChannel,
+        channel: Channel,
         changelog: String,
     ) -> Result<Self> {
         let Some(version) = built.meta.get("version").cloned() else {
@@ -130,7 +99,7 @@ impl PendingRelease {
         ctx: &AppContext,
         page: ReleasePage,
         built: BuiltTarget,
-        channel: UploadChannel,
+        channel: Channel,
         changelog: String,
     ) -> Result<Self> {
         let release = PackRelease::of(ctx, &built, channel, changelog)?;

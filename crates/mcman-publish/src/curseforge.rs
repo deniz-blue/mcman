@@ -6,7 +6,7 @@ use mcman_api::{
 use miette::{bail, Result};
 
 use crate::release::{PackRelease, ReleaseUpload};
-use mcman_resolve::context::AppContext;
+use mcman_resolve::{addon::curseforge::release_type_of, context::AppContext};
 
 pub(crate) struct CurseForgeUpload {
     ctx: AppContext,
@@ -93,7 +93,7 @@ impl ReleaseUpload for CurseForgeUpload {
         let file = CurseForgeNewFile {
             display_name: display_name(release),
             changelog: release.changelog.clone(),
-            release_type: release.channel.into(),
+            release_type: release_type_of(release.channel),
             game_versions: self.game_versions(&client, &release.minecraft).await?,
         };
         let upload = FileUpload {

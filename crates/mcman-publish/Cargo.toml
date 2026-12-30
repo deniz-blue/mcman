@@ -7,9 +7,6 @@ repository.workspace = true
 authors.workspace = true
 license.workspace = true
 
-[features]
-clap = ["dep:clap"]
-
 [dependencies]
 mcman-api.workspace = true
 mcman-io = { workspace = true, features = ["kdl"] }
@@ -20,7 +17,6 @@ mcman-resolve.workspace = true
 mcman-store.workspace = true
 async-trait = "0.1"
 blake3.workspace = true
-clap = { version = "4.4", features = ["derive"], optional = true }
 jiff = { version = "1", default-features = false, features = [
 	"std",
 	"tz-system",

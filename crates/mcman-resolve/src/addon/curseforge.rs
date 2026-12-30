@@ -120,11 +120,7 @@ impl<'a> CurseForgeLookup<'a> {
     async fn latest_file(&self, channel: Channel) -> Result<CurseForgeFile, ProviderError> {
         let minecraft = self.context.minecraft_version()?;
         let loaders = self.loaders()?;
-        let least_stable = match channel {
-            Channel::Stable => CurseForgeReleaseType::Release,
-            Channel::Beta => CurseForgeReleaseType::Beta,
-            Channel::Alpha => CurseForgeReleaseType::Alpha,
-        };
+        let least_stable = release_type_of(channel);
         let runs = |file: &CurseForgeFile| {
             loaders.is_empty()
                 || file.game_versions.iter().any(|listed| {
@@ -187,5 +183,13 @@ impl<'a> CurseForgeLookup<'a> {
             checksums,
             size: Some(file.file_length),
         })
+    }
+}
+
+pub fn release_type_of(channel: Channel) -> CurseForgeReleaseType {
+    match channel {
+        Channel::Release => CurseForgeReleaseType::Release,
+        Channel::Beta => CurseForgeReleaseType::Beta,
+        Channel::Alpha => CurseForgeReleaseType::Alpha,
     }
 }

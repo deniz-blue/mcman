@@ -3,12 +3,13 @@ mod common;
 use std::process::Command;
 
 use common::recording_server::{Received, RecordingServer};
+use mcman_model::addons::channel::Channel;
 use mcman_ops::project::targets::{self, BuiltTarget};
 use mcman_output::TaskReporter;
 use mcman_publish::{
     changelog::{previous_release, PreviousRelease},
     destination::ReleasePage,
-    release::{PendingRelease, UploadChannel},
+    release::PendingRelease,
 };
 use mcman_resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection};
 use mcman_test_support::scratch_project::ScratchProject;
@@ -99,7 +100,7 @@ async fn to_modrinth(
         &context,
         page,
         built,
-        UploadChannel::Beta,
+        Channel::Beta,
         "what changed".to_owned(),
     )
     .await
@@ -296,7 +297,7 @@ async fn to_curseforge(
         &context,
         page,
         built,
-        UploadChannel::Alpha,
+        Channel::Alpha,
         "what changed".to_owned(),
     )
     .await
@@ -479,7 +480,7 @@ async fn to_github(
         &context,
         page,
         built,
-        UploadChannel::Beta,
+        Channel::Beta,
         "what changed".to_owned(),
     )
     .await

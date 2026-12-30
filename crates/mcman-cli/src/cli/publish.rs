@@ -3,10 +3,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use clap::Args;
+use clap::{
+    builder::{PossibleValuesParser, TypedValueParser},
+    Args,
+};
 use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
-use mcman_model::lockfile::lockfile_path;
+use mcman_model::{addons::channel::Channel, lockfile::lockfile_path};
 use mcman_ops::{
     diff::{revision::LockfileVersion, LockfileDiff},
     project::targets::{self, BuiltTarget},
@@ -16,7 +19,7 @@ use mcman_publish::{
     certificate::CertificateFingerprint,
     changelog::{previous_release, PreviousRelease},
     destination::{Destination, ReleasePage, ServerDestination},
-    release::{PendingRelease, UploadChannel},
+    release::PendingRelease,
     upload::{PasswordPrompt, RemoteServer, Upload},
 };
 use mcman_resolve::{
@@ -51,8 +54,12 @@ pub struct PublishArgs {
     #[arg(long, value_name = "FILE")]
     pub changelog: Option<PathBuf>,
     /// Kind of modpack release [default: release]
-    #[arg(long)]
-    pub channel: Option<UploadChannel>,
+    #[arg(
+        long,
+        value_parser = PossibleValuesParser::new(Channel::ALL.map(Channel::name))
+            .try_map(|name| name.parse::<Channel>())
+    )]
+    pub channel: Option<Channel>,
 }
 
 struct Changelog {
