@@ -1,9 +1,14 @@
 use std::{path::PathBuf, time::Duration};
 
+use async_trait::async_trait;
 use bytes::Bytes;
-use http_cache_reqwest::{CACacheManager, Cache, CacheMode, HttpCache, HttpCacheOptions};
+use http::{header::HeaderName, Extensions, HeaderValue};
+use http_cache_reqwest::{
+    CACacheManager, Cache, CacheMode, CacheOptions, HttpCache, HttpCacheOptions,
+};
 use miette::Diagnostic;
-use reqwest_middleware::{ClientBuilder, ClientWithMiddleware};
+use reqwest::{Request, Response};
+use reqwest_middleware::{ClientBuilder, ClientWithMiddleware, Middleware, Next};
 use reqwest_retry::{policies::ExponentialBackoff, RetryTransientMiddleware};
 use thiserror::Error;
 
@@ -24,10 +29,50 @@ pub fn create_cached_http_client(cache: PathBuf, limit: RequestLimit) -> ClientW
         .with(Cache(HttpCache {
             mode: CacheMode::Default,
             manager: CACacheManager::new(cache, false),
-            options: HttpCacheOptions::default(),
+            options: HttpCacheOptions {
+                // GitHub marks an answer to a token `private`, which a shared cache may not keep.
+                cache_options: Some(CacheOptions {
+                    shared: false,
+                    ..CacheOptions::default()
+                }),
+                ..HttpCacheOptions::default()
+            },
         }))
         .with(RetryTransientMiddleware::new_with_policy(retry_policy()))
         .with(limit)
+        .build()
+}
+
+struct SecretHeader {
+    name: HeaderName,
+    value: String,
+}
+
+#[async_trait]
+impl Middleware for SecretHeader {
+    async fn handle(
+        &self,
+        mut request: Request,
+        extensions: &mut Extensions,
+        next: Next<'_>,
+    ) -> reqwest_middleware::Result<Response> {
+        let mut value =
+            HeaderValue::from_str(&self.value).map_err(reqwest_middleware::Error::middleware)?;
+        value.set_sensitive(true);
+        request.headers_mut().insert(self.name.clone(), value);
+
+        next.run(request, extensions).await
+    }
+}
+
+// The HTTP cache writes each request's headers to disk, but not those a later layer adds.
+pub fn with_secret_header(
+    http: ClientWithMiddleware,
+    name: HeaderName,
+    value: String,
+) -> ClientWithMiddleware {
+    ClientBuilder::from_client(http)
+        .with(SecretHeader { name, value })
         .build()
 }
 

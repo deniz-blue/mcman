@@ -1,5 +1,6 @@
 use std::fmt::Display;
 
+use mcman_io::http::with_secret_header;
 use percent_encoding::utf8_percent_encode;
 use reqwest::{
     header::{ACCEPT, AUTHORIZATION, CONTENT_LENGTH, CONTENT_TYPE},
@@ -127,8 +128,6 @@ pub struct GitHubClient {
 }
 
 impl GitHubClient {
-    /// With a token, give it a client without an HTTP cache, so the token is never written
-    /// to disk.
     pub fn new(http: ClientWithMiddleware, token: Option<String>) -> Self {
         Self::with_base_url(http, GITHUB_API, token)
     }
@@ -138,6 +137,11 @@ impl GitHubClient {
         base_url: impl Into<String>,
         token: Option<String>,
     ) -> Self {
+        let http = match &token {
+            Some(token) => with_secret_header(http, AUTHORIZATION, format!("Bearer {token}")),
+            None => http,
+        };
+
         Self {
             service: Service::new(http, base_url),
             token,
@@ -250,23 +254,11 @@ impl GitHubClient {
     }
 
     async fn written(&self, call: Call) -> Result<Answer, ApiError> {
-        self.authorized(call, "application/vnd.github+json")
+        accepting(call, "application/vnd.github+json")
             .send()
             .await?
             .accepted(self.token.as_deref().unwrap_or_default())
             .await
-    }
-
-    fn authorized(&self, call: Call, accept: &str) -> Call {
-        call.with(|request| {
-            let request = request
-                .header(ACCEPT, accept)
-                .header("x-github-api-version", API_VERSION);
-            match &self.token {
-                Some(token) => request.header(AUTHORIZATION, format!("Bearer {token}")),
-                None => request,
-            }
-        })
     }
 
     pub async fn repository(
@@ -319,7 +311,7 @@ impl GitHubClient {
     }
 
     async fn answer(&self, call: Call, accept: &str) -> Result<Option<Answer>, ApiError> {
-        let answer = self.authorized(call, accept).send().await?;
+        let answer = accepting(call, accept).send().await?;
         let response = &answer.response;
         let status = response.status();
         let out_of_requests = response
@@ -343,4 +335,12 @@ impl GitHubClient {
 
         answer.found()
     }
+}
+
+fn accepting(call: Call, accept: &str) -> Call {
+    call.with(|request| {
+        request
+            .header(ACCEPT, accept)
+            .header("x-github-api-version", API_VERSION)
+    })
 }

@@ -118,7 +118,7 @@ impl AppContext {
         let key = self.credentials.curseforge_api_key.as_ref()?;
 
         Some(CurseForgeClient::with_base_url(
-            self.http.clone(),
+            self.cached_http.clone(),
             &self.api_urls.curseforge,
             key,
         ))
@@ -126,12 +126,8 @@ impl AppContext {
 
     pub fn github(&self) -> GitHubClient {
         let token = self.credentials.github_token.clone();
-        let http = match token {
-            Some(_) => &self.http,
-            None => &self.cached_http,
-        };
 
-        GitHubClient::with_base_url(http.clone(), &self.api_urls.github, token)
+        GitHubClient::with_base_url(self.cached_http.clone(), &self.api_urls.github, token)
     }
 
     pub fn hangar(&self) -> HangarClient {

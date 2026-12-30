@@ -1,7 +1,9 @@
 use std::{collections::HashMap, fmt::Display};
 
+use mcman_io::http::with_secret_header;
 use mcman_types::ModLoader;
 use num_enum::{FromPrimitive, IntoPrimitive};
+use reqwest::header::HeaderName;
 use reqwest_middleware::ClientWithMiddleware;
 use serde::{de::DeserializeOwned, Deserialize, Serialize, Serializer};
 
@@ -254,11 +256,9 @@ struct Data<T> {
 
 pub struct CurseForgeClient {
     service: Service,
-    api_key: String,
 }
 
 impl CurseForgeClient {
-    /// Give it a client without an HTTP cache, so the key is never written to disk.
     pub fn new(http: ClientWithMiddleware, api_key: impl Into<String>) -> Self {
         Self::with_base_url(http, CURSEFORGE_API, api_key)
     }
@@ -268,9 +268,11 @@ impl CurseForgeClient {
         base_url: impl Into<String>,
         api_key: impl Into<String>,
     ) -> Self {
+        let key = HeaderName::from_static(API_KEY_HEADER);
+        let http = with_secret_header(http, key, api_key.into());
+
         Self {
             service: Service::new(http, base_url),
-            api_key: api_key.into(),
         }
     }
 
@@ -407,7 +409,7 @@ impl CurseForgeClient {
         let found: Data<T> = self
             .service
             .post(path)
-            .with(|request| request.header(API_KEY_HEADER, &self.api_key).json(body))
+            .with(|request| request.json(body))
             .json()
             .await?;
 
@@ -419,13 +421,7 @@ impl CurseForgeClient {
         path: impl Display,
         query: &[(&str, &str)],
     ) -> Result<Option<T>, ApiError> {
-        let found: Option<Data<T>> = self
-            .service
-            .get(path)
-            .query(query)
-            .with(|request| request.header(API_KEY_HEADER, &self.api_key))
-            .json_if_found()
-            .await?;
+        let found: Option<Data<T>> = self.service.get(path).query(query).json_if_found().await?;
 
         Ok(found.map(|found| found.data))
     }
