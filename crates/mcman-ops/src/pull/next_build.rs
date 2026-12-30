@@ -2,60 +2,46 @@ use std::collections::BTreeMap;
 
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::AddonSource, flat::FlatTarget, lockfile::LockedTarget,
-    package::source::modrinth::ModrinthOrigin,
+    flat::FlatTarget, lockfile::LockedTarget, package::source::modrinth::ModrinthOrigin,
+    platform::Platform,
 };
 use mcman_store::StoredObject;
-use miette::{Result, SourceSpan};
+use miette::Result;
 
 use crate::{
     package_cache::CachedPackages,
-    project::{declared_entries, DeclaredEntry, DeclaredSource, Project},
+    project::declared::{declared_entries, DeclaredEntry},
+    pull::{folder::addon_folder, identify::OnModrinth},
     target_file::TargetFile,
 };
 
-pub struct NextBuild {
+pub struct NextBuild<'a> {
     pub files: BTreeMap<RelativePath, BuildFile>,
-    pub entries: Vec<Entry>,
+    pub platforms: &'a [Platform],
+    entries: Vec<DeclaredEntry<'a>>,
 }
 
 pub struct BuildFile {
     pub content: StoredObject,
-    pub entry: Option<usize>,
     pub modrinth: Option<ModrinthOrigin>,
     pub overwrite: Option<bool>,
+    entry: Option<usize>,
 }
 
-pub struct Entry {
-    pub name: String,
-    pub span: SourceSpan,
-    pub directory: RelativePath,
-    pub origin: Origin,
-    pub also_reaches: Vec<String>,
-}
-
-pub enum Origin {
-    Use(AddonSource),
-    Include,
-    Package,
-}
-
-impl NextBuild {
+impl<'a> NextBuild<'a> {
     pub fn of(
-        project: &Project,
-        flat: &FlatTarget,
-        locked: &LockedTarget,
+        flat: &'a FlatTarget,
+        locked: &'a LockedTarget,
         cached: &CachedPackages,
     ) -> Result<Self> {
-        let declared = declared_entries(flat, locked);
+        let entries = declared_entries(flat, locked);
         let files = TargetFile::of_target(locked, cached)?
             .into_iter()
             .map(|file| {
                 let content = file.cached_at_path()?.object;
-                let entry = holder_of(&declared, &file);
                 let installed = BuildFile {
                     content,
-                    entry,
+                    entry: holder_of(&entries, &file),
                     modrinth: file
                         .contents
                         .download()
@@ -66,33 +52,62 @@ impl NextBuild {
                 Ok((file.path, installed))
             })
             .collect::<Result<BTreeMap<_, _>>>()?;
-        let entries = declared
-            .into_iter()
-            .map(|declared| Entry {
-                also_reaches: other_targets_with(project, flat, declared.span),
-                name: declared.name,
-                span: declared.span,
-                directory: declared.directory,
-                origin: match declared.source {
-                    DeclaredSource::Use(addon) => Origin::Use(addon.source.clone()),
-                    DeclaredSource::Include => Origin::Include,
-                    DeclaredSource::Package => Origin::Package,
-                },
-            })
-            .collect();
 
-        Ok(Self { files, entries })
+        Ok(Self {
+            files,
+            platforms: &locked.platforms,
+            entries,
+        })
     }
 
-    pub fn entry_of(&self, file: &RelativePath) -> Option<&Entry> {
+    pub fn entry_of(&self, file: &RelativePath) -> Option<&DeclaredEntry<'a>> {
         self.entries.get(self.files.get(file)?.entry?)
     }
 
-    pub fn files_of_entry(&self, entry: usize) -> impl Iterator<Item = &RelativePath> {
+    pub fn is_same_entry(&self, first: &RelativePath, second: &RelativePath) -> bool {
+        let entry = |file| self.files.get(file).and_then(|file| file.entry);
+
+        entry(first).is_some_and(|first| entry(second) == Some(first))
+    }
+
+    pub fn files_of_same_entry<'b>(
+        &'b self,
+        file: &'b RelativePath,
+    ) -> impl Iterator<Item = &'b RelativePath> {
+        self.files
+            .keys()
+            .filter(move |other| self.is_same_entry(file, other))
+    }
+
+    pub fn folder_entry_over(&self, path: &RelativePath) -> Option<&DeclaredEntry<'a>> {
+        self.entries
+            .iter()
+            .rev()
+            .filter(|entry| {
+                entry.is_a_folder() && path.as_path().starts_with(entry.directory.as_path())
+            })
+            .max_by_key(|entry| entry.directory.as_path().components().count())
+    }
+
+    pub fn installed_as(
+        &self,
+        path: &RelativePath,
+        found: Option<&OnModrinth>,
+    ) -> Option<&RelativePath> {
+        if let Some((installed, _)) = self.files.get_key_value(path) {
+            return Some(installed);
+        }
+        let project = &found?.project.id.0;
+
         self.files
             .iter()
-            .filter(move |(_, file)| file.entry == Some(entry))
-            .map(|(path, _)| path)
+            .filter(|(installed, _)| addon_folder(installed) == addon_folder(path))
+            .find(|(_, file)| {
+                file.modrinth
+                    .as_ref()
+                    .is_some_and(|origin| origin.project_id == *project)
+            })
+            .map(|(installed, _)| installed)
     }
 }
 
@@ -106,21 +121,4 @@ fn holder_of(declared: &[DeclaredEntry<'_>], file: &TargetFile) -> Option<usize>
         })
         .max_by_key(|(_, entry)| entry.directory.as_path().components().count())
         .map(|(index, _)| index)
-}
-
-fn other_targets_with(project: &Project, this: &FlatTarget, span: SourceSpan) -> Vec<String> {
-    project
-        .flat
-        .targets
-        .iter()
-        .filter(|other| other.target.name != this.target.name)
-        .filter(|other| {
-            let scope = &other.scope;
-
-            scope.addons().any(|(addon, _)| addon.span == span)
-                || scope.includes.iter().any(|include| include.span == span)
-                || scope.packages().any(|(package, _)| package.span == span)
-        })
-        .map(|other| other.target.name.clone())
-        .collect()
 }

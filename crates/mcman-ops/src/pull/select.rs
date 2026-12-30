@@ -38,7 +38,7 @@ impl FolderChanges {
             }
 
             if !matched {
-                bail!("`{name}` is not one of the changes in `{}`", self.target);
+                bail!("`{name}` is not one of the changes in `{}`", self.target());
             }
         }
 
@@ -59,17 +59,17 @@ fn narrowed(change: &Change, files: &BTreeSet<RelativePath>) -> Change {
 
     let copies: Vec<_> = copies
         .iter()
-        .filter(|copy| files.contains(&copy.file))
+        .filter(|copy| files.contains(&copy.file.path))
         .cloned()
         .collect();
     let path = match copies.as_slice() {
-        [only] => only.file.to_string(),
+        [only] => only.file.path.to_string(),
         _ => change.path.clone(),
     };
 
     Change {
         path,
-        files: copies.iter().map(|copy| copy.file.clone()).collect(),
+        files: copies.iter().map(|copy| copy.file.path.clone()).collect(),
         is_conflict: copies
             .iter()
             .any(|copy| !copy.is_declared && copy.overwrites()),

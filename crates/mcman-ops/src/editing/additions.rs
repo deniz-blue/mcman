@@ -1,8 +1,8 @@
 use std::{collections::HashSet, path::PathBuf};
 
 use mcman_api::modrinth::{
-    ModrinthClient, ModrinthDependencyType, ModrinthProject, ModrinthProjectId,
-    ModrinthSideSupport, ModrinthVersion, ModrinthVersionType,
+    ModrinthClient, ModrinthDependencyType, ModrinthProject, ModrinthProjectId, ModrinthVersion,
+    ModrinthVersionType,
 };
 use mcman_edit::{Listing, NewAddon, PackHeader, PinnedDownload};
 use mcman_io::{
@@ -192,7 +192,7 @@ async fn plan_modrinth(
     let (header, kind, present) = (&request.header, request.kind, &request.present);
     let client = ctx.modrinth();
     let wanted = project_of(ctx, &client, project).await?;
-    let side = side_of(wanted.client_side, wanted.server_side).unwrap_or_default();
+    let side = wanted.side().unwrap_or_default();
     let mut present = present_ids(&client, present.on(side)).await?;
     if present.contains(project) {
         bail!("it is already there");
@@ -293,23 +293,6 @@ pub(super) fn required_by(version: &ModrinthVersion) -> impl Iterator<Item = Str
         .filter_map(|dependency| Some(dependency.project_id.as_ref()?.0.clone()))
 }
 
-fn side_of(client: ModrinthSideSupport, server: ModrinthSideSupport) -> Option<Side> {
-    let unsupported = ModrinthSideSupport::Unsupported;
-    let supported = |support| {
-        matches!(
-            support,
-            ModrinthSideSupport::Required | ModrinthSideSupport::Optional
-        )
-    };
-
-    match (client, server) {
-        (client, server) if server == unsupported && client != unsupported => Some(Side::Client),
-        (client, server) if client == unsupported && server != unsupported => Some(Side::Server),
-        (client, server) if supported(client) && supported(server) => Some(Side::Both),
-        _ => None,
-    }
-}
-
 fn new_addon(
     project: &ModrinthProject,
     version: &ModrinthVersion,
@@ -338,7 +321,7 @@ fn new_addon(
             loader: kind.declared_loader().map(str::to_owned),
             files: Vec::new(),
         }),
-        side: side_of(project.client_side, project.server_side),
+        side: project.side(),
         folder: kind.folder(),
         version: Some(version.version_number.clone()),
         download: Some(PinnedDownload {
@@ -352,20 +335,4 @@ fn new_addon(
             },
         }),
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_side_modrinth_does_not_state_is_no_side() {
-        use ModrinthSideSupport::{Optional, Required, Unknown, Unsupported};
-
-        assert_eq!(side_of(Required, Unsupported), Some(Side::Client));
-        assert_eq!(side_of(Unsupported, Optional), Some(Side::Server));
-        assert_eq!(side_of(Required, Optional), Some(Side::Both));
-        assert_eq!(side_of(Unknown, Unknown), None);
-        assert_eq!(side_of(Required, Unknown), None);
-    }
 }

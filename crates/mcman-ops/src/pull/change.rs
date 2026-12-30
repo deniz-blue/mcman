@@ -1,14 +1,12 @@
-use std::{
-    fmt,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
-use mcman_edit::{kdl::use_line, Release};
+use mcman_edit::Release;
 use mcman_io::relative_path::RelativePath;
-use mcman_model::addons::{file::FileAddon, AddonSource};
-use mcman_store::{ObjectKey, StoredObject};
+use mcman_model::addons::{file::FileAddon, folder::FolderAddon, AddonSource};
+use mcman_store::ObjectKey;
 use mcman_types::Side;
-use miette::SourceSpan;
+
+use crate::{package_cache::ObjectFile, project::declared::WrittenEntry};
 
 #[derive(Clone, Debug)]
 pub struct Change {
@@ -40,7 +38,7 @@ pub enum Action {
     SetVersion {
         entry: WrittenEntry,
         release: Release,
-        file: FolderFile,
+        file: ObjectFile,
         replaces: Vec<RelativePath>,
     },
     Replace {
@@ -57,14 +55,28 @@ pub enum Action {
         folder: Option<NewUse>,
     },
     ByHand {
-        reason: String,
+        reason: ByHandReason,
     },
 }
 
 #[derive(Clone, Debug)]
-pub struct WrittenEntry {
-    pub name: String,
-    pub span: SourceSpan,
+pub enum ByHandReason {
+    ComesFromNoLine { replaces: RelativePath },
+    SameAsInstalled { installed: RelativePath },
+    AnotherVersionListed { entry: String },
+    NewVersionInFolder { folder: PathBuf },
+    NewVersionOfOneFile { entry: String },
+    NewVersionFromInclude { entry: String },
+    NewVersionFromPackage { package: String },
+    VersionWithoutFile { entry: String },
+    AnotherCopy { of: RelativePath },
+    RemoveWhereItComesFrom,
+    DeleteInProject { file: PathBuf },
+    LineInstallsOtherFiles { entry: String },
+    RemoveFromInclude { entry: String },
+    MadeByPackage { package: String },
+    InstalledByMcman,
+    InstalledFor { entry: String },
 }
 
 #[derive(Clone, Debug)]
@@ -74,71 +86,37 @@ pub struct NewUse {
     pub side: Option<Side>,
     pub written_side: Option<Side>,
     pub copy: Option<ProjectCopy>,
-    pub(crate) file: Option<FolderFile>,
-}
-
-impl NewUse {
-    pub(crate) fn of_project_file(file: &RelativePath, to: &Path) -> Self {
-        Self {
-            source: AddonSource::File(FileAddon {
-                from: PathBuf::from(format!("./{}", to.display())),
-                path: file.without_parent(),
-                url: None,
-            }),
-            directory: file.parent().unwrap_or_default(),
-            side: None,
-            written_side: None,
-            copy: None,
-            file: None,
-        }
-    }
-}
-
-fn shared_folder(copies: &[ProjectCopy]) -> Option<&Path> {
-    let first = copies.first()?.to.parent()?;
-
-    first
-        .ancestors()
-        .find(|folder| copies.iter().all(|copy| copy.to.starts_with(folder)))
-        .filter(|folder| !folder.as_os_str().is_empty())
-}
-
-pub(crate) fn added_uses(copies: &[ProjectCopy], folder: Option<&NewUse>) -> Vec<NewUse> {
-    match folder {
-        Some(folder) => vec![folder.clone()],
-        None => copies
-            .iter()
-            .filter(|copy| !copy.is_declared)
-            .map(|copy| NewUse::of_project_file(&copy.file, &copy.to))
-            .collect(),
-    }
+    pub(crate) file: Option<ObjectFile>,
 }
 
 #[derive(Clone, Debug)]
 pub struct ProjectCopy {
-    pub file: RelativePath,
+    pub file: ObjectFile,
     pub to: PathBuf,
     pub is_declared: bool,
-    pub(crate) content: FolderFile,
     pub(crate) replaces: Option<ObjectKey>,
 }
 
-#[derive(Clone, Debug)]
-pub struct FolderFile {
-    pub path: RelativePath,
-    pub(crate) content: StoredObject,
-    pub(crate) executable: bool,
-}
-
-impl ProjectCopy {
-    pub fn overwrites(&self) -> bool {
-        self.replaces
-            .as_ref()
-            .is_some_and(|key| *key != self.content.content.key)
-    }
-}
-
 impl Change {
+    pub(crate) fn new(path: &RelativePath, event: Event, action: Action) -> Self {
+        Self {
+            path: path.to_string(),
+            display_name: path.to_string(),
+            new_version: None,
+            changed_lines: None,
+            files: vec![path.clone()],
+            event,
+            action,
+            is_conflict: false,
+            also_reaches: Vec::new(),
+            is_picked_by_default: false,
+        }
+    }
+
+    pub(crate) fn by_hand(path: &RelativePath, event: Event, reason: ByHandReason) -> Self {
+        Self::new(path, event, Action::ByHand { reason })
+    }
+
     pub fn can_be_taken(&self) -> bool {
         !matches!(self.action, Action::ByHand { .. })
     }
@@ -156,85 +134,85 @@ impl Change {
     }
 }
 
-impl fmt::Display for Event {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.pad(match self {
-            Self::Added => "new",
-            Self::NewVersion => "new version",
-            Self::Removed => "removed",
-            Self::Disabled => "disabled",
-            Self::Changed => "changed",
-            Self::Renamed => "renamed",
-        })
-    }
-}
-
-impl fmt::Display for Change {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}", self.path)?;
-        if self.files.len() > 1 && self.path.ends_with('/') {
-            write!(f, " ({} files)", self.files.len())?;
-        }
-        write!(f, ": {}", self.action)?;
-
-        let mut notes = Vec::new();
-        if self.is_conflict {
-            notes.push("conflict, the project changed it since the last build".to_owned());
-        }
-        if !self.also_reaches.is_empty() {
-            let reaches = match self.event {
-                Event::Added => "also goes to",
-                _ => "also used by",
-            };
-            notes.push(format!("{reaches} {}", self.also_reaches.join(", ")));
-        }
-        if notes.is_empty() {
-            Ok(())
-        } else {
-            write!(f, " ({})", notes.join("; "))
-        }
-    }
-}
-
-impl fmt::Display for Action {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Action {
+    pub(crate) fn project_copies(&self) -> Vec<&ProjectCopy> {
         match self {
-            Self::Add(added) => write!(f, "{added}"),
-            Self::SetVersion { entry, release, .. } => {
-                write!(f, "update {} to {}", entry.name, release.version_number)
-            }
-            Self::Replace { entry, with, .. } => {
-                let line = use_line(&with.source, with.written_side);
-                write!(f, "replace {} with `{line}`", entry.name)
-            }
-            Self::Remove { entry, .. } => write!(f, "remove {}", entry.name),
-            Self::CopyToProject { copies, folder } => {
-                match (
-                    copies.as_slice(),
-                    folder.as_ref().map(|folder| &folder.source),
-                ) {
-                    (_, Some(AddonSource::Folder(folder))) => {
-                        write!(f, "copy to {}", path_clean::clean(&folder.from).display())?;
-                    }
-                    ([only], _) => write!(f, "copy to {}", only.to.display())?,
-                    (many, _) => match shared_folder(many) {
-                        Some(folder) => write!(f, "copy to {}", folder.display())?,
-                        None => write!(f, "copy {} files into the project", many.len())?,
-                    },
-                }
-                match added_uses(copies, folder.as_ref()).as_slice() {
-                    [] => Ok(()),
-                    [only] => write!(f, ", {only}"),
-                    many => write!(f, ", add {} `use` lines", many.len()),
-                }
-            }
-            Self::ByHand { reason } => f.write_str(reason),
+            Self::CopyToProject { copies, .. } => copies.iter().collect(),
+            Self::Add(added) | Self::Replace { with: added, .. } => added.copy.iter().collect(),
+            Self::SetVersion { .. } | Self::Remove { .. } | Self::ByHand { .. } => Vec::new(),
+        }
+    }
+
+    pub(crate) fn added_uses(&self) -> Vec<NewUse> {
+        match self {
+            Self::Add(added) => vec![added.clone()],
+            Self::CopyToProject {
+                folder: Some(folder),
+                ..
+            } => vec![folder.clone()],
+            Self::CopyToProject { copies, .. } => copies
+                .iter()
+                .filter(|copy| !copy.is_declared)
+                .map(|copy| NewUse::of_project_file(&copy.file.path, &copy.to))
+                .collect(),
+            Self::SetVersion { .. }
+            | Self::Replace { .. }
+            | Self::Remove { .. }
+            | Self::ByHand { .. } => Vec::new(),
         }
     }
 }
 
-impl fmt::Display for NewUse {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "add `{}`", use_line(&self.source, self.written_side))
+impl NewUse {
+    pub(crate) fn new(source: AddonSource, directory: RelativePath) -> Self {
+        Self {
+            source,
+            directory,
+            side: None,
+            written_side: None,
+            copy: None,
+            file: None,
+        }
+    }
+
+    pub(crate) fn of_project_file(file: &RelativePath, to: &Path) -> Self {
+        let source = AddonSource::File(FileAddon {
+            from: PathBuf::from(format!("./{}", to.display())),
+            path: file.without_parent(),
+            url: None,
+        });
+
+        Self::new(source, file.parent().unwrap_or_default())
+    }
+
+    pub(crate) fn of_project_folder(directory: RelativePath, folder: &Path) -> Self {
+        let source = AddonSource::Folder(FolderAddon {
+            from: PathBuf::from(format!("./{}", folder.display())),
+        });
+
+        Self::new(source, directory)
+    }
+
+    pub(crate) fn of_copy(copy: ProjectCopy) -> Self {
+        let new = Self::of_project_file(&copy.file.path, &copy.to);
+
+        Self {
+            copy: Some(copy),
+            ..new
+        }
+    }
+
+    pub(crate) fn installed_file(&self) -> Option<&ObjectFile> {
+        self.file
+            .as_ref()
+            .or_else(|| self.copy.as_ref().map(|copy| &copy.file))
+    }
+}
+
+impl ProjectCopy {
+    pub fn overwrites(&self) -> bool {
+        self.replaces
+            .as_ref()
+            .is_some_and(|key| *key != self.file.object.key)
     }
 }

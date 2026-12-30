@@ -1,5 +1,6 @@
 use std::fmt::Display;
 
+use mcman_types::Side;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -144,11 +145,58 @@ impl ModrinthVersionType {
     }
 }
 
+impl ModrinthProject {
+    pub fn side(&self) -> Option<Side> {
+        use ModrinthSideSupport::{Optional, Required, Unknown, Unsupported};
+
+        match (self.client_side, self.server_side) {
+            (Unsupported, Unsupported) => None,
+            (_, Unsupported) => Some(Side::Client),
+            (Unsupported, _) => Some(Side::Server),
+            (Required | Optional, Required | Optional) => Some(Side::Both),
+            (Unknown, _) | (_, Unknown) => None,
+        }
+    }
+}
+
 impl ModrinthVersion {
     pub fn primary_file(&self) -> Option<&ModrinthFile> {
         self.files
             .iter()
             .find(|file| file.primary)
             .or(self.files.first())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn side_of(client: ModrinthSideSupport, server: ModrinthSideSupport) -> Option<Side> {
+        let project: ModrinthProject = serde_json::from_value(serde_json::json!({
+            "id": "id",
+            "slug": "slug",
+            "title": "title",
+            "description": "",
+            "client_side": client,
+            "server_side": server,
+            "game_versions": [],
+            "loaders": [],
+            "versions": [],
+        }))
+        .unwrap();
+
+        project.side()
+    }
+
+    #[test]
+    fn a_side_modrinth_does_not_state_is_no_side() {
+        use ModrinthSideSupport::{Optional, Required, Unknown, Unsupported};
+
+        assert_eq!(side_of(Required, Unsupported), Some(Side::Client));
+        assert_eq!(side_of(Unsupported, Optional), Some(Side::Server));
+        assert_eq!(side_of(Required, Optional), Some(Side::Both));
+        assert_eq!(side_of(Unknown, Unknown), None);
+        assert_eq!(side_of(Required, Unknown), None);
     }
 }

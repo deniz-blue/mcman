@@ -10,7 +10,7 @@ use miette::{NamedSource, Report, Result};
 
 mod build;
 mod builder;
-mod declared;
+pub mod declared;
 mod local_sources;
 mod manifest_from_pack;
 mod selection;
@@ -19,7 +19,6 @@ mod update;
 
 pub(crate) use build::exported_files;
 pub use build::{build, BuiltTarget};
-pub(crate) use declared::{declared_entries, DeclaredEntry, DeclaredSource};
 pub(crate) use local_sources::{local_sources, path_read_by};
 pub use manifest_from_pack::{manifest_from_pack, ManifestFromPack};
 pub(crate) use manifest_from_pack::{ManifestEntry, NewManifest, LOOSE_FILES_FOLDERS};

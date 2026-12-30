@@ -176,10 +176,10 @@ fn line(change: &Change) -> String {
 }
 
 fn shown(project: &Project, found: &FolderChanges) -> String {
-    let inside = found.folder.strip_prefix(project.directory()).ok();
+    let inside = found.folder().strip_prefix(project.directory()).ok();
 
     match inside.filter(|path| !path.as_os_str().is_empty()) {
         Some(path) => path.display().to_string(),
-        None => found.folder.display().to_string(),
+        None => found.folder().display().to_string(),
     }
 }

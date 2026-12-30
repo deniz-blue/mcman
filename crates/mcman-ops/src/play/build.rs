@@ -233,7 +233,7 @@ async fn leave_out_mods_the_player_has(
             continue;
         };
         let jar = || open_jar(&game.join(&path));
-        theirs.extend(cache.jar_contents(&key, jar).await?.mod_ids);
+        theirs.extend(cache.jar(&key, jar).await?.mod_ids);
     }
     if theirs.is_empty() {
         return Ok(Vec::new());
@@ -243,8 +243,7 @@ async fn leave_out_mods_the_player_has(
     let mut left_out = Vec::new();
     for file in std::mem::take(files) {
         let is_theirs = if is_mod_jar(&file.path) {
-            let jar = || Ok(ctx.store.objects().open(&file.object.key)?);
-            let contents = cache.jar_contents(&file.object.key, jar).await?;
+            let contents = cache.installed_jar(ctx, &file.object.key).await?;
             contents.mod_ids.iter().any(|id| theirs.contains(id))
         } else {
             false

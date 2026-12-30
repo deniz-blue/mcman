@@ -21,8 +21,8 @@ use crate::{
     context::{AppContext, CONCURRENCY},
     package_cache::{packages_in_store, CachedPackages, TargetPackages},
     project::{
-        declared_entries, locked_as_declared, update_lockfile, DeclaredSource, LockUpdate, Project,
-        TargetSelection,
+        declared::{declared_entries, DeclaredSource},
+        locked_as_declared, update_lockfile, LockUpdate, Project, TargetSelection,
     },
     resolve::LockfileReuse,
     target_file::TargetFile,
@@ -268,8 +268,8 @@ fn declarations(
             };
             let declaration = Declaration {
                 entry: ManifestEntry {
-                    name: declared.name,
-                    span: declared.span,
+                    name: declared.written.name,
+                    span: declared.written.span,
                 },
                 is_updatable,
                 takes_side: !matches!(declared.source, DeclaredSource::Include),

@@ -1,14 +1,26 @@
+use std::path::PathBuf;
+
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{addons::Addon, flat::FlatTarget, lockfile::LockedTarget, manifest::EntryKind};
+use mcman_model::{
+    addons::{Addon, AddonKind},
+    flat::FlatTarget,
+    lockfile::LockedTarget,
+    manifest::EntryKind,
+};
 use miette::SourceSpan;
 
 use crate::resolve::{find_locked, EntryName};
 
-pub(crate) struct DeclaredEntry<'a> {
-    pub label: String,
-    pub directory: RelativePath,
+#[derive(Clone, Debug)]
+pub struct WrittenEntry {
     pub name: String,
     pub span: SourceSpan,
+}
+
+pub(crate) struct DeclaredEntry<'a> {
+    pub written: WrittenEntry,
+    pub label: String,
+    pub directory: RelativePath,
     pub source: DeclaredSource<'a>,
 }
 
@@ -16,6 +28,30 @@ pub(crate) enum DeclaredSource<'a> {
     Use(&'a Addon),
     Include,
     Package,
+}
+
+impl DeclaredEntry<'_> {
+    pub fn is_a_project_file(&self) -> bool {
+        matches!(self.source, DeclaredSource::Use(addon) if addon.source.local_path().is_some())
+    }
+
+    pub fn is_a_folder(&self) -> bool {
+        matches!(self.source, DeclaredSource::Use(addon) if addon.source.kind() == AddonKind::Folder)
+    }
+
+    pub fn project_path_of(&self, installed: &RelativePath) -> Option<PathBuf> {
+        let DeclaredSource::Use(addon) = self.source else {
+            return None;
+        };
+        let from = addon.source.local_path()?;
+        if !self.is_a_folder() {
+            return Some(from.to_path_buf());
+        }
+        let installed = installed.as_path();
+        let inside = installed.strip_prefix(self.directory.as_path());
+
+        Some(from.join(inside.unwrap_or(installed)))
+    }
 }
 
 pub(crate) fn declared_entries<'a>(
@@ -27,10 +63,12 @@ pub(crate) fn declared_entries<'a>(
         let held = find_locked(&locked.addons, &addon.value.source, directory)?;
 
         Some(DeclaredEntry {
+            written: WrittenEntry {
+                name: addon.value.source.entry_name(),
+                span: addon.span,
+            },
             label: EntryKind::Use.label(&held.resolved),
             directory: directory.clone(),
-            name: addon.value.source.entry_name(),
-            span: addon.span,
             source: DeclaredSource::Use(&addon.value),
         })
     });
@@ -39,18 +77,22 @@ pub(crate) fn declared_entries<'a>(
         let held = find_locked(&locked.includes, &include.value, &root)?;
 
         Some(DeclaredEntry {
+            written: WrittenEntry {
+                name: include.value.entry_name(),
+                span: include.span,
+            },
             label: held.resolved.label(),
             directory: root.clone(),
-            name: include.value.entry_name(),
-            span: include.span,
             source: DeclaredSource::Include,
         })
     });
     let packages = scope.packages().map(|(package, directory)| DeclaredEntry {
+        written: WrittenEntry {
+            name: package.value.name.clone(),
+            span: package.span,
+        },
         label: EntryKind::Package.label(&package.value.name),
         directory: directory.clone(),
-        name: package.value.name.clone(),
-        span: package.span,
         source: DeclaredSource::Package,
     });
 

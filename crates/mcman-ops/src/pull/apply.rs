@@ -13,7 +13,7 @@ use crate::{
     package_cache::ObjectFile,
     project::Project,
     pull::{
-        change::{added_uses, Action, Change, FolderFile, NewUse, ProjectCopy},
+        change::{Action, Change, ProjectCopy},
         manifest::{add_use, remove_entry, replace_entry, set_version},
         save_record, FolderChanges,
     },
@@ -32,7 +32,10 @@ pub async fn apply_changes(
         bail!("the manifest changed since the changes were listed, so pull again");
     }
 
-    let copies: Vec<&ProjectCopy> = taken.iter().flat_map(copies_of).collect();
+    let copies: Vec<&ProjectCopy> = taken
+        .iter()
+        .flat_map(|change| change.action.project_copies())
+        .collect();
     for copy in &copies {
         check_unchanged(project, found, copy).await?;
     }
@@ -44,15 +47,7 @@ pub async fn apply_changes(
         write_atomically(&project.manifest_path, manifest.as_bytes()).await?;
     }
 
-    save_record(project, record_after(found, taken), found.is_instance).await
-}
-
-fn copies_of(change: &Change) -> Vec<&ProjectCopy> {
-    match &change.action {
-        Action::CopyToProject { copies, .. } => copies.iter().collect(),
-        Action::Add(added) | Action::Replace { with: added, .. } => added.copy.iter().collect(),
-        Action::SetVersion { .. } | Action::Remove { .. } | Action::ByHand { .. } => Vec::new(),
-    }
+    save_record(project, record_after(found, taken), found.built.is_instance).await
 }
 
 async fn check_unchanged(
@@ -60,12 +55,12 @@ async fn check_unchanged(
     found: &FolderChanges,
     copy: &ProjectCopy,
 ) -> Result<()> {
-    let wanted = &copy.content.content.key;
-    let in_folder = PathContent::read(&found.folder.join(&copy.content.path)).await?;
+    let wanted = &copy.file.object.key;
+    let in_folder = PathContent::read(&found.folder().join(&copy.file.path)).await?;
     if !in_folder.holds(wanted) {
         bail!(
             "`{}` changed since the changes were listed, so pull again",
-            copy.content.path
+            copy.file.path
         );
     }
 
@@ -92,15 +87,15 @@ async fn write_copy(
     found: &FolderChanges,
     copy: &ProjectCopy,
 ) -> Result<()> {
-    let source = found.folder.join(&copy.content.path);
+    let source = found.folder().join(&copy.file.path);
     let stored = ctx.store.objects().put(&source).await?;
-    if stored.key != copy.content.content.key {
-        bail!("`{}` changed while it was copied", copy.content.path);
+    if stored.key != copy.file.object.key {
+        bail!("`{}` changed while it was copied", copy.file.path);
     }
 
     let destination = project.directory().join(&copy.to);
     ctx.store.objects().copy(&stored.key, &destination).await?;
-    if copy.content.executable {
+    if copy.file.executable {
         make_executable(&destination).await?;
     }
 
@@ -110,7 +105,7 @@ async fn write_copy(
 fn edited_manifest(project: &Project, found: &FolderChanges, taken: &[Change]) -> Result<String> {
     let mut pack = KdlPack::parse(
         project.manifest_path.clone(),
-        found.target.clone(),
+        found.target().to_owned(),
         found.manifest.clone(),
     )
     .into_diagnostic()?;
@@ -121,7 +116,7 @@ fn edited_manifest(project: &Project, found: &FolderChanges, taken: &[Change]) -
             Action::SetVersion { entry, .. }
             | Action::Replace { entry, .. }
             | Action::Remove { entry, .. } => Some((entry.span, &change.action)),
-            _ => None,
+            Action::Add(_) | Action::CopyToProject { .. } | Action::ByHand { .. } => None,
         })
         .collect();
     rewrites.sort_by_key(|(span, _)| Reverse(span.offset()));
@@ -129,19 +124,13 @@ fn edited_manifest(project: &Project, found: &FolderChanges, taken: &[Change]) -
         match action {
             Action::SetVersion { release, .. } => set_version(&mut pack, span, release)?,
             Action::Replace { with, .. } => replace_entry(&mut pack, span, with)?,
-            _ => remove_entry(&mut pack, span)?,
+            Action::Remove { .. } => remove_entry(&mut pack, span)?,
+            Action::Add(_) | Action::CopyToProject { .. } | Action::ByHand { .. } => {}
         }
     }
 
-    for change in taken {
-        let added: Vec<NewUse> = match &change.action {
-            Action::Add(added) => vec![added.clone()],
-            Action::CopyToProject { copies, folder } => added_uses(copies, folder.as_ref()),
-            _ => Vec::new(),
-        };
-        for new in &added {
-            add_use(&mut pack, &found.target, found.target_side, new)?;
-        }
+    for new in taken.iter().flat_map(|change| change.action.added_uses()) {
+        add_use(&mut pack, found.target(), found.target_side, &new)?;
     }
 
     Ok(pack.text().to_owned())
@@ -149,17 +138,12 @@ fn edited_manifest(project: &Project, found: &FolderChanges, taken: &[Change]) -
 
 fn record_after(found: &FolderChanges, taken: &[Change]) -> InstalledTarget {
     let mut files: BTreeMap<RelativePath, Option<ObjectFile>> = BTreeMap::new();
-    let record = |files: &mut BTreeMap<_, _>, file: &FolderFile| {
-        let installed = ObjectFile {
-            path: file.path.clone(),
-            object: file.content.clone(),
-            executable: file.executable,
-        };
-        files.insert(file.path.clone(), Some(installed));
+    let record = |files: &mut BTreeMap<_, _>, file: &ObjectFile| {
+        files.insert(file.path.clone(), Some(file.clone()));
     };
     let forget_gone = |files: &mut BTreeMap<_, _>, replaced: &[RelativePath]| {
         for path in replaced {
-            if !found.folder.join(path).is_file() {
+            if !found.folder().join(path).is_file() {
                 files.entry(path.clone()).or_insert(None);
             }
         }
@@ -168,7 +152,7 @@ fn record_after(found: &FolderChanges, taken: &[Change]) -> InstalledTarget {
     for change in taken {
         match &change.action {
             Action::Add(added) => {
-                if let Some(file) = file_of(added) {
+                if let Some(file) = added.installed_file() {
                     record(&mut files, file);
                 }
             }
@@ -178,7 +162,7 @@ fn record_after(found: &FolderChanges, taken: &[Change]) -> InstalledTarget {
             }
             Action::Replace { with, replaces, .. } => {
                 forget_gone(&mut files, replaces);
-                if let Some(file) = file_of(with) {
+                if let Some(file) = with.installed_file() {
                     record(&mut files, file);
                 }
             }
@@ -187,23 +171,16 @@ fn record_after(found: &FolderChanges, taken: &[Change]) -> InstalledTarget {
             }
             Action::CopyToProject { copies, .. } => {
                 for copy in copies {
-                    record(&mut files, &copy.content);
+                    record(&mut files, &copy.file);
                 }
             }
             Action::ByHand { .. } => {}
         }
     }
 
-    let mut after = found.record.clone();
+    let mut after = found.built.record.clone();
     after.files.retain(|file| !files.contains_key(&file.path));
     after.files.extend(files.into_values().flatten());
 
     after
-}
-
-fn file_of(added: &NewUse) -> Option<&FolderFile> {
-    added
-        .file
-        .as_ref()
-        .or_else(|| added.copy.as_ref().map(|copy| &copy.content))
 }

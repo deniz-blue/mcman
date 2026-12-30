@@ -394,7 +394,7 @@ fn checkbox(app: &App, picked: usize, of: usize) -> Line<'static> {
 fn notes_about(change: &Change, is_selected: bool) -> Vec<String> {
     let mut notes = Vec::new();
     if let Action::ByHand { reason } = &change.action {
-        notes.push(reason.clone());
+        notes.push(reason.to_string());
     }
     if change.is_conflict {
         notes.push("the project changed it too".to_owned());

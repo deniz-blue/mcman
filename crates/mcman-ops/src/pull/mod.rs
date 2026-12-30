@@ -1,19 +1,12 @@
-use std::{
-    collections::HashSet,
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use mcman_edit::kdl::KdlPack;
 use mcman_io::{
     fs::{canonicalize_if_exists, read_text},
     location::Location,
-    relative_path::RelativePath,
 };
 use mcman_mmc::Instance;
-use mcman_model::{
-    lockfile::lockfile_path,
-    manifest::{Include, TargetType},
-};
+use mcman_model::manifest::TargetType;
 use mcman_output::TaskReporter;
 use mcman_types::Side;
 use miette::{bail, IntoDiagnostic, Result};
@@ -21,33 +14,41 @@ use miette::{bail, IntoDiagnostic, Result};
 use crate::{
     broken::BrokenEntries,
     context::AppContext,
-    install::{load_installed, write_installed, InstalledTarget, STATE_FILE_NAME},
+    install::{load_installed, write_installed, InstalledTarget},
     package_cache::TargetPackages,
-    project::{declared_target, locked_target, path_read_by, resolve_lockfile, Project},
+    project::{declared_target, locked_target, resolve_lockfile, Project},
 };
 
 mod apply;
 mod cache;
 mod change;
+mod compare;
+mod copy_change;
 mod folder;
 mod identify;
+mod jar_change;
 mod manifest;
 mod next_build;
 mod plan;
+mod removal;
 mod renamed;
 mod select;
+mod target_in_project;
+mod wording;
 
 pub use apply::apply_changes;
 pub(crate) use cache::open_jar;
 pub use cache::ChangeCache;
-pub use change::{Action, Change, Event, FolderFile, NewUse, ProjectCopy, WrittenEntry};
+pub use change::{Action, ByHandReason, Change, Event, NewUse, ProjectCopy};
 pub(crate) use folder::{addon_folder, files_of_the_pack};
 pub(crate) use renamed::deleted_files_the_pack_renamed;
 
+use compare::compare;
 use manifest::ManifestLayout;
 use next_build::NextBuild;
-use plan::Planner;
+use target_in_project::TargetInProject;
 
+#[derive(Clone)]
 pub struct BuiltFolder {
     pub folder: PathBuf,
     pub record: InstalledTarget,
@@ -55,11 +56,8 @@ pub struct BuiltFolder {
 }
 
 pub struct FolderChanges {
-    pub target: String,
-    pub folder: PathBuf,
     pub changes: Vec<Change>,
-    record: InstalledTarget,
-    is_instance: bool,
+    built: BuiltFolder,
     manifest: String,
     target_side: Side,
 }
@@ -100,6 +98,16 @@ impl BuiltFolder {
             record,
             is_instance: true,
         }))
+    }
+}
+
+impl FolderChanges {
+    pub fn target(&self) -> &str {
+        &self.built.record.name
+    }
+
+    pub fn folder(&self) -> &Path {
+        &self.built.folder
     }
 }
 
@@ -156,104 +164,28 @@ pub async fn find_changes(
     let cached = packages.cache(ctx, |_| true, reporter, &mut broken).await;
     broken.into_first_result()?;
 
+    let next_build = NextBuild::of(flat, locked, &cached)?;
     let pack = KdlPack::parse(
         project.manifest_path.clone(),
         target.clone(),
         manifest.clone(),
     )
     .into_diagnostic()?;
-    let planner = Planner {
-        ctx,
+    let in_project = TargetInProject {
         project,
         flat,
-        platforms: &locked.platforms,
-        next_build: NextBuild::of(project, flat, locked, &cached)?,
         layout: ManifestLayout::of(&pack),
         pack,
-        record: &built.record,
-        cache,
-        folder: canonicalize_if_exists(&built.folder)
-            .await?
-            .unwrap_or_else(|| built.folder.clone()),
     };
-    let excluded = excluded_paths(project, &planner.folder).await?;
-    let installed_by_mcman = recorded_paths(project, built).await?;
-    let found = folder::files_of_the_pack(&planner.folder, excluded).await?;
-    let new: Vec<RelativePath> = found
-        .into_iter()
-        .filter(|file| !installed_by_mcman.contains(&planner.folder.join(file)))
-        .collect();
-    let _task = reporter.task("Comparing");
-    let changes = planner.changes(new).await?;
+    let task = reporter.task("Comparing");
+    let differences = compare(ctx, cache, project, built, next_build).await?;
+    let changes = differences.into_changes(ctx, cache, &in_project).await?;
+    drop(task);
 
     Ok(FolderChanges {
-        target,
-        folder: built.folder.clone(),
         changes,
-        record: built.record.clone(),
-        is_instance: built.is_instance,
+        built: built.clone(),
         manifest,
         target_side: kind.side(),
     })
-}
-
-async fn recorded_paths(project: &Project, built: &BuiltFolder) -> Result<HashSet<PathBuf>> {
-    let installed = load_installed(&project.manifest_path).await?;
-    let folders = installed
-        .targets
-        .iter()
-        .map(|record| (project.directory().join(&record.root), record))
-        .chain([(built.folder.clone(), &built.record)]);
-    let mut paths = HashSet::new();
-
-    for (folder, record) in folders {
-        let folder = canonicalize_if_exists(&folder).await?.unwrap_or(folder);
-        paths.extend(record.files.iter().map(|file| folder.join(&file.path)));
-    }
-
-    Ok(paths)
-}
-
-async fn excluded_paths(project: &Project, folder: &std::path::Path) -> Result<Vec<PathBuf>> {
-    let directory = project.directory();
-    let mut paths: Vec<PathBuf> = vec![
-        project.manifest_path.clone(),
-        lockfile_path(&project.manifest_path),
-        project.manifest_path.with_file_name(STATE_FILE_NAME),
-    ];
-
-    for flat in &project.flat.targets {
-        if let Some(path) = &flat.target.path {
-            paths.push(directory.join(path_clean::clean(path)));
-        }
-        let addons = flat.scope.addons().map(|(addon, _)| &addon.value.source);
-        let inputs = flat
-            .scope
-            .packages()
-            .flat_map(|(package, _)| package.value.inputs.iter().map(|input| &input.value));
-        let read = addons.chain(inputs).filter_map(path_read_by);
-        paths.extend(read.map(|path| directory.join(path)));
-        for include in &flat.scope.includes {
-            let Some(location) = include.value.pack().location() else {
-                continue;
-            };
-            if let Location::Path(path) =
-                Location::Path(project.manifest_path.clone()).join(&location.to_string())?
-            {
-                if matches!(include.value, Include::Packwiz(_) | Include::Packweave(_)) {
-                    paths.extend(path.parent().map(PathBuf::from));
-                }
-                paths.push(path);
-            }
-        }
-    }
-
-    let mut excluded = Vec::new();
-    for path in paths {
-        let path = path_clean::clean(path);
-        excluded.extend(canonicalize_if_exists(&path).await?);
-    }
-    excluded.retain(|path| !folder.starts_with(path));
-
-    Ok(excluded)
 }
