@@ -1,3 +1,4 @@
+use kdl::KdlValue;
 use mcman_model::{addons::AddonSource, package::source::download::Download};
 use mcman_types::Side;
 use thiserror::Error;
@@ -40,13 +41,6 @@ pub struct NewAddon {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FieldValue {
-    Text(String),
-    Number(i128),
-    YesOrNo(bool),
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Edit {
     Add {
         place: InsertionPoint,
@@ -55,7 +49,7 @@ pub enum Edit {
     AddNode {
         place: InsertionPoint,
         node: String,
-        fields: Vec<(String, FieldValue)>,
+        fields: Vec<(String, KdlValue)>,
     },
     Remove {
         id: EntryId,
@@ -82,7 +76,7 @@ pub enum Edit {
     SetField {
         id: EntryId,
         name: String,
-        value: Option<FieldValue>,
+        value: Option<KdlValue>,
     },
 }
 

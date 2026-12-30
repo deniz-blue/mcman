@@ -12,7 +12,7 @@ pub mod packwiz;
 mod replay;
 
 pub use document::{FileRewrite, LineProblem, PackDocument, PackHeader};
-pub use edit::{Edit, EditError, FieldValue, InsertionPoint, NewAddon, ReleaseFile};
+pub use edit::{Edit, EditError, InsertionPoint, NewAddon, ReleaseFile};
 pub use entry::{
     entry_name, Actions, AddonItem, Entry, EntryField, EntryId, FieldKind, Item, ListedIn, Listing,
     OnDisk,

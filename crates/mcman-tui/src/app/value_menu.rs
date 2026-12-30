@@ -1,4 +1,4 @@
-use mcman_edit::{AllowedValue, Edit, Entry, EntryField, EntryId, FieldKind, FieldValue};
+use mcman_edit::{AllowedValue, Edit, Entry, EntryField, EntryId, FieldKind};
 use mcman_types::Side;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
@@ -148,16 +148,14 @@ impl App {
         match menu.of {
             ValueOf::Field { id, field } => {
                 let value = chosen.value.map(|value| match field.kind {
-                    FieldKind::YesOrNo => FieldValue::YesOrNo(value == "yes"),
-                    _ => FieldValue::Text(value),
+                    FieldKind::YesOrNo => (value == "yes").into(),
+                    _ => value.into(),
                 });
                 let name = field.name;
                 self.edit(&Edit::SetField { id, name, value });
             }
             ValueOf::Overwrite(id) => {
-                let value = chosen
-                    .value
-                    .map(|value| FieldValue::YesOrNo(value == "yes"));
+                let value = chosen.value.map(|value| (value == "yes").into());
                 let name = OVERWRITE_PROPERTY.to_owned();
                 self.edit(&Edit::SetField { id, name, value });
             }

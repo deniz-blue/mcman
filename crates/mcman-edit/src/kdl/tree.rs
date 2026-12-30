@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use kdl::{KdlDocument, KdlNode};
-use mcman_kdl::{Errors, KdlNamedNode, KdlRead, NodeDescription};
+use mcman_kdl::{DecodeError, Errors, KdlNamedNode, KdlRead, NodeDescription};
 use mcman_model::{
     addons::{Addon, AddonMeta},
     manifest::{Group, Line, Manifest, TargetMeta},
@@ -12,8 +12,7 @@ use crate::{
     kdl::{
         describe, fields, header,
         line::{self, entry_of},
-        nodes,
-        problems::{self, KdlProblem},
+        nodes, problems,
     },
     Entry, EntryField, EntryId, Item, ListedIn, PackHeader,
 };
@@ -28,7 +27,7 @@ struct Inherited {
 
 struct Reading<'a> {
     updated: &'a BTreeMap<String, String>,
-    problems: Vec<KdlProblem>,
+    problems: Vec<DecodeError>,
 }
 
 pub fn entries(text: &str, updated: &BTreeMap<String, String>) -> Vec<Entry> {
@@ -177,11 +176,11 @@ impl Reading<'_> {
 
         self.problems
             .iter()
-            .filter(|problem| nodes::contains(node, problem.at))
+            .filter(|problem| nodes::contains(node, problem.at.offset()))
             .find(|problem| {
                 !lines_below
                     .iter()
-                    .any(|line| nodes::contains(line, problem.at))
+                    .any(|line| nodes::contains(line, problem.at.offset()))
             })
             .map(|problem| problem.message.clone())
     }

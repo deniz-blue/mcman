@@ -3,9 +3,10 @@ mod common;
 use std::fmt::Write;
 
 use common::modrinth_addon;
+use kdl::KdlValue;
 use mcman_edit::{
-    kdl::KdlPack, Edit, EditError, Entry, EntryId, FieldValue, InsertionPoint, NewAddon,
-    PackDocument, ReleaseFile,
+    kdl::KdlPack, Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon, PackDocument,
+    ReleaseFile,
 };
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
@@ -46,7 +47,7 @@ fn set(entry: &str, name: &str, value: &str) -> Edit {
     Edit::SetField {
         id: id(entry),
         name: name.to_owned(),
-        value: (!value.is_empty()).then(|| FieldValue::Text(value.to_owned())),
+        value: (!value.is_empty()).then(|| KdlValue::from(value)),
     }
 }
 
@@ -415,7 +416,7 @@ fn changing_a_field_drops_what_no_longer_applies() {
             Edit::SetField {
                 id: id("0"),
                 name: "meta:optional".to_owned(),
-                value: Some(FieldValue::YesOrNo(false)),
+                value: Some(KdlValue::Bool(false)),
             },
             "use modrinth sodium meta:optional=#false\n",
         ),
@@ -424,7 +425,7 @@ fn changing_a_field_drops_what_no_longer_applies() {
             Edit::SetField {
                 id: EntryId::of_the_pack(),
                 name: "name".to_owned(),
-                value: Some(FieldValue::Text("neko".to_owned())),
+                value: Some(KdlValue::from("neko".to_owned())),
             },
             "meta name=neko\n// about\nplatform paper\n",
         ),
@@ -439,7 +440,7 @@ fn a_new_node_is_written_where_it_was_asked_for() {
     let added = |place, node: &str, fields: &[(&str, &str)]| {
         let fields = fields
             .iter()
-            .map(|(name, value)| ((*name).to_owned(), FieldValue::Text((*value).to_owned())))
+            .map(|(name, value)| ((*name).to_owned(), KdlValue::from(*value)))
             .collect();
         let edit = Edit::AddNode {
             place,

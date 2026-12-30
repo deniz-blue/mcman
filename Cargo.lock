@@ -3135,6 +3135,7 @@ version = "0.6.0"
 dependencies = [
  "html2text",
  "image",
+ "kdl",
  "lol_html",
  "mcman-check",
  "mcman-edit",

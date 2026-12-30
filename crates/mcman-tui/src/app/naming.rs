@@ -1,4 +1,4 @@
-use mcman_edit::{introduced_problems, Edit, EntryId, FieldValue, PackDocument};
+use mcman_edit::{introduced_problems, Edit, EntryId, PackDocument};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
 
@@ -188,7 +188,7 @@ impl App {
             let set = |field: &str, value: String| Edit::SetField {
                 id: id.clone(),
                 name: field.to_owned(),
-                value: Some(FieldValue::Text(value)),
+                value: Some(value.into()),
             };
             if self.edit(&set(&field, name.to_owned())).is_none() {
                 return;

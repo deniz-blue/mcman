@@ -1,4 +1,5 @@
-use mcman_edit::{Edit, Entry, EntryField, FieldKind, FieldValue};
+use kdl::KdlValue;
+use mcman_edit::{Edit, Entry, EntryField, FieldKind};
 use mcman_model::addons::AddonMeta;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
@@ -161,7 +162,7 @@ impl App {
         }
     }
 
-    pub(crate) fn set_field(&mut self, entry: &Entry, name: String, value: Option<FieldValue>) {
+    pub(crate) fn set_field(&mut self, entry: &Entry, name: String, value: Option<KdlValue>) {
         self.edit(&Edit::SetField {
             id: entry.id.clone(),
             name,
@@ -228,11 +229,11 @@ impl App {
         let field = typing.field.clone();
         let value = match (text.is_empty(), &typing.kind) {
             (true, _) => None,
-            (false, FieldKind::Number) => match text.parse() {
-                Ok(number) => Some(FieldValue::Number(number)),
+            (false, FieldKind::Number) => match text.parse::<i128>() {
+                Ok(number) => Some(number.into()),
                 Err(_) => return self.complain(format!("{field} is a number")),
             },
-            (false, _) => Some(FieldValue::Text(text)),
+            (false, _) => Some(text.into()),
         };
         if let Some(page) = self.entry_page_mut() {
             page.typing = None;

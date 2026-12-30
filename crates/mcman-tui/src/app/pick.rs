@@ -1,4 +1,5 @@
-use mcman_edit::{Entry, EntryField, EntryId, FieldValue};
+use kdl::KdlValue;
+use mcman_edit::{Entry, EntryField, EntryId};
 use mcman_editing::platform_versions::PlatformVersion;
 use mcman_model::platform::PlatformKind;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
@@ -154,7 +155,7 @@ impl App {
         let (id, field) = (pick.id.clone(), pick.field.clone());
         self.back();
         if let Some(entry) = self.entry_by_id(&id) {
-            self.set_field(&entry, field, chosen.value.map(FieldValue::Text));
+            self.set_field(&entry, field, chosen.value.map(KdlValue::from));
         }
     }
 

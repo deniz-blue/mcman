@@ -1,37 +1,29 @@
+use mcman_kdl::DecodeError;
 use mcman_model::{
     flat,
     manifest::{Manifest, ReadManifest},
 };
 use miette::Diagnostic;
 
-#[derive(Clone, Debug)]
-pub struct KdlProblem {
-    pub at: usize,
-    pub message: String,
-}
-
-pub fn of(read: &ReadManifest) -> Vec<KdlProblem> {
-    let written = read.errors.iter().map(|error| KdlProblem {
-        at: error.at.offset(),
-        message: error.message.clone(),
-    });
+pub fn of(read: &ReadManifest) -> Vec<DecodeError> {
     let (_, combined) = flat::from_manifest_collecting(&read.manifest);
-    let combined = combined.into_iter().map(|error| KdlProblem {
-        at: error
-            .labels()
-            .and_then(|mut labels| labels.next())
-            .map_or(0, |label| label.offset()),
-        message: error.to_string(),
+    let combined = combined.into_iter().map(|error| {
+        let label = error.labels().and_then(|mut labels| labels.next());
+
+        DecodeError {
+            at: (label.map_or(0, |label| label.offset()), 0).into(),
+            message: error.to_string(),
+        }
     });
 
-    written.chain(combined).collect()
+    read.errors.iter().cloned().chain(combined).collect()
 }
 
 pub fn in_text(text: &str) -> Vec<crate::LineProblem> {
     of(&Manifest::read_text(text))
         .into_iter()
         .map(|problem| {
-            let before = &text[..text.floor_char_boundary(problem.at)];
+            let before = &text[..text.floor_char_boundary(problem.at.offset())];
 
             crate::LineProblem {
                 line: before.matches('\n').count() + 1,

@@ -1,6 +1,5 @@
 use mcman_edit::{
-    kdl::KdlPack, Edit, Entry, EntryId, FieldValue, InsertionPoint, NewAddon, PackDocument,
-    ReleaseFile,
+    kdl::KdlPack, Edit, Entry, EntryId, InsertionPoint, NewAddon, PackDocument, ReleaseFile,
 };
 use mcman_io::relative_path::RelativePath;
 use mcman_types::Side;
@@ -130,7 +129,7 @@ pub fn add_use(pack: &mut KdlPack, target: &str, target_side: Side, new: &NewUse
         Some(line) => InsertionPoint::Into(line.id.clone()),
         None if new.directory.is_root() => layout.last_group_of(target),
         None => {
-            let folder = FieldValue::Text(new.directory.to_string());
+            let folder = new.directory.to_string().into();
             let added = apply(
                 pack,
                 &Edit::AddNode {

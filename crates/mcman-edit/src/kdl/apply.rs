@@ -16,7 +16,7 @@ use crate::{
         problems, properties::set_property, tree, use_line, KdlPack,
     },
     line_endings::with_line_endings_of,
-    Edit, EditError, Entry, EntryId, FieldValue, InsertionPoint, NewAddon, ReleaseFile,
+    Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon, ReleaseFile,
 };
 
 pub fn check(before: &str, after: &str) -> Result<(), String> {
@@ -59,7 +59,7 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
             )
         }
         Edit::SetField { id, name, value } => {
-            let value = value.as_ref().map(written_value);
+            let value = value.clone();
 
             (with_field(&pack.text, id, name, value)?, Some(id.clone()))
         }
@@ -122,19 +122,11 @@ pub fn replace_source(
     Ok(())
 }
 
-fn written_value(value: &FieldValue) -> KdlValue {
-    match value {
-        FieldValue::Text(text) => KdlValue::String(text.clone()),
-        FieldValue::Number(number) => KdlValue::Integer(*number),
-        FieldValue::YesOrNo(yes) => KdlValue::Bool(*yes),
-    }
-}
-
 fn with_node(
     text: &str,
     place: &InsertionPoint,
     node: &str,
-    fields: &[(String, FieldValue)],
+    fields: &[(String, KdlValue)],
 ) -> Result<(String, Option<EntryId>), EditError> {
     let takes_children = describe::of_the_file()
         .child(node)
@@ -147,7 +139,7 @@ fn with_node(
     let (mut text, id) = insert(text, place, &block, "")?;
 
     for (name, value) in fields {
-        text = with_field(&text, &id, name, Some(written_value(value)))?;
+        text = with_field(&text, &id, name, Some(value.clone()))?;
     }
 
     Ok((text, Some(id)))

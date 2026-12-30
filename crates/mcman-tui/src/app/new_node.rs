@@ -1,8 +1,9 @@
 use std::collections::HashSet;
 
+use kdl::KdlValue;
 use mcman_edit::{
-    kdl::blank_fields, AllowedValue, Edit, Entry, EntryField, EntryId, FieldKind, FieldValue,
-    InsertionPoint, Item,
+    kdl::blank_fields, AllowedValue, Edit, Entry, EntryField, EntryId, FieldKind, InsertionPoint,
+    Item,
 };
 use mcman_editing::source_kind::SourceKind;
 use mcman_model::manifest::Line;
@@ -141,7 +142,7 @@ fn folders_in_use(entries: &[Entry], found: &mut Vec<String>) {
 }
 
 struct NewNode {
-    written: Vec<(String, FieldValue)>,
+    written: Vec<(String, KdlValue)>,
     to_type: Option<NameToType>,
 }
 
@@ -156,8 +157,8 @@ impl NameToType {
     }
 }
 
-fn text(name: &str, value: impl Into<String>) -> (String, FieldValue) {
-    (name.to_owned(), FieldValue::Text(value.into()))
+fn text(name: &str, value: impl Into<String>) -> (String, KdlValue) {
+    (name.to_owned(), KdlValue::String(value.into()))
 }
 
 fn variants_of(node: &str) -> Option<(String, Vec<AllowedValue>)> {

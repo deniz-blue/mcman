@@ -1,8 +1,9 @@
+use kdl::KdlValue;
 use mcman_io::relative_path::RelativePath;
 use mcman_types::Side;
 
 use crate::{files::FilesByPath, EditError};
-use crate::{Entry, EntryField, EntryId, FieldKind, FieldValue, InsertionPoint, Item, NewAddon};
+use crate::{Entry, EntryField, EntryId, FieldKind, InsertionPoint, Item, NewAddon};
 
 mod curseforge;
 mod json;
@@ -48,15 +49,15 @@ fn set_pack_field(
     manifest: &str,
     fields: &[PackField],
     name: &str,
-    value: Option<&FieldValue>,
+    value: Option<&KdlValue>,
 ) -> Result<(), EditError> {
     let field = fields
         .iter()
         .find(|field| field.label == name)
         .ok_or(EditError::Unsupported)?;
     let text = match value {
-        Some(FieldValue::Text(text)) if !text.is_empty() => Some(text.clone()),
-        Some(FieldValue::Number(number)) => Some(number.to_string()),
+        Some(KdlValue::String(text)) if !text.is_empty() => Some(text.clone()),
+        Some(KdlValue::Integer(number)) => Some(number.to_string()),
         _ if field.required => {
             return Err(EditError::Invalid(format!("a pack needs a {name}")));
         }
