@@ -43,7 +43,9 @@ pub async fn plan_addition(
 
         plan_modrinth(ctx, &header, kind, addon, present).await?
     } else {
-        let manifest = document.manifest().unwrap_or(Path::new(""));
+        let manifest = document
+            .manifest()
+            .map_or(Path::new(""), |manifest| &manifest.path);
 
         vec![Ok(resolved_once(ctx, &header, kind, addon, manifest).await?)]
     };

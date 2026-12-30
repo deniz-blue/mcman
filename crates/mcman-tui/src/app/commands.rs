@@ -180,7 +180,7 @@ pub(crate) const SAVE_AS: UserCommand = UserCommand::new(
     "Save as",
     Icon::Save,
     &[Shortcut::letter("S", 'S')],
-    |app| !app.is_browsing() && app.document.can_be_saved_as(),
+    |app| !app.is_browsing() && !app.file.is_an_instance(),
     App::save_as,
 );
 
@@ -292,7 +292,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Check",
         Icon::Run,
         &[],
-        |app| app.document.can_be_checked(),
+        |app| app.document.manifest().is_some(),
         App::check_the_pack,
     ),
     UserCommand::new(

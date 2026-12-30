@@ -11,9 +11,7 @@ pub mod modpack;
 pub mod packwiz;
 mod replay;
 
-pub use document::{
-    DocumentKind, FileRewrite, LineProblem, PackDocument, PackHeader, TargetSummary,
-};
+pub use document::{FileRewrite, LineProblem, PackDocument, PackHeader, TargetSummary};
 pub use edit::{Edit, EditError, FieldValue, InsertionPoint, NewAddon, ReleaseFile};
 pub use entry::{
     entry_name, Actions, AddonItem, Entry, EntryField, EntryId, FieldKind, Item, ListedIn, Listing,

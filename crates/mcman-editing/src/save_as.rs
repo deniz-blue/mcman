@@ -40,7 +40,7 @@ pub async fn write(
     output: &Path,
     reporter: &TaskReporter,
 ) -> Result<()> {
-    if !document.can_be_saved_as() {
+    if file.is_an_instance() {
         bail!("this {} can't be saved as a pack", file.format_name());
     }
     let format = OutputFormat::of_output(output)?;

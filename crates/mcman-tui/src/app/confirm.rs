@@ -375,7 +375,7 @@ impl App {
             None => (Some(Vec::new()), String::new()),
         };
         self.back();
-        let holds_only_downloads = self.document.holds_only_downloads();
+        let holds_only_downloads = self.document.manifest().is_none();
         let is_searching = matches!(self.page(), Page::Add(_));
         if let Some(add) = self.add_page_mut() {
             add.destination = path;

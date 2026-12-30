@@ -4,8 +4,8 @@ use mcman_modpack::packwiz::{INDEX_TOML, PACK_TOML};
 use mcman_types::Side;
 
 use crate::{
-    files::PackFiles, Actions, DocumentKind, Edit, EditError, Entry, EntryId, FileContents,
-    FileRewrite, PackDocument, PackHeader,
+    files::PackFiles, Actions, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
+    PackDocument, PackHeader,
 };
 
 mod apply;
@@ -44,10 +44,6 @@ impl PackwizFolderPack {
 }
 
 impl PackDocument for PackwizFolderPack {
-    fn kind(&self) -> DocumentKind {
-        DocumentKind::Modpack
-    }
-
     fn header(&self) -> PackHeader {
         tree::header(self)
     }

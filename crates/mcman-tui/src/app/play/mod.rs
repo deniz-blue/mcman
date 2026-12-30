@@ -767,6 +767,6 @@ impl App {
             _ => None,
         };
 
-        entry.filter(|entry| is_a_target(entry) && self.document.builds_targets())
+        entry.filter(|entry| is_a_target(entry) && self.document.manifest().is_some())
     }
 }

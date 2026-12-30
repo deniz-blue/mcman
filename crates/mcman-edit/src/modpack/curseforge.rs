@@ -15,8 +15,8 @@ use crate::{
         file_entry, file_name, folder_at, in_pack, inside_the_pack, is_override, joined, json,
         pack_fields, set_pack_field, PackField,
     },
-    Actions, AddonItem, DocumentKind, Edit, EditError, Entry, EntryField, EntryId, FileContents,
-    FileRewrite, InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents, FileRewrite,
+    InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -201,10 +201,6 @@ fn listed_details(file: &CurseForgeManifestFile) -> Vec<(&'static str, String)> 
 }
 
 impl PackDocument for CurseForgeDocument {
-    fn kind(&self) -> DocumentKind {
-        DocumentKind::Modpack
-    }
-
     fn header(&self) -> PackHeader {
         match self.manifest() {
             Some(manifest) => {

@@ -132,7 +132,7 @@ impl App {
 
     fn target_parts(&self, target: &Entry) -> PageParts {
         let mut parts = self.node_parts(target);
-        if self.document.builds_targets() {
+        if self.document.manifest().is_some() {
             parts
                 .buttons
                 .extend(is_a_client_target(target).then_some(PageRow::Play));
@@ -174,7 +174,7 @@ impl App {
             buttons: (updatable > 0)
                 .then_some(PageRow::UpdateAll(updatable))
                 .into_iter()
-                .chain(self.document.can_be_saved_as().then_some(PageRow::SaveAs))
+                .chain((!self.file.is_an_instance()).then_some(PageRow::SaveAs))
                 .collect(),
             ..PageParts::default()
         };

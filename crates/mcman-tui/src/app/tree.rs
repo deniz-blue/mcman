@@ -209,7 +209,7 @@ impl App {
     pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
         self.is_the_pack(&entry.id)
             || entry.is_an_addon()
-            || !entry.is_on_disk() && self.document.every_written_entry_has_a_page()
+            || !entry.is_on_disk() && self.document.manifest().is_some()
     }
 
     pub(crate) fn open_row(&mut self) {

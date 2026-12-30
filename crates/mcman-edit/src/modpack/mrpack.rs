@@ -16,8 +16,8 @@ use crate::{
         check_project_is_new, file_entry, file_name, folder_at, in_pack, inside_the_pack,
         is_override, joined, json, pack_fields, set_pack_field, PackField,
     },
-    Actions, AddonItem, DocumentKind, Edit, EditError, Entry, EntryField, EntryId, FileRewrite,
-    InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileRewrite, InsertionPoint,
+    Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 3] = [
@@ -330,10 +330,6 @@ fn entry_of_file(name: &str) -> Entry {
 }
 
 impl PackDocument for MrpackDocument {
-    fn kind(&self) -> DocumentKind {
-        DocumentKind::Modpack
-    }
-
     fn header(&self) -> PackHeader {
         match json::parsed::<MrpackIndex>(&self.files.current, INDEX_NAME) {
             Ok(index) => PackHeader::of_versions(index.name, &index.dependencies),

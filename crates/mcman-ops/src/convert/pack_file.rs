@@ -33,6 +33,10 @@ impl PackFile {
         }
     }
 
+    pub fn is_an_instance(&self) -> bool {
+        matches!(self, Self::Instance(_))
+    }
+
     pub fn contents_root(&self) -> &Path {
         self.archive().unwrap_or_else(|| folder_of(self.path()))
     }

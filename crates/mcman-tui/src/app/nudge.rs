@@ -4,7 +4,7 @@ use crate::{app::App, settings::SortOrder};
 
 impl App {
     fn can_reorder(&self) -> bool {
-        self.document.entries_can_be_reordered() && self.filter.value().is_empty()
+        self.document.manifest().is_some() && self.filter.value().is_empty()
     }
 
     pub(crate) fn can_nudge(&self, is_up: bool) -> bool {

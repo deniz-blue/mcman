@@ -20,8 +20,8 @@ use crate::{
         check_project_is_new, file_entry, file_name, folder_at, in_pack, is_override, joined, json,
         pack_fields, set_pack_field, PackField,
     },
-    Actions, AddonItem, DocumentKind, Edit, EditError, Entry, EntryField, EntryId, FileContents,
-    FileRewrite, InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, AddonItem, Edit, EditError, Entry, EntryField, EntryId, FileContents, FileRewrite,
+    InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 const FIELDS: [PackField; 2] = [
@@ -469,10 +469,6 @@ fn refresh_index(before: &FilesByPath, after: &mut FilesByPath) -> Result<(), Ed
 }
 
 impl PackDocument for PackweaveDocument {
-    fn kind(&self) -> DocumentKind {
-        DocumentKind::Modpack
-    }
-
     fn header(&self) -> PackHeader {
         let Some(manifest) = self.manifest() else {
             return PackHeader::default();

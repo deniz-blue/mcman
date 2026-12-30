@@ -53,7 +53,7 @@ impl App {
         } else {
             SourceKind::offered(
                 &self.header_of(self.anchor()),
-                self.document.holds_only_downloads(),
+                self.document.manifest().is_none(),
             )
         }
     }

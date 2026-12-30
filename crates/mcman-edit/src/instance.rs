@@ -14,8 +14,8 @@ use crate::{
     files::PackFiles,
     modpack::{check_project_is_new, file_name, folder_at, joined},
     packwiz::metafile,
-    Actions, AddonItem, DocumentKind, Edit, EditError, Entry, EntryId, FileContents, FileRewrite,
-    InsertionPoint, Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
+    Actions, AddonItem, Edit, EditError, Entry, EntryId, FileContents, FileRewrite, InsertionPoint,
+    Item, Listing, NewAddon, PackDocument, PackHeader, ReleaseFile,
 };
 
 pub const CONTENT_FOLDERS: [&str; 3] = ["mods", "resourcepacks", "shaderpacks"];
@@ -326,10 +326,6 @@ fn source_of(metafile: &PackwizListedMetafile) -> Option<AddonSource> {
 }
 
 impl PackDocument for InstanceDocument {
-    fn kind(&self) -> DocumentKind {
-        DocumentKind::Instance
-    }
-
     fn header(&self) -> PackHeader {
         self.header.clone()
     }

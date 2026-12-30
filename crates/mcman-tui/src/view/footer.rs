@@ -102,7 +102,7 @@ impl Hints {
     fn save(&mut self, app: &App) {
         if app.is_unsaved() && !app.is_browsing() {
             self.control("ctrl+s", "save", 's');
-            if app.document.can_be_saved_as() {
+            if !app.file.is_an_instance() {
                 self.command(&SAVE_AS, "save as");
             }
         }

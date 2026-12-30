@@ -1,7 +1,4 @@
-use std::{
-    collections::BTreeMap,
-    path::{Path, PathBuf},
-};
+use std::{collections::BTreeMap, path::PathBuf};
 
 use kdl::KdlDocument;
 use mcman_kdl::{KdlNamedNode, KdlWrite};
@@ -12,9 +9,8 @@ use mcman_model::{
 use mcman_types::Side;
 
 use crate::{
-    replay::replayed, Actions, DocumentKind, Edit, EditError, Entry, EntryField, EntryId,
-    FileContents, FileRewrite, InsertionPoint, Item, LineProblem, ListedIn, PackDocument,
-    PackHeader,
+    replay::replayed, Actions, Edit, EditError, Entry, EntryField, EntryId, FileContents,
+    FileRewrite, InsertionPoint, Item, LineProblem, ListedIn, PackDocument, PackHeader,
 };
 
 mod apply;
@@ -84,7 +80,7 @@ fn takes_a_side(entry: &Entry) -> bool {
 
 #[derive(Clone)]
 pub struct KdlPack {
-    path: PathBuf,
+    pub path: PathBuf,
     name: String,
     original: String,
     text: String,
@@ -119,6 +115,44 @@ impl KdlPack {
 
         innermost(&self.entries(), &document, byte_offset)
     }
+
+    pub fn pack_entry(&self) -> Entry {
+        tree::pack_entry(&self.text, &self.header().name)
+    }
+
+    pub fn takes(&self, entry: &Entry) -> Vec<&'static str> {
+        let has_its_source = matches!(entry.item, Item::Line(Line::Include(_)));
+        let taken = describe::of_row(entry)
+            .into_iter()
+            .flat_map(|description| &description.children);
+
+        taken
+            .map(|child| child.name)
+            .filter(|child| !(has_its_source && *child == Addon::NODE_NAME))
+            .collect()
+    }
+
+    pub fn entries_in_target(&self, target: &EntryId) -> Vec<EntryId> {
+        reach::entries_in_target(&self.text, target)
+    }
+
+    pub fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
+        presence::projects_present(&self.text, place, side)
+    }
+
+    pub fn problems(&self) -> Vec<LineProblem> {
+        problems::in_text(&self.text)
+    }
+
+    pub fn entries_to_resolve_again(&self) -> Vec<String> {
+        let entries = self.entries();
+
+        self.updated
+            .keys()
+            .filter(|name| tree::has_project(&entries, name))
+            .cloned()
+            .collect()
+    }
 }
 
 fn innermost(entries: &[Entry], document: &KdlDocument, at: usize) -> Option<EntryId> {
@@ -130,24 +164,16 @@ fn innermost(entries: &[Entry], document: &KdlDocument, at: usize) -> Option<Ent
 }
 
 impl PackDocument for KdlPack {
-    fn kind(&self) -> DocumentKind {
-        DocumentKind::Manifest
-    }
-
     fn header(&self) -> PackHeader {
         header::header(&self.text, &self.name)
     }
 
-    fn manifest(&self) -> Option<&Path> {
-        Some(&self.path)
+    fn manifest(&self) -> Option<&KdlPack> {
+        Some(self)
     }
 
     fn entries(&self) -> Vec<Entry> {
         tree::entries(&self.text, &self.updated)
-    }
-
-    fn pack_entry(&self) -> Entry {
-        tree::pack_entry(&self.text, &self.header().name)
     }
 
     fn actions(&self, entry: &Entry) -> Actions {
@@ -160,22 +186,6 @@ impl PackDocument for KdlPack {
 
     fn details(&self, id: &EntryId) -> Vec<(&'static str, String)> {
         tree::details(&self.text, id)
-    }
-
-    fn takes(&self, entry: &Entry) -> Vec<&'static str> {
-        let has_its_source = matches!(entry.item, Item::Line(Line::Include(_)));
-        let taken = describe::of_row(entry)
-            .into_iter()
-            .flat_map(|description| &description.children);
-
-        taken
-            .map(|child| child.name)
-            .filter(|child| !(has_its_source && *child == Addon::NODE_NAME))
-            .collect()
-    }
-
-    fn entries_in_target(&self, target: &EntryId) -> Vec<EntryId> {
-        reach::entries_in_target(&self.text, target)
     }
 
     fn side_choices(&self) -> &'static [Option<Side>] {
@@ -217,23 +227,5 @@ impl PackDocument for KdlPack {
         }
 
         Ok(())
-    }
-
-    fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
-        presence::projects_present(&self.text, place, side)
-    }
-
-    fn problems(&self) -> Vec<LineProblem> {
-        problems::in_text(&self.text)
-    }
-
-    fn entries_to_resolve_again(&self) -> Vec<String> {
-        let entries = self.entries();
-
-        self.updated
-            .keys()
-            .filter(|name| tree::has_project(&entries, name))
-            .cloned()
-            .collect()
     }
 }

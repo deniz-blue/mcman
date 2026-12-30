@@ -1,8 +1,4 @@
-use std::{
-    collections::HashMap,
-    fmt,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashMap, fmt, path::PathBuf};
 
 use dyn_clone::DynClone;
 use mcman_io::checksum::ChecksumAlgorithm;
@@ -15,7 +11,8 @@ use mcman_model::{
 use mcman_types::Side;
 
 use crate::{
-    Actions, Edit, EditError, Entry, EntryField, EntryId, FileContents, InsertionPoint, Item,
+    kdl::KdlPack, Actions, Edit, EditError, Entry, EntryField, EntryId, FileContents,
+    InsertionPoint, Item,
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -75,27 +72,14 @@ pub struct FileRewrite {
     pub after: Option<FileContents>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum DocumentKind {
-    Manifest,
-    Modpack,
-    Instance,
-}
-
-pub trait PackDocument: DynClone + Send + Sync {
-    fn kind(&self) -> DocumentKind;
-
+pub trait PackDocument: DynClone + Send + Sync + 'static {
     fn header(&self) -> PackHeader;
 
-    fn manifest(&self) -> Option<&Path> {
+    fn manifest(&self) -> Option<&KdlPack> {
         None
     }
 
     fn entries(&self) -> Vec<Entry>;
-
-    fn pack_entry(&self) -> Entry {
-        self.header().pack_entry()
-    }
 
     fn actions(&self, entry: &Entry) -> Actions;
 
@@ -111,44 +95,8 @@ pub trait PackDocument: DynClone + Send + Sync {
         }
     }
 
-    fn takes(&self, entry: &Entry) -> Vec<&'static str> {
-        if matches!(entry.item, Item::Pack { .. } | Item::Folder) {
-            vec![Addon::NODE_NAME]
-        } else {
-            Vec::new()
-        }
-    }
-
-    fn holds_only_downloads(&self) -> bool {
-        self.kind() != DocumentKind::Manifest
-    }
-
-    fn builds_targets(&self) -> bool {
-        self.kind() == DocumentKind::Manifest
-    }
-
-    fn can_be_checked(&self) -> bool {
-        self.kind() == DocumentKind::Manifest
-    }
-
-    fn entries_can_be_reordered(&self) -> bool {
-        self.kind() == DocumentKind::Manifest
-    }
-
-    fn every_written_entry_has_a_page(&self) -> bool {
-        self.kind() == DocumentKind::Manifest
-    }
-
-    fn can_be_saved_as(&self) -> bool {
-        self.kind() != DocumentKind::Instance
-    }
-
     fn warning_before_editing(&self) -> Option<&'static str> {
         None
-    }
-
-    fn entries_in_target(&self, _target: &EntryId) -> Vec<EntryId> {
-        Vec::new()
     }
 
     fn side_choices(&self) -> &'static [Option<Side>];
@@ -168,22 +116,50 @@ pub trait PackDocument: DynClone + Send + Sync {
     fn changes(&self) -> Vec<FileRewrite>;
 
     fn replay(&mut self, changes: &[FileRewrite]) -> Result<(), EditError>;
-
-    fn projects_present(&self, _place: &InsertionPoint, side: Side) -> Vec<String> {
-        Entry::modrinth_projects(&self.entries(), side)
-    }
-
-    fn problems(&self) -> Vec<LineProblem> {
-        Vec::new()
-    }
-
-    fn entries_to_resolve_again(&self) -> Vec<String> {
-        Vec::new()
-    }
 }
 
 impl dyn PackDocument {
     pub fn duplicate(&self) -> Box<dyn PackDocument> {
         dyn_clone::clone_box(self)
+    }
+
+    pub fn pack_entry(&self) -> Entry {
+        self.manifest()
+            .map_or_else(|| self.header().pack_entry(), KdlPack::pack_entry)
+    }
+
+    pub fn takes(&self, entry: &Entry) -> Vec<&'static str> {
+        if let Some(manifest) = self.manifest() {
+            return manifest.takes(entry);
+        }
+        let is_a_place_for_files = matches!(entry.item, Item::Pack { .. } | Item::Folder);
+
+        is_a_place_for_files
+            .then_some(Addon::NODE_NAME)
+            .into_iter()
+            .collect()
+    }
+
+    pub fn entries_in_target(&self, target: &EntryId) -> Vec<EntryId> {
+        self.manifest()
+            .map(|manifest| manifest.entries_in_target(target))
+            .unwrap_or_default()
+    }
+
+    pub fn projects_present(&self, place: &InsertionPoint, side: Side) -> Vec<String> {
+        self.manifest().map_or_else(
+            || Entry::modrinth_projects(&self.entries(), side),
+            |manifest| manifest.projects_present(place, side),
+        )
+    }
+
+    pub fn problems(&self) -> Vec<LineProblem> {
+        self.manifest().map(KdlPack::problems).unwrap_or_default()
+    }
+
+    pub fn entries_to_resolve_again(&self) -> Vec<String> {
+        self.manifest()
+            .map(KdlPack::entries_to_resolve_again)
+            .unwrap_or_default()
     }
 }
