@@ -62,7 +62,7 @@ impl PackDocument for PackwizFolderPack {
 
     fn actions(&self, entry: &Entry) -> Actions {
         if entry.addon_item().is_none() {
-            return Actions::NONE;
+            return Actions::default();
         }
         let is_modrinth = entry.modrinth().is_some();
 
@@ -72,7 +72,7 @@ impl PackDocument for PackwizFolderPack {
             set_side: true,
             update: is_modrinth && !entry.is_pinned(),
             version_field: is_modrinth.then_some("version"),
-            ..Actions::NONE
+            ..Actions::default()
         }
     }
 

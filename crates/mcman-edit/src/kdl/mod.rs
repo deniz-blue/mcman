@@ -42,8 +42,8 @@ pub fn use_line(source: &AddonSource, side: Option<Side>) -> String {
 }
 
 pub fn actions(entry: &Entry) -> Actions {
-    if matches!(entry.item, Item::Pack { .. } | Item::OnDisk) {
-        return Actions::NONE;
+    if matches!(entry.item, Item::Pack | Item::OnDisk) {
+        return Actions::default();
     }
     let is_free = !entry
         .addon_item()

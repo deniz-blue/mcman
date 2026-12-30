@@ -189,7 +189,7 @@ impl App {
     pub(crate) fn newer(&self, entry: &Entry) -> Option<ReleaseFile> {
         let release = self.info(entry)?.newer.clone()?;
 
-        (entry.version() != Some(release.version_number.as_str())).then_some(release)
+        (entry.version.as_deref() != Some(release.version_number.as_str())).then_some(release)
     }
 
     pub(crate) fn updatable(&self) -> Vec<EntryId> {

@@ -69,6 +69,8 @@ pub struct Entry {
     pub folder: String,
     pub problem: Option<String>,
     pub meta: AddonMeta,
+    pub version: Option<String>,
+    pub is_disabled: bool,
     pub group_header: Option<Arc<PackHeader>>,
     pub item: Item,
     pub on_disk: Option<OnDisk>,
@@ -77,16 +79,11 @@ pub struct Entry {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Item {
-    Pack {
-        version: Option<String>,
-    },
+    Pack,
     Line(Line),
     Select(PackageSelection),
     Addon(AddonItem),
-    File {
-        version: Option<String>,
-        is_disabled: bool,
-    },
+    File,
     Folder,
     OnDisk,
     AsWritten(&'static str),
@@ -96,11 +93,9 @@ pub enum Item {
 pub struct AddonItem {
     pub listing: Listing,
     pub locked: Option<AddonSource>,
-    pub version: Option<String>,
     pub sha512: Option<String>,
     pub listed_in: ListedIn,
     pub is_pinned: bool,
-    pub is_disabled: bool,
 }
 
 impl AddonItem {
@@ -108,11 +103,9 @@ impl AddonItem {
         Self {
             listing,
             locked: None,
-            version: None,
             sha512: None,
             listed_in: ListedIn::Pack,
             is_pinned: false,
-            is_disabled: false,
         }
     }
 }
@@ -176,17 +169,6 @@ pub struct Actions {
     pub version_field: Option<&'static str>,
 }
 
-impl Actions {
-    pub const NONE: Actions = Actions {
-        remove: false,
-        relocate: false,
-        set_side: false,
-        update: false,
-        pin: false,
-        version_field: None,
-    };
-}
-
 impl Entry {
     pub fn new(id: EntryId, name: impl Into<String>, item: Item) -> Self {
         Self {
@@ -195,6 +177,8 @@ impl Entry {
             folder: String::new(),
             problem: None,
             meta: AddonMeta::default(),
+            version: None,
+            is_disabled: false,
             group_header: None,
             item,
             on_disk: None,
@@ -225,11 +209,7 @@ impl Entry {
     }
 
     pub fn is_an_addon(&self) -> bool {
-        matches!(self.item, Item::Addon(_) | Item::File { .. })
-    }
-
-    pub fn is_a_file(&self) -> bool {
-        matches!(self.item, Item::File { .. })
+        matches!(self.item, Item::Addon(_) | Item::File)
     }
 
     pub fn is_a_group(&self) -> bool {
@@ -241,7 +221,7 @@ impl Entry {
     }
 
     pub fn addon_kind(&self) -> Option<AddonKind> {
-        if self.is_a_file() {
+        if matches!(self.item, Item::File) {
             return Some(AddonKind::File);
         }
 
@@ -265,20 +245,6 @@ impl Entry {
         self.addon().and_then(AddonSource::channel)
     }
 
-    pub fn version(&self) -> Option<&str> {
-        match &self.item {
-            Item::Pack { version } | Item::File { version, .. } => version.as_deref(),
-            Item::Addon(addon) => addon.version.as_deref(),
-            Item::Line(Line::Platform(platform)) => {
-                platform.version.as_deref().or(platform.build.as_deref())
-            }
-            Item::Line(Line::Meta(meta)) => meta.get("version").map(String::as_str),
-            Item::Line(_) | Item::Select(_) | Item::Folder | Item::OnDisk | Item::AsWritten(_) => {
-                None
-            }
-        }
-    }
-
     pub fn is_pinned(&self) -> bool {
         self.addon_item().is_some_and(|addon| addon.is_pinned)
     }
@@ -293,35 +259,21 @@ impl Entry {
     }
 
     pub fn version_request(&self) -> VersionRequest<'_> {
-        let version = self.addon_item().and_then(|addon| addon.version.as_deref());
+        let version = self
+            .version
+            .as_deref()
+            .filter(|_| self.addon_item().is_some());
 
         VersionRequest::of(version, self.channel())
     }
 
-    pub fn sha512(&self) -> Option<&str> {
-        self.addon_item()?.sha512.as_deref()
-    }
-
-    pub fn is_disabled(&self) -> bool {
-        matches!(
-            self.item,
-            Item::Addon(AddonItem {
-                is_disabled: true,
-                ..
-            }) | Item::File {
-                is_disabled: true,
-                ..
-            }
-        )
-    }
-
     pub fn node_name(&self) -> &'static str {
         match &self.item {
-            Item::Pack { .. } | Item::OnDisk => "",
+            Item::Pack | Item::OnDisk => "",
             Item::Folder => Directory::NODE_NAME,
             Item::Line(line) => line.node_name(),
             Item::Select(_) => PackageSelection::NODE_NAME,
-            Item::Addon(_) | Item::File { .. } => Addon::NODE_NAME,
+            Item::Addon(_) | Item::File => Addon::NODE_NAME,
             Item::AsWritten(node) => node,
         }
     }
@@ -341,13 +293,13 @@ impl Entry {
 
     pub fn holds_entries(&self) -> bool {
         let can_hold = match &self.item {
-            Item::Pack { .. }
+            Item::Pack
             | Item::Folder
             | Item::Line(Line::Group(_) | Line::Directory { .. } | Line::Package(_)) => true,
             Item::Addon(_) => self.is_copied_folder(),
             Item::OnDisk => self.is_a_folder_on_disk(),
             Item::AsWritten(node) => *node == PackageBuild::NODE_NAME,
-            Item::Line(_) | Item::Select(_) | Item::File { .. } => false,
+            Item::Line(_) | Item::Select(_) | Item::File => false,
         };
 
         can_hold || !self.children.is_empty()

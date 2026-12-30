@@ -14,8 +14,8 @@ static NODES: LazyLock<Vec<NodeDescription>> = LazyLock::new(|| MANIFEST.reachab
 
 pub fn of_row(entry: &Entry) -> Option<&'static NodeDescription> {
     match entry.item {
-        Item::Pack { .. } => Some(&MANIFEST),
-        Item::OnDisk | Item::File { .. } => None,
+        Item::Pack => Some(&MANIFEST),
+        Item::OnDisk | Item::File => None,
         Item::Addon(_) => NODES.iter().find(|node| node.meaning == Addon::MEANING),
         Item::Line(_) | Item::Select(_) | Item::Folder | Item::AsWritten(_) => {
             NODES.iter().find(|node| node.name == entry.node_name())

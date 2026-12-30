@@ -72,7 +72,8 @@ fn list(pack: &KdlPack, entries: &[Entry], depth: usize, shown: &mut String) {
     for entry in entries {
         let actions = pack.actions(entry);
         let number = entry
-            .version()
+            .version
+            .as_ref()
             .map_or_else(String::new, |number| format!(" {number}"));
         let marks: String = [
             (" pinned", entry.is_pinned()),
@@ -151,7 +152,10 @@ server
 "
     );
     let top = pack.pack_entry();
-    assert_eq!((top.name.as_str(), top.version()), ("neko", Some("1.0")));
+    assert_eq!(
+        (top.name.as_str(), top.version.as_deref()),
+        ("neko", Some("1.0"))
+    );
     let luckperms = &entries[5].children[1].children[0];
     let here = luckperms.group_header.as_ref().expect("inside a group");
     assert!(here.loaders.contains(&"paper".to_owned()), "{here:?}");

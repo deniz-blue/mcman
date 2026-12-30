@@ -109,7 +109,7 @@ pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
     let title = app.title(entry);
 
     match &entry.item {
-        Item::Pack { .. } => (Icon::Pack, title),
+        Item::Pack => (Icon::Pack, title),
         Item::Line(ManifestLine::Platform(_)) => (Icon::Platform, title),
         Item::Line(ManifestLine::Target(_)) => (Icon::Target, title),
         Item::Line(ManifestLine::Meta(meta)) => (
@@ -134,7 +134,7 @@ pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         Item::OnDisk if entry.is_a_folder_on_disk() => {
             (folder_icon(app.is_open(entry)), as_folder(&title))
         }
-        Item::File { .. } | Item::OnDisk => (file_icon(&entry.name), title),
+        Item::File | Item::OnDisk => (file_icon(&entry.name), title),
         Item::Addon(_) if entry.addon().is_none() => (Icon::Box, title),
         Item::Addon(_) if entry.is_copied_folder() => (Icon::Box, contents_of(&entry.name)),
         Item::Addon(_) if entry.addon_kind() == Some(AddonKind::File) => {
@@ -197,10 +197,10 @@ fn source_icon(app: &App, entry: &Entry) -> Option<Icon> {
             &entry.name,
             app.is_open(entry),
         )),
-        Item::Pack { .. }
+        Item::Pack
         | Item::Line(_)
         | Item::Select(_)
-        | Item::File { .. }
+        | Item::File
         | Item::Folder
         | Item::OnDisk
         | Item::AsWritten(_) => format_icon(entry),
@@ -453,9 +453,9 @@ pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<ListedRow
 
 fn count_as_child(child: &Entry) -> usize {
     match &child.item {
-        Item::Addon(_) | Item::File { .. } | Item::Line(ManifestLine::Include(_)) => 1,
+        Item::Addon(_) | Item::File | Item::Line(ManifestLine::Include(_)) => 1,
         Item::OnDisk if !child.is_a_folder_on_disk() => 1,
-        Item::Pack { .. }
+        Item::Pack
         | Item::Line(_)
         | Item::Select(_)
         | Item::Folder
@@ -490,7 +490,7 @@ fn copied_count(app: &App, entry: &Entry) -> Line<'static> {
 }
 
 pub(super) fn version_style(app: &App, entry: &Entry) -> Style {
-    if entry.is_pinned() || entry.version().is_some() {
+    if entry.is_pinned() || entry.version.is_some() {
         Style::new()
     } else {
         app.colors.dim
@@ -500,7 +500,7 @@ pub(super) fn version_style(app: &App, entry: &Entry) -> Style {
 pub(super) fn known_version(app: &App, entry: &Entry) -> Option<Span<'static>> {
     let info = app.info(entry);
     let looked_up = info.and_then(|info| info.version_number.clone());
-    let written = entry.version().map(str::to_owned);
+    let written = entry.version.clone();
     let number = match app.settings.versions {
         VersionStyle::Numbers => looked_up.or(written),
         VersionStyle::AsWritten => written.or(looked_up),
@@ -535,14 +535,14 @@ fn size_on_disk(app: &App, entry: &Entry) -> Line<'static> {
 }
 
 fn version(app: &App, entry: &Entry) -> Line<'static> {
-    let written = || Line::raw(entry.version().unwrap_or_default().to_owned());
+    let written = || Line::raw(entry.version.clone().unwrap_or_default());
 
     match &entry.item {
         _ if app.problem_of(entry).is_some() => {
             Line::styled(app.icons().icon(Icon::Error), app.colors.bad)
         }
-        Item::Pack { .. } | Item::Line(ManifestLine::Meta(_)) => written(),
-        _ if entry.is_disabled() => Line::styled("disabled", app.colors.dim),
+        Item::Pack | Item::Line(ManifestLine::Meta(_)) => written(),
+        _ if entry.is_disabled => Line::styled("disabled", app.colors.dim),
         Item::Line(ManifestLine::Platform(_)) if entry.follows_latest() => {
             Line::styled("latest", app.colors.dim)
         }
@@ -573,7 +573,7 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
             }
         }
         Item::Addon(_) if entry.addon_kind() == Some(AddonKind::File) => size_on_disk(app, entry),
-        Item::Line(_) | Item::Addon(_) | Item::File { .. } | Item::Folder | Item::AsWritten(_) => {
+        Item::Line(_) | Item::Addon(_) | Item::File | Item::Folder | Item::AsWritten(_) => {
             known_version(app, entry)
                 .map(Line::from)
                 .unwrap_or_default()
@@ -609,12 +609,12 @@ fn source(app: &App, entry: &Entry) -> String {
     match &entry.item {
         _ if is_beside_the_name => String::new(),
         Item::Line(ManifestLine::Target(_)) => target_type(entry),
-        Item::File { .. } if icons.has_pictures() => String::new(),
-        Item::Pack { .. }
+        Item::File if icons.has_pictures() => String::new(),
+        Item::Pack
         | Item::Line(_)
         | Item::Select(_)
         | Item::Addon(_)
-        | Item::File { .. }
+        | Item::File
         | Item::Folder
         | Item::OnDisk
         | Item::AsWritten(_) => written().to_owned(),

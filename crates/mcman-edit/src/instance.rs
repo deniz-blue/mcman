@@ -158,18 +158,15 @@ impl InstanceDocument {
         let is_disabled = content.file_name != base;
         let item = match source {
             Some(source) => Item::Addon(AddonItem {
-                version,
-                is_disabled,
                 sha512: sha512.map(str::to_owned),
                 ..AddonItem::of(Listing::Addon(source))
             }),
-            None => Item::File {
-                version,
-                is_disabled,
-            },
+            None => Item::File,
         };
         let mut entry = Entry::new(EntryId(path.to_owned()), name, item);
         entry.folder = content.folder.to_owned();
+        entry.version = version;
+        entry.is_disabled = is_disabled;
 
         entry
     }
@@ -382,7 +379,7 @@ impl PackDocument for InstanceDocument {
             remove: entry.is_an_addon(),
             update: is_modrinth,
             version_field: is_modrinth.then_some("version"),
-            ..Actions::NONE
+            ..Actions::default()
         }
     }
 

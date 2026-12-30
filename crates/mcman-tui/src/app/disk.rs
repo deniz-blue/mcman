@@ -117,7 +117,7 @@ impl App {
     fn graft(&mut self, entries: &mut [Entry], seen: &mut HashMap<PathBuf, usize>) {
         for entry in entries {
             match entry.item {
-                Item::File { .. } => {
+                Item::File => {
                     let path = self.file.contents_root().join(&entry.id.0);
                     entry.on_disk = Some(OnDisk::File { path, size: None });
                 }
@@ -129,7 +129,7 @@ impl App {
                 Item::Addon(_) if entry.addon_kind() == Some(AddonKind::File) => {
                     entry.on_disk = Some(self.describe_file(&entry.name));
                 }
-                Item::Pack { .. }
+                Item::Pack
                 | Item::Line(_)
                 | Item::Select(_)
                 | Item::Addon(_)

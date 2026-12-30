@@ -46,14 +46,7 @@ fn metafile_at(pack: &PackwizFolderPack, path: &str) -> Option<DocumentMut> {
 fn file(pack: &PackwizFolderPack, path: &str, name: &str) -> Entry {
     let id = EntryId(path.to_owned());
     let described = metafile_at(pack, path).map(|metafile| described(id.clone(), name, &metafile));
-    let mut entry = described.unwrap_or_else(|| {
-        let item = Item::File {
-            version: None,
-            is_disabled: false,
-        };
-
-        Entry::new(id, name, item)
-    });
+    let mut entry = described.unwrap_or_else(|| Entry::new(id, name, Item::File));
     entry.folder = path[..path.len() - name.len()]
         .trim_end_matches('/')
         .to_owned();

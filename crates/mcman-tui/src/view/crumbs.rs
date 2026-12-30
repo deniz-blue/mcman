@@ -157,7 +157,8 @@ impl TitleBar {
         let room = |right: &Line| usize::from(width).saturating_sub(right.width() + 1);
         let mut version = app
             .top
-            .version()
+            .version
+            .as_ref()
             .filter(|_| app.shows_the_tree())
             .map(|version| format!(" {version}"))
             .unwrap_or_default();

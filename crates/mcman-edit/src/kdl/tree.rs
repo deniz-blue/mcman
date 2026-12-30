@@ -58,11 +58,10 @@ pub fn pack_entry(text: &str, name: &str) -> Entry {
         field.and_then(|field| field.value.clone())
     };
     let name = written("name").unwrap_or_else(|| name.to_owned());
-    let pack = Item::Pack {
-        version: written("version"),
-    };
+    let mut entry = Entry::new(EntryId::of_the_pack(), name, Item::Pack);
+    entry.version = written("version");
 
-    Entry::new(EntryId::of_the_pack(), name, pack)
+    entry
 }
 
 fn pack_fields(text: &str) -> Vec<EntryField> {
@@ -161,8 +160,8 @@ impl Reading<'_> {
 
     fn update_version(&self, entry: &mut Entry) {
         let updated = self.updated.get(&entry.name);
-        if let (Item::Addon(addon), Some(number)) = (&mut entry.item, updated) {
-            addon.version = Some(number.clone());
+        if let Some(number) = updated.filter(|_| matches!(entry.item, Item::Addon(_))) {
+            entry.version = Some(number.clone());
         }
     }
 

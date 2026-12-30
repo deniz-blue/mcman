@@ -534,7 +534,7 @@ impl App {
         let is_setting = |entry: &Entry| {
             matches!(
                 entry.item,
-                Item::Pack { .. } | Item::Line(Line::Platform(_) | Line::Meta(_))
+                Item::Pack | Item::Line(Line::Platform(_) | Line::Meta(_))
             )
         };
 

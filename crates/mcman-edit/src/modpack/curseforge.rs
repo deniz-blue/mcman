@@ -180,12 +180,11 @@ fn listed_entry(file: &CurseForgeManifestFile) -> Entry {
         version: Some(version.clone()),
         channel: None,
     });
-    let item = Item::Addon(AddonItem {
-        version: Some(version),
-        ..AddonItem::of(Listing::Addon(addon))
-    });
+    let item = Item::Addon(AddonItem::of(Listing::Addon(addon)));
+    let mut entry = Entry::new(listed_id(file.project_id), project, item);
+    entry.version = Some(version);
 
-    Entry::new(listed_id(file.project_id), project, item)
+    entry
 }
 
 fn listed_details(file: &CurseForgeManifestFile) -> Vec<(&'static str, String)> {
@@ -256,11 +255,11 @@ impl PackDocument for CurseForgeDocument {
 
     fn actions(&self, entry: &Entry) -> Actions {
         if entry.addon_item().is_none() {
-            let remove = entry.is_a_file() && is_override(entry);
+            let remove = is_override(entry);
 
             return Actions {
                 remove,
-                ..Actions::NONE
+                ..Actions::default()
             };
         }
 
@@ -268,7 +267,7 @@ impl PackDocument for CurseForgeDocument {
             remove: true,
             update: true,
             version_field: Some("version"),
-            ..Actions::NONE
+            ..Actions::default()
         }
     }
 

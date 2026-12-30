@@ -404,10 +404,7 @@ impl App {
     }
 
     fn folders_to_suggest(&self, container: &Entry) -> Vec<Folder> {
-        if !matches!(
-            container.item,
-            Item::Pack { .. } | Item::Line(Line::Group(_))
-        ) {
+        if !matches!(container.item, Item::Pack | Item::Line(Line::Group(_))) {
             return Vec::new();
         }
         let header = self.header_of(Some(container));

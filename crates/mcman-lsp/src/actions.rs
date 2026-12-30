@@ -126,10 +126,7 @@ async fn add_needed(
         });
     let wanted = AddonSource::Modrinth(ModrinthAddon::new(
         &modrinth.id,
-        entry
-            .version()
-            .map(str::to_owned)
-            .filter(|_| entry.is_pinned()),
+        entry.version.clone().filter(|_| entry.is_pinned()),
     ));
     let kind = ProjectKind::in_folder(&entry.folder, &entries.header().loaders);
     let needed: Vec<_> = plan_addition(context, &without, &wanted, &beside, kind)

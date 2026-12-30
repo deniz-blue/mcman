@@ -77,11 +77,7 @@ fn set_pack_field(
 
 fn file_entry(id: &str, shown_at: &str, side: Option<Side>) -> Entry {
     let (folder, name) = shown_at.rsplit_once('/').unwrap_or(("", shown_at));
-    let item = Item::File {
-        version: None,
-        is_disabled: false,
-    };
-    let mut entry = Entry::new(EntryId(id.to_owned()), name, item);
+    let mut entry = Entry::new(EntryId(id.to_owned()), name, Item::File);
     entry.folder = folder.to_owned();
     entry.meta.side = side;
 
@@ -89,7 +85,7 @@ fn file_entry(id: &str, shown_at: &str, side: Option<Side>) -> Entry {
 }
 
 fn is_override(entry: &Entry) -> bool {
-    entry.id.0 != joined(&entry.folder, &entry.name)
+    matches!(entry.item, Item::File) && entry.id.0 != joined(&entry.folder, &entry.name)
 }
 
 fn in_pack(files: &FilesByPath, id: &EntryId, is_an_override: bool) -> Vec<(&'static str, String)> {

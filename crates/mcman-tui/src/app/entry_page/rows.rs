@@ -232,9 +232,9 @@ impl App {
 
     pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
         let mut parts = match entry.item {
-            Item::Pack { .. } => self.pack_parts(entry),
+            Item::Pack => self.pack_parts(entry),
             Item::Line(Line::Target(_)) => self.target_parts(entry),
-            Item::Addon(_) | Item::File { .. } => self.addon_parts(entry),
+            Item::Addon(_) | Item::File => self.addon_parts(entry),
             Item::Line(_) | Item::Select(_) | Item::Folder | Item::OnDisk | Item::AsWritten(_) => {
                 self.node_parts(entry)
             }

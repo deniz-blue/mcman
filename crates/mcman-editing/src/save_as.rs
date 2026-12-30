@@ -124,7 +124,7 @@ pub fn left_behind_by_saving_as(
         left.push(format!("fields and files only {} has", file.format_name()));
     }
     if format != OutputFormat::Pack(PackFormat::Packweave) {
-        for entry in addons().filter(|entry| entry.is_disabled()) {
+        for entry in addons().filter(|entry| entry.is_disabled) {
             left.push(format!("{} is turned off, and will be on", entry.name));
         }
     }

@@ -54,7 +54,7 @@ impl EntryKey {
         Some(EntryKey {
             project: modrinth.id.clone(),
             version_id: entry.modrinth_version_id().map(str::to_owned),
-            version: entry.version().map(str::to_owned),
+            version: entry.version.clone(),
             channel: entry.channel(),
             loader: modrinth.loader.clone(),
             folder: entry.folder.clone(),
@@ -68,7 +68,7 @@ impl ProjectInfo {
     pub fn update_for(&self, entry: &Entry) -> Option<&ReleaseFile> {
         self.newer
             .as_ref()
-            .filter(|release| entry.version() != Some(release.version_number.as_str()))
+            .filter(|release| entry.version.as_deref() != Some(release.version_number.as_str()))
     }
 }
 
@@ -77,6 +77,7 @@ pub type Projects = HashMap<EntryKey, ProjectInfo>;
 struct ProjectLookup<'a> {
     entry: &'a Entry,
     project: &'a str,
+    sha512: Option<&'a str>,
     loaders: Vec<String>,
     minecraft: Option<String>,
 }
@@ -94,6 +95,7 @@ fn wanted_in<'a>(entries: &'a [Entry], pack: &PackHeader) -> Vec<ProjectLookup<'
             Some(ProjectLookup {
                 entry,
                 project: &modrinth.id,
+                sha512: entry.addon_item().and_then(|addon| addon.sha512.as_deref()),
                 loaders,
                 minecraft: header.minecraft().map(str::to_owned),
             })
@@ -258,7 +260,7 @@ async fn latest_by_hash(
     let mut groups: BTreeMap<Filters, Vec<(&ProjectLookup, &str)>> = BTreeMap::new();
 
     for wanted in wanted {
-        if let Some(hash) = wanted.entry.sha512() {
+        if let Some(hash) = wanted.sha512 {
             let types = types_from(least_stable_to_offer(wanted, held)).len();
             let filters = (wanted.loaders.clone(), wanted.minecraft.clone(), types);
             let group = groups.entry(filters);
@@ -301,7 +303,7 @@ async fn latest_by_project(
 ) -> Result<HashMap<EntryId, Latest>> {
     let unhashed = wanted.iter().filter(|wanted| {
         current_of(wanted, held).is_none() && wanted.entry.is_pinned()
-            || wanted.entry.sha512().is_none() && wanted.entry.modrinth_version_id().is_some()
+            || wanted.sha512.is_none() && wanted.entry.modrinth_version_id().is_some()
     });
     let asked: Vec<_> = unhashed
         .map(|wanted| async move {
@@ -317,7 +319,7 @@ async fn latest_by_project(
 
     while let Some(answer) = requests.next().await {
         let (wanted, versions) = answer?;
-        let pin = wanted.entry.version();
+        let pin = wanted.entry.version.as_deref();
         let channel = wanted.entry.channel().unwrap_or_default();
         let taken = select_version(&versions, VersionRequest::Latest(channel));
         let pinned_at = versions.iter().position(|version| {

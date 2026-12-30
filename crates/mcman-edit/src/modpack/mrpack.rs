@@ -367,11 +367,11 @@ impl PackDocument for MrpackDocument {
 
     fn actions(&self, entry: &Entry) -> Actions {
         let Item::Addon(addon) = &entry.item else {
-            let remove = entry.is_a_file() && is_override(entry);
+            let remove = is_override(entry);
 
             return Actions {
                 remove,
-                ..Actions::NONE
+                ..Actions::default()
             };
         };
         let is_known = addon.listing.addon().is_some();

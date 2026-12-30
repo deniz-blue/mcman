@@ -157,7 +157,7 @@ impl App {
         if version_is_picked_from_a_list(entry) {
             self.open_versions_of_entry(entry);
         } else {
-            let written = entry.version().map(str::to_owned);
+            let written = entry.version.clone();
             self.start_typing(field.to_owned(), FieldKind::Text, written);
         }
     }

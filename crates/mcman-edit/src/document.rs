@@ -117,7 +117,7 @@ impl dyn PackDocument {
         if let Some(manifest) = self.manifest() {
             return manifest.takes(entry);
         }
-        let is_a_place_for_files = matches!(entry.item, Item::Pack { .. } | Item::Folder);
+        let is_a_place_for_files = matches!(entry.item, Item::Pack | Item::Folder);
 
         is_a_place_for_files
             .then_some(Addon::NODE_NAME)

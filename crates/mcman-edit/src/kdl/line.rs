@@ -35,7 +35,17 @@ pub fn entry_of(node: &KdlNode, id: EntryId, description: Option<&NodeDescriptio
         }
     };
 
-    Entry::new(id, name, Item::Line(line))
+    let version = if let Line::Platform(platform) = &line {
+        platform.version.clone().or_else(|| platform.build.clone())
+    } else if let Line::Meta(meta) = &line {
+        meta.get("version").cloned()
+    } else {
+        None
+    };
+    let mut entry = Entry::new(id, name, Item::Line(line));
+    entry.version = version;
+
+    entry
 }
 
 fn first_argument(node: &KdlNode, node_name: &str) -> String {
@@ -71,12 +81,13 @@ fn used(id: EntryId, source: &AddonSource, node: &KdlNode) -> Entry {
         (written_name, Listing::Addon(source.clone()))
     };
     let item = Item::Addon(AddonItem {
-        version: source.version().map(str::to_owned),
         is_pinned: exact_version(source.version()).is_some(),
         ..AddonItem::of(listing)
     });
+    let mut entry = Entry::new(id, name, item);
+    entry.version = source.version().map(str::to_owned);
 
-    Entry::new(id, name, item)
+    entry
 }
 
 pub fn details(node: &KdlNode) -> Vec<(&'static str, String)> {

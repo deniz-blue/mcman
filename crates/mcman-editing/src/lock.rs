@@ -78,8 +78,8 @@ impl LockedVersions {
         let Item::Addon(addon) = &mut entry.item else {
             return;
         };
-        let version = addon.version.take();
-        addon.version = version.or_else(|| version_of(&locked.resolved));
+        let written = entry.version.take();
+        entry.version = written.or_else(|| version_of(&locked.resolved));
         let download = modrinth_download(locked);
         let origin = download.and_then(|download| download.modrinth.as_ref());
         let (Some(download), Some(origin)) = (download, origin) else {

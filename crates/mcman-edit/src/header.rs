@@ -8,9 +8,7 @@ use crate::{Entry, EntryId, Item, PackHeader};
 
 impl PackHeader {
     pub(crate) fn pack_entry(&self) -> Entry {
-        let pack = Item::Pack { version: None };
-
-        Entry::new(EntryId::of_the_pack(), self.name.clone(), pack)
+        Entry::new(EntryId::of_the_pack(), self.name.clone(), Item::Pack)
     }
 
     pub(crate) fn version_details(&self) -> Vec<(&'static str, String)> {

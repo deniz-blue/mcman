@@ -204,10 +204,8 @@ impl PackweaveDocument {
         };
         let listing = addon.map_or(Listing::Unnamed(AddonKind::Download), Listing::Addon);
         let item = Item::Addon(AddonItem {
-            version: number,
             sha512: source.sha512.clone(),
             is_pinned: written["pinned"].as_bool() == Some(true),
-            is_disabled: content.disabled,
             ..AddonItem::of(listing)
         });
 
@@ -217,6 +215,8 @@ impl PackweaveDocument {
             .map(|folder| folder.to_string())
             .unwrap_or_default();
         entry.meta.side = Some(content.runs_on());
+        entry.version = number;
+        entry.is_disabled = content.disabled;
 
         Some(entry)
     }
@@ -525,12 +525,12 @@ impl PackDocument for PackweaveDocument {
 
     fn actions(&self, entry: &Entry) -> Actions {
         let Item::Addon(addon) = &entry.item else {
-            let is_listed = entry.is_a_file() && is_override(entry);
+            let is_listed = is_override(entry);
 
             return Actions {
                 remove: is_listed,
                 set_side: is_listed,
-                ..Actions::NONE
+                ..Actions::default()
             };
         };
         let is_known = addon.listing.addon().is_some();
@@ -540,7 +540,7 @@ impl PackDocument for PackweaveDocument {
             set_side: true,
             update: is_known && !addon.is_pinned,
             version_field: is_known.then_some("version"),
-            ..Actions::NONE
+            ..Actions::default()
         }
     }
 
