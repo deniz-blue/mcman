@@ -8,7 +8,10 @@ use mcman_kdl::{
 };
 use miette::SourceSpan;
 
-use crate::{kdl::nodes, EditError, EntryId, InsertionPoint};
+use crate::{
+    kdl::{nodes, KdlPack},
+    EditError, EntryId, InsertionPoint,
+};
 
 pub struct ManifestDraft {
     pub text: String,
@@ -16,10 +19,15 @@ pub struct ManifestDraft {
 }
 
 impl ManifestDraft {
-    pub fn of(text: &str) -> Result<Self, EditError> {
+    pub fn of(pack: &KdlPack) -> Result<Self, EditError> {
+        let read = &pack.analysis.read;
+        if let Some(error) = &read.syntax_error {
+            return Err(EditError::Invalid(error.message.clone()));
+        }
+
         Ok(Self {
-            document: parsed(text)?,
-            text: text.to_owned(),
+            document: read.document.clone(),
+            text: pack.text.clone(),
         })
     }
 
@@ -100,7 +108,10 @@ impl ManifestDraft {
             InsertionPoint::Into(id) => {
                 let owner = nodes::node(&self.document, id)?;
                 let close = self.closing_brace(owner)?;
-                let indent = match nodes::children(owner).last() {
+                let indent = match nodes::children(owner)
+                    .last()
+                    .filter(|last| self.starts_a_row(self.row_of(last).start))
+                {
                     Some(last) => self.indent_of(last).to_owned(),
                     None => format!("{}{}", self.indent_of(owner), indent_unit(&self.text)),
                 };
@@ -175,14 +186,20 @@ impl ManifestDraft {
 
     fn open_block(&mut self, id: &EntryId) -> Result<(), EditError> {
         let line = nodes::node(&self.document, id)?;
+        let row = format!("{}{}", newline_of(&self.text), self.indent_of(line));
         if line.children().is_some() {
+            let close = self.closing_brace(line)?;
+            let last = self.text[..close].trim_end_matches([' ', '\t']).len();
+            if !self.starts_a_row(last) {
+                self.replace(last..close, &row)?;
+            }
+
             return Ok(());
         }
         let start = nodes::start(line);
         let header_end = start + self.text[start..end_of(line.span())].trim_end().len();
-        let block = format!(" {{{}{}}}", newline_of(&self.text), self.indent_of(line));
 
-        self.replace(header_end..header_end, &block)
+        self.replace(header_end..header_end, &format!(" {{{row}}}"))
     }
 
     fn closing_brace(&self, owner: &KdlNode) -> Result<usize, EditError> {

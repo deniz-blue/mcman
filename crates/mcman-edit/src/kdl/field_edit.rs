@@ -30,12 +30,11 @@ impl ManifestDraft {
             .iter()
             .find(|entry| entry.entry.name == name)
             .map_or(Position::Property, |entry| entry.position);
-        let is_written = value.is_some();
-        let before = fields::written(line, name, position);
-        self.set_entry(id, name, position, value)?;
-        if fields::written(nodes::node(&self.document, id)?, name, position) == before {
+        if fields::entry_of(line, name, position).map(KdlEntry::value) == value.as_ref() {
             return Ok(());
         }
+        let is_written = value.is_some();
+        self.set_entry(id, name, position, value)?;
         let picks_a_kind = described.iter().any(|entry| {
             entry.entry.name == name && matches!(entry.entry.values, ValueKind::Variant)
         });
@@ -81,13 +80,15 @@ impl ManifestDraft {
     ) -> Result<(), EditError> {
         let line = nodes::node(&self.document, id)?;
         let (after, entry) = match position {
-            Position::Property => (line.entries().last(), KdlEntry::new_prop(name, value)),
-            Position::Argument(index) | Position::ArgumentOrProperty(index) => {
+            Position::Argument(index) | Position::ArgumentOrProperty(index)
+                if index == 0 || line.entry(index - 1).is_some() =>
+            {
                 let previous = index.checked_sub(1).and_then(|at| line.entry(at));
-                if index > 0 && previous.is_none() {
-                    return Ok(());
-                }
                 (previous, KdlEntry::new(value))
+            }
+            Position::Argument(_) => return Err(EditError::Unsupported),
+            Position::Property | Position::ArgumentOrProperty(_) => {
+                (line.entries().last(), KdlEntry::new_prop(name, value))
             }
         };
         let at = end_of(after.map_or_else(|| line.name().span(), KdlEntry::span));

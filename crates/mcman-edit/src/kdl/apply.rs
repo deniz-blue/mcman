@@ -18,7 +18,7 @@ use crate::{
 };
 
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
-    let mut draft = ManifestDraft::of(&pack.text)?;
+    let mut draft = ManifestDraft::of(pack)?;
     let mut updated = pack.updated.clone();
     let id = match edit {
         Edit::Add { place, addon } => {
@@ -74,7 +74,7 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
 
 impl KdlPack {
     pub fn replace_source(&mut self, id: &EntryId, source: &AddonSource) -> Result<(), EditError> {
-        let mut draft = ManifestDraft::of(&self.text)?;
+        let mut draft = ManifestDraft::of(self)?;
         let line = nodes::node(&draft.document, id)?;
         written_source(line)?;
         let after_the_name = end_of(line.name().span());

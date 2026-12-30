@@ -32,6 +32,7 @@ pub struct Manifest {
 
 #[derive(Clone)]
 pub struct ReadManifest {
+    pub syntax_error: Option<DecodeError>,
     pub document: KdlDocument,
     pub manifest: Manifest,
     pub errors: Vec<DecodeError>,
@@ -49,6 +50,7 @@ impl Manifest {
         let (manifest, errors) = Self::read_recovering(&recovered);
 
         ReadManifest {
+            syntax_error: recovered.errors.first().cloned(),
             document: recovered.document,
             manifest,
             errors,

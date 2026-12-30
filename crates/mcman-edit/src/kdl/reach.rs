@@ -1,14 +1,23 @@
 use miette::SourceSpan;
 
-use crate::{kdl::KdlPack, EntryId};
+use crate::{
+    kdl::{nodes, KdlPack},
+    EntryId,
+};
 
 impl KdlPack {
     pub fn entries_in_target(&self, target: &EntryId) -> Vec<EntryId> {
-        let id_at = |span: SourceSpan| self.analysis.ids_by_start.get(&span.offset());
+        let id_at = |span: SourceSpan| {
+            let document = &self.analysis.read.document;
+            let id = nodes::id_of(&nodes::path_at(document, span.offset()));
+            let found = nodes::node(document, &id).ok()?;
+
+            (nodes::start(found) == span.offset()).then_some(id)
+        };
         let targets = &self.analysis.flat.targets;
         let Some(reached) = targets
             .iter()
-            .find(|reached| id_at(reached.target.span) == Some(target))
+            .find(|reached| id_at(reached.target.span).as_ref() == Some(target))
         else {
             return Vec::new();
         };
@@ -21,7 +30,6 @@ impl KdlPack {
             .chain(addons)
             .chain(packages)
             .filter_map(id_at)
-            .cloned()
             .collect()
     }
 }

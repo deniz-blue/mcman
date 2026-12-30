@@ -1,6 +1,5 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 
-use kdl::KdlNode;
 use mcman_kdl::DecodeError;
 use mcman_model::{
     flat::{self, FlatManifest},
@@ -8,10 +7,7 @@ use mcman_model::{
 };
 use miette::Diagnostic;
 
-use crate::{
-    kdl::{nodes, tree},
-    Entry, EntryId,
-};
+use crate::{kdl::tree, Entry};
 
 #[derive(Clone)]
 pub struct Analysis {
@@ -19,7 +15,6 @@ pub struct Analysis {
     pub flat: FlatManifest,
     pub problems: Vec<DecodeError>,
     pub entries: Vec<Entry>,
-    pub ids_by_start: HashMap<usize, EntryId>,
 }
 
 impl Analysis {
@@ -36,24 +31,12 @@ impl Analysis {
         });
         let problems: Vec<DecodeError> = read.errors.iter().cloned().chain(unflattened).collect();
         let entries = tree::entries(&read, updated, &problems);
-        let mut ids_by_start = HashMap::new();
-        map_starts(read.document.nodes(), &mut Vec::new(), &mut ids_by_start);
 
         Self {
             read,
             flat,
             problems,
             entries,
-            ids_by_start,
         }
-    }
-}
-
-fn map_starts(lines: &[KdlNode], above: &mut Vec<usize>, found: &mut HashMap<usize, EntryId>) {
-    for (index, line) in lines.iter().enumerate() {
-        above.push(index);
-        found.insert(nodes::start(line), nodes::id_of(above));
-        map_starts(nodes::children(line), above, found);
-        above.pop();
     }
 }
