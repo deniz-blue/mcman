@@ -3,7 +3,7 @@ use mcman_kdl::{DescribedEntry, KdlNamedNode, Position, ValueKind};
 use mcman_model::manifest::TargetMeta;
 
 use crate::{
-    kdl::{describe, draft::ManifestDraft, fields, nodes, spacing},
+    kdl::{describe, draft::ManifestDraft, fields, nodes},
     EditError, EntryId, InsertionPoint,
 };
 
@@ -46,7 +46,7 @@ impl ManifestDraft {
             } else {
                 InsertionPoint::Before(nodes::id_of(&[0]))
             };
-            let mut line = spacing::on_its_own_line(KdlNode::new(TargetMeta::NODE_NAME));
+            let mut line = KdlNode::new(TargetMeta::NODE_NAME);
             set_property(&mut line, name, value);
             self.put_line(&place, line)?;
         }

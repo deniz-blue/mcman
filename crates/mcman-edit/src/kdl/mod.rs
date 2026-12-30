@@ -16,7 +16,6 @@ use crate::{
 
 mod analysis;
 mod apply;
-mod comments;
 mod describe;
 mod draft;
 mod field_edit;
@@ -26,7 +25,6 @@ mod line;
 mod nodes;
 mod presence;
 mod reach;
-mod spacing;
 mod tree;
 
 pub use describe::blank_fields;

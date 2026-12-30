@@ -11,15 +11,15 @@ use crate::{
     entry_name,
     kdl::{
         describe,
-        draft::ManifestDraft,
+        draft::{CommentsAbove, ManifestDraft},
         field_edit::{remove_entry, set_property},
-        nodes, spacing, use_node, KdlPack,
+        nodes, use_node, KdlPack,
     },
     Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon, ReleaseFile,
 };
 
 pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditError> {
-    let mut draft = ManifestDraft::parse(&pack.text)?;
+    let mut draft = ManifestDraft::of(&pack.analysis.read)?;
     let mut updated = pack.updated.clone();
     let id = match edit {
         Edit::Add { place, addon } => {
@@ -34,12 +34,12 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
             fields,
         } => Some(add_node(&mut draft, place, node, fields)?),
         Edit::Remove { id } => {
-            draft.take_line(id)?;
+            draft.cut(id, CommentsAbove::Stay)?;
             None
         }
         Edit::Move { id, place } => {
             let place = after_removal(place, id)?;
-            let line = draft.take_line(id)?;
+            let line = draft.cut(id, CommentsAbove::Move)?;
             Some(draft.put_line(&place, line)?)
         }
         Edit::SetSide { id, side } => {
@@ -80,7 +80,7 @@ pub fn apply(pack: &mut KdlPack, edit: &Edit) -> Result<Option<EntryId>, EditErr
 
 impl KdlPack {
     pub fn replace_source(&mut self, id: &EntryId, source: &AddonSource) -> Result<(), EditError> {
-        let mut draft = ManifestDraft::parse(&self.text)?;
+        let mut draft = ManifestDraft::of(&self.analysis.read)?;
         let line = draft.line_mut(id)?;
         written_source(line)?;
         while let Some(at) = line.entries().iter().position(|entry| !is_setting(entry)) {
@@ -107,12 +107,12 @@ fn add_node(
     name: &str,
     fields: &[(String, KdlValue)],
 ) -> Result<EntryId, EditError> {
-    let mut line = spacing::on_its_own_line(KdlNode::new(name));
+    let mut line = KdlNode::new(name);
     let takes_children = describe::of_the_file()
         .child(name)
         .is_some_and(|description| !description.children.is_empty());
     if takes_children {
-        spacing::ensure_block(&mut line);
+        line.ensure_children();
     }
     let id = draft.put_line(place, line)?;
     for (field, value) in fields {
@@ -141,14 +141,13 @@ fn add(
         .side
         .filter(|side| *side != pack.inherited_side(&place));
     if let Some(folder) = new_folder {
-        let mut directory = spacing::on_its_own_line(KdlNode::new(Directory::NODE_NAME));
+        let mut directory = KdlNode::new(Directory::NODE_NAME);
         directory.push(folder);
-        spacing::ensure_block(&mut directory);
+        directory.ensure_children();
         place = InsertionPoint::Into(draft.put_line(&place, directory)?);
     }
-    let line = spacing::on_its_own_line(use_node(&addon.source, side));
 
-    draft.put_line(&place, line)
+    draft.put_line(&place, use_node(&addon.source, side))
 }
 
 fn directory_for(entries: &[Entry], addon: &NewAddon) -> Option<EntryId> {
