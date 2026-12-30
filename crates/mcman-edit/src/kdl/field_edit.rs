@@ -105,6 +105,7 @@ pub fn set_property(line: &mut KdlNode, name: &str, value: Option<KdlValue>) {
     match line
         .entries_mut()
         .iter_mut()
+        .rev()
         .find(|entry| is_named(entry, name))
     {
         Some(entry) => change_value(entry, value),
@@ -132,7 +133,7 @@ fn set_argument(line: &mut KdlNode, index: usize, value: Option<KdlValue>) {
     }
 }
 
-fn remove_entry(line: &mut KdlNode, at: usize) {
+pub fn remove_entry(line: &mut KdlNode, at: usize) {
     let removed = line.entries_mut().remove(at);
     let written_before = removed.format().map(|format| format.leading.as_str());
     let Some(comment) = written_before.filter(|text| !text.trim().is_empty()) else {

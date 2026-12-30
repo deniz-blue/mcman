@@ -1,4 +1,4 @@
-use kdl::{KdlNode, KdlValue};
+use kdl::{KdlEntry, KdlNode, KdlValue};
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{modrinth::looks_like_version_id, Addon, AddonMeta, AddonSource},
@@ -10,7 +10,10 @@ use mcman_types::Side;
 use crate::{
     entry_name,
     kdl::{
-        describe, draft::ManifestDraft, field_edit::set_property, nodes, spacing, use_node, KdlPack,
+        describe,
+        draft::ManifestDraft,
+        field_edit::{remove_entry, set_property},
+        nodes, spacing, use_node, KdlPack,
     },
     Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon, PackDocument, ReleaseFile,
 };
@@ -81,17 +84,22 @@ impl KdlPack {
         let mut draft = ManifestDraft::parse(&self.text)?;
         let line = draft.line_mut(id)?;
         written_source(line)?;
-        let settings = line.entries().iter().filter(|entry| {
-            entry
-                .name()
-                .is_some_and(|name| name.value().starts_with("meta:"))
-        });
-        let mut entries = source.to_kdl(Addon::NODE_NAME).entries().to_vec();
-        entries.extend(settings.cloned());
-        *line.entries_mut() = entries;
+        while let Some(at) = line.entries().iter().position(|entry| !is_setting(entry)) {
+            remove_entry(line, at);
+        }
+        let written = source.to_kdl(Addon::NODE_NAME);
+        for (at, entry) in written.entries().iter().enumerate() {
+            line.entries_mut().insert(at, entry.clone());
+        }
 
         self.set_checked_text(draft.written_like(&self.text))
     }
+}
+
+fn is_setting(entry: &KdlEntry) -> bool {
+    entry
+        .name()
+        .is_some_and(|name| name.value().starts_with("meta:"))
 }
 
 fn add_node(
