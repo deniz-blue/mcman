@@ -280,11 +280,6 @@ impl Entry {
         matches!(self.row, Row::Addon(_) | Row::File(_))
     }
 
-    pub fn is_unnamed(&self) -> bool {
-        self.addon_row()
-            .is_some_and(|row| matches!(row.listing, Listing::Unnamed(_)))
-    }
-
     pub fn addon_kind(&self) -> Option<AddonKind> {
         match &self.row {
             Row::Addon(row) => row.listing.kind(),

@@ -1,6 +1,6 @@
 use std::{collections::HashSet, path::PathBuf};
 
-use mcman_edit::{Edit, Entry, EntryId, InsertionPoint, Row};
+use mcman_edit::{Edit, Entry, EntryId, InsertionPoint};
 
 use crate::{
     app::{disk::path_of, App, Details, Page, Preview, SideOf, SideSetting},
@@ -207,10 +207,8 @@ impl App {
     }
 
     pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
-        let is_use_line = matches!(entry.row, Row::Addon(_) | Row::File(_));
-
         self.is_the_pack(&entry.id)
-            || is_use_line
+            || entry.is_an_addon()
             || !entry.is_on_disk() && self.document.every_written_entry_has_a_page()
     }
 

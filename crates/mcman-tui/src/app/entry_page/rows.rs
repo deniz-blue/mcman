@@ -1,4 +1,4 @@
-use mcman_edit::{Entry, EntryField, EntryId, FieldKind, Row, Setting};
+use mcman_edit::{Entry, EntryField, EntryId, FieldKind, Listing, Row, Setting};
 use mcman_editing::project_page::has_project_page;
 use mcman_model::addons::AddonKind;
 
@@ -94,7 +94,11 @@ fn is_of_your_own_files(entry: &Entry) -> bool {
 
 fn where_it_comes_from(entry: &Entry) -> Option<PageRow> {
     if is_of_your_own_files(entry) {
-        return (!entry.is_unnamed()).then(|| PageRow::From(entry.name.clone()));
+        let is_unnamed = entry
+            .addon_row()
+            .is_some_and(|row| matches!(row.listing, Listing::Unnamed(_)));
+
+        return (!is_unnamed).then(|| PageRow::From(entry.name.clone()));
     }
     let kind = entry.addon_kind()?;
     let has_page = project_of(entry).is_some();
