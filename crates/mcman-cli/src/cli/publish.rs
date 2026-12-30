@@ -10,15 +10,15 @@ use mcman_model::lockfile::lockfile_path;
 use mcman_ops::{
     diff::{revision::LockfileVersion, LockfileDiff},
     project::build::{build, BuiltTarget},
-    publish::{
-        certificate::CertificateFingerprint,
-        changelog::{previous_release, PreviousRelease},
-        destination::{Destination, ReleasePage, ServerDestination},
-        release::{Channel, PendingRelease},
-        upload::{PasswordPrompt, Server, Upload},
-    },
 };
 use mcman_output::{bytes, TaskReporter};
+use mcman_publish::{
+    certificate::CertificateFingerprint,
+    changelog::{previous_release, PreviousRelease},
+    destination::{Destination, ReleasePage, ServerDestination},
+    release::{Channel, PendingRelease},
+    upload::{PasswordPrompt, Server, Upload},
+};
 use mcman_resolve::{
     context::AppContext, package_cache::object_file::ObjectFile, project::Project,
     reuse::LockfileReuse, selection::TargetSelection,
@@ -295,7 +295,7 @@ fn plan(upload: &Upload) -> String {
 }
 
 #[cfg(test)]
-#[path = "../../../mcman-ops/tests/common/recording_server.rs"]
+#[path = "../../../mcman-publish/tests/common/recording_server.rs"]
 #[allow(dead_code)]
 mod recording_server;
 

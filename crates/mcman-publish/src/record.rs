@@ -7,7 +7,7 @@ use mcman_io::{
 use mcman_store::ObjectKey;
 use serde::{Deserialize, Serialize};
 
-use crate::publish::remote::RemoteEntry;
+use crate::remote::RemoteEntry;
 
 const RECORD_VERSION: u32 = 1;
 

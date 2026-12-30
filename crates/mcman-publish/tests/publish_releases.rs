@@ -3,15 +3,13 @@ mod common;
 use std::process::Command;
 
 use common::recording_server::{Received, RecordingServer};
-use mcman_ops::{
-    project::build::{build, BuiltTarget},
-    publish::{
-        changelog::{previous_release, PreviousRelease},
-        destination::ReleasePage,
-        release::{Channel, PendingRelease},
-    },
-};
+use mcman_ops::project::build::{build, BuiltTarget};
 use mcman_output::TaskReporter;
+use mcman_publish::{
+    changelog::{previous_release, PreviousRelease},
+    destination::ReleasePage,
+    release::{Channel, PendingRelease},
+};
 use mcman_resolve::{project::Project, reuse::LockfileReuse, selection::TargetSelection};
 use mcman_test_support::scratch_project::ScratchProject;
 

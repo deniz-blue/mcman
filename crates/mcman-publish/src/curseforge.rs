@@ -5,7 +5,7 @@ use mcman_api::{
 };
 use miette::{bail, Result};
 
-use crate::publish::release::{Release, ReleaseUpload};
+use crate::release::{Release, ReleaseUpload};
 use mcman_resolve::context::AppContext;
 
 pub(crate) struct CurseForgeUpload {

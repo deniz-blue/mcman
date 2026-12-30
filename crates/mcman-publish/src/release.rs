@@ -8,13 +8,10 @@ use miette::{bail, IntoDiagnostic, Result, WrapErr};
 use reqwest::Body;
 
 use crate::{
-    export::loaders::loader_versions,
-    project::build::BuiltTarget,
-    publish::{
-        curseforge::CurseForgeUpload, destination::ReleasePage, github::GitHubUpload,
-        modrinth::ModrinthUpload,
-    },
+    curseforge::CurseForgeUpload, destination::ReleasePage, github::GitHubUpload,
+    modrinth::ModrinthUpload,
 };
+use mcman_ops::{export::loaders::loader_versions, project::build::BuiltTarget};
 use mcman_resolve::context::{AppContext, Credentials};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, strum::Display)]

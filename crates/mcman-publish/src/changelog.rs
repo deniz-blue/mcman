@@ -3,7 +3,7 @@ use std::path::Path;
 use mcman_model::lockfile::Lockfile;
 use miette::{IntoDiagnostic, Result};
 
-use crate::diff::revision::{LockfileVersion, LockfileVersionError};
+use mcman_ops::diff::revision::{LockfileVersion, LockfileVersionError};
 use mcman_resolve::git::run_git;
 
 pub enum PreviousRelease {

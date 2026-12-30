@@ -10,7 +10,7 @@ use percent_encoding::percent_decode_str;
 use thiserror::Error;
 use url::{Host, Url};
 
-use crate::publish::certificate::CertificateFingerprint;
+use crate::certificate::CertificateFingerprint;
 use mcman_resolve::context::Credentials;
 
 #[derive(Debug, Error, Diagnostic)]

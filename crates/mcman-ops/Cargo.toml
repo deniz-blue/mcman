@@ -7,17 +7,12 @@ repository.workspace = true
 authors.workspace = true
 license.workspace = true
 
-[features]
-clap = ["dep:clap"]
-
 [dependencies]
 mcman-check.workspace = true
 mcman-resolve.workspace = true
 async-trait = "0.1"
 base64 = "0.22"
-blake3.workspace = true
 cacache = { version = "13", default-features = false }
-clap = { version = "4.4", features = ["derive"], optional = true }
 mcman-api.workspace = true
 mcman-edit.workspace = true
 mcman-io = { workspace = true, features = ["kdl"] }
@@ -39,19 +34,13 @@ jiff = { version = "1", default-features = false, features = [
 	"tzdb-zoneinfo",
 ] }
 miette.workspace = true
-openssh-sftp-client = "0.15"
 path-clean.workspace = true
 pathdiff = "0.2"
-percent-encoding = "2"
-reqwest.workspace = true
 reqwest-middleware.workspace = true
-rustls-platform-verifier = "0.7"
-sanitize-filename = "0.6"
 serde.workspace = true
 serde_json.workspace = true
 similar = "2.7"
 strum = { version = "0.28", features = ["derive"] }
-suppaftp = { version = "13", default-features = false, features = ["tokio-rustls-ring"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
 toml.workspace = true
@@ -64,11 +53,6 @@ expect-test = "1"
 tempfile.workspace = true
 tiny_http = "0.12"
 tokio = { workspace = true, features = ["macros", "test-util"] }
-
-[target.'cfg(unix)'.dev-dependencies]
-libunftp = { version = "=0.21.0", default-features = false, features = ["ring"] }
-rcgen = "0.14"
-unftp-sbe-fs = { version = "=0.3.0", default-features = false, features = ["ring"] }
 
 [lints]
 workspace = true

@@ -17,14 +17,12 @@ use libunftp::{
     storage::{ErrorKind, Fileinfo, Result as Stored, StorageBackend},
     ServerBuilder,
 };
-use mcman_ops::{
-    project::build::build,
-    publish::{
-        destination::ServerDestination,
-        upload::{Server, Upload},
-    },
-};
+use mcman_ops::project::build::build;
 use mcman_output::TaskReporter;
+use mcman_publish::{
+    destination::ServerDestination,
+    upload::{Server, Upload},
+};
 use mcman_resolve::{
     context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
 };

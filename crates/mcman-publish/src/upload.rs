@@ -9,6 +9,13 @@ use mcman_store::ObjectKey;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
+    destination::ServerDestination,
+    ftp::FtpFolder,
+    record::UploadRecord,
+    remote::{RemoteEntry, RemoteFolder},
+    ssh::SshFolder,
+};
+use mcman_ops::{
     install::{
         holds_recorded,
         installed::{InstalledTarget, InstalledTargets, STATE_FILE_NAME},
@@ -16,13 +23,6 @@ use crate::{
         PutAction, Replaceable,
     },
     project::build::BuiltTarget,
-    publish::{
-        destination::ServerDestination,
-        ftp::FtpFolder,
-        record::UploadRecord,
-        remote::{RemoteEntry, RemoteFolder},
-        ssh::SshFolder,
-    },
 };
 use mcman_resolve::{
     concurrency::join_at_most,

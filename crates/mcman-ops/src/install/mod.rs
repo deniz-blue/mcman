@@ -14,7 +14,7 @@ use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile}
 
 pub mod blacklist;
 pub mod installed;
-pub(crate) mod path_content;
+pub mod path_content;
 pub mod seen_files;
 
 pub struct LocalFolder<'a> {
@@ -29,7 +29,7 @@ pub enum PutAction {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Replaceable<'a> {
+pub struct Replaceable<'a> {
     pub recorded: &'a [ObjectFile],
     pub overwritten: &'a HashSet<RelativePath>,
 }
@@ -53,11 +53,7 @@ impl Replaceable<'_> {
     }
 }
 
-pub(crate) fn holds_recorded(
-    found: &PathContent,
-    path: &RelativePath,
-    recorded: &[ObjectFile],
-) -> bool {
+pub fn holds_recorded(found: &PathContent, path: &RelativePath, recorded: &[ObjectFile]) -> bool {
     recorded
         .iter()
         .any(|recorded| recorded.path == *path && found.holds(&recorded.object.key))

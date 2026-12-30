@@ -165,7 +165,7 @@ async fn write_unless_same(path: &Path, text: &str) -> Result<(), FsError> {
 }
 
 impl InstalledTargets {
-    pub(crate) fn from_state_file(path: &Path, text: &str) -> Result<Self, StateFileError> {
+    pub fn from_state_file(path: &Path, text: &str) -> Result<Self, StateFileError> {
         let state: StateFile = match serde_json::from_str(text) {
             Ok(state) => state,
             Err(source) => {
@@ -188,7 +188,7 @@ impl InstalledTargets {
         })
     }
 
-    pub(crate) fn to_state_file(&self, path: &Path) -> Result<String, StateFileError> {
+    pub fn to_state_file(&self, path: &Path) -> Result<String, StateFileError> {
         let state = StateFile {
             version: STATE_VERSION,
             installed: self.targets.clone(),

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use mcman_ops::publish::certificate::CertificateFingerprint;
+use mcman_publish::certificate::CertificateFingerprint;
 use mcman_resolve::context::Credentials;
 use miette::{Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;

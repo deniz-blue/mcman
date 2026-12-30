@@ -1,0 +1,56 @@
+[package]
+name = "mcman-publish"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[features]
+clap = ["dep:clap"]
+
+[dependencies]
+mcman-api.workspace = true
+mcman-io = { workspace = true, features = ["kdl"] }
+mcman-model.workspace = true
+mcman-ops.workspace = true
+mcman-output.workspace = true
+mcman-resolve.workspace = true
+mcman-store.workspace = true
+async-trait = "0.1"
+blake3.workspace = true
+clap = { version = "4.4", features = ["derive"], optional = true }
+jiff = { version = "1", default-features = false, features = [
+	"std",
+	"tz-system",
+	"tzdb-bundle-platform",
+	"tzdb-zoneinfo",
+] }
+miette.workspace = true
+openssh-sftp-client = "0.15"
+percent-encoding = "2"
+reqwest.workspace = true
+rustls-platform-verifier = "0.7"
+sanitize-filename = "0.6"
+serde.workspace = true
+serde_json.workspace = true
+strum = { version = "0.28", features = ["derive"] }
+suppaftp = { version = "13", default-features = false, features = ["tokio-rustls-ring"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
+url = "2"
+
+[dev-dependencies]
+mcman-test-support.workspace = true
+tempfile.workspace = true
+tiny_http = "0.12"
+tokio = { workspace = true, features = ["macros", "test-util"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+libunftp = { version = "=0.21.0", default-features = false, features = ["ring"] }
+rcgen = "0.14"
+unftp-sbe-fs = { version = "=0.3.0", default-features = false, features = ["ring"] }
+
+[lints]
+workspace = true

@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use mcman_api::github::{GitHubAssetState, GitHubClient, GitHubNewRelease, GitHubRelease};
 use miette::{bail, Result};
 
-use crate::publish::release::{Channel, Release, ReleaseUpload};
+use crate::release::{Channel, Release, ReleaseUpload};
 use mcman_resolve::context::AppContext;
 
 // What GitHub leaves in a release when an upload to it fails.

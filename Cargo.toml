@@ -45,6 +45,7 @@ mcman-model = { path = "crates/mcman-model" }
 mcman-modpack = { path = "crates/mcman-modpack" }
 mcman-ops = { path = "crates/mcman-ops" }
 mcman-output = { path = "crates/mcman-output" }
+mcman-publish = { path = "crates/mcman-publish" }
 mcman-resolve = { path = "crates/mcman-resolve" }
 mcman-store = { path = "crates/mcman-store" }
 mcman-test-support = { path = "crates/mcman-test-support" }
