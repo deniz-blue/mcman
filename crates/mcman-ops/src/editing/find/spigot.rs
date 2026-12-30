@@ -5,13 +5,17 @@ use miette::{IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, Then, RESULTS},
+        find::{FindRequest, Found, NextStep, RESULTS},
         Candidate, Link,
     },
     resolve::addon::spigot::find_resource,
 };
 
-fn found(client: &SpigetClient, resource: SpigetResource, version: Option<String>) -> Found {
+fn found_resource(
+    client: &SpigetClient,
+    resource: SpigetResource,
+    version: Option<String>,
+) -> Found {
     let candidate = Candidate {
         listed_title: Some(resource.name.clone()),
         ..Candidate::from(AddonSource::Spigot(SpigotAddon {
@@ -31,9 +35,9 @@ fn found(client: &SpigetClient, resource: SpigetResource, version: Option<String
         can_be_added,
         downloads: Some(resource.downloads),
         icon: Some(client.icon_url(resource.id)),
-        ..Found::new(resource.name, Then::Add(candidate))
-            .described(resource.tag)
-            .noted(note)
+        ..Found::new(resource.name, NextStep::Add(candidate))
+            .with_description(resource.tag)
+            .with_note(note)
     }
 }
 
@@ -47,7 +51,7 @@ pub async fn find(
     if let Some(Link::Spigot { resource, version }) = link {
         let named = find_resource(&client, &resource).await.into_diagnostic()?;
 
-        return Ok(vec![found(&client, named, version)]);
+        return Ok(vec![found_resource(&client, named, version)]);
     }
 
     let resources = client
@@ -58,6 +62,6 @@ pub async fn find(
     Ok(resources
         .into_iter()
         .filter(|resource| !resource.premium)
-        .map(|resource| found(&client, resource, None))
+        .map(|resource| found_resource(&client, resource, None))
         .collect())
 }

@@ -1,7 +1,7 @@
 use std::time::{Duration, Instant};
 
 use mcman_edit::Entry;
-use mcman_ops::editing::{Drill, FindRequest, Link, ProjectKind, SourceKind, Then};
+use mcman_ops::editing::{FindRequest, GitHubListing, Link, NextStep, ProjectKind, SourceKind};
 use tui_input::Input;
 
 mod keys;
@@ -160,9 +160,12 @@ impl App {
         });
     }
 
-    pub(crate) fn drill_into(&mut self, title: String, drill: Drill) {
+    pub(crate) fn open_listing(&mut self, title: String, listing: GitHubListing) {
         let generation = self.next_generation();
-        self.commands.push(Command::Open { generation, drill });
+        self.commands.push(Command::Open {
+            generation,
+            listing,
+        });
         self.open_page(Page::Choose(Box::new(ChoosePage {
             title,
             results: Results {
@@ -181,21 +184,21 @@ impl App {
             return;
         };
         let is_without_asking = is_without_asking && found.can_be_added && !self.is_browsing();
-        match found.then.clone() {
-            Then::Download(release) => self.save_file(release),
-            Then::Add(candidate) => {
+        match found.next_step.clone() {
+            NextStep::Download(release) => self.save_file(release),
+            NextStep::Add(candidate) => {
                 if is_without_asking {
                     self.add_straight_away(candidate);
                 } else if !self.open_project_of_result(&found) {
                     self.ask_to_add(found, candidate);
                 }
             }
-            Then::Open(drill) => {
+            NextStep::Open(listing) => {
                 if is_without_asking || !self.open_project_of_result(&found) {
-                    self.drill_into(found.title, drill);
+                    self.open_listing(found.title, listing);
                 }
             }
-            Then::Type(text) => {
+            NextStep::Type(text) => {
                 if let Some(Page::Add(add)) = self.page_mut() {
                     add.input = Input::new(text);
                     add.focus = AddFocus::Input;

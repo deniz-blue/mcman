@@ -3,7 +3,7 @@ mod common;
 use std::time::Duration;
 
 use common::*;
-use mcman_ops::editing::{Drill, Found, PageRequest, SourceKind, Then};
+use mcman_ops::editing::{Found, GitHubListing, NextStep, PageRequest, SourceKind};
 use mcman_tui::{App, Command, Page, Painter, Reply, Settings};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEventKind},
@@ -235,7 +235,7 @@ fn the_wheel_over_the_page_beside_leaves_the_selection_alone() {
 fn github_without_a_token_is_looked_up_only_once_opened() {
     let repository = Found::new(
         "owner/tool",
-        Then::Open(Drill::Releases {
+        NextStep::Open(GitHubListing::Releases {
             repository: "owner/tool".into(),
         }),
     );

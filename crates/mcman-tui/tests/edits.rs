@@ -4,7 +4,7 @@ use common::*;
 use mcman_edit::NewAddon;
 use mcman_ops::broken::UnlockedEntry;
 use mcman_ops::editing::{
-    key_of, Descriptions, LockProblem, LockedVersions, OpenPack, PackFile, SavePlan,
+    DescriptionKey, Descriptions, LockProblem, LockedVersions, OpenPack, PackFile, SavePlan,
 };
 use mcman_tui::{App, Command, Page, Reply, SaveCommand, Settings, SortOrder};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -381,7 +381,7 @@ fn rows_that_change_order_leave_the_same_entry_selected() {
     keys(&mut app, "j");
 
     app.on_reply(Reply::Described(Descriptions::from([(
-        key_of(&ae2),
+        DescriptionKey::of(&ae2),
         Some(title),
     )])));
     keys(&mut app, "d");

@@ -14,7 +14,7 @@ use mcman_ops::{
         count_files, describe, describe_rows, download_release, find, identify_files, list_folder,
         locked_versions, look_up, open, open_pack, pack_at, picture_bytes, plan_addition,
         plan_save, platform_versions, preview_file, project_page, save_as, write_pack, Addition,
-        AdditionRequest, Descriptions, DiskItem, Drill, FilePreview, FindRequest, Found,
+        AdditionRequest, Descriptions, DiskItem, FilePreview, FindRequest, Found, GitHubListing,
         LockedVersions, OpenPack, PackFile, PageRequest, PlatformVersion, ProjectPage, Projects,
         SavePlan,
     },
@@ -50,7 +50,7 @@ pub enum Command {
     },
     Open {
         generation: u64,
-        drill: Drill,
+        listing: GitHubListing,
     },
     Plan {
         generation: u64,
@@ -272,9 +272,10 @@ pub async fn answer(ctx: &AppContext, command: Command) -> Reply {
             generation,
             request,
         } => Reply::Found(generation, find(ctx, &request).await.map_err(message)),
-        Command::Open { generation, drill } => {
-            Reply::Found(generation, open(ctx, &drill).await.map_err(message))
-        }
+        Command::Open {
+            generation,
+            listing,
+        } => Reply::Found(generation, open(ctx, &listing).await.map_err(message)),
         Command::Plan {
             generation,
             request,

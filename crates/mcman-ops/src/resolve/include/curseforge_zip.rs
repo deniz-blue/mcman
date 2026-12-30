@@ -7,11 +7,10 @@ use mcman_model::package::{
     ResolvedPackage,
 };
 use mcman_modpack::curseforge::{
-    CurseForgeManifestFile, CurseForgeOverrideEntry, CurseForgePackError, CurseForgeReader,
+    CurseForgeManifestFile, CurseForgeOverrideEntry, CurseForgeReader,
 };
 use mcman_store::{ObjectKey, ObjectStore};
 use mcman_types::Side;
-use zip::ZipArchive;
 
 use crate::{
     context::AppContext,
@@ -52,8 +51,7 @@ fn read_pack(
     objects: &ObjectStore,
     key: &ObjectKey,
 ) -> Result<(Vec<CurseForgeManifestFile>, Vec<CurseForgeOverrideEntry>), ProviderError> {
-    let archive = ZipArchive::new(objects.open(key)?).map_err(CurseForgePackError::Zip)?;
-    let mut pack = CurseForgeReader::open(archive)?;
+    let mut pack = CurseForgeReader::open(objects.open(key)?)?;
     let overrides = pack.override_entries()?;
 
     Ok((pack.manifest.files, overrides))

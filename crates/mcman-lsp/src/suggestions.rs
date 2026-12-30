@@ -9,8 +9,8 @@ use mcman_model::{
 use mcman_ops::{
     context::AppContext,
     editing::{
-        find, open, platform_versions, project_page, Candidate, DatedRelease, Drill, FindRequest,
-        Found, PageRequest, SourceKind, Then,
+        find, open, platform_versions, project_page, Candidate, DatedRelease, FindRequest, Found,
+        GitHubListing, NextStep, PageRequest, SourceKind,
     },
 };
 
@@ -91,11 +91,11 @@ async fn projects(
 }
 
 fn project(found: Found, typed: &str) -> Option<Suggestion> {
-    let value = match &found.then {
-        Then::Add(candidate) => candidate.entry_name(),
-        Then::Open(Drill::Releases { repository }) => repository.clone(),
-        Then::Open(Drill::Assets { .. }) | Then::Download(_) => return None,
-        Then::Type(text) => text.clone(),
+    let value = match &found.next_step {
+        NextStep::Add(candidate) => candidate.entry_name(),
+        NextStep::Open(GitHubListing::Releases { repository }) => repository.clone(),
+        NextStep::Open(GitHubListing::Assets { .. }) | NextStep::Download(_) => return None,
+        NextStep::Type(text) => text.clone(),
     };
     let detail = match found.downloads {
         Some(downloads) => format!("{value} · {} downloads", abbreviated_count(downloads)),
@@ -109,7 +109,7 @@ fn project(found: Found, typed: &str) -> Option<Suggestion> {
         detail: Some(detail),
         description: (!found.note.is_empty()).then_some(found.note),
         documentation: Some(found.description),
-        snippet: matches!(&found.then, Then::Add(candidate) if candidate.source.kind() == AddonKind::Spigot)
+        snippet: matches!(&found.next_step, NextStep::Add(candidate) if candidate.source.kind() == AddonKind::Spigot)
             .then(|| value.clone()),
         value,
     })
@@ -175,11 +175,11 @@ async fn github_releases(context: &AppContext, place: &Place) -> Vec<Found> {
     let Some(repository) = repository else {
         return Vec::new();
     };
-    let drill = Drill::Releases {
+    let listing = GitHubListing::Releases {
         repository: repository.text.clone(),
     };
 
-    open(context, &drill).await.unwrap_or_default()
+    open(context, &listing).await.unwrap_or_default()
 }
 
 async fn github_tags(context: &AppContext, place: &Place) -> Vec<Suggestion> {
@@ -198,25 +198,25 @@ async fn github_files(context: &AppContext, place: &Place) -> Vec<Suggestion> {
     let wanted = github_releases(context, place)
         .await
         .into_iter()
-        .filter_map(|found| match found.then {
-            Then::Open(drill) => Some(drill),
+        .filter_map(|found| match found.next_step {
+            NextStep::Open(listing) => Some(listing),
             _ => None,
         })
-        .find(|drill| match (drill, written) {
-            (Drill::Assets { tag, .. }, Some(written)) => *tag == written.text,
-            (Drill::Assets { is_latest, .. }, None) => *is_latest,
+        .find(|listing| match (listing, written) {
+            (GitHubListing::Assets { tag, .. }, Some(written)) => *tag == written.text,
+            (GitHubListing::Assets { is_latest, .. }, None) => *is_latest,
             _ => false,
         });
-    let Some(drill) = wanted else {
+    let Some(listing) = wanted else {
         return Vec::new();
     };
 
-    open(context, &drill)
+    open(context, &listing)
         .await
         .unwrap_or_default()
         .into_iter()
-        .filter_map(|found| match found.then {
-            Then::Add(Candidate {
+        .filter_map(|found| match found.next_step {
+            NextStep::Add(Candidate {
                 source: AddonSource::GitHub(github),
                 ..
             }) => Some(Suggestion {

@@ -277,8 +277,8 @@ async fn an_mrpack() {
     expect_file!["fixtures/pack_bytes/mrpack.txt"]
         .assert_eq(&packing.listing(std::slice::from_ref(&pack)));
 
-    let archive = ZipArchive::new(Cursor::new(packing.bytes_of(&pack))).expect("a zip");
-    let mut reader = MrpackReader::open(archive).expect("an mrpack");
+    let bytes = Cursor::new(packing.bytes_of(&pack));
+    let mut reader = MrpackReader::open(bytes).expect("an mrpack");
     let mut read = format!("{:#?}\n", reader.index);
     for side in [Side::Both, Side::Client, Side::Server] {
         for file in reader.files(side) {
@@ -311,8 +311,8 @@ async fn a_curseforge_pack() {
     }
     expect_file!["fixtures/pack_bytes/curseforge.txt"].assert_eq(&listing);
 
-    let archive = ZipArchive::new(Cursor::new(packing.bytes_of(&pack.archive))).expect("a zip");
-    let mut reader = CurseForgeReader::open(archive).expect("a CurseForge pack");
+    let bytes = Cursor::new(packing.bytes_of(&pack.archive));
+    let mut reader = CurseForgeReader::open(bytes).expect("a CurseForge pack");
     let overrides = reader.override_entries().expect("overrides");
     let read = format!(
         "{:#?}\n{:#?}\n{overrides:#?}\n",

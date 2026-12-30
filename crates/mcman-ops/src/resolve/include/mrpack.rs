@@ -2,7 +2,6 @@ use mcman_model::package::{archive::Archive, source::download::Download, Resolve
 use mcman_modpack::mrpack::{MrpackError, MrpackFile, MrpackOverrideEntry, MrpackReader};
 use mcman_store::{ObjectKey, ObjectStore};
 use mcman_types::Side;
-use zip::ZipArchive;
 
 use crate::resolve::{
     addon::ResolveContext,
@@ -55,8 +54,7 @@ fn read_pack(
     key: &ObjectKey,
     side: Side,
 ) -> Result<(Vec<IncludedDownload>, Vec<MrpackOverrideEntry>), ProviderError> {
-    let archive = ZipArchive::new(objects.open(key)?).map_err(MrpackError::Zip)?;
-    let mut pack = MrpackReader::open(archive)?;
+    let mut pack = MrpackReader::open(objects.open(key)?)?;
     let downloads = pack
         .files(side)
         .map(|file| {

@@ -1,22 +1,16 @@
-use std::{
-    fs::File,
-    io::{BufWriter, Write},
-    path::Path,
-};
-
-use mcman_io::{fs::FsError, relative_path::RelativePath};
+use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
     manifest::PackFormat,
     package::source::{curseforge::CurseForgeOrigin, download::Download},
 };
 use mcman_modpack::curseforge::{CurseForgeHeader, CurseForgeWriter};
-use mcman_modpack::OverrideFile;
-use mcman_store::{ObjectStore, StoredObject};
 use miette::{bail, Result};
 
 use crate::{
-    context::AppContext, export::loaders::loader_versions, package_cache::ObjectFile,
+    context::AppContext,
+    export::{loaders::loader_versions, store_archive},
+    package_cache::ObjectFile,
     target_file::TargetFile,
 };
 
@@ -76,7 +70,19 @@ pub async fn export(
     }
     not_on_curseforge.sort();
 
-    let object = store(ctx, header_of(target)?, listed, overrides).await?;
+    let header = header_of(target)?;
+    let object = store_archive(ctx, move |objects, sink| {
+        let mut writer = CurseForgeWriter::new(sink);
+        for file in overrides {
+            writer.add_override(file.into_override(objects)?)?;
+        }
+        for origin in listed {
+            writer.add_project_file(origin.project_id, origin.file_id);
+        }
+
+        Ok(writer.finish(header)?)
+    })
+    .await?;
 
     Ok(CurseForgeExport {
         archive: ObjectFile {
@@ -107,53 +113,4 @@ fn header_of(target: &LockedTarget) -> Result<CurseForgeHeader> {
             .map(|(name, version)| format!("{name}-{version}"))
             .collect(),
     })
-}
-
-async fn store(
-    ctx: &AppContext,
-    header: CurseForgeHeader,
-    listed: Vec<CurseForgeOrigin>,
-    overrides: Vec<ObjectFile>,
-) -> Result<StoredObject> {
-    let directory = ctx.store.tmp()?;
-    let archive = directory.path().join("pack.zip");
-    let objects = ctx.store.objects().clone();
-    let written = archive.clone();
-    tokio::task::spawn_blocking(move || {
-        write_archive(&objects, &written, listed, overrides, header)
-    })
-    .await
-    .expect("writing a CurseForge pack should not panic")?;
-
-    Ok(ctx.store.objects().put(&archive).await?)
-}
-
-fn write_archive(
-    objects: &ObjectStore,
-    path: &Path,
-    listed: Vec<CurseForgeOrigin>,
-    overrides: Vec<ObjectFile>,
-    header: CurseForgeHeader,
-) -> Result<()> {
-    let file = File::create(path).map_err(FsError::wrap("could not create", path))?;
-    let mut writer = CurseForgeWriter::new(BufWriter::new(file));
-
-    for file in overrides {
-        writer.add_override(OverrideFile {
-            path: file.path,
-            contents: objects.open(&file.object.key)?,
-            executable: file.executable,
-        })?;
-    }
-
-    for origin in listed {
-        writer.add_project_file(origin.project_id, origin.file_id);
-    }
-
-    writer
-        .finish(header)?
-        .flush()
-        .map_err(FsError::wrap("could not write to", path))?;
-
-    Ok(())
 }

@@ -1,4 +1,4 @@
-use std::{collections::BTreeMap, io::Cursor};
+use std::io::Cursor;
 
 use mcman_api::{
     curseforge::CurseForgeClass,
@@ -15,29 +15,29 @@ use mcman_model::{
         source::{download::Download, PinnedInput},
         ResolvedPackage,
     },
-    satisfies::LATEST,
 };
 use mcman_modpack::{
-    curseforge::{CurseForgePackError, CurseForgeReader},
-    mrpack::{MrpackError, MrpackReader},
-    packweave::{PackweaveLoader, PackweaveManifest, PackweavePackReader},
+    curseforge::CurseForgeReader,
+    mrpack::MrpackReader,
+    packweave::{PackweaveManifest, PackweavePackReader},
     packwiz::PackwizPackReader,
 };
 use mcman_store::ObjectKey;
 use mcman_types::Side;
-use zip::ZipArchive;
 
 use crate::{
     context::AppContext,
     editing::ModpackKind,
     resolve::{
         addon::{curseforge::find_project, ResolveAddon, ResolveContext},
+        include::details::PackDetails,
         ProviderError, Resolved,
     },
 };
 
 mod curseforge;
 pub mod curseforge_zip;
+pub mod details;
 mod exclude;
 pub mod mrpack;
 pub mod packweave;
@@ -271,84 +271,26 @@ impl From<IncludedDownload> for ResolvedPackage {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PackHeader {
-    pub name: String,
-    pub author: Option<String>,
-    pub version: Option<String>,
-    pub description: Option<String>,
-    pub loader_versions: BTreeMap<String, String>,
-}
-
-pub async fn read_pack_header(
+pub async fn read_pack_details(
     ctx: &AppContext,
     manifest: &Location,
     kind: PackFormat,
     pack: &Location,
-) -> Result<PackHeader, ProviderError> {
+) -> Result<PackDetails, ProviderError> {
     let fetched = fetch_pack(ctx, manifest, pack, None).await?;
 
     Ok(match kind {
-        PackFormat::Packwiz => {
-            let reader = PackwizPackReader::parse(fetched.location, &fetched.bytes)?;
-            let pack = reader.pack();
-
-            PackHeader {
-                name: pack.name.clone(),
-                author: pack.author.clone(),
-                version: pack.version.clone(),
-                description: pack.description.clone(),
-                loader_versions: pack.versions.clone(),
-            }
-        }
+        PackFormat::Packwiz => PackwizPackReader::parse(fetched.location, &fetched.bytes)?
+            .pack()
+            .into(),
         PackFormat::CurseForge => {
-            let archive =
-                ZipArchive::new(Cursor::new(fetched.bytes)).map_err(CurseForgePackError::Zip)?;
-            let reader = CurseForgeReader::open(archive)?;
-            let version = reader.manifest.version.clone();
-
-            PackHeader {
-                name: reader.manifest.name.clone(),
-                author: Some(reader.manifest.author.clone()).filter(|author| !author.is_empty()),
-                version: Some(version).filter(|version| !version.is_empty()),
-                description: None,
-                loader_versions: reader.loader_versions(),
-            }
+            (&CurseForgeReader::open(Cursor::new(fetched.bytes))?.manifest).into()
         }
-        PackFormat::Packweave => {
-            let reader = PackweavePackReader::parse(fetched.location, &fetched.bytes)?;
-
-            packweave_header(reader.manifest())
-        }
-        PackFormat::Mrpack => {
-            let archive = ZipArchive::new(Cursor::new(fetched.bytes)).map_err(MrpackError::Zip)?;
-            let index = MrpackReader::open(archive)?.index;
-
-            PackHeader {
-                name: index.name,
-                author: None,
-                version: Some(index.version_id),
-                description: index.summary,
-                loader_versions: index.dependencies,
-            }
-        }
+        PackFormat::Packweave => PackweavePackReader::parse(fetched.location, &fetched.bytes)?
+            .manifest()
+            .into(),
+        PackFormat::Mrpack => MrpackReader::open(Cursor::new(fetched.bytes))?.index.into(),
     })
-}
-
-fn packweave_header(pack: &PackweaveManifest) -> PackHeader {
-    let mut loader_versions = BTreeMap::from([("minecraft".to_owned(), pack.minecraft.clone())]);
-    if let PackweaveLoader::Named(loader) = &pack.loader {
-        let version = pack.loader_version.clone();
-        loader_versions.insert(loader.clone(), version.unwrap_or_else(|| LATEST.to_owned()));
-    }
-
-    PackHeader {
-        name: pack.name.clone(),
-        author: None,
-        version: Some(pack.version.clone()),
-        description: None,
-        loader_versions,
-    }
 }
 
 fn folder_of(pack: &str) -> String {

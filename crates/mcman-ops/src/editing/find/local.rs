@@ -7,7 +7,7 @@ use mcman_model::addons::{
 use miette::{IntoDiagnostic, Result, WrapErr};
 
 use crate::editing::{
-    find::{FindRequest, Found, Then},
+    find::{FindRequest, Found, NextStep},
     Candidate, Link, SourceKind,
 };
 
@@ -29,7 +29,7 @@ pub fn url(request: &FindRequest) -> Vec<Found> {
         size: None,
     }));
 
-    vec![Found::new(candidate.entry_name(), Then::Add(candidate)).described(link)]
+    vec![Found::new(candidate.entry_name(), NextStep::Add(candidate)).with_description(link)]
 }
 
 fn split(text: &str) -> (&str, &str) {
@@ -78,7 +78,7 @@ pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
         let path = folder.trim_end_matches('/').to_owned();
         let candidate = Candidate::from(AddonSource::Folder(FolderAddon { from: path.into() }));
 
-        Found::new(format!("this folder, {folder}"), Then::Add(candidate))
+        Found::new(format!("this folder, {folder}"), NextStep::Add(candidate))
     });
     let entries = names.into_iter().filter_map(|(is_dir, name)| {
         let path = format!("{folder}{name}");
@@ -86,7 +86,7 @@ pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
         if is_dir {
             return Some(Found::new(
                 format!("{name}/"),
-                Then::Type(format!("{path}/")),
+                NextStep::Type(format!("{path}/")),
             ));
         }
         let candidate = Candidate::from(AddonSource::File(FileAddon {
@@ -95,7 +95,7 @@ pub fn browse(request: &FindRequest) -> Result<Vec<Found>> {
             url: None,
         }));
 
-        Some(Found::new(name, Then::Add(candidate)))
+        Some(Found::new(name, NextStep::Add(candidate)))
     });
 
     Ok(this_folder.into_iter().chain(entries).collect())

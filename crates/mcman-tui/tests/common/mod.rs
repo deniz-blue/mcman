@@ -15,10 +15,10 @@ use mcman_edit::{
 use mcman_io::checksum::{ChecksumAlgorithm, Checksums};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::editing::{
-    key_of, Addition, AdditionRequest, AddonInfo, Candidate, DatedRelease, Dependency,
-    Descriptions, EntryKey, Found, Licence, ListedChannel, LockedVersions, Need, OpenPack,
-    PackFile, PageLink, PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects, SavePlan,
-    Support, Then,
+    Addition, AdditionRequest, AddonInfo, Candidate, DatedRelease, Dependency, DescriptionKey,
+    Descriptions, EntryKey, Found, Licence, ListedChannel, LockedVersions, Need, NextStep,
+    OpenPack, PackFile, PageLink, PageRelease, PageRequest, ProjectInfo, ProjectPage, Projects,
+    SavePlan, Support,
 };
 use mcman_tui::{draw, App, Command, IconSet, Reply, Settings};
 use mcman_types::Side;
@@ -259,7 +259,7 @@ pub fn looked_up(app: &mut App) {
                     name => (name, Some("1.0.0"), None),
                 };
                 if let Some(addon) = &entry.addon {
-                    descriptions.insert(key_of(addon), Some(titled(title)));
+                    descriptions.insert(DescriptionKey::of(addon), Some(titled(title)));
                 }
                 let info = ProjectInfo {
                     slug: entry.name.clone(),
@@ -322,7 +322,7 @@ pub fn addition() -> Addition {
 pub fn hit(name: &str) -> Found {
     let mut found = Found::new(
         name,
-        Then::Add(Candidate {
+        NextStep::Add(Candidate {
             slug: Some(name.into()),
             ..Candidate::from(AddonSource::Modrinth(ModrinthAddon {
                 id: name.into(),

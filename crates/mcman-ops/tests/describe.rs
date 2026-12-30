@@ -13,7 +13,7 @@ use mcman_model::{
 use mcman_ops::{
     context::AppContext,
     editing::{
-        describe, describe_rows, describer, key_of, locked_versions, ListedChannel, Support,
+        describe, describe_rows, describer, locked_versions, DescriptionKey, ListedChannel, Support,
     },
     resolve::LockfileReuse,
 };
@@ -317,7 +317,15 @@ async fn a_pack_is_described_in_one_request_per_service_that_takes_many() {
             "/v2/projects",
         ]
     );
-    let title = |line: &str| Some(found.get(&key_of(&addon(line)))?.as_ref()?.title.clone());
+    let title = |line: &str| {
+        Some(
+            found
+                .get(&DescriptionKey::of(&addon(line)))?
+                .as_ref()?
+                .title
+                .clone(),
+        )
+    };
     assert_eq!(
         title("use modrinth fabric-api").as_deref(),
         Some("Fabric API")
@@ -326,7 +334,7 @@ async fn a_pack_is_described_in_one_request_per_service_that_takes_many() {
         title("use curseforge journeymap version=\"200\"").as_deref(),
         Some("JourneyMap")
     );
-    assert!(!found.contains_key(&key_of(&addon("use github \"owner/repo\""))));
+    assert!(!found.contains_key(&DescriptionKey::of(&addon("use github \"owner/repo\""))));
 }
 
 #[tokio::test]

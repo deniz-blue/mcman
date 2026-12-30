@@ -1,28 +1,23 @@
-use std::{
-    fs::File,
-    io::{BufWriter, Write},
-    path::Path,
-};
-
-use mcman_io::{checksum::Checksums, fs::FsError, relative_path::RelativePath};
+use mcman_io::{checksum::Checksums, relative_path::RelativePath};
 use mcman_model::{
-    lockfile::LockedTarget,
+    lockfile::{LockedTarget, PackageEntry},
     manifest::PackFormat,
-    package::{source::download::Download, ResolvedPackage},
+    package::source::download::Download,
 };
 use mcman_modpack::mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackWriter, INDEX_CHECKSUMS};
-use mcman_modpack::OverrideFile;
-use mcman_store::{ObjectStore, StoredObject};
+use mcman_store::StoredObject;
 use mcman_types::Side;
 use miette::{bail, Result};
 
 use crate::{
-    context::AppContext, export::loaders::loader_versions, package_cache::ObjectFile,
+    context::AppContext,
+    export::{loaders::loader_versions, store_archive},
+    package_cache::ObjectFile,
     target_file::TargetFile,
 };
 
-pub fn needs_files(package: &ResolvedPackage) -> bool {
-    match package.plain_downloads() {
+pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
+    match entry.package.plain_downloads() {
         Some(downloads) => downloads
             .into_iter()
             .any(|download| index_fields(download).is_none()),
@@ -62,37 +57,6 @@ pub async fn export(
     })
 }
 
-fn write_archive(
-    objects: &ObjectStore,
-    path: &Path,
-    downloads: Vec<MrpackFile>,
-    overrides: Vec<(ObjectFile, Side)>,
-    header: MrpackHeader,
-) -> Result<()> {
-    let file = File::create(path).map_err(FsError::wrap("could not create", path))?;
-    let mut writer = MrpackWriter::new(BufWriter::new(file));
-
-    for (file, side) in overrides {
-        let entry = OverrideFile {
-            path: file.path,
-            contents: objects.open(&file.object.key)?,
-            executable: file.executable,
-        };
-        writer.add_override(entry, side)?;
-    }
-
-    for download in downloads {
-        writer.add_download(download);
-    }
-
-    writer
-        .finish(header)?
-        .flush()
-        .map_err(FsError::wrap("could not write to", path))?;
-
-    Ok(())
-}
-
 struct MrpackExport<'a> {
     ctx: &'a AppContext,
     downloads: Vec<MrpackFile>,
@@ -113,17 +77,20 @@ impl MrpackExport<'_> {
     }
 
     async fn store(self, header: MrpackHeader) -> Result<StoredObject> {
-        let directory = self.ctx.store.tmp()?;
-        let archive = directory.path().join("pack.mrpack");
-        let objects = self.ctx.store.objects().clone();
-        let (written, downloads, overrides) = (archive.clone(), self.downloads, self.overrides);
-        tokio::task::spawn_blocking(move || {
-            write_archive(&objects, &written, downloads, overrides, header)
+        let (downloads, overrides) = (self.downloads, self.overrides);
+
+        store_archive(self.ctx, move |objects, sink| {
+            let mut writer = MrpackWriter::new(sink);
+            for (file, side) in overrides {
+                writer.add_override(file.into_override(objects)?, side)?;
+            }
+            for download in downloads {
+                writer.add_download(download);
+            }
+
+            Ok(writer.finish(header)?)
         })
         .await
-        .expect("writing an mrpack should not panic")?;
-
-        Ok(self.ctx.store.objects().put(&archive).await?)
     }
 
     async fn index_entry(&self, file: &TargetFile, download: &Download) -> Result<MrpackFile> {

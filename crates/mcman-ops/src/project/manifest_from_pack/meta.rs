@@ -5,7 +5,7 @@ use mcman_model::{
 };
 use mcman_modpack::packwiz::UNSUP_VERSION;
 
-use crate::resolve::include::PackHeader;
+use crate::resolve::include::details::PackDetails;
 
 pub(super) fn declared_meta(
     source: &AddonSource,
@@ -34,14 +34,14 @@ pub(super) fn declared_meta(
     }
 }
 
-impl From<&PackHeader> for TargetMeta {
-    fn from(header: &PackHeader) -> Self {
+impl From<&PackDetails> for TargetMeta {
+    fn from(pack: &PackDetails) -> Self {
         [
-            ("name", Some(&header.name)),
-            ("author", header.author.as_ref()),
-            ("version", header.version.as_ref()),
-            ("description", header.description.as_ref()),
-            (UNSUP_VERSION, header.loader_versions.get(UNSUP_VERSION)),
+            ("name", Some(&pack.name)),
+            ("author", pack.author.as_ref()),
+            ("version", pack.version.as_ref()),
+            ("description", pack.description.as_ref()),
+            (UNSUP_VERSION, pack.loader_versions.get(UNSUP_VERSION)),
         ]
         .into_iter()
         .filter_map(|(key, value)| Some((key.to_owned(), value?.clone())))

@@ -5,7 +5,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, Then},
+        find::{FindRequest, Found, NextStep},
         Candidate, Link,
     },
 };
@@ -51,7 +51,7 @@ pub async fn find(
         });
     };
     let version_of = |version: Option<String>| {
-        Then::Add(Candidate::from(AddonSource::Maven(MavenAddon {
+        NextStep::Add(Candidate::from(AddonSource::Maven(MavenAddon {
             group: group.clone(),
             artifact: artifact.clone(),
             repository: repository.clone(),
@@ -61,7 +61,8 @@ pub async fn find(
         })))
     };
     let latest = metadata.release.clone().or(metadata.latest.clone());
-    let latest = Found::new("latest release", version_of(None)).noted(latest.unwrap_or_default());
+    let latest =
+        Found::new("latest release", version_of(None)).with_note(latest.unwrap_or_default());
 
     Ok([latest]
         .into_iter()

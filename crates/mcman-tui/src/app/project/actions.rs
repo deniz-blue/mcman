@@ -1,6 +1,6 @@
 use mcman_edit::{Edit, Release};
 use mcman_model::addons::AddonSource;
-use mcman_ops::editing::{Candidate, Found, Then};
+use mcman_ops::editing::{Candidate, Found, NextStep};
 
 use crate::app::{App, ProjectView, Tab};
 
@@ -52,7 +52,7 @@ impl App {
 
     fn candidate_of(view: &ProjectView, picked: Option<Release>) -> Option<(Found, Candidate)> {
         let found = view.found.as_ref()?;
-        let Then::Add(mut candidate) = found.then.clone() else {
+        let NextStep::Add(mut candidate) = found.next_step.clone() else {
             return None;
         };
         let number = picked
@@ -79,8 +79,8 @@ impl App {
             return;
         }
         if let Some(found) = view.found.clone() {
-            if let Then::Open(drill) = found.then {
-                return self.drill_into(found.title, drill);
+            if let NextStep::Open(listing) = found.next_step {
+                return self.open_listing(found.title, listing);
             }
         }
         let source = view.request.source;

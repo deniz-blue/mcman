@@ -4,7 +4,7 @@ use std::{path::Path, sync::Arc};
 
 use common::*;
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
-use mcman_ops::editing::{key_of, AddonInfo, Descriptions, DiskItem};
+use mcman_ops::editing::{AddonInfo, DescriptionKey, Descriptions, DiskItem};
 use mcman_tui::{App, Page, Painter, Reply};
 use ratatui::{buffer::Buffer, crossterm::event::KeyCode, style::Style};
 
@@ -47,7 +47,7 @@ fn describe_create(app: &mut App) {
     });
     let info = Arc::new(sodium_described());
     app.on_reply(Reply::Described(Descriptions::from([(
-        key_of(&create),
+        DescriptionKey::of(&create),
         Some(info),
     )])));
 }
@@ -111,7 +111,7 @@ fn the_panel_says_what_a_looked_up_addon_is() {
     });
     let info = Arc::new(sodium_described());
     app.on_reply(Reply::Described(Descriptions::from([(
-        key_of(&sodium),
+        DescriptionKey::of(&sodium),
         Some(info),
     )])));
 

@@ -24,12 +24,12 @@ pub use additions::{plan_addition, Addition, AdditionRequest, Present};
 pub use address::ProjectAddress;
 pub use candidate::Candidate;
 pub use describe::{
-    describe, describe_rows, describer, key_of, may_be_looked_up_unasked, AddonInfo, AddonKey,
-    AddonVersionInfo, Descriptions, Support,
+    describe, describe_rows, describer, may_be_looked_up_unasked, AddonInfo, AddonVersionInfo,
+    DescriptionKey, Descriptions, Support,
 };
 pub use disk::{count_files, list_folder, preview_file, DiskItem, FilePreview};
 pub use download::download_release;
-pub use find::{find, open, typed_path, Drill, FindRequest, Found, Then};
+pub use find::{find, open, typed_path, FindRequest, Found, GitHubListing, NextStep};
 pub use formatting::plan_formatting;
 pub use link::Link;
 pub use lock::{locked_versions, LockedVersions};

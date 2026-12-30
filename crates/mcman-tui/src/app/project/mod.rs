@@ -7,8 +7,8 @@ use std::{rc::Rc, time::Instant};
 use mcman_edit::{Entry, EntryId, PackHeader};
 use mcman_model::addons::{AddonKind, AddonSource};
 use mcman_ops::editing::{
-    Drill, Found, ListedChannel, PageRelease, PageRequest, ProjectAddress, ProjectKind,
-    ProjectPage, SourceKind, Then,
+    Found, GitHubListing, ListedChannel, NextStep, PageRelease, PageRequest, ProjectAddress,
+    ProjectKind, ProjectPage, SourceKind,
 };
 use url::Url;
 
@@ -92,8 +92,8 @@ pub(crate) fn project_of(entry: &Entry) -> Option<(SourceKind, String)> {
 }
 
 fn project_of_result(found: &Found) -> Option<(SourceKind, String)> {
-    Some(match &found.then {
-        Then::Add(candidate) => match &candidate.source {
+    Some(match &found.next_step {
+        NextStep::Add(candidate) => match &candidate.source {
             AddonSource::Modrinth(modrinth) => (SourceKind::Modrinth, modrinth.id.clone()),
             AddonSource::CurseForge(_) => (
                 SourceKind::CurseForge,
@@ -103,7 +103,9 @@ fn project_of_result(found: &Found) -> Option<(SourceKind, String)> {
             AddonSource::Spigot(spigot) => (SourceKind::Spigot, spigot.resource.clone()),
             _ => return None,
         },
-        Then::Open(Drill::Releases { repository }) => (SourceKind::GitHub, repository.clone()),
+        NextStep::Open(GitHubListing::Releases { repository }) => {
+            (SourceKind::GitHub, repository.clone())
+        }
         _ => return None,
     })
 }

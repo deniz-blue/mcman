@@ -37,49 +37,49 @@ pub struct Found {
     pub downloads: Option<u64>,
     pub description: String,
     pub icon: Option<String>,
-    pub then: Then,
+    pub next_step: NextStep,
     pub can_be_added: bool,
 }
 
 impl Found {
-    pub fn new(title: impl Into<String>, then: Then) -> Self {
+    pub fn new(title: impl Into<String>, next_step: NextStep) -> Self {
         Self {
             title: title.into(),
             note: String::new(),
             downloads: None,
             description: String::new(),
             icon: None,
-            then,
+            next_step,
             can_be_added: true,
         }
     }
 
-    pub fn described(mut self, description: impl Into<String>) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = description.into();
         self
     }
 
-    pub fn pictured(mut self, icon: Option<String>) -> Self {
+    pub fn with_icon(mut self, icon: Option<String>) -> Self {
         self.icon = icon;
         self
     }
 
-    pub fn noted(mut self, note: impl Into<String>) -> Self {
+    pub fn with_note(mut self, note: impl Into<String>) -> Self {
         self.note = note.into();
         self
     }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Then {
+pub enum NextStep {
     Add(Candidate),
-    Open(Drill),
+    Open(GitHubListing),
     Type(String),
     Download(Release),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Drill {
+pub enum GitHubListing {
     Releases {
         repository: String,
     },
@@ -110,10 +110,10 @@ pub async fn find(ctx: &AppContext, request: &FindRequest) -> Result<Vec<Found>>
     }
 }
 
-pub async fn open(ctx: &AppContext, drill: &Drill) -> Result<Vec<Found>> {
-    match drill {
-        Drill::Releases { repository } => github::releases(ctx, repository).await,
-        Drill::Assets {
+pub async fn open(ctx: &AppContext, listing: &GitHubListing) -> Result<Vec<Found>> {
+    match listing {
+        GitHubListing::Releases { repository } => github::releases(ctx, repository).await,
+        GitHubListing::Assets {
             repository,
             tag,
             is_latest,

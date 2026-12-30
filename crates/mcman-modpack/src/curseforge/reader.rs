@@ -23,7 +23,8 @@ pub struct CurseForgeReader<R: Read + Seek> {
 }
 
 impl<R: Read + Seek> CurseForgeReader<R> {
-    pub fn open(mut archive: ZipArchive<R>) -> Result<Self, CurseForgePackError> {
+    pub fn open(reader: R) -> Result<Self, CurseForgePackError> {
+        let mut archive = ZipArchive::new(reader)?;
         let manifest: CurseForgeManifest = {
             let entry = archive
                 .by_name(MANIFEST_NAME)

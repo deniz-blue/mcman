@@ -4,7 +4,7 @@ use mcman_model::addons::{
 };
 
 use crate::editing::{
-    find::{FindRequest, Found, Then},
+    find::{FindRequest, Found, NextStep},
     Candidate, SourceKind,
 };
 
@@ -30,7 +30,7 @@ fn server_and_client(
         .map(|(install, description)| {
             let candidate = Candidate::from(loader(install));
 
-            Found::new(candidate.title(), Then::Add(candidate)).described(description)
+            Found::new(candidate.title(), NextStep::Add(candidate)).with_description(description)
         })
         .collect()
 }
@@ -96,7 +96,7 @@ pub fn find(request: &FindRequest) -> Vec<Found> {
                 channel: None,
             }));
 
-            Found::new(name, Then::Add(candidate)).described(what)
+            Found::new(name, NextStep::Add(candidate)).with_description(what)
         })
         .collect()
 }

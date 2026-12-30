@@ -111,6 +111,30 @@ kdl_variants! {
     }
 }
 
+#[macro_export]
+macro_rules! match_addon_source {
+    ($source:expr, $addon:ident => $body:expr) => {
+        match $source {
+            $crate::addons::AddonSource::Modrinth($addon) => $body,
+            $crate::addons::AddonSource::PaperMc($addon) => $body,
+            $crate::addons::AddonSource::Fabric($addon) => $body,
+            $crate::addons::AddonSource::NeoForge($addon) => $body,
+            $crate::addons::AddonSource::Forge($addon) => $body,
+            $crate::addons::AddonSource::Hangar($addon) => $body,
+            $crate::addons::AddonSource::Spigot($addon) => $body,
+            $crate::addons::AddonSource::CurseForge($addon) => $body,
+            $crate::addons::AddonSource::GitHub($addon) => $body,
+            $crate::addons::AddonSource::Maven($addon) => $body,
+            $crate::addons::AddonSource::Download($addon) => $body,
+            $crate::addons::AddonSource::Jenkins($addon) => $body,
+            $crate::addons::AddonSource::BuildTools($addon) => $body,
+            $crate::addons::AddonSource::File($addon) => $body,
+            $crate::addons::AddonSource::Folder($addon) => $body,
+            $crate::addons::AddonSource::Git($addon) => $body,
+        }
+    };
+}
+
 impl AddonKind {
     pub const fn source_name(self) -> &'static str {
         match self {

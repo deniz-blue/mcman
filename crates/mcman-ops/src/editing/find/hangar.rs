@@ -5,7 +5,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, Then, RESULTS},
+        find::{FindRequest, Found, NextStep, RESULTS},
         Candidate, Link,
     },
 };
@@ -20,7 +20,7 @@ pub(in crate::editing) fn platform_of(loaders: &[String]) -> HangarPlatform {
     }
 }
 
-fn found(project: HangarProject, version: Option<String>) -> Found {
+fn found_project(project: HangarProject, version: Option<String>) -> Found {
     let candidate = Candidate::from(AddonSource::Hangar(HangarAddon {
         project: project.namespace.slug,
         version: version.clone(),
@@ -29,9 +29,9 @@ fn found(project: HangarProject, version: Option<String>) -> Found {
     Found {
         downloads: Some(project.stats.downloads),
         icon: project.avatar_url,
-        ..Found::new(project.name, Then::Add(candidate))
-            .described(project.description)
-            .noted(version.unwrap_or_default())
+        ..Found::new(project.name, NextStep::Add(candidate))
+            .with_description(project.description)
+            .with_note(version.unwrap_or_default())
     }
 }
 
@@ -49,7 +49,7 @@ pub async fn find(
             .into_diagnostic()?
             .ok_or_else(|| miette!("Hangar has no project `{project}`"))?;
 
-        return Ok(vec![found(named, version)]);
+        return Ok(vec![found_project(named, version)]);
     }
 
     let platform = platform_of(&request.header.loaders);
@@ -65,6 +65,6 @@ pub async fn find(
 
     Ok(projects
         .into_iter()
-        .map(|project| found(project, None))
+        .map(|project| found_project(project, None))
         .collect())
 }

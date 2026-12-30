@@ -10,7 +10,7 @@ use std::{
 use mcman_edit::{Entry, EntryId, EntryKind, ModrinthFile, PackDocument, PackHeader, Place};
 use mcman_model::addons::AddonKind;
 use mcman_ops::editing::{
-    key_of, AddonInfo, AddonKey, Candidate, Descriptions, EntryKey, LockProblem, LockedVersions,
+    AddonInfo, Candidate, DescriptionKey, Descriptions, EntryKey, LockProblem, LockedVersions,
     OpenPack, PackFile, ProjectInfo, Projects,
 };
 use ratatui::layout::{Position, Rect};
@@ -122,7 +122,7 @@ pub struct App {
     pub(crate) identified: HashMap<String, ModrinthFile>,
     pub(crate) asked_to_identify: HashSet<String>,
     pub(crate) descriptions: Descriptions,
-    pub(crate) lookups: HashMap<AddonKey, Lookup>,
+    pub(crate) lookups: HashMap<DescriptionKey, Lookup>,
     may_look_up_unasked: Box<dyn Fn(AddonKind) -> bool>,
     pub(crate) folded: HashSet<EntryId>,
     pub(crate) disk: Disk,
@@ -437,7 +437,7 @@ impl App {
     }
 
     pub(crate) fn description(&self, entry: &Entry) -> Option<&AddonInfo> {
-        let key = key_of(entry.addon.as_ref()?);
+        let key = DescriptionKey::of(entry.addon.as_ref()?);
 
         self.descriptions.get(&key)?.as_deref()
     }
@@ -447,7 +447,7 @@ impl App {
             return false;
         };
 
-        match self.lookups.get(&key_of(addon)) {
+        match self.lookups.get(&DescriptionKey::of(addon)) {
             Some(Lookup::OfTheOpened) => true,
             Some(Lookup::WithTheRows) => (self.may_look_up_unasked)(addon.kind()),
             None => false,

@@ -6,7 +6,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, Then, RESULTS},
+        find::{FindRequest, Found, NextStep, RESULTS},
         Candidate, Link, ProjectKind,
     },
 };
@@ -81,9 +81,9 @@ pub async fn find(
 
             Found {
                 downloads: Some(hit.download_count as u64),
-                ..Found::new(hit.name, Then::Add(candidate))
-                    .described(hit.summary)
-                    .pictured(logo)
+                ..Found::new(hit.name, NextStep::Add(candidate))
+                    .with_description(hit.summary)
+                    .with_icon(logo)
             }
         })
         .collect())

@@ -5,13 +5,13 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{FindRequest, Found, Then, RESULTS},
+        find::{FindRequest, Found, NextStep, RESULTS},
         Candidate, Link, ProjectKind,
     },
 };
 
-fn candidate(project: String, slug: String, version: Option<String>) -> Then {
-    Then::Add(Candidate {
+fn add_project(project: String, slug: String, version: Option<String>) -> NextStep {
+    NextStep::Add(Candidate {
         slug: Some(slug),
         ..Candidate::from(AddonSource::Modrinth(ModrinthAddon {
             id: project,
@@ -42,11 +42,11 @@ pub async fn find(
 
         return Ok(vec![Found::new(
             found.title,
-            candidate(found.id.to_string(), found.slug, version),
+            add_project(found.id.to_string(), found.slug, version),
         )
-        .described(found.description)
-        .noted(note)
-        .pictured(found.icon_url)]);
+        .with_description(found.description)
+        .with_note(note)
+        .with_icon(found.icon_url)]);
     }
 
     let hits = client.search(&search_of(request)).await.into_diagnostic()?;
@@ -55,9 +55,9 @@ pub async fn find(
         .into_iter()
         .map(|hit| Found {
             downloads: Some(hit.downloads),
-            ..Found::new(hit.title, candidate(hit.project_id.0, hit.slug, None))
-                .described(hit.description)
-                .pictured(hit.icon_url)
+            ..Found::new(hit.title, add_project(hit.project_id.0, hit.slug, None))
+                .with_description(hit.description)
+                .with_icon(hit.icon_url)
         })
         .collect())
 }

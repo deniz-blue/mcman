@@ -12,7 +12,10 @@ use std::{
 
 use async_trait::async_trait;
 use futures::{stream, StreamExt};
-use mcman_model::addons::{AddonKind, AddonSource};
+use mcman_model::{
+    addons::{AddonKind, AddonSource},
+    match_addon_source,
+};
 use miette::Result;
 use url::Url;
 
@@ -70,42 +73,38 @@ pub trait DescribeAddon: Send + Sync {
 }
 
 pub fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
-    match addon {
-        AddonSource::Modrinth(addon) => addon,
-        AddonSource::PaperMc(addon) => addon,
-        AddonSource::Fabric(addon) => addon,
-        AddonSource::NeoForge(addon) => addon,
-        AddonSource::Forge(addon) => addon,
-        AddonSource::Hangar(addon) => addon,
-        AddonSource::Spigot(addon) => addon,
-        AddonSource::CurseForge(addon) => addon,
-        AddonSource::GitHub(addon) => addon,
-        AddonSource::Maven(addon) => addon,
-        AddonSource::Download(addon) => addon,
-        AddonSource::Jenkins(addon) => addon,
-        AddonSource::BuildTools(addon) => addon,
-        AddonSource::File(addon) => addon,
-        AddonSource::Folder(addon) => addon,
-        AddonSource::Git(addon) => addon,
-    }
+    match_addon_source!(addon, addon => addon)
 }
 
-pub type AddonKey = (AddonKind, String, Option<Url>);
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub struct DescriptionKey {
+    pub kind: AddonKind,
+    pub name: String,
+    pub page: Option<Url>,
+}
+
+impl DescriptionKey {
+    pub fn of(addon: &AddonSource) -> Self {
+        Self {
+            kind: addon.kind(),
+            name: addon.name(),
+            page: describer(addon).offline_page(),
+        }
+    }
+}
 
 pub fn may_be_looked_up_unasked(ctx: &AppContext, kind: AddonKind) -> bool {
     // GitHub allows sixty requests an hour without a token.
     kind != AddonKind::GitHub || ctx.credentials.github_token.is_some()
 }
 
-pub type Descriptions = HashMap<AddonKey, Option<Arc<AddonInfo>>>;
-
-pub fn key_of(addon: &AddonSource) -> AddonKey {
-    (addon.kind(), addon.name(), describer(addon).offline_page())
-}
+pub type Descriptions = HashMap<DescriptionKey, Option<Arc<AddonInfo>>>;
 
 pub async fn describe(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
-    let wanted: HashMap<AddonKey, &AddonSource> =
-        addons.iter().map(|addon| (key_of(addon), addon)).collect();
+    let wanted: HashMap<DescriptionKey, &AddonSource> = addons
+        .iter()
+        .map(|addon| (DescriptionKey::of(addon), addon))
+        .collect();
 
     for addon in wanted.values() {
         describer(addon).include_in_next_fetch(ctx).await;

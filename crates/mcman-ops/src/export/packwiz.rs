@@ -3,12 +3,9 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    lockfile::LockedTarget,
+    lockfile::{LockedTarget, PackageEntry},
     manifest::PackFormat,
-    package::{
-        source::{curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin},
-        ResolvedPackage,
-    },
+    package::source::{curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin},
 };
 use mcman_modpack::{
     packwiz::{
@@ -31,8 +28,8 @@ use crate::{
     target_file::TargetFile,
 };
 
-pub fn needs_files(package: &ResolvedPackage) -> bool {
-    package.plain_downloads().is_none()
+pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
+    entry.package.plain_downloads().is_none()
 }
 
 pub async fn export(

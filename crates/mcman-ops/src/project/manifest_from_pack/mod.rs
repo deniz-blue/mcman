@@ -22,7 +22,7 @@ use crate::{
     },
     resolve::{
         addon::ResolveContext,
-        include::{read_pack_header, resolve_include},
+        include::{read_pack_details, resolve_include},
         FetchedThisRun,
     },
 };
@@ -47,8 +47,8 @@ pub async fn manifest_from_pack(
     parent: &TaskHandle,
 ) -> Result<ManifestFromPack> {
     let include = include_of(pack);
-    let header = read_pack_header(ctx, manifest, include.kind(), pack).await?;
-    let platforms = platforms_of_loader_versions(&header.loader_versions)?;
+    let details = read_pack_details(ctx, manifest, include.kind(), pack).await?;
+    let platforms = platforms_of_loader_versions(&details.loader_versions)?;
     let this_run = FetchedThisRun::default();
     let root = RelativePath::root();
     let context = ResolveContext {
@@ -71,7 +71,7 @@ pub async fn manifest_from_pack(
     };
     let written = Manifest {
         root: Group {
-            meta: TargetMeta::from(&header),
+            meta: TargetMeta::from(&details),
             platforms: platforms.into_iter().map(Into::into).collect(),
             directories,
             targets: vec![target.into()],

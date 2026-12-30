@@ -19,7 +19,8 @@ pub struct MrpackReader<R: Read + Seek> {
 }
 
 impl<R: Read + Seek> MrpackReader<R> {
-    pub fn open(mut archive: ZipArchive<R>) -> Result<Self, MrpackError> {
+    pub fn open(reader: R) -> Result<Self, MrpackError> {
+        let mut archive = ZipArchive::new(reader)?;
         let index: MrpackIndex = {
             let entry = archive.by_name(INDEX_NAME).map_err(|error| match error {
                 ZipError::FileNotFound => MrpackError::NoIndex,

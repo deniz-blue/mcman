@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     addons::{download::DownloadAddon, AddonSource},
+    match_addon_source,
     package::source::download::Download,
     platform::{Platform, PlatformKind},
     project_kind::ProjectKind,
@@ -115,26 +116,7 @@ pub trait ResolveAddon: Send + Sync {
 #[async_trait]
 impl ResolveAddon for AddonSource {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
-        let addon: &dyn ResolveAddon = match self {
-            Self::Modrinth(inner) => inner,
-            Self::Download(inner) => inner,
-            Self::Jenkins(inner) => inner,
-            Self::BuildTools(inner) => inner,
-            Self::PaperMc(inner) => inner,
-            Self::Fabric(inner) => inner,
-            Self::NeoForge(inner) => inner,
-            Self::Forge(inner) => inner,
-            Self::Hangar(inner) => inner,
-            Self::Spigot(inner) => inner,
-            Self::GitHub(inner) => inner,
-            Self::Maven(inner) => inner,
-            Self::File(inner) => inner,
-            Self::Folder(inner) => inner,
-            Self::Git(inner) => inner,
-            Self::CurseForge(inner) => inner,
-        };
-
-        addon.resolve(context).await
+        match_addon_source!(self, addon => addon.resolve(context).await)
     }
 }
 

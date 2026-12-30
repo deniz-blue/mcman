@@ -10,8 +10,8 @@ use mcman_ops::{
     context::AppContext,
     editing::{
         find, open, open_pack, pack_at, plan_addition, plan_save, project_page, write_changes,
-        AdditionRequest, Candidate, FindRequest, Found, ListedChannel, Need, PageRequest, Present,
-        ProjectKind, SourceKind, Then,
+        AdditionRequest, Candidate, FindRequest, Found, ListedChannel, Need, NextStep, PageRequest,
+        Present, ProjectKind, SourceKind,
     },
     resolve::LockfileReuse,
 };
@@ -148,8 +148,8 @@ fn candidate(found: &[Found], title: &str) -> Candidate {
         .find(|found| found.title.contains(title))
         .unwrap_or_else(|| panic!("no {title} in {found:?}"));
 
-    match &found.then {
-        Then::Add(candidate) => candidate.clone(),
+    match &found.next_step {
+        NextStep::Add(candidate) => candidate.clone(),
         other => panic!("{other:?}"),
     }
 }
@@ -216,10 +216,10 @@ async fn a_release_link_names_the_jar_beside_its_checksum() {
         )
         .await;
 
-    let Then::Add(Candidate {
+    let NextStep::Add(Candidate {
         source: AddonSource::GitHub(github),
         ..
-    }) = &found[0].then
+    }) = &found[0].next_step
     else {
         panic!("{found:?}")
     };
@@ -240,11 +240,11 @@ async fn github() {
                 "EssentialsX/Essentials",
             )
             .await;
-        let Then::Open(releases) = &repository[0].then else {
+        let NextStep::Open(releases) = &repository[0].next_step else {
             panic!("{repository:?}")
         };
         let releases = open(&context, releases).await.unwrap();
-        let Then::Open(assets) = &releases[0].then else {
+        let NextStep::Open(assets) = &releases[0].next_step else {
             panic!("{releases:?}")
         };
         let assets = open(&context, assets).await.unwrap();

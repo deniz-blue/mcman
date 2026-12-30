@@ -6,7 +6,7 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     context::AppContext,
     editing::{
-        find::{Drill, FindRequest, Found, Then, RESULTS},
+        find::{FindRequest, Found, GitHubListing, NextStep, RESULTS},
         Candidate, Link,
     },
     resolve::addon::github::owner_and_name,
@@ -29,7 +29,7 @@ fn is_repository(text: &str) -> bool {
 fn repository(name: &str) -> Found {
     Found::new(
         name,
-        Then::Open(Drill::Releases {
+        NextStep::Open(GitHubListing::Releases {
             repository: name.to_owned(),
         }),
     )
@@ -66,9 +66,9 @@ pub async fn find(
         .into_iter()
         .map(|found| {
             repository(&found.full_name)
-                .pictured(found.owner.and_then(|owner| owner.avatar_url))
-                .described(found.description.unwrap_or_default())
-                .noted(format!("★ {}", found.stargazers_count))
+                .with_icon(found.owner.and_then(|owner| owner.avatar_url))
+                .with_description(found.description.unwrap_or_default())
+                .with_note(format!("★ {}", found.stargazers_count))
         })
         .collect())
 }
@@ -146,12 +146,12 @@ fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<Found> {
             let is_latest = latest == Some(tag.as_str());
             let names = installable(release);
             let then = match (release.assets.len(), names.as_slice()) {
-                (1, [_]) => Then::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
+                (1, [_]) => NextStep::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
                     repository: repository.to_owned(),
                     tag: (!is_latest).then(|| tag.clone()),
                     asset: None,
                 }))),
-                _ => Then::Open(Drill::Assets {
+                _ => NextStep::Open(GitHubListing::Assets {
                     repository: repository.to_owned(),
                     tag: tag.clone(),
                     is_latest,
@@ -169,7 +169,7 @@ fn listed(repository: &str, releases: &[GitHubRelease]) -> Vec<Found> {
                 _ => "",
             };
 
-            Found::new(tag, then).noted(format!("{date}{channel}"))
+            Found::new(tag, then).with_note(format!("{date}{channel}"))
         })
         .collect()
 }
@@ -194,7 +194,7 @@ fn picked(repository: &str, tag: &str, is_latest: bool, all: &[String], name: &s
 
     Found::new(
         name,
-        Then::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
+        NextStep::Add(Candidate::from(AddonSource::GitHub(GitHubAddon {
             repository: repository.to_owned(),
             tag,
             asset,

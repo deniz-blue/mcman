@@ -4,7 +4,7 @@ use std::{
 };
 
 use mcman_edit::{Edit, Entry, EntryId, ModrinthFile, PackDocument, Release};
-use mcman_ops::editing::{key_of, EntryKey};
+use mcman_ops::editing::{DescriptionKey, EntryKey};
 
 use crate::{
     app::{contents_summary, AfterSaving, App, Lookup, Page, SAVING},
@@ -120,12 +120,14 @@ impl App {
     pub(crate) fn describe_new_rows(&mut self) {
         let mut new = Vec::new();
         for addon in Entry::walk(&self.entries).filter_map(|entry| entry.addon.as_ref()) {
-            if let Slot::Vacant(slot) = self.descriptions.entry(key_of(addon)) {
+            if let Slot::Vacant(slot) = self.descriptions.entry(DescriptionKey::of(addon)) {
                 slot.insert(None);
                 new.push(addon.clone());
             }
         }
-        let asked = new.iter().map(|addon| (key_of(addon), Lookup::WithTheRows));
+        let asked = new
+            .iter()
+            .map(|addon| (DescriptionKey::of(addon), Lookup::WithTheRows));
         self.lookups.extend(asked);
 
         if !new.is_empty() {

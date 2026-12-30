@@ -3,7 +3,7 @@ use std::{collections::HashSet, path::Path};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     lockfile::{LockedTarget, PackageEntry},
-    manifest::TargetType,
+    manifest::{PackFormat, TargetType},
 };
 use mcman_output::TaskHandle;
 use miette::Result;
@@ -19,8 +19,8 @@ use crate::{
 pub fn needed_packages(target: &LockedTarget) -> Vec<PackageEntry<'_>> {
     let needs_files: fn(&PackageEntry<'_>) -> bool = match target.kind {
         TargetType::Files | TargetType::Client | TargetType::Server | TargetType::Unsup => |_| true,
-        TargetType::Packwiz { .. } => |entry| packwiz::needs_files(entry.package),
-        TargetType::Mrpack => |entry| mrpack::needs_files(entry.package),
+        TargetType::Packwiz { .. } => packwiz::needs_files,
+        TargetType::Mrpack => mrpack::needs_files,
         TargetType::CurseForge => curseforge::needs_files,
         TargetType::Packweave => packweave::needs_files,
     };
@@ -74,20 +74,20 @@ pub async fn target_files(
             .map(ExportedFiles::of),
         TargetType::Mrpack => {
             let archive = mrpack::export(ctx, target, files).await?;
-            warn_about_player_edits(task, target, files, only_in);
+            warn_about_player_edits(task, PackFormat::Mrpack, files, only_in);
 
             Ok(ExportedFiles::of(vec![archive]))
         }
         TargetType::CurseForge => {
             let export = curseforge::export(ctx, target, files).await?;
             warn_about(task, &export.not_on_curseforge, only_in);
-            warn_about_player_edits(task, target, files, only_in);
+            warn_about_player_edits(task, PackFormat::CurseForge, files, only_in);
 
             Ok(ExportedFiles::of(vec![export.archive]))
         }
         TargetType::Packweave => {
             let exported = packweave::export(ctx, target, files).await?;
-            warn_about_player_edits(task, target, files, only_in);
+            warn_about_player_edits(task, PackFormat::Packweave, files, only_in);
 
             Ok(ExportedFiles::of(exported))
         }
@@ -145,16 +145,10 @@ fn warn_about_lost_versions(parent: &TaskHandle, folder: &Path, code: u32, only_
 
 fn warn_about_player_edits(
     parent: &TaskHandle,
-    target: &LockedTarget,
+    format: PackFormat,
     files: &[TargetFile],
     only_in: &str,
 ) {
-    let pack = match target.kind {
-        TargetType::Mrpack => "an mrpack",
-        TargetType::CurseForge => "a CurseForge pack",
-        TargetType::Packweave => "a packweave pack",
-        _ => return,
-    };
     let list: String = files
         .iter()
         .filter(|file| file.overwrite == Some(false))
@@ -163,7 +157,8 @@ fn warn_about_player_edits(
 
     if !list.is_empty() {
         parent.warn(format!(
-            "{pack} can't say `meta:overwrite=#false`, so an update may replace{only_in}:{list}"
+            "{} can't say `meta:overwrite=#false`, so an update may replace{only_in}:{list}",
+            format.pack_with_article()
         ));
     }
 }
