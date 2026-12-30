@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use kdl::KdlDocument;
-use mcman_kdl::{KdlNamedNode, KdlWrite};
+use mcman_kdl::{DecodeError, KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{Addon, AddonKind, AddonMeta, AddonSource},
     manifest::{Line, Manifest},
@@ -10,7 +10,7 @@ use mcman_types::Side;
 
 use crate::{
     replay::replayed, Actions, Edit, EditError, Entry, EntryField, EntryId, FileContents,
-    FileRewrite, InsertionPoint, Item, LineProblem, ListedIn, PackDocument, PackHeader,
+    FileRewrite, InsertionPoint, Item, ListedIn, PackDocument, PackHeader,
 };
 
 mod apply;
@@ -140,8 +140,14 @@ impl KdlPack {
         presence::projects_present(&self.text, place, side)
     }
 
-    pub fn problems(&self) -> Vec<LineProblem> {
-        problems::in_text(&self.text)
+    pub fn problems(&self) -> Vec<DecodeError> {
+        problems::of(&Manifest::read_text(&self.text))
+    }
+
+    pub fn line_of(&self, problem: &DecodeError) -> usize {
+        let before = &self.text[..self.text.floor_char_boundary(problem.at.offset())];
+
+        before.matches('\n').count() + 1
     }
 
     pub fn entries_to_resolve_again(&self) -> Vec<String> {

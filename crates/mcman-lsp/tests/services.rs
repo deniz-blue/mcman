@@ -245,3 +245,32 @@ fn a_missing_dependency_is_added_beside_the_mod_that_needs_it() {
         "{added}"
     );
 }
+
+#[test]
+fn a_line_in_the_root_is_looked_up_with_the_loaders_of_the_groups() {
+    let mut editor = Editor::with_modrinth();
+    editor.open(
+        "platform minecraft version=\"1.21.1\"
+group {
+    platform paper
+    target server
+}
+use modrinth sodium
+use modrinth nope
+",
+    );
+
+    let messages: Vec<String> = editor
+        .diagnostics()
+        .iter()
+        .filter_map(|found| found["message"].as_str().map(str::to_owned))
+        .collect();
+
+    assert!(
+        messages.contains(
+            &"no version of `sodium` is for Minecraft 1.21.1 on paper or spigot or bukkit"
+                .to_owned()
+        ),
+        "{messages:?}"
+    );
+}

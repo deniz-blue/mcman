@@ -130,6 +130,14 @@ fn row(open: &OpenPack, wanted: &str) -> Entry {
     Entry::find(&open.document.entries(), &id(wanted)).expect(wanted)
 }
 
+fn problem_count(open: &OpenPack) -> usize {
+    open.document
+        .manifest()
+        .expect("a manifest")
+        .problems()
+        .len()
+}
+
 fn remove(entry: &str) -> Edit {
     Edit::Remove { id: id(entry) }
 }
@@ -890,7 +898,7 @@ async fn a_manifest_opens_with_its_lockfile_and_is_saved_with_it() {
     let mut context = project.context().await;
     context.api_urls.modrinth = "http://127.0.0.1:1".to_owned();
     let mut open = opened(&project.path("mcman.kdl"));
-    assert_eq!(open.document.problems().len(), 1);
+    assert_eq!(problem_count(&open), 1);
     let there = NewAddon {
         title: "There".into(),
         source: AddonSource::File(mcman_model::addons::file::FileAddon {
@@ -920,7 +928,7 @@ async fn a_manifest_opens_with_its_lockfile_and_is_saved_with_it() {
         addon: Box::new(client_only),
     };
     apply(&mut open, [remove("1"), add_there, add_client_only]);
-    assert!(open.document.problems().is_empty());
+    assert_eq!(problem_count(&open), 0);
 
     let plan = plan_save(&context, &open.file, open.document.as_ref())
         .await

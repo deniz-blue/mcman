@@ -159,11 +159,12 @@ server
     assert_eq!(entries[0].group_header, None);
     let at = |needle: &str| pack.entry_at(EVERY_NODE.find(needle).unwrap());
     assert_eq!(at("jei"), Some(id("4/1")));
-    assert!(pack.problems()[0].to_string().starts_with("line 11: "));
+    assert_eq!(pack.line_of(&pack.problems()[0]), 11);
     let not_optional = self::pack("use modrinth sodium meta:on-by-default=#true\n");
+    let problem = &not_optional.problems()[0];
     assert_eq!(
-        not_optional.problems()[0].to_string(),
-        "line 1: `meta:on-by-default` needs `meta:optional=#true`"
+        (not_optional.line_of(problem), problem.message.as_str()),
+        (1, "`meta:on-by-default` needs `meta:optional=#true`")
     );
 }
 

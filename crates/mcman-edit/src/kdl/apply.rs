@@ -4,7 +4,7 @@ use kdl::{KdlNode, KdlValue};
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{modrinth::looks_like_version_id, Addon, AddonMeta, AddonSource},
-    manifest::Directory,
+    manifest::{Directory, Manifest},
     satisfies::exact_version,
 };
 use mcman_types::Side;
@@ -20,7 +20,8 @@ use crate::{
 };
 
 pub fn check(before: &str, after: &str) -> Result<(), String> {
-    let introduced = introduced_problems(problems::in_text(before), problems::in_text(after));
+    let problems_in = |text: &str| problems::of(&Manifest::read_text(text));
+    let introduced = introduced_problems(problems_in(before), problems_in(after));
 
     if introduced.is_empty() {
         Ok(())

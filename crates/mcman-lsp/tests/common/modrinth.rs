@@ -27,11 +27,7 @@ pub fn serve() -> String {
 
 fn answer(path: &str) -> Option<Value> {
     let url = Url::parse("http://fake").ok()?.join(path).ok()?;
-    let asked: Vec<String> = url
-        .query_pairs()
-        .find(|(name, _)| name == "ids")
-        .and_then(|(_, list)| serde_json::from_str(&list).ok())
-        .unwrap_or_default();
+    let asked = list_in(&url, "ids");
     let parts: Vec<&str> = url.path_segments()?.collect();
 
     match parts.as_slice() {
@@ -51,16 +47,34 @@ fn answer(path: &str) -> Option<Value> {
         ["v2", "project", name] => project(name).map(details),
         ["v2", "project", name, "version"] => {
             let found = project(name)?;
+            let loaders = list_in(&url, "loaders");
 
             Some(
                 versions()
                     .into_iter()
                     .filter(|version| version["project_id"] == found["id"])
+                    .filter(|version| is_for_one_of(version, &loaders))
                     .collect(),
             )
         }
         _ => None,
     }
+}
+
+fn list_in(url: &Url, parameter: &str) -> Vec<String> {
+    url.query_pairs()
+        .find(|(name, _)| name == parameter)
+        .and_then(|(_, list)| serde_json::from_str(&list).ok())
+        .unwrap_or_default()
+}
+
+fn is_for_one_of(version: &Value, loaders: &[String]) -> bool {
+    let made_for = version["loaders"].as_array().into_iter().flatten();
+
+    loaders.is_empty()
+        || made_for
+            .filter_map(Value::as_str)
+            .any(|loader| loaders.iter().any(|wanted| wanted == loader))
 }
 
 fn is_called(project: &Value, name: &str) -> bool {

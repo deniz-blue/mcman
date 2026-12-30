@@ -1,8 +1,8 @@
-use mcman_edit::{introduced_problems, Edit, EntryId, PackDocument};
+use mcman_edit::{introduced_problems, kdl::KdlPack, Edit, EntryId, PackDocument};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use tui_input::Input;
 
-use crate::app::{keys::moved, new_node::build_path, App, Page};
+use crate::app::{changes::problem_line, keys::moved, new_node::build_path, App, Page};
 
 pub struct Folder {
     pub path: String,
@@ -200,9 +200,14 @@ impl App {
         let Some((before, _)) = self.history.get(undo_to) else {
             return;
         };
-        let mistakes = introduced_problems(before.problems(), self.document.problems());
-        if let Some(mistake) = mistakes.first() {
-            return self.complain(mistake);
+        if let Some(after) = self.document.manifest() {
+            let known = before.manifest().map(KdlPack::problems).unwrap_or_default();
+            let mistakes = introduced_problems(known, after.problems());
+            if let Some(mistake) = mistakes.first() {
+                let mistake = problem_line(after, mistake);
+
+                return self.complain(mistake);
+            }
         }
         self.history.truncate(undo_to + 1);
         self.pages.pop();

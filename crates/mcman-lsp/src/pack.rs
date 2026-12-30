@@ -1,8 +1,5 @@
 use mcman_model::project_kind::ProjectKind;
-use mcman_model::{
-    manifest::{Group, Manifest},
-    platform::Platform,
-};
+use mcman_model::{manifest::Manifest, platform::Platform};
 
 pub struct Surroundings {
     pub platforms: Vec<Platform>,
@@ -13,25 +10,25 @@ impl Surroundings {
     pub fn of(manifest: &Manifest, offset: usize) -> Self {
         let mut platforms = Vec::new();
         let mut folders = Vec::new();
-        let mut group = Some(&manifest.root);
+        let mut here = &manifest.root;
 
-        while let Some(here) = group {
-            platforms.extend(here.platforms.iter().map(|found| found.value.clone()));
+        loop {
             folders.extend(
                 here.directories
                     .iter()
                     .filter(|directory| holds(directory.span, offset)),
             );
-            group = here
+            let inner = here
                 .subgroups
                 .iter()
-                .find(|subgroup| holds(subgroup.span, offset))
-                .map(|subgroup| &subgroup.value);
+                .find(|subgroup| holds(subgroup.span, offset));
+            let Some(inner) = inner else {
+                break;
+            };
+            platforms.extend(here.platforms.iter().map(|found| found.value.clone()));
+            here = &inner.value;
         }
-
-        if Platform::minecraft_version(&platforms).is_none() {
-            platforms.extend(declared_below(&manifest.root));
-        }
+        platforms.extend(here.platforms_below());
 
         let folder = folders
             .iter()
@@ -63,16 +60,4 @@ impl Surroundings {
 
 fn holds(span: miette::SourceSpan, offset: usize) -> bool {
     (span.offset()..span.offset() + span.len()).contains(&offset)
-}
-
-fn declared_below(group: &Group) -> Vec<Platform> {
-    group
-        .subgroups
-        .iter()
-        .flat_map(|subgroup| {
-            let own = subgroup.platforms.iter().map(|found| found.value.clone());
-
-            own.chain(declared_below(&subgroup.value))
-        })
-        .collect()
 }

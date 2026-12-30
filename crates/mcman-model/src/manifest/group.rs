@@ -148,6 +148,16 @@ impl KdlRead for Group {
 }
 
 impl Group {
+    pub fn platforms_below(&self) -> Vec<Platform> {
+        let own = self.platforms.iter().map(|found| found.value.clone());
+        let nested = self
+            .subgroups
+            .iter()
+            .flat_map(|subgroup| subgroup.value.platforms_below());
+
+        own.chain(nested).collect()
+    }
+
     pub(super) fn read_contents(reader: &mut Reader) -> Self {
         let mut reading = GroupReading::default();
         reader.required_children("group must have children");

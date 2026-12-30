@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fmt, path::PathBuf};
+use std::{collections::HashMap, path::PathBuf};
 
 use dyn_clone::DynClone;
 use mcman_io::checksum::ChecksumAlgorithm;
@@ -47,18 +47,6 @@ impl PackHeader {
         });
 
         names
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LineProblem {
-    pub line: usize,
-    pub message: String,
-}
-
-impl fmt::Display for LineProblem {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "line {}: {}", self.line, self.message)
     }
 }
 
@@ -148,10 +136,6 @@ impl dyn PackDocument {
             || Entry::modrinth_projects(&self.entries(), side),
             |manifest| manifest.projects_present(place, side),
         )
-    }
-
-    pub fn problems(&self) -> Vec<LineProblem> {
-        self.manifest().map(KdlPack::problems).unwrap_or_default()
     }
 
     pub fn entries_to_resolve_again(&self) -> Vec<String> {

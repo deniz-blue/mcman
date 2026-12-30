@@ -298,6 +298,8 @@ async fn saving_another_change_keeps_a_bad_repository_byte_for_byte() {
     let mut open = open_pack(file.clone()).expect("the manifest opens");
     let problems: Vec<String> = open
         .document
+        .manifest()
+        .expect("a manifest")
         .problems()
         .into_iter()
         .map(|problem| problem.message)

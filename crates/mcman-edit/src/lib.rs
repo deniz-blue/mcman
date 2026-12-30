@@ -11,7 +11,7 @@ pub mod modpack;
 pub mod packwiz;
 mod replay;
 
-pub use document::{FileRewrite, LineProblem, PackDocument, PackHeader};
+pub use document::{FileRewrite, PackDocument, PackHeader};
 pub use edit::{Edit, EditError, InsertionPoint, NewAddon, ReleaseFile};
 pub use entry::{
     entry_name, Actions, AddonItem, Entry, EntryField, EntryId, FieldKind, Item, ListedIn, Listing,
@@ -19,11 +19,12 @@ pub use entry::{
 };
 pub use files::FileContents;
 pub use mcman_kdl::AllowedValue;
+use mcman_kdl::DecodeError;
 
 pub fn introduced_problems(
-    before: Vec<LineProblem>,
-    mut after: Vec<LineProblem>,
-) -> Vec<LineProblem> {
+    before: Vec<DecodeError>,
+    mut after: Vec<DecodeError>,
+) -> Vec<DecodeError> {
     let mut known = before;
     after.retain(|problem| {
         let same = known.iter().position(|old| old.message == problem.message);

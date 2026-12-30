@@ -3,8 +3,9 @@ use std::{
     path::Path,
 };
 
-use mcman_edit::{Edit, Entry, EntryId, PackDocument, ReleaseFile};
+use mcman_edit::{kdl::KdlPack, Edit, Entry, EntryId, PackDocument, ReleaseFile};
 use mcman_editing::{describe::DescriptionKey, lookup::EntryKey};
+use mcman_kdl::DecodeError;
 use mcman_model::addons::modrinth::ModrinthAddon;
 
 use crate::{
@@ -144,8 +145,14 @@ impl App {
     }
 
     pub(crate) fn reread_problems(&mut self) {
-        let problems = self.document.problems();
-        self.problems = problems.iter().map(ToString::to_string).collect();
+        self.problems = self.document.manifest().map_or_else(Vec::new, |manifest| {
+            let problems = manifest.problems();
+
+            problems
+                .iter()
+                .map(|problem| problem_line(manifest, problem))
+                .collect()
+        });
         self.top.problem = self.problems.first().cloned();
     }
 
@@ -389,4 +396,8 @@ fn sort_key(id: &EntryId) -> Vec<(usize, String)> {
     id.0.split('/')
         .map(|part| (part.parse().unwrap_or_default(), part.to_owned()))
         .collect()
+}
+
+pub(crate) fn problem_line(pack: &KdlPack, problem: &DecodeError) -> String {
+    format!("line {}: {}", pack.line_of(problem), problem.message)
 }
