@@ -10,17 +10,6 @@ use mcman_resolve::git::{run_git, GitError};
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum LockfileVersionError {
-    #[error("`{}` is not in a git repository", .folder.display())]
-    #[diagnostic(
-        code(mcman::no_repository),
-        help("Name two lockfiles to compare them instead.")
-    )]
-    NoRepository { folder: PathBuf },
-
-    #[error("`{revision}` is neither a file nor a git revision")]
-    #[diagnostic(code(mcman::unknown_revision))]
-    UnknownRevision { revision: String },
-
     #[error(transparent)]
     #[diagnostic(transparent)]
     Git(#[from] GitError),
@@ -33,8 +22,6 @@ pub enum LockfileVersionError {
     #[diagnostic(transparent)]
     Parse(#[from] KdlParseError),
 }
-
-const LATEST_COMMIT: &str = "HEAD";
 
 pub enum LockfileVersion {
     File(PathBuf),
@@ -69,29 +56,11 @@ async fn read_from_git(revision: &str, manifest: &Path) -> Result<Lockfile, Lock
         run_git(command, &at, &all).await
     };
 
-    if git("rev-parse", &["--git-dir"]).await.is_err() {
-        return Err(LockfileVersionError::NoRepository {
-            folder: folder.to_owned(),
-        });
-    }
-
     let wanted = format!("{revision}^{{commit}}");
-    let found = git(
-        "rev-parse",
-        &["--verify", "--quiet", "--end-of-options", &wanted],
-    )
-    .await;
-    let commit = match found {
-        Ok(commit) => commit.trim().to_owned(),
-        Err(_) if revision == LATEST_COMMIT => return Ok(Lockfile::default()),
-        Err(_) => {
-            return Err(LockfileVersionError::UnknownRevision {
-                revision: revision.to_owned(),
-            })
-        }
-    };
+    let found = git("rev-parse", &["--verify", "--end-of-options", &wanted]).await?;
+    let commit = found.trim();
 
-    if git("ls-tree", &[&commit, "--", &name]).await?.is_empty() {
+    if git("ls-tree", &[commit, "--", &name]).await?.is_empty() {
         return Ok(Lockfile::default());
     }
 

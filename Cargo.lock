@@ -3054,6 +3054,7 @@ dependencies = [
  "mcman-resolve",
  "mcman-store",
  "mcman-test-support",
+ "mcman-types",
  "miette 7.6.0",
  "openssh-sftp-client",
  "percent-encoding",

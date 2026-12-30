@@ -16,7 +16,6 @@ mod build;
 mod check;
 mod completions;
 mod convert;
-mod diff;
 mod edit;
 mod explain;
 mod fmt;
@@ -35,7 +34,6 @@ pub use build::BuildArgs;
 pub use check::CheckArgs;
 pub use completions::CompletionsArgs;
 pub use convert::ConvertArgs;
-pub use diff::DiffArgs;
 pub use edit::EditArgs;
 pub use explain::ExplainArgs;
 pub use fmt::FmtArgs;
@@ -68,7 +66,7 @@ pub enum Command {
     ///
     /// Over FTP mcman takes the password from `FTP_PASSWORD`, or `ftp_password` in the config file, and asks for it when neither is set, which needs a terminal. Plain FTP sends the password and the files unencrypted. mcman uses TLS when the server offers it and says so when it does not, and `ftps://` refuses to go on without it.
     ///
-    /// An `mrpack` target can be released as a new version of a Modrinth project, with `modrinth:` and the last part of the project's address. The version is the target's `meta version=`, and mcman stops if Modrinth already has it. The changelog is what `mcman diff --markdown` gives since the last git tag that had another version, or the file given with `--changelog`. `--channel` marks it as a beta or alpha. It needs a token with "Create versions" in `MODRINTH_TOKEN`, or `modrinth_token` in the config file.
+    /// An `mrpack` target can be released as a new version of a Modrinth project, with `modrinth:` and the last part of the project's address. The version is the target's `meta version=`, and mcman stops if Modrinth already has it. The changelog lists what changed since the last git tag that had another version, or is the file given with `--changelog`. `--channel` marks it as a beta or alpha. It needs a token with "Create versions" in `MODRINTH_TOKEN`, or `modrinth_token` in the config file.
     ///
     /// A `curseforge` target goes to a CurseForge project the same way, as `curseforge:` and the project's number. Uploading needs an upload token in `CURSEFORGE_UPLOAD_TOKEN`, or `curseforge_upload_token` in the config file, and the API key, which mcman uses to see what the project already has.
     ///
@@ -88,8 +86,6 @@ pub enum Command {
     Explain(ExplainArgs),
     /// Find what would crash or be missing
     Check(CheckArgs),
-    /// Show what changed in the pack
-    Diff(DiffArgs),
     /// Start a new project or launcher instance
     Init(InitArgs),
     /// Format mcman.kdl
@@ -142,7 +138,6 @@ impl Cli {
             Command::Browse(args) => args.run(self.store.as_deref()).await,
             Command::Explain(args) => args.run().await,
             Command::Check(args) => args.run(self.store.as_deref()).await,
-            Command::Diff(args) => args.run().await,
             Command::Init(args) => args.run().await,
             Command::Fmt(args) => args.run().await,
             Command::Lsp(args) => args.run(self.store.as_deref()).await,

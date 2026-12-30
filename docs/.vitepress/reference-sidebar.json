@@ -251,10 +251,6 @@
       "link": "/reference/commands/check"
     },
     {
-      "text": "diff",
-      "link": "/reference/commands/diff"
-    },
-    {
       "text": "init",
       "link": "/reference/commands/init"
     },

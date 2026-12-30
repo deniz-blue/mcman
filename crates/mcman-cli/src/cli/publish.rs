@@ -11,13 +11,13 @@ use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{addons::channel::Channel, lockfile::lockfile_path};
 use mcman_ops::{
-    diff::{revision::LockfileVersion, LockfileDiff},
+    diff::revision::LockfileVersion,
     project::targets::{self, BuiltTarget},
 };
 use mcman_output::{bytes, TaskReporter};
 use mcman_publish::{
     certificate::CertificateFingerprint,
-    changelog::{previous_release, PreviousRelease},
+    changelog::{markdown_between, previous_release, PreviousRelease},
     destination::{Destination, ReleasePage, ServerDestination},
     release::PendingRelease,
     upload::{PasswordPrompt, RemoteServer, Upload},
@@ -29,7 +29,7 @@ use mcman_resolve::{
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
 use crate::{
-    cli::{diff::Format, manifest::load, open_context, stdout::print_stdout, ManifestArgs},
+    cli::{manifest::load, open_context, stdout::print_stdout, ManifestArgs},
     config::Config,
 };
 
@@ -199,7 +199,7 @@ impl PublishArgs {
 
         Ok(Changelog {
             heading: format!("Changelog since `{tag}`:"),
-            text: Format::Markdown.render(&LockfileDiff::between(&before, &after), &after),
+            text: markdown_between(&before, &after),
         })
     }
 }

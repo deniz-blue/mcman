@@ -15,6 +15,7 @@ mcman-ops.workspace = true
 mcman-output.workspace = true
 mcman-resolve.workspace = true
 mcman-store.workspace = true
+mcman-types.workspace = true
 async-trait = "0.1"
 blake3.workspace = true
 jiff = { version = "1", default-features = false, features = [
