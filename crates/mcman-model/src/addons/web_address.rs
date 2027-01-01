@@ -89,6 +89,8 @@ fn found_at(text: &str) -> Option<AddonSource> {
 
     let on_its_site = match host {
         "modrinth.com" => ModrinthAddon::on_page(&path).map(AddonSource::Modrinth),
+        "cdn.modrinth.com" => ModrinthAddon::on_cdn(&path).map(AddonSource::Modrinth),
+        "hangarcdn.papermc.io" => HangarAddon::on_cdn(&path).map(AddonSource::Hangar),
         "curseforge.com" => CurseForgeAddon::on_page(&path).map(AddonSource::CurseForge),
         "hangar.papermc.io" => HangarAddon::on_page(&path).map(AddonSource::Hangar),
         "spigotmc.org" => SpigotAddon::on_page(&path, &page).map(AddonSource::Spigot),

@@ -76,6 +76,14 @@ impl ModrinthAddon {
         ))
     }
 
+    pub(super) fn on_cdn(path: &[&str]) -> Option<Self> {
+        let ["data", project, "versions", version, _] = path else {
+            return None;
+        };
+
+        Some(Self::new(*project, Some((*version).to_owned())))
+    }
+
     pub fn page(&self) -> Option<Url> {
         Url::parse(&format!("https://modrinth.com/project/{}", self.id)).ok()
     }

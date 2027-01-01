@@ -1,11 +1,9 @@
 use mcman_io::{checksum::Checksums, relative_path::RelativePath};
 use mcman_model::{
-    addons::{install::InstallKind, AddonSource},
+    addons::{hangar::HangarAddon, install::InstallKind, AddonSource},
     lockfile::LockedTarget,
     package::{
-        source::{
-            curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin, PinnedInput,
-        },
+        source::{download::Download, PinnedInput},
         ResolvedPackage,
     },
 };
@@ -13,7 +11,7 @@ use mcman_types::Side;
 
 use crate::diff::{ChangeInTargets, Compared};
 use mcman_resolve::{
-    downloads::{HostedFile, PackageDownloads},
+    downloads::PackageDownloads,
     file_name::{differing_parts, FileName},
     reuse::EntryName,
 };
@@ -167,12 +165,7 @@ impl AddonState {
 
         Some(Self {
             version: downloads.version(declared),
-            page: page_of(
-                downloads.modrinth(),
-                downloads.curseforge(),
-                downloads.hosted.as_ref(),
-                declared,
-            ),
+            page: page_of(&downloads, declared),
             source,
             folder: downloads.folder_under(directory),
             side: package.meta.side,
@@ -345,41 +338,20 @@ fn identity_of(
     declared: Option<&AddonSource>,
 ) -> (AddonIdentity, &'static str) {
     let project_in_name = downloads.project_in_name.as_deref();
-    let by_origin = (
-        downloads.modrinth(),
-        downloads.curseforge(),
-        &downloads.hosted,
-        declared,
-    );
+    if let Some(origin) = downloads.modrinth() {
+        return (identity("modrinth", &origin.project_id), "Modrinth");
+    }
+    if let Some(origin) = downloads.curseforge() {
+        let project = origin.project_id.to_string();
+        return (identity("curseforge", project), "CurseForge");
+    }
 
-    match by_origin {
-        (Some(origin), ..) => (identity("modrinth", &origin.project_id), "Modrinth"),
-        (None, Some(origin), ..) => (
-            identity("curseforge", origin.project_id.to_string()),
-            "CurseForge",
+    match downloads.source_in_url.as_ref().or(declared) {
+        Some(source) => (
+            identity_of_source(source, project_in_name),
+            source.kind().source_name(),
         ),
-        (None, None, Some(HostedFile::Modrinth { project }), _) => {
-            (identity("modrinth", project), "Modrinth")
-        }
-        (None, None, Some(HostedFile::GitHub { repository, .. }), _) => (
-            identity(
-                "github",
-                format!(
-                    "{} {}",
-                    repository.to_string().to_lowercase(),
-                    project_in_name.unwrap_or_default()
-                ),
-            ),
-            "GitHub",
-        ),
-        (None, None, Some(HostedFile::Hangar { project, .. }), _) => {
-            (identity("hangar", project.to_lowercase()), "Hangar")
-        }
-        (None, None, None, Some(declared)) => (
-            identity_of_source(declared, project_in_name),
-            declared.kind().source_name(),
-        ),
-        (None, None, None, None) => (identity("file", project_in_name.unwrap_or_default()), "URL"),
+        None => (identity("file", project_in_name.unwrap_or_default()), "URL"),
     }
 }
 
@@ -513,35 +485,24 @@ fn title_of_source(source: &AddonSource) -> Option<String> {
     }
 }
 
-fn page_of(
-    modrinth: Option<&ModrinthOrigin>,
-    curseforge: Option<&CurseForgeOrigin>,
-    hosted: Option<&HostedFile>,
-    declared: Option<&AddonSource>,
-) -> Option<String> {
-    if let Some(origin) = modrinth {
+fn page_of(downloads: &PackageDownloads<'_>, declared: Option<&AddonSource>) -> Option<String> {
+    if let Some(origin) = downloads.modrinth() {
         let project = origin.project_slug.as_ref().unwrap_or(&origin.project_id);
         return Some(format!("https://modrinth.com/project/{project}"));
     }
-    if let Some(origin) = curseforge {
+    if let Some(origin) = downloads.curseforge() {
         return Some(format!(
             "https://www.curseforge.com/projects/{}",
             origin.project_id
         ));
     }
+    let page = match &downloads.source_in_url {
+        Some(AddonSource::Hangar(_)) => HangarAddon::page_of_file(&downloads.main?.url),
+        Some(source) => source.page(),
+        None => declared?.page(),
+    };
 
-    match (hosted, declared) {
-        (Some(HostedFile::Modrinth { project }), _) => {
-            Some(format!("https://modrinth.com/project/{project}"))
-        }
-        (Some(HostedFile::GitHub { repository, .. }), _) => {
-            Some(format!("https://github.com/{repository}"))
-        }
-        (Some(HostedFile::Hangar { owner, project, .. }), _) => {
-            Some(format!("https://hangar.papermc.io/{owner}/{project}"))
-        }
-        (None, declared) => declared?.page().map(String::from),
-    }
+    page.map(String::from)
 }
 
 fn capitalized(word: &str) -> String {

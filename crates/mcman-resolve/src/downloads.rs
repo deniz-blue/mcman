@@ -1,5 +1,5 @@
+use crate::file_name::FileName;
 use mcman_io::relative_path::RelativePath;
-use mcman_model::addons::github::RepositoryName;
 use mcman_model::{
     addons::AddonSource,
     package::{
@@ -9,55 +9,21 @@ use mcman_model::{
         ResolvedPackage,
     },
 };
-use url::Url;
 
-use crate::file_name::FileName;
+fn source_of_file_at(url: &str) -> Option<AddonSource> {
+    let source: AddonSource = url.parse().ok()?;
+    let names_a_file = match &source {
+        AddonSource::Modrinth(_) | AddonSource::Hangar(_) => source.version().is_some(),
+        AddonSource::GitHub(addon) => addon.asset.is_some(),
+        _ => false,
+    };
 
-pub enum HostedFile {
-    Modrinth {
-        project: String,
-    },
-    GitHub {
-        repository: RepositoryName,
-        tag: String,
-    },
-    Hangar {
-        owner: String,
-        project: String,
-        version: String,
-    },
-}
-
-impl HostedFile {
-    fn of_url(url: &str) -> Option<Self> {
-        let url = Url::parse(url).ok()?;
-        let segments: Vec<&str> = url.path_segments()?.collect();
-
-        match (url.host_str()?, segments.as_slice()) {
-            ("cdn.modrinth.com", ["data", project, "versions", _, _]) => Some(Self::Modrinth {
-                project: (*project).to_owned(),
-            }),
-            ("github.com", [owner, repository, "releases", "download", tag, _]) => {
-                Some(Self::GitHub {
-                    repository: format!("{owner}/{repository}").parse().ok()?,
-                    tag: (*tag).to_owned(),
-                })
-            }
-            ("hangarcdn.papermc.io", ["plugins", owner, project, "versions", version, _, _]) => {
-                Some(Self::Hangar {
-                    owner: (*owner).to_owned(),
-                    project: (*project).to_owned(),
-                    version: (*version).to_owned(),
-                })
-            }
-            _ => None,
-        }
-    }
+    names_a_file.then_some(source)
 }
 
 pub struct PackageDownloads<'a> {
     pub main: Option<&'a Download>,
-    pub hosted: Option<HostedFile>,
+    pub source_in_url: Option<AddonSource>,
     pub file_names: Vec<String>,
     pub project_in_name: Option<String>,
     pub commit: Option<String>,
@@ -85,7 +51,7 @@ impl<'a> PackageDownloads<'a> {
 
         Self {
             main,
-            hosted: main.and_then(|download| HostedFile::of_url(&download.url)),
+            source_in_url: main.and_then(|download| source_of_file_at(&download.url)),
             file_names,
             project_in_name,
             commit: commit_of(packages),
@@ -110,10 +76,9 @@ impl<'a> PackageDownloads<'a> {
     pub fn version(&self, declared: Option<&AddonSource>) -> Option<String> {
         declared
             .and_then(|declared| version_of_source(declared, self.main))
-            .or_else(|| match &self.hosted {
-                Some(HostedFile::GitHub { tag, .. }) => Some(tag.clone()),
-                Some(HostedFile::Hangar { version, .. }) => Some(version.clone()),
-                _ => None,
+            .or_else(|| match &self.source_in_url {
+                Some(AddonSource::Modrinth(_)) | None => None,
+                Some(source) => source.version().map(str::to_owned),
             })
             .or_else(|| self.commit.clone())
     }
