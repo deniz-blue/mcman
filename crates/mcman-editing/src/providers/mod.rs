@@ -1,4 +1,5 @@
 pub(crate) mod hangar;
+pub mod modrinth;
 
 use mcman_edit::ReleaseFile;
 use url::Url;

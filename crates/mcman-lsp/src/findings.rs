@@ -2,7 +2,7 @@ use std::ops::Range;
 
 use mcman_api::modrinth::ModrinthProjectId;
 use mcman_check::report::{check_without_downloading, CheckedTarget};
-use mcman_editing::releases::releases_of;
+use mcman_editing::providers::modrinth::releases_of;
 use mcman_kdl_lsp::{nodes, Document, DocumentFinding, DocumentSeverity, NodeAt};
 use mcman_model::{
     addons::channel::Channel, flat::from_manifest_collecting, manifest::Manifest,

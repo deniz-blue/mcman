@@ -17,7 +17,7 @@ use mcman_output::TaskHandle;
 use mcman_types::Side;
 use miette::{bail, miette, IntoDiagnostic, Result};
 
-use crate::releases::compatible_versions;
+use crate::providers::modrinth::compatible_versions;
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::{
     addon::{spigot::find_resource, ResolveAddon, ResolveContext},

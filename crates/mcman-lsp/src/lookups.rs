@@ -1,7 +1,7 @@
 use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId};
-use mcman_editing::{
-    providers::PublishedRelease,
-    releases::{release_taken, releases_of},
+use mcman_editing::providers::{
+    modrinth::{release_taken, releases_of},
+    PublishedRelease,
 };
 use mcman_kdl_lsp::{NodeAt, Written};
 use mcman_model::{

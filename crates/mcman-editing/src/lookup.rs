@@ -19,7 +19,7 @@ use mcman_resolve::{
 };
 use miette::{IntoDiagnostic, Result};
 
-use crate::{additions::required_by, releases::release_of};
+use crate::{additions::required_by, providers::modrinth::release_of};
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct EntryKey {

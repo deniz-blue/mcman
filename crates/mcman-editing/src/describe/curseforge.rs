@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use async_trait::async_trait;
-use mcman_api::curseforge::CurseForgeFile;
+use mcman_api::curseforge::{CurseForgeFile, CurseForgeReleaseType};
 use mcman_edit::ReleaseFile;
 use mcman_model::{addons::curseforge::CurseForgeAddon, version::exact_version};
 use miette::{miette, IntoDiagnostic, Result};
@@ -9,9 +9,22 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     describe::DescribeAddon,
     find::curseforge::client,
-    providers::{day_of, PublishedProject, PublishedRelease},
+    providers::{day_of, ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::context::AppContext;
+
+impl TryFrom<CurseForgeReleaseType> for ListedChannel {
+    type Error = CurseForgeReleaseType;
+
+    fn try_from(kind: CurseForgeReleaseType) -> std::result::Result<Self, Self::Error> {
+        match kind {
+            CurseForgeReleaseType::Release => Ok(Self::Release),
+            CurseForgeReleaseType::Beta => Ok(Self::Beta),
+            CurseForgeReleaseType::Alpha => Ok(Self::Alpha),
+            CurseForgeReleaseType::Unknown(_) => Err(kind),
+        }
+    }
+}
 
 impl From<CurseForgeFile> for PublishedRelease {
     fn from(file: CurseForgeFile) -> Self {

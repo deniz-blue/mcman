@@ -13,6 +13,5 @@ pub mod picture;
 pub mod platform_versions;
 pub mod project_page;
 pub mod providers;
-pub mod releases;
 pub mod save;
 pub mod save_as;
