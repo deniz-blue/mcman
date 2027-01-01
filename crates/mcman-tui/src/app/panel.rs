@@ -28,7 +28,7 @@ impl App {
     }
 
     pub(crate) fn has_a_popup_on_the_tree(&self) -> bool {
-        self.add_menu().is_some() || self.naming().is_some() || self.palette().is_some()
+        self.add_menu().is_some() || self.naming().is_some() || self.command_palette().is_some()
     }
 
     fn id_in_panel(&self) -> Option<&EntryId> {

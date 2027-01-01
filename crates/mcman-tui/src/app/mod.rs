@@ -18,6 +18,7 @@ mod adding;
 mod beside;
 mod browse;
 mod changes;
+mod command_palette;
 pub(crate) mod commands;
 pub(crate) mod crumbs;
 mod disk;
@@ -45,7 +46,7 @@ mod value_menu;
 
 pub(crate) use beside::PagesBeside;
 pub use browse::Browsing;
-pub use commands::Palette;
+pub use command_palette::CommandPalette;
 pub use disk::Disk;
 pub(crate) use disk::{path_of as disk_path, readable_size};
 pub use entry_page::EntryPage;

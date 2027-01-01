@@ -20,7 +20,7 @@ use crate::{
 
 pub(crate) mod add_menu;
 mod column;
-pub(crate) mod commands;
+pub(crate) mod command_palette;
 mod controls;
 mod crumbs;
 pub(crate) mod diff_page;

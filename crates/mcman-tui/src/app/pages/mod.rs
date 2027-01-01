@@ -3,8 +3,8 @@ use mcman_editing::find::SearchResult;
 use mcman_types::Side;
 
 use crate::app::{
-    pack::KnownPack, ui::Ui, AddMenu, App, EntryPage, Naming, Palette, PlayPage, ProjectView,
-    SaveAsPage,
+    pack::KnownPack, ui::Ui, AddMenu, App, CommandPalette, EntryPage, Naming, PlayPage,
+    ProjectView, SaveAsPage,
 };
 
 mod add;
@@ -60,7 +60,7 @@ pub enum Page {
     Help(Box<HelpPage>),
     Settings(Box<SettingsPage>),
     SettingChoice(Box<SettingChoicePage>),
-    Commands(Box<Palette>),
+    CommandPalette(Box<CommandPalette>),
     Findings(Box<FindingsPage>),
     SaveAs(Box<SaveAsPage>),
 }
@@ -84,7 +84,7 @@ macro_rules! in_its_box {
             Page::Help($inner) => $hand_out,
             Page::Settings($inner) => $hand_out,
             Page::SettingChoice($inner) => $hand_out,
-            Page::Commands($inner) => $hand_out,
+            Page::CommandPalette($inner) => $hand_out,
             Page::Findings($inner) => $hand_out,
             Page::SaveAs($inner) => $hand_out,
         }

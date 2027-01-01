@@ -7,7 +7,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{commands::UserCommand, App, Page},
+    app::{commands::UserCommand, App},
     icons::Icon,
     view::{below, popup, text_field, tinted},
 };
@@ -17,7 +17,9 @@ const EDGE: usize = 1;
 const ICON_COLUMN: usize = 3;
 
 pub(crate) fn place(app: &App, area: Rect) -> Rect {
-    let shown = app.palette().map_or(0, |palette| palette.shown().len());
+    let shown = app
+        .command_palette()
+        .map_or(0, |palette| palette.shown().len());
     let rows = u16::try_from(shown).unwrap_or(u16::MAX - popup::BORDERS - 1);
     let width = WIDTH.min(area.width);
 
@@ -54,7 +56,7 @@ fn row(app: &App, command: &UserCommand, width: usize) -> Line<'static> {
 
 pub(crate) fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
     let inside = popup::bordered(frame, place, app);
-    let Some(Page::Commands(palette)) = app.page() else {
+    let Some(palette) = app.command_palette() else {
         return;
     };
     let prompt = format!(" {} ", app.ui.icons().icon(Icon::Prompt));

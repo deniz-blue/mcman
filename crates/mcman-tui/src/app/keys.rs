@@ -3,8 +3,8 @@ use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
 use crate::app::{
-    commands::{opens_the_palette, UserCommand, COMMANDS},
-    AddFocus, AfterSaving, App, Page, SAVING,
+    commands::{UserCommand, COMMANDS},
+    AddFocus, AfterSaving, App, CommandPalette, Page, SAVING,
 };
 
 fn is_chorded_letter(key: KeyEvent) -> bool {
@@ -136,8 +136,8 @@ impl App {
 
     pub(crate) fn on_tree_key(&mut self, key: KeyEvent) {
         self.ui.notice = None;
-        if opens_the_palette(key) {
-            return self.open_palette();
+        if CommandPalette::is_opened_by(key) {
+            return self.open_command_palette();
         }
         let puts_down =
             matches!(key.code, KeyCode::Enter | KeyCode::Char('m')) && !is_chorded_letter(key);
