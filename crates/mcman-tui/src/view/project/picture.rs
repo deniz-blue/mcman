@@ -3,6 +3,7 @@ use ratatui_image::sliced::{SignedPosition, SlicedImage};
 
 use crate::{
     app::App,
+    icons::Icon,
     pictures::{Held, PictureKey},
     view::column::Visible,
 };
@@ -22,7 +23,8 @@ pub fn draw(
             frame.render_widget(SlicedImage::new(protocol, position), place);
         }
         Some(Held::Loading) => {
-            let waiting = Line::styled(format!("⏳ {alt}"), app.ui.colors.dim);
+            let waiting = app.ui.icons().before(Icon::Busy, alt);
+            let waiting = Line::styled(waiting, app.ui.colors.dim);
             frame.render_widget(waiting, place);
         }
         Some(Held::Failed) | None => {

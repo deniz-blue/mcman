@@ -185,7 +185,7 @@ fn draw_parts(frame: &mut Frame, area: Rect, app: &mut App, parts: Vec<AboutPart
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     if app.project().is_some_and(|view| !view.is_body_shown) {
-        return frame.render_widget(Line::styled("⏳", app.ui.colors.dim), area);
+        return frame.render_widget(app.ui.busy_line(), area);
     }
     let Some(blocks) = laid_out(app, area.width) else {
         return;

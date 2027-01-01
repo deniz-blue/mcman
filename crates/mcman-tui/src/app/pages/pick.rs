@@ -154,7 +154,7 @@ impl PickPage {
                 let problem = icons.before(Icon::Error, problem);
                 Some(Line::styled(problem, ui.colors.bad))
             }
-            (None, Some(_)) => Some(Line::styled(icons.icon(Icon::Busy), ui.colors.dim)),
+            (None, Some(_)) => Some(ui.busy_line()),
             (None, None) => None,
         }
     }

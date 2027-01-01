@@ -59,7 +59,7 @@ pub(crate) fn columns_of_the_body(frame_width: u16) -> u16 {
 fn status_of(app: &App, view: &ProjectView) -> Option<Line<'static>> {
     match &view.page {
         None if view.waits_to_be_opened => None,
-        None => Some(Line::styled("⏳", app.ui.colors.dim)),
+        None => Some(app.ui.busy_line()),
         Some(Err(problem)) => Some(Line::styled(problem.clone(), app.ui.colors.bad)),
         Some(Ok(_)) => None,
     }

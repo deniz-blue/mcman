@@ -112,7 +112,7 @@ impl PreviewPage {
         ];
 
         match &self.content {
-            None => lines.push(Line::styled(ui.icons().icon(Icon::Busy), ui.colors.dim)),
+            None => lines.push(ui.busy_line()),
             Some(Err(error)) => lines.push(Line::styled(
                 ui.icons().before(Icon::Error, error),
                 ui.colors.bad,

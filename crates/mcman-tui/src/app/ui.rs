@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
 use mcman_edit::NewAddon;
-use ratatui::{layout::Rect, style::Style};
+use ratatui::{layout::Rect, style::Style, text::Line};
 
 use crate::{
     app::{drawn::Drawn, mouse::Mouse, ValueMenu},
@@ -84,6 +84,10 @@ impl Ui {
         } else {
             IconSet::Emoji
         })
+    }
+
+    pub(crate) fn busy_line(&self) -> Line<'static> {
+        Line::styled(self.icons().icon(Icon::Busy), self.colors.dim)
     }
 
     pub(crate) fn icon_painter(&self) -> Option<Painter> {
