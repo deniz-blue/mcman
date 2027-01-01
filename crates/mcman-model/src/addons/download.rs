@@ -82,9 +82,6 @@ impl KdlRead for DownloadAddon {
     fn read(reader: &mut Reader) -> Self {
         let url = reader.required_argument(&URL);
         let path = read_filename(reader, &FILENAME).or_else(|| Self::file_name_of(&url));
-        if path.is_none() {
-            reader.reject("`download` needs a `filename` when its url has no file name".to_owned());
-        }
 
         Self {
             url,
@@ -98,7 +95,7 @@ impl KdlRead for DownloadAddon {
 impl KdlWrite for DownloadAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.url.as_str());
-        if Self::file_name_of(&self.url).as_ref() != Some(&self.path) {
+        if !self.path.is_root() && Self::file_name_of(&self.url).as_ref() != Some(&self.path) {
             node.push((FILENAME.name, self.path.to_string()));
         }
         if let Some(checksums) = &self.checksums {

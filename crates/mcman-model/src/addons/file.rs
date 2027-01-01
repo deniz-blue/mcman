@@ -33,10 +33,6 @@ impl KdlRead for FileAddon {
         let from = source_path(reader.required_argument(&SOURCE));
         let path = read_filename(reader, &FILENAME).or_else(|| file_name_of(&from));
 
-        if path.is_none() && !from.as_os_str().is_empty() {
-            reader.reject("`file` needs a `filename` when its source has no file name".to_owned());
-        }
-
         Self {
             from,
             path: path.unwrap_or_default(),
@@ -47,7 +43,7 @@ impl KdlRead for FileAddon {
 impl KdlWrite for FileAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.from.to_string_lossy().as_ref());
-        if file_name_of(&self.from).as_ref() != Some(&self.path) {
+        if !self.path.is_root() && file_name_of(&self.from).as_ref() != Some(&self.path) {
             node.push((FILENAME.name, self.path.to_string()));
         }
     }

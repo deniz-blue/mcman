@@ -62,9 +62,42 @@ pub struct Addon {
     pub meta: AddonMeta,
 }
 
+impl AddonSource {
+    pub(crate) fn read_to_install(reader: &mut Reader) -> Option<Self> {
+        let source = Self::read_with(reader)?;
+        match &source {
+            Self::Download(download) if download.path.is_root() => reader
+                .reject("`download` needs a `filename` when its url has no file name".to_owned()),
+            Self::File(file) if file.path.is_root() && !file.from.as_os_str().is_empty() => {
+                reader.reject(
+                    "`file` needs a `filename` when its source has no file name".to_owned(),
+                );
+            }
+            Self::Download(_)
+            | Self::File(_)
+            | Self::Modrinth(_)
+            | Self::PaperMc(_)
+            | Self::Fabric(_)
+            | Self::NeoForge(_)
+            | Self::Forge(_)
+            | Self::Hangar(_)
+            | Self::Spigot(_)
+            | Self::CurseForge(_)
+            | Self::GitHub(_)
+            | Self::Maven(_)
+            | Self::Jenkins(_)
+            | Self::BuildTools(_)
+            | Self::Folder(_)
+            | Self::Git(_) => {}
+        }
+
+        Some(source)
+    }
+}
+
 impl KdlMaybeRead for Addon {
     fn read_with(reader: &mut Reader) -> Option<Self> {
-        let source = AddonSource::read_with(reader);
+        let source = AddonSource::read_to_install(reader);
         if matches!(source, Some(AddonSource::File(_))) {
             reader.renamed_property("url", AddonMeta::DOWNLOAD_URL_PROPERTY);
         }

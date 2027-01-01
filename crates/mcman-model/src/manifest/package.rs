@@ -3,8 +3,8 @@ use std::fmt;
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{
-    push_child, push_children, write_entries, ChildNode, EntryDescription, Errors, KdlMaybeRead,
-    KdlNamedNode, KdlRead, KdlWrite, Reader, Spanned, ValueKind,
+    push_child, push_children, write_entries, ChildNode, EntryDescription, Errors, KdlNamedNode,
+    KdlRead, KdlWrite, Reader, Spanned, ValueKind,
 };
 
 use crate::{
@@ -45,12 +45,14 @@ fn describe_input_directory(reader: &mut Reader) {
 
 const PACKAGE_CHILDREN: &[ChildNode<Package>] = &[
     ChildNode::maybe::<AddonSource>(|package, node, errors| {
-        if let Some(source) = AddonSource::read_spanned(node, errors) {
+        let mut reader = Reader::new(node, errors);
+        if let Some(source) = AddonSource::read_to_install(&mut reader) {
+            reader.reject_unread();
             let input = PackageInput {
                 directory: RelativePath::root(),
-                source: source.value,
+                source,
             };
-            package.inputs.push(Spanned::new(input, source.span));
+            package.inputs.push(Spanned::new(input, node.span()));
         }
     }),
     ChildNode {

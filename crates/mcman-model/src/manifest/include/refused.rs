@@ -13,6 +13,7 @@ use crate::{
 
 const OLD_FORMATS: [&str; 3] = ["mrpack", "packwiz", "packweave"];
 const PATH: &str = "path";
+const FILENAME: &str = "filename";
 
 pub(super) fn refuse_source(reader: &mut Reader) -> bool {
     let Some(named) = reader.upcoming_arguments().next() else {
@@ -93,15 +94,10 @@ fn replacement(reader: &mut Reader, location: Option<&str>) -> Option<Replacemen
     match nested_use(reader) {
         Some(used) => {
             for entry in used.entries() {
-                let mut entry = entry.clone();
-                let name = entry.name().map(|name| name.value().to_owned());
-                if name.as_deref() == Some("url") {
-                    continue;
+                let name = entry.name().map(|name| name.value());
+                if !matches!(name, Some("url" | PATH | FILENAME)) {
+                    line.push(entry.clone());
                 }
-                if name.as_deref() == Some(PATH) {
-                    entry.set_name(Some("filename"));
-                }
-                line.push(entry);
             }
         }
         None => {
@@ -144,6 +140,7 @@ fn replacement(reader: &mut Reader, location: Option<&str>) -> Option<Replacemen
 
 pub(super) struct Misplaced {
     path: bool,
+    filename: bool,
     checksum: Option<&'static str>,
 }
 
@@ -152,11 +149,14 @@ impl Misplaced {
         let Some(source) = reader.upcoming_arguments().next() else {
             return Self {
                 path: false,
+                filename: false,
                 checksum: None,
             };
         };
         let takes_a_path = source == GitAddon::TYPE_NAME || source == FolderAddon::TYPE_NAME;
         let path = !takes_a_path && reader.old_property(PATH).is_some();
+        let names_a_file = source == FileAddon::TYPE_NAME || source == DownloadAddon::TYPE_NAME;
+        let filename = names_a_file && reader.old_property(FILENAME).is_some();
         let mut checksum = None;
         if source != DownloadAddon::TYPE_NAME {
             for algorithm in ChecksumAlgorithm::ALL {
@@ -166,7 +166,11 @@ impl Misplaced {
             }
         }
 
-        Self { path, checksum }
+        Self {
+            path,
+            filename,
+            checksum,
+        }
     }
 
     pub(super) fn refuse(self, reader: &mut Reader, include: Include) -> Option<Include> {
@@ -177,13 +181,20 @@ impl Misplaced {
                 "`path=` is where the pack is in a `git` repository or a `folder`, `{source}` gives one file"
             ));
         }
+        if self.filename {
+            reasons.push(format!("`{FILENAME}=` is only for `use`"));
+        }
         if let Some(checksum) = self.checksum {
             reasons.push(format!("`{checksum}=` is only for `include download`"));
         }
         if reasons.is_empty() {
             return Some(include);
         }
-        let line = line_of(&include.to_named_kdl());
+        let mut written = include.to_named_kdl();
+        written
+            .entries_mut()
+            .retain(|entry| entry.name().is_none_or(|name| name.value() != FILENAME));
+        let line = line_of(&written);
         reader.reject(format!("{}, write:\n  {line}", reasons.join(" and ")));
 
         None
