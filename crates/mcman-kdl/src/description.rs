@@ -1,4 +1,4 @@
-use std::{any::Any, fmt::Debug};
+use std::{any::Any, collections::VecDeque, fmt::Debug};
 
 use kdl::KdlNode;
 
@@ -166,9 +166,9 @@ impl NodeDescription {
 
     pub fn reachable_nodes(&self) -> Vec<NodeDescription> {
         let mut found: Vec<NodeDescription> = Vec::new();
-        let mut unvisited = self.children.clone();
+        let mut unvisited: VecDeque<ChildDescription> = self.children.iter().cloned().collect();
 
-        while let Some(child) = unvisited.pop() {
+        while let Some(child) = unvisited.pop_front() {
             let is_known = found
                 .iter()
                 .any(|node| node.name == child.name && node.meaning == child.meaning);

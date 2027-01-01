@@ -5,7 +5,7 @@ use crate::{
     properties::options,
 };
 
-const DOCUMENTED_ON_ITS_OWN: &str = "use";
+const DOCUMENTED_ON_THEIR_OWN: [&str; 2] = ["use", "dir"];
 
 pub fn page(package: &NodeDescription) -> ReferencePage {
     let mut page = node::page(package);
@@ -19,7 +19,7 @@ fn inner_nodes(parent: &NodeDescription) -> String {
     parent
         .children
         .iter()
-        .filter(|child| child.name != DOCUMENTED_ON_ITS_OWN)
+        .filter(|child| !DOCUMENTED_ON_THEIR_OWN.contains(&child.name))
         .map(|child| {
             let node = child.describe();
 

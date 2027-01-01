@@ -13,7 +13,7 @@ use crate::{
     value::ModelValue,
 };
 
-const FOLDER: EntryDescription = EntryDescription::new(
+pub(super) const FOLDER: EntryDescription = EntryDescription::new(
     "folder",
     ValueKind::Domain(&ModelValue::InstallFolder),
     "Folder name, or `.` for the current folder",

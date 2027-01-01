@@ -1,7 +1,10 @@
 use std::path::Path;
 
 use mcman_io::{
-    fs::{files_under, is_executable, make_executable, metadata_if_exists, write_atomically},
+    fs::{
+        create_directory, files_under, is_executable, make_executable, metadata_if_exists,
+        write_atomically,
+    },
     location::Location,
     relative_path::RelativePath,
 };
@@ -110,6 +113,7 @@ impl Workspace<'_> {
     }
 
     async fn fetch_input(&mut self, input: &Entry) -> Result<()> {
+        let into = self.folder.join(&input.directory);
         if let Some(AddonSource::Git(addon)) = &input.addon {
             let Some(commit) = &addon.rev else {
                 bail!("`{}` has no commit locked", addon.url);
@@ -119,23 +123,24 @@ impl Workspace<'_> {
                 commit,
             };
 
-            fetch_git(checkout, self.folder, &mut self.log, self.fetch.parent)
+            create_directory(&into).await?;
+            fetch_git(checkout, &into, &mut self.log, self.fetch.parent)
                 .await
                 .map_err(|source| BuildError::of(&self.fetch.entry.label, source))?;
 
-            return refuse_outward_links(&addon.url, self.folder);
+            return refuse_outward_links(&addon.url, &into);
         }
 
         for file in &input.output {
-            self.write(input.addon.as_ref(), file).await?;
+            self.write(input.addon.as_ref(), file, &into).await?;
         }
 
         Ok(())
     }
 
-    async fn write(&self, addon: Option<&AddonSource>, file: &File) -> Result<()> {
+    async fn write(&self, addon: Option<&AddonSource>, file: &File, into: &Path) -> Result<()> {
         let stored = self.fetch.file_of_addon(addon, file).await?;
-        let destination = self.folder.join(&file.path);
+        let destination = into.join(&file.path);
         let objects = self.fetch.ctx.store.objects();
         objects.copy(&stored.object.key, &destination).await?;
 

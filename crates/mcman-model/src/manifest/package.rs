@@ -3,13 +3,16 @@ use std::fmt;
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{
-    push_child, push_children, write_entries, ChildNode, EntryDescription, KdlMaybeRead,
+    push_child, push_children, write_entries, ChildNode, EntryDescription, Errors, KdlMaybeRead,
     KdlNamedNode, KdlRead, KdlWrite, Reader, Spanned, ValueKind,
 };
 
 use crate::{
     addons::{AddonMeta, AddonSource},
-    manifest::EntryNodeKind,
+    manifest::{
+        directory::{DirectoryReading, FOLDER},
+        Directory, EntryNodeKind,
+    },
     package::build::PackageBuild,
 };
 
@@ -24,12 +27,43 @@ const DESTINATION: EntryDescription =
     EntryDescription::new("destination", ValueKind::Text, "Output file name")
         .with_default("Same name");
 
+const INPUT_DIRECTORY_CHILDREN: &[ChildNode<()>] = &[
+    ChildNode {
+        name: Directory::NODE_NAME,
+        meaning: Directory::MEANING,
+        ask: describe_input_directory,
+        read: |(), _, _| {},
+    },
+    ChildNode::maybe::<AddonSource>(|(), _, _| {}),
+];
+
+fn describe_input_directory(reader: &mut Reader) {
+    reader.parsed_argument::<RelativePath>(&FOLDER);
+    reader.children_by(&mut (), INPUT_DIRECTORY_CHILDREN);
+}
+
 const PACKAGE_CHILDREN: &[ChildNode<Package>] = &[
     ChildNode::maybe::<AddonSource>(|package, node, errors| {
-        package
-            .inputs
-            .extend(AddonSource::read_spanned(node, errors));
+        if let Some(source) = AddonSource::read_spanned(node, errors) {
+            let input = PackageInput {
+                directory: RelativePath::root(),
+                source: source.value,
+            };
+            package.inputs.push(Spanned::new(input, source.span));
+        }
     }),
+    ChildNode {
+        name: Directory::NODE_NAME,
+        meaning: Directory::MEANING,
+        ask: describe_input_directory,
+        read: |package, node, errors| {
+            let read = DirectoryReading::read_spanned(node, errors);
+            let root = RelativePath::root();
+            for directory in Directory::flattened(read, &root, &AddonMeta::default()) {
+                package.take_inputs(directory, errors);
+            }
+        },
+    },
     ChildNode::of::<PackageBuild>(|package, node, errors| {
         if package.build.is_some() {
             errors.push(node.span(), "a package may only have one `build`");
@@ -47,7 +81,7 @@ const PACKAGE_CHILDREN: &[ChildNode<Package>] = &[
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Package {
     pub name: String,
-    pub inputs: Vec<Spanned<AddonSource>>,
+    pub inputs: Vec<Spanned<PackageInput>>,
     pub build: Option<PackageBuild>,
     pub selections: Vec<PackageSelection>,
     pub meta: AddonMeta,
@@ -57,7 +91,51 @@ impl Package {
     pub fn reads_local_files(&self) -> bool {
         self.inputs
             .iter()
-            .any(|input| !input.value.is_pinned_by_lockfile())
+            .any(|input| !input.value.source.is_pinned_by_lockfile())
+    }
+
+    fn take_inputs(&mut self, directory: Spanned<Directory>, errors: &mut Errors) {
+        let Directory {
+            path,
+            addons,
+            packages,
+        } = directory.value;
+        for package in packages {
+            errors.push(package.span, "a `package` can't be inside a `package`");
+        }
+        for addon in addons {
+            if addon.value.meta != AddonMeta::default() {
+                errors.push(
+                    addon.span,
+                    "a package's inputs take no `meta:`, write it on the `package`",
+                );
+            }
+            let input = PackageInput {
+                directory: path.clone(),
+                source: addon.value.source,
+            };
+            self.inputs.push(Spanned::new(input, addon.span));
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackageInput {
+    pub directory: RelativePath,
+    pub source: AddonSource,
+}
+
+impl PackageInput {
+    pub fn to_node(&self) -> KdlNode {
+        let used = self.source.to_kdl(EntryNodeKind::Use.node_name());
+        if self.directory.is_root() {
+            return used;
+        }
+        let mut directory = KdlNode::new(Directory::NODE_NAME);
+        directory.push(self.directory.to_string());
+        push_child(&mut directory, used);
+
+        directory
     }
 }
 
@@ -154,7 +232,7 @@ impl KdlWrite for Package {
         self.meta.write(node);
 
         for input in &self.inputs {
-            push_child(node, input.value.to_kdl(EntryNodeKind::Use.node_name()));
+            push_child(node, input.value.to_node());
         }
 
         if let Some(build) = &self.build {

@@ -4,7 +4,7 @@ use kdl::KdlNode;
 use mcman_kdl::{DecodeError, KdlNamedNode, KdlWrite};
 use mcman_model::{
     addons::{Addon, AddonKind, AddonMeta, AddonSource},
-    manifest::{Line, TargetMeta},
+    manifest::{Line, Package, TargetMeta},
 };
 use mcman_types::Side;
 
@@ -128,6 +128,10 @@ impl KdlPack {
 
     pub fn takes(&self, entry: &Entry) -> Vec<&'static str> {
         let has_its_source = matches!(entry.item, Item::Line(Line::Include(_)));
+        let is_in_a_package = Entry::lineage(&self.analysis.entries, &entry.id)
+            .into_iter()
+            .flatten()
+            .any(|held| matches!(held.item, Item::Line(Line::Package(_))));
         let taken = describe::of_row(entry)
             .into_iter()
             .flat_map(|description| &description.children);
@@ -135,6 +139,7 @@ impl KdlPack {
         taken
             .map(|child| child.name)
             .filter(|child| !(has_its_source && *child == Addon::NODE_NAME))
+            .filter(|child| !(is_in_a_package && *child == Package::NODE_NAME))
             .collect()
     }
 

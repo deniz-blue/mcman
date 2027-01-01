@@ -167,7 +167,7 @@ impl<'a> ResolvePlan<'a> {
                         .all(|input| held.input.contains_key(&input.value.lock_key(platforms)))
             });
             let held_inputs = package.inputs.iter().map(|input| {
-                let is_asked_again = !reuses || !input.value.is_pinned_by_lockfile();
+                let is_asked_again = !reuses || !input.value.source.is_pinned_by_lockfile();
 
                 (!is_asked_again)
                     .then(|| self.held.package_input(&key, &input.value, platforms))

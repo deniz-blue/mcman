@@ -46,7 +46,7 @@ impl<'a> PackageOutput<'a> {
             let at = input
                 .output
                 .iter()
-                .position(|held| held.path == *file.source())?;
+                .position(|held| input.directory.join(&held.path) == *file.source())?;
 
             Some((*input, at))
         });
@@ -73,13 +73,17 @@ impl<'a> PackageOutput<'a> {
 
             return written_once(picked.collect());
         }
-        let found: Vec<&RelativePath> = self
+        let found: Vec<RelativePath> = self
             .inputs
             .iter()
-            .flat_map(|input| input.output.iter().map(|file| &file.path))
+            .flat_map(|input| {
+                let files = input.output.iter();
+
+                files.map(|file| input.directory.join(&file.path))
+            })
             .collect();
         if selections.is_empty() {
-            let all: Vec<File> = found.into_iter().cloned().map(File::at).collect();
+            let all: Vec<File> = found.into_iter().map(File::at).collect();
             let checks_out = self
                 .inputs
                 .iter()
@@ -124,11 +128,11 @@ fn written_once(files: Vec<File>) -> Result<Vec<File>, ProviderError> {
 }
 
 fn selected_files(
-    files: &[&RelativePath],
+    files: &[RelativePath],
     selection: &PackageSelection,
 ) -> Result<Vec<File>, ProviderError> {
     let destination = selection.destination();
-    if files.contains(&&selection.from) {
+    if files.contains(&selection.from) {
         return Ok(vec![File::copied(selection.from.clone(), destination)]);
     }
 
@@ -136,7 +140,7 @@ fn selected_files(
         .iter()
         .filter_map(|file| {
             let inside = file.as_path().strip_prefix(selection.from.as_path()).ok()?;
-            Some((*file, inside.to_string_lossy().into_owned()))
+            Some((file, inside.to_string_lossy().into_owned()))
         })
         .map(|(file, inside)| {
             let path = destination.join(&RelativePath::parse(&inside)?);

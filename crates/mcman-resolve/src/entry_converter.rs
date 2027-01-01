@@ -128,10 +128,10 @@ impl EntryConverter<'_> {
         let input = package
             .inputs
             .iter()
-            .filter(|input| input.value.is_pinned_by_lockfile())
+            .filter(|input| input.value.source.is_pinned_by_lockfile())
             .filter_map(|input| {
                 let key = input.value.lock_key(self.platforms);
-                let written = input.value.line();
+                let written = input.value.source.line();
                 let mut held = resolved.input.get(&key)?.clone();
                 held.addon = held.addon.filter(|exact| exact.line() != written);
 

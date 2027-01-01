@@ -196,7 +196,7 @@ async fn excluded_paths(project: &Project, folder: &Path) -> Result<Vec<PathBuf>
         let inputs = flat
             .scope
             .packages()
-            .flat_map(|(package, _)| package.value.inputs.iter().map(|input| &input.value));
+            .flat_map(|(package, _)| package.value.inputs.iter().map(|input| &input.value.source));
         let read = addons.chain(inputs).filter_map(path_read_by);
         paths.extend(read.map(|path| directory.join(path)));
         for include in &flat.scope.includes {

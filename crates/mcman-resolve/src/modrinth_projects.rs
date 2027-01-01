@@ -79,7 +79,7 @@ pub(super) fn declared_addons(manifest: &FlatManifest) -> impl Iterator<Item = &
             let inputs = target
                 .scope
                 .packages()
-                .flat_map(|(package, _)| package.inputs.iter().map(|input| &input.value));
+                .flat_map(|(package, _)| package.inputs.iter().map(|input| &input.value.source));
 
             uses.chain(inputs)
         })

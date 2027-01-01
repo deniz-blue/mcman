@@ -24,17 +24,19 @@ impl ResolveContext<'_> {
         let mut inputs = BTreeMap::new();
 
         for (input, held) in declaration.inputs.iter().zip(held_inputs) {
-            let label = EntryNodeKind::Use.label(&input.value);
-            let entry = match held {
+            let source = &input.value.source;
+            let label = EntryNodeKind::Use.label(source);
+            let mut entry = match held {
                 Some(held) => held.clone(),
-                None if !may_look_up && input.value.is_pinned_by_lockfile() => {
+                None if !may_look_up && source.is_pinned_by_lockfile() => {
                     return Err(ResolveError::not_locked(&label, input.span));
                 }
                 None => self
-                    .resolve_input(&input.value)
+                    .resolve_input(source)
                     .await
                     .map_err(|source| ResolveError::provider(&label, input.span, source))?,
             };
+            entry.directory = input.value.directory.clone();
             inputs.insert(input.value.lock_key(self.platforms), entry);
         }
 

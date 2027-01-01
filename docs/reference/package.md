@@ -8,6 +8,9 @@ Define a process to obtain files
 dir plugins {
     package my-plugin {
         use git "https://github.com/example/my-plugin" rev="main"
+        dir "libs/api" {
+            use git "https://github.com/example/api" rev="v1"   // cloned into libs/api/
+        }
         build {
             execute "./gradlew build"
         }

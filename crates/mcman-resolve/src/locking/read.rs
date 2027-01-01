@@ -4,7 +4,7 @@ use mcman_model::{
     addons::{Addon, AddonSource},
     flat::FlatTarget,
     lockfile::{Entry, Lockfile},
-    manifest::{Include, Package},
+    manifest::{Include, Package, PackageInput},
     platform::{Platform, PlatformKind},
     target::ResolvedTarget,
 };
@@ -54,7 +54,7 @@ impl<'a> LockedLines<'a> {
                 let key = input.value.lock_key(platforms);
                 let held = entry.input.get(&key)?;
 
-                Some((key, answering(held, &input.value)))
+                Some((key, answering(held, &input.value.source)))
             })
             .collect();
         let found = PackageOutput::of(package, platforms, &inputs);
@@ -73,7 +73,7 @@ impl<'a> LockedLines<'a> {
     pub fn package_input(
         &self,
         package_key: &str,
-        input: &AddonSource,
+        input: &PackageInput,
         platforms: &[Platform],
     ) -> Option<Entry> {
         let key = input.lock_key(platforms);
@@ -84,7 +84,7 @@ impl<'a> LockedLines<'a> {
             entries.find_map(|entry| entry.input.get(&key))
         })?;
 
-        Some(answering(found, input))
+        Some(answering(found, &input.source))
     }
 
     pub fn target(&self, flat: &FlatTarget) -> ResolvedTarget {

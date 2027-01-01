@@ -49,7 +49,15 @@ pub(crate) fn build_path(name: &str) -> String {
 
 fn folders_in_use(entries: &[Entry]) -> Vec<String> {
     let mut found = Vec::new();
-    for entry in Entry::walk(entries).filter(|entry| entry.is_a_directory()) {
+    let mut waiting: Vec<&Entry> = entries.iter().rev().collect();
+    while let Some(entry) = waiting.pop() {
+        if matches!(entry.item, Item::Line(Line::Package(_))) {
+            continue;
+        }
+        waiting.extend(entry.children.iter().rev());
+        if !entry.is_a_directory() {
+            continue;
+        }
         let folder = entry.inner_folder();
         if !folder.is_empty() && !found.contains(&folder) {
             found.push(folder);

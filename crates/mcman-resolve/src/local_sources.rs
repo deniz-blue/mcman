@@ -52,7 +52,7 @@ fn collect(group: &Group, named: &mut BTreeSet<PathBuf>) {
         let inputs = directory
             .packages
             .iter()
-            .flat_map(|package| package.value.inputs.iter().map(|input| &input.value));
+            .flat_map(|package| package.value.inputs.iter().map(|input| &input.value.source));
         let read = addons.chain(inputs).filter_map(path_read_by);
         named.extend(read.map(Path::to_owned));
     }

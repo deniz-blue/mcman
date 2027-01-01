@@ -97,7 +97,7 @@ impl EntryFetch<'_> {
             let held = input
                 .output
                 .iter()
-                .find(|held| held.path == *file.source())?;
+                .find(|held| input.directory.join(&held.path) == *file.source())?;
 
             Some((input.addon.as_ref(), held))
         });

@@ -16,6 +16,8 @@ pub struct Entry {
     pub addon: Option<AddonSource>,
     pub version: Option<String>,
     pub build: Option<String>,
+    #[serde(default, skip_serializing_if = "RelativePath::is_root")]
+    pub directory: RelativePath,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub input: BTreeMap<String, Entry>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

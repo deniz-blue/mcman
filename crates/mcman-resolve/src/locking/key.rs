@@ -2,7 +2,7 @@ use mcman_kdl::{KdlNamedNode, KdlNode};
 use mcman_model::{
     addons::{AddonMeta, AddonSource},
     lockfile::{key_of, line_of},
-    manifest::{Exclude, Include, IncludedFrom, IncludedPack, Package},
+    manifest::{Exclude, Include, IncludedFrom, IncludedPack, Package, PackageInput},
     platform::{Platform, PlatformKind},
 };
 
@@ -59,6 +59,16 @@ impl LockKey for AddonSource {
     }
 }
 
+impl LockKey for PackageInput {
+    fn line_node(&self) -> KdlNode {
+        self.to_node()
+    }
+
+    fn asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        self.source.asked_about(platforms)
+    }
+}
+
 impl LockKey for Include {
     fn line_node(&self) -> KdlNode {
         let whole = IncludedPack {
@@ -100,7 +110,7 @@ impl LockKey for Package {
     fn asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
         let mut asked_about: Vec<Platform> = Vec::new();
         for input in &self.inputs {
-            for platform in input.value.asked_about(platforms) {
+            for platform in input.value.source.asked_about(platforms) {
                 match asked_about
                     .iter_mut()
                     .find(|held| held.kind == platform.kind)
