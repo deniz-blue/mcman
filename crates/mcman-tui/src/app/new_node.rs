@@ -6,7 +6,7 @@ use mcman_editing::addable::addable_kind;
 use mcman_model::{manifest::Line, project_kind::ProjectKind};
 
 use crate::{
-    app::{add_menu::MenuChoice, pack::KnownPack, AddMenu, App, Folder, NameToType},
+    app::{add_menu::MenuChoice, pack::KnownPack, App, Folder, NameToType},
     icons::Icon,
     view::addon_icon,
 };
@@ -127,8 +127,7 @@ impl App {
         container: &Entry,
         place: InsertionPoint,
     ) {
-        let Some(NewNode { written, to_type }) = AddMenu::node_for(&self.pack, &choice, container)
-        else {
+        let Some(NewNode { written, to_type }) = NewNode::of(&self.pack, &choice, container) else {
             return;
         };
         let node = choice.node;
@@ -159,7 +158,7 @@ impl App {
     }
 }
 
-impl AddMenu {
+impl NewNode {
     fn folders_to_suggest(pack: &KnownPack, container: &Entry) -> Vec<Folder> {
         if !matches!(container.item, Item::Pack | Item::Line(Line::Group(_))) {
             return Vec::new();
@@ -183,7 +182,7 @@ impl AddMenu {
         known.iter().cloned().chain(used).collect()
     }
 
-    fn node_for(pack: &KnownPack, choice: &MenuChoice, container: &Entry) -> Option<NewNode> {
+    fn of(pack: &KnownPack, choice: &MenuChoice, container: &Entry) -> Option<Self> {
         let node = choice.node;
         let first = blank_fields(node).first()?.name.clone();
         let (written, to_type) = match (node, choice.variant) {
@@ -225,6 +224,6 @@ impl AddMenu {
             _ => return None,
         };
 
-        Some(NewNode { written, to_type })
+        Some(Self { written, to_type })
     }
 }
