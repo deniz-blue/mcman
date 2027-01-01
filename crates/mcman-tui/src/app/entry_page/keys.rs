@@ -51,7 +51,7 @@ fn row_a_line_away(rows: &[PageRow], selected: usize, by: isize) -> usize {
 
 impl App {
     pub(crate) fn on_entry_page_key(&mut self, page: &EntryPage, key: KeyEvent) {
-        let Some(entry) = self.entry_by_id(&page.id) else {
+        let Some(entry) = self.pack.entry_by_id(&page.id) else {
             return self.back();
         };
         if let Some(typing) = &page.typing {
@@ -78,7 +78,7 @@ impl App {
     }
 
     pub(crate) fn step_a_line_of_the_entry_page(&mut self, page: &EntryPage, by: isize) {
-        let Some(entry) = self.entry_by_id(&page.id) else {
+        let Some(entry) = self.pack.entry_by_id(&page.id) else {
             return;
         };
         let rows = self.selectable_rows_of_page(&entry);
@@ -121,7 +121,7 @@ impl App {
             PageRow::Remove => DELETE.run(self, screen),
             PageRow::OpenInEditor => {
                 if let Some(path) = disk_path(entry) {
-                    self.edit_file(path);
+                    self.ui.edit_file(path);
                 }
             }
             PageRow::Update(_) | PageRow::UpdateAll(_) => UPDATE.run(self, screen),
@@ -138,7 +138,7 @@ impl App {
             _ => {}
         }
         match &field.kind {
-            FieldKind::YesOrNo | FieldKind::Choice(_) => self.choose_for_field(entry, field),
+            FieldKind::YesOrNo | FieldKind::Choice(_) => self.ui.choose_for_field(entry, field),
             FieldKind::PlatformVersion(platform) => self.pick_version(entry, &field, *platform),
             FieldKind::Text | FieldKind::Number => {
                 self.start_typing(field.name, field.kind, field.value);
@@ -198,7 +198,7 @@ impl App {
             (true, _) => None,
             (false, FieldKind::Number) => match text.parse::<i128>() {
                 Ok(number) => Some(number.into()),
-                Err(_) => return self.complain(format!("{field} is a number")),
+                Err(_) => return self.ui.complain(format!("{field} is a number")),
             },
             (false, _) => Some(text.into()),
         };

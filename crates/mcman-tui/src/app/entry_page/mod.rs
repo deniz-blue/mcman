@@ -13,7 +13,11 @@ pub(crate) use reached::entries_by_id;
 pub(crate) use rows::{version_is_picked_from_a_list, PageRow};
 
 use crate::{
-    app::{commands::Screen, App, Lookup, Page},
+    app::{
+        commands::Screen,
+        pack::{KnownPack, Lookup},
+        App, Page,
+    },
     worker::WorkerRequest,
 };
 
@@ -33,19 +37,6 @@ pub struct EntryPage {
 }
 
 impl App {
-    pub(crate) fn name_field(&self, entry: &Entry) -> Option<EntryField> {
-        if entry.is_an_addon() {
-            return None;
-        }
-        let mut fields = self.document.fields(&entry.id);
-        let argument = fields
-            .iter()
-            .position(|field| field.is_argument && field.kind == FieldKind::Text);
-        let position = argument.or_else(|| fields.iter().position(|field| field.name == "name"))?;
-
-        Some(fields.swap_remove(position))
-    }
-
     pub(crate) fn open_entry(&mut self, id: EntryId) {
         self.open_page(Page::Entry(EntryPage {
             id,
@@ -60,13 +51,15 @@ impl App {
         let Some(entry) = self.entry_on_page() else {
             return;
         };
-        if self.description(&entry).is_some() {
+        if self.pack.description(&entry).is_some() {
             return;
         }
         if let Some(addon) = entry.addon().cloned() {
-            self.lookups
+            self.pack
+                .lookups
                 .insert(DescriptionKey::of(&addon), Lookup::OfTheOpened);
-            self.commands
+            self.ui
+                .worker_requests
                 .push(WorkerRequest::DescribeOpened(Box::new(addon)));
         }
     }
@@ -85,23 +78,15 @@ impl App {
         }
     }
 
-    pub(crate) fn entry_by_id(&self, id: &EntryId) -> Option<Entry> {
-        if self.is_the_pack(id) {
-            Some(self.top.clone())
-        } else {
-            Entry::find(&self.entries, id).cloned()
-        }
-    }
-
     pub(crate) fn entry_on_page(&self) -> Option<Entry> {
-        self.entry_by_id(&self.entry_page()?.id)
+        self.pack.entry_by_id(&self.entry_page()?.id)
     }
 
     pub(crate) fn rename(&mut self, screen: Screen) {
         let Some(entry) = screen.entry(self) else {
             return;
         };
-        let Some(field) = self.name_field(&entry) else {
+        let Some(field) = self.pack.name_field(&entry) else {
             return;
         };
         if matches!(screen, Screen::Tree) {
@@ -118,6 +103,29 @@ impl App {
         let rows = self.selectable_rows_of_page(entry);
         if let Some(position) = rows.iter().position(is_wanted) {
             self.select(position);
+        }
+    }
+}
+
+impl KnownPack {
+    pub(crate) fn name_field(&self, entry: &Entry) -> Option<EntryField> {
+        if entry.is_an_addon() {
+            return None;
+        }
+        let mut fields = self.document.fields(&entry.id);
+        let argument = fields
+            .iter()
+            .position(|field| field.is_argument && field.kind == FieldKind::Text);
+        let position = argument.or_else(|| fields.iter().position(|field| field.name == "name"))?;
+
+        Some(fields.swap_remove(position))
+    }
+
+    pub(crate) fn entry_by_id(&self, id: &EntryId) -> Option<Entry> {
+        if self.is_the_pack(id) {
+            Some(self.top.clone())
+        } else {
+            Entry::find(&self.entries, id).cloned()
         }
     }
 }

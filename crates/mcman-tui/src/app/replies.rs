@@ -9,7 +9,7 @@ use mcman_editing::{
 use mcman_resolve::broken::BrokenEntrySummary;
 
 use crate::{
-    app::{AfterSaving, App, Page},
+    app::{ui::Ui, AfterSaving, App, Page},
     icons::Icon,
     worker::Reply,
 };
@@ -18,51 +18,51 @@ impl App {
     pub fn on_reply(&mut self, reply: Reply) {
         match reply {
             Reply::Crashed(message) => {
-                self.busy = None;
-                self.quick_add = None;
-                self.after_saving = None;
+                self.ui.busy = None;
+                self.ui.quick_add = None;
+                self.ui.after_saving = None;
                 if let Some(session) = self.session_mut() {
                     session.forget_what_was_asked_for();
                 }
-                self.complain(format!(
+                self.ui.complain(format!(
                     "that failed unexpectedly, your changes are still here: {message}"
                 ));
             }
             Reply::LookedUp(Ok(projects)) => {
-                self.projects.extend(projects);
+                self.pack.projects.extend(projects);
                 self.redraw_disk();
             }
             Reply::LookedUp(Err(error)) | Reply::FilesIdentified(Err(error)) => {
-                self.complain(error);
+                self.ui.complain(error);
             }
             Reply::FilesIdentified(Ok(found)) => self.files_identified(found),
             Reply::Described(descriptions) => {
                 for key in descriptions.keys() {
-                    self.lookups.remove(key);
+                    self.pack.lookups.remove(key);
                 }
-                self.descriptions.extend(descriptions);
+                self.pack.descriptions.extend(descriptions);
                 self.redraw_disk();
             }
             Reply::Found(generation, found) => self.on_found(generation, found),
             Reply::Planned(generation, planned) => self.planned(generation, planned),
             Reply::ProjectPage(request, page) => self.project_arrived(&request, &page),
-            Reply::Picture(key, painted) => self.pictures.arrived(key, painted),
+            Reply::Picture(key, painted) => self.ui.pictures.arrived(key, painted),
             Reply::PlatformVersions(wanted, found) => self.versions_listed(&wanted, &found),
             Reply::Listed(folder, items) => self.listed(folder, items),
-            Reply::Counted(folder, count) => self.counted(folder, count),
+            Reply::Counted(folder, count) => self.pack.counted(folder, count),
             Reply::Previewed(path, content) => self.on_previewed(&path, content),
             Reply::Downloaded(saved) => self.downloaded(saved),
             Reply::SavePlanned(planned) => self.on_save_planned(planned),
             Reply::Saved(saved) => {
-                self.busy = None;
+                self.ui.busy = None;
                 match saved {
                     Ok(pack) => {
                         self.reopened(pack);
                         self.carry_on_after_saving();
                     }
                     Err(error) => {
-                        self.after_saving = None;
-                        self.complain(error);
+                        self.ui.after_saving = None;
+                        self.ui.complain(error);
                     }
                 }
             }
@@ -122,42 +122,42 @@ impl App {
     }
 
     fn on_save_planned(&mut self, planned: Result<SavePlan, String>) {
-        self.busy = None;
+        self.ui.busy = None;
         match planned {
             Ok(plan) if plan.changes.is_empty() => {
-                let then = self.after_saving.take();
+                let then = self.ui.after_saving.take();
                 match plan.lock_problem {
                     Some(problem) => {
-                        let lines = lines_about(&problem, self.most_entries_in_a_notice());
-                        self.complain(lines.join("\n"));
+                        let lines = lines_about(&problem, self.ui.most_entries_in_a_notice());
+                        self.ui.complain(lines.join("\n"));
                     }
-                    None if matches!(then, Some(AfterSaving::Quit)) => self.quit(),
-                    None => self.say(Icon::Done, "nothing to save"),
+                    None if matches!(then, Some(AfterSaving::Quit)) => self.ui.quit(),
+                    None => self.ui.say(Icon::Done, "nothing to save"),
                 }
             }
-            Ok(plan) if self.is_on_tree() && !self.asking_to_quit => {
-                self.typing_filter = false;
+            Ok(plan) if self.is_on_tree() && !self.ui.asking_to_quit => {
+                self.tree.typing_filter = false;
                 self.open_page(Page::Diff { plan, scroll: 0 });
-                if !self.settings.preview_before_saving {
+                if !self.ui.settings.preview_before_saving {
                     self.confirm_save();
                 }
             }
-            Ok(_) => self.after_saving = None,
+            Ok(_) => self.ui.after_saving = None,
             Err(error) => {
-                self.after_saving = None;
-                self.complain(error);
+                self.ui.after_saving = None;
+                self.ui.complain(error);
             }
         }
     }
 
     fn reloaded(&mut self, reloaded: Result<OpenPack, String>) {
-        self.busy = None;
+        self.ui.busy = None;
         match reloaded {
             Ok(pack) => {
                 self.adopt(pack);
-                self.say(Icon::Done, "reloaded");
+                self.ui.say(Icon::Done, "reloaded");
             }
-            Err(error) => self.complain(error),
+            Err(error) => self.ui.complain(error),
         }
     }
 
@@ -167,40 +167,43 @@ impl App {
     }
 
     pub(crate) fn replace_the_pack(&mut self, pack: OpenPack) {
-        self.document = pack.document;
-        self.locked = pack.locked;
-        self.history.clear();
-        self.marks.clear();
-        self.held = None;
-        self.value_menu = None;
-        self.disk.forget_what_was_read();
+        self.pack.document = pack.document;
+        self.pack.locked = pack.locked;
+        self.pack.history.clear();
+        self.tree.marks.clear();
+        self.tree.held = None;
+        self.ui.value_menu = None;
+        self.pack.disk.forget_what_was_read();
         self.identify_files();
         self.reread();
     }
 
     fn saved_as(&mut self, output: &Path, saved: Result<OpenPack, String>) {
-        self.busy = None;
+        self.ui.busy = None;
         match saved {
             Ok(pack) => {
-                self.file = pack.file.clone();
+                self.pack.file = pack.file.clone();
                 self.adopt(pack);
-                self.say(Icon::Done, &format!("saved as {}", output.display()));
+                self.ui
+                    .say(Icon::Done, &format!("saved as {}", output.display()));
             }
-            Err(error) => self.complain(error),
+            Err(error) => self.ui.complain(error),
         }
     }
 
     fn reopened(&mut self, pack: OpenPack) {
         self.adopt(pack);
-        match self.lock_problem.take() {
+        match self.pack.lock_problem.take() {
             Some(problem) => {
-                let lines = lines_about(&problem, self.most_entries_in_a_notice());
-                self.complain(format!("saved, but {}", lines.join("\n")));
+                let lines = lines_about(&problem, self.ui.most_entries_in_a_notice());
+                self.ui.complain(format!("saved, but {}", lines.join("\n")));
             }
-            None => self.say(Icon::Done, "saved"),
+            None => self.ui.say(Icon::Done, "saved"),
         }
     }
+}
 
+impl Ui {
     fn most_entries_in_a_notice(&self) -> usize {
         (self.page_rows / 2).saturating_sub(3).max(3)
     }

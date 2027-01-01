@@ -1,6 +1,6 @@
 use ratatui::crossterm::event::KeyCode;
 
-use crate::app::{settings::setting_rows, App, Page, PlayView, ProjectView, Tab};
+use crate::app::{App, Page, PlayView, ProjectView, Tab};
 
 #[derive(Clone, Copy)]
 pub(crate) enum Movement {
@@ -77,28 +77,23 @@ impl ProjectView {
 
 impl App {
     fn movable_part(&mut self) -> Option<Movable<'_>> {
-        if let Some(menu) = &mut self.value_menu {
+        if let Some(menu) = &mut self.ui.value_menu {
             let (selected, length) = (&mut menu.selected, menu.options.len());
             return Some(Movable::List { selected, length });
         }
-        let counted = match self.page() {
-            Page::Tree => self.rows().len(),
-            Page::Entry(_) => self
-                .entry_on_page()
-                .map_or(0, |entry| self.selectable_rows_of_page(&entry).len()),
-            Page::Destination { moving, .. } => self.destinations(moving.as_ref()).len(),
-            Page::Choice { setting, .. } => self.offered_choices(*setting).len(),
-            Page::Confirm(_) => self.confirm_rows().len(),
-            _ => 0,
-        };
+        let rows_of_the_entry = self
+            .entry_on_page()
+            .map_or(0, |entry| self.selectable_rows_of_page(&entry).len());
         let (selected, length) = match self.pages.last_mut() {
-            None | Some(Page::Tree) => (&mut self.cursor, counted),
-            Some(Page::Entry(page)) => (&mut page.selected, counted),
-            Some(Page::Confirm(page)) => (&mut page.selected, counted),
-            Some(Page::Destination { selected, .. } | Page::Choice { selected, .. }) => {
-                (selected, counted)
+            None | Some(Page::Tree) => {
+                let length = self.tree.rows(&self.pack).len();
+                (&mut self.tree.cursor, length)
             }
-            Some(Page::Settings { selected }) => (selected, setting_rows().len()),
+            Some(Page::Entry(page)) => (&mut page.selected, rows_of_the_entry),
+            Some(Page::Confirm(page)) => return Some(page.movable(&self.pack)),
+            Some(Page::Destination(page)) => return Some(page.movable(&self.pack)),
+            Some(Page::Settings(page)) => return Some(page.movable()),
+            Some(Page::SettingChoice(page)) => return Some(page.movable(&self.ui)),
             Some(Page::Add(page)) => (&mut page.results.selected, page.results.found.len()),
             Some(Page::Choose(page)) => (&mut page.results.selected, page.results.found.len()),
             Some(Page::AddMenu(menu)) => (&mut menu.selected, menu.choices.len()),
@@ -121,12 +116,12 @@ impl App {
                 }
             },
             Some(Page::Project(view)) => return view.movable_part(),
-            Some(Page::Details(details)) => return Some(Movable::Text(&mut details.scroll)),
-            Some(Page::Preview(preview)) => return Some(Movable::Text(&mut preview.scroll)),
+            Some(Page::Details(page)) => return Some(Movable::Text(&mut page.scroll)),
+            Some(Page::Preview(page)) => return Some(Movable::Text(&mut page.scroll)),
             Some(Page::SaveAs(page)) => return Some(Movable::Text(&mut page.scroll)),
-            Some(
-                Page::Diff { scroll, .. } | Page::Help { scroll } | Page::Findings { scroll, .. },
-            ) => return Some(Movable::Text(scroll)),
+            Some(Page::Help(page)) => return Some(Movable::Text(&mut page.scroll)),
+            Some(Page::Findings(page)) => return Some(Movable::Text(&mut page.scroll)),
+            Some(Page::Diff { scroll, .. }) => return Some(Movable::Text(scroll)),
             Some(Page::Naming(_)) => return None,
         };
 
@@ -140,30 +135,49 @@ impl App {
     }
 
     pub(crate) fn move_on_screen(&mut self, movement: Movement) {
-        if self.value_menu.is_none() {
-            match (self.page(), movement) {
-                (Page::Tree, Movement::Wheel(rows)) => {
-                    self.scroll = self.scroll.max(1).saturating_add_signed(rows);
-                    self.follows_cursor = false;
-                    return;
+        if self.ui.value_menu.is_none() {
+            match self.page() {
+                Page::Tree => {
+                    if let Movement::Wheel(rows) = movement {
+                        self.tree.scroll = self.tree.scroll.max(1).saturating_add_signed(rows);
+                        self.tree.follows_cursor = false;
+                        return;
+                    }
+                    self.tree.follows_cursor = true;
                 }
-                (Page::Tree, _) => self.follows_cursor = true,
-                (Page::Entry(page), Movement::Step(by)) => {
-                    let page = page.clone();
-                    return self.step_a_line_of_the_entry_page(&page, by);
+                Page::Entry(page) => {
+                    if let Movement::Step(by) = movement {
+                        let page = page.clone();
+                        return self.step_a_line_of_the_entry_page(&page, by);
+                    }
                 }
-                (Page::Play(play), Movement::Step(by) | Movement::Wheel(by))
-                    if matches!(play.view, PlayView::Playing(_)) =>
-                {
-                    return self.move_or_scroll_the_session(by);
+                Page::Play(play) => {
+                    if let (Movement::Step(by) | Movement::Wheel(by), PlayView::Playing(_)) =
+                        (movement, &play.view)
+                    {
+                        return self.move_or_scroll_the_session(by);
+                    }
                 }
-                _ => {}
+                Page::Details(_)
+                | Page::AddMenu(_)
+                | Page::Naming(_)
+                | Page::Pick(_)
+                | Page::Project(_)
+                | Page::Preview(_)
+                | Page::Add(_)
+                | Page::Choose(_)
+                | Page::Confirm(_)
+                | Page::Destination(_)
+                | Page::Diff { .. }
+                | Page::Help(_)
+                | Page::Settings(_)
+                | Page::SettingChoice(_)
+                | Page::Commands(_)
+                | Page::Findings(_)
+                | Page::SaveAs(_) => {}
             }
         }
-        let per_page = match self.page() {
-            Page::Add(_) | Page::Choose(_) => self.page_rows / 2,
-            _ => self.page_rows,
-        };
+        let per_page = self.page().rows_of_a_jump(self.ui.page_rows);
         if let Some(movable) = self.movable_part() {
             movable.move_by(movement, per_page);
         }

@@ -65,7 +65,7 @@ pub(crate) fn stamp_within(frame: &mut Frame, cells: Rect, picture: &SlicedProto
 }
 
 pub(crate) fn overlay(frame: &mut Frame, app: &mut App) {
-    let Some(painter) = app.row_icon_painter() else {
+    let Some(painter) = app.ui.row_icon_painter() else {
         return;
     };
     let drawings: HashMap<&str, (Drawing, IconSet)> = IconSet::ALL
@@ -89,7 +89,7 @@ pub(crate) fn overlay(frame: &mut Frame, app: &mut App) {
         .collect();
 
     for (x, y, drawing, set) in found {
-        if let Some(picture) = app.art.of(&painter, drawing, set) {
+        if let Some(picture) = app.ui.art.of(&painter, drawing, set) {
             stamp(frame, x, y, picture);
         }
     }

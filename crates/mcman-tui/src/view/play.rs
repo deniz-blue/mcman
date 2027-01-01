@@ -92,7 +92,7 @@ fn words(width: u16, line: Line<'static>) -> Part {
 fn problem_rows(app: &App, width: u16, problem: &str) -> Vec<Part> {
     problem
         .lines()
-        .map(|line| words(width, Line::styled(line.to_owned(), app.colors.bad)))
+        .map(|line| words(width, Line::styled(line.to_owned(), app.ui.colors.bad)))
         .collect()
 }
 
@@ -120,7 +120,7 @@ fn second_column(widest_left: usize, widest_right: usize, width: u16, preferred:
 fn after_launcher_icon(app: &App, kind: LauncherKind, name: &str) -> Vec<Span<'static>> {
     match kind {
         LauncherKind::Prism | LauncherKind::PrismFlatpak => {
-            after_icon(app, Icon::PrismLauncher, name)
+            after_icon(&app.ui, Icon::PrismLauncher, name)
         }
     }
 }
@@ -150,7 +150,7 @@ fn choice_cells(
     width: u16,
     column: u16,
 ) -> Vec<Cell> {
-    let dim = app.colors.dim;
+    let dim = app.ui.colors.dim;
     let two = |left: Line<'static>, right: String| {
         vec![
             cell(0, column.saturating_sub(1), left),
@@ -163,7 +163,7 @@ fn choice_cells(
     };
     match row {
         ChoiceRow::New => {
-            let left = Line::from(after_icon(app, Icon::Add, "New instance"));
+            let left = Line::from(after_icon(&app.ui, Icon::Add, "New instance"));
 
             two(left, chooser.listing.target.project_name.clone())
         }
@@ -172,11 +172,11 @@ fn choice_cells(
             let listed = &chooser.listing.instances[index];
             let mut name = after_launcher_icon(app, listed.launcher.kind, &listed.instance.name);
             if listed.is_picked {
-                let mark = match app.icons() {
+                let mark = match app.ui.icons() {
                     IconSet::Plain => " *",
                     _ => " •",
                 };
-                name.push(Span::styled(mark, app.colors.good));
+                name.push(Span::styled(mark, app.ui.colors.good));
             }
 
             two(Line::from(name), version_and_loader(&listed.instance))
@@ -184,7 +184,7 @@ fn choice_cells(
         ChoiceRow::OtherVersions(count) => {
             let mut cells = two(Line::styled("other versions", dim), count.to_string());
             cells[1].width = cells[1].width.saturating_sub(2);
-            let sign = Line::styled(app.icons().icon(Icon::Closed), dim);
+            let sign = Line::styled(app.ui.icons().icon(Icon::Closed), dim);
             cells.push(cell(width.saturating_sub(1), 1, sign));
 
             cells
@@ -194,7 +194,7 @@ fn choice_cells(
 
 fn chooser_parts(app: &App, chooser: &Chooser, width: u16) -> Vec<Part> {
     let prompt = match chooser.filter.value() {
-        "" => words(width, Line::styled("play in", app.colors.dim)),
+        "" => words(width, Line::styled("play in", app.ui.colors.dim)),
         _ => Part::Prompt(chooser.filter.clone()),
     };
     let widest = |measure: fn(&ListedInstance) -> usize, least: usize| {
@@ -254,7 +254,7 @@ fn instance_row(app: &App, session: &PlaySession, width: u16) -> Part {
     let mut name = after_launcher_icon(app, session.played_in.launcher.kind, &instance.name);
     if !session.played_in.fits_target {
         let made_for = format!("  {}", version_and_loader(instance));
-        name.push(Span::styled(made_for, app.colors.dim));
+        name.push(Span::styled(made_for, app.ui.colors.dim));
     }
     let status = column;
     let status_width = width.saturating_sub(status + 2);
@@ -267,19 +267,19 @@ fn instance_row(app: &App, session: &PlaySession, width: u16) -> Part {
             target: None,
         }),
         Game::Running(game) => {
-            let dot = match app.icons() {
+            let dot = match app.ui.icons() {
                 IconSet::Plain => "*",
                 _ => "●",
             };
             let line = Line::from(vec![
-                Span::styled(dot, app.colors.good),
+                Span::styled(dot, app.ui.colors.good),
                 Span::raw(format!(" {}", running_for(game.started))),
             ]);
             cells.push(cell(status, status_width, line));
         }
         _ => {}
     }
-    let sign = Line::styled(app.icons().icon(Icon::Next), app.colors.dim);
+    let sign = Line::styled(app.ui.icons().icon(Icon::Next), app.ui.colors.dim);
     cells.push(cell(width.saturating_sub(1), 1, sign));
 
     Part::Row {
@@ -326,7 +326,7 @@ fn own_files_parts(app: &App, session: &PlaySession, own: &OwnFiles, width: u16)
         (PlayFocus::Keep, "Keep them".to_owned()),
         (PlayFocus::Replace, "Replace them".to_owned()),
     ];
-    let backup = Line::styled("replaced files go to mcman-backups/", app.colors.dim);
+    let backup = Line::styled("replaced files go to mcman-backups/", app.ui.colors.dim);
 
     vec![
         words(width, Line::raw(of_its_own(own))),
@@ -351,7 +351,7 @@ fn kind_of_the_mod(app: &App, change: &Change) -> Option<AddonKind> {
             Some(added.source.kind())
         }
         PullAction::SetVersion { entry, .. } | PullAction::Remove { entry, .. } => {
-            app.kind_of_the_addon_named(&entry.name)
+            app.pack.kind_of_the_addon_named(&entry.name)
         }
         PullAction::CopyToProject { .. } | PullAction::ByHand { .. } => None,
     }
@@ -359,10 +359,10 @@ fn kind_of_the_mod(app: &App, change: &Change) -> Option<AddonKind> {
 
 fn mark_of(app: &App, event: Event) -> Span<'static> {
     match event {
-        Event::Added => Span::styled("+", app.colors.good),
-        Event::Removed | Event::Disabled => Span::styled("-", app.colors.bad),
+        Event::Added => Span::styled("+", app.ui.colors.good),
+        Event::Removed | Event::Disabled => Span::styled("-", app.ui.colors.bad),
         Event::NewVersion | Event::Changed | Event::Renamed => {
-            Span::styled("~", app.colors.tint(YELLOW))
+            Span::styled("~", app.ui.colors.tint(YELLOW))
         }
     }
 }
@@ -389,9 +389,9 @@ fn name_of_the_change(change: &Change) -> String {
 
 fn checkbox(app: &App, picked: usize, of: usize) -> Line<'static> {
     match picked {
-        0 => Line::styled("[ ]", app.colors.dim),
-        _ if picked == of => Line::styled("[x]", app.colors.good),
-        _ => Line::styled("[-]", app.colors.good),
+        0 => Line::styled("[ ]", app.ui.colors.dim),
+        _ if picked == of => Line::styled("[x]", app.ui.colors.good),
+        _ => Line::styled("[-]", app.ui.colors.good),
     }
 }
 
@@ -415,7 +415,11 @@ fn change_row(app: &App, session: &PlaySession, change: &Change, width: u16, col
     let is_selected = session.selected().as_ref() == Some(&focus);
     let name = name_of_the_change(change);
     let mut name = match kind_of_the_mod(app, change) {
-        Some(kind) => after_icon(app, addon_icon(kind, &change.display_name, false), &name),
+        Some(kind) => after_icon(
+            &app.ui,
+            addon_icon(kind, &change.display_name, false),
+            &name,
+        ),
         None => vec![Span::raw(name)],
     };
     name.insert(0, Span::raw(" "));
@@ -437,7 +441,7 @@ fn change_row(app: &App, session: &PlaySession, change: &Change, width: u16, col
         column.saturating_sub(name_x + 1),
         Line::from(name),
     ));
-    let detail = Line::styled(detail_of(change), app.colors.dim);
+    let detail = Line::styled(detail_of(change), app.ui.colors.dim);
     cells.push(cell(column, detail_width, detail));
     if unfolds {
         let sign = if session.unfolded.contains(&change.path) {
@@ -448,7 +452,7 @@ fn change_row(app: &App, session: &PlaySession, change: &Change, width: u16, col
         let mut sign = cell(
             width.saturating_sub(1),
             1,
-            Line::styled(app.icons().icon(sign), app.colors.dim),
+            Line::styled(app.ui.icons().icon(sign), app.ui.colors.dim),
         );
         sign.target = Some(ClickTarget::Unfold(change.path.clone()));
         cells.push(sign);
@@ -456,7 +460,7 @@ fn change_row(app: &App, session: &PlaySession, change: &Change, width: u16, col
     if !notes.is_empty() {
         let lines: Vec<Line> = notes
             .into_iter()
-            .map(|note| Line::styled(note, app.colors.dim))
+            .map(|note| Line::styled(note, app.ui.colors.dim))
             .collect();
         let mut under = vec![Line::default()];
         under.extend(lines);
@@ -521,7 +525,7 @@ fn change_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
     let column = second_column(widest_name, widest_detail, width, CHANGE_DETAILS);
     let heading = match session.question {
         Some(Question::PlayUndoesChanges) => Line::raw("playing would undo these"),
-        _ => Line::styled("changed", app.colors.dim),
+        _ => Line::styled("changed", app.ui.colors.dim),
     };
     let mut parts = vec![Part::Gap, words(width, heading)];
 
@@ -546,11 +550,11 @@ fn backup_row(app: &App, session: &PlaySession, width: u16) -> Option<Part> {
         .strip_prefix(&session.played_in.instance.folder)
         .unwrap_or(backup);
     let label_width = 11;
-    let sign = Line::styled(app.icons().icon(Icon::Next), app.colors.dim);
+    let sign = Line::styled(app.ui.icons().icon(Icon::Next), app.ui.colors.dim);
 
     Some(Part::Row {
         cells: vec![
-            cell(0, label_width, Line::styled("old files", app.colors.dim)),
+            cell(0, label_width, Line::styled("old files", app.ui.colors.dim)),
             cell(
                 label_width,
                 width.saturating_sub(label_width + 2),
@@ -571,8 +575,8 @@ fn launch_buttons(app: &App, session: &PlaySession) -> Part {
         .flatten()
         .map(|focus| {
             let label = match focus {
-                PlayFocus::Launch => app.glyphed("▶", "Launch"),
-                PlayFocus::Kill => app.glyphed("■", "Kill"),
+                PlayFocus::Launch => app.ui.glyphed("▶", "Launch"),
+                PlayFocus::Kill => app.ui.glyphed("■", "Kill"),
                 PlayFocus::Restart => "Restart".to_owned(),
                 _ => "Open folder".to_owned(),
             };
@@ -655,9 +659,9 @@ fn spinner(app: &App) -> Spinner<'static> {
         .duration_since(SystemTime::UNIX_EPOCH)
         .unwrap_or_default();
     let tick = (since.as_millis() / MILLISECONDS_A_FRAME) as usize;
-    let spinner = Spinner::new(tick).style(app.colors.accent);
+    let spinner = Spinner::new(tick).style(app.ui.colors.accent);
 
-    match app.icons() {
+    match app.ui.icons() {
         IconSet::Plain => spinner.frames(&PLAIN_SPINNER),
         _ => spinner,
     }
@@ -707,7 +711,7 @@ fn holds_the_selection(part: &Part) -> bool {
 }
 
 fn draw_prompt(frame: &mut Frame, place: Rect, app: &App, input: &Input) {
-    let prompt = format!("{} ", app.icons().icon(Icon::Prompt));
+    let prompt = format!("{} ", app.ui.icons().icon(Icon::Prompt));
     let before = prompt.width() as u16;
     let typed = Rect {
         x: place.x + before,
@@ -715,7 +719,7 @@ fn draw_prompt(frame: &mut Frame, place: Rect, app: &App, input: &Input) {
         ..place
     }
     .intersection(place);
-    frame.render_widget(Line::styled(prompt, app.colors.accent), place);
+    frame.render_widget(Line::styled(prompt, app.ui.colors.accent), place);
     let cursor = text_field(frame, typed, input, Span::default(), Style::new());
     frame.set_cursor_position(cursor);
 }
@@ -756,7 +760,7 @@ fn draw_buttons(
             is_selected: one.is_selected,
             ..one.label.clone().into()
         };
-        button(frame, app, at, face, target);
+        button(frame, &mut app.ui, at, face, target);
     }
 }
 
@@ -782,7 +786,7 @@ fn draw_cells(frame: &mut Frame, app: &mut App, cells: Vec<Cell>, visible: Visib
             }
         }
         if let Some(target) = cell.target {
-            app.hits.add(Rect { height: 1, ..at }, target);
+            app.ui.hits.add(Rect { height: 1, ..at }, target);
         }
     }
 }
@@ -798,15 +802,18 @@ fn draw_part(frame: &mut Frame, area: Rect, app: &mut App, part: Part, visible: 
             target,
             is_selected,
         } => {
-            let hovered =
-                target.is_some() && app.pointer.is_some_and(|pointer| place.contains(pointer));
+            let hovered = target.is_some()
+                && app
+                    .ui
+                    .pointer
+                    .is_some_and(|pointer| place.contains(pointer));
             match (is_selected, hovered) {
-                (true, _) => frame.buffer_mut().set_style(place, app.colors.selected),
-                (_, true) => frame.buffer_mut().set_style(place, app.colors.hover),
+                (true, _) => frame.buffer_mut().set_style(place, app.ui.colors.selected),
+                (_, true) => frame.buffer_mut().set_style(place, app.ui.colors.hover),
                 _ => {}
             }
             if let Some(target) = target {
-                app.hits.add(place, target);
+                app.ui.hits.add(place, target);
             }
             draw_cells(frame, app, cells, visible);
         }
@@ -817,13 +824,13 @@ fn draw_title(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(entry) = app.play_target_entry() else {
         return;
     };
-    let line = Line::from(after_icon(app, Icon::Target, &entry.name));
-    let style = tinted(app, Icon::Target);
+    let line = Line::from(after_icon(&app.ui, Icon::Target, &entry.name));
+    let style = tinted(&app.ui, Icon::Target);
     let mut line = line.style(bold());
     if let Some(mark) = line
         .spans
         .first_mut()
-        .filter(|_| app.icons().has_pictures())
+        .filter(|_| app.ui.icons().has_pictures())
     {
         mark.style = style;
     }

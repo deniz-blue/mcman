@@ -11,7 +11,7 @@ use mcman_editing::{
 use mcman_ops::convert::pack_file::PackFile;
 
 use crate::{
-    app::{AddFocus, App, ChoosePage, Page, Results},
+    app::{pack::KnownPack, AddFocus, App, ChoosePage, Page, Results},
     icons::Icon,
     worker::WorkerRequest,
 };
@@ -35,14 +35,14 @@ impl App {
             document: Box::new(document),
             locked: LockedVersions::default(),
         });
-        app.browsing = Some(browsing);
-        app.read_header();
+        app.pack.browsing = Some(browsing);
+        app.pack.read_header();
 
         app
     }
 
     pub fn search_or_open(&mut self, text: &str) {
-        self.start_adding(self.settings.add_from);
+        self.start_adding(self.ui.settings.add_from);
         if let Some(add) = self.add_page_mut() {
             add.input = text.into();
             if !text.is_empty() {
@@ -54,18 +54,15 @@ impl App {
         }
     }
 
-    pub(crate) fn is_browsing(&self) -> bool {
-        self.browsing.is_some()
-    }
-
     pub fn saved_files(&self) -> &[PathBuf] {
-        self.browsing
+        self.pack
+            .browsing
             .as_ref()
             .map_or(&[], |browsing| &browsing.saved)
     }
 
     pub(crate) fn open_typed_address(&mut self) -> bool {
-        let typed = self.add_page().filter(|_| self.is_browsing());
+        let typed = self.add_page().filter(|_| self.pack.is_browsing());
         let Some(address) = typed.and_then(|add| ProjectAddress::read(add.input.value())) else {
             return false;
         };
@@ -95,28 +92,36 @@ impl App {
     }
 
     pub(crate) fn save_file(&mut self, release: ReleaseFile) {
-        let Some(browsing) = &self.browsing else {
+        let Some(browsing) = &self.pack.browsing else {
             return;
         };
-        if self.busy.is_some() {
+        if self.ui.busy.is_some() {
             return;
         }
         let folder = browsing.folder.clone();
-        self.busy = Some(DOWNLOADING);
-        self.commands
+        self.ui.busy = Some(DOWNLOADING);
+        self.ui
+            .worker_requests
             .push(WorkerRequest::Download { release, folder });
     }
 
     pub(crate) fn downloaded(&mut self, saved: Result<PathBuf, String>) {
-        self.busy = None;
+        self.ui.busy = None;
         match saved {
             Ok(path) => {
-                self.say(Icon::Done, &format!("saved {}", path.display()));
-                if let Some(browsing) = &mut self.browsing {
+                self.ui
+                    .say(Icon::Done, &format!("saved {}", path.display()));
+                if let Some(browsing) = &mut self.pack.browsing {
                     browsing.saved.push(path);
                 }
             }
-            Err(error) => self.complain(error),
+            Err(error) => self.ui.complain(error),
         }
+    }
+}
+
+impl KnownPack {
+    pub(crate) fn is_browsing(&self) -> bool {
+        self.browsing.is_some()
     }
 }

@@ -242,7 +242,7 @@ fn show(
         .with_settings(settings, settings_file);
     start(&mut app);
     if let Some(problem) = problem {
-        app.complain(problem);
+        app.ui.complain(problem);
     }
     let (commands, incoming) = unbounded_channel();
     let (replies, answers) = mpsc::channel();
@@ -276,7 +276,7 @@ fn show(
             }
             if let Some(url) = app.take_url_request() {
                 if let Err(error) = open::that_detached(&url) {
-                    app.complain(format!("could not open {url}: {error}"));
+                    app.ui.complain(format!("could not open {url}: {error}"));
                 }
             }
         }

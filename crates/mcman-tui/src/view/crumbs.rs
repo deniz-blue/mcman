@@ -39,7 +39,10 @@ impl ShownCrumb {
             .icons
             .into_iter()
             .flat_map(|icon| {
-                let drawn = Span::styled(app.icons().icon(icon), tinted(app, icon).patch(style));
+                let drawn = Span::styled(
+                    app.ui.icons().icon(icon),
+                    tinted(&app.ui, icon).patch(style),
+                );
 
                 [drawn, Span::styled(" ", style)]
             })
@@ -52,13 +55,13 @@ impl ShownCrumb {
 
 fn shown(app: &App, crumb: Crumb) -> ShownCrumb {
     let is_a_plain_folder =
-        app.icons() == IconSet::Plain && crumb.icons.first() == Some(&Icon::FolderOpen);
+        app.ui.icons() == IconSet::Plain && crumb.icons.first() == Some(&Icon::FolderOpen);
     let label = if is_a_plain_folder {
         format!("{}/", crumb.label)
     } else {
         crumb.label
     };
-    let icons = if app.icons().has_pictures() {
+    let icons = if app.ui.icons().has_pictures() {
         crumb.icons
     } else {
         Vec::new()
@@ -72,32 +75,33 @@ fn shown(app: &App, crumb: Crumb) -> ShownCrumb {
 }
 
 fn made_for(app: &App) -> Vec<Span<'static>> {
-    let shows_platforms_as_rows = app.shows_the_tree() && matches!(app.file, PackFile::Manifest(_));
+    let shows_platforms_as_rows =
+        app.shows_the_tree() && matches!(app.pack.file, PackFile::Manifest(_));
     if shows_platforms_as_rows {
         return Vec::new();
     }
     let header = app.header_here();
     let minecraft = header.minecraft().map(str::to_owned);
     let platforms = Some(header.platform_names().join(", ")).filter(|names| !names.is_empty());
-    let between = match app.icons() {
+    let between = match app.ui.icons() {
         IconSet::Plain => " - ",
         _ => " · ",
     };
     let mut spans = Vec::new();
     if let Some(minecraft) = minecraft {
-        spans.extend(minecraft_mark(app));
+        spans.extend(minecraft_mark(&app.ui));
         spans.push(Span::raw(minecraft));
     }
     if let Some(platforms) = platforms {
         let gap = if spans.is_empty() { "" } else { between };
-        spans.push(Span::styled(format!("{gap}{platforms}"), app.colors.dim));
+        spans.push(Span::styled(format!("{gap}{platforms}"), app.ui.colors.dim));
     }
 
     spans
 }
 
 fn right_side(app: &App, with_platform: bool) -> Line<'static> {
-    let icons = app.icons();
+    let icons = app.ui.icons();
     let mut spans = Vec::new();
     if with_platform {
         spans.extend(made_for(app));
@@ -156,6 +160,7 @@ impl TitleBar {
         let mut right = right_side(app, true);
         let room = |right: &Line| usize::from(width).saturating_sub(right.width() + 1);
         let mut version = app
+            .pack
             .top
             .version
             .as_ref()
@@ -163,7 +168,7 @@ impl TitleBar {
             .map(|version| format!(" {version}"))
             .unwrap_or_default();
 
-        let set = app.icons();
+        let set = app.ui.icons();
         drop_the_middle(&mut crumbs, set, between, room(&right));
         let is_tight = width_of(&crumbs, set, between) > room(&right);
         if is_tight && crumbs.len() > 1 && set.has_pictures() {
@@ -186,33 +191,36 @@ impl TitleBar {
 }
 
 fn separator(app: &App) -> String {
-    format!(" {} ", app.icons().icon(Icon::Next))
+    format!(" {} ", app.ui.icons().icon(Icon::Next))
 }
 
 fn draw_crumbs(frame: &mut Frame, area: Rect, app: &mut App, crumbs: Vec<ShownCrumb>) -> u16 {
     let separator = separator(app);
     let between = separator.width();
-    let set = app.icons();
+    let set = app.ui.icons();
     let count = crumbs.len();
     let mut x = area.x + 1;
 
     for (index, crumb) in crumbs.into_iter().enumerate() {
         if index > 0 {
             let place = Rect::new(x, area.y, between as u16, 1).intersection(area);
-            frame.render_widget(Span::styled(separator.clone(), app.colors.dim), place);
+            frame.render_widget(Span::styled(separator.clone(), app.ui.colors.dim), place);
             x += between as u16;
         }
         let width = crumb.width(set) as u16;
         let place = Rect::new(x, area.y, width, 1).intersection(area);
-        let hovered =
-            !app.shows_the_tree() && app.pointer.is_some_and(|pointer| place.contains(pointer));
+        let hovered = !app.shows_the_tree()
+            && app
+                .ui
+                .pointer
+                .is_some_and(|pointer| place.contains(pointer));
         let style = match (index + 1 == count, hovered) {
-            (_, true) => app.colors.hover,
+            (_, true) => app.ui.colors.hover,
             (true, _) => bold(),
             _ => Style::new(),
         };
         if !app.shows_the_tree() {
-            app.hits.add(place, ClickTarget::Crumb(crumb.go.clone()));
+            app.ui.hits.add(place, ClickTarget::Crumb(crumb.go.clone()));
         }
         frame.render_widget(crumb.line(app, style), place);
         x += width;
@@ -234,7 +242,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     frame.render_widget(Span::raw(version), place);
     x += width;
     if app.shows_the_tree() {
-        app.hits.add(area, ClickTarget::Row(0));
+        app.ui.hits.add(area, ClickTarget::Row(0));
     }
 
     let width = right.width() as u16;
@@ -243,10 +251,10 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         frame.render_widget(right, place);
     }
 
-    let is_hovered = app.pointer.is_some_and(|pointer| area.contains(pointer));
+    let is_hovered = app.ui.pointer.is_some_and(|pointer| area.contains(pointer));
     if app.is_title_selected() {
-        frame.buffer_mut().set_style(area, app.colors.selected);
+        frame.buffer_mut().set_style(area, app.ui.colors.selected);
     } else if app.shows_the_tree() && is_hovered {
-        frame.buffer_mut().set_style(area, app.colors.hover);
+        frame.buffer_mut().set_style(area, app.ui.colors.hover);
     }
 }

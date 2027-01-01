@@ -4,6 +4,7 @@ use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
 use crate::app::{
     commands::{opens_the_palette, UserCommand, COMMANDS},
+    ui::Ui,
     AddFocus, AfterSaving, App, Page, PlayView, SAVING,
 };
 
@@ -29,10 +30,10 @@ impl App {
         if control && key.code == KeyCode::Char('c') {
             return self.ask_to_quit();
         }
-        if self.is_asking_a_question() {
+        if self.ui.is_asking_a_question() {
             return self.on_question_key(key);
         }
-        if self.typing_filter {
+        if self.tree.typing_filter {
             return self.on_filter_key(key);
         }
         let is_typing =
@@ -40,14 +41,14 @@ impl App {
         if control && key.code == KeyCode::Char('s') && !is_typing {
             return self.save_from_anywhere();
         }
-        let reads_its_own_chords = match self.value_menu {
+        let reads_its_own_chords = match self.ui.value_menu {
             Some(_) => false,
-            None => self.takes_text() || matches!(self.page(), Page::Tree),
+            None => self.page().takes_text() || matches!(self.page(), Page::Tree),
         };
         if is_chorded_letter(key) && !reads_its_own_chords {
             return;
         }
-        if self.value_menu.is_some() {
+        if self.ui.value_menu.is_some() {
             return self.on_value_menu_key(key);
         }
 
@@ -57,20 +58,21 @@ impl App {
             Page::Add(_) => self.on_add_key(key),
             Page::Choose(_) => self.on_choose_key(key),
             Page::Confirm(_)
-            | Page::Destination { .. }
-            | Page::Settings { .. }
-            | Page::Choice { .. } => self.on_list_key(key.code),
-            Page::Details(_) | Page::Preview(_) | Page::Help { .. } | Page::Findings { .. } => {
-                self.on_text_key(key.code);
-            }
+            | Page::Destination(_)
+            | Page::Settings(_)
+            | Page::SettingChoice(_)
+            | Page::Details(_)
+            | Page::Preview(_)
+            | Page::Help(_)
+            | Page::Findings(_) => self.press_on_the_page(key.code),
             Page::Diff { .. } => self.on_diff_key(key.code),
             Page::Project(_) => {
-                self.notice = None;
+                self.ui.notice = None;
                 self.on_project_key(key.code);
             }
             Page::Entry(page) => {
                 let page = page.clone();
-                self.notice = None;
+                self.ui.notice = None;
                 self.on_entry_page_key(&page, key);
             }
             Page::Pick(_) => self.on_pick_key(key),
@@ -81,15 +83,11 @@ impl App {
         }
     }
 
-    pub(crate) fn is_asking_a_question(&self) -> bool {
-        self.asking_before_editing.is_some() || self.asking_to_quit
-    }
-
     fn on_question_key(&mut self, key: KeyEvent) {
-        if self.asking_before_editing.is_some() {
+        if self.ui.asking_before_editing.is_some() {
             match key.code {
-                KeyCode::Char('y') => self.asking_before_editing = None,
-                KeyCode::Char('n') | KeyCode::Esc => self.quit(),
+                KeyCode::Char('y') => self.ui.asking_before_editing = None,
+                KeyCode::Char('n') | KeyCode::Esc => self.ui.quit(),
                 _ => {}
             }
         } else if !is_chorded_letter(key) {
@@ -127,9 +125,9 @@ impl App {
     }
 
     fn edit_focused_input(&mut self, edit: impl FnOnce(&mut Input) -> bool) {
-        if self.typing_filter {
-            if edit(&mut self.filter) {
-                self.cursor = self.first_entry_row();
+        if self.tree.typing_filter {
+            if edit(&mut self.tree.filter) {
+                self.tree.cursor = self.first_entry_row();
             }
             return;
         }
@@ -172,29 +170,34 @@ impl App {
                     page.left_behind.clear();
                 }
             }
-            _ => {}
-        }
-    }
-
-    fn takes_text(&self) -> bool {
-        match self.page() {
-            Page::Add(_) | Page::Commands(_) | Page::Naming(_) | Page::SaveAs(_) => true,
-            Page::Entry(page) => page.typing.is_some(),
-            Page::Pick(pick) => pick.typed.is_some(),
-            Page::Play(page) => matches!(page.view, PlayView::Choosing(_)),
-            _ => false,
+            None
+            | Some(
+                Page::Tree
+                | Page::Details(_)
+                | Page::AddMenu(_)
+                | Page::Project(_)
+                | Page::Preview(_)
+                | Page::Choose(_)
+                | Page::Confirm(_)
+                | Page::Destination(_)
+                | Page::Diff { .. }
+                | Page::Help(_)
+                | Page::Settings(_)
+                | Page::SettingChoice(_)
+                | Page::Findings(_),
+            ) => {}
         }
     }
 
     pub(crate) fn ask_to_quit(&mut self) {
-        if self.busy == Some(SAVING) {
+        if self.ui.busy == Some(SAVING) {
             return;
         }
-        if self.is_unsaved() && !self.asking_to_quit {
-            self.asking_to_quit = true;
-            self.typing_filter = false;
+        if self.is_unsaved() && !self.ui.asking_to_quit {
+            self.ui.asking_to_quit = true;
+            self.tree.typing_filter = false;
         } else {
-            self.quit();
+            self.ui.quit();
         }
     }
 
@@ -202,10 +205,10 @@ impl App {
         if matches!(self.page(), Page::Diff { .. }) {
             return self.confirm_save();
         }
-        if self.is_browsing() {
+        if self.pack.is_browsing() {
             return;
         }
-        self.value_menu = None;
+        self.ui.value_menu = None;
         if self.is_unsaved() {
             self.back_to(0);
         }
@@ -213,19 +216,19 @@ impl App {
     }
 
     fn on_tree_key(&mut self, key: KeyEvent) {
-        self.notice = None;
+        self.ui.notice = None;
         if opens_the_palette(key) {
             return self.open_palette();
         }
         let puts_down =
             matches!(key.code, KeyCode::Enter | KeyCode::Char('m')) && !is_chorded_letter(key);
-        if puts_down && self.held.is_some() && self.busy.is_none() {
+        if puts_down && self.tree.held.is_some() && self.ui.busy.is_none() {
             return self.put_down();
         }
         if let Some(command) = UserCommand::on_key(COMMANDS, key) {
             return command.run_if_allowed(self);
         }
-        if self.busy.is_some() || is_chorded_letter(key) {
+        if self.ui.busy.is_some() || is_chorded_letter(key) {
             return;
         }
 
@@ -233,23 +236,26 @@ impl App {
             KeyCode::Right | KeyCode::Char('l') => self.open_or_enter(),
             KeyCode::Left | KeyCode::Char('h') => self.close_or_leave(),
             KeyCode::Esc | KeyCode::Backspace => self.cancel(),
-            KeyCode::Enter if self.held.is_none() => self.enter_row(),
+            KeyCode::Enter if self.tree.held.is_none() => self.enter_row(),
             code => self.move_by_key(code),
         }
     }
 
     fn cancel(&mut self) {
-        if self.held.take().is_none() && self.marks.is_empty() && !self.filter.value().is_empty() {
+        if self.tree.held.take().is_none()
+            && self.tree.marks.is_empty()
+            && !self.tree.filter.value().is_empty()
+        {
             self.clear_filter();
         }
-        self.marks.clear();
+        self.tree.marks.clear();
     }
 
     pub(crate) fn clear_filter(&mut self) {
         let current = self.current().map(|entry| entry.id.clone());
-        self.filter.reset();
-        self.typing_filter = false;
-        self.cursor = self.first_entry_row();
+        self.tree.filter.reset();
+        self.tree.typing_filter = false;
+        self.tree.cursor = self.first_entry_row();
         if let Some(id) = current {
             self.reveal(&id);
         }
@@ -257,9 +263,9 @@ impl App {
 
     fn on_filter_key(&mut self, key: KeyEvent) {
         match key.code {
-            KeyCode::Enter => self.typing_filter = false,
+            KeyCode::Enter => self.tree.typing_filter = false,
             KeyCode::Esc => self.clear_filter(),
-            KeyCode::Backspace if self.filter.value().is_empty() => self.clear_filter(),
+            KeyCode::Backspace if self.tree.filter.value().is_empty() => self.clear_filter(),
             KeyCode::Up => self.step(-1),
             KeyCode::Down => self.step(1),
             _ => self.type_into_focused_input(key),
@@ -275,46 +281,27 @@ impl App {
         }
     }
 
-    fn on_list_key(&mut self, code: KeyCode) {
-        match code {
-            code if goes_back(code) => self.back(),
-            KeyCode::Enter | KeyCode::Char(' ') => self.choose_selected(),
-            KeyCode::Left | KeyCode::Char('h') => self.cycle_setting(-1),
-            KeyCode::Right | KeyCode::Char('l') => self.cycle_setting(1),
-            code => self.move_by_key(code),
-        }
-    }
-
     pub(crate) fn choose_selected(&mut self) {
         match self.page() {
-            Page::Destination { .. } => self.set_destination(),
-            Page::Settings { .. } => self.activate_setting(),
-            Page::Choice { setting, selected } => {
-                let (setting, selected) = (*setting, *selected);
-                self.choose(setting, selected);
-            }
-            Page::Confirm(_) => self.activate_confirm_row(),
+            Page::Confirm(_)
+            | Page::Destination(_)
+            | Page::Settings(_)
+            | Page::SettingChoice(_) => self.press_on_the_page(KeyCode::Enter),
             Page::Add(_) | Page::Choose(_) => self.open_result(false),
             Page::Pick(_) => self.take_picked(),
             Page::AddMenu(_) => self.add_chosen(),
             Page::Commands(_) => self.run_chosen_command(),
-            _ => {}
-        }
-    }
-
-    fn on_text_key(&mut self, code: KeyCode) {
-        match code {
-            code if goes_back(code) => self.back(),
-            KeyCode::Enter => {
-                if let Page::Preview(preview) = self.page() {
-                    let path = preview.path.clone();
-                    self.edit_file(path);
-                }
-            }
-            KeyCode::Char('?') if matches!(self.page(), Page::Preview(_)) => {
-                self.open_page(Page::Help { scroll: 0 });
-            }
-            code => self.move_by_key(code),
+            Page::Tree
+            | Page::Details(_)
+            | Page::Entry(_)
+            | Page::Naming(_)
+            | Page::Play(_)
+            | Page::Project(_)
+            | Page::Preview(_)
+            | Page::Diff { .. }
+            | Page::Help(_)
+            | Page::Findings(_)
+            | Page::SaveAs(_) => {}
         }
     }
 
@@ -330,14 +317,20 @@ impl App {
 
     fn on_quit_key(&mut self, code: KeyCode) {
         match code {
-            KeyCode::Char('d' | 'n') => self.quit(),
-            KeyCode::Char('s' | 'w') if self.busy.is_none() => {
-                self.asking_to_quit = false;
+            KeyCode::Char('d' | 'n') => self.ui.quit(),
+            KeyCode::Char('s' | 'w') if self.ui.busy.is_none() => {
+                self.ui.asking_to_quit = false;
                 self.back_to(0);
                 self.save(Some(AfterSaving::Quit));
             }
-            KeyCode::Esc | KeyCode::Backspace => self.asking_to_quit = false,
+            KeyCode::Esc | KeyCode::Backspace => self.ui.asking_to_quit = false,
             _ => {}
         }
+    }
+}
+
+impl Ui {
+    pub(crate) fn is_asking_a_question(&self) -> bool {
+        self.asking_before_editing.is_some() || self.asking_to_quit
     }
 }

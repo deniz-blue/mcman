@@ -17,16 +17,16 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(pick) = app.pick_page() else {
         return;
     };
-    let icons = app.icons();
+    let icons = app.ui.icons();
     let shown = pick.shown();
     let selected = pick.selected.min(shown.len().saturating_sub(1));
     let typed = pick.typed.as_ref().map(|input| input.value().to_owned());
     let status = match (&pick.problem, &pick.waiting_for) {
         (Some(problem), _) => {
             let problem = icons.before(Icon::Error, problem);
-            Some(Line::styled(problem, app.colors.bad))
+            Some(Line::styled(problem, app.ui.colors.bad))
         }
-        (None, Some(_)) => Some(Line::styled(icons.icon(Icon::Busy), app.colors.dim)),
+        (None, Some(_)) => Some(Line::styled(icons.icon(Icon::Busy), app.ui.colors.dim)),
         (None, None) => None,
     };
     let labels = shown.iter().map(|option| option.label.width()).max();
@@ -36,7 +36,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .enumerate()
         .map(|(index, option)| {
             let gap = " ".repeat(column.saturating_sub(option.label.width()));
-            let note = Span::styled(option.note, app.colors.dim);
+            let note = Span::styled(option.note, app.ui.colors.dim);
             let line = Line::from(vec![Span::raw(option.label), Span::raw(gap), note]);
 
             ListItem::choice(index, line)
@@ -49,7 +49,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         Some(typed) => {
             let prompt = Span::raw(format!(" {} ", icons.icon(Icon::Prompt)));
             let typed = if typed.is_empty() {
-                Span::styled("type to find", app.colors.dim)
+                Span::styled("type to find", app.ui.colors.dim)
             } else {
                 Span::raw(typed)
             };
@@ -64,5 +64,11 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
     };
 
-    list::draw(frame, area, app, items, list::At::Selected(selected));
+    list::draw(
+        frame,
+        area,
+        &mut app.ui,
+        items,
+        list::At::Selected(selected),
+    );
 }

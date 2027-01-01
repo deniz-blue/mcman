@@ -1,5 +1,5 @@
 use mcman_edit::ReleaseFile;
-use mcman_editing::find::NextStep;
+use mcman_editing::find::{NextStep, SearchResult};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     layout::Rect,
@@ -11,9 +11,12 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
-        commands::{Screen, UserCommand, ENTRY_PAGE_FOOTER_COMMANDS, QUIT, TREE_FOOTER_COMMANDS},
-        AddFocus, App, ConfirmRow, Game, Naming, Page, PlayFocus, PlayView, ProjectFocus,
-        ProjectView, SaveAsPage, Tab,
+        commands::{
+            Screen, Shortcut, UserCommand, ENTRY_PAGE_FOOTER_COMMANDS, QUIT, TREE_FOOTER_COMMANDS,
+        },
+        AddFocus, App, ConfirmPage, DestinationPage, DetailsPage, FindingsPage, Game, HelpPage,
+        Naming, Page, PlayFocus, PlayView, PreviewPage, ProjectFocus, ProjectView, SaveAsPage,
+        SettingChoicePage, SettingsPage, Tab,
     },
     hits::ClickTarget,
     icons::{Icon, IconSet},
@@ -51,10 +54,10 @@ impl KeyHint {
         let Some(letter) = self.letter_in_the_label() else {
             return vec![
                 Span::styled(format!(" {}", self.key), bold()),
-                Span::styled(format!(" {}  ", self.label), app.colors.dim),
+                Span::styled(format!(" {}  ", self.label), app.ui.colors.dim),
             ];
         };
-        let mut spans = underlining(&self.label, Some(letter), app.colors.dim);
+        let mut spans = underlining(&self.label, Some(letter), app.ui.colors.dim);
         for span in &mut spans {
             if span.style.add_modifier.contains(Modifier::UNDERLINED) {
                 span.style = bold().add_modifier(Modifier::UNDERLINED);
@@ -93,6 +96,12 @@ impl Hints {
         self.key(key, label, press);
     }
 
+    fn listed(&mut self, keys: impl Iterator<Item = (&'static Shortcut, &'static str)>) {
+        for (shortcut, words) in keys {
+            self.key(shortcut.shown, words, shortcut.press());
+        }
+    }
+
     fn command(&mut self, command: &UserCommand, label: &str) {
         if let Some(shortcut) = command.shortcuts.iter().find(|one| one.is_a_character()) {
             self.key(shortcut.shown, label, shortcut.press());
@@ -111,16 +120,16 @@ fn command_hints(app: &App, screen: Screen, listed: &[&UserCommand], hints: &mut
 
 fn tree_hints(app: &App, hints: &mut Hints) {
     if let Some(entry) = app.current() {
-        let folds = app.can_fold(entry);
-        let is_the_pack = app.is_the_pack(&entry.id);
-        let enter = match (folds, app.is_open(entry)) {
+        let folds = app.pack.can_fold(entry);
+        let is_the_pack = app.pack.is_the_pack(&entry.id);
+        let enter = match (folds, app.tree.is_open(entry)) {
             (false, _) if is_the_pack => "edit",
             (false, _) => "open",
             (true, true) => "fold",
             (true, false) => "unfold",
         };
         let enters_the_panel =
-            !folds && !is_the_pack && app.has_panel() && app.has_its_own_page(entry);
+            !folds && !is_the_pack && app.has_panel() && app.pack.has_its_own_page(entry);
         if enters_the_panel {
             hints.word("→", "edit", KeyCode::Right);
         } else {
@@ -153,21 +162,17 @@ fn play_hints(app: &App, hints: &mut Hints) {
     }
 }
 
-fn result_hints(app: &App, hints: &mut Hints) {
-    let adds = match app.page() {
-        Page::Add(add) => add.results.current(),
-        Page::Choose(choose) => choose.results.current(),
-        _ => None,
-    };
-    let Some(found) = adds else {
+fn result_hints(app: &App, found: Option<&SearchResult>, hints: &mut Hints) {
+    let Some(found) = found else {
         return;
     };
     let opens = match found.next_step {
         NextStep::Download(_) => "download",
-        _ => "open",
+        NextStep::Add(_) | NextStep::Open(_) | NextStep::Type(_) => "open",
     };
     hints.word("enter", opens, KeyCode::Enter);
-    if matches!(found.next_step, NextStep::Add(_)) && found.can_be_added && !app.is_browsing() {
+    if matches!(found.next_step, NextStep::Add(_)) && found.can_be_added && !app.pack.is_browsing()
+    {
         let press = KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT);
         hints.key("alt+enter", "add", press);
     }
@@ -178,18 +183,18 @@ fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a ReleaseFil
     if !is_listed {
         return None;
     }
-    if app.is_browsing() {
+    if app.pack.is_browsing() {
         let release = view.loaded()?.releases.get(view.version)?;
 
         Some(&release.dated.release)
     } else {
-        app.release_to_use(view)
+        app.pack.release_to_use(view)
     }
 }
 
 fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
     if let Some(release) = listed_release(app, view) {
-        let verb = match (app.is_browsing(), app.entry_shown(view)) {
+        let verb = match (app.pack.is_browsing(), app.pack.entry_shown(view)) {
             (true, _) => "download",
             (false, Some(_)) => "use",
             (false, None) => "add",
@@ -197,7 +202,7 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
         let label = format!("{verb} {}", release.version_number);
         hints.word("enter", &label, KeyCode::Enter);
     }
-    if app.is_browsing() {
+    if app.pack.is_browsing() {
         hints.command(&QUIT, "quit");
     } else {
         hints.word("?", "keys", KeyCode::Char('?'));
@@ -224,47 +229,62 @@ fn save_as_hints(app: &App, page: &SaveAsPage, hints: &mut Hints) {
 }
 
 fn page_hints(app: &App, hints: &mut Hints) {
-    if app.value_menu.is_some() {
+    if app.ui.value_menu.is_some() {
         hints.enter_and_esc("choose", "close");
         return;
     }
     match app.page() {
-        Page::Tree if app.held.is_some() => {
+        Page::Tree if app.tree.held.is_some() => {
             hints.enter_and_esc("put down", "cancel");
             return;
         }
         Page::Tree => return tree_hints(app, hints),
         Page::Add(add) => {
             if add.focused() != AddFocus::Types {
-                result_hints(app, hints);
+                result_hints(app, add.results.current(), hints);
             }
-            if app.is_browsing() {
+            if app.pack.is_browsing() {
                 return hints.word("esc", "quit", KeyCode::Esc);
             }
             hints.control("ctrl+t", "into", 't');
         }
-        Page::Choose(_) => result_hints(app, hints),
-        Page::Confirm(confirm) => match app.confirm_rows().get(confirm.selected) {
-            Some(ConfirmRow::Add) => hints.word("enter", "add", KeyCode::Enter),
-            Some(_) => hints.word("enter", "change", KeyCode::Enter),
-            None => {}
-        },
-        Page::Destination { .. } | Page::Choice { .. } | Page::Pick(_) => {
-            hints.word("enter", "choose", KeyCode::Enter);
+        Page::Choose(choose) => result_hints(app, choose.results.current(), hints),
+        Page::Confirm(page) => {
+            return hints.listed(ConfirmPage::KEYS.hints(page, &app.pack, &app.ui));
         }
-        Page::Settings { .. } => hints.word("enter", "change", KeyCode::Enter),
+        Page::Destination(page) => {
+            return hints.listed(DestinationPage::KEYS.hints(page, &app.pack, &app.ui));
+        }
+        Page::Settings(page) => {
+            return hints.listed(SettingsPage::KEYS.hints(page, &app.pack, &app.ui));
+        }
+        Page::SettingChoice(page) => {
+            return hints.listed(SettingChoicePage::KEYS.hints(page, &app.pack, &app.ui));
+        }
+        Page::Details(page) => {
+            return hints.listed(DetailsPage::KEYS.hints(page, &app.pack, &app.ui));
+        }
+        Page::Help(page) => {
+            return hints.listed(HelpPage::KEYS.hints(page, &app.pack, &app.ui));
+        }
+        Page::Findings(page) => {
+            return hints.listed(FindingsPage::KEYS.hints(page, &app.pack, &app.ui));
+        }
+        Page::Preview(page) => {
+            return hints.listed(PreviewPage::KEYS.hints(page, &app.pack, &app.ui));
+        }
+        Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
         Page::Commands(_) => {
             hints.enter_and_esc("run", "close");
             return;
         }
-        Page::Details(_) | Page::Help { .. } | Page::Findings { .. } => scroll_hint(app, hints),
         Page::Project(view) => project_hints(app, view, hints),
         Page::Entry(page) if page.typing.is_some() => {
             hints.enter_and_esc("set", "cancel");
             return;
         }
         Page::Entry(page) => {
-            if let Some(entry) = app.entry_by_id(&page.id) {
+            if let Some(entry) = app.pack.entry_by_id(&page.id) {
                 let screen = Screen::EntryPage(&entry);
                 command_hints(app, screen, &ENTRY_PAGE_FOOTER_COMMANDS, hints);
             }
@@ -275,7 +295,6 @@ fn page_hints(app: &App, hints: &mut Hints) {
             return;
         }
         Page::Naming(naming) => return naming_hints(naming, hints),
-        Page::Preview(_) => hints.word("?", "keys", KeyCode::Char('?')),
         Page::SaveAs(page) => return save_as_hints(app, page, hints),
         Page::Diff { .. } => {
             hints.control("ctrl+s", "save", 's');
@@ -288,7 +307,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
 }
 
 fn scroll_hint(app: &App, hints: &mut Hints) {
-    if app.page_can_scroll {
+    if app.ui.page_can_scroll {
         hints.word("↓", "scroll", KeyCode::Down);
     }
 }
@@ -296,20 +315,20 @@ fn scroll_hint(app: &App, hints: &mut Hints) {
 fn hints(app: &App) -> Vec<KeyHint> {
     let mut hints = Hints::default();
 
-    if app.asking_before_editing.is_some() {
+    if app.ui.asking_before_editing.is_some() {
         hints.word("y", "proceed", KeyCode::Char('y'));
         hints.word("n", "quit", KeyCode::Char('n'));
-    } else if app.asking_to_quit {
+    } else if app.ui.asking_to_quit {
         hints.word("s", "save", KeyCode::Char('s'));
         hints.word("d", "don't save", KeyCode::Char('d'));
         hints.word("esc", "cancel", KeyCode::Esc);
-    } else if app.typing_filter {
+    } else if app.tree.typing_filter {
         hints.word("enter", "keep", KeyCode::Enter);
         hints.word("esc", "clear", KeyCode::Esc);
     } else {
         page_hints(app, &mut hints);
     }
-    if app.icons() == IconSet::Plain {
+    if app.ui.icons() == IconSet::Plain {
         for hint in &mut hints.0 {
             hint.key = match hint.key {
                 "↓" => "j",
@@ -323,31 +342,31 @@ fn hints(app: &App) -> Vec<KeyHint> {
 }
 
 pub fn status(app: &App) -> Option<Text<'static>> {
-    let icons = app.icons();
+    let icons = app.ui.icons();
 
-    if let Some(question) = app.asking_before_editing {
+    if let Some(question) = app.ui.asking_before_editing {
         return Some(Text::styled(format!(" {question}"), bold()));
     }
-    if app.asking_to_quit {
+    if app.ui.asking_to_quit {
         return Some(Text::styled(" unsaved changes", bold()));
     }
-    if app.shows_the_tree() && (app.typing_filter || !app.filter.value().is_empty()) {
+    if app.shows_the_tree() && (app.tree.typing_filter || !app.tree.filter.value().is_empty()) {
         let sign = match icons {
             IconSet::Plain => "/",
             _ => icons.icon(Icon::Details),
         };
 
-        return Some(Text::from(format!(" {sign} {}", app.filter.value())));
+        return Some(Text::from(format!(" {sign} {}", app.tree.filter.value())));
     }
-    if let Some(busy) = app.busy {
+    if let Some(busy) = app.ui.busy {
         let busy = icons.before(Icon::Busy, busy);
 
-        return Some(Text::styled(format!(" {busy}"), app.colors.dim));
+        return Some(Text::styled(format!(" {busy}"), app.ui.colors.dim));
     }
 
-    app.notice.as_ref().map(|notice| {
+    app.ui.notice.as_ref().map(|notice| {
         let style: Style = if notice.is_problem {
-            app.colors.bad
+            app.ui.colors.bad
         } else {
             bold()
         };
@@ -385,13 +404,16 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<KeyHint>
         for hint in row {
             let width = hint.width() as u16;
             let place = Rect::new(x, y, width, 1).intersection(area);
-            let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+            let hovered = app
+                .ui
+                .pointer
+                .is_some_and(|pointer| place.contains(pointer));
             let under = if hovered {
-                app.colors.hover
+                app.ui.colors.hover
             } else {
                 Style::new()
             };
-            app.hits.add(place, ClickTarget::Key(hint.press));
+            app.ui.hits.add(place, ClickTarget::Key(hint.press));
             frame.render_widget(Line::from(hint.spans(app)).style(under), place);
             x += width;
         }

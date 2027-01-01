@@ -11,8 +11,8 @@ impl App {
 
         match key.code {
             KeyCode::Esc => self.back(),
-            KeyCode::Tab if self.is_browsing() => self.cycle_source(1),
-            KeyCode::BackTab if self.is_browsing() => self.cycle_source(-1),
+            KeyCode::Tab if self.pack.is_browsing() => self.cycle_source(1),
+            KeyCode::BackTab if self.pack.is_browsing() => self.cycle_source(-1),
             KeyCode::Char('t') if is_control => self.choose_destination(),
             _ => match focus {
                 AddFocus::Types => self.on_type_row_key(key),
@@ -33,7 +33,7 @@ impl App {
 
     fn on_search_input_key(&mut self, key: KeyEvent) {
         match key.code {
-            KeyCode::Up if self.is_browsing() => self.focus_add(AddFocus::Types),
+            KeyCode::Up if self.pack.is_browsing() => self.focus_add(AddFocus::Types),
             KeyCode::Down => self.focus_add(AddFocus::Results),
             KeyCode::PageUp | KeyCode::PageDown => {
                 self.focus_add(AddFocus::Results);
@@ -67,7 +67,7 @@ impl App {
     }
 
     fn type_into_input(&mut self, key: KeyEvent) {
-        let is_browsing = self.is_browsing();
+        let is_browsing = self.pack.is_browsing();
         let is_typing = matches!(
             key.code,
             KeyCode::Char(_) | KeyCode::Backspace | KeyCode::Delete

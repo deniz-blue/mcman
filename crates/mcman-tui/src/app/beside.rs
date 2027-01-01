@@ -65,14 +65,14 @@ impl App {
             _ => false,
         };
 
-        is_searching && self.frame_columns >= NARROWEST_WITH_A_PANEL
+        is_searching && self.ui.frame_columns >= NARROWEST_WITH_A_PANEL
     }
 
     pub(crate) fn columns_of_the_page(&self) -> u16 {
         if self.has_room_beside_the_results() {
-            self.frame_columns / 2
+            self.ui.frame_columns / 2
         } else {
-            self.frame_columns
+            self.ui.frame_columns
         }
     }
 
@@ -135,8 +135,8 @@ impl App {
             return;
         };
         if has_rested && !shown.is_asked_for {
-            if (self.may_look_up_unasked)(shown.request.source.addon_kind()) {
-                self.ask_for_the_page(&mut shown);
+            if (self.pack.may_look_up_unasked)(shown.request.source.addon_kind()) {
+                self.ui.ask_for_the_page(&mut shown);
             } else {
                 shown.waits_to_be_opened = true;
             }
@@ -151,7 +151,7 @@ impl App {
             return;
         };
         if let Some(mut shown) = add.beside.shown.take() {
-            self.ask_for_the_page(&mut shown);
+            self.ui.ask_for_the_page(&mut shown);
             self.open_page(Page::Project(shown));
         }
     }

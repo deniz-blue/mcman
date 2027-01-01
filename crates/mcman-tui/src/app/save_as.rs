@@ -20,11 +20,11 @@ pub struct SaveAsPage {
 
 impl App {
     pub(crate) fn save_as(&mut self) {
-        if self.busy.is_some() {
+        if self.ui.busy.is_some() {
             return;
         }
-        let path =
-            std::path::absolute(self.file_path()).unwrap_or_else(|_| self.file_path().to_owned());
+        let path = std::path::absolute(self.pack.file_path())
+            .unwrap_or_else(|_| self.pack.file_path().to_owned());
         self.open_page(Page::SaveAs(Box::new(SaveAsPage {
             input: Input::new(path.display().to_string()),
             problem: None,
@@ -41,7 +41,7 @@ impl App {
     }
 
     pub(crate) fn on_save_as_key(&mut self, key: KeyEvent) {
-        self.notice = None;
+        self.ui.notice = None;
         match key.code {
             KeyCode::Esc => self.back(),
             KeyCode::Enter => self.confirm_save_as(),
@@ -53,10 +53,11 @@ impl App {
     }
 
     fn confirm_save_as(&mut self) {
-        if self.busy.is_some() {
+        if self.ui.busy.is_some() {
             return;
         }
         let folder = self
+            .pack
             .file_path()
             .parent()
             .unwrap_or(Path::new(""))
@@ -77,7 +78,7 @@ impl App {
         if was_listed {
             return self.write_as(output);
         }
-        match left_behind_by_saving_as(&self.file, self.document.as_ref(), &output) {
+        match left_behind_by_saving_as(&self.pack.file, self.pack.document.as_ref(), &output) {
             Ok(left_behind) if left_behind.is_empty() => self.write_as(output),
             Ok(left_behind) => {
                 if let Some(page) = self.save_as_page() {
@@ -93,11 +94,12 @@ impl App {
     }
 
     fn write_as(&mut self, output: PathBuf) {
-        self.busy = Some(SAVING_AS);
-        self.commands
+        self.ui.busy = Some(SAVING_AS);
+        self.ui
+            .worker_requests
             .push(WorkerRequest::Save(SaveCommand::WriteAs {
-                file: self.file.clone(),
-                document: self.document.duplicate(),
+                file: self.pack.file.clone(),
+                document: self.pack.document.duplicate(),
                 output,
             }));
     }

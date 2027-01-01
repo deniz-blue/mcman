@@ -7,11 +7,11 @@ use ratatui::{
 };
 
 use crate::{
-    app::{contents_summary, project_of, App, Page},
+    app::{contents_summary, project_of, App, DetailsPage, Page},
     art,
     pictures::{Held, PictureKey},
     view::{
-        after_icon, after_icons, below, bold, draw_full_page, entry_page, pages, play, project,
+        after_icon, after_icons, below, bold, draw_full_page, entry_page, play, project, text,
         tree::addon_icon, tree::icon_and_name, tree::icons_of, wrapped,
     },
 };
@@ -27,13 +27,13 @@ fn rows_of(paragraph: &Paragraph, width: u16) -> u16 {
 
 fn title_line(app: &App, entry: &Entry) -> Line<'static> {
     if let Some(addon) = entry.addon() {
-        let logo = addon_icon(addon.kind(), &entry.name, app.is_open(entry));
+        let logo = addon_icon(addon.kind(), &entry.name, app.tree.is_open(entry));
 
-        return Line::from(after_icon(app, logo, &app.title(entry))).style(bold());
+        return Line::from(after_icon(&app.ui, logo, &app.pack.title(entry))).style(bold());
     }
     let (_, name) = icon_and_name(app, entry);
 
-    Line::from(after_icons(app, icons_of(app, entry), &name)).style(bold())
+    Line::from(after_icons(&app.ui, icons_of(app, entry), &name)).style(bold())
 }
 
 enum HeaderIcon {
@@ -43,23 +43,23 @@ enum HeaderIcon {
 }
 
 fn header_icon(app: &App, entry: &Entry) -> HeaderIcon {
-    if !app.pictures.are_shown() || project_of(entry).is_none() {
+    if !app.ui.pictures.are_shown() || project_of(entry).is_none() {
         return HeaderIcon::BesideTheTitle;
     }
-    let Some(description) = app.description(entry) else {
-        return if app.is_being_described(entry) {
+    let Some(description) = app.pack.description(entry) else {
+        return if app.pack.is_being_described(entry) {
             HeaderIcon::Awaited
         } else {
             HeaderIcon::BesideTheTitle
         };
     };
-    let cell = app.pictures.cell();
+    let cell = app.ui.pictures.cell();
     let key = description
         .icon
         .clone()
         .map(|url| PictureKey::in_the_panel(url, cell));
     match key {
-        Some(key) if !matches!(app.pictures.get(&key), Some(Held::Failed)) => {
+        Some(key) if !matches!(app.ui.pictures.get(&key), Some(Held::Failed)) => {
             HeaderIcon::Large(key)
         }
         _ => HeaderIcon::BesideTheTitle,
@@ -67,10 +67,10 @@ fn header_icon(app: &App, entry: &Entry) -> HeaderIcon {
 }
 
 fn draw_large_icon(frame: &mut Frame, place: Rect, app: &mut App, key: &PictureKey) {
-    if app.has_cursor_settled() {
-        app.pictures.want(key);
+    if app.tree.has_cursor_settled() {
+        app.ui.pictures.want(key);
     }
-    if let Some(Held::Ready(picture)) = app.pictures.get(key) {
+    if let Some(Held::Ready(picture)) = app.ui.pictures.get(key) {
         art::stamp_within(frame, place, picture);
     }
 }
@@ -83,9 +83,9 @@ struct HeaderWords {
 
 impl HeaderWords {
     fn of(app: &App, entry: &Entry, is_beside_an_icon: bool) -> Self {
-        let description = app.description(entry);
+        let description = app.pack.description(entry);
         let title = if is_beside_an_icon {
-            Line::styled(app.title(entry), bold())
+            Line::styled(app.pack.title(entry), bold())
         } else {
             title_line(app, entry)
         };
@@ -108,7 +108,7 @@ impl HeaderWords {
 fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
     let icon = header_icon(app, entry);
     let has_room_for_an_icon = !matches!(icon, HeaderIcon::BesideTheTitle);
-    let (cell_width, cell_height) = app.pictures.cell();
+    let (cell_width, cell_height) = app.ui.pictures.cell();
     let icon_columns = (ICON_ROWS * cell_height).div_ceil(cell_width);
     let indent = if has_room_for_an_icon {
         icon_columns + GAP
@@ -121,7 +121,7 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
         ..area
     };
     let expects_words = project_of(entry).is_some()
-        && (app.description(entry).is_some() || app.is_being_described(entry));
+        && (app.pack.description(entry).is_some() || app.pack.is_being_described(entry));
     let HeaderWords {
         title,
         summary,
@@ -130,7 +130,7 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
 
     let title = wrapped(title);
     let title_rows = rows_of(&title, text.width);
-    let summary = summary.map(|words| wrapped(Line::styled(words, app.colors.dim)));
+    let summary = summary.map(|words| wrapped(Line::styled(words, app.ui.colors.dim)));
     let summary_rows = summary
         .as_ref()
         .map_or(0, |summary| rows_of(summary, text.width));
@@ -149,7 +149,7 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
         frame.render_widget(summary, below(text, title_rows));
     }
     if let Some(downloads) = downloads {
-        let line = Line::from(Span::styled(downloads, app.colors.dim));
+        let line = Line::from(Span::styled(downloads, app.ui.colors.dim));
         frame.render_widget(line, below(text, title_rows + summary_rows));
     }
     if let HeaderIcon::Large(key) = &icon {
@@ -181,14 +181,30 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
 
     match app.page() {
         Page::Tree | Page::AddMenu(_) | Page::Commands(_) | Page::Entry(_)
-            if app.has_its_own_page(&entry) =>
+            if app.pack.has_its_own_page(&entry) =>
         {
             entry_page::draw_entry(frame, rest, app, &entry, true);
         }
         Page::Tree | Page::AddMenu(_) | Page::Commands(_) => {
-            pages::details_without_title(frame, rest, app, &entry);
+            let lines = DetailsPage::lines(&entry, &app.pack, &app.ui);
+            text::scrolled(frame, rest, lines.into_iter().skip(1).collect(), 0);
         }
         Page::Project(_) => project::draw_versions_alone(frame, rest, app),
-        _ => draw_full_page(frame, rest, app),
+        Page::Details(_)
+        | Page::Entry(_)
+        | Page::Naming(_)
+        | Page::Play(_)
+        | Page::Pick(_)
+        | Page::Preview(_)
+        | Page::Add(_)
+        | Page::Choose(_)
+        | Page::Confirm(_)
+        | Page::Destination(_)
+        | Page::Diff { .. }
+        | Page::Help(_)
+        | Page::Settings(_)
+        | Page::SettingChoice(_)
+        | Page::Findings(_)
+        | Page::SaveAs(_) => draw_full_page(frame, rest, app),
     }
 }

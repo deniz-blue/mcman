@@ -3,7 +3,7 @@ use mcman_kdl::KdlNamedNode;
 use mcman_model::{manifest::Line, package::build::PackageBuild};
 
 use crate::{
-    app::{App, EntryPage, Page},
+    app::{pack::KnownPack, App, EntryPage, Page},
     icons::Icon,
     view::{addon_icon, contents_of, icons_of},
 };
@@ -31,10 +31,10 @@ fn crumb(icon: impl Into<Option<Icon>>, label: impl Into<String>, go: Go) -> Cru
 
 impl App {
     pub(crate) fn crumbs(&self) -> Vec<Crumb> {
-        let root = if self.is_browsing() {
+        let root = if self.pack.is_browsing() {
             crumb(Icon::Details, "browse", Go::Depth(1))
         } else {
-            crumb(Icon::Pack, self.header.name.clone(), Go::Depth(0))
+            crumb(Icon::Pack, self.pack.header.name.clone(), Go::Depth(0))
         };
         let mut crumbs = vec![root];
         if self.has_panel() {
@@ -59,7 +59,7 @@ impl App {
                 Some(_) => crumbs.push(crumb(None, "file", here)),
                 None => self.add_crumbs_down_to(&preview.id, here, crumbs),
             },
-            Page::Entry(page) if self.is_the_pack(&page.id) => {
+            Page::Entry(page) if self.pack.is_the_pack(&page.id) => {
                 crumbs.push(crumb(None, "info", here));
             }
             Page::Entry(page) => {
@@ -82,7 +82,7 @@ impl App {
                 };
                 crumbs.push(crumb(None, name, here));
             }
-            Page::Add(_) if self.is_browsing() => {}
+            Page::Add(_) if self.pack.is_browsing() => {}
             Page::Add(add) => {
                 let source = add.source();
                 let icon = addon_icon(source.addon_kind(), "", false);
@@ -99,12 +99,12 @@ impl App {
                 };
                 crumbs.push(crumb(None, label, here));
             }
-            Page::Destination { .. } => crumbs.push(crumb(None, "into", here)),
+            Page::Destination(_) => crumbs.push(crumb(None, "into", here)),
             Page::Diff { .. } => crumbs.push(crumb(Icon::Save, "changes", here)),
-            Page::Help { .. } => crumbs.push(crumb(None, "keys", here)),
-            Page::Findings { .. } => crumbs.push(crumb(Icon::Run, "check", here)),
-            Page::Settings { .. } => crumbs.push(crumb(Icon::Settings, "settings", here)),
-            Page::Choice { setting, .. } => crumbs.push(crumb(None, setting.label(), here)),
+            Page::Help(_) => crumbs.push(crumb(None, "keys", here)),
+            Page::Findings(_) => crumbs.push(crumb(Icon::Run, "check", here)),
+            Page::Settings(_) => crumbs.push(crumb(Icon::Settings, "settings", here)),
+            Page::SettingChoice(page) => crumbs.push(crumb(None, page.setting.label(), here)),
         }
     }
 
@@ -116,12 +116,12 @@ impl App {
     }
 
     fn add_crumbs_down_to(&self, id: &EntryId, here: Go, crumbs: &mut Vec<Crumb>) {
-        let mut above = Entry::lineage(&self.entries, id).unwrap_or_default();
+        let mut above = Entry::lineage(&self.pack.entries, id).unwrap_or_default();
         let Some(entry) = above.pop() else {
             return;
         };
         for folder in above {
-            crumbs.push(self.folder_crumb(folder, Go::Entry(folder.id.clone())));
+            crumbs.push(self.pack.folder_crumb(folder, Go::Entry(folder.id.clone())));
         }
         let is_a_node_with_its_own_icon = matches!(
             entry.item,
@@ -134,32 +134,15 @@ impl App {
         };
         crumbs.push(Crumb {
             icons,
-            label: self.title(entry),
+            label: self.pack.title(entry),
             go: here,
         });
-    }
-
-    fn folder_crumb(&self, entry: &Entry, go: Go) -> Crumb {
-        let icon = match entry.item {
-            Item::Line(Line::Group(_)) => Icon::Group,
-            Item::Line(Line::Package(_)) => Icon::Box,
-            _ if entry.is_copied_folder() => Icon::Box,
-            Item::AsWritten(PackageBuild::NODE_NAME) => Icon::Build,
-            _ => Icon::FolderOpen,
-        };
-        let name = match entry.name.as_str() {
-            written if entry.is_copied_folder() => contents_of(written),
-            "." => "./".to_owned(),
-            _ => self.title(entry).trim_start_matches("./").to_owned(),
-        };
-
-        crumb(icon, name, go)
     }
 
     fn add_destination_crumbs(&self, crumbs: &mut Vec<Crumb>) {
         let folders = self
             .destination_shown()
-            .and_then(|id| Entry::lineage(&self.entries, &id))
+            .and_then(|id| Entry::lineage(&self.pack.entries, &id))
             .unwrap_or_default();
 
         if folders.is_empty() {
@@ -175,12 +158,12 @@ impl App {
             crumbs.push(crumb);
         }
         for folder in folders {
-            crumbs.push(self.folder_crumb(folder, Go::Destination));
+            crumbs.push(self.pack.folder_crumb(folder, Go::Destination));
         }
     }
 
     pub(crate) fn go(&mut self, go: Go) {
-        self.asking_to_quit = false;
+        self.ui.asking_to_quit = false;
 
         match go {
             Go::Depth(depth) => self.back_to(depth),
@@ -190,5 +173,24 @@ impl App {
             }
             Go::Destination => self.choose_destination(),
         }
+    }
+}
+
+impl KnownPack {
+    fn folder_crumb(&self, entry: &Entry, go: Go) -> Crumb {
+        let icon = match entry.item {
+            Item::Line(Line::Group(_)) => Icon::Group,
+            Item::Line(Line::Package(_)) => Icon::Box,
+            _ if entry.is_copied_folder() => Icon::Box,
+            Item::AsWritten(PackageBuild::NODE_NAME) => Icon::Build,
+            _ => Icon::FolderOpen,
+        };
+        let name = match entry.name.as_str() {
+            written if entry.is_copied_folder() => contents_of(written),
+            "." => "./".to_owned(),
+            _ => self.title(entry).trim_start_matches("./").to_owned(),
+        };
+
+        crumb(icon, name, go)
     }
 }

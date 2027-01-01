@@ -16,11 +16,11 @@ use crate::{
 };
 
 fn rows(app: &App, choices: &[MenuChoice]) -> Vec<MenuRow> {
-    let icons = app.icons();
+    let icons = app.ui.icons();
     let drawn = |icon: Option<Icon>| {
         icon.filter(|_| icons.has_pictures())
             .map_or_else(Span::default, |icon| {
-                Span::styled(icons.icon(icon), tinted(app, icon))
+                Span::styled(icons.icon(icon), tinted(&app.ui, icon))
             })
     };
 
@@ -29,7 +29,7 @@ fn rows(app: &App, choices: &[MenuChoice]) -> Vec<MenuRow> {
         .map(|choice| MenuRow {
             icons: vec![drawn(Some(choice.icon)), drawn(choice.logo)],
             label: Line::from(underlining(choice.label, choice.letter, Style::new())),
-            note: Span::styled(choice.words, app.colors.dim),
+            note: Span::styled(choice.words, app.ui.colors.dim),
         })
         .collect()
 }

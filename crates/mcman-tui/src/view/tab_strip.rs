@@ -48,7 +48,7 @@ impl TabStrip {
             };
             frame
                 .buffer_mut()
-                .set_style(band.intersection(area), app.colors.selected);
+                .set_style(band.intersection(area), app.ui.colors.selected);
         }
         let places = self.places(area.width);
         for (index, ((label, target), place)) in self.tabs.into_iter().zip(places).enumerate() {
@@ -58,13 +58,16 @@ impl TabStrip {
                 ..place
             }
             .intersection(area);
-            let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+            let hovered = app
+                .ui
+                .pointer
+                .is_some_and(|pointer| place.contains(pointer));
             let style = match (index == self.chosen, hovered) {
                 (true, _) => Style::new().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
                 (false, true) => Style::new(),
-                (false, false) => app.colors.dim,
+                (false, false) => app.ui.colors.dim,
             };
-            app.hits.add(place, target);
+            app.ui.hits.add(place, target);
             frame.render_widget(Span::styled(label, style), place);
         }
     }

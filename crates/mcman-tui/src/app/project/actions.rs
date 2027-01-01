@@ -2,7 +2,7 @@ use mcman_edit::{Edit, ReleaseFile};
 use mcman_editing::find::{NextStep, SearchResult};
 use mcman_model::addons::AddonSource;
 
-use crate::app::{App, ProjectView, Tab};
+use crate::app::{pack::KnownPack, ui::Ui, App, ProjectView, Tab};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PageAction {
@@ -11,45 +11,12 @@ pub(crate) enum PageAction {
 }
 
 impl App {
-    pub(crate) fn page_action(&self, view: &ProjectView) -> Option<PageAction> {
-        if self.is_browsing() {
-            view.release_to_download().map(|_| PageAction::Download)
-        } else {
-            self.can_add(view).then_some(PageAction::Add)
-        }
-    }
-
     pub(crate) fn take_page_action(&mut self) {
-        match self.project().and_then(|view| self.page_action(view)) {
+        match self.project().and_then(|view| self.pack.page_action(view)) {
             Some(PageAction::Add) => self.add_project(None),
             Some(PageAction::Download) => self.download_offered_release(),
             None => {}
         }
-    }
-
-    pub(crate) fn can_add(&self, view: &ProjectView) -> bool {
-        let is_to_add =
-            !self.is_browsing() && view.found.as_ref().is_some_and(|found| found.can_be_added);
-
-        is_to_add && view.loaded().is_some() && self.entry_shown(view).is_none()
-    }
-
-    pub(crate) fn release_to_use<'a>(&self, view: &'a ProjectView) -> Option<&'a ReleaseFile> {
-        let release = &view.loaded()?.releases.get(view.version)?.dated.release;
-        let can_take_it = match self.entry_shown(view) {
-            Some(entry) => {
-                let is_held = self.version_held(&entry).is_some_and(|held| {
-                    held == release.version_number || held == release.version_id
-                });
-
-                let actions = self.document.actions(&entry);
-
-                !is_held && (actions.update || actions.pin)
-            }
-            None => self.can_add(view),
-        };
-
-        can_take_it.then_some(release)
     }
 
     fn addition_of(
@@ -80,7 +47,7 @@ impl App {
         let Some(view) = self.project() else {
             return;
         };
-        if self.entry_shown(view).is_some() {
+        if self.pack.entry_shown(view).is_some() {
             return;
         }
         if let Some(found) = view.found.clone() {
@@ -106,11 +73,11 @@ impl App {
         let Some(view) = self.project() else {
             return;
         };
-        let Some(release) = self.release_to_use(view).cloned() else {
+        let Some(release) = self.pack.release_to_use(view).cloned() else {
             return;
         };
-        match self.entry_shown(view) {
-            Some(entry) if self.document.actions(&entry).update => {
+        match self.pack.entry_shown(view) {
+            Some(entry) if self.pack.document.actions(&entry).update => {
                 self.edit(&Edit::SetVersion {
                     id: entry.id,
                     release,
@@ -153,19 +120,60 @@ impl App {
             Some(link.url.clone())
         });
         if let Some(url) = url {
-            self.open_link(url);
+            self.ui.open_link(url);
         }
     }
 
     pub(crate) fn act_on_project_row(&mut self) {
         match self.project().map(|view| view.tab) {
-            Some(Tab::Versions) if self.is_browsing() => self.download_listed_release(),
+            Some(Tab::Versions) if self.pack.is_browsing() => self.download_listed_release(),
             Some(Tab::Versions) => self.take_release(),
             Some(Tab::Links) => self.open_listed_link(),
             Some(Tab::About | Tab::Gallery) | None => {}
         }
     }
 
+    pub fn take_url_request(&mut self) -> Option<String> {
+        self.ui.to_open.url.take()
+    }
+}
+
+impl KnownPack {
+    pub(crate) fn page_action(&self, view: &ProjectView) -> Option<PageAction> {
+        if self.is_browsing() {
+            view.release_to_download().map(|_| PageAction::Download)
+        } else {
+            self.can_add(view).then_some(PageAction::Add)
+        }
+    }
+
+    pub(crate) fn can_add(&self, view: &ProjectView) -> bool {
+        let is_to_add =
+            !self.is_browsing() && view.found.as_ref().is_some_and(|found| found.can_be_added);
+
+        is_to_add && view.loaded().is_some() && self.entry_shown(view).is_none()
+    }
+
+    pub(crate) fn release_to_use<'a>(&self, view: &'a ProjectView) -> Option<&'a ReleaseFile> {
+        let release = &view.loaded()?.releases.get(view.version)?.dated.release;
+        let can_take_it = match self.entry_shown(view) {
+            Some(entry) => {
+                let is_held = self.version_held(&entry).is_some_and(|held| {
+                    held == release.version_number || held == release.version_id
+                });
+
+                let actions = self.document.actions(&entry);
+
+                !is_held && (actions.update || actions.pin)
+            }
+            None => self.can_add(view),
+        };
+
+        can_take_it.then_some(release)
+    }
+}
+
+impl Ui {
     pub(crate) fn open_link(&mut self, url: String) {
         let is_web = ["https://", "http://"]
             .iter()
@@ -175,9 +183,5 @@ impl App {
         } else {
             self.complain(format!("only web links open from here, not {url}"));
         }
-    }
-
-    pub fn take_url_request(&mut self) -> Option<String> {
-        self.to_open.url.take()
     }
 }

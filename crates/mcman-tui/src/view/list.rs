@@ -8,7 +8,7 @@ use unicode_truncate::UnicodeTruncateStr;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::App,
+    app::ui::Ui,
     hits::ClickTarget,
     icons::Icon,
     view::{
@@ -229,7 +229,7 @@ pub enum At {
     ScrolledTo(usize),
 }
 
-pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<ListItem>, at: At) {
+pub fn draw(frame: &mut Frame, area: Rect, ui: &mut Ui, items: Vec<ListItem>, at: At) {
     let (selected, marked) = match at {
         At::Selected(index) => (index, Some(index)),
         At::ScrolledTo(index) => (index, None),
@@ -264,22 +264,22 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<ListItem>, 
         if is_cut_off && sized.is_shown_whole_or_not_at_all() {
             continue;
         }
-        draw_one(frame, row, app, sized, marked);
+        draw_one(frame, row, ui, sized, marked);
     }
 }
 
-fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, marked: Option<usize>) {
+fn draw_one(frame: &mut Frame, row: Rect, ui: &mut Ui, sized: Measured, marked: Option<usize>) {
     if let Some(index) = sized.item.index {
-        let hovered = app.pointer.is_some_and(|pointer| row.contains(pointer));
+        let hovered = ui.pointer.is_some_and(|pointer| row.contains(pointer));
         let style = match (marked == Some(index), hovered) {
-            (true, _) => Some(app.colors.selected),
-            (_, true) => Some(app.colors.hover),
+            (true, _) => Some(ui.colors.selected),
+            (_, true) => Some(ui.colors.hover),
             _ => None,
         };
         if let Some(style) = style.filter(|_| !sized.item.is_a_button) {
             frame.buffer_mut().set_style(row, style);
         }
-        app.hits.add(row, ClickTarget::Item(index));
+        ui.hits.add(row, ClickTarget::Item(index));
     }
     if sized.item.is_a_button {
         let is_selected = marked.is_some() && marked == sized.item.index;
@@ -287,20 +287,20 @@ fn draw_one(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured, marked
             is_selected,
             ..sized.item.title.into()
         };
-        button(frame, app, row, face, None);
+        button(frame, ui, row, face, None);
         return;
     }
     match sized.item.thumbnail {
-        Some(_) => draw_beside_a_thumbnail(frame, row, app, sized),
-        None => draw_text(frame, row, app, sized),
+        Some(_) => draw_beside_a_thumbnail(frame, row, ui, sized),
+        None => draw_text(frame, row, ui, sized),
     }
 }
 
-fn draw_beside_a_thumbnail(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured) {
+fn draw_beside_a_thumbnail(frame: &mut Frame, row: Rect, ui: &mut Ui, sized: Measured) {
     let Size { width, height } = Thumbnail::SIZE;
     if let Some(thumbnail) = &sized.item.thumbnail {
         let place = Rect::new(row.x + PADDING, row.y, width, height).intersection(row);
-        thumbnail.draw(frame, place, app);
+        thumbnail.draw(frame, place, ui);
     }
     let value_width = (sized.item.value.width() as u16).min(row.width);
     let text = Rect {
@@ -320,7 +320,7 @@ fn draw_beside_a_thumbnail(frame: &mut Frame, row: Rect, app: &mut App, sized: M
         draw_value(
             frame,
             row,
-            app,
+            ui,
             &sized.item,
             Rect::new(x, row.y, value_width, 1),
         );
@@ -335,15 +335,15 @@ fn draw_beside_a_thumbnail(frame: &mut Frame, row: Rect, app: &mut App, sized: M
     }
 }
 
-fn draw_value(frame: &mut Frame, row: Rect, app: &mut App, item: &ListItem, place: Rect) {
+fn draw_value(frame: &mut Frame, row: Rect, ui: &mut Ui, item: &ListItem, place: Rect) {
     let place = place.intersection(row);
     if let Some(target) = item.on_value.clone() {
-        app.hits.add(place, target);
+        ui.hits.add(place, target);
     }
     frame.render_widget(&item.value, place);
 }
 
-fn draw_text(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured) {
+fn draw_text(frame: &mut Frame, row: Rect, ui: &mut Ui, sized: Measured) {
     let title_area = Rect {
         x: row.x + PADDING,
         width: row.width.saturating_sub(PADDING * 2),
@@ -373,9 +373,9 @@ fn draw_text(frame: &mut Frame, row: Rect, app: &mut App, sized: Measured) {
             Some(boxed) => {
                 let value = Paragraph::new(sized.item.value).wrap(Wrap { trim: true });
                 let place = place.intersection(row);
-                field(frame, app, place, value, boxed.mark);
+                field(frame, ui, place, value, boxed.mark);
             }
-            None => draw_value(frame, row, app, &sized.item, place),
+            None => draw_value(frame, row, ui, &sized.item, place),
         }
     }
     if let Some((below, rows)) = sized.below {

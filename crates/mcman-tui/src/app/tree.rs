@@ -3,38 +3,84 @@ use std::{collections::HashSet, path::PathBuf};
 use mcman_edit::{Edit, Entry, EntryId, InsertionPoint};
 use mcman_model::addons::AddonMeta;
 
+use tui_input::Input;
+
 use crate::{
     app::{
-        commands::Screen, disk::path_of, App, Details, Page, PageRow, Preview, SideOf, SideSetting,
+        commands::Screen, disk::path_of, pack::KnownPack, ui::Ui, App, CursorRest, DetailsPage,
+        Page, PageRow, PreviewPage, SideOf, SideSetting,
     },
+    rows::{below, EntryRow},
     worker::{DiskRead, WorkerRequest},
 };
 
+pub(crate) struct TreePage {
+    pub folded: HashSet<EntryId>,
+    pub marks: HashSet<EntryId>,
+    pub held: Option<EntryId>,
+    pub cursor: usize,
+    pub scroll: usize,
+    pub follows_cursor: bool,
+    pub filter: Input,
+    pub typing_filter: bool,
+    pub cursor_rest: CursorRest,
+}
+
+impl Default for TreePage {
+    fn default() -> Self {
+        Self {
+            folded: HashSet::new(),
+            marks: HashSet::new(),
+            held: None,
+            cursor: 0,
+            scroll: 0,
+            follows_cursor: true,
+            filter: Input::default(),
+            typing_filter: false,
+            cursor_rest: CursorRest::default(),
+        }
+    }
+}
+
+impl TreePage {
+    pub(crate) fn rows<'a>(&self, pack: &'a KnownPack) -> Vec<EntryRow<'a>> {
+        let wanted = self.filter.value().to_lowercase();
+        let matches = |entry: &Entry| {
+            pack.title(entry).to_lowercase().contains(&wanted)
+                || entry.name.to_lowercase().contains(&wanted)
+        };
+
+        below(
+            &pack.top,
+            &pack.entries,
+            &self.folded,
+            &matches,
+            !wanted.is_empty(),
+        )
+    }
+}
+
 impl App {
     pub(crate) fn step(&mut self, by: isize) {
-        let last = self.rows().len().saturating_sub(1);
-        self.cursor = self.cursor.saturating_add_signed(by).min(last);
-        self.follows_cursor = true;
-    }
-
-    pub(crate) fn is_open(&self, entry: &Entry) -> bool {
-        entry.holds_entries() && !self.folded.contains(&entry.id)
+        let last = self.tree.rows(&self.pack).len().saturating_sub(1);
+        self.tree.cursor = self.tree.cursor.saturating_add_signed(by).min(last);
+        self.tree.follows_cursor = true;
     }
 
     pub(crate) fn open_or_enter(&mut self) {
         let Some(entry) = self.current() else {
             return;
         };
-        if self.is_the_pack(&entry.id) {
+        if self.pack.is_the_pack(&entry.id) {
             return self.step(1);
         }
         if !entry.holds_entries() {
-            if self.has_panel() && self.has_its_own_page(entry) {
+            if self.has_panel() && self.pack.has_its_own_page(entry) {
                 self.open_row();
             }
             return;
         }
-        let (id, is_open) = (entry.id.clone(), self.is_open(entry));
+        let (id, is_open) = (entry.id.clone(), self.tree.is_open(entry));
         let has_children = !entry.children.is_empty();
 
         if !is_open {
@@ -45,15 +91,15 @@ impl App {
     }
 
     pub(crate) fn close_or_leave(&mut self) {
-        let rows = self.rows();
-        let Some(row) = rows.get(self.cursor) else {
+        let rows = self.tree.rows(&self.pack);
+        let Some(row) = rows.get(self.tree.cursor) else {
             return;
         };
-        if self.is_the_pack(&row.entry.id) {
+        if self.pack.is_the_pack(&row.entry.id) {
             return;
         }
         let id = row.entry.id.clone();
-        let is_open = !row.entry.children.is_empty() && !self.folded.contains(&id);
+        let is_open = !row.entry.children.is_empty() && !self.tree.folded.contains(&id);
         let parent = row
             .parent
             .and_then(|parent| rows.iter().position(|row| row.entry.id == *parent));
@@ -61,8 +107,8 @@ impl App {
         match (is_open, parent) {
             (true, _) => self.set_open(&id, false),
             (false, Some(parent)) => {
-                self.cursor = parent;
-                self.follows_cursor = true;
+                self.tree.cursor = parent;
+                self.tree.follows_cursor = true;
             }
             (false, None) => {}
         }
@@ -72,23 +118,16 @@ impl App {
         let Some(entry) = self.current() else {
             return;
         };
-        if self.can_fold(entry) {
-            let (id, is_open) = (entry.id.clone(), self.is_open(entry));
+        if self.pack.can_fold(entry) {
+            let (id, is_open) = (entry.id.clone(), self.tree.is_open(entry));
             self.set_open(&id, !is_open);
         }
-    }
-
-    pub(crate) fn folders(&self) -> Vec<EntryId> {
-        Entry::walk(&self.entries)
-            .filter(|entry| self.can_fold(entry))
-            .map(|entry| entry.id.clone())
-            .collect()
     }
 
     fn line_to_the_cursor(&self) -> Vec<EntryId> {
         let line = self
             .current()
-            .and_then(|entry| Entry::lineage(&self.entries, &entry.id));
+            .and_then(|entry| Entry::lineage(&self.pack.entries, &entry.id));
 
         line.into_iter()
             .flatten()
@@ -101,31 +140,23 @@ impl App {
         if line.is_empty() {
             return Vec::new();
         }
-        let mut folders = self.folders();
+        let mut folders = self.pack.folders();
         folders.retain(|folder| !line.contains(folder));
 
         folders
     }
 
-    pub(crate) fn can_fold_any(&self, folders: &[EntryId]) -> bool {
-        self.filter.value().is_empty() && folders.iter().any(|id| !self.folded.contains(id))
-    }
-
-    pub(crate) fn can_unfold_any(&self, folders: &[EntryId]) -> bool {
-        self.filter.value().is_empty() && folders.iter().any(|id| self.folded.contains(id))
-    }
-
     pub(crate) fn fold(&mut self, folders: &[EntryId]) {
         let line = self.line_to_the_cursor();
         self.set_all_open(folders, false);
-        let rows = self.rows();
+        let rows = self.tree.rows(&self.pack);
         let nearest = line
             .iter()
             .rev()
             .find_map(|id| rows.iter().position(|row| row.entry.id == *id));
         if let Some(row) = nearest {
-            self.cursor = row;
-            self.follows_cursor = true;
+            self.tree.cursor = row;
+            self.tree.follows_cursor = true;
         }
     }
 
@@ -141,22 +172,22 @@ impl App {
         let Some(entry) = self.current() else {
             return;
         };
-        if !self.document.actions(entry).remove {
+        if !self.pack.document.actions(entry).remove {
             return;
         }
         let id = entry.id.clone();
 
-        if !self.marks.remove(&id) {
-            self.marks.insert(id);
+        if !self.tree.marks.remove(&id) {
+            self.tree.marks.insert(id);
         }
         self.step(1);
     }
 
     fn place_at_cursor(&self, held: &str) -> InsertionPoint {
-        match self.anchor_for_placing() {
+        match self.tree.anchor_for_placing(&self.pack) {
             None => InsertionPoint::End,
             Some(entry) => {
-                if self.document.takes(entry).contains(&held) {
+                if self.pack.document.takes(entry).contains(&held) {
                     InsertionPoint::Into(entry.id.clone())
                 } else {
                     InsertionPoint::After(entry.id.clone())
@@ -167,19 +198,19 @@ impl App {
 
     pub(crate) fn pick_up(&mut self) {
         match self.current() {
-            Some(entry) if self.document.actions(entry).relocate => {
-                self.held = Some(entry.id.clone());
-                self.marks.clear();
+            Some(entry) if self.pack.document.actions(entry).relocate => {
+                self.tree.held = Some(entry.id.clone());
+                self.tree.marks.clear();
             }
             _ => {}
         }
     }
 
     pub(crate) fn put_down(&mut self) {
-        let Some(id) = self.held.take() else {
+        let Some(id) = self.tree.held.take() else {
             return;
         };
-        let held = Entry::find(&self.entries, &id).map_or("", |entry| entry.node_name());
+        let held = Entry::find(&self.pack.entries, &id).map_or("", |entry| entry.node_name());
         let place = self.place_at_cursor(held);
 
         if matches!(&place, InsertionPoint::Into(target) | InsertionPoint::After(target) if *target == id)
@@ -192,27 +223,28 @@ impl App {
     }
 
     pub(crate) fn reveal(&mut self, id: &EntryId) {
-        unfold_down_to(&self.entries, id, &mut self.folded);
+        unfold_down_to(&self.pack.entries, id, &mut self.tree.folded);
 
-        let row = self.rows().iter().position(|row| row.entry.id == *id);
+        let row = self
+            .tree
+            .rows(&self.pack)
+            .iter()
+            .position(|row| row.entry.id == *id);
         if let Some(row) = row {
-            self.cursor = row;
-            self.follows_cursor = true;
+            self.tree.cursor = row;
+            self.tree.follows_cursor = true;
         }
     }
 
     pub(crate) fn enter_row(&mut self) {
-        if self.current().is_some_and(|entry| self.can_fold(entry)) {
+        if self
+            .current()
+            .is_some_and(|entry| self.pack.can_fold(entry))
+        {
             self.toggle_fold();
         } else {
             self.open_row();
         }
-    }
-
-    pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
-        self.is_the_pack(&entry.id)
-            || entry.is_an_addon()
-            || !entry.is_on_disk() && self.document.manifest().is_some()
     }
 
     pub(crate) fn open_row(&mut self) {
@@ -220,28 +252,25 @@ impl App {
             return;
         };
         let id = entry.id.clone();
-        if self.has_its_own_page(entry) {
+        if self.pack.has_its_own_page(entry) {
             return self.open_entry(id);
         }
         match path_of(entry).filter(|_| !entry.holds_entries()) {
             Some(path) => self.preview(id, path),
-            None => self.open_page(Page::Details(Details { id, scroll: 0 })),
+            None => self.open_page(Page::Details(DetailsPage { id, scroll: 0 })),
         }
     }
 
     pub(crate) fn preview(&mut self, id: EntryId, path: PathBuf) {
-        self.commands
+        self.ui
+            .worker_requests
             .push(WorkerRequest::Disk(DiskRead::Preview(path.clone())));
-        self.open_page(Page::Preview(Preview {
+        self.open_page(Page::Preview(PreviewPage {
             id,
             path,
             content: None,
             scroll: 0,
         }));
-    }
-
-    pub(crate) fn edit_file(&mut self, path: PathBuf) {
-        self.to_open.in_editor = Some(path).filter(|path| path.is_file());
     }
 
     pub(crate) fn pick_side(&mut self, screen: Screen) {
@@ -261,6 +290,35 @@ impl App {
         }
 
         self.choose_side(SideOf::Entries(ids), written);
+    }
+}
+
+impl TreePage {
+    pub(crate) fn is_open(&self, entry: &Entry) -> bool {
+        entry.holds_entries() && !self.folded.contains(&entry.id)
+    }
+
+    pub(crate) fn can_fold_any(&self, folders: &[EntryId]) -> bool {
+        self.filter.value().is_empty() && folders.iter().any(|id| !self.folded.contains(id))
+    }
+
+    pub(crate) fn can_unfold_any(&self, folders: &[EntryId]) -> bool {
+        self.filter.value().is_empty() && folders.iter().any(|id| self.folded.contains(id))
+    }
+}
+
+impl KnownPack {
+    pub(crate) fn folders(&self) -> Vec<EntryId> {
+        Entry::walk(&self.entries)
+            .filter(|entry| self.can_fold(entry))
+            .map(|entry| entry.id.clone())
+            .collect()
+    }
+
+    pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
+        self.is_the_pack(&entry.id)
+            || entry.is_an_addon()
+            || !entry.is_on_disk() && self.document.manifest().is_some()
     }
 
     pub(crate) fn needed_by(&self, entry: &Entry) -> Vec<String> {
@@ -294,6 +352,12 @@ impl App {
                 needing.push((entry.id.clone(), self.title(entry)));
             }
         }
+    }
+}
+
+impl Ui {
+    pub(crate) fn edit_file(&mut self, path: PathBuf) {
+        self.to_open.in_editor = Some(path).filter(|path| path.is_file());
     }
 }
 

@@ -30,14 +30,14 @@ pub(super) fn place(app: &App, area: Rect) -> Rect {
 }
 
 fn row(app: &App, command: &UserCommand, width: usize) -> Line<'static> {
-    let icons = app.icons();
+    let icons = app.ui.icons();
     let mut spans = vec![Span::raw(" ".repeat(EDGE))];
     let mut used = EDGE;
 
     if icons.has_pictures() {
         let icon = icons.icon(command.icon);
         let drawn = if icon.width() < ICON_COLUMN { icon } else { "" };
-        spans.push(Span::styled(drawn, tinted(app, command.icon)));
+        spans.push(Span::styled(drawn, tinted(&app.ui, command.icon)));
         spans.push(Span::raw(" ".repeat(ICON_COLUMN - drawn.width())));
         used += ICON_COLUMN;
     }
@@ -47,7 +47,7 @@ fn row(app: &App, command: &UserCommand, width: usize) -> Line<'static> {
     let shortcut = command.shortcuts.first().map_or("", |first| first.shown);
     let gap = width.saturating_sub(used + shortcut.width() + EDGE);
     spans.push(Span::raw(" ".repeat(gap)));
-    spans.push(Span::styled(shortcut, app.colors.dim));
+    spans.push(Span::styled(shortcut, app.ui.colors.dim));
 
     Line::from(spans)
 }
@@ -57,7 +57,7 @@ pub(super) fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
     let Page::Commands(palette) = app.page() else {
         return;
     };
-    let prompt = format!(" {} ", app.icons().icon(Icon::Prompt));
+    let prompt = format!(" {} ", app.ui.icons().icon(Icon::Prompt));
     let typed_at = u16::try_from(prompt.width()).unwrap_or(u16::MAX);
     let prompt_area = Rect {
         height: inside.height.min(1),
@@ -70,7 +70,7 @@ pub(super) fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
     };
     let selected = palette.selected;
     let shown = palette.shown();
-    frame.render_widget(Line::styled(prompt, app.colors.dim), prompt_area);
+    frame.render_widget(Line::styled(prompt, app.ui.colors.dim), prompt_area);
     let cursor = text_field(frame, field, &palette.input, Span::default(), Style::new());
     if field.width > 0 {
         frame.set_cursor_position(cursor);

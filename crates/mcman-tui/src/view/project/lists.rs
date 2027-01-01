@@ -38,14 +38,17 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
         let Some(place) = place else {
             continue;
         };
-        let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+        let hovered = app
+            .ui
+            .pointer
+            .is_some_and(|pointer| place.contains(pointer));
         let style = match (index == selected, hovered) {
-            (true, _) if is_focused => app.colors.selected,
+            (true, _) if is_focused => app.ui.colors.selected,
             (true, _) => bold(),
-            (_, true) => app.colors.hover,
+            (_, true) => app.ui.colors.hover,
             _ => Style::default(),
         };
-        app.hits.add(place, ClickTarget::Item(index));
+        app.ui.hits.add(place, ClickTarget::Item(index));
         frame.render_widget(Paragraph::new(lines).style(style), place);
     }
 }
@@ -55,7 +58,7 @@ fn release_tail(app: &App, release: &PageRelease) -> String {
         ListedChannel::Release => String::new(),
         channel => format!(" {channel}"),
     };
-    let loaders = if app.is_browsing() {
+    let loaders = if app.pack.is_browsing() {
         format!("  {}", release.loaders.join(", "))
     } else {
         String::new()
@@ -75,7 +78,7 @@ fn release_row(
     let held_style = held
         .filter(|(held, _)| *held == number || *held == release.dated.release.version_id)
         .map(|(_, style)| style);
-    let marker = match (held_style, app.icons()) {
+    let marker = match (held_style, app.ui.icons()) {
         (Some(_), IconSet::Plain) => "*",
         (Some(_), _) => "●",
         (None, _) => " ",
@@ -84,8 +87,8 @@ fn release_row(
     let tail = release_tail(app, release);
     let room = usize::from(width).saturating_sub(MARKER_COLUMNS + tail.width());
     let gap = if number_width + 2 <= room { 2 } else { 1 };
-    let marker = Span::styled(format!(" {marker} "), app.colors.good);
-    let tail = Span::styled(tail, app.colors.dim);
+    let marker = Span::styled(format!(" {marker} "), app.ui.colors.good);
+    let tail = Span::styled(tail, app.ui.colors.dim);
     let number_column = number_width.min(room.saturating_sub(gap));
     if number.width() > number_column {
         let indent = Span::raw(" ".repeat(MARKER_COLUMNS));
@@ -105,14 +108,14 @@ fn release_row(
 }
 
 fn changelog(app: &App, text: &str, bases: &Bases, width: u16) -> Vec<Line<'static>> {
-    markdown::blocks(text, bases, width, &app.colors)
+    markdown::blocks(text, bases, width, &app.ui.colors)
         .into_iter()
         .map(|block| match block {
             MarkdownBlock::Text(line) => line,
             MarkdownBlock::Pictures(pictures) => {
                 let words: Vec<String> = pictures.into_iter().map(|picture| picture.alt).collect();
 
-                Line::styled(words.join(" "), app.colors.dim)
+                Line::styled(words.join(" "), app.ui.colors.dim)
             }
         })
         .collect()
@@ -154,8 +157,8 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
     let Some(page) = view.loaded() else {
         return;
     };
-    let held = app.entry_shown(view).and_then(|entry| {
-        let version = app.version_held(&entry)?;
+    let held = app.pack.entry_shown(view).and_then(|entry| {
+        let version = app.pack.version_held(&entry)?;
 
         Some((version, version_style(app, &entry)))
     });
@@ -178,7 +181,7 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
             .collect()
     };
     let is_side_by_side = area.width >= SIDE_BY_SIDE_FROM;
-    let room = match (is_side_by_side, app.is_browsing()) {
+    let room = match (is_side_by_side, app.pack.is_browsing()) {
         (true, true) => LIST_COLUMNS_WITH_LOADERS,
         (true, false) => LIST_COLUMNS,
         (false, _) => area.width,
@@ -192,11 +195,11 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
         .unwrap_or_default();
     let bases = bases_of(page);
     let mut lines = changelog(app, &text, &bases, log.width);
-    let runs_on = release.filter(|_| app.is_browsing()).map(runs_on);
+    let runs_on = release.filter(|_| app.pack.is_browsing()).map(runs_on);
     if let Some(runs_on) = runs_on.filter(|words| !words.is_empty()) {
         lines.splice(
             0..0,
-            [Line::styled(runs_on, app.colors.accent), Line::default()],
+            [Line::styled(runs_on, app.ui.colors.accent), Line::default()],
         );
     }
     draw_rows(frame, list, app, rows);

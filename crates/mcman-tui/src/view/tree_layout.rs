@@ -59,19 +59,19 @@ impl Columns {
 
     fn row(&self, app: &App, cells: Cells, width: u16) -> (Row<'static>, u16) {
         if !self.are_side_by_side {
-            let lines = cells.lay_out(&app.colors, width);
+            let lines = cells.lay_out(&app.ui.colors, width);
             let height = lines.len() as u16;
 
             return (Row::new([Text::from(lines)]).height(height), height);
         }
         let source_style = if cells.is_copied {
-            app.colors.from_disk
+            app.ui.colors.from_disk
         } else {
-            app.colors.dim
+            app.ui.colors.dim
         };
         let tail = [
             (self.version, cells.version.right_aligned()),
-            (self.newer, Line::styled(cells.newer, app.colors.accent)),
+            (self.newer, Line::styled(cells.newer, app.ui.colors.accent)),
             (self.settings, cells.settings),
             (
                 self.source,
@@ -114,37 +114,40 @@ fn rows_that_fit(heights: &[u16], height: u16) -> usize {
 
 fn keep_in_view(app: &mut App, height: u16, heights: &[u16]) {
     let Some(last) = heights.len().checked_sub(1) else {
-        (app.cursor, app.scroll, app.follows_cursor) = (0, 0, true);
+        (app.tree.cursor, app.tree.scroll, app.tree.follows_cursor) = (0, 0, true);
         return;
     };
-    app.cursor = app.cursor.min(last);
+    app.tree.cursor = app.tree.cursor.min(last);
 
-    if app.follows_cursor {
-        let first = column::first_shown(heights, app.cursor, height);
-        app.scroll = app.scroll.min(app.cursor).max(first);
+    if app.tree.follows_cursor {
+        let first = column::first_shown(heights, app.tree.cursor, height);
+        app.tree.scroll = app.tree.scroll.min(app.tree.cursor).max(first);
         return;
     }
     let last_page = (0..=last)
         .find(|first| rows_that_fit(&heights[*first..], height) == heights.len() - first)
         .unwrap_or(last);
-    app.scroll = app.scroll.min(last_page);
-    if app.cursor == 0 {
+    app.tree.scroll = app.tree.scroll.min(last_page);
+    if app.tree.cursor == 0 {
         return;
     }
-    let shown = rows_that_fit(&heights[app.scroll..], height);
-    app.cursor = app.cursor.clamp(app.scroll, app.scroll + shown - 1);
-    app.follows_cursor = true;
+    let shown = rows_that_fit(&heights[app.tree.scroll..], height);
+    app.tree.cursor = app
+        .tree
+        .cursor
+        .clamp(app.tree.scroll, app.tree.scroll + shown - 1);
+    app.tree.follows_cursor = true;
 }
 
 pub(super) fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
     match art {
-        RowArt::OfTheMod(key) => draw_beside_a_name(frame, x, y, app, key),
+        RowArt::OfTheMod(key) => draw_beside_a_name(frame, x, y, &mut app.ui, key),
         RowArt::OfTheFile(drawing) => {
-            let Some(painter) = app.icon_painter() else {
+            let Some(painter) = app.ui.icon_painter() else {
                 return;
             };
-            let set = app.icons();
-            if let Some(picture) = app.art.of(&painter, *drawing, set) {
+            let set = app.ui.icons();
+            if let Some(picture) = app.ui.art.of(&painter, *drawing, set) {
                 art::stamp(frame, x, y, picture);
             }
         }
@@ -152,8 +155,12 @@ pub(super) fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &R
 }
 
 pub(super) fn indent_under_the_name(app: &App) -> u16 {
-    let depth = app.rows().get(app.cursor).map_or(0, |row| row.depth);
-    let indent = app.icons().icon(Icon::Marked).width() + 2 * depth + UNDER_THE_NAME;
+    let depth = app
+        .tree
+        .rows(&app.pack)
+        .get(app.tree.cursor)
+        .map_or(0, |row| row.depth);
+    let indent = app.ui.icons().icon(Icon::Marked).width() + 2 * depth + UNDER_THE_NAME;
 
     u16::try_from(indent).unwrap_or(u16::MAX)
 }
@@ -181,8 +188,8 @@ fn draw_the_name_being_typed(frame: &mut Frame, row: Rect, typed_at: u16, app: &
         height: 1,
         ..row
     };
-    let hint = Span::styled(naming.hint().to_owned(), app.colors.dim);
-    let cursor = text_field(frame, field, &naming.input, hint, app.colors.accent);
+    let hint = Span::styled(naming.hint().to_owned(), app.ui.colors.dim);
+    let cursor = text_field(frame, field, &naming.input, hint, app.ui.colors.accent);
     if field.width > 0 {
         frame.set_cursor_position(cursor);
     }
@@ -199,8 +206,8 @@ struct TreeTable {
 
 impl TreeTable {
     fn of(app: &App, width: u16) -> Self {
-        let filtering = !app.filter.value().is_empty();
-        let rows = app.rows();
+        let filtering = !app.tree.filter.value().is_empty();
+        let rows = app.tree.rows(&app.pack);
         let has_formats = rows.iter().any(|row| format_icon(row.entry).is_some());
         let mut all: Vec<Cells> = rows
             .iter()
@@ -244,30 +251,33 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let mut y = area.y;
 
     let under_the_title = (1..).zip(rows);
-    for (index, row) in under_the_title.skip(app.scroll.saturating_sub(1)) {
+    for (index, row) in under_the_title.skip(app.tree.scroll.saturating_sub(1)) {
         if y >= area.bottom() {
             break;
         }
         let place = Rect::new(area.x, y, area.width, heights[index]).intersection(area);
         y += heights[index];
-        app.hits.add(place, ClickTarget::Row(index));
-        if index == app.cursor {
+        app.ui.hits.add(place, ClickTarget::Row(index));
+        if index == app.tree.cursor {
             selected_row = Some(place);
         }
         if let Some((offset, width)) = folds[index - 1] {
             let arrow = Rect::new(area.x + offset, place.y, width, 1).intersection(area);
-            app.hits.add(arrow, ClickTarget::Fold(index));
+            app.ui.hits.add(arrow, ClickTarget::Fold(index));
         }
-        let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+        let hovered = app
+            .ui
+            .pointer
+            .is_some_and(|pointer| place.contains(pointer));
         if let Some((offset, art)) = &arts[index - 1] {
             if offset + 2 <= place.width {
                 shown_art.push((place.x + offset, place.y, art));
             }
         }
 
-        table.push(match (index == app.cursor, hovered) {
-            (true, _) => row.style(app.colors.selected),
-            (_, true) => row.style(app.colors.hover),
+        table.push(match (index == app.tree.cursor, hovered) {
+            (true, _) => row.style(app.ui.colors.selected),
+            (_, true) => row.style(app.ui.colors.hover),
             _ => row,
         });
     }
@@ -286,7 +296,11 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             draw_art(frame, x, y, app, art);
         }
     }
-    let typed_at = app.cursor.checked_sub(1).and_then(|at| *typed.get(at)?);
+    let typed_at = app
+        .tree
+        .cursor
+        .checked_sub(1)
+        .and_then(|at| *typed.get(at)?);
     if let Some((row, typed_at)) = selected_row.zip(typed_at) {
         draw_the_name_being_typed(frame, row, typed_at, app);
     }

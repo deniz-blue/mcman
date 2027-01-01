@@ -17,7 +17,7 @@ use mcman_model::project_kind::ProjectKind;
 use url::Url;
 
 use crate::{
-    app::{App, Page},
+    app::{pack::KnownPack, ui::Ui, App, Page},
     markdown::{Bases, MarkdownBlock},
     worker::WorkerRequest,
 };
@@ -210,40 +210,13 @@ impl App {
         }
     }
 
-    pub(crate) fn ask_for_the_page(&mut self, view: &mut ProjectView) {
-        if !view.is_asked_for {
-            view.is_asked_for = true;
-            view.waits_to_be_opened = false;
-            self.commands
-                .push(WorkerRequest::ProjectPage(view.request.clone()));
-        }
-    }
-
     fn open_project(&mut self, mut view: ProjectView) {
-        self.ask_for_the_page(&mut view);
+        self.ui.ask_for_the_page(&mut view);
         self.open_page(Page::Project(Box::new(view)));
     }
 
-    fn view_of_entry(&self, entry: &Entry) -> Option<ProjectView> {
-        let (source, project) = project_of(entry)?;
-        let loader = entry
-            .modrinth()
-            .and_then(|modrinth| modrinth.loader.clone());
-        let header = self.header_of(Some(entry));
-        let loaders = match loader {
-            Some(loader) => vec![loader],
-            None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
-        };
-        let kind = ProjectKind::in_folder(&entry.folder, &header.loaders);
-        let request = page_request(source, project, kind, loaders, &header);
-        let mut view = ProjectView::new(request, self.title(entry).clone());
-        view.opened_from = Some(entry.id.clone());
-
-        Some(view)
-    }
-
     pub(crate) fn open_project_of_entry(&mut self, entry: &Entry) -> bool {
-        let Some(view) = self.view_of_entry(entry) else {
+        let Some(view) = self.pack.view_of_entry(entry) else {
             return false;
         };
         self.open_project(view);
@@ -252,7 +225,7 @@ impl App {
     }
 
     pub(crate) fn open_versions_of_entry(&mut self, entry: &Entry) {
-        if let Some(mut view) = self.view_of_entry(entry) {
+        if let Some(mut view) = self.pack.view_of_entry(entry) {
             view.tab = Tab::Versions;
             view.picks_a_version = true;
             view.focus = ProjectFocus::Body;
@@ -309,6 +282,37 @@ impl App {
                 _ => {}
             }
         }
+    }
+}
+
+impl Ui {
+    pub(crate) fn ask_for_the_page(&mut self, view: &mut ProjectView) {
+        if !view.is_asked_for {
+            view.is_asked_for = true;
+            view.waits_to_be_opened = false;
+            self.worker_requests
+                .push(WorkerRequest::ProjectPage(view.request.clone()));
+        }
+    }
+}
+
+impl KnownPack {
+    fn view_of_entry(&self, entry: &Entry) -> Option<ProjectView> {
+        let (source, project) = project_of(entry)?;
+        let loader = entry
+            .modrinth()
+            .and_then(|modrinth| modrinth.loader.clone());
+        let header = self.header_of(Some(entry));
+        let loaders = match loader {
+            Some(loader) => vec![loader],
+            None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
+        };
+        let kind = ProjectKind::in_folder(&entry.folder, &header.loaders);
+        let request = page_request(source, project, kind, loaders, &header);
+        let mut view = ProjectView::new(request, self.title(entry).clone());
+        view.opened_from = Some(entry.id.clone());
+
+        Some(view)
     }
 
     pub(crate) fn entry_shown(&self, view: &ProjectView) -> Option<Entry> {

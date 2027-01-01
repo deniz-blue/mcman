@@ -36,7 +36,7 @@ fn authors(page: &ProjectPage) -> Option<String> {
 }
 
 fn stats(app: &App, page: &ProjectPage) -> Line<'static> {
-    let icons = app.icons();
+    let icons = app.ui.icons();
     let downloads = page
         .downloads
         .map(|count| icons.before(Icon::Downloads, &count_of(count)));
@@ -47,7 +47,7 @@ fn stats(app: &App, page: &ProjectPage) -> Line<'static> {
 
     Line::styled(
         parts.into_iter().flatten().collect::<Vec<_>>().join("  "),
-        app.colors.dim,
+        app.ui.colors.dim,
     )
 }
 
@@ -63,8 +63,8 @@ fn words(app: &App, view: &ProjectView) -> Paragraph<'static> {
         let summary = found.map(|found| Line::from(found.description.clone()));
         let downloads = found
             .and_then(|found| found.downloads)
-            .map(|count| app.icons().before(Icon::Downloads, &count_of(count)));
-        let downloads = downloads.map(|words| Line::styled(words, app.colors.dim));
+            .map(|count| app.ui.icons().before(Icon::Downloads, &count_of(count)));
+        let downloads = downloads.map(|words| Line::styled(words, app.ui.colors.dim));
         let title = Line::styled(view.title.clone(), bold());
 
         [Some(title), summary, downloads]
@@ -81,9 +81,9 @@ fn icon(app: &App, view: &ProjectView) -> Option<PictureKey> {
         Some(page) => page.icon.clone(),
         None => view.found.as_ref().and_then(|found| found.icon.clone()),
     }?;
-    let (width, height) = app.pictures.cell();
+    let (width, height) = app.ui.pictures.cell();
 
-    app.pictures.are_shown().then(|| PictureKey {
+    app.ui.pictures.are_shown().then(|| PictureKey {
         url,
         columns: (ICON_ROWS * height).div_ceil(width),
         rows: ICON_ROWS,
@@ -110,7 +110,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
     let Some(key) = icon else {
         return word_rows;
     };
-    app.pictures.want(&key);
+    app.ui.pictures.want(&key);
     let place = Rect {
         width: key.columns,
         height: ICON_ROWS,

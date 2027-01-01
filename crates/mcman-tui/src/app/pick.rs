@@ -80,7 +80,11 @@ impl App {
     ) {
         let wanted = VersionsWanted {
             platform,
-            minecraft: self.header_of(Some(entry)).minecraft().map(str::to_owned),
+            minecraft: self
+                .pack
+                .header_of(Some(entry))
+                .minecraft()
+                .map(str::to_owned),
         };
         let latest = (!field.required).then(|| PickOption {
             label: "latest".to_owned(),
@@ -88,7 +92,8 @@ impl App {
             value: None,
             logos: Vec::new(),
         });
-        self.commands
+        self.ui
+            .worker_requests
             .push(WorkerRequest::PlatformVersions(wanted.clone()));
         self.open_page(Page::Pick(Box::new(PickPage {
             id: entry.id.clone(),
@@ -154,7 +159,7 @@ impl App {
         };
         let (id, field) = (pick.id.clone(), pick.field.clone());
         self.back();
-        if let Some(entry) = self.entry_by_id(&id) {
+        if let Some(entry) = self.pack.entry_by_id(&id) {
             self.set_field(&entry, field, chosen.value.map(KdlValue::from));
         }
     }

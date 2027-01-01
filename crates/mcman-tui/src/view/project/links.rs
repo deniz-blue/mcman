@@ -35,7 +35,7 @@ fn icon_of(url: &str) -> Icon {
 }
 
 fn named(app: &App, link: &PageLink) -> String {
-    let icons = app.icons();
+    let icons = app.ui.icons();
 
     if icons.has_pictures() {
         icons.before(icon_of(&link.url), &link.label)
@@ -82,13 +82,13 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         let Some(row) = row else {
             continue;
         };
-        let hovered = app.pointer.is_some_and(|pointer| row.contains(pointer));
+        let hovered = app.ui.pointer.is_some_and(|pointer| row.contains(pointer));
         match (index == selected, hovered) {
-            (true, _) if is_focused => frame.buffer_mut().set_style(row, app.colors.selected),
-            (_, true) => frame.buffer_mut().set_style(row, app.colors.hover),
+            (true, _) if is_focused => frame.buffer_mut().set_style(row, app.ui.colors.selected),
+            (_, true) => frame.buffer_mut().set_style(row, app.ui.colors.hover),
             _ => {}
         }
-        app.hits.add(row, ClickTarget::Link(url));
+        app.ui.hits.add(row, ClickTarget::Link(url));
         let name_place = Rect {
             x: row.x + 1,
             width: names,
@@ -103,7 +103,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             ..row
         }
         .intersection(row);
-        let written = Paragraph::new(Span::styled(address, app.colors.accent));
+        let written = Paragraph::new(Span::styled(address, app.ui.colors.accent));
         frame.render_widget(written.wrap(Wrap { trim: true }), address_place);
     }
 }

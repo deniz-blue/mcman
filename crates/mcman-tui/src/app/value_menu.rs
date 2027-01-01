@@ -3,7 +3,10 @@ use mcman_types::Side;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::{
-    app::{new_node::format_logo, App, Page, PickOption, SideOf, SideSetting, OVERWRITE_PROPERTY},
+    app::{
+        new_node::format_logo, pack::KnownPack, ui::Ui, App, Page, PickOption, SideOf, SideSetting,
+        OVERWRITE_PROPERTY,
+    },
     icons::Icon,
 };
 
@@ -45,6 +48,107 @@ fn option(name: &str, note: &str, default: Option<&str>) -> PickOption {
 }
 
 impl App {
+    pub(crate) fn choose_overwrite(&mut self, entry: &Entry) {
+        let lineage = Entry::lineage(&self.pack.entries, &entry.id).unwrap_or_default();
+        let inherited = lineage
+            .iter()
+            .rev()
+            .skip(1)
+            .find_map(|above| above.meta.overwrite);
+        let unwritten = inherited.unwrap_or(true);
+        let written = entry.meta.overwrite.unwrap_or(unwritten);
+        let choices = [true, false];
+        let current = choices.iter().position(|yes| *yes == written);
+        let options = choices
+            .map(|yes| option(yes_or_no(yes), "", Some(yes_or_no(unwritten))))
+            .into();
+
+        self.ui.value_menu = Some(ValueMenu {
+            of: ValueOf::Overwrite(entry.id.clone()),
+            options,
+            current,
+            selected: current.unwrap_or_default(),
+        });
+    }
+
+    pub(crate) fn choose_side(&mut self, of: SideOf, written: Option<SideSetting>) {
+        let choices = self.pack.document.side_choices();
+        if choices.is_empty() {
+            return;
+        }
+        let options = choices
+            .iter()
+            .map(|side| PickOption {
+                label: side.map_or("inherit", |side| side.name()).to_owned(),
+                note: String::new(),
+                value: side.map(|side| side.name().to_owned()),
+                logos: Vec::new(),
+            })
+            .collect();
+        let selected = self.pack.side_position(written);
+
+        self.ui.value_menu = Some(ValueMenu {
+            of: ValueOf::Side(of),
+            options,
+            current: written.map(|_| selected),
+            selected,
+        });
+    }
+
+    pub(crate) fn take_value(&mut self) {
+        let Some(menu) = self.ui.value_menu.take() else {
+            return;
+        };
+        let Some(chosen) = menu.options.get(menu.selected).cloned() else {
+            return;
+        };
+        match menu.of {
+            ValueOf::Field { id, field } => {
+                let value = chosen.value.map(|value| match field.kind {
+                    FieldKind::YesOrNo => (value == "yes").into(),
+                    _ => value.into(),
+                });
+                let name = field.name;
+                self.edit(&Edit::SetField { id, name, value });
+            }
+            ValueOf::Overwrite(id) => {
+                let value = chosen.value.map(|value| (value == "yes").into());
+                let name = OVERWRITE_PROPERTY.to_owned();
+                self.edit(&Edit::SetField { id, name, value });
+            }
+            ValueOf::Side(of) => {
+                let side = self.pack.document.side_choices()[menu.selected];
+                self.set_side(of, side);
+            }
+        }
+    }
+
+    fn set_side(&mut self, of: SideOf, side: Option<Side>) {
+        match of {
+            SideOf::Addition => {
+                if let Some(Page::Confirm(confirm)) = self.page_mut() {
+                    confirm.side = Some(SideSetting(side));
+                }
+            }
+            SideOf::Entries(ids) => {
+                let edits = ids.into_iter().map(|id| Edit::SetSide { id, side });
+                self.edit_all(edits);
+            }
+        }
+    }
+
+    pub(crate) fn on_value_menu_key(&mut self, key: KeyEvent) {
+        match key.code {
+            KeyCode::Esc | KeyCode::Backspace | KeyCode::Left | KeyCode::Char('h') => {
+                self.ui.value_menu = None;
+            }
+            KeyCode::Enter | KeyCode::Right | KeyCode::Char('l' | ' ') => self.take_value(),
+            code => self.move_by_key(code),
+        }
+    }
+}
+
+impl Ui {
     pub(crate) fn choose_for_field(&mut self, entry: &Entry, field: EntryField) {
         let choices: Vec<AllowedValue> = match &field.kind {
             FieldKind::Choice(choices) => choices.clone(),
@@ -77,54 +181,9 @@ impl App {
             selected: current.unwrap_or_default(),
         });
     }
+}
 
-    pub(crate) fn choose_overwrite(&mut self, entry: &Entry) {
-        let lineage = Entry::lineage(&self.entries, &entry.id).unwrap_or_default();
-        let inherited = lineage
-            .iter()
-            .rev()
-            .skip(1)
-            .find_map(|above| above.meta.overwrite);
-        let unwritten = inherited.unwrap_or(true);
-        let written = entry.meta.overwrite.unwrap_or(unwritten);
-        let choices = [true, false];
-        let current = choices.iter().position(|yes| *yes == written);
-        let options = choices
-            .map(|yes| option(yes_or_no(yes), "", Some(yes_or_no(unwritten))))
-            .into();
-
-        self.value_menu = Some(ValueMenu {
-            of: ValueOf::Overwrite(entry.id.clone()),
-            options,
-            current,
-            selected: current.unwrap_or_default(),
-        });
-    }
-
-    pub(crate) fn choose_side(&mut self, of: SideOf, written: Option<SideSetting>) {
-        let choices = self.document.side_choices();
-        if choices.is_empty() {
-            return;
-        }
-        let options = choices
-            .iter()
-            .map(|side| PickOption {
-                label: side.map_or("inherit", |side| side.name()).to_owned(),
-                note: String::new(),
-                value: side.map(|side| side.name().to_owned()),
-                logos: Vec::new(),
-            })
-            .collect();
-        let selected = self.side_position(written);
-
-        self.value_menu = Some(ValueMenu {
-            of: ValueOf::Side(of),
-            options,
-            current: written.map(|_| selected),
-            selected,
-        });
-    }
-
+impl KnownPack {
     fn side_position(&self, wanted: Option<SideSetting>) -> usize {
         let choices = self.document.side_choices();
         let position = |wanted| choices.iter().position(|side| *side == wanted);
@@ -133,57 +192,5 @@ impl App {
             .and_then(|SideSetting(side)| position(side))
             .or_else(|| position(Some(Side::Both)))
             .unwrap_or_default()
-    }
-
-    pub(crate) fn take_value(&mut self) {
-        let Some(menu) = self.value_menu.take() else {
-            return;
-        };
-        let Some(chosen) = menu.options.get(menu.selected).cloned() else {
-            return;
-        };
-        match menu.of {
-            ValueOf::Field { id, field } => {
-                let value = chosen.value.map(|value| match field.kind {
-                    FieldKind::YesOrNo => (value == "yes").into(),
-                    _ => value.into(),
-                });
-                let name = field.name;
-                self.edit(&Edit::SetField { id, name, value });
-            }
-            ValueOf::Overwrite(id) => {
-                let value = chosen.value.map(|value| (value == "yes").into());
-                let name = OVERWRITE_PROPERTY.to_owned();
-                self.edit(&Edit::SetField { id, name, value });
-            }
-            ValueOf::Side(of) => {
-                let side = self.document.side_choices()[menu.selected];
-                self.set_side(of, side);
-            }
-        }
-    }
-
-    fn set_side(&mut self, of: SideOf, side: Option<Side>) {
-        match of {
-            SideOf::Addition => {
-                if let Some(Page::Confirm(confirm)) = self.page_mut() {
-                    confirm.side = Some(SideSetting(side));
-                }
-            }
-            SideOf::Entries(ids) => {
-                let edits = ids.into_iter().map(|id| Edit::SetSide { id, side });
-                self.edit_all(edits);
-            }
-        }
-    }
-
-    pub(crate) fn on_value_menu_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Esc | KeyCode::Backspace | KeyCode::Left | KeyCode::Char('h') => {
-                self.value_menu = None;
-            }
-            KeyCode::Enter | KeyCode::Right | KeyCode::Char('l' | ' ') => self.take_value(),
-            code => self.move_by_key(code),
-        }
     }
 }

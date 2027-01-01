@@ -35,7 +35,8 @@ pub enum AboutPart<'a> {
 }
 
 fn words_of(app: &App, picture: &BodyPicture, key: &PictureKey) -> Option<u16> {
-    let is_words = !app.pictures.are_shown() || matches!(app.pictures.get(key), Some(Held::Failed));
+    let is_words =
+        !app.ui.pictures.are_shown() || matches!(app.ui.pictures.get(key), Some(Held::Failed));
 
     is_words.then(|| picture.alt.width() as u16)
 }
@@ -62,7 +63,7 @@ pub fn flow<'a>(
 
         for picture in pictures {
             let key = app.body_picture_key(&picture.url, picture.width);
-            app.pictures.want(&key);
+            app.ui.pictures.want(&key);
             let (columns, rows) = match words_of(app, picture, &key) {
                 Some(columns) => (columns.min(width), 1),
                 None if last_painted == Some(picture.nth_in_body) => continue,
@@ -100,7 +101,7 @@ pub fn laid_out(app: &mut App, width: u16) -> Option<Rc<[MarkdownBlock]>> {
     }
     let page = view.loaded()?;
     let blocks: Rc<[MarkdownBlock]> =
-        markdown::blocks(&page.body, &bases_of(page), width, &app.colors).into();
+        markdown::blocks(&page.body, &bases_of(page), width, &app.ui.colors).into();
     app.project_mut()?.laid_out = Some((width, Rc::clone(&blocks)));
 
     Some(blocks)
@@ -122,8 +123,8 @@ fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &PlacedPict
     if place.is_empty() {
         return;
     }
-    if matches!(app.pictures.get(&placed.key), Some(Held::Loading)) {
-        app.pictures.mark_shown_empty(&placed.picture.url);
+    if matches!(app.ui.pictures.get(&placed.key), Some(Held::Loading)) {
+        app.ui.pictures.mark_shown_empty(&placed.picture.url);
     }
     picture::draw(
         frame,
@@ -133,9 +134,9 @@ fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &PlacedPict
         &placed.picture.alt,
     );
     if let Some(link) = &placed.picture.link {
-        app.hits.add(place, ClickTarget::Link(link.clone()));
-        if !matches!(app.pictures.get(&placed.key), Some(Held::Ready(_))) {
-            let style = app.colors.accent.add_modifier(Modifier::UNDERLINED);
+        app.ui.hits.add(place, ClickTarget::Link(link.clone()));
+        if !matches!(app.ui.pictures.get(&placed.key), Some(Held::Ready(_))) {
+            let style = app.ui.colors.accent.add_modifier(Modifier::UNDERLINED);
             frame.buffer_mut().set_style(place, style);
         }
     }
@@ -190,7 +191,7 @@ fn draw_items(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<AboutPart
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     if app.project().is_some_and(|view| !view.is_body_shown) {
-        return frame.render_widget(Line::styled("⏳", app.colors.dim), area);
+        return frame.render_widget(Line::styled("⏳", app.ui.colors.dim), area);
     }
     let Some(blocks) = laid_out(app, area.width) else {
         return;
@@ -200,7 +201,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         return;
     };
     let facts = Paragraph::new(facts(page))
-        .style(app.colors.dim)
+        .style(app.ui.colors.dim)
         .wrap(Wrap { trim: true });
     let facts_at = body_rows + u16::from(body_rows > 0);
     let facts_rows = u16::try_from(facts.line_count(area.width.max(1))).unwrap_or(u16::MAX);

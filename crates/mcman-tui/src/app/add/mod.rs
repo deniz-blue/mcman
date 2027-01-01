@@ -48,26 +48,30 @@ fn search_after(add: &mut AddPage, pause: Duration) {
 
 impl App {
     pub(crate) fn sources_offered(&self) -> Vec<SourceKind> {
-        if self.is_browsing() {
+        if self.pack.is_browsing() {
             SourceKind::with_project_pages().collect()
         } else {
             SourceKind::offered(
-                &self.header_of(self.anchor()),
-                self.document.manifest().is_none(),
+                &self.pack.header_of(self.tree.anchor(&self.pack)),
+                self.pack.document.manifest().is_none(),
             )
         }
     }
 
     pub(crate) fn start_adding(&mut self, from: SourceKind) {
-        let folder = self.anchor().map(Entry::inner_folder).unwrap_or_default();
-        let header = self.header_of(self.anchor());
+        let folder = self
+            .tree
+            .anchor(&self.pack)
+            .map(Entry::inner_folder)
+            .unwrap_or_default();
+        let header = self.pack.header_of(self.tree.anchor(&self.pack));
         let kind = ProjectKind::in_folder(&folder, &header.loaders);
         let sources = self.sources_offered();
         let source = sources
             .iter()
             .position(|source| *source == from)
             .unwrap_or_default();
-        let focus = if self.is_browsing() {
+        let focus = if self.pack.is_browsing() {
             AddFocus::Types
         } else if is_picked_from_a_list(from) {
             AddFocus::Results
@@ -87,7 +91,7 @@ impl App {
             beside: PagesBeside::default(),
         };
         search_after(&mut add, Duration::ZERO);
-        self.added.clear();
+        self.pack.added.clear();
         self.open_page(Page::Add(Box::new(add)));
     }
 
@@ -109,8 +113,8 @@ impl App {
     }
 
     pub(crate) fn typed_into_add(&mut self, was_pasted: bool) {
-        let root = self.root().to_owned();
-        let is_browsing = self.is_browsing();
+        let root = self.pack.root().to_owned();
+        let is_browsing = self.pack.is_browsing();
         let Some(Page::Add(add)) = self.page_mut() else {
             return;
         };
@@ -143,10 +147,10 @@ impl App {
         if !is_due {
             return;
         }
-        let generation = self.next_generation();
+        let generation = self.ui.next_generation();
         let header = self.header_here().as_ref().clone();
-        let root = self.root().to_owned();
-        let is_browsing = self.is_browsing();
+        let root = self.pack.root().to_owned();
+        let is_browsing = self.pack.is_browsing();
         let Some(add) = self.add_page_mut() else {
             return;
         };
@@ -159,15 +163,15 @@ impl App {
             text: add.input.value().to_owned(),
             root,
         };
-        self.commands.push(WorkerRequest::Find {
+        self.ui.worker_requests.push(WorkerRequest::Find {
             generation,
             request: Box::new(request),
         });
     }
 
     pub(crate) fn open_listing(&mut self, title: String, listing: GitHubListing) {
-        let generation = self.next_generation();
-        self.commands.push(WorkerRequest::Open {
+        let generation = self.ui.next_generation();
+        self.ui.worker_requests.push(WorkerRequest::Open {
             generation,
             listing,
         });
@@ -188,7 +192,7 @@ impl App {
         else {
             return;
         };
-        let is_without_asking = is_without_asking && found.can_be_added && !self.is_browsing();
+        let is_without_asking = is_without_asking && found.can_be_added && !self.pack.is_browsing();
         match found.next_step.clone() {
             NextStep::Download(release) => self.save_file(release),
             NextStep::Add(addon) => {

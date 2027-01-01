@@ -18,11 +18,11 @@ const SEPARATOR: &str = "/";
 const MOST_SHOWN: usize = 10;
 
 fn row(app: &App, folder: &Folder, typed: &str) -> MenuRow {
-    let icons = app.icons();
+    let icons = app.ui.icons();
     let icon = if icons.has_pictures() {
         Span::styled(
             icons.icon(Icon::FolderClosed),
-            tinted(app, Icon::FolderClosed),
+            tinted(&app.ui, Icon::FolderClosed),
         )
     } else {
         Span::default()
@@ -39,7 +39,7 @@ fn row(app: &App, folder: &Folder, typed: &str) -> MenuRow {
             Span::styled(matched.to_owned(), Modifier::BOLD),
             Span::raw(format!("{after}{SEPARATOR}")),
         ]),
-        note: Span::styled(folder.words, app.colors.dim),
+        note: Span::styled(folder.words, app.ui.colors.dim),
     }
 }
 

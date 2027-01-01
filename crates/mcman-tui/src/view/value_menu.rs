@@ -17,7 +17,7 @@ use crate::{
 };
 
 fn rows(app: &App, options: &[PickOption], current: Option<usize>) -> Vec<MenuRow> {
-    let icons = app.icons();
+    let icons = app.ui.icons();
 
     options
         .iter()
@@ -32,9 +32,9 @@ fn rows(app: &App, options: &[PickOption], current: Option<usize>) -> Vec<MenuRo
             let logos = logos.filter(|_| icons.has_pictures());
 
             MenuRow {
-                icons: vec![Span::styled(mark, tinted(app, Icon::Chosen))],
-                label: Line::from(after_icons(app, logos, &option.label)),
-                note: Span::styled(option.note.clone(), app.colors.dim),
+                icons: vec![Span::styled(mark, tinted(&app.ui, Icon::Chosen))],
+                label: Line::from(after_icons(&app.ui, logos, &option.label)),
+                note: Span::styled(option.note.clone(), app.ui.colors.dim),
             }
         })
         .collect()
@@ -42,26 +42,43 @@ fn rows(app: &App, options: &[PickOption], current: Option<usize>) -> Vec<MenuRo
 
 fn anchor(app: &App, area: Rect) -> Anchor {
     let target = match app.page() {
-        Page::Tree => Some(ClickTarget::Row(app.cursor)),
+        Page::Tree => Some(ClickTarget::Row(app.tree.cursor)),
         Page::Entry(page) => Some(ClickTarget::Item(page.selected)),
         Page::Confirm(confirm) => Some(ClickTarget::Item(confirm.selected)),
-        _ => None,
+        Page::Details(_)
+        | Page::AddMenu(_)
+        | Page::Naming(_)
+        | Page::Play(_)
+        | Page::Pick(_)
+        | Page::Project(_)
+        | Page::Preview(_)
+        | Page::Add(_)
+        | Page::Choose(_)
+        | Page::Destination(_)
+        | Page::Diff { .. }
+        | Page::Help(_)
+        | Page::Settings(_)
+        | Page::SettingChoice(_)
+        | Page::Commands(_)
+        | Page::Findings(_)
+        | Page::SaveAs(_) => None,
     };
-    let row = target.and_then(|target| app.hits.area_of(&target));
+    let row = target.and_then(|target| app.ui.hits.area_of(&target));
     let Some(row) = row else {
         let row = Rect { height: 0, ..area };
         return Anchor { row, indent: 0 };
     };
-    let indent = match app.page() {
-        Page::Tree => indent_under_the_name(app),
-        _ => row.x.saturating_sub(area.x),
+    let indent = if app.is_on_tree() {
+        indent_under_the_name(app)
+    } else {
+        row.x.saturating_sub(area.x)
     };
 
     Anchor { row, indent }
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
-    let Some(menu) = &app.value_menu else {
+    let Some(menu) = &app.ui.value_menu else {
         return;
     };
     let rows = rows(app, &menu.options, menu.current);

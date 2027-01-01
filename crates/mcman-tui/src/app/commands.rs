@@ -5,7 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use tui_input::Input;
 
 use crate::{
-    app::{is_a_client_target, App, Page},
+    app::{is_a_client_target, App, HelpPage, Page, SettingsPage},
     icons::Icon,
     worker::WorkerRequest,
 };
@@ -32,7 +32,7 @@ pub(crate) struct Shortcut {
 }
 
 impl Shortcut {
-    const fn of(shown: &'static str, code: KeyCode) -> Self {
+    pub(crate) const fn of(shown: &'static str, code: KeyCode) -> Self {
         Self {
             shown,
             code,
@@ -40,7 +40,7 @@ impl Shortcut {
         }
     }
 
-    const fn letter(shown: &'static str, letter: char) -> Self {
+    pub(crate) const fn letter(shown: &'static str, letter: char) -> Self {
         Self::of(shown, KeyCode::Char(letter))
     }
 
@@ -54,6 +54,10 @@ impl Shortcut {
 
     pub fn is_a_character(&self) -> bool {
         matches!(self.code, KeyCode::Char(_))
+    }
+
+    pub fn is_the_key(&self, code: KeyCode) -> bool {
+        self.code == code
     }
 
     pub fn press(&self) -> KeyEvent {
@@ -145,8 +149,8 @@ impl UserCommand {
     fn is_allowed(&self, app: &App) -> bool {
         match self.allowed_while {
             AllowedWhile::Anything => true,
-            AllowedWhile::CarryingARow => app.busy.is_none(),
-            AllowedWhile::Idle => app.busy.is_none() && app.held.is_none(),
+            AllowedWhile::CarryingARow => app.ui.busy.is_none(),
+            AllowedWhile::Idle => app.ui.busy.is_none() && app.tree.held.is_none(),
         }
     }
 
@@ -185,7 +189,7 @@ pub(crate) const EDIT: UserCommand = UserCommand::new(
 )
 .in_the_footer_if(|app| {
     app.current()
-        .is_some_and(|entry| app.can_fold(entry) && app.has_its_own_page(entry))
+        .is_some_and(|entry| app.pack.can_fold(entry) && app.pack.has_its_own_page(entry))
 });
 
 pub(crate) const RENAME: UserCommand = UserCommand::new(
@@ -198,7 +202,7 @@ pub(crate) const RENAME: UserCommand = UserCommand::new(
     |app, screen| {
         screen
             .entry(app)
-            .is_some_and(|entry| app.name_field(&entry).is_some())
+            .is_some_and(|entry| app.pack.name_field(&entry).is_some())
     },
     App::rename,
 );
@@ -210,7 +214,7 @@ pub(crate) const MOVE: UserCommand = UserCommand::new(
     |app, screen| match screen {
         Screen::Tree => app
             .current()
-            .is_some_and(|entry| app.document.actions(entry).relocate),
+            .is_some_and(|entry| app.pack.document.actions(entry).relocate),
         Screen::EntryPage(entry) => app.can_be_moved_elsewhere(entry),
     },
     |app, screen| match screen {
@@ -224,11 +228,11 @@ pub(crate) const SIDE: UserCommand = UserCommand::new(
     Icon::Client,
     &[Shortcut::letter("s", 's')],
     |app, screen| {
-        !app.chosen_with_a_side(screen).is_empty() && !app.document.side_choices().is_empty()
+        !app.chosen_with_a_side(screen).is_empty() && !app.pack.document.side_choices().is_empty()
     },
     App::pick_side,
 )
-.in_the_footer_if(|app| !app.marks.is_empty());
+.in_the_footer_if(|app| !app.tree.marks.is_empty());
 
 pub(crate) const UPDATE: UserCommand = UserCommand::new(
     "Update",
@@ -237,7 +241,7 @@ pub(crate) const UPDATE: UserCommand = UserCommand::new(
     |app, screen| !app.chosen_to_update(screen).is_empty(),
     App::update,
 )
-.in_the_footer_if(|app| !app.marks.is_empty());
+.in_the_footer_if(|app| !app.tree.marks.is_empty());
 
 pub(crate) const SAVE: UserCommand = UserCommand::new(
     "Save",
@@ -254,7 +258,7 @@ pub(crate) const SAVE_AS: UserCommand = UserCommand::new(
     "Save as",
     Icon::Save,
     &[Shortcut::letter("S", 'S')],
-    |app, _| !app.is_browsing() && !app.file.is_an_instance(),
+    |app, _| !app.pack.is_browsing() && !app.pack.file.is_an_instance(),
     |app, _| app.save_as(),
 );
 
@@ -266,10 +270,10 @@ pub(crate) const DELETE: UserCommand = UserCommand::new(
         Shortcut::letter("d", 'd'),
     ],
     |app, screen| {
-        matches!(screen, Screen::Tree) && !app.marks.is_empty()
+        matches!(screen, Screen::Tree) && !app.tree.marks.is_empty()
             || screen
                 .entry(app)
-                .is_some_and(|entry| app.document.actions(&entry).remove)
+                .is_some_and(|entry| app.pack.document.actions(&entry).remove)
     },
     App::remove,
 );
@@ -298,7 +302,7 @@ pub(crate) const KEYS: UserCommand = UserCommand::new(
     Icon::Unknown,
     &[Shortcut::letter("?", '?')],
     |_, _| true,
-    |app, _| app.open_page(Page::Help { scroll: 0 }),
+    |app, _| app.open_page(Page::Help(HelpPage::default())),
 )
 .allowed_while(AllowedWhile::Anything);
 
@@ -343,7 +347,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Update all",
         Icon::Update,
         &[],
-        |app, _| !app.is_choosing_the_pack() && !app.updatable().is_empty(),
+        |app, _| !app.is_choosing_the_pack() && !app.pack.updatable().is_empty(),
         |app, _| app.update_all(),
     ),
     DELETE,
@@ -353,7 +357,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         &[Shortcut::letter("space", ' ')],
         |app, _| {
             app.current()
-                .is_some_and(|entry| app.document.actions(entry).remove)
+                .is_some_and(|entry| app.pack.document.actions(entry).remove)
         },
         |app, _| app.toggle_mark(),
     ),
@@ -363,7 +367,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Check",
         Icon::Run,
         &[],
-        |app, _| app.document.manifest().is_some(),
+        |app, _| app.pack.document.manifest().is_some(),
         |app, _| app.check_the_pack(),
     ),
     UserCommand::new(
@@ -383,7 +387,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
             KeyModifiers::CONTROL,
             KeyCode::Char('z'),
         )],
-        |app, _| !app.history.is_empty(),
+        |app, _| !app.pack.history.is_empty(),
         |app, _| app.undo(),
     ),
     UserCommand::new(
@@ -397,7 +401,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Open manifest in editor",
         Icon::Pack,
         &[],
-        |app, _| !app.is_unsaved() && app.file.archive().is_none(),
+        |app, _| !app.is_unsaved() && app.pack.file.archive().is_none(),
         |app, _| app.edit_the_manifest(),
     ),
     UserCommand::new(
@@ -405,28 +409,28 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         Icon::Details,
         &[Shortcut::letter("/", '/')],
         |_, _| true,
-        |app, _| app.typing_filter = true,
+        |app, _| app.tree.typing_filter = true,
     )
     .allowed_while(AllowedWhile::CarryingARow),
     UserCommand::new(
         "Fold all",
         Icon::Closed,
         &[Shortcut::letter("-", '-')],
-        |app, _| app.can_fold_any(&app.folders()),
-        |app, _| app.fold(&app.folders()),
+        |app, _| app.tree.can_fold_any(&app.pack.folders()),
+        |app, _| app.fold(&app.pack.folders()),
     ),
     UserCommand::new(
         "Unfold all",
         Icon::Opened,
         &[Shortcut::letter("=", '=')],
-        |app, _| app.can_unfold_any(&app.folders()),
-        |app, _| app.unfold(&app.folders()),
+        |app, _| app.tree.can_unfold_any(&app.pack.folders()),
+        |app, _| app.unfold(&app.pack.folders()),
     ),
     UserCommand::new(
         "Fold others",
         Icon::Closed,
         &[],
-        |app, _| app.can_fold_any(&app.folders_beside_the_cursor()),
+        |app, _| app.tree.can_fold_any(&app.folders_beside_the_cursor()),
         |app, _| app.fold(&app.folders_beside_the_cursor()),
     ),
     UserCommand::new(
@@ -434,7 +438,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         Icon::Settings,
         &[Shortcut::letter(",", ',')],
         |_, _| true,
-        |app, _| app.open_page(Page::Settings { selected: 0 }),
+        |app, _| app.open_page(Page::Settings(SettingsPage::default())),
     )
     .allowed_while(AllowedWhile::Anything),
     KEYS,
@@ -529,22 +533,24 @@ impl App {
 
     pub(crate) fn folder_of_the_target(&self) -> Option<PathBuf> {
         let target = self.target_of(Screen::Tree)?;
-        let folder = self.root().join(target.target()?.path.as_ref()?);
+        let folder = self.pack.root().join(target.target()?.path.as_ref()?);
 
         folder.is_dir().then_some(folder)
     }
 
     pub(crate) fn open_the_target_folder(&mut self) {
         let folder = self.folder_of_the_target();
-        self.open_folder(folder);
+        self.ui.open_folder(folder);
     }
 
     pub(crate) fn edit_the_manifest(&mut self) {
-        self.to_open.in_editor = Some(self.file_path().to_owned());
+        self.ui.to_open.in_editor = Some(self.pack.file_path().to_owned());
     }
 
     pub(crate) fn reload_from_disk(&mut self) {
-        self.busy = Some("reloading");
-        self.commands.push(WorkerRequest::Reload(self.file.clone()));
+        self.ui.busy = Some("reloading");
+        self.ui
+            .worker_requests
+            .push(WorkerRequest::Reload(self.pack.file.clone()));
     }
 }

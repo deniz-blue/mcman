@@ -6,17 +6,17 @@ use ratatui::{
 };
 
 use crate::{
-    app::{AddFocus, App, Movement, Page, ProjectFocus, Tab},
+    app::{ui::Ui, AddFocus, App, Movement, Page, ProjectFocus, Tab},
     hits::ClickTarget,
 };
 
 const DOUBLE_CLICK: Duration = Duration::from_millis(400);
-const WHEEL_ROWS: isize = 3;
+pub(crate) const WHEEL_ROWS: isize = 3;
 
 impl App {
     pub fn on_mouse(&mut self, event: MouseEvent, now: Instant) {
         let position = Position::new(event.column, event.row);
-        self.pointer = Some(position);
+        self.ui.pointer = Some(position);
 
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => self.click(position, now),
@@ -27,11 +27,11 @@ impl App {
     }
 
     fn click(&mut self, position: Position, now: Instant) {
-        let target = self.hits.at(position).map(|(_, target)| target.clone());
-        if self.is_asking_a_question() && !matches!(target, Some(ClickTarget::Key(_))) {
+        let target = self.ui.hits.at(position).map(|(_, target)| target.clone());
+        if self.ui.is_asking_a_question() && !matches!(target, Some(ClickTarget::Key(_))) {
             return;
         }
-        if self.value_menu.is_some() {
+        if self.ui.value_menu.is_some() {
             return self.click_on_the_value_menu(target.as_ref());
         }
         if self.has_a_popup_on_the_tree() && self.click_beside_the_popup(target.as_ref()) {
@@ -43,7 +43,7 @@ impl App {
         let Some(target) = target else {
             return;
         };
-        let is_second = self.is_second_click(&target, now);
+        let is_second = self.ui.is_second_click(&target, now);
 
         match target {
             ClickTarget::Row(row) => {
@@ -52,7 +52,7 @@ impl App {
             }
             ClickTarget::Fold(row) => {
                 self.leave_the_panel();
-                self.cursor = row;
+                self.tree.cursor = row;
                 self.toggle_fold();
             }
             ClickTarget::Key(key) => self.on_key(key),
@@ -77,7 +77,7 @@ impl App {
             ClickTarget::Play(focus) => self.click_play_focus(&focus),
             ClickTarget::Choice(index) => self.click_choice(index),
             ClickTarget::Unfold(path) => self.click_unfold(path),
-            ClickTarget::Link(url) => self.open_link(url),
+            ClickTarget::Link(url) => self.ui.open_link(url),
             ClickTarget::QuickAdd(index) => {
                 self.select(index);
                 self.open_result(true);
@@ -88,19 +88,19 @@ impl App {
     fn click_on_the_value_menu(&mut self, target: Option<&ClickTarget>) {
         match target {
             Some(ClickTarget::MenuItem(index)) => {
-                if let Some(menu) = &mut self.value_menu {
+                if let Some(menu) = &mut self.ui.value_menu {
                     menu.selected = *index;
                 }
                 self.take_value();
             }
             Some(ClickTarget::Popup) => {}
             Some(ClickTarget::Key(key)) => self.on_key(*key),
-            _ => self.value_menu = None,
+            _ => self.ui.value_menu = None,
         }
     }
 
     fn cross_to_the_side_clicked(&mut self, position: Position) {
-        let Some((results, page)) = self.sides_of_the_search else {
+        let Some((results, page)) = self.ui.sides_of_the_search else {
             return;
         };
         match self.page() {
@@ -111,7 +111,8 @@ impl App {
     }
 
     fn wheel_beside_the_results(&mut self, direction: isize) -> bool {
-        let Some(((results, page), pointer)) = self.sides_of_the_search.zip(self.pointer) else {
+        let Some(((results, page), pointer)) = self.ui.sides_of_the_search.zip(self.ui.pointer)
+        else {
             return false;
         };
         if page.contains(pointer) {
@@ -127,7 +128,7 @@ impl App {
 
     fn click_beside_the_popup(&mut self, target: Option<&ClickTarget>) -> bool {
         let is_the_row_being_named =
-            self.naming().is_some() && target == Some(&ClickTarget::Row(self.cursor));
+            self.naming().is_some() && target == Some(&ClickTarget::Row(self.tree.cursor));
         if is_the_row_being_named {
             return true;
         }
@@ -145,17 +146,6 @@ impl App {
         }
 
         is_outside_the_popup
-    }
-
-    fn is_second_click(&mut self, target: &ClickTarget, now: Instant) -> bool {
-        let is_second = self.last_click.take().is_some_and(|(at, clicked)| {
-            clicked == *target && now.duration_since(at) < DOUBLE_CLICK
-        });
-        if !is_second {
-            self.last_click = Some((now, target.clone()));
-        }
-
-        is_second
     }
 
     fn click_page_item(&mut self, index: usize, is_second: bool) {
@@ -189,20 +179,20 @@ impl App {
     }
 
     fn click_item(&mut self, index: usize) {
-        self.notice = None;
+        self.ui.notice = None;
         self.focus_add(AddFocus::Results);
         self.select(index);
         self.choose_selected();
     }
 
     fn click_row(&mut self, row: usize, is_second: bool) {
-        self.notice = None;
-        self.cursor = row;
+        self.ui.notice = None;
+        self.tree.cursor = row;
 
-        if self.busy.is_some() {
+        if self.ui.busy.is_some() {
             return;
         }
-        if self.held.is_some() {
+        if self.tree.held.is_some() {
             return self.put_down();
         }
         if is_second {
@@ -210,46 +200,19 @@ impl App {
         }
     }
 
-    fn is_pointing_beside_the_panel(&self) -> bool {
-        let pointer = self.pointer.zip(self.panel_from);
-
-        pointer.is_some_and(|(pointer, edge)| pointer.x < edge)
-    }
-
-    fn rows_per_notch(&self) -> isize {
-        let is_a_short_list = matches!(
-            self.page(),
-            Page::Commands(_)
-                | Page::AddMenu(_)
-                | Page::Choose(_)
-                | Page::Confirm(_)
-                | Page::Destination { .. }
-                | Page::Settings { .. }
-                | Page::Choice { .. }
-                | Page::Pick(_)
-                | Page::Play(_)
-        );
-
-        if is_a_short_list {
-            1
-        } else {
-            WHEEL_ROWS
-        }
-    }
-
     fn wheel(&mut self, direction: isize) {
-        if self.value_menu.is_some() {
+        if self.ui.value_menu.is_some() {
             return self.move_on_screen(Movement::Wheel(direction));
         }
         if self.wheel_beside_the_results(direction) {
             return;
         }
-        if self.is_pointing_beside_the_panel() {
+        if self.ui.is_pointing_beside_the_panel() {
             self.leave_the_panel();
-        } else if self.panel_from.is_some() && self.is_on_tree() {
+        } else if self.ui.panel_from.is_some() && self.is_on_tree() {
             return;
         }
-        let rows = direction * self.rows_per_notch();
+        let rows = direction * self.page().rows_per_notch();
         if matches!(self.page(), Page::Project(_)) {
             return self.wheel_project(rows);
         }
@@ -262,7 +225,7 @@ impl App {
     }
 
     fn wheel_project(&mut self, rows: isize) {
-        let per_page = self.page_rows;
+        let per_page = self.ui.page_rows;
         let Some(view) = self.project_mut() else {
             return;
         };
@@ -272,5 +235,24 @@ impl App {
         if let Some(movable) = view.movable_part() {
             movable.move_by(Movement::Wheel(rows), per_page);
         }
+    }
+}
+
+impl Ui {
+    fn is_second_click(&mut self, target: &ClickTarget, now: Instant) -> bool {
+        let is_second = self.last_click.take().is_some_and(|(at, clicked)| {
+            clicked == *target && now.duration_since(at) < DOUBLE_CLICK
+        });
+        if !is_second {
+            self.last_click = Some((now, target.clone()));
+        }
+
+        is_second
+    }
+
+    fn is_pointing_beside_the_panel(&self) -> bool {
+        let pointer = self.pointer.zip(self.panel_from);
+
+        pointer.is_some_and(|(pointer, edge)| pointer.x < edge)
     }
 }

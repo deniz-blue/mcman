@@ -21,7 +21,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
     let Some(view) = app.project() else {
         return 0;
     };
-    let Some(action) = app.page_action(view) else {
+    let Some(action) = app.pack.page_action(view) else {
         return why_not(frame, area, app);
     };
     let is_focused = app.project_focus(view) == ProjectFocus::Button;
@@ -33,14 +33,14 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
         ),
         _ => ("Add".to_owned(), String::new()),
     };
-    let words = Paragraph::new(Line::styled(words, app.colors.dim)).wrap(Wrap { trim: true });
+    let words = Paragraph::new(Line::styled(words, app.ui.colors.dim)).wrap(Wrap { trim: true });
     let line = Rect { height: 1, ..area }.intersection(area);
     let target = Some(ClickTarget::PageAction);
     let face = ButtonFace {
         is_selected: is_focused,
         ..label.into()
     };
-    let width = button(frame, app, line, face, target);
+    let width = button(frame, &mut app.ui, line, face, target);
     let after_the_button = LEFT + width + GAP;
     let beside = Rect {
         x: area.x + after_the_button,
@@ -58,7 +58,7 @@ fn why_not(frame: &mut Frame, area: Rect, app: &App) -> u16 {
     let refused = app
         .project()
         .and_then(|view| view.found.as_ref())
-        .filter(|found| !found.can_be_added && !app.is_browsing());
+        .filter(|found| !found.can_be_added && !app.pack.is_browsing());
     let Some(found) = refused else {
         return 0;
     };
@@ -69,7 +69,7 @@ fn why_not(frame: &mut Frame, area: Rect, app: &App) -> u16 {
         ..area
     };
     frame.render_widget(
-        Line::styled(found.note.clone(), app.colors.dim),
+        Line::styled(found.note.clone(), app.ui.colors.dim),
         line.intersection(area),
     );
 

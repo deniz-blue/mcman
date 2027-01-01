@@ -14,8 +14,9 @@ mod view;
 mod worker;
 
 pub use app::{
-    AddPage, App, Browsing, ChoosePage, ConfirmPage, Details, Page, PlayOptions, PlayPage, Preview,
-    Results, SideSetting,
+    AddPage, App, Browsing, ChoosePage, ConfirmPage, DestinationPage, DetailsPage, FindingsPage,
+    HelpPage, Page, PlayOptions, PlayPage, PreviewPage, Results, SettingChoicePage, SettingsPage,
+    SideSetting,
 };
 pub use colors::{Colors, Rgb};
 pub use icons::{Icon, IconSet};

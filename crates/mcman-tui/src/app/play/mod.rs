@@ -14,7 +14,9 @@ use mcman_ops::play::{
 };
 
 use crate::{
-    app::{changes::same_entry, commands::Screen, App, Page},
+    app::{
+        changes::same_entry, commands::Screen, pack::KnownPack, ui::Ui, App, FindingsPage, Page,
+    },
     icons::Icon,
     play_jobs::{PlayCommand, PlayJob, PlayReply, Sighting},
     worker::{ManifestCommand, WorkerRequest},
@@ -96,13 +98,13 @@ fn addon_named<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
 
 impl App {
     pub fn with_launcher_places(mut self, places: LauncherPlaces) -> Self {
-        self.launcher_search.places = places;
+        self.ui.launcher_search.places = places;
 
         self
     }
 
     pub fn with_launcher_quiet_limit(mut self, limit: Duration) -> Self {
-        self.launcher_search.quiet_limit = limit;
+        self.ui.launcher_search.quiet_limit = limit;
 
         self
     }
@@ -122,11 +124,7 @@ impl App {
     }
 
     pub(crate) fn play_target_entry(&self) -> Option<Entry> {
-        self.entry_by_id(&self.play_page()?.entry)
-    }
-
-    pub(crate) fn kind_of_the_addon_named(&self, name: &str) -> Option<AddonKind> {
-        addon_named(&self.entries, name)?.addon_kind()
+        self.pack.entry_by_id(&self.play_page()?.entry)
     }
 
     pub(crate) fn session(&self) -> Option<&PlaySession> {
@@ -154,15 +152,15 @@ impl App {
     }
 
     pub(crate) fn carry_on_after_saving(&mut self) {
-        let Some(then) = self.after_saving.take() else {
+        let Some(then) = self.ui.after_saving.take() else {
             return;
         };
         let name = match &then {
-            AfterSaving::Quit => return self.quit(),
+            AfterSaving::Quit => return self.ui.quit(),
             AfterSaving::Check => return self.check_the_pack(),
             AfterSaving::Play(name) | AfterSaving::Build(name) => name,
         };
-        let Some(target) = target_named(&self.entries, name).cloned() else {
+        let Some(target) = target_named(&self.pack.entries, name).cloned() else {
             return;
         };
         self.reveal(&target.id);
@@ -174,7 +172,7 @@ impl App {
     }
 
     fn send(&mut self, job: PlayJob) {
-        let manifest = self.file_path().to_owned();
+        let manifest = self.pack.file_path().to_owned();
         let Some(page) = self.play_page() else {
             return;
         };
@@ -184,14 +182,16 @@ impl App {
             target: page.target.clone(),
             job,
         };
-        self.commands.push(WorkerRequest::Play(Box::new(command)));
+        self.ui
+            .worker_requests
+            .push(WorkerRequest::Play(Box::new(command)));
     }
 
     pub(crate) fn open_play(&mut self, target: &Entry) {
-        if self.busy.is_some() || self.saves_first(AfterSaving::Play(target.name.clone())) {
+        if self.ui.busy.is_some() || self.saves_first(AfterSaving::Play(target.name.clone())) {
             return;
         }
-        let generation = self.next_generation();
+        let generation = self.ui.next_generation();
         self.open_page(Page::Play(Box::new(PlayPage {
             entry: target.id.clone(),
             target: target.name.clone(),
@@ -199,79 +199,82 @@ impl App {
             view: PlayView::Listing,
             scrolled_past_selection: 0,
         })));
-        self.send(PlayJob::List(self.launcher_search.places.clone()));
+        self.send(PlayJob::List(self.ui.launcher_search.places.clone()));
     }
 
     pub(crate) fn build_target(&mut self, target: &Entry) {
-        if self.busy.is_some() || self.saves_first(AfterSaving::Build(target.name.clone())) {
+        if self.ui.busy.is_some() || self.saves_first(AfterSaving::Build(target.name.clone())) {
             return;
         }
-        self.notice = None;
-        self.busy = Some("building");
-        self.commands
+        self.ui.notice = None;
+        self.ui.busy = Some("building");
+        self.ui
+            .worker_requests
             .push(WorkerRequest::Manifest(ManifestCommand::Build {
-                manifest: self.file_path().to_owned(),
+                manifest: self.pack.file_path().to_owned(),
                 target: target.name.clone(),
             }));
     }
 
     pub(crate) fn check_the_pack(&mut self) {
-        if self.busy.is_some() || self.saves_first(AfterSaving::Check) {
+        if self.ui.busy.is_some() || self.saves_first(AfterSaving::Check) {
             return;
         }
-        self.notice = None;
-        self.busy = Some("checking");
-        self.commands
+        self.ui.notice = None;
+        self.ui.busy = Some("checking");
+        self.ui
+            .worker_requests
             .push(WorkerRequest::Manifest(ManifestCommand::Check(
-                self.file_path().to_owned(),
+                self.pack.file_path().to_owned(),
             )));
     }
 
     pub(crate) fn checked(&mut self, checked: Result<(CheckSummary, Option<String>), String>) {
-        self.busy = None;
+        self.ui.busy = None;
         let (summary, problem) = match checked {
             Ok(checked) => checked,
-            Err(error) => return self.complain(error),
+            Err(error) => return self.ui.complain(error),
         };
         self.read_the_lockfile_again();
         if summary.groups.is_empty() {
-            self.say(Icon::Done, &summary.counts());
+            self.ui.say(Icon::Done, &summary.counts());
         } else {
             self.back_to(0);
-            self.open_page(Page::Findings { summary, scroll: 0 });
+            self.open_page(Page::Findings(FindingsPage { summary, scroll: 0 }));
         }
         if let Some(problem) = problem {
-            self.complain(problem);
+            self.ui.complain(problem);
         }
     }
 
     pub(crate) fn built(&mut self, target: &str, built: Result<(), String>) {
-        self.busy = None;
+        self.ui.busy = None;
         match built {
             Ok(()) => {
-                self.say(Icon::Done, &format!("built {target}"));
+                self.ui.say(Icon::Done, &format!("built {target}"));
                 self.read_the_lockfile_again();
             }
-            Err(error) => self.complain(error),
+            Err(error) => self.ui.complain(error),
         }
     }
 
     pub(crate) fn read_the_lockfile_again(&mut self) {
-        self.commands
+        self.ui
+            .worker_requests
             .push(WorkerRequest::Manifest(ManifestCommand::ReadLockfile(
-                self.file_path().to_owned(),
+                self.pack.file_path().to_owned(),
             )));
     }
 
     pub(crate) fn lockfile_read(&mut self, locked: Result<LockedVersions, String>) {
         if let Ok(locked) = locked {
-            self.locked = locked;
+            self.pack.locked = locked;
             self.reread();
         }
     }
 
     pub(crate) fn watch_the_game(&mut self, now: Instant) {
-        let quiet_limit = self.launcher_search.quiet_limit;
+        let quiet_limit = self.ui.launcher_search.quiet_limit;
         let Some(session) = self.session_mut() else {
             return;
         };
@@ -317,7 +320,7 @@ impl App {
         match reply {
             PlayReply::Listed(listing) => self.listed_instances(listing),
             PlayReply::Created(created) => self.instance_created(created),
-            PlayReply::Picked(Err(error)) => self.complain(error),
+            PlayReply::Picked(Err(error)) => self.ui.complain(error),
             PlayReply::Picked(Ok(())) | PlayReply::Pulled(_) => {}
             PlayReply::Launched(outcome) => self.launch_ended(outcome),
             PlayReply::Game(found) => self.looked_for_the_game(found),
@@ -370,7 +373,7 @@ impl App {
                 return;
             }
         };
-        self.send(PlayJob::List(self.launcher_search.places.clone()));
+        self.send(PlayJob::List(self.ui.launcher_search.places.clone()));
     }
 
     pub(crate) fn keep_the_instance(&mut self) -> bool {
@@ -431,7 +434,7 @@ impl App {
 
     fn instance_created(&mut self, created: Result<(), String>) {
         match created {
-            Ok(()) => self.send(PlayJob::List(self.launcher_search.places.clone())),
+            Ok(()) => self.send(PlayJob::List(self.ui.launcher_search.places.clone())),
             Err(error) => {
                 if let Some(page) = self.play_page_mut() {
                     page.view = PlayView::Unavailable(error);
@@ -622,7 +625,7 @@ impl App {
     }
 
     pub(crate) fn pull_the_picked(&mut self) {
-        let file = self.file.clone();
+        let file = self.pack.file.clone();
         let Some(session) = self.session_mut() else {
             return;
         };
@@ -651,7 +654,7 @@ impl App {
         match pulled {
             Ok((pack, count)) => {
                 self.take_in_the_pulled_pack(*pack);
-                self.say(Icon::Done, &format!("pulled {count}"));
+                self.ui.say(Icon::Done, &format!("pulled {count}"));
                 if let Some(session) = self.session_mut().filter(|_| is_for_this_page) {
                     session.is_pulling = false;
                     session.changes = None;
@@ -667,7 +670,7 @@ impl App {
                     session.changes_poll.ask_again_at_once();
                     session.problem = Some(error);
                 } else {
-                    self.complain(error);
+                    self.ui.complain(error);
                 }
             }
         }
@@ -677,7 +680,7 @@ impl App {
         if self.is_unsaved() {
             return;
         }
-        let entries_before = self.entries.clone();
+        let entries_before = self.pack.entries.clone();
         let open_pages = std::mem::take(&mut self.pages);
         self.replace_the_pack(pack);
 
@@ -692,14 +695,14 @@ impl App {
     fn point_at_the_same_entries(&mut self, page: &mut Page, entries_before: &[Entry]) -> bool {
         let id = match page {
             Page::Play(play) => {
-                let Some(target) = target_named(&self.entries, &play.target).cloned() else {
+                let Some(target) = target_named(&self.pack.entries, &play.target).cloned() else {
                     return false;
                 };
                 play.entry = target.id.clone();
                 self.reveal(&target.id);
                 return true;
             }
-            Page::AddMenu(_) | Page::Naming(_) | Page::Destination { .. } | Page::Diff { .. } => {
+            Page::AddMenu(_) | Page::Naming(_) | Page::Destination(_) | Page::Diff { .. } => {
                 return false;
             }
             Page::Details(details) => Some(&mut details.id),
@@ -711,17 +714,17 @@ impl App {
             | Page::Add(_)
             | Page::Choose(_)
             | Page::Confirm(_)
-            | Page::Help { .. }
-            | Page::Settings { .. }
-            | Page::Choice { .. }
+            | Page::Help(_)
+            | Page::Settings(_)
+            | Page::SettingChoice(_)
             | Page::Commands(_)
-            | Page::Findings { .. }
+            | Page::Findings(_)
             | Page::SaveAs(_) => None,
         };
         let Some(id) = id else {
             return true;
         };
-        match same_entry(entries_before, &self.entries, id) {
+        match same_entry(entries_before, &self.pack.entries, id) {
             Some(found) => {
                 *id = found;
                 true
@@ -734,18 +737,12 @@ impl App {
         let folder = self
             .session()
             .map(|session| session.played_in.instance.game_folder());
-        self.open_folder(folder);
+        self.ui.open_folder(folder);
     }
 
     fn open_the_backup(&mut self) {
         let folder = self.session().and_then(|session| session.backup.clone());
-        self.open_folder(folder);
-    }
-
-    pub(crate) fn open_folder(&mut self, folder: Option<PathBuf>) {
-        if let Some(folder) = folder {
-            self.to_open.url = Some(folder.display().to_string());
-        }
+        self.ui.open_folder(folder);
     }
 
     pub(crate) fn play(&mut self, screen: Screen) {
@@ -763,6 +760,20 @@ impl App {
     pub(crate) fn target_of(&self, screen: Screen) -> Option<Entry> {
         screen
             .entry(self)
-            .filter(|entry| is_a_target(entry) && self.document.manifest().is_some())
+            .filter(|entry| is_a_target(entry) && self.pack.document.manifest().is_some())
+    }
+}
+
+impl KnownPack {
+    pub(crate) fn kind_of_the_addon_named(&self, name: &str) -> Option<AddonKind> {
+        addon_named(&self.entries, name)?.addon_kind()
+    }
+}
+
+impl Ui {
+    pub(crate) fn open_folder(&mut self, folder: Option<PathBuf>) {
+        if let Some(folder) = folder {
+            self.to_open.url = Some(folder.display().to_string());
+        }
     }
 }

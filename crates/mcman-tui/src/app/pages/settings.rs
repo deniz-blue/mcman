@@ -1,0 +1,187 @@
+use mcman_editing::source_kind::SourceKind;
+use ratatui::{layout::Rect, text::Span};
+
+use super::{
+    keys::{KeyTable, PageKey, ENTER_OR_SPACE, LEFT, RIGHT},
+    requests::PageRequest,
+    setting_choice::SettingChoicePage,
+    Page,
+};
+use crate::{
+    app::{movement::Movable, ui::Ui},
+    icons::{Icon, IconSet},
+    settings::Setting,
+    view::{
+        bold,
+        list::{blank, ListItem},
+        results::source_icon,
+    },
+};
+
+const GROUPS: [(&str, &[Setting]); 2] = [
+    (
+        "Display",
+        &[
+            Setting::Icons,
+            Setting::Images,
+            Setting::Versions,
+            Setting::Sort,
+        ],
+    ),
+    (
+        "Behaviour",
+        &[Setting::AddFrom, Setting::Saving, Setting::Mouse],
+    ),
+];
+
+const WIDEST: u16 = 64;
+
+#[derive(Default)]
+pub struct SettingsPage {
+    pub selected: usize,
+}
+
+impl SettingsPage {
+    pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[
+        PageKey {
+            shortcuts: ENTER_OR_SPACE,
+            words: |_, _, _| Some("change"),
+            run: Some(|page, _, ui| page.change(ui)),
+        },
+        PageKey {
+            shortcuts: LEFT,
+            words: |_, _, _| None,
+            run: Some(|page, _, ui| page.step(-1, ui)),
+        },
+        PageKey {
+            shortcuts: RIGHT,
+            words: |_, _, _| None,
+            run: Some(|page, _, ui| page.step(1, ui)),
+        },
+        PageKey::BACK,
+    ]);
+
+    fn rows() -> impl Iterator<Item = Setting> {
+        GROUPS
+            .into_iter()
+            .flat_map(|(_, settings)| settings.iter().copied())
+    }
+
+    pub(crate) fn movable(&mut self) -> Movable<'_> {
+        Movable::List {
+            selected: &mut self.selected,
+            length: Self::rows().count(),
+        }
+    }
+
+    fn selected_setting(&self) -> Option<Setting> {
+        Self::rows().nth(self.selected)
+    }
+
+    fn change(&self, ui: &Ui) -> PageRequest {
+        let Some(setting) = self.selected_setting() else {
+            return PageRequest::Nothing;
+        };
+        if !setting.opens_a_page() {
+            return self.step(1, ui);
+        }
+        let selected = setting.chosen(&ui.settings, ui.icons());
+
+        PageRequest::Open(Page::SettingChoice(SettingChoicePage { setting, selected }))
+    }
+
+    fn step(&self, by: isize, ui: &Ui) -> PageRequest {
+        let Some(setting) = self.selected_setting() else {
+            return PageRequest::Nothing;
+        };
+        if setting.opens_a_page() {
+            return if by > 0 {
+                self.change(ui)
+            } else {
+                PageRequest::Nothing
+            };
+        }
+        let count = setting.choices().len();
+        let chosen = setting.chosen(&ui.settings, ui.icons());
+        let next = (chosen as isize + by).rem_euclid(count as isize);
+
+        PageRequest::ApplySetting {
+            setting,
+            choice: next as usize,
+        }
+    }
+
+    pub(crate) fn narrowed(area: Rect) -> Rect {
+        Rect {
+            width: area.width.min(WIDEST),
+            ..area
+        }
+    }
+
+    pub(crate) fn items(ui: &Ui) -> Vec<ListItem> {
+        let mut items = Vec::new();
+        let mut index = 0;
+
+        for (heading, settings) in GROUPS {
+            if !items.is_empty() {
+                items.push(blank());
+            }
+            items.push(ListItem::text(Span::styled(heading, bold())));
+            for &setting in settings {
+                let value = setting.choices()[setting.chosen(&ui.settings, ui.icons())];
+                let mark = setting.opens_a_page().then_some(Icon::Next);
+                let item = ListItem::choice(index, format!("  {}", setting.label()))
+                    .with_field(value, mark)
+                    .with_below(Span::styled(example(ui, setting), ui.colors.dim), 2);
+                items.push(item);
+                index += 1;
+            }
+        }
+
+        items
+    }
+}
+
+pub(crate) fn icons_in(icons: IconSet) -> String {
+    let parts = [
+        icons.before(Icon::FolderOpen, "mods/"),
+        icons.icon(Icon::Box).to_owned(),
+        icons.icon(Icon::CurseForge).to_owned(),
+        icons.icon(Icon::Git).to_owned(),
+        icons.icon(Icon::Newer).to_owned(),
+    ];
+    let parts: Vec<String> = parts.into_iter().filter(|part| !part.is_empty()).collect();
+
+    parts.join(" ")
+}
+
+fn example(ui: &Ui, setting: Setting) -> String {
+    let icons = ui.icons();
+    let chosen = setting.chosen(&ui.settings, ui.icons());
+    let then = icons.icon(Icon::Next);
+
+    match (setting, chosen) {
+        (Setting::Icons, _) => icons_in(icons),
+        (Setting::Versions, 0) => "6.0.10".to_owned(),
+        (Setting::Versions, _) => "tu1NUnTE".to_owned(),
+        (Setting::Sort, 0) => "sodium, create, iris".to_owned(),
+        (Setting::Sort, _) => "create, iris, sodium".to_owned(),
+        (Setting::AddFrom, choice) => {
+            let source = SourceKind::ALL[choice];
+            let source = if icons.has_pictures() {
+                icons.before(source_icon(source), source.name())
+            } else {
+                source.name().to_owned()
+            };
+
+            format!("a {then} {source}")
+        }
+        (Setting::Saving, 0) => format!("ctrl+s {then} changes {then} {}", icons.icon(Icon::Save)),
+        (Setting::Saving, _) => format!("ctrl+s {then} {}", icons.icon(Icon::Save)),
+        (Setting::Mouse, 0) => "click, wheel".to_owned(),
+        (Setting::Mouse, _) => "keys only".to_owned(),
+        (Setting::Images, 0) if ui.pictures.are_shown() => "icons, galleries".to_owned(),
+        (Setting::Images, 0) => String::new(),
+        (Setting::Images, _) => "names only".to_owned(),
+    }
+}

@@ -3,7 +3,7 @@ use mcman_editing::project_page::has_project_page;
 use mcman_model::addons::AddonKind;
 use mcman_model::manifest::Line;
 
-use crate::app::{disk_path as path_of, is_a_client_target, project_of, App};
+use crate::app::{disk_path as path_of, is_a_client_target, pack::KnownPack, project_of, App};
 
 const CHECKSUMS: [&str; 3] = ["sha1", "sha256", "sha512"];
 const ADDON_FIELDS_SELDOM_SET: [&str; 4] = ["loader", "files", "classifier", "extension"];
@@ -108,6 +108,34 @@ fn where_it_comes_from(entry: &Entry) -> Option<PageRow> {
 }
 
 impl App {
+    pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
+        let mut parts = match entry.item {
+            Item::Pack => self.pack.pack_parts(entry),
+            Item::Line(Line::Target(_)) => self.pack.target_parts(entry),
+            Item::Addon(_) | Item::File => self.pack.addon_parts(entry),
+            Item::Line(_) | Item::Select(_) | Item::Folder | Item::OnDisk | Item::AsWritten(_) => {
+                self.pack.node_parts(entry)
+            }
+        };
+        if self.can_be_moved_elsewhere(entry) {
+            parts.buttons.push(PageRow::Move);
+        }
+        if self.pack.document.actions(entry).remove {
+            parts.buttons.push(PageRow::Remove);
+        }
+
+        parts.into_rows()
+    }
+
+    pub(crate) fn selectable_rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
+        let mut rows = self.rows_of_page(entry);
+        rows.retain(|row| row.is_selectable(entry));
+
+        rows
+    }
+}
+
+impl KnownPack {
     fn node_parts(&self, entry: &Entry) -> PageParts {
         let is_unwritten_checksum =
             |field: &EntryField| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());
@@ -228,32 +256,6 @@ impl App {
         parts.section("needed by", needing.map(|(id, _)| PageRow::Listed(id)));
 
         parts
-    }
-
-    pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
-        let mut parts = match entry.item {
-            Item::Pack => self.pack_parts(entry),
-            Item::Line(Line::Target(_)) => self.target_parts(entry),
-            Item::Addon(_) | Item::File => self.addon_parts(entry),
-            Item::Line(_) | Item::Select(_) | Item::Folder | Item::OnDisk | Item::AsWritten(_) => {
-                self.node_parts(entry)
-            }
-        };
-        if self.can_be_moved_elsewhere(entry) {
-            parts.buttons.push(PageRow::Move);
-        }
-        if self.document.actions(entry).remove {
-            parts.buttons.push(PageRow::Remove);
-        }
-
-        parts.into_rows()
-    }
-
-    pub(crate) fn selectable_rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
-        let mut rows = self.rows_of_page(entry);
-        rows.retain(|row| row.is_selectable(entry));
-
-        rows
     }
 }
 

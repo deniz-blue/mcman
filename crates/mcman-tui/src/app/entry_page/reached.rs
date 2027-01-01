@@ -3,7 +3,7 @@ use std::{collections::HashMap, rc::Rc};
 use mcman_edit::{Entry, EntryId, Item};
 use mcman_model::manifest::Line;
 
-use crate::app::App;
+use crate::app::pack::KnownPack;
 
 pub(crate) fn entries_by_id(entries: &[Entry]) -> HashMap<&EntryId, &Entry> {
     Entry::walk(entries)
@@ -18,7 +18,7 @@ fn counted(count: usize, noun: &str) -> String {
     }
 }
 
-impl App {
+impl KnownPack {
     pub(crate) fn reached_by_target(&self, target: &EntryId) -> Rc<[EntryId]> {
         self.reached_by_targets
             .borrow_mut()

@@ -6,7 +6,7 @@ use ratatui::{
     Frame,
 };
 
-use crate::{app::App, hits::ClickTarget, icons::Icon};
+use crate::{app::ui::Ui, hits::ClickTarget, icons::Icon};
 
 pub(crate) const BUTTON_PADDING: u16 = 2;
 pub(crate) const IN_A_BOX: u16 = 4;
@@ -52,7 +52,7 @@ pub(crate) fn underlining(words: &str, letter: Option<char>, style: Style) -> Ve
 
 pub(crate) fn button(
     frame: &mut Frame,
-    app: &mut App,
+    ui: &mut Ui,
     area: Rect,
     face: impl Into<ButtonFace>,
     target: Option<ClickTarget>,
@@ -70,12 +70,12 @@ pub(crate) fn button(
         ..area
     }
     .intersection(area);
-    let is_hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+    let is_hovered = ui.pointer.is_some_and(|pointer| place.contains(pointer));
     let style = match (is_selected, is_hovered) {
-        (true, _) if is_dangerous => app.colors.focused_dangerous_button,
-        (true, _) => app.colors.focused_button,
-        (_, true) => app.colors.hovered_button,
-        _ => app.colors.button,
+        (true, _) if is_dangerous => ui.colors.focused_dangerous_button,
+        (true, _) => ui.colors.focused_button,
+        (_, true) => ui.colors.hovered_button,
+        _ => ui.colors.button,
     };
     if is_selected {
         for span in &mut words.spans {
@@ -91,11 +91,11 @@ pub(crate) fn button(
     frame.buffer_mut().set_style(place, style);
     let words = Paragraph::new(words).style(style).wrap(Wrap { trim: true });
     frame.render_widget(words, inside);
-    if !app.colors.has_fills() && !is_selected {
+    if !ui.colors.has_fills() && !is_selected {
         bracket(frame, place);
     }
     if let Some(target) = target {
-        app.hits.add(place, target);
+        ui.hits.add(place, target);
     }
 
     width
@@ -134,7 +134,7 @@ pub(crate) fn inside_a_field(boxed: Rect) -> Rect {
 
 pub(crate) fn field(
     frame: &mut Frame,
-    app: &App,
+    ui: &Ui,
     boxed: Rect,
     value: Paragraph<'static>,
     mark: Option<Icon>,
@@ -144,10 +144,10 @@ pub(crate) fn field(
         height: boxed.height.min(1),
         ..boxed
     };
-    frame.buffer_mut().set_style(bottom, app.colors.field);
+    frame.buffer_mut().set_style(bottom, ui.colors.field);
     frame.render_widget(value, inside_a_field(boxed));
     if let Some(mark) = mark {
-        let mark = Span::styled(app.icons().icon(mark), app.colors.dim);
+        let mark = Span::styled(ui.icons().icon(mark), ui.colors.dim);
         let at = Rect::new(boxed.right().saturating_sub(2), boxed.y, 1, 1);
         frame.render_widget(mark, at.intersection(boxed));
     }

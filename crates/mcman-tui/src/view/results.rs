@@ -10,14 +10,14 @@ use ratatui::{
     Frame,
 };
 
-use crate::view::project::count_of;
 use crate::{
-    app::{AddFocus, AddPage, App, Page, Results},
+    app::{ui::Ui, AddFocus, AddPage, App, Page, Results},
     hits::ClickTarget,
     icons::{Icon, IconSet},
     pictures::PictureKey,
     view::{
         list::{self, ListItem},
+        project::count_of,
         rule,
         tab_strip::TabStrip,
         text_field,
@@ -26,7 +26,7 @@ use crate::{
     },
 };
 
-pub(super) fn source_icon(source: SourceKind) -> Icon {
+pub(crate) fn source_icon(source: SourceKind) -> Icon {
     addon_icon(source.addon_kind(), "", false)
 }
 
@@ -65,7 +65,7 @@ fn source_strip(app: &App, add: &AddPage, width: u16, has_keys: bool) -> TabStri
             let is_short = is_short_elsewhere && index != add.source;
 
             (
-                source_label(app.icons(), *source, is_short),
+                source_label(app.ui.icons(), *source, is_short),
                 ClickTarget::Source(index),
             )
         });
@@ -93,22 +93,22 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage, has_k
     .areas(area);
     let is_focused = has_keys && add.focused() == AddFocus::Input;
     if is_focused {
-        frame.buffer_mut().set_style(area, app.colors.selected);
+        frame.buffer_mut().set_style(area, app.ui.colors.selected);
     }
-    app.hits.add(area, ClickTarget::Input);
+    app.ui.hits.add(area, ClickTarget::Input);
 
     frame.render_widget(
         Span::styled(
-            format!(" {} ", app.icons().icon(Icon::Prompt)),
-            app.colors.accent,
+            format!(" {} ", app.ui.icons().icon(Icon::Prompt)),
+            app.ui.colors.accent,
         ),
         prompt,
     );
-    let hint = Span::styled(placeholder(add.source()), app.colors.dim);
+    let hint = Span::styled(placeholder(add.source()), app.ui.colors.dim);
     let cursor = text_field(frame, typed, &add.input, hint, Style::new());
     if add.results.searching {
         frame.render_widget(
-            Span::styled(app.icons().icon(Icon::Busy), app.colors.dim),
+            Span::styled(app.ui.icons().icon(Icon::Busy), app.ui.colors.dim),
             busy,
         );
     }
@@ -117,10 +117,10 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage, has_k
     }
 }
 
-pub(super) fn downloads(app: &App, found: &SearchResult) -> Option<String> {
+pub(crate) fn downloads(ui: &Ui, found: &SearchResult) -> Option<String> {
     let downloads = found.downloads?;
 
-    Some(app.icons().before(Icon::Downloads, &count_of(downloads)))
+    Some(ui.icons().before(Icon::Downloads, &count_of(downloads)))
 }
 
 fn thumbnail(found: &SearchResult) -> Thumbnail {
@@ -131,14 +131,14 @@ fn thumbnail(found: &SearchResult) -> Thumbnail {
 }
 
 fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> ListItem {
-    let icons = app.icons();
+    let icons = app.ui.icons();
     let mut spans = vec![Span::raw(found.title.clone())];
     let extras = [
         Some(found.note.clone()).filter(|note| !note.is_empty()),
-        downloads(app, found),
+        downloads(&app.ui, found),
     ];
     for extra in extras.into_iter().flatten() {
-        spans.push(Span::styled(format!("  {extra}"), app.colors.dim));
+        spans.push(Span::styled(format!("  {extra}"), app.ui.colors.dim));
     }
     let item = ListItem::choice(index, Line::from(spans));
     let item = if has_thumbnail {
@@ -147,21 +147,22 @@ fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> L
         item
     };
     let item = match &found.next_step {
-        NextStep::Download(_) => {
-            item.with_value(Span::styled(icons.icon(Icon::Downloads), app.colors.accent))
-        }
-        NextStep::Add(addon) if !app.is_browsing() && found.can_be_added => {
-            let was_just_added = app.added.contains(addon);
-            let (icon, style) = match (was_just_added, app.is_in_the_pack(addon)) {
-                (true, _) => (Icon::Done, app.colors.good),
-                (false, true) => (Icon::Done, app.colors.dim),
-                (false, false) => (Icon::Add, app.colors.accent),
+        NextStep::Download(_) => item.with_value(Span::styled(
+            icons.icon(Icon::Downloads),
+            app.ui.colors.accent,
+        )),
+        NextStep::Add(addon) if !app.pack.is_browsing() && found.can_be_added => {
+            let was_just_added = app.pack.added.contains(addon);
+            let (icon, style) = match (was_just_added, app.pack.is_in_the_pack(addon)) {
+                (true, _) => (Icon::Done, app.ui.colors.good),
+                (false, true) => (Icon::Done, app.ui.colors.dim),
+                (false, false) => (Icon::Add, app.ui.colors.accent),
             };
             let button = Span::styled(format!(" {}", icons.icon(icon)), style);
 
             item.with_button(button, ClickTarget::QuickAdd(index))
         }
-        _ => item.with_value(Span::styled(icons.icon(Icon::Next), app.colors.dim)),
+        _ => item.with_value(Span::styled(icons.icon(Icon::Next), app.ui.colors.dim)),
     };
 
     if found.description.is_empty() {
@@ -169,19 +170,19 @@ fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> L
     } else {
         let description = found.description.replace(['\r', '\n'], " ");
 
-        item.with_below(Span::styled(description, app.colors.dim), 1)
+        item.with_below(Span::styled(description, app.ui.colors.dim), 1)
     }
 }
 
 fn message(app: &App, results: &Results, has_typed: bool) -> Option<Line<'static>> {
     if let Some(problem) = &results.problem {
-        let problem = app.icons().before(Icon::Error, problem);
+        let problem = app.ui.icons().before(Icon::Error, problem);
 
-        return Some(Line::styled(problem, app.colors.bad));
+        return Some(Line::styled(problem, app.ui.colors.bad));
     }
     let is_nothing = results.found.is_empty() && !results.searching && has_typed;
 
-    is_nothing.then(|| Line::styled("nothing found", app.colors.dim))
+    is_nothing.then(|| Line::styled("nothing found", app.ui.colors.dim))
 }
 
 fn found_items(
@@ -192,8 +193,8 @@ fn found_items(
     if let Some(message) = message(app, results, has_typed) {
         return Err(message);
     }
-    let has_thumbnails = app.icon_painter().is_some()
-        && app.pictures.are_shown()
+    let has_thumbnails = app.ui.icon_painter().is_some()
+        && app.ui.pictures.are_shown()
         && results.found.iter().any(|found| found.icon.is_some());
 
     Ok(results
@@ -212,7 +213,7 @@ fn draw_found(
     at: list::At,
 ) {
     match found {
-        Ok(items) => list::draw(frame, area, app, items, at),
+        Ok(items) => list::draw(frame, area, &mut app.ui, items, at),
         Err(message) => {
             let message = Paragraph::new(message).wrap(Wrap { trim: false });
             let inset = Rect {
@@ -241,6 +242,7 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     let is_popular =
         !has_typed && lists_popular_ones(add.source()) && !add.results.found.is_empty();
     let strip = app
+        .pack
         .is_browsing()
         .then(|| source_strip(app, &add, body.width, has_keys));
     let strip_rows = strip.as_ref().map_or(0, |strip| strip.rows(body.width));
@@ -257,8 +259,8 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
         strip.draw(frame, sources, app);
     }
     draw_input(frame, input, app, &add, has_keys);
-    rule(frame, under, app);
-    frame.render_widget(Line::styled(" popular", app.colors.dim), heading);
+    rule(frame, under, &app.ui);
+    frame.render_widget(Line::styled(" popular", app.ui.colors.dim), heading);
     let list_at = if add.focused() == AddFocus::Results {
         list::At::Selected(add.results.selected)
     } else {
@@ -275,7 +277,10 @@ pub fn choose(frame: &mut Frame, body: Rect, app: &mut App) {
     };
     if choose.results.searching {
         frame.render_widget(
-            Span::styled(format!(" {}", app.icons().icon(Icon::Busy)), app.colors.dim),
+            Span::styled(
+                format!(" {}", app.ui.icons().icon(Icon::Busy)),
+                app.ui.colors.dim,
+            ),
             body,
         );
     }

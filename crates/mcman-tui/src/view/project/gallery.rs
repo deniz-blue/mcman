@@ -28,12 +28,12 @@ impl Caption {
     fn draw(self, frame: &mut Frame, area: Rect, app: &mut App) {
         if self.is_focused {
             let band = Rect::new(area.x, area.y, area.width, 1).intersection(area);
-            frame.buffer_mut().set_style(band, app.colors.selected);
+            frame.buffer_mut().set_style(band, app.ui.colors.selected);
         }
         let counter = format!("{}/{}", self.number, self.count);
         let mut spans = vec![
             Span::styled("‹ ", bold()),
-            Span::styled(counter.clone(), app.colors.dim),
+            Span::styled(counter.clone(), app.ui.colors.dim),
             Span::styled(" › ", bold()),
             Span::styled(format!(" {}", self.title), bold()),
         ];
@@ -47,11 +47,15 @@ impl Caption {
                 ARROW,
                 1,
             );
-            app.hits.add(previous, ClickTarget::TurnPicture(-1));
-            app.hits
+            app.ui.hits.add(previous, ClickTarget::TurnPicture(-1));
+            app.ui
+                .hits
                 .add(next.intersection(area), ClickTarget::TurnPicture(1));
         }
-        let words = [Line::from(spans), Line::styled(self.words, app.colors.dim)];
+        let words = [
+            Line::from(spans),
+            Line::styled(self.words, app.ui.colors.dim),
+        ];
         let place =
             Rect::new(area.x, area.y, area.width, ROWS_UNDER_THE_PICTURE).intersection(area);
         frame.render_widget(
@@ -84,7 +88,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         rows: room,
         fill: Fill::Shrink,
     };
-    app.pictures.want(&key);
+    app.ui.pictures.want(&key);
     let (columns, rows) = picture::size(app, &key, room);
     let place = Rect::new(
         area.x + area.width.saturating_sub(columns) / 2,

@@ -12,7 +12,7 @@ use mcman_model::{manifest::TargetType, platform::PlatformKind};
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::{
-    app::{App, Folder, NameToType, Page},
+    app::{pack::KnownPack, App, Folder, NameToType, Page},
     icons::Icon,
     view::addon_icon,
 };
@@ -205,17 +205,17 @@ pub(crate) fn format_logo(entry: &Entry, field: &EntryField, choice: &str) -> Op
 
 impl App {
     fn place_of_a_new_node(&self) -> (&Entry, InsertionPoint) {
-        let anchor = self.anchor_for_placing();
+        let anchor = self.tree.anchor_for_placing(&self.pack);
         let (container, place) = match anchor {
-            None => (&self.top, InsertionPoint::End),
+            None => (&self.pack.top, InsertionPoint::End),
             Some(entry)
                 if entry.holds_entries() && !matches!(entry.item, Item::Line(Line::Include(_))) =>
             {
                 (entry, InsertionPoint::Into(entry.id.clone()))
             }
             Some(entry) => {
-                let above = Entry::lineage(&self.entries, &entry.id).unwrap_or_default();
-                let parent = above.iter().rev().nth(1).copied().unwrap_or(&self.top);
+                let above = Entry::lineage(&self.pack.entries, &entry.id).unwrap_or_default();
+                let parent = above.iter().rev().nth(1).copied().unwrap_or(&self.pack.top);
 
                 (parent, InsertionPoint::After(entry.id.clone()))
             }
@@ -226,7 +226,7 @@ impl App {
 
     pub(crate) fn add_at_cursor(&mut self) {
         let (container, place) = self.place_of_a_new_node();
-        let takes = self.document.takes(container);
+        let takes = self.pack.document.takes(container);
         let choices: Vec<MenuChoice> = KINDS
             .iter()
             .filter(|kind| takes.contains(&kind.node))
@@ -297,7 +297,7 @@ impl App {
         }
         self.back();
 
-        let Some(container) = self.entry_by_id(&container) else {
+        let Some(container) = self.pack.entry_by_id(&container) else {
             return;
         };
         match (choice.variant, variants_of(choice.node)) {
@@ -317,7 +317,7 @@ impl App {
     ) {
         let node = kind.node;
         let declared = match node {
-            "platform" => self.platforms_above_and_below(container),
+            "platform" => self.pack.platforms_above_and_below(container),
             _ => HashSet::new(),
         };
         let offered: Vec<&AllowedValue> = match node {
@@ -362,6 +362,61 @@ impl App {
     }
 
     // A target may declare each platform once, however many groups it is under.
+
+    fn usual_variant(&self, node: &str, container: &Entry) -> &'static str {
+        let header = self.pack.header_of(Some(container));
+        let serves_plugins = ProjectKind::in_folder("", &header.loaders) == ProjectKind::Plugin;
+        let has_a_client = self
+            .pack
+            .header
+            .targets
+            .iter()
+            .any(|one| one.kind == TargetType::Client);
+
+        match node {
+            ADDON => type_name_of(self.ui.settings.add_from),
+            "target" if serves_plugins || has_a_client => "server",
+            "target" => "client",
+            "platform" if header.minecraft().is_none() => PlatformKind::Minecraft.type_name(),
+            "platform" if header.platform_names().is_empty() => PlatformKind::NeoForge.type_name(),
+            "platform" => PlatformKind::Fabric.type_name(),
+            _ => "packwiz",
+        }
+    }
+
+    fn add_node(&mut self, choice: MenuChoice, container: &Entry, place: InsertionPoint) {
+        let Some(NewNode { written, to_type }) = self.pack.node_to_add(&choice, container) else {
+            return;
+        };
+        let node = choice.node;
+        if !self.tree.filter.value().is_empty() {
+            self.clear_filter();
+        }
+        let undo_to = self.pack.history.len();
+        let added = self.edit(&Edit::AddNode {
+            place,
+            node: node.to_owned(),
+            fields: written,
+        });
+        let Some(id) = added else {
+            return;
+        };
+        self.reveal(&id);
+        let first_missing = || {
+            let fields = self.pack.document.fields(&id);
+            let missing = fields
+                .into_iter()
+                .find(|field| field.required && field.value.is_none())?;
+
+            Some(NameToType::suggesting(missing.name, "", None))
+        };
+        if let Some(wanted) = to_type.or_else(first_missing) {
+            self.ask_for_the_name(node, id, undo_to, wanted);
+        }
+    }
+}
+
+impl KnownPack {
     fn platforms_above_and_below(&self, container: &Entry) -> HashSet<&str> {
         let above = Entry::lineage(&self.entries, &container.id).unwrap_or_default();
         let mut found: Vec<&Entry> = std::iter::once(&self.entries)
@@ -378,26 +433,6 @@ impl App {
             .filter(|entry| matches!(entry.item, Item::Line(Line::Platform(_))))
             .map(|entry| entry.name.as_str())
             .collect()
-    }
-
-    fn usual_variant(&self, node: &str, container: &Entry) -> &'static str {
-        let header = self.header_of(Some(container));
-        let serves_plugins = ProjectKind::in_folder("", &header.loaders) == ProjectKind::Plugin;
-        let has_a_client = self
-            .header
-            .targets
-            .iter()
-            .any(|one| one.kind == TargetType::Client);
-
-        match node {
-            ADDON => type_name_of(self.settings.add_from),
-            "target" if serves_plugins || has_a_client => "server",
-            "target" => "client",
-            "platform" if header.minecraft().is_none() => PlatformKind::Minecraft.type_name(),
-            "platform" if header.platform_names().is_empty() => PlatformKind::NeoForge.type_name(),
-            "platform" => PlatformKind::Fabric.type_name(),
-            _ => "packwiz",
-        }
     }
 
     fn folders_to_suggest(&self, container: &Entry) -> Vec<Folder> {
@@ -465,36 +500,5 @@ impl App {
         };
 
         Some(NewNode { written, to_type })
-    }
-
-    fn add_node(&mut self, choice: MenuChoice, container: &Entry, place: InsertionPoint) {
-        let Some(NewNode { written, to_type }) = self.node_to_add(&choice, container) else {
-            return;
-        };
-        let node = choice.node;
-        if !self.filter.value().is_empty() {
-            self.clear_filter();
-        }
-        let undo_to = self.history.len();
-        let added = self.edit(&Edit::AddNode {
-            place,
-            node: node.to_owned(),
-            fields: written,
-        });
-        let Some(id) = added else {
-            return;
-        };
-        self.reveal(&id);
-        let first_missing = || {
-            let fields = self.document.fields(&id);
-            let missing = fields
-                .into_iter()
-                .find(|field| field.required && field.value.is_none())?;
-
-            Some(NameToType::suggesting(missing.name, "", None))
-        };
-        if let Some(wanted) = to_type.or_else(first_missing) {
-            self.ask_for_the_name(node, id, undo_to, wanted);
-        }
     }
 }

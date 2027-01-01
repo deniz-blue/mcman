@@ -9,7 +9,7 @@ use mcman_editing::disk::DiskItem;
 use mcman_model::addons::AddonKind;
 
 use crate::{
-    app::App,
+    app::{pack::KnownPack, App},
     worker::{DiskRead, WorkerRequest},
 };
 
@@ -54,7 +54,7 @@ impl App {
     pub(crate) fn regraft(&mut self, mut entries: Vec<Entry>) {
         let mut seen = HashMap::new();
         self.graft(&mut entries, &mut seen);
-        self.entries = entries;
+        self.pack.entries = entries;
     }
 
     pub(crate) fn redraw_disk(&mut self) {
@@ -68,12 +68,12 @@ impl App {
         let selected = self.current().map(|entry| entry.id.clone());
         rebuild_rows(self);
         let cursor = {
-            let rows = self.rows();
+            let rows = self.tree.rows(&self.pack);
             selected
                 .and_then(|id| rows.iter().position(|row| row.entry.id == id))
-                .unwrap_or_else(|| self.cursor.min(rows.len().saturating_sub(1)))
+                .unwrap_or_else(|| self.tree.cursor.min(rows.len().saturating_sub(1)))
         };
-        self.cursor = cursor;
+        self.tree.cursor = cursor;
     }
 
     pub(crate) fn set_open(&mut self, id: &EntryId, open: bool) {
@@ -85,17 +85,17 @@ impl App {
 
         for id in ids {
             if open {
-                self.folded.remove(id);
-                self.disk.opened.insert(id.clone());
+                self.tree.folded.remove(id);
+                self.pack.disk.opened.insert(id.clone());
             } else {
-                self.folded.insert(id.clone());
-                self.disk.opened.remove(id);
+                self.tree.folded.insert(id.clone());
+                self.pack.disk.opened.remove(id);
             }
-            let entry = Entry::find(&self.entries, id)
+            let entry = Entry::find(&self.pack.entries, id)
                 .filter(|entry| entry.is_copied_folder() || entry.is_a_folder_on_disk());
             if let Some(folder) = entry.and_then(path_of) {
                 if open {
-                    self.disk.listings.remove(&folder);
+                    self.pack.disk.listings.remove(&folder);
                 }
                 reads_disk = true;
             }
@@ -106,28 +106,24 @@ impl App {
     }
 
     pub(crate) fn listed(&mut self, folder: PathBuf, items: Result<Vec<DiskItem>, String>) {
-        self.disk.listings.insert(folder, Some(items));
+        self.pack.disk.listings.insert(folder, Some(items));
         self.redraw_disk();
-    }
-
-    pub(crate) fn counted(&mut self, folder: PathBuf, count: Result<usize, String>) {
-        self.disk.counts.insert(folder, Some(count));
     }
 
     fn graft(&mut self, entries: &mut [Entry], seen: &mut HashMap<PathBuf, usize>) {
         for entry in entries {
             match entry.item {
                 Item::File => {
-                    let path = self.file.contents_root().join(&entry.id.0);
+                    let path = self.pack.file.contents_root().join(&entry.id.0);
                     entry.on_disk = Some(OnDisk::File { path, size: None });
                 }
                 Item::Addon(_) if entry.is_copied_folder() => {
-                    let folder = self.root().join(&entry.name);
+                    let folder = self.pack.root().join(&entry.name);
                     entry.on_disk = Some(OnDisk::Folder(folder.clone()));
                     self.graft_copied_folder(entry, &folder, seen);
                 }
                 Item::Addon(_) if entry.addon_kind() == Some(AddonKind::File) => {
-                    entry.on_disk = Some(self.describe_file(&entry.name));
+                    entry.on_disk = Some(self.pack.describe_file(&entry.name));
                 }
                 Item::Pack
                 | Item::Line(_)
@@ -140,30 +136,19 @@ impl App {
         }
     }
 
-    fn describe_file(&self, name: &str) -> OnDisk {
-        let path = self.root().join(name);
-        let size = std::fs::metadata(&path)
-            .map(|found| found.len())
-            .map_err(|error| error.to_string());
-
-        OnDisk::File {
-            path,
-            size: Some(size),
-        }
-    }
-
     fn graft_copied_folder(
         &mut self,
         entry: &mut Entry,
         folder: &Path,
         seen: &mut HashMap<PathBuf, usize>,
     ) {
-        if !self.disk.counts.contains_key(folder) {
-            self.disk.counts.insert(folder.to_owned(), None);
-            self.commands
+        if !self.pack.disk.counts.contains_key(folder) {
+            self.pack.disk.counts.insert(folder.to_owned(), None);
+            self.ui
+                .worker_requests
                 .push(WorkerRequest::Disk(DiskRead::Count(folder.to_owned())));
         }
-        if !self.folded.contains(&entry.id) {
+        if !self.tree.folded.contains(&entry.id) {
             entry.children = self.on_disk(folder, &entry.folder, entry.group_header.as_ref(), seen);
         }
     }
@@ -175,9 +160,10 @@ impl App {
         group_header: Option<&Arc<PackHeader>>,
         seen: &mut HashMap<PathBuf, usize>,
     ) -> Vec<Entry> {
-        let Some(listing) = self.disk.listings.get(folder) else {
-            self.disk.listings.insert(folder.to_owned(), None);
-            self.commands
+        let Some(listing) = self.pack.disk.listings.get(folder) else {
+            self.pack.disk.listings.insert(folder.to_owned(), None);
+            self.ui
+                .worker_requests
                 .push(WorkerRequest::Disk(DiskRead::List(folder.to_owned())));
             return Vec::new();
         };
@@ -205,20 +191,38 @@ impl App {
                 installs_into.clone_into(&mut entry.folder);
 
                 if item.is_folder {
-                    if self.disk.opened.contains(&entry.id) {
-                        self.folded.remove(&entry.id);
+                    if self.pack.disk.opened.contains(&entry.id) {
+                        self.tree.folded.remove(&entry.id);
                         let inside = match installs_into {
                             "" => entry.name.clone(),
                             above => format!("{above}/{}", entry.name),
                         };
                         entry.children = self.on_disk(&item.path, &inside, group_header, seen);
                     } else {
-                        self.folded.insert(entry.id.clone());
+                        self.tree.folded.insert(entry.id.clone());
                     }
                 }
 
                 entry
             })
             .collect()
+    }
+}
+
+impl KnownPack {
+    pub(crate) fn counted(&mut self, folder: PathBuf, count: Result<usize, String>) {
+        self.disk.counts.insert(folder, Some(count));
+    }
+
+    fn describe_file(&self, name: &str) -> OnDisk {
+        let path = self.root().join(name);
+        let size = std::fs::metadata(&path)
+            .map(|found| found.len())
+            .map_err(|error| error.to_string());
+
+        OnDisk::File {
+            path,
+            size: Some(size),
+        }
     }
 }

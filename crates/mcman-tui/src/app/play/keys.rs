@@ -2,7 +2,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{
     play::{holds_separate_files, ChoiceRow, Chooser, PlayFocus, PlaySession, PlayView},
-    App, Page,
+    App, HelpPage, Page,
 };
 
 fn unfold(session: &mut PlaySession, open: bool) -> bool {
@@ -32,7 +32,7 @@ fn unfold(session: &mut PlaySession, open: bool) -> bool {
 
 impl App {
     pub(crate) fn on_play_key(&mut self, key: KeyEvent) {
-        self.notice = None;
+        self.ui.notice = None;
         match self.play_page().map(|page| &page.view) {
             Some(PlayView::Choosing(_)) => self.on_choosing_key(key),
             Some(PlayView::Playing(_)) => self.on_playing_key(key),
@@ -44,7 +44,7 @@ impl App {
     }
 
     pub(crate) fn click_play_focus(&mut self, focus: &PlayFocus) {
-        self.notice = None;
+        self.ui.notice = None;
         let Some(session) = self.session_mut() else {
             return;
         };
@@ -56,7 +56,7 @@ impl App {
     }
 
     pub(crate) fn click_choice(&mut self, index: usize) {
-        self.notice = None;
+        self.ui.notice = None;
         if let Some(chooser) = self.chooser_mut() {
             chooser.selected = index;
             self.take_choice();
@@ -128,7 +128,7 @@ impl App {
     fn on_playing_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc | KeyCode::Backspace => return self.back(),
-            KeyCode::Char('?') => return self.open_page(Page::Help { scroll: 0 }),
+            KeyCode::Char('?') => return self.open_page(Page::Help(HelpPage::default())),
             KeyCode::Char('K') => return self.kill_the_game(),
             KeyCode::Enter => return self.activate_play_focus(),
             KeyCode::Up | KeyCode::Down | KeyCode::Char('k' | 'j') => {

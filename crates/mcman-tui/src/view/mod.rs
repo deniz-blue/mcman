@@ -8,7 +8,7 @@ use ratatui::{
 use tui_input::Input;
 
 use crate::{
-    app::{App, Page},
+    app::{ui::Ui, AddPage, App, Page, Placement, SettingsPage},
     art,
     icons::{Icon, IconSet},
     pictures::{Held, PictureKey},
@@ -17,26 +17,25 @@ use crate::{
 mod add_menu;
 mod column;
 mod commands;
-mod confirm;
 mod controls;
 mod crumbs;
+mod diff_page;
 mod entry_page;
 mod footer;
-mod list;
-mod pages;
+pub(crate) mod list;
 mod panel;
 mod pick;
 mod play;
 mod popup;
 mod project;
-mod results;
+pub(crate) mod results;
 mod save_as;
-mod settings;
 mod spinner;
 mod suggestions;
 mod tab_strip;
+pub(crate) mod text;
 mod thumbnail;
-mod tree;
+pub(crate) mod tree;
 mod tree_layout;
 mod value_menu;
 
@@ -60,54 +59,48 @@ pub(crate) fn bold() -> Style {
     Style::new().add_modifier(Modifier::BOLD)
 }
 
-pub(crate) fn tinted(app: &App, icon: Icon) -> Style {
+pub(crate) fn tinted(ui: &Ui, icon: Icon) -> Style {
     art::tint_of(icon)
-        .map(|ink| app.colors.tint(ink))
+        .map(|ink| ui.colors.tint(ink))
         .unwrap_or_default()
 }
 
-pub(crate) fn minecraft_mark(app: &App) -> Vec<Span<'static>> {
-    let icons = app.icons();
+pub(crate) fn minecraft_mark(ui: &Ui) -> Vec<Span<'static>> {
+    let icons = ui.icons();
     if !icons.has_pictures() {
         return Vec::new();
     }
     let block = icons.icon(Icon::MinecraftPlatform);
 
     vec![
-        Span::styled(block, tinted(app, Icon::MinecraftPlatform)),
+        Span::styled(block, tinted(ui, Icon::MinecraftPlatform)),
         Span::raw(" "),
     ]
 }
 
-pub(crate) fn after_icon(app: &App, icon: Icon, text: &str) -> Vec<Span<'static>> {
-    after_icons(app, [icon], text)
+pub(crate) fn after_icon(ui: &Ui, icon: Icon, text: &str) -> Vec<Span<'static>> {
+    after_icons(ui, [icon], text)
 }
 
 pub(crate) fn after_icons(
-    app: &App,
+    ui: &Ui,
     icons: impl IntoIterator<Item = Icon>,
     text: &str,
 ) -> Vec<Span<'static>> {
     let mut spans: Vec<Span> = icons
         .into_iter()
-        .map(|icon| (icon, app.icons().icon(icon)))
+        .map(|icon| (icon, ui.icons().icon(icon)))
         .filter(|(_, drawn)| !drawn.is_empty())
-        .flat_map(|(icon, drawn)| [Span::styled(drawn, tinted(app, icon)), Span::raw(" ")])
+        .flat_map(|(icon, drawn)| [Span::styled(drawn, tinted(ui, icon)), Span::raw(" ")])
         .collect();
     spans.push(Span::raw(text.to_owned()));
 
     spans
 }
 
-pub(crate) fn draw_beside_a_name(
-    frame: &mut Frame,
-    x: u16,
-    y: u16,
-    app: &mut App,
-    key: &PictureKey,
-) {
-    app.pictures.want(key);
-    if let Some(Held::Ready(picture)) = app.pictures.get(key) {
+pub(crate) fn draw_beside_a_name(frame: &mut Frame, x: u16, y: u16, ui: &mut Ui, key: &PictureKey) {
+    ui.pictures.want(key);
+    if let Some(Held::Ready(picture)) = ui.pictures.get(key) {
         art::stamp(frame, x, y, picture);
     }
 }
@@ -150,21 +143,21 @@ pub(crate) fn text_field(
     )
 }
 
-pub(crate) fn rule(frame: &mut Frame, area: Rect, app: &App) {
-    let line = match app.icons() {
+pub(crate) fn rule(frame: &mut Frame, area: Rect, ui: &Ui) {
+    let line = match ui.icons() {
         IconSet::Plain => "-",
         _ => "─",
     };
     frame.render_widget(
-        Line::styled(line.repeat(usize::from(area.width)), app.colors.dim),
+        Line::styled(line.repeat(usize::from(area.width)), ui.colors.dim),
         area,
     );
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
-    app.hits.clear();
+    app.ui.hits.clear();
     let width = frame.area().width;
-    app.fit_to(width);
+    app.ui.fit_to(width);
     let status = footer::status(app);
     let most_status_rows = match status.as_ref().map(|text| text.lines.len()) {
         Some(2..) => usize::from(frame.area().height) / 2,
@@ -174,7 +167,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let status_height = status
         .as_ref()
         .map_or(0, |status| status.line_count(width).min(most_status_rows));
-    app.page_can_scroll = true;
+    app.ui.page_can_scroll = true;
     let most_hint_rows = footer::rows(app, width).len();
     let [header, under_header, body, message, keys] = Layout::vertical([
         Constraint::Length(1),
@@ -185,10 +178,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     ])
     .areas(frame.area());
 
-    app.page_rows = usize::from(body.height).saturating_sub(1).max(1);
+    app.ui.page_rows = usize::from(body.height).saturating_sub(1).max(1);
     crumbs::draw(frame, header, app);
-    rule(frame, under_header, app);
-    app.page_can_scroll = false;
+    rule(frame, under_header, &app.ui);
+    app.ui.page_can_scroll = false;
     draw_page(frame, body, app);
     value_menu::draw(frame, body, app);
     if let Some(status) = status {
@@ -207,7 +200,7 @@ fn draw_search_beside_a_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Constraint::Length(width.saturating_sub(1)),
     ])
     .areas(body);
-    app.sides_of_the_search = Some((results, page));
+    app.ui.sides_of_the_search = Some((results, page));
     results::add(frame, results, app);
     upright_rule(frame, edge, app);
     if app.project().is_some() {
@@ -216,56 +209,80 @@ fn draw_search_beside_a_page(frame: &mut Frame, body: Rect, app: &mut App) {
 }
 
 fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
-    app.panel_from = None;
-    app.sides_of_the_search = None;
+    app.ui.panel_from = None;
+    app.ui.sides_of_the_search = None;
     if app.has_room_beside_the_results() {
         return draw_search_beside_a_page(frame, body, app);
     }
     if !app.has_panel() {
         return draw_full_page(frame, body, app);
     }
-    let width = app.panel_columns();
+    let width = app.ui.panel_columns();
     let [tree, edge, side] = Layout::horizontal([
         Constraint::Fill(1),
         Constraint::Length(1),
         Constraint::Length(width),
     ])
     .areas(body);
-    app.panel_from = Some(edge.x);
+    app.ui.panel_from = Some(edge.x);
     tree_layout::draw(frame, tree, app);
     upright_rule(frame, edge, app);
     panel::draw(frame, below(side, 1), app);
 }
 
 fn upright_rule(frame: &mut Frame, area: Rect, app: &App) {
-    let line = match app.icons() {
+    let line = match app.ui.icons() {
         IconSet::Plain => "|",
         _ => "│",
     };
     let lines = vec![Line::raw(line); usize::from(area.height)];
-    frame.render_widget(Paragraph::new(lines).style(app.colors.dim), area);
+    frame.render_widget(Paragraph::new(lines).style(app.ui.colors.dim), area);
 }
 
 fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
-    match app.page() {
-        Page::Tree | Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_) => {
+    match app.pages.split_last_mut() {
+        None | Some((Page::Tree | Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_), _)) => {
             tree_layout::draw(frame, body, app);
         }
-        Page::Findings { .. } => pages::findings(frame, body, app),
-        Page::Details(_) => pages::details(frame, body, app),
-        Page::Entry(_) => entry_page::draw(frame, body, app),
-        Page::Pick(_) => pick::draw(frame, body, app),
-        Page::Play(_) => play::draw(frame, body, app, false),
-        Page::Project(_) => project::draw(frame, body, app),
-        Page::Preview(_) => pages::preview(frame, body, app),
-        Page::Add(_) => results::add(frame, body, app),
-        Page::Choose(_) => results::choose(frame, body, app),
-        Page::Confirm(_) => confirm::draw(frame, body, app),
-        Page::Destination { .. } => confirm::destinations(frame, body, app),
-        Page::Diff { .. } => pages::diff(frame, body, app),
-        Page::Help { .. } => pages::help(frame, body, app),
-        Page::Settings { .. } => settings::draw(frame, body, app),
-        Page::Choice { .. } => settings::choice(frame, body, app),
-        Page::SaveAs(_) => save_as::draw(frame, body, app),
+        Some((Page::Findings(page), _)) => page.draw(frame, body, &mut app.ui),
+        Some((Page::Details(page), _)) => page.draw(frame, body, &app.pack, &mut app.ui),
+        Some((Page::Entry(_), _)) => entry_page::draw(frame, body, app),
+        Some((Page::Pick(_), _)) => pick::draw(frame, body, app),
+        Some((Page::Play(_), _)) => play::draw(frame, body, app, false),
+        Some((Page::Project(_), _)) => project::draw(frame, body, app),
+        Some((Page::Preview(page), _)) => page.draw(frame, body, &app.pack, &mut app.ui),
+        Some((Page::Add(_), _)) => results::add(frame, body, app),
+        Some((Page::Choose(_), _)) => results::choose(frame, body, app),
+        Some((Page::Confirm(page), under)) => {
+            let add = AddPage::among(under);
+            let placement = Placement::of(page.addon.kind(), add, &app.pack, &app.tree);
+            let items = page.items(&app.pack, &app.ui, &placement);
+            let at = list::At::Selected(page.selected);
+            list::draw(frame, body, &mut app.ui, items, at);
+        }
+        Some((Page::Destination(page), under)) => {
+            let marked = match &page.moving {
+                Some(id) => app.pack.folder_holding(id),
+                None => {
+                    AddPage::among(under).and_then(|add| add.folder_shown(&app.pack, &app.tree))
+                }
+            };
+            let items = page.items(&app.pack, &app.ui, marked);
+            let at = list::At::Selected(page.selected);
+            list::draw(frame, body, &mut app.ui, items, at);
+        }
+        Some((Page::Diff { .. }, _)) => diff_page::diff(frame, body, app),
+        Some((Page::Help(page), _)) => page.draw(frame, body, &mut app.ui),
+        Some((Page::Settings(page), _)) => {
+            let items = SettingsPage::items(&app.ui);
+            let at = list::At::Selected(page.selected);
+            list::draw(frame, SettingsPage::narrowed(body), &mut app.ui, items, at);
+        }
+        Some((Page::SettingChoice(page), _)) => {
+            let items = page.items(&app.ui);
+            let at = list::At::Selected(page.selected);
+            list::draw(frame, SettingsPage::narrowed(body), &mut app.ui, items, at);
+        }
+        Some((Page::SaveAs(_), _)) => save_as::draw(frame, body, app),
     }
 }

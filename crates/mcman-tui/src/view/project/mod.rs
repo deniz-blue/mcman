@@ -61,8 +61,8 @@ pub(crate) fn columns_of_the_body(frame_width: u16) -> u16 {
 fn status_of(app: &App, view: &ProjectView) -> Option<Line<'static>> {
     match &view.page {
         None if view.waits_to_be_opened => None,
-        None => Some(Line::styled("⏳", app.colors.dim)),
-        Some(Err(problem)) => Some(Line::styled(problem.clone(), app.colors.bad)),
+        None => Some(Line::styled("⏳", app.ui.colors.dim)),
+        Some(Err(problem)) => Some(Line::styled(problem.clone(), app.ui.colors.bad)),
         Some(Ok(_)) => None,
     }
 }
@@ -88,7 +88,7 @@ pub fn draw_versions_alone(frame: &mut Frame, area: Rect, app: &mut App) {
         return;
     };
     let status = status_of(app, view).or_else(|| {
-        let none = Line::styled("no versions", app.colors.dim);
+        let none = Line::styled("no versions", app.ui.colors.dim);
 
         (view.count_in(Tab::Versions) == 0).then_some(none)
     });

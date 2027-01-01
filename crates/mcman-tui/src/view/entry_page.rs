@@ -85,13 +85,13 @@ fn lines_of(text: &Paragraph, width: u16) -> u16 {
 }
 
 fn side_of(app: &App, entry: &Entry) -> &'static str {
-    let side = Entry::effective_side(&app.entries, &entry.id);
+    let side = Entry::effective_side(&app.pack.entries, &entry.id);
 
     side.unwrap_or(Side::Both).name()
 }
 
 fn overwrite_of(app: &App, entry: &Entry) -> &'static str {
-    let overwrites = Entry::effective_overwrite(&app.entries, &entry.id);
+    let overwrites = Entry::effective_overwrite(&app.pack.entries, &entry.id);
 
     yes_or_no(overwrites.unwrap_or(true))
 }
@@ -100,7 +100,7 @@ fn written_or_dim(app: &App, text: &str, is_written: bool) -> Line<'static> {
     if is_written {
         Line::raw(text.to_owned())
     } else {
-        Line::styled(text.to_owned(), app.colors.dim)
+        Line::styled(text.to_owned(), app.ui.colors.dim)
     }
 }
 
@@ -129,7 +129,7 @@ fn value_of(app: &App, entry: &Entry, field: &EntryField) -> Line<'static> {
 
 fn version_of(app: &App, entry: &Entry) -> Line<'static> {
     let latest = || {
-        let word = Span::styled("latest", app.colors.dim);
+        let word = Span::styled("latest", app.ui.colors.dim);
 
         entry.follows_latest().then_some(word)
     };
@@ -191,17 +191,17 @@ fn button_of(app: &App, entry: &Entry, row: &PageRow) -> Option<ButtonFace> {
         PageRow::Update(version) => lettered(&format!("update to {version}"), &UPDATE).into(),
         PageRow::UpdateAll(count) => lettered(&format!("update all ({count})"), &UPDATE).into(),
         PageRow::SaveAs => lettered("Save as", &SAVE_AS).into(),
-        PageRow::Play => lettered(&app.glyphed("▶", "Play and edit"), &PLAY).into(),
+        PageRow::Play => lettered(&app.ui.glyphed("▶", "Play and edit"), &PLAY).into(),
         PageRow::Build => lettered("Build", &BUILD).into(),
         PageRow::OpenInEditor => Line::raw("open in editor").into(),
         PageRow::Move => lettered("Move", &MOVE).into(),
         PageRow::Remove => {
             let mut words = lettered("Delete", &DELETE);
             for span in &mut words.spans {
-                span.style = span.style.patch(app.colors.bad);
+                span.style = span.style.patch(app.ui.colors.bad);
             }
             if let Some(inside) = contents_summary(entry) {
-                words.push_span(Span::styled(format!(" with {inside}"), app.colors.dim));
+                words.push_span(Span::styled(format!(" with {inside}"), app.ui.colors.dim));
             }
 
             ButtonFace {
@@ -216,7 +216,7 @@ fn button_of(app: &App, entry: &Entry, row: &PageRow) -> Option<ButtonFace> {
 fn fact_of(app: &App, entry: &Entry, row: &PageRow) -> Option<(Line<'static>, Line<'static>)> {
     let (label, mut value) = match row {
         PageRow::Source { kind, .. } => {
-            let value = source_value(app, *kind, &entry.name, app.is_open(entry));
+            let value = source_value(&app.ui, *kind, &entry.name, app.tree.is_open(entry));
 
             ("", value)
         }
@@ -227,10 +227,10 @@ fn fact_of(app: &App, entry: &Entry, row: &PageRow) -> Option<(Line<'static>, Li
                 written.clone()
             };
             let kind = entry.addon_kind()?;
-            let value = if app.icons().has_pictures() {
-                let icon = addon_icon(kind, &entry.name, app.is_open(entry));
+            let value = if app.ui.icons().has_pictures() {
+                let icon = addon_icon(kind, &entry.name, app.tree.is_open(entry));
 
-                Line::from(after_icon(app, icon, &written))
+                Line::from(after_icon(&app.ui, icon, &written))
             } else {
                 Line::raw(written)
             };
@@ -238,7 +238,7 @@ fn fact_of(app: &App, entry: &Entry, row: &PageRow) -> Option<(Line<'static>, Li
             ("", value)
         }
         PageRow::Info(label @ "minecraft", value) => {
-            let mut spans = minecraft_mark(app);
+            let mut spans = minecraft_mark(&app.ui);
             spans.push(Span::raw(value.clone()));
 
             (*label, Line::from(spans))
@@ -247,11 +247,11 @@ fn fact_of(app: &App, entry: &Entry, row: &PageRow) -> Option<(Line<'static>, Li
         _ => return None,
     };
     if row.is_selectable(entry) {
-        let opens = app.icons().icon(Icon::Next);
-        value.push_span(Span::styled(format!(" {opens}"), app.colors.dim));
+        let opens = app.ui.icons().icon(Icon::Next);
+        value.push_span(Span::styled(format!(" {opens}"), app.ui.colors.dim));
     }
 
-    Some((Line::from(Span::styled(label, app.colors.dim)), value))
+    Some((Line::from(Span::styled(label, app.ui.colors.dim)), value))
 }
 
 struct Widths {
@@ -383,7 +383,7 @@ impl Blocks<'_> {
     }
 
     fn problem(&self, problem: &str) -> PageBlock {
-        let text = wrapped(Line::styled(problem.to_owned(), self.app.colors.bad));
+        let text = wrapped(Line::styled(problem.to_owned(), self.app.ui.colors.bad));
         let width = self.width.saturating_sub(EDGE * 2);
 
         PageBlock {
@@ -484,7 +484,7 @@ fn lay_out(
     width: u16,
     fills: bool,
 ) -> Vec<PlacedElement> {
-    let by_id = entries_by_id(&app.entries);
+    let by_id = entries_by_id(&app.pack.entries);
     let reached: Vec<&Entry> = rows
         .iter()
         .filter_map(|row| match row {
@@ -547,7 +547,7 @@ fn draw_typed(frame: &mut Frame, app: &App, value: Rect) {
         return;
     };
     frame.render_widget(Clear, value);
-    let style = app.colors.selected.patch(app.colors.field);
+    let style = app.ui.colors.selected.patch(app.ui.colors.field);
     frame.buffer_mut().set_style(value, style);
     let cursor = text_field(frame, value, &typing.input, Span::default(), Style::new());
     frame.set_cursor_position(cursor);
@@ -582,11 +582,11 @@ impl ItemShown {
             is_selected: self.is_selected,
             ..face
         };
-        button(frame, app, before, face, self.target);
+        button(frame, &mut app.ui, before, face, self.target);
     }
 
     fn draw_heading(self, frame: &mut Frame, app: &App, heading: &str) {
-        let line = match app.icons() {
+        let line = match app.ui.icons() {
             IconSet::Plain => "-",
             _ => "─",
         };
@@ -594,7 +594,7 @@ impl ItemShown {
         let rule = line.repeat(usize::from(self.place.width.saturating_sub(used)));
         let spans = vec![
             Span::raw(format!("{heading} ")),
-            Span::styled(rule, app.colors.dim),
+            Span::styled(rule, app.ui.colors.dim),
         ];
         frame.render_widget(Line::from(spans), self.inset(EDGE, 0));
     }
@@ -606,11 +606,11 @@ impl ItemShown {
         }
         .intersection(self.place);
         if let Some(target) = &self.target {
-            app.hits.add(self.place, target.clone());
-            app.hits.add(boxed, target.clone());
+            app.ui.hits.add(self.place, target.clone());
+            app.ui.hits.add(boxed, target.clone());
         }
         if self.skipped == 0 {
-            let label = Line::from(Span::styled(shown.label, app.colors.dim));
+            let label = Line::from(Span::styled(shown.label, app.ui.colors.dim));
             frame.render_widget(label, self.inset(EDGE, 0));
         }
         if let Some(style) = self.marked {
@@ -619,7 +619,7 @@ impl ItemShown {
         let value = shown.value.scroll((self.skipped, 0));
         field(
             frame,
-            app,
+            &app.ui,
             boxed,
             value,
             shown.picks.then_some(Icon::Opened),
@@ -636,7 +636,7 @@ impl ItemShown {
     fn draw_listed(self, frame: &mut Frame, app: &mut App, row: ListedRow, version_at: (u16, u16)) {
         let place = self.place;
         if let Some(target) = &self.target {
-            app.hits.add(place, target.clone());
+            app.ui.hits.add(place, target.clone());
         }
         if let Some(style) = self.marked {
             frame.buffer_mut().set_style(place, style);
@@ -660,7 +660,7 @@ impl ItemShown {
 
     fn draw_fact(self, frame: &mut Frame, app: &mut App, fact: Fact) {
         if let Some(target) = &self.target {
-            app.hits.add(self.place, target.clone());
+            app.ui.hits.add(self.place, target.clone());
             if let Some(style) = self.marked {
                 frame.buffer_mut().set_style(self.place, style);
             }
@@ -681,10 +681,13 @@ fn draw_item(
     is_selected: bool,
 ) {
     let Visible { place, skipped } = visible;
-    let hovered = app.pointer.is_some_and(|pointer| place.contains(pointer));
+    let hovered = app
+        .ui
+        .pointer
+        .is_some_and(|pointer| place.contains(pointer));
     let marked = match (is_selected, hovered) {
-        (true, _) => Some(app.colors.selected),
-        (_, true) => Some(app.colors.hover),
+        (true, _) => Some(app.ui.colors.selected),
+        (_, true) => Some(app.ui.colors.hover),
         _ => None,
     };
     let shown = ItemShown {

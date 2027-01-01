@@ -1,6 +1,6 @@
 use ratatui::crossterm::event::KeyCode;
 
-use crate::app::{App, Page, ProjectFocus, ProjectView, Tab};
+use crate::app::{App, HelpPage, Page, ProjectFocus, ProjectView, Tab};
 
 impl App {
     pub(crate) fn is_picking_a_version_in_the_panel(&self, view: &ProjectView) -> bool {
@@ -21,7 +21,7 @@ impl App {
         };
 
         match view.focus {
-            ProjectFocus::Button if self.page_action(view).is_none() => ProjectFocus::Tabs,
+            ProjectFocus::Button if self.pack.page_action(view).is_none() => ProjectFocus::Tabs,
             ProjectFocus::Body if has_nothing_to_enter => ProjectFocus::Tabs,
             focus => focus,
         }
@@ -36,13 +36,13 @@ impl App {
             | KeyCode::Char('h') => self.back(),
             KeyCode::Enter => self.act_on_project_row(),
             KeyCode::Char('o') => self.open_first_link(),
-            KeyCode::Char('?') => self.open_page(Page::Help { scroll: 0 }),
+            KeyCode::Char('?') => self.open_page(Page::Help(HelpPage::default())),
             code => self.move_by_key(code),
         }
     }
 
     pub(crate) fn on_project_key(&mut self, code: KeyCode) {
-        let is_browsing = self.is_browsing();
+        let is_browsing = self.pack.is_browsing();
         let is_in_the_panel = self
             .project()
             .is_some_and(|view| self.is_picking_a_version_in_the_panel(view));
@@ -55,9 +55,9 @@ impl App {
             KeyCode::Tab => self.cycle_tab(1),
             KeyCode::BackTab => self.cycle_tab(-1),
             KeyCode::Char('a') if !is_browsing => self.add_project(None),
-            KeyCode::Char('q') if is_browsing => self.quit(),
+            KeyCode::Char('q') if is_browsing => self.ui.quit(),
             KeyCode::Char('o') => self.open_first_link(),
-            KeyCode::Char('?') if !is_browsing => self.open_page(Page::Help { scroll: 0 }),
+            KeyCode::Char('?') if !is_browsing => self.open_page(Page::Help(HelpPage::default())),
             code => match self.project().map(|view| self.project_focus(view)) {
                 Some(ProjectFocus::Button) => self.on_page_button_key(code),
                 Some(ProjectFocus::Tabs) => self.on_tab_row_key(code),
@@ -156,7 +156,7 @@ impl App {
         let page = self.project().and_then(ProjectView::loaded);
         if let Some(link) = page.and_then(|page| page.links.first()) {
             let url = link.url.clone();
-            self.open_link(url);
+            self.ui.open_link(url);
         }
     }
 

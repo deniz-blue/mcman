@@ -15,13 +15,13 @@ impl App {
     pub(crate) fn body_picture_key(&self, url: &str, width: Option<u32>) -> PictureKey {
         let column = columns_of_the_body(self.columns_of_the_page());
         let columns = width.map_or(column, |width| {
-            let cell = u32::from(self.pictures.cell().0);
+            let cell = u32::from(self.ui.pictures.cell().0);
 
             u16::try_from(width.div_ceil(cell))
                 .unwrap_or(column)
                 .min(column)
         });
-        let rows = if self.pictures.was_shown_empty(url) {
+        let rows = if self.ui.pictures.was_shown_empty(url) {
             ROWS_KEPT_FOR_A_LATE_PICTURE
         } else {
             PICTURE_ROWS
@@ -43,7 +43,7 @@ impl App {
         let Some(page) = view.loaded().filter(|_| !is_hidden) else {
             return;
         };
-        let wanted: Vec<PictureKey> = if self.pictures.are_shown() {
+        let wanted: Vec<PictureKey> = if self.ui.pictures.are_shown() {
             markdown::pictures_in(&page.body, &bases_of(page))
                 .into_iter()
                 .map(|picture| self.body_picture_key(&picture.url, picture.width))
@@ -53,9 +53,9 @@ impl App {
         };
         let since = view.waiting_since.unwrap_or(now);
         for key in &wanted {
-            self.pictures.want(key);
+            self.ui.pictures.want(key);
         }
-        let is_ready = wanted.iter().all(|key| self.pictures.is_settled(key))
+        let is_ready = wanted.iter().all(|key| self.ui.pictures.is_settled(key))
             || now.duration_since(since) >= LONGEST_WAIT_FOR_PICTURES;
 
         if let Some(view) = self.project_mut() {

@@ -113,7 +113,7 @@ impl App {
     }
 
     pub(crate) fn on_naming_key(&mut self, key: KeyEvent) {
-        self.notice = None;
+        self.ui.notice = None;
         match key.code {
             KeyCode::Esc => return self.back(),
             KeyCode::Enter => {
@@ -170,10 +170,10 @@ impl App {
             return;
         };
         let (id, field, undo_to) = (naming.id.clone(), naming.field.clone(), naming.undo_to);
-        let Some(entry) = self.entry_by_id(&id) else {
+        let Some(entry) = self.pack.entry_by_id(&id) else {
             return;
         };
-        let fields = self.document.fields(&entry.id);
+        let fields = self.pack.document.fields(&entry.id);
         let written = |name: &str| {
             fields
                 .iter()
@@ -199,41 +199,38 @@ impl App {
                 self.edit(&set("path", build_path(name)));
             }
         }
-        let Some((before, _)) = self.history.get(undo_to) else {
+        let Some((before, _)) = self.pack.history.get(undo_to) else {
             return;
         };
-        if let Some(after) = self.document.manifest() {
+        if let Some(after) = self.pack.document.manifest() {
             let known = before.manifest().map(KdlPack::problems).unwrap_or_default();
             let mistakes = introduced_problems(known, after.problems());
             if let Some(mistake) = mistakes.first() {
                 let mistake = problem_line(after, mistake);
 
-                return self.complain(mistake);
+                return self.ui.complain(mistake);
             }
         }
-        self.history.truncate(undo_to + 1);
+        self.pack.history.truncate(undo_to + 1);
         self.pages.pop();
         self.reveal(&id);
     }
 
-    pub(crate) fn take_back_if_unnamed(&mut self, closed: Page) {
-        let Page::Naming(naming) = closed else {
-            return;
-        };
-        self.history.truncate(naming.undo_to + 1);
-        if let Some((document, cursor)) = self.history.pop() {
-            self.document = document;
-            self.cursor = cursor;
+    pub(crate) fn take_back_if_unnamed(&mut self, naming: Naming) {
+        self.pack.history.truncate(naming.undo_to + 1);
+        if let Some((document, cursor)) = self.pack.history.pop() {
+            self.pack.document = document;
+            self.tree.cursor = cursor;
             self.reread();
         }
     }
 
     pub(crate) fn document_as_kept(&self) -> &dyn PackDocument {
         let before = self.pages.iter().find_map(|page| match page {
-            Page::Naming(naming) => self.history.get(naming.undo_to),
+            Page::Naming(naming) => self.pack.history.get(naming.undo_to),
             _ => None,
         });
 
-        before.map_or(self.document.as_ref(), |(before, _)| before.as_ref())
+        before.map_or(self.pack.document.as_ref(), |(before, _)| before.as_ref())
     }
 }

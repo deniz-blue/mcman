@@ -162,20 +162,20 @@ impl Menu {
 }
 
 pub fn bordered(frame: &mut Frame, place: Rect, app: &mut App) -> Rect {
-    let set = match app.icons() {
+    let set = match app.ui.icons() {
         IconSet::Plain => ASCII_BORDER,
         _ => border::PLAIN,
     };
     let block = Block::bordered()
         .border_set(set)
-        .border_style(app.colors.dim)
-        .style(app.colors.raised);
+        .border_style(app.ui.colors.dim)
+        .style(app.ui.colors.raised);
     let inner = block.inner(place);
 
     end_the_wide_characters_left_of(frame, place);
     frame.render_widget(Clear, place);
     frame.render_widget(block, place);
-    app.hits.add(place, ClickTarget::Popup);
+    app.ui.hits.add(place, ClickTarget::Popup);
 
     inner
 }
@@ -193,13 +193,13 @@ pub fn list(
         let Some(row) = row else {
             continue;
         };
-        let hovered = app.pointer.is_some_and(|pointer| row.contains(pointer));
+        let hovered = app.ui.pointer.is_some_and(|pointer| row.contains(pointer));
         let style = match (selected == Some(index), hovered) {
-            (true, _) => app.colors.selected,
-            (_, true) => app.colors.hover,
+            (true, _) => app.ui.colors.selected,
+            (_, true) => app.ui.colors.hover,
             _ => Style::default(),
         };
-        app.hits.add(row, ClickTarget::MenuItem(index));
+        app.ui.hits.add(row, ClickTarget::MenuItem(index));
         frame.render_widget(line.style(style), row);
     }
 }

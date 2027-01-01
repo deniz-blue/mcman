@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use mcman_edit::{Entry, EntryId};
 
-use crate::app::{App, Page};
+use crate::app::{tree::TreePage, ui::Ui, App, Page};
 
 pub(crate) const NARROWEST_WITH_A_PANEL: u16 = 110;
 pub(crate) const SETTLES_AFTER: Duration = Duration::from_millis(150);
@@ -18,10 +18,21 @@ fn fits_in_the_panel(depth: usize, page: &Page) -> bool {
     match page {
         Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_) => depth == 0,
         Page::Pick(_) => depth > 0,
-        Page::Destination { moving, .. } => depth > 0 && moving.is_some(),
+        Page::Destination(page) => depth > 0 && page.moving.is_some(),
         Page::Entry(_) | Page::Play(_) => true,
         Page::Project(view) => depth > 0 && view.picks_a_version,
-        _ => false,
+        Page::Tree
+        | Page::Details(_)
+        | Page::Preview(_)
+        | Page::Add(_)
+        | Page::Choose(_)
+        | Page::Confirm(_)
+        | Page::Diff { .. }
+        | Page::Help(_)
+        | Page::Settings(_)
+        | Page::SettingChoice(_)
+        | Page::Findings(_)
+        | Page::SaveAs(_) => false,
     }
 }
 
@@ -29,8 +40,8 @@ impl App {
     pub(crate) fn has_panel(&self) -> bool {
         let mut pages = self.pages.iter().enumerate();
 
-        self.frame_columns >= NARROWEST_WITH_A_PANEL
-            && !self.is_browsing()
+        self.ui.frame_columns >= NARROWEST_WITH_A_PANEL
+            && !self.pack.is_browsing()
             && pages.all(|(depth, page)| fits_in_the_panel(depth, page))
     }
 
@@ -42,39 +53,48 @@ impl App {
         self.add_menu().is_some() || self.naming().is_some() || self.palette().is_some()
     }
 
-    pub(crate) fn panel_columns(&self) -> u16 {
-        self.frame_columns / 3
-    }
-
     fn id_in_panel(&self) -> Option<&EntryId> {
         let opened = self.pages.iter().rev().find_map(|page| match page {
             Page::Entry(page) => Some(&page.id),
             Page::Play(page) => Some(&page.entry),
-            _ => None,
+            Page::Tree
+            | Page::Details(_)
+            | Page::AddMenu(_)
+            | Page::Naming(_)
+            | Page::Pick(_)
+            | Page::Project(_)
+            | Page::Preview(_)
+            | Page::Add(_)
+            | Page::Choose(_)
+            | Page::Confirm(_)
+            | Page::Destination(_)
+            | Page::Diff { .. }
+            | Page::Help(_)
+            | Page::Settings(_)
+            | Page::SettingChoice(_)
+            | Page::Commands(_)
+            | Page::Findings(_)
+            | Page::SaveAs(_) => None,
         });
 
         opened.or_else(|| self.current().map(|entry| &entry.id))
     }
 
     pub(crate) fn entry_in_panel(&self) -> Option<Entry> {
-        self.entry_by_id(self.id_in_panel()?)
-    }
-
-    pub(crate) fn has_cursor_settled(&self) -> bool {
-        self.cursor_rest.has_settled
+        self.pack.entry_by_id(self.id_in_panel()?)
     }
 
     pub(super) fn watch_the_cursor(&mut self, now: Instant) {
         let on = self.id_in_panel().cloned();
-        if self.cursor_rest.on != on || self.cursor_rest.since.is_none() {
-            self.cursor_rest = CursorRest {
+        if self.tree.cursor_rest.on != on || self.tree.cursor_rest.since.is_none() {
+            self.tree.cursor_rest = CursorRest {
                 on,
                 since: Some(now),
                 has_settled: false,
             };
         }
-        let since = self.cursor_rest.since.unwrap_or(now);
-        self.cursor_rest.has_settled = now.duration_since(since) >= SETTLES_AFTER;
+        let since = self.tree.cursor_rest.since.unwrap_or(now);
+        self.tree.cursor_rest.has_settled = now.duration_since(since) >= SETTLES_AFTER;
     }
 
     pub(super) fn leave_the_panel(&mut self) {
@@ -91,5 +111,17 @@ impl App {
             let id = page.id.clone();
             self.reveal(&id);
         }
+    }
+}
+
+impl Ui {
+    pub(crate) fn panel_columns(&self) -> u16 {
+        self.frame_columns / 3
+    }
+}
+
+impl TreePage {
+    pub(crate) fn has_cursor_settled(&self) -> bool {
+        self.cursor_rest.has_settled
     }
 }
