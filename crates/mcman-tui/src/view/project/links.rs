@@ -17,6 +17,12 @@ use crate::{
 
 const GAP: u16 = 2;
 
+struct LinkRow {
+    name: String,
+    address: String,
+    url: String,
+}
+
 fn icon_of(url: &str) -> Icon {
     let host = Url::parse(url).ok().and_then(|url| {
         let host = url.host_str()?;
@@ -60,47 +66,51 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     };
     let selected = view.link;
     let is_focused = app.project_focus(view) == ProjectFocus::Body;
-    let rows: Vec<(String, String, String)> = page
+    let rows: Vec<LinkRow> = page
         .links
         .iter()
-        .map(|link| (named(app, link), address(link).to_owned(), link.url.clone()))
+        .map(|link| LinkRow {
+            name: named(app, link),
+            address: address(link).to_owned(),
+            url: link.url.clone(),
+        })
         .collect();
-    let names = rows.iter().map(|(name, ..)| name.width()).max();
+    let names = rows.iter().map(|row| row.name.width()).max();
     let names = names.unwrap_or(0) as u16 + GAP;
     let address_width = area.width.saturating_sub(names + 1).max(1);
     let heights: Vec<u16> = rows
         .iter()
-        .map(|(_, address, _)| {
-            let text = Paragraph::new(address.as_str()).wrap(Wrap { trim: true });
+        .map(|row| {
+            let text = Paragraph::new(row.address.as_str()).wrap(Wrap { trim: true });
 
             wrapped_rows(&text, address_width)
         })
         .collect();
     let places = column::places(area, &heights, selected);
 
-    for (index, ((name, address, url), row)) in rows.into_iter().zip(places).enumerate() {
-        let Some(row) = row else {
+    for (index, (row, place)) in rows.into_iter().zip(places).enumerate() {
+        let Some(place) = place else {
             continue;
         };
-        if let Some(highlight) = app.ui.highlight_of(row, index == selected && is_focused) {
-            frame.buffer_mut().set_style(row, highlight);
+        if let Some(highlight) = app.ui.highlight_of(place, index == selected && is_focused) {
+            frame.buffer_mut().set_style(place, highlight);
         }
-        app.ui.drawn.hits.add(row, ClickTarget::Link(url));
+        app.ui.drawn.hits.add(place, ClickTarget::Link(row.url));
         let name_place = Rect {
-            x: row.x + 1,
+            x: place.x + 1,
             width: names,
             height: 1,
-            ..row
+            ..place
         }
-        .intersection(row);
-        frame.render_widget(Line::from(Span::raw(name)), name_place);
+        .intersection(place);
+        frame.render_widget(Line::from(Span::raw(row.name)), name_place);
         let address_place = Rect {
-            x: row.x + 1 + names,
+            x: place.x + 1 + names,
             width: address_width,
-            ..row
+            ..place
         }
-        .intersection(row);
-        let written = Paragraph::new(Span::styled(address, app.ui.colors.accent));
+        .intersection(place);
+        let written = Paragraph::new(Span::styled(row.address, app.ui.colors.accent));
         frame.render_widget(written.wrap(Wrap { trim: true }), address_place);
     }
 }
