@@ -74,6 +74,13 @@ impl TargetEntry {
         }
     }
 
+    pub fn declared_addon(&self) -> Option<&AddonSource> {
+        match self.declared_as {
+            DeclaredAs::Use => self.resolved.addon.as_ref(),
+            DeclaredAs::Include(_) | DeclaredAs::Package(_) => None,
+        }
+    }
+
     pub fn reads_local_files(&self) -> bool {
         let inputs = self.resolved.input.values();
 

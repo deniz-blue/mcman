@@ -109,6 +109,14 @@ impl File {
         self.meta.clone().unwrap_or_default()
     }
 
+    pub fn is_same_file_as(&self, other: &Self) -> bool {
+        match (self.download(), other.download()) {
+            (Some(ours), Some(theirs)) => ours.is_same_file_as(&theirs),
+            (None, None) => self.checksums == other.checksums,
+            (Some(_), None) | (None, Some(_)) => false,
+        }
+    }
+
     pub fn source(&self) -> &RelativePath {
         self.from.as_ref().unwrap_or(&self.path)
     }

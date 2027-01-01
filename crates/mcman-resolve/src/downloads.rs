@@ -1,5 +1,4 @@
 use crate::file_name::FileName;
-use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{
         download::DownloadAddon, git::abbreviated_commit, modrinth::looks_like_version_id,
@@ -20,44 +19,45 @@ fn source_of_file_at(url: &str) -> Option<AddonSource> {
 }
 
 pub struct EntryDownloads {
-    pub main: Option<DownloadAddon>,
+    pub files: Vec<DownloadAddon>,
     pub source_in_url: Option<AddonSource>,
-    pub file_names: Vec<String>,
     pub project_in_name: Option<String>,
     pub commit: Option<String>,
 }
 
 impl EntryDownloads {
     pub fn of(entry: &Entry) -> Self {
-        let downloads: Vec<DownloadAddon> =
-            entry.downloads().chain(entry.input_downloads()).collect();
-        let file_names = downloads
-            .iter()
-            .filter_map(|download| download.path.file_name())
-            .map(str::to_owned)
-            .collect();
-        let main = downloads.into_iter().next();
+        let files: Vec<DownloadAddon> = entry.downloads().chain(entry.input_downloads()).collect();
+        let main = files.first();
         let project_in_name = main
-            .as_ref()
             .and_then(|download| download.path.file_name())
             .map(|name| FileName::read(name).project.to_owned());
 
         Self {
-            source_in_url: main
-                .as_ref()
-                .and_then(|download| source_of_file_at(&download.url)),
-            main,
-            file_names,
+            source_in_url: main.and_then(|download| source_of_file_at(&download.url)),
             project_in_name,
             commit: commit_of(entry),
+            files,
         }
     }
 
-    pub fn folder_under(&self, directory: &RelativePath) -> RelativePath {
-        match &self.main {
-            Some(download) => directory.join(&download.path.parent().unwrap_or_default()),
-            None => directory.clone(),
-        }
+    pub fn main(&self) -> Option<&DownloadAddon> {
+        self.files.first()
+    }
+
+    pub fn file_name(&self) -> Option<&str> {
+        self.files
+            .iter()
+            .find_map(|download| download.path.file_name())
+    }
+
+    /// `version`, or else what the file name says.
+    pub fn version_label(&self, declared: Option<&AddonSource>) -> Option<String> {
+        self.version(declared).or_else(|| {
+            let read = FileName::read(self.file_name()?);
+
+            read.version.map(str::to_owned)
+        })
     }
 
     pub fn version(&self, declared: Option<&AddonSource>) -> Option<String> {
@@ -104,13 +104,4 @@ fn version_of_source(source: &AddonSource) -> Option<String> {
         AddonSource::Jenkins(_) => Some(format!("build {version}")),
         _ => Some(version.to_owned()),
     }
-}
-
-pub(crate) fn version_label(source: &AddonSource, entry: &Entry) -> Option<String> {
-    let downloads = EntryDownloads::of(entry);
-
-    downloads.version(Some(source)).or_else(|| {
-        let file_name = downloads.file_names.first()?;
-        FileName::read(file_name).version.map(str::to_owned)
-    })
 }

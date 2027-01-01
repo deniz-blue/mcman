@@ -10,7 +10,7 @@ use miette::SourceSpan;
 
 use crate::{
     addon::{ResolveAddon, ResolveContext},
-    downloads::version_label,
+    downloads::EntryDownloads,
     error::{ProviderError, ResolveError},
     include::resolve_include,
     jobs::SharedEntry,
@@ -110,7 +110,7 @@ impl ResolvableEntry for AddonKey<'_> {
         let version = resolved.version_number.or_else(|| {
             let exact = resolved.entry.addon.as_ref()?;
 
-            version_label(exact, &resolved.entry)
+            EntryDownloads::of(&resolved.entry).version_label(Some(exact))
         });
         let name = self.name();
         let shown_as = match version {

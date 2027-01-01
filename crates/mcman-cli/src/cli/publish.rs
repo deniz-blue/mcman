@@ -10,10 +10,7 @@ use clap::{
 use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{addons::channel::Channel, manifest::TargetMeta};
-use mcman_ops::{
-    diff::revision::LockfileVersion,
-    project::targets::{self, BuiltTarget},
-};
+use mcman_ops::project::targets::{self, BuiltTarget};
 use mcman_output::{bytes, TaskReporter};
 use mcman_publish::{
     certificate::CertificateFingerprint,
@@ -25,10 +22,12 @@ use mcman_publish::{
 use mcman_resolve::{
     context::AppContext,
     identified::{AddonDownload, IdentifiedFiles},
+    locking::LockedLines,
     package_cache::object_file::ObjectFile,
     project::Project,
     reuse::LockfileReuse,
-    selection::TargetSelection,
+    selection::{declared_target, TargetSelection},
+    update::load_lockfile,
 };
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
@@ -159,9 +158,7 @@ impl PublishArgs {
         }
         let built = self.built(ctx, project).await?;
         let version = built.meta.get("version").cloned().unwrap_or_default();
-        let changelog = self
-            .changelog(ctx, &project.manifest_path, &built.meta)
-            .await?;
+        let changelog = self.changelog(ctx, project, &built.meta).await?;
         let channel = self.channel.unwrap_or_default();
         let pending =
             PendingRelease::prepare(ctx, page, built, channel, changelog.text.clone()).await?;
@@ -181,7 +178,7 @@ impl PublishArgs {
     async fn changelog(
         &self,
         ctx: &AppContext,
-        manifest: &Path,
+        project: &Project,
         meta: &TargetMeta,
     ) -> Result<Changelog> {
         if let Some(file) = &self.changelog {
@@ -196,8 +193,9 @@ impl PublishArgs {
             });
         }
         let version = meta.get("version").map_or("", String::as_str);
+        let manifest = &project.manifest_path;
         let (tag, before) = match previous_release(manifest, &self.target, version).await? {
-            PreviousRelease::Tagged { tag, targets } => (tag, targets),
+            PreviousRelease::Tagged { tag, target } => (tag, target),
             PreviousRelease::NotFound { reason } => {
                 return Ok(Changelog {
                     heading: format!("No changelog: {reason}."),
@@ -205,11 +203,12 @@ impl PublishArgs {
                 });
             }
         };
-        let after = LockfileVersion::File(manifest.to_owned()).read().await?;
+        let lockfile = load_lockfile(manifest).await?.unwrap_or_default();
+        let declared = declared_target(&project.flat, &self.target)?;
+        let after = LockedLines::of(&lockfile).target(declared);
 
         let listed: Vec<AddonDownload> = [&before, &after]
             .into_iter()
-            .flatten()
             .flat_map(AddonDownload::all_in)
             .collect();
         let identified = IdentifiedFiles::find(ctx, &listed).await?;
