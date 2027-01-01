@@ -7,7 +7,7 @@ use crate::{
         after_icon, below, bold, column,
         play::{
             chooser::chooser_parts,
-            parts::{draw_part, height_of, holds_the_selection, problem_rows, Part},
+            parts::{draw_part, problem_rows, Part},
             session::session_parts,
         },
     },
@@ -53,13 +53,13 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, has_title: bool) {
         parts.insert(0, Part::Gap);
     }
 
-    let heights: Vec<u16> = parts.iter().map(|part| height_of(part, width)).collect();
+    let heights: Vec<u16> = parts.iter().map(|part| part.height(width)).collect();
     let selected_ends_at = parts
         .iter()
         .zip(&heights)
         .scan(0u16, |y, (part, height)| {
             *y = y.saturating_add(*height);
-            Some((holds_the_selection(part), *y))
+            Some((part.holds_the_selection(), *y))
         })
         .find_map(|(is_selected, end)| is_selected.then_some(end))
         .unwrap_or(0);

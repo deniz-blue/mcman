@@ -1,5 +1,5 @@
 use ratatui::{
-    layout::Rect,
+    layout::{Position, Rect},
     style::Style,
     text::{Line, Span, Text},
     Frame,
@@ -83,6 +83,35 @@ impl Part {
             is_selected: false,
         }
     }
+
+    pub(super) fn height(&self, width: u16) -> u16 {
+        match self {
+            Part::Gap | Part::Prompt(_) => 1,
+            Part::Buttons(buttons) => button_places(buttons, width)
+                .last()
+                .map_or(0, |place| place.y + 1),
+            Part::Row { cells, .. } => cells
+                .iter()
+                .map(|cell| match &cell.drawn {
+                    Drawn::Words(text) => {
+                        let words = wrapped_keeping_indent(text.clone());
+
+                        wrapped_rows(&words, cell.width.max(1)).max(1)
+                    }
+                    Drawn::Spinner => 1,
+                })
+                .max()
+                .unwrap_or(1),
+        }
+    }
+
+    pub(super) fn holds_the_selection(&self) -> bool {
+        match self {
+            Part::Row { is_selected, .. } => *is_selected,
+            Part::Buttons(buttons) => buttons.iter().any(|button| button.face.is_selected),
+            Part::Gap | Part::Prompt(_) => false,
+        }
+    }
 }
 
 pub(super) fn problem_rows(app: &App, width: u16, problem: &str) -> Vec<Part> {
@@ -108,7 +137,7 @@ pub(super) fn second_column(
         .max(width / 2)
 }
 
-fn button_places(buttons: &[PlayButton], width: u16) -> Vec<(u16, u16)> {
+fn button_places(buttons: &[PlayButton], width: u16) -> Vec<Position> {
     let (mut x, mut y) = (0, 0);
 
     buttons
@@ -118,41 +147,12 @@ fn button_places(buttons: &[PlayButton], width: u16) -> Vec<(u16, u16)> {
             if x > 0 && x + wide > width {
                 (x, y) = (0, y + 2);
             }
-            let place = (x, y);
+            let place = Position::new(x, y);
             x += wide + 2;
 
             place
         })
         .collect()
-}
-
-pub(super) fn height_of(part: &Part, width: u16) -> u16 {
-    match part {
-        Part::Gap | Part::Prompt(_) => 1,
-        Part::Buttons(buttons) => button_places(buttons, width)
-            .last()
-            .map_or(0, |(_, y)| y + 1),
-        Part::Row { cells, .. } => cells
-            .iter()
-            .map(|cell| match &cell.drawn {
-                Drawn::Words(text) => {
-                    let words = wrapped_keeping_indent(text.clone());
-
-                    wrapped_rows(&words, cell.width.max(1)).max(1)
-                }
-                Drawn::Spinner => 1,
-            })
-            .max()
-            .unwrap_or(1),
-    }
-}
-
-pub(super) fn holds_the_selection(part: &Part) -> bool {
-    match part {
-        Part::Row { is_selected, .. } => *is_selected,
-        Part::Buttons(buttons) => buttons.iter().any(|button| button.face.is_selected),
-        Part::Gap | Part::Prompt(_) => false,
-    }
 }
 
 fn draw_prompt(frame: &mut Frame, place: Rect, app: &App, input: &Input) {
@@ -186,14 +186,14 @@ fn draw_buttons(
 ) {
     let Visible { place, skipped } = visible;
     let places = button_places(&buttons, inside_the_margins(place).width);
-    for (one, (x, y)) in buttons.into_iter().zip(places) {
-        let Some(y) = y.checked_sub(skipped) else {
+    for (one, within) in buttons.into_iter().zip(places) {
+        let Some(y) = within.y.checked_sub(skipped) else {
             continue;
         };
         let at = Rect {
-            x: place.x + x,
+            x: place.x + within.x,
             y: place.y + y,
-            width: place.width.saturating_sub(x),
+            width: place.width.saturating_sub(within.x),
             height: 1,
         }
         .intersection(area);
