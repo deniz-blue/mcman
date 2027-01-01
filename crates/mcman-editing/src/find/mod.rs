@@ -1,4 +1,4 @@
-use mcman_model::addons::{github::RepositoryName, AddonKind, AddonSource};
+use mcman_model::addons::{github::GitHubAddon, AddonKind, AddonSource};
 use std::path::PathBuf;
 
 use mcman_edit::{PackHeader, ReleaseFile};
@@ -77,12 +77,9 @@ pub enum NextStep {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GitHubListing {
-    Releases {
-        repository: RepositoryName,
-    },
+    Releases(GitHubAddon),
     Assets {
-        repository: RepositoryName,
-        tag: String,
+        release: GitHubAddon,
         is_latest: bool,
         assets: Vec<String>,
     },
@@ -109,12 +106,11 @@ pub async fn search(ctx: &AppContext, request: &FindRequest) -> Result<Vec<Searc
 
 pub async fn open(ctx: &AppContext, listing: &GitHubListing) -> Result<Vec<SearchResult>> {
     match listing {
-        GitHubListing::Releases { repository } => github::releases(ctx, repository).await,
+        GitHubListing::Releases(addon) => github::releases(ctx, &addon.repository).await,
         GitHubListing::Assets {
-            repository,
-            tag,
+            release,
             is_latest,
             assets,
-        } => Ok(github::assets(repository, tag, *is_latest, assets)),
+        } => Ok(github::assets(release, *is_latest, assets)),
     }
 }

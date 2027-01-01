@@ -14,7 +14,7 @@ const CHECKSUM_FILES: [&str; 5] = [".asc", ".md5", ".sha1", ".sha256", ".sha512"
 fn releases_of_repository(repository: RepositoryName) -> SearchResult {
     SearchResult::new(
         repository.to_string(),
-        NextStep::Open(GitHubListing::Releases { repository }),
+        NextStep::Open(GitHubListing::Releases(GitHubAddon::latest_of(repository))),
     )
 }
 
@@ -25,15 +25,10 @@ pub async fn find(
 ) -> Result<Vec<SearchResult>> {
     let text = request.text.trim();
 
-    if let Some(AddonSource::GitHub(GitHubAddon {
-        repository,
-        tag,
-        asset,
-    })) = written
-    {
-        return match tag {
-            Some(tag) => tagged(ctx, &repository, &tag, asset).await,
-            None => Ok(vec![releases_of_repository(repository)]),
+    if let Some(AddonSource::GitHub(addon)) = written {
+        return match &addon.tag {
+            Some(tag) => tagged(ctx, &addon, tag).await,
+            None => Ok(vec![releases_of_repository(addon.repository)]),
         };
     }
     if let Ok(repository) = text.parse() {
@@ -64,12 +59,8 @@ pub async fn find(
         .collect())
 }
 
-async fn tagged(
-    ctx: &AppContext,
-    repository: &RepositoryName,
-    tag: &str,
-    asset: Option<String>,
-) -> Result<Vec<SearchResult>> {
+async fn tagged(ctx: &AppContext, written: &GitHubAddon, tag: &str) -> Result<Vec<SearchResult>> {
+    let repository = &written.repository;
     let release = ctx
         .github()
         .release_by_tag(repository.owner(), repository.name(), tag)
@@ -78,11 +69,16 @@ async fn tagged(
         .ok_or_else(|| miette!("{repository} has no release `{tag}`"))?;
     let names = asset_names(&release);
 
-    Ok(match asset {
-        Some(asset) if installable(&release).contains(&asset) => {
-            vec![picked(repository, tag, false, &names, &asset)]
+    let of_the_tag = GitHubAddon {
+        asset: None,
+        ..written.clone()
+    };
+
+    Ok(match &written.asset {
+        Some(asset) if installable(&release).contains(asset) => {
+            vec![picked(&of_the_tag, false, &names, asset)]
         }
-        _ => assets(repository, tag, false, &names),
+        _ => assets(&of_the_tag, false, &names),
     })
 }
 
@@ -141,8 +137,11 @@ fn listed(repository: &RepositoryName, releases: &[GitHubRelease]) -> Vec<Search
                     asset: None,
                 })),
                 _ => NextStep::Open(GitHubListing::Assets {
-                    repository: repository.clone(),
-                    tag: tag.clone(),
+                    release: GitHubAddon {
+                        repository: repository.clone(),
+                        tag: Some(tag.clone()),
+                        asset: None,
+                    },
                     is_latest,
                     assets: asset_names(release),
                 }),
@@ -163,29 +162,18 @@ fn listed(repository: &RepositoryName, releases: &[GitHubRelease]) -> Vec<Search
         .collect()
 }
 
-pub fn assets(
-    repository: &RepositoryName,
-    tag: &str,
-    is_latest: bool,
-    all: &[String],
-) -> Vec<SearchResult> {
+pub fn assets(release: &GitHubAddon, is_latest: bool, all: &[String]) -> Vec<SearchResult> {
     all.iter()
         .filter(|name| is_installable(name))
-        .map(|name| picked(repository, tag, is_latest, all, name))
+        .map(|name| picked(release, is_latest, all, name))
         .collect()
 }
 
-fn picked(
-    repository: &RepositoryName,
-    tag: &str,
-    is_latest: bool,
-    all: &[String],
-    name: &str,
-) -> SearchResult {
+fn picked(release: &GitHubAddon, is_latest: bool, all: &[String], name: &str) -> SearchResult {
     let floating = is_latest
-        .then(|| pattern_across_releases(tag, name, all))
+        .then(|| pattern_across_releases(release.tag.as_deref()?, name, all))
         .flatten();
-    let tag = floating.is_none().then(|| tag.to_owned());
+    let tag = release.tag.clone().filter(|_| floating.is_none());
     let asset = match (all.len(), floating) {
         (1, _) => None,
         (_, Some(pattern)) => Some(pattern),
@@ -195,7 +183,7 @@ fn picked(
     SearchResult::new(
         name,
         NextStep::Add(AddonSource::GitHub(GitHubAddon {
-            repository: repository.clone(),
+            repository: release.repository.clone(),
             tag,
             asset,
         })),

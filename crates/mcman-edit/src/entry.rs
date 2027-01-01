@@ -388,7 +388,10 @@ impl Entry {
         lineage.iter().rev().nth(1).map(|holder| holder.id.clone())
     }
 
-    pub fn has_addon(entries: &[Entry], kind: AddonKind, name: &str) -> bool {
+    pub fn has_addon(entries: &[Entry], addon: &AddonSource) -> bool {
+        let kind = addon.kind();
+        let name = entry_name(addon);
+
         Entry::walk(entries).any(|entry| entry.addon_kind() == Some(kind) && entry.name == name)
     }
 

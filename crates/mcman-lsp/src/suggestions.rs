@@ -7,7 +7,7 @@ use mcman_editing::{
 };
 use mcman_kdl_lsp::{CompletionSite, Document, Suggestion, SuggestionKind};
 use mcman_model::{
-    addons::{spigot::SpigotAddon, AddonKind, AddonSource},
+    addons::{github::GitHubAddon, spigot::SpigotAddon, AddonKind, AddonSource},
     manifest::Manifest,
     platform::PlatformKind,
     project_kind::ProjectKind,
@@ -93,7 +93,7 @@ async fn projects(
 fn project(found: SearchResult, typed: &str) -> Option<Suggestion> {
     let value = match &found.next_step {
         NextStep::Add(addon) => entry_name(addon),
-        NextStep::Open(GitHubListing::Releases { repository }) => repository.to_string(),
+        NextStep::Open(GitHubListing::Releases(addon)) => addon.repository.to_string(),
         NextStep::Open(GitHubListing::Assets { .. }) | NextStep::Download(_) => return None,
         NextStep::Type(text) => text.clone(),
     };
@@ -182,7 +182,7 @@ async fn github_releases(context: &AppContext, place: &CompletionSite) -> Vec<Se
     let Ok(repository) = repository.text.parse() else {
         return Vec::new();
     };
-    let listing = GitHubListing::Releases { repository };
+    let listing = GitHubListing::Releases(GitHubAddon::latest_of(repository));
 
     open(context, &listing).await.unwrap_or_default()
 }
@@ -208,7 +208,9 @@ async fn github_files(context: &AppContext, place: &CompletionSite) -> Vec<Sugge
             _ => None,
         })
         .find(|listing| match (listing, written) {
-            (GitHubListing::Assets { tag, .. }, Some(written)) => *tag == written.text,
+            (GitHubListing::Assets { release, .. }, Some(written)) => {
+                release.tag.as_deref() == Some(written.text.as_str())
+            }
             (GitHubListing::Assets { is_latest, .. }, None) => *is_latest,
             _ => false,
         });

@@ -95,6 +95,14 @@ pub struct GitHubAddon {
 }
 
 impl GitHubAddon {
+    pub fn latest_of(repository: RepositoryName) -> Self {
+        Self {
+            repository,
+            tag: None,
+            asset: None,
+        }
+    }
+
     pub(super) fn on_page(path: &[&str]) -> Option<Self> {
         let [owner, repository, rest @ ..] = path else {
             return None;

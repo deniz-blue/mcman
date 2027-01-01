@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use mcman_edit::{entry_name, Entry, EntryId, ReleaseFile};
+use mcman_edit::{Entry, EntryId, ReleaseFile};
 use mcman_editing::{
     describe::{AddonInfo, Descriptions},
     lookup::{EntryKey, ProjectInfo, Projects},
@@ -97,7 +97,7 @@ impl LookedUp {
                         .info(entry)
                         .is_some_and(|info| info.slug == modrinth.id)
             }),
-            addon => Entry::has_addon(entries, addon.kind(), &entry_name(addon)),
+            addon => Entry::has_addon(entries, addon),
         }
     }
 

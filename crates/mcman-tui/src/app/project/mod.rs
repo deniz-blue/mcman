@@ -3,7 +3,7 @@ mod body;
 mod keys;
 
 use mcman_editing::addable::kind_label;
-use mcman_model::addons::{github::GitHubAddon, AddonKind};
+use mcman_model::addons::AddonKind;
 use std::{rc::Rc, time::Instant};
 
 use mcman_edit::{Entry, EntryId, PackHeader};
@@ -97,13 +97,7 @@ fn project_of_result(found: &SearchResult) -> Option<AddonSource> {
     match &found.next_step {
         NextStep::Add(AddonSource::GitHub(_)) => None,
         NextStep::Add(addon) => Some(addon.clone()).filter(has_a_page),
-        NextStep::Open(GitHubListing::Releases { repository }) => {
-            Some(AddonSource::GitHub(GitHubAddon {
-                repository: repository.clone(),
-                tag: None,
-                asset: None,
-            }))
-        }
+        NextStep::Open(GitHubListing::Releases(addon)) => Some(AddonSource::GitHub(addon.clone())),
         NextStep::Open(GitHubListing::Assets { .. })
         | NextStep::Type(_)
         | NextStep::Download(_) => None,

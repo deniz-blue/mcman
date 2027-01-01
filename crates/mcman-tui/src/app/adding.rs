@@ -1,7 +1,7 @@
 use mcman_editing::addable::kinds_offered;
 use std::collections::HashMap;
 
-use mcman_edit::{entry_name, Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon};
+use mcman_edit::{Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon};
 use mcman_editing::{additions::PlannedAddons, find::SearchResult};
 use mcman_model::{
     addons::{AddonKind, AddonSource},
@@ -96,7 +96,7 @@ impl App {
             return Err("nothing is being added".to_owned());
         }
         let source = addon.kind();
-        let is_there = || Entry::has_addon(&self.pack.entries, source, &entry_name(&addon));
+        let is_there = || Entry::has_addon(&self.pack.entries, &addon);
         if source != AddonKind::Modrinth && is_there() {
             return Err(format!("{title} is already there"));
         }
