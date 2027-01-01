@@ -12,7 +12,6 @@ use crate::{
 
 pub(crate) enum ValueOf {
     Field { id: EntryId, field: EntryField },
-    Overwrite(EntryId),
     Side(SideOf),
 }
 
@@ -49,26 +48,19 @@ fn option(name: &str, note: &str, default: Option<&str>) -> PickOption {
 
 impl App {
     pub(crate) fn choose_overwrite(&mut self, entry: &Entry) {
-        let lineage = Entry::lineage(&self.pack.entries, &entry.id).unwrap_or_default();
-        let inherited = lineage
-            .iter()
-            .rev()
-            .skip(1)
-            .find_map(|above| above.meta.overwrite);
-        let unwritten = inherited.unwrap_or(true);
-        let written = entry.meta.overwrite.unwrap_or(unwritten);
-        let choices = [true, false];
-        let current = choices.iter().position(|yes| *yes == written);
-        let options = choices
-            .map(|yes| option(yes_or_no(yes), "", Some(yes_or_no(unwritten))))
-            .into();
+        let inherited = Entry::holder_of(&self.pack.entries, &entry.id)
+            .and_then(|holder| Entry::effective_overwrite(&self.pack.entries, &holder));
+        let written = entry.meta.overwrite.map(yes_or_no);
+        let field = EntryField {
+            name: OVERWRITE_PROPERTY.to_owned(),
+            value: written.map(str::to_owned),
+            default: Some(yes_or_no(inherited.unwrap_or(true)).to_owned()),
+            kind: FieldKind::YesOrNo,
+            required: false,
+            is_argument: false,
+        };
 
-        self.ui.value_menu = Some(ValueMenu {
-            of: ValueOf::Overwrite(entry.id.clone()),
-            options,
-            current,
-            selected: current.unwrap_or_default(),
-        });
+        self.ui.value_menu = ValueMenu::for_field(entry, field);
     }
 
     pub(crate) fn choose_side(&mut self, of: SideOf, written: Option<SideSetting>) {
@@ -110,11 +102,6 @@ impl App {
                     _ => value.into(),
                 });
                 let name = field.name;
-                self.edit(&Edit::SetField { id, name, value });
-            }
-            ValueOf::Overwrite(id) => {
-                let value = chosen.value.map(|value| (value == "yes").into());
-                let name = OVERWRITE_PROPERTY.to_owned();
                 self.edit(&Edit::SetField { id, name, value });
             }
             ValueOf::Side(of) => {
