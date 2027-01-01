@@ -3152,6 +3152,7 @@ dependencies = [
  "mcman-types",
  "miette 7.6.0",
  "open",
+ "palette",
  "pulldown-cmark",
  "ratatui",
  "ratatui-image",

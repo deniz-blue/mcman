@@ -1,4 +1,5 @@
 mod format;
+pub mod named_colors;
 mod row;
 mod screen;
 mod task;

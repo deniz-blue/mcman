@@ -11,6 +11,7 @@ use std::{
 use mcman_editing::{describe::may_be_looked_up_unasked, open::open_pack};
 use mcman_mmc::LauncherPlaces;
 use mcman_ops::convert::pack_file::PackFile;
+use mcman_output::named_colors::{Rgb, BLACK, WHITE};
 use mcman_resolve::context::AppContext;
 use miette::{IntoDiagnostic, Result};
 use ratatui::{
@@ -31,7 +32,7 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use crate::{
     app::{App, Browsing},
-    colors::{Colors, Rgb},
+    colors::Colors,
     pictures::Painter,
     settings::Settings,
     view::draw,
@@ -68,8 +69,8 @@ fn colors_of_the_terminal() -> TerminalColors {
         }
         Err(_) => TerminalColors {
             colors: Colors::without_colors(),
-            text: (255, 255, 255),
-            background: (0, 0, 0),
+            text: WHITE,
+            background: BLACK,
         },
     }
 }

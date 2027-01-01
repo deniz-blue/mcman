@@ -4,14 +4,13 @@ use std::{
 };
 
 use image::{imageops, imageops::FilterType, DynamicImage, ImageReader, Limits, Rgba, RgbaImage};
+use mcman_output::named_colors::{Rgb, ASSUMED_TEXT};
 use ratatui::layout::Size;
 use ratatui_image::{
     picker::{Picker, ProtocolType},
     sliced::SlicedProtocol,
     Resize,
 };
-
-use crate::colors::Rgb;
 
 const LARGEST_DECODED: u64 = 128 * 1024 * 1024;
 
@@ -26,7 +25,7 @@ impl Painter {
     pub fn new(picker: Picker, background: Rgb) -> Self {
         Self {
             picker: Arc::new(picker),
-            text_color: (208, 208, 208),
+            text_color: ASSUMED_TEXT,
             background,
         }
     }

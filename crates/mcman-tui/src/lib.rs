@@ -18,7 +18,7 @@ pub use app::{
     HelpPage, Page, PlayOptions, PlayPage, PreviewPage, Results, SettingChoicePage, SettingsPage,
     SideSetting,
 };
-pub use colors::{Colors, Rgb};
+pub use colors::Colors;
 pub use icons::{Icon, IconSet};
 pub use pictures::{Painter, PictureKey};
 pub use play_jobs::{PlayCommand, PlayJob, PlayReply};

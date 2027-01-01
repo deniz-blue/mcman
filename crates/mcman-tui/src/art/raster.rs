@@ -2,6 +2,7 @@ use image::{
     imageops::{self, FilterType},
     DynamicImage, RgbaImage,
 };
+use mcman_output::named_colors::{hex, Rgb};
 use resvg::{
     tiny_skia::{Pixmap, Transform},
     usvg::{Options, Resolvers, Tree},
@@ -9,7 +10,7 @@ use resvg::{
 
 use crate::{
     art::{Drawing, Ink},
-    colors::{visible_on, Rgb},
+    colors::visible_on,
     icons::IconSet,
 };
 
@@ -50,9 +51,7 @@ fn inked(svg: &str, ink: Ink, text: Rgb, background: Rgb) -> String {
         Ink::OfTheText => text,
         Ink::Of(wanted) => wanted,
     };
-    let (red, green, blue) = visible_on(wanted, background, VISIBLE_PICTURE);
-
-    painted(svg, &format!("#{red:02x}{green:02x}{blue:02x}"))
+    painted(svg, &hex(visible_on(wanted, background, VISIBLE_PICTURE)))
 }
 
 pub(super) fn rasterize(

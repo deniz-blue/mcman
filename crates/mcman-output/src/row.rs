@@ -7,7 +7,8 @@ use indicatif::{ProgressBar, ProgressStyle};
 
 use crate::{
     format::{byte_fraction, bytes},
-    screen::{DelayedBar, Screen, DARK_GRAY, GRAY, GUTTER, ORANGE, WHITE},
+    named_colors::{hex, OUTPUT_DETAIL, OUTPUT_GUIDE, OUTPUT_PROGRESS},
+    screen::{DelayedBar, Screen, DETAIL_STYLE, GUIDE_STYLE, GUTTER, NAME_STYLE, PROGRESS_STYLE},
     task::{Amount, Outcome},
 };
 
@@ -15,9 +16,26 @@ const NAME_COLUMN: usize = 34;
 const MAX_WIDTH: usize = 100;
 const OUTPUT_SHOW: usize = 4;
 
-const SPINNER: &str = "{spinner:.#d9a14e}";
-const GAUGE: &str = "{bar:28.#d9a14e.on_#4a443d/#4a443d.on_#4a443d}";
-const COUNT: &str = "{bar:28.#d9a14e.on_#4a443d/#4a443d.on_#4a443d} {pos}/{len}";
+#[derive(Clone, Copy)]
+enum Indicator {
+    Spinner,
+    Gauge,
+    Count,
+}
+
+impl Indicator {
+    fn template(self) -> String {
+        let done = hex(OUTPUT_PROGRESS);
+        let left = hex(OUTPUT_GUIDE);
+        let bar = format!("{{bar:28.{done}.on_{left}/{left}.on_{left}}}");
+
+        match self {
+            Self::Spinner => format!("{{spinner:.{done}}}"),
+            Self::Gauge => bar,
+            Self::Count => format!("{bar} {{pos}}/{{len}}"),
+        }
+    }
+}
 
 #[derive(Default)]
 pub struct RowText {
@@ -51,7 +69,7 @@ impl ProgressRow {
             depth,
             shown: Mutex::new(shown),
         };
-        row.bar.set_style(row.style(SPINNER));
+        row.bar.set_style(row.style(Indicator::Spinner));
         row.change(|_| {});
         screen.add_later(delayed);
 
@@ -60,7 +78,7 @@ impl ProgressRow {
 
     pub fn child(&self, name: String) -> Self {
         if self.bar.length().is_none() {
-            self.bar.set_style(self.style(COUNT));
+            self.bar.set_style(self.style(Indicator::Count));
         }
         self.bar
             .update(|state| state.set_len(state.len().map_or(1, |len| len + 1)));
@@ -78,7 +96,7 @@ impl ProgressRow {
     pub fn set_progress(&self, done: u64, total: Option<u64>) {
         if let Some(total) = total {
             if self.bar.length().is_none() {
-                self.bar.set_style(self.style(GAUGE));
+                self.bar.set_style(self.style(Indicator::Gauge));
             }
             self.bar.set_length(total);
             self.bar.set_position(done);
@@ -115,9 +133,12 @@ impl ProgressRow {
         self.shown.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn style(&self, indicator: &str) -> ProgressStyle {
+    fn style(&self, indicator: Indicator) -> ProgressStyle {
+        let indicator = indicator.template();
         let template = if self.depth == 1 {
-            format!("{{prefix}} {indicator}{{msg}} {{elapsed:.#756d63}}")
+            let detail = hex(OUTPUT_DETAIL);
+
+            format!("{{prefix}} {indicator}{{msg}} {{elapsed:.{detail}}}")
         } else {
             format!("{{prefix:{NAME_COLUMN}!}} {indicator}{{msg}}")
         };
@@ -134,7 +155,7 @@ impl ProgressRow {
 
     fn title(&self, shown: &RowText) -> String {
         if self.depth == 1 {
-            return ORANGE
+            return PROGRESS_STYLE
                 .apply_to(format!("{:>GUTTER$}", shown.name))
                 .to_string();
         }
@@ -145,9 +166,9 @@ impl ProgressRow {
         format!(
             "{:indent$}{}{}{}",
             "",
-            DARK_GRAY.apply_to(corner),
-            WHITE.apply_to(&shown.name),
-            GRAY.apply_to(note.unwrap_or_default()),
+            GUIDE_STYLE.apply_to(corner),
+            NAME_STYLE.apply_to(&shown.name),
+            DETAIL_STYLE.apply_to(note.unwrap_or_default()),
             indent = self.indent()
         )
     }
@@ -155,7 +176,7 @@ impl ProgressRow {
     fn message(&self, shown: &RowText) -> String {
         let mut message = String::new();
         if !shown.bytes.is_empty() {
-            let _ = write!(message, " {}", GRAY.apply_to(&shown.bytes));
+            let _ = write!(message, " {}", DETAIL_STYLE.apply_to(&shown.bytes));
         }
 
         let width = usize::from(Term::stderr().size().1).min(MAX_WIDTH);
@@ -165,8 +186,8 @@ impl ProgressRow {
                 message,
                 "\n{:indent$}{} {}",
                 "",
-                DARK_GRAY.apply_to("│"),
-                GRAY.apply_to(truncate_str(line, room, "")),
+                GUIDE_STYLE.apply_to("│"),
+                DETAIL_STYLE.apply_to(truncate_str(line, room, "")),
                 indent = self.indent() + 2
             );
         }

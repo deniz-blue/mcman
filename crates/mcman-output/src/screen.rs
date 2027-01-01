@@ -9,17 +9,24 @@ use std::time::{Duration, Instant};
 use console::{strip_ansi_codes, Style};
 use indicatif::{MultiProgress, ProgressBar};
 
-use crate::task::{Amount, Outcome};
+use crate::{
+    named_colors::{Rgb, OUTPUT_DETAIL, OUTPUT_GUIDE, OUTPUT_NAME, OUTPUT_PROGRESS},
+    task::{Amount, Outcome},
+};
 
 pub const GUTTER: usize = 12;
 const WARNING_WIDTH: usize = 72;
 const SHOW_AFTER: Duration = Duration::from_millis(200);
 const FRAME: Duration = Duration::from_millis(80);
 
-pub const WHITE: Style = Style::new().for_stderr().true_color(0xEF, 0xE9, 0xE1);
-pub const GRAY: Style = Style::new().for_stderr().true_color(0x75, 0x6D, 0x63);
-pub const DARK_GRAY: Style = Style::new().for_stderr().true_color(0x4A, 0x44, 0x3D);
-pub const ORANGE: Style = Style::new().for_stderr().true_color(0xD9, 0xA1, 0x4E);
+const fn printed_in((red, green, blue): Rgb) -> Style {
+    Style::new().for_stderr().true_color(red, green, blue)
+}
+
+pub const NAME_STYLE: Style = printed_in(OUTPUT_NAME);
+pub const DETAIL_STYLE: Style = printed_in(OUTPUT_DETAIL);
+pub const GUIDE_STYLE: Style = printed_in(OUTPUT_GUIDE);
+pub const PROGRESS_STYLE: Style = printed_in(OUTPUT_PROGRESS);
 
 pub struct DelayedBar {
     pub bar: ProgressBar,
@@ -98,8 +105,8 @@ impl Screen {
 impl Outcome {
     pub(crate) fn line(self, name: &str, amount: Option<Amount>, after: &str) -> String {
         let colour = match self {
-            Self::Skipped => GRAY,
-            _ => ORANGE,
+            Self::Skipped => DETAIL_STYLE,
+            _ => PROGRESS_STYLE,
         };
         let label = colour.apply_to(format!("{:>GUTTER$}", self.to_string()));
         let amount = amount
@@ -108,8 +115,8 @@ impl Outcome {
 
         format!(
             "{label} {}{}",
-            WHITE.apply_to(name),
-            GRAY.apply_to(format!("{amount}{after}"))
+            NAME_STYLE.apply_to(name),
+            DETAIL_STYLE.apply_to(format!("{amount}{after}"))
         )
     }
 }

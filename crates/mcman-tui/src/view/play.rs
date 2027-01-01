@@ -7,6 +7,7 @@ use mcman_ops::{
     play::{own_files::OwnFiles, ListedInstance},
     pull::change::{Change, Event, PullAction},
 };
+use mcman_output::named_colors::CHANGED_MARK;
 use ratatui::{
     layout::Rect,
     style::Style,
@@ -40,7 +41,6 @@ const CHANGE_DETAILS: u16 = 30;
 const CHECKBOX: u16 = 3;
 const NAME_OF_A_CHANGE: u16 = 6;
 const MOVED_IN: u16 = 4;
-const YELLOW: (u8, u8, u8) = (230, 196, 90);
 const BUTTON_PADDING: u16 = 4;
 
 enum Drawn {
@@ -362,7 +362,7 @@ fn mark_of(app: &App, event: Event) -> Span<'static> {
         Event::Added => Span::styled("+", app.ui.colors.good),
         Event::Removed | Event::Disabled => Span::styled("-", app.ui.colors.bad),
         Event::NewVersion | Event::Changed | Event::Renamed => {
-            Span::styled("~", app.ui.colors.tint(YELLOW))
+            Span::styled("~", app.ui.colors.tint(CHANGED_MARK))
         }
     }
 }

@@ -24,6 +24,7 @@ shell-words = "1.1"
 html2text = "0.17"
 lol_html = "3"
 open = "5"
+palette = { version = "0.7", default-features = false, features = ["std"] }
 image = { version = "0.25", default-features = false, features = [
 	"gif",
 	"jpeg",

@@ -1,17 +1,11 @@
+use mcman_output::named_colors::{
+    Rgb, ACCENT_ON_DARK, ACCENT_ON_LIGHT, BLACK, DONE_OR_ADDED, FAILED_OR_REMOVED, FILE_OR_CONTROL,
+    WHITE,
+};
+use palette::{color_difference::Wcag21RelativeContrast, Srgb};
 use ratatui::style::{Color, Modifier, Style};
 
-pub type Rgb = (u8, u8, u8);
-
 const READABLE: f64 = 4.5;
-const BLACK: Rgb = (0, 0, 0);
-const WHITE: Rgb = (255, 255, 255);
-
-pub const TARGET: Rgb = (230, 196, 90);
-pub const INCLUDE: Rgb = (161, 180, 248);
-pub const GROUP: Rgb = (213, 156, 200);
-pub const ADDON: Rgb = (137, 205, 195);
-pub const PLATFORM: Rgb = (143, 208, 138);
-pub const FILES: Rgb = (139, 154, 171);
 
 #[derive(Clone, Copy, Debug)]
 pub struct Colors {
@@ -126,10 +120,17 @@ impl Colors {
             },
         };
         let readable = |wanted: Rgb| text.readable(wanted);
-        let either = |on_dark, on_light| readable(if dark { on_dark } else { on_light });
+        let keeping_the_hue = TextOn {
+            strongest: lit,
+            ..text
+        };
 
-        let accent = either((196, 167, 255), (104, 60, 180));
-        let bad = either((255, 135, 150), (176, 24, 45));
+        let accent = readable(if dark {
+            ACCENT_ON_DARK
+        } else {
+            ACCENT_ON_LIGHT
+        });
+        let bad = keeping_the_hue.readable(FAILED_OR_REMOVED);
         let filled = Style::new().bg(rgb(button)).add_modifier(Modifier::BOLD);
         let focused = |fill: Style| Style {
             bg: fill.fg,
@@ -142,8 +143,8 @@ impl Colors {
             text_on: Some(text),
             dim: readable(mix(background, foreground, 0.55)),
             accent,
-            from_disk: readable(FILES),
-            good: either((135, 222, 150), (20, 112, 45)),
+            from_disk: readable(FILE_OR_CONTROL),
+            good: keeping_the_hue.readable(DONE_OR_ADDED),
             bad,
             selected: Style::new().bg(rgb(selected)),
             hover: Style::new().bg(rgb(hover)),
@@ -176,6 +177,10 @@ fn rgb((r, g, b): Rgb) -> Color {
     Color::Rgb(r, g, b)
 }
 
+fn srgb(color: Rgb) -> Srgb<f64> {
+    Srgb::<u8>::from(color).into_format()
+}
+
 fn mix(from: Rgb, to: Rgb, share: f64) -> Rgb {
     let channel = |from: u8, to: u8| {
         (f64::from(from) + (f64::from(to) - f64::from(from)) * share).round() as u8
@@ -188,23 +193,10 @@ fn mix(from: Rgb, to: Rgb, share: f64) -> Rgb {
     )
 }
 
-/// WCAG 2's relative luminance.
-fn luminance((r, g, b): Rgb) -> f64 {
-    let linear = |channel: u8| {
-        let channel = f64::from(channel) / 255.0;
-
-        if channel <= 0.04045 {
-            channel / 12.92
-        } else {
-            ((channel + 0.055) / 1.055).powf(2.4)
-        }
-    };
-
-    0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+fn luminance(color: Rgb) -> f64 {
+    srgb(color).relative_luminance().luma
 }
 
 fn contrast(a: Rgb, b: Rgb) -> f64 {
-    let (a, b) = (luminance(a), luminance(b));
-
-    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    srgb(a).relative_contrast(srgb(b))
 }
