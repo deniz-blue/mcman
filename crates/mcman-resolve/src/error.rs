@@ -251,6 +251,10 @@ pub enum ProviderError {
     #[diagnostic(code(mcman::selected_twice))]
     SelectedTwice { path: String },
 
+    #[error("two inputs write `{path}`")]
+    #[diagnostic(code(mcman::written_by_two_inputs))]
+    WrittenByTwoInputs { path: String },
+
     #[error("a manifest read from a url has no local files beside it")]
     #[diagnostic(code(mcman::local_file_of_remote_manifest))]
     LocalFileOfRemoteManifest,

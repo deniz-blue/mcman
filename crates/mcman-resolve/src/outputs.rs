@@ -71,7 +71,7 @@ impl<'a> PackageOutput<'a> {
                 .iter()
                 .map(|selection| File::copied(selection.from.clone(), selection.destination()));
 
-            return written_once(picked.collect());
+            return written_once(picked.collect(), selected_twice);
         }
         let found: Vec<RelativePath> = self
             .inputs
@@ -90,7 +90,7 @@ impl<'a> PackageOutput<'a> {
                 .any(|input| matches!(input.addon, Some(AddonSource::Git(_))));
 
             return if checks_out {
-                written_once(all)
+                written_once(all, written_by_two_inputs)
             } else {
                 Ok(all)
             };
@@ -106,21 +106,30 @@ impl<'a> PackageOutput<'a> {
                 });
             }
 
-            picked.extend(selected);
+            picked.extend(written_once(selected, written_by_two_inputs)?);
         }
 
-        written_once(picked)
+        written_once(picked, selected_twice)
     }
 }
 
-fn written_once(files: Vec<File>) -> Result<Vec<File>, ProviderError> {
+fn selected_twice(path: String) -> ProviderError {
+    ProviderError::SelectedTwice { path }
+}
+
+fn written_by_two_inputs(path: String) -> ProviderError {
+    ProviderError::WrittenByTwoInputs { path }
+}
+
+fn written_once(
+    files: Vec<File>,
+    twice: fn(String) -> ProviderError,
+) -> Result<Vec<File>, ProviderError> {
     let mut destinations = HashSet::new();
 
     for file in &files {
         if !destinations.insert(&file.path) {
-            return Err(ProviderError::SelectedTwice {
-                path: file.path.to_string(),
-            });
+            return Err(twice(file.path.to_string()));
         }
     }
 
