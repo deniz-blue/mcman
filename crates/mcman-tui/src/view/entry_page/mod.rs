@@ -185,21 +185,11 @@ fn draw_item(
     is_selected: bool,
 ) {
     let Visible { place, skipped } = visible;
-    let hovered = app
-        .ui
-        .mouse
-        .at
-        .is_some_and(|pointer| place.contains(pointer));
-    let marked = match (is_selected, hovered) {
-        (true, _) => Some(app.ui.colors.selected),
-        (_, true) => Some(app.ui.colors.hover),
-        _ => None,
-    };
     let shown = ItemShown {
         place,
         skipped,
         target: item.index.map(ClickTarget::Item),
-        marked,
+        marked: app.ui.highlight_of(place, is_selected),
         is_selected,
     };
 

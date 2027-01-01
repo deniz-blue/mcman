@@ -317,12 +317,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<KeyHint>
         for hint in row {
             let width = hint.width() as u16;
             let place = Rect::new(x, y, width, 1).intersection(area);
-            let hovered = app
-                .ui
-                .mouse
-                .at
-                .is_some_and(|pointer| place.contains(pointer));
-            let under = if hovered {
+            let under = if app.ui.is_pointer_over(place) {
                 app.ui.colors.hover
             } else {
                 Style::new()

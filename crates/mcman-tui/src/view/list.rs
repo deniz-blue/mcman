@@ -137,8 +137,9 @@ impl StatefulWidget for ItemList {
             }
             let is_selected = row.index().is_some() && row.index() == self.position.selected();
             if let Some(index) = row.index() {
-                if row.takes_the_highlight() {
-                    highlight(place, is_selected, buf, ui);
+                let highlight = ui.highlight_of(place, is_selected);
+                if let Some(highlight) = highlight.filter(|_| row.takes_the_highlight()) {
+                    buf.set_style(place, highlight);
                 }
                 ui.drawn.hits.add(place, ClickTarget::Item(index));
             }
@@ -150,16 +151,6 @@ impl StatefulWidget for ItemList {
             row.render(place, buf, ui);
         }
     }
-}
-
-fn highlight(area: Rect, is_selected: bool, buf: &mut Buffer, ui: &Ui) {
-    let is_hovered = ui.mouse.at.is_some_and(|pointer| area.contains(pointer));
-    let style = match (is_selected, is_hovered) {
-        (true, _) => ui.colors.selected,
-        (false, true) => ui.colors.hover,
-        (false, false) => return,
-    };
-    buf.set_style(area, style);
 }
 
 fn wrapped(words: Line<'static>) -> Paragraph<'static> {

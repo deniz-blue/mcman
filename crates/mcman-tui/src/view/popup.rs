@@ -1,6 +1,5 @@
 use ratatui::{
     layout::Rect,
-    style::Style,
     symbols::border,
     text::{Line, Span},
     widgets::{Block, Clear},
@@ -208,13 +207,8 @@ pub fn list(
         let Some(row) = row else {
             continue;
         };
-        let hovered = app.ui.mouse.at.is_some_and(|pointer| row.contains(pointer));
-        let style = match (selected == Some(index), hovered) {
-            (true, _) => app.ui.colors.selected,
-            (_, true) => app.ui.colors.hover,
-            _ => Style::default(),
-        };
+        let highlight = app.ui.highlight_of(row, selected == Some(index));
         app.ui.drawn.hits.add(row, ClickTarget::MenuItem(index));
-        frame.render_widget(line.style(style), row);
+        frame.render_widget(line.style(highlight.unwrap_or_default()), row);
     }
 }

@@ -61,8 +61,7 @@ impl StatefulWidget for TabStrip {
                 ..place
             }
             .intersection(area);
-            let hovered = ui.mouse.at.is_some_and(|pointer| place.contains(pointer));
-            let style = match (index == self.chosen, hovered) {
+            let style = match (index == self.chosen, ui.is_pointer_over(place)) {
                 (true, _) => Style::new().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
                 (false, true) => Style::new(),
                 (false, false) => ui.colors.dim,

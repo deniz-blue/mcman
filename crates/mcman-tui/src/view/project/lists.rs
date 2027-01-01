@@ -38,16 +38,12 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
         let Some(place) = place else {
             continue;
         };
-        let hovered = app
-            .ui
-            .mouse
-            .at
-            .is_some_and(|pointer| place.contains(pointer));
-        let style = match (index == selected, hovered) {
-            (true, _) if is_focused => app.ui.colors.selected,
-            (true, _) => bold(),
-            (_, true) => app.ui.colors.hover,
-            _ => Style::default(),
+        let style = if index == selected && !is_focused {
+            bold()
+        } else {
+            app.ui
+                .highlight_of(place, index == selected)
+                .unwrap_or_default()
         };
         app.ui.drawn.hits.add(place, ClickTarget::Item(index));
         frame.render_widget(Paragraph::new(lines).style(style), place);

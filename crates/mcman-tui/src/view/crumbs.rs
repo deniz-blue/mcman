@@ -209,12 +209,7 @@ fn draw_crumbs(frame: &mut Frame, area: Rect, app: &mut App, crumbs: Vec<ShownCr
         }
         let width = crumb.width(set) as u16;
         let place = Rect::new(x, area.y, width, 1).intersection(area);
-        let hovered = !app.shows_the_tree()
-            && app
-                .ui
-                .mouse
-                .at
-                .is_some_and(|pointer| place.contains(pointer));
+        let hovered = !app.shows_the_tree() && app.ui.is_pointer_over(place);
         let style = match (index + 1 == count, hovered) {
             (_, true) => app.ui.colors.hover,
             (true, _) => bold(),
@@ -255,14 +250,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         frame.render_widget(right, place);
     }
 
-    let is_hovered = app
-        .ui
-        .mouse
-        .at
-        .is_some_and(|pointer| area.contains(pointer));
     if app.is_title_selected() {
         frame.buffer_mut().set_style(area, app.ui.colors.selected);
-    } else if app.shows_the_tree() && is_hovered {
+    } else if app.shows_the_tree() && app.ui.is_pointer_over(area) {
         frame.buffer_mut().set_style(area, app.ui.colors.hover);
     }
 }

@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use mcman_edit::NewAddon;
+use ratatui::{layout::Rect, style::Style};
 
 use crate::{
     app::{drawn::Drawn, mouse::Mouse, ValueMenu},
@@ -57,6 +58,18 @@ impl Ui {
 
     pub(crate) fn quit(&mut self) {
         self.quit = true;
+    }
+
+    pub(crate) fn is_pointer_over(&self, area: Rect) -> bool {
+        self.mouse.at.is_some_and(|pointer| area.contains(pointer))
+    }
+
+    pub(crate) fn highlight_of(&self, area: Rect, is_selected: bool) -> Option<Style> {
+        match (is_selected, self.is_pointer_over(area)) {
+            (true, _) => Some(self.colors.selected),
+            (false, true) => Some(self.colors.hover),
+            (false, false) => None,
+        }
     }
 
     pub(crate) fn is_asking_a_question(&self) -> bool {

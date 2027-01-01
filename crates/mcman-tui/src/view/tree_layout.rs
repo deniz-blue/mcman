@@ -258,21 +258,15 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             let arrow = Rect::new(area.x + offset, place.y, width, 1).intersection(area);
             app.ui.drawn.hits.add(arrow, ClickTarget::Fold(index));
         }
-        let hovered = app
-            .ui
-            .mouse
-            .at
-            .is_some_and(|pointer| place.contains(pointer));
         if let Some((offset, art)) = &arts[index - 1] {
             if offset + 2 <= place.width {
                 shown_art.push((place.x + offset, place.y, art));
             }
         }
 
-        table.push(match (index == app.tree.cursor, hovered) {
-            (true, _) => row.style(app.ui.colors.selected),
-            (_, true) => row.style(app.ui.colors.hover),
-            _ => row,
+        table.push(match app.ui.highlight_of(place, index == app.tree.cursor) {
+            Some(highlight) => row.style(highlight),
+            None => row,
         });
     }
 

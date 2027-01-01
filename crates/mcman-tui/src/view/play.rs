@@ -792,16 +792,9 @@ fn draw_part(frame: &mut Frame, area: Rect, app: &mut App, part: Part, visible: 
             target,
             is_selected,
         } => {
-            let hovered = target.is_some()
-                && app
-                    .ui
-                    .mouse
-                    .at
-                    .is_some_and(|pointer| place.contains(pointer));
-            match (is_selected, hovered) {
-                (true, _) => frame.buffer_mut().set_style(place, app.ui.colors.selected),
-                (_, true) => frame.buffer_mut().set_style(place, app.ui.colors.hover),
-                _ => {}
+            let highlight = app.ui.highlight_of(place, is_selected);
+            if let Some(highlight) = highlight.filter(|_| is_selected || target.is_some()) {
+                frame.buffer_mut().set_style(place, highlight);
             }
             if let Some(target) = target {
                 app.ui.drawn.hits.add(place, target);
