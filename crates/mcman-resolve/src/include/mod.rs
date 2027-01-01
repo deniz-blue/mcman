@@ -92,7 +92,6 @@ impl NamedPack {
             Location::Path(from) => AddonSource::File(FileAddon {
                 from: from.clone(),
                 path,
-                url: None,
             }),
         };
 

@@ -20,6 +20,7 @@ miette.workspace = true
 mvn_version = "0.1"
 thiserror.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "process", "rt", "sync"] }
+url = "2"
 
 [lints]
 workspace = true

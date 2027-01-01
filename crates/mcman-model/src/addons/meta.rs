@@ -6,6 +6,7 @@ use mcman_kdl::{
 };
 use mcman_types::Side;
 use serde::{Deserialize, Serialize};
+use url::Url;
 
 use crate::value::SIDES;
 
@@ -31,6 +32,12 @@ const METAFILE: EntryDescription = EntryDescription::new(
     ValueKind::Text,
     "Name of this entry's metafile in a packwiz pack",
 );
+const DOWNLOAD_URL: EntryDescription = EntryDescription::new(
+    "meta:download-url",
+    ValueKind::Url,
+    "URL for modpacks to download the file from",
+)
+.with_default("The source's URL, else the file goes in the modpack");
 const OPTIONAL: EntryDescription = EntryDescription::new(
     "meta:optional",
     ValueKind::Boolean,
@@ -63,11 +70,13 @@ pub struct AddonMeta {
     pub overwrite: Option<bool>,
     pub display_name: Option<String>,
     pub metafile: Option<String>,
+    pub download_url: Option<Url>,
     pub optional: Option<OptionalInstall>,
 }
 
 impl AddonMeta {
     pub const SIDE_PROPERTY: &str = SIDE.name;
+    pub const DOWNLOAD_URL_PROPERTY: &str = DOWNLOAD_URL.name;
 
     pub fn or(&self, enclosing: &AddonMeta) -> AddonMeta {
         AddonMeta {
@@ -75,6 +84,7 @@ impl AddonMeta {
             overwrite: self.overwrite.or(enclosing.overwrite),
             display_name: self.display_name.clone(),
             metafile: self.metafile.clone(),
+            download_url: self.download_url.clone(),
             optional: self.optional.clone().or_else(|| enclosing.optional.clone()),
         }
     }
@@ -97,12 +107,30 @@ impl KdlRead for AddonMeta {
         let mut meta = AddonMeta::read_for_several_files(reader);
         meta.display_name = reader.property(&DISPLAY_NAME);
         meta.metafile = reader.property(&METAFILE);
+        meta.download_url = AddonMeta::read_download_url(reader);
 
         meta
     }
 }
 
 impl AddonMeta {
+    pub fn read_download_url(reader: &mut Reader) -> Option<Url> {
+        let text = reader.property(&DOWNLOAD_URL)?;
+        // unsup takes a packwiz metafile's url as absolute and never resolves it against the pack.
+        let url = Url::parse(&text)
+            .ok()
+            .filter(|url| matches!(url.scheme(), "http" | "https"));
+
+        if url.is_none() {
+            reader.reject(format!(
+                "`{}` must be an absolute http or https URL, not `{text}`",
+                DOWNLOAD_URL.name
+            ));
+        }
+
+        url
+    }
+
     pub fn read_for_several_files(reader: &mut Reader) -> Self {
         let side = reader.parsed_property(&SIDE);
         let overwrite = reader.bool_property(&OVERWRITE);
@@ -117,6 +145,7 @@ impl AddonMeta {
             overwrite,
             display_name: None,
             metafile: None,
+            download_url: None,
             optional: choice.filter(|_| is_optional),
         }
     }
@@ -128,6 +157,11 @@ impl KdlWrite for AddonMeta {
         push_property(node, &OVERWRITE, self.overwrite);
         push_property(node, &DISPLAY_NAME, self.display_name.as_deref());
         push_property(node, &METAFILE, self.metafile.as_deref());
+        push_property(
+            node,
+            &DOWNLOAD_URL,
+            self.download_url.as_ref().map(Url::as_str),
+        );
         if let Some(choice) = &self.optional {
             node.push((OPTIONAL.name, true));
             if choice.on_by_default {

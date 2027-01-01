@@ -2717,6 +2717,7 @@ dependencies = [
  "mvn_version",
  "thiserror 2.0.24",
  "tokio",
+ "url",
 ]
 
 [[package]]

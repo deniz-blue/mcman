@@ -187,7 +187,6 @@ impl NewUse {
         let source = AddonSource::File(FileAddon {
             from: PathBuf::from(format!("./{}", to.display())),
             path: file.without_parent(),
-            url: None,
         });
 
         Self::new(source, file.parent().unwrap_or_default())

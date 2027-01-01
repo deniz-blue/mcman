@@ -6,7 +6,8 @@ use mcman_model::{
     target::{ResolvedTarget, TargetEntry},
 };
 use mcman_types::Side;
-use miette::{miette, Result};
+use miette::{bail, miette, Result};
+use url::Url;
 
 use mcman_resolve::{
     identified::{AddonDownload, IdentifiedFile},
@@ -103,6 +104,24 @@ impl TargetFile {
     }
 
     fn of_entry(entry: &TargetEntry, cached: &CachedPackages) -> Result<Vec<Self>> {
+        let mut files = Self::as_installed(entry, cached)?;
+
+        if let Some(url) = &entry.meta.download_url {
+            let count = files.len();
+            let [file] = files.as_mut_slice() else {
+                bail!(
+                    "`meta:download-url` is the address of one file, but {} has {count}",
+                    entry.label
+                );
+            };
+            file.contents
+                .download_from(url, entry.resolved.output.first());
+        }
+
+        Ok(files)
+    }
+
+    fn as_installed(entry: &TargetEntry, cached: &CachedPackages) -> Result<Vec<Self>> {
         let placed = |path: &RelativePath, contents, addon: Option<&AddonSource>| Self {
             addon: addon.cloned(),
             path: entry.directory.join(path),
@@ -169,6 +188,20 @@ impl TargetFileContents {
         match self {
             Self::Download { cached, .. } => cached.as_ref(),
             Self::Cached { file, .. } => Some(file),
+        }
+    }
+
+    fn download_from(&mut self, url: &Url, locked: Option<&File>) {
+        match self {
+            Self::Download { download, .. } => url.as_str().clone_into(&mut download.url),
+            Self::Cached { file, download } => {
+                *download = Some(DownloadAddon {
+                    url: url.to_string(),
+                    path: file.path.clone(),
+                    checksums: locked.and_then(|locked| locked.checksums.clone()),
+                    size: locked.and_then(|locked| locked.size),
+                });
+            }
         }
     }
 

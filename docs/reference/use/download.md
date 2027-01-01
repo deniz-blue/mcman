@@ -31,3 +31,4 @@ use download "https://example.com/mod.jar" sha256="9f86d081884c7d659a2feaa0c55ad
 | `meta:optional-description=` | What players read beside the choice of an optional one |  |
 | `meta:display-name=` | Name players see for this entry, in a packwiz pack |  |
 | `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |
+| `meta:download-url=` | URL for modpacks to download the file from | The source's URL, else the file goes in the modpack |

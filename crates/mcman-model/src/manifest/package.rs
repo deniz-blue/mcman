@@ -117,7 +117,8 @@ impl KdlNamedNode for Package {
 impl KdlRead for Package {
     fn read(reader: &mut Reader) -> Self {
         let name = reader.required_argument(&NAME);
-        let meta = AddonMeta::read_for_several_files(reader);
+        let mut meta = AddonMeta::read_for_several_files(reader);
+        meta.download_url = AddonMeta::read_download_url(reader);
         reader.required_children("package must have children");
         let span = reader.span();
 

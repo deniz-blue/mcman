@@ -60,7 +60,6 @@ pub(crate) fn directories_using(
             let source = AddonSource::File(FileAddon {
                 from: format!("./{in_project}/{path}").into(),
                 path: loose.file.path.clone(),
-                url: None,
             });
 
             (RelativePath::root(), source)

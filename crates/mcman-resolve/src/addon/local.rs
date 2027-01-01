@@ -10,7 +10,6 @@ use mcman_model::{
     addons::{file::FileAddon, folder::FolderAddon, AddonSource},
     lockfile::File,
 };
-use url::Url;
 
 use crate::{
     addon::{ResolveAddon, ResolveContext, ResolvedAddon},
@@ -22,10 +21,6 @@ impl ResolveAddon for FileAddon {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
         let path = self.path.clone();
         let file = context.local_file(Path::new(""), &self.from, path).await?;
-        let file = File {
-            url: self.url.as_ref().map(Url::to_string),
-            ..file
-        };
 
         Ok(ResolvedAddon::new(
             AddonSource::File(self.clone()),

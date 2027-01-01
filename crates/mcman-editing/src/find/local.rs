@@ -80,7 +80,6 @@ pub fn browse(request: &FindRequest) -> Result<Vec<SearchResult>> {
         let addon = AddonSource::File(FileAddon {
             path: RelativePath::parse(&name).ok()?,
             from: path.into(),
-            url: None,
         });
 
         Some(SearchResult::new(name, NextStep::Add(addon)))

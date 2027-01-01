@@ -15,7 +15,7 @@ use file "./paper.yml" filename="paper-global.yml"
 use file "./options.txt" meta:overwrite=#false
 
 // linked in packs
-use file "./my-mod.jar" url="https://example.com/my-mod.jar"
+use file "./my-mod.jar" meta:download-url="https://example.com/my-mod.jar"
 ```
 
 ## Options
@@ -24,7 +24,6 @@ use file "./my-mod.jar" url="https://example.com/my-mod.jar"
 | --- | --- | --- |
 | `<source path>` | File path relative to the manifest | required |
 | `filename=` | Output file name | Same name |
-| `url=` | URL for modpacks to download the file from | File is included in the modpack |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:overwrite=` | Overwrite if changed in output |  |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
@@ -32,3 +31,4 @@ use file "./my-mod.jar" url="https://example.com/my-mod.jar"
 | `meta:optional-description=` | What players read beside the choice of an optional one |  |
 | `meta:display-name=` | Name players see for this entry, in a packwiz pack |  |
 | `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |
+| `meta:download-url=` | URL for modpacks to download the file from | The source's URL, else the file goes in the modpack |

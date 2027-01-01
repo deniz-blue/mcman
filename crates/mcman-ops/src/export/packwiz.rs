@@ -57,7 +57,7 @@ pub async fn export(
 
     for file in files {
         match file.contents.download() {
-            Some(download) => export.add_download(file, download)?,
+            Some(download) => export.add_download(file, download).await?,
             None if file.path == unsup_toml => flavors = Some(export.add_beside_pack(file)?),
             None => export.add_loose_file(file).await?,
         }
@@ -184,14 +184,21 @@ struct PackwizExport<'a> {
 }
 
 impl PackwizExport<'_> {
-    fn add_download(&mut self, file: &TargetFile, download: &DownloadAddon) -> Result<()> {
+    async fn add_download(&mut self, file: &TargetFile, download: &DownloadAddon) -> Result<()> {
         let option = file.optional.as_ref().map(|choice| PackwizOption {
             optional: true,
             description: choice.description.clone(),
             default: choice.on_by_default,
         });
-        let Some(checksums) = &download.checksums else {
-            bail!("{} has no checksum to list", file.declared_by);
+        let hashed;
+        let checksums = match &download.checksums {
+            Some(listed) => listed,
+            None => {
+                let cached = file.cached_at_path()?;
+                let objects = self.ctx.store.objects();
+                hashed = objects.checksum(&cached.object.key, [HASH_FORMAT]).await?;
+                &hashed
+            }
         };
         let metafile = PackwizMetafile {
             side: file.side,
@@ -219,14 +226,14 @@ impl PackwizExport<'_> {
         let side = file.side;
         if side != Side::Both && !self.marks_loose_files {
             bail!(
-                "{} is for the {side} only, but a packwiz pack can only mark a download that way, so add `url=` to the `use file` or give the target `side=\"{side}\"`",
+                "{} is for the {side} only, but a packwiz pack can only mark a download that way, so add `meta:download-url=` to the `use file` or `package`, or give the target `side=\"{side}\"`",
                 file.declared_by
             );
         }
 
         if file.optional.is_some() {
             bail!(
-                "{} is optional, but a packwiz pack can only mark a download that way, so add `url=` to the `use file`",
+                "{} is optional, but a packwiz pack can only mark a download that way, so add `meta:download-url=` to the `use file` or `package`",
                 file.declared_by
             );
         }

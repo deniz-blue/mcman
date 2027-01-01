@@ -72,7 +72,6 @@ impl AddonSource {
             }),
             Self::File(addon) => Self::File(FileAddon {
                 path: RelativePath::default(),
-                url: None,
                 ..addon.clone()
             }),
             Self::Folder(_) => self.clone(),

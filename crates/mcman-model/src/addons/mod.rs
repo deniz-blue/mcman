@@ -65,6 +65,9 @@ pub struct Addon {
 impl KdlMaybeRead for Addon {
     fn read_with(reader: &mut Reader) -> Option<Self> {
         let source = AddonSource::read_with(reader);
+        if matches!(source, Some(AddonSource::File(_))) {
+            reader.renamed_property("url", AddonMeta::DOWNLOAD_URL_PROPERTY);
+        }
         let meta = AddonMeta::read(reader);
 
         Some(Self {

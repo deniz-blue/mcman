@@ -2,11 +2,8 @@ use std::path::{Path, PathBuf};
 
 use kdl::KdlNode;
 use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{
-    push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind,
-};
+use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind};
 use serde::{Deserialize, Serialize};
-use url::Url;
 
 use super::{filename::read_filename, source_path};
 
@@ -18,19 +15,12 @@ const SOURCE: EntryDescription = EntryDescription::new(
 const FILENAME: EntryDescription =
     EntryDescription::new("filename", ValueKind::Text, "Output file name")
         .with_default("Same name");
-const WEB_URL: EntryDescription = EntryDescription::new(
-    "url",
-    ValueKind::Url,
-    "URL for modpacks to download the file from",
-)
-.with_default("File is included in the modpack");
 
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FileAddon {
     pub from: PathBuf,
     pub path: RelativePath,
-    pub url: Option<Url>,
 }
 
 impl KdlVariant for FileAddon {
@@ -50,7 +40,6 @@ impl KdlRead for FileAddon {
         Self {
             from,
             path: path.unwrap_or_default(),
-            url: read_web_url(reader),
         }
     }
 }
@@ -61,26 +50,9 @@ impl KdlWrite for FileAddon {
         if file_name_of(&self.from).as_ref() != Some(&self.path) {
             node.push((FILENAME.name, self.path.to_string()));
         }
-        push_property(node, &WEB_URL, self.url.as_ref().map(Url::as_str));
     }
 }
 
 fn file_name_of(from: &Path) -> Option<RelativePath> {
     RelativePath::parse(from.file_name()?.to_str()?).ok()
-}
-
-fn read_web_url(reader: &mut Reader) -> Option<Url> {
-    let text = reader.property(&WEB_URL)?;
-    // unsup takes a packwiz metafile's url as absolute and never resolves it against the pack.
-    let url = Url::parse(&text)
-        .ok()
-        .filter(|url| matches!(url.scheme(), "http" | "https"));
-
-    if url.is_none() {
-        reader.reject(format!(
-            "`url` must be an absolute http or https URL, not `{text}`"
-        ));
-    }
-
-    url
 }
