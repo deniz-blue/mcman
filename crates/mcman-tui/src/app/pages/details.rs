@@ -7,13 +7,13 @@ use crate::{
     app::{disk::readable_size, pack::KnownPack, ui::Ui},
     view::{
         bold,
-        text::{field_line, problem_line, scrolled},
+        text::{field_line, problem_line, ScrolledText, TextScroll},
     },
 };
 
 pub struct DetailsPage {
     pub id: EntryId,
-    pub scroll: u16,
+    pub scroll: TextScroll,
 }
 
 impl DetailsPage {
@@ -23,9 +23,9 @@ impl DetailsPage {
         let Some(entry) = Entry::find(&pack.entries, &self.id) else {
             return;
         };
-        let drawn = scrolled(frame, area, Self::lines(entry, pack, ui), self.scroll);
-        self.scroll = drawn.to;
-        ui.page_can_scroll = drawn.can_scroll;
+        let text = ScrolledText(Self::lines(entry, pack, ui));
+        frame.render_stateful_widget(text, area, &mut self.scroll);
+        ui.page_can_scroll = self.scroll.can_scroll;
     }
 
     pub(crate) fn lines(entry: &Entry, pack: &KnownPack, ui: &Ui) -> Vec<Line<'static>> {

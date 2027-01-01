@@ -64,11 +64,6 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
     };
 
-    list::draw(
-        frame,
-        area,
-        &mut app.ui,
-        items,
-        list::At::Selected(selected),
-    );
+    app.ui
+        .draw_list(frame, area, items, list::At::Selected(selected));
 }

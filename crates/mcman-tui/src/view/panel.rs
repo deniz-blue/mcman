@@ -11,8 +11,12 @@ use crate::{
     art,
     pictures::{Held, PictureKey},
     view::{
-        after_icon, after_icons, below, bold, draw_full_page, entry_page, play, project, text,
-        tree::addon_icon, tree::icon_and_name, tree::icons_of, wrapped,
+        after_icon, after_icons, below, bold, draw_full_page, entry_page, play, project,
+        text::{ScrolledText, TextScroll},
+        tree::addon_icon,
+        tree::icon_and_name,
+        tree::icons_of,
+        wrapped,
     },
 };
 
@@ -71,7 +75,7 @@ fn draw_large_icon(frame: &mut Frame, place: Rect, app: &mut App, key: &PictureK
         app.ui.pictures.want(key);
     }
     if let Some(Held::Ready(picture)) = app.ui.pictures.get(key) {
-        art::stamp_within(frame, place, picture);
+        art::stamp_within(frame.buffer_mut(), place, picture);
     }
 }
 
@@ -187,7 +191,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
         Page::Tree | Page::AddMenu(_) | Page::Commands(_) => {
             let lines = DetailsPage::lines(&entry, &app.pack, &app.ui);
-            text::scrolled(frame, rest, lines.into_iter().skip(1).collect(), 0);
+            let text = ScrolledText(lines.into_iter().skip(1).collect());
+            frame.render_stateful_widget(text, rest, &mut TextScroll::default());
         }
         Page::Project(_) => project::draw_versions_alone(frame, rest, app),
         Page::Details(_)

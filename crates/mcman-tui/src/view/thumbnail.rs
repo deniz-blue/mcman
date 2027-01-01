@@ -1,12 +1,12 @@
 use ratatui::{
+    buffer::Buffer,
     layout::{Rect, Size},
+    style::Style,
     text::Line,
-    widgets::Paragraph,
-    Frame,
+    widgets::{Paragraph, Widget},
 };
 
 use crate::{
-    app::ui::Ui,
     art,
     pictures::{Held, PictureKey},
 };
@@ -19,14 +19,25 @@ pub enum Thumbnail {
 impl Thumbnail {
     pub const SIZE: Size = Size::new(4, 2);
 
-    pub fn draw(&self, frame: &mut Frame, place: Rect, ui: &mut Ui) {
-        if let Self::Picture(key) = self {
-            ui.pictures.want(key);
-            if let Some(Held::Ready(picture)) = ui.pictures.get(key) {
-                return art::stamp_within(frame, place, picture);
-            }
+    pub(crate) fn key(&self) -> Option<&PictureKey> {
+        match self {
+            Self::Picture(key) => Some(key),
+            Self::Empty => None,
         }
-        let empty = vec![Line::from("╭──╮"), Line::from("╰──╯")];
-        frame.render_widget(Paragraph::new(empty).style(ui.colors.dim), place);
+    }
+}
+
+pub(crate) struct ThumbnailImage<'a> {
+    pub held: Option<&'a Held>,
+    pub empty: Style,
+}
+
+impl Widget for ThumbnailImage<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        if let Some(Held::Ready(picture)) = self.held {
+            return art::stamp_within(buf, area, picture);
+        }
+        let frame = vec![Line::from("╭──╮"), Line::from("╰──╯")];
+        Paragraph::new(frame).style(self.empty).render(area, buf);
     }
 }

@@ -6,6 +6,7 @@ use tui_input::Input;
 
 use crate::{
     app::{App, Page},
+    view::text::TextScroll,
     worker::{SaveCommand, WorkerRequest},
 };
 
@@ -15,7 +16,7 @@ pub struct SaveAsPage {
     pub input: Input,
     pub problem: Option<String>,
     pub left_behind: Vec<String>,
-    pub scroll: u16,
+    pub scroll: TextScroll,
 }
 
 impl App {
@@ -29,7 +30,7 @@ impl App {
             input: Input::new(path.display().to_string()),
             problem: None,
             left_behind: Vec::new(),
-            scroll: 0,
+            scroll: TextScroll::default(),
         })));
     }
 

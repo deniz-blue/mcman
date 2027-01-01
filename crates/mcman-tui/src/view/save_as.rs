@@ -9,7 +9,7 @@ use ratatui::{
 use crate::{
     app::{App, Page},
     icons::Icon,
-    view::{bold, text, text_field},
+    view::{bold, text::ScrolledText, text_field},
 };
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
@@ -48,9 +48,10 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         lines.push(Line::styled("Not carried over as it is", bold()));
         lines.extend(page.left_behind.iter().cloned().map(Line::raw));
     }
-    let drawn = text::scrolled(frame, rest, lines, page.scroll);
+    let mut scroll = page.scroll;
+    frame.render_stateful_widget(ScrolledText(lines), rest, &mut scroll);
     if let Some(Page::SaveAs(page)) = app.page_mut() {
-        page.scroll = drawn.to;
+        page.scroll = scroll;
     }
-    app.ui.page_can_scroll = drawn.can_scroll;
+    app.ui.page_can_scroll = scroll.can_scroll;
 }

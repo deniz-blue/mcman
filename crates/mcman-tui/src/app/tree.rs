@@ -11,6 +11,7 @@ use crate::{
         Page, PageRow, PreviewPage, SideOf, SideSetting,
     },
     rows::{below, EntryRow},
+    view::text::TextScroll,
     worker::{DiskRead, WorkerRequest},
 };
 
@@ -257,7 +258,10 @@ impl App {
         }
         match path_of(entry).filter(|_| !entry.holds_entries()) {
             Some(path) => self.preview(id, path),
-            None => self.open_page(Page::Details(DetailsPage { id, scroll: 0 })),
+            None => self.open_page(Page::Details(DetailsPage {
+                id,
+                scroll: TextScroll::default(),
+            })),
         }
     }
 
@@ -269,7 +273,7 @@ impl App {
             id,
             path,
             content: None,
-            scroll: 0,
+            scroll: TextScroll::default(),
         }));
     }
 

@@ -16,7 +16,7 @@ use crate::{
     icons::Icon,
     view::{
         bold,
-        text::{field_line, scrolled},
+        text::{field_line, ScrolledText, TextScroll},
     },
 };
 
@@ -26,7 +26,7 @@ pub struct PreviewPage {
     pub id: EntryId,
     pub path: PathBuf,
     pub content: Option<Result<FilePreview, String>>,
-    pub scroll: u16,
+    pub scroll: TextScroll,
 }
 
 impl PreviewPage {
@@ -56,7 +56,7 @@ impl PreviewPage {
         } else {
             area
         };
-        self.scroll = scrolled(frame, area, lines, self.scroll).to;
+        frame.render_stateful_widget(ScrolledText(lines), area, &mut self.scroll);
     }
 
     fn draw_open_in_editor(frame: &mut Frame, area: Rect, ui: &mut Ui) -> Rect {

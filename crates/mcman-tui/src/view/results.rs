@@ -213,7 +213,7 @@ fn draw_found(
     at: list::At,
 ) {
     match found {
-        Ok(items) => list::draw(frame, area, &mut app.ui, items, at),
+        Ok(items) => app.ui.draw_list(frame, area, items, at),
         Err(message) => {
             let message = Paragraph::new(message).wrap(Wrap { trim: false });
             let inset = Rect {

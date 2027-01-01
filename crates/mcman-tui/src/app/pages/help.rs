@@ -8,7 +8,10 @@ use super::keys::{KeyTable, PageKey};
 use crate::{
     app::{commands::COMMANDS, ui::Ui},
     icons::Icon,
-    view::{text::scrolled, tinted},
+    view::{
+        text::{ScrolledText, TextScroll},
+        tinted,
+    },
 };
 
 const KEYS_BEFORE_THE_COMMANDS: [(&str, &str); 5] = [
@@ -50,16 +53,16 @@ const LEGEND: [(Icon, &str); 16] = [
 
 #[derive(Default)]
 pub struct HelpPage {
-    pub scroll: u16,
+    pub scroll: TextScroll,
 }
 
 impl HelpPage {
     pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[PageKey::SCROLL, PageKey::BACK]);
 
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, ui: &mut Ui) {
-        let drawn = scrolled(frame, area, lines(ui, area.width >= 72), self.scroll);
-        self.scroll = drawn.to;
-        ui.page_can_scroll = drawn.can_scroll;
+        let text = ScrolledText(lines(ui, area.width >= 72));
+        frame.render_stateful_widget(text, area, &mut self.scroll);
+        ui.page_can_scroll = self.scroll.can_scroll;
     }
 }
 

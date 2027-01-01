@@ -1,7 +1,8 @@
 use ratatui::{
-    layout::{Rect, Size},
+    buffer::Buffer,
+    layout::{Position, Rect, Size},
     text::{Line, Span},
-    widgets::{Paragraph, Wrap},
+    widgets::{Paragraph, StatefulWidget, Widget, Wrap},
     Frame,
 };
 use unicode_truncate::UnicodeTruncateStr;
@@ -9,12 +10,14 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::ui::Ui,
-    hits::ClickTarget,
-    icons::Icon,
+    colors::Colors,
+    hits::{ClickTarget, Hits},
+    icons::{Icon, IconSet},
+    pictures::{PictureKey, Pictures},
     view::{
         column,
-        controls::{button, field, field_width, inside_a_field, ButtonFace},
-        thumbnail::Thumbnail,
+        controls::{BoxedValue, Button, ButtonFace},
+        thumbnail::{Thumbnail, ThumbnailImage},
     },
 };
 
@@ -110,6 +113,13 @@ impl ListItem {
         self.below = Some((below.into(), most_rows));
         self
     }
+
+    fn render_value(&self, place: Rect, buf: &mut Buffer, clicks: &mut Hits) {
+        if let Some(target) = self.on_value.clone() {
+            clicks.add(place, target);
+        }
+        (&self.value).render(place, buf);
+    }
 }
 
 fn width_beside_a_thumbnail(width: u16) -> u16 {
@@ -154,7 +164,7 @@ impl Measured {
             has_thumbnail || value_width == 0 || taken + between <= text_width as isize;
         let value_rows = match item.field {
             Some(_) => {
-                let inside = inside_a_field(Rect::new(0, 0, value_width, 1)).width;
+                let inside = BoxedValue::inside(Rect::new(0, 0, value_width, 1)).width;
                 let value = Paragraph::new(item.value.clone()).wrap(Wrap { trim: true });
 
                 value.line_count(inside.max(1)).max(1) as u16
@@ -229,164 +239,250 @@ pub enum At {
     ScrolledTo(usize),
 }
 
-pub fn draw(frame: &mut Frame, area: Rect, ui: &mut Ui, items: Vec<ListItem>, at: At) {
-    let (selected, marked) = match at {
-        At::Selected(index) => (index, Some(index)),
-        At::ScrolledTo(index) => (index, None),
-    };
-    let area = Rect {
-        width: area.width.min(WIDEST),
-        ..area
-    };
-    let widest_field = items
-        .iter()
-        .filter(|item| item.field.is_some())
-        .map(|item| item.value.width())
-        .max()
-        .unwrap_or(0);
-    let room = area.width.saturating_sub(INDENT + PADDING);
-    let field_width = field_width(widest_field, room);
-    let items: Vec<Measured> = items
-        .into_iter()
-        .map(|item| Measured::new(item, area.width, field_width))
-        .collect();
-    let heights: Vec<u16> = items.iter().map(Measured::rows).collect();
-    let selected_item = items
-        .iter()
-        .position(|sized| sized.item.index == Some(selected));
-    let places = column::places(area, &heights, selected_item.unwrap_or(0));
-
-    for (sized, row) in items.into_iter().zip(places) {
-        let Some(row) = row else {
-            continue;
-        };
-        let is_cut_off = row.height < sized.rows() && row.y > area.y;
-        if is_cut_off && sized.is_shown_whole_or_not_at_all() {
-            continue;
+impl At {
+    fn index(self) -> usize {
+        match self {
+            Self::Selected(index) | Self::ScrolledTo(index) => index,
         }
-        draw_one(frame, row, ui, sized, marked);
+    }
+
+    fn marked(self) -> Option<usize> {
+        match self {
+            Self::Selected(index) => Some(index),
+            Self::ScrolledTo(_) => None,
+        }
     }
 }
 
-fn draw_one(frame: &mut Frame, row: Rect, ui: &mut Ui, sized: Measured, marked: Option<usize>) {
-    if let Some(index) = sized.item.index {
-        let hovered = ui.pointer.is_some_and(|pointer| row.contains(pointer));
-        let style = match (marked == Some(index), hovered) {
-            (true, _) => Some(ui.colors.selected),
-            (_, true) => Some(ui.colors.hover),
-            _ => None,
-        };
-        if let Some(style) = style.filter(|_| !sized.item.is_a_button) {
-            frame.buffer_mut().set_style(row, style);
+pub(crate) struct ListLook<'a> {
+    pub colors: Colors,
+    pub icons: IconSet,
+    pub pointer: Option<Position>,
+    pub pictures: &'a Pictures,
+}
+
+pub(crate) struct ItemList<'a> {
+    pub items: Vec<ListItem>,
+    pub look: ListLook<'a>,
+}
+
+pub(crate) struct ItemListState {
+    pub at: At,
+    pub clicks: Hits,
+    pub wanted_pictures: Vec<PictureKey>,
+}
+
+impl ItemListState {
+    pub(crate) fn at(at: At) -> Self {
+        Self {
+            at,
+            clicks: Hits::default(),
+            wanted_pictures: Vec::new(),
         }
-        ui.hits.add(row, ClickTarget::Item(index));
-    }
-    if sized.item.is_a_button {
-        let is_selected = marked.is_some() && marked == sized.item.index;
-        let face = ButtonFace {
-            is_selected,
-            ..sized.item.title.into()
-        };
-        button(frame, ui, row, face, None);
-        return;
-    }
-    match sized.item.thumbnail {
-        Some(_) => draw_beside_a_thumbnail(frame, row, ui, sized),
-        None => draw_text(frame, row, ui, sized),
     }
 }
 
-fn draw_beside_a_thumbnail(frame: &mut Frame, row: Rect, ui: &mut Ui, sized: Measured) {
-    let Size { width, height } = Thumbnail::SIZE;
-    if let Some(thumbnail) = &sized.item.thumbnail {
-        let place = Rect::new(row.x + PADDING, row.y, width, height).intersection(row);
-        thumbnail.draw(frame, place, ui);
+impl StatefulWidget for ItemList<'_> {
+    type State = ItemListState;
+
+    fn render(self, area: Rect, buf: &mut Buffer, state: &mut ItemListState) {
+        let area = Rect {
+            width: area.width.min(WIDEST),
+            ..area
+        };
+        let widest_field = self
+            .items
+            .iter()
+            .filter(|item| item.field.is_some())
+            .map(|item| item.value.width())
+            .max()
+            .unwrap_or(0);
+        let room = area.width.saturating_sub(INDENT + PADDING);
+        let field_width = BoxedValue::width_for(widest_field, room);
+        let items: Vec<Measured> = self
+            .items
+            .into_iter()
+            .map(|item| Measured::new(item, area.width, field_width))
+            .collect();
+        let heights: Vec<u16> = items.iter().map(Measured::rows).collect();
+        let selected_item = items
+            .iter()
+            .position(|sized| sized.item.index == Some(state.at.index()));
+        let places = column::places(area, &heights, selected_item.unwrap_or(0));
+
+        for (sized, row) in items.into_iter().zip(places) {
+            let Some(row) = row else {
+                continue;
+            };
+            let is_cut_off = row.height < sized.rows() && row.y > area.y;
+            if is_cut_off && sized.is_shown_whole_or_not_at_all() {
+                continue;
+            }
+            sized.render(row, buf, &self.look, state);
+        }
     }
-    let value_width = (sized.item.value.width() as u16).min(row.width);
-    let text = Rect {
-        x: row.x + PADDING + width + 1,
-        width: width_beside_a_thumbnail(row.width),
-        ..row
+}
+
+impl Measured {
+    fn render(self, row: Rect, buf: &mut Buffer, look: &ListLook, state: &mut ItemListState) {
+        let marked = state.at.marked();
+        if let Some(index) = self.item.index {
+            let hovered = look.pointer.is_some_and(|pointer| row.contains(pointer));
+            let style = match (marked == Some(index), hovered) {
+                (true, _) => Some(look.colors.selected),
+                (_, true) => Some(look.colors.hover),
+                _ => None,
+            };
+            if let Some(style) = style.filter(|_| !self.item.is_a_button) {
+                buf.set_style(row, style);
+            }
+            state.clicks.add(row, ClickTarget::Item(index));
+        }
+        if self.item.is_a_button {
+            let is_selected = marked.is_some() && marked == self.item.index;
+            let face = ButtonFace {
+                is_selected,
+                ..self.item.title.into()
+            };
+            let button = Button {
+                face,
+                colors: look.colors,
+                pointer: look.pointer,
+            };
+            button.render(row, buf);
+        } else if self.item.thumbnail.is_some() {
+            self.render_beside_a_thumbnail(row, buf, look, state);
+        } else {
+            self.render_text(row, buf, look, &mut state.clicks);
+        }
     }
-    .intersection(row);
-    let title_area = Rect {
-        width: text.width.saturating_sub(value_width + 1),
-        height: 1,
-        ..text
-    };
-    frame.render_widget(sized.title, title_area.intersection(row));
-    if value_width > 0 {
-        let x = row.right().saturating_sub(value_width + 1);
-        draw_value(
-            frame,
-            row,
-            ui,
-            &sized.item,
-            Rect::new(x, row.y, value_width, 1),
-        );
-    }
-    if let Some((below, _)) = sized.below {
-        let place = Rect {
-            y: row.y + 1,
+
+    fn render_beside_a_thumbnail(
+        self,
+        row: Rect,
+        buf: &mut Buffer,
+        look: &ListLook,
+        state: &mut ItemListState,
+    ) {
+        let Size { width, height } = Thumbnail::SIZE;
+        if let Some(thumbnail) = &self.item.thumbnail {
+            let place = Rect::new(row.x + PADDING, row.y, width, height).intersection(row);
+            let held = thumbnail.key().and_then(|key| {
+                let held = look.pictures.get(key);
+                if held.is_none() {
+                    state.wanted_pictures.push(key.clone());
+                }
+
+                held
+            });
+            let image = ThumbnailImage {
+                held,
+                empty: look.colors.dim,
+            };
+            image.render(place, buf);
+        }
+        let value_width = (self.item.value.width() as u16).min(row.width);
+        let text = Rect {
+            x: row.x + PADDING + width + 1,
+            width: width_beside_a_thumbnail(row.width),
+            ..row
+        }
+        .intersection(row);
+        let title_area = Rect {
+            width: text.width.saturating_sub(value_width + 1),
             height: 1,
             ..text
         };
-        frame.render_widget(below, place.intersection(row));
-    }
-}
-
-fn draw_value(frame: &mut Frame, row: Rect, ui: &mut Ui, item: &ListItem, place: Rect) {
-    let place = place.intersection(row);
-    if let Some(target) = item.on_value.clone() {
-        ui.hits.add(place, target);
-    }
-    frame.render_widget(&item.value, place);
-}
-
-fn draw_text(frame: &mut Frame, row: Rect, ui: &mut Ui, sized: Measured) {
-    let title_area = Rect {
-        x: row.x + PADDING,
-        width: row.width.saturating_sub(PADDING * 2),
-        height: sized.title_rows,
-        ..row
-    }
-    .intersection(row);
-    let value_width = sized.value_width;
-    let below_at = row.y + sized.rows_above_the_rest();
-    frame.render_widget(sized.title, title_area);
-    if value_width > 0 {
-        let value_y = if sized.value_is_beside {
-            row.y
-        } else {
-            row.y + sized.title_rows
-        };
-        let follows_the_title = sized.item.field.is_some_and(|it| it.follows_the_title);
-        let x = if !sized.value_is_beside {
-            row.x + INDENT.min(row.width)
-        } else if follows_the_title {
-            row.x + PADDING + (sized.item.title.width() as u16).saturating_sub(1)
-        } else {
-            row.right().saturating_sub(value_width + 1)
-        };
-        let place = Rect::new(x, value_y, value_width, sized.value_rows);
-        match sized.item.field {
-            Some(boxed) => {
-                let value = Paragraph::new(sized.item.value).wrap(Wrap { trim: true });
-                let place = place.intersection(row);
-                field(frame, ui, place, value, boxed.mark);
-            }
-            None => draw_value(frame, row, ui, &sized.item, place),
+        self.title.render(title_area.intersection(row), buf);
+        if value_width > 0 {
+            let x = row.right().saturating_sub(value_width + 1);
+            let place = Rect::new(x, row.y, value_width, 1).intersection(row);
+            self.item.render_value(place, buf, &mut state.clicks);
+        }
+        if let Some((below, _)) = self.below {
+            let place = Rect {
+                y: row.y + 1,
+                height: 1,
+                ..text
+            };
+            below.render(place.intersection(row), buf);
         }
     }
-    if let Some((below, rows)) = sized.below {
-        let place = Rect::new(
-            row.x + INDENT,
-            below_at,
-            row.width.saturating_sub(INDENT + 1),
-            rows,
-        )
+
+    fn render_text(self, row: Rect, buf: &mut Buffer, look: &ListLook, clicks: &mut Hits) {
+        let title_area = Rect {
+            x: row.x + PADDING,
+            width: row.width.saturating_sub(PADDING * 2),
+            height: self.title_rows,
+            ..row
+        }
         .intersection(row);
-        frame.render_widget(below, place);
+        let value_width = self.value_width;
+        let below_at = row.y + self.rows_above_the_rest();
+        self.title.render(title_area, buf);
+        if value_width > 0 {
+            let value_y = if self.value_is_beside {
+                row.y
+            } else {
+                row.y + self.title_rows
+            };
+            let follows_the_title = self.item.field.is_some_and(|it| it.follows_the_title);
+            let x = if !self.value_is_beside {
+                row.x + INDENT.min(row.width)
+            } else if follows_the_title {
+                row.x + PADDING + (self.item.title.width() as u16).saturating_sub(1)
+            } else {
+                row.right().saturating_sub(value_width + 1)
+            };
+            let place = Rect::new(x, value_y, value_width, self.value_rows).intersection(row);
+            match self.item.field {
+                Some(field) => {
+                    let boxed = BoxedValue {
+                        value: Paragraph::new(self.item.value).wrap(Wrap { trim: true }),
+                        mark: field.mark.map(|mark| look.icons.icon(mark)),
+                        colors: look.colors,
+                    };
+                    boxed.render(place, buf);
+                }
+                None => self.item.render_value(place, buf, clicks),
+            }
+        }
+        if let Some((below, rows)) = self.below {
+            let place = Rect::new(
+                row.x + INDENT,
+                below_at,
+                row.width.saturating_sub(INDENT + 1),
+                rows,
+            )
+            .intersection(row);
+            below.render(place, buf);
+        }
+    }
+}
+
+impl Ui {
+    pub(crate) fn draw_list(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        items: Vec<ListItem>,
+        at: At,
+    ) {
+        let list = ItemList {
+            items,
+            look: ListLook {
+                colors: self.colors,
+                icons: self.icons(),
+                pointer: self.pointer,
+                pictures: &self.pictures,
+            },
+        };
+        let mut state = ItemListState::at(at);
+        frame.render_stateful_widget(list, area, &mut state);
+        self.hits.append(state.clicks);
+        for key in &state.wanted_pictures {
+            self.pictures.want(key);
+        }
     }
 }
 

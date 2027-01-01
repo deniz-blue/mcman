@@ -8,10 +8,7 @@ use ratatui::{
 use crate::{
     app::{App, PageAction, ProjectFocus},
     hits::ClickTarget,
-    view::{
-        controls::{button, ButtonFace},
-        project::runs_on,
-    },
+    view::{controls::ButtonFace, project::runs_on},
 };
 
 const LEFT: u16 = 1;
@@ -40,7 +37,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
         is_selected: is_focused,
         ..label.into()
     };
-    let width = button(frame, &mut app.ui, line, face, target);
+    let width = app.ui.draw_button(frame, line, face, target);
     let after_the_button = LEFT + width + GAP;
     let beside = Rect {
         x: area.x + after_the_button,

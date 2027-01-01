@@ -8,21 +8,24 @@ use ratatui::{
 use super::keys::{KeyTable, PageKey};
 use crate::{
     app::ui::Ui,
-    view::{bold, text::scrolled},
+    view::{
+        bold,
+        text::{ScrolledText, TextScroll},
+    },
 };
 
 pub struct FindingsPage {
     pub summary: CheckSummary,
-    pub scroll: u16,
+    pub scroll: TextScroll,
 }
 
 impl FindingsPage {
     pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[PageKey::SCROLL, PageKey::BACK]);
 
     pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, ui: &mut Ui) {
-        let drawn = scrolled(frame, area, self.lines(ui), self.scroll);
-        self.scroll = drawn.to;
-        ui.page_can_scroll = drawn.can_scroll;
+        let text = ScrolledText(self.lines(ui));
+        frame.render_stateful_widget(text, area, &mut self.scroll);
+        ui.page_can_scroll = self.scroll.can_scroll;
     }
 
     fn lines(&self, ui: &Ui) -> Vec<Line<'static>> {

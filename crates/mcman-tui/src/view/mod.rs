@@ -258,7 +258,7 @@ fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
             let placement = Placement::of(page.addon.kind(), add, &app.pack, &app.tree);
             let items = page.items(&app.pack, &app.ui, &placement);
             let at = list::At::Selected(page.selected);
-            list::draw(frame, body, &mut app.ui, items, at);
+            app.ui.draw_list(frame, body, items, at);
         }
         Some((Page::Destination(page), under)) => {
             let marked = match &page.moving {
@@ -269,19 +269,21 @@ fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
             };
             let items = page.items(&app.pack, &app.ui, marked);
             let at = list::At::Selected(page.selected);
-            list::draw(frame, body, &mut app.ui, items, at);
+            app.ui.draw_list(frame, body, items, at);
         }
         Some((Page::Diff { .. }, _)) => diff_page::diff(frame, body, app),
         Some((Page::Help(page), _)) => page.draw(frame, body, &mut app.ui),
         Some((Page::Settings(page), _)) => {
             let items = SettingsPage::items(&app.ui);
             let at = list::At::Selected(page.selected);
-            list::draw(frame, SettingsPage::narrowed(body), &mut app.ui, items, at);
+            app.ui
+                .draw_list(frame, SettingsPage::narrowed(body), items, at);
         }
         Some((Page::SettingChoice(page), _)) => {
             let items = page.items(&app.ui);
             let at = list::At::Selected(page.selected);
-            list::draw(frame, SettingsPage::narrowed(body), &mut app.ui, items, at);
+            app.ui
+                .draw_list(frame, SettingsPage::narrowed(body), items, at);
         }
         Some((Page::SaveAs(_), _)) => save_as::draw(frame, body, app),
     }

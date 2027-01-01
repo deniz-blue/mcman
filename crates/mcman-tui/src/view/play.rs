@@ -27,7 +27,7 @@ use crate::{
     view::{
         addon_icon, after_icon, below, bold,
         column::{self, Visible},
-        controls::{button, ButtonFace},
+        controls::ButtonFace,
         spinner::Spinner,
         text_field, tinted,
     },
@@ -55,7 +55,7 @@ struct Cell {
     target: Option<ClickTarget>,
 }
 
-struct Button {
+struct PlayButton {
     label: String,
     focus: PlayFocus,
     is_selected: bool,
@@ -68,7 +68,7 @@ enum Part {
         target: Option<ClickTarget>,
         is_selected: bool,
     },
-    Buttons(Vec<Button>),
+    Buttons(Vec<PlayButton>),
     Prompt(Input),
 }
 
@@ -291,7 +291,7 @@ fn instance_row(app: &App, session: &PlaySession, width: u16) -> Part {
 
 fn buttons(session: &PlaySession, focuses: &[(PlayFocus, String)]) -> Part {
     let selected = session.selected();
-    let buttons = focuses.iter().map(|(focus, label)| Button {
+    let buttons = focuses.iter().map(|(focus, label)| PlayButton {
         label: label.clone(),
         focus: focus.clone(),
         is_selected: selected.as_ref() == Some(focus),
@@ -667,7 +667,7 @@ fn spinner(app: &App) -> Spinner<'static> {
     }
 }
 
-fn button_places(buttons: &[Button], width: u16) -> Vec<(u16, u16)> {
+fn button_places(buttons: &[PlayButton], width: u16) -> Vec<(u16, u16)> {
     let (mut x, mut y) = (0, 0);
 
     buttons
@@ -736,7 +736,7 @@ fn draw_buttons(
     frame: &mut Frame,
     area: Rect,
     app: &mut App,
-    buttons: Vec<Button>,
+    buttons: Vec<PlayButton>,
     visible: Visible,
 ) {
     let Visible { place, skipped } = visible;
@@ -760,7 +760,7 @@ fn draw_buttons(
             is_selected: one.is_selected,
             ..one.label.clone().into()
         };
-        button(frame, &mut app.ui, at, face, target);
+        app.ui.draw_button(frame, at, face, target);
     }
 }
 

@@ -20,10 +20,7 @@ use crate::{
     view::{
         after_icon,
         column::{self, Visible},
-        controls::{
-            button, field, field_width, inside_a_field, underlining, ButtonFace, BUTTON_PADDING,
-            IN_A_BOX,
-        },
+        controls::{underlining, BoxedValue, ButtonFace, BUTTON_PADDING, IN_A_BOX},
         minecraft_mark, text_field,
         tree::{
             self, addon_icon, contents_of, known_version, source_value, ListedRow, BEFORE_A_VERSION,
@@ -274,7 +271,7 @@ impl Widths {
         let box_width = if fills {
             room
         } else {
-            field_width(widest_value, room)
+            BoxedValue::width_for(widest_value, room)
         };
         let fact_labels = rows
             .iter()
@@ -582,7 +579,7 @@ impl ItemShown {
             is_selected: self.is_selected,
             ..face
         };
-        button(frame, &mut app.ui, before, face, self.target);
+        app.ui.draw_button(frame, before, face, self.target);
     }
 
     fn draw_heading(self, frame: &mut Frame, app: &App, heading: &str) {
@@ -617,17 +614,16 @@ impl ItemShown {
             frame.buffer_mut().set_style(boxed, style);
         }
         let value = shown.value.scroll((self.skipped, 0));
-        field(
-            frame,
-            &app.ui,
-            boxed,
+        let value = BoxedValue {
             value,
-            shown.picks.then_some(Icon::Opened),
-        );
+            mark: shown.picks.then(|| app.ui.icons().icon(Icon::Opened)),
+            colors: app.ui.colors,
+        };
+        frame.render_widget(value, boxed);
         if self.is_selected && self.skipped == 0 {
             let typed_into = Rect {
                 height: 1,
-                ..inside_a_field(boxed)
+                ..BoxedValue::inside(boxed)
             };
             draw_typed(frame, app, typed_into.intersection(boxed));
         }

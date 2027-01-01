@@ -19,6 +19,7 @@ use crate::{
     },
     icons::Icon,
     play_jobs::{PlayCommand, PlayJob, PlayReply, Sighting},
+    view::text::TextScroll,
     worker::{ManifestCommand, WorkerRequest},
 };
 
@@ -240,7 +241,10 @@ impl App {
             self.ui.say(Icon::Done, &summary.counts());
         } else {
             self.back_to(0);
-            self.open_page(Page::Findings(FindingsPage { summary, scroll: 0 }));
+            self.open_page(Page::Findings(FindingsPage {
+                summary,
+                scroll: TextScroll::default(),
+            }));
         }
         if let Some(problem) = problem {
             self.ui.complain(problem);

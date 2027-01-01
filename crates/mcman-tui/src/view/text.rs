@@ -1,8 +1,8 @@
 use ratatui::{
+    buffer::Buffer,
     layout::{Margin, Rect},
     text::{Line, Span},
-    widgets::{Paragraph, Wrap},
-    Frame,
+    widgets::{Paragraph, StatefulWidget, Widget, Wrap},
 };
 
 use crate::{app::ui::Ui, icons::Icon};
@@ -19,26 +19,24 @@ pub(crate) fn last_scroll(text: &Paragraph, area: Rect) -> usize {
         .saturating_sub(usize::from(area.height))
 }
 
-pub(crate) struct Scrolled {
-    pub(crate) to: u16,
-    pub(crate) can_scroll: bool,
+#[derive(Clone, Copy, Default)]
+pub struct TextScroll {
+    pub row: u16,
+    pub can_scroll: bool,
 }
 
-pub(crate) fn scrolled(
-    frame: &mut Frame,
-    area: Rect,
-    lines: Vec<Line<'static>>,
-    scroll: u16,
-) -> Scrolled {
-    let area = area.inner(Margin::new(1, 0));
-    let text = Paragraph::new(lines).wrap(Wrap { trim: false });
-    let last = u16::try_from(last_scroll(&text, area)).unwrap_or(u16::MAX);
-    let to = scroll.min(last);
-    frame.render_widget(text.scroll((to, 0)), area);
+pub(crate) struct ScrolledText(pub Vec<Line<'static>>);
 
-    Scrolled {
-        to,
-        can_scroll: last > 0,
+impl StatefulWidget for ScrolledText {
+    type State = TextScroll;
+
+    fn render(self, area: Rect, buf: &mut Buffer, scroll: &mut TextScroll) {
+        let area = area.inner(Margin::new(1, 0));
+        let text = Paragraph::new(self.0).wrap(Wrap { trim: false });
+        let last = u16::try_from(last_scroll(&text, area)).unwrap_or(u16::MAX);
+        scroll.row = scroll.row.min(last);
+        scroll.can_scroll = last > 0;
+        text.scroll((scroll.row, 0)).render(area, buf);
     }
 }
 

@@ -116,11 +116,11 @@ impl App {
                 }
             },
             Some(Page::Project(view)) => return view.movable_part(),
-            Some(Page::Details(page)) => return Some(Movable::Text(&mut page.scroll)),
-            Some(Page::Preview(page)) => return Some(Movable::Text(&mut page.scroll)),
-            Some(Page::SaveAs(page)) => return Some(Movable::Text(&mut page.scroll)),
-            Some(Page::Help(page)) => return Some(Movable::Text(&mut page.scroll)),
-            Some(Page::Findings(page)) => return Some(Movable::Text(&mut page.scroll)),
+            Some(Page::Details(page)) => return Some(Movable::Text(&mut page.scroll.row)),
+            Some(Page::Preview(page)) => return Some(Movable::Text(&mut page.scroll.row)),
+            Some(Page::SaveAs(page)) => return Some(Movable::Text(&mut page.scroll.row)),
+            Some(Page::Help(page)) => return Some(Movable::Text(&mut page.scroll.row)),
+            Some(Page::Findings(page)) => return Some(Movable::Text(&mut page.scroll.row)),
             Some(Page::Diff { scroll, .. }) => return Some(Movable::Text(scroll)),
             Some(Page::Naming(_)) => return None,
         };
