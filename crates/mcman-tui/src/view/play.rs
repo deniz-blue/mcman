@@ -65,27 +65,48 @@ enum Part {
     Prompt(Input),
 }
 
-fn cell(x: u16, width: u16, words: impl Into<Text<'static>>) -> Cell {
-    Cell {
-        x,
-        width,
-        drawn: Drawn::Words(words.into()),
-        target: None,
+impl Cell {
+    fn words(x: u16, width: u16, words: impl Into<Text<'static>>) -> Self {
+        Self {
+            x,
+            width,
+            drawn: Drawn::Words(words.into()),
+            target: None,
+        }
+    }
+
+    fn spinner(x: u16) -> Self {
+        Self {
+            x,
+            width: 1,
+            drawn: Drawn::Spinner,
+            target: None,
+        }
     }
 }
 
-fn words(width: u16, line: Line<'static>) -> Part {
-    Part::Row {
-        cells: vec![cell(0, width, line)],
-        target: None,
-        is_selected: false,
+impl Part {
+    fn line(width: u16, line: Line<'static>) -> Self {
+        Self::Row {
+            cells: vec![Cell::words(0, width, line)],
+            target: None,
+            is_selected: false,
+        }
+    }
+
+    fn waiting() -> Self {
+        Self::Row {
+            cells: vec![Cell::spinner(0)],
+            target: None,
+            is_selected: false,
+        }
     }
 }
 
 fn problem_rows(app: &App, width: u16, problem: &str) -> Vec<Part> {
     problem
         .lines()
-        .map(|line| words(width, Line::styled(line.to_owned(), app.ui.colors.bad)))
+        .map(|line| Part::line(width, Line::styled(line.to_owned(), app.ui.colors.bad)))
         .collect()
 }
 
@@ -136,8 +157,8 @@ fn choice_cells(
     let dim = app.ui.colors.dim;
     let two = |left: Line<'static>, right: String| {
         vec![
-            cell(0, column.saturating_sub(1), left),
-            cell(
+            Cell::words(0, column.saturating_sub(1), left),
+            Cell::words(
                 column,
                 width.saturating_sub(column),
                 Line::styled(right, dim),
@@ -150,7 +171,7 @@ fn choice_cells(
 
             two(left, chooser.listing.target.project_name.clone())
         }
-        ChoiceRow::Launcher(kind) => vec![cell(0, width, Line::styled(title_of(kind), dim))],
+        ChoiceRow::Launcher(kind) => vec![Cell::words(0, width, Line::styled(title_of(kind), dim))],
         ChoiceRow::Instance(index) => {
             let listed = &chooser.listing.instances[index];
             let mut name = after_launcher_icon(app, listed.launcher.kind, &listed.instance.name);
@@ -168,7 +189,7 @@ fn choice_cells(
             let mut cells = two(Line::styled("other versions", dim), count.to_string());
             cells[1].width = cells[1].width.saturating_sub(2);
             let sign = Line::styled(app.ui.icons().icon(Icon::Closed), dim);
-            cells.push(cell(width.saturating_sub(1), 1, sign));
+            cells.push(Cell::words(width.saturating_sub(1), 1, sign));
 
             cells
         }
@@ -177,7 +198,7 @@ fn choice_cells(
 
 fn chooser_parts(app: &App, chooser: &Chooser, width: u16) -> Vec<Part> {
     let prompt = match chooser.filter.value() {
-        "" => words(width, Line::styled("play in", app.ui.colors.dim)),
+        "" => Part::line(width, Line::styled("play in", app.ui.colors.dim)),
         _ => Part::Prompt(chooser.filter.clone()),
     };
     let widest = |measure: fn(&ListedInstance) -> usize, least: usize| {
@@ -241,14 +262,9 @@ fn instance_row(app: &App, session: &PlaySession, width: u16) -> Part {
     }
     let status = column;
     let status_width = width.saturating_sub(status + 2);
-    let mut cells = vec![cell(0, column.saturating_sub(1), Line::from(name))];
+    let mut cells = vec![Cell::words(0, column.saturating_sub(1), Line::from(name))];
     match &session.game {
-        _ if session.is_busy() => cells.push(Cell {
-            x: status,
-            width: 1,
-            drawn: Drawn::Spinner,
-            target: None,
-        }),
+        _ if session.is_busy() => cells.push(Cell::spinner(status)),
         Game::Running(game) => {
             let dot = match app.ui.icons() {
                 IconSet::Plain => "*",
@@ -258,12 +274,12 @@ fn instance_row(app: &App, session: &PlaySession, width: u16) -> Part {
                 Span::styled(dot, app.ui.colors.good),
                 Span::raw(format!(" {}", running_for(game.started))),
             ]);
-            cells.push(cell(status, status_width, line));
+            cells.push(Cell::words(status, status_width, line));
         }
         _ => {}
     }
     let sign = Line::styled(app.ui.icons().icon(Icon::Next), app.ui.colors.dim);
-    cells.push(cell(width.saturating_sub(1), 1, sign));
+    cells.push(Cell::words(width.saturating_sub(1), 1, sign));
 
     Part::Row {
         cells,
@@ -307,11 +323,11 @@ fn own_files_parts(app: &App, session: &PlaySession, own: &OwnFiles, width: u16)
     let backup = Line::styled("replaced files go to mcman-backups/", app.ui.colors.dim);
 
     vec![
-        words(width, Line::raw(of_its_own(own))),
+        Part::line(width, Line::raw(of_its_own(own))),
         Part::Gap,
         buttons(session, &answers),
         Part::Gap,
-        words(width, backup),
+        Part::line(width, backup),
     ]
 }
 
@@ -406,27 +422,27 @@ fn change_row(app: &App, session: &PlaySession, change: &Change, width: u16, col
     let mut cells = Vec::new();
     if change.can_be_taken() {
         let picked = session.picked_files(change).count();
-        let mut checkbox = cell(0, CHECKBOX, checkbox(app, picked, change.files.len()));
+        let mut checkbox = Cell::words(0, CHECKBOX, checkbox(app, picked, change.files.len()));
         checkbox.target = Some(ClickTarget::Play(focus.clone()));
         cells.push(checkbox);
     }
     let unfolds = change.can_be_taken_file_by_file();
     let detail_width = width.saturating_sub(column + if unfolds { 2 } else { 0 });
     let name_x = NAME_OF_A_CHANGE - 2;
-    cells.push(cell(
+    cells.push(Cell::words(
         name_x,
         column.saturating_sub(name_x + 1),
         Line::from(name),
     ));
     let detail = Line::styled(detail_of(change), app.ui.colors.dim);
-    cells.push(cell(column, detail_width, detail));
+    cells.push(Cell::words(column, detail_width, detail));
     if unfolds {
         let sign = if session.unfolded.contains(&change.path) {
             Icon::Opened
         } else {
             Icon::Closed
         };
-        let mut sign = cell(
+        let mut sign = Cell::words(
             width.saturating_sub(1),
             1,
             Line::styled(app.ui.icons().icon(sign), app.ui.colors.dim),
@@ -441,7 +457,7 @@ fn change_row(app: &App, session: &PlaySession, change: &Change, width: u16, col
             .collect();
         let mut under = vec![Line::default()];
         under.extend(lines);
-        cells.push(cell(
+        cells.push(Cell::words(
             NAME_OF_A_CHANGE,
             width.saturating_sub(NAME_OF_A_CHANGE),
             under,
@@ -472,8 +488,8 @@ fn file_row(
 
     Part::Row {
         cells: vec![
-            cell(MOVED_IN, CHECKBOX, checkbox(app, picked, 1)),
-            cell(
+            Cell::words(MOVED_IN, CHECKBOX, checkbox(app, picked, 1)),
+            Cell::words(
                 name_x,
                 width.saturating_sub(name_x),
                 Line::raw(inside.display().to_string()),
@@ -504,7 +520,7 @@ fn change_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
         Some(Question::PlayUndoesChanges) => Line::raw("playing would undo these"),
         _ => Line::styled("changed", app.ui.colors.dim),
     };
-    let mut parts = vec![Part::Gap, words(width, heading)];
+    let mut parts = vec![Part::Gap, Part::line(width, heading)];
 
     for change in changes {
         parts.push(change_row(app, session, change, width, column));
@@ -531,13 +547,13 @@ fn backup_row(app: &App, session: &PlaySession, width: u16) -> Option<Part> {
 
     Some(Part::Row {
         cells: vec![
-            cell(0, label_width, Line::styled("old files", app.ui.colors.dim)),
-            cell(
+            Cell::words(0, label_width, Line::styled("old files", app.ui.colors.dim)),
+            Cell::words(
                 label_width,
                 width.saturating_sub(label_width + 2),
                 Line::raw(shown.display().to_string()),
             ),
-            cell(width.saturating_sub(1), 1, sign),
+            Cell::words(width.saturating_sub(1), 1, sign),
         ],
         target: Some(ClickTarget::Play(PlayFocus::Backup)),
         is_selected: session.selected() == Some(PlayFocus::Backup),
@@ -599,16 +615,7 @@ fn session_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
     }
     if session.is_pulling {
         parts.push(Part::Gap);
-        parts.push(Part::Row {
-            cells: vec![Cell {
-                x: 0,
-                width: 1,
-                drawn: Drawn::Spinner,
-                target: None,
-            }],
-            target: None,
-            is_selected: false,
-        });
+        parts.push(Part::waiting());
     }
     if !under.is_empty() {
         parts.push(Part::Gap);
@@ -616,19 +623,6 @@ fn session_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
     }
 
     parts
-}
-
-fn waiting() -> Part {
-    Part::Row {
-        cells: vec![Cell {
-            x: 0,
-            width: 1,
-            drawn: Drawn::Spinner,
-            target: None,
-        }],
-        target: None,
-        is_selected: false,
-    }
 }
 
 fn button_places(buttons: &[PlayButton], width: u16) -> Vec<(u16, u16)> {
@@ -813,7 +807,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, has_title: bool) {
         return;
     };
     let mut parts = match &page.view {
-        PlayView::Listing => vec![waiting()],
+        PlayView::Listing => vec![Part::waiting()],
         PlayView::Unavailable(problem) => problem_rows(app, width, problem),
         PlayView::Choosing(chooser) => chooser_parts(app, chooser, width),
         PlayView::Playing(session) => session_parts(app, session, width),
