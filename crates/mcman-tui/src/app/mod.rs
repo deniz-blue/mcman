@@ -18,6 +18,7 @@ mod add_menu;
 mod adding;
 mod beside;
 mod browse;
+mod build_and_check;
 mod changes;
 mod command_palette;
 pub(crate) mod commands;
@@ -48,6 +49,7 @@ mod value_menu;
 pub(crate) use add_menu::AddMenu;
 pub(crate) use beside::PagesBeside;
 pub use browse::Browsing;
+pub(crate) use build_and_check::AfterSaving;
 pub use command_palette::CommandPalette;
 pub use disk::Disk;
 pub(crate) use disk::{path_of as disk_path, readable_size};
@@ -67,7 +69,7 @@ pub(crate) use panel::CursorRest;
 pub use pick::{PickOption, VersionsWanted};
 pub(crate) use play::LauncherSearch;
 pub(crate) use play::{
-    AfterSaving, ChoiceRow, Chooser, Game, PlayAction, PlayFocus, PlaySession, PlayView, Question,
+    ChoiceRow, Chooser, Game, PlayAction, PlayFocus, PlaySession, PlayView, Question,
 };
 pub use play::{PlayOptions, PlayPage};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};

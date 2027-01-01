@@ -1,11 +1,50 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
+use mcman_ops::play::own_files::OwnFilesAnswer;
+
 use crate::app::{
-    play::{ChoiceRow, Chooser, PlayFocus, PlayView},
+    play::{ChoiceRow, Chooser, PlayAction, PlayFocus, PlaySession, PlayView},
     App, HelpPage, Page,
 };
 
 impl App {
+    pub(crate) fn activate_play_focus(&mut self) {
+        let Some(focus) = self.session().and_then(PlaySession::selected) else {
+            return;
+        };
+        match focus {
+            PlayFocus::Instance => self.switch_instance(),
+            PlayFocus::Change(_) | PlayFocus::File(_) => self.pull_the_picked(),
+            PlayFocus::Backup => self.open_the_backup(),
+            PlayFocus::Action(action) => self.take_play_action(action),
+        }
+    }
+
+    fn take_play_action(&mut self, action: PlayAction) {
+        match action {
+            PlayAction::Launch => self.launch(),
+            PlayAction::Kill => self.kill_the_game(),
+            PlayAction::Restart => self.restart_the_game(),
+            PlayAction::OpenFolder => self.open_the_game_folder(),
+            PlayAction::Keep => self.answer_about_own_files(OwnFilesAnswer::Keep),
+            PlayAction::Replace => self.answer_about_own_files(OwnFilesAnswer::Replace),
+            PlayAction::Pull => self.pull_the_picked(),
+            PlayAction::PlayAnyway => self.play_over_the_changes(),
+        }
+    }
+
+    fn open_the_game_folder(&mut self) {
+        let folder = self
+            .session()
+            .map(|session| session.played_in.instance.game_folder());
+        self.ui.open_folder(folder);
+    }
+
+    fn open_the_backup(&mut self) {
+        let folder = self.session().and_then(|session| session.backup.clone());
+        self.ui.open_folder(folder);
+    }
+
     pub(crate) fn on_play_key(&mut self, key: KeyEvent) {
         self.ui.notice = None;
         match self.play_page().map(|page| &page.view) {

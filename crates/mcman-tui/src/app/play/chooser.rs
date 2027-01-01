@@ -2,7 +2,13 @@ use mcman_mmc::LauncherKind;
 use mcman_ops::play::ListedInstance;
 use tui_input::Input;
 
-use crate::app::play::{PlayOptions, PlaySession};
+use crate::{
+    app::{
+        play::{PlayOptions, PlaySession, PlayView},
+        App,
+    },
+    play_jobs::PlayJob,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ChoiceRow {
@@ -100,5 +106,121 @@ impl Chooser {
         } else {
             first_instance.unwrap_or(0)
         };
+    }
+}
+
+impl App {
+    pub(super) fn listed_instances(&mut self, listing: Result<PlayOptions, String>) {
+        let Some(page) = self.play_page_mut() else {
+            return;
+        };
+        let listing = match listing {
+            Ok(listing) => listing,
+            Err(error) => {
+                page.view = PlayView::Unavailable(error);
+                return;
+            }
+        };
+        match &mut page.view {
+            PlayView::Choosing(chooser) => {
+                chooser.listing = listing;
+                let last = chooser.selectable().len().saturating_sub(1);
+                chooser.selected = chooser.selected.min(last);
+            }
+            PlayView::Listing => {
+                let picked = listing.instances.iter().find(|listed| listed.is_picked);
+                page.view = match picked.cloned() {
+                    Some(picked) => PlayView::Playing(Box::new(PlaySession::new(listing, picked))),
+                    None => PlayView::Choosing(Box::new(Chooser::new(listing, None))),
+                };
+            }
+            PlayView::Playing(_) | PlayView::Unavailable(_) => {}
+        }
+    }
+
+    pub(crate) fn switch_instance(&mut self) {
+        let Some(page) = self.play_page_mut() else {
+            return;
+        };
+        let view = std::mem::replace(&mut page.view, PlayView::Listing);
+        page.view = match view {
+            PlayView::Playing(session) if !session.has_something_under_way() => {
+                let listing = session.listing.clone();
+
+                PlayView::Choosing(Box::new(Chooser::new(listing, Some(session))))
+            }
+            view => {
+                page.view = view;
+                return;
+            }
+        };
+        self.send(PlayJob::List(self.launcher_search.places.clone()));
+    }
+
+    pub(crate) fn keep_the_instance(&mut self) -> bool {
+        let Some(page) = self.play_page_mut() else {
+            return false;
+        };
+        let PlayView::Choosing(chooser) = &mut page.view else {
+            return false;
+        };
+        let Some(mut session) = chooser.was_playing.take() else {
+            return false;
+        };
+        session.forget_what_was_asked_for();
+        page.view = PlayView::Playing(session);
+
+        true
+    }
+
+    pub(crate) fn take_choice(&mut self) {
+        let Some(page) = self.play_page_mut() else {
+            return;
+        };
+        let PlayView::Choosing(chooser) = &mut page.view else {
+            return;
+        };
+        match chooser.current() {
+            Some(ChoiceRow::OtherVersions(_)) => chooser.shows_others = true,
+            Some(ChoiceRow::Instance(index)) => {
+                let listing = chooser.listing.clone();
+                let listed = listing.instances[index].clone();
+                let instance = listed.instance.clone();
+                let kept = chooser
+                    .was_playing
+                    .take()
+                    .filter(|session| session.played_in.instance.folder == instance.folder);
+                let session = match kept {
+                    Some(mut session) => {
+                        session.forget_what_was_asked_for();
+                        session
+                    }
+                    None => Box::new(PlaySession::new(listing, listed)),
+                };
+                page.view = PlayView::Playing(session);
+                self.send(PlayJob::Pick(instance));
+            }
+            Some(ChoiceRow::New) => {
+                let Some(launcher) = chooser.listing.launchers.first().cloned() else {
+                    return;
+                };
+                let target = &chooser.listing.target;
+                let new = target.new_instance(&target.project_name);
+                page.view = PlayView::Listing;
+                self.send(PlayJob::Create(launcher, new));
+            }
+            Some(ChoiceRow::Launcher(_)) | None => {}
+        }
+    }
+
+    pub(super) fn instance_created(&mut self, created: Result<(), String>) {
+        match created {
+            Ok(()) => self.send(PlayJob::List(self.launcher_search.places.clone())),
+            Err(error) => {
+                if let Some(page) = self.play_page_mut() {
+                    page.view = PlayView::Unavailable(error);
+                }
+            }
+        }
     }
 }
