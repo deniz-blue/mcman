@@ -8,7 +8,8 @@ use mcman_kdl::{
 };
 
 use crate::{
-    addons::{AddonMeta, AddonSource},
+    addons::{git::GitAddon, AddonMeta, AddonSource},
+    lockfile::line_of,
     manifest::{
         directory::{DirectoryReading, FOLDER},
         Directory, EntryNodeKind,
@@ -94,6 +95,41 @@ impl Package {
             .any(|input| !input.value.source.is_pinned_by_lockfile())
     }
 
+    fn refuse_repositories_sharing_a_folder(&self, errors: &mut Errors) {
+        for (index, input) in self.inputs.iter().enumerate() {
+            let Some(second) = input.value.whole_repository() else {
+                continue;
+            };
+            let directory = &input.value.directory;
+            let mut earlier = self.inputs[..index]
+                .iter()
+                .filter(|earlier| earlier.value.directory == *directory);
+            let Some(first) = earlier.find_map(|earlier| earlier.value.whole_repository()) else {
+                continue;
+            };
+            let own = RelativePath::parse(second.repository_name()).unwrap_or_default();
+            let moved = PackageInput {
+                directory: directory.join(&own),
+                source: input.value.source.clone(),
+            };
+            let folder = if directory.is_root() {
+                "the package's folder".to_owned()
+            } else {
+                format!("`{directory}`")
+            };
+
+            errors.push(
+                input.span,
+                format!(
+                    "`{}` and `{}` are both whole repositories in {folder}, and two can't share a folder, write:\n  {}",
+                    first.url,
+                    second.url,
+                    line_of(&moved.to_node()),
+                ),
+            );
+        }
+    }
+
     fn take_inputs(&mut self, directory: Spanned<Directory>, errors: &mut Errors) {
         let Directory {
             path,
@@ -126,6 +162,14 @@ pub struct PackageInput {
 }
 
 impl PackageInput {
+    fn whole_repository(&self) -> Option<&GitAddon> {
+        let AddonSource::Git(repository) = &self.source else {
+            return None;
+        };
+
+        repository.path.is_root().then_some(repository)
+    }
+
     pub fn to_node(&self) -> KdlNode {
         let used = self.source.to_kdl(EntryNodeKind::Use.node_name());
         if self.directory.is_root() {
@@ -209,6 +253,7 @@ impl KdlRead for Package {
         };
 
         reader.children_by(&mut declaration, PACKAGE_CHILDREN);
+        declaration.refuse_repositories_sharing_a_folder(reader.errors());
 
         if declaration.build.is_some() && declaration.selections.is_empty() {
             reader
