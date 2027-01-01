@@ -2,7 +2,6 @@ use mcman_edit::Entry;
 use ratatui::{
     layout::{Margin, Rect},
     text::{Line, Span},
-    widgets::Paragraph,
     Frame,
 };
 
@@ -16,7 +15,7 @@ use crate::{
         tree::addon_icon,
         tree::icon_and_name,
         tree::icons_of,
-        wrapped,
+        wrapped, wrapped_rows,
     },
 };
 
@@ -24,10 +23,6 @@ const ICON_ROWS: u16 = 4;
 const GAP: u16 = 2;
 const COLUMNS_KEPT_FOR_A_SUMMARY: u16 = 130;
 const MOST_ROWS_KEPT_FOR_A_SUMMARY: u16 = 6;
-
-fn rows_of(paragraph: &Paragraph, width: u16) -> u16 {
-    u16::try_from(paragraph.line_count(width)).unwrap_or(u16::MAX)
-}
 
 fn title_line(app: &App, entry: &Entry) -> Line<'static> {
     if let Some(addon) = entry.addon() {
@@ -135,11 +130,11 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
     } = HeaderWords::of(app, entry, has_room_for_an_icon);
 
     let title = wrapped(title);
-    let title_rows = rows_of(&title, text.width);
+    let title_rows = wrapped_rows(&title, text.width);
     let summary = summary.map(|words| wrapped(Line::styled(words, app.ui.colors.dim)));
     let summary_rows = summary
         .as_ref()
-        .map_or(0, |summary| rows_of(summary, text.width));
+        .map_or(0, |summary| wrapped_rows(summary, text.width));
     let kept_for_summary = if expects_words {
         COLUMNS_KEPT_FOR_A_SUMMARY
             .div_ceil(text.width)

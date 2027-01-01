@@ -10,7 +10,7 @@ use crate::{
     app::{App, ProjectView},
     icons::Icon,
     pictures::{Fill, PictureKey},
-    view::{bold, project::picture},
+    view::{bold, project::picture, wrapped_rows},
 };
 
 const ICON_ROWS: u16 = 3;
@@ -99,7 +99,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
     let icon = icon(app, view);
     let indent = icon.as_ref().map_or(0, |key| key.columns + GAP);
     let width = area.width.saturating_sub(indent).max(1);
-    let word_rows = u16::try_from(words.line_count(width)).unwrap_or(u16::MAX);
+    let word_rows = wrapped_rows(&words, width);
     let place = Rect {
         x: area.x + indent,
         width,

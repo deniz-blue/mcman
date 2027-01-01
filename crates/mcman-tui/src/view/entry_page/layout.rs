@@ -7,7 +7,7 @@ use crate::{
     view::{
         controls::{BoxedValue, ButtonFace, BUTTON_PADDING, IN_A_BOX},
         tree::{self, ListedRow, BEFORE_A_VERSION},
-        wrapped,
+        wrapped, wrapped_rows,
     },
 };
 
@@ -49,10 +49,6 @@ pub(super) struct PlacedElement {
 
 pub(super) fn columns(width: usize) -> u16 {
     u16::try_from(width).unwrap_or(u16::MAX)
-}
-
-fn lines_of(text: &Paragraph, width: u16) -> u16 {
-    columns(text.line_count(width).max(1))
 }
 
 struct Widths {
@@ -141,7 +137,7 @@ impl Blocks<'_> {
 
     fn field(&self, field: FieldShown) -> PageBlock {
         let value = wrapped(field.value);
-        let height = lines_of(&value, self.widths.box_width - IN_A_BOX);
+        let height = wrapped_rows(&value, self.widths.box_width - IN_A_BOX).max(1);
         let content = PageElement::Field(FieldBox {
             label: field.label,
             value,
@@ -157,7 +153,7 @@ impl Blocks<'_> {
         let natural = columns(face.words.width()) + BUTTON_PADDING * 2;
         let width = natural.min(self.width.saturating_sub(EDGE));
         let inside = width.saturating_sub(BUTTON_PADDING * 2);
-        let height = lines_of(&wrapped(face.words.clone()), inside);
+        let height = wrapped_rows(&wrapped(face.words.clone()), inside).max(1);
 
         PageBlock {
             x: EDGE,
@@ -173,7 +169,7 @@ impl Blocks<'_> {
             _ => self.widths.fact_values_x,
         };
         let value = wrapped(value);
-        let height = lines_of(&value, self.width.saturating_sub(value_x));
+        let height = wrapped_rows(&value, self.width.saturating_sub(value_x)).max(1);
         let content = PageElement::Fact(Fact {
             label,
             value,
@@ -190,7 +186,7 @@ impl Blocks<'_> {
         PageBlock {
             x: EDGE,
             width,
-            height: lines_of(&text, width),
+            height: wrapped_rows(&text, width).max(1),
             content: PageElement::Problem(text),
         }
     }

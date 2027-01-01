@@ -2,7 +2,7 @@ use ratatui::{
     buffer::Buffer,
     layout::Rect,
     text::Line,
-    widgets::{Paragraph, StatefulWidget, Widget, Wrap},
+    widgets::{Paragraph, StatefulWidget, Widget},
 };
 use unicode_truncate::UnicodeTruncateStr;
 use unicode_width::UnicodeWidthStr;
@@ -10,7 +10,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::ui::Ui,
     hits::ClickTarget,
-    view::{column, controls::BoxedValue},
+    view::{column, controls::BoxedValue, wrapped_rows},
 };
 
 pub(crate) mod button_row;
@@ -153,12 +153,8 @@ impl StatefulWidget for ItemList {
     }
 }
 
-fn wrapped(words: Line<'static>) -> Paragraph<'static> {
-    Paragraph::new(words).wrap(Wrap { trim: false })
-}
-
 fn rows_taken(words: &Paragraph, width: u16) -> u16 {
-    words.line_count(width).max(1) as u16
+    wrapped_rows(words, width).max(1)
 }
 
 fn width_inside_the_padding(width: u16) -> u16 {

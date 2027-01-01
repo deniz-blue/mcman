@@ -11,9 +11,10 @@ use crate::{
     view::{
         controls::BoxedValue,
         list::{
-            cut_to_width, rows_taken, width_inside_the_padding, wrapped, ListRow, RowPlace,
-            ValueWords, INDENT, PADDING,
+            cut_to_width, rows_taken, width_inside_the_padding, ListRow, RowPlace, ValueWords,
+            INDENT, PADDING,
         },
+        wrapped_keeping_indent,
     },
 };
 
@@ -148,7 +149,7 @@ impl LabelRow {
         let taken = self.label.width() as isize + isize::try_from(value_columns).unwrap_or(0);
 
         LabelLayout {
-            label_rows: rows_taken(&wrapped(self.label.clone()), text_width),
+            label_rows: rows_taken(&wrapped_keeping_indent(self.label.clone()), text_width),
             value_columns,
             value_rows,
             is_value_beside: value_columns == 0 || taken + gap <= text_width as isize,
@@ -202,7 +203,7 @@ impl ListRow for LabelRow {
             height: layout.label_rows,
             ..row
         };
-        wrapped(self.label).render(label_area.intersection(row), buf);
+        wrapped_keeping_indent(self.label).render(label_area.intersection(row), buf);
         match self.value.filter(|_| layout.value_columns > 0) {
             Some(LabelValue::Field { words, mark, .. }) => {
                 let icons = ui.icons();

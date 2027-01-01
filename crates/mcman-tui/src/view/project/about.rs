@@ -15,7 +15,7 @@ use crate::{
     hits::ClickTarget,
     markdown::{self, BodyPicture, MarkdownBlock},
     pictures::{Held, PictureKey},
-    view::{column::Visible, project::picture},
+    view::{column::Visible, project::picture, wrapped_rows},
 };
 
 const GAP: u16 = 1;
@@ -199,7 +199,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .style(app.ui.colors.dim)
         .wrap(Wrap { trim: true });
     let facts_at = body_rows + u16::from(body_rows > 0);
-    let facts_rows = u16::try_from(facts.line_count(area.width.max(1))).unwrap_or(u16::MAX);
+    let facts_rows = wrapped_rows(&facts, area.width.max(1));
     let total = facts_at.saturating_add(facts_rows);
     let Some(view) = app.project_mut() else {
         return;

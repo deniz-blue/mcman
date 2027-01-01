@@ -12,7 +12,6 @@ use ratatui::{
     layout::Rect,
     style::Style,
     text::{Line, Span, Text},
-    widgets::{Paragraph, Wrap},
     Frame,
 };
 use tui_input::Input;
@@ -28,7 +27,7 @@ use crate::{
         controls::ButtonFace,
         counted,
         spinner::Spinner,
-        text_field, tinted,
+        text_field, tinted, wrapped_keeping_indent, wrapped_rows,
     },
 };
 
@@ -92,16 +91,6 @@ fn problem_rows(app: &App, width: u16, problem: &str) -> Vec<Part> {
         .lines()
         .map(|line| words(width, Line::styled(line.to_owned(), app.ui.colors.bad)))
         .collect()
-}
-
-fn wrapped_keeping_indent(text: Text<'static>) -> Paragraph<'static> {
-    Paragraph::new(text).wrap(Wrap { trim: false })
-}
-
-fn rows_taken(paragraph: &Paragraph, width: u16) -> u16 {
-    u16::try_from(paragraph.line_count(width.max(1)))
-        .unwrap_or(u16::MAX)
-        .max(1)
 }
 
 fn second_column(widest_left: usize, widest_right: usize, width: u16, preferred: u16) -> u16 {
@@ -684,7 +673,11 @@ fn height_of(part: &Part, width: u16) -> u16 {
         Part::Row { cells, .. } => cells
             .iter()
             .map(|cell| match &cell.drawn {
-                Drawn::Words(text) => rows_taken(&wrapped_keeping_indent(text.clone()), cell.width),
+                Drawn::Words(text) => {
+                    let words = wrapped_keeping_indent(text.clone());
+
+                    wrapped_rows(&words, cell.width.max(1)).max(1)
+                }
                 Drawn::Spinner => 1,
             })
             .max()

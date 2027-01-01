@@ -4,7 +4,8 @@ use crate::{
     app::ui::Ui,
     view::{
         controls::{Button, ButtonFace},
-        list::{rows_taken, width_inside_the_padding, wrapped, ListRow, RowPlace},
+        list::{rows_taken, width_inside_the_padding, ListRow, RowPlace},
+        wrapped_keeping_indent,
     },
 };
 
@@ -15,7 +16,7 @@ pub(crate) struct ButtonRow {
 
 impl ListRow for ButtonRow {
     fn height(&self, width: u16, _field_width: u16) -> u16 {
-        let words = wrapped(self.words.clone());
+        let words = wrapped_keeping_indent(self.words.clone());
 
         rows_taken(&words, width_inside_the_padding(width))
     }

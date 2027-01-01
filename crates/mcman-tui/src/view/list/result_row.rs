@@ -8,8 +8,9 @@ use ratatui::{
 use crate::{
     app::ui::Ui,
     view::{
-        list::{cut_to_width, wrapped, ListRow, RowPlace, ValueWords, PADDING},
+        list::{cut_to_width, ListRow, RowPlace, ValueWords, PADDING},
         thumbnail::{Thumbnail, ThumbnailImage},
+        wrapped_keeping_indent,
     },
 };
 
@@ -61,7 +62,7 @@ impl ListRow for ResultRow {
             ..text
         };
         let title = cut_to_width(self.title, text.width.saturating_sub(value_columns + 1));
-        wrapped(title).render(title_area.intersection(row), buf);
+        wrapped_keeping_indent(title).render(title_area.intersection(row), buf);
         if value_columns > 0 {
             let x = row.right().saturating_sub(value_columns + 1);
             let area = Rect::new(x, row.y, value_columns, 1).intersection(row);

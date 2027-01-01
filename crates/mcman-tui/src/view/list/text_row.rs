@@ -2,7 +2,10 @@ use ratatui::{buffer::Buffer, layout::Rect, text::Line, widgets::Widget};
 
 use crate::{
     app::ui::Ui,
-    view::list::{rows_taken, width_inside_the_padding, wrapped, ListRow, RowPlace, PADDING},
+    view::{
+        list::{rows_taken, width_inside_the_padding, ListRow, RowPlace, PADDING},
+        wrapped_keeping_indent,
+    },
 };
 
 pub(crate) struct TextRow {
@@ -23,7 +26,7 @@ impl TextRow {
 
 impl ListRow for TextRow {
     fn height(&self, width: u16, _field_width: u16) -> u16 {
-        let words = wrapped(self.words.clone());
+        let words = wrapped_keeping_indent(self.words.clone());
 
         rows_taken(&words, width_inside_the_padding(width))
     }
@@ -34,6 +37,6 @@ impl ListRow for TextRow {
             width: width_inside_the_padding(place.area.width),
             ..place.area
         };
-        wrapped(self.words).render(inside.intersection(place.area), buf);
+        wrapped_keeping_indent(self.words).render(inside.intersection(place.area), buf);
     }
 }

@@ -1,7 +1,7 @@
 use ratatui::{
     layout::{Constraint, Layout, Position, Rect},
     style::{Modifier, Style},
-    text::{Line, Span},
+    text::{Line, Span, Text},
     widgets::{Paragraph, Wrap},
     Frame,
 };
@@ -63,6 +63,14 @@ pub(crate) fn counted(count: usize, noun: &str) -> String {
         1 => format!("1 {noun}"),
         _ => format!("{count} {noun}s"),
     }
+}
+
+pub(crate) fn wrapped_keeping_indent(text: impl Into<Text<'static>>) -> Paragraph<'static> {
+    Paragraph::new(text).wrap(Wrap { trim: false })
+}
+
+pub(crate) fn wrapped_rows(paragraph: &Paragraph, width: u16) -> u16 {
+    u16::try_from(paragraph.line_count(width)).unwrap_or(u16::MAX)
 }
 
 pub(crate) fn bold() -> Style {

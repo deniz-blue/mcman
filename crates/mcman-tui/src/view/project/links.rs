@@ -12,7 +12,7 @@ use crate::{
     app::{App, ProjectFocus},
     hits::ClickTarget,
     icons::Icon,
-    view::column,
+    view::{column, wrapped_rows},
 };
 
 const GAP: u16 = 2;
@@ -73,7 +73,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         .map(|(_, address, _)| {
             let text = Paragraph::new(address.as_str()).wrap(Wrap { trim: true });
 
-            text.line_count(address_width) as u16
+            wrapped_rows(&text, address_width)
         })
         .collect();
     let places = column::places(area, &heights, selected);

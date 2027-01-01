@@ -8,7 +8,7 @@ use ratatui::{
 use crate::{
     app::{App, PageAction, ProjectFocus},
     hits::ClickTarget,
-    view::{controls::ButtonFace, project::runs_on},
+    view::{controls::ButtonFace, project::runs_on, wrapped_rows},
 };
 
 const LEFT: u16 = 1;
@@ -44,8 +44,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
         width: area.width.saturating_sub(after_the_button + LEFT),
         ..area
     };
-    let rows = u16::try_from(words.line_count(beside.width.max(1))).unwrap_or(1);
-    let rows = rows.max(1).min(area.height);
+    let rows = wrapped_rows(&words, beside.width.max(1))
+        .max(1)
+        .min(area.height);
     frame.render_widget(words, beside.intersection(area));
 
     rows
