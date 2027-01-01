@@ -1,11 +1,11 @@
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
-    addons::{Addon, AddonSource},
+    addons::{download::DownloadAddon, Addon, AddonSource},
     lockfile::PackageEntry,
     manifest::{
         EntryNodeKind, Group, Include, IncludedPack, Manifest, PackFormat, Target, TargetMeta,
     },
-    package::{source::download::Download, ResolvedPackage},
+    package::ResolvedPackage,
     platform::Platform,
 };
 use mcman_modpack::packweave::MODPACK_JSON;
@@ -38,7 +38,7 @@ use meta::declared_meta;
 use modrinth::ModrinthFiles;
 
 struct PackDownload<'a> {
-    download: &'a Download,
+    download: &'a DownloadAddon,
     package: &'a ResolvedPackage,
 }
 
@@ -152,7 +152,8 @@ async fn placed_addons(
         })
         .collect();
     let identified = IdentifiedFiles::find(ctx, &listed).await?;
-    let on_curseforge = |download: &Download| identified.of(download).and_then(curseforge_addon);
+    let on_curseforge =
+        |download: &DownloadAddon| identified.of(download).and_then(curseforge_addon);
     let elsewhere: Vec<&PackDownload> = downloads
         .iter()
         .filter(|listed| on_curseforge(listed.download).is_none())

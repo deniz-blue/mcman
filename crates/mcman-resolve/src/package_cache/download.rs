@@ -6,8 +6,8 @@ use mcman_io::{
     location::{Location, LocationError},
 };
 use mcman_model::{
-    addons::modrinth::ModrinthAddon,
-    package::{source::download::Download, ResolvedPackage, ResolvedPackageHash},
+    addons::{download::DownloadAddon, modrinth::ModrinthAddon},
+    package::{ResolvedPackage, ResolvedPackageHash},
 };
 use mcman_output::{Amount, Outcome, TaskHandle};
 use mcman_store::{ObjectKey, Store, StoreError, StoredObject};
@@ -50,7 +50,7 @@ impl From<LocationError> for StoreDownloadError {
 
 pub async fn download_object(
     ctx: &AppContext,
-    download: &Download,
+    download: &DownloadAddon,
     parent: &TaskHandle,
 ) -> Result<StoredObject> {
     let task = parent.task(download.path.to_string());
@@ -64,7 +64,7 @@ pub async fn download_object(
         ctx,
         &download.url,
         download.size,
-        Some(&download.checksums),
+        download.checksums.as_ref(),
         task,
     )
     .await;
@@ -139,7 +139,7 @@ pub async fn copy_into_store(
 
 pub(crate) async fn find_stored_object(
     store: &Store,
-    download: &Download,
+    download: &DownloadAddon,
 ) -> Result<Option<StoredObject>, StoreError> {
     let Some(objects) = store
         .packages()
@@ -161,7 +161,7 @@ pub(crate) async fn find_stored_object(
 
 pub async fn record_stored_object(
     store: &Store,
-    download: &Download,
+    download: &DownloadAddon,
     object: &StoredObject,
 ) -> Result<(), StoreError> {
     let file = ObjectFile {
@@ -169,7 +169,7 @@ pub async fn record_stored_object(
         object: object.clone(),
         executable: false,
     };
-    let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
+    let sha512 = download.checksum(ChecksumAlgorithm::Sha512);
     if let (Some(file), Some(sha512)) = (ModrinthAddon::of_file_url(&download.url), sha512) {
         let version = (&file.id, &file.version);
         store
@@ -184,6 +184,6 @@ pub async fn record_stored_object(
         .await
 }
 
-fn package_id(download: &Download) -> ResolvedPackageHash {
+fn package_id(download: &DownloadAddon) -> ResolvedPackageHash {
     ResolvedPackage::from(download.clone()).id()
 }

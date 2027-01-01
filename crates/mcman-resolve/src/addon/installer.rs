@@ -9,7 +9,7 @@ use mcman_model::{
             PackageBuild,
         },
         recipe::BuildRecipe,
-        source::{download::Download, text::TextInput, PinnedInput},
+        source::{text::TextInput, PinnedInput},
         ResolvedPackage,
     },
 };
@@ -25,7 +25,7 @@ impl ResolveContext<'_> {
     pub async fn pin_installer(
         &self,
         installer: PublishedFile,
-    ) -> Result<(Download, StoredObject), ProviderError> {
+    ) -> Result<(DownloadAddon, StoredObject), ProviderError> {
         let request = DownloadAddon {
             url: installer.url,
             path: RelativePath::parse(&installer.file_name)?,
@@ -40,7 +40,7 @@ impl ResolveContext<'_> {
 }
 
 pub fn package_from_installer(
-    installer: Download,
+    installer: DownloadAddon,
     install: InstallKind,
 ) -> Result<ResolvedPackage, ProviderError> {
     let (folder, flags) = match install {

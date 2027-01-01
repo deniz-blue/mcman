@@ -1,5 +1,5 @@
 use kdl::KdlValue;
-use mcman_model::{addons::AddonSource, package::source::download::Download};
+use mcman_model::addons::{download::DownloadAddon, AddonSource};
 use mcman_types::Side;
 use thiserror::Error;
 
@@ -37,7 +37,7 @@ pub struct NewAddon {
     pub side: Option<Side>,
     pub folder: &'static str,
     pub version: Option<String>,
-    pub download: Option<Download>,
+    pub download: Option<DownloadAddon>,
     pub identified: Option<AddonSource>,
 }
 

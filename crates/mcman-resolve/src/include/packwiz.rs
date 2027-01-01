@@ -4,10 +4,13 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonSource, OptionalInstall},
+    addons::{
+        curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource,
+        OptionalInstall,
+    },
     package::{
         folder::{PinnedFile, PinnedFolder},
-        source::{download::Download, PinnedInput},
+        source::PinnedInput,
         ResolvedPackage,
     },
 };
@@ -226,13 +229,18 @@ fn listed_source(update: &PackwizMetafileUpdate) -> Option<AddonSource> {
     })
 }
 
-fn to_download(metafile: &PackwizMetafile, path: &RelativePath) -> Result<Download, PackwizError> {
-    Ok(Download {
+fn to_download(
+    metafile: &PackwizMetafile,
+    path: &RelativePath,
+) -> Result<DownloadAddon, PackwizError> {
+    Ok(DownloadAddon {
         url: metafile.download.url.clone(),
         path: metafile.file_path(path),
-        checksums: metafile
-            .checksums()
-            .map_err(PackwizError::invalid_checksums(path))?,
+        checksums: Some(
+            metafile
+                .checksums()
+                .map_err(PackwizError::invalid_checksums(path))?,
+        ),
         size: None,
     })
 }

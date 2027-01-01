@@ -1,11 +1,11 @@
 use crate::file_name::FileName;
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{git::abbreviated_commit, modrinth::looks_like_version_id, AddonSource},
-    package::{
-        source::{download::Download, PinnedInput},
-        ResolvedPackage,
+    addons::{
+        download::DownloadAddon, git::abbreviated_commit, modrinth::looks_like_version_id,
+        AddonSource,
     },
+    package::{source::PinnedInput, ResolvedPackage},
 };
 
 fn source_of_file_at(url: &str) -> Option<AddonSource> {
@@ -20,7 +20,7 @@ fn source_of_file_at(url: &str) -> Option<AddonSource> {
 }
 
 pub struct PackageDownloads<'a> {
-    pub main: Option<&'a Download>,
+    pub main: Option<&'a DownloadAddon>,
     pub source_in_url: Option<AddonSource>,
     pub file_names: Vec<String>,
     pub project_in_name: Option<String>,
@@ -29,7 +29,7 @@ pub struct PackageDownloads<'a> {
 
 impl<'a> PackageDownloads<'a> {
     pub fn of(packages: &'a [ResolvedPackage]) -> Self {
-        let downloads: Vec<&Download> = packages
+        let downloads: Vec<&DownloadAddon> = packages
             .iter()
             .flat_map(ResolvedPackage::downloads)
             .collect();

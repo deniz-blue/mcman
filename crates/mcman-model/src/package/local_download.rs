@@ -1,12 +1,12 @@
 use mcman_io::relative_path::RelativePath;
 
-use crate::package::{
-    source::{download::Download, PinnedInput},
-    ResolvedPackage,
+use crate::{
+    addons::download::DownloadAddon,
+    package::{source::PinnedInput, ResolvedPackage},
 };
 
 impl ResolvedPackage {
-    pub fn download_of_local_file(&self, output: &RelativePath) -> Option<Download> {
+    pub fn download_of_local_file(&self, output: &RelativePath) -> Option<DownloadAddon> {
         if self.recipe.build.is_some() {
             return None;
         }
@@ -30,10 +30,10 @@ impl ResolvedPackage {
             .flatten()
             .find(|file| file.destination == *source)?;
 
-        Some(Download {
+        Some(DownloadAddon {
             url: file.url.as_ref()?.to_string(),
             path: output.clone(),
-            checksums: file.checksums.clone(),
+            checksums: Some(file.checksums.clone()),
             size: None,
         })
     }

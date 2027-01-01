@@ -2,9 +2,7 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_model::{
-    lockfile::PackageEntry, manifest::PackFormat, package::source::download::Download,
-};
+use mcman_model::{addons::download::DownloadAddon, lockfile::PackageEntry, manifest::PackFormat};
 use mcman_modpack::{
     packwiz::{
         PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
@@ -181,19 +179,22 @@ struct PackwizExport<'a> {
 }
 
 impl PackwizExport<'_> {
-    fn add_download(&mut self, file: &TargetFile, download: &Download) -> Result<()> {
+    fn add_download(&mut self, file: &TargetFile, download: &DownloadAddon) -> Result<()> {
         let option = file.optional.as_ref().map(|choice| PackwizOption {
             optional: true,
             description: choice.description.clone(),
             default: choice.on_by_default,
         });
+        let Some(checksums) = &download.checksums else {
+            bail!("{} has no checksum to list", file.declared_by);
+        };
         let metafile = PackwizMetafile {
             side: file.side,
             option,
-            ..PackwizMetafile::new(&download.path, download.url.clone(), &download.checksums)
+            ..PackwizMetafile::new(&download.path, download.url.clone(), checksums)
         };
         let identified = self.identified.of(download);
-        let metafile = as_listed_metafile(metafile, identified, &download.checksums);
+        let metafile = as_listed_metafile(metafile, identified, checksums);
         let metafile = match &file.display_name {
             Some(name) => named(metafile, name.clone()),
             None => metafile,

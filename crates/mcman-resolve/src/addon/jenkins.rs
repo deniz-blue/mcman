@@ -3,7 +3,7 @@ use mcman_api::jenkins::{JenkinsClient, LAST_SUCCESSFUL_BUILD};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, jenkins::JenkinsAddon, AddonSource},
-    package::{source::download::Download, ResolvedPackage},
+    package::ResolvedPackage,
     satisfies::LATEST,
 };
 
@@ -26,7 +26,7 @@ impl ResolveAddon for JenkinsAddon {
 pub async fn resolve_download(
     context: &ResolveContext<'_>,
     addon: &JenkinsAddon,
-) -> Result<(JenkinsAddon, Download), ProviderError> {
+) -> Result<(JenkinsAddon, DownloadAddon), ProviderError> {
     let selector = build_selector(addon.build.as_deref());
     let build = JenkinsClient::new(context.app.cached_http.clone(), &addon.url)
         .build(&addon.job, selector)

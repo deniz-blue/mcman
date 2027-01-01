@@ -112,11 +112,12 @@ impl CurseForgeDocument {
         if self.files.current.contains_key(&path) {
             return Err(EditError::AlreadyExists(inside));
         }
+        let checksums = download.checksums.clone().ok_or(EditError::Unsupported)?;
         self.files.current.insert(
             path.clone(),
             FileContents::Download {
                 url: download.url.clone(),
-                checksums: download.checksums.clone(),
+                checksums,
                 stored: None,
             },
         );

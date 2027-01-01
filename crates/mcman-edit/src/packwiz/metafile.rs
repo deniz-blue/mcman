@@ -2,10 +2,7 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, AddonSource},
-    package::source::download::Download,
-};
+use mcman_model::addons::{curseforge::CurseForgeAddon, download::DownloadAddon, AddonSource};
 use mcman_modpack::packwiz::{
     PackwizCurseForgeDownload, PackwizCurseForgeMetafile, PackwizCurseForgeUpdate,
     PackwizCurseForgeUpdates, PackwizDownloadMode, PackwizHashFormat, PackwizMetafile,
@@ -47,7 +44,8 @@ pub fn written(addon: &NewAddon) -> Result<String, EditError> {
     let name = addon.title.clone();
     let filename = download.path.clone();
     let side = addon.side.unwrap_or_default();
-    let (hash_format, hash) = download.checksums.strongest();
+    let checksums = download.checksums.as_ref().ok_or(EditError::Unsupported)?;
+    let (hash_format, hash) = checksums.strongest();
 
     if let Some(AddonSource::CurseForge(listed)) = &addon.identified {
         return curseforge(name, filename, side, download, listed);
@@ -86,15 +84,14 @@ fn curseforge(
     name: String,
     filename: RelativePath,
     side: Side,
-    download: &Download,
+    download: &DownloadAddon,
     listed: &CurseForgeAddon,
 ) -> Result<String, EditError> {
     let (Some(project_id), Some(file_id)) = (listed.project_number(), listed.file_number()) else {
         return Err(EditError::Unsupported);
     };
     let sha1 = download
-        .checksums
-        .get(ChecksumAlgorithm::Sha1)
+        .checksum(ChecksumAlgorithm::Sha1)
         .ok_or_else(|| EditError::Invalid(format!("CurseForge lists no sha1 for `{name}`")))?;
     let metafile = PackwizCurseForgeMetafile {
         name,

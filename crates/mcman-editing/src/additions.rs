@@ -11,8 +11,8 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::{channel::Channel, modrinth::ModrinthAddon, AddonSource},
-    package::source::{download::Download, PinnedInput},
+    addons::{channel::Channel, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource},
+    package::source::PinnedInput,
 };
 use mcman_output::TaskHandle;
 use mcman_types::Side;
@@ -84,12 +84,12 @@ fn header_at(document: &dyn PackDocument, place: &InsertionPoint) -> PackHeader 
 
 async fn complete(
     ctx: &AppContext,
-    download: &mut Download,
+    download: &mut DownloadAddon,
     listed: &[ChecksumAlgorithm],
 ) -> Result<()> {
     let has_every_one = listed
         .iter()
-        .all(|algorithm| download.checksums.get(*algorithm).is_some());
+        .all(|algorithm| download.checksum(*algorithm).is_some());
     if has_every_one && download.size.is_some() {
         return Ok(());
     }
@@ -97,7 +97,7 @@ async fn complete(
         ctx,
         &download.url,
         download.size,
-        Some(&download.checksums),
+        download.checksums.as_ref(),
         TaskHandle::silent(),
     )
     .await?;
@@ -106,7 +106,10 @@ async fn complete(
         .objects()
         .checksum(&stored.key, ChecksumAlgorithm::ALL)
         .await?;
-    download.checksums = download.checksums.clone().merge(found);
+    download.checksums = Some(match download.checksums.take() {
+        Some(listed) => listed.merge(found),
+        None => found,
+    });
     download.size = Some(stored.size);
 
     Ok(())
@@ -341,10 +344,10 @@ fn new_addon(
         side: project.side(),
         folder: kind.folder(),
         version: Some(version.version_number.clone()),
-        download: Some(Download {
+        download: Some(DownloadAddon {
             url: file.url.clone(),
             path: RelativePath::parse(&file.filename).ok()?,
-            checksums,
+            checksums: Some(checksums),
             size: Some(file.size),
         }),
         identified: Some(AddonSource::Modrinth(ModrinthAddon::new(

@@ -1,4 +1,7 @@
-use mcman_model::package::{archive::Archive, source::download::Download, ResolvedPackage};
+use mcman_model::{
+    addons::download::DownloadAddon,
+    package::{archive::Archive, ResolvedPackage},
+};
 use mcman_modpack::mrpack::{MrpackError, MrpackFile, MrpackOverrideEntry, MrpackReader};
 use mcman_store::{ObjectKey, ObjectStore};
 use mcman_types::Side;
@@ -67,11 +70,11 @@ fn read_pack(
     Ok((downloads, overrides))
 }
 
-fn to_download(file: &MrpackFile) -> Result<Download, MrpackError> {
-    Ok(Download {
+fn to_download(file: &MrpackFile) -> Result<DownloadAddon, MrpackError> {
+    Ok(DownloadAddon {
         url: file.url()?.to_owned(),
         path: file.path.clone(),
-        checksums: file.hashes.clone(),
+        checksums: Some(file.hashes.clone()),
         size: Some(file.file_size),
     })
 }

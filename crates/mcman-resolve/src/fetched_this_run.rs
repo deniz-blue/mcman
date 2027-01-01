@@ -8,7 +8,7 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     location::Location,
 };
-use mcman_model::{addons::download::DownloadAddon, package::source::download::Download};
+use mcman_model::addons::download::DownloadAddon;
 use mcman_output::TaskHandle;
 use mcman_store::StoredObject;
 use tokio::sync::OnceCell;
@@ -50,15 +50,10 @@ impl FetchedThisRun {
         ctx: &AppContext,
         request: &DownloadAddon,
         parent: &TaskHandle,
-    ) -> Result<Download, ProviderError> {
+    ) -> Result<DownloadAddon, ProviderError> {
         let declared = request.checksums.as_ref();
-        if let Some(complete) = declared.filter(|declared| declared.has_every_algorithm()) {
-            return Ok(Download {
-                url: request.url.clone(),
-                path: request.path.clone(),
-                checksums: complete.clone(),
-                size: request.size,
-            });
+        if declared.is_some_and(Checksums::has_every_algorithm) {
+            return Ok(request.clone());
         }
 
         Ok(self.fetch_download(ctx, request, parent).await?.0)
@@ -69,17 +64,16 @@ impl FetchedThisRun {
         ctx: &AppContext,
         request: &DownloadAddon,
         parent: &TaskHandle,
-    ) -> Result<(Download, StoredObject), ProviderError> {
+    ) -> Result<(DownloadAddon, StoredObject), ProviderError> {
         let key = (request.url.clone(), request.checksums.clone(), request.size);
         let cell = cell_of(&self.downloads, key);
         let (checksums, object) = cell
             .get_or_try_init(|| find_or_download(ctx, request, parent))
             .await?;
-        let download = Download {
-            url: request.url.clone(),
-            path: request.path.clone(),
-            checksums: checksums.clone(),
+        let download = DownloadAddon {
+            checksums: Some(checksums.clone()),
             size: Some(object.size),
+            ..request.clone()
         };
         record_stored_object(&ctx.store, &download, object).await?;
 

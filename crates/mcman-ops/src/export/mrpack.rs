@@ -1,7 +1,5 @@
 use mcman_io::{checksum::Checksums, relative_path::RelativePath};
-use mcman_model::{
-    lockfile::PackageEntry, manifest::PackFormat, package::source::download::Download,
-};
+use mcman_model::{addons::download::DownloadAddon, lockfile::PackageEntry, manifest::PackFormat};
 use mcman_modpack::mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackWriter, INDEX_CHECKSUMS};
 use mcman_store::StoredObject;
 use mcman_types::Side;
@@ -90,7 +88,7 @@ impl MrpackExport<'_> {
         .await
     }
 
-    async fn index_entry(&self, file: &TargetFile, download: &Download) -> Result<MrpackFile> {
+    async fn index_entry(&self, file: &TargetFile, download: &DownloadAddon) -> Result<MrpackFile> {
         let (hashes, size) = match index_fields(download) {
             Some(fields) => fields,
             None => self.hash_cached(file, download).await?,
@@ -105,7 +103,7 @@ impl MrpackExport<'_> {
     async fn hash_cached(
         &self,
         file: &TargetFile,
-        download: &Download,
+        download: &DownloadAddon,
     ) -> Result<(Checksums, u64)> {
         let cached = file.cached_at_path()?;
         let found = self
@@ -114,15 +112,21 @@ impl MrpackExport<'_> {
             .objects()
             .checksum(&cached.object.key, INDEX_CHECKSUMS)
             .await?;
-        Ok((download.checksums.clone().merge(found), cached.object.size))
+        let checksums = match download.checksums.clone() {
+            Some(listed) => listed.merge(found),
+            None => found,
+        };
+
+        Ok((checksums, cached.object.size))
     }
 }
 
-fn index_fields(download: &Download) -> Option<(Checksums, u64)> {
+fn index_fields(download: &DownloadAddon) -> Option<(Checksums, u64)> {
     let size = download.size?;
+    let checksums = download.checksums.as_ref()?;
 
     INDEX_CHECKSUMS
         .iter()
-        .all(|algorithm| download.checksums.get(*algorithm).is_some())
-        .then(|| (download.checksums.clone(), size))
+        .all(|algorithm| checksums.get(*algorithm).is_some())
+        .then(|| (checksums.clone(), size))
 }

@@ -110,8 +110,8 @@ impl MrpackDocument {
         let path = joined(&folder, name);
         self.check_free(&path)?;
         let hashes = hashes(
-            download.checksums.get(ChecksumAlgorithm::Sha1),
-            download.checksums.get(ChecksumAlgorithm::Sha512),
+            download.checksum(ChecksumAlgorithm::Sha1),
+            download.checksum(ChecksumAlgorithm::Sha512),
             &addon.title,
         )?;
         let size = download.size.ok_or_else(|| no_size(&addon.title))?;
@@ -136,7 +136,7 @@ impl MrpackDocument {
         })?;
         if let Some(AddonSource::Modrinth(listed)) = &addon.identified {
             if let Some(version) = &listed.version {
-                let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
+                let sha512 = download.checksum(ChecksumAlgorithm::Sha512);
                 self.identify(sha512, &listed.id, version);
             }
         }

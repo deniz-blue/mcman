@@ -10,7 +10,7 @@ use mcman_model::{
         spigot::{resource_id, SpigotAddon},
         AddonSource,
     },
-    package::{source::download::Download, ResolvedPackage},
+    package::ResolvedPackage,
 };
 use miette::Report;
 use url::Url;
@@ -90,7 +90,7 @@ impl<'a> SpigotLookup<'a> {
         })
     }
 
-    async fn jar_of(&self, version: &SpigetVersion) -> Result<Download, ProviderError> {
+    async fn jar_of(&self, version: &SpigetVersion) -> Result<DownloadAddon, ProviderError> {
         let resource = self.resource.id;
         let is_newest = version.id == self.resource.version.id;
         let request = DownloadAddon {
@@ -114,7 +114,7 @@ impl<'a> SpigotLookup<'a> {
         Ok(download)
     }
 
-    async fn is_a_jar(&self, download: &Download) -> Result<bool, ProviderError> {
+    async fn is_a_jar(&self, download: &DownloadAddon) -> Result<bool, ProviderError> {
         let app = self.context.app;
 
         Ok(match find_stored_object(&app.store, download).await? {
@@ -141,7 +141,7 @@ pub async fn find_resource(
 
 pub(crate) async fn explain(
     ctx: &AppContext,
-    download: &Download,
+    download: &DownloadAddon,
     error: StoreDownloadError,
 ) -> Report {
     let client = ctx.spiget();

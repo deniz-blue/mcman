@@ -213,6 +213,7 @@ impl InstanceDocument {
 
     fn add(&mut self, place: &InsertionPoint, addon: &NewAddon) -> Result<EntryId, EditError> {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
+        let checksums = download.checksums.clone().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
         let written = download.path.to_string();
         let name = file_name(&written)?;
@@ -229,7 +230,7 @@ impl InstanceDocument {
             path.clone(),
             FileContents::Download {
                 url: download.url.clone(),
-                checksums: download.checksums.clone(),
+                checksums,
                 stored: None,
             },
         );

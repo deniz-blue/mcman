@@ -1,16 +1,19 @@
 use kdl::KdlNode;
-use mcman_io::{checksum::Checksums, relative_path::RelativePath};
+use mcman_io::{
+    checksum::{ChecksumAlgorithm, Checksums},
+    relative_path::RelativePath,
+};
 use mcman_kdl::{
     push_property, EntryDescription, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
 };
+use percent_encoding::percent_decode_str;
 use url::Url;
 
-use crate::{
-    package::source::download::{file_name_in_url, read_download_path, write_download_path},
-    satisfies::{is_none_or_eq, Satisfies},
-};
+use crate::satisfies::{is_none_or_eq, Satisfies};
 
 const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "File URL");
+const PATH: EntryDescription = EntryDescription::new("path", ValueKind::Text, "Output file name")
+    .with_default("File name from URL");
 const SIZE: EntryDescription =
     EntryDescription::new("size", ValueKind::Number, "Expected size in bytes");
 
@@ -36,7 +39,33 @@ impl DownloadAddon {
     }
 
     pub fn file_name_of(url: &str) -> Option<RelativePath> {
-        file_name_in_url(url)
+        let path = url.split(['?', '#']).next().unwrap_or(url);
+        let escaped_name = path.rsplit('/').next().unwrap_or_default();
+        let name = percent_decode_str(escaped_name).decode_utf8().ok()?;
+        let name = RelativePath::parse(&name).ok()?;
+        let is_file_name = !name.is_root() && name.without_parent() == name;
+
+        is_file_name.then_some(name)
+    }
+
+    pub fn checksum(&self, algorithm: ChecksumAlgorithm) -> Option<&str> {
+        self.checksums.as_ref()?.get(algorithm)
+    }
+
+    pub fn is_same_file_as(&self, other: &Self) -> bool {
+        let mut shared = self
+            .checksums
+            .iter()
+            .flat_map(Checksums::iter)
+            .filter_map(|(algorithm, digest)| {
+                Some(digest.eq_ignore_ascii_case(other.checksum(algorithm)?))
+            })
+            .peekable();
+
+        match shared.peek() {
+            Some(_) => shared.all(|matches| matches),
+            None => self.url == other.url,
+        }
     }
 }
 
@@ -48,11 +77,16 @@ impl KdlVariant for DownloadAddon {
 impl KdlRead for DownloadAddon {
     fn read(reader: &mut Reader) -> Self {
         let url = reader.required_argument(&URL);
-        let path = read_download_path(reader, &url);
+        let path = reader
+            .parsed_property(&PATH)
+            .or_else(|| Self::file_name_of(&url));
+        if path.is_none() {
+            reader.reject("`download` needs a `path` when its url has no file name".to_owned());
+        }
 
         Self {
             url,
-            path,
+            path: path.unwrap_or_default(),
             checksums: Checksums::read_with(reader),
             size: reader.unsigned_property(&SIZE),
         }
@@ -78,7 +112,9 @@ impl Satisfies for DownloadAddon {
 impl KdlWrite for DownloadAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.url.as_str());
-        write_download_path(node, &self.url, &self.path);
+        if Self::file_name_of(&self.url).as_ref() != Some(&self.path) {
+            node.push((PATH.name, self.path.to_string()));
+        }
         if let Some(checksums) = &self.checksums {
             checksums.write(node);
         }

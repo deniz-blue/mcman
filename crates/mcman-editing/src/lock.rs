@@ -4,9 +4,9 @@ use mcman_edit::{entry_name, Entry, Item, Listing};
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_kdl::KdlRead;
 use mcman_model::{
-    addons::{modrinth::ModrinthAddon, AddonSource},
+    addons::{download::DownloadAddon, modrinth::ModrinthAddon, AddonSource},
     lockfile::{lockfile_path, LockedAddon, LockedTarget, Lockfile},
-    package::source::{download::Download, PinnedInput},
+    package::source::PinnedInput,
     satisfies::exact_version,
 };
 use miette::{IntoDiagnostic, Result};
@@ -88,7 +88,7 @@ impl LockedVersions {
                 version: version_id_of(download).or_else(|| version_of(&locked.resolved)),
                 ..written.clone()
             }));
-            let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
+            let sha512 = download.checksum(ChecksumAlgorithm::Sha512);
             addon.sha512 = sha512.map(str::to_owned);
         }
     }
@@ -99,7 +99,7 @@ impl LockedVersions {
             return Vec::new();
         };
         let mut details = vec![("file", download.path.to_string())];
-        if let Some(hash) = download.checksums.get(ChecksumAlgorithm::Sha512) {
+        if let Some(hash) = download.checksum(ChecksumAlgorithm::Sha512) {
             details.push(("hash", format!("sha512 {hash}")));
         }
 
@@ -126,7 +126,7 @@ fn inputs(locked: &LockedAddon) -> impl Iterator<Item = &PinnedInput> {
     locked.packages.iter().flat_map(|package| &package.inputs)
 }
 
-fn modrinth_download(locked: &LockedAddon) -> Option<&Download> {
+fn modrinth_download(locked: &LockedAddon) -> Option<&DownloadAddon> {
     if !matches!(locked.resolved, AddonSource::Modrinth(_)) {
         return None;
     }
@@ -137,7 +137,7 @@ fn modrinth_download(locked: &LockedAddon) -> Option<&Download> {
     })
 }
 
-fn version_id_of(download: &Download) -> Option<String> {
+fn version_id_of(download: &DownloadAddon) -> Option<String> {
     ModrinthAddon::of_file_url(&download.url)?.version
 }
 

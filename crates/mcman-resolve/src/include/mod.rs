@@ -6,13 +6,10 @@ use mcman_api::{
 };
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, AddonSource, PackageMeta},
+    addons::{curseforge::CurseForgeAddon, download::DownloadAddon, AddonSource, PackageMeta},
     manifest::{EntryNodeKind, Include, IncludedFrom, IncludedPack, PackFormat},
     package::{
-        archive::Archive,
-        artifact::PackageArtifact,
-        recipe::BuildRecipe,
-        source::{download::Download, PinnedInput},
+        archive::Archive, artifact::PackageArtifact, recipe::BuildRecipe, source::PinnedInput,
         ResolvedPackage,
     },
 };
@@ -117,7 +114,7 @@ async fn used_pack(
         addon.project = source.name();
     }
     let used = EntryNodeKind::Use.label(source);
-    let downloads: Vec<&Download> = resolved
+    let downloads: Vec<&DownloadAddon> = resolved
         .packages
         .iter()
         .flat_map(ResolvedPackage::downloads)
@@ -130,7 +127,7 @@ async fn used_pack(
 
     Ok(NamedPack {
         location: Location::from(download.url.clone()),
-        checksums: Some(written.unwrap_or_else(|| download.checksums.clone())),
+        checksums: written.or_else(|| download.checksums.clone()),
         from: IncludedFrom::Use(Box::new(resolved.resolved)),
     })
 }
@@ -252,7 +249,7 @@ fn extracted(
 }
 
 struct IncludedDownload {
-    download: Download,
+    download: DownloadAddon,
     side: Side,
     source: Option<AddonSource>,
 }

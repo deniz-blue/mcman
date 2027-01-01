@@ -7,7 +7,6 @@ use mcman_api::modrinth::{
 use mcman_io::{checksum::ChecksumAlgorithm, relative_path::RelativePath};
 use mcman_model::{
     addons::{download::DownloadAddon, modrinth::ModrinthAddon, AddonSource},
-    package::source::download::Download,
     platform::Platform,
 };
 use miette::Result;
@@ -65,27 +64,29 @@ impl ModrinthFiles {
         })
     }
 
-    pub fn title_of(&self, download: &Download) -> Option<&str> {
+    pub fn title_of(&self, download: &DownloadAddon) -> Option<&str> {
         let version = self.versions_by_url.get(&download.url)?;
 
         Some(&self.projects.get(&version.project_id)?.title)
     }
 
-    pub fn source_of(&self, download: &Download) -> AddonSource {
+    pub fn source_of(&self, download: &DownloadAddon) -> AddonSource {
         let file_name = download.path.without_parent();
 
         match self.addon_of(download, &file_name) {
             Some(addon) => AddonSource::Modrinth(addon),
             None => AddonSource::Download(DownloadAddon {
-                url: download.url.clone(),
                 path: file_name,
-                checksums: Some(download.checksums.clone()),
-                size: download.size,
+                ..download.clone()
             }),
         }
     }
 
-    fn addon_of(&self, download: &Download, file_name: &RelativePath) -> Option<ModrinthAddon> {
+    fn addon_of(
+        &self,
+        download: &DownloadAddon,
+        file_name: &RelativePath,
+    ) -> Option<ModrinthAddon> {
         let version = self.versions_by_url.get(&download.url)?;
         let slug = &self.projects.get(&version.project_id)?.slug;
         let file_name = file_name.to_string();
@@ -129,7 +130,7 @@ async fn recorded_versions(
 
 async fn versions_of_contents(
     client: &ModrinthClient,
-    downloads: &[&Download],
+    downloads: &[&DownloadAddon],
 ) -> Result<HashMap<String, ModrinthVersion>> {
     let mut unasked = downloads.to_vec();
     let mut found = HashMap::new();
@@ -138,9 +139,9 @@ async fn versions_of_contents(
         (ChecksumAlgorithm::Sha512, ModrinthHashAlgorithm::Sha512),
         (ChecksumAlgorithm::Sha1, ModrinthHashAlgorithm::Sha1),
     ] {
-        let (asked, rest): (Vec<&Download>, Vec<&Download>) = unasked
+        let (asked, rest): (Vec<&DownloadAddon>, Vec<&DownloadAddon>) = unasked
             .into_iter()
-            .partition(|download| download.checksums.get(checksum).is_some());
+            .partition(|download| download.checksum(checksum).is_some());
         unasked = rest;
         if asked.is_empty() {
             continue;
@@ -148,11 +149,11 @@ async fn versions_of_contents(
 
         let hashes: Vec<String> = asked
             .iter()
-            .filter_map(|download| Some(download.checksums.get(checksum)?.to_owned()))
+            .filter_map(|download| Some(download.checksum(checksum)?.to_owned()))
             .collect();
         let versions = client.versions_of_files(&hashes, algorithm).await?;
         found.extend(asked.into_iter().filter_map(|download| {
-            let version = versions.get(download.checksums.get(checksum)?)?;
+            let version = versions.get(download.checksum(checksum)?)?;
 
             Some((download.url.clone(), version.clone()))
         }));

@@ -1,9 +1,9 @@
 use std::{collections::BTreeMap, path::PathBuf};
 
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonKind, AddonSource},
-    package::source::download::Download,
+use mcman_model::addons::{
+    curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonKind,
+    AddonSource,
 };
 use mcman_modpack::packweave::{
     PackweaveContent, PackweaveContentType, PackweaveIndex, PackweaveManifest, PackweaveProvider,
@@ -110,10 +110,10 @@ fn content_type_at(
 
 fn source_of_addition(
     name: &str,
-    download: &Download,
+    download: &DownloadAddon,
     identified: Option<&AddonSource>,
 ) -> Result<(PackweaveProvider, PackweaveSource), EditError> {
-    let checksum = |algorithm| download.checksums.get(algorithm).map(str::to_owned);
+    let checksum = |algorithm| download.checksum(algorithm).map(str::to_owned);
     let file = PackweaveSource {
         slug: name.to_owned(),
         filename: file_name(&download.path.to_string())?.to_owned(),

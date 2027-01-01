@@ -1,9 +1,8 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{AddonSource, OptionalInstall},
+    addons::{download::DownloadAddon, AddonSource, OptionalInstall},
     lockfile::{LockedTarget, PackageEntry},
     manifest::{EntryNodeKind, TargetType},
-    package::source::download::Download,
 };
 use mcman_types::Side;
 use miette::{miette, Result};
@@ -33,12 +32,12 @@ pub struct TargetFile {
 #[derive(Debug)]
 pub enum TargetFileContents {
     Download {
-        download: Download,
+        download: DownloadAddon,
         cached: Option<ObjectFile>,
     },
     Cached {
         file: ObjectFile,
-        download: Option<Download>,
+        download: Option<DownloadAddon>,
     },
 }
 
@@ -148,7 +147,7 @@ impl TargetFile {
 }
 
 impl TargetFileContents {
-    pub fn download(&self) -> Option<&Download> {
+    pub fn download(&self) -> Option<&DownloadAddon> {
         match self {
             Self::Download { download, .. } => Some(download),
             Self::Cached { download, .. } => download.as_ref(),

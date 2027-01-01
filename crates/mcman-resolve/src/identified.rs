@@ -6,9 +6,10 @@ use mcman_api::{
 };
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, modrinth::ModrinthAddon, AddonSource},
+    addons::{
+        curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource,
+    },
     lockfile::LockedTarget,
-    package::source::download::Download,
 };
 use mcman_types::Side;
 use miette::{IntoDiagnostic, Result};
@@ -18,7 +19,7 @@ use crate::{context::AppContext, error::ProviderError, modrinth_versions::identi
 #[derive(Clone, Copy)]
 pub struct AddonDownload<'a> {
     pub addon: &'a AddonSource,
-    pub download: &'a Download,
+    pub download: &'a DownloadAddon,
 }
 
 #[derive(Clone, Debug)]
@@ -108,7 +109,7 @@ impl IdentifiedFiles {
         Ok(found)
     }
 
-    pub fn of(&self, download: &Download) -> Option<&IdentifiedFile> {
+    pub fn of(&self, download: &DownloadAddon) -> Option<&IdentifiedFile> {
         self.by_url.get(&download.url)
     }
 
@@ -193,7 +194,7 @@ impl IdentifiedFiles {
 }
 
 struct ExactModrinthFile<'a> {
-    download: &'a Download,
+    download: &'a DownloadAddon,
     addon: ModrinthAddon,
 }
 
@@ -201,11 +202,11 @@ async fn exact_modrinth_files<'a>(
     ctx: &AppContext,
     files: &[AddonDownload<'a>],
 ) -> Result<Vec<ExactModrinthFile<'a>>> {
-    let sha512_of = |download: &Download| {
-        let sha512 = download.checksums.get(ChecksumAlgorithm::Sha512);
+    let sha512_of = |download: &DownloadAddon| {
+        let sha512 = download.checksum(ChecksumAlgorithm::Sha512);
         sha512.map(str::to_owned)
     };
-    let from_url = |download: &Download| ModrinthAddon::of_file_url(&download.url);
+    let from_url = |download: &DownloadAddon| ModrinthAddon::of_file_url(&download.url);
     let unnamed: Vec<String> = files
         .iter()
         .filter(|file| file.modrinth_addon().is_some() && from_url(file.download).is_none())

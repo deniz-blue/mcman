@@ -1,17 +1,18 @@
 use kdl::{KdlDocument, KdlNode};
 use mcman_kdl::{
-    push_child, reject_node, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader,
+    push_child, reject_node, Errors, KdlMaybeRead, KdlNamedNode, KdlRead, KdlVariant, KdlWrite,
+    Reader,
 };
 
 use crate::{
-    addons::{AddonSource, PackageMeta},
+    addons::{download::DownloadAddon, AddonSource, PackageMeta},
     package::{
         archive::Archive,
         artifact::PackageArtifact,
         build::PackageBuild,
         folder::{PinnedFile, PinnedFolder},
         recipe::BuildRecipe,
-        source::{download::Download, git::Git, text::TextInput, PinnedInput},
+        source::{git::Git, text::TextInput, PinnedInput},
     },
 };
 
@@ -24,7 +25,7 @@ pub mod recipe;
 pub mod source;
 
 const PACKAGE_NODES: &[&str] = &[
-    Download::NODE_NAME,
+    DownloadAddon::TYPE_NAME,
     Git::NODE_NAME,
     PinnedFolder::NODE_NAME,
     PinnedFile::NODE_NAME,
@@ -77,7 +78,7 @@ impl ResolvedPackage {
         ResolvedPackageHash(kdl_hash(unmarked.to_named_kdl()))
     }
 
-    pub fn downloads(&self) -> impl Iterator<Item = &Download> {
+    pub fn downloads(&self) -> impl Iterator<Item = &DownloadAddon> {
         self.inputs.iter().filter_map(|input| match input {
             PinnedInput::Download(download) => Some(download),
             PinnedInput::Git(_)
@@ -87,8 +88,8 @@ impl ResolvedPackage {
         })
     }
 
-    pub fn plain_downloads(&self) -> Option<Vec<&Download>> {
-        let downloads: Vec<&Download> = self.downloads().collect();
+    pub fn plain_downloads(&self) -> Option<Vec<&DownloadAddon>> {
+        let downloads: Vec<&DownloadAddon> = self.downloads().collect();
         let is_plain = self.recipe.build.is_none()
             && self.recipe.artifacts.is_empty()
             && downloads.len() == self.inputs.len();
@@ -112,13 +113,9 @@ impl ResolvedPackage {
             }
 
             match child.name().value() {
-                Download::NODE_NAME => {
-                    package
-                        .inputs
-                        .push(PinnedInput::Download(Download::read(&mut Reader::new(
-                            child, errors,
-                        ))))
-                }
+                DownloadAddon::TYPE_NAME => package
+                    .inputs
+                    .push(PinnedInput::read_download(child, errors)),
                 AddonSource::NODE_NAME => {
                     package.source = AddonSource::read_with(&mut Reader::new(child, errors));
                 }
@@ -167,8 +164,8 @@ impl KdlNamedNode for ResolvedPackage {
     const MEANING: &'static str = "what a lockfile entry installs";
 }
 
-impl From<Download> for ResolvedPackage {
-    fn from(download: Download) -> Self {
+impl From<DownloadAddon> for ResolvedPackage {
+    fn from(download: DownloadAddon) -> Self {
         Self::of_inputs(vec![PinnedInput::Download(download)])
     }
 }
@@ -192,7 +189,9 @@ impl KdlWrite for ResolvedPackage {
 
         for input in &self.inputs {
             match input {
-                PinnedInput::Download(download) => push_child(node, download.to_named_kdl()),
+                PinnedInput::Download(download) => {
+                    push_child(node, download.to_kdl(DownloadAddon::TYPE_NAME))
+                }
                 PinnedInput::Git(git) => push_child(node, git.to_named_kdl()),
                 PinnedInput::Archive(archive) => push_child(node, archive.to_named_kdl()),
                 PinnedInput::Text(text) => push_child(node, text.to_named_kdl()),

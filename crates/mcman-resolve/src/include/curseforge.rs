@@ -5,10 +5,7 @@ use mcman_io::{
     checksum::{ChecksumAlgorithm, Checksums},
     relative_path::RelativePath,
 };
-use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, AddonSource},
-    package::source::download::Download,
-};
+use mcman_model::addons::{curseforge::CurseForgeAddon, download::DownloadAddon, AddonSource};
 use mcman_modpack::packwiz::PackwizCurseForgeMetafile;
 
 use crate::{
@@ -67,10 +64,10 @@ fn download_of(
     };
 
     Ok(IncludedDownload {
-        download: Download {
+        download: DownloadAddon {
             url,
             path: metafile.file_path(&metafile_path),
-            checksums,
+            checksums: Some(checksums),
             size: Some(file.file_length),
         },
         side: metafile.side,

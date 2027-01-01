@@ -3,7 +3,6 @@ use mcman_io::location::Location;
 use mcman_model::{
     addons::{download::DownloadAddon, AddonSource},
     match_addon_source,
-    package::source::download::Download,
     platform::{Platform, PlatformKind},
     satisfies::LATEST,
 };
@@ -44,7 +43,7 @@ impl ResolveContext<'_> {
     pub(crate) async fn pin_download(
         &self,
         request: &DownloadAddon,
-    ) -> Result<Download, ProviderError> {
+    ) -> Result<DownloadAddon, ProviderError> {
         self.this_run
             .pin_download(self.app, request, self.parent)
             .await

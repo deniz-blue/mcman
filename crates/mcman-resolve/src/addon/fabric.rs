@@ -10,7 +10,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, fabric::FabricAddon, install::InstallKind, AddonSource},
     package::{
-        source::{download::Download, text::TextInput, PinnedInput},
+        source::{text::TextInput, PinnedInput},
         ResolvedPackage,
     },
     platform::PlatformKind,
@@ -157,7 +157,7 @@ impl FabricLookup<'_> {
         Ok(ResolvedPackage::of_inputs(inputs))
     }
 
-    async fn pin_library(&self, library: &FabricLibrary) -> Result<Download, ProviderError> {
+    async fn pin_library(&self, library: &FabricLibrary) -> Result<DownloadAddon, ProviderError> {
         let http = self.context.app.cached_http.clone();
         let url = MavenClient::new(http, &library.url).artifact_url(&library.name);
         let checksums = library

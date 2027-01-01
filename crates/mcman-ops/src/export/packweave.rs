@@ -1,7 +1,5 @@
 use mcman_io::checksum::ChecksumAlgorithm;
-use mcman_model::{
-    lockfile::PackageEntry, manifest::PackFormat, package::source::download::Download,
-};
+use mcman_model::{addons::download::DownloadAddon, lockfile::PackageEntry, manifest::PackFormat};
 use mcman_modpack::packweave::{
     PackweaveContent, PackweaveContentType, PackweavePackBuilder, PackweavePackHeader,
     PackweaveProvider, PackweaveSource,
@@ -23,7 +21,7 @@ pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
         Some(downloads) => downloads.into_iter().any(|download| {
             let installed_at = entry.directory.join(&download.path);
 
-            download.checksums.get(ChecksumAlgorithm::Sha1).is_none()
+            download.checksum(ChecksumAlgorithm::Sha1).is_none()
                 || PackweaveContentType::of_installed_file(&installed_at).is_none()
         }),
         None => true,
@@ -77,7 +75,7 @@ fn pack_header(target: SelectedTarget<'_, '_>) -> Result<PackweavePackHeader> {
 
 fn content_of(
     side: Side,
-    download: &Download,
+    download: &DownloadAddon,
     sha1: String,
     byte_count: Option<u64>,
     identified: Option<&IdentifiedFile>,
@@ -87,8 +85,7 @@ fn content_of(
         download_url: download.url.clone(),
         sha1: Some(sha1),
         sha512: download
-            .checksums
-            .get(ChecksumAlgorithm::Sha512)
+            .checksum(ChecksumAlgorithm::Sha512)
             .map(str::to_owned),
         file_size: byte_count,
         ..PackweaveSource::default()
@@ -125,12 +122,12 @@ struct PackweaveExport<'a> {
 }
 
 impl PackweaveExport<'_> {
-    async fn add_download(&mut self, file: &TargetFile, download: &Download) -> Result<()> {
+    async fn add_download(&mut self, file: &TargetFile, download: &DownloadAddon) -> Result<()> {
         let Some(kind) = PackweaveContentType::of_installed_file(&file.path) else {
             return self.add_override(file).await;
         };
 
-        let (sha1, size) = if let Some(sha1) = download.checksums.get(ChecksumAlgorithm::Sha1) {
+        let (sha1, size) = if let Some(sha1) = download.checksum(ChecksumAlgorithm::Sha1) {
             (sha1.to_owned(), download.size)
         } else {
             let cached = file.cached_at_path()?;

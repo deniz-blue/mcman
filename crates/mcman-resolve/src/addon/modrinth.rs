@@ -15,14 +15,12 @@ use mcman_io::{
 use mcman_model::{
     addons::{
         channel::Channel,
+        download::DownloadAddon,
         modrinth::{looks_like_version_id, ModrinthAddon},
         version_request::VersionRequest,
         AddonSource,
     },
-    package::{
-        source::{download::Download, PinnedInput},
-        ResolvedPackage,
-    },
+    package::{source::PinnedInput, ResolvedPackage},
     platform::Platform,
     project_kind::ProjectKind,
     satisfies::exact_version,
@@ -291,10 +289,10 @@ fn downloads_of(files: &[&ModrinthFile]) -> Result<Vec<PinnedInput>, ProviderErr
                 (ChecksumAlgorithm::Sha512, file.hashes.sha512.clone()),
             ]))?;
 
-            Ok(PinnedInput::Download(Download {
+            Ok(PinnedInput::Download(DownloadAddon {
                 url: file.url.clone(),
                 path: RelativePath::parse(&file.filename)?,
-                checksums,
+                checksums: Some(checksums),
                 size: Some(file.size),
             }))
         })

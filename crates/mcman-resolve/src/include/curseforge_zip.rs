@@ -3,8 +3,8 @@ use std::collections::HashMap;
 use mcman_api::curseforge::{CurseForgeClass, CurseForgeFile, CurseForgeMod};
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, AddonSource},
-    package::{source::download::Download, ResolvedPackage},
+    addons::{curseforge::CurseForgeAddon, download::DownloadAddon, AddonSource},
+    package::ResolvedPackage,
 };
 use mcman_modpack::curseforge::{
     CurseForgeManifestFile, CurseForgeOverrideEntry, CurseForgeReader,
@@ -110,10 +110,10 @@ fn download_of(
     };
 
     Ok(IncludedDownload {
-        download: Download {
+        download: DownloadAddon {
             url,
             path: RelativePath::parse(&format!("{folder}/{}", file.file_name))?,
-            checksums: sha1_of(file, name)?,
+            checksums: Some(sha1_of(file, name)?),
             size: Some(file.file_length),
         },
         side: Side::Both,

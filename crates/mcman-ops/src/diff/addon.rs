@@ -1,14 +1,11 @@
 use mcman_io::{checksum::Checksums, relative_path::RelativePath};
 use mcman_model::{
     addons::{
-        curseforge::CurseForgeAddon, hangar::HangarAddon, install::InstallKind,
-        modrinth::ModrinthAddon, AddonSource,
+        curseforge::CurseForgeAddon, download::DownloadAddon, hangar::HangarAddon,
+        install::InstallKind, modrinth::ModrinthAddon, AddonSource,
     },
     lockfile::LockedTarget,
-    package::{
-        source::{download::Download, PinnedInput},
-        ResolvedPackage,
-    },
+    package::{source::PinnedInput, ResolvedPackage},
 };
 use mcman_types::Side;
 
@@ -36,7 +33,7 @@ pub struct AddonState {
 
 #[derive(Clone, Debug)]
 enum AddonContent {
-    Download(Download),
+    Download(DownloadAddon),
     Commit(String),
     Archive(Checksums),
     LocalText(String),

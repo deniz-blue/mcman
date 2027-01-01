@@ -3,8 +3,7 @@ use std::io::Read;
 use async_trait::async_trait;
 use mcman_api::forge::ForgeMavenClient;
 use mcman_model::{
-    addons::{forge::ForgeAddon, install::InstallKind, AddonSource},
-    package::source::download::Download,
+    addons::{download::DownloadAddon, forge::ForgeAddon, install::InstallKind, AddonSource},
     platform::PlatformKind,
 };
 use mcman_store::StoredObject;
@@ -59,7 +58,7 @@ impl ResolveAddon for ForgeAddon {
 /// their window.
 fn installs_a_client(
     ctx: &AppContext,
-    installer: &Download,
+    installer: &DownloadAddon,
     object: &StoredObject,
 ) -> Result<bool, ProviderError> {
     let unreadable = |source| ProviderError::UnreadableInstaller {

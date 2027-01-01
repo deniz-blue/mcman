@@ -11,7 +11,7 @@ use mcman_model::{
     },
     package::{
         folder::{PinnedFile, PinnedFolder},
-        source::{download::Download, PinnedInput},
+        source::PinnedInput,
         ResolvedPackage,
     },
 };
@@ -104,7 +104,7 @@ impl PackweaveContents<'_> {
         &self,
         source: &PackweaveSource,
         path: RelativePath,
-    ) -> Result<Download, ProviderError> {
+    ) -> Result<DownloadAddon, ProviderError> {
         let hashes: BTreeMap<ChecksumAlgorithm, String> = [
             (ChecksumAlgorithm::Sha1, &source.sha1),
             (ChecksumAlgorithm::Sha512, &source.sha512),
@@ -123,10 +123,10 @@ impl PackweaveContents<'_> {
             return self.context.pin_download(&unpinned).await;
         }
 
-        Ok(Download {
+        Ok(DownloadAddon {
             url: source.download_url.clone(),
             path,
-            checksums: Checksums::try_from(hashes)?,
+            checksums: Some(Checksums::try_from(hashes)?),
             size: source.file_size,
         })
     }

@@ -6,6 +6,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{
         buildtools::{BuildToolsAddon, ServerSoftware},
+        download::DownloadAddon,
         jenkins::JenkinsAddon,
         AddonSource,
     },
@@ -16,7 +17,7 @@ use mcman_model::{
             PackageBuild,
         },
         recipe::BuildRecipe,
-        source::{download::Download, PinnedInput},
+        source::PinnedInput,
         ResolvedPackage,
     },
     platform::{Platform, PlatformKind},
@@ -89,7 +90,7 @@ fn build_tools_job(client: &BuildToolsClient) -> JenkinsAddon {
 }
 
 fn build_tools_package(
-    build_tools: Download,
+    build_tools: DownloadAddon,
     software: ServerSoftware,
     build: &str,
     version: &str,

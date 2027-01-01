@@ -100,8 +100,7 @@ impl Exclusion {
         match input {
             PinnedInput::Download(download) => {
                 let by_hash = download
-                    .checksums
-                    .get(ChecksumAlgorithm::Sha512)
+                    .checksum(ChecksumAlgorithm::Sha512)
                     .and_then(|hash| projects_by_hash.get(hash));
                 let listed = if let Some(AddonSource::Modrinth(addon)) = source {
                     Some(&addon.id)
@@ -208,7 +207,7 @@ async fn modrinth_projects_by_hash(
     let hashes: Vec<String> = packages
         .iter()
         .flat_map(ResolvedPackage::downloads)
-        .filter_map(|download| download.checksums.get(ChecksumAlgorithm::Sha512))
+        .filter_map(|download| download.checksum(ChecksumAlgorithm::Sha512))
         .map(str::to_owned)
         .collect();
     let versions = ctx
