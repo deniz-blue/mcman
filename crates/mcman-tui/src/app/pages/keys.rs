@@ -1,9 +1,22 @@
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::requests::PageRequest;
 use crate::app::{commands::Shortcut, pack::KnownPack, ui::Ui};
 
 pub(crate) const ENTER: &[Shortcut] = &[Shortcut::of("enter", KeyCode::Enter)];
+pub(crate) const ALT_ENTER: &[Shortcut] = &[Shortcut::with(
+    "alt+enter",
+    KeyModifiers::ALT,
+    KeyCode::Enter,
+)];
+pub(crate) const CONTROL_T: &[Shortcut] = &[Shortcut::with(
+    "ctrl+t",
+    KeyModifiers::CONTROL,
+    KeyCode::Char('t'),
+)];
+pub(crate) const ESCAPE_KEY: &[Shortcut] = &[Shortcut::of("esc", KeyCode::Esc)];
+pub(crate) const TAB: &[Shortcut] = &[Shortcut::of("tab", KeyCode::Tab)];
+pub(crate) const BACK_TAB: &[Shortcut] = &[Shortcut::of("shift+tab", KeyCode::BackTab)];
 pub(crate) const ENTER_OR_SPACE: &[Shortcut] = &[
     Shortcut::of("enter", KeyCode::Enter),
     Shortcut::of("space", KeyCode::Char(' ')),
@@ -46,14 +59,19 @@ impl<Shown> KeyTable<Shown> {
     pub(crate) fn press(
         &self,
         shown: &mut Shown,
-        code: KeyCode,
+        pressed: KeyEvent,
         pack: &KnownPack,
         ui: &mut Ui,
     ) -> Option<PageRequest> {
-        let key = self
-            .0
-            .iter()
-            .find(|key| key.shortcuts.iter().any(|one| one.is_the_key(code)))?;
+        let listed = |has_modifiers: bool| {
+            self.0.iter().find(|key| {
+                key.shortcuts.iter().any(|one| {
+                    one.has_modifiers() == has_modifiers
+                        && one.matches_ignoring_extra_modifiers(pressed)
+                })
+            })
+        };
+        let key = listed(true).or_else(|| listed(false))?;
 
         key.run.map(|run| run(shown, pack, ui))
     }

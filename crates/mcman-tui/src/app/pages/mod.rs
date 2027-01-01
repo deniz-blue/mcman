@@ -22,6 +22,7 @@ mod requests;
 mod setting_choice;
 mod settings;
 
+pub(crate) use add::draw::SearchView;
 pub(crate) use add::AddChoices;
 pub use add::{AddFocus, AddPage};
 pub(crate) use behaviour::{

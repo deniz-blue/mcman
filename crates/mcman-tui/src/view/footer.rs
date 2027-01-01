@@ -1,5 +1,4 @@
 use mcman_edit::ReleaseFile;
-use mcman_editing::find::{NextStep, SearchResult};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
     layout::Rect,
@@ -159,22 +158,6 @@ pub(crate) fn play_hints(app: &App, hints: &mut Hints) {
             }
         }
         _ => {}
-    }
-}
-
-pub(crate) fn result_hints(app: &App, found: Option<&SearchResult>, hints: &mut Hints) {
-    let Some(found) = found else {
-        return;
-    };
-    let opens = match found.next_step {
-        NextStep::Download(_) => "download",
-        NextStep::Add(_) | NextStep::Open(_) | NextStep::Type(_) => "open",
-    };
-    hints.word("enter", opens, KeyCode::Enter);
-    if matches!(found.next_step, NextStep::Add(_)) && found.can_be_added && !app.pack.is_browsing()
-    {
-        let press = KeyEvent::new(KeyCode::Enter, KeyModifiers::ALT);
-        hints.key("alt+enter", "add", press);
     }
 }
 

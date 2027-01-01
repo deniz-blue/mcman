@@ -1,5 +1,10 @@
 use mcman_editing::source_kind::SourceKind;
-use ratatui::{crossterm::event::KeyCode, layout::Rect, text::Span, Frame};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent},
+    layout::Rect,
+    text::Span,
+    Frame,
+};
 
 use super::{
     behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
@@ -172,7 +177,7 @@ impl PageBehaviour for SettingsPage {
     }
 
     fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
-        Self::KEYS.press(self, KeyCode::Enter, pack, ui)
+        Self::KEYS.press(self, KeyEvent::from(KeyCode::Enter), pack, ui)
     }
 
     fn rows_per_notch(&self) -> isize {

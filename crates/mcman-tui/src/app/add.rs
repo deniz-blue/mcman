@@ -9,8 +9,6 @@ use mcman_editing::{
 use mcman_model::project_kind::ProjectKind;
 use tui_input::Input;
 
-mod keys;
-
 use crate::{
     app::{AddFocus, AddPage, App, ChoosePage, Page, PagesBeside, Results},
     worker::WorkerRequest,
@@ -39,11 +37,6 @@ fn is_picked_from_a_list(source: SourceKind) -> bool {
         source,
         SourceKind::PaperMc | SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge
     )
-}
-
-fn search_after(add: &mut AddPage, pause: Duration) {
-    add.due = Some(Instant::now() + pause);
-    add.results.searching = true;
 }
 
 impl App {
@@ -91,24 +84,20 @@ impl App {
             focus,
             beside: PagesBeside::default(),
         };
-        search_after(&mut add, Duration::ZERO);
+        add.search_after(Duration::ZERO);
         self.open_page(Page::Add(Box::new(add)));
     }
 
-    pub(crate) fn switch_source(&mut self, to: usize) {
-        let Some(Page::Add(add)) = self.page_mut() else {
-            return;
-        };
-        add.source = to % add.sources.len();
-        add.results = Results::default();
-        add.opens_the_only_result = false;
-        search_after(add, Duration::ZERO);
+    pub(crate) fn focus_add(&mut self, focus: AddFocus) {
+        if let Some(add) = self.add_page_mut() {
+            add.focus = focus;
+        }
     }
 
     pub(crate) fn search_again(&mut self) {
         if let Some(add) = self.add_page_mut() {
             add.results = Results::default();
-            search_after(add, Duration::ZERO);
+            add.search_after(Duration::ZERO);
         }
     }
 
@@ -137,7 +126,7 @@ impl App {
                 return;
             }
         }
-        search_after(add, pause_for(add.source()));
+        add.search_after(pause_for(add.source()));
     }
 
     pub(super) fn search_when_due(&mut self, now: Instant) {

@@ -57,7 +57,7 @@ impl Shortcut {
         Self::of(shown, KeyCode::Char(letter))
     }
 
-    const fn with(shown: &'static str, modifiers: KeyModifiers, code: KeyCode) -> Self {
+    pub(crate) const fn with(shown: &'static str, modifiers: KeyModifiers, code: KeyCode) -> Self {
         Self {
             shown,
             code,
@@ -69,8 +69,12 @@ impl Shortcut {
         matches!(self.code, KeyCode::Char(_))
     }
 
-    pub fn is_the_key(&self, code: KeyCode) -> bool {
-        self.code == code
+    pub fn has_modifiers(&self) -> bool {
+        !self.modifiers.is_empty()
+    }
+
+    pub fn matches_ignoring_extra_modifiers(&self, key: KeyEvent) -> bool {
+        self.code == key.code && key.modifiers.contains(self.modifiers)
     }
 
     pub fn press(&self) -> KeyEvent {

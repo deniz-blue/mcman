@@ -191,15 +191,6 @@ impl App {
         }
     }
 
-    pub(crate) fn on_choose_key(&mut self, key: KeyEvent) {
-        let is_alt = key.modifiers.contains(KeyModifiers::ALT);
-        match key.code {
-            KeyCode::Enter => self.open_result(is_alt),
-            code if goes_back(code) => self.back(),
-            code => self.move_by_key(code),
-        }
-    }
-
     pub(crate) fn choose_selected(&mut self) {
         let shown = self.shown_page_mut();
         if let Some(request) = shown.page.choose_selected_row(shown.pack, shown.ui) {

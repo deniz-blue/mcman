@@ -1,4 +1,4 @@
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use mcman_edit::{Entry, EntryId, InsertionPoint};
 use mcman_editing::{
@@ -9,15 +9,12 @@ use mcman_model::{
     addons::{AddonKind, AddonSource},
     project_kind::ProjectKind,
 };
-use ratatui::{
-    crossterm::event::{KeyCode, KeyEvent},
-    layout::Rect,
-    Frame,
-};
+use ratatui::{layout::Rect, Frame};
 use tui_input::Input;
 
+use self::draw::SearchView;
 use super::{
-    behaviour::{DrawFromTheApp, PageBehaviour, PageKeys},
+    behaviour::{DrawFromTheApp, PageBehaviour},
     requests::PageRequest,
     Page, Results,
 };
@@ -31,12 +28,11 @@ use crate::{
         ui::Ui,
         App, PagesBeside,
     },
-    view::{
-        addon_icon,
-        footer::{result_hints, Hints},
-        results,
-    },
+    view::addon_icon,
 };
+
+pub(crate) mod draw;
+mod keys;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AddFocus {
@@ -123,6 +119,18 @@ impl AddPage {
         self.sources[self.source]
     }
 
+    pub(crate) fn switch_source(&mut self, to: usize) {
+        self.source = to % self.sources.len();
+        self.results = Results::default();
+        self.opens_the_only_result = false;
+        self.search_after(Duration::ZERO);
+    }
+
+    pub(crate) fn search_after(&mut self, pause: Duration) {
+        self.due = Some(Instant::now() + pause);
+        self.results.searching = true;
+    }
+
     pub(crate) fn offer(&mut self, sources: Vec<SourceKind>) {
         let chosen = self.source();
         self.sources = sources;
@@ -166,23 +174,6 @@ impl AddPage {
     }
 }
 
-impl PageKeys for AddPage {
-    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::in_app(move |app| app.on_add_key(key)))
-    }
-
-    fn footer_hints(&self, app: &App, hints: &mut Hints) {
-        if self.focused() != AddFocus::Types {
-            result_hints(app, self.results.current(), hints);
-        }
-        if app.pack.is_browsing() {
-            return hints.word("esc", "quit", KeyCode::Esc);
-        }
-        hints.control("ctrl+t", "into", 't');
-        hints.back();
-    }
-}
-
 impl PageBehaviour for AddPage {
     fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
         Some(Movable::List {
@@ -193,12 +184,19 @@ impl PageBehaviour for AddPage {
 
     fn draw(
         &mut self,
-        _frame: &mut Frame,
-        _area: Rect,
-        _pack: &KnownPack,
-        _ui: &mut Ui,
+        frame: &mut Frame,
+        area: Rect,
+        pack: &KnownPack,
+        ui: &mut Ui,
     ) -> Option<DrawFromTheApp> {
-        Some(results::add)
+        let view = SearchView {
+            page: self,
+            pack,
+            has_keys: true,
+        };
+        view.draw(frame, area, ui);
+
+        None
     }
 
     fn add_crumbs(&self, app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
@@ -216,11 +214,13 @@ impl PageBehaviour for AddPage {
     }
 
     fn text_edited(&mut self) -> Option<PageRequest> {
-        Some(PageRequest::in_app(|app| app.typed_into_add(false)))
+        Some(PageRequest::SearchAsTyped)
     }
 
     fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::in_app(|app| app.open_result(false)))
+        Some(PageRequest::OpenResult {
+            is_without_asking: false,
+        })
     }
 
     fn rows_of_a_jump(&self, rows_on_screen: usize) -> usize {

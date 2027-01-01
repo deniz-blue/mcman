@@ -1,7 +1,8 @@
-use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
+use ratatui::{layout::Rect, Frame};
 
 use super::{
-    behaviour::{DrawFromTheApp, PageBehaviour, PageKeys},
+    behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
+    keys::{KeyTable, PageKey, ALT_ENTER, ENTER},
     requests::PageRequest,
     Results,
 };
@@ -13,10 +14,7 @@ use crate::{
         ui::Ui,
         App,
     },
-    view::{
-        footer::{result_hints, Hints},
-        results,
-    },
+    view::results::{self, can_be_added_at_once, opening_verb},
 };
 
 pub struct ChoosePage {
@@ -24,15 +22,28 @@ pub struct ChoosePage {
     pub results: Results,
 }
 
-impl PageKeys for ChoosePage {
-    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::in_app(move |app| app.on_choose_key(key)))
-    }
+impl HasKeyTable for ChoosePage {
+    const KEYS: KeyTable<Self> = KeyTable(&[
+        PageKey {
+            shortcuts: ENTER,
+            words: |page, _, _| page.results.current().map(opening_verb),
+            run: Some(|_, _, _| PageRequest::OpenResult {
+                is_without_asking: false,
+            }),
+        },
+        PageKey {
+            shortcuts: ALT_ENTER,
+            words: |page, pack, _| {
+                let found = page.results.current()?;
 
-    fn footer_hints(&self, app: &App, hints: &mut Hints) {
-        result_hints(app, self.results.current(), hints);
-        hints.back();
-    }
+                can_be_added_at_once(found, pack).then_some("add")
+            },
+            run: Some(|_, _, _| PageRequest::OpenResult {
+                is_without_asking: true,
+            }),
+        },
+        PageKey::BACK,
+    ]);
 }
 
 impl PageBehaviour for ChoosePage {
@@ -58,7 +69,9 @@ impl PageBehaviour for ChoosePage {
     }
 
     fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
-        Some(PageRequest::in_app(|app| app.open_result(false)))
+        Some(PageRequest::OpenResult {
+            is_without_asking: false,
+        })
     }
 
     fn rows_per_notch(&self) -> isize {

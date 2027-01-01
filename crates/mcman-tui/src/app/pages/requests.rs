@@ -25,6 +25,13 @@ pub(crate) enum PageRequest {
         add_choices: AddChoices,
     },
     ChooseDestination,
+    OpenResult {
+        is_without_asking: bool,
+    },
+    SubmitSearch {
+        is_without_asking: bool,
+    },
+    SearchAsTyped,
     ChooseSideOfTheAddition(Option<SideSetting>),
     InApp(Box<dyn FnOnce(&mut App)>),
 }
@@ -61,6 +68,13 @@ impl App {
                 add_choices,
             } => self.add_confirmed(planned, side, addon, &add_choices),
             PageRequest::ChooseDestination => self.choose_destination(),
+            PageRequest::OpenResult { is_without_asking } => self.open_result(is_without_asking),
+            PageRequest::SubmitSearch { is_without_asking } => {
+                if !self.open_typed_address() {
+                    self.open_result(is_without_asking);
+                }
+            }
+            PageRequest::SearchAsTyped => self.typed_into_add(false),
             PageRequest::ChooseSideOfTheAddition(written) => {
                 self.choose_side(SideOf::Addition, written);
             }

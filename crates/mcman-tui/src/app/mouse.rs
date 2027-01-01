@@ -64,7 +64,9 @@ impl App {
             ClickTarget::Crumb(go) => self.go(go),
             ClickTarget::Source(source) => {
                 self.focus_add(AddFocus::Types);
-                self.switch_source(source);
+                if let Some(Page::Add(add)) = self.page_mut() {
+                    add.switch_source(source);
+                }
             }
             ClickTarget::Input => self.focus_add(AddFocus::Input),
             ClickTarget::Tab(tab) => self.show_tab(tab),

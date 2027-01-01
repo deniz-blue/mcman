@@ -3,7 +3,7 @@ use mcman_editing::{additions::PlannedAddons, find::SearchResult};
 use mcman_model::addons::AddonSource;
 use mcman_types::Side;
 use ratatui::{
-    crossterm::event::KeyCode,
+    crossterm::event::{KeyCode, KeyEvent},
     layout::Rect,
     text::{Line, Span},
     Frame,
@@ -250,7 +250,7 @@ impl PageBehaviour for ConfirmPage {
     }
 
     fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
-        Self::KEYS.press(self, KeyCode::Enter, pack, ui)
+        Self::KEYS.press(self, KeyEvent::from(KeyCode::Enter), pack, ui)
     }
 
     fn rows_per_notch(&self) -> isize {

@@ -8,7 +8,11 @@ use ratatui::{
 use tui_input::Input;
 
 use crate::{
-    app::{ui::Ui, App},
+    app::{
+        pages::{AddPage, SearchView},
+        ui::Ui,
+        App, Page,
+    },
     art,
     icons::{Icon, IconSet},
     pictures::{Held, PictureKey},
@@ -32,7 +36,7 @@ pub(crate) mod results;
 pub(crate) mod save_as;
 mod spinner;
 pub(crate) mod suggestions;
-mod tab_strip;
+pub(crate) mod tab_strip;
 pub(crate) mod text;
 mod thumbnail;
 pub(crate) mod tree;
@@ -201,7 +205,15 @@ fn draw_search_beside_a_page(frame: &mut Frame, body: Rect, app: &mut App) {
     ])
     .areas(body);
     app.ui.drawn.sides_of_the_search = Some((results, page));
-    results::add(frame, results, app);
+    let has_keys = matches!(app.page(), Some(Page::Add(_)));
+    if let Some(add) = AddPage::among(&app.pages) {
+        let view = SearchView {
+            page: add,
+            pack: &app.pack,
+            has_keys,
+        };
+        view.draw(frame, results, &mut app.ui);
+    }
     upright_rule(frame, edge, app);
     if app.project().is_some() {
         project::draw(frame, page, app);

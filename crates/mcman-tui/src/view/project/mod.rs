@@ -126,6 +126,6 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     };
     let strip = tabs::strip(app, view);
     let used = strip.rows(area.width);
-    strip.draw(frame, area, app);
+    frame.render_stateful_widget(strip, area, &mut app.ui);
     draw_tab(frame, column(below(area, used + 1)), app);
 }

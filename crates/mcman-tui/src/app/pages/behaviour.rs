@@ -49,11 +49,17 @@ pub(crate) trait PageKeys {
 
 pub(crate) trait HasKeyTable: Sized + 'static {
     const KEYS: KeyTable<Self>;
+
+    fn press_unlisted(&mut self, _key: KeyEvent, _pack: &KnownPack) -> Option<PageRequest> {
+        None
+    }
 }
 
 impl<Shown: HasKeyTable> PageKeys for Shown {
     fn press(&mut self, key: KeyEvent, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
-        Self::KEYS.press(self, key.code, pack, ui)
+        Self::KEYS
+            .press(self, key, pack, ui)
+            .or_else(|| self.press_unlisted(key, pack))
     }
 
     fn footer_hints(&self, app: &App, hints: &mut Hints) {
