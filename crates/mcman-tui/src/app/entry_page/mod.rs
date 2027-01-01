@@ -31,14 +31,12 @@ use crate::{
     worker::WorkerRequest,
 };
 
-#[derive(Clone)]
 pub struct Typing {
     pub field: String,
     pub kind: FieldKind,
     pub input: Input,
 }
 
-#[derive(Clone)]
 pub struct EntryPage {
     pub id: EntryId,
     pub selected: usize,
@@ -120,11 +118,8 @@ impl App {
 impl PageKeys for EntryPage {
     fn press(&mut self, key: KeyEvent, _pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
         ui.notice = None;
-        let page = self.clone();
 
-        Some(PageRequest::in_app(move |app| {
-            app.on_entry_page_key(&page, key);
-        }))
+        Some(PageRequest::in_app(move |app| app.on_entry_page_key(key)))
     }
 
     fn footer_hints(&self, app: &App, hints: &mut Hints) {
@@ -178,10 +173,8 @@ impl PageBehaviour for EntryPage {
         let Movement::Step(by) = movement else {
             return None;
         };
-        let page = self.clone();
-
         Some(PageRequest::in_app(move |app| {
-            app.step_a_line_of_the_entry_page(&page, by);
+            app.step_a_line_of_the_entry_page(by);
         }))
     }
 

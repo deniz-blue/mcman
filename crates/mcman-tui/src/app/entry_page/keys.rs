@@ -10,7 +10,7 @@ use crate::app::{
     },
     disk_path,
     entry_page::{version_is_picked_from_a_list, PageRow, Typing},
-    App, EntryPage, ValueMenu,
+    App, ValueMenu,
 };
 
 pub(crate) const OVERWRITE_PROPERTY: &str = "meta:overwrite";
@@ -50,26 +50,30 @@ fn row_a_line_away(rows: &[PageRow], selected: usize, by: isize) -> usize {
 }
 
 impl App {
-    pub(crate) fn on_entry_page_key(&mut self, page: &EntryPage, key: KeyEvent) {
-        let Some(entry) = self.pack.entry_by_id(&page.id) else {
+    pub(crate) fn on_entry_page_key(&mut self, key: KeyEvent) {
+        let Some(page) = self.entry_page() else {
+            return;
+        };
+        let (selected, is_typing) = (page.selected, page.typing.is_some());
+        let Some(entry) = self.entry_on_page() else {
             return self.back();
         };
-        if let Some(typing) = &page.typing {
-            return self.on_typing_key(&entry, typing, key);
+        if is_typing {
+            return self.on_typing_key(&entry, key);
         }
         match key.code {
             KeyCode::Esc | KeyCode::Backspace | KeyCode::Tab => self.back(),
             KeyCode::Left | KeyCode::Char('h') => {
-                if !self.step_between_buttons(&entry, page.selected, -1) {
+                if !self.step_between_buttons(&entry, selected, -1) {
                     self.back();
                 }
             }
             KeyCode::Right | KeyCode::Char('l') => {
-                if !self.step_between_buttons(&entry, page.selected, 1) {
-                    self.act_on_page_row(&entry, page.selected);
+                if !self.step_between_buttons(&entry, selected, 1) {
+                    self.act_on_page_row(&entry, selected);
                 }
             }
-            KeyCode::Enter => self.act_on_page_row(&entry, page.selected),
+            KeyCode::Enter => self.act_on_page_row(&entry, selected),
             code => match UserCommand::on_key(ENTRY_PAGE_COMMANDS, code.into()) {
                 Some(command) => command.run(self, Screen::EntryPage(&entry)),
                 None => self.move_by_key(code),
@@ -77,12 +81,15 @@ impl App {
         }
     }
 
-    pub(crate) fn step_a_line_of_the_entry_page(&mut self, page: &EntryPage, by: isize) {
-        let Some(entry) = self.pack.entry_by_id(&page.id) else {
+    pub(crate) fn step_a_line_of_the_entry_page(&mut self, by: isize) {
+        let Some(selected) = self.entry_page().map(|page| page.selected) else {
+            return;
+        };
+        let Some(entry) = self.entry_on_page() else {
             return;
         };
         let rows = PageRow::selectable_of(&self.pack, &entry);
-        self.select(row_a_line_away(&rows, page.selected, by));
+        self.select(row_a_line_away(&rows, selected, by));
     }
 
     fn step_between_buttons(&mut self, entry: &Entry, selected: usize, by: isize) -> bool {
@@ -188,24 +195,28 @@ impl App {
         }
     }
 
-    fn on_typing_key(&mut self, entry: &Entry, typing: &Typing, key: KeyEvent) {
+    fn on_typing_key(&mut self, entry: &Entry, key: KeyEvent) {
         match key.code {
             KeyCode::Esc => self.set_typing(None),
-            KeyCode::Enter => self.write_typed(entry, typing),
+            KeyCode::Enter => self.write_typed(entry),
             _ => self.type_into_focused_input(key),
         }
     }
 
-    fn write_typed(&mut self, entry: &Entry, typing: &Typing) {
+    fn write_typed(&mut self, entry: &Entry) {
+        let Some(typing) = self.entry_page().and_then(|page| page.typing.as_ref()) else {
+            return;
+        };
         let text = typing.input.value().trim().to_owned();
         let field = typing.field.clone();
-        let value = match (text.is_empty(), &typing.kind) {
+        let is_a_number = typing.kind == FieldKind::Number;
+        let value = match (text.is_empty(), is_a_number) {
             (true, _) => None,
-            (false, FieldKind::Number) => match text.parse::<i128>() {
+            (false, true) => match text.parse::<i128>() {
                 Ok(number) => Some(number.into()),
                 Err(_) => return self.ui.complain(format!("{field} is a number")),
             },
-            (false, _) => Some(text.into()),
+            (false, false) => Some(text.into()),
         };
         self.set_typing(None);
         self.set_field(entry, field, value);
