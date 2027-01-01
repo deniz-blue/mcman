@@ -9,7 +9,7 @@ pub(super) const INSTALL: EntryDescription = EntryDescription::new(
     "Install a server or a client",
 );
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum InstallKind {
     Server,
     Client,

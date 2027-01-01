@@ -14,7 +14,7 @@ const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "File
 const SIZE: EntryDescription =
     EntryDescription::new("size", ValueKind::Number, "Expected size in bytes");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct DownloadAddon {
     pub url: String,
     pub path: RelativePath,

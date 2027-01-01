@@ -24,7 +24,7 @@ const WEB_URL: EntryDescription = EntryDescription::new(
 )
 .with_default("File is included in the modpack");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FileAddon {
     pub from: PathBuf,
     pub path: RelativePath,

@@ -97,6 +97,7 @@ impl fmt::Display for Addon {
 }
 
 kdl_variants! {
+    #[derive(Hash)]
     AddonSource(AddonKind) reads ADDON_TYPE {
         Modrinth => modrinth::ModrinthAddon,
         PaperMc => papermc::PaperMcAddon,

@@ -4,7 +4,6 @@ use std::{
 };
 
 use mcman_edit::{kdl::KdlPack, Edit, Entry, EntryId, PackDocument, ReleaseFile};
-use mcman_editing::describe::DescriptionKey;
 use mcman_kdl::DecodeError;
 use mcman_model::addons::modrinth::ModrinthAddon;
 
@@ -125,11 +124,7 @@ impl App {
     pub(crate) fn describe_new_rows(&mut self) {
         let mut new = Vec::new();
         for addon in Entry::walk(&self.pack.entries).filter_map(Entry::addon) {
-            if let Slot::Vacant(slot) = self
-                .pack
-                .looked_up
-                .descriptions
-                .entry(DescriptionKey::of(addon))
+            if let Slot::Vacant(slot) = self.pack.looked_up.descriptions.entry(addon.project_only())
             {
                 slot.insert(None);
                 new.push(addon.clone());
@@ -137,7 +132,7 @@ impl App {
         }
         let asked = new
             .iter()
-            .map(|addon| (DescriptionKey::of(addon), Lookup::WithTheRows));
+            .map(|addon| (addon.project_only(), Lookup::WithTheRows));
         self.pack.looked_up.lookups.extend(asked);
 
         if !new.is_empty() {

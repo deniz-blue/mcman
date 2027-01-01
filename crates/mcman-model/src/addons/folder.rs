@@ -12,7 +12,7 @@ const SOURCE: EntryDescription = EntryDescription::new(
     "Folder path relative to the manifest",
 );
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FolderAddon {
     pub from: PathBuf,
 }

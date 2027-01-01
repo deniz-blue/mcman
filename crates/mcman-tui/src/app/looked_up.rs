@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use mcman_edit::{entry_name, Entry, EntryId, ReleaseFile};
 use mcman_editing::{
-    describe::{AddonInfo, DescriptionKey, Descriptions},
+    describe::{AddonInfo, Descriptions},
     lookup::{EntryKey, ProjectInfo, Projects},
 };
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonKind, AddonSource};
@@ -17,7 +17,7 @@ pub(crate) struct LookedUp {
     pub identified: HashMap<String, ModrinthAddon>,
     pub asked_to_identify: HashSet<String>,
     pub descriptions: Descriptions,
-    pub lookups: HashMap<DescriptionKey, Lookup>,
+    pub lookups: HashMap<AddonSource, Lookup>,
     pub may_look_up_unasked: Box<dyn Fn(AddonKind) -> bool>,
 }
 
@@ -63,9 +63,9 @@ impl LookedUp {
     }
 
     pub(crate) fn description(&self, entry: &Entry) -> Option<&AddonInfo> {
-        let key = DescriptionKey::of(entry.addon()?);
+        let project = entry.addon()?.project_only();
 
-        self.descriptions.get(&key)?.as_deref()
+        self.descriptions.get(&project)?.as_deref()
     }
 
     pub(crate) fn is_being_described(&self, entry: &Entry) -> bool {
@@ -73,7 +73,7 @@ impl LookedUp {
             return false;
         };
 
-        match self.lookups.get(&DescriptionKey::of(addon)) {
+        match self.lookups.get(&addon.project_only()) {
             Some(Lookup::OfTheOpened) => true,
             Some(Lookup::WithTheRows) => (self.may_look_up_unasked)(addon.kind()),
             None => false,

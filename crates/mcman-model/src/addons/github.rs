@@ -27,7 +27,7 @@ const ASSET: EntryDescription = EntryDescription::new(
 )
 .with_default("Only file in the release");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct RepositoryName {
     owner: String,
     name: String,
@@ -80,7 +80,7 @@ impl fmt::Display for RepositoryName {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct GitHubAddon {
     pub repository: RepositoryName,
     pub tag: Option<String>,

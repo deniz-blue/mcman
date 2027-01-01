@@ -37,6 +37,7 @@ pub(super) const BUILD: EntryDescription = EntryDescription::new(
     Default,
     PartialEq,
     Eq,
+    Hash,
     strum::Display,
     strum::EnumString,
     strum::IntoStaticStr,

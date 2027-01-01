@@ -6,7 +6,7 @@ macro_rules! addon_source {
         }
     ) => {
         $(#[$attribute])*
-        #[derive(Clone, Debug, PartialEq, Eq)]
+        #[derive(Clone, Debug, PartialEq, Eq, Hash)]
         pub struct $name {
             $(pub $field: $type,)+
         }

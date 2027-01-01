@@ -4,7 +4,6 @@ mod reached;
 mod rows;
 
 use mcman_edit::{Entry, EntryId, FieldKind};
-use mcman_editing::describe::DescriptionKey;
 use tui_input::Input;
 
 pub(crate) use inside::contents_summary;
@@ -69,7 +68,7 @@ impl App {
             self.pack
                 .looked_up
                 .lookups
-                .insert(DescriptionKey::of(&addon), Lookup::OfTheOpened);
+                .insert(addon.project_only(), Lookup::OfTheOpened);
             self.jobs
                 .ask(WorkerRequest::DescribeOpened(Box::new(addon)));
         }

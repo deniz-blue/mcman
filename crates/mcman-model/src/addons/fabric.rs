@@ -21,7 +21,7 @@ const INSTALLER: EntryDescription = EntryDescription::new(
 )
 .with_default("Latest stable version");
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FabricAddon {
     pub install: InstallKind,
     pub loader: Option<String>,

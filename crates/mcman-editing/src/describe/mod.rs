@@ -60,40 +60,23 @@ pub fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
     match_addon_source!(addon, addon => addon)
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct DescriptionKey {
-    pub kind: AddonKind,
-    pub name: String,
-    pub page: Option<Url>,
-}
-
-impl DescriptionKey {
-    pub fn of(addon: &AddonSource) -> Self {
-        Self {
-            kind: addon.kind(),
-            name: addon.name(),
-            page: addon.page(),
-        }
-    }
-}
-
 pub fn may_be_looked_up_unasked(ctx: &AppContext, kind: AddonKind) -> bool {
     // GitHub allows sixty requests an hour without a token.
     kind != AddonKind::GitHub || ctx.credentials.github_token.is_some()
 }
 
-pub type Descriptions = HashMap<DescriptionKey, Option<Arc<AddonInfo>>>;
+pub type Descriptions = HashMap<AddonSource, Option<Arc<AddonInfo>>>;
 
 pub async fn all(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
-    let wanted: HashMap<DescriptionKey, &AddonSource> = addons
+    let wanted: HashMap<AddonSource, &AddonSource> = addons
         .iter()
-        .map(|addon| (DescriptionKey::of(addon), addon))
+        .map(|addon| (addon.project_only(), addon))
         .collect();
 
     let unreachable = cache_projects_and_list_unreachable(ctx, wanted.values().copied()).await;
     let asked: Vec<_> = wanted
         .into_iter()
-        .map(|(key, addon)| {
+        .map(|(project, addon)| {
             let is_reachable = !unreachable.contains(&addon.kind());
 
             async move {
@@ -103,7 +86,7 @@ pub async fn all(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
                     None
                 };
 
-                (key, info)
+                (project, info)
             }
         })
         .collect();

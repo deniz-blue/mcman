@@ -1,10 +1,12 @@
 #[macro_export]
 macro_rules! kdl_variants {
     (
+        $(#[$attribute:meta])*
         $enum:ident($kind:ident) reads $selector:ident {
             $($variant:ident => $type:path),* $(,)?
         }
     ) => {
+        $(#[$attribute])*
         #[derive(Clone, Debug, PartialEq, Eq)]
         pub enum $enum {
             $($variant($type),)*
