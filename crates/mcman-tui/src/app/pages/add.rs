@@ -120,6 +120,13 @@ impl AddPage {
         })
     }
 
+    pub(crate) fn among_mut(pages: &mut [Page]) -> Option<&mut Self> {
+        pages.iter_mut().rev().find_map(|page| match page {
+            Page::Add(add) => Some(add.as_mut()),
+            _ => None,
+        })
+    }
+
     pub fn source(&self) -> AddonKind {
         self.sources[self.source]
     }

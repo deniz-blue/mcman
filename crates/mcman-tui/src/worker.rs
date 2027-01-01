@@ -1,7 +1,9 @@
 use std::borrow::Borrow;
 use std::{
     collections::HashMap,
+    future::Future,
     path::{Path, PathBuf},
+    pin::Pin,
     sync::mpsc::Sender,
 };
 
@@ -11,7 +13,6 @@ use mcman_editing::{
     additions::{plan_addition, PlannedAddons},
     describe::{self, listed_addons, Descriptions},
     download::download_release,
-    find::{self, open, FindRequest, GitHubListing, SearchResult},
     lock::{locked_versions, LockedVersions},
     lookup::{look_up, VersionsByEntry},
     open::{open_pack, OpenPack},
@@ -51,7 +52,10 @@ use crate::{
     play_jobs::{self, PlayCommand, PlayReply},
 };
 
+pub type Job = Box<dyn FnOnce(AppContext) -> Pin<Box<dyn Future<Output = ()>>> + Send>;
+
 pub enum WorkerRequest {
+    Awaited(Job),
     LookUp {
         header: PackHeader,
         entries: Vec<Entry>,
@@ -59,14 +63,6 @@ pub enum WorkerRequest {
     IdentifyFiles(Vec<String>),
     DescribeRows(Vec<AddonSource>),
     DescribeOpened(Box<AddonSource>),
-    Find {
-        generation: u64,
-        request: Box<FindRequest>,
-    },
-    Open {
-        generation: u64,
-        listing: GitHubListing,
-    },
     Plan {
         generation: u64,
         document: Box<dyn PackDocument>,
@@ -193,10 +189,10 @@ impl ManifestCommand {
 }
 
 pub enum Reply {
+    Delivered,
     LookedUp(Result<VersionsByEntry, String>),
     FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
     Described(Descriptions),
-    Found(u64, Result<Vec<SearchResult>, String>),
     Planned(u64, Result<PlannedAddons, String>),
     ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
     PlatformVersions(VersionsWanted, Result<Vec<PlatformVersion>, String>),
@@ -217,7 +213,7 @@ pub enum Reply {
     Crashed(String),
 }
 
-fn message(report: impl Borrow<miette::Report>) -> String {
+pub(crate) fn message(report: impl Borrow<miette::Report>) -> String {
     message_with_reasons(report.borrow(), " ", "; ")
 }
 
@@ -300,6 +296,10 @@ pub fn serve(
 
 pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
     match command {
+        WorkerRequest::Awaited(job) => {
+            job(ctx.clone()).await;
+            Reply::Delivered
+        }
         WorkerRequest::LookUp { header, entries } => {
             Reply::LookedUp(look_up(ctx, &header, &entries).await.map_err(message))
         }
@@ -310,17 +310,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
         WorkerRequest::DescribeOpened(addon) => {
             Reply::Described(describe::all(ctx, std::slice::from_ref(&*addon)).await)
         }
-        WorkerRequest::Find {
-            generation,
-            request,
-        } => Reply::Found(
-            generation,
-            find::search(ctx, &request).await.map_err(message),
-        ),
-        WorkerRequest::Open {
-            generation,
-            listing,
-        } => Reply::Found(generation, open(ctx, &listing).await.map_err(message)),
         WorkerRequest::Plan {
             generation,
             document,

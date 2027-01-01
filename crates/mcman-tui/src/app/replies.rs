@@ -1,14 +1,13 @@
 use std::path::Path;
 
 use mcman_editing::{
-    find::SearchResult,
     open::OpenPack,
     save::{LockProblem, SavePlan},
 };
 use mcman_resolve::broken::BrokenEntrySummary;
 
 use crate::{
-    app::{pages::DiffPage, AfterSaving, App, Page},
+    app::{pages::DiffPage, AfterSaving, App, Page, Results},
     file_preview::{FilePreview, PreviewedFile},
     icons::Icon,
     worker::Reply,
@@ -17,6 +16,7 @@ use crate::{
 impl App {
     pub fn on_reply(&mut self, reply: Reply) {
         match reply {
+            Reply::Delivered => {}
             Reply::Crashed(message) => {
                 self.jobs.busy = None;
                 self.jobs.quick_add = None;
@@ -43,7 +43,6 @@ impl App {
                 self.pack.looked_up.descriptions.extend(descriptions);
                 self.redraw_disk();
             }
-            Reply::Found(generation, found) => self.on_found(generation, found),
             Reply::Planned(generation, planned) => self.planned(generation, planned),
             Reply::ProjectPage(request, page) => self.project_arrived(&request, &page),
             Reply::Picture(key, painted) => self.ui.pictures.arrived(key, painted),
@@ -76,37 +75,20 @@ impl App {
         }
     }
 
-    fn on_found(&mut self, generation: u64, found: Result<Vec<SearchResult>, String>) {
-        let waiting = self.pages.iter_mut().find_map(|page| {
-            let results = match page {
-                Page::Add(add) => &mut add.results,
-                Page::Choose(choose) => &mut choose.results,
-                _ => return None,
-            };
-
-            (results.generation == generation).then_some(results)
-        });
-        let Some(results) = waiting else {
+    pub(super) fn receive_results(&mut self) {
+        let Some((top, below)) = self.pages.split_last_mut() else {
             return;
         };
-        results.searching = false;
-        results.selected = 0;
-        match found {
-            Ok(found) => {
-                results.found = found;
-                results.problem = None;
-            }
-            Err(error) => {
-                results.found.clear();
-                results.problem = Some(error);
-            }
+        for results in below.iter_mut().filter_map(Page::results_mut) {
+            results.receive();
         }
-        let opens_at_once = matches!(
-            self.page(),
-            Some(Page::Add(add)) if add.opens_the_only_result
-                && add.results.generation == generation
-                && add.results.found.len() == 1
-        );
+        let has_arrived_on_top = top.results_mut().is_some_and(Results::receive);
+        let opens_at_once = has_arrived_on_top
+            && matches!(
+                top,
+                Page::Add(add)
+                    if add.opens_the_only_result && add.results.found.len() == 1
+            );
         if opens_at_once {
             self.open_result(false);
         }

@@ -6,13 +6,13 @@ use mcman_model::addons::AddonKind;
 use std::time::{Duration, Instant};
 
 use mcman_edit::Entry;
-use mcman_editing::find::{FindRequest, GitHubListing, NextStep};
+use mcman_editing::find::{self, open, FindRequest, GitHubListing, NextStep};
 use mcman_model::{addons::github::RepositoryName, project_kind::ProjectKind};
 use tui_input::Input;
 
 use crate::{
     app::{AddFocus, AddPage, App, ChoosePage, Page, PagesBeside, Results},
-    worker::WorkerRequest,
+    worker::message,
 };
 
 fn pause_for(source: AddonKind) -> Duration {
@@ -133,15 +133,13 @@ impl App {
         if !is_due {
             return;
         }
-        let generation = self.jobs.next_generation();
         let header = self.header_here().as_ref().clone();
         let root = self.pack.root().to_owned();
         let is_browsing = self.pack.is_browsing();
-        let Some(add) = self.add_page_mut() else {
+        let Some(add) = AddPage::among_mut(&mut self.pages) else {
             return;
         };
         add.due = None;
-        add.results.generation = generation;
         let request = FindRequest {
             header,
             kind: (!is_browsing).then_some(add.kind),
@@ -149,22 +147,19 @@ impl App {
             text: add.input.value().to_owned(),
             root,
         };
-        self.jobs.ask(WorkerRequest::Find {
-            generation,
-            request: Box::new(request),
-        });
+        add.results.awaited = Some(self.jobs.ask_while_awaited(move |ctx| async move {
+            find::search(&ctx, &request).await.map_err(message)
+        }));
     }
 
     pub(crate) fn open_listing(&mut self, title: String, listing: GitHubListing) {
-        let generation = self.jobs.next_generation();
-        self.jobs.ask(WorkerRequest::Open {
-            generation,
-            listing,
+        let awaited = self.jobs.ask_while_awaited(move |ctx| async move {
+            open(&ctx, &listing).await.map_err(message)
         });
         self.open_page(Page::Choose(Box::new(ChoosePage {
             title,
             results: Results {
-                generation,
+                awaited: Some(awaited),
                 searching: true,
                 ..Results::default()
             },

@@ -1,6 +1,7 @@
 use mcman_edit::EntryId;
 use mcman_editing::find::SearchResult;
 use mcman_types::Side;
+use tokio::sync::oneshot;
 
 use crate::app::{pack::KnownPack, ui::Ui, App, CommandPalette, EntryPage, PlayPage, ProjectView};
 
@@ -105,6 +106,14 @@ impl Page {
         in_its_box!(self, page => &mut **page)
     }
 
+    pub(crate) fn results_mut(&mut self) -> Option<&mut Results> {
+        match self {
+            Self::Add(add) => Some(&mut add.results),
+            Self::Choose(choose) => Some(&mut choose.results),
+            _ => None,
+        }
+    }
+
     fn into_behaviour(self) -> Box<dyn PageBehaviour> {
         in_its_box!(self, page => page)
     }
@@ -120,7 +129,7 @@ pub(crate) struct ShownPage<'a> {
 pub struct Results {
     pub found: Vec<SearchResult>,
     pub selected: usize,
-    pub generation: u64,
+    pub(crate) awaited: Option<oneshot::Receiver<Result<Vec<SearchResult>, String>>>,
     pub searching: bool,
     pub problem: Option<String>,
 }
@@ -128,6 +137,27 @@ pub struct Results {
 impl Results {
     pub fn current(&self) -> Option<&SearchResult> {
         self.found.get(self.selected)
+    }
+
+    pub(crate) fn receive(&mut self) -> bool {
+        let Some(Ok(found)) = self.awaited.as_mut().map(oneshot::Receiver::try_recv) else {
+            return false;
+        };
+        self.awaited = None;
+        self.searching = false;
+        self.selected = 0;
+        match found {
+            Ok(found) => {
+                self.found = found;
+                self.problem = None;
+            }
+            Err(error) => {
+                self.found.clear();
+                self.problem = Some(error);
+            }
+        }
+
+        true
     }
 }
 
@@ -209,17 +239,10 @@ impl App {
     }
 
     pub(crate) fn add_page_mut(&mut self) -> Option<&mut AddPage> {
-        self.pages.iter_mut().rev().find_map(|page| match page {
-            Page::Add(add) => Some(add.as_mut()),
-            _ => None,
-        })
+        AddPage::among_mut(&mut self.pages)
     }
 
     pub(crate) fn results_mut(&mut self) -> Option<&mut Results> {
-        match self.pages.last_mut()? {
-            Page::Add(add) => Some(&mut add.results),
-            Page::Choose(choose) => Some(&mut choose.results),
-            _ => None,
-        }
+        self.pages.last_mut()?.results_mut()
     }
 }

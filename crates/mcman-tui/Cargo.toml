@@ -50,7 +50,7 @@ serde.workspace = true
 similar = "2"
 terminal-colorsaurus = "1.0.3"
 terminfo = "0.9"
-tokio = { workspace = true, features = ["rt", "sync"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
 toml.workspace = true
 tui-input = "0.15"
 textwrap = "0.16"

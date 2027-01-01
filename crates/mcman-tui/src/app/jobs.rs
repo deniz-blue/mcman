@@ -1,5 +1,9 @@
+use std::future::Future;
+
 use mcman_editing::save::LockProblem;
 use mcman_model::addons::AddonSource;
+use mcman_resolve::context::AppContext;
+use tokio::sync::oneshot;
 
 use crate::{
     app::{pages::AddChoices, AfterSaving, ProjectView},
@@ -26,6 +30,27 @@ pub(crate) struct Jobs {
 impl Jobs {
     pub(crate) fn ask(&mut self, request: WorkerRequest) {
         self.queued.push(request);
+    }
+
+    pub(crate) fn ask_while_awaited<T, W>(
+        &mut self,
+        work: impl FnOnce(AppContext) -> W + Send + 'static,
+    ) -> oneshot::Receiver<T>
+    where
+        T: Send + 'static,
+        W: Future<Output = T> + 'static,
+    {
+        let (mut answer, awaited) = oneshot::channel();
+        self.ask(WorkerRequest::Awaited(Box::new(move |ctx| {
+            Box::pin(async move {
+                tokio::select! {
+                    found = work(ctx) => drop(answer.send(found)),
+                    () = answer.closed() => {}
+                }
+            })
+        })));
+
+        awaited
     }
 
     pub(crate) fn next_generation(&mut self) -> u64 {
