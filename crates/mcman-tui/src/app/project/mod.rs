@@ -179,11 +179,7 @@ impl ProjectView {
         let releases = &self.loaded()?.releases;
         let wanted = self.wanted_version.as_deref();
         let is_wanted = |release: &&PageRelease| {
-            let release = &release.dated.release;
-
-            wanted.is_some_and(|wanted| {
-                wanted == release.version_number || wanted == release.version_id
-            })
+            wanted.is_some_and(|wanted| release.dated.release.is_written_as(wanted))
         };
         let is_release = |release: &&PageRelease| release.dated.channel == ListedChannel::Release;
 

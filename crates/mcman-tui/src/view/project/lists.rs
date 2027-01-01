@@ -73,7 +73,7 @@ fn release_row(
 ) -> ReleaseRow {
     let number = &release.dated.release.version_number;
     let held_style = held
-        .filter(|(held, _)| *held == number || *held == release.dated.release.version_id)
+        .filter(|(held, _)| release.dated.release.is_written_as(held))
         .map(|(_, style)| style);
     let marker = match (held_style, app.ui.icons()) {
         (Some(_), IconSet::Plain) => "*",

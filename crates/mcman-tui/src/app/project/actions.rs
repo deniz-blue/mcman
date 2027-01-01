@@ -158,10 +158,9 @@ impl ProjectView {
         let release = &self.loaded()?.releases.get(self.version)?.dated.release;
         let can_take_it = match self.entry_shown(pack) {
             Some(entry) => {
-                let is_held = pack.version_held(&entry).is_some_and(|held| {
-                    held == release.version_number || held == release.version_id
-                });
-
+                let is_held = pack
+                    .version_held(&entry)
+                    .is_some_and(|held| release.is_written_as(&held));
                 let actions = pack.document.actions(&entry);
 
                 !is_held && (actions.update || actions.pin)
