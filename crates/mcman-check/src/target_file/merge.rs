@@ -138,10 +138,7 @@ fn is_included(file: &TargetFile) -> bool {
 
 fn absorb(held: &mut TargetFile, added: &TargetFile) {
     held.overwrite = held.overwrite.or(added.overwrite);
-    held.display_name = held
-        .display_name
-        .take()
-        .or_else(|| added.display_name.clone());
+    held.name = held.name.take().or_else(|| added.name.clone());
     held.metafile = held.metafile.take().or_else(|| added.metafile.clone());
     held.optional = held.optional.take().filter(|_| added.optional.is_some());
     if held.side != added.side {

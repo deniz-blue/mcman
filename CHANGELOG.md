@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `meta:display-name=` is now `meta:name=`, `meta:on-by-default=` is `meta:optional:default=` and `meta:optional-description=` is `meta:optional:description=`
 - `url=` on `use file` is now `meta:download-url=`. Any `use` or `package` that puts one file in a pack can have it
 - `path=` on `use file` and `use download` is now `filename=` and takes a name only, folders go in `dir`. `use git` no longer takes `path=`, put it in a `dir`
 - `version=beta` and `version=alpha` on `use modrinth` and `use curseforge` are now `channel=beta` and `channel=alpha`. `version=` is always one version, or `latest`

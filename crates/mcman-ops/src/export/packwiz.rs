@@ -188,7 +188,7 @@ impl PackwizExport<'_> {
         let option = file.optional.as_ref().map(|choice| PackwizOption {
             optional: true,
             description: choice.description.clone(),
-            default: choice.on_by_default,
+            default: choice.default,
         });
         let hashed;
         let checksums = match &download.checksums {
@@ -207,7 +207,7 @@ impl PackwizExport<'_> {
         };
         let identified = self.identified.of(download);
         let metafile = as_listed_metafile(metafile, identified, checksums);
-        let metafile = match &file.display_name {
+        let metafile = match &file.name {
             Some(name) => named(metafile, name.clone()),
             None => metafile,
         };

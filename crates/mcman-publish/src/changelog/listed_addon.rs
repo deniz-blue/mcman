@@ -96,7 +96,7 @@ fn title_of(
     downloads: &EntryDownloads,
     found: Option<&IdentifiedFile>,
 ) -> String {
-    let given = entry.meta.display_name.clone();
+    let given = entry.meta.name.clone();
     if let DeclaredAs::Package(package) = &entry.declared_as {
         return given.unwrap_or_else(|| package.name.clone());
     }

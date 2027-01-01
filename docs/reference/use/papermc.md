@@ -23,8 +23,8 @@ use papermc paper version="26.4.1" channel=beta  // beta builds too
 | `channel=` | Builds to take the latest of, without `build` | release |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
-| `meta:on-by-default=` | An optional one starts turned on |  |
-| `meta:optional-description=` | What players read beside the choice of an optional one |  |
-| `meta:display-name=` | Name players see for this entry, in a packwiz pack |  |
+| `meta:optional:default=` | An optional one starts turned on |  |
+| `meta:optional:description=` | What players read beside the choice of an optional one |  |
+| `meta:name=` | Name players see for this entry, in a packwiz pack |  |
 | `meta:metafile=` | Name of this entry's metafile in a packwiz pack |  |
 | `meta:download-url=` | URL for modpacks to download the file from | The source's URL, else the file goes in the modpack |

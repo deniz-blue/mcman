@@ -22,8 +22,8 @@ const OVERWRITE: EntryDescription = EntryDescription::new(
     "Overwrite if changed in output",
 );
 
-const DISPLAY_NAME: EntryDescription = EntryDescription::new(
-    "meta:display-name",
+const NAME: EntryDescription = EntryDescription::new(
+    "meta:name",
     ValueKind::Text,
     "Name players see for this entry, in a packwiz pack",
 );
@@ -43,13 +43,13 @@ const OPTIONAL: EntryDescription = EntryDescription::new(
     ValueKind::Boolean,
     "Players choose whether to install it, in a packwiz pack",
 );
-const ON_BY_DEFAULT: EntryDescription = EntryDescription::new(
-    "meta:on-by-default",
+const OPTIONAL_DEFAULT: EntryDescription = EntryDescription::new(
+    "meta:optional:default",
     ValueKind::Boolean,
     "An optional one starts turned on",
 );
 const OPTIONAL_DESCRIPTION: EntryDescription = EntryDescription::new(
-    "meta:optional-description",
+    "meta:optional:description",
     ValueKind::Text,
     "What players read beside the choice of an optional one",
 );
@@ -58,7 +58,7 @@ const OPTIONAL_DESCRIPTION: EntryDescription = EntryDescription::new(
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub struct OptionalInstall {
-    pub on_by_default: bool,
+    pub default: bool,
     pub description: Option<String>,
 }
 
@@ -68,7 +68,7 @@ pub struct OptionalInstall {
 pub struct AddonMeta {
     pub side: Option<Side>,
     pub overwrite: Option<bool>,
-    pub display_name: Option<String>,
+    pub name: Option<String>,
     pub metafile: Option<String>,
     pub download_url: Option<Url>,
     pub optional: Option<OptionalInstall>,
@@ -82,7 +82,7 @@ impl AddonMeta {
         AddonMeta {
             side: self.side.or(enclosing.side),
             overwrite: self.overwrite.or(enclosing.overwrite),
-            display_name: self.display_name.clone(),
+            name: self.name.clone(),
             metafile: self.metafile.clone(),
             download_url: self.download_url.clone(),
             optional: self.optional.clone().or_else(|| enclosing.optional.clone()),
@@ -105,7 +105,8 @@ impl AddonMeta {
 impl KdlRead for AddonMeta {
     fn read(reader: &mut Reader) -> Self {
         let mut meta = AddonMeta::read_for_several_files(reader);
-        meta.display_name = reader.property(&DISPLAY_NAME);
+        reader.renamed_property("meta:display-name", NAME.name);
+        meta.name = reader.property(&NAME);
         meta.metafile = reader.property(&METAFILE);
         meta.download_url = AddonMeta::read_download_url(reader);
 
@@ -135,15 +136,17 @@ impl AddonMeta {
         let side = reader.parsed_property(&SIDE);
         let overwrite = reader.bool_property(&OVERWRITE);
         let is_optional = reader.flag_property(&OPTIONAL);
+        reader.renamed_property("meta:on-by-default", OPTIONAL_DEFAULT.name);
+        reader.renamed_property("meta:optional-description", OPTIONAL_DESCRIPTION.name);
         let choice = reader.only_with(&OPTIONAL, "yes", is_optional, |reader| OptionalInstall {
-            on_by_default: reader.flag_property(&ON_BY_DEFAULT),
+            default: reader.flag_property(&OPTIONAL_DEFAULT),
             description: reader.property(&OPTIONAL_DESCRIPTION),
         });
 
         Self {
             side,
             overwrite,
-            display_name: None,
+            name: None,
             metafile: None,
             download_url: None,
             optional: choice.filter(|_| is_optional),
@@ -155,7 +158,7 @@ impl KdlWrite for AddonMeta {
     fn write(&self, node: &mut KdlNode) {
         push_property(node, &SIDE, self.side.map(Side::name));
         push_property(node, &OVERWRITE, self.overwrite);
-        push_property(node, &DISPLAY_NAME, self.display_name.as_deref());
+        push_property(node, &NAME, self.name.as_deref());
         push_property(node, &METAFILE, self.metafile.as_deref());
         push_property(
             node,
@@ -164,8 +167,8 @@ impl KdlWrite for AddonMeta {
         );
         if let Some(choice) = &self.optional {
             node.push((OPTIONAL.name, true));
-            if choice.on_by_default {
-                node.push((ON_BY_DEFAULT.name, true));
+            if choice.default {
+                node.push((OPTIONAL_DEFAULT.name, true));
             }
             if let Some(description) = &choice.description {
                 node.push((OPTIONAL_DESCRIPTION.name, description.as_str()));

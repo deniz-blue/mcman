@@ -89,7 +89,7 @@ impl TryFrom<ClientSideMod> for PlacedAddon {
     fn try_from(client_mod: ClientSideMod) -> Result<Self> {
         let mut entry = client_mod.download.into_entry("mods", Side::Client)?;
         entry.addon.meta.optional = client_mod.optional.then(|| OptionalInstall {
-            on_by_default: false,
+            default: false,
             description: client_mod.desc.filter(|text| !text.is_empty()),
         });
 

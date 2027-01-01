@@ -7,7 +7,7 @@ pub(super) fn declared_meta(
     pack: &AddonMeta,
     project_title: Option<&str>,
 ) -> AddonMeta {
-    let display_name_without_a_pack = project_title.or(file.file_stem());
+    let shown_without_a_pack = project_title.or(file.file_stem());
     let name_without_a_pack = match source {
         AddonSource::Modrinth(addon) => Some(addon.id.as_str()),
         _ => file.file_stem(),
@@ -15,10 +15,10 @@ pub(super) fn declared_meta(
 
     AddonMeta {
         side: pack.side,
-        display_name: pack
-            .display_name
+        name: pack
+            .name
             .clone()
-            .filter(|name| Some(name.as_str()) != display_name_without_a_pack),
+            .filter(|name| Some(name.as_str()) != shown_without_a_pack),
         metafile: pack
             .metafile
             .clone()

@@ -31,8 +31,8 @@ dir datapacks {
 | `meta:side=` | Restrict to client or server | any |
 | `meta:overwrite=` | Overwrite if changed in output |  |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
-| `meta:on-by-default=` | An optional one starts turned on |  |
-| `meta:optional-description=` | What players read beside the choice of an optional one |  |
+| `meta:optional:default=` | An optional one starts turned on |  |
+| `meta:optional:description=` | What players read beside the choice of an optional one |  |
 | `meta:download-url=` | URL for modpacks to download the file from | The source's URL, else the file goes in the modpack |
 
 ## `build`

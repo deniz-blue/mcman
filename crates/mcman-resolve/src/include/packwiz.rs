@@ -177,11 +177,11 @@ fn listed_as(
     let optional = option
         .filter(|option| option.optional)
         .map(|option| OptionalInstall {
-            on_by_default: option.default,
+            default: option.default,
             description: option.description,
         });
     let meta = AddonMeta {
-        display_name: Some(name),
+        name: Some(name),
         metafile: metafile_name(metafile).map(str::to_owned),
         optional,
         ..file.meta.clone().unwrap_or_default()
