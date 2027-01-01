@@ -120,11 +120,12 @@ impl<'a> ResolvePlan<'a> {
             let reusable = self.reuse.held(&include.value, held.as_ref());
             let pack = include.value.pack();
             let is_local = matches!(pack.location(), Some(Location::Path(_)));
-            let rereads = is_local && reusable.is_some() && self.reuse.resolves();
+            let may_have_changed = is_local && self.reuse.resolves();
             let reused = reusable.clone().filter(|locked| {
                 let mut looked_up = pack.excludes.iter().filter(|it| it.needs_lookup());
 
-                !rereads && looked_up.all(|it| locked.input.contains_key(&it.lock_key(&[])))
+                !may_have_changed
+                    && looked_up.all(|it| locked.input.contains_key(&it.lock_key(&[])))
             });
             let key = include.value.lock_key(platforms);
             let shared = IncludeKey {
@@ -132,7 +133,6 @@ impl<'a> ResolvePlan<'a> {
                 key: key.clone(),
                 platforms: platforms.to_vec(),
                 held: reusable,
-                rereads,
             };
 
             Planned {

@@ -131,7 +131,6 @@ pub struct IncludeKey<'a> {
     pub key: String,
     pub platforms: Vec<Platform>,
     pub held: Option<Entry>,
-    pub rereads: bool,
 }
 
 impl PartialEq for IncludeKey<'_> {
@@ -156,7 +155,7 @@ impl ResolvableEntry for IncludeKey<'_> {
     }
 
     fn reads_local_files(&self) -> bool {
-        self.rereads
+        false
     }
 
     fn platforms(&self) -> &[Platform] {
