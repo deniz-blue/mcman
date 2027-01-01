@@ -9,11 +9,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_mmc::{GameProcess, PendingLaunch};
 use mcman_ops::{
     play::{own_files::OwnFiles, ListedInstance, PlayAnswers},
-    pull::{
-        cache::ChangeCache,
-        change::{Change, PullAction},
-        FolderChanges,
-    },
+    pull::{cache::ChangeCache, change::Change, FolderChanges},
 };
 
 use crate::app::play::PlayOptions;
@@ -95,10 +91,6 @@ pub(crate) struct PlaySession {
     pub cache: Arc<ChangeCache>,
     pub game_poll: Poll,
     pub changes_poll: Poll,
-}
-
-pub(crate) fn holds_separate_files(change: &Change) -> bool {
-    matches!(change.action, PullAction::CopyToProject { .. }) && change.files.len() > 1
 }
 
 impl PlaySession {
@@ -246,7 +238,7 @@ impl PlaySession {
 
         for change in self.listed_changes() {
             rows.push(vec![PlayFocus::Change(change.path.clone())]);
-            if holds_separate_files(change) && self.unfolded.contains(&change.path) {
+            if change.can_be_taken_file_by_file() && self.unfolded.contains(&change.path) {
                 let files = change.files.iter().cloned();
                 rows.extend(files.map(|file| vec![PlayFocus::File(file)]));
             }

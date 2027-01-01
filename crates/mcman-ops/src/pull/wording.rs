@@ -20,7 +20,7 @@ impl fmt::Display for Event {
 impl fmt::Display for Change {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.path)?;
-        if self.files.len() > 1 && self.path.ends_with('/') {
+        if self.is_a_folder_of_files() {
             write!(f, " ({} files)", self.files.len())?;
         }
         write!(f, ": {}", self.action)?;

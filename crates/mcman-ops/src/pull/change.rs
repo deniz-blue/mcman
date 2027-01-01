@@ -121,6 +121,14 @@ impl Change {
         !matches!(self.action, PullAction::ByHand { .. })
     }
 
+    pub fn is_a_folder_of_files(&self) -> bool {
+        self.files.len() > 1 && self.path.ends_with('/')
+    }
+
+    pub fn can_be_taken_file_by_file(&self) -> bool {
+        matches!(self.action, PullAction::CopyToProject { .. }) && self.files.len() > 1
+    }
+
     pub fn is_taken_with_all(&self) -> bool {
         let takes_from_another = matches!(
             self.action,

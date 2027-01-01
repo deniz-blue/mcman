@@ -40,7 +40,7 @@ mod keys;
 mod session;
 
 pub(crate) use chooser::{ChoiceRow, Chooser};
-pub(crate) use session::{holds_separate_files, Game, PlayFocus, PlaySession, Question};
+pub(crate) use session::{Game, PlayFocus, PlaySession, Question};
 
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 const BETWEEN_LOOKS_WHILE_STARTING: Duration = Duration::from_millis(300);

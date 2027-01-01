@@ -1,7 +1,7 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{
-    play::{holds_separate_files, ChoiceRow, Chooser, PlayFocus, PlaySession, PlayView},
+    play::{ChoiceRow, Chooser, PlayFocus, PlaySession, PlayView},
     App, HelpPage, Page,
 };
 
@@ -15,7 +15,7 @@ fn unfold(session: &mut PlaySession, open: bool) -> bool {
         _ => false,
     });
     let Some(path) = change
-        .filter(|change| holds_separate_files(change))
+        .filter(|change| change.can_be_taken_file_by_file())
         .map(|change| change.path.clone())
     else {
         return false;

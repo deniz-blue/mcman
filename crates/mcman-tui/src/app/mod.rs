@@ -67,8 +67,8 @@ pub(crate) use panel::CursorRest;
 pub use pick::{PickOption, VersionsWanted};
 pub(crate) use play::LauncherSearch;
 pub(crate) use play::{
-    addon_named, holds_separate_files, is_a_client_target, AfterSaving, ChoiceRow, Chooser, Game,
-    PlayFocus, PlaySession, PlayView, Question,
+    addon_named, is_a_client_target, AfterSaving, ChoiceRow, Chooser, Game, PlayFocus, PlaySession,
+    PlayView, Question,
 };
 pub use play::{PlayOptions, PlayPage};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};

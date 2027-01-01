@@ -19,10 +19,7 @@ use tui_input::Input;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{
-        addon_named, holds_separate_files, App, ChoiceRow, Chooser, Game, PlayFocus, PlaySession,
-        PlayView, Question,
-    },
+    app::{addon_named, App, ChoiceRow, Chooser, Game, PlayFocus, PlaySession, PlayView, Question},
     hits::ClickTarget,
     icons::{Icon, IconSet},
     view::{
@@ -374,7 +371,7 @@ fn detail_of(change: &Change) -> String {
 }
 
 fn name_of_the_change(change: &Change) -> String {
-    if change.files.len() > 1 && change.path.ends_with('/') {
+    if change.is_a_folder_of_files() {
         format!("{} new files in {}", change.files.len(), change.path)
     } else {
         change.display_name.clone()
@@ -427,7 +424,7 @@ fn change_row(app: &App, session: &PlaySession, change: &Change, width: u16, col
         checkbox.target = Some(ClickTarget::Play(focus.clone()));
         cells.push(checkbox);
     }
-    let unfolds = holds_separate_files(change);
+    let unfolds = change.can_be_taken_file_by_file();
     let detail_width = width.saturating_sub(column + if unfolds { 2 } else { 0 });
     let name_x = NAME_OF_A_CHANGE - 2;
     cells.push(cell(
@@ -525,7 +522,7 @@ fn change_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
 
     for change in changes {
         parts.push(change_row(app, session, change, width, column));
-        if holds_separate_files(change) && session.unfolded.contains(&change.path) {
+        if change.can_be_taken_file_by_file() && session.unfolded.contains(&change.path) {
             parts.extend(
                 change
                     .files
