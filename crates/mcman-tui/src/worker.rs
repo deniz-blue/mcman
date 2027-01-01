@@ -16,7 +16,6 @@ use mcman_editing::{
     lookup::{look_up, VersionsByEntry},
     open::{open_pack, OpenPack},
     picture::picture_bytes,
-    platform_versions::{self, PlatformVersion},
     save::{plan_save, write_pack, SavePlan},
     save_as,
 };
@@ -40,7 +39,6 @@ use tokio::{
 };
 
 use crate::{
-    app::VersionsWanted,
     file_preview::{FilePreview, PreviewedFile},
     folder_listing::{file_size, list_folder},
     pictures::{Painter, PictureKey},
@@ -58,7 +56,6 @@ pub enum WorkerRequest {
     IdentifyFiles(Vec<String>),
     DescribeRows(Vec<AddonSource>),
     DescribeOpened(Box<AddonSource>),
-    PlatformVersions(VersionsWanted),
     Picture {
         key: PictureKey,
         painter: Painter,
@@ -180,7 +177,6 @@ pub enum Reply {
     LookedUp(Result<VersionsByEntry, String>),
     FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
     Described(Descriptions),
-    PlatformVersions(VersionsWanted, Result<Vec<PlatformVersion>, String>),
     Picture(PictureKey, Result<Box<SlicedProtocol>, String>),
     Listed(PathBuf, Result<Vec<OnDisk>, String>),
     Counted(PathBuf, Result<usize, String>),
@@ -294,11 +290,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
         WorkerRequest::DescribeRows(addons) => Reply::Described(listed_addons(ctx, &addons).await),
         WorkerRequest::DescribeOpened(addon) => {
             Reply::Described(describe::all(ctx, std::slice::from_ref(&*addon)).await)
-        }
-        WorkerRequest::PlatformVersions(wanted) => {
-            let minecraft = wanted.minecraft.as_deref();
-            let found = platform_versions::list(ctx, wanted.platform, minecraft).await;
-            Reply::PlatformVersions(wanted, found.map_err(message))
         }
         WorkerRequest::Picture { key, painter } => {
             let painted = paint(ctx, &key, painter).await.map(Box::new);

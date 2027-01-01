@@ -20,6 +20,10 @@ impl<T> Default for Awaited<T> {
 }
 
 impl<T> Awaited<T> {
+    pub(crate) fn is_waiting(&self) -> bool {
+        self.0.is_some()
+    }
+
     pub(crate) fn take_if_arrived(&mut self) -> Option<T> {
         let arrived = self.0.as_mut()?.try_recv().ok()?;
         self.0 = None;

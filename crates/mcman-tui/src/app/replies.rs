@@ -47,7 +47,6 @@ impl App {
                 self.redraw_disk();
             }
             Reply::Picture(key, painted) => self.ui.pictures.arrived(key, painted),
-            Reply::PlatformVersions(wanted, found) => self.versions_listed(&wanted, &found),
             Reply::Listed(folder, items) => self.listed(folder, items),
             Reply::Counted(folder, count) => self.pack.disk.counted(folder, count),
             Reply::Sized(file, size) => self.sized(file, size),

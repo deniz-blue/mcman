@@ -61,7 +61,7 @@ pub use pages::{
 };
 pub(crate) use pages::{MenuChoice, NameToType};
 pub(crate) use panel::CursorRest;
-pub use pick::{PickOption, VersionsWanted};
+pub use pick::PickOption;
 pub(crate) use play::LauncherSearch;
 pub(crate) use play::{
     ChoiceRow, Chooser, Game, PlayAction, PlayFocus, PlaySession, PlayView, Question,

@@ -1,4 +1,5 @@
 use mcman_edit::EntryId;
+use mcman_editing::platform_versions::PlatformVersion;
 use ratatui::{
     crossterm::event::{Event, KeyCode, KeyEvent},
     layout::Rect,
@@ -16,10 +17,11 @@ use super::{
 use crate::{
     app::{
         crumbs::{crumb, Crumb, Go},
+        jobs::Awaited,
         movement::Movable,
         pack::KnownPack,
         ui::Ui,
-        App, PickOption, VersionsWanted,
+        App, PickOption,
     },
     icons::Icon,
     view::list::{label_row::LabelRow, text_row::TextRow, ItemList, ListPosition},
@@ -31,7 +33,7 @@ pub struct PickPage {
     pub id: EntryId,
     pub field: String,
     pub options: Vec<PickOption>,
-    pub waiting_for: Option<VersionsWanted>,
+    pub(crate) awaited: Awaited<Result<Vec<PlatformVersion>, String>>,
     pub problem: Option<String>,
     pub typed: Option<Input>,
     pub selected: usize,
@@ -149,13 +151,12 @@ impl PickPage {
     fn status(&self, ui: &Ui) -> Option<Line<'static>> {
         let icons = ui.icons();
 
-        match (&self.problem, &self.waiting_for) {
-            (Some(problem), _) => {
+        match &self.problem {
+            Some(problem) => {
                 let problem = icons.before(Icon::Error, problem);
                 Some(Line::styled(problem, ui.colors.bad))
             }
-            (None, Some(_)) => Some(ui.busy_line()),
-            (None, None) => None,
+            None => self.awaited.is_waiting().then(|| ui.busy_line()),
         }
     }
 
@@ -180,6 +181,24 @@ impl PickPage {
 }
 
 impl PageBehaviour for PickPage {
+    fn receive(&mut self) -> PageRequest {
+        match self.awaited.take_if_arrived() {
+            Some(Ok(versions)) => {
+                let listed = versions.into_iter().map(|version| {
+                    let value = Some(version.version.clone());
+
+                    PickOption::new(&version.version, version.note, value)
+                });
+                self.options.extend(listed);
+                self.select_the_written();
+            }
+            Some(Err(problem)) => self.problem = Some(problem),
+            None => {}
+        }
+
+        PageRequest::Nothing
+    }
+
     fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
         let length = self.shown().len();
 
