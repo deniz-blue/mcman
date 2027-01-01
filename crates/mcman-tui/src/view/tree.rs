@@ -497,7 +497,7 @@ pub(super) fn known_version(app: &App, entry: &Entry) -> Option<Span<'static>> {
     number.map(|number| Span::styled(number, version_style(app, entry)))
 }
 
-fn written_or_dim(app: &App, written: Option<String>, unwritten: &str) -> Line<'static> {
+pub(super) fn written_or_dim(app: &App, written: Option<String>, unwritten: &str) -> Line<'static> {
     match written {
         Some(value) => Line::raw(value),
         None => Line::styled(unwritten.to_owned(), app.ui.colors.dim),

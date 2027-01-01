@@ -23,7 +23,8 @@ use crate::{
         controls::{underlining, BoxedValue, ButtonFace, BUTTON_PADDING, IN_A_BOX},
         minecraft_mark, text_field,
         tree::{
-            self, addon_icon, contents_of, known_version, source_value, ListedRow, BEFORE_A_VERSION,
+            self, addon_icon, contents_of, known_version, source_value, written_or_dim, ListedRow,
+            BEFORE_A_VERSION,
         },
         tree_layout::draw_art,
         wrapped,
@@ -81,24 +82,20 @@ fn lines_of(text: &Paragraph, width: u16) -> u16 {
     columns(text.line_count(width).max(1))
 }
 
-fn side_of(app: &App, entry: &Entry) -> &'static str {
+fn dim_unless_written(app: &App, word: &str, is_written: bool) -> Line<'static> {
+    written_or_dim(app, is_written.then(|| word.to_owned()), word)
+}
+
+fn side_value(app: &App, entry: &Entry, is_written: bool) -> Line<'static> {
     let side = Entry::effective_side(&app.pack.entries, &entry.id);
 
-    side.unwrap_or(Side::Both).name()
+    dim_unless_written(app, side.unwrap_or(Side::Both).name(), is_written)
 }
 
-fn overwrite_of(app: &App, entry: &Entry) -> &'static str {
+fn overwrite_value(app: &App, entry: &Entry, is_written: bool) -> Line<'static> {
     let overwrites = Entry::effective_overwrite(&app.pack.entries, &entry.id);
 
-    yes_or_no(overwrites.unwrap_or(true))
-}
-
-fn written_or_dim(app: &App, text: &str, is_written: bool) -> Line<'static> {
-    if is_written {
-        Line::raw(text.to_owned())
-    } else {
-        Line::styled(text.to_owned(), app.ui.colors.dim)
-    }
+    dim_unless_written(app, yes_or_no(overwrites.unwrap_or(true)), is_written)
 }
 
 fn label_of<'a>(entry: &Entry, field: &'a EntryField) -> &'a str {
@@ -114,13 +111,13 @@ fn value_of(app: &App, entry: &Entry, field: &EntryField) -> Line<'static> {
     let is_written = field.value.is_some();
 
     match field.name.as_str() {
-        AddonMeta::SIDE_PROPERTY => written_or_dim(app, side_of(app, entry), is_written),
-        OVERWRITE_PROPERTY => written_or_dim(app, overwrite_of(app, entry), is_written),
-        _ => match (&field.value, &field.default) {
-            (Some(value), _) => written_or_dim(app, value, true),
-            (None, Some(default)) => written_or_dim(app, default, false),
-            (None, None) => written_or_dim(app, "not set", false),
-        },
+        AddonMeta::SIDE_PROPERTY => side_value(app, entry, is_written),
+        OVERWRITE_PROPERTY => overwrite_value(app, entry, is_written),
+        _ => {
+            let unwritten = field.default.as_deref().unwrap_or("not set");
+
+            written_or_dim(app, field.value.clone(), unwritten)
+        }
     }
 }
 
@@ -151,17 +148,12 @@ fn field_of(app: &App, entry: &Entry, row: &PageRow) -> Option<FieldShown> {
             version_is_picked_from_a_list(entry),
         ),
         PageRow::Side => {
-            let is_written = entry.meta.side.is_some();
+            let value = side_value(app, entry, entry.meta.side.is_some());
 
-            shown(
-                "side",
-                written_or_dim(app, side_of(app, entry), is_written),
-                true,
-            )
+            shown("side", value, true)
         }
         PageRow::Overwrite => {
-            let is_written = entry.meta.overwrite.is_some();
-            let value = written_or_dim(app, overwrite_of(app, entry), is_written);
+            let value = overwrite_value(app, entry, entry.meta.overwrite.is_some());
 
             shown("overwrite", value, true)
         }
