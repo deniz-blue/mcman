@@ -111,25 +111,26 @@ impl GitClone {
             .collect()
     }
 
-    pub async fn checked_out(&self) -> Result<&Path, ProviderError> {
+    pub async fn checked_out(&self, taken: &Path) -> Result<&Path, ProviderError> {
         self.checked_out
             .get_or_try_init(|| self.check_out())
             .await?;
-
-        Ok(self.folder.path())
-    }
-
-    async fn check_out(&self) -> Result<(), ProviderError> {
-        self.git("checkout", &["checkout", "--quiet", "FETCH_HEAD"])
-            .await?;
-        let Some(found) = first_link_leaving(self.folder.path(), &[GIT_DIRECTORY])? else {
-            return Ok(());
+        let folder = self.folder.path();
+        let Some(found) = first_link_leaving(folder, taken, &[GIT_DIRECTORY])? else {
+            return Ok(folder);
         };
         let link = found.link.display().to_string();
 
         Err(self
             .leads_outside(link, found.target.display().to_string())
             .into())
+    }
+
+    async fn check_out(&self) -> Result<(), GitError> {
+        self.git("checkout", &["checkout", "--quiet", "FETCH_HEAD"])
+            .await?;
+
+        Ok(())
     }
 
     async fn object_at(&self, path: &RelativePath) -> Result<ObjectInCommit, GitError> {

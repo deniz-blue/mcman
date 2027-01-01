@@ -1,4 +1,5 @@
 use std::{
+    collections::HashSet,
     ffi::OsStr,
     io,
     path::{Path, PathBuf},
@@ -284,37 +285,61 @@ pub struct OutwardLink {
 
 pub fn first_link_leaving(
     folder: &Path,
+    taken: &Path,
     skipped_names: &[&str],
 ) -> Result<Option<OutwardLink>, FsError> {
-    let root = std::fs::canonicalize(folder).map_err(FsError::wrap("could not read", folder))?;
+    let canonical =
+        |path: &Path| std::fs::canonicalize(path).map_err(FsError::wrap("could not read", path));
+    let root = canonical(folder)?;
     let skips = |name: &OsStr| skipped_names.iter().any(|skipped| name == *skipped);
-    let walk = WalkDir::new(&root).sort_by_file_name().into_iter();
+    let stays = |reached: &Path| {
+        reached
+            .strip_prefix(&root)
+            .is_ok_and(|inside| !inside.iter().next().is_some_and(skips))
+    };
 
-    for entry in walk.filter_entry(|entry| entry.depth() == 0 || !skips(entry.file_name())) {
-        let entry = entry.map_err(|error| {
-            let path = error.path().map(Path::to_owned).unwrap_or_default();
+    let start = canonical(&root.join(taken))?;
+    if !stays(&start) {
+        return Ok(Some(OutwardLink {
+            link: taken.to_owned(),
+            target: start,
+        }));
+    }
+    let mut to_walk = vec![start];
+    let mut walked = HashSet::new();
 
-            FsError::wrap("could not read", path)(error.into())
-        })?;
-        if !entry.path_is_symlink() {
+    while let Some(from) = to_walk.pop() {
+        if !walked.insert(from.clone()) {
             continue;
         }
-        let target = std::fs::read_link(entry.path())
-            .map_err(FsError::wrap("could not read", entry.path()))?;
-        let pointed_at = entry.path().parent().unwrap_or(&root).join(&target);
-        let reached =
-            std::fs::canonicalize(&pointed_at).unwrap_or_else(|_| path_clean::clean(&pointed_at));
-        let stays = reached
-            .strip_prefix(&root)
-            .is_ok_and(|inside| !inside.iter().next().is_some_and(skips));
+        let walk = WalkDir::new(&from).sort_by_file_name().into_iter();
 
-        if !stays {
-            let link = entry.path().strip_prefix(&root).unwrap_or(entry.path());
+        for entry in walk.filter_entry(|entry| entry.depth() == 0 || !skips(entry.file_name())) {
+            let entry = entry.map_err(|error| {
+                let path = error.path().map(Path::to_owned).unwrap_or_default();
 
-            return Ok(Some(OutwardLink {
-                link: link.to_owned(),
-                target,
-            }));
+                FsError::wrap("could not read", path)(error.into())
+            })?;
+            if !entry.path_is_symlink() {
+                continue;
+            }
+            let target = std::fs::read_link(entry.path())
+                .map_err(FsError::wrap("could not read", entry.path()))?;
+            let pointed_at = entry.path().parent().unwrap_or(&root).join(&target);
+            let reached = std::fs::canonicalize(&pointed_at)
+                .unwrap_or_else(|_| path_clean::clean(&pointed_at));
+
+            if !stays(&reached) {
+                let link = entry.path().strip_prefix(&root).unwrap_or(entry.path());
+
+                return Ok(Some(OutwardLink {
+                    link: link.to_owned(),
+                    target,
+                }));
+            }
+            if reached.is_dir() {
+                to_walk.push(reached);
+            }
         }
     }
 

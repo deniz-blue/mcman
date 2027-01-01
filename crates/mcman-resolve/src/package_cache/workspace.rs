@@ -137,7 +137,7 @@ impl Workspace<'_> {
         let ctx = self.fetch.ctx;
         let clones = &ctx.git_clones;
         let clone = clones.of(&ctx.store, &addon.url, commit).await?;
-        let checked_out = clone.checked_out().await?;
+        let checked_out = clone.checked_out(addon.path.as_path()).await?;
         create_directory(into).await?;
         if !addon.path.is_root() {
             return copy_out(&checked_out.join(&addon.path), into).await;

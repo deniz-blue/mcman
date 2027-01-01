@@ -45,14 +45,17 @@ pub fn path_read_by(source: &AddonSource) -> Option<&Path> {
 }
 
 pub fn pack_folder_or_file(include: &Include) -> Option<&Path> {
-    let path = path_read_by(&include.source)?;
-    let is_a_folder_pack = path
+    path_read_by(&include.source).map(read_by_including)
+}
+
+pub(crate) fn read_by_including(pack: &Path) -> &Path {
+    let is_a_folder_pack = pack
         .extension()
         .is_some_and(|extension| extension == "toml" || extension == "json");
 
-    match path.parent() {
-        Some(folder) if is_a_folder_pack => Some(folder),
-        _ => Some(path),
+    match pack.parent() {
+        Some(folder) if is_a_folder_pack => folder,
+        _ => pack,
     }
 }
 

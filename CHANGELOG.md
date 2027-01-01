@@ -4,7 +4,7 @@
 
 - `include` now takes what `use` takes, like `include modrinth fabulously-optimized` or `include git "<url>" path="packwiz/pack.toml"`, and reads the pack format from the pack itself
 - `path=` on `use git` is now the folder or file of the repository to take. To put a repository in a folder, use `dir`
-- A git repository with a link that leads out of it now fails the build, as the link's target could end up in the pack
+- A link that leads out of a git repository now fails the build if it is in what is taken from it, as the link's target could end up in the pack
 - A `package` can put what it is made from in folders with `dir`
 - `meta:display-name=` is now `meta:name=`, `meta:on-by-default=` is `meta:optional:default=` and `meta:optional-description=` is `meta:optional:description=`
 - `url=` on `use file` is now `meta:download-url=`. Any `use` or `package` that puts one file in a pack can have it

@@ -8,7 +8,7 @@ use mcman_io::{
 use mcman_model::{addons::AddonSource, manifest::Include};
 use mcman_modpack::{packweave::MODPACK_JSON, packwiz::PACK_TOML};
 
-use crate::{context::AppContext, error::ProviderError};
+use crate::{context::AppContext, error::ProviderError, local_sources::read_by_including};
 
 const PACK_FILES: [&str; 2] = [PACK_TOML, MODPACK_JSON];
 const PROJECT_FILE: &str = "mcman.kdl";
@@ -37,7 +37,8 @@ pub(crate) async fn pack_on_disk(
             };
             let clones = &ctx.git_clones;
             let clone = clones.of(&ctx.store, &git.url, commit).await?;
-            let root = clone.checked_out().await?;
+            let taken = read_by_including(git.path.as_path());
+            let root = clone.checked_out(taken).await?;
             let found = root.join(pack_in(root, &git.path, &git.url)?);
             let found =
                 std::path::absolute(&found).map_err(FsError::wrap("could not read", &found))?;
