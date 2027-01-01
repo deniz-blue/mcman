@@ -4,11 +4,12 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, jenkins::JenkinsAddon, AddonSource},
     package::ResolvedPackage,
-    satisfies::LATEST,
+    platform::Platform,
+    version::LATEST,
 };
 
 use crate::{
-    addon::{ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{loader_names, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
     Resolved,
 };
@@ -20,6 +21,10 @@ impl ResolveAddon for JenkinsAddon {
         let resolved = AddonSource::Jenkins(resolved);
 
         Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        loader_names(platforms).collect()
     }
 }
 

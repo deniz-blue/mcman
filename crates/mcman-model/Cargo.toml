@@ -12,15 +12,17 @@ mcman-io = { workspace = true, features = ["kdl"] }
 mcman-kdl.workspace = true
 mcman-types.workspace = true
 blake3.workspace = true
-glob = "0.3"
 kdl.workspace = true
 miette.workspace = true
 path-clean.workspace = true
 percent-encoding = "2.3"
+serde.workspace = true
+serde_json.workspace = true
+serde_with.workspace = true
 shell-words = "1.1"
 strum = { version = "0.28", features = ["derive"] }
 thiserror.workspace = true
-url = "2"
+url = { version = "2", features = ["serde"] }
 
 [lints]
 workspace = true

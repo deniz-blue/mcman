@@ -18,8 +18,8 @@ pub(super) const VERSION: EntryDescription = EntryDescription::new(
 
 addon_source! {
     SpigotAddon("spigot", "SpigotMC plugin") {
-        resource: String = required_id_argument_or_property(RESOURCE) => same,
-        version: Option<String> = id_property(VERSION) => exact,
+        resource: String = required_id_argument_or_property(RESOURCE),
+        version: Option<String> = id_property(VERSION),
     }
 }
 

@@ -11,12 +11,10 @@ use mcman_edit::{
 use mcman_io::{
     folder_or_zip::FolderOrZip,
     fs::{canonicalize_if_exists, read_text_if_exists, remove_file_if_exists},
-    kdl_file::read_kdl_file_or_default,
     location::Location,
     staged_file::StagedFile,
 };
-use mcman_kdl::KdlWrite;
-use mcman_model::lockfile::{lockfile_path, Lockfile};
+use mcman_model::lockfile::lockfile_path;
 use mcman_output::TaskHandle;
 use miette::{bail, miette, Diagnostic, IntoDiagnostic, Result};
 use thiserror::Error;
@@ -28,10 +26,12 @@ use mcman_ops::convert::pack_file::PackFile;
 use mcman_resolve::{
     broken::{with_causes, BrokenEntrySummary},
     context::AppContext,
+    locking::LockfileWriter,
     package_cache::download::{find_or_copy_into_store, is_a_zip},
     project::Project,
     resolve_all,
     reuse::{has_entry_named, LockfileReuse},
+    update::load_lockfile,
 };
 
 #[derive(Debug, Error, Diagnostic)]
@@ -116,7 +116,7 @@ async fn lock_change(
         .collect();
     let path = lockfile_path(manifest_path);
     let before = read_text_if_exists(&path).await?;
-    let held: Lockfile = read_kdl_file_or_default(&path).await?;
+    let held = load_lockfile(manifest_path).await?.unwrap_or_default();
     let reuse = if again.is_empty() {
         LockfileReuse::Prefer
     } else {
@@ -125,11 +125,11 @@ async fn lock_change(
     let resolution = resolve_all(ctx, &project, &held, &reuse, &TaskHandle::silent()).await?;
     let broken = resolution.broken;
     let problem = (!broken.is_empty()).then(|| LockProblem::EntriesNotLocked(broken.summaries()));
-    let lockfile = Lockfile::default().with_targets(resolution.targets);
-    let change = (!lockfile.has_the_same_targets_as(&held)).then(|| FileRewrite {
+    let lockfile = LockfileWriter::written(&project, &resolution.targets, &broken, held.clone());
+    let change = (lockfile != held).then(|| FileRewrite {
         path,
         before: before.map(FileContents::Text),
-        after: Some(FileContents::Text(lockfile.to_kdl_str())),
+        after: Some(FileContents::Text(lockfile.to_json())),
     });
 
     Ok(LockChange { change, problem })

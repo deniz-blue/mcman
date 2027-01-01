@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use mcman_api::github::{GitHubRelease, GitHubRepository};
-use mcman_model::{addons::github::GitHubAddon, satisfies::exact_version};
+use mcman_model::{addons::github::GitHubAddon, version::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 

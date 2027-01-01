@@ -2,12 +2,13 @@ use std::{fmt, str::FromStr};
 
 use mcman_kdl::{EntryDescription, ValueKind};
 use miette::Diagnostic;
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use url::Url;
 
 use crate::addons::AddonKind;
-use crate::satisfies::{exact_version, is_none_or_eq, is_none_or_match, Satisfies};
 use crate::value::ModelValue;
+use crate::version::exact_version;
 
 const REPOSITORY: EntryDescription = EntryDescription::new(
     "repository",
@@ -27,7 +28,9 @@ const ASSET: EntryDescription = EntryDescription::new(
 )
 .with_default("Only file in the release");
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(
+    Clone, Debug, PartialEq, Eq, Hash, serde_with::SerializeDisplay, serde_with::DeserializeFromStr,
+)]
 pub struct RepositoryName {
     owner: String,
     name: String,
@@ -87,7 +90,8 @@ impl fmt::Display for RepositoryName {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct GitHubAddon {
     pub repository: RepositoryName,
     pub tag: Option<String>,
@@ -158,13 +162,5 @@ impl mcman_kdl::KdlWrite for GitHubAddon {
         node.push(self.repository.to_string());
         mcman_kdl::push_property(node, &TAG, self.tag.as_deref());
         mcman_kdl::push_property(node, &ASSET, self.asset.as_deref());
-    }
-}
-
-impl Satisfies for GitHubAddon {
-    fn satisfies(&self, request: &Self) -> bool {
-        self.repository == request.repository
-            && is_none_or_eq(exact_version(request.tag.as_deref()), self.tag.as_deref())
-            && is_none_or_match(request.asset.as_deref(), self.asset.as_deref())
     }
 }

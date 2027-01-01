@@ -21,9 +21,9 @@ pub(super) const VERSION: EntryDescription = EntryDescription::new(
 
 addon_source! {
     CurseForgeAddon("curseforge", "CurseForge project") {
-        project: String = required_argument_or_property(PROJECT) => same,
-        version: Option<String> = property(VERSION) => exact,
-        channel: Option<Channel> = parsed_property(CHANNEL) => any,
+        project: String = required_argument_or_property(PROJECT),
+        version: Option<String> = property(VERSION),
+        channel: Option<Channel> = parsed_property(CHANNEL),
     }
 }
 

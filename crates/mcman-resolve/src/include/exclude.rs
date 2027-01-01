@@ -130,7 +130,10 @@ impl Exclusion {
 
                 !folder.files.is_empty()
             }
-            PinnedInput::Archive(_) | PinnedInput::Git(_) | PinnedInput::Text(_) => true,
+            PinnedInput::Archive(_)
+            | PinnedInput::Git(_)
+            | PinnedInput::Text(_)
+            | PinnedInput::Profile(_) => true,
         }
     }
 

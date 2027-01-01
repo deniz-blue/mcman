@@ -89,7 +89,8 @@ fn files_of<'a>(
             PinnedInput::Download(_)
             | PinnedInput::Git(_)
             | PinnedInput::Archive(_)
-            | PinnedInput::Text(_) => None,
+            | PinnedInput::Text(_)
+            | PinnedInput::Profile(_) => None,
         })
         .flatten()
         .map(|file| OwnFile {

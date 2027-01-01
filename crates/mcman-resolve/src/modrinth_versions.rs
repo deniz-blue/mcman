@@ -7,7 +7,7 @@ use mcman_api::{
 use mcman_model::{
     addons::modrinth::{looks_like_version_id, ModrinthAddon},
     flat::FlatManifest,
-    satisfies::exact_version,
+    version::exact_version,
 };
 use miette::{IntoDiagnostic, Result};
 use tokio::sync::Mutex;

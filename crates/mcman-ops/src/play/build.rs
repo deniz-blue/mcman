@@ -174,10 +174,10 @@ async fn files_of(
     target: &str,
     reporter: &TaskReporter,
 ) -> Result<(Vec<ObjectFile>, HashSet<RelativePath>)> {
-    let lockfile = update_lockfile(ctx, project, &LockfileReuse::Prefer, reporter)
+    let targets = update_lockfile(ctx, project, &LockfileReuse::Prefer, reporter)
         .await?
-        .lockfile_unless_broken(target)?;
-    let locked = locked_target(&lockfile, target)?;
+        .targets_unless_broken(target)?;
+    let locked = locked_target(&targets, target)?;
     let kind = declared_target(&project.flat, target)?.target.kind;
     let listed = [(target, needed_packages(kind, locked))];
     let packages = TargetPackages {

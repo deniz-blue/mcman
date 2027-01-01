@@ -3,8 +3,8 @@ use mcman_kdl_lsp::{nodes, Document, NodeAt, TextLink as Clickable};
 use mcman_model::{
     addons::AddonSource,
     manifest::{Line, Manifest},
-    satisfies::exact_version,
     value::ModelValue,
+    version::exact_version,
 };
 
 use crate::lookups;

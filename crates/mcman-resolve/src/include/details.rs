@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcman_model::{manifest::TargetMeta, satisfies::LATEST};
+use mcman_model::{manifest::TargetMeta, version::LATEST};
 use mcman_modpack::{
     curseforge::CurseForgeManifest,
     mrpack::MrpackIndex,

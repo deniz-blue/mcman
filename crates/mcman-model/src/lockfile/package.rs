@@ -1,7 +1,7 @@
 use kdl::KdlNode;
 use mcman_kdl::{EntryDescription, KdlMaybeRead, KdlWrite, Reader, ValueKind};
 
-use crate::{lockfile::Locked, satisfies::Satisfies};
+use crate::lockfile::Locked;
 
 pub type LockedPackage = Locked<DeclaredPackage>;
 
@@ -35,11 +35,5 @@ impl KdlWrite for DeclaredPackage {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.name.as_str());
         node.push((DECLARED.name, self.declaration_hash.as_str()));
-    }
-}
-
-impl Satisfies for DeclaredPackage {
-    fn satisfies(&self, request: &Self) -> bool {
-        self == request
     }
 }

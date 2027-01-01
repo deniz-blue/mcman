@@ -3,9 +3,10 @@ use mcman_kdl::{
     push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
 };
 
+use serde::{Deserialize, Serialize};
+
 use crate::addons::install::{InstallKind, INSTALL};
 use crate::platform::PlatformKind;
-use crate::satisfies::{exact_version, is_none_or_eq, Satisfies};
 use crate::value::ModelValue;
 
 pub(super) const LOADER: EntryDescription = EntryDescription::new(
@@ -21,7 +22,8 @@ const INSTALLER: EntryDescription = EntryDescription::new(
 )
 .with_default("Latest stable version");
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FabricAddon {
     pub install: InstallKind,
     pub loader: Option<String>,
@@ -51,23 +53,6 @@ impl KdlRead for FabricAddon {
             loader,
             installer,
         }
-    }
-}
-
-impl Satisfies for FabricAddon {
-    fn satisfies(&self, request: &Self) -> bool {
-        let Self {
-            install,
-            loader,
-            installer,
-        } = request;
-
-        self.install == *install
-            && is_none_or_eq(exact_version(loader.as_deref()), self.loader.as_deref())
-            && is_none_or_eq(
-                exact_version(installer.as_deref()),
-                self.installer.as_deref(),
-            )
     }
 }
 

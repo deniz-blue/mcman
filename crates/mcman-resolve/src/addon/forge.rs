@@ -4,14 +4,17 @@ use async_trait::async_trait;
 use mcman_api::forge::ForgeMavenClient;
 use mcman_model::{
     addons::{download::DownloadAddon, forge::ForgeAddon, install::InstallKind, AddonSource},
-    platform::PlatformKind,
+    lockfile::Entry,
+    package::ResolvedPackage,
+    platform::{Platform, PlatformKind},
 };
 use mcman_store::StoredObject;
 use zip::{result::ZipError, ZipArchive};
 
 use crate::{
     addon::{
-        exact, installer::package_from_installer, ResolveAddon, ResolveContext, ResolvedAddon,
+        exact, installer::package_from_installer, written_platform, ResolveAddon, ResolveContext,
+        ResolvedAddon,
     },
     context::AppContext,
     error::ProviderError,
@@ -51,6 +54,27 @@ impl ResolveAddon for ForgeAddon {
         });
 
         Ok(Resolved::new(resolved, package))
+    }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        let mut asked_about: Vec<Platform> = written_platform(platforms, PlatformKind::Minecraft)
+            .into_iter()
+            .collect();
+        if exact(&self.version).is_none() {
+            asked_about.extend(written_platform(platforms, PlatformKind::Forge));
+        }
+
+        asked_about
+    }
+
+    fn packages_from_lock(
+        &self,
+        entry: &Entry,
+        _platforms: &[Platform],
+    ) -> Option<Vec<ResolvedPackage>> {
+        let package = package_from_installer(entry.input_download()?, self.install).ok()?;
+
+        Some(vec![package])
     }
 }
 

@@ -6,8 +6,8 @@ use crate::addons::{
     version_request::VersionRequest,
     AddonKind, AddonSource,
 };
-use crate::satisfies::exact_version;
 use crate::value::ModelValue;
+use crate::version::exact_version;
 
 pub fn looks_like_version_id(pin: &str) -> bool {
     pin.len() == 8
@@ -41,11 +41,12 @@ const FILES: EntryDescription = EntryDescription::new(
 
 addon_source! {
     ModrinthAddon("modrinth", "A Modrinth project") {
-        id: String = required_argument_or_property(ID) => same,
-        version: Option<String> = property(VERSION) => exact,
-        channel: Option<Channel> = parsed_property(CHANNEL) => any,
-        loader: Option<String> = property(LOADER) => same,
-        files: Vec<String> = list_property(FILES) => same,
+        id: String = required_argument_or_property(ID),
+        version: Option<String> = property(VERSION),
+        channel: Option<Channel> = parsed_property(CHANNEL),
+        loader: Option<String> = property(LOADER),
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        files: Vec<String> = list_property(FILES),
     }
 }
 

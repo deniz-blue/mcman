@@ -7,11 +7,12 @@ use mcman_io::{
 use mcman_model::{
     addons::{download::DownloadAddon, github::GitHubAddon, AddonSource},
     package::ResolvedPackage,
-    satisfies::LATEST,
+    platform::Platform,
+    version::LATEST,
 };
 
 use crate::{
-    addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{exact, loader_names, ResolveAddon, ResolveContext, ResolvedAddon},
     context::AppContext,
     error::ProviderError,
     Resolved,
@@ -46,6 +47,10 @@ impl ResolveAddon for GitHubAddon {
         });
 
         Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        loader_names(platforms).collect()
     }
 }
 

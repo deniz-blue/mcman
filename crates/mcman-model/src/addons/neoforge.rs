@@ -13,7 +13,7 @@ pub(super) const VERSION: EntryDescription = EntryDescription::new(
 
 addon_source! {
     NeoForgeAddon("neoforge", "NeoForge, set up by its installer as a server or a client") {
-        install: InstallKind = install() => same,
-        version: Option<String> = property(VERSION) => exact,
+        install: InstallKind = install(),
+        version: Option<String> = property(VERSION),
     }
 }

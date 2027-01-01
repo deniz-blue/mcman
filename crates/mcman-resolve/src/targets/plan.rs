@@ -2,21 +2,21 @@ use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{AddonSource, PackageMeta},
     flat::FlatTarget,
-    lockfile::{DeclaredPackage, Locked, LockedInclude, LockedTarget},
+    lockfile::{DeclaredPackage, Locked},
     manifest::{Include, IncludedFrom},
     platform::Platform,
-    satisfies::Satisfies,
 };
 use tokio::sync::Semaphore;
 
 use crate::{
     context::CONCURRENCY,
     jobs::{EntryResults, Failures, LockedOrPending, SharedEntries},
+    locking::{LockKey, LockedLines},
     platform::LockedPlatforms,
-    reuse::{EntryName, LockfileReuse},
+    reuse::LockfileReuse,
     targets::{
         entry::{AddonKey, IncludeKey, PackageKey, ResolvableEntry},
-        find_locked, ResolveRun,
+        ResolveRun,
     },
 };
 
@@ -24,12 +24,11 @@ pub struct TargetEntry<D> {
     pub held: Option<Locked<D>>,
     pub lock: LockedOrPending<Locked<D>>,
     pub meta: Option<PackageMeta>,
+    pub directory: RelativePath,
 }
 
 pub struct PlannedTarget {
     pub platforms: Vec<Platform>,
-    pub is_reusable: bool,
-    pub failed: Vec<usize>,
     pub addons: Vec<TargetEntry<AddonSource>>,
     pub includes: Vec<TargetEntry<Include>>,
     pub packages: Vec<TargetEntry<DeclaredPackage>>,
@@ -43,6 +42,7 @@ pub struct ResolvedEntries {
 
 pub struct ResolvePlan<'a> {
     pub reuse: &'a LockfileReuse,
+    held: LockedLines<'a>,
     root: &'a RelativePath,
     pub addons: SharedEntries<AddonKey<'a>>,
     pub includes: SharedEntries<IncludeKey<'a>>,
@@ -50,9 +50,10 @@ pub struct ResolvePlan<'a> {
 }
 
 impl<'a> ResolvePlan<'a> {
-    pub fn new(reuse: &'a LockfileReuse, root: &'a RelativePath) -> Self {
+    pub fn new(reuse: &'a LockfileReuse, held: LockedLines<'a>, root: &'a RelativePath) -> Self {
         Self {
             reuse,
+            held,
             root,
             addons: SharedEntries::new(),
             includes: SharedEntries::new(),
@@ -64,57 +65,43 @@ impl<'a> ResolvePlan<'a> {
         &mut self,
         index: usize,
         target: &'a FlatTarget,
-        held: Option<&LockedTarget>,
         resolved: LockedPlatforms,
-    ) -> Result<PlannedTarget, Vec<usize>> {
-        if !resolved.failed.is_empty() && self.reuse.resolves() {
-            return Err(resolved.failed);
-        }
-        let platforms = match held {
-            _ if resolved.failed.is_empty() => resolved.platforms,
-            Some(held) => held.platforms.clone(),
-            None => Vec::new(),
-        };
-        let reusable = held.filter(|held| !self.reuse.resolves() || held.platforms == platforms);
-        let empty = LockedTarget::default();
-        let held = reusable.unwrap_or(&empty);
+    ) -> Option<PlannedTarget> {
+        if !resolved.failed {
+            let platforms = resolved.platforms;
 
-        Ok(PlannedTarget {
-            addons: self.add_addons(index, target, held, &platforms),
-            includes: self.add_includes(index, target, held, &platforms),
-            packages: self.add_packages(index, target, held, &platforms),
-            is_reusable: reusable.is_some(),
-            failed: resolved.failed,
-            platforms,
-        })
+            return Some(PlannedTarget {
+                addons: self.add_addons(index, target, &platforms),
+                includes: self.add_includes(index, target, &platforms),
+                packages: self.add_packages(index, target, &platforms),
+                platforms,
+            });
+        }
+
+        None
     }
 
     fn add_addons(
         &mut self,
         index: usize,
         target: &'a FlatTarget,
-        held: &LockedTarget,
         platforms: &[Platform],
     ) -> Vec<TargetEntry<AddonSource>> {
         let addons = target.scope.addons().map(|(addon, folder)| {
-            let meta = PackageMeta::from(&addon.meta);
-            let held = find_locked(&held.addons, &addon.source, folder)
-                .map(|held| held.clone().with_meta(&meta));
+            let held = self.held.addon(&addon.value, folder, platforms);
             let key = AddonKey {
                 declared: addon,
+                key: addon.value.source.lock_key(platforms),
                 platforms: platforms.to_vec(),
                 folder,
             };
-            let reused = addon
-                .source
-                .is_pinned_by_lockfile()
-                .then(|| self.reuse.held(&addon.value, held.as_ref()))
-                .flatten();
+            let reused = self.reuse.held(&addon.value, held.as_ref());
 
             TargetEntry {
                 held,
                 lock: self.addons.add_unless_locked(index, key, reused),
-                meta: Some(meta),
+                meta: Some(PackageMeta::from(&addon.meta)),
+                directory: folder.clone(),
             }
         });
 
@@ -125,20 +112,17 @@ impl<'a> ResolvePlan<'a> {
         &mut self,
         index: usize,
         target: &'a FlatTarget,
-        held: &LockedTarget,
         platforms: &[Platform],
     ) -> Vec<TargetEntry<Include>> {
         let includes = target.scope.includes.iter().map(|include| {
-            let locked_use = locked_use_of(&held.includes, &include.value)
-                .filter(|_| self.reuse.reuses(&include.value.entry_name()));
-            let held = find_locked(&held.includes, &include.value, self.root).cloned();
+            let held = self.held.include(&include.value, platforms);
             let key = IncludeKey {
                 declared: include,
+                key: include.value.lock_key(platforms),
                 platforms: match include.value.pack().from {
                     IncludedFrom::Use(_) => platforms.to_vec(),
                     IncludedFrom::Location(_) => Vec::new(),
                 },
-                locked_use,
                 folder: self.root,
             };
             let reused = self.reuse.held(&include.value, held.as_ref());
@@ -147,6 +131,7 @@ impl<'a> ResolvePlan<'a> {
                 held,
                 lock: self.includes.add_unless_locked(index, key, reused),
                 meta: None,
+                directory: self.root.clone(),
             }
         });
 
@@ -157,7 +142,6 @@ impl<'a> ResolvePlan<'a> {
         &mut self,
         index: usize,
         target: &'a FlatTarget,
-        held: &LockedTarget,
         platforms: &[Platform],
     ) -> Vec<TargetEntry<DeclaredPackage>> {
         let packages = target.scope.packages().map(|(declaration, folder)| {
@@ -165,7 +149,7 @@ impl<'a> ResolvePlan<'a> {
                 name: declaration.name.clone(),
                 declaration_hash: declaration.content_hash(),
             };
-            let held = find_locked(&held.packages, &requested, folder).cloned();
+            let held = self.held.package(&declaration.value, folder, platforms);
             let reread = held.clone().filter(|_| {
                 declaration.reads_local_files() && self.reuse.reuses(&declaration.name)
             });
@@ -175,6 +159,7 @@ impl<'a> ResolvePlan<'a> {
             };
             let key = PackageKey {
                 declared: declaration,
+                key: declaration.value.lock_key(platforms),
                 requested,
                 platforms: platforms.to_vec(),
                 folder,
@@ -186,6 +171,7 @@ impl<'a> ResolvePlan<'a> {
                 held,
                 lock: self.packages.add_unless_locked(index, key, reused),
                 meta: Some(PackageMeta::from(&declaration.meta)),
+                directory: folder.clone(),
             }
         });
 
@@ -225,17 +211,4 @@ impl<'a> ResolvePlan<'a> {
             + self.includes.count_never_needed()
             + self.packages.count_never_needed()
     }
-}
-
-fn locked_use_of(locked: &[LockedInclude], requested: &Include) -> Option<AddonSource> {
-    locked.iter().find_map(|entry| {
-        let pinned = &entry.resolved;
-        let is_the_same_use = pinned.kind() == requested.kind()
-            && pinned.pack().from.satisfies(&requested.pack().from);
-
-        match &pinned.pack().from {
-            IncludedFrom::Use(source) if is_the_same_use => Some(source.as_ref().clone()),
-            _ => None,
-        }
-    })
 }

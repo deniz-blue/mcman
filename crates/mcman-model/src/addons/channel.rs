@@ -1,6 +1,7 @@
 use std::{fmt, str::FromStr};
 
 use mcman_kdl::{AllowedValue, EntryDescription, ValueKind};
+use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 pub(super) const CHANNEL: EntryDescription = EntryDescription::new(
@@ -15,7 +16,8 @@ pub(super) const CHANNEL: EntryDescription = EntryDescription::new(
 .with_default("release")
 .instead_of("version");
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Channel {
     #[default]
     Release,

@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use futures::future::try_join_all;
 use mcman_api::{
-    fabric::{FabricLibrary, FabricMetaClient, FabricProfileDocument},
+    fabric::{FabricLibrary, FabricMetaClient},
     maven::MavenClient,
     mojang::MojangClient,
     ApiError,
@@ -9,16 +9,18 @@ use mcman_api::{
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{download::DownloadAddon, fabric::FabricAddon, install::InstallKind, AddonSource},
+    lockfile::Entry,
     package::{
-        source::{text::TextInput, PinnedInput},
+        source::{profile::FabricProfile, PinnedInput},
         ResolvedPackage,
     },
-    platform::PlatformKind,
-    satisfies::LATEST,
+    platform::{Platform, PlatformKind},
+    version::LATEST,
 };
 
 use crate::{
-    addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{exact, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
+    context::AppContext,
     error::ProviderError,
     Resolved,
 };
@@ -54,6 +56,37 @@ impl ResolveAddon for FabricAddon {
         });
 
         Ok(Resolved::new(resolved, package))
+    }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        let mut asked_about: Vec<Platform> = written_platform(platforms, PlatformKind::Minecraft)
+            .into_iter()
+            .collect();
+        if exact(&self.loader).is_none() {
+            asked_about.extend(written_platform(platforms, PlatformKind::Fabric));
+        }
+
+        asked_about
+    }
+
+    fn packages_from_lock(
+        &self,
+        entry: &Entry,
+        platforms: &[Platform],
+    ) -> Option<Vec<ResolvedPackage>> {
+        let mut inputs = Vec::new();
+        for file in &entry.output {
+            inputs.push(match file.download() {
+                Some(download) => PinnedInput::Download(download),
+                None => PinnedInput::Profile(FabricProfile {
+                    path: file.path.clone(),
+                    minecraft: Platform::minecraft_version(platforms)?.to_owned(),
+                    loader: self.loader.clone()?,
+                }),
+            });
+        }
+
+        Some(vec![ResolvedPackage::of_inputs(inputs)])
     }
 }
 
@@ -112,46 +145,20 @@ impl FabricLookup<'_> {
     }
 
     async fn client_profile(&self, loader: &str) -> Result<ResolvedPackage, ProviderError> {
-        let mut document = self
+        let document = self
             .client
             .client_profile_document(self.minecraft, loader)
             .await?;
-        // Fabric's meta server puts the time of each request in both of these.
-        let released = self.minecraft_release_time().await?;
-        for key in ["releaseTime", "time"] {
-            document.json[key] = released.as_str().into();
-        }
-
-        self.launcher_version(document).await
-    }
-
-    async fn minecraft_release_time(&self) -> Result<String, ProviderError> {
-        let app = self.context.app;
-        let client =
-            MojangClient::with_base_url(app.cached_http.clone(), &app.api_urls.mojang_meta);
-        let manifest = client.version_manifest().await?;
-        let listed = manifest.find(self.minecraft);
-
-        listed
-            .map(|version| version.release_time.clone())
-            .ok_or_else(|| ProviderError::NoMatchingVersion {
-                requested: self.minecraft.to_owned(),
-            })
-    }
-
-    async fn launcher_version(
-        &self,
-        document: FabricProfileDocument,
-    ) -> Result<ResolvedPackage, ProviderError> {
         let id = &document.profile.id;
-        let description = TextInput {
+        let description = FabricProfile {
             path: RelativePath::parse(&format!("versions/{id}/{id}.json"))?,
-            contents: document.json.to_string(),
+            minecraft: self.minecraft.to_owned(),
+            loader: loader.to_owned(),
         };
         let libraries = document.profile.libraries.iter();
         let libraries = try_join_all(libraries.map(|library| self.pin_library(library))).await?;
 
-        let mut inputs = vec![PinnedInput::Text(description)];
+        let mut inputs = vec![PinnedInput::Profile(description)];
         inputs.extend(libraries.into_iter().map(PinnedInput::Download));
 
         Ok(ResolvedPackage::of_inputs(inputs))
@@ -174,6 +181,34 @@ impl FabricLookup<'_> {
         };
 
         self.context.pin_download(&request).await
+    }
+}
+
+impl AppContext {
+    pub(crate) async fn fabric_profile_text(
+        &self,
+        profile: &FabricProfile,
+    ) -> Result<String, ProviderError> {
+        let meta =
+            FabricMetaClient::with_base_url(self.cached_http.clone(), &self.api_urls.fabric_meta);
+        let mut document = meta
+            .client_profile_document(&profile.minecraft, &profile.loader)
+            .await?;
+        let mojang =
+            MojangClient::with_base_url(self.cached_http.clone(), &self.api_urls.mojang_meta);
+        let released = mojang.version_manifest().await?;
+        let released = released
+            .find(&profile.minecraft)
+            .map(|version| version.release_time.clone())
+            .ok_or_else(|| ProviderError::NoMatchingVersion {
+                requested: profile.minecraft.clone(),
+            })?;
+        // Fabric's meta server puts the time of each request in both of these.
+        for key in ["releaseTime", "time"] {
+            document.json[key] = released.as_str().into();
+        }
+
+        Ok(document.json.to_string())
     }
 }
 

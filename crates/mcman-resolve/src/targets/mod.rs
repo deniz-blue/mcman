@@ -1,8 +1,7 @@
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
     flat::FlatTarget,
-    lockfile::{Locked, LockedTarget},
-    satisfies::Satisfies,
+    lockfile::{Locked, LockedTarget, Lockfile},
 };
 use mcman_output::TaskHandle;
 
@@ -10,6 +9,7 @@ use crate::{
     context::AppContext,
     fetched_this_run::FetchedThisRun,
     jobs::{EntryTasks, Failure, Failures},
+    locking::LockedLines,
     platform::{resolve_platforms, DeclaredPlatforms},
     reuse::LockfileReuse,
     targets::{plan::ResolvePlan, settle::TargetLockBuilder},
@@ -19,13 +19,8 @@ mod entry;
 mod plan;
 mod settle;
 
-pub struct TargetResolution {
-    pub lock: Option<LockedTarget>,
-    pub failed: Vec<String>,
-}
-
 pub struct Resolutions {
-    pub targets: Vec<TargetResolution>,
+    pub targets: Vec<Option<LockedTarget>>,
     pub failures: Vec<Failure>,
     pub reused_entries: usize,
 }
@@ -41,13 +36,12 @@ pub struct ResolveRun<'a> {
 pub async fn resolve_targets(
     ctx: &AppContext,
     manifest: &Location,
-    targets: &[(&FlatTarget, Option<&LockedTarget>)],
+    targets: &[&FlatTarget],
+    held: &Lockfile,
     reuse: &LockfileReuse,
     parent: &TaskHandle,
 ) -> Resolutions {
-    let names = targets
-        .iter()
-        .map(|(target, _)| target.target.name.as_str());
+    let names = targets.iter().map(|target| target.target.name.as_str());
     let this_run = FetchedThisRun::default();
     let resolve_run = ResolveRun {
         app: ctx,
@@ -59,24 +53,21 @@ pub async fn resolve_targets(
             targets: names.collect(),
         },
     };
-    let held: Vec<Option<&LockedTarget>> = targets.iter().map(|(_, locked)| *locked).collect();
+    let held = LockedLines::of(held);
     let declared: Vec<DeclaredPlatforms> = targets
         .iter()
-        .zip(&held)
-        .map(|((target, _), held)| DeclaredPlatforms::new(target, *held))
+        .map(|target| DeclaredPlatforms::new(target, held))
         .collect();
     let mut failures = Failures::default();
     let platforms = resolve_platforms(&resolve_run, &declared, &mut failures).await;
 
     let root = RelativePath::root();
-    let mut resolve_plan = ResolvePlan::new(reuse, &root);
+    let mut resolve_plan = ResolvePlan::new(reuse, held, &root);
     let planned: Vec<_> = targets
         .iter()
         .zip(platforms.targets)
         .enumerate()
-        .map(|(index, ((target, _), platforms))| {
-            resolve_plan.add_target(index, target, held[index], platforms)
-        })
+        .map(|(index, (target, platforms))| resolve_plan.add_target(index, target, platforms))
         .collect();
     let resolved_entries = resolve_plan
         .resolve_entries(&resolve_run, &mut failures)
@@ -86,16 +77,15 @@ pub async fn resolve_targets(
         .into_iter()
         .zip(targets)
         .enumerate()
-        .map(|(index, (planned, (target, locked)))| {
+        .map(|(index, (planned, target))| {
             let lock_builder = TargetLockBuilder {
                 failures: &mut failures,
                 resolve_plan: &resolve_plan,
                 resolved_entries: &resolved_entries,
                 target: index,
-                failed: Vec::new(),
             };
 
-            lock_builder.build(target, *locked, planned)
+            lock_builder.build(target, planned?)
         })
         .collect();
 
@@ -106,12 +96,12 @@ pub async fn resolve_targets(
     }
 }
 
-pub(crate) fn find_locked<'a, D: Satisfies>(
+pub(crate) fn find_locked<'a, D>(
     entries: &'a [Locked<D>],
-    requested: &D,
+    line: &str,
     directory: &RelativePath,
 ) -> Option<&'a Locked<D>> {
     entries
         .iter()
-        .find(|entry| entry.directory == *directory && entry.resolved.satisfies(requested))
+        .find(|entry| entry.directory == *directory && entry.line == line)
 }

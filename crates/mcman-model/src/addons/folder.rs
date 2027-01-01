@@ -2,9 +2,9 @@ use std::path::PathBuf;
 
 use kdl::KdlNode;
 use mcman_kdl::{EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind};
+use serde::{Deserialize, Serialize};
 
 use super::source_path;
-use crate::satisfies::Satisfies;
 
 const SOURCE: EntryDescription = EntryDescription::new(
     "source path",
@@ -12,7 +12,7 @@ const SOURCE: EntryDescription = EntryDescription::new(
     "Folder path relative to the manifest",
 );
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FolderAddon {
     pub from: PathBuf,
 }
@@ -27,12 +27,6 @@ impl KdlRead for FolderAddon {
         Self {
             from: source_path(reader.required_argument(&SOURCE)),
         }
-    }
-}
-
-impl Satisfies for FolderAddon {
-    fn satisfies(&self, request: &Self) -> bool {
-        self == request
     }
 }
 

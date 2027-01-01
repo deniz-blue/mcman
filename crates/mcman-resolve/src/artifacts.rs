@@ -99,6 +99,7 @@ async fn input_files(
                 let scratch_repository = ctx.store.tmp()?;
                 files.extend(files_in_commit(git, scratch_repository.path()).await?);
             }
+            PinnedInput::Profile(profile) => files.push(profile.path.clone()),
             PinnedInput::Archive(_) => {}
         }
     }

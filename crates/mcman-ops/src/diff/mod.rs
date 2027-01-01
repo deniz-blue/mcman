@@ -1,7 +1,4 @@
-use mcman_model::{
-    lockfile::{LockedTarget, Lockfile},
-    platform::Platform,
-};
+use mcman_model::{lockfile::LockedTarget, platform::Platform};
 use mcman_resolve::identified::IdentifiedFiles;
 
 pub mod addon;
@@ -31,16 +28,18 @@ pub struct LockfileDiff {
 }
 
 impl LockfileDiff {
-    pub fn between(before: &Lockfile, after: &Lockfile, identified: &IdentifiedFiles) -> Self {
-        let targets_missing_from = |lockfile: &Lockfile, other: &Lockfile| -> Vec<String> {
-            lockfile
-                .targets
-                .iter()
-                .filter(|target| other.target(&target.name).is_none())
+    pub fn between(
+        before: &[LockedTarget],
+        after: &[LockedTarget],
+        identified: &IdentifiedFiles,
+    ) -> Self {
+        let targets_missing_from = |some: &[LockedTarget], other: &[LockedTarget]| -> Vec<String> {
+            some.iter()
+                .filter(|target| !other.iter().any(|held| held.name == target.name))
                 .map(|target| target.name.clone())
                 .collect()
         };
-        let (added_targets, removed_targets) = if before.targets.is_empty() {
+        let (added_targets, removed_targets) = if before.is_empty() {
             (Vec::new(), Vec::new())
         } else {
             (
@@ -104,9 +103,8 @@ struct TargetItems<'a, I> {
 }
 
 impl<'a, I: Compared> TargetItems<'a, I> {
-    fn of(lockfile: &'a Lockfile, identified: &IdentifiedFiles) -> Vec<Self> {
-        lockfile
-            .targets
+    fn of(targets: &'a [LockedTarget], identified: &IdentifiedFiles) -> Vec<Self> {
+        targets
             .iter()
             .map(|target| Self {
                 target,
@@ -125,8 +123,8 @@ impl<'a, I: Compared> TargetItems<'a, I> {
 }
 
 fn targeted_changes<I: Compared>(
-    before: &Lockfile,
-    after: &Lockfile,
+    before: &[LockedTarget],
+    after: &[LockedTarget],
     identified: &IdentifiedFiles,
 ) -> Vec<TargetedChange<I::Change>> {
     let before = TargetItems::<I>::of(before, identified);

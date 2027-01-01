@@ -228,6 +228,14 @@ async fn store_without_workspace(
                     .await?,
                 executable: false,
             }),
+            PinnedInput::Profile(profile) => {
+                let text = ctx.fabric_profile_text(profile).await?;
+                input_files.push(ObjectFile {
+                    path: profile.path.clone(),
+                    object: ctx.store.objects().put_bytes(text.as_bytes()).await?,
+                    executable: false,
+                });
+            }
             PinnedInput::Git(_) => {
                 bail!(
                     "`{}` has a `git` input, which needs a workspace",

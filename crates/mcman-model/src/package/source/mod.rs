@@ -6,11 +6,12 @@ use crate::{
     package::{
         archive::Archive,
         folder::PinnedFolder,
-        source::{git::Git, text::TextInput},
+        source::{git::Git, profile::FabricProfile, text::TextInput},
     },
 };
 
 pub mod git;
+pub mod profile;
 pub mod text;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -20,6 +21,7 @@ pub enum PinnedInput {
     Folder(PinnedFolder),
     Archive(Archive),
     Text(TextInput),
+    Profile(FabricProfile),
 }
 
 impl PinnedInput {

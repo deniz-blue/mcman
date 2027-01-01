@@ -386,6 +386,7 @@ fn contents_of(packages: &[ResolvedPackage]) -> Vec<AddonContent> {
             PinnedInput::Download(download) => vec![AddonContent::Download(download.clone())],
             PinnedInput::Git(git) => vec![AddonContent::Commit(git.commit.clone())],
             PinnedInput::Text(text) => vec![AddonContent::LocalText(text.contents.clone())],
+            PinnedInput::Profile(_) => Vec::new(),
             PinnedInput::Archive(archive) => {
                 vec![AddonContent::Archive(archive.checksums.clone())]
             }

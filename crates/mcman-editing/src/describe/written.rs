@@ -14,7 +14,7 @@ use mcman_model::addons::{
     neoforge::NeoForgeAddon,
     papermc::PaperMcAddon,
 };
-use mcman_model::satisfies::exact_version;
+use mcman_model::version::exact_version;
 use miette::Result;
 use url::Url;
 

@@ -4,11 +4,13 @@ use async_trait::async_trait;
 use mcman_io::{process::noninteractive_command, relative_path::RelativePath};
 use mcman_model::{
     addons::{git::GitAddon, AddonSource},
+    lockfile::{Entry, File},
     package::{
         recipe::BuildRecipe,
         source::{git::Git, PinnedInput},
         ResolvedPackage,
     },
+    platform::Platform,
 };
 use miette::Diagnostic;
 use thiserror::Error;
@@ -42,7 +44,12 @@ pub enum GitError {
 #[async_trait]
 impl ResolveAddon for GitAddon {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
-        let inputs = vec![PinnedInput::Git(pin_git(self).await?)];
+        let git = pin_git(self).await?;
+        let resolved = AddonSource::Git(GitAddon {
+            rev: Some(git.commit.clone()),
+            ..self.clone()
+        });
+        let inputs = vec![PinnedInput::Git(git)];
         let artifacts = artifacts_of_selections(context.app, &inputs, false, &[]).await?;
         let checkout = ResolvedPackage {
             inputs,
@@ -53,7 +60,28 @@ impl ResolveAddon for GitAddon {
             ..ResolvedPackage::default()
         };
 
-        Ok(Resolved::new(AddonSource::Git(self.clone()), checkout))
+        Ok(Resolved::new(resolved, checkout))
+    }
+
+    fn packages_from_lock(
+        &self,
+        entry: &Entry,
+        _platforms: &[Platform],
+    ) -> Option<Vec<ResolvedPackage>> {
+        let git = Git {
+            url: self.url.clone(),
+            path: self.path.clone(),
+            commit: self.rev.clone()?,
+        };
+
+        Some(vec![ResolvedPackage {
+            inputs: vec![PinnedInput::Git(git)],
+            recipe: BuildRecipe {
+                build: None,
+                artifacts: entry.output.iter().map(File::artifact).collect(),
+            },
+            ..ResolvedPackage::default()
+        }])
     }
 }
 

@@ -11,7 +11,6 @@ use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{channel::Channel, AddonSource},
-    lockfile::lockfile_path,
     manifest::TargetMeta,
 };
 use mcman_ops::{
@@ -201,7 +200,7 @@ impl PublishArgs {
         }
         let version = meta.get("version").map_or("", String::as_str);
         let (tag, before) = match previous_release(manifest, &self.target, version).await? {
-            PreviousRelease::Tagged { tag, lockfile } => (tag, lockfile),
+            PreviousRelease::Tagged { tag, targets } => (tag, targets),
             PreviousRelease::NotFound { reason } => {
                 return Ok(Changelog {
                     heading: format!("No changelog: {reason}."),
@@ -209,14 +208,12 @@ impl PublishArgs {
                 });
             }
         };
-        let after = LockfileVersion::File(lockfile_path(manifest))
-            .read()
-            .await?;
+        let after = LockfileVersion::File(manifest.to_owned()).read().await?;
 
         let can_ask_curseforge = ctx.curseforge().is_some();
         let listed: Vec<AddonDownload> = [&before, &after]
             .into_iter()
-            .flat_map(|lockfile| &lockfile.targets)
+            .flatten()
             .flat_map(AddonDownload::all_in)
             .filter(|listed| {
                 can_ask_curseforge || !matches!(listed.addon, AddonSource::CurseForge(_))

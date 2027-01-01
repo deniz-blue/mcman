@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use mcman_model::{addons::channel::Channel, satisfies::LATEST};
+use mcman_model::{addons::channel::Channel, version::LATEST};
 use serde::Deserialize;
 
 #[derive(Deserialize)]

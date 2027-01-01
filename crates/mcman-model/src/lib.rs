@@ -5,5 +5,5 @@ pub mod manifest;
 pub mod package;
 pub mod platform;
 pub mod project_kind;
-pub mod satisfies;
 pub mod value;
+pub mod version;

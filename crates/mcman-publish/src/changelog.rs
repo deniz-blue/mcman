@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{lockfile::Lockfile, manifest::TargetMeta, platform::Platform};
+use mcman_model::{lockfile::LockedTarget, manifest::TargetMeta, platform::Platform};
 use mcman_ops::diff::{
     addon::{AddonChange, AddonState},
     files::FileChange,
@@ -15,8 +15,13 @@ use mcman_types::Side;
 use miette::{IntoDiagnostic, Result};
 
 pub enum PreviousRelease {
-    Tagged { tag: String, lockfile: Lockfile },
-    NotFound { reason: String },
+    Tagged {
+        tag: String,
+        targets: Vec<LockedTarget>,
+    },
+    NotFound {
+        reason: String,
+    },
 }
 
 pub async fn previous_release(
@@ -44,20 +49,20 @@ pub async fn previous_release(
             name: format!("refs/tags/{tag}"),
             manifest: manifest.to_owned(),
         };
-        let lockfile = match tagged.read().await {
-            Ok(lockfile) => lockfile,
-            Err(LockfileVersionError::Parse(_)) => {
+        let targets = match tagged.read().await {
+            Ok(targets) => targets,
+            Err(LockfileVersionError::Unreadable(_)) => {
                 return not_found(format!("the `mcman.lock` at `{tag}` cannot be read"));
             }
             Err(error) => return Err(error).into_diagnostic(),
         };
-        if lockfile.target(target).is_none() {
+        if !targets.iter().any(|locked| locked.name == target) {
             return not_found(format!("`{tag}` has no `{target}` target"));
         }
 
         return Ok(PreviousRelease::Tagged {
             tag: tag.to_owned(),
-            lockfile,
+            targets,
         });
     }
 
@@ -65,8 +70,8 @@ pub async fn previous_release(
 }
 
 pub fn markdown_between(
-    before: &Lockfile,
-    after: &Lockfile,
+    before: &[LockedTarget],
+    after: &[LockedTarget],
     identified: &IdentifiedFiles,
     meta: &TargetMeta,
 ) -> String {

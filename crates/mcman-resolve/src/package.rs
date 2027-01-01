@@ -56,6 +56,7 @@ impl ResolveContext<'_> {
         }
 
         Ok(Locked {
+            line: held.line.clone(),
             resolved: held.resolved.clone(),
             directory: held.directory.clone(),
             packages,

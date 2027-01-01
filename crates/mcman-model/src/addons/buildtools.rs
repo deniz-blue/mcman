@@ -41,7 +41,10 @@ pub(super) const BUILD: EntryDescription = EntryDescription::new(
     strum::Display,
     strum::EnumString,
     strum::IntoStaticStr,
+    serde::Serialize,
+    serde::Deserialize,
 )]
+#[serde(rename_all = "lowercase")]
 #[strum(
     serialize_all = "lowercase",
     const_into_str,
@@ -79,8 +82,8 @@ impl UnknownServerSoftware {
 
 addon_source! {
     BuildToolsAddon("buildtools", "Spigot or CraftBukkit server jar built with BuildTools") {
-        software: ServerSoftware = default_argument(SOFTWARE) => same,
-        version: Option<String> = property(VERSION) => exact,
-        build: Option<String> = property(BUILD) => exact,
+        software: ServerSoftware = default_argument(SOFTWARE),
+        version: Option<String> = property(VERSION),
+        build: Option<String> = property(BUILD),
     }
 }

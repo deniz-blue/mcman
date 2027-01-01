@@ -2,10 +2,7 @@ use std::collections::HashSet;
 
 use mcman_io::{location::Location, relative_path::RelativePath};
 use mcman_model::{
-    flat::FlatTarget,
-    lockfile::{LockedTarget, Lockfile},
-    manifest::TargetMeta,
-    platform::Platform,
+    flat::FlatTarget, lockfile::LockedTarget, manifest::TargetMeta, platform::Platform,
 };
 use mcman_output::TaskReporter;
 use miette::Result;
@@ -49,8 +46,9 @@ pub async fn build(
 ) -> Result<Vec<BuiltTarget>> {
     let selected = selection.select(&project.flat)?;
     let LockUpdate {
-        lockfile,
+        targets: locked,
         mut broken,
+        ..
     } = update_lockfile(ctx, project, reuse, reporter).await?;
 
     for entry in broken.take_unasked(selection) {
@@ -62,7 +60,7 @@ pub async fn build(
         .copied()
         .filter(|flat| !broken.includes_target(&flat.target.name))
         .collect();
-    let targets = locked_targets(&lockfile, resolved)?;
+    let targets = locked_targets(&locked, resolved)?;
     let cached = cache_needed(ctx, project, &targets, reporter, &mut broken).await;
     let targets: Vec<SelectedTarget<'_, '_>> = targets
         .into_iter()
@@ -98,13 +96,14 @@ pub(crate) async fn exported_files(
     let declared = declared_target(&project.flat, target)?;
     let selection = TargetSelection::Named(vec![target.to_owned()]);
     let LockUpdate {
-        lockfile,
+        targets,
         mut broken,
+        ..
     } = resolve_lockfile(ctx, project, reporter).await?;
     broken.take_unasked(&selection);
     broken.into_all_errors()?;
 
-    let locked = locked_target(&lockfile, target)?;
+    let locked = locked_target(&targets, target)?;
     let kind = declared.target.kind;
     let listed = [(target, needed_packages(kind, locked))];
     let packages = TargetPackages {
@@ -154,13 +153,13 @@ async fn cache_needed(
 }
 
 fn locked_targets<'f, 'l>(
-    lockfile: &'l Lockfile,
+    targets: &'l [LockedTarget],
     selected: Vec<&'f FlatTarget>,
 ) -> Result<Vec<SelectedTarget<'f, 'l>>> {
     selected
         .into_iter()
         .map(|declared| {
-            let locked = locked_target(lockfile, &declared.target.name)?;
+            let locked = locked_target(targets, &declared.target.name)?;
 
             Ok(SelectedTarget { declared, locked })
         })

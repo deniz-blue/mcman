@@ -5,10 +5,10 @@ use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{
     push_property, EntryDescription, KdlRead, KdlVariant, KdlWrite, PathKind, Reader, ValueKind,
 };
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use super::source_path;
-use crate::satisfies::Satisfies;
 
 const SOURCE: EntryDescription = EntryDescription::new(
     "source path",
@@ -24,7 +24,8 @@ const WEB_URL: EntryDescription = EntryDescription::new(
 )
 .with_default("File is included in the modpack");
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct FileAddon {
     pub from: PathBuf,
     pub path: RelativePath,
@@ -52,12 +53,6 @@ impl KdlRead for FileAddon {
             path: path.unwrap_or_default(),
             url: read_web_url(reader),
         }
-    }
-}
-
-impl Satisfies for FileAddon {
-    fn satisfies(&self, request: &Self) -> bool {
-        self == request
     }
 }
 

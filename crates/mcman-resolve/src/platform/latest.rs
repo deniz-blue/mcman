@@ -5,7 +5,7 @@ use mcman_api::{
     neoforge::NeoForgeClient,
     quilt::{QuiltLoaderVersion, QuiltMetaClient},
 };
-use mcman_model::satisfies::LATEST;
+use mcman_model::version::LATEST;
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{context::AppContext, error::ProviderError};

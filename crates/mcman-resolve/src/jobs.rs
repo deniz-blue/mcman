@@ -45,17 +45,6 @@ impl Failures {
         self.0[failure].targets.push(target);
     }
 
-    pub fn name_of(&self, failure: usize) -> &str {
-        &self.0[failure].name
-    }
-
-    pub fn names_of(&self, failed: &[usize]) -> Vec<String> {
-        failed
-            .iter()
-            .map(|&failure| self.name_of(failure).to_owned())
-            .collect()
-    }
-
     pub fn into_hit(self) -> Vec<Failure> {
         let mut hit: Vec<Failure> = self
             .0

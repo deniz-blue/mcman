@@ -3,7 +3,7 @@ use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite, Position};
 use mcman_model::{
     addons::{modrinth::looks_like_version_id, Addon, AddonMeta, AddonSource},
     manifest::Directory,
-    satisfies::exact_version,
+    version::exact_version,
 };
 use mcman_types::Side;
 

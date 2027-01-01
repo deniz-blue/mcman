@@ -71,7 +71,8 @@ impl ResolvedPackage {
                 PinnedInput::Download(_)
                 | PinnedInput::Git(_)
                 | PinnedInput::Archive(_)
-                | PinnedInput::Text(_) => {}
+                | PinnedInput::Text(_)
+                | PinnedInput::Profile(_) => {}
             }
         }
 
@@ -84,7 +85,8 @@ impl ResolvedPackage {
             PinnedInput::Git(_)
             | PinnedInput::Folder(_)
             | PinnedInput::Archive(_)
-            | PinnedInput::Text(_) => None,
+            | PinnedInput::Text(_)
+            | PinnedInput::Profile(_) => None,
         })
     }
 
@@ -195,6 +197,7 @@ impl KdlWrite for ResolvedPackage {
                 PinnedInput::Git(git) => push_child(node, git.to_named_kdl()),
                 PinnedInput::Archive(archive) => push_child(node, archive.to_named_kdl()),
                 PinnedInput::Text(text) => push_child(node, text.to_named_kdl()),
+                PinnedInput::Profile(profile) => push_child(node, profile.to_named_kdl()),
                 PinnedInput::Folder(folder) => {
                     folder.write(node, follows_a_folder);
                     follows_a_folder = true;

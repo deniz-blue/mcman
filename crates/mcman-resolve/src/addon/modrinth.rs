@@ -21,13 +21,13 @@ use mcman_model::{
         AddonSource,
     },
     package::{source::PinnedInput, ResolvedPackage},
-    platform::Platform,
+    platform::{Platform, PlatformKind},
     project_kind::ProjectKind,
-    satisfies::exact_version,
+    version::exact_version,
 };
 
 use crate::{
-    addon::{ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{loader_names, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
     context::AppContext,
     error::ProviderError,
     modrinth_updates::UpdateFilters,
@@ -41,6 +41,18 @@ impl ResolveAddon for ModrinthAddon {
         let version = lookup.chosen_version().await?;
 
         lookup.resolved(&version).await
+    }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        let mut asked_about: Vec<Platform> = match self.loader {
+            Some(_) => Vec::new(),
+            None => loader_names(platforms).collect(),
+        };
+        if let VersionRequest::Latest(_) = self.version_request() {
+            asked_about.extend(written_platform(platforms, PlatformKind::Minecraft));
+        }
+
+        asked_about
     }
 }
 

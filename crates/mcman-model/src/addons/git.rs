@@ -16,9 +16,10 @@ pub(super) const REV: EntryDescription =
 addon_source! {
     #[derive(Default)]
     GitAddon("git", "Clone git repository") {
-        url: String = required_argument(URL) => same,
-        path: RelativePath = default_property(PATH) => same,
-        rev: Option<String> = property(REV) => same,
+        url: String = required_argument(URL),
+        #[serde(default, skip_serializing_if = "RelativePath::is_root")]
+        path: RelativePath = default_property(PATH),
+        rev: Option<String> = property(REV),
     }
 }
 

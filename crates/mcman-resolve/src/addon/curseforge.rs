@@ -12,12 +12,12 @@ use mcman_model::{
         version_request::VersionRequest, AddonSource,
     },
     package::ResolvedPackage,
-    platform::Platform,
+    platform::{Platform, PlatformKind},
     project_kind::ProjectKind,
 };
 
 use crate::{
-    addon::{ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{loader_names, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
     Resolved,
 };
@@ -30,12 +30,25 @@ impl ResolveAddon for CurseForgeAddon {
         let request = lookup.download_of(&file)?;
         let download = context.pin_download(&request).await?;
         let resolved = AddonSource::CurseForge(Self {
-            project: self.project.clone(),
+            project: lookup.project.id.to_string(),
             version: Some(file.id.to_string()),
             channel: None,
         });
 
         Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        let request = self.version_request();
+        if self.project_number().is_some() && matches!(request, VersionRequest::Exact(_)) {
+            return Vec::new();
+        }
+        let mut asked_about: Vec<Platform> = loader_names(platforms).collect();
+        if let VersionRequest::Latest(_) = request {
+            asked_about.extend(written_platform(platforms, PlatformKind::Minecraft));
+        }
+
+        asked_about
     }
 }
 

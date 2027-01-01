@@ -9,10 +9,11 @@ use mcman_kdl::{
     Reader, ValueKind,
 };
 use mcman_types::Side;
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::addons::{channel::Channel, version_request::VersionRequest};
-use crate::satisfies::exact_version;
+use crate::version::exact_version;
 
 const ADDON_TYPE: EntryDescription =
     EntryDescription::new("source", ValueKind::Variant, "where it comes from");
@@ -97,7 +98,8 @@ impl fmt::Display for Addon {
 }
 
 kdl_variants! {
-    #[derive(Hash)]
+    #[derive(Hash, Serialize, Deserialize)]
+    #[serde(tag = "type", rename_all = "lowercase")]
     AddonSource(AddonKind) reads ADDON_TYPE {
         Modrinth => modrinth::ModrinthAddon,
         PaperMc => papermc::PaperMcAddon,

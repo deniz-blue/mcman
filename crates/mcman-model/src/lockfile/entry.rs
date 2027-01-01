@@ -1,121 +1,156 @@
-use kdl::{KdlDocument, KdlNode};
-use mcman_io::relative_path::RelativePath;
-use mcman_kdl::{push_child, push_children, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader};
+use std::collections::BTreeMap;
+
+use mcman_io::{checksum::Checksums, relative_path::RelativePath};
+use mcman_kdl::{KdlNamedNode, KdlWrite};
+use serde::{Deserialize, Serialize};
 
 use crate::{
-    addons::{AddonSource, PackageMeta},
-    lockfile::DIRECTORY,
-    manifest::{Exclude, Include},
-    package::ResolvedPackage,
+    addons::{download::DownloadAddon, AddonSource},
+    lockfile::line_of,
+    package::{artifact::PackageArtifact, source::PinnedInput, ResolvedPackage},
+    platform::Platform,
 };
 
-const DECLARATION_CHILDREN: [&str; 2] = [AddonSource::NODE_NAME, Exclude::NODE_NAME];
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Locked<D> {
-    pub resolved: D,
-    pub directory: RelativePath,
-    pub packages: Vec<ResolvedPackage>,
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Entry {
+    pub addon: Option<AddonSource>,
+    pub version: Option<String>,
+    pub build: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub input: BTreeMap<String, Entry>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub output: Vec<File>,
+    pub kdl: Option<String>,
 }
 
-pub type LockedAddon = Locked<AddonSource>;
-pub type LockedInclude = Locked<Include>;
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct File {
+    pub path: RelativePath,
+    pub url: Option<String>,
+    #[serde(flatten)]
+    pub checksums: Option<Checksums>,
+    pub size: Option<u64>,
+    pub from: Option<RelativePath>,
+}
 
-impl<D> Locked<D> {
-    pub fn with_meta(mut self, meta: &PackageMeta) -> Self {
-        for package in &mut self.packages {
-            package.meta = meta.clone();
+impl Entry {
+    pub fn of_platform(platform: &Platform) -> Self {
+        Self {
+            version: platform.version.clone(),
+            build: platform.build.clone(),
+            ..Self::default()
         }
-
-        self
     }
 
-    fn only_package_with_children(&self) -> Option<(&ResolvedPackage, KdlNode)> {
-        let [package] = self.packages.as_slice() else {
-            return None;
+    pub fn platform(&self, written: &Platform) -> Platform {
+        Platform {
+            kind: written.kind,
+            version: self.version.clone(),
+            build: self.build.clone(),
+        }
+    }
+
+    pub fn of_packages(addon: Option<AddonSource>, packages: &[ResolvedPackage]) -> Self {
+        let mut entry = Self {
+            addon,
+            ..Self::default()
         };
-        if package.source.is_some() {
-            return None;
-        }
-        let written = package.to_named_kdl();
-        let has_children = written
-            .children()
-            .is_some_and(|children| !children.nodes().is_empty());
 
-        has_children.then_some((package, written))
-    }
-}
-
-impl<D: KdlMaybeRead> KdlMaybeRead for Locked<D> {
-    fn read_with(reader: &mut Reader) -> Option<Self> {
-        reader.skip_children_except(&DECLARATION_CHILDREN);
-        let resolved = D::read_with(reader)?;
-        let directory = reader.parsed_property(&DIRECTORY).unwrap_or_default();
-        let children: Vec<&KdlNode> = reader
-            .children()
-            .iter()
-            .filter(|child| !DECLARATION_CHILDREN.contains(&child.name().value()))
-            .collect();
-        let lists_packages = children
-            .iter()
-            .any(|child| child.name().value() == ResolvedPackage::NODE_NAME);
-
-        let packages = if lists_packages {
-            let errors = reader.errors();
-
-            children
-                .into_iter()
-                .filter_map(|child| match child.name().value() {
-                    ResolvedPackage::NODE_NAME => Some(ResolvedPackage::read_node(child, errors)),
-                    name => {
-                        errors.push(
-                            child.span(),
-                            format!("`{name}` sits beside a `package`, so it belongs inside one"),
-                        );
-                        None
+        for package in packages {
+            let is_built = package.recipe.build.is_some();
+            for input in &package.inputs {
+                match input {
+                    PinnedInput::Download(download) if is_built => {
+                        let needed = Self {
+                            output: vec![File::from(download)],
+                            ..Self::default()
+                        };
+                        entry.input.insert(input_key(download), needed);
                     }
-                })
-                .collect()
-        } else if children.is_empty() {
-            Vec::new()
-        } else {
-            let meta = PackageMeta::read(reader);
-
-            vec![ResolvedPackage::read_children(
-                &children,
-                reader.errors(),
-                meta,
-            )]
-        };
-
-        Some(Self {
-            resolved,
-            directory,
-            packages,
-        })
-    }
-}
-
-impl<D: KdlWrite> KdlWrite for Locked<D> {
-    fn write(&self, node: &mut KdlNode) {
-        self.resolved.write(node);
-
-        if !self.directory.is_root() {
-            node.push((DIRECTORY.name, self.directory.to_string()));
-        }
-
-        match self.only_package_with_children() {
-            Some((package, written)) => {
-                package.meta.write(node);
-                for child in written
-                    .children()
-                    .map(KdlDocument::nodes)
-                    .unwrap_or_default()
-                {
-                    push_child(node, child.clone());
+                    PinnedInput::Download(download) => entry.output.push(File::from(download)),
+                    PinnedInput::Profile(profile) => {
+                        entry.output.push(File::made_at(profile.path.clone()));
+                    }
+                    PinnedInput::Git(_)
+                    | PinnedInput::Folder(_)
+                    | PinnedInput::Archive(_)
+                    | PinnedInput::Text(_) => {}
                 }
             }
-            None => push_children(node, ResolvedPackage::NODE_NAME, &self.packages),
+            let artifacts = package.recipe.artifacts.iter();
+            entry.output.extend(artifacts.map(File::from));
+        }
+
+        entry
+    }
+
+    pub fn downloads(&self) -> impl Iterator<Item = DownloadAddon> + '_ {
+        self.output.iter().filter_map(File::download)
+    }
+
+    pub fn input_download(&self) -> Option<DownloadAddon> {
+        self.input.values().flat_map(Self::downloads).next()
+    }
+}
+
+impl File {
+    fn made_at(path: RelativePath) -> Self {
+        Self {
+            path,
+            url: None,
+            checksums: None,
+            size: None,
+            from: None,
         }
     }
+
+    pub fn download(&self) -> Option<DownloadAddon> {
+        Some(DownloadAddon {
+            url: self.url.clone()?,
+            path: self.path.clone(),
+            checksums: Some(self.checksums.clone()?),
+            size: self.size,
+        })
+    }
+
+    pub fn artifact(&self) -> PackageArtifact {
+        PackageArtifact {
+            from: self.from.clone().unwrap_or_else(|| self.path.clone()),
+            to: Some(self.path.clone()),
+        }
+    }
+}
+
+impl From<&DownloadAddon> for File {
+    fn from(download: &DownloadAddon) -> Self {
+        Self {
+            url: Some(download.url.clone()),
+            checksums: download.checksums.clone(),
+            size: download.size,
+            ..Self::made_at(download.path.clone())
+        }
+    }
+}
+
+impl From<&PackageArtifact> for File {
+    fn from(artifact: &PackageArtifact) -> Self {
+        let path = artifact.destination();
+
+        Self {
+            from: (artifact.from != path).then(|| artifact.from.clone()),
+            ..Self::made_at(path)
+        }
+    }
+}
+
+fn input_key(download: &DownloadAddon) -> String {
+    let written = DownloadAddon {
+        checksums: None,
+        size: None,
+        ..download.clone()
+    };
+
+    line_of(&AddonSource::Download(written).to_kdl(<AddonSource as KdlNamedNode>::NODE_NAME))
 }

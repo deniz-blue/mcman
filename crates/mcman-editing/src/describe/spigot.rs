@@ -1,7 +1,7 @@
 use async_trait::async_trait;
 use mcman_model::{
     addons::spigot::{resource_id, SpigotAddon},
-    satisfies::exact_version,
+    version::exact_version,
 };
 use miette::{IntoDiagnostic, Result};
 

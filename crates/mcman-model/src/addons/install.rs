@@ -1,4 +1,5 @@
 use mcman_kdl::{AllowedValue, EntryDescription, Reader, ValueKind};
+use serde::{Deserialize, Serialize};
 
 pub(super) const INSTALL: EntryDescription = EntryDescription::new(
     "install",
@@ -9,7 +10,8 @@ pub(super) const INSTALL: EntryDescription = EntryDescription::new(
     "Install a server or a client",
 );
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum InstallKind {
     Server,
     Client,

@@ -22,7 +22,6 @@ pub use include::{
 pub use line::Line;
 pub use meta::TargetMeta;
 pub use package::{Package, PackageSelection};
-pub(crate) use target::TARGET_NAME;
 pub use target::{InvalidTargetName, Target, TargetName, TargetType, UnknownTargetType};
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]

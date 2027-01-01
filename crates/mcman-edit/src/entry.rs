@@ -16,7 +16,7 @@ use mcman_model::{
     manifest::{Directory, Line, PackageSelection, Target},
     package::build::PackageBuild,
     platform::PlatformKind,
-    satisfies::exact_version,
+    version::exact_version,
 };
 use mcman_types::Side;
 

@@ -3,7 +3,7 @@ use mcman_kdl::Spanned;
 use mcman_model::{
     addons::{Addon, AddonSource},
     lockfile::{DeclaredPackage, Locked, LockedPackage},
-    manifest::{EntryNodeKind, Include, IncludedFrom, IncludedPack, Package},
+    manifest::{EntryNodeKind, Include, Package},
     platform::Platform,
 };
 use mcman_output::TaskHandle;
@@ -15,6 +15,7 @@ use crate::{
     error::{ProviderError, ResolveError},
     include::resolve_include,
     jobs::SharedEntry,
+    locking::LockKey,
     reuse::{resolve_again, EntryName, IntoResolveError, NewlyResolved},
     targets::ResolveRun,
     Resolved,
@@ -28,6 +29,9 @@ pub(super) trait ResolvableEntry: PartialEq {
     fn label(&self) -> String;
     fn span(&self) -> SourceSpan;
     fn reads_local_files(&self) -> bool;
+    fn must_match_the_lockfile(&self) -> bool {
+        false
+    }
     fn platforms(&self) -> &[Platform];
     async fn resolve(
         &self,
@@ -66,15 +70,14 @@ impl ResolveRun<'_> {
 
 pub struct AddonKey<'a> {
     pub declared: &'a Spanned<Addon>,
+    pub key: String,
     pub platforms: Vec<Platform>,
     pub folder: &'a RelativePath,
 }
 
 impl PartialEq for AddonKey<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.declared.value.source == other.declared.value.source
-            && self.platforms == other.platforms
-            && self.folder == other.folder
+        self.key == other.key
     }
 }
 
@@ -119,7 +122,7 @@ impl ResolvableEntry for AddonKey<'_> {
 
         Ok(NewlyResolved {
             size: resolved.download_size(),
-            resolved: resolved.locked_in(self.folder),
+            resolved: resolved.locked_in(self.declared.source.line(), self.folder),
             shown_as,
         })
     }
@@ -127,16 +130,14 @@ impl ResolvableEntry for AddonKey<'_> {
 
 pub struct IncludeKey<'a> {
     pub declared: &'a Spanned<Include>,
+    pub key: String,
     pub platforms: Vec<Platform>,
-    pub locked_use: Option<AddonSource>,
     pub folder: &'a RelativePath,
 }
 
 impl PartialEq for IncludeKey<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.declared.value == other.declared.value
-            && self.platforms == other.platforms
-            && self.locked_use == other.locked_use
+        self.key == other.key
     }
 }
 
@@ -169,18 +170,11 @@ impl ResolvableEntry for IncludeKey<'_> {
         context: &ResolveContext<'_>,
     ) -> Result<NewlyResolved<Locked<Include>>, ProviderError> {
         let declared = &self.declared.value;
-        let include = match &self.locked_use {
-            Some(source) => declared.kind().holding(IncludedPack {
-                from: IncludedFrom::Use(Box::new(source.clone())),
-                ..declared.pack().clone()
-            }),
-            None => declared.clone(),
-        };
-        let resolved = resolve_include(context, &include).await?;
+        let resolved = resolve_include(context, declared).await?;
 
         Ok(NewlyResolved {
             size: resolved.download_size(),
-            resolved: resolved.locked_in(self.folder),
+            resolved: resolved.locked_in(declared.line(), self.folder),
             shown_as: self.name(),
         })
     }
@@ -188,6 +182,7 @@ impl ResolvableEntry for IncludeKey<'_> {
 
 pub struct PackageKey<'a> {
     pub declared: &'a Spanned<Package>,
+    pub key: String,
     pub requested: DeclaredPackage,
     pub platforms: Vec<Platform>,
     pub folder: &'a RelativePath,
@@ -197,10 +192,7 @@ pub struct PackageKey<'a> {
 
 impl PartialEq for PackageKey<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.requested == other.requested
-            && self.platforms == other.platforms
-            && self.folder == other.folder
-            && self.reread == other.reread
+        self.key == other.key && self.reread == other.reread
     }
 }
 
@@ -224,6 +216,10 @@ impl ResolvableEntry for PackageKey<'_> {
         self.reread.is_some()
     }
 
+    fn must_match_the_lockfile(&self) -> bool {
+        self.reads_local_files()
+    }
+
     fn platforms(&self) -> &[Platform] {
         &self.platforms
     }
@@ -239,7 +235,8 @@ impl ResolvableEntry for PackageKey<'_> {
         } else {
             let package = context.resolve_package(self.declared).await?;
 
-            Resolved::new(self.requested.clone(), package).locked_in(self.folder)
+            let line = self.declared.value.line();
+            Resolved::new(self.requested.clone(), package).locked_in(line, self.folder)
         };
 
         Ok(NewlyResolved {

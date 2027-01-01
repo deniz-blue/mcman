@@ -1,39 +1,48 @@
 use std::path::Path;
 
 use mcman_io::{
-    fs::{write_atomically, FsError},
-    kdl_file::{read_kdl_file_or_default, KdlFileError},
+    fs::{read_text_if_exists, write_atomically},
     location::Location,
 };
-use mcman_kdl::KdlWrite;
 use mcman_model::lockfile::{lockfile_path, LockedTarget, Lockfile};
 use mcman_output::{TaskHandle, TaskReporter};
 use miette::{miette, Result};
 
 use crate::{
-    broken::BrokenEntries, context::AppContext, project::Project, resolve_all,
-    reuse::LockfileReuse, targets::resolve_targets,
+    broken::BrokenEntries, context::AppContext, locking::LockfileWriter, project::Project,
+    resolve_all, reuse::LockfileReuse, targets::resolve_targets,
 };
 
 pub struct LockUpdate {
+    pub targets: Vec<LockedTarget>,
     pub lockfile: Lockfile,
     pub broken: BrokenEntries,
 }
 
 impl LockUpdate {
-    pub fn lockfile_unless_broken(self, target: &str) -> Result<Lockfile> {
+    pub fn targets_unless_broken(self, target: &str) -> Result<Vec<LockedTarget>> {
         if self.broken.includes_target(target) {
             self.broken.into_all_errors()?;
         }
 
-        Ok(self.lockfile)
+        Ok(self.targets)
     }
 }
 
-pub fn locked_target<'l>(lockfile: &'l Lockfile, name: &str) -> Result<&'l LockedTarget> {
-    lockfile
-        .target(name)
+pub fn locked_target<'t>(targets: &'t [LockedTarget], name: &str) -> Result<&'t LockedTarget> {
+    targets
+        .iter()
+        .find(|target| target.name == name)
         .ok_or_else(|| miette!("`{name}` is missing from the lockfile"))
+}
+
+pub async fn load_lockfile(manifest: &Path) -> Result<Option<Lockfile>> {
+    let path = lockfile_path(manifest);
+    let Some(text) = read_text_if_exists(&path).await? else {
+        return Ok(None);
+    };
+
+    Ok(Lockfile::parse(&path.to_string_lossy(), &text)?)
 }
 
 pub async fn update_lockfile(
@@ -43,13 +52,15 @@ pub async fn update_lockfile(
     reporter: &TaskReporter,
 ) -> Result<LockUpdate> {
     let held = load_lockfile(&project.manifest_path).await?;
-    let LockUpdate { lockfile, broken } = resolve_on(ctx, project, &held, reuse, reporter).await?;
+    let on = held.clone().unwrap_or_default();
+    let update = resolve_on(ctx, project, on, reuse, reporter).await?;
 
-    if !lockfile.has_the_same_targets_as(&held) {
-        write_lockfile(&project.manifest_path, &lockfile).await?;
+    if reuse.resolves() && held.as_ref() != Some(&update.lockfile) {
+        let path = lockfile_path(&project.manifest_path);
+        write_atomically(&path, update.lockfile.to_json().as_bytes()).await?;
     }
 
-    Ok(LockUpdate { lockfile, broken })
+    Ok(update)
 }
 
 pub async fn resolve_lockfile(
@@ -58,8 +69,9 @@ pub async fn resolve_lockfile(
     reporter: &TaskReporter,
 ) -> Result<LockUpdate> {
     let held = load_lockfile(&project.manifest_path).await?;
+    let held = held.unwrap_or_default();
 
-    resolve_on(ctx, project, &held, &LockfileReuse::Prefer, reporter).await
+    resolve_on(ctx, project, held, &LockfileReuse::Prefer, reporter).await
 }
 
 pub async fn locked_as_declared(
@@ -68,17 +80,12 @@ pub async fn locked_as_declared(
 ) -> Result<Option<Vec<LockedTarget>>> {
     let held = load_lockfile(&project.manifest_path).await?;
     let manifest = Location::Path(project.manifest_path.clone());
-    let mut targets = Vec::with_capacity(project.flat.targets.len());
-    for target in &project.flat.targets {
-        let Some(locked) = held.target(&target.target.name) else {
-            return Ok(None);
-        };
-        targets.push((target, Some(locked)));
-    }
+    let targets: Vec<_> = project.flat.targets.iter().collect();
     let resolutions = resolve_targets(
         ctx,
         &manifest,
         &targets,
+        &held.unwrap_or_default(),
         &LockfileReuse::Only,
         &TaskHandle::silent(),
     )
@@ -86,35 +93,29 @@ pub async fn locked_as_declared(
     if !resolutions.failures.is_empty() {
         return Ok(None);
     }
-    let locked = resolutions.targets.into_iter();
 
-    Ok(Some(locked.filter_map(|target| target.lock).collect()))
+    Ok(resolutions.targets.into_iter().collect())
 }
 
 async fn resolve_on(
     ctx: &AppContext,
     project: &Project,
-    held: &Lockfile,
+    held: Lockfile,
     reuse: &LockfileReuse,
     reporter: &TaskReporter,
 ) -> Result<LockUpdate> {
     let resolution = {
         let task = reporter.task("Resolving");
-        resolve_all(ctx, project, held, reuse, &task)
+        resolve_all(ctx, project, &held, reuse, &task)
             .await
             .map_err(|report| report.with_source_code(project.source.clone()))?
     };
     let broken = resolution.broken.with_source_code(&project.source);
+    let lockfile = LockfileWriter::written(project, &resolution.targets, &broken, held);
 
-    let lockfile = Lockfile::default().with_targets(resolution.targets);
-
-    Ok(LockUpdate { lockfile, broken })
-}
-
-async fn load_lockfile(manifest: &Path) -> Result<Lockfile, KdlFileError> {
-    read_kdl_file_or_default(&lockfile_path(manifest)).await
-}
-
-async fn write_lockfile(manifest: &Path, lockfile: &Lockfile) -> Result<(), FsError> {
-    write_atomically(&lockfile_path(manifest), lockfile.to_kdl_str().as_bytes()).await
+    Ok(LockUpdate {
+        targets: resolution.targets,
+        lockfile,
+        broken,
+    })
 }

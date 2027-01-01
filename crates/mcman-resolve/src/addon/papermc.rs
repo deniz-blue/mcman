@@ -7,12 +7,12 @@ use mcman_io::{
 use mcman_model::{
     addons::{channel::Channel, download::DownloadAddon, papermc::PaperMcAddon, AddonSource},
     package::ResolvedPackage,
-    platform::PlatformKind,
-    satisfies::LATEST,
+    platform::{Platform, PlatformKind},
+    version::LATEST,
 };
 
 use crate::{
-    addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{exact, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
     Resolved,
 };
@@ -39,6 +39,38 @@ impl ResolveAddon for PaperMcAddon {
         });
 
         Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
+    }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        let version_unwritten = exact(&self.version).is_none();
+        let build_unwritten = exact(&self.build).is_none();
+        let own = platforms.iter().find(|platform| {
+            matches!(
+                (platform.kind, self.project.as_str()),
+                (PlatformKind::Paper, "paper")
+                    | (PlatformKind::Folia, "folia")
+                    | (PlatformKind::Velocity, VELOCITY)
+            )
+        });
+        let mut asked_about = Vec::new();
+        if version_unwritten && self.project != VELOCITY {
+            asked_about.extend(written_platform(platforms, PlatformKind::Minecraft));
+        }
+        if let Some(own) = own {
+            let used = Platform {
+                kind: own.kind,
+                version: own
+                    .version
+                    .clone()
+                    .filter(|_| version_unwritten && self.project == VELOCITY),
+                build: own.build.clone().filter(|_| build_unwritten),
+            };
+            if used.version.is_some() || used.build.is_some() {
+                asked_about.push(used);
+            }
+        }
+
+        asked_about
     }
 }
 

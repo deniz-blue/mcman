@@ -2,9 +2,11 @@ use async_trait::async_trait;
 use mcman_io::location::Location;
 use mcman_model::{
     addons::{download::DownloadAddon, AddonSource},
+    lockfile::{Entry, File},
     match_addon_source,
+    package::{source::PinnedInput, ResolvedPackage},
     platform::{Platform, PlatformKind},
-    satisfies::LATEST,
+    version::exact_version,
 };
 use mcman_output::TaskHandle;
 
@@ -61,6 +63,22 @@ impl ResolveContext<'_> {
 #[async_trait]
 pub trait ResolveAddon: Send + Sync {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError>;
+
+    fn platforms_asked_about(&self, _platforms: &[Platform]) -> Vec<Platform> {
+        Vec::new()
+    }
+
+    fn packages_from_lock(
+        &self,
+        entry: &Entry,
+        _platforms: &[Platform],
+    ) -> Option<Vec<ResolvedPackage>> {
+        let downloads = entry.output.iter().map(File::download);
+        let downloads: Option<Vec<DownloadAddon>> = downloads.collect();
+        let inputs = downloads?.into_iter().map(PinnedInput::Download);
+
+        Some(vec![ResolvedPackage::of_inputs(inputs.collect())])
+    }
 }
 
 #[async_trait]
@@ -68,10 +86,31 @@ impl ResolveAddon for AddonSource {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
         match_addon_source!(self, addon => addon.resolve(context).await)
     }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        match_addon_source!(self, addon => addon.platforms_asked_about(platforms))
+    }
+
+    fn packages_from_lock(
+        &self,
+        entry: &Entry,
+        platforms: &[Platform],
+    ) -> Option<Vec<ResolvedPackage>> {
+        match_addon_source!(self, addon => addon.packages_from_lock(entry, platforms))
+    }
 }
 
 fn exact(requested: &Option<String>) -> Option<&str> {
-    requested
-        .as_deref()
-        .filter(|requested| *requested != LATEST)
+    exact_version(requested.as_deref())
+}
+
+fn loader_names(platforms: &[Platform]) -> impl Iterator<Item = Platform> + '_ {
+    platforms
+        .iter()
+        .filter(|platform| !platform.accepts().is_empty())
+        .map(|platform| Platform::unpinned(platform.kind))
+}
+
+fn written_platform(platforms: &[Platform], kind: PlatformKind) -> Option<Platform> {
+    Platform::of_kind(platforms, kind).cloned()
 }

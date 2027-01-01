@@ -9,7 +9,7 @@ use mcman_model::{
 };
 use miette::SourceSpan;
 
-use crate::{reuse::EntryName, targets::find_locked};
+use crate::{locking::LockKey, reuse::EntryName, targets::find_locked};
 
 #[derive(Clone, Debug)]
 pub struct WrittenEntry {
@@ -57,21 +57,21 @@ impl DeclaredEntry<'_> {
 pub fn declared_entries<'a>(flat: &'a FlatTarget, locked: &LockedTarget) -> Vec<DeclaredEntry<'a>> {
     let scope = &flat.scope;
     let addons = scope.addons().filter_map(|(addon, directory)| {
-        let held = find_locked(&locked.addons, &addon.value.source, directory)?;
+        let held = find_locked(&locked.addons, &addon.value.source.line(), directory)?;
 
         Some(DeclaredEntry {
             written: WrittenEntry {
                 name: addon.value.source.entry_name(),
                 span: addon.span,
             },
-            label: EntryNodeKind::Use.label(&held.resolved),
+            label: held.line.clone(),
             directory: directory.clone(),
             source: DeclaredSource::Use(&addon.value),
         })
     });
     let root = RelativePath::root();
     let includes = scope.includes.iter().filter_map(|include| {
-        let held = find_locked(&locked.includes, &include.value, &root)?;
+        let held = find_locked(&locked.includes, &include.value.line(), &root)?;
 
         Some(DeclaredEntry {
             written: WrittenEntry {

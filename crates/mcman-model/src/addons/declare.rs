@@ -2,13 +2,14 @@ macro_rules! addon_source {
     (
         $(#[$attribute:meta])*
         $name:ident($type_name:literal, $meaning:literal) {
-            $($field:ident: $type:ty = $read:ident($($entry:ident)?) => $reuse:ident),+ $(,)?
+            $($(#[$field_attribute:meta])* $field:ident: $type:ty = $read:ident($($entry:ident)?)),+ $(,)?
         }
     ) => {
+        #[serde_with::skip_serializing_none]
         $(#[$attribute])*
-        #[derive(Clone, Debug, PartialEq, Eq, Hash)]
+        #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
         pub struct $name {
-            $(pub $field: $type,)+
+            $($(#[$field_attribute])* pub $field: $type,)+
         }
 
         impl mcman_kdl::KdlVariant for $name {
@@ -29,30 +30,6 @@ macro_rules! addon_source {
                 $(write_field!($read, node, self.$field $(, $entry)?);)+
             }
         }
-
-        impl $crate::satisfies::Satisfies for $name {
-            fn satisfies(&self, request: &Self) -> bool {
-                true $(&& field_satisfies!($reuse, self.$field, request.$field))+
-            }
-        }
-    };
-}
-
-macro_rules! field_satisfies {
-    (same, $locked:expr, $written:expr) => {
-        $locked == $written
-    };
-    (exact, $locked:expr, $written:expr) => {
-        $crate::satisfies::is_none_or_eq(
-            $crate::satisfies::exact_version($written.as_deref()),
-            $locked.as_deref(),
-        )
-    };
-    (glob, $locked:expr, $written:expr) => {
-        $crate::satisfies::is_none_or_match($written.as_deref(), $locked.as_deref())
-    };
-    (any, $locked:expr, $written:expr) => {
-        true
     };
 }
 

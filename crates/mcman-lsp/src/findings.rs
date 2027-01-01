@@ -5,7 +5,7 @@ use mcman_editing::releases::releases_of;
 use mcman_kdl_lsp::{nodes, Document, DocumentFinding, DocumentSeverity, NodeAt};
 use mcman_model::{
     addons::channel::Channel, flat::from_manifest_collecting, manifest::Manifest,
-    satisfies::exact_version,
+    version::exact_version,
 };
 use mcman_resolve::{concurrency::join_at_most, context::AppContext, project::Project};
 use miette::{Diagnostic, SourceSpan};

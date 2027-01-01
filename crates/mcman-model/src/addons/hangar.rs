@@ -18,8 +18,8 @@ pub(super) const VERSION: EntryDescription = EntryDescription::new(
 
 addon_source! {
     HangarAddon("hangar", "Hangar plugin") {
-        project: String = required_argument_or_property(PROJECT) => same,
-        version: Option<String> = property(VERSION) => exact,
+        project: String = required_argument_or_property(PROJECT),
+        version: Option<String> = property(VERSION),
     }
 }
 

@@ -1,4 +1,4 @@
-use crate::{addons::channel::Channel, satisfies::exact_version, satisfies::LATEST};
+use crate::{addons::channel::Channel, version::exact_version, version::LATEST};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VersionRequest<'a> {

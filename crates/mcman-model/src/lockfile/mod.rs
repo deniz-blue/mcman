@@ -1,264 +1,145 @@
-use std::path::{Path, PathBuf};
-
-use kdl::{KdlNode, KdlValue};
-use mcman_kdl::{
-    push_child, reject_node, EntryDescription, Errors, KdlMaybeRead, KdlNamedNode, KdlRead,
-    KdlWrite, Reader, ValueKind,
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
 };
 
-use crate::manifest::EntryNodeKind;
+use kdl::{KdlDocument, KdlNode, KdlValue};
+use mcman_kdl::{EntryDescription, ValueKind};
+use miette::Diagnostic;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
+
+use crate::platform::Platform;
 
 mod entry;
+mod locked;
 mod package;
 mod target;
 
-pub use entry::{Locked, LockedAddon, LockedInclude};
+pub use entry::{Entry, File};
+pub use locked::{Locked, LockedAddon, LockedInclude};
 pub use package::{DeclaredPackage, LockedPackage};
 pub use target::{LockedTarget, PackageEntry};
 
-pub const LOCKFILE_VERSION: u64 = 1;
+pub const LOCKFILE_VERSION: u64 = 2;
 
 const LOCKFILE_NAME: &str = "mcman.lock";
-const LOCKFILE_NODES: &[&str] = &[
-    LockfileHeader::NODE_NAME,
-    LockedTarget::NODE_NAME,
-    EntryNodeKind::Use.node_name(),
-    EntryNodeKind::Include.node_name(),
-    EntryNodeKind::Package.node_name(),
-];
 const DIRECTORY: EntryDescription = EntryDescription::new(
     "lock:dir",
     ValueKind::Text,
     "the folder the entry is installed into",
 );
-const TARGETS: EntryDescription = EntryDescription::new(
-    "lock:targets",
-    ValueKind::Text,
-    "the targets that have the entry",
-);
-const VERSION: EntryDescription = EntryDescription::new(
-    "version",
-    ValueKind::Number,
-    "the lockfile's format version",
-);
 
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lockfile {
-    pub header: LockfileHeader,
-    pub targets: Vec<LockedTarget>,
+    pub version: u64,
+    pub entries: BTreeMap<String, Entry>,
+}
+
+#[derive(Debug, Error, Diagnostic)]
+pub enum LockfileError {
+    #[error("`{path}` cannot be read")]
+    #[diagnostic(
+        code(mcman::unreadable_lockfile),
+        help("Fix it, or delete it to have everything looked up again.")
+    )]
+    Unreadable {
+        path: String,
+        #[source]
+        source: serde_json::Error,
+    },
+
+    #[error("`{path}` is version {version}, but this mcman reads version {LOCKFILE_VERSION}")]
+    #[diagnostic(code(mcman::other_lockfile_version))]
+    OtherVersion { path: String, version: u64 },
+}
+
+#[derive(Deserialize)]
+struct Header {
+    version: u64,
+}
+
+impl Default for Lockfile {
+    fn default() -> Self {
+        Self {
+            version: LOCKFILE_VERSION,
+            entries: BTreeMap::new(),
+        }
+    }
 }
 
 impl Lockfile {
-    pub fn with_targets(self, targets: Vec<LockedTarget>) -> Lockfile {
-        let header = LockfileHeader {
-            version: LOCKFILE_VERSION,
+    pub fn parse(path: &str, text: &str) -> Result<Option<Self>, LockfileError> {
+        if is_version_1(text) {
+            return Ok(None);
+        }
+        let unreadable = |source| LockfileError::Unreadable {
+            path: path.to_owned(),
+            source,
         };
-
-        Lockfile { header, targets }
-    }
-
-    pub fn target(&self, name: &str) -> Option<&LockedTarget> {
-        self.targets.iter().find(|target| target.name == name)
-    }
-
-    pub fn has_the_same_targets_as(&self, other: &Lockfile) -> bool {
-        let written = |lockfile: &Lockfile| {
-            Lockfile::default()
-                .with_targets(lockfile.targets.clone())
-                .to_kdl_str()
-        };
-
-        written(self) == written(other)
-    }
-}
-
-impl LockedTarget {
-    pub fn has_the_same_contents_as(&self, other: &LockedTarget) -> bool {
-        let alone = |target: &LockedTarget| Lockfile::default().with_targets(vec![target.clone()]);
-
-        alone(self).has_the_same_targets_as(&alone(other))
-    }
-}
-
-impl KdlRead for Lockfile {
-    fn read(reader: &mut Reader) -> Self {
-        let children = reader.children();
-        let Some(header) = reader.required_child(LockfileHeader::NODE_NAME) else {
-            return Self::default();
-        };
-        let errors = reader.errors();
-        let header_span = header.span();
-        let header = LockfileHeader::read_node(header, errors);
-
+        let header: Header = serde_json::from_str(text).map_err(unreadable)?;
         if header.version != LOCKFILE_VERSION {
-            errors.push(
-                header_span,
-                format!(
-                    "this lockfile is version {}, but this mcman reads version {LOCKFILE_VERSION}",
-                    header.version
-                ),
-            );
-            return Self::default();
+            return Err(LockfileError::OtherVersion {
+                path: path.to_owned(),
+                version: header.version,
+            });
         }
 
-        let mut lockfile = Self {
-            header,
-            ..Self::default()
-        };
+        serde_json::from_str(text).map(Some).map_err(unreadable)
+    }
 
-        for node in children {
-            if node.name().value() == LockedTarget::NODE_NAME {
-                lockfile.targets.push(LockedTarget::read(node, errors));
-            }
-        }
+    pub fn to_json(&self) -> String {
+        let mut text = serde_json::to_string_pretty(self).expect("a lockfile has only text keys");
+        text.push('\n');
 
-        let targets = &mut lockfile.targets;
-
-        for node in children {
-            match node.name().value() {
-                LockfileHeader::NODE_NAME | LockedTarget::NODE_NAME => {}
-                name => match EntryNodeKind::from_node_name(name) {
-                    Some(EntryNodeKind::Use) => {
-                        read_entry(node, errors, targets, |target| &mut target.addons);
-                    }
-                    Some(EntryNodeKind::Include) => {
-                        read_entry(node, errors, targets, |target| &mut target.includes);
-                    }
-                    Some(EntryNodeKind::Package) => {
-                        read_entry(node, errors, targets, |target| &mut target.packages);
-                    }
-                    _ => reject_node(node, errors, LOCKFILE_NODES),
-                },
-            }
-        }
-
-        lockfile
+        text
     }
 }
 
-impl KdlWrite for Lockfile {
-    fn write(&self, node: &mut KdlNode) {
-        let mut targets: Vec<&LockedTarget> = self.targets.iter().collect();
-        targets.sort_by(|one, other| one.name.cmp(&other.name));
-
-        push_child(node, self.header.to_named_kdl());
-        for target in &targets {
-            push_child(node, target.to_named_kdl());
-        }
-        push_entries(node, EntryNodeKind::Use, &targets, |target| &target.addons);
-        push_entries(node, EntryNodeKind::Include, &targets, |target| {
-            &target.includes
-        });
-        push_entries(node, EntryNodeKind::Package, &targets, |target| {
-            &target.packages
-        });
-    }
-}
-
-fn read_entry<D: KdlMaybeRead + Clone>(
-    node: &KdlNode,
-    errors: &mut Errors,
-    targets: &mut [LockedTarget],
-    entries_of: impl Fn(&mut LockedTarget) -> &mut Vec<Locked<D>>,
-) {
-    let mut reader = Reader::new(node, errors);
-    let only_targets = reader.property(&TARGETS);
-    let Some(entry) = Locked::<D>::read_with(&mut reader) else {
-        return;
+fn is_version_1(text: &str) -> bool {
+    let Ok(document) = text.parse::<KdlDocument>() else {
+        return false;
     };
-    reader.reject_unread();
 
-    for name in only_targets.iter().flat_map(|names| names.split(' ')) {
-        if !targets.iter().any(|target| target.name == name) {
-            errors.push(node.span(), format!("there is no target named `{name}`"));
-        }
-    }
-
-    for target in targets {
-        let is_in_target = only_targets
-            .as_deref()
-            .is_none_or(|names| names.split(' ').any(|name| name == target.name));
-
-        if is_in_target {
-            entries_of(target).push(entry.clone());
-        }
-    }
+    document.nodes().first().is_some_and(|header| {
+        header.name().value() == "lock"
+            && header.get("version").and_then(KdlValue::as_integer) == Some(1)
+    })
 }
 
-fn push_entries<D: KdlWrite + PartialEq>(
-    node: &mut KdlNode,
-    kind: EntryNodeKind,
-    targets: &[&LockedTarget],
-    entries_of: impl Fn(&LockedTarget) -> &Vec<Locked<D>>,
-) {
-    let mut merged: Vec<(&Locked<D>, Vec<&str>)> = Vec::new();
+pub fn line_of(node: &KdlNode) -> String {
+    let mut line = node.name().value().to_owned();
 
-    for target in targets {
-        for entry in entries_of(target) {
-            match merged.iter_mut().find(|(written, _)| *written == entry) {
-                Some((_, names)) if names.last() == Some(&target.name.as_str()) => {}
-                Some((_, names)) => names.push(&target.name),
-                None => merged.push((entry, vec![&target.name])),
-            }
-        }
+    for entry in node.entries() {
+        line.push(' ');
+        line.push_str(entry.to_string().trim());
+    }
+    if let Some(children) = node.children() {
+        let children: Vec<String> = children.nodes().iter().map(line_of).collect();
+        line.push_str(&format!(" {{ {} }}", children.join("; ")));
     }
 
-    let mut written: Vec<KdlNode> = merged
-        .into_iter()
-        .map(|(entry, names)| {
-            let mut child = entry.to_kdl(kind.node_name());
+    line
+}
 
-            if names.len() != targets.len() {
-                child.push((TARGETS.name, names.join(" ")));
-            }
-
-            child
+pub fn key_of(line: &KdlNode, asked_about: &[Platform]) -> String {
+    let mut asked_about: Vec<&Platform> = asked_about.iter().collect();
+    asked_about.sort_by_key(|platform| platform.kind);
+    let platforms: Vec<String> = asked_about
+        .iter()
+        .map(|platform| match platform.pinned_version() {
+            Some(version) => format!("{} {version}", platform.type_name()),
+            None => platform.type_name().to_owned(),
         })
         .collect();
-    written.sort_by_cached_key(identity_then_text);
 
-    for child in written {
-        push_child(node, child);
+    if platforms.is_empty() {
+        line_of(line)
+    } else {
+        format!("{} @ {}", line_of(line), platforms.join(", "))
     }
-}
-
-fn identity_then_text(entry: &KdlNode) -> (Vec<String>, String, String) {
-    let text_of = |value: &KdlValue| value.as_string().unwrap_or_default().to_owned();
-    let source_and_id = entry
-        .entries()
-        .iter()
-        .filter(|argument| argument.name().is_none())
-        .map(|argument| text_of(argument.value()))
-        .collect();
-    let folder = entry.get(DIRECTORY.name).map(text_of).unwrap_or_default();
-
-    (source_and_id, folder, entry.to_string())
 }
 
 pub fn lockfile_path(manifest: &Path) -> PathBuf {
     manifest.with_file_name(LOCKFILE_NAME)
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct LockfileHeader {
-    pub version: u64,
-}
-
-impl KdlNamedNode for LockfileHeader {
-    const NODE_NAME: &'static str = "lock";
-    const MEANING: &'static str = "the lockfile's header";
-}
-
-impl KdlRead for LockfileHeader {
-    fn read(reader: &mut Reader) -> Self {
-        Self {
-            version: reader.unsigned_property(&VERSION).unwrap_or_default(),
-        }
-    }
-}
-
-impl KdlWrite for LockfileHeader {
-    fn write(&self, node: &mut KdlNode) {
-        node.push((VERSION.name, i128::from(self.version)));
-    }
 }

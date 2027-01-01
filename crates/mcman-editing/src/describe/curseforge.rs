@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use async_trait::async_trait;
 use mcman_api::curseforge::{CurseForgeFile, CurseForgeMod};
-use mcman_model::{addons::curseforge::CurseForgeAddon, satisfies::exact_version};
+use mcman_model::{addons::curseforge::CurseForgeAddon, version::exact_version};
 use miette::{miette, IntoDiagnostic, Result};
 use url::Url;
 

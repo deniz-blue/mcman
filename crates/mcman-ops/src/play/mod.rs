@@ -78,10 +78,10 @@ impl PlayTarget {
         reporter: &TaskReporter,
     ) -> Result<Self> {
         client_target(project, target)?;
-        let lockfile = resolve_lockfile(ctx, project, reporter)
+        let targets = resolve_lockfile(ctx, project, reporter)
             .await?
-            .lockfile_unless_broken(target)?;
-        let locked = locked_target(&lockfile, target)?;
+            .targets_unless_broken(target)?;
+        let locked = locked_target(&targets, target)?;
 
         let mut minecraft = None;
         let mut loader = None;

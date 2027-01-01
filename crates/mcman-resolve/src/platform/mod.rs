@@ -3,10 +3,9 @@ use std::future::Future;
 use mcman_kdl::Spanned;
 use mcman_model::{
     flat::FlatTarget,
-    lockfile::LockedTarget,
     manifest::EntryNodeKind,
     platform::{Platform, PlatformKind},
-    satisfies::{Satisfies, LATEST},
+    version::LATEST,
 };
 use mcman_output::TaskHandle;
 use tokio::sync::Semaphore;
@@ -15,6 +14,7 @@ use crate::{
     context::{AppContext, CONCURRENCY},
     error::{ProviderError, ResolveError},
     jobs::{EntryResults, Failures, LockedOrPending, SharedEntries, SharedEntry},
+    locking::LockedLines,
     reuse::{LockfileReuse, NewlyResolved},
     targets::ResolveRun,
 };
@@ -26,8 +26,8 @@ use latest::{latest_fabric_loader, latest_minecraft_release, latest_quilt_loader
 pub(super) mod latest;
 
 pub(super) struct DeclaredPlatforms<'a> {
-    pub requested: &'a [Spanned<Platform>],
-    pub held: &'a [Platform],
+    requested: &'a [Spanned<Platform>],
+    held: LockedLines<'a>,
 }
 
 pub(super) struct Platforms {
@@ -38,7 +38,8 @@ pub(super) struct Platforms {
 #[derive(Default)]
 pub struct LockedPlatforms {
     pub platforms: Vec<Platform>,
-    pub failed: Vec<usize>,
+    pub failed: bool,
+    failures: Vec<usize>,
 }
 
 struct PlatformKey<'a> {
@@ -57,12 +58,18 @@ fn slot<'a>(
     reuse: &LockfileReuse,
     target: usize,
     key: PlatformKey<'a>,
-    held: &[Platform],
+    held: LockedLines<'_>,
 ) -> LockedOrPending<Platform> {
-    let held = held
-        .iter()
-        .find(|pinned| pinned.satisfies(&key.declared.value));
-    let reused = reuse.held(&key.declared.value, held);
+    let written = &key.declared.value;
+    if !written.needs_lookup() {
+        return LockedOrPending::Locked(written.clone());
+    }
+    let minecraft = key.minecraft.as_ref().map(|version| Platform {
+        version: Some(version.clone()),
+        ..Platform::unpinned(PlatformKind::Minecraft)
+    });
+    let held = held.platform(written, minecraft.as_slice());
+    let reused = reuse.held(written, held.as_ref());
 
     shared_entries.add_unless_locked(target, key, reused)
 }
@@ -115,7 +122,7 @@ pub(super) async fn resolve_platforms(
         .enumerate()
         .map(|(target, slots)| {
             let resolved = LockedPlatforms::of(slots, &locked);
-            for failure in &resolved.failed {
+            for failure in &resolved.failures {
                 failures.hit(*failure, target);
             }
 
@@ -157,10 +164,10 @@ async fn lock_platform(
 }
 
 impl<'a> DeclaredPlatforms<'a> {
-    pub fn new(target: &'a FlatTarget, held: Option<&'a LockedTarget>) -> Self {
+    pub fn new(target: &'a FlatTarget, held: LockedLines<'a>) -> Self {
         Self {
             requested: &target.scope.platforms,
-            held: held.map_or(&[][..], |held| held.platforms.as_slice()),
+            held,
         }
     }
 
@@ -189,10 +196,6 @@ impl<'a> DeclaredPlatforms<'a> {
         target: usize,
         minecraft: Option<&Platform>,
     ) -> Vec<LockedOrPending<Platform>> {
-        let held = match minecraft {
-            Some(pinned) if !self.held.contains(pinned) => &[],
-            _ => self.held,
-        };
         let version =
             Platform::minecraft_version(minecraft.map(std::slice::from_ref).unwrap_or_default());
 
@@ -206,7 +209,7 @@ impl<'a> DeclaredPlatforms<'a> {
                         declared: platform,
                         minecraft: version.map(str::to_owned),
                     };
-                    slot(shared_entries, reuse, target, key, held)
+                    slot(shared_entries, reuse, target, key, self.held)
                 }
             })
             .collect()
@@ -220,20 +223,21 @@ impl LockedPlatforms {
     ) -> Self {
         let mut resolved = Self::default();
         match slots {
-            Err(failure) => resolved.failed.push(failure),
+            Err(failure) => resolved.failures.push(failure),
             Ok(slots) => {
                 for slot in slots {
                     match slot {
                         LockedOrPending::Locked(platform) => resolved.platforms.push(platform),
                         LockedOrPending::Pending(shared_entry) => match &locked[shared_entry] {
                             Some(Ok(platform)) => resolved.platforms.push(platform.clone()),
-                            Some(Err(failure)) => resolved.failed.push(*failure),
+                            Some(Err(failure)) => resolved.failures.push(*failure),
                             None => {}
                         },
                     }
                 }
             }
         }
+        resolved.failed = !resolved.failures.is_empty();
 
         resolved
     }

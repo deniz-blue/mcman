@@ -29,6 +29,7 @@ pub mod identified;
 pub mod include;
 mod jobs;
 pub mod local_sources;
+pub mod locking;
 mod mismatches;
 pub mod modrinth_projects;
 pub mod modrinth_updates;
@@ -64,44 +65,27 @@ pub async fn resolve_all(
         .await;
 
     let location = Location::Path(project.manifest_path.clone());
-    let targets: Vec<_> = flat
-        .targets
-        .iter()
-        .map(|target| (target, held.target(&target.target.name)))
-        .collect();
-    let resolutions = resolve_targets(ctx, &location, &targets, reuse, parent).await;
+    let targets: Vec<_> = flat.targets.iter().collect();
+    let resolutions = resolve_targets(ctx, &location, &targets, held, reuse, parent).await;
     report_reused_entries(parent, resolutions.reused_entries);
 
     let mut broken = BrokenEntries::default();
     let mut mismatches = Mismatches::default();
-    let mut locked = Vec::with_capacity(targets.len());
-    for ((target, held), resolved) in targets.iter().zip(resolutions.targets) {
-        if !reuse.resolves() {
-            let name = &target.target.name;
-            mismatches.compare_target(name, *held, resolved.lock.as_ref(), &resolved.failed);
-        }
-        locked.extend(resolved.lock);
-    }
     for failure in resolutions.failures {
-        let names = failure.targets.iter().map(|&at| {
-            let name = &targets[at].0.target.name;
-            name.clone()
-        });
         if reuse.resolves() {
+            let names = failure.targets.iter().map(|&at| {
+                let name = &targets[at].target.name;
+                name.clone()
+            });
             broken.merge(failure.name, names.collect(), failure.error.into());
         } else {
-            let is_locked = failure.targets.iter().any(|&at| targets[at].1.is_some());
-            mismatches.declare(failure.error, is_locked);
+            mismatches.declare(failure.error);
         }
     }
-
-    if !reuse.resolves() {
-        mismatches.compare_target_names(&held.targets, &locked);
-        mismatches.into_result()?;
-    }
+    mismatches.into_result()?;
 
     Ok(Resolution {
-        targets: locked,
+        targets: resolutions.targets.into_iter().flatten().collect(),
         broken,
     })
 }
@@ -138,8 +122,9 @@ impl<A> Resolved<A> {
         (total > 0).then_some(Amount::Bytes(total))
     }
 
-    fn locked_in(self, directory: &RelativePath) -> Locked<A> {
+    fn locked_in(self, line: String, directory: &RelativePath) -> Locked<A> {
         Locked {
+            line,
             resolved: self.resolved,
             directory: directory.clone(),
             packages: self.packages,

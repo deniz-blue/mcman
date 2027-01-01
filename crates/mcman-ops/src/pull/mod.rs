@@ -147,10 +147,10 @@ pub async fn find_changes(
     check_holds_a_folder(&target, kind, &built.folder)?;
 
     let manifest = read_text(&project.manifest_path).await?;
-    let lockfile = resolve_lockfile(ctx, project, reporter)
+    let targets = resolve_lockfile(ctx, project, reporter)
         .await?
-        .lockfile_unless_broken(&target)?;
-    let locked = locked_target(&lockfile, &target)?;
+        .targets_unless_broken(&target)?;
+    let locked = locked_target(&targets, &target)?;
     let listed = [(
         target.as_str(),
         locked.package_entries(kind.side()).collect(),

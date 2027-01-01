@@ -25,7 +25,7 @@ use mcman_resolve::{
     project::Project,
     reuse::LockfileReuse,
     selection::TargetSelection,
-    update::{locked_as_declared, update_lockfile, LockUpdate},
+    update::{locked_as_declared, locked_target, update_lockfile, LockUpdate},
 };
 
 use crate::evaluate::{self, Declaration, Runtime, TargetJar};
@@ -68,8 +68,9 @@ pub async fn check_targets(
 ) -> Result<CheckReport> {
     let selected = selection.select(&project.flat)?;
     let LockUpdate {
-        lockfile,
+        targets,
         mut broken,
+        ..
     } = update_lockfile(ctx, project, &LockfileReuse::Prefer, reporter).await?;
 
     for entry in broken.take_unasked(selection) {
@@ -79,7 +80,7 @@ pub async fn check_targets(
     let locked: Vec<(&FlatTarget, &LockedTarget)> = selected
         .into_iter()
         .filter(|flat| !broken.includes_target(&flat.target.name))
-        .filter_map(|flat| Some((flat, lockfile.target(&flat.target.name)?)))
+        .filter_map(|flat| Some((flat, locked_target(&targets, &flat.target.name).ok()?)))
         .collect();
     let cached = cache_jars(ctx, project, &locked, reporter, &mut broken).await;
     let mut listed = Vec::new();

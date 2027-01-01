@@ -3,7 +3,7 @@ use mcman_kdl::{
     NodeDescription, Position, Reader, ValueKind,
 };
 
-use crate::value::ModelValue;
+use crate::{value::ModelValue, version::exact_version};
 
 const PLATFORM_TYPE: EntryDescription = EntryDescription::new(
     "platform",
@@ -14,7 +14,7 @@ const PLATFORM_TYPE: EntryDescription = EntryDescription::new(
 pub const DOES_NOTHING_YET: &str = "Not used yet";
 const NEEDS_MINECRAFT: &[&str] = &["minecraft"];
 
-#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum PlatformKind {
     Minecraft,
     Bukkit,
@@ -273,6 +273,24 @@ impl Platform {
             .any(|entry| entry.meaning != DOES_NOTHING_YET);
 
         takes_one && self.version.is_none() && self.build.is_none()
+    }
+
+    pub fn needs_lookup(&self) -> bool {
+        match self.kind {
+            PlatformKind::Minecraft
+            | PlatformKind::Fabric
+            | PlatformKind::Quilt
+            | PlatformKind::NeoForge
+            | PlatformKind::Forge => exact_version(self.version.as_deref()).is_none(),
+            PlatformKind::Bukkit
+            | PlatformKind::Spigot
+            | PlatformKind::Paper
+            | PlatformKind::Purpur
+            | PlatformKind::Folia
+            | PlatformKind::Sponge
+            | PlatformKind::Velocity
+            | PlatformKind::BungeeCord => false,
+        }
     }
 
     pub fn title(&self) -> &'static str {

@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
-use mcman_model::{addons::modrinth::ModrinthAddon, satisfies::exact_version};
+use mcman_model::{addons::modrinth::ModrinthAddon, version::exact_version};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{

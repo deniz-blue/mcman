@@ -1,6 +1,6 @@
 use async_trait::async_trait;
 use mcman_api::hangar::{HangarProject, HangarVersion};
-use mcman_model::{addons::hangar::HangarAddon, satisfies::exact_version};
+use mcman_model::{addons::hangar::HangarAddon, version::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 

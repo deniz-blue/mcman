@@ -7,9 +7,8 @@ use mcman_kdl::{
     push_property, EntryDescription, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
 };
 use percent_encoding::percent_decode_str;
+use serde::{Deserialize, Serialize};
 use url::Url;
-
-use crate::satisfies::{is_none_or_eq, Satisfies};
 
 const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "File URL");
 const PATH: EntryDescription = EntryDescription::new("path", ValueKind::Text, "Output file name")
@@ -17,10 +16,12 @@ const PATH: EntryDescription = EntryDescription::new("path", ValueKind::Text, "O
 const SIZE: EntryDescription =
     EntryDescription::new("size", ValueKind::Number, "Expected size in bytes");
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct DownloadAddon {
     pub url: String,
     pub path: RelativePath,
+    #[serde(flatten)]
     pub checksums: Option<Checksums>,
     pub size: Option<u64>,
 }
@@ -90,22 +91,6 @@ impl KdlRead for DownloadAddon {
             checksums: Checksums::read_with(reader),
             size: reader.unsigned_property(&SIZE),
         }
-    }
-}
-
-impl Satisfies for DownloadAddon {
-    fn satisfies(&self, request: &Self) -> bool {
-        let Self {
-            url,
-            path,
-            checksums,
-            size,
-        } = request;
-
-        self.url == *url
-            && self.path == *path
-            && is_none_or_eq(checksums.as_ref(), self.checksums.as_ref())
-            && is_none_or_eq(size.as_ref(), self.size.as_ref())
     }
 }
 

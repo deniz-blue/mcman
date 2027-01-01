@@ -10,6 +10,7 @@ use mcman_model::{
         jenkins::JenkinsAddon,
         AddonSource,
     },
+    lockfile::Entry,
     package::{
         artifact::PackageArtifact,
         build::{
@@ -24,7 +25,7 @@ use mcman_model::{
 };
 
 use crate::{
-    addon::{exact, jenkins, ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{exact, jenkins, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
     Resolved,
 };
@@ -54,6 +55,34 @@ impl ResolveAddon for BuildToolsAddon {
         });
 
         Ok(Resolved::new(resolved, package))
+    }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        if self.version.is_some() {
+            return Vec::new();
+        }
+        let mut asked_about: Vec<Platform> = written_platform(platforms, PlatformKind::Minecraft)
+            .into_iter()
+            .collect();
+        if self.build.is_none() {
+            let spigot = written_platform(platforms, PlatformKind::Spigot);
+            asked_about.extend(spigot.filter(|spigot| exact(&spigot.build).is_some()));
+        }
+
+        asked_about
+    }
+
+    fn packages_from_lock(
+        &self,
+        entry: &Entry,
+        _platforms: &[Platform],
+    ) -> Option<Vec<ResolvedPackage>> {
+        let jar = entry.input_download()?;
+        let build = self.build.as_deref()?;
+        let version = self.version.as_deref()?;
+        let package = build_tools_package(jar, self.software, build, version).ok()?;
+
+        Some(vec![package])
     }
 }
 

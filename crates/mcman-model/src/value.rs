@@ -3,7 +3,7 @@ use mcman_types::Side;
 
 use crate::addons::AddonKind;
 use crate::platform::PlatformKind;
-use crate::satisfies::LATEST;
+use crate::version::LATEST;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ModelValue {

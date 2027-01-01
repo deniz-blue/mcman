@@ -9,7 +9,6 @@ use crate::{
     targets::{
         entry::ResolvableEntry,
         plan::{PlannedTarget, ResolvePlan, ResolvedEntries, TargetEntry},
-        TargetResolution,
     },
 };
 
@@ -18,28 +17,13 @@ pub(super) struct TargetLockBuilder<'a> {
     pub resolve_plan: &'a ResolvePlan<'a>,
     pub resolved_entries: &'a ResolvedEntries,
     pub target: usize,
-    pub failed: Vec<usize>,
 }
 
 impl TargetLockBuilder<'_> {
-    pub fn build(
-        mut self,
-        target: &FlatTarget,
-        locked: Option<&LockedTarget>,
-        planned: Result<PlannedTarget, Vec<usize>>,
-    ) -> TargetResolution {
-        let planned = match planned {
-            Ok(planned) => planned,
-            Err(stopped_by) => {
-                return TargetResolution {
-                    lock: locked.cloned(),
-                    failed: self.failures.names_of(&stopped_by),
-                };
-            }
-        };
-        self.failed = planned.failed;
+    pub fn build(mut self, target: &FlatTarget, planned: PlannedTarget) -> Option<LockedTarget> {
         let (resolve_plan, resolved_entries) = (self.resolve_plan, self.resolved_entries);
-        let resolved = LockedTarget {
+
+        Some(LockedTarget {
             name: target.target.name.clone(),
             platforms: planned.platforms,
             addons: self.locked_entries(
@@ -57,17 +41,7 @@ impl TargetLockBuilder<'_> {
                 &resolve_plan.packages,
                 &resolved_entries.packages,
             ),
-        };
-        let failed = self.failures.names_of(&self.failed);
-        let lock = match locked {
-            Some(locked) if !planned.is_reusable && !failed.is_empty() => locked.clone(),
-            _ => resolved,
-        };
-
-        TargetResolution {
-            lock: Some(lock),
-            failed,
-        }
+        })
     }
 
     fn locked_entries<K: ResolvableEntry>(
@@ -88,23 +62,36 @@ impl TargetLockBuilder<'_> {
         shared_entries: &SharedEntries<K>,
         results: &EntryResults<Locked<K::Resolved>>,
     ) -> Option<Locked<K::Resolved>> {
-        let TargetEntry { held, lock, meta } = target_entry;
-        let with_meta = |locked: Locked<K::Resolved>| match &meta {
-            Some(meta) => locked.with_meta(meta),
-            None => locked,
+        let TargetEntry {
+            held,
+            lock,
+            meta,
+            directory,
+        } = target_entry;
+        let placed = |locked: Locked<K::Resolved>| {
+            let locked = Locked {
+                directory: directory.clone(),
+                ..locked
+            };
+
+            match &meta {
+                Some(meta) => locked.with_meta(meta),
+                None => locked,
+            }
         };
-        let held = held.map(with_meta);
+        let held = held.map(placed);
         let shared_entry = match lock {
-            LockedOrPending::Locked(locked) => return Some(with_meta(locked)),
+            LockedOrPending::Locked(locked) => return Some(placed(locked)),
             LockedOrPending::Pending(shared_entry) => shared_entry,
         };
         let failure = match &results[shared_entry] {
             None => return held,
             Some(Err(failure)) => *failure,
             Some(Ok(resolved)) => {
-                let now = with_meta(resolved.clone());
+                let now = placed(resolved.clone());
                 let key = &shared_entries.get(shared_entry).key;
-                let may_differ = !key.reads_local_files() || self.resolve_plan.reuse.resolves();
+                let may_differ =
+                    !key.must_match_the_lockfile() || self.resolve_plan.reuse.resolves();
                 if may_differ || held.as_ref() == Some(&now) {
                     return Some(now);
                 }
@@ -113,7 +100,6 @@ impl TargetLockBuilder<'_> {
             }
         };
         self.failures.hit(failure, self.target);
-        self.failed.push(failure);
 
         held
     }

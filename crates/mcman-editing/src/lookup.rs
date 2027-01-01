@@ -8,7 +8,7 @@ use mcman_edit::{Entry, PackHeader, ReleaseFile};
 use mcman_model::{
     addons::modrinth::{looks_like_version_id, ModrinthAddon},
     platform::Platform,
-    satisfies::exact_version,
+    version::exact_version,
 };
 use mcman_resolve::{
     addon::modrinth::ModrinthLookup,

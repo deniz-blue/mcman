@@ -2961,7 +2961,6 @@ name = "mcman-model"
 version = "0.6.0"
 dependencies = [
  "blake3",
- "glob",
  "kdl",
  "mcman-io",
  "mcman-kdl",
@@ -2969,6 +2968,9 @@ dependencies = [
  "miette 7.6.0",
  "path-clean",
  "percent-encoding",
+ "serde",
+ "serde_json",
+ "serde_with",
  "shell-words",
  "strum",
  "thiserror 2.0.24",

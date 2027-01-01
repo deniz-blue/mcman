@@ -8,11 +8,11 @@ use mcman_model::{
     addons::{download::DownloadAddon, hangar::HangarAddon, AddonSource},
     package::ResolvedPackage,
     platform::{Platform, PlatformKind},
-    satisfies::LATEST,
+    version::LATEST,
 };
 
 use crate::{
-    addon::{exact, ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{exact, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
     Resolved,
 };
@@ -24,7 +24,9 @@ impl ResolveAddon for HangarAddon {
             context,
             addon: self,
             client: context.app.hangar(),
-            platform: context.hangar_platform()?,
+            platform: hangar_platform_of(context.platforms)
+                .ok_or(ProviderError::PlatformRequired)?
+                .1,
         };
 
         let version = lookup.version().await?;
@@ -37,26 +39,40 @@ impl ResolveAddon for HangarAddon {
 
         Ok(Resolved::new(resolved, ResolvedPackage::from(download)))
     }
+
+    fn platforms_asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
+        let Some((kind, hangar)) = hangar_platform_of(platforms) else {
+            return Vec::new();
+        };
+        let mut asked_about = vec![Platform::unpinned(kind)];
+        if exact(&self.version).is_none() && hangar == HangarPlatform::Paper {
+            asked_about.extend(written_platform(platforms, PlatformKind::Minecraft));
+        }
+
+        asked_about
+    }
 }
 
-impl ResolveContext<'_> {
-    fn hangar_platform(&self) -> Result<HangarPlatform, ProviderError> {
-        let found = self
-            .platforms
-            .iter()
-            .find_map(|platform| match platform.kind {
-                PlatformKind::Velocity => Some(HangarPlatform::Velocity),
-                PlatformKind::BungeeCord => Some(HangarPlatform::Waterfall),
-                PlatformKind::Paper
-                | PlatformKind::Purpur
-                | PlatformKind::Folia
-                | PlatformKind::Spigot
-                | PlatformKind::Bukkit => Some(HangarPlatform::Paper),
-                _ => None,
-            });
+fn hangar_platform_of(platforms: &[Platform]) -> Option<(PlatformKind, HangarPlatform)> {
+    platforms.iter().find_map(|platform| {
+        let hangar = match platform.kind {
+            PlatformKind::Velocity => HangarPlatform::Velocity,
+            PlatformKind::BungeeCord => HangarPlatform::Waterfall,
+            PlatformKind::Paper
+            | PlatformKind::Purpur
+            | PlatformKind::Folia
+            | PlatformKind::Spigot
+            | PlatformKind::Bukkit => HangarPlatform::Paper,
+            PlatformKind::Minecraft
+            | PlatformKind::Sponge
+            | PlatformKind::Fabric
+            | PlatformKind::Quilt
+            | PlatformKind::NeoForge
+            | PlatformKind::Forge => return None,
+        };
 
-        found.ok_or(ProviderError::PlatformRequired)
-    }
+        Some((platform.kind, hangar))
+    })
 }
 
 struct HangarLookup<'a> {

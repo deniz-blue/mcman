@@ -5,7 +5,7 @@ use mcman_editing::{additions::plan_addition, releases::release_taken};
 use mcman_kdl_lsp::{Document, QuickFix};
 use mcman_model::addons::{modrinth::ModrinthAddon, version_request::VersionRequest, AddonSource};
 use mcman_model::project_kind::ProjectKind;
-use mcman_model::satisfies::exact_version;
+use mcman_model::version::exact_version;
 use mcman_resolve::context::AppContext;
 
 use crate::entries::PackEntries;
