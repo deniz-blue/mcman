@@ -1,7 +1,7 @@
 use mcman_model::{
     flat::FlatTarget,
     lockfile::{Entry, Lockfile},
-    manifest::{EntryNodeKind, Include},
+    manifest::Include,
     platform::Platform,
     target::{ResolvedTarget, TargetEntry},
 };
@@ -97,7 +97,7 @@ impl TargetLockBuilder<'_> {
                 entries
             }
             Err(source) => {
-                let label = EntryNodeKind::Include.label(include);
+                let label = include.label();
                 let error = ResolveError::provider(&label, planned.declared.span, source);
                 let failure = self.failures.add(include.entry_name(), error);
                 self.failures.hit(failure, self.target);

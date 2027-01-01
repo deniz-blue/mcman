@@ -259,12 +259,29 @@ pub enum ProviderError {
     #[diagnostic(transparent)]
     Fs(#[from] FsError),
 
-    #[error("this is {found}, not {declared}")]
-    #[diagnostic(code(mcman::another_pack_format))]
-    AnotherPackFormat {
-        found: &'static str,
-        declared: &'static str,
+    #[error("`{name}` has both `modrinth.index.json` and `manifest.json`, so it is an mrpack and a CurseForge pack at once")]
+    #[diagnostic(code(mcman::two_pack_formats))]
+    TwoPackFormats { name: String },
+
+    #[error("nothing at `{path}` in `{folder}`")]
+    #[diagnostic(code(mcman::nothing_to_include))]
+    NothingToIncludeAt { path: String, folder: String },
+
+    #[error("no `pack.toml` or `modpack.json` in {place}")]
+    #[diagnostic(code(mcman::no_pack_there))]
+    NoPackIn {
+        place: String,
+        #[help]
+        found: Option<String>,
     },
+
+    #[error("{place} has both `pack.toml` and `modpack.json`, name one with `path=`")]
+    #[diagnostic(code(mcman::two_packs_there))]
+    TwoPackFiles { place: String },
+
+    #[error("{place} is an mcman project, and including one isn't supported yet")]
+    #[diagnostic(code(mcman::included_project))]
+    UnsupportedProject { place: String },
 
     #[error("`{name}` is not a modpack")]
     #[diagnostic(code(mcman::not_a_modpack))]

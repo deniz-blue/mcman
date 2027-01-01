@@ -5,6 +5,12 @@ use kdl::KdlEntry;
 use crate::{reader::describing::Ask, EntryDescription, Reader};
 
 impl<'a> Reader<'a, '_> {
+    pub fn upcoming_arguments(&self) -> impl Iterator<Item = &'a str> + '_ {
+        self.arguments()
+            .skip(self.arguments_read)
+            .filter_map(|entry| entry.value().as_string())
+    }
+
     pub fn argument(&mut self, entry: &'static EntryDescription) -> Option<String> {
         self.note(entry, Ask::Argument, false);
         self.take_argument()

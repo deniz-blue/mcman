@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 
+use mcman_model::manifest::TargetType;
 use mcman_modpack::{kind::ModpackKind, packwiz::PACK_TOML};
 
 use crate::convert::PROJECT_MANIFEST;
@@ -45,7 +46,9 @@ impl PackFile {
         match self {
             Self::Manifest(_) => "mcman",
             Self::Packwiz(_) => "packwiz",
-            Self::Unpacked(kind, _) | Self::Archive(kind, _) => kind.format().type_name(),
+            Self::Unpacked(kind, _) | Self::Archive(kind, _) => {
+                TargetType::from(kind.format()).type_name()
+            }
             Self::Instance(_) => "instance",
         }
     }

@@ -1,7 +1,7 @@
 use mcman_model::{
     addons::{Addon, AddonSource},
     flat::{FlatManifest, FlatTarget},
-    manifest::{Include, IncludedFrom, Package},
+    manifest::{Include, Package},
     platform::Platform,
 };
 use mcman_output::{Amount, Outcome, TaskHandle};
@@ -146,10 +146,7 @@ impl EntryName for AddonSource {
 
 impl EntryName for Include {
     fn entry_name(&self) -> String {
-        match &self.pack().from {
-            IncludedFrom::Location(location) => location.to_string(),
-            IncludedFrom::Use(source) => source.entry_name(),
-        }
+        self.source.name()
     }
 }
 

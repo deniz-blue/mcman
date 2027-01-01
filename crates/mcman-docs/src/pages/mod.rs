@@ -77,7 +77,7 @@ pub fn reference_pages() -> Vec<ReferencePage> {
     pages.extend(target::pages(&child("target")));
     pages.push(node::page(&child("dir")));
     pages.push(package::page(&child("package")));
-    pages.extend(include::pages(&child("include")));
+    pages.push(include::page(&child("include")));
     pages.push(node::page(&child("group")));
     pages.push(node::page(&child("meta")));
 

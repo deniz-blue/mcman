@@ -15,10 +15,7 @@ mod write;
 pub use directory::Directory;
 pub use entry::EntryNodeKind;
 pub use group::Group;
-pub use include::{
-    CurseForgeInclude, Exclude, Include, IncludedFrom, IncludedPack, MrpackInclude, PackFormat,
-    PackweaveInclude, PackwizInclude,
-};
+pub use include::{Exclude, Include, PackFormat};
 pub use line::Line;
 pub use meta::TargetMeta;
 pub use package::{Package, PackageInput, PackageSelection};

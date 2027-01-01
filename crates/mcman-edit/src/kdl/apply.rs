@@ -2,7 +2,7 @@ use kdl::{KdlEntry, KdlNode, KdlValue};
 use mcman_kdl::{Errors, KdlMaybeRead, KdlNamedNode, KdlWrite, Position};
 use mcman_model::{
     addons::{modrinth::looks_like_version_id, Addon, AddonMeta, AddonSource},
-    manifest::Directory,
+    manifest::{Directory, Include},
     version::exact_version,
 };
 use mcman_types::Side;
@@ -112,10 +112,11 @@ fn add_node(
     fields: &[(String, KdlValue)],
 ) -> Result<EntryId, EditError> {
     let mut line = KdlNode::new(name);
-    let takes_children = describe::of_the_file()
-        .child(name)
-        .is_some_and(|description| !description.children.is_empty());
-    if takes_children {
+    let is_written_with_a_block = name != Include::NODE_NAME
+        && describe::of_the_file()
+            .child(name)
+            .is_some_and(|description| !description.children.is_empty());
+    if is_written_with_a_block {
         line.ensure_children();
     }
     let id = draft.put_line(place, &line.to_string())?;

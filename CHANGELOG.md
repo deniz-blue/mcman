@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `include` now takes what `use` takes, like `include modrinth fabulously-optimized` or `include git "<url>" path="packwiz/pack.toml"`, and reads the pack format from the pack itself
 - `path=` on `use git` is now the folder or file of the repository to take. To put a repository in a folder, use `dir`
 - A git repository with a link that leads out of it now fails the build, as the link's target could end up in the pack
 - A `package` can put what it is made from in folders with `dir`

@@ -1,48 +1,41 @@
-use mcman_kdl::NodeDescription;
+use mcman_kdl::{DescribedEntry, NodeDescription};
 
 use crate::{
     markdown::{prose, table},
-    pages::{lead, options_section, ExampleUses, ReferencePage},
+    pages::{lead, options_section, package::inner_nodes, ExampleUses, ReferencePage},
 };
 
 const NODE: &str = "include";
+const PACK_PATH: &str = "path";
 
-pub fn pages(node: &NodeDescription) -> Vec<ReferencePage> {
-    let formats = node.variants.iter().map(format_page);
-
-    [overview(node)].into_iter().chain(formats).collect()
-}
-
-fn overview(node: &NodeDescription) -> ReferencePage {
-    let rows = node.variants.iter().map(|variant| {
+pub fn page(include: &NodeDescription) -> ReferencePage {
+    let sources = include.variants.iter().map(|source| {
         vec![
-            format!("[`{0}`](/reference/include/{0})", variant.name),
-            prose(variant.meaning),
+            format!("[`{0}`](/reference/use/{0})", source.name),
+            prose(source.meaning),
         ]
     });
+    let pack_path: Vec<DescribedEntry> = include
+        .variants
+        .iter()
+        .flat_map(|source| &source.entries)
+        .find(|described| described.entry.name == PACK_PATH)
+        .into_iter()
+        .copied()
+        .collect();
 
     ReferencePage {
         key: NODE.to_owned(),
         file_stem: format!("{NODE}/index"),
         sidebar_name: NODE.to_owned(),
         title: format!("`{NODE}`"),
-        lead: lead(node.meaning),
-        details: format!("## Types\n\n{}", table(&["Type", "Description"], rows)),
+        lead: lead(include.meaning),
+        details: format!(
+            "## Sources\n\nWritten as in [`use`](/reference/use/).\n\n{}\n{}{}",
+            table(&["Source", "Description"], sources),
+            options_section(&pack_path),
+            inner_nodes(include),
+        ),
         example_uses: ExampleUses::Node(NODE),
-    }
-}
-
-fn format_page(variant: &NodeDescription) -> ReferencePage {
-    ReferencePage {
-        key: format!("{NODE}/{}", variant.name),
-        file_stem: format!("{NODE}/{}", variant.name),
-        sidebar_name: variant.name.to_owned(),
-        title: format!("`{NODE} {}`", variant.name),
-        lead: lead(variant.meaning),
-        details: options_section(&variant.entries),
-        example_uses: ExampleUses::TypedNode {
-            node: NODE,
-            type_name: variant.name,
-        },
     }
 }

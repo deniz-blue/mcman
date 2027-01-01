@@ -3,7 +3,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{Errors, KdlNamedNode, KdlRead, NodeDescription, Position};
 use mcman_model::{
     addons::{file::FileAddon, Addon, AddonSource},
-    manifest::{IncludedFrom, Line, PackageSelection},
+    manifest::{Line, PackageSelection},
     package::build::{steps::execute::ExecuteStep, PackageBuild},
     version::exact_version,
 };
@@ -26,10 +26,7 @@ pub fn entry_of(node: &KdlNode, id: EntryId, description: Option<&NodeDescriptio
         Line::Directory { path, .. } => path.to_string(),
         Line::Group(label) => label.clone().unwrap_or_default(),
         Line::Package(package) => package.name.clone(),
-        Line::Include(include) => match &include.pack().from {
-            IncludedFrom::Location(location) => location.to_string(),
-            IncludedFrom::Use(source) => entry_name(source),
-        },
+        Line::Include(include) => entry_name(&include.source),
         Line::Platform(_) | Line::Target(_) | Line::Meta(_) => {
             first_argument(node, description.name)
         }

@@ -8,22 +8,48 @@ Include a modpack
 platform minecraft version="1.21.1"
 platform fabric
 
-include packwiz "https://example.com/pack/pack.toml" // a hosted pack
-include mrpack {
-    use modrinth fabulously-optimized                // a pack from Modrinth
-    exclude modrinth sodium                          // without one of its mods
-    exclude file "config/sodium*"                    // or its files
+include modrinth fabulously-optimized {                  // a pack from Modrinth
+    exclude modrinth sodium                              // without one of its mods
+    exclude file "config/debugify.json"                  // or one of its files
 }
+include curseforge all-the-mods-10                       // needs a key
+include github "someone/their-pack" tag="1.2.0" asset="*.mrpack"
+include download "https://example.com/pack/pack.toml"    // a hosted pack
+include file "./my-pack.mrpack"                          // from disk
+include folder "../my-pack"                              // from disk
+include git "https://github.com/someone/their-pack" rev="main" path="packwiz/pack.toml"
 
-use modrinth lithium                                 // added on top
-use file "./server.properties"                       // replaces theirs
+use modrinth lithium                                     // added on top
+use file "./server.properties"                           // replaces theirs
 ```
 
-## Types
+## Sources
 
-| Type | Description |
+Written as in [`use`](/reference/use/).
+
+| Source | Description |
 | --- | --- |
-| [`mrpack`](/reference/include/mrpack) | Modrinth modpack (mrpack) |
-| [`curseforge`](/reference/include/curseforge) | CurseForge modpack |
-| [`packwiz`](/reference/include/packwiz) | packwiz modpack |
-| [`packweave`](/reference/include/packweave) | packweave modpack |
+| [`modrinth`](/reference/use/modrinth) | A Modrinth project |
+| [`curseforge`](/reference/use/curseforge) | CurseForge project |
+| [`github`](/reference/use/github) | GitHub release files |
+| [`maven`](/reference/use/maven) | Maven repository artifacts |
+| [`download`](/reference/use/download) | Download from URL |
+| [`jenkins`](/reference/use/jenkins) | Jenkins build artifacts |
+| [`file`](/reference/use/file) | Use a local file |
+| [`folder`](/reference/use/folder) | Use files from a local folder |
+| [`git`](/reference/use/git) | Clone git repository |
+
+## Options
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `path=` | Where the pack is in the git repository or folder | `pack.toml` or `modpack.json` at the top |
+
+## `exclude`
+
+Leaves something of the pack out
+
+| Option | Description | Default |
+| --- | --- | --- |
+| `<excluded by>` | What names the thing to leave out | required |
+| `<excluded>` | Project slug, or install path with `*` | required |

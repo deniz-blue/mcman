@@ -206,7 +206,7 @@ impl App {
             _ => HashSet::new(),
         };
         let offered: Vec<&AllowedValue> = match node {
-            ADDON => self
+            ADDON | "include" => self
                 .sources_offered()
                 .into_iter()
                 .filter_map(|source| {
@@ -256,13 +256,12 @@ impl App {
             .any(|one| one.kind == TargetType::Client);
 
         match node {
-            ADDON => self.ui.settings.add_from.type_name(),
             "target" if serves_plugins || has_a_client => "server",
             "target" => "client",
             "platform" if header.minecraft().is_none() => PlatformKind::Minecraft.type_name(),
             "platform" if header.platform_names().is_empty() => PlatformKind::NeoForge.type_name(),
             "platform" => PlatformKind::Fabric.type_name(),
-            _ => "packwiz",
+            _ => self.ui.settings.add_from.type_name(),
         }
     }
 }

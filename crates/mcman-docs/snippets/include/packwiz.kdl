@@ -1,2 +1,0 @@
-include packwiz "https://example.com/pack/pack.toml"   // from a URL
-include packwiz "../my-pack/pack.toml"                 // from disk

@@ -110,7 +110,7 @@ impl GitClone {
             .collect()
     }
 
-    pub async fn checked_out(&self) -> miette::Result<&Path> {
+    pub async fn checked_out(&self) -> Result<&Path, ProviderError> {
         self.checked_out
             .get_or_try_init(|| self.check_out())
             .await?;
@@ -118,7 +118,7 @@ impl GitClone {
         Ok(self.folder.path())
     }
 
-    async fn check_out(&self) -> miette::Result<()> {
+    async fn check_out(&self) -> Result<(), ProviderError> {
         self.git("checkout", &["checkout", "--quiet", "FETCH_HEAD"])
             .await?;
         let Some(found) = first_link_leaving(self.folder.path(), &[GIT_DIRECTORY])? else {

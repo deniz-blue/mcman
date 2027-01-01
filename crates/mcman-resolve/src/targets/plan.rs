@@ -1,4 +1,4 @@
-use mcman_io::{location::Location, relative_path::RelativePath};
+use mcman_io::relative_path::RelativePath;
 use mcman_kdl::Spanned;
 use mcman_model::{
     addons::Addon,
@@ -118,11 +118,11 @@ impl<'a> ResolvePlan<'a> {
         let includes = target.scope.includes.iter().map(|include| {
             let held = self.held.include(&include.value, platforms).cloned();
             let reusable = self.reuse.held(&include.value, held.as_ref());
-            let pack = include.value.pack();
-            let is_local = matches!(pack.location(), Some(Location::Path(_)));
+            let is_local = !include.value.source.is_pinned_by_lockfile();
             let may_have_changed = is_local && self.reuse.resolves();
             let reused = reusable.clone().filter(|locked| {
-                let mut looked_up = pack.excludes.iter().filter(|it| it.needs_lookup());
+                let excludes = include.value.excludes.iter();
+                let mut looked_up = excludes.filter(|it| it.needs_lookup());
 
                 !may_have_changed
                     && looked_up.all(|it| locked.input.contains_key(&it.lock_key(&[])))

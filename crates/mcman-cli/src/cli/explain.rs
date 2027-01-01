@@ -38,12 +38,7 @@ fn target_lines(target: &FlatTarget) -> Vec<String> {
         .platforms
         .iter()
         .map(|platform| EntryNodeKind::Platform.label(&platform.value))
-        .chain(
-            scope
-                .includes
-                .iter()
-                .map(|include| EntryNodeKind::Include.label(&include.value)),
-        )
+        .chain(scope.includes.iter().map(|include| include.value.label()))
         .chain(scope.directories.iter().flat_map(directory_lines))
         .map(|line| format!("  {line}"));
 

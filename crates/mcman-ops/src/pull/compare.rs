@@ -5,10 +5,9 @@ use std::{
 
 use mcman_io::{
     fs::{canonicalize_if_exists, metadata},
-    location::Location,
     relative_path::RelativePath,
 };
-use mcman_model::{lockfile::lockfile_path, manifest::Include};
+use mcman_model::lockfile::lockfile_path;
 use mcman_store::{ObjectKey, StoredObject};
 use miette::Result;
 
@@ -26,7 +25,9 @@ use crate::{
     },
 };
 use mcman_resolve::{
-    context::AppContext, local_sources::path_read_by, package_cache::object_file::ObjectFile,
+    context::AppContext,
+    local_sources::{pack_folder_or_file, path_read_by},
+    package_cache::object_file::ObjectFile,
     project::Project,
 };
 
@@ -199,19 +200,9 @@ async fn excluded_paths(project: &Project, folder: &Path) -> Result<Vec<PathBuf>
             .flat_map(|(package, _)| package.value.inputs.iter().map(|input| &input.value.source));
         let read = addons.chain(inputs).filter_map(path_read_by);
         paths.extend(read.map(|path| directory.join(path)));
-        for include in &flat.scope.includes {
-            let Some(location) = include.value.pack().location() else {
-                continue;
-            };
-            if let Location::Path(path) =
-                Location::Path(project.manifest_path.clone()).join(&location.to_string())?
-            {
-                if matches!(include.value, Include::Packwiz(_) | Include::Packweave(_)) {
-                    paths.extend(path.parent().map(PathBuf::from));
-                }
-                paths.push(path);
-            }
-        }
+        let includes = flat.scope.includes.iter();
+        let packs = includes.filter_map(|include| pack_folder_or_file(&include.value));
+        paths.extend(packs.map(|path| directory.join(path)));
     }
 
     let mut excluded = Vec::new();

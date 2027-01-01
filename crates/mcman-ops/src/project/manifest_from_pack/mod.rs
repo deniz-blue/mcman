@@ -1,11 +1,10 @@
 use mcman_io::location::Location;
 use mcman_model::{
-    addons::{download::DownloadAddon, Addon, AddonSource},
-    manifest::{Group, Include, IncludedPack, Manifest, PackFormat, Target, TargetMeta},
+    addons::{download::DownloadAddon, file::FileAddon, Addon, AddonSource},
+    manifest::{Group, Include, Manifest, Target, TargetMeta},
     platform::Platform,
     target::TargetEntry,
 };
-use mcman_modpack::packweave::MODPACK_JSON;
 use mcman_output::TaskHandle;
 use mcman_types::Side;
 use miette::Result;
@@ -17,14 +16,13 @@ use crate::{
         placed::{directories_of, PlacedAddon},
     },
 };
-use mcman_modpack::kind::ModpackKind;
 use mcman_resolve::{
     addon::ResolveContext,
     context::AppContext,
     entry_converter::EntryConverter,
     fetched_this_run::FetchedThisRun,
     identified::{AddonDownload, IdentifiedFile, IdentifiedFiles},
-    include::{read_pack_details, resolve_include},
+    include::{pack_file_name, pack_format, read_pack_details, resolve_include},
     package_cache::{cache_package, object_file::ObjectFile},
 };
 
@@ -53,8 +51,9 @@ impl ManifestFromPack {
         pack: &Location,
         parent: &TaskHandle,
     ) -> Result<Self> {
-        let include = include_of(pack);
-        let details = read_pack_details(ctx, manifest, include.kind(), pack).await?;
+        let include = include_of(pack)?;
+        let format = pack_format(ctx, manifest, pack).await?;
+        let details = read_pack_details(ctx, manifest, format, pack).await?;
         let platforms = platforms_of_loader_versions(&details.loader_versions)?;
         let this_run = FetchedThisRun::default();
         let context = ResolveContext {
@@ -77,7 +76,7 @@ impl ManifestFromPack {
         let target = Target {
             name: "pack".to_owned(),
             path: Some("./out/pack".into()),
-            kind: include.kind().into(),
+            kind: format.into(),
         };
         let written = Manifest {
             root: Group {
@@ -180,24 +179,19 @@ async fn placed_addons(
         .collect())
 }
 
-fn include_of(pack: &Location) -> Include {
-    let location = pack.clone();
-    let inside = match pack {
-        Location::Path(path) => ModpackKind::of_archive(path),
-        Location::Url(_) => None,
+fn include_of(pack: &Location) -> Result<Include> {
+    let source = match pack {
+        Location::Url(url) => AddonSource::Download(DownloadAddon {
+            url: url.to_string(),
+            path: pack_file_name(pack)?,
+            checksums: None,
+            size: None,
+        }),
+        Location::Path(from) => AddonSource::File(FileAddon {
+            from: from.clone(),
+            path: pack_file_name(pack)?,
+        }),
     };
-    let kind = inside.or_else(|| {
-        let name = pack.to_string();
-        if name.ends_with(".zip") {
-            Some(ModpackKind::CurseForge)
-        } else if name.ends_with(".mrpack") {
-            Some(ModpackKind::Mrpack)
-        } else {
-            name.ends_with(MODPACK_JSON)
-                .then_some(ModpackKind::Packweave)
-        }
-    });
 
-    kind.map_or(PackFormat::Packwiz, ModpackKind::format)
-        .holding(IncludedPack::at(location))
+    Ok(Include::of(source))
 }

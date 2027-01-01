@@ -12,7 +12,7 @@ pub(super) struct OldSpelling {
 
 impl<'a> Reader<'a, '_> {
     pub fn old_property(&mut self, name: &'static str) -> Option<&'a KdlValue> {
-        let entry = self.node.entry(name)?;
+        let entry = self.node.entry(name).filter(|_| !self.old.claims(name))?;
         self.old.claimed.push(name);
 
         Some(entry.value())

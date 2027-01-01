@@ -9,7 +9,7 @@ use mcman_io::{
     fs::{create_parent, write_atomically},
     location::Location,
 };
-use mcman_model::manifest::PackFormat;
+use mcman_model::manifest::{PackFormat, TargetType};
 use mcman_modpack::{packweave::MODPACK_JSON, packwiz::PACK_TOML};
 use mcman_output::TaskReporter;
 use miette::{bail, miette, Context, IntoDiagnostic, Result};
@@ -292,7 +292,7 @@ async fn export(
 }
 
 fn with_target(project: Project, format: PackFormat, output: &Path) -> Result<(Project, String)> {
-    let kind = format.type_name();
+    let kind = TargetType::from(format).type_name();
     let targets: BTreeMap<&str, bool> = project
         .flat
         .targets

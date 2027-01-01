@@ -188,10 +188,14 @@ fn build_of(entry: &TargetEntry) -> Result<Option<AddonBuild>> {
 
 fn checks_out(entry: &TargetEntry) -> bool {
     let inputs = entry.resolved.input.values();
+    let mut held_by_entry = inputs.chain([&entry.resolved]);
 
-    inputs
-        .chain([&entry.resolved])
-        .any(|held| matches!(held.addon, Some(AddonSource::Git(_))))
+    match entry.declared_as {
+        DeclaredAs::Use | DeclaredAs::Package(_) => {
+            held_by_entry.any(|held| matches!(held.addon, Some(AddonSource::Git(_))))
+        }
+        DeclaredAs::Include(_) => false,
+    }
 }
 
 async fn cached_files(ctx: &AppContext, hash: &PackageCacheKey) -> Result<Option<Vec<ObjectFile>>> {

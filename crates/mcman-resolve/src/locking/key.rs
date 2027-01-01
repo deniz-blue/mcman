@@ -2,7 +2,7 @@ use mcman_kdl::{KdlNamedNode, KdlNode};
 use mcman_model::{
     addons::{AddonMeta, AddonSource},
     lockfile::{key_of, line_of},
-    manifest::{Exclude, Include, IncludedFrom, IncludedPack, Package, PackageInput},
+    manifest::{Exclude, Include, Package, PackageInput},
     platform::{Platform, PlatformKind},
 };
 
@@ -71,19 +71,16 @@ impl LockKey for PackageInput {
 
 impl LockKey for Include {
     fn line_node(&self) -> KdlNode {
-        let whole = IncludedPack {
+        let unexcluded = Self {
             excludes: Vec::new(),
-            ..self.pack().clone()
+            ..self.clone()
         };
 
-        self.kind().holding(whole).to_named_kdl()
+        unexcluded.to_named_kdl()
     }
 
     fn asked_about(&self, platforms: &[Platform]) -> Vec<Platform> {
-        match &self.pack().from {
-            IncludedFrom::Use(source) => source.asked_about(platforms),
-            IncludedFrom::Location(_) => Vec::new(),
-        }
+        self.source.asked_about(platforms)
     }
 }
 

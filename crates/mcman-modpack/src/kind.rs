@@ -97,9 +97,12 @@ impl ModpackKind {
     }
 
     pub fn of_zip(reader: impl Read + Seek) -> Option<Self> {
-        let mut archive = ZipArchive::new(reader).ok()?;
+        Self::all_in_zip(reader)?.first().copied()
+    }
 
-        PREFERENCE.into_iter().find(|kind| {
+    pub fn all_in_zip(reader: impl Read + Seek) -> Option<Vec<Self>> {
+        let mut archive = ZipArchive::new(reader).ok()?;
+        let found = PREFERENCE.into_iter().filter(|kind| {
             let mut bytes = Vec::new();
             let read = archive
                 .by_name(kind.manifest_name())
@@ -107,7 +110,9 @@ impl ModpackKind {
                 .and_then(|mut entry| entry.read_to_end(&mut bytes).ok());
 
             read.is_some() && kind.is_the_manifest(&bytes)
-        })
+        });
+
+        Some(found.collect())
     }
 
     pub fn files_of_unpacked(self, folder: &Path) -> Result<Vec<String>> {

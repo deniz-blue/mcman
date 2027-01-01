@@ -141,13 +141,7 @@ fn target_type(entry: &Entry) -> String {
 }
 
 pub(super) fn format_icon(entry: &Entry) -> Option<Icon> {
-    let format = if let Item::Line(ManifestLine::Include(include)) = &entry.item {
-        include.kind().type_name()
-    } else {
-        entry.target()?.kind.type_name()
-    };
-
-    Icon::of_format_named(format)
+    Icon::of_format_named(entry.target()?.kind.type_name())
 }
 
 pub(crate) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
@@ -180,6 +174,11 @@ fn source_icon(app: &App, entry: &Entry) -> Option<Icon> {
     match &entry.item {
         Item::Addon(_) if entry.is_copied_folder() => Some(folder_icon(app.tree.is_open(entry))),
         Item::Line(ManifestLine::Platform(_)) => Icon::of_platform_named(&entry.name),
+        Item::Line(ManifestLine::Include(include)) => Some(addon_icon(
+            include.source.kind(),
+            &entry.name,
+            app.tree.is_open(entry),
+        )),
         Item::Addon(_) => Some(addon_icon(
             entry.addon_kind()?,
             &entry.name,
@@ -322,10 +321,7 @@ fn push_title(
         spans.push(Span::styled(mark, tint));
         spans.push(Span::raw(" "));
     } else {
-        let might_have_a_format = matches!(
-            entry.item,
-            Item::Line(ManifestLine::Include(_) | ManifestLine::Target(_))
-        );
+        let might_have_a_format = matches!(entry.item, Item::Line(ManifestLine::Target(_)));
         if icons.has_pictures() && has_formats && might_have_a_format {
             spans.push(Span::raw(ROOM_WITHOUT_A_FORMAT));
         }
@@ -580,7 +576,7 @@ fn source(app: &App, entry: &Entry) -> String {
     let icons = app.ui.icons();
     let written = || {
         if let Item::Line(ManifestLine::Include(include)) = &entry.item {
-            include.kind().type_name()
+            include.source.type_name()
         } else {
             entry.addon_kind().map_or("", AddonKind::type_name)
         }

@@ -127,7 +127,6 @@ impl KdlPack {
     }
 
     pub fn takes(&self, entry: &Entry) -> Vec<&'static str> {
-        let has_its_source = matches!(entry.item, Item::Line(Line::Include(_)));
         let is_in_a_package = Entry::lineage(&self.analysis.entries, &entry.id)
             .into_iter()
             .flatten()
@@ -138,7 +137,6 @@ impl KdlPack {
 
         taken
             .map(|child| child.name)
-            .filter(|child| !(has_its_source && *child == Addon::NODE_NAME))
             .filter(|child| !(is_in_a_package && *child == Package::NODE_NAME))
             .collect()
     }

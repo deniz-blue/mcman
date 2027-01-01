@@ -135,7 +135,7 @@ pub struct IncludeKey<'a> {
 
 impl PartialEq for IncludeKey<'_> {
     fn eq(&self, other: &Self) -> bool {
-        self.key == other.key && self.declared.pack().excludes == other.declared.pack().excludes
+        self.key == other.key && self.declared.excludes == other.declared.excludes
     }
 }
 

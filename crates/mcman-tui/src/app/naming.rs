@@ -89,12 +89,12 @@ impl Naming {
     }
 
     pub fn hint(&self) -> &str {
-        let location = match self.node {
-            "include" => "path or URL",
+        let wanted = match self.node {
+            "include" => self.field.as_str(),
             _ => "",
         };
 
-        self.when_empty.as_deref().unwrap_or(location)
+        self.when_empty.as_deref().unwrap_or(wanted)
     }
 
     pub fn highlighted(&self) -> Option<usize> {

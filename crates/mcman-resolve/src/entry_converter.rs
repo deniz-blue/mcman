@@ -55,7 +55,7 @@ impl EntryConverter<'_> {
         include: &Include,
         locked: &Entry,
     ) -> Result<Vec<TargetEntry>, ProviderError> {
-        let mut exclusion = Exclusion::of(&include.pack().excludes, locked)?;
+        let mut exclusion = Exclusion::of(&include.excludes, locked)?;
         let kept: Vec<&File> = locked
             .output
             .iter()
@@ -111,7 +111,6 @@ impl EntryConverter<'_> {
 
     pub fn lockfile_entry_of_include(&self, include: &Include, resolved: &Entry) -> Entry {
         let excluded: Vec<String> = include
-            .pack()
             .excludes
             .iter()
             .map(|exclude| exclude.lock_key(&[]))

@@ -2,8 +2,7 @@ use kdl::KdlValue;
 use mcman_edit::{
     kdl::blank_fields, AllowedValue, Edit, Entry, EntryField, FieldKind, InsertionPoint, Item,
 };
-use mcman_editing::addable::addable_kind;
-use mcman_model::{manifest::Line, project_kind::ProjectKind};
+use mcman_model::{addons::AddonKind, manifest::Line, project_kind::ProjectKind};
 
 use crate::{
     app::{add_menu::MenuChoice, pack::KnownPack, App, Folder, NameToType},
@@ -91,7 +90,10 @@ pub(super) fn variants_of(node: &str) -> Option<(String, Vec<AllowedValue>)> {
 
 pub(super) fn logo_of_variant(node: &str, variant: &str) -> Option<Icon> {
     match node {
-        ADDON => addable_kind(variant).map(|source| addon_icon(source, "", false)),
+        ADDON | "include" => AddonKind::ALL
+            .iter()
+            .find(|source| source.type_name() == variant)
+            .map(|source| addon_icon(*source, "", false)),
         "platform" => Icon::of_platform_named(variant),
         _ => Icon::of_format_named(variant),
     }

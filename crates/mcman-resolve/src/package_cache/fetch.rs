@@ -7,7 +7,7 @@ use mcman_io::{
 use mcman_model::{
     addons::{install::InstallKind, AddonSource},
     lockfile::File,
-    manifest::{Include, PackFormat},
+    manifest::Include,
     target::{DeclaredAs, TargetEntry},
 };
 use mcman_output::TaskHandle;
@@ -15,9 +15,9 @@ use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
     context::AppContext,
-    include::beside_pack,
+    include::{beside_pack, on_disk::pack_on_disk},
     package_cache::{
-        download::{download_object, find_or_copy_into_store},
+        download::{download_object, find_or_copy_into_store, is_a_zip},
         extract::extract_files,
         object_file::ObjectFile,
     },
@@ -39,13 +39,15 @@ impl EntryFetch<'_> {
     pub async fn outputs(&self, task: impl FnOnce() -> TaskHandle) -> Result<Vec<ObjectFile>> {
         let output = &self.entry.resolved.output;
         if let DeclaredAs::Include(include) = &self.entry.declared_as {
-            let is_a_zip = matches!(include.kind(), PackFormat::Mrpack | PackFormat::CurseForge);
-            if is_a_zip && output.iter().all(|file| file.url.is_none()) {
-                let pack = self.pack_of(include)?;
+            if !output.is_empty() && output.iter().all(|file| file.url.is_none()) {
+                let pack = self.pack_of(include).await?;
                 let location = self.manifest.join(&pack.location.to_string())?;
                 let checksums = pack.file.checksums.as_ref();
+                let stored = find_or_copy_into_store(self.ctx, &location, checksums).await?;
 
-                return extract_files(self.ctx, location, checksums, output, task()).await;
+                if is_a_zip(self.ctx, &stored.key)? {
+                    return extract_files(self.ctx, location, checksums, output, task()).await;
+                }
             }
         }
 
@@ -161,7 +163,7 @@ impl EntryFetch<'_> {
     }
 
     async fn beside(&self, include: &Include, file: &File) -> Result<ObjectFile> {
-        let pack = self.pack_of(include)?;
+        let pack = self.pack_of(include).await?;
         let named = beside_pack(&pack.location.to_string(), file.source());
         let location = self.manifest.join(&named)?;
         let checksums = file.checksums.as_ref();
@@ -173,15 +175,17 @@ impl EntryFetch<'_> {
         })
     }
 
-    fn pack_of(&self, include: &Include) -> Result<Pack> {
+    async fn pack_of(&self, include: &Include) -> Result<Pack> {
         let missing = || miette!("`{}` has no pack file locked", self.entry.label);
         let mut inputs = self.entry.resolved.input.values();
-        let file = inputs
-            .find_map(|input| input.output.first())
-            .ok_or_else(missing)?
-            .clone();
-        let location = match include.pack().location() {
-            Some(written) => written,
+        let input = inputs
+            .find(|input| !input.output.is_empty())
+            .ok_or_else(missing)?;
+        let file = input.output.first().ok_or_else(missing)?.clone();
+        let exact = input.addon.as_ref().unwrap_or(&include.source);
+        let on_disk = pack_on_disk(self.ctx, self.manifest, include, exact).await?;
+        let location = match on_disk {
+            Some(location) => location,
             None => Location::from(file.url.clone().ok_or_else(missing)?),
         };
 

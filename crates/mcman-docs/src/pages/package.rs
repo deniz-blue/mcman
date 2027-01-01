@@ -15,7 +15,7 @@ pub fn page(package: &NodeDescription) -> ReferencePage {
     page
 }
 
-fn inner_nodes(parent: &NodeDescription) -> String {
+pub(super) fn inner_nodes(parent: &NodeDescription) -> String {
     parent
         .children
         .iter()

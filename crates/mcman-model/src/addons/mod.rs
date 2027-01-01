@@ -153,6 +153,27 @@ impl AddonKind {
         (self == Self::PaperMc).then_some(Side::Server)
     }
 
+    pub const fn gives_modpacks(self) -> bool {
+        match self {
+            Self::Modrinth
+            | Self::CurseForge
+            | Self::GitHub
+            | Self::Maven
+            | Self::Jenkins
+            | Self::Download
+            | Self::File
+            | Self::Folder
+            | Self::Git => true,
+            Self::Hangar
+            | Self::Spigot
+            | Self::PaperMc
+            | Self::Fabric
+            | Self::NeoForge
+            | Self::Forge
+            | Self::BuildTools => false,
+        }
+    }
+
     pub const fn source_name(self) -> &'static str {
         match self {
             Self::Modrinth => "Modrinth",

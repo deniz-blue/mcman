@@ -183,26 +183,7 @@
     },
     {
       "text": "include",
-      "link": "/reference/include/",
-      "collapsed": true,
-      "items": [
-        {
-          "text": "mrpack",
-          "link": "/reference/include/mrpack"
-        },
-        {
-          "text": "curseforge",
-          "link": "/reference/include/curseforge"
-        },
-        {
-          "text": "packwiz",
-          "link": "/reference/include/packwiz"
-        },
-        {
-          "text": "packweave",
-          "link": "/reference/include/packweave"
-        }
-      ]
+      "link": "/reference/include/"
     },
     {
       "text": "group",

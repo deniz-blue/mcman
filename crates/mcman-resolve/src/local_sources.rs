@@ -3,13 +3,11 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-use mcman_io::location::Location;
 use mcman_kdl::KdlRead;
 use mcman_model::{
     addons::AddonSource,
-    manifest::{Group, Manifest},
+    manifest::{Group, Include, Manifest},
 };
-use mcman_modpack::{packweave::MODPACK_JSON, packwiz::PACK_TOML};
 use miette::{IntoDiagnostic, Result};
 
 #[derive(Debug, Default)]
@@ -46,6 +44,18 @@ pub fn path_read_by(source: &AddonSource) -> Option<&Path> {
     }
 }
 
+pub fn pack_folder_or_file(include: &Include) -> Option<&Path> {
+    let path = path_read_by(&include.source)?;
+    let is_a_folder_pack = path
+        .extension()
+        .is_some_and(|extension| extension == "toml" || extension == "json");
+
+    match path.parent() {
+        Some(folder) if is_a_folder_pack => Some(folder),
+        _ => Some(path),
+    }
+}
+
 fn collect(group: &Group, named: &mut BTreeSet<PathBuf>) {
     for directory in &group.directories {
         let addons = directory.addons.iter().map(|addon| &addon.value.source);
@@ -56,18 +66,9 @@ fn collect(group: &Group, named: &mut BTreeSet<PathBuf>) {
         let read = addons.chain(inputs).filter_map(path_read_by);
         named.extend(read.map(Path::to_owned));
     }
-    for include in &group.includes {
-        let Some(Location::Path(path)) = include.value.pack().location() else {
-            continue;
-        };
-        let is_a_folder_pack = path
-            .file_name()
-            .is_some_and(|name| name == PACK_TOML || name == MODPACK_JSON);
-        match path.parent() {
-            Some(folder) if is_a_folder_pack => named.insert(folder.to_owned()),
-            _ => named.insert(path.clone()),
-        };
-    }
+    let includes = group.includes.iter();
+    let packs = includes.filter_map(|include| pack_folder_or_file(&include.value));
+    named.extend(packs.map(Path::to_owned));
     for subgroup in &group.subgroups {
         collect(&subgroup.value, named);
     }
