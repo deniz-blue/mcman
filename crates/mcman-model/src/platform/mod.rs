@@ -223,7 +223,7 @@ impl PlatformKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Platform {
     pub kind: PlatformKind,
     pub version: Option<String>,

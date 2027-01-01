@@ -11,7 +11,8 @@ impl ResolveContext<'_> {
         requested: Option<&str>,
         property: &'static str,
     ) -> Result<&'a T, ProviderError> {
-        let Some(kind) = self.mod_or_plugin_folder() else {
+        let here = self.folder_on_platforms();
+        let Some(kind) = here.mod_or_plugin_folder() else {
             return select_by_name(files, name_of, requested, property);
         };
         let fitting: Vec<&T> = files
@@ -23,7 +24,7 @@ impl ResolveContext<'_> {
             if let Some(file) = files.first() {
                 let way_out = format!("Name one with `{property}=` to take it anyway.");
 
-                return Err(self.no_build(kind, name_of(file), way_out));
+                return Err(here.no_build(kind, name_of(file), way_out));
             }
         }
 

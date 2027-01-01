@@ -11,13 +11,15 @@ use mcman_model::{
 use mcman_output::TaskHandle;
 
 use crate::{
-    context::AppContext, error::ProviderError, fetched_this_run::FetchedThisRun, Resolved,
+    addon::folder_on_platforms::FolderOnPlatforms, context::AppContext, error::ProviderError,
+    fetched_this_run::FetchedThisRun, Resolved,
 };
 
 pub mod buildtools;
 pub mod curseforge;
 pub mod download;
 pub mod fabric;
+pub mod folder_on_platforms;
 pub mod forge;
 pub mod github;
 mod hangar;
@@ -60,48 +62,18 @@ impl ResolveContext<'_> {
         exact(&Platform::of_kind(self.platforms, kind)?.version)
     }
 
-    fn mod_or_plugin_folder(&self) -> Option<ProjectKind> {
-        ProjectKind::mod_or_plugin_folder(&self.folder.to_string())
-    }
-
-    fn loaders_in_folder(&self) -> Result<Vec<String>, ProviderError> {
-        let declared = Platform::loaders(self.platforms);
-        let fitting = ProjectKind::loaders_fitting_folder(&self.folder.to_string(), &declared);
-
-        match self.mod_or_plugin_folder() {
-            Some(kind) if fitting.is_empty() && !declared.is_empty() => {
-                Err(ProviderError::NoPlatformForFolder {
-                    folder: self.folder.to_string(),
-                    kind: kind.name(),
-                    needed: match kind {
-                        ProjectKind::Plugin => "plugin server",
-                        _ => "mod loader",
-                    },
-                })
-            }
-            _ => Ok(fitting),
-        }
-    }
-
-    fn narrowed_by_folder(&self, loaders: &[String]) -> Option<ProjectKind> {
-        let left_some_out =
-            !loaders.is_empty() && loaders.len() < Platform::loaders(self.platforms).len();
-
-        self.mod_or_plugin_folder().filter(|_| left_some_out)
-    }
-
-    fn no_build(&self, kind: ProjectKind, name: &str, way_out: impl Into<String>) -> ProviderError {
-        ProviderError::NoBuildForFolder {
-            folder: self.folder.to_string().into(),
-            kind: kind.name(),
-            name: name.into(),
-            way_out: way_out.into(),
+    pub fn folder_on_platforms(&self) -> FolderOnPlatforms {
+        FolderOnPlatforms {
+            platforms: self.platforms.to_vec(),
+            folder: self.folder.clone(),
         }
     }
 
     fn refuse_mods_folder(&self, name: &str, way_out: &'static str) -> Result<(), ProviderError> {
-        match self.mod_or_plugin_folder() {
-            Some(ProjectKind::Mod) => Err(self.no_build(ProjectKind::Mod, name, way_out)),
+        let here = self.folder_on_platforms();
+
+        match here.mod_or_plugin_folder() {
+            Some(ProjectKind::Mod) => Err(here.no_build(ProjectKind::Mod, name, way_out)),
             _ => Ok(()),
         }
     }

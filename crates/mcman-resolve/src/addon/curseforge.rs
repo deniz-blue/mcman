@@ -157,10 +157,12 @@ impl<'a> CurseForgeLookup<'a> {
     }
 
     fn loaders(&self) -> Result<Vec<String>, ProviderError> {
+        let here = self.context.folder_on_platforms();
+
         match self.project.class_id {
-            Some(CurseForgeClass::Mods) => self.context.loaders_in_folder(),
+            Some(CurseForgeClass::Mods) => here.loaders_in_folder(),
             Some(CurseForgeClass::BukkitPlugins)
-                if self.context.mod_or_plugin_folder() == Some(ProjectKind::Mod) =>
+                if here.mod_or_plugin_folder() == Some(ProjectKind::Mod) =>
             {
                 Err(self.no_build(ProjectKind::Mod))
             }
@@ -171,11 +173,15 @@ impl<'a> CurseForgeLookup<'a> {
     fn no_build(&self, kind: ProjectKind) -> ProviderError {
         let way_out = "Move it to the folder its builds are for.";
 
-        self.context.no_build(kind, &self.project.slug, way_out)
+        let here = self.context.folder_on_platforms();
+
+        here.no_build(kind, &self.project.slug, way_out)
     }
 
     fn none_fits(&self, loaders: &[String]) -> ProviderError {
-        if let Some(kind) = self.context.narrowed_by_folder(loaders) {
+        let here = self.context.folder_on_platforms();
+
+        if let Some(kind) = here.narrowed_by_folder(loaders) {
             return self.no_build(kind);
         }
 
