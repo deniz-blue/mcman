@@ -117,7 +117,7 @@ fn add_node(
             .child(name)
             .is_some_and(|description| !description.children.is_empty());
     if is_written_with_a_block {
-        line.ensure_children();
+        add_block(&mut line);
     }
     let id = draft.put_line(place, &line.to_string())?;
     for (field, value) in fields {
@@ -148,11 +148,18 @@ fn add(
     if let Some(folder) = new_folder {
         let mut directory = KdlNode::new(Directory::NODE_NAME);
         directory.push(folder);
-        directory.ensure_children();
+        add_block(&mut directory);
         place = InsertionPoint::Into(draft.put_line(&place, &directory.to_string())?);
     }
 
     draft.put_line(&place, &use_node(&addon.source, side).to_string())
+}
+
+fn add_block(line: &mut KdlNode) {
+    line.ensure_children();
+    if let Some(format) = line.format_mut() {
+        format.before_children = " ".to_owned();
+    }
 }
 
 fn directory_for(entries: &[Entry], addon: &NewAddon) -> Option<EntryId> {
