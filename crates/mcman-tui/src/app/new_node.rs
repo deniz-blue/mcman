@@ -64,25 +64,27 @@ pub struct MenuChoice {
     pub letter: Option<char>,
 }
 
-const fn kind(
-    node: &'static str,
-    label: &'static str,
-    icon: Icon,
-    letter: char,
-    words: &'static str,
-) -> MenuChoice {
-    MenuChoice {
-        node,
-        variant: None,
-        icon,
-        logo: None,
-        label,
-        words,
-        letter: Some(letter),
+impl MenuChoice {
+    const fn of_node(
+        node: &'static str,
+        label: &'static str,
+        icon: Icon,
+        letter: char,
+        words: &'static str,
+    ) -> Self {
+        Self {
+            node,
+            variant: None,
+            icon,
+            logo: None,
+            label,
+            words,
+            letter: Some(letter),
+        }
     }
 }
 
-const ADDON_CHOICE: MenuChoice = kind(
+const ADDON_CHOICE: MenuChoice = MenuChoice::of_node(
     ADDON,
     "addon",
     Icon::Box,
@@ -92,35 +94,35 @@ const ADDON_CHOICE: MenuChoice = kind(
 
 const KINDS: [MenuChoice; 6] = [
     ADDON_CHOICE,
-    kind(
+    MenuChoice::of_node(
         "dir",
         "folder",
         Icon::FolderClosed,
         'f',
         "mods, config, resourcepacks…",
     ),
-    kind(
+    MenuChoice::of_node(
         "group",
         "group",
         Icon::Group,
         'g',
         "its own targets and platforms",
     ),
-    kind(
+    MenuChoice::of_node(
         "target",
         "target",
         Icon::Target,
         't',
         "server, client, mrpack, packwiz…",
     ),
-    kind(
+    MenuChoice::of_node(
         "platform",
         "platform",
         Icon::Platform,
         'p',
         "NeoForge, Fabric, Paper…",
     ),
-    kind("include", "include", Icon::Include, 'i', "another modpack"),
+    MenuChoice::of_node("include", "include", Icon::Include, 'i', "another modpack"),
 ];
 
 pub struct AddMenu {
@@ -160,17 +162,6 @@ fn folders_in_use(entries: &[Entry]) -> Vec<String> {
 struct NewNode {
     written: Vec<(String, KdlValue)>,
     to_type: Option<NameToType>,
-}
-
-impl NameToType {
-    fn suggesting(field: String, already_typed: &str, when_empty: Option<String>) -> Self {
-        Self {
-            field,
-            already_typed: already_typed.to_owned(),
-            when_empty,
-            folders: Vec::new(),
-        }
-    }
 }
 
 fn text(name: &str, value: impl Into<String>) -> (String, KdlValue) {
@@ -344,13 +335,12 @@ impl App {
         let choices: Vec<MenuChoice> = offered
             .into_iter()
             .map(|variant| MenuChoice {
-                node,
                 variant: Some(variant.name),
-                icon: kind.icon,
                 logo: logo_of_variant(node, variant.name),
                 label: variant.name,
                 words: "",
                 letter: None,
+                ..kind
             })
             .collect();
         let usual = self.usual_variant(node, container);
@@ -366,8 +356,6 @@ impl App {
             selected,
         })));
     }
-
-    // A target may declare each platform once, however many groups it is under.
 
     fn usual_variant(&self, node: &str, container: &Entry) -> &'static str {
         let header = self.pack.header_of(Some(container));
@@ -415,7 +403,7 @@ impl App {
                 .into_iter()
                 .find(|field| field.required && field.value.is_none())?;
 
-            Some(NameToType::suggesting(missing.name, "", None))
+            Some(NameToType::new(missing.name, "", None))
         };
         if let Some(wanted) = to_type.or_else(first_missing) {
             self.ask_for_the_name(node, id, undo_to, wanted);
@@ -472,7 +460,7 @@ impl AddMenu {
             ("dir", _) => {
                 let to_type = NameToType {
                     folders: Self::folders_to_suggest(pack, container),
-                    ..NameToType::suggesting(first.clone(), "", None)
+                    ..NameToType::new(first.clone(), "", None)
                 };
 
                 (vec![text(&first, NAMELESS_FOLDER)], Some(to_type))
@@ -482,7 +470,7 @@ impl AddMenu {
                     Entry::walk(&pack.entries).any(|entry| entry.is_a_group() && entry.name == name)
                 };
                 let name = unused_name("group", taken);
-                let to_type = NameToType::suggesting(first.clone(), "", Some(name.clone()));
+                let to_type = NameToType::new(first.clone(), "", Some(name.clone()));
 
                 (vec![text(&first, name)], Some(to_type))
             }
@@ -490,7 +478,7 @@ impl AddMenu {
                 let taken =
                     |name: &str| pack.header.targets.iter().any(|target| target.name == name);
                 let name = unused_name(variant, taken);
-                let to_type = NameToType::suggesting(first.clone(), &name, Some(name.clone()));
+                let to_type = NameToType::new(first.clone(), &name, Some(name.clone()));
                 let written = vec![
                     text(&first, name.clone()),
                     text("path", build_path(&name)),

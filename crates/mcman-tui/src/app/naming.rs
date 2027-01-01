@@ -47,6 +47,17 @@ pub(crate) struct NameToType {
     pub folders: Vec<Folder>,
 }
 
+impl NameToType {
+    pub(crate) fn new(field: String, already_typed: &str, when_empty: Option<String>) -> Self {
+        Self {
+            field,
+            already_typed: already_typed.to_owned(),
+            when_empty,
+            folders: Vec::new(),
+        }
+    }
+}
+
 pub struct Naming {
     pub id: EntryId,
     pub node: &'static str,
