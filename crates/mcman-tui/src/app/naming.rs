@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use mcman_edit::{introduced_problems, kdl::KdlPack, Edit, EntryId, PackDocument};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent},
@@ -23,9 +25,19 @@ use crate::{
     },
 };
 
+#[derive(Clone)]
 pub struct Folder {
-    pub path: String,
+    pub path: Cow<'static, str>,
     pub words: &'static str,
+}
+
+impl Folder {
+    pub(crate) const fn new(path: &'static str, words: &'static str) -> Self {
+        Self {
+            path: Cow::Borrowed(path),
+            words,
+        }
+    }
 }
 
 pub(crate) struct NameToType {
@@ -60,7 +72,9 @@ impl Naming {
     }
 
     fn suggested_path(&self, at: usize) -> Option<String> {
-        self.suggestions().get(at).map(|folder| folder.path.clone())
+        self.suggestions()
+            .get(at)
+            .map(|folder| folder.path.to_string())
     }
 
     pub fn hint(&self) -> &str {

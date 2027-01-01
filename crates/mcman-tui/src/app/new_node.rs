@@ -36,21 +36,21 @@ const ADDON: &str = "use";
 const BUILD_FOLDER: &str = "./build";
 const NAMELESS_FOLDER: &str = "folder";
 
-const MOD_PACK_FOLDERS: [(&str, &str); 8] = [
-    ("mods", "mod jars"),
-    ("config", "mod settings"),
-    ("resourcepacks", "textures"),
-    ("shaderpacks", "shaders"),
-    ("datapacks", ""),
-    ("defaultconfigs", "starting settings"),
-    ("kubejs", "scripts"),
-    ("kubejs/config", ""),
+const MOD_PACK_FOLDERS: [Folder; 8] = [
+    Folder::new("mods", "mod jars"),
+    Folder::new("config", "mod settings"),
+    Folder::new("resourcepacks", "textures"),
+    Folder::new("shaderpacks", "shaders"),
+    Folder::new("datapacks", ""),
+    Folder::new("defaultconfigs", "starting settings"),
+    Folder::new("kubejs", "scripts"),
+    Folder::new("kubejs/config", ""),
 ];
 
-const PLUGIN_SERVER_FOLDERS: [(&str, &str); 3] = [
-    ("plugins", "plugin jars"),
-    ("config", "server settings"),
-    ("world/datapacks", ""),
+const PLUGIN_SERVER_FOLDERS: [Folder; 3] = [
+    Folder::new("plugins", "plugin jars"),
+    Folder::new("config", "server settings"),
+    Folder::new("world/datapacks", ""),
 ];
 
 #[derive(Clone, Copy)]
@@ -145,15 +145,16 @@ pub(crate) fn build_path(name: &str) -> String {
     format!("{BUILD_FOLDER}/{name}")
 }
 
-fn folders_in_use(entries: &[Entry], found: &mut Vec<String>) {
-    for entry in Entry::walk(entries) {
-        if entry.is_a_directory() {
-            let folder = entry.inner_folder();
-            if !folder.is_empty() && !found.contains(&folder) {
-                found.push(folder);
-            }
+fn folders_in_use(entries: &[Entry]) -> Vec<String> {
+    let mut found = Vec::new();
+    for entry in Entry::walk(entries).filter(|entry| entry.is_a_directory()) {
+        let folder = entry.inner_folder();
+        if !folder.is_empty() && !found.contains(&folder) {
+            found.push(folder);
         }
     }
+
+    found
 }
 
 struct NewNode {
@@ -446,21 +447,22 @@ impl AddMenu {
             return Vec::new();
         }
         let header = pack.header_of(Some(container));
-        let known: &[(&str, &str)] = match ProjectKind::in_folder("", &header.loaders) {
+        let known: &[Folder] = match ProjectKind::in_folder("", &header.loaders) {
             ProjectKind::Plugin => &PLUGIN_SERVER_FOLDERS,
-            _ => &MOD_PACK_FOLDERS,
+            ProjectKind::Mod
+            | ProjectKind::ResourcePack
+            | ProjectKind::Shader
+            | ProjectKind::DataPack => &MOD_PACK_FOLDERS,
         };
-        let mut used = Vec::new();
-        folders_in_use(&pack.entries, &mut used);
-        used.retain(|folder| known.iter().all(|(path, _)| path != folder));
+        let used = folders_in_use(&pack.entries)
+            .into_iter()
+            .filter(|path| known.iter().all(|folder| folder.path != *path))
+            .map(|path| Folder {
+                path: path.into(),
+                words: "",
+            });
 
-        let known = known.iter().map(|(path, words)| Folder {
-            path: (*path).to_owned(),
-            words,
-        });
-        let used = used.into_iter().map(|path| Folder { path, words: "" });
-
-        known.chain(used).collect()
+        known.iter().cloned().chain(used).collect()
     }
 
     fn node_for(pack: &KnownPack, choice: &MenuChoice, container: &Entry) -> Option<NewNode> {
