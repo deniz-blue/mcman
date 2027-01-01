@@ -36,7 +36,7 @@ use crate::{
 #[async_trait]
 impl ResolveAddon for ModrinthAddon {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
-        let lookup = ModrinthLookup::new(context.app, self, context.platforms)?;
+        let lookup = ModrinthLookup::new(context.app, self, context.platforms).await?;
         let version = lookup.chosen_version().await?;
 
         lookup.resolved(&version).await
@@ -64,7 +64,7 @@ pub struct ModrinthLookup<'a> {
 }
 
 impl<'a> ModrinthLookup<'a> {
-    pub fn new(
+    pub async fn new(
         app: &'a AppContext,
         addon: &'a ModrinthAddon,
         platforms: &'a [Platform],
@@ -72,16 +72,19 @@ impl<'a> ModrinthLookup<'a> {
         if platforms.is_empty() {
             return Err(ProviderError::PlatformRequired);
         }
-        let loaders = match &addon.loader {
-            Some(loader) => vec![loader.clone()],
-            None => Platform::loaders(platforms),
-        };
+        let client = app.modrinth();
+        let project = ModrinthProjectId(addon.id.clone());
+        let written = addon.loader.as_deref();
+        let loaders = app
+            .modrinth_projects
+            .loaders_to_filter_by(&client, &project, written, Platform::loaders(platforms))
+            .await?;
 
         Ok(Self {
             app,
             addon,
             platforms,
-            client: app.modrinth(),
+            client,
             loaders,
         })
     }

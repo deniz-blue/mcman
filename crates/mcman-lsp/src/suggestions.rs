@@ -150,6 +150,7 @@ async fn spigot_versions(context: &AppContext, place: &CompletionSite) -> Vec<Su
             version: None,
         }),
         kind: ProjectKind::Plugin,
+        written_loader: None,
         loaders: Vec::new(),
         minecraft: None,
     };

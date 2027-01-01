@@ -75,15 +75,18 @@ fn update_all(entries: &PackEntries) -> Option<QuickFix> {
 async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Option<QuickFix> {
     let modrinth = entry.modrinth().filter(|_| !entry.is_pinned())?;
     let header = entries.header();
-    let loaders = match &modrinth.loader {
-        Some(loader) => vec![loader.clone()],
-        None => header.loaders.clone(),
-    };
     let locked = exact_version(modrinth.version.as_deref());
     let request = locked.map_or_else(|| entry.version_request(), VersionRequest::Exact);
-    let found = release_taken(context, &modrinth.id, loaders, header.minecraft(), request)
-        .await
-        .ok()??;
+    let found = release_taken(
+        context,
+        &modrinth.id,
+        modrinth.loader.as_deref(),
+        header.loaders.clone(),
+        header.minecraft(),
+        request,
+    )
+    .await
+    .ok()??;
     let title = format!("Pin {} to {}", entry.name, found.release.version_number);
     let edit = Edit::Pin {
         id: entry.id.clone(),

@@ -82,19 +82,23 @@ pub(super) fn release_of(version: &ModrinthVersion) -> Option<ReleaseFile> {
 pub(super) async fn compatible_versions(
     ctx: &AppContext,
     project: &str,
-    loaders: Vec<String>,
+    written_loader: Option<&str>,
+    otherwise: Vec<String>,
     minecraft: Option<&str>,
 ) -> Result<Vec<ModrinthVersion>> {
     let client = ctx.modrinth();
+    let id = ModrinthProjectId(project.to_owned());
+    let loaders = ctx
+        .modrinth_projects
+        .loaders_to_filter_by(&client, &id, written_loader, otherwise)
+        .await
+        .into_diagnostic()?;
     let query = ModrinthVersionQuery {
         loaders,
         game_versions: minecraft.map(str::to_owned).into_iter().collect(),
         featured: None,
     };
-    let versions = client
-        .versions(&ModrinthProjectId(project.to_owned()), &query)
-        .await
-        .into_diagnostic()?;
+    let versions = client.versions(&id, &query).await.into_diagnostic()?;
 
     Ok(versions.unwrap_or_default())
 }
@@ -102,10 +106,11 @@ pub(super) async fn compatible_versions(
 pub async fn releases_of(
     ctx: &AppContext,
     project: &str,
-    loaders: Vec<String>,
+    written_loader: Option<&str>,
+    otherwise: Vec<String>,
     minecraft: Option<&str>,
 ) -> Result<Vec<DatedRelease>> {
-    let versions = compatible_versions(ctx, project, loaders, minecraft).await?;
+    let versions = compatible_versions(ctx, project, written_loader, otherwise, minecraft).await?;
 
     Ok(versions.iter().filter_map(dated_release).collect())
 }
@@ -113,11 +118,12 @@ pub async fn releases_of(
 pub async fn release_taken(
     ctx: &AppContext,
     project: &str,
-    loaders: Vec<String>,
+    written_loader: Option<&str>,
+    otherwise: Vec<String>,
     minecraft: Option<&str>,
     request: VersionRequest<'_>,
 ) -> Result<Option<DatedRelease>> {
-    let versions = compatible_versions(ctx, project, loaders, minecraft).await?;
+    let versions = compatible_versions(ctx, project, written_loader, otherwise, minecraft).await?;
 
     Ok(select_version(&versions, request).and_then(dated_release))
 }

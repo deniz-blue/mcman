@@ -1,12 +1,13 @@
 use std::collections::BTreeSet;
 
 use mcman_api::{
-    modrinth::{ModrinthClient, ModrinthProject, ModrinthProjectId},
+    modrinth::{ModrinthClient, ModrinthProject, ModrinthProjectId, ModrinthProjectType},
     ApiError,
 };
 use mcman_model::{
     addons::{modrinth::ModrinthAddon, AddonSource},
     flat::FlatManifest,
+    project_kind::ProjectKind,
 };
 use tokio::sync::Mutex;
 
@@ -36,6 +37,27 @@ impl ModrinthProjects {
         Ok(found.into_iter().next())
     }
 
+    pub async fn loaders_to_filter_by(
+        &self,
+        client: &ModrinthClient,
+        project: &ModrinthProjectId,
+        written_loader: Option<&str>,
+        otherwise: Vec<String>,
+    ) -> Result<Vec<String>, ApiError> {
+        if let Some(loader) = written_loader {
+            return Ok(vec![loader.to_owned()]);
+        }
+        if otherwise.is_empty() {
+            return Ok(otherwise);
+        }
+        let found = self.project(client, project).await?;
+
+        Ok(match found.as_ref().and_then(kind_without_a_mod_loader) {
+            Some(_) => Vec::new(),
+            None => otherwise,
+        })
+    }
+
     pub async fn projects(
         &self,
         client: &ModrinthClient,
@@ -54,6 +76,18 @@ impl ModrinthProjects {
             .iter()
             .filter_map(|asked| batch.get(&asked.0))
             .collect())
+    }
+}
+
+pub fn kind_without_a_mod_loader(project: &ModrinthProject) -> Option<ProjectKind> {
+    match project.project_type.as_ref()? {
+        ModrinthProjectType::ResourcePack => Some(ProjectKind::ResourcePack),
+        ModrinthProjectType::Shader => Some(ProjectKind::Shader),
+        ModrinthProjectType::Mod
+        | ModrinthProjectType::Modpack
+        | ModrinthProjectType::DataPack
+        | ModrinthProjectType::Plugin
+        | ModrinthProjectType::Other(_) => None,
     }
 }
 

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A resource pack or shader from Modrinth no longer needs `loader=`, in any folder. One that is also a data pack or a mod still does
 - `include` now takes what `use` takes, like `include modrinth fabulously-optimized` or `include git "<url>" path="packwiz/pack.toml"`, and reads the pack format from the pack itself
 - `path=` on `use git` is now the folder or file of the repository to take. To put a repository in a folder, use `dir`
 - A link that leads out of a git repository now fails the build if it is in what is taken from it, as the link's target could end up in the pack

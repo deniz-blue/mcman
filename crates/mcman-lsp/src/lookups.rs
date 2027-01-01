@@ -30,18 +30,23 @@ pub fn modrinth_version(node: &NodeAt) -> Option<&Written> {
         .filter(|version| !version.text.is_empty())
 }
 
+pub fn modrinth_loader(node: &NodeAt) -> Option<&str> {
+    written_as(node, ModelValue::ModLoader).map(|loader| loader.text.as_str())
+}
+
 pub async fn releases(
     context: &AppContext,
     surroundings: &Surroundings,
     node: &NodeAt,
     project: &str,
 ) -> Result<Vec<DatedRelease>> {
-    let chosen = written_as(node, ModelValue::ModLoader).map(|loader| loader.text.as_str());
+    let chosen = modrinth_loader(node);
 
     releases_of(
         context,
         project,
-        surroundings.loaders(chosen),
+        chosen,
+        surroundings.platform_loaders(),
         surroundings.minecraft(),
     )
     .await
@@ -53,7 +58,7 @@ pub async fn release_fitting(
     node: &NodeAt,
     project: &str,
 ) -> Result<Option<DatedRelease>> {
-    let chosen = written_as(node, ModelValue::ModLoader).map(|loader| loader.text.as_str());
+    let chosen = modrinth_loader(node);
     let channel = node
         .find_written(|entry| entry.name == "channel")
         .and_then(|channel| channel.text.parse().ok())
@@ -62,7 +67,8 @@ pub async fn release_fitting(
     release_taken(
         context,
         project,
-        surroundings.loaders(chosen),
+        chosen,
+        surroundings.platform_loaders(),
         surroundings.minecraft(),
         VersionRequest::Latest(channel),
     )

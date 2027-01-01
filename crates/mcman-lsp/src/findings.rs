@@ -1,5 +1,6 @@
 use std::ops::Range;
 
+use mcman_api::modrinth::ModrinthProjectId;
 use mcman_check::report::{check_without_downloading, CheckedTarget};
 use mcman_editing::releases::releases_of;
 use mcman_kdl_lsp::{nodes, Document, DocumentFinding, DocumentSeverity, NodeAt};
@@ -140,12 +141,9 @@ pub async fn from_services(context: &AppContext, document: &Document) -> Vec<Doc
         .collect()
 }
 
-fn place_in_words(surroundings: &Surroundings) -> String {
-    let loaders = surroundings.loaders(None);
+fn place_in_words(minecraft: Option<&str>, loaders: &[String]) -> String {
     let place: Vec<String> = [
-        surroundings
-            .minecraft()
-            .map(|minecraft| format!("Minecraft {minecraft}")),
+        minecraft.map(|minecraft| format!("Minecraft {minecraft}")),
         (!loaders.is_empty()).then(|| format!("on {}", loaders.join(" or "))),
     ]
     .into_iter()
@@ -196,7 +194,17 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
     let fitting = lookups::releases(context, &surroundings, &node, &project.text)
         .await
         .ok()?;
-    let place = place_in_words(&surroundings);
+    let loaders = context
+        .modrinth_projects
+        .loaders_to_filter_by(
+            &context.modrinth(),
+            &ModrinthProjectId(project.text.clone()),
+            lookups::modrinth_loader(&node),
+            surroundings.platform_loaders(),
+        )
+        .await
+        .ok()?;
+    let place = place_in_words(surroundings.minecraft(), &loaders);
     let pinned = lookups::modrinth_version(&node)
         .filter(|version| exact_version(Some(&version.text)).is_some());
 
@@ -216,7 +224,7 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
         return None;
     }
 
-    let every = releases_of(context, &project.text, Vec::new(), None)
+    let every = releases_of(context, &project.text, None, Vec::new(), None)
         .await
         .ok()?;
 

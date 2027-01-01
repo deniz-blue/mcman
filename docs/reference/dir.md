@@ -18,7 +18,7 @@ dir config {
 }
 
 dir shaderpacks meta:side=client {    // client only
-    use modrinth complementary-reimagined loader=iris
+    use modrinth complementary-reimagined
 }
 ```
 

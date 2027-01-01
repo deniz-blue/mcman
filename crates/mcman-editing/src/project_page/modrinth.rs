@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use mcman_api::modrinth::{
     ModrinthClient, ModrinthDependencyType, ModrinthProjectDetails, ModrinthProjectId,
-    ModrinthSideSupport, ModrinthVersion, ModrinthVersionQuery,
+    ModrinthSideSupport, ModrinthVersion,
 };
 use miette::{miette, IntoDiagnostic, Result};
 
@@ -11,7 +11,7 @@ use crate::{
     project_page::{
         Licence, Need, PageLink, PageRelease, PageRequest, Picture, ProjectDependency, ProjectPage,
     },
-    releases::dated_release,
+    releases::{compatible_versions, dated_release},
 };
 use mcman_resolve::{context::AppContext, modrinth_projects::fetch_projects};
 
@@ -22,18 +22,19 @@ pub(super) async fn project_page(
 ) -> Result<ProjectPage> {
     let client = ctx.modrinth();
     let id = ModrinthProjectId(project.to_owned());
-    let query = ModrinthVersionQuery {
-        loaders: request.loaders.clone(),
-        game_versions: request.minecraft.clone().into_iter().collect(),
-        featured: None,
-    };
     let (project, members, versions) = futures::join!(
         details(&client, project),
         client.members(&id),
-        client.versions(&id, &query),
+        compatible_versions(
+            ctx,
+            project,
+            request.written_loader.as_deref(),
+            request.loaders.clone(),
+            request.minecraft.as_deref(),
+        ),
     );
     let project = project?;
-    let versions = versions.into_diagnostic()?.unwrap_or_default();
+    let versions = versions?;
     let titles = dependency_titles(&client, &versions).await?;
     let mut members = members.unwrap_or_default();
     members.sort_by_key(|member| member.role != "Owner");

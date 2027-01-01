@@ -45,8 +45,8 @@ async fn version_pinned(
     if let Some(found) = ctx.modrinth().version(&id).await.into_diagnostic()? {
         return Ok(Some(found));
     }
-    let loaders = addon.loader.iter().cloned().collect();
-    let versions = compatible_versions(ctx, &addon.id, loaders, None).await?;
+    let written = addon.loader.as_deref();
+    let versions = compatible_versions(ctx, &addon.id, written, Vec::new(), None).await?;
     let mut numbered = versions
         .into_iter()
         .filter(|version| version.version_number == pin);

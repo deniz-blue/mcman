@@ -81,7 +81,7 @@ struct Choice<'a> {
 
 impl<'a> Choice<'a> {
     async fn of(ctx: &'a AppContext, key: &'a EntryKey) -> Result<Self, ProviderError> {
-        let lookup = ModrinthLookup::new(ctx, &key.addon, &key.platforms)?;
+        let lookup = ModrinthLookup::new(ctx, &key.addon, &key.platforms).await?;
         let version = lookup.chosen_version().await?;
 
         Ok(Self { lookup, version })

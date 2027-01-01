@@ -17,6 +17,7 @@ use mcman_resolve::context::AppContext;
 pub struct PageRequest {
     pub source: AddonSource,
     pub kind: ProjectKind,
+    pub written_loader: Option<String>,
     pub loaders: Vec<String>,
     pub minecraft: Option<String>,
 }

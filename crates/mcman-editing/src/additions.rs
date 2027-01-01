@@ -24,7 +24,7 @@ use mcman_resolve::{
     context::AppContext,
     fetched_this_run::FetchedThisRun,
     identified::{AddonDownload, IdentifiedFile, IdentifiedFiles},
-    modrinth_projects::fetch_projects,
+    modrinth_projects::{fetch_projects, kind_without_a_mod_loader},
     package_cache::download::download_into_store,
 };
 
@@ -232,6 +232,7 @@ async fn plan_modrinth(
         let versions = compatible_versions(
             ctx,
             project.id.as_str(),
+            None,
             kind.loaders(&header.loaders),
             header.minecraft(),
         )
@@ -334,7 +335,10 @@ fn new_addon(
         title: project.title.clone(),
         source: AddonSource::Modrinth(ModrinthAddon {
             channel: channel.filter(|_| picked.is_none()),
-            loader: kind.declared_loader().map(str::to_owned),
+            loader: kind
+                .declared_loader()
+                .filter(|_| kind_without_a_mod_loader(project).is_none())
+                .map(str::to_owned),
             ..ModrinthAddon::new(&project.slug, picked.map(str::to_owned))
         }),
         side: project.side(),

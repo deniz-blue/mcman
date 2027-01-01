@@ -49,13 +49,6 @@ impl Surroundings {
     pub fn platform_loaders(&self) -> Vec<String> {
         Platform::loaders(&self.platforms)
     }
-
-    pub fn loaders(&self, chosen: Option<&str>) -> Vec<String> {
-        match chosen {
-            Some(loader) => vec![loader.to_owned()],
-            None => self.platform_loaders(),
-        }
-    }
 }
 
 fn holds(span: miette::SourceSpan, offset: usize) -> bool {

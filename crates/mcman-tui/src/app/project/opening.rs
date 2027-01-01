@@ -25,14 +25,8 @@ fn project_of_result(found: &SearchResult) -> Option<AddonSource> {
 impl ProjectView {
     pub(super) fn of_entry(pack: &KnownPack, entry: &Entry) -> Option<Self> {
         let addon = project_of(entry)?;
-        let loader = entry
-            .modrinth()
-            .and_then(|modrinth| modrinth.loader.clone());
         let header = pack.header_of(Some(entry));
-        let loaders = match loader {
-            Some(loader) => vec![loader],
-            None => header.loaders.clone(),
-        };
+        let loaders = header.loaders.clone();
         let kind = ProjectKind::in_folder(&entry.folder, &header.loaders);
         let request = page_request(addon, kind, loaders, &header);
         let mut view = Self::new(request, pack.looked_up.title(entry));
@@ -114,9 +108,15 @@ fn page_request(
     loaders: Vec<String>,
     header: &PackHeader,
 ) -> PageRequest {
+    let written_loader = match addon {
+        AddonSource::Modrinth(modrinth) => modrinth.loader.clone(),
+        _ => None,
+    };
+
     PageRequest {
         source: addon.project_only(),
         kind,
+        written_loader,
         loaders,
         minecraft: header.minecraft().map(str::to_owned),
     }
