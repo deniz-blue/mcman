@@ -70,14 +70,8 @@ impl App {
         }
         let options = choices
             .iter()
-            .map(|side| PickOption {
-                label: side.map_or("inherit", |side| side.name()).to_owned(),
-                note: String::new(),
-                value: side.map(|side| side.name().to_owned()),
-                logos: Vec::new(),
-            })
+            .map(|side| option(side.map_or("inherit", |side| side.name()), "", None))
             .collect();
-        let choices = self.pack.document.side_choices();
         let selected = ValueMenu::side_position(choices, written);
 
         self.ui.value_menu = Some(ValueMenu {
