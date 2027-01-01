@@ -11,6 +11,7 @@ use crate::{
     pictures::{Held, PictureKey},
     view::{
         after_icon, after_icons, below, bold, draw_full_page, entry_page, play, project,
+        shortened_count,
         text::{ScrolledText, TextScroll},
         tree::addon_icon,
         tree::icon_and_name,
@@ -95,7 +96,7 @@ impl HeaderWords {
             .or_else(|| contents_summary(entry));
         let downloads = description
             .and_then(|description| description.downloads)
-            .map(|count| format!("{} downloads", project::count_of(count)));
+            .map(|count| format!("{} downloads", shortened_count(count)));
 
         Self {
             title,

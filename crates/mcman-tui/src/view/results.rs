@@ -14,7 +14,7 @@ use crate::{
     pictures::PictureKey,
     view::{
         list::{label_row::LabelRow, result_row::ResultRow, ItemList, ListPosition, ValueWords},
-        project::count_of,
+        shortened_count,
         thumbnail::Thumbnail,
         tree::addon_icon,
     },
@@ -38,7 +38,10 @@ pub(crate) fn can_be_added_at_once(found: &SearchResult, pack: &KnownPack) -> bo
 pub(crate) fn downloads(ui: &Ui, found: &SearchResult) -> Option<String> {
     let downloads = found.downloads?;
 
-    Some(ui.icons().before(Icon::Downloads, &count_of(downloads)))
+    Some(
+        ui.icons()
+            .before(Icon::Downloads, &shortened_count(downloads)),
+    )
 }
 
 fn thumbnail(found: &SearchResult) -> Thumbnail {

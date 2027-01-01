@@ -42,7 +42,6 @@ pub(crate) mod tree;
 pub(crate) mod tree_layout;
 mod value_menu;
 
-pub(crate) use project::columns_of_the_body;
 use tree::version_style;
 pub(crate) use tree::{addon_icon, contents_of, icons_of};
 
@@ -62,6 +61,14 @@ pub(crate) fn counted(count: usize, noun: &str) -> String {
     match count {
         1 => format!("1 {noun}"),
         _ => format!("{count} {noun}s"),
+    }
+}
+
+pub(crate) fn shortened_count(count: u64) -> String {
+    match count {
+        0..1_000 => count.to_string(),
+        1_000..1_000_000 => format!("{}k", count / 1_000),
+        _ => format!("{:.1}M", count as f64 / 1_000_000.0),
     }
 }
 

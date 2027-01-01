@@ -10,20 +10,12 @@ use crate::{
     app::{App, ProjectView},
     icons::Icon,
     pictures::PictureKey,
-    view::{bold, project::picture, wrapped_rows},
+    view::{bold, project::picture, shortened_count, wrapped_rows},
 };
 
 const ICON_ROWS: u16 = 3;
 const GAP: u16 = 2;
 const MOST_AUTHORS: usize = 3;
-
-pub fn count_of(count: u64) -> String {
-    match count {
-        0..1_000 => count.to_string(),
-        1_000..1_000_000 => format!("{}k", count / 1_000),
-        _ => format!("{:.1}M", count as f64 / 1_000_000.0),
-    }
-}
 
 fn authors(page: &ProjectPage) -> Option<String> {
     let shown = page.authors.iter().take(MOST_AUTHORS).cloned();
@@ -39,10 +31,10 @@ fn stats(app: &App, page: &ProjectPage) -> Line<'static> {
     let icons = app.ui.icons();
     let downloads = page
         .downloads
-        .map(|count| icons.before(Icon::Downloads, &count_of(count)));
+        .map(|count| icons.before(Icon::Downloads, &shortened_count(count)));
     let follows = page
         .follows
-        .map(|count| icons.before(Icon::Follows, &count_of(count)));
+        .map(|count| icons.before(Icon::Follows, &shortened_count(count)));
     let parts = [authors(page), downloads, follows];
 
     Line::styled(
@@ -61,9 +53,11 @@ fn words(app: &App, view: &ProjectView) -> Paragraph<'static> {
     } else {
         let found = view.found.as_ref();
         let summary = found.map(|found| Line::from(found.description.clone()));
-        let downloads = found
-            .and_then(|found| found.downloads)
-            .map(|count| app.ui.icons().before(Icon::Downloads, &count_of(count)));
+        let downloads = found.and_then(|found| found.downloads).map(|count| {
+            app.ui
+                .icons()
+                .before(Icon::Downloads, &shortened_count(count))
+        });
         let downloads = downloads.map(|words| Line::styled(words, app.ui.colors.dim));
         let title = Line::styled(view.title.clone(), bold());
 

@@ -40,8 +40,6 @@ fn column(area: Rect) -> Rect {
     }
 }
 
-pub(super) use header::count_of;
-
 fn runs_on(release: &PageRelease) -> String {
     let minecraft = if release.minecraft.is_empty() {
         String::new()

@@ -4,7 +4,7 @@ use crate::{
     app::{bases_of, App},
     markdown,
     pictures::{Fill, PictureKey},
-    view::columns_of_the_body,
+    view::project::columns_of_the_body,
 };
 
 const LONGEST_WAIT_FOR_PICTURES: Duration = Duration::from_millis(1500);
