@@ -1,8 +1,9 @@
 use mcman_edit::{Entry, Item, OnDisk};
 use mcman_editing::lookup::EntryVersions;
+use mcman_io::relative_path::RelativePath;
 use mcman_kdl::KdlNamedNode;
-use mcman_model::addons::AddonKind;
 use mcman_model::{
+    addons::{AddonKind, AddonSource},
     manifest::{Exclude, Line as ManifestLine},
     package::build::{steps::execute::ExecuteStep, PackageBuild},
 };
@@ -331,6 +332,19 @@ fn push_title(
     source_at
 }
 
+fn path_in_repository(entry: &Entry) -> Option<&RelativePath> {
+    let source = if let Item::Line(ManifestLine::Include(include)) = &entry.item {
+        &include.source
+    } else {
+        entry.addon()?
+    };
+    let AddonSource::Git(git) = source else {
+        return None;
+    };
+
+    (!git.path.is_root()).then_some(&git.path)
+}
+
 fn art_beside(
     app: &App,
     entry: &Entry,
@@ -345,6 +359,9 @@ fn art_beside(
             (icon_at, art)
         }
     });
+    if let Some(path) = path_in_repository(entry) {
+        name.push_span(Span::styled(format!(" {path}"), app.ui.colors.dim));
+    }
     if let Some(icon) = icon_of_the_mod(app, entry) {
         art = Some((name.width() as u16 + 1, RowArt::OfTheMod(icon)));
         name.push_span(Span::raw(ROOM_AFTER_A_NAME));
