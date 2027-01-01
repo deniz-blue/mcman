@@ -105,7 +105,7 @@ fn installed_as(file: &FileAddon) -> Option<(&'static str, String)> {
     let own_name = file.from.file_name().and_then(|name| name.to_str());
     let kept_name = own_name.and_then(|name| RelativePath::parse(name).ok());
 
-    (kept_name.as_ref() != Some(&file.path)).then(|| ("path=", file.path.to_string()))
+    (kept_name.as_ref() != Some(&file.path)).then(|| ("filename=", file.path.to_string()))
 }
 
 fn as_written(node: &KdlNode) -> String {

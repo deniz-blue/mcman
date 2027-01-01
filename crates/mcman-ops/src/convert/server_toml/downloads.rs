@@ -72,9 +72,14 @@ impl World {
 
 impl TomlDownload {
     pub fn into_entry(self, directory: &str, side: Side) -> Result<PlacedAddon> {
-        let directory = RelativePath::parse(directory).into_diagnostic()?;
+        let mut directory = RelativePath::parse(directory).into_diagnostic()?;
+        let mut source = AddonSource::try_from(self)?;
+        if let AddonSource::Download(download) = &mut source {
+            directory = directory.join(&download.path.parent().unwrap_or_default());
+            download.path = download.path.without_parent();
+        }
 
-        Ok(PlacedAddon::new(directory, side, self.try_into()?))
+        Ok(PlacedAddon::new(directory, side, source))
     }
 }
 

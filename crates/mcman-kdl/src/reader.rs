@@ -11,10 +11,12 @@ use crate::{
 mod arguments;
 mod children;
 mod describing;
+mod old_spelling;
 mod properties;
 
 pub use children::ChildNode;
 use describing::Asked;
+use old_spelling::OldSpelling;
 
 pub struct Reader<'a, 'e> {
     node: &'a KdlNode,
@@ -26,6 +28,7 @@ pub struct Reader<'a, 'e> {
     describing: bool,
     asked: Asked,
     unmet: Option<(&'static EntryDescription, &'static str)>,
+    old: OldSpelling,
 }
 
 impl<'a, 'e> Reader<'a, 'e> {
@@ -40,6 +43,7 @@ impl<'a, 'e> Reader<'a, 'e> {
             describing: false,
             asked: Asked::default(),
             unmet: None,
+            old: OldSpelling::default(),
         }
     }
 
@@ -112,6 +116,7 @@ impl<'a, 'e> Reader<'a, 'e> {
             describing: _,
             asked: _,
             unmet: _,
+            old,
         } = self;
         let mut arguments_seen = 0;
         let mut property_seen = false;
@@ -128,7 +133,7 @@ impl<'a, 'e> Reader<'a, 'e> {
         for entry in node.entries() {
             if let Some(name) = entry.name() {
                 property_seen = true;
-                if !properties_read.contains(&name.value()) {
+                if !properties_read.contains(&name.value()) && !old.claims(name.value()) {
                     let read = properties_read.iter().copied();
                     let meant = closest(name.value(), read)
                         .map_or_else(String::new, |close| format!(", did you mean `{close}`?"));
@@ -145,6 +150,10 @@ impl<'a, 'e> Reader<'a, 'e> {
                     errors.push(entry.span(), "unexpected argument");
                 }
             }
+        }
+
+        if let Some(rejection) = old.rejection() {
+            errors.push(node.span(), rejection);
         }
     }
 

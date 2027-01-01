@@ -26,6 +26,7 @@ pub mod curseforge;
 pub mod download;
 pub mod fabric;
 pub mod file;
+mod filename;
 pub mod folder;
 pub mod forge;
 pub mod git;

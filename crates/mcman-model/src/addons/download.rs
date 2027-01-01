@@ -10,9 +10,12 @@ use percent_encoding::percent_decode_str;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
+use super::filename::read_filename;
+
 const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "File URL");
-const PATH: EntryDescription = EntryDescription::new("path", ValueKind::Text, "Output file name")
-    .with_default("File name from URL");
+const FILENAME: EntryDescription =
+    EntryDescription::new("filename", ValueKind::Text, "Output file name")
+        .with_default("File name from URL");
 const SIZE: EntryDescription =
     EntryDescription::new("size", ValueKind::Number, "Expected size in bytes");
 
@@ -78,11 +81,9 @@ impl KdlVariant for DownloadAddon {
 impl KdlRead for DownloadAddon {
     fn read(reader: &mut Reader) -> Self {
         let url = reader.required_argument(&URL);
-        let path = reader
-            .parsed_property(&PATH)
-            .or_else(|| Self::file_name_of(&url));
+        let path = read_filename(reader, &FILENAME).or_else(|| Self::file_name_of(&url));
         if path.is_none() {
-            reader.reject("`download` needs a `path` when its url has no file name".to_owned());
+            reader.reject("`download` needs a `filename` when its url has no file name".to_owned());
         }
 
         Self {
@@ -98,7 +99,7 @@ impl KdlWrite for DownloadAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.url.as_str());
         if Self::file_name_of(&self.url).as_ref() != Some(&self.path) {
-            node.push((PATH.name, self.path.to_string()));
+            node.push((FILENAME.name, self.path.to_string()));
         }
         if let Some(checksums) = &self.checksums {
             checksums.write(node);

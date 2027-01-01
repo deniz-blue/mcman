@@ -40,9 +40,6 @@ macro_rules! read_field {
     (default_argument, $reader:ident, $entry:ident) => {
         $reader.parsed_argument(&$entry).unwrap_or_default()
     };
-    (default_property, $reader:ident, $entry:ident) => {
-        $reader.parsed_property(&$entry).unwrap_or_default()
-    };
     ($method:ident, $reader:ident, $entry:ident) => {
         $reader.$method(&$entry)
     };
@@ -81,11 +78,6 @@ macro_rules! write_field {
     (default_argument, $node:ident, $value:expr, $entry:ident) => {
         if $value != Default::default() {
             $node.push($value.to_string());
-        }
-    };
-    (default_property, $node:ident, $value:expr, $entry:ident) => {
-        if $value != Default::default() {
-            $node.push(($entry.name, $value.to_string()));
         }
     };
 }

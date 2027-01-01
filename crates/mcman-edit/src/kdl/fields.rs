@@ -108,8 +108,8 @@ pub fn of(node: &KdlNode, description: &NodeDescription) -> Vec<EntryField> {
 
 fn default_of(source: &AddonSource, field: &str) -> Option<String> {
     match source {
-        AddonSource::File(file) if field == "path" => Some(file.path.to_string()),
-        AddonSource::Download(download) if field == "path" => Some(download.path.to_string()),
+        AddonSource::File(file) if field == "filename" => Some(file.path.to_string()),
+        AddonSource::Download(download) if field == "filename" => Some(download.path.to_string()),
         _ => None,
     }
 }

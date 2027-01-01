@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `path=` on `use file` and `use download` is now `filename=` and takes a name only, folders go in `dir`. `use git` no longer takes `path=`, put it in a `dir`
 - `version=beta` and `version=alpha` on `use modrinth` and `use curseforge` are now `channel=beta` and `channel=alpha`. `version=` is always one version, or `latest`
 - The server jar built with BuildTools is now `use buildtools`, and `use buildtools craftbukkit` builds CraftBukkit
 - `use spigot <resource id>` adds a plugin from spigotmc.org, through Spiget. `mcman api spigot` looks one up

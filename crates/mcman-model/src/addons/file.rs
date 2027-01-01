@@ -8,15 +8,16 @@ use mcman_kdl::{
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use super::source_path;
+use super::{filename::read_filename, source_path};
 
 const SOURCE: EntryDescription = EntryDescription::new(
     "source path",
     ValueKind::Path(PathKind::File),
     "File path relative to the manifest",
 );
-const PATH: EntryDescription =
-    EntryDescription::new("path", ValueKind::Text, "Output file name").with_default("Same name");
+const FILENAME: EntryDescription =
+    EntryDescription::new("filename", ValueKind::Text, "Output file name")
+        .with_default("Same name");
 const WEB_URL: EntryDescription = EntryDescription::new(
     "url",
     ValueKind::Url,
@@ -40,12 +41,10 @@ impl KdlVariant for FileAddon {
 impl KdlRead for FileAddon {
     fn read(reader: &mut Reader) -> Self {
         let from = source_path(reader.required_argument(&SOURCE));
-        let path = reader
-            .parsed_property(&PATH)
-            .or_else(|| file_name_of(&from));
+        let path = read_filename(reader, &FILENAME).or_else(|| file_name_of(&from));
 
         if path.is_none() && !from.as_os_str().is_empty() {
-            reader.reject("`file` needs a `path` when its source has no file name".to_owned());
+            reader.reject("`file` needs a `filename` when its source has no file name".to_owned());
         }
 
         Self {
@@ -60,7 +59,7 @@ impl KdlWrite for FileAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.from.to_string_lossy().as_ref());
         if file_name_of(&self.from).as_ref() != Some(&self.path) {
-            node.push((PATH.name, self.path.to_string()));
+            node.push((FILENAME.name, self.path.to_string()));
         }
         push_property(node, &WEB_URL, self.url.as_ref().map(Url::as_str));
     }

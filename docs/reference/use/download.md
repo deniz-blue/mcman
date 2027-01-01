@@ -9,7 +9,7 @@ Download from URL
 use download "https://example.com/plugin.jar"
 
 // renamed
-use download "https://example.com/latest" path="plugin.jar"
+use download "https://example.com/latest" filename="plugin.jar"
 
 // checked
 use download "https://example.com/mod.jar" sha256="9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
@@ -20,7 +20,7 @@ use download "https://example.com/mod.jar" sha256="9f86d081884c7d659a2feaa0c55ad
 | Option | Description | Default |
 | --- | --- | --- |
 | `<url>` | File URL | required |
-| `path=` | Output file name | File name from URL |
+| `filename=` | Output file name | File name from URL |
 | `sha1=` | Expected SHA-1 hash |  |
 | `sha256=` | Expected SHA-256 hash |  |
 | `sha512=` | Expected SHA-512 hash |  |

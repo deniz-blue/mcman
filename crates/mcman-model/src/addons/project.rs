@@ -77,7 +77,6 @@ impl AddonSource {
             }),
             Self::Folder(_) => self.clone(),
             Self::Git(addon) => Self::Git(GitAddon {
-                path: RelativePath::default(),
                 rev: None,
                 ..addon.clone()
             }),

@@ -129,7 +129,7 @@ async fn files_in_commit(
         .split('\0')
         .filter_map(|line| line.split_once('\t'))
         .filter(|(header, _)| header.split(' ').nth(1) == Some("blob"))
-        .map(|(_, path)| Ok(File::at(addon.path.join(&RelativePath::parse(path)?))))
+        .map(|(_, path)| Ok(File::at(RelativePath::parse(path)?)))
         .collect()
 }
 

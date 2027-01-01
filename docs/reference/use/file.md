@@ -9,7 +9,7 @@ Use a local file
 use file "./server.properties"
 
 // renamed
-use file "./paper.yml" path="paper-global.yml"
+use file "./paper.yml" filename="paper-global.yml"
 
 // players keep theirs
 use file "./options.txt" meta:overwrite=#false
@@ -23,7 +23,7 @@ use file "./my-mod.jar" url="https://example.com/my-mod.jar"
 | Option | Description | Default |
 | --- | --- | --- |
 | `<source path>` | File path relative to the manifest | required |
-| `path=` | Output file name | Same name |
+| `filename=` | Output file name | Same name |
 | `url=` | URL for modpacks to download the file from | File is included in the modpack |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:overwrite=` | Overwrite if changed in output |  |

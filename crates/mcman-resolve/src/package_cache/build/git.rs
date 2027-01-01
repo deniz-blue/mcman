@@ -1,6 +1,5 @@
 use std::path::Path;
 
-use mcman_io::relative_path::RelativePath;
 use mcman_model::package::build::steps::execute::ExecuteStep;
 use mcman_output::TaskHandle;
 
@@ -12,7 +11,6 @@ use crate::package_cache::build::{
 pub struct Checkout<'a> {
     pub url: &'a str,
     pub commit: &'a str,
-    pub folder: &'a RelativePath,
 }
 
 pub async fn fetch_git(
@@ -21,9 +19,7 @@ pub async fn fetch_git(
     log: &mut BuildLog,
     parent: &TaskHandle,
 ) -> Result<(), ExecuteError> {
-    let into = workspace.join(checkout.folder);
-
-    for (label, step) in fetch_steps(&checkout, &into) {
+    for (label, step) in fetch_steps(&checkout, workspace) {
         run_execute(&step, label, workspace, log, parent).await?;
     }
 

@@ -116,7 +116,6 @@ impl Workspace<'_> {
             let checkout = Checkout {
                 url: &addon.url,
                 commit,
-                folder: &addon.path,
             };
 
             return fetch_git(checkout, self.folder, &mut self.log, self.fetch.parent)

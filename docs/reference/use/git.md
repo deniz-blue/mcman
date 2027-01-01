@@ -25,7 +25,6 @@ package my-plugin {
 | Option | Description | Default |
 | --- | --- | --- |
 | `<repository url>` | Git repository URL | required |
-| `path=` | Output folder | Current folder |
 | `rev=` | Branch, tag or commit | Default branch |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
