@@ -27,7 +27,7 @@ use crate::{
         controls::ButtonFace,
         counted,
         spinner::Spinner,
-        text_field, tinted, wrapped_keeping_indent, wrapped_rows,
+        text_field, wrapped_keeping_indent, wrapped_rows,
     },
 };
 
@@ -776,16 +776,7 @@ fn draw_title(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(entry) = app.play_target_entry() else {
         return;
     };
-    let line = Line::from(after_icon(&app.ui, Icon::Target, &entry.name));
-    let style = tinted(&app.ui, Icon::Target);
-    let mut line = line.style(bold());
-    if let Some(mark) = line
-        .spans
-        .first_mut()
-        .filter(|_| app.ui.icons().has_pictures())
-    {
-        mark.style = style;
-    }
+    let line = Line::from(after_icon(&app.ui, Icon::Target, &entry.name)).style(bold());
     let inside = Rect {
         x: area.x + 1,
         width: area.width.saturating_sub(2),
