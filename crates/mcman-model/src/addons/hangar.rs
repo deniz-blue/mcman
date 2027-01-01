@@ -46,9 +46,12 @@ impl HangarAddon {
     }
 
     pub(super) fn on_page(path: &[&str]) -> Option<Self> {
-        let [_, project, rest @ ..] = path else {
+        let [owner, project, rest @ ..] = path else {
             return None;
         };
+        if *owner == "api" {
+            return None;
+        }
 
         Some(Self {
             project: (*project).to_owned(),

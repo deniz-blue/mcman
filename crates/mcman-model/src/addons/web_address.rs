@@ -10,6 +10,9 @@ use crate::addons::{
     maven::MavenAddon, modrinth::ModrinthAddon, spigot::SpigotAddon, AddonSource,
 };
 
+const MODRINTH_FILE_HOST: &str = "cdn.modrinth.com";
+const HANGAR_FILE_HOST: &str = "hangarcdn.papermc.io";
+
 #[derive(Debug, Error, Diagnostic, PartialEq, Eq)]
 #[error("`{text}` is not the address of an addon")]
 #[diagnostic(code(mcman::not_an_addon_address))]
@@ -69,17 +72,33 @@ fn named_by_site_and_project(text: &str) -> Option<AddonSource> {
     }
 }
 
-fn found_at(text: &str) -> Option<AddonSource> {
+impl AddonSource {
+    pub fn is_on_a_file_host(text: &str) -> bool {
+        web_address(text.trim()).is_some_and(|address| {
+            matches!(
+                address.host_str(),
+                Some(MODRINTH_FILE_HOST | HANGAR_FILE_HOST)
+            )
+        })
+    }
+}
+
+fn web_address(text: &str) -> Option<Url> {
     if text.contains(char::is_whitespace) {
         return None;
     }
     let has_scheme = text.starts_with("https://") || text.starts_with("http://");
-    let page = if has_scheme {
+    let address = if has_scheme {
         Url::parse(text)
     } else {
         Url::parse(&format!("https://{text}"))
     };
-    let page = page.ok()?;
+
+    address.ok()
+}
+
+fn found_at(text: &str) -> Option<AddonSource> {
+    let page = web_address(text)?;
     let host = page.host_str()?;
     let host = host.strip_prefix("www.").unwrap_or(host);
     let path: Vec<&str> = page
@@ -89,8 +108,8 @@ fn found_at(text: &str) -> Option<AddonSource> {
 
     let on_its_site = match host {
         "modrinth.com" => ModrinthAddon::on_page(&path).map(AddonSource::Modrinth),
-        "cdn.modrinth.com" => ModrinthAddon::on_cdn(&path).map(AddonSource::Modrinth),
-        "hangarcdn.papermc.io" => HangarAddon::on_cdn(&path).map(AddonSource::Hangar),
+        MODRINTH_FILE_HOST => ModrinthAddon::on_cdn(&path).map(AddonSource::Modrinth),
+        HANGAR_FILE_HOST => HangarAddon::on_cdn(&path).map(AddonSource::Hangar),
         "curseforge.com" => CurseForgeAddon::on_page(&path).map(AddonSource::CurseForge),
         "hangar.papermc.io" => HangarAddon::on_page(&path).map(AddonSource::Hangar),
         "spigotmc.org" => SpigotAddon::on_page(&path, &page).map(AddonSource::Spigot),

@@ -106,7 +106,7 @@ impl App {
         let typed = add.input.value();
         let is_a_repository =
             add.source() == AddonKind::GitHub && typed.trim().parse::<RepositoryName>().is_ok();
-        let named = kind_named_in(typed, &root).filter(|_| !is_a_repository);
+        let named = kind_named_in(typed, &root, &add.sources).filter(|_| !is_a_repository);
 
         if let Some(wanted) = named {
             if let Some(position) = add.sources.iter().position(|source| *source == wanted) {

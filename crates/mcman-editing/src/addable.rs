@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use mcman_edit::PackHeader;
-use mcman_model::addons::{AddonKind, AddonSource};
+use mcman_model::addons::{download::DownloadAddon, AddonKind, AddonSource};
 
 pub const ADDABLE_KINDS: [AddonKind; 13] = [
     AddonKind::Modrinth,
@@ -45,7 +45,7 @@ pub fn addable_kind(type_name: &str) -> Option<AddonKind> {
         .find(|kind| kind.type_name() == type_name)
 }
 
-pub fn kind_named_in(text: &str, root: &Path) -> Option<AddonKind> {
+pub fn kind_named_in(text: &str, root: &Path, offered: &[AddonKind]) -> Option<AddonKind> {
     let text = text.trim();
     let is_path = ["./", "../", "/", "~/"]
         .iter()
@@ -58,7 +58,12 @@ pub fn kind_named_in(text: &str, root: &Path) -> Option<AddonKind> {
         });
     }
 
-    Some(text.parse::<AddonSource>().ok()?.kind())
+    let kind = text.parse::<AddonSource>().ok()?.kind();
+    if offered.contains(&kind) || !AddonSource::is_on_a_file_host(text) {
+        return Some(kind);
+    }
+
+    DownloadAddon::at(text).map(|_| AddonKind::Download)
 }
 
 pub fn kinds_offered(header: &PackHeader, holds_only_downloads: bool) -> Vec<AddonKind> {
