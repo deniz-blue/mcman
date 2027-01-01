@@ -1,6 +1,7 @@
 pub(crate) mod curseforge;
 pub(crate) mod hangar;
 pub mod modrinth;
+pub(crate) mod spigot;
 
 use mcman_edit::ReleaseFile;
 use url::Url;

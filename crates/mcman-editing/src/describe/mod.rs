@@ -1,5 +1,4 @@
 mod github;
-mod spigot;
 mod written;
 
 use std::{

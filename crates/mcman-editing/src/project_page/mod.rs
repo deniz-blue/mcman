@@ -1,12 +1,11 @@
 pub(super) mod github;
-pub(super) mod spigot;
 
 use mcman_model::project_kind::ProjectKind;
 use miette::{miette, Result};
 
 use crate::{
     addable::kind_label,
-    providers::{curseforge, hangar, modrinth, PublishedProject, PublishedRelease},
+    providers::{curseforge, hangar, modrinth, spigot, PublishedProject, PublishedRelease},
 };
 use mcman_model::addons::AddonKind;
 use mcman_model::addons::AddonSource;
@@ -68,7 +67,7 @@ pub async fn load(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage
         AddonSource::Modrinth(addon) => modrinth::page(ctx, request, &addon.id).await,
         AddonSource::CurseForge(addon) => curseforge::page(ctx, request, &addon.project).await,
         AddonSource::Hangar(addon) => hangar::page(ctx, request, &addon.project).await,
-        AddonSource::Spigot(addon) => spigot::project_page(ctx, &addon.resource).await,
+        AddonSource::Spigot(addon) => spigot::page(ctx, &addon.resource).await,
         AddonSource::GitHub(addon) => github::project_page(ctx, &addon.repository).await,
         addon => Err(miette!("there is no page for {}", kind_label(addon.kind()))),
     }
