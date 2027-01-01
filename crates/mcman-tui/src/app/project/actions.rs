@@ -1,5 +1,5 @@
 use mcman_edit::{Edit, ReleaseFile};
-use mcman_editing::find::{NextStep, SearchResult};
+use mcman_editing::find::NextStep;
 use mcman_model::addons::AddonSource;
 
 use crate::app::{pack::KnownPack, App, ProjectView, Tab};
@@ -19,14 +19,7 @@ impl App {
         }
     }
 
-    fn addition_of(
-        view: &ProjectView,
-        picked: Option<ReleaseFile>,
-    ) -> Option<(SearchResult, AddonSource)> {
-        let found = view.found.as_ref()?;
-        let NextStep::Add(mut addon) = found.next_step.clone() else {
-            return None;
-        };
+    fn at_the_picked_release(mut addon: AddonSource, picked: Option<ReleaseFile>) -> AddonSource {
         let number = picked
             .as_ref()
             .map(|release| release.version_number.clone());
@@ -36,11 +29,22 @@ impl App {
             AddonSource::Hangar(addon) => (&mut addon.version, number),
             AddonSource::CurseForge(addon) => (&mut addon.version, file_id),
             AddonSource::Spigot(addon) => (&mut addon.version, file_id),
-            _ => return Some((found.clone(), addon)),
+            AddonSource::PaperMc(_)
+            | AddonSource::Fabric(_)
+            | AddonSource::NeoForge(_)
+            | AddonSource::Forge(_)
+            | AddonSource::GitHub(_)
+            | AddonSource::Maven(_)
+            | AddonSource::Download(_)
+            | AddonSource::Jenkins(_)
+            | AddonSource::BuildTools(_)
+            | AddonSource::File(_)
+            | AddonSource::Folder(_)
+            | AddonSource::Git(_) => return addon,
         };
         *version = chosen.or(version.take());
 
-        Some((found.clone(), addon))
+        addon
     }
 
     pub(super) fn add_project(&mut self, picked: Option<ReleaseFile>) {
@@ -50,14 +54,14 @@ impl App {
         if view.entry_shown(&self.pack).is_some() {
             return;
         }
-        if let Some(found) = view.found.clone() {
-            if let NextStep::Open(listing) = found.next_step {
-                return self.open_listing(found.title, listing);
-            }
-        }
         let source = view.request.source.kind();
-        let Some((found, addon)) = Self::addition_of(view, picked) else {
+        let Some(found) = view.found.clone() else {
             return;
+        };
+        let addon = match found.next_step.clone() {
+            NextStep::Add(addon) => Self::at_the_picked_release(addon, picked),
+            NextStep::Open(listing) => return self.open_listing(found.title, listing),
+            NextStep::Type(_) | NextStep::Download(_) => return,
         };
         if self.add_page().is_some() {
             return self.ask_to_add(found, addon);
