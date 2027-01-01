@@ -37,8 +37,8 @@ impl Bases {
         let address = |written: &Option<String>| Url::parse(written.as_deref()?).ok();
 
         Self {
-            links: address(&page.relative_links_from),
-            pictures: address(&page.relative_pictures_from),
+            links: address(&page.project.relative_links_from),
+            pictures: address(&page.project.relative_pictures_from),
         }
     }
 }

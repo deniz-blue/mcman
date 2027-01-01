@@ -9,8 +9,8 @@ use std::{rc::Rc, time::Instant};
 use mcman_edit::{Entry, EntryId};
 use mcman_editing::{
     find::SearchResult,
-    project_page::{PageRelease, PageRequest, ProjectPage, KINDS_WITH_A_PROJECT_PAGE},
-    releases::ListedChannel,
+    project_page::{PageRequest, ProjectPage, KINDS_WITH_A_PROJECT_PAGE},
+    releases::{ListedChannel, Release},
 };
 use mcman_model::addons::{AddonKind, AddonSource};
 
@@ -123,8 +123,8 @@ impl ProjectView {
         match tab {
             Tab::About => 0,
             Tab::Versions => page.releases.len(),
-            Tab::Gallery => page.gallery.len(),
-            Tab::Links => page.links.len(),
+            Tab::Gallery => page.project.gallery.len(),
+            Tab::Links => page.project.links.len(),
         }
     }
 
@@ -145,13 +145,12 @@ impl ProjectView {
         }
     }
 
-    pub(crate) fn release_to_download(&self) -> Option<&PageRelease> {
+    pub(crate) fn release_to_download(&self) -> Option<&Release> {
         let releases = &self.loaded()?.releases;
         let wanted = self.wanted_version.as_deref();
-        let is_wanted = |release: &&PageRelease| {
-            wanted.is_some_and(|wanted| release.dated.release.is_written_as(wanted))
-        };
-        let is_release = |release: &&PageRelease| release.dated.channel == ListedChannel::Release;
+        let is_wanted =
+            |release: &&Release| wanted.is_some_and(|wanted| release.file.is_written_as(wanted));
+        let is_release = |release: &&Release| release.channel == ListedChannel::Release;
 
         releases
             .iter()
@@ -171,7 +170,7 @@ impl ProjectView {
             return Some(entry.clone());
         }
         let page = self.loaded()?;
-        let names = [page.id.as_str(), page.slug.as_str()];
+        let names = [page.project.id.as_str(), page.project.slug.as_str()];
 
         Entry::walk(&pack.entries)
             .find(|entry| self.is_of(pack, entry, &names))

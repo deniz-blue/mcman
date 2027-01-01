@@ -6,13 +6,13 @@ use mcman_api::curseforge::{
 };
 use mcman_edit::ReleaseFile;
 use miette::{miette, IntoDiagnostic, Result};
+use url::Url;
 
 use crate::{
     find::curseforge::{client, loader_type},
-    project_page::{
-        Need, PageLink, PageRelease, PageRequest, Picture, ProjectDependency, ProjectPage,
-    },
-    releases::{DatedRelease, ListedChannel},
+    project_page::{Need, PageLink, PageRequest, Picture, ProjectDependency, ProjectPage},
+    providers::Project,
+    releases::{ListedChannel, Release},
 };
 use mcman_resolve::{addon::curseforge::class_of, context::AppContext};
 
@@ -41,7 +41,7 @@ pub(super) async fn project_page(
     Ok(ProjectPage {
         releases: releases(&files, changelogs, &titles?),
         body: description.into_diagnostic()?.unwrap_or_default(),
-        ..found.into()
+        project: found.into(),
     })
 }
 
@@ -76,9 +76,10 @@ fn links(found: &CurseForgeMod) -> Vec<PageLink> {
         .collect()
 }
 
-impl From<CurseForgeMod> for ProjectPage {
+impl From<CurseForgeMod> for Project {
     fn from(found: CurseForgeMod) -> Self {
-        ProjectPage {
+        Project {
+            page: Url::parse(&found.page_url()).ok(),
             links: links(&found),
             icon: found.icon_url().map(str::to_owned),
             id: found.id.to_string(),
@@ -107,7 +108,7 @@ impl From<CurseForgeMod> for ProjectPage {
                 })
                 .collect(),
             relative_links_from: Some("https://www.curseforge.com/".to_owned()),
-            ..ProjectPage::default()
+            ..Project::default()
         }
     }
 }
@@ -152,7 +153,7 @@ fn releases(
     files: &[CurseForgeFile],
     changelogs: Vec<String>,
     titles: &HashMap<u64, String>,
-) -> Vec<PageRelease> {
+) -> Vec<Release> {
     let mut changelogs = changelogs.into_iter();
 
     files
@@ -168,25 +169,21 @@ fn releases(
                     title,
                 })
             });
-            PageRelease {
-                dated: DatedRelease {
-                    release: ReleaseFile {
-                        version_id: file.id.to_string(),
-                        version_number: file.name().to_owned(),
-                        file_name: file.file_name.clone(),
-                        url: file.download_url.clone().unwrap_or_default(),
-                        sha512: String::new(),
-                        sha1: String::new(),
-                        size: None,
-                    },
-                    date: file.file_date.chars().take(10).collect(),
-                    channel: file.release_type.try_into().unwrap_or(ListedChannel::Alpha),
+            Release {
+                file: ReleaseFile {
+                    version_id: file.id.to_string(),
+                    version_number: file.name().to_owned(),
+                    file_name: file.file_name.clone(),
+                    url: file.download_url.clone().unwrap_or_default(),
+                    ..ReleaseFile::default()
                 },
+                date: file.file_date.chars().take(10).collect(),
+                channel: file.release_type.try_into().unwrap_or(ListedChannel::Alpha),
                 changelog: changelogs.next().unwrap_or_default(),
                 dependencies: dependencies.collect(),
                 minecraft: minecraft_versions_of(file),
                 loaders: loaders_of(file),
-                other_files: Vec::new(),
+                ..Release::default()
             }
         })
         .collect()

@@ -60,7 +60,7 @@ impl App {
         };
         let addon = match found.next_step.clone() {
             NextStep::Add(addon) => Self::at_the_picked_release(addon, picked),
-            NextStep::Open(listing) => return self.open_listing(found.title, listing),
+            NextStep::Open(listing) => return self.open_listing(found.project.title, listing),
             NextStep::Type(_) | NextStep::Download(_) => return,
         };
         if self.add_page().is_some() {
@@ -119,7 +119,7 @@ impl App {
 
     fn open_listed_link(&mut self) {
         let url = self.project().and_then(|view| {
-            let link = view.loaded()?.links.get(view.link)?;
+            let link = view.loaded()?.project.links.get(view.link)?;
 
             Some(link.url.clone())
         });
@@ -159,7 +159,7 @@ impl ProjectView {
     }
 
     pub(crate) fn release_to_use(&self, pack: &KnownPack) -> Option<&ReleaseFile> {
-        let release = &self.loaded()?.releases.get(self.version)?.dated.release;
+        let release = &self.loaded()?.releases.get(self.version)?.file;
         let can_take_it = match self.entry_shown(pack) {
             Some(entry) => {
                 let is_held = pack

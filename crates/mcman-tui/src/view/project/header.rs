@@ -1,4 +1,4 @@
-use mcman_editing::project_page::ProjectPage;
+use mcman_editing::providers::Project;
 use ratatui::{
     layout::Rect,
     text::Line,
@@ -17,25 +17,25 @@ const ICON_ROWS: u16 = 3;
 const GAP: u16 = 2;
 const MOST_AUTHORS: usize = 3;
 
-fn authors(page: &ProjectPage) -> Option<String> {
-    let shown = page.authors.iter().take(MOST_AUTHORS).cloned();
+fn authors(project: &Project) -> Option<String> {
+    let shown = project.authors.iter().take(MOST_AUTHORS).cloned();
     let names = shown.collect::<Vec<_>>().join(", ");
 
-    match page.authors.len().saturating_sub(MOST_AUTHORS) {
+    match project.authors.len().saturating_sub(MOST_AUTHORS) {
         0 => (!names.is_empty()).then_some(names),
         more => Some(format!("{names} +{more}")),
     }
 }
 
-fn stats(app: &App, page: &ProjectPage) -> Line<'static> {
+fn stats(app: &App, project: &Project) -> Line<'static> {
     let icons = app.ui.icons();
-    let downloads = page
+    let downloads = project
         .downloads
         .map(|count| icons.before(Icon::Downloads, &shortened_count(count)));
-    let follows = page
+    let follows = project
         .follows
         .map(|count| icons.before(Icon::Follows, &shortened_count(count)));
-    let parts = [authors(page), downloads, follows];
+    let parts = [authors(project), downloads, follows];
 
     Line::styled(
         parts.into_iter().flatten().collect::<Vec<_>>().join("  "),
@@ -46,13 +46,13 @@ fn stats(app: &App, page: &ProjectPage) -> Line<'static> {
 fn words(app: &App, view: &ProjectView) -> Paragraph<'static> {
     let lines = if let Some(page) = view.loaded() {
         vec![
-            Line::styled(page.title.clone(), bold()),
-            Line::from(page.summary.clone()),
-            stats(app, page),
+            Line::styled(page.project.title.clone(), bold()),
+            Line::from(page.project.summary.clone()),
+            stats(app, &page.project),
         ]
     } else {
-        let found = view.found.as_ref();
-        let summary = found.map(|found| Line::from(found.description.clone()));
+        let found = view.found.as_ref().map(|found| &found.project);
+        let summary = found.map(|found| Line::from(found.summary.clone()));
         let downloads = found.and_then(|found| found.downloads).map(|count| {
             app.ui
                 .icons()
@@ -72,8 +72,8 @@ fn words(app: &App, view: &ProjectView) -> Paragraph<'static> {
 
 fn icon(app: &App, view: &ProjectView) -> Option<PictureKey> {
     let url = match view.loaded() {
-        Some(page) => page.icon.clone(),
-        None => view.found.as_ref().and_then(|found| found.icon.clone()),
+        Some(page) => page.project.icon.clone(),
+        None => view.found.as_ref()?.project.icon.clone(),
     }?;
     let cell = app.ui.pictures.cell();
 

@@ -1,14 +1,16 @@
 pub(super) mod curseforge;
 pub(super) mod github;
-pub(super) mod hangar;
 pub(super) mod modrinth;
 pub(super) mod spigot;
 
-use mcman_edit::ReleaseFile;
 use mcman_model::project_kind::ProjectKind;
 use miette::{miette, Result};
 
-use crate::{addable::kind_label, describe::Support, releases::DatedRelease};
+use crate::{
+    addable::kind_label,
+    providers::{hangar, Project},
+    releases::Release,
+};
 use mcman_model::addons::AddonKind;
 use mcman_model::addons::AddonSource;
 use mcman_resolve::context::AppContext;
@@ -24,24 +26,9 @@ pub struct PageRequest {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProjectPage {
-    pub id: String,
-    pub slug: String,
-    pub title: String,
-    pub summary: String,
-    pub authors: Vec<String>,
-    pub icon: Option<String>,
-    pub downloads: Option<u64>,
-    pub follows: Option<u64>,
-    pub categories: Vec<String>,
-    pub client: Option<Support>,
-    pub server: Option<Support>,
-    pub licence: Option<Licence>,
-    pub links: Vec<PageLink>,
+    pub project: Project,
     pub body: String,
-    pub relative_links_from: Option<String>,
-    pub relative_pictures_from: Option<String>,
-    pub gallery: Vec<Picture>,
-    pub releases: Vec<PageRelease>,
+    pub releases: Vec<Release>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -65,16 +52,6 @@ pub struct Picture {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PageRelease {
-    pub dated: DatedRelease,
-    pub changelog: String,
-    pub dependencies: Vec<ProjectDependency>,
-    pub minecraft: Vec<String>,
-    pub loaders: Vec<String>,
-    pub other_files: Vec<ReleaseFile>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ProjectDependency {
     pub project: String,
     pub title: String,
@@ -95,7 +72,7 @@ pub async fn load(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage
         AddonSource::CurseForge(addon) => {
             curseforge::project_page(ctx, request, &addon.project).await
         }
-        AddonSource::Hangar(addon) => hangar::project_page(ctx, request, &addon.project).await,
+        AddonSource::Hangar(addon) => hangar::page(ctx, request, &addon.project).await,
         AddonSource::Spigot(addon) => spigot::project_page(ctx, &addon.resource).await,
         AddonSource::GitHub(addon) => github::project_page(ctx, &addon.repository).await,
         addon => Err(miette!("there is no page for {}", kind_label(addon.kind()))),

@@ -148,7 +148,7 @@ fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a ReleaseFil
     if app.pack.is_browsing() {
         let release = view.loaded()?.releases.get(view.version)?;
 
-        Some(&release.dated.release)
+        Some(&release.file)
     } else {
         view.release_to_use(&app.pack)
     }

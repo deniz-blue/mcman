@@ -1,7 +1,8 @@
 use mcman_edit::ReleaseFile;
 use mcman_editing::{
-    describe::{describer, AddonInfo, AddonVersionInfo, Support},
-    releases::{DatedRelease, ListedChannel},
+    describe::{describer, Support},
+    providers::Project,
+    releases::{ListedChannel, Release},
 };
 use mcman_kdl::{EntryDescription, KdlNamedNode, ValueKind};
 use mcman_kdl_lsp::{CompletionSite, Document};
@@ -88,13 +89,13 @@ async fn newer_releases(
     version_line(&releases, written, latest.as_ref(), update)
 }
 
-fn card(info: &AddonInfo, version: Option<String>) -> String {
+fn card(info: &Project, version: Option<String>) -> String {
     let icon = info
         .icon
         .as_ref()
         .map(|url| format!("![]({url}|width=64,height=64)"));
     let title = format!("**{}**", info.title);
-    let summary = info.summary.clone();
+    let summary = Some(info.summary.clone()).filter(|summary| !summary.is_empty());
     let sides = (info.client.is_some() || info.server.is_some()).then(|| {
         format!(
             "client: {} · server: {}",
@@ -115,19 +116,16 @@ fn card(info: &AddonInfo, version: Option<String>) -> String {
         .join("\n\n")
 }
 
-fn held_version(held: &AddonVersionInfo) -> String {
+fn held_version(held: &Release) -> String {
+    let number = &held.file.version_number;
     let name = match &held.page {
-        Some(page) => format!("[`{}`]({page})", held.name),
-        None => format!("`{}`", held.name),
+        Some(page) => format!("[`{number}`]({page})"),
+        None => format!("`{number}`"),
     };
-    let channel = held.channel.as_ref();
-    let channel = channel
+    let channel = Some(&held.channel)
         .filter(|channel| **channel != ListedChannel::Release)
         .map(ToString::to_string);
-    let date = held
-        .published
-        .as_deref()
-        .map(|published| published.split('T').next().unwrap_or(published));
+    let date = Some(held.date.as_str()).filter(|date| !date.is_empty());
     let about: Vec<&str> = channel.as_deref().into_iter().chain(date).collect();
 
     if about.is_empty() {
@@ -138,21 +136,20 @@ fn held_version(held: &AddonVersionInfo) -> String {
 }
 
 fn version_line(
-    releases: &[DatedRelease],
+    releases: &[Release],
     pinned: Option<&str>,
-    latest: Option<&DatedRelease>,
+    latest: Option<&Release>,
     update: Option<&ReleaseFile>,
 ) -> String {
     let is_pinned =
-        |found: &&DatedRelease| pinned.is_some_and(|pinned| found.release.is_written_as(pinned));
-    let named =
-        |found: &DatedRelease| format!("`{}` ({})", found.release.version_number, found.date);
+        |found: &&Release| pinned.is_some_and(|pinned| found.file.is_written_as(pinned));
+    let named = |found: &Release| format!("`{}` ({})", found.file.version_number, found.date);
 
     match (releases.iter().find(is_pinned), update) {
         (Some(held), Some(update)) => {
             let newer = releases
                 .iter()
-                .find(|found| found.release == *update)
+                .find(|found| found.file == *update)
                 .map_or_else(|| format!("`{}`", update.version_number), named);
 
             format!("on {} · newer: {newer}", named(held))

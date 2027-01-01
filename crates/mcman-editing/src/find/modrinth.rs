@@ -2,7 +2,10 @@ use mcman_api::modrinth::{ModrinthProjectId, ModrinthProjectType, ModrinthSearch
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::find::{FindRequest, NextStep, SearchResult, RESULTS};
+use crate::{
+    find::{FindRequest, NextStep, SearchResult, RESULTS},
+    providers::Project,
+};
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
@@ -45,11 +48,16 @@ pub async fn find(
 
     Ok(hits
         .into_iter()
-        .map(|hit| SearchResult {
-            downloads: Some(hit.downloads),
-            ..SearchResult::new(hit.title, add_project(hit.slug, None))
-                .with_description(hit.description)
-                .with_icon(hit.icon_url)
+        .map(|hit| {
+            let project = Project {
+                title: hit.title,
+                summary: hit.description,
+                icon: hit.icon_url,
+                downloads: Some(hit.downloads),
+                ..Project::default()
+            };
+
+            SearchResult::of(project, add_project(hit.slug, None))
         })
         .collect())
 }

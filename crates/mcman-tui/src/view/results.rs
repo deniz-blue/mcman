@@ -36,7 +36,7 @@ pub(crate) fn can_be_added_at_once(found: &SearchResult, pack: &KnownPack) -> bo
 }
 
 pub(crate) fn downloads(ui: &Ui, found: &SearchResult) -> Option<String> {
-    let downloads = found.downloads?;
+    let downloads = found.project.downloads?;
 
     Some(
         ui.icons()
@@ -45,14 +45,14 @@ pub(crate) fn downloads(ui: &Ui, found: &SearchResult) -> Option<String> {
 }
 
 fn thumbnail(found: &SearchResult) -> Thumbnail {
-    match &found.icon {
+    match &found.project.icon {
         Some(url) => Thumbnail::Picture(PictureKey::thumbnail(url.clone())),
         None => Thumbnail::Empty,
     }
 }
 
 fn title_of(found: &SearchResult, ui: &Ui) -> Line<'static> {
-    let mut spans = vec![Span::raw(found.title.clone())];
+    let mut spans = vec![Span::raw(found.project.title.clone())];
     let extras = [
         Some(found.note.clone()).filter(|note| !note.is_empty()),
         downloads(ui, found),
@@ -65,7 +65,7 @@ fn title_of(found: &SearchResult, ui: &Ui) -> Line<'static> {
 }
 
 fn description_of(found: &SearchResult, ui: &Ui) -> Option<Line<'static>> {
-    let description = found.description.replace(['\r', '\n'], " ");
+    let description = found.project.summary.replace(['\r', '\n'], " ");
 
     (!description.is_empty()).then(|| Line::styled(description, ui.colors.dim))
 }
@@ -105,7 +105,11 @@ impl ResultList<'_> {
     fn rows(&self, pack: &KnownPack, ui: &Ui) -> ItemList {
         let has_thumbnails = ui.icon_painter().is_some()
             && ui.pictures.are_shown()
-            && self.results.found.iter().any(|found| found.icon.is_some());
+            && self
+                .results
+                .found
+                .iter()
+                .any(|found| found.project.icon.is_some());
         let found = self.results.found.iter().enumerate();
 
         if has_thumbnails {

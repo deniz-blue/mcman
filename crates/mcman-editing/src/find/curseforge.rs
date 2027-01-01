@@ -54,19 +54,13 @@ pub async fn find(
     Ok(hits
         .into_iter()
         .map(|hit| {
-            let logo = hit.icon_url().map(str::to_owned);
             let addon = AddonSource::CurseForge(CurseForgeAddon {
-                project: hit.slug,
+                project: hit.slug.clone(),
                 version: file.clone(),
                 channel: None,
             });
 
-            SearchResult {
-                downloads: Some(hit.download_count as u64),
-                ..SearchResult::new(hit.name, NextStep::Add(addon))
-                    .with_description(hit.summary)
-                    .with_icon(logo)
-            }
+            SearchResult::of(hit.into(), NextStep::Add(addon))
         })
         .collect())
 }

@@ -3,7 +3,7 @@ use mcman_editing::{
     find::{self, open, FindRequest, GitHubListing, NextStep, SearchResult},
     platform_versions,
     project_page::{self, PageRequest, KINDS_WITH_A_PROJECT_PAGE},
-    releases::DatedRelease,
+    releases::Release,
 };
 use mcman_kdl_lsp::{CompletionSite, Document, Suggestion, SuggestionKind};
 use mcman_model::{
@@ -97,18 +97,18 @@ fn project(found: SearchResult, typed: &str) -> Option<Suggestion> {
         NextStep::Open(GitHubListing::Assets { .. }) | NextStep::Download(_) => return None,
         NextStep::Type(text) => text.clone(),
     };
-    let detail = match found.downloads {
+    let detail = match found.project.downloads {
         Some(downloads) => format!("{value} · {} downloads", abbreviated_count(downloads)),
         None => value.clone(),
     };
 
     Some(Suggestion {
-        label: found.title,
+        label: found.project.title,
         matches: Some(typed.to_owned()),
         kind: SuggestionKind::Project,
         detail: Some(detail),
         description: (!found.note.is_empty()).then_some(found.note),
-        documentation: Some(found.description),
+        documentation: Some(found.project.summary),
         snippet:
             matches!(&found.next_step, NextStep::Add(addon) if addon.kind() == AddonKind::Spigot)
                 .then(|| value.clone()),
@@ -158,19 +158,16 @@ async fn spigot_versions(context: &AppContext, place: &CompletionSite) -> Vec<Su
         return Vec::new();
     };
 
-    page.releases
-        .into_iter()
-        .map(|release| release_by_id(release.dated))
-        .collect()
+    page.releases.into_iter().map(release_by_id).collect()
 }
 
-fn release_by_id(found: DatedRelease) -> Suggestion {
+fn release_by_id(found: Release) -> Suggestion {
     Suggestion {
-        label: found.release.version_number.clone(),
-        value: found.release.version_id,
+        label: found.file.version_number.clone(),
+        value: found.file.version_id,
         kind: SuggestionKind::Version,
         detail: Some(format!("{} · {}", found.date, found.channel)),
-        documentation: Some(found.release.file_name),
+        documentation: Some(found.file.file_name),
         ..Suggestion::default()
     }
 }
@@ -194,7 +191,7 @@ async fn github_tags(context: &AppContext, place: &CompletionSite) -> Vec<Sugges
         .into_iter()
         .map(|found| Suggestion {
             detail: Some(found.note),
-            ..version_named(found.title)
+            ..version_named(found.project.title)
         })
         .collect()
 }
@@ -225,7 +222,7 @@ async fn github_files(context: &AppContext, place: &CompletionSite) -> Vec<Sugge
         .into_iter()
         .filter_map(|found| match found.next_step {
             NextStep::Add(AddonSource::GitHub(github)) => Some(Suggestion {
-                label: found.title,
+                label: found.project.title,
                 value: github.asset?,
                 kind: SuggestionKind::File,
                 ..Suggestion::default()

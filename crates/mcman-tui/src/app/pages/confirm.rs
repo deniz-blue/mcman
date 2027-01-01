@@ -142,11 +142,11 @@ impl ConfirmPage {
     fn list(&self, pack: &KnownPack, ui: &Ui) -> ItemList {
         let icons = ui.icons();
         let found = &self.found;
-        let title = icons.before(Icon::Box, &found.title);
+        let title = icons.before(Icon::Box, &found.project.title);
         let mut list = ItemList::default();
         list.push(TextRow::new(Span::styled(title, bold())));
-        if !found.description.is_empty() {
-            let description = found.description.replace(['\r', '\n'], " ");
+        if !found.project.summary.is_empty() {
+            let description = found.project.summary.replace(['\r', '\n'], " ");
             list.push(TextRow::new(description));
         }
         if let Some(downloads) = downloads(ui, found) {
@@ -243,7 +243,7 @@ impl PageBehaviour for ConfirmPage {
     }
 
     fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
-        let title = &self.found.title;
+        let title = &self.found.project.title;
         let label = if crumbs.last().is_some_and(|last| &last.label == title) {
             "add".to_owned()
         } else {

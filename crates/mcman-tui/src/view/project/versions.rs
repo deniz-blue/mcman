@@ -1,4 +1,4 @@
-use mcman_editing::{project_page::PageRelease, releases::ListedChannel};
+use mcman_editing::releases::{ListedChannel, Release};
 use ratatui::{
     layout::{Margin, Rect},
     style::Style,
@@ -59,8 +59,8 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
     }
 }
 
-fn release_tail(app: &App, release: &PageRelease) -> String {
-    let channel = match &release.dated.channel {
+fn release_tail(app: &App, release: &Release) -> String {
+    let channel = match &release.channel {
         ListedChannel::Release => String::new(),
         channel => format!(" {channel}"),
     };
@@ -70,19 +70,19 @@ fn release_tail(app: &App, release: &PageRelease) -> String {
         String::new()
     };
 
-    format!("{}{channel}{loaders}", release.dated.date)
+    format!("{}{channel}{loaders}", release.date)
 }
 
 fn release_row(
     app: &App,
-    release: &PageRelease,
+    release: &Release,
     held: Option<&HeldVersion>,
     number_width: usize,
     width: u16,
 ) -> ReleaseRow {
-    let number = &release.dated.release.version_number;
+    let number = &release.file.version_number;
     let held_style = held
-        .filter(|held| release.dated.release.is_written_as(&held.written_as))
+        .filter(|held| release.file.is_written_as(&held.written_as))
         .map(|held| held.style);
     let marker = held_style.map_or(" ", |_| app.ui.icons().dot());
     let number_style = held_style.unwrap_or_default();
@@ -169,7 +169,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: u16)
     let number_width = page
         .releases
         .iter()
-        .map(|release| release.dated.release.version_number.width())
+        .map(|release| release.file.version_number.width())
         .max()
         .unwrap_or(0);
     let rows_within = |width: u16| -> Vec<ReleaseRow> {

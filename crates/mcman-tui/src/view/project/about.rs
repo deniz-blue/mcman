@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use mcman_editing::{describe::Support, project_page::ProjectPage};
+use mcman_editing::{describe::Support, providers::Project};
 use ratatui::{
     layout::{Rect, Size},
     style::Modifier,
@@ -144,21 +144,21 @@ fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &PlacedPict
     }
 }
 
-fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
+fn facts(project: &Project) -> Vec<Line<'static>> {
     let side = |name: &str, support: Option<Support>| {
         let support = support?;
 
         Some(format!("{name} {support}"))
     };
-    let licence = page.licence.as_ref().map(|licence| licence.name.clone());
+    let licence = project.licence.as_ref().map(|licence| licence.name.clone());
     let terms = [
-        side("client", page.client),
-        side("server", page.server),
+        side("client", project.client),
+        side("server", project.server),
         licence,
     ];
     let terms: Vec<String> = terms.into_iter().flatten().collect();
 
-    [page.categories.join(", "), terms.join("   ")]
+    [project.categories.join(", "), terms.join("   ")]
         .into_iter()
         .filter(|words| !words.is_empty())
         .map(Line::from)
@@ -194,7 +194,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(page) = app.project().and_then(ProjectView::loaded) else {
         return;
     };
-    let facts = Paragraph::new(facts(page))
+    let facts = Paragraph::new(facts(&page.project))
         .style(app.ui.colors.dim)
         .wrap(Wrap { trim: true });
     let facts_at = body.rows + u16::from(body.rows > 0);

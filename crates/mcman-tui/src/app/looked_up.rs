@@ -2,8 +2,9 @@ use std::collections::{HashMap, HashSet};
 
 use mcman_edit::{Entry, EntryId, ReleaseFile};
 use mcman_editing::{
-    describe::{AddonInfo, Descriptions},
+    describe::Descriptions,
     lookup::{EntryKey, EntryVersions, VersionsByEntry},
+    providers::Project,
 };
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonKind, AddonSource};
 
@@ -37,7 +38,7 @@ impl Default for LookedUp {
 }
 
 impl LookedUp {
-    pub(crate) fn description(&self, entry: &Entry) -> Option<&AddonInfo> {
+    pub(crate) fn description(&self, entry: &Entry) -> Option<&Project> {
         let project = entry.addon()?.project_only();
 
         self.descriptions.get(&project)?.as_deref()

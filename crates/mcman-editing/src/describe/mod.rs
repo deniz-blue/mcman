@@ -1,6 +1,5 @@
 mod curseforge;
 mod github;
-mod hangar;
 mod modrinth;
 mod spigot;
 mod written;
@@ -18,9 +17,8 @@ use mcman_model::{
 };
 use miette::Result;
 use strum::Display;
-use url::Url;
 
-use crate::releases::ListedChannel;
+use crate::{providers::Project, releases::Release};
 use mcman_resolve::context::{AppContext, CONCURRENCY};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Display)]
@@ -31,31 +29,11 @@ pub enum Support {
     Unsupported,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AddonInfo {
-    pub title: String,
-    pub summary: Option<String>,
-    pub icon: Option<String>,
-    pub downloads: Option<u64>,
-    pub page: Option<Url>,
-    pub client: Option<Support>,
-    pub server: Option<Support>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct AddonVersionInfo {
-    pub name: String,
-    pub channel: Option<ListedChannel>,
-    pub published: Option<String>,
-    pub changelog: Option<String>,
-    pub page: Option<Url>,
-}
-
 #[async_trait]
 pub trait DescribeAddon: Send + Sync {
-    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo>;
+    async fn info(&self, ctx: &AppContext) -> Result<Project>;
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>>;
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Release>>;
 }
 
 pub fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
@@ -67,7 +45,7 @@ pub fn may_be_looked_up_unasked(ctx: &AppContext, kind: AddonKind) -> bool {
     kind != AddonKind::GitHub || ctx.credentials.github_token.is_some()
 }
 
-pub type Descriptions = HashMap<AddonSource, Option<Arc<AddonInfo>>>;
+pub type Descriptions = HashMap<AddonSource, Option<Arc<Project>>>;
 
 pub async fn all(ctx: &AppContext, addons: &[AddonSource]) -> Descriptions {
     let wanted: HashMap<AddonSource, &AddonSource> = addons

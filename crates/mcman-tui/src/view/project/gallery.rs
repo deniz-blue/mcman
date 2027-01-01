@@ -76,9 +76,9 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(page) = view.loaded() else {
         return;
     };
-    let count = page.gallery.len();
+    let count = page.project.gallery.len();
     let is_focused = app.project_focus(view) == ProjectFocus::Body;
-    let Some(shown) = page.gallery.get(view.picture).cloned() else {
+    let Some(shown) = page.project.gallery.get(view.picture).cloned() else {
         return;
     };
     let number = view.picture + 1;

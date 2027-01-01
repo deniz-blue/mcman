@@ -156,7 +156,7 @@ impl App {
 
     fn open_first_link(&mut self) {
         let page = self.project().and_then(ProjectView::loaded);
-        if let Some(link) = page.and_then(|page| page.links.first()) {
+        if let Some(link) = page.and_then(|page| page.project.links.first()) {
             let url = link.url.clone();
             self.ui.open_link(url);
         }

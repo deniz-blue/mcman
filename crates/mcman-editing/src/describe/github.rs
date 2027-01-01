@@ -1,29 +1,19 @@
 use async_trait::async_trait;
-use mcman_api::github::{GitHubRelease, GitHubRepository};
+use mcman_api::github::GitHubRelease;
+use mcman_edit::ReleaseFile;
 use mcman_model::{addons::github::GitHubAddon, version::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
 use crate::{
-    describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+    describe::DescribeAddon,
     project_page::github::repository,
-    releases::ListedChannel,
+    providers::Project,
+    releases::{ListedChannel, Release},
 };
 use mcman_resolve::context::AppContext;
 
-impl From<GitHubRepository> for AddonInfo {
-    fn from(repository: GitHubRepository) -> Self {
-        Self {
-            page: Url::parse(&repository.page_url()).ok(),
-            title: repository.full_name,
-            summary: repository.description.filter(|text| !text.is_empty()),
-            icon: repository.owner.and_then(|owner| owner.avatar_url),
-            ..Self::default()
-        }
-    }
-}
-
-impl From<GitHubRelease> for AddonVersionInfo {
+impl From<GitHubRelease> for Release {
     fn from(release: GitHubRelease) -> Self {
         let channel = if release.prerelease {
             ListedChannel::PreRelease
@@ -32,22 +22,36 @@ impl From<GitHubRelease> for AddonVersionInfo {
         };
 
         Self {
-            name: release.tag_name,
-            channel: Some(channel),
-            published: release.published_at,
-            changelog: release.body.filter(|text| !text.is_empty()),
+            file: ReleaseFile {
+                version_id: release.tag_name.clone(),
+                version_number: release.tag_name,
+                ..ReleaseFile::default()
+            },
+            channel,
+            date: release
+                .published_at
+                .iter()
+                .flat_map(|at| at.chars().take(10))
+                .collect(),
+            changelog: release.body.unwrap_or_default(),
             page: release.html_url.and_then(|url| Url::parse(&url).ok()),
+            ..Self::default()
         }
     }
 }
 
 #[async_trait]
 impl DescribeAddon for GitHubAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
-        Ok(repository(ctx, &self.repository).await?.into())
+    async fn info(&self, ctx: &AppContext) -> Result<Project> {
+        let project = Project::from(repository(ctx, &self.repository).await?);
+
+        Ok(Project {
+            title: project.slug.clone(),
+            ..project
+        })
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Release>> {
         let Some(tag) = exact_version(self.tag.as_deref()) else {
             return Ok(None);
         };
@@ -57,6 +61,6 @@ impl DescribeAddon for GitHubAddon {
             .await
             .into_diagnostic()?;
 
-        Ok(found.map(AddonVersionInfo::from))
+        Ok(found.map(Release::from))
     }
 }

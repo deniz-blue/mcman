@@ -57,7 +57,7 @@ impl PageBehaviour for ProjectView {
             Some(_) => kind_label(self.request.source.kind()).to_owned(),
             None => self
                 .loaded()
-                .map_or(&self.title, |page| &page.title)
+                .map_or(&self.title, |page| &page.project.title)
                 .clone(),
         };
         crumbs.push(crumb(None, name, Go::Depth(depth)));

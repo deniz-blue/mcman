@@ -4,19 +4,19 @@ use std::path::PathBuf;
 use mcman_edit::{PackHeader, ReleaseFile};
 use miette::Result;
 
+use crate::providers::{hangar, Project};
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
 pub(super) mod curseforge;
 pub(super) mod github;
-pub(super) mod hangar;
 pub mod local;
 mod maven;
 mod modrinth;
 mod server;
 mod spigot;
 
-const RESULTS: u32 = 20;
+pub(crate) const RESULTS: u32 = 20;
 
 #[derive(Clone, Debug)]
 pub struct FindRequest {
@@ -29,35 +29,38 @@ pub struct FindRequest {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchResult {
-    pub title: String,
+    pub project: Project,
     pub note: String,
-    pub downloads: Option<u64>,
-    pub description: String,
-    pub icon: Option<String>,
     pub next_step: NextStep,
     pub can_be_added: bool,
 }
 
 impl SearchResult {
     pub fn new(title: impl Into<String>, next_step: NextStep) -> Self {
-        Self {
+        let project = Project {
             title: title.into(),
+            ..Project::default()
+        };
+
+        Self::of(project, next_step)
+    }
+
+    pub fn of(project: Project, next_step: NextStep) -> Self {
+        Self {
+            project,
             note: String::new(),
-            downloads: None,
-            description: String::new(),
-            icon: None,
             next_step,
             can_be_added: true,
         }
     }
 
     pub fn with_description(mut self, description: impl Into<String>) -> Self {
-        self.description = description.into();
+        self.project.summary = description.into();
         self
     }
 
     pub fn with_icon(mut self, icon: Option<String>) -> Self {
-        self.icon = icon;
+        self.project.icon = icon;
         self
     }
 
@@ -91,7 +94,7 @@ pub async fn search(ctx: &AppContext, request: &FindRequest) -> Result<Vec<Searc
     match request.source {
         AddonKind::Modrinth => modrinth::find(ctx, request, written).await,
         AddonKind::CurseForge => curseforge::find(ctx, request, written).await,
-        AddonKind::Hangar => hangar::find(ctx, request, written).await,
+        AddonKind::Hangar => hangar::search(ctx, request, written).await,
         AddonKind::Spigot => spigot::find(ctx, request, written).await,
         AddonKind::GitHub => github::find(ctx, request, written).await,
         AddonKind::Maven => maven::find(ctx, request, written).await,

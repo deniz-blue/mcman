@@ -26,7 +26,7 @@ impl App {
             2
         };
         let add_choices = self.add_choices();
-        let asked = self.ask_for_a_plan(&found.title, addon.clone(), &add_choices);
+        let asked = self.ask_for_a_plan(&found.project.title, addon.clone(), &add_choices);
         self.open_page(Page::Confirm(Box::new(ConfirmPage {
             found,
             addon,
@@ -60,7 +60,7 @@ impl App {
             return;
         };
         confirm.add_choices.destination = destination;
-        let (title, addon) = (confirm.found.title.clone(), confirm.addon.clone());
+        let (title, addon) = (confirm.found.project.title.clone(), confirm.addon.clone());
         let add_choices = confirm.add_choices.clone();
         let asked = self.ask_for_a_plan(&title, addon, &add_choices);
 

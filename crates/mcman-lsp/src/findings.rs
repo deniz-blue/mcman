@@ -219,7 +219,7 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
     };
     if fitting
         .iter()
-        .any(|found| found.release.is_written_as(&pinned.text))
+        .any(|found| found.file.is_written_as(&pinned.text))
     {
         return None;
     }
@@ -230,7 +230,7 @@ async fn check(context: &AppContext, manifest: &Manifest, node: NodeAt) -> Optio
 
     if every
         .iter()
-        .any(|found| found.release.is_written_as(&pinned.text))
+        .any(|found| found.file.is_written_as(&pinned.text))
     {
         let message = format!("version `{}` is not for {place}", pinned.text);
         finding(&pinned.range, DocumentSeverity::Warning, message)

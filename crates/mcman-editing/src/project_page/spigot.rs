@@ -5,8 +5,9 @@ use mcman_edit::ReleaseFile;
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
-    project_page::{PageLink, PageRelease, ProjectPage},
-    releases::{DatedRelease, ListedChannel},
+    project_page::{PageLink, ProjectPage},
+    providers::Project,
+    releases::Release,
 };
 use mcman_resolve::{
     addon::spigot::{file_name, find_resource},
@@ -37,22 +38,37 @@ pub(super) async fn project_page(ctx: &AppContext, project: &str) -> Result<Proj
         futures::join!(author, client.newest_versions(resource.id, RELEASES_SHOWN));
     let versions = versions.into_diagnostic()?.unwrap_or_default();
 
+    let authors = author
+        .into_diagnostic()?
+        .map(|author| author.name)
+        .into_iter()
+        .collect();
+    let releases = versions
+        .into_iter()
+        .map(|version| release(&client, &resource, version))
+        .collect();
+
     Ok(ProjectPage {
-        authors: author
-            .into_diagnostic()?
-            .map(|author| author.name)
-            .into_iter()
-            .collect(),
-        releases: versions
-            .into_iter()
-            .map(|version| release(&client, &resource, version))
-            .collect(),
-        icon: Some(client.icon_url(resource.id)),
-        ..resource.into()
+        releases,
+        body: body_of(&resource),
+        project: Project {
+            authors,
+            icon: Some(client.icon_url(resource.id)),
+            ..resource.into()
+        },
     })
 }
 
-impl From<SpigetResource> for ProjectPage {
+fn body_of(resource: &SpigetResource) -> String {
+    resource
+        .description
+        .as_ref()
+        .and_then(|written| STANDARD.decode(written).ok())
+        .map(|html| String::from_utf8_lossy(&html).into_owned())
+        .unwrap_or_default()
+}
+
+impl From<SpigetResource> for Project {
     fn from(resource: SpigetResource) -> Self {
         let page = Some(format!("{SITE}resources/{}/", resource.id));
         let fixed = [
@@ -70,15 +86,9 @@ impl From<SpigetResource> for ProjectPage {
                 })
             })
             .collect();
-        let body = resource
-            .description
-            .and_then(|written| STANDARD.decode(written).ok())
-            .map(|html| String::from_utf8_lossy(&html).into_owned())
-            .unwrap_or_default();
 
-        ProjectPage {
+        Project {
             links,
-            body,
             id: resource.id.to_string(),
             slug: resource.id.to_string(),
             title: resource.name,
@@ -87,16 +97,12 @@ impl From<SpigetResource> for ProjectPage {
             follows: Some(resource.likes),
             relative_links_from: Some(SITE.to_owned()),
             relative_pictures_from: Some(SITE.to_owned()),
-            ..ProjectPage::default()
+            ..Project::default()
         }
     }
 }
 
-fn release(
-    client: &SpigetClient,
-    resource: &SpigetResource,
-    version: SpigetVersion,
-) -> PageRelease {
+fn release(client: &SpigetClient, resource: &SpigetResource, version: SpigetVersion) -> Release {
     let is_newest = version.id == resource.version.id;
     let can_be_downloaded = !resource.external && !resource.premium;
     let url = if can_be_downloaded {
@@ -105,24 +111,15 @@ fn release(
         String::new()
     };
 
-    PageRelease {
-        dated: DatedRelease {
-            release: ReleaseFile {
-                version_id: version.id.to_string(),
-                file_name: file_name(resource, &version),
-                version_number: version.name,
-                url,
-                sha512: String::new(),
-                sha1: String::new(),
-                size: None,
-            },
-            date: date_of(version.release_date).unwrap_or_default(),
-            channel: ListedChannel::Release,
+    Release {
+        file: ReleaseFile {
+            version_id: version.id.to_string(),
+            file_name: file_name(resource, &version),
+            version_number: version.name,
+            url,
+            ..ReleaseFile::default()
         },
-        changelog: String::new(),
-        dependencies: Vec::new(),
-        minecraft: Vec::new(),
-        loaders: Vec::new(),
-        other_files: Vec::new(),
+        date: date_of(version.release_date).unwrap_or_default(),
+        ..Release::default()
     }
 }

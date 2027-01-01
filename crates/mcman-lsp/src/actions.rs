@@ -87,10 +87,10 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
     )
     .await
     .ok()??;
-    let title = format!("Pin {} to {}", entry.name, found.release.version_number);
+    let title = format!("Pin {} to {}", entry.name, found.file.version_number);
     let edit = Edit::Pin {
         id: entry.id.clone(),
-        release: found.release,
+        release: found.file,
     };
 
     action(entries, title, vec![edit])

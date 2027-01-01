@@ -16,7 +16,7 @@ pub enum InsertionPoint {
     End,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ReleaseFile {
     pub version_id: String,
     pub version_number: String,

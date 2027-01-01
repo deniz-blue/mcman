@@ -25,7 +25,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
     let release = view.release_to_download();
     let (label, words) = match (action, release) {
         (PageAction::Download, Some(release)) => (
-            format!("Download {}", release.dated.release.version_number),
+            format!("Download {}", release.file.version_number),
             runs_on(release),
         ),
         _ => ("Add".to_owned(), String::new()),

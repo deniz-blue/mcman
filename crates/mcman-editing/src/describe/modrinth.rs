@@ -1,37 +1,46 @@
 use async_trait::async_trait;
 use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
+use mcman_edit::ReleaseFile;
 use mcman_model::{addons::modrinth::ModrinthAddon, version::exact_version};
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
-    describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
+    describe::DescribeAddon,
     project_page::modrinth::support,
-    releases::compatible_versions,
+    providers::Project,
+    releases::{compatible_versions, Release},
 };
 use mcman_resolve::context::AppContext;
 
-impl From<ModrinthProject> for AddonInfo {
+impl From<ModrinthProject> for Project {
     fn from(project: ModrinthProject) -> Self {
         Self {
             page: ModrinthAddon::new(&project.slug, None).page(),
             title: project.title,
-            summary: Some(project.description).filter(|summary| !summary.is_empty()),
+            summary: project.description,
             icon: project.icon_url.filter(|url| !url.is_empty()),
             downloads: project.downloads,
             client: support(project.client_side),
             server: support(project.server_side),
+            ..Self::default()
         }
     }
 }
 
-impl From<ModrinthVersion> for AddonVersionInfo {
+impl From<ModrinthVersion> for Release {
     fn from(version: ModrinthVersion) -> Self {
         Self {
-            page: ModrinthAddon::new(&version.project_id.0, Some(version.id.0)).version_page(),
-            name: version.version_number,
-            channel: version.version_type.try_into().ok(),
-            published: Some(version.date_published),
-            changelog: version.changelog.filter(|text| !text.is_empty()),
+            page: ModrinthAddon::new(&version.project_id.0, Some(version.id.0.clone()))
+                .version_page(),
+            file: ReleaseFile {
+                version_id: version.id.0,
+                version_number: version.version_number,
+                ..ReleaseFile::default()
+            },
+            channel: version.version_type.try_into().unwrap_or_default(),
+            date: version.date_published.chars().take(10).collect(),
+            changelog: version.changelog.unwrap_or_default(),
+            ..Self::default()
         }
     }
 }
@@ -57,7 +66,7 @@ async fn version_pinned(
 
 #[async_trait]
 impl DescribeAddon for ModrinthAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<AddonInfo> {
+    async fn info(&self, ctx: &AppContext) -> Result<Project> {
         let id = ModrinthProjectId(self.id.clone());
         let found = ctx
             .modrinth_projects
@@ -69,13 +78,13 @@ impl DescribeAddon for ModrinthAddon {
         Ok(project.into())
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Release>> {
         let Some(pin) = exact_version(self.version.as_deref()) else {
             return Ok(None);
         };
         let found = version_pinned(ctx, self, pin).await?;
 
-        Ok(found.map(AddonVersionInfo::from))
+        Ok(found.map(Release::from))
     }
 }
 

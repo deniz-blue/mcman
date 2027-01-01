@@ -4,14 +4,14 @@ use mcman_api::modrinth::{
     ModrinthClient, ModrinthDependencyType, ModrinthProjectDetails, ModrinthProjectId,
     ModrinthSideSupport, ModrinthVersion,
 };
+use mcman_model::addons::modrinth::ModrinthAddon;
 use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
     describe::Support,
-    project_page::{
-        Licence, Need, PageLink, PageRelease, PageRequest, Picture, ProjectDependency, ProjectPage,
-    },
-    releases::{compatible_versions, dated_release},
+    project_page::{Licence, Need, PageLink, PageRequest, Picture, ProjectDependency, ProjectPage},
+    providers::Project,
+    releases::{compatible_versions, listed_release, Release},
 };
 use mcman_resolve::{context::AppContext, modrinth_projects::fetch_projects};
 
@@ -33,19 +33,22 @@ pub(super) async fn project_page(
             request.minecraft.as_deref(),
         ),
     );
-    let project = project?;
+    let mut project = project?;
     let versions = versions?;
     let titles = dependency_titles(&client, &versions).await?;
     let mut members = members.unwrap_or_default();
     members.sort_by_key(|member| member.role != "Owner");
 
     Ok(ProjectPage {
-        authors: members
-            .into_iter()
-            .map(|member| member.user.username)
-            .collect(),
         releases: releases(&versions, &titles),
-        ..project.into()
+        body: std::mem::take(&mut project.body),
+        project: Project {
+            authors: members
+                .into_iter()
+                .map(|member| member.user.username)
+                .collect(),
+            ..project.into()
+        },
     })
 }
 
@@ -76,7 +79,7 @@ async fn dependency_titles(
         .collect())
 }
 
-fn releases(versions: &[ModrinthVersion], titles: &HashMap<String, String>) -> Vec<PageRelease> {
+fn releases(versions: &[ModrinthVersion], titles: &HashMap<String, String>) -> Vec<Release> {
     versions
         .iter()
         .filter_map(|version| {
@@ -92,13 +95,12 @@ fn releases(versions: &[ModrinthVersion], titles: &HashMap<String, String>) -> V
                 })
             });
 
-            Some(PageRelease {
-                dated: dated_release(version)?,
+            Some(Release {
                 changelog: version.changelog.clone().unwrap_or_default(),
                 dependencies: dependencies.collect(),
                 minecraft: version.game_versions.clone(),
                 loaders: version.loaders.clone(),
-                other_files: Vec::new(),
+                ..listed_release(version)?
             })
         })
         .collect()
@@ -165,12 +167,13 @@ fn licence(project: &ModrinthProjectDetails) -> Option<Licence> {
     })
 }
 
-impl From<ModrinthProjectDetails> for ProjectPage {
+impl From<ModrinthProjectDetails> for Project {
     fn from(project: ModrinthProjectDetails) -> Self {
         let mut gallery = project.gallery.clone();
         gallery.sort_by_key(|image| (!image.featured, image.ordering));
 
-        ProjectPage {
+        Project {
+            page: ModrinthAddon::new(&project.slug, None).page(),
             links: links(&project),
             licence: licence(&project),
             gallery: gallery
@@ -196,8 +199,7 @@ impl From<ModrinthProjectDetails> for ProjectPage {
             follows: Some(project.followers),
             client: support(project.client_side),
             server: support(project.server_side),
-            body: project.body,
-            ..ProjectPage::default()
+            ..Project::default()
         }
     }
 }

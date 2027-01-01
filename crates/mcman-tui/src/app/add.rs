@@ -183,14 +183,14 @@ impl App {
             NextStep::Download(release) => self.save_file(release),
             NextStep::Add(addon) => {
                 if is_without_asking {
-                    self.add_straight_away(&found.title, addon);
+                    self.add_straight_away(&found.project.title, addon);
                 } else if !self.open_project_of_result(&found) {
                     self.ask_to_add(found, addon);
                 }
             }
             NextStep::Open(listing) => {
                 if is_without_asking || !self.open_project_of_result(&found) {
-                    self.open_listing(found.title, listing);
+                    self.open_listing(found.project.title, listing);
                 }
             }
             NextStep::Type(text) => {

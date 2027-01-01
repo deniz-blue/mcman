@@ -91,8 +91,8 @@ impl HeaderWords {
             title_line(app, entry)
         };
         let summary = description
-            .and_then(|description| description.summary.as_deref())
-            .map(str::to_owned)
+            .map(|description| description.summary.clone())
+            .filter(|summary| !summary.is_empty())
             .or_else(|| contents_summary(entry));
         let downloads = description
             .and_then(|description| description.downloads)

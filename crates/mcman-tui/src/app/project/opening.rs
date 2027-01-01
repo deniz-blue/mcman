@@ -66,7 +66,7 @@ impl App {
         let kind = self.kind_being_added();
         let loaders = kind.loaders(&header.loaders);
         let request = page_request(&addon, kind, loaders, &header);
-        let mut view = ProjectView::new(request, found.title.clone());
+        let mut view = ProjectView::new(request, found.project.title.clone());
         view.found = Some(found.clone());
 
         Some(view)

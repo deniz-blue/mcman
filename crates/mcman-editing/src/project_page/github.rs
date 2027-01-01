@@ -2,11 +2,13 @@ use mcman_api::github::{GitHubRelease, GitHubRepository};
 use mcman_edit::ReleaseFile;
 use mcman_model::addons::github::RepositoryName;
 use miette::{miette, IntoDiagnostic, Result};
+use url::Url;
 
 use crate::{
     find::github::installable,
-    project_page::{Licence, PageLink, PageRelease, ProjectPage},
-    releases::{DatedRelease, ListedChannel},
+    project_page::{Licence, PageLink, ProjectPage},
+    providers::Project,
+    releases::{ListedChannel, Release},
 };
 use mcman_resolve::context::AppContext;
 
@@ -30,8 +32,10 @@ pub(super) async fn project_page(ctx: &AppContext, named: &RepositoryName) -> Re
     Ok(ProjectPage {
         releases: releases.iter().filter_map(listed).collect(),
         body: readme.into_diagnostic()?.unwrap_or_default(),
-        downloads,
-        ..repository.into()
+        project: Project {
+            downloads,
+            ..repository.into()
+        },
     })
 }
 
@@ -46,7 +50,7 @@ pub(crate) async fn repository(
         .ok_or_else(|| miette!("GitHub has no repository `{named}`"))
 }
 
-impl From<GitHubRepository> for ProjectPage {
+impl From<GitHubRepository> for Project {
     fn from(repository: GitHubRepository) -> Self {
         let page = repository.page_url();
         let issues = repository.has_issues.then(|| format!("{page}/issues"));
@@ -84,7 +88,8 @@ impl From<GitHubRepository> for ProjectPage {
             repository.full_name
         );
 
-        ProjectPage {
+        Project {
+            page: Url::parse(&page).ok(),
             links,
             licence,
             title,
@@ -97,12 +102,12 @@ impl From<GitHubRepository> for ProjectPage {
             categories: repository.topics,
             relative_links_from: Some(format!("{page}/blob/HEAD/")),
             relative_pictures_from: Some(raw),
-            ..ProjectPage::default()
+            ..Project::default()
         }
     }
 }
 
-fn listed(release: &GitHubRelease) -> Option<PageRelease> {
+fn listed(release: &GitHubRelease) -> Option<Release> {
     if release.draft {
         return None;
     }
@@ -114,31 +119,25 @@ fn listed(release: &GitHubRelease) -> Option<PageRelease> {
             version_number: release.tag_name.clone(),
             url: asset.browser_download_url.clone(),
             file_name: file,
-            sha512: String::new(),
-            sha1: String::new(),
-            size: None,
+            ..ReleaseFile::default()
         })
     });
     let first = files.next()?;
 
-    Some(PageRelease {
-        dated: DatedRelease {
-            release: first,
-            date: release
-                .published_at
-                .iter()
-                .flat_map(|at| at.chars().take(10))
-                .collect(),
-            channel: if release.prerelease {
-                ListedChannel::PreRelease
-            } else {
-                ListedChannel::Release
-            },
+    Some(Release {
+        file: first,
+        date: release
+            .published_at
+            .iter()
+            .flat_map(|at| at.chars().take(10))
+            .collect(),
+        channel: if release.prerelease {
+            ListedChannel::PreRelease
+        } else {
+            ListedChannel::Release
         },
         changelog: release.body.clone().unwrap_or_default(),
-        dependencies: Vec::new(),
-        minecraft: Vec::new(),
-        loaders: Vec::new(),
         other_files: files.collect(),
+        ..Release::default()
     })
 }

@@ -67,6 +67,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let selected = view.link;
     let is_focused = app.project_focus(view) == ProjectFocus::Body;
     let rows: Vec<LinkRow> = page
+        .project
         .links
         .iter()
         .map(|link| LinkRow {
