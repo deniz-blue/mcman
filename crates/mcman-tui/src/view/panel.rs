@@ -57,7 +57,7 @@ fn header_icon(app: &App, entry: &Entry) -> HeaderIcon {
     let key = description
         .icon
         .clone()
-        .map(|url| PictureKey::in_the_panel(url, cell));
+        .map(|url| PictureKey::square(url, ICON_ROWS, cell));
     match key {
         Some(key) if !matches!(app.ui.pictures.get(&key), Some(Held::Failed)) => {
             HeaderIcon::Large(key)
@@ -108,8 +108,7 @@ impl HeaderWords {
 fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
     let icon = header_icon(app, entry);
     let has_room_for_an_icon = !matches!(icon, HeaderIcon::BesideTheTitle);
-    let (cell_width, cell_height) = app.ui.pictures.cell();
-    let icon_columns = (ICON_ROWS * cell_height).div_ceil(cell_width);
+    let icon_columns = PictureKey::columns_of_a_square(ICON_ROWS, app.ui.pictures.cell());
     let indent = if has_room_for_an_icon {
         icon_columns + GAP
     } else {

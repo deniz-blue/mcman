@@ -15,7 +15,7 @@ impl App {
     pub(crate) fn body_picture_key(&self, url: &str, width: Option<u32>) -> PictureKey {
         let column = columns_of_the_body(self.columns_of_the_page());
         let columns = width.map_or(column, |width| {
-            let cell = u32::from(self.ui.pictures.cell().0);
+            let cell = u32::from(self.ui.pictures.cell().width);
 
             u16::try_from(width.div_ceil(cell))
                 .unwrap_or(column)

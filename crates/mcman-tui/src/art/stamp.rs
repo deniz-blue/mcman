@@ -31,8 +31,8 @@ impl IconArt {
         self.drawn
             .entry((icon, set))
             .or_insert_with(|| {
-                let (width, height) = painter.cell();
-                let pixels = (u32::from(width) * 2, u32::from(height));
+                let cell = painter.cell();
+                let pixels = (u32::from(cell.width) * 2, u32::from(cell.height));
                 let text = painter.text_color();
                 let drawn = icon.picture(set)?;
                 let image = rasterize(drawn, pixels, text, painter.background())?;

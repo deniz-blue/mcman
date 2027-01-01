@@ -57,10 +57,10 @@ impl Painter {
             .map_err(|error| error.to_string())
     }
 
-    pub fn cell(&self) -> (u16, u16) {
+    pub fn cell(&self) -> Size {
         let font = self.picker.font_size();
 
-        (font.width.max(1), font.height.max(1))
+        Size::new(font.width.max(1), font.height.max(1))
     }
 
     pub fn paint(&self, bytes: &[u8], key: &PictureKey) -> Result<SlicedProtocol, String> {
@@ -126,11 +126,15 @@ impl PictureKey {
         }
     }
 
-    pub fn in_the_panel(url: String, (width, height): (u16, u16)) -> Self {
+    pub fn columns_of_a_square(rows: u16, cell: Size) -> u16 {
+        (rows * cell.height).div_ceil(cell.width)
+    }
+
+    pub fn square(url: String, rows: u16, cell: Size) -> Self {
         Self {
             url,
-            columns: (4 * height).div_ceil(width),
-            rows: 4,
+            columns: Self::columns_of_a_square(rows, cell),
+            rows,
             fill: Fill::Grow,
         }
     }
@@ -192,8 +196,10 @@ impl Pictures {
         self.painter.is_some()
     }
 
-    pub fn cell(&self) -> (u16, u16) {
-        self.painter.as_ref().map_or((10, 20), Painter::cell)
+    pub fn cell(&self) -> Size {
+        self.painter
+            .as_ref()
+            .map_or(Size::new(10, 20), Painter::cell)
     }
 
     pub fn want(&mut self, key: &PictureKey) {

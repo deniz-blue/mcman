@@ -9,7 +9,7 @@ use ratatui::{
 use crate::{
     app::{App, ProjectView},
     icons::Icon,
-    pictures::{Fill, PictureKey},
+    pictures::PictureKey,
     view::{bold, project::picture, wrapped_rows},
 };
 
@@ -81,14 +81,12 @@ fn icon(app: &App, view: &ProjectView) -> Option<PictureKey> {
         Some(page) => page.icon.clone(),
         None => view.found.as_ref().and_then(|found| found.icon.clone()),
     }?;
-    let (width, height) = app.ui.pictures.cell();
+    let cell = app.ui.pictures.cell();
 
-    app.ui.pictures.are_shown().then(|| PictureKey {
-        url,
-        columns: (ICON_ROWS * height).div_ceil(width),
-        rows: ICON_ROWS,
-        fill: Fill::Grow,
-    })
+    app.ui
+        .pictures
+        .are_shown()
+        .then(|| PictureKey::square(url, ICON_ROWS, cell))
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
