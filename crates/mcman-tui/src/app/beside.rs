@@ -1,6 +1,6 @@
 use std::time::Instant;
 
-use mcman_editing::project_page::{PageRequest, ProjectPage};
+use mcman_editing::project_page::PageRequest;
 
 use crate::app::{
     panel::{NARROWEST_WITH_A_PANEL, SETTLES_AFTER},
@@ -45,14 +45,10 @@ impl PagesBeside {
         (!has_failed).then_some(view)
     }
 
-    pub(crate) fn take_in(
-        &mut self,
-        request: &PageRequest,
-        page: &Result<Box<ProjectPage>, String>,
-    ) {
+    pub(crate) fn receive(&mut self) {
         let shown = self.shown.iter_mut().map(Box::as_mut);
         for view in shown.chain(&mut self.kept) {
-            view.take_in(request, page);
+            view.receive_page();
         }
     }
 }

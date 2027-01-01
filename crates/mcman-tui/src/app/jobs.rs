@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use mcman_editing::{additions::PlannedAddons, save::LockProblem};
+use mcman_editing::{additions::PlannedAddons, project_page, save::LockProblem};
 use mcman_model::addons::AddonSource;
 use mcman_resolve::context::AppContext;
 use tokio::sync::oneshot;
@@ -8,7 +8,7 @@ use tokio::sync::oneshot;
 use crate::{
     app::{pages::AddChoices, AfterSaving, ProjectView},
     pictures::Pictures,
-    worker::WorkerRequest,
+    worker::{message, WorkerRequest},
 };
 
 pub(crate) struct Awaited<T>(Option<oneshot::Receiver<T>>);
@@ -80,7 +80,11 @@ impl Jobs {
         if !view.is_asked_for {
             view.is_asked_for = true;
             view.waits_to_be_opened = false;
-            self.ask(WorkerRequest::ProjectPage(view.request.clone()));
+            let request = view.request.clone();
+            view.awaited = self.ask_while_awaited(move |ctx| async move {
+                let page = project_page::load(&ctx, &request).await;
+                page.map(Box::new).map_err(message)
+            });
         }
     }
 

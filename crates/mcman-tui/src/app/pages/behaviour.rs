@@ -1,5 +1,4 @@
 use mcman_edit::EntryId;
-use mcman_editing::project_page::{PageRequest as ProjectPageRequest, ProjectPage};
 use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
 use tui_input::Input;
 
@@ -131,13 +130,6 @@ pub(crate) trait PageBehaviour: PageKeys {
 
     fn value_menu_anchor(&self) -> Option<ClickTarget> {
         None
-    }
-
-    fn take_in_project_page(
-        &mut self,
-        _request: &ProjectPageRequest,
-        _page: &Result<Box<ProjectPage>, String>,
-    ) {
     }
 
     fn after_a_reload(&mut self) -> AfterReload<'_> {

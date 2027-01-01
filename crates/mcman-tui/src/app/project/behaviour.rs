@@ -1,8 +1,5 @@
 use mcman_edit::EntryId;
-use mcman_editing::{
-    addable::kind_label,
-    project_page::{PageRequest, ProjectPage},
-};
+use mcman_editing::addable::kind_label;
 use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
 
 use crate::{
@@ -75,12 +72,10 @@ impl PageBehaviour for ProjectView {
         self.opened_from.as_ref()
     }
 
-    fn take_in_project_page(
-        &mut self,
-        request: &PageRequest,
-        page: &Result<Box<ProjectPage>, String>,
-    ) {
-        self.take_in(request, page);
+    fn receive(&mut self) -> Asked {
+        self.receive_page();
+
+        Asked::Nothing
     }
 
     fn after_a_reload(&mut self) -> AfterReload<'_> {

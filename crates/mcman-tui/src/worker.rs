@@ -17,7 +17,6 @@ use mcman_editing::{
     open::{open_pack, OpenPack},
     picture::picture_bytes,
     platform_versions::{self, PlatformVersion},
-    project_page::{self, PageRequest, ProjectPage},
     save::{plan_save, write_pack, SavePlan},
     save_as,
 };
@@ -59,7 +58,6 @@ pub enum WorkerRequest {
     IdentifyFiles(Vec<String>),
     DescribeRows(Vec<AddonSource>),
     DescribeOpened(Box<AddonSource>),
-    ProjectPage(PageRequest),
     PlatformVersions(VersionsWanted),
     Picture {
         key: PictureKey,
@@ -182,7 +180,6 @@ pub enum Reply {
     LookedUp(Result<VersionsByEntry, String>),
     FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
     Described(Descriptions),
-    ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
     PlatformVersions(VersionsWanted, Result<Vec<PlatformVersion>, String>),
     Picture(PictureKey, Result<Box<SlicedProtocol>, String>),
     Listed(PathBuf, Result<Vec<OnDisk>, String>),
@@ -297,10 +294,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
         WorkerRequest::DescribeRows(addons) => Reply::Described(listed_addons(ctx, &addons).await),
         WorkerRequest::DescribeOpened(addon) => {
             Reply::Described(describe::all(ctx, std::slice::from_ref(&*addon)).await)
-        }
-        WorkerRequest::ProjectPage(request) => {
-            let page = project_page::load(ctx, &request).await.map(Box::new);
-            Reply::ProjectPage(request, page.map_err(message))
         }
         WorkerRequest::PlatformVersions(wanted) => {
             let minecraft = wanted.minecraft.as_deref();

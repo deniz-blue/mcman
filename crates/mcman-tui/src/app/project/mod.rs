@@ -15,7 +15,7 @@ use mcman_editing::{
 use mcman_model::addons::{AddonKind, AddonSource};
 
 use crate::{
-    app::{pack::KnownPack, App, Page},
+    app::{jobs::Awaited, pack::KnownPack, App, Page},
     markdown::MarkdownBlock,
 };
 
@@ -47,6 +47,7 @@ pub struct ProjectView {
     pub found: Option<SearchResult>,
     pub wanted_version: Option<String>,
     pub page: Option<Result<Box<ProjectPage>, String>>,
+    pub(crate) awaited: Awaited<Result<Box<ProjectPage>, String>>,
     pub tab: Tab,
     pub picks_a_version: bool,
     pub focus: ProjectFocus,
@@ -83,6 +84,7 @@ impl ProjectView {
             found: None,
             wanted_version: None,
             page: None,
+            awaited: Awaited::default(),
             tab: Tab::About,
             picks_a_version: false,
             focus: ProjectFocus::Button,
@@ -98,15 +100,11 @@ impl ProjectView {
         }
     }
 
-    pub(crate) fn take_in(
-        &mut self,
-        request: &PageRequest,
-        page: &Result<Box<ProjectPage>, String>,
-    ) {
-        if self.request != *request || self.page.is_some() {
+    pub(crate) fn receive_page(&mut self) {
+        let Some(page) = self.awaited.take_if_arrived() else {
             return;
-        }
-        self.page = Some(page.clone());
+        };
+        self.page = Some(page);
         if self.loaded().is_some() && !self.tabs().contains(&self.tab) {
             self.tab = Tab::About;
         }
@@ -214,16 +212,6 @@ impl App {
             Page::Project(view) => Some(view),
             Page::Add(add) if is_beside => add.beside.shown.as_deref_mut(),
             _ => None,
-        }
-    }
-
-    pub(crate) fn project_arrived(
-        &mut self,
-        request: &PageRequest,
-        page: &Result<Box<ProjectPage>, String>,
-    ) {
-        for waiting in &mut self.pages {
-            waiting.behaviour_mut().take_in_project_page(request, page);
         }
     }
 }

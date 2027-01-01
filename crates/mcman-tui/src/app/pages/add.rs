@@ -2,10 +2,7 @@ use mcman_editing::addable::kind_label;
 use std::time::{Duration, Instant};
 
 use mcman_edit::{Entry, EntryId, InsertionPoint};
-use mcman_editing::{
-    additions::PlannedAddons,
-    project_page::{PageRequest as ProjectPageRequest, ProjectPage},
-};
+use mcman_editing::additions::PlannedAddons;
 use mcman_model::{addons::AddonKind, project_kind::ProjectKind};
 use ratatui::{layout::Rect, Frame};
 use tui_input::Input;
@@ -188,6 +185,7 @@ impl AddPage {
 
 impl PageBehaviour for AddPage {
     fn receive(&mut self) -> PageRequest {
+        self.beside.receive();
         let opens_at_once =
             self.results.receive() && self.opens_the_only_result && self.results.found.len() == 1;
         if !opens_at_once {
@@ -249,13 +247,5 @@ impl PageBehaviour for AddPage {
 
     fn rows_of_a_jump(&self, rows_on_screen: usize) -> usize {
         rows_on_screen / 2
-    }
-
-    fn take_in_project_page(
-        &mut self,
-        request: &ProjectPageRequest,
-        page: &Result<Box<ProjectPage>, String>,
-    ) {
-        self.beside.take_in(request, page);
     }
 }

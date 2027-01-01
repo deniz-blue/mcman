@@ -46,7 +46,6 @@ impl App {
                 self.pack.looked_up.descriptions.extend(descriptions);
                 self.redraw_disk();
             }
-            Reply::ProjectPage(request, page) => self.project_arrived(&request, &page),
             Reply::Picture(key, painted) => self.ui.pictures.arrived(key, painted),
             Reply::PlatformVersions(wanted, found) => self.versions_listed(&wanted, &found),
             Reply::Listed(folder, items) => self.listed(folder, items),
