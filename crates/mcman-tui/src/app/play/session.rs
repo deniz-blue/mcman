@@ -95,7 +95,7 @@ pub(crate) struct PlaySession {
     pub problem: Option<String>,
     pub problem_listing_changes: Option<String>,
     pub picks: HashMap<RelativePath, bool>,
-    pub unfolded: HashSet<String>,
+    unfolded: HashSet<String>,
     pub cursor: Option<PlayFocus>,
     pub cache: Arc<ChangeCache>,
     pub game_poll: Poll,
@@ -259,6 +259,37 @@ impl PlaySession {
         }
 
         actions
+    }
+
+    pub fn unfold(&mut self, open: bool) -> bool {
+        let Some(focus) = self.selected() else {
+            return false;
+        };
+        let change = self.listed_changes().iter().find(|change| match &focus {
+            PlayFocus::Change(path) => change.path == *path,
+            PlayFocus::File(file) => change.files.contains(file),
+            PlayFocus::Instance | PlayFocus::Action(_) | PlayFocus::Backup => false,
+        });
+        let Some(path) = change
+            .filter(|change| change.can_be_taken_file_by_file())
+            .map(|change| change.path.clone())
+        else {
+            return false;
+        };
+        if open {
+            self.unfolded.insert(path);
+        } else {
+            self.unfolded.remove(&path);
+            self.cursor = Some(PlayFocus::Change(path));
+        }
+
+        true
+    }
+
+    pub fn toggle_unfolded(&mut self, path: String) {
+        if !self.unfolded.remove(&path) {
+            self.unfolded.insert(path);
+        }
     }
 
     pub fn shows_the_files_of(&self, change: &Change) -> bool {

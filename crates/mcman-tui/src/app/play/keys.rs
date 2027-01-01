@@ -1,34 +1,9 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::app::{
-    play::{ChoiceRow, Chooser, PlayFocus, PlaySession, PlayView},
+    play::{ChoiceRow, Chooser, PlayFocus, PlayView},
     App, HelpPage, Page,
 };
-
-fn unfold(session: &mut PlaySession, open: bool) -> bool {
-    let Some(focus) = session.selected() else {
-        return false;
-    };
-    let change = session.listed_changes().iter().find(|change| match &focus {
-        PlayFocus::Change(path) => change.path == *path,
-        PlayFocus::File(file) => change.files.contains(file),
-        _ => false,
-    });
-    let Some(path) = change
-        .filter(|change| change.can_be_taken_file_by_file())
-        .map(|change| change.path.clone())
-    else {
-        return false;
-    };
-    if open {
-        session.unfolded.insert(path)
-    } else {
-        session.cursor = Some(PlayFocus::Change(path.clone()));
-        session.unfolded.remove(&path)
-    };
-
-    true
-}
 
 impl App {
     pub(crate) fn on_play_key(&mut self, key: KeyEvent) {
@@ -66,11 +41,8 @@ impl App {
     }
 
     pub(crate) fn click_unfold(&mut self, path: String) {
-        let Some(session) = self.session_mut() else {
-            return;
-        };
-        if !session.unfolded.remove(&path) {
-            session.unfolded.insert(path);
+        if let Some(session) = self.session_mut() {
+            session.toggle_unfolded(path);
         }
     }
 
@@ -143,12 +115,12 @@ impl App {
         };
         match key.code {
             KeyCode::Right | KeyCode::Char('l') => {
-                if !unfold(session, true) {
+                if !session.unfold(true) {
                     session.move_across(1);
                 }
             }
             KeyCode::Left | KeyCode::Char('h') => {
-                if !unfold(session, false) {
+                if !session.unfold(false) {
                     session.move_across(-1);
                 }
             }
