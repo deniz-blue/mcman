@@ -14,6 +14,7 @@ use crate::{
 };
 
 mod add;
+mod add_menu;
 mod adding;
 mod beside;
 mod browse;
@@ -44,6 +45,7 @@ pub(crate) mod tree;
 pub(crate) mod ui;
 mod value_menu;
 
+pub(crate) use add_menu::AddMenu;
 pub(crate) use beside::PagesBeside;
 pub use browse::Browsing;
 pub use command_palette::CommandPalette;
@@ -56,7 +58,6 @@ pub(crate) use entry_page::{
 pub(crate) use movement::{MenuKey, Movement};
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
-pub(crate) use new_node::AddMenu;
 pub(crate) use pages::SideOf;
 pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, DestinationPage, DetailsPage, FindingsPage,
