@@ -38,7 +38,7 @@ impl App {
             .rev()
             .find_map(|page| page.behaviour().entry_for_the_panel());
 
-        opened.or_else(|| self.current().map(|entry| &entry.id))
+        opened.or_else(|| self.tree.current(&self.pack).map(|entry| &entry.id))
     }
 
     pub(crate) fn entry_in_panel(&self) -> Option<Entry> {
@@ -70,7 +70,7 @@ impl App {
         }
         if let Some(Page::Entry(page)) = self.pages.first() {
             let id = page.id.clone();
-            self.reveal(&id);
+            self.tree.reveal(&self.pack, &id);
         }
     }
 }

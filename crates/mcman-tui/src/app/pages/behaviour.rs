@@ -49,6 +49,7 @@ pub(crate) trait PageKeys {
 
 pub(crate) trait HasKeyTable: Sized + 'static {
     const KEYS: KeyTable<Self>;
+    const A_KEY_CLEARS_THE_NOTICE: bool = false;
 
     fn press_unlisted(&mut self, _key: KeyEvent, _pack: &KnownPack) -> Option<PageRequest> {
         None
@@ -57,6 +58,10 @@ pub(crate) trait HasKeyTable: Sized + 'static {
 
 impl<Shown: HasKeyTable> PageKeys for Shown {
     fn press(&mut self, key: KeyEvent, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+        if Self::A_KEY_CLEARS_THE_NOTICE {
+            ui.notice = None;
+        }
+
         Self::KEYS
             .press(self, key, pack, ui)
             .or_else(|| self.press_unlisted(key, pack))

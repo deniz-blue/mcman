@@ -2,12 +2,9 @@ use mcman_model::addons::AddonSource;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
-use crate::app::{
-    commands::{UserCommand, COMMANDS},
-    AddFocus, AfterSaving, App, CommandPalette, Page, SAVING,
-};
+use crate::app::{AddFocus, AfterSaving, App, Page, SAVING};
 
-fn is_chorded_letter(key: KeyEvent) -> bool {
+pub(crate) fn is_chorded_letter(key: KeyEvent) -> bool {
     let chord = KeyModifiers::CONTROL | KeyModifiers::ALT;
 
     matches!(key.code, KeyCode::Char(_)) && key.modifiers.intersects(chord)
@@ -33,7 +30,7 @@ impl App {
             return self.on_question_key(key);
         }
         if self.tree.typing_filter {
-            return self.on_filter_key(key);
+            return self.tree.press_while_filtering(key, &self.pack);
         }
         let is_typing =
             self.naming().is_some() || self.entry_page().is_some_and(|page| page.typing.is_some());
@@ -94,10 +91,7 @@ impl App {
 
     fn edit_focused_input(&mut self, edit: impl FnOnce(&mut Input) -> bool) {
         if self.tree.typing_filter {
-            if edit(&mut self.tree.filter) {
-                self.tree.cursor = self.first_entry_row();
-            }
-            return;
+            return self.tree.edit_the_filter(&self.pack, edit);
         }
         let page = self.shown_page_mut().page;
         if !page.text_input().is_some_and(edit) {
@@ -132,63 +126,6 @@ impl App {
             self.back_to(0);
         }
         self.save(None);
-    }
-
-    pub(crate) fn on_tree_key(&mut self, key: KeyEvent) {
-        self.ui.notice = None;
-        if CommandPalette::is_opened_by(key) {
-            return self.open_command_palette();
-        }
-        let puts_down =
-            matches!(key.code, KeyCode::Enter | KeyCode::Char('m')) && !is_chorded_letter(key);
-        if puts_down && self.tree.held.is_some() && self.jobs.busy.is_none() {
-            return self.put_down();
-        }
-        if let Some(command) = UserCommand::on_key(COMMANDS, key) {
-            return command.run_if_allowed(self);
-        }
-        if self.jobs.busy.is_some() || is_chorded_letter(key) {
-            return;
-        }
-
-        match key.code {
-            KeyCode::Right | KeyCode::Char('l') => self.open_or_enter(),
-            KeyCode::Left | KeyCode::Char('h') => self.close_or_leave(),
-            KeyCode::Esc | KeyCode::Backspace => self.cancel(),
-            KeyCode::Enter if self.tree.held.is_none() => self.enter_row(),
-            code => self.move_by_key(code),
-        }
-    }
-
-    fn cancel(&mut self) {
-        if self.tree.held.take().is_none()
-            && self.tree.marks.is_empty()
-            && !self.tree.filter.value().is_empty()
-        {
-            self.clear_filter();
-        }
-        self.tree.marks.clear();
-    }
-
-    pub(crate) fn clear_filter(&mut self) {
-        let current = self.current().map(|entry| entry.id.clone());
-        self.tree.filter.reset();
-        self.tree.typing_filter = false;
-        self.tree.cursor = self.first_entry_row();
-        if let Some(id) = current {
-            self.reveal(&id);
-        }
-    }
-
-    fn on_filter_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Enter => self.tree.typing_filter = false,
-            KeyCode::Esc => self.clear_filter(),
-            KeyCode::Backspace if self.tree.filter.value().is_empty() => self.clear_filter(),
-            KeyCode::Up => self.step(-1),
-            KeyCode::Down => self.step(1),
-            _ => self.type_into_focused_input(key),
-        }
     }
 
     pub(crate) fn choose_selected(&mut self) {

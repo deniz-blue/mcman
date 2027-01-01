@@ -18,10 +18,9 @@ use crate::{
     pictures::{Held, PictureKey},
 };
 
-pub(crate) mod add_menu;
 mod column;
 pub(crate) mod command_palette;
-mod controls;
+pub(crate) mod controls;
 mod crumbs;
 pub(crate) mod diff_page;
 pub(crate) mod entry_page;
@@ -32,9 +31,7 @@ pub(crate) mod play;
 pub(crate) mod popup;
 pub(crate) mod project;
 pub(crate) mod results;
-pub(crate) mod save_as;
 mod spinner;
-pub(crate) mod suggestions;
 pub(crate) mod tab_strip;
 pub(crate) mod text;
 mod thumbnail;

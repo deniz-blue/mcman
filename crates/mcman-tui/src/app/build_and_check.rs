@@ -39,7 +39,7 @@ impl App {
         let Some(target) = Entry::target_named(&self.pack.entries, name).cloned() else {
             return;
         };
-        self.reveal(&target.id);
+        self.tree.reveal(&self.pack, &target.id);
         match then {
             AfterSaving::Play(_) => self.open_play(&target),
             AfterSaving::Build(_) => self.build_target(&target),

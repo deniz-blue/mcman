@@ -5,12 +5,12 @@ use std::{
 
 use mcman_edit::{kdl::KdlPack, Edit, Entry, EntryId, PackDocument, ReleaseFile};
 use mcman_kdl::DecodeError;
-use mcman_model::addons::modrinth::ModrinthAddon;
+use mcman_model::addons::{modrinth::ModrinthAddon, AddonMeta};
 
 use crate::{
     app::{
         commands::Screen, contents_summary, looked_up::Lookup, pages::DiffPage, AfterSaving, App,
-        Page, SAVING,
+        Page, PageRow, SideOf, SideSetting, SAVING,
     },
     file_preview::PreviewedFile,
     icons::Icon,
@@ -161,7 +161,8 @@ impl App {
         match screen {
             Screen::EntryPage(entry) => vec![entry.id.clone()],
             Screen::Tree if self.tree.marks.is_empty() => self
-                .current()
+                .tree
+                .current(&self.pack)
                 .map(|entry| entry.id.clone())
                 .into_iter()
                 .collect(),
@@ -177,7 +178,8 @@ impl App {
     pub(crate) fn is_choosing_the_pack(&self) -> bool {
         self.tree.marks.is_empty()
             && self
-                .current()
+                .tree
+                .current(&self.pack)
                 .is_some_and(|entry| self.pack.is_the_pack(&entry.id))
     }
 
@@ -241,6 +243,25 @@ impl App {
         }
 
         applied
+    }
+
+    pub(crate) fn pick_side(&mut self, screen: Screen) {
+        let targets = self.chosen_with_a_side(screen);
+        let Some(first) = targets.first() else {
+            return;
+        };
+        let side = first.meta.side;
+        let shared = targets.iter().all(|target| target.meta.side == side);
+        let written = shared.then_some(SideSetting(side));
+        let ids = targets.into_iter().map(|target| target.id).collect();
+        if let Screen::EntryPage(entry) = screen {
+            self.select_page_row(entry, |row| {
+                matches!(row, PageRow::Side)
+                    || matches!(row, PageRow::Field(field) if field.name == AddonMeta::SIDE_PROPERTY)
+            });
+        }
+
+        self.choose_side(SideOf::Entries(ids), written);
     }
 
     pub(crate) fn chosen_with_a_side(&self, screen: Screen) -> Vec<Entry> {

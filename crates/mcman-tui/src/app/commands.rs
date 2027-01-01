@@ -18,7 +18,7 @@ pub(crate) enum Screen<'a> {
 impl Screen<'_> {
     pub(crate) fn entry(self, app: &App) -> Option<Entry> {
         match self {
-            Self::Tree => app.current().cloned(),
+            Self::Tree => app.tree.current(&app.pack).cloned(),
             Self::EntryPage(entry) => Some(entry.clone()),
         }
     }
@@ -191,11 +191,12 @@ pub(crate) const EDIT: UserCommand = UserCommand::new(
         Shortcut::letter("e", 'e'),
         Shortcut::of("tab", KeyCode::Tab),
     ],
-    |app, _| app.current().is_some(),
+    |app, _| app.tree.current(&app.pack).is_some(),
     |app, _| app.open_row(),
 )
 .in_the_footer_if(|app| {
-    app.current()
+    app.tree
+        .current(&app.pack)
         .is_some_and(|entry| app.pack.can_fold(entry) && app.pack.has_its_own_page(entry))
 });
 
@@ -220,12 +221,13 @@ pub(crate) const MOVE: UserCommand = UserCommand::new(
     &[Shortcut::letter("m", 'm')],
     |app, screen| match screen {
         Screen::Tree => app
-            .current()
+            .tree
+            .current(&app.pack)
             .is_some_and(|entry| app.pack.document.actions(entry).relocate),
         Screen::EntryPage(entry) => DestinationPage::can_move(&app.pack, entry),
     },
     |app, screen| match screen {
-        Screen::Tree => app.pick_up(),
+        Screen::Tree => app.tree.pick_up(&app.pack),
         Screen::EntryPage(entry) => app.choose_new_folder(entry),
     },
 );
@@ -363,10 +365,11 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         Icon::Marked,
         &[Shortcut::letter("space", ' ')],
         |app, _| {
-            app.current()
+            app.tree
+                .current(&app.pack)
                 .is_some_and(|entry| app.pack.document.actions(entry).remove)
         },
-        |app, _| app.toggle_mark(),
+        |app, _| app.tree.toggle_mark(&app.pack),
     ),
     BUILD,
     PLAY,
@@ -437,8 +440,11 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         "Fold others",
         Icon::Closed,
         &[],
-        |app, _| app.tree.can_fold_any(&app.folders_beside_the_cursor()),
-        |app, _| app.fold(&app.folders_beside_the_cursor()),
+        |app, _| {
+            app.tree
+                .can_fold_any(&app.tree.folders_beside_the_cursor(&app.pack))
+        },
+        |app, _| app.fold(&app.tree.folders_beside_the_cursor(&app.pack)),
     ),
     UserCommand::new(
         "Settings",

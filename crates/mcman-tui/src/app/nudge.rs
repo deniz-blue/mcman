@@ -23,17 +23,18 @@ impl App {
         let Some(place) = self.place_one_row_away(is_up) else {
             return;
         };
-        let Some(id) = self.current().map(|entry| entry.id.clone()) else {
+        let Some(id) = self.tree.current(&self.pack).map(|entry| entry.id.clone()) else {
             return;
         };
         if let Some(moved) = self.edit(&Edit::Move { id, place }) {
-            self.reveal(&moved);
+            self.tree.reveal(&self.pack, &moved);
         }
     }
 
     fn place_one_row_away(&self, is_up: bool) -> Option<InsertionPoint> {
         let entry = self
-            .current()
+            .tree
+            .current(&self.pack)
             .filter(|entry| self.pack.document.actions(entry).relocate)?;
         let above = Entry::lineage(&self.pack.entries, &entry.id)?;
         let mut outward = above.iter().rev().skip(1).copied();

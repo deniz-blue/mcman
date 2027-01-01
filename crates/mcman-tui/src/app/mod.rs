@@ -14,7 +14,6 @@ use crate::{
 };
 
 mod add;
-mod add_menu;
 mod adding;
 mod beside;
 mod browse;
@@ -31,7 +30,6 @@ mod keys;
 mod looked_up;
 mod mouse;
 mod movement;
-mod naming;
 mod new_node;
 mod nudge;
 pub(crate) mod pack;
@@ -41,12 +39,10 @@ mod pick;
 mod play;
 mod project;
 pub(crate) mod replies;
-mod save_as;
 pub(crate) mod tree;
 pub(crate) mod ui;
 mod value_menu;
 
-pub(crate) use add_menu::AddMenu;
 pub(crate) use beside::PagesBeside;
 pub use browse::Browsing;
 pub(crate) use build_and_check::AfterSaving;
@@ -58,13 +54,12 @@ pub(crate) use entry_page::{
     contents_summary, entries_by_id, version_is_picked_from_a_list, PageRow, OVERWRITE_PROPERTY,
 };
 pub(crate) use movement::{MenuKey, Movement};
-pub(crate) use naming::NameToType;
-pub use naming::{Folder, Naming};
 pub(crate) use pages::SideOf;
 pub use pages::{
-    AddFocus, AddPage, ChoosePage, ConfirmPage, DestinationPage, DetailsPage, FindingsPage,
+    AddFocus, AddPage, ChoosePage, ConfirmPage, DestinationPage, DetailsPage, FindingsPage, Folder,
     HelpPage, Page, PickPage, PreviewPage, Results, SettingChoicePage, SettingsPage, SideSetting,
 };
+pub(crate) use pages::{MenuChoice, NameToType};
 pub(crate) use panel::CursorRest;
 pub use pick::{PickOption, VersionsWanted};
 pub(crate) use play::LauncherSearch;
@@ -74,7 +69,6 @@ pub(crate) use play::{
 pub use play::{PlayOptions, PlayPage};
 pub(crate) use project::{project_of, LaidOutBody, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
 pub use project::{ProjectFocus, ProjectView, Tab};
-pub use save_as::SaveAsPage;
 pub(crate) use value_menu::{yes_or_no, ValueMenu};
 
 pub(crate) const SAVING: &str = "saving";
@@ -96,7 +90,7 @@ impl App {
         folded_at_first(&entries, &mut app.tree.folded);
         app.regraft(entries);
         app.pack.reread_problems();
-        app.tree.cursor = app.first_entry_row();
+        app.tree.cursor = app.tree.first_entry_row(&app.pack);
         app.identify_files();
         app.look_up();
         app.describe_new_rows();
@@ -202,27 +196,6 @@ impl App {
 
     pub(crate) fn is_title_selected(&self) -> bool {
         self.shows_the_tree() && self.tree.cursor == 0
-    }
-
-    pub(crate) fn first_entry_row(&self) -> usize {
-        let rows = self.tree.rows(&self.pack);
-        let is_setting = |entry: &Entry| {
-            matches!(
-                entry.item,
-                Item::Pack | Item::Line(Line::Platform(_) | Line::Meta(_))
-            )
-        };
-
-        rows.iter()
-            .position(|row| !is_setting(row.entry))
-            .unwrap_or(rows.len().saturating_sub(1).min(1))
-    }
-
-    pub(crate) fn current(&self) -> Option<&Entry> {
-        self.tree
-            .rows(&self.pack)
-            .get(self.tree.cursor)
-            .map(|row| row.entry)
     }
 
     pub(crate) fn sorted(&self, entries: &mut [Entry]) {

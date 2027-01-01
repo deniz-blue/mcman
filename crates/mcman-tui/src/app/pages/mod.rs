@@ -2,12 +2,10 @@ use mcman_edit::EntryId;
 use mcman_editing::find::SearchResult;
 use mcman_types::Side;
 
-use crate::app::{
-    pack::KnownPack, ui::Ui, AddMenu, App, CommandPalette, EntryPage, Naming, PlayPage,
-    ProjectView, SaveAsPage,
-};
+use crate::app::{pack::KnownPack, ui::Ui, App, CommandPalette, EntryPage, PlayPage, ProjectView};
 
 mod add;
+mod add_menu;
 mod behaviour;
 mod choose;
 mod confirm;
@@ -17,15 +15,19 @@ mod diff;
 mod findings;
 mod help;
 mod keys;
+mod naming;
 mod pick;
 mod preview;
 mod requests;
+mod save_as;
 mod setting_choice;
 mod settings;
 
 pub(crate) use add::draw::SearchView;
 pub(crate) use add::AddChoices;
 pub use add::{AddFocus, AddPage};
+pub use add_menu::AddMenu;
+pub(crate) use add_menu::MenuChoice;
 pub(crate) use behaviour::{
     AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PanelShows, Popup,
 };
@@ -37,9 +39,12 @@ pub use details::DetailsPage;
 pub use diff::DiffPage;
 pub use findings::FindingsPage;
 pub use help::HelpPage;
+pub(crate) use naming::NameToType;
+pub use naming::{Folder, Naming};
 pub use pick::PickPage;
 pub use preview::PreviewPage;
 pub(crate) use requests::PageRequest;
+pub use save_as::SaveAsPage;
 pub use setting_choice::SettingChoicePage;
 pub use settings::SettingsPage;
 

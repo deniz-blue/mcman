@@ -58,7 +58,8 @@ impl App {
             ClickTarget::Fold(row) => {
                 self.leave_the_panel();
                 self.tree.cursor = row;
-                self.toggle_fold();
+                let request = self.tree.toggle_fold(&self.pack);
+                self.carry_out(request);
             }
             ClickTarget::Key(key) => self.on_key(key),
             ClickTarget::Crumb(go) => self.go(go),
@@ -198,7 +199,8 @@ impl App {
             return self.put_down();
         }
         if is_second {
-            self.enter_row();
+            let request = self.tree.fold_or_open(&self.pack);
+            self.carry_out(request);
         }
     }
 

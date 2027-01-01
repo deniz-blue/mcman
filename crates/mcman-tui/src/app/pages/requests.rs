@@ -1,11 +1,14 @@
 use kdl::KdlValue;
-use mcman_edit::EntryId;
+use mcman_edit::{EntryId, InsertionPoint};
 use mcman_editing::additions::PlannedAddons;
 use mcman_model::addons::AddonSource;
 use ratatui::crossterm::event::KeyEvent;
 
-use super::{AddChoices, Page, SideOf, SideSetting};
-use crate::{app::App, settings::Setting};
+use super::{AddChoices, MenuChoice, Page, SideOf, SideSetting};
+use crate::{
+    app::{commands::UserCommand, tree::TreeKey, App},
+    settings::Setting,
+};
 
 pub(crate) enum PageRequest {
     Nothing,
@@ -33,12 +36,30 @@ pub(crate) enum PageRequest {
         is_without_asking: bool,
     },
     SearchAsTyped,
+    SaveUnderTheTypedName,
     Picked {
         entry: EntryId,
         field: String,
         value: Option<String>,
     },
     ChooseSideOfTheAddition(Option<SideSetting>),
+    OnTheTree(TreeKey),
+    Run(&'static UserCommand),
+    OpenCommandPalette,
+    OpenRow,
+    SetOpen {
+        id: EntryId,
+        open: bool,
+    },
+    ChooseFromTheAddMenu {
+        choice: MenuChoice,
+        container: EntryId,
+        place: InsertionPoint,
+    },
+    WriteName(String),
+    TakeBackTheUnnamed {
+        undo_to: usize,
+    },
     InApp(Box<dyn FnOnce(&mut App)>),
 }
 
@@ -88,6 +109,7 @@ impl App {
                 }
             }
             PageRequest::SearchAsTyped => self.typed_into_add(false),
+            PageRequest::SaveUnderTheTypedName => self.save_under_the_typed_name(),
             PageRequest::Picked {
                 entry,
                 field,
@@ -96,6 +118,18 @@ impl App {
             PageRequest::ChooseSideOfTheAddition(written) => {
                 self.choose_side(SideOf::Addition, written);
             }
+            PageRequest::OnTheTree(key) => self.press_on_the_tree(key),
+            PageRequest::Run(command) => command.run_if_allowed(self),
+            PageRequest::OpenCommandPalette => self.open_command_palette(),
+            PageRequest::OpenRow => self.open_row(),
+            PageRequest::SetOpen { id, open } => self.set_open(&id, open),
+            PageRequest::ChooseFromTheAddMenu {
+                choice,
+                container,
+                place,
+            } => self.add_chosen(choice, &container, place),
+            PageRequest::WriteName(name) => self.write_name(&name),
+            PageRequest::TakeBackTheUnnamed { undo_to } => self.take_back_the_unnamed(undo_to),
             PageRequest::InApp(run) => run(self),
         }
     }

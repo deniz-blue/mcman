@@ -5,7 +5,7 @@ use mcman_edit::{
 use mcman_model::{addons::AddonKind, manifest::Line, project_kind::ProjectKind};
 
 use crate::{
-    app::{add_menu::MenuChoice, pack::KnownPack, App, Folder, NameToType},
+    app::{pack::KnownPack, App, Folder, MenuChoice, NameToType},
     icons::Icon,
     view::addon_icon,
 };
@@ -111,26 +111,6 @@ pub(crate) fn format_logo(entry: &Entry, field: &EntryField, choice: &str) -> Op
 }
 
 impl App {
-    pub(super) fn place_of_a_new_node(&self) -> (&Entry, InsertionPoint) {
-        let anchor = self.tree.anchor_for_placing(&self.pack);
-        let (container, place) = match anchor {
-            None => (&self.pack.top, InsertionPoint::End),
-            Some(entry)
-                if entry.holds_entries() && !matches!(entry.item, Item::Line(Line::Include(_))) =>
-            {
-                (entry, InsertionPoint::Into(entry.id.clone()))
-            }
-            Some(entry) => {
-                let above = Entry::lineage(&self.pack.entries, &entry.id).unwrap_or_default();
-                let parent = above.iter().rev().nth(1).copied().unwrap_or(&self.pack.top);
-
-                (parent, InsertionPoint::After(entry.id.clone()))
-            }
-        };
-
-        (container, place)
-    }
-
     pub(super) fn add_node(
         &mut self,
         choice: MenuChoice,
@@ -142,7 +122,7 @@ impl App {
         };
         let node = choice.node;
         if !self.tree.filter.value().is_empty() {
-            self.clear_filter();
+            self.tree.clear_filter(&self.pack);
         }
         let undo_to = self.pack.history.len();
         let added = self.edit(&Edit::AddNode {
@@ -153,7 +133,7 @@ impl App {
         let Some(id) = added else {
             return;
         };
-        self.reveal(&id);
+        self.tree.reveal(&self.pack, &id);
         let first_missing = || {
             let fields = self.pack.document.fields(&id);
             let missing = fields

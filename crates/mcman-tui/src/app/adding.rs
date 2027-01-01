@@ -237,7 +237,7 @@ impl App {
         }
         let place = folder.map_or(InsertionPoint::End, InsertionPoint::Into);
         if let Some(moved) = self.edit(&Edit::Move { id, place }) {
-            self.reveal(&moved);
+            self.tree.reveal(&self.pack, &moved);
             if let Some(page) = self.entry_page_mut() {
                 page.id = moved;
             }
@@ -333,7 +333,7 @@ impl App {
         }
         self.reread();
         if let Some(id) = first {
-            self.reveal(&id);
+            self.tree.reveal(&self.pack, &id);
         }
         self.ui.report(&added, &unavailable, problems);
     }

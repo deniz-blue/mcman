@@ -136,7 +136,7 @@ impl App {
             Go::Depth(depth) => self.back_to(depth),
             Go::Entry(id) => {
                 self.back_to(0);
-                self.reveal(&id);
+                self.tree.reveal(&self.pack, &id);
             }
             Go::Destination => self.choose_destination(),
         }

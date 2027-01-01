@@ -75,7 +75,7 @@ impl App {
     }
 
     pub(crate) fn keeping_the_selected_entry(&mut self, rebuild_rows: impl FnOnce(&mut Self)) {
-        let selected = self.current().map(|entry| entry.id.clone());
+        let selected = self.tree.current(&self.pack).map(|entry| entry.id.clone());
         rebuild_rows(self);
         let cursor = {
             let rows = self.tree.rows(&self.pack);

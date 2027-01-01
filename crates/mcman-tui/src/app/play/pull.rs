@@ -115,7 +115,7 @@ impl App {
                     return false;
                 };
                 *entry = target.id.clone();
-                self.reveal(entry);
+                self.tree.reveal(&self.pack, entry);
                 true
             }
             AfterReload::Follows(id) => match same_entry(entries_before, &self.pack.entries, id) {

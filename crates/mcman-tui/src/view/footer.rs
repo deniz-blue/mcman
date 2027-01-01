@@ -10,8 +10,8 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
-        commands::{Screen, Shortcut, UserCommand, QUIT, TREE_FOOTER_COMMANDS},
-        App, Game, Naming, PlayFocus, PlayView, ProjectFocus, ProjectView, SaveAsPage, Tab,
+        commands::{Screen, Shortcut, UserCommand, QUIT},
+        App, Game, PlayFocus, PlayView, ProjectFocus, ProjectView, Tab,
     },
     hits::ClickTarget,
     icons::{Icon, IconSet},
@@ -117,27 +117,6 @@ pub(crate) fn command_hints(app: &App, screen: Screen, listed: &[&UserCommand], 
     }
 }
 
-pub(crate) fn tree_hints(app: &App, hints: &mut Hints) {
-    if let Some(entry) = app.current() {
-        let folds = app.pack.can_fold(entry);
-        let is_the_pack = app.pack.is_the_pack(&entry.id);
-        let enter = match (folds, app.tree.is_open(entry)) {
-            (false, _) if is_the_pack => "edit",
-            (false, _) => "open",
-            (true, true) => "fold",
-            (true, false) => "unfold",
-        };
-        let enters_the_panel =
-            !folds && !is_the_pack && app.has_panel() && app.pack.has_its_own_page(entry);
-        if enters_the_panel {
-            hints.word("→", "edit", KeyCode::Right);
-        } else {
-            hints.word("enter", enter, KeyCode::Enter);
-        }
-    }
-    command_hints(app, Screen::Tree, &TREE_FOOTER_COMMANDS, hints);
-}
-
 pub(crate) fn play_hints(app: &App, hints: &mut Hints) {
     match app.play_page().map(|page| &page.view) {
         Some(PlayView::Choosing(_)) => {
@@ -190,25 +169,6 @@ pub(crate) fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
     } else {
         hints.word("?", "keys", KeyCode::Char('?'));
     }
-}
-
-pub(crate) fn naming_hints(naming: &Naming, hints: &mut Hints) {
-    hints.word("enter", "create", KeyCode::Enter);
-    if !naming.suggestions().is_empty() {
-        hints.word("tab", "complete", KeyCode::Tab);
-    }
-    hints.word("esc", "cancel", KeyCode::Esc);
-}
-
-pub(crate) fn save_as_hints(app: &App, page: &SaveAsPage, hints: &mut Hints) {
-    let words = if page.left_behind.is_empty() {
-        "save"
-    } else {
-        "save anyway"
-    };
-    hints.word("enter", words, KeyCode::Enter);
-    hints.word("esc", "cancel", KeyCode::Esc);
-    scroll_hint(app, hints);
 }
 
 fn page_hints(app: &App, hints: &mut Hints) {
