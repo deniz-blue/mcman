@@ -39,7 +39,6 @@ use tokio::{
 };
 
 use crate::{
-    file_preview::{FilePreview, PreviewedFile},
     folder_listing::{file_size, list_folder},
     pictures::{Painter, PictureKey},
     play_jobs::{self, PlayCommand, PlayReply},
@@ -75,7 +74,6 @@ pub enum DiskRead {
     List(PathBuf),
     Count(PathBuf),
     Size(PathBuf),
-    Preview(PreviewedFile),
 }
 
 pub enum SaveCommand {
@@ -127,10 +125,6 @@ impl DiskRead {
                 let size = file_size(&file);
                 Reply::Sized(file, size)
             }
-            Self::Preview(file) => {
-                let preview = file.preview().map_err(message);
-                Reply::Previewed(file, preview)
-            }
         });
 
         read.await.unwrap_or_else(crashed)
@@ -181,7 +175,6 @@ pub enum Reply {
     Listed(PathBuf, Result<Vec<OnDisk>, String>),
     Counted(PathBuf, Result<usize, String>),
     Sized(PathBuf, Result<u64, String>),
-    Previewed(PreviewedFile, Result<FilePreview, String>),
     SavePlanned(Result<SavePlan, String>),
     Saved(Result<OpenPack, String>),
     SavedAs(PathBuf, Result<OpenPack, String>),

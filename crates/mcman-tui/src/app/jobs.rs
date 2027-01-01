@@ -1,12 +1,13 @@
-use std::future::Future;
+use std::{future::Future, panic::resume_unwind};
 
 use mcman_editing::{additions::PlannedAddons, project_page, save::LockProblem};
 use mcman_model::addons::AddonSource;
 use mcman_resolve::context::AppContext;
-use tokio::sync::oneshot;
+use tokio::{sync::oneshot, task::spawn_blocking};
 
 use crate::{
     app::{pages::AddChoices, AfterSaving, ProjectView},
+    file_preview::{FilePreview, PreviewedFile},
     pictures::Pictures,
     worker::{message, WorkerRequest},
 };
@@ -72,6 +73,23 @@ impl Jobs {
         })));
 
         Awaited(Some(awaited))
+    }
+
+    pub(crate) fn ask_blocking_while_awaited<T: Send + 'static>(
+        &mut self,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> Awaited<T> {
+        self.ask_while_awaited(move |_| async move {
+            let done = spawn_blocking(work).await;
+            done.unwrap_or_else(|error| resume_unwind(error.into_panic()))
+        })
+    }
+
+    pub(crate) fn ask_for_the_preview(
+        &mut self,
+        file: PreviewedFile,
+    ) -> Awaited<Result<FilePreview, String>> {
+        self.ask_blocking_while_awaited(move || file.preview().map_err(message))
     }
 
     pub(crate) fn next_generation(&mut self) -> u64 {

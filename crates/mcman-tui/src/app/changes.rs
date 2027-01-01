@@ -14,7 +14,7 @@ use crate::{
     },
     file_preview::PreviewedFile,
     icons::Icon,
-    worker::{DiskRead, SaveCommand, WorkerRequest},
+    worker::{SaveCommand, WorkerRequest},
 };
 
 impl App {
@@ -25,18 +25,13 @@ impl App {
         self.pack.disk.forget_size_of(file);
         self.redraw_disk();
         let edited = PreviewedFile::OnDisk(file.to_owned());
-        let mut is_previewed = false;
         for page in &mut self.pages {
             if let Page::Preview(preview) = page {
                 if preview.file == edited {
                     preview.content = None;
-                    is_previewed = true;
+                    preview.awaited = self.jobs.ask_for_the_preview(edited.clone());
                 }
             }
-        }
-        if is_previewed {
-            self.jobs
-                .ask(WorkerRequest::Disk(DiskRead::Preview(edited)));
         }
         if let Some(problem) = problem {
             self.ui.complain(problem);

@@ -11,7 +11,6 @@ use crate::{
         pages::{DiffPage, PageRequest},
         AfterSaving, App, Page,
     },
-    file_preview::{FilePreview, PreviewedFile},
     icons::Icon,
     worker::Reply,
 };
@@ -50,7 +49,6 @@ impl App {
             Reply::Listed(folder, items) => self.listed(folder, items),
             Reply::Counted(folder, count) => self.pack.disk.counted(folder, count),
             Reply::Sized(file, size) => self.sized(file, size),
-            Reply::Previewed(file, content) => self.on_previewed(&file, content),
             Reply::Downloaded(saved) => self.downloaded(saved),
             Reply::SavePlanned(planned) => self.on_save_planned(planned),
             Reply::Saved(saved) => {
@@ -85,16 +83,6 @@ impl App {
         }
         self.receive_quick_add();
         self.carry_out(asked_by_the_top_page);
-    }
-
-    fn on_previewed(&mut self, file: &PreviewedFile, content: Result<FilePreview, String>) {
-        let waiting = self.pages.iter_mut().find_map(|page| match page {
-            Page::Preview(preview) if preview.file == *file => Some(preview),
-            _ => None,
-        });
-        if let Some(preview) = waiting {
-            preview.content = Some(content);
-        }
     }
 
     fn on_save_planned(&mut self, planned: Result<SavePlan, String>) {

@@ -13,6 +13,7 @@ use crate::{
     app::{
         commands::Shortcut,
         crumbs::{crumb, Crumb, Go},
+        jobs::Awaited,
         movement::Movable,
         pack::KnownPack,
         ui::Ui,
@@ -33,6 +34,7 @@ pub struct PreviewPage {
     pub id: EntryId,
     pub file: PreviewedFile,
     pub content: Option<Result<FilePreview, String>>,
+    pub(crate) awaited: Awaited<Result<FilePreview, String>>,
     pub scroll: TextScroll,
 }
 
@@ -140,6 +142,14 @@ impl PreviewPage {
 }
 
 impl PageBehaviour for PreviewPage {
+    fn receive(&mut self) -> PageRequest {
+        if let Some(content) = self.awaited.take_if_arrived() {
+            self.content = Some(content);
+        }
+
+        PageRequest::Nothing
+    }
+
     fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
         Some(Movable::Text(&mut self.scroll.row))
     }

@@ -5,7 +5,6 @@ use crate::{
     app::{App, DetailsPage, Page, PreviewPage},
     file_preview::PreviewedFile,
     view::text::TextScroll,
-    worker::{DiskRead, WorkerRequest},
 };
 
 impl App {
@@ -76,12 +75,12 @@ impl App {
     }
 
     pub(crate) fn preview(&mut self, id: EntryId, file: PreviewedFile) {
-        self.jobs
-            .ask(WorkerRequest::Disk(DiskRead::Preview(file.clone())));
+        let awaited = self.jobs.ask_for_the_preview(file.clone());
         self.open_page(Page::Preview(Box::new(PreviewPage {
             id,
             file,
             content: None,
+            awaited,
             scroll: TextScroll::default(),
         })));
     }
