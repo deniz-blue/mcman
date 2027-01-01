@@ -109,7 +109,8 @@ impl PlayTarget {
             bail!("`{target}` needs a `platform minecraft` with a version to play");
         };
 
-        let project_name = match locked.meta.get("name") {
+        let declared = declared_target(&project.flat, target)?;
+        let project_name = match declared.scope.meta.get("name") {
             Some(name) => name.clone(),
             None => std::path::absolute(&project.manifest_path)
                 .into_diagnostic()?

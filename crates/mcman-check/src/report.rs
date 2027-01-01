@@ -88,7 +88,7 @@ pub async fn check_targets(
         if broken.includes_target(&flat.target.name) {
             continue;
         }
-        match jar_files(locked, &cached) {
+        match jar_files(flat, locked, &cached) {
             Ok(files) => listed.push((flat, locked, files)),
             Err(error) => broken.push_broken_target(&flat.target.name, "check", error),
         }
@@ -107,9 +107,13 @@ pub async fn check_without_downloading(
     let Some(locked) = locked_as_declared(ctx, project).await? else {
         return Ok(None);
     };
-    let entries: Vec<PackageEntry<'_>> = locked
+    let entries: Vec<PackageEntry<'_>> = project
+        .flat
+        .targets
         .iter()
-        .flat_map(|locked| locked.package_entries().filter(may_hold_jars))
+        .zip(&locked)
+        .flat_map(|(flat, locked)| locked.package_entries(flat.target.kind.side()))
+        .filter(may_hold_jars)
         .collect();
     let Some(cached) = packages_in_store(ctx, &entries).await? else {
         return Ok(None);
@@ -119,7 +123,7 @@ pub async fn check_without_downloading(
         .targets
         .iter()
         .zip(&locked)
-        .map(|(flat, locked)| Ok((flat, locked, jar_files(locked, &cached)?)))
+        .map(|(flat, locked)| Ok((flat, locked, jar_files(flat, locked, &cached)?)))
         .collect::<Result<Vec<_>>>()?;
 
     checked_targets(ctx, listed, &TaskReporter::silent())
@@ -190,7 +194,7 @@ async fn cache_jars(
     let listed: Vec<_> = targets
         .iter()
         .map(|(flat, locked)| {
-            let entries = locked.package_entries().collect();
+            let entries = locked.package_entries(flat.target.kind.side()).collect();
 
             (flat.target.name.as_str(), entries)
         })
@@ -204,8 +208,12 @@ async fn cache_jars(
     packages.cache(ctx, may_hold_jars, reporter, broken).await
 }
 
-fn jar_files(locked: &LockedTarget, cached: &CachedPackages) -> Result<Vec<ListedJar>> {
-    let files = TargetFile::of_target(locked, cached)?;
+fn jar_files(
+    flat: &FlatTarget,
+    locked: &LockedTarget,
+    cached: &CachedPackages,
+) -> Result<Vec<ListedJar>> {
+    let files = TargetFile::of_target(flat.target.kind, locked, cached)?;
 
     Ok(files
         .into_iter()
@@ -277,7 +285,7 @@ fn runtimes(target: &TargetWithJars<'_>) -> Vec<Runtime> {
     let platforms = &target.locked.platforms;
     let game =
         Platform::of_kind(platforms, PlatformKind::Minecraft).and_then(Platform::pinned_version);
-    let target_side = target.locked.kind.side();
+    let target_side = target.flat.target.kind.side();
     let mut runtimes = Vec::new();
 
     for platform in platforms {

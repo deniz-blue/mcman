@@ -41,7 +41,6 @@ impl TargetLockBuilder<'_> {
         let (resolve_plan, resolved_entries) = (self.resolve_plan, self.resolved_entries);
         let resolved = LockedTarget {
             name: target.target.name.clone(),
-            kind: target.target.kind,
             platforms: planned.platforms,
             addons: self.locked_entries(
                 planned.addons,
@@ -58,7 +57,6 @@ impl TargetLockBuilder<'_> {
                 &resolve_plan.packages,
                 &resolved_entries.packages,
             ),
-            meta: target.scope.meta.clone(),
         };
         let failed = self.failures.names_of(&self.failed);
         let lock = match locked {

@@ -9,7 +9,7 @@ use clap::{
 };
 use inquire::{Confirm, InquireError, Password};
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{addons::channel::Channel, lockfile::lockfile_path};
+use mcman_model::{addons::channel::Channel, lockfile::lockfile_path, manifest::TargetMeta};
 use mcman_ops::{
     diff::revision::LockfileVersion,
     project::targets::{self, BuiltTarget},
@@ -155,7 +155,7 @@ impl PublishArgs {
         }
         let built = self.built(ctx, project).await?;
         let version = built.meta.get("version").cloned().unwrap_or_default();
-        let changelog = self.changelog(&project.manifest_path, &version).await?;
+        let changelog = self.changelog(&project.manifest_path, &built.meta).await?;
         let channel = self.channel.unwrap_or_default();
         let pending =
             PendingRelease::prepare(ctx, page, built, channel, changelog.text.clone()).await?;
@@ -172,7 +172,7 @@ impl PublishArgs {
         print_stdout(&format!("{address}\n"))
     }
 
-    async fn changelog(&self, manifest: &Path, version: &str) -> Result<Changelog> {
+    async fn changelog(&self, manifest: &Path, meta: &TargetMeta) -> Result<Changelog> {
         if let Some(file) = &self.changelog {
             let text = tokio::fs::read_to_string(file)
                 .await
@@ -184,6 +184,7 @@ impl PublishArgs {
                 text,
             });
         }
+        let version = meta.get("version").map_or("", String::as_str);
         let (tag, before) = match previous_release(manifest, &self.target, version).await? {
             PreviousRelease::Tagged { tag, lockfile } => (tag, lockfile),
             PreviousRelease::NotFound { reason } => {
@@ -199,7 +200,7 @@ impl PublishArgs {
 
         Ok(Changelog {
             heading: format!("Changelog since `{tag}`:"),
-            text: markdown_between(&before, &after),
+            text: markdown_between(&before, &after, meta),
         })
     }
 }

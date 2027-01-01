@@ -7,7 +7,6 @@ use mcman_model::{
     platform::Platform,
 };
 use mcman_output::TaskHandle;
-use mcman_types::Side;
 use miette::SourceSpan;
 
 use crate::{
@@ -128,7 +127,6 @@ impl ResolvableEntry for AddonKey<'_> {
 
 pub struct IncludeKey<'a> {
     pub declared: &'a Spanned<Include>,
-    pub side: Side,
     pub platforms: Vec<Platform>,
     pub locked_use: Option<AddonSource>,
     pub folder: &'a RelativePath,
@@ -137,7 +135,6 @@ pub struct IncludeKey<'a> {
 impl PartialEq for IncludeKey<'_> {
     fn eq(&self, other: &Self) -> bool {
         self.declared.value == other.declared.value
-            && self.side == other.side
             && self.platforms == other.platforms
             && self.locked_use == other.locked_use
     }
@@ -179,7 +176,7 @@ impl ResolvableEntry for IncludeKey<'_> {
             }),
             None => declared.clone(),
         };
-        let resolved = resolve_include(context, &include, self.side).await?;
+        let resolved = resolve_include(context, &include).await?;
 
         Ok(NewlyResolved {
             size: resolved.download_size(),

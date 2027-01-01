@@ -43,6 +43,7 @@ use mcman_resolve::{
     package_cache::{object_file::ObjectFile, TargetPackages},
     project::Project,
     reuse::LockfileReuse,
+    selection::declared_target,
     update::{locked_target, update_lockfile},
 };
 
@@ -177,7 +178,8 @@ async fn files_of(
         .await?
         .lockfile_unless_broken(target)?;
     let locked = locked_target(&lockfile, target)?;
-    let listed = [(target, needed_packages(locked))];
+    let kind = declared_target(&project.flat, target)?.target.kind;
+    let listed = [(target, needed_packages(kind, locked))];
     let packages = TargetPackages {
         manifest: Location::Path(project.manifest_path.clone()),
         targets: &listed,
@@ -187,13 +189,13 @@ async fn files_of(
     let cached = packages.cache(ctx, |_| true, reporter, &mut broken).await;
     broken.into_first_error()?;
 
-    let target_files = TargetFile::of_target(locked, &cached)?;
+    let target_files = TargetFile::of_target(kind, locked, &cached)?;
     let files = target_files
         .iter()
         .map(TargetFile::cached_at_path)
         .collect::<Result<_>>()?;
 
-    Ok((files, overwritten_paths(locked, &target_files)))
+    Ok((files, overwritten_paths(kind, &target_files)))
 }
 
 async fn hashed_files(game: &Path, cache: &ChangeCache) -> Result<Vec<HashedFile>> {

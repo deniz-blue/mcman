@@ -45,7 +45,6 @@ pub mod packwiz;
 pub async fn resolve_include(
     context: &ResolveContext<'_>,
     include: &Include,
-    side: Side,
 ) -> Result<Resolved<Include>, ProviderError> {
     let ctx = context.app;
     let pack = include.pack();
@@ -58,16 +57,11 @@ pub async fn resolve_include(
         },
         IncludedFrom::Use(source) => used_pack(context, source, pack.checksums.clone()).await?,
     };
-    let read_side = if pack.excludes.is_empty() {
-        side
-    } else {
-        Side::Both
-    };
     let read = match kind {
-        PackFormat::Mrpack => mrpack::read(context, &named, read_side).await,
+        PackFormat::Mrpack => mrpack::read(context, &named).await,
         PackFormat::CurseForge => curseforge_zip::read(context, &named).await,
-        PackFormat::Packwiz => packwiz::read(context, &named, read_side).await,
-        PackFormat::Packweave => packweave::read(context, &named, read_side).await,
+        PackFormat::Packwiz => packwiz::read(context, &named).await,
+        PackFormat::Packweave => packweave::read(context, &named).await,
     };
     let mut read = match read {
         Ok(read) => read,
@@ -79,8 +73,6 @@ pub async fn resolve_include(
 
     if !pack.excludes.is_empty() {
         read.packages = exclude::leave_out(ctx, kind, read.packages, &pack.excludes).await?;
-        read.packages
-            .retain(|package| package.meta.side.overlaps(side));
     }
     let resolved = kind.holding(IncludedPack {
         from: named.from,

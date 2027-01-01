@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use mcman_io::relative_path::RelativePath;
-use mcman_model::{lockfile::Lockfile, platform::Platform};
+use mcman_model::{lockfile::Lockfile, manifest::TargetMeta, platform::Platform};
 use mcman_ops::diff::{
     addon::{AddonChange, AddonState},
     files::FileChange,
@@ -35,7 +35,10 @@ pub async fn previous_release(
         return no_earlier_tag();
     };
 
-    for tag in tags.lines() {
+    let earlier = tags
+        .lines()
+        .filter(|tag| tag.strip_prefix('v').unwrap_or(tag) != version);
+    for tag in earlier {
         let tagged = LockfileVersion::Revision {
             name: format!("refs/tags/{tag}"),
             manifest: manifest.to_owned(),
@@ -47,29 +50,25 @@ pub async fn previous_release(
             }
             Err(error) => return Err(error).into_diagnostic(),
         };
-        let Some(tagged_version) = lockfile
-            .target(target)
-            .map(|tagged| tagged.meta.get("version").cloned())
-        else {
+        if lockfile.target(target).is_none() {
             return not_found(format!("`{tag}` has no `{target}` target"));
-        };
-        if tagged_version.as_deref() != Some(version) {
-            return Ok(PreviousRelease::Tagged {
-                tag: tag.to_owned(),
-                lockfile,
-            });
         }
+
+        return Ok(PreviousRelease::Tagged {
+            tag: tag.to_owned(),
+            lockfile,
+        });
     }
 
     no_earlier_tag()
 }
 
-pub fn markdown_between(before: &Lockfile, after: &Lockfile) -> String {
+pub fn markdown_between(before: &Lockfile, after: &Lockfile, meta: &TargetMeta) -> String {
     let diff = LockfileDiff::between(before, after);
     if diff.is_empty() {
         return "Nothing changed.\n".to_owned();
     }
-    let heading = pack_heading(after).map(|heading| format!("## {}\n", escaped(&heading)));
+    let heading = pack_heading(meta).map(|heading| format!("## {}\n", escaped(&heading)));
     let listed = sections(&diff)
         .into_iter()
         .filter(|(_, lines)| !lines.is_empty())
@@ -252,19 +251,11 @@ fn in_targets(names: &[String]) -> String {
     }
 }
 
-fn pack_heading(lockfile: &Lockfile) -> Option<String> {
-    let shared = |key: &str| {
-        let mut values = lockfile.targets.iter().map(|target| target.meta.get(key));
-        let first = values.next()??;
+fn pack_heading(meta: &TargetMeta) -> Option<String> {
+    let name = meta.get("name")?;
 
-        values
-            .all(|value| value == Some(first))
-            .then(|| first.clone())
-    };
-    let name = shared("name")?;
-
-    Some(match shared("version") {
+    Some(match meta.get("version") {
         Some(version) => format!("{name} {version}"),
-        None => name,
+        None => name.clone(),
     })
 }

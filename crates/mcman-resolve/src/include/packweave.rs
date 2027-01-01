@@ -32,7 +32,6 @@ use crate::{
 pub(super) async fn read(
     context: &ResolveContext<'_>,
     pack: &NamedPack,
-    side: Side,
 ) -> Result<ReadPack, ProviderError> {
     let (app, named) = (context.app, &pack.location);
     let expected = pack.checksums.as_ref();
@@ -47,14 +46,13 @@ pub(super) async fn read(
     let contents = PackweaveContents {
         context,
         reader: &reader,
-        side,
     };
     let tasks = content_files.map(|(kind, file)| contents.resolve(kind, file));
     let downloads: Vec<Option<ResolvedPackage>> = join_at_most(CONCURRENCY, tasks)
         .await
         .into_iter()
         .collect::<Result<_, _>>()?;
-    let copied = copied_files(&folder_of(&named.to_string()), &index, side)?;
+    let copied = copied_files(&folder_of(&named.to_string()), &index)?;
 
     Ok(ReadPack {
         checksums: pack.checksums.clone(),
@@ -65,7 +63,6 @@ pub(super) async fn read(
 struct PackweaveContents<'a> {
     context: &'a ResolveContext<'a>,
     reader: &'a PackweavePackReader,
-    side: Side,
 }
 
 impl PackweaveContents<'_> {
@@ -78,10 +75,6 @@ impl PackweaveContents<'_> {
         let task = self.context.parent.task(file.path.to_string());
         let content = self.reader.read_content(http, file).await?;
         task.finish(Outcome::Fetched, None);
-
-        if !content.runs_on().overlaps(self.side) {
-            return Ok(None);
-        }
 
         let source = content
             .preferred_source()
@@ -177,15 +170,10 @@ fn modrinth_origin(content: &PackweaveContent, source: &PackweaveSource) -> Opti
 fn copied_files(
     pack_folder: &str,
     index: &PackweaveIndex,
-    target_side: Side,
 ) -> Result<Vec<ResolvedPackage>, ProviderError> {
     let mut by_side = Vec::new();
 
     for side in [Side::Both, Side::Client, Side::Server] {
-        if !side.overlaps(target_side) {
-            continue;
-        }
-
         let files = index
             .files
             .iter()

@@ -81,10 +81,15 @@ impl<'a> TargetBuilder<'a> {
     ) -> Exported {
         let target_count = self.project.flat.targets.len();
         let exported: Vec<(&str, Result<_>)> = stream::iter(targets)
-            .then(|(flat, locked)| async move {
+            .then(|&target| async move {
+                let SelectedTarget {
+                    declared: flat,
+                    locked,
+                } = target;
                 let export = async {
                     let task = self.task.task(locked.name.clone());
-                    let files = TargetFile::of_target(locked, cached)?;
+                    let kind = flat.target.kind;
+                    let files = TargetFile::of_target(kind, locked, cached)?;
                     let written = flat.target.path.as_deref().unwrap_or(Path::new("./"));
                     let root = path_clean::clean(written);
                     let folder = self.project.directory().join(&root);
@@ -95,7 +100,7 @@ impl<'a> TargetBuilder<'a> {
                         after_warnings: &after_warnings,
                     };
                     let exported =
-                        target_files::export(self.ctx, locked, &files, &into, &task).await?;
+                        target_files::export(self.ctx, target, &files, &into, &task).await?;
                     let label = match exported.unsup_version {
                         Some(version) => format!("{} version {version}", locked.name),
                         None => locked.name.clone(),
@@ -109,10 +114,10 @@ impl<'a> TargetBuilder<'a> {
                             files_before_first_build: Vec::new(),
                             left_out_for_own_mods: Vec::new(),
                         },
-                        meta: locked.meta.clone(),
+                        meta: flat.scope.meta.clone(),
                         platforms: locked.platforms.clone(),
-                        overwritten: overwritten_paths(locked, &files),
-                        left_to_players: paths_left_to_players(locked, &files),
+                        overwritten: overwritten_paths(kind, &files),
+                        left_to_players: paths_left_to_players(kind, &files),
                         label,
                         written_path: written.display().to_string(),
                         task,

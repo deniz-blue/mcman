@@ -10,7 +10,6 @@ use mcman_model::{
 };
 use mcman_modpack::packweave::MODPACK_JSON;
 use mcman_output::TaskHandle;
-use mcman_types::Side;
 use miette::Result;
 
 use crate::{
@@ -60,7 +59,7 @@ impl ManifestFromPack {
             this_run: &this_run,
             parent,
         };
-        let resolved = resolve_include(&context, &include, Side::Both).await?;
+        let resolved = resolve_include(&context, &include).await?;
 
         let (downloads, loose_files) =
             sort_packages(ctx, manifest, &resolved.packages, parent).await?;

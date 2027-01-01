@@ -59,10 +59,7 @@ pub async fn resolve_targets(
             targets: names.collect(),
         },
     };
-    let held: Vec<Option<&LockedTarget>> = targets
-        .iter()
-        .map(|(target, locked)| locked.filter(|locked| locked.kind == target.target.kind))
-        .collect();
+    let held: Vec<Option<&LockedTarget>> = targets.iter().map(|(_, locked)| *locked).collect();
     let declared: Vec<DeclaredPlatforms> = targets
         .iter()
         .zip(&held)

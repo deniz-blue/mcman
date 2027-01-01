@@ -1,8 +1,6 @@
 use mcman_io::{checksum::Checksums, relative_path::RelativePath};
 use mcman_model::{
-    lockfile::{LockedTarget, PackageEntry},
-    manifest::PackFormat,
-    package::source::download::Download,
+    lockfile::PackageEntry, manifest::PackFormat, package::source::download::Download,
 };
 use mcman_modpack::mrpack::{MrpackEnv, MrpackFile, MrpackHeader, MrpackWriter, INDEX_CHECKSUMS};
 use mcman_store::StoredObject;
@@ -10,6 +8,7 @@ use mcman_types::Side;
 use miette::{bail, Result};
 
 use crate::export::{loaders::loader_versions, store_archive};
+use crate::project::targets::SelectedTarget;
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
@@ -24,18 +23,19 @@ pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
 
 pub async fn export(
     ctx: &AppContext,
-    target: &LockedTarget,
+    target: SelectedTarget<'_, '_>,
     files: &[TargetFile],
 ) -> Result<ObjectFile> {
-    let Some(version) = target.meta.get("version") else {
+    let meta = &target.declared.scope.meta;
+    let Some(version) = meta.get("version") else {
         bail!("an mrpack needs a version, so declare `meta version=\"…\"`");
     };
 
     let header = MrpackHeader {
-        name: target.meta.pack_name(&target.name).to_owned(),
+        name: meta.pack_name(&target.locked.name).to_owned(),
         version_id: version.clone(),
-        summary: target.meta.get("description").cloned(),
-        dependencies: loader_versions(&target.platforms, PackFormat::Mrpack)?,
+        summary: meta.get("description").cloned(),
+        dependencies: loader_versions(&target.locked.platforms, PackFormat::Mrpack)?,
     };
     let mut export = MrpackExport {
         ctx,
@@ -48,7 +48,7 @@ pub async fn export(
     }
 
     Ok(ObjectFile {
-        path: RelativePath::parse(&format!("{}.mrpack", target.name))?,
+        path: RelativePath::parse(&format!("{}.mrpack", target.locked.name))?,
         object: export.store(header).await?,
         executable: false,
     })

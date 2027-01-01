@@ -134,7 +134,6 @@ impl<'a> ResolvePlan<'a> {
             let held = find_locked(&held.includes, &include.value, self.root).cloned();
             let key = IncludeKey {
                 declared: include,
-                side: target.target.kind.side(),
                 platforms: match include.value.pack().from {
                     IncludedFrom::Use(_) => platforms.to_vec(),
                     IncludedFrom::Location(_) => Vec::new(),

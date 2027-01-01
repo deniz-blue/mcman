@@ -1,6 +1,6 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    lockfile::{LockedTarget, PackageEntry},
+    lockfile::PackageEntry,
     manifest::PackFormat,
     package::source::{curseforge::CurseForgeOrigin, download::Download},
 };
@@ -8,6 +8,7 @@ use mcman_modpack::curseforge::{CurseForgeHeader, CurseForgeWriter};
 use miette::{bail, Result};
 
 use crate::export::{loaders::loader_versions, store_archive};
+use crate::project::targets::SelectedTarget;
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
@@ -43,7 +44,7 @@ fn is_worth_reporting(file: &TargetFile) -> bool {
 
 pub async fn export(
     ctx: &AppContext,
-    target: &LockedTarget,
+    target: SelectedTarget<'_, '_>,
     files: &[TargetFile],
 ) -> Result<CurseForgeExport> {
     let mut listed = Vec::new();
@@ -83,7 +84,7 @@ pub async fn export(
 
     Ok(CurseForgeExport {
         archive: ObjectFile {
-            path: RelativePath::parse(&format!("{}.zip", target.name))?,
+            path: RelativePath::parse(&format!("{}.zip", target.locked.name))?,
             object,
             executable: false,
         },
@@ -91,19 +92,20 @@ pub async fn export(
     })
 }
 
-fn header_of(target: &LockedTarget) -> Result<CurseForgeHeader> {
-    let Some(version) = target.meta.get("version") else {
+fn header_of(target: SelectedTarget<'_, '_>) -> Result<CurseForgeHeader> {
+    let meta = &target.declared.scope.meta;
+    let Some(version) = meta.get("version") else {
         bail!("a CurseForge pack needs a version, so declare `meta version=\"…\"`");
     };
-    let mut loaders = loader_versions(&target.platforms, PackFormat::CurseForge)?;
+    let mut loaders = loader_versions(&target.locked.platforms, PackFormat::CurseForge)?;
     let Some(minecraft) = loaders.remove("minecraft") else {
         bail!("a CurseForge pack needs a Minecraft version, so declare `platform minecraft`");
     };
 
     Ok(CurseForgeHeader {
-        name: target.meta.pack_name(&target.name).to_owned(),
+        name: meta.pack_name(&target.locked.name).to_owned(),
         version: version.clone(),
-        author: target.meta.get("author").cloned().unwrap_or_default(),
+        author: meta.get("author").cloned().unwrap_or_default(),
         minecraft,
         mod_loaders: loaders
             .into_iter()

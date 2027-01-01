@@ -12,7 +12,7 @@ use mcman_model::{
 };
 use mcman_types::Side;
 
-use crate::diff::{identity::AddonIdentity, ChangeInTargets, Compared};
+use crate::diff::{identity::AddonIdentity, Compared};
 use mcman_resolve::{
     downloads::PackageDownloads,
     file_name::{differing_parts, FileName},
@@ -83,20 +83,6 @@ impl AddonChange {
             Self::Added(state) | Self::Removed(state) => state,
             Self::Changed { after, .. } => after,
         }
-    }
-
-    fn narrowed_away_from(&self, side: Side, state: &AddonState) -> bool {
-        matches!(self, Self::Changed { before, after }
-            if before.identity == state.identity
-                && before.side.overlaps(side)
-                && !after.side.overlaps(side))
-    }
-
-    fn widened_onto(&self, side: Side, state: &AddonState) -> bool {
-        matches!(self, Self::Changed { before, after }
-            if after.identity == state.identity
-                && !before.side.overlaps(side)
-                && after.side.overlaps(side))
     }
 }
 
@@ -306,29 +292,6 @@ impl Compared for AddonState {
             AddonChange::Changed { before, after } => {
                 self.identity == before.identity || self.identity == after.identity
             }
-        }
-    }
-
-    fn absorb_implied(found: &mut Vec<ChangeInTargets<'_, AddonChange>>) {
-        let changes: Vec<AddonChange> = found.iter().map(|found| found.change.clone()).collect();
-        let mut absorbed = Vec::new();
-
-        for ChangeInTargets { change, targets } in found.iter_mut() {
-            targets.retain(|target| {
-                let side = target.kind.side();
-                let implied_by = changes.iter().position(|other| match change {
-                    AddonChange::Removed(state) => other.narrowed_away_from(side, state),
-                    AddonChange::Added(state) => other.widened_onto(side, state),
-                    AddonChange::Changed { .. } => false,
-                });
-                absorbed.extend(implied_by.map(|index| (index, *target)));
-
-                implied_by.is_none()
-            });
-        }
-
-        for (index, target) in absorbed {
-            found[index].targets.push(target);
         }
     }
 }

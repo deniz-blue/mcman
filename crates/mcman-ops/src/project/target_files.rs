@@ -15,12 +15,13 @@ use crate::{
         unsup,
     },
     install::installed::InstalledTarget,
+    project::targets::SelectedTarget,
 };
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
-pub fn needed_packages(target: &LockedTarget) -> Vec<PackageEntry<'_>> {
-    let needs_files: fn(&PackageEntry<'_>) -> bool = match target.kind {
+pub fn needed_packages(kind: TargetType, target: &LockedTarget) -> Vec<PackageEntry<'_>> {
+    let needs_files: fn(&PackageEntry<'_>) -> bool = match kind {
         TargetType::Files | TargetType::Client | TargetType::Server | TargetType::Unsup => |_| true,
         TargetType::Packwiz { .. } => packwiz::needs_files,
         TargetType::Mrpack => mrpack::needs_files,
@@ -29,7 +30,7 @@ pub fn needed_packages(target: &LockedTarget) -> Vec<PackageEntry<'_>> {
     };
 
     target
-        .package_entries()
+        .package_entries(kind.side())
         .filter(|entry| needs_files(entry))
         .collect()
 }
@@ -56,7 +57,7 @@ pub struct TargetFolder<'a> {
 
 pub async fn export(
     ctx: &AppContext,
-    target: &LockedTarget,
+    target: SelectedTarget<'_, '_>,
     files: &[TargetFile],
     folder: &TargetFolder<'_>,
     task: &TaskHandle,
@@ -66,7 +67,7 @@ pub async fn export(
         built_before,
         after_warnings: only_in,
     } = *folder;
-    match target.kind {
+    match target.declared.target.kind {
         TargetType::Files | TargetType::Client | TargetType::Server => files
             .iter()
             .map(TargetFile::cached_at_path)
@@ -115,21 +116,17 @@ pub async fn export(
     }
 }
 
-pub fn overwritten_paths(target: &LockedTarget, files: &[TargetFile]) -> HashSet<RelativePath> {
-    paths_marked(target, files, true)
+pub fn overwritten_paths(kind: TargetType, files: &[TargetFile]) -> HashSet<RelativePath> {
+    paths_marked(kind, files, true)
 }
 
-pub fn paths_left_to_players(target: &LockedTarget, files: &[TargetFile]) -> HashSet<RelativePath> {
-    paths_marked(target, files, false)
+pub fn paths_left_to_players(kind: TargetType, files: &[TargetFile]) -> HashSet<RelativePath> {
+    paths_marked(kind, files, false)
 }
 
-fn paths_marked(
-    target: &LockedTarget,
-    files: &[TargetFile],
-    overwrite: bool,
-) -> HashSet<RelativePath> {
+fn paths_marked(kind: TargetType, files: &[TargetFile], overwrite: bool) -> HashSet<RelativePath> {
     if !matches!(
-        target.kind,
+        kind,
         TargetType::Files | TargetType::Client | TargetType::Server
     ) {
         return HashSet::new();

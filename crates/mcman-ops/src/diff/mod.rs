@@ -74,8 +74,6 @@ trait Compared: Sized + Clone + PartialEq {
     fn changes(before: Vec<Self>, after: Vec<Self>) -> Vec<Self::Change>;
 
     fn is_subject_of(&self, change: &Self::Change) -> bool;
-
-    fn absorb_implied(_found: &mut Vec<ChangeInTargets<'_, Self::Change>>) {}
 }
 
 struct ChangeInTargets<'a, T> {
@@ -143,7 +141,6 @@ fn targeted_changes<I: Compared>(
         }
     }
     record_unshared(&before, &after, &mut found);
-    I::absorb_implied(&mut found);
 
     found
         .into_iter()

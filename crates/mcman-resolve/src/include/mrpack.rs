@@ -12,14 +12,12 @@ use crate::{
 pub(super) async fn read(
     context: &ResolveContext<'_>,
     pack: &NamedPack,
-    side: Side,
 ) -> Result<ReadPack, ProviderError> {
     let (key, archive) = store_pack(context, pack).await?;
     let objects = context.app.store.objects().clone();
-    let (downloads, overrides) =
-        tokio::task::spawn_blocking(move || read_pack(&objects, &key, side))
-            .await
-            .expect("reading a pack should not panic")?;
+    let (downloads, overrides) = tokio::task::spawn_blocking(move || read_pack(&objects, &key))
+        .await
+        .expect("reading a pack should not panic")?;
     let packages = downloads
         .into_iter()
         .map(Into::into)
@@ -52,11 +50,10 @@ fn extracted_packages(
 fn read_pack(
     objects: &ObjectStore,
     key: &ObjectKey,
-    side: Side,
 ) -> Result<(Vec<IncludedDownload>, Vec<MrpackOverrideEntry>), ProviderError> {
     let mut pack = MrpackReader::open(objects.open(key)?)?;
     let downloads = pack
-        .files(side)
+        .files(Side::Both)
         .map(|file| {
             Ok(IncludedDownload {
                 download: to_download(file)?,
@@ -64,7 +61,7 @@ fn read_pack(
             })
         })
         .collect::<Result<Vec<_>, MrpackError>>()?;
-    let overrides = pack.override_entries(side)?;
+    let overrides = pack.override_entries(Side::Both)?;
 
     Ok((downloads, overrides))
 }

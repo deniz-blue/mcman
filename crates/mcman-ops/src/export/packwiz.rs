@@ -3,7 +3,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    lockfile::{LockedTarget, PackageEntry},
+    lockfile::PackageEntry,
     manifest::PackFormat,
     package::source::{curseforge::CurseForgeOrigin, download::Download, modrinth::ModrinthOrigin},
 };
@@ -21,6 +21,7 @@ use mcman_types::Side;
 use miette::{bail, IntoDiagnostic, Result, WrapErr};
 
 use crate::export::{loaders::loader_versions, store_texts};
+use crate::project::targets::SelectedTarget;
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
@@ -36,14 +37,14 @@ pub struct PackwizFiles {
 
 pub async fn export(
     ctx: &AppContext,
-    target: &LockedTarget,
+    target: SelectedTarget<'_, '_>,
     files: &[TargetFile],
 ) -> Result<PackwizFiles> {
     let mut export = PackwizExport {
         ctx,
         builder: PackwizPackBuilder::default(),
         files: Vec::new(),
-        marks_loose_files: target.kind.side() != Side::Both,
+        marks_loose_files: target.declared.target.kind.side() != Side::Both,
     };
 
     let unsup_toml = RelativePath::parse(UNSUP_TOML).into_diagnostic()?;
@@ -57,8 +58,9 @@ pub async fn export(
         }
     }
 
-    let unsup = target.meta.get(UNSUP_VERSION);
-    let mut versions = loader_versions(&target.platforms, PackFormat::Packwiz)?;
+    let meta = &target.declared.scope.meta;
+    let unsup = meta.get(UNSUP_VERSION);
+    let mut versions = loader_versions(&target.locked.platforms, PackFormat::Packwiz)?;
     versions.extend(unsup.map(|version| (UNSUP_VERSION.to_owned(), version.clone())));
     let mut lacks_unsup_version = false;
     let mut flavors_without_metafile = Vec::new();
@@ -78,10 +80,10 @@ pub async fn export(
 
     let files = export
         .finish(PackwizPackHeader {
-            name: target.meta.pack_name(&target.name).to_owned(),
-            author: target.meta.get("author").cloned(),
-            version: target.meta.get("version").cloned(),
-            description: target.meta.get("description").cloned(),
+            name: meta.pack_name(&target.locked.name).to_owned(),
+            author: meta.get("author").cloned(),
+            version: meta.get("version").cloned(),
+            description: meta.get("description").cloned(),
             versions,
         })
         .await?;

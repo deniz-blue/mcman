@@ -1,8 +1,6 @@
 use mcman_io::checksum::ChecksumAlgorithm;
 use mcman_model::{
-    lockfile::{LockedTarget, PackageEntry},
-    manifest::PackFormat,
-    package::source::download::Download,
+    lockfile::PackageEntry, manifest::PackFormat, package::source::download::Download,
 };
 use mcman_modpack::packweave::{
     PackweaveContent, PackweaveContentType, PackweavePackBuilder, PackweavePackHeader,
@@ -12,6 +10,7 @@ use mcman_types::Side;
 use miette::{bail, Result};
 
 use crate::export::{loaders::loader_versions, store_texts};
+use crate::project::targets::SelectedTarget;
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
@@ -29,7 +28,7 @@ pub fn needs_files(entry: &PackageEntry<'_>) -> bool {
 
 pub async fn export(
     ctx: &AppContext,
-    target: &LockedTarget,
+    target: SelectedTarget<'_, '_>,
     files: &[TargetFile],
 ) -> Result<Vec<ObjectFile>> {
     let header = pack_header(target)?;
@@ -49,8 +48,9 @@ pub async fn export(
     export.finish(header).await
 }
 
-fn pack_header(target: &LockedTarget) -> Result<PackweavePackHeader> {
-    let mut versions = loader_versions(&target.platforms, PackFormat::Packweave)?;
+fn pack_header(target: SelectedTarget<'_, '_>) -> Result<PackweavePackHeader> {
+    let meta = &target.declared.scope.meta;
+    let mut versions = loader_versions(&target.locked.platforms, PackFormat::Packweave)?;
     let Some(minecraft) = versions.remove("minecraft") else {
         bail!("a packweave pack needs a Minecraft version, so declare `platform minecraft`");
     };
@@ -59,8 +59,8 @@ fn pack_header(target: &LockedTarget) -> Result<PackweavePackHeader> {
     }
 
     Ok(PackweavePackHeader {
-        name: target.meta.pack_name(&target.name).to_owned(),
-        version: target.meta.get("version").cloned(),
+        name: meta.pack_name(&target.locked.name).to_owned(),
+        version: meta.get("version").cloned(),
         minecraft,
         loader: versions.pop_first(),
     })

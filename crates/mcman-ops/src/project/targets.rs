@@ -25,7 +25,11 @@ use mcman_resolve::{
     update::{locked_target, resolve_lockfile, update_lockfile, LockUpdate},
 };
 
-pub type SelectedTarget<'f, 'l> = (&'f FlatTarget, &'l LockedTarget);
+#[derive(Clone, Copy)]
+pub struct SelectedTarget<'f, 'l> {
+    pub declared: &'f FlatTarget,
+    pub locked: &'l LockedTarget,
+}
 
 pub struct BuiltTarget {
     pub name: String,
@@ -62,7 +66,7 @@ pub async fn build(
     let cached = cache_needed(ctx, project, &targets, reporter, &mut broken).await;
     let targets: Vec<SelectedTarget<'_, '_>> = targets
         .into_iter()
-        .filter(|(flat, _)| !broken.includes_target(&flat.target.name))
+        .filter(|target| !broken.includes_target(&target.declared.target.name))
         .collect();
     let mut builder = TargetBuilder::start(ctx, project, reporter).await?;
     let exported = builder.export(&targets, &cached, &mut broken).await;
@@ -91,7 +95,7 @@ pub(crate) async fn exported_files(
     target: &str,
     reporter: &TaskReporter,
 ) -> Result<Vec<ObjectFile>> {
-    declared_target(&project.flat, target)?;
+    let declared = declared_target(&project.flat, target)?;
     let selection = TargetSelection::Named(vec![target.to_owned()]);
     let LockUpdate {
         lockfile,
@@ -101,7 +105,8 @@ pub(crate) async fn exported_files(
     broken.into_all_errors()?;
 
     let locked = locked_target(&lockfile, target)?;
-    let listed = [(target, needed_packages(locked))];
+    let kind = declared.target.kind;
+    let listed = [(target, needed_packages(kind, locked))];
     let packages = TargetPackages {
         manifest: Location::Path(project.manifest_path.clone()),
         targets: &listed,
@@ -111,14 +116,15 @@ pub(crate) async fn exported_files(
     let cached = packages.cache(ctx, |_| true, reporter, &mut uncached).await;
     uncached.into_all_errors()?;
 
-    let files = TargetFile::of_target(locked, &cached)?;
+    let files = TargetFile::of_target(kind, locked, &cached)?;
     let task = reporter.task("Exporting");
     let into = TargetFolder {
         path: project.directory(),
         built_before: None,
         after_warnings: "",
     };
-    let exported = target_files::export(ctx, locked, &files, &into, &task).await?;
+    let selected = SelectedTarget { declared, locked };
+    let exported = target_files::export(ctx, selected, &files, &into, &task).await?;
 
     Ok(exported.files)
 }
@@ -132,7 +138,11 @@ async fn cache_needed(
 ) -> CachedPackages {
     let needed: Vec<_> = targets
         .iter()
-        .map(|(flat, locked)| (flat.target.name.as_str(), needed_packages(locked)))
+        .map(|SelectedTarget { declared, locked }| {
+            let needed = needed_packages(declared.target.kind, locked);
+
+            (declared.target.name.as_str(), needed)
+        })
         .collect();
     let packages = TargetPackages {
         manifest: Location::Path(project.manifest_path.clone()),
@@ -149,7 +159,11 @@ fn locked_targets<'f, 'l>(
 ) -> Result<Vec<SelectedTarget<'f, 'l>>> {
     selected
         .into_iter()
-        .map(|flat| Ok((flat, locked_target(lockfile, &flat.target.name)?)))
+        .map(|declared| {
+            let locked = locked_target(lockfile, &declared.target.name)?;
+
+            Ok(SelectedTarget { declared, locked })
+        })
         .collect()
 }
 

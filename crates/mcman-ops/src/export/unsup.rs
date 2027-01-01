@@ -1,20 +1,20 @@
 use std::{collections::HashSet, path::Path};
 
 use mcman_io::{checksum::ChecksumAlgorithm, fs::read_text_if_exists, relative_path::RelativePath};
-use mcman_model::lockfile::LockedTarget;
 use mcman_modpack::unsup::{
     blob_path, code_of_update, update_path, UnsupBootstrap, UnsupEnv, UnsupFile, UnsupPack,
     UnsupVersion, BOOTSTRAP_JSON,
 };
 use miette::{bail, miette, IntoDiagnostic, Result, WrapErr};
 
+use crate::project::targets::SelectedTarget;
 use crate::{export::store_texts, install::installed::InstalledTarget};
 use mcman_check::target_file::TargetFile;
 use mcman_resolve::{context::AppContext, package_cache::object_file::ObjectFile};
 
 pub async fn export(
     ctx: &AppContext,
-    target: &LockedTarget,
+    target: SelectedTarget<'_, '_>,
     files: &[TargetFile],
     folder: &Path,
 ) -> Result<(UnsupVersion, Vec<ObjectFile>)> {
@@ -63,8 +63,9 @@ pub async fn export(
         });
     }
 
-    let version_name = target.meta.get("version").map(String::as_str);
-    let pack_name = target.meta.pack_name(&target.name);
+    let meta = &target.declared.scope.meta;
+    let version_name = meta.get("version").map(String::as_str);
+    let pack_name = meta.pack_name(&target.locked.name);
     let pack = UnsupPack::next_version(published.as_ref(), pack_name, version_name, listed)
         .into_diagnostic()?;
 

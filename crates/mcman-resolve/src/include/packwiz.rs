@@ -18,7 +18,6 @@ use mcman_modpack::packwiz::{
     PackwizOption, PackwizPackReader, UNSUP_TOML, UNSUP_VERSION,
 };
 use mcman_output::{Outcome, TaskHandle};
-use mcman_types::Side;
 
 use crate::{
     addon::ResolveContext,
@@ -34,7 +33,6 @@ use crate::{
 pub(super) async fn read(
     context: &ResolveContext<'_>,
     pack: &NamedPack,
-    side: Side,
 ) -> Result<ReadPack, ProviderError> {
     let ResolveContext {
         app: ctx,
@@ -52,8 +50,8 @@ pub(super) async fn read(
 
     let tasks = index
         .entries()
-        .map(|entry| resolve_entry(ctx, entry, side, parent));
-    let files: Vec<Option<IncludedFile>> = join_at_most(CONCURRENCY, tasks)
+        .map(|entry| resolve_entry(ctx, entry, parent));
+    let files: Vec<IncludedFile> = join_at_most(CONCURRENCY, tasks)
         .await
         .into_iter()
         .collect::<Result<_, _>>()?;
@@ -66,7 +64,7 @@ pub(super) async fn read(
 
     let mut on_curseforge = Vec::new();
 
-    for file in files.into_iter().flatten() {
+    for file in files {
         match file {
             IncludedFile::Download(package) => packages.push(package),
             IncludedFile::OnCurseForge(entry) => on_curseforge.push(entry),
@@ -151,19 +149,18 @@ async fn unsup_toml_beside(
 async fn resolve_entry(
     ctx: &AppContext,
     entry: PackwizEntry<'_>,
-    side: Side,
     parent: &TaskHandle,
-) -> Result<Option<IncludedFile>, ProviderError> {
+) -> Result<IncludedFile, ProviderError> {
     let path = entry.path();
 
     if !entry.is_metafile() {
-        return Ok(Some(IncludedFile::BesidePack(PinnedFile {
+        return Ok(IncludedFile::BesidePack(PinnedFile {
             path_in_folder: entry.path_from_pack().as_path().to_owned(),
             destination: path.clone(),
             checksums: entry.checksums()?,
             executable: false,
             url: None,
-        })));
+        }));
     }
 
     let task = parent.task(path.to_string());
@@ -171,7 +168,7 @@ async fn resolve_entry(
     task.finish(Outcome::Fetched, None);
 
     let included = match metafile {
-        PackwizListedMetafile::ByUrl(metafile) if metafile.side.overlaps(side) => {
+        PackwizListedMetafile::ByUrl(metafile) => {
             let download = IncludedDownload {
                 download: to_download(&metafile, path)?,
                 side: metafile.side,
@@ -184,16 +181,15 @@ async fn resolve_entry(
                 metafile.option,
             ))
         }
-        PackwizListedMetafile::OnCurseForge(metafile) if metafile.side.overlaps(side) => {
+        PackwizListedMetafile::OnCurseForge(metafile) => {
             IncludedFile::OnCurseForge(CurseForgeEntry {
                 metafile_path: path.clone(),
                 metafile,
             })
         }
-        _ => return Ok(None),
     };
 
-    Ok(Some(included))
+    Ok(included)
 }
 
 fn listed_as(

@@ -39,16 +39,20 @@ pub enum TargetFileContents {
 }
 
 impl TargetFile {
-    pub fn of_target(target: &LockedTarget, cached: &CachedPackages) -> Result<Vec<Self>> {
+    pub fn of_target(
+        kind: TargetType,
+        target: &LockedTarget,
+        cached: &CachedPackages,
+    ) -> Result<Vec<Self>> {
         let per_entry = target
-            .package_entries()
+            .package_entries(kind.side())
             .map(|entry| Self::of_package(&entry, cached))
             .collect::<Result<Vec<_>>>()?;
 
         Ok(merge::one_file_per_path(
             per_entry.into_iter().flatten().collect(),
-            target.kind.is_pack(),
-            matches!(target.kind, TargetType::Packwiz { .. }),
+            kind.is_pack(),
+            matches!(kind, TargetType::Packwiz { .. }),
         )?)
     }
 

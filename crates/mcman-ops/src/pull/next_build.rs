@@ -35,7 +35,7 @@ impl<'a> NextBuild<'a> {
         cached: &CachedPackages,
     ) -> Result<Self> {
         let entries = declared_entries(flat, locked);
-        let files = TargetFile::of_target(locked, cached)?
+        let files = TargetFile::of_target(flat.target.kind, locked, cached)?
             .into_iter()
             .map(|file| {
                 let content = file.cached_at_path()?.object;
