@@ -174,7 +174,24 @@ fn popup_under_the_cursor(app: &App, area: Rect, anchor: Anchor) -> Option<(Rect
         Page::Naming(naming) if !naming.suggestions().is_empty() => {
             Some((suggestions::place(app, area, anchor), suggestions::draw))
         }
-        _ => None,
+        Page::Tree
+        | Page::Details(_)
+        | Page::Entry(_)
+        | Page::Naming(_)
+        | Page::Play(_)
+        | Page::Pick(_)
+        | Page::Project(_)
+        | Page::Preview(_)
+        | Page::Add(_)
+        | Page::Choose(_)
+        | Page::Confirm(_)
+        | Page::Destination(_)
+        | Page::Diff { .. }
+        | Page::Help(_)
+        | Page::Settings(_)
+        | Page::SettingChoice(_)
+        | Page::Findings(_)
+        | Page::SaveAs(_) => None,
     }
 }
 

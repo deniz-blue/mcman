@@ -279,7 +279,24 @@ impl App {
             match waiting {
                 Page::Project(view) => view.take_in(request, page),
                 Page::Add(add) => add.beside.take_in(request, page),
-                _ => {}
+                Page::Tree
+                | Page::Details(_)
+                | Page::Entry(_)
+                | Page::AddMenu(_)
+                | Page::Naming(_)
+                | Page::Play(_)
+                | Page::Pick(_)
+                | Page::Preview(_)
+                | Page::Choose(_)
+                | Page::Confirm(_)
+                | Page::Destination(_)
+                | Page::Diff { .. }
+                | Page::Help(_)
+                | Page::Settings(_)
+                | Page::SettingChoice(_)
+                | Page::Commands(_)
+                | Page::Findings(_)
+                | Page::SaveAs(_) => {}
             }
         }
     }

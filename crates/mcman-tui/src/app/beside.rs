@@ -62,7 +62,24 @@ impl App {
         let is_searching = match self.page() {
             Page::Add(_) => true,
             Page::Project(_) => self.add_page().is_some(),
-            _ => false,
+            Page::Tree
+            | Page::Details(_)
+            | Page::Entry(_)
+            | Page::AddMenu(_)
+            | Page::Naming(_)
+            | Page::Play(_)
+            | Page::Pick(_)
+            | Page::Preview(_)
+            | Page::Choose(_)
+            | Page::Confirm(_)
+            | Page::Destination(_)
+            | Page::Diff { .. }
+            | Page::Help(_)
+            | Page::Settings(_)
+            | Page::SettingChoice(_)
+            | Page::Commands(_)
+            | Page::Findings(_)
+            | Page::SaveAs(_) => false,
         };
 
         is_searching && self.ui.frame_columns >= NARROWEST_WITH_A_PANEL

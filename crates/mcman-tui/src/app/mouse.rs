@@ -106,7 +106,26 @@ impl App {
         match self.page() {
             Page::Add(_) if page.contains(position) => self.open_the_page_beside(),
             Page::Project(_) if results.contains(position) => self.back(),
-            _ => {}
+            Page::Tree
+            | Page::Details(_)
+            | Page::Entry(_)
+            | Page::AddMenu(_)
+            | Page::Naming(_)
+            | Page::Play(_)
+            | Page::Pick(_)
+            | Page::Project(_)
+            | Page::Preview(_)
+            | Page::Add(_)
+            | Page::Choose(_)
+            | Page::Confirm(_)
+            | Page::Destination(_)
+            | Page::Diff { .. }
+            | Page::Help(_)
+            | Page::Settings(_)
+            | Page::SettingChoice(_)
+            | Page::Commands(_)
+            | Page::Findings(_)
+            | Page::SaveAs(_) => {}
         }
     }
 
