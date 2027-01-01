@@ -121,7 +121,6 @@ async fn resolved_once(
     addon: &AddonSource,
     manifest: &Path,
 ) -> Result<NewAddon> {
-    let into = kind.install_folder(addon.kind());
     let context = ResolveContext {
         app: ctx,
         manifest: &Location::Path(manifest.to_owned()),
@@ -169,7 +168,7 @@ async fn resolved_once(
         title,
         source: addon.clone(),
         side: addon.kind().runs_only_on(),
-        folder: into,
+        kind: Some(kind),
         version,
         download,
         identified: identified.as_ref().map(IdentifiedFile::exact_addon),
@@ -342,7 +341,7 @@ fn new_addon(
             ..ModrinthAddon::new(&project.slug, picked.map(str::to_owned))
         }),
         side: project.side(),
-        folder: kind.folder(),
+        kind: Some(kind),
         version: Some(version.version_number.clone()),
         download: Some(DownloadAddon {
             url: file.url.clone(),

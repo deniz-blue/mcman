@@ -170,7 +170,7 @@ fn add(place: InsertionPoint, new: &NewUse) -> Edit {
             title: mcman_edit::entry_name(&new.source),
             source: new.source.clone(),
             side: new.side,
-            folder: "",
+            kind: None,
             version: None,
             download: None,
             identified: None,

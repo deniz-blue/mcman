@@ -134,10 +134,10 @@ fn add(
     addon: &NewAddon,
 ) -> Result<EntryId, EditError> {
     let (mut place, new_folder) = match place {
-        InsertionPoint::End if !addon.folder.is_empty() => {
+        InsertionPoint::End if !addon.folder().is_empty() => {
             match directory_for(&pack.analysis.entries, addon) {
                 Some(directory) => (InsertionPoint::Into(directory), None),
-                None => (InsertionPoint::End, Some(addon.folder)),
+                None => (InsertionPoint::End, Some(addon.folder())),
             }
         }
         place => (place.clone(), None),
@@ -163,7 +163,7 @@ fn add_block(line: &mut KdlNode) {
 }
 
 fn directory_for(entries: &[Entry], addon: &NewAddon) -> Option<EntryId> {
-    let directories = Entry::directories_installing_to(entries, addon.folder);
+    let directories = Entry::directories_installing_to(entries, addon.folder());
     let side_of = |directory: &Entry| Entry::effective_side(entries, &directory.id);
     let reaches_both = |directory: &&&Entry| matches!(side_of(directory), None | Some(Side::Both));
     let matches_side = |directory: &&&Entry| side_of(directory) == addon.side;

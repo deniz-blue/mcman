@@ -84,9 +84,8 @@ fn holder_at(entries: &[Entry], place: &InsertionPoint, folder: &str) -> Option<
 impl AddChoices {
     pub(crate) fn take_the_kind_of(&mut self, planned: &PlannedAddons) {
         let primary = planned.iter().flatten().next();
-        let folder = primary.map(|addon| addon.folder);
 
-        if let Some(kind) = folder.and_then(ProjectKind::named_by_folder) {
+        if let Some(kind) = primary.and_then(|addon| addon.kind) {
             self.kind = kind;
         }
     }

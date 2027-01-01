@@ -297,7 +297,7 @@ impl App {
         let before = self.pack.document.duplicate();
         let mut places: HashMap<&str, InsertionPoint> = HashMap::new();
         if let Some(primary) = addons.first() {
-            places.insert(primary.folder, chosen_place);
+            places.insert(primary.folder(), chosen_place);
         }
         let mut added: Vec<NewAddon> = Vec::new();
         let mut first = None;
@@ -305,7 +305,7 @@ impl App {
 
         for addon in addons {
             let place = places
-                .get(addon.folder)
+                .get(addon.folder())
                 .cloned()
                 .unwrap_or(InsertionPoint::End);
             let edit = Edit::Add {
@@ -317,7 +317,7 @@ impl App {
                 Ok(id) => {
                     if let Some(id) = id {
                         first.get_or_insert_with(|| id.clone());
-                        places.insert(addon.folder, InsertionPoint::After(id));
+                        places.insert(addon.folder(), InsertionPoint::After(id));
                     }
                     added.push(addon);
                 }

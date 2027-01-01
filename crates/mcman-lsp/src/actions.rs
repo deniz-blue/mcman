@@ -150,7 +150,7 @@ async fn add_needed(
         .into_iter()
         .rev()
         .map(|addon| Edit::Add {
-            place: if addon.folder == kind.folder() {
+            place: if addon.folder() == kind.folder() {
                 place.clone()
             } else {
                 InsertionPoint::End

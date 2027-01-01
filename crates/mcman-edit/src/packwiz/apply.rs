@@ -119,7 +119,7 @@ fn add(
     let contents = FileContents::Text(metafile::written(addon)?);
 
     let place = match place {
-        InsertionPoint::End => InsertionPoint::Into(EntryId(addon.folder.to_owned())),
+        InsertionPoint::End => InsertionPoint::Into(EntryId(addon.folder().to_owned())),
         place => place.clone(),
     };
 

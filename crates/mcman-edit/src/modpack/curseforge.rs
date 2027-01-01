@@ -105,7 +105,7 @@ impl CurseForgeDocument {
             return Ok(listed_id(project));
         }
 
-        let folder = folder_at(&self.entries(), place, addon.folder)?;
+        let folder = folder_at(&self.entries(), place, addon.folder())?;
         let inside = joined(&folder, file_name(&download.path.to_string())?);
         let path = joined(&self.overrides(), &inside);
         inside_the_pack(&path)?;

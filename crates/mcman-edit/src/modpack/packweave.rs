@@ -246,8 +246,8 @@ impl PackweaveDocument {
         let download = addon.download.as_ref().ok_or(EditError::Unsupported)?;
         check_project_is_new(&self.entries(), addon)?;
         let manifest = self.manifest().ok_or(EditError::Unsupported)?;
-        let folder = folder_at(&self.entries(), place, addon.folder)?;
-        let kind = content_type_at(place, &manifest, addon.folder, &folder)?;
+        let folder = folder_at(&self.entries(), place, addon.folder())?;
+        let kind = content_type_at(place, &manifest, addon.folder(), &folder)?;
         let identified = addon.identified.as_ref();
         let (provider, source) =
             source_of_addition(&entry_name(&addon.source), download, identified)?;

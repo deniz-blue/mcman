@@ -106,7 +106,7 @@ impl MrpackDocument {
         check_project_is_new(&self.entries(), addon)?;
         let written = download.path.to_string();
         let name = file_name(&written)?;
-        let folder = folder_at(&self.entries(), place, addon.folder)?;
+        let folder = folder_at(&self.entries(), place, addon.folder())?;
         let path = joined(&folder, name);
         self.check_free(&path)?;
         let hashes = hashes(

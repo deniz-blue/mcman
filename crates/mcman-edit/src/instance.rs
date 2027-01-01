@@ -217,7 +217,7 @@ impl InstanceDocument {
         check_project_is_new(&self.entries(), addon)?;
         let written = download.path.to_string();
         let name = file_name(&written)?;
-        let folder = folder_at(&self.entries(), place, addon.folder)?;
+        let folder = folder_at(&self.entries(), place, addon.folder())?;
         if !CONTENT_FOLDERS.contains(&folder.as_str()) {
             return Err(EditError::Invalid(format!(
                 "an instance keeps what you add in {}",

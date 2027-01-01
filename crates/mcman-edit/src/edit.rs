@@ -1,5 +1,8 @@
 use kdl::KdlValue;
-use mcman_model::addons::{download::DownloadAddon, AddonSource};
+use mcman_model::{
+    addons::{download::DownloadAddon, AddonSource},
+    project_kind::ProjectKind,
+};
 use mcman_types::Side;
 use thiserror::Error;
 
@@ -35,10 +38,17 @@ pub struct NewAddon {
     pub title: String,
     pub source: AddonSource,
     pub side: Option<Side>,
-    pub folder: &'static str,
+    pub kind: Option<ProjectKind>,
     pub version: Option<String>,
     pub download: Option<DownloadAddon>,
     pub identified: Option<AddonSource>,
+}
+
+impl NewAddon {
+    pub fn folder(&self) -> &'static str {
+        self.kind
+            .map_or("", |kind| kind.install_folder(self.source.kind()))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
