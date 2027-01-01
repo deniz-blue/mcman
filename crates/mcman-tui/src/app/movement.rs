@@ -77,9 +77,11 @@ impl ProjectView {
 
 impl App {
     fn movable_part(&mut self) -> Option<Movable<'_>> {
-        if let Some(menu) = &mut self.ui.value_menu {
-            let (selected, length) = (&mut menu.selected, menu.options.len());
-            return Some(Movable::List { selected, length });
+        if self.ui.value_menu.is_some() {
+            return self.ui.value_menu.as_mut().map(|menu| Movable::List {
+                length: menu.options.len(),
+                selected: &mut menu.selected,
+            });
         }
         let page: &mut dyn PageBehaviour = match self.pages.last_mut() {
             Some(page) => page.behaviour_mut(),
