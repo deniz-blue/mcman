@@ -6,6 +6,7 @@ use miette::Result;
 
 mod addon_changes;
 mod listed_addon;
+mod platform_changes;
 mod tag;
 
 use crate::changelog::{addon_changes::AddonChanges, listed_addon::escaped, tag::Tag};
@@ -13,6 +14,13 @@ use crate::changelog::{addon_changes::AddonChanges, listed_addon::escaped, tag::
 pub enum PreviousRelease {
     Tagged { tag: String, target: ResolvedTarget },
     NotFound { reason: String },
+}
+
+#[derive(Default)]
+struct ChangeLines {
+    added: Vec<String>,
+    updated: Vec<String>,
+    removed: Vec<String>,
 }
 
 pub async fn previous_release(
@@ -45,13 +53,18 @@ pub fn markdown_between(
     identified: &IdentifiedFiles,
     meta: &TargetMeta,
 ) -> String {
-    let changes = AddonChanges::between(before, after, identified);
-    let sections: Vec<String> = changes
-        .sections()
-        .into_iter()
-        .filter(|(_, lines)| !lines.is_empty())
-        .map(|(title, lines)| format!("### {title}\n- {}\n", lines.join("\n- ")))
-        .collect();
+    let mut lines = ChangeLines::default();
+    lines.add_platforms(&before.platforms, &after.platforms);
+    AddonChanges::between(before, after, identified).add_to(&mut lines);
+    let sections: Vec<String> = [
+        ("Added", lines.added),
+        ("Updated", lines.updated),
+        ("Removed", lines.removed),
+    ]
+    .into_iter()
+    .filter(|(_, lines)| !lines.is_empty())
+    .map(|(title, lines)| format!("### {title}\n- {}\n", lines.join("\n- ")))
+    .collect();
     if sections.is_empty() {
         return "Nothing changed.\n".to_owned();
     }

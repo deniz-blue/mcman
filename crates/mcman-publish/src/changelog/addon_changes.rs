@@ -1,7 +1,10 @@
 use mcman_model::target::ResolvedTarget;
 use mcman_resolve::{file_name::differing_parts, identified::IdentifiedFiles};
 
-use crate::changelog::listed_addon::{escaped, ListedAddon};
+use crate::changelog::{
+    listed_addon::{escaped, ListedAddon},
+    ChangeLines,
+};
 
 pub(super) struct AddonChanges<'a> {
     added: Vec<ListedAddon<'a>>,
@@ -59,15 +62,12 @@ impl<'a> AddonChanges<'a> {
         }
     }
 
-    pub fn sections(&self) -> [(&'static str, Vec<String>); 3] {
-        [
-            ("Added", self.added.iter().map(ListedAddon::line).collect()),
-            ("Updated", self.updated.iter().map(Update::line).collect()),
-            (
-                "Removed",
-                self.removed.iter().map(ListedAddon::line).collect(),
-            ),
-        ]
+    pub fn add_to(&self, lines: &mut ChangeLines) {
+        lines.added.extend(self.added.iter().map(ListedAddon::line));
+        lines.updated.extend(self.updated.iter().map(Update::line));
+        lines
+            .removed
+            .extend(self.removed.iter().map(ListedAddon::line));
     }
 }
 
