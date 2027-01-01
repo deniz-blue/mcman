@@ -1,4 +1,4 @@
-use ratatui::{text::Line, Frame};
+use ratatui::{layout::Size, text::Line, Frame};
 use ratatui_image::sliced::{SignedPosition, SlicedImage};
 
 use crate::{
@@ -32,10 +32,10 @@ pub fn draw(
     }
 }
 
-pub fn size(app: &App, key: &PictureKey, placeholder_rows: u16) -> (u16, u16) {
+pub fn size(app: &App, key: &PictureKey, placeholder_rows: u16) -> Size {
     match app.ui.pictures.get(key) {
-        Some(Held::Ready(protocol)) => (protocol.size().width, protocol.size().height),
-        Some(Held::Loading) => (key.columns, placeholder_rows.min(key.rows)),
-        Some(Held::Failed) | None => (key.columns, 1),
+        Some(Held::Ready(protocol)) => protocol.size(),
+        Some(Held::Loading) => Size::new(key.columns, placeholder_rows.min(key.rows)),
+        Some(Held::Failed) | None => Size::new(key.columns, 1),
     }
 }

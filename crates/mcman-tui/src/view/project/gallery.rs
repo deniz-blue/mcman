@@ -93,17 +93,17 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         fill: Fill::Shrink,
     };
     app.ui.pictures.want(&key);
-    let (columns, rows) = picture::size(app, &key, room);
+    let size = picture::size(app, &key, room);
     let place = Rect::new(
-        area.x + area.width.saturating_sub(columns) / 2,
+        area.x + area.width.saturating_sub(size.width) / 2,
         area.y,
-        columns,
-        rows,
+        size.width,
+        size.height,
     )
     .intersection(area);
     picture::draw(frame, place, app, &key, &shown.title);
 
-    let under = area.y + rows.min(room);
+    let under = area.y + size.height.min(room);
     let caption = Caption {
         title: shown.title,
         words: shown.caption,

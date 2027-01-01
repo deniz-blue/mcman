@@ -2,7 +2,7 @@ use std::rc::Rc;
 
 use mcman_editing::{describe::Support, project_page::ProjectPage};
 use ratatui::{
-    layout::Rect,
+    layout::{Rect, Size},
     style::Modifier,
     text::Line,
     widgets::{Paragraph, Wrap},
@@ -11,7 +11,7 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{bases_of, App, ProjectView, ROWS_KEPT_FOR_A_LATE_PICTURE},
+    app::{bases_of, App, LaidOutBody, ProjectView, ROWS_KEPT_FOR_A_LATE_PICTURE},
     hits::ClickTarget,
     markdown::{self, BodyPicture, MarkdownBlock},
     pictures::{Held, PictureKey},
@@ -21,39 +21,37 @@ use crate::{
 const GAP: u16 = 1;
 
 pub struct PlacedPicture {
-    x: u16,
-    y: u16,
-    columns: u16,
-    rows: u16,
+    within_the_body: Rect,
     key: PictureKey,
     picture: BodyPicture,
 }
 
 pub enum AboutPart<'a> {
-    Line(u16, &'a Line<'static>),
+    Line { row: u16, line: &'a Line<'static> },
     Picture(PlacedPicture),
 }
 
-fn words_of(app: &App, picture: &BodyPicture, key: &PictureKey) -> Option<u16> {
+pub struct AboutBody<'a> {
+    parts: Vec<AboutPart<'a>>,
+    rows: u16,
+}
+
+fn columns_if_shown_as_words(app: &App, picture: &BodyPicture, key: &PictureKey) -> Option<u16> {
     let is_words =
         !app.ui.pictures.are_shown() || matches!(app.ui.pictures.get(key), Some(Held::Failed));
 
     is_words.then(|| picture.alt.width() as u16)
 }
 
-pub fn flow<'a>(
-    app: &mut App,
-    blocks: &'a [MarkdownBlock],
-    width: u16,
-) -> (Vec<AboutPart<'a>>, u16) {
-    let mut items = Vec::new();
+pub fn flow<'a>(app: &mut App, blocks: &'a [MarkdownBlock], width: u16) -> AboutBody<'a> {
+    let mut parts = Vec::new();
     let mut y = 0;
     let mut last_painted = None;
 
     for block in blocks {
         let pictures = match block {
             MarkdownBlock::Text(line) => {
-                items.push(AboutPart::Line(y, line));
+                parts.push(AboutPart::Line { row: y, line });
                 y += 1;
                 continue;
             }
@@ -64,60 +62,61 @@ pub fn flow<'a>(
         for picture in pictures {
             let key = app.body_picture_key(&picture.url, picture.width);
             app.ui.pictures.want(&key);
-            let (columns, rows) = match words_of(app, picture, &key) {
-                Some(columns) => (columns.min(width), 1),
+            let size = match columns_if_shown_as_words(app, picture, &key) {
+                Some(columns) => Size::new(columns.min(width), 1),
                 None if last_painted == Some(picture.nth_in_body) => continue,
                 None => {
                     last_painted = Some(picture.nth_in_body);
                     picture::size(app, &key, ROWS_KEPT_FOR_A_LATE_PICTURE)
                 }
             };
-            if x > 0 && x + columns > width {
+            if x > 0 && x + size.width > width {
                 (x, y, tallest) = (0, y + tallest, 0);
             }
-            items.push(AboutPart::Picture(PlacedPicture {
-                x,
-                y,
-                columns,
-                rows,
+            parts.push(AboutPart::Picture(PlacedPicture {
+                within_the_body: Rect::new(x, y, size.width, size.height),
                 key,
                 picture: picture.clone(),
             }));
-            x += columns + GAP;
-            tallest = tallest.max(rows);
+            x += size.width + GAP;
+            tallest = tallest.max(size.height);
         }
         y += tallest;
     }
 
-    (items, y)
+    AboutBody { parts, rows: y }
 }
 
 pub fn laid_out(app: &mut App, width: u16) -> Option<Rc<[MarkdownBlock]>> {
     let view = app.project()?;
-    if let Some((for_width, blocks)) = &view.laid_out {
-        if *for_width == width {
-            return Some(Rc::clone(blocks));
+    if let Some(laid_out) = &view.laid_out {
+        if laid_out.for_width == width {
+            return Some(Rc::clone(&laid_out.blocks));
         }
     }
     let page = view.loaded()?;
     let blocks: Rc<[MarkdownBlock]> =
         markdown::blocks(&page.body, &bases_of(page), width, &app.ui.colors).into();
-    app.project_mut()?.laid_out = Some((width, Rc::clone(&blocks)));
+    app.project_mut()?.laid_out = Some(LaidOutBody {
+        for_width: width,
+        blocks: Rc::clone(&blocks),
+    });
 
     Some(blocks)
 }
 
 fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &PlacedPicture, scroll: u16) {
-    let skipped = scroll.saturating_sub(placed.y);
-    if skipped >= placed.rows {
+    let within = placed.within_the_body;
+    let skipped = scroll.saturating_sub(within.y);
+    if skipped >= within.height {
         return;
     }
-    let top = area.y + placed.y.saturating_sub(scroll);
+    let top = area.y + within.y.saturating_sub(scroll);
     let place = Rect::new(
-        area.x + placed.x,
+        area.x + within.x,
         top,
-        placed.columns,
-        placed.rows - skipped,
+        within.width,
+        within.height - skipped,
     )
     .intersection(area);
     if place.is_empty() {
@@ -166,17 +165,17 @@ fn facts(page: &ProjectPage) -> Vec<Line<'static>> {
         .collect()
 }
 
-fn draw_items(frame: &mut Frame, area: Rect, app: &mut App, items: Vec<AboutPart>, scroll: u16) {
-    for item in items {
-        match item {
-            AboutPart::Line(y, line) => {
-                if y >= scroll && y - scroll < area.height {
-                    let place = Rect::new(area.x, area.y + y - scroll, area.width, 1);
+fn draw_parts(frame: &mut Frame, area: Rect, app: &mut App, parts: Vec<AboutPart>, scroll: u16) {
+    for part in parts {
+        match part {
+            AboutPart::Line { row, line } => {
+                if row >= scroll && row - scroll < area.height {
+                    let place = Rect::new(area.x, area.y + row - scroll, area.width, 1);
                     frame.render_widget(line, place);
                 }
             }
             AboutPart::Picture(placed) => {
-                if placed.y < scroll.saturating_add(area.height) {
+                if placed.within_the_body.y < scroll.saturating_add(area.height) {
                     draw_placed(frame, area, app, &placed, scroll);
                 }
             }
@@ -191,14 +190,14 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let Some(blocks) = laid_out(app, area.width) else {
         return;
     };
-    let (items, body_rows) = flow(app, &blocks, area.width);
+    let body = flow(app, &blocks, area.width);
     let Some(page) = app.project().and_then(ProjectView::loaded) else {
         return;
     };
     let facts = Paragraph::new(facts(page))
         .style(app.ui.colors.dim)
         .wrap(Wrap { trim: true });
-    let facts_at = body_rows + u16::from(body_rows > 0);
+    let facts_at = body.rows + u16::from(body.rows > 0);
     let facts_rows = wrapped_rows(&facts, area.width.max(1));
     let total = facts_at.saturating_add(facts_rows);
     let Some(view) = app.project_mut() else {
@@ -213,5 +212,5 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         ..area
     };
     frame.render_widget(facts.scroll((scroll.saturating_sub(facts_at), 0)), place);
-    draw_items(frame, area, app, items, scroll);
+    draw_parts(frame, area, app, body.parts, scroll);
 }

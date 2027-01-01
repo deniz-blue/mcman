@@ -73,7 +73,12 @@ pub struct ProjectView {
     pub is_body_shown: bool,
     pub is_asked_for: bool,
     pub waits_to_be_opened: bool,
-    pub laid_out: Option<(u16, Rc<[MarkdownBlock]>)>,
+    pub laid_out: Option<LaidOutBody>,
+}
+
+pub struct LaidOutBody {
+    pub for_width: u16,
+    pub blocks: Rc<[MarkdownBlock]>,
 }
 
 pub(crate) fn bases_of(page: &ProjectPage) -> Bases {

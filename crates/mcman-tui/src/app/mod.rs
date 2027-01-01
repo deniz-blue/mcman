@@ -72,7 +72,9 @@ pub(crate) use play::{
     ChoiceRow, Chooser, Game, PlayAction, PlayFocus, PlaySession, PlayView, Question,
 };
 pub use play::{PlayOptions, PlayPage};
-pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
+pub(crate) use project::{
+    bases_of, project_of, LaidOutBody, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE,
+};
 pub use project::{ProjectFocus, ProjectView, Tab};
 pub use save_as::SaveAsPage;
 pub(crate) use value_menu::{yes_or_no, ValueMenu};
