@@ -33,7 +33,8 @@ fn title_line(app: &App, entry: &Entry) -> Line<'static> {
     if let Some(addon) = entry.addon() {
         let logo = addon_icon(addon.kind(), &entry.name, app.tree.is_open(entry));
 
-        return Line::from(after_icon(&app.ui, logo, &app.pack.title(entry))).style(bold());
+        return Line::from(after_icon(&app.ui, logo, &app.pack.looked_up.title(entry)))
+            .style(bold());
     }
     let (_, name) = icon_and_name(app, entry);
 
@@ -50,8 +51,8 @@ fn header_icon(app: &App, entry: &Entry) -> HeaderIcon {
     if !app.ui.pictures.are_shown() || project_of(entry).is_none() {
         return HeaderIcon::BesideTheTitle;
     }
-    let Some(description) = app.pack.description(entry) else {
-        return if app.pack.is_being_described(entry) {
+    let Some(description) = app.pack.looked_up.description(entry) else {
+        return if app.pack.looked_up.is_being_described(entry) {
             HeaderIcon::Awaited
         } else {
             HeaderIcon::BesideTheTitle
@@ -87,9 +88,9 @@ struct HeaderWords {
 
 impl HeaderWords {
     fn of(app: &App, entry: &Entry, is_beside_an_icon: bool) -> Self {
-        let description = app.pack.description(entry);
+        let description = app.pack.looked_up.description(entry);
         let title = if is_beside_an_icon {
-            Line::styled(app.pack.title(entry), bold())
+            Line::styled(app.pack.looked_up.title(entry), bold())
         } else {
             title_line(app, entry)
         };
@@ -125,7 +126,8 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
         ..area
     };
     let expects_words = project_of(entry).is_some()
-        && (app.pack.description(entry).is_some() || app.pack.is_being_described(entry));
+        && (app.pack.looked_up.description(entry).is_some()
+            || app.pack.looked_up.is_being_described(entry));
     let HeaderWords {
         title,
         summary,

@@ -72,7 +72,9 @@ impl PreviewPage {
             ..row
         };
         if let Some(shortcut) = Self::OPEN_IN_EDITOR.shortcuts.first() {
-            ui.hits.add(button, ClickTarget::Key(shortcut.press()));
+            ui.drawn
+                .hits
+                .add(button, ClickTarget::Key(shortcut.press()));
         }
         frame.render_widget(words, button);
 

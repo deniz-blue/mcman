@@ -41,7 +41,7 @@ fn rows(app: &App, options: &[PickOption], current: Option<usize>) -> Vec<MenuRo
 
 fn anchor(app: &App, area: Rect) -> Anchor {
     let target = app.shown_page().value_menu_anchor();
-    let row = target.and_then(|target| app.ui.hits.area_of(&target));
+    let row = target.and_then(|target| app.ui.drawn.hits.area_of(&target));
     let Some(row) = row else {
         let row = Rect { height: 0, ..area };
         return Anchor { row, indent: 0 };

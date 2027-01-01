@@ -3,7 +3,7 @@ mod keys;
 mod reached;
 mod rows;
 
-use mcman_edit::{Entry, EntryField, EntryId, FieldKind};
+use mcman_edit::{Entry, EntryId, FieldKind};
 use mcman_editing::describe::DescriptionKey;
 use tui_input::Input;
 
@@ -17,8 +17,9 @@ use crate::{
     app::{
         commands::{Screen, ENTRY_PAGE_FOOTER_COMMANDS},
         crumbs::{crumb, Crumb, Go},
+        looked_up::Lookup,
         movement::{Movable, Movement},
-        pack::{KnownPack, Lookup},
+        pack::KnownPack,
         pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, PanelShows},
         ui::Ui,
         App, Page,
@@ -61,16 +62,16 @@ impl App {
         let Some(entry) = self.entry_on_page() else {
             return;
         };
-        if self.pack.description(&entry).is_some() {
+        if self.pack.looked_up.description(&entry).is_some() {
             return;
         }
         if let Some(addon) = entry.addon().cloned() {
             self.pack
+                .looked_up
                 .lookups
                 .insert(DescriptionKey::of(&addon), Lookup::OfTheOpened);
-            self.ui
-                .worker_requests
-                .push(WorkerRequest::DescribeOpened(Box::new(addon)));
+            self.jobs
+                .ask(WorkerRequest::DescribeOpened(Box::new(addon)));
         }
     }
 
@@ -110,32 +111,9 @@ impl App {
     }
 
     pub(crate) fn select_page_row(&mut self, entry: &Entry, is_wanted: impl Fn(&PageRow) -> bool) {
-        let rows = self.pack.selectable_rows_of_page(entry);
+        let rows = PageRow::selectable_of(&self.pack, entry);
         if let Some(position) = rows.iter().position(is_wanted) {
             self.select(position);
-        }
-    }
-}
-
-impl KnownPack {
-    pub(crate) fn name_field(&self, entry: &Entry) -> Option<EntryField> {
-        if entry.is_an_addon() {
-            return None;
-        }
-        let mut fields = self.document.fields(&entry.id);
-        let argument = fields
-            .iter()
-            .position(|field| field.is_argument && field.kind == FieldKind::Text);
-        let position = argument.or_else(|| fields.iter().position(|field| field.name == "name"))?;
-
-        Some(fields.swap_remove(position))
-    }
-
-    pub(crate) fn entry_by_id(&self, id: &EntryId) -> Option<Entry> {
-        if self.is_the_pack(id) {
-            Some(self.top.clone())
-        } else {
-            Entry::find(&self.entries, id).cloned()
         }
     }
 }
@@ -166,7 +144,7 @@ impl PageBehaviour for EntryPage {
     fn movable(&mut self, pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
         let length = pack
             .entry_by_id(&self.id)
-            .map_or(0, |entry| pack.selectable_rows_of_page(&entry).len());
+            .map_or(0, |entry| PageRow::selectable_of(pack, &entry).len());
 
         Some(Movable::List {
             selected: &mut self.selected,

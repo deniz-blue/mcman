@@ -250,17 +250,18 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
         let place = Rect::new(area.x, y, area.width, heights[index]).intersection(area);
         y += heights[index];
-        app.ui.hits.add(place, ClickTarget::Row(index));
+        app.ui.drawn.hits.add(place, ClickTarget::Row(index));
         if index == app.tree.cursor {
             selected_row = Some(place);
         }
         if let Some((offset, width)) = folds[index - 1] {
             let arrow = Rect::new(area.x + offset, place.y, width, 1).intersection(area);
-            app.ui.hits.add(arrow, ClickTarget::Fold(index));
+            app.ui.drawn.hits.add(arrow, ClickTarget::Fold(index));
         }
         let hovered = app
             .ui
-            .pointer
+            .mouse
+            .at
             .is_some_and(|pointer| place.contains(pointer));
         if let Some((offset, art)) = &arts[index - 1] {
             if offset + 2 <= place.width {

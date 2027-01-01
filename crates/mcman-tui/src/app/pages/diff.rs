@@ -65,6 +65,6 @@ impl PageBehaviour for DiffPage {
     }
 
     fn close(self: Box<Self>) -> Option<PageRequest> {
-        Some(PageRequest::in_app(|app| app.ui.after_saving = None))
+        Some(PageRequest::in_app(|app| app.jobs.after_saving = None))
     }
 }

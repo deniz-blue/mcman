@@ -40,7 +40,8 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
         };
         let hovered = app
             .ui
-            .pointer
+            .mouse
+            .at
             .is_some_and(|pointer| place.contains(pointer));
         let style = match (index == selected, hovered) {
             (true, _) if is_focused => app.ui.colors.selected,
@@ -48,7 +49,7 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
             (_, true) => app.ui.colors.hover,
             _ => Style::default(),
         };
-        app.ui.hits.add(place, ClickTarget::Item(index));
+        app.ui.drawn.hits.add(place, ClickTarget::Item(index));
         frame.render_widget(Paragraph::new(lines).style(style), place);
     }
 }
@@ -157,8 +158,8 @@ pub fn versions(frame: &mut Frame, area: Rect, app: &mut App, changelog_margin: 
     let Some(page) = view.loaded() else {
         return;
     };
-    let held = app.pack.entry_shown(view).and_then(|entry| {
-        let version = app.pack.version_held(&entry)?;
+    let held = view.entry_shown(&app.pack).and_then(|entry| {
+        let version = app.pack.looked_up.version_held(&entry)?;
 
         Some((version, version_style(app, &entry)))
     });

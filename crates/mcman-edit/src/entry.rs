@@ -381,4 +381,18 @@ impl Entry {
     pub fn find<'a>(entries: &'a [Entry], id: &EntryId) -> Option<&'a Entry> {
         Entry::walk(entries).find(|entry| entry.id == *id)
     }
+
+    pub fn holder_of(entries: &[Entry], id: &EntryId) -> Option<EntryId> {
+        let lineage = Entry::lineage(entries, id)?;
+
+        lineage.iter().rev().nth(1).map(|holder| holder.id.clone())
+    }
+
+    pub fn has_addon(entries: &[Entry], kind: AddonKind, name: &str) -> bool {
+        Entry::walk(entries).any(|entry| entry.addon_kind() == Some(kind) && entry.name == name)
+    }
+
+    pub fn is_a_directory_or_group(&self) -> bool {
+        self.is_a_directory() || self.is_a_group()
+    }
 }

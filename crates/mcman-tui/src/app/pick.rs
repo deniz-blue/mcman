@@ -104,9 +104,8 @@ impl App {
             value: None,
             logos: Vec::new(),
         });
-        self.ui
-            .worker_requests
-            .push(WorkerRequest::PlatformVersions(wanted.clone()));
+        self.jobs
+            .ask(WorkerRequest::PlatformVersions(wanted.clone()));
         self.open_page(Page::Pick(Box::new(PickPage {
             id: entry.id.clone(),
             field: field.name.clone(),

@@ -175,7 +175,7 @@ pub fn bordered(frame: &mut Frame, place: Rect, app: &mut App) -> Rect {
     end_the_wide_characters_left_of(frame, place);
     frame.render_widget(Clear, place);
     frame.render_widget(block, place);
-    app.ui.hits.add(place, ClickTarget::Popup);
+    app.ui.drawn.hits.add(place, ClickTarget::Popup);
 
     inner
 }
@@ -193,13 +193,13 @@ pub fn list(
         let Some(row) = row else {
             continue;
         };
-        let hovered = app.ui.pointer.is_some_and(|pointer| row.contains(pointer));
+        let hovered = app.ui.mouse.at.is_some_and(|pointer| row.contains(pointer));
         let style = match (selected == Some(index), hovered) {
             (true, _) => app.ui.colors.selected,
             (_, true) => app.ui.colors.hover,
             _ => Style::default(),
         };
-        app.ui.hits.add(row, ClickTarget::MenuItem(index));
+        app.ui.drawn.hits.add(row, ClickTarget::MenuItem(index));
         frame.render_widget(line.style(style), row);
     }
 }

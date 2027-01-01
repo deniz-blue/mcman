@@ -18,7 +18,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
     let Some(view) = app.project() else {
         return 0;
     };
-    let Some(action) = app.pack.page_action(view) else {
+    let Some(action) = view.action(&app.pack) else {
         return why_not(frame, area, app);
     };
     let is_focused = app.project_focus(view) == ProjectFocus::Button;
@@ -37,7 +37,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) -> u16 {
         is_selected: is_focused,
         ..label.into()
     };
-    let width = app.ui.draw_button(frame, line, face, target);
+    let width = face.draw(&mut app.ui, frame, line, target);
     let after_the_button = LEFT + width + GAP;
     let beside = Rect {
         x: area.x + after_the_button,

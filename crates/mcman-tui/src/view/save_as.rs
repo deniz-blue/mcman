@@ -53,5 +53,5 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     if let Some(Page::SaveAs(page)) = app.page_mut() {
         page.scroll = scroll;
     }
-    app.ui.page_can_scroll = scroll.can_scroll;
+    app.ui.drawn.page_can_scroll = scroll.can_scroll;
 }

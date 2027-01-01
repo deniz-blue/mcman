@@ -1,11 +1,14 @@
 use std::time::Instant;
 
-use mcman_edit::{EntryId, InsertionPoint};
+use mcman_edit::{Entry, EntryId, InsertionPoint};
 use mcman_editing::{
     project_page::{PageRequest as ProjectPageRequest, ProjectPage},
     source_kind::SourceKind,
 };
-use mcman_model::{addons::AddonKind, project_kind::ProjectKind};
+use mcman_model::{
+    addons::{AddonKind, AddonSource},
+    project_kind::ProjectKind,
+};
 use ratatui::{
     crossterm::event::{KeyCode, KeyEvent},
     layout::Rect,
@@ -20,6 +23,7 @@ use super::{
 };
 use crate::{
     app::{
+        changes::{entry_at_name_path, name_paths},
         crumbs::{crumb, Crumb, Go},
         movement::Movable,
         pack::KnownPack,
@@ -50,6 +54,7 @@ pub struct AddPage {
     pub results: Results,
     pub due: Option<Instant>,
     pub opens_the_only_result: bool,
+    pub added: Vec<AddonSource>,
     pub focus: AddFocus,
     pub(crate) beside: PagesBeside,
 }
@@ -62,6 +67,27 @@ pub(crate) struct AddChoices {
     pub beside: Option<Vec<String>>,
 }
 
+fn chosen_place(entries: &[Entry], destination: Option<&[String]>) -> Option<InsertionPoint> {
+    let wanted = destination?;
+    if wanted.is_empty() {
+        return Some(InsertionPoint::End);
+    }
+    let mut paths = Vec::new();
+    name_paths(entries, &[], Entry::holds_entries, &mut paths);
+
+    paths
+        .into_iter()
+        .find(|(_, path)| path == wanted)
+        .map(|(id, _)| InsertionPoint::Into(id))
+}
+
+fn holder_at(entries: &[Entry], place: &InsertionPoint, folder: &str) -> Option<EntryId> {
+    place
+        .holders(entries, folder)
+        .last()
+        .map(|holder| holder.id.clone())
+}
+
 impl AddChoices {
     pub(crate) fn place(
         &self,
@@ -69,19 +95,19 @@ impl AddChoices {
         folder: &str,
         source: AddonKind,
     ) -> InsertionPoint {
-        pack.chosen_place(self.destination.as_deref())
-            .unwrap_or_else(|| {
-                let beside = self.beside.as_deref().and_then(|path| pack.entry_at(path));
+        chosen_place(&pack.entries, self.destination.as_deref()).unwrap_or_else(|| {
+            let beside = self.beside.as_deref();
+            let beside = beside.and_then(|path| entry_at_name_path(&pack.entries, path));
 
-                pack.place_for(beside, folder, source)
-            })
+            InsertionPoint::for_new_addon(&pack.entries, beside, folder, source)
+        })
     }
 
     pub(crate) fn folder_shown(&self, pack: &KnownPack) -> Option<EntryId> {
         let source = self.source.addon_kind();
         let folder = self.kind.install_folder(source);
 
-        pack.folder_receiving(&self.place(pack, folder, source), folder)
+        holder_at(&pack.entries, &self.place(pack, folder, source), folder)
     }
 }
 
@@ -121,15 +147,22 @@ impl AddPage {
         folder: &str,
         source: AddonKind,
     ) -> InsertionPoint {
-        pack.chosen_place(self.destination.as_deref())
-            .unwrap_or_else(|| pack.place_for(tree.anchor_for_placing(pack), folder, source))
+        chosen_place(&pack.entries, self.destination.as_deref()).unwrap_or_else(|| {
+            let beside = tree.anchor_for_placing(pack);
+
+            InsertionPoint::for_new_addon(&pack.entries, beside, folder, source)
+        })
     }
 
     pub(crate) fn folder_shown(&self, pack: &KnownPack, tree: &TreePage) -> Option<EntryId> {
         let source = self.source().addon_kind();
         let folder = self.kind.install_folder(source);
 
-        pack.folder_receiving(&self.place(pack, tree, folder, source), folder)
+        holder_at(
+            &pack.entries,
+            &self.place(pack, tree, folder, source),
+            folder,
+        )
     }
 }
 

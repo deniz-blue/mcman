@@ -134,7 +134,10 @@ fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &PlacedPict
         &placed.picture.alt,
     );
     if let Some(link) = &placed.picture.link {
-        app.ui.hits.add(place, ClickTarget::Link(link.clone()));
+        app.ui
+            .drawn
+            .hits
+            .add(place, ClickTarget::Link(link.clone()));
         if !matches!(app.ui.pictures.get(&placed.key), Some(Held::Ready(_))) {
             let style = app.ui.colors.accent.add_modifier(Modifier::UNDERLINED);
             frame.buffer_mut().set_style(place, style);

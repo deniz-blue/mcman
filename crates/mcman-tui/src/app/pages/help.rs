@@ -84,7 +84,7 @@ impl PageBehaviour for HelpPage {
     ) -> Option<DrawFromTheApp> {
         let text = ScrolledText(lines(ui, area.width >= 72));
         frame.render_stateful_widget(text, area, &mut self.scroll);
-        ui.page_can_scroll = self.scroll.can_scroll;
+        ui.drawn.page_can_scroll = self.scroll.can_scroll;
 
         None
     }

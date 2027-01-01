@@ -67,11 +67,4 @@ impl App {
             PageRequest::InApp(run) => run(self),
         }
     }
-
-    fn apply_setting(&mut self, setting: Setting, choice: usize) {
-        setting.choose(&mut self.ui.settings, choice);
-        self.ui.save_settings();
-        self.keeping_the_selected_entry(Self::reread);
-        self.ui.apply_picture_setting();
-    }
 }

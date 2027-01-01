@@ -49,6 +49,40 @@ impl HasKeyTable for DestinationPage {
 }
 
 impl DestinationPage {
+    pub(crate) fn offered<'a>(
+        pack: &'a KnownPack,
+        moving: Option<&EntryId>,
+    ) -> Vec<Vec<&'a Entry>> {
+        let moved_node = moving
+            .and_then(|id| Entry::find(&pack.entries, id))
+            .map(Entry::node_name);
+        let is_offered = |holder: &Entry| match moved_node {
+            Some(node) => pack.document.takes(holder).contains(&node),
+            None => holder.is_a_directory(),
+        };
+        let is_offered_at_the_top =
+            moved_node.is_none_or(|node| pack.document.takes(&pack.top).contains(&node));
+        let mut found = if is_offered_at_the_top {
+            vec![Vec::new()]
+        } else {
+            Vec::new()
+        };
+        folders_below(&pack.entries, &[], moving, &is_offered, &mut found);
+
+        found
+    }
+
+    pub(crate) fn can_move(pack: &KnownPack, entry: &Entry) -> bool {
+        let held_by = Entry::holder_of(&pack.entries, &entry.id);
+        let is_elsewhere =
+            |lineage: &Vec<&Entry>| lineage.last().map(|folder| &folder.id) != held_by.as_ref();
+
+        pack.document.actions(entry).relocate
+            && Self::offered(pack, Some(&entry.id))
+                .iter()
+                .any(is_elsewhere)
+    }
+
     fn moving(&self) -> Option<&EntryId> {
         match &self.picking {
             FolderFor::Moved(id) => Some(id),
@@ -58,13 +92,13 @@ impl DestinationPage {
 
     fn marked(&self, pack: &KnownPack) -> Option<EntryId> {
         match &self.picking {
-            FolderFor::Moved(id) => pack.folder_holding(id),
+            FolderFor::Moved(id) => Entry::holder_of(&pack.entries, id),
             FolderFor::Addition(add_choices) => add_choices.folder_shown(pack),
         }
     }
 
     fn pick(&self, pack: &KnownPack) -> PageRequest {
-        match pack.destinations(self.moving()).get(self.selected) {
+        match Self::offered(pack, self.moving()).get(self.selected) {
             None => PageRequest::Nothing,
             Some(lineage) => PageRequest::DestinationPicked {
                 moving: self.moving().cloned(),
@@ -77,7 +111,7 @@ impl DestinationPage {
         let icons = ui.icons();
         let marked = self.marked(pack);
 
-        pack.destinations(self.moving())
+        Self::offered(pack, self.moving())
             .into_iter()
             .enumerate()
             .map(|(index, lineage)| {
@@ -100,7 +134,7 @@ impl DestinationPage {
 
 impl PageBehaviour for DestinationPage {
     fn movable(&mut self, pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
-        let length = pack.destinations(self.moving()).len();
+        let length = Self::offered(pack, self.moving()).len();
 
         Some(Movable::List {
             selected: &mut self.selected,
@@ -139,6 +173,26 @@ impl PageBehaviour for DestinationPage {
 
     fn after_a_reload(&mut self) -> AfterReload<'_> {
         AfterReload::Closes
+    }
+}
+
+fn folders_below<'a>(
+    entries: &'a [Entry],
+    above: &[&'a Entry],
+    moving: Option<&EntryId>,
+    is_offered: &dyn Fn(&Entry) -> bool,
+    found: &mut Vec<Vec<&'a Entry>>,
+) {
+    for entry in entries {
+        if !entry.is_a_directory_or_group() || moving == Some(&entry.id) {
+            continue;
+        }
+        let mut here = above.to_vec();
+        here.push(entry);
+        if is_offered(entry) {
+            found.push(here.clone());
+        }
+        folders_below(&entry.children, &here, moving, is_offered, found);
     }
 }
 

@@ -160,23 +160,23 @@ impl Widget for BoxedValue {
     }
 }
 
-impl Ui {
-    pub(crate) fn draw_button(
-        &mut self,
+impl ButtonFace {
+    pub(crate) fn draw(
+        self,
+        ui: &mut Ui,
         frame: &mut Frame,
         area: Rect,
-        face: ButtonFace,
         target: Option<ClickTarget>,
     ) -> u16 {
         let button = Button {
-            face,
-            colors: self.colors,
-            pointer: self.pointer,
+            face: self,
+            colors: ui.colors,
+            pointer: ui.mouse.at,
         };
         let place = button.place(area);
         frame.render_widget(button, area);
         if let Some(target) = target {
-            self.hits.add(place, target);
+            ui.drawn.hits.add(place, target);
         }
 
         place.width

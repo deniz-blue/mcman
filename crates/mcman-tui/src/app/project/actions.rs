@@ -2,7 +2,7 @@ use mcman_edit::{Edit, ReleaseFile};
 use mcman_editing::find::{NextStep, SearchResult};
 use mcman_model::addons::AddonSource;
 
-use crate::app::{pack::KnownPack, ui::Ui, App, ProjectView, Tab};
+use crate::app::{pack::KnownPack, App, ProjectView, Tab};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PageAction {
@@ -12,7 +12,7 @@ pub(crate) enum PageAction {
 
 impl App {
     pub(crate) fn take_page_action(&mut self) {
-        match self.project().and_then(|view| self.pack.page_action(view)) {
+        match self.project().and_then(|view| view.action(&self.pack)) {
             Some(PageAction::Add) => self.add_project(None),
             Some(PageAction::Download) => self.download_offered_release(),
             None => {}
@@ -47,7 +47,7 @@ impl App {
         let Some(view) = self.project() else {
             return;
         };
-        if self.pack.entry_shown(view).is_some() {
+        if view.entry_shown(&self.pack).is_some() {
             return;
         }
         if let Some(found) = view.found.clone() {
@@ -73,10 +73,10 @@ impl App {
         let Some(view) = self.project() else {
             return;
         };
-        let Some(release) = self.pack.release_to_use(view).cloned() else {
+        let Some(release) = view.release_to_use(&self.pack).cloned() else {
             return;
         };
-        match self.pack.entry_shown(view) {
+        match view.entry_shown(&self.pack) {
             Some(entry) if self.pack.document.actions(&entry).update => {
                 self.edit(&Edit::SetVersion {
                     id: entry.id,
@@ -138,50 +138,37 @@ impl App {
     }
 }
 
-impl KnownPack {
-    pub(crate) fn page_action(&self, view: &ProjectView) -> Option<PageAction> {
-        if self.is_browsing() {
-            view.release_to_download().map(|_| PageAction::Download)
+impl ProjectView {
+    pub(crate) fn action(&self, pack: &KnownPack) -> Option<PageAction> {
+        if pack.is_browsing() {
+            self.release_to_download().map(|_| PageAction::Download)
         } else {
-            self.can_add(view).then_some(PageAction::Add)
+            self.can_add(pack).then_some(PageAction::Add)
         }
     }
 
-    pub(crate) fn can_add(&self, view: &ProjectView) -> bool {
+    pub(crate) fn can_add(&self, pack: &KnownPack) -> bool {
         let is_to_add =
-            !self.is_browsing() && view.found.as_ref().is_some_and(|found| found.can_be_added);
+            !pack.is_browsing() && self.found.as_ref().is_some_and(|found| found.can_be_added);
 
-        is_to_add && view.loaded().is_some() && self.entry_shown(view).is_none()
+        is_to_add && self.loaded().is_some() && self.entry_shown(pack).is_none()
     }
 
-    pub(crate) fn release_to_use<'a>(&self, view: &'a ProjectView) -> Option<&'a ReleaseFile> {
-        let release = &view.loaded()?.releases.get(view.version)?.dated.release;
-        let can_take_it = match self.entry_shown(view) {
+    pub(crate) fn release_to_use(&self, pack: &KnownPack) -> Option<&ReleaseFile> {
+        let release = &self.loaded()?.releases.get(self.version)?.dated.release;
+        let can_take_it = match self.entry_shown(pack) {
             Some(entry) => {
-                let is_held = self.version_held(&entry).is_some_and(|held| {
+                let is_held = pack.looked_up.version_held(&entry).is_some_and(|held| {
                     held == release.version_number || held == release.version_id
                 });
 
-                let actions = self.document.actions(&entry);
+                let actions = pack.document.actions(&entry);
 
                 !is_held && (actions.update || actions.pin)
             }
-            None => self.can_add(view),
+            None => self.can_add(pack),
         };
 
         can_take_it.then_some(release)
-    }
-}
-
-impl Ui {
-    pub(crate) fn open_link(&mut self, url: String) {
-        let is_web = ["https://", "http://"]
-            .iter()
-            .any(|start| url.starts_with(start));
-        if is_web {
-            self.to_open.url = Some(url);
-        } else {
-            self.complain(format!("only web links open from here, not {url}"));
-        }
     }
 }

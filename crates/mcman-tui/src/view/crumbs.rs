@@ -212,7 +212,8 @@ fn draw_crumbs(frame: &mut Frame, area: Rect, app: &mut App, crumbs: Vec<ShownCr
         let hovered = !app.shows_the_tree()
             && app
                 .ui
-                .pointer
+                .mouse
+                .at
                 .is_some_and(|pointer| place.contains(pointer));
         let style = match (index + 1 == count, hovered) {
             (_, true) => app.ui.colors.hover,
@@ -220,7 +221,10 @@ fn draw_crumbs(frame: &mut Frame, area: Rect, app: &mut App, crumbs: Vec<ShownCr
             _ => Style::new(),
         };
         if !app.shows_the_tree() {
-            app.ui.hits.add(place, ClickTarget::Crumb(crumb.go.clone()));
+            app.ui
+                .drawn
+                .hits
+                .add(place, ClickTarget::Crumb(crumb.go.clone()));
         }
         frame.render_widget(crumb.line(app, style), place);
         x += width;
@@ -242,7 +246,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     frame.render_widget(Span::raw(version), place);
     x += width;
     if app.shows_the_tree() {
-        app.ui.hits.add(area, ClickTarget::Row(0));
+        app.ui.drawn.hits.add(area, ClickTarget::Row(0));
     }
 
     let width = right.width() as u16;
@@ -251,7 +255,11 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         frame.render_widget(right, place);
     }
 
-    let is_hovered = app.ui.pointer.is_some_and(|pointer| area.contains(pointer));
+    let is_hovered = app
+        .ui
+        .mouse
+        .at
+        .is_some_and(|pointer| area.contains(pointer));
     if app.is_title_selected() {
         frame.buffer_mut().set_style(area, app.ui.colors.selected);
     } else if app.shows_the_tree() && is_hovered {

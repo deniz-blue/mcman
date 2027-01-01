@@ -87,11 +87,11 @@ impl App {
             results: Results::default(),
             due: None,
             opens_the_only_result: false,
+            added: Vec::new(),
             focus,
             beside: PagesBeside::default(),
         };
         search_after(&mut add, Duration::ZERO);
-        self.pack.added.clear();
         self.open_page(Page::Add(Box::new(add)));
     }
 
@@ -147,7 +147,7 @@ impl App {
         if !is_due {
             return;
         }
-        let generation = self.ui.next_generation();
+        let generation = self.jobs.next_generation();
         let header = self.header_here().as_ref().clone();
         let root = self.pack.root().to_owned();
         let is_browsing = self.pack.is_browsing();
@@ -163,15 +163,15 @@ impl App {
             text: add.input.value().to_owned(),
             root,
         };
-        self.ui.worker_requests.push(WorkerRequest::Find {
+        self.jobs.ask(WorkerRequest::Find {
             generation,
             request: Box::new(request),
         });
     }
 
     pub(crate) fn open_listing(&mut self, title: String, listing: GitHubListing) {
-        let generation = self.ui.next_generation();
-        self.ui.worker_requests.push(WorkerRequest::Open {
+        let generation = self.jobs.next_generation();
+        self.jobs.ask(WorkerRequest::Open {
             generation,
             listing,
         });

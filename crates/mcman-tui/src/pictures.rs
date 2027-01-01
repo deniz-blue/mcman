@@ -154,6 +154,7 @@ pub enum Held {
 
 #[derive(Default)]
 pub struct Pictures {
+    terminal_painter: Option<Painter>,
     painter: Option<Painter>,
     held: HashMap<PictureKey, Held>,
     asked: Vec<PictureKey>,
@@ -165,9 +166,22 @@ impl Pictures {
         self.painter.as_ref()
     }
 
-    pub fn paint_with(&mut self, painter: Option<Painter>) {
-        self.painter = painter;
-        self.forget();
+    pub(crate) fn use_terminal_painter(&mut self, painter: Option<Painter>) {
+        self.terminal_painter = painter;
+    }
+
+    pub(crate) fn row_icon_painter(&self) -> Option<Painter> {
+        self.terminal_painter
+            .clone()
+            .filter(Painter::draws_row_icons)
+    }
+
+    pub(crate) fn show(&mut self, is_wanted: bool) {
+        let painter = self.terminal_painter.clone().filter(|_| is_wanted);
+        if painter.is_some() != self.are_shown() {
+            self.painter = painter;
+            self.forget();
+        }
     }
 
     pub fn forget(&mut self) {

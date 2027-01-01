@@ -21,7 +21,7 @@ impl App {
         };
 
         match view.focus {
-            ProjectFocus::Button if self.pack.page_action(view).is_none() => ProjectFocus::Tabs,
+            ProjectFocus::Button if view.action(&self.pack).is_none() => ProjectFocus::Tabs,
             ProjectFocus::Body if has_nothing_to_enter => ProjectFocus::Tabs,
             focus => focus,
         }

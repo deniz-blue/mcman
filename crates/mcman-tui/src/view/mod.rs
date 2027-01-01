@@ -155,7 +155,7 @@ pub(crate) fn rule(frame: &mut Frame, area: Rect, ui: &Ui) {
 }
 
 pub fn draw(frame: &mut Frame, app: &mut App) {
-    app.ui.hits.clear();
+    app.ui.drawn.hits.clear();
     let width = frame.area().width;
     app.ui.fit_to(width);
     let status = footer::status(app);
@@ -167,7 +167,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let status_height = status
         .as_ref()
         .map_or(0, |status| status.line_count(width).min(most_status_rows));
-    app.ui.page_can_scroll = true;
+    app.ui.drawn.page_can_scroll = true;
     let most_hint_rows = footer::rows(app, width).len();
     let [header, under_header, body, message, keys] = Layout::vertical([
         Constraint::Length(1),
@@ -178,10 +178,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     ])
     .areas(frame.area());
 
-    app.ui.page_rows = usize::from(body.height).saturating_sub(1).max(1);
+    app.ui.drawn.page_rows = usize::from(body.height).saturating_sub(1).max(1);
     crumbs::draw(frame, header, app);
     rule(frame, under_header, &app.ui);
-    app.ui.page_can_scroll = false;
+    app.ui.drawn.page_can_scroll = false;
     draw_page(frame, body, app);
     value_menu::draw(frame, body, app);
     if let Some(status) = status {
@@ -200,7 +200,7 @@ fn draw_search_beside_a_page(frame: &mut Frame, body: Rect, app: &mut App) {
         Constraint::Length(width.saturating_sub(1)),
     ])
     .areas(body);
-    app.ui.sides_of_the_search = Some((results, page));
+    app.ui.drawn.sides_of_the_search = Some((results, page));
     results::add(frame, results, app);
     upright_rule(frame, edge, app);
     if app.project().is_some() {
@@ -209,22 +209,22 @@ fn draw_search_beside_a_page(frame: &mut Frame, body: Rect, app: &mut App) {
 }
 
 fn draw_page(frame: &mut Frame, body: Rect, app: &mut App) {
-    app.ui.panel_from = None;
-    app.ui.sides_of_the_search = None;
+    app.ui.drawn.panel_from = None;
+    app.ui.drawn.sides_of_the_search = None;
     if app.has_room_beside_the_results() {
         return draw_search_beside_a_page(frame, body, app);
     }
     if !app.has_panel() {
         return draw_full_page(frame, body, app);
     }
-    let width = app.ui.panel_columns();
+    let width = app.ui.drawn.panel_columns();
     let [tree, edge, side] = Layout::horizontal([
         Constraint::Fill(1),
         Constraint::Length(1),
         Constraint::Length(width),
     ])
     .areas(body);
-    app.ui.panel_from = Some(edge.x);
+    app.ui.drawn.panel_from = Some(edge.x);
     tree_layout::draw(frame, tree, app);
     upright_rule(frame, edge, app);
     panel::draw(frame, below(side, 1), app);

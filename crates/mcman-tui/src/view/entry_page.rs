@@ -579,7 +579,7 @@ impl ItemShown {
             is_selected: self.is_selected,
             ..face
         };
-        app.ui.draw_button(frame, before, face, self.target);
+        face.draw(&mut app.ui, frame, before, self.target);
     }
 
     fn draw_heading(self, frame: &mut Frame, app: &App, heading: &str) {
@@ -603,8 +603,8 @@ impl ItemShown {
         }
         .intersection(self.place);
         if let Some(target) = &self.target {
-            app.ui.hits.add(self.place, target.clone());
-            app.ui.hits.add(boxed, target.clone());
+            app.ui.drawn.hits.add(self.place, target.clone());
+            app.ui.drawn.hits.add(boxed, target.clone());
         }
         if self.skipped == 0 {
             let label = Line::from(Span::styled(shown.label, app.ui.colors.dim));
@@ -632,7 +632,7 @@ impl ItemShown {
     fn draw_listed(self, frame: &mut Frame, app: &mut App, row: ListedRow, version_at: (u16, u16)) {
         let place = self.place;
         if let Some(target) = &self.target {
-            app.ui.hits.add(place, target.clone());
+            app.ui.drawn.hits.add(place, target.clone());
         }
         if let Some(style) = self.marked {
             frame.buffer_mut().set_style(place, style);
@@ -656,7 +656,7 @@ impl ItemShown {
 
     fn draw_fact(self, frame: &mut Frame, app: &mut App, fact: Fact) {
         if let Some(target) = &self.target {
-            app.ui.hits.add(self.place, target.clone());
+            app.ui.drawn.hits.add(self.place, target.clone());
             if let Some(style) = self.marked {
                 frame.buffer_mut().set_style(self.place, style);
             }
@@ -679,7 +679,8 @@ fn draw_item(
     let Visible { place, skipped } = visible;
     let hovered = app
         .ui
-        .pointer
+        .mouse
+        .at
         .is_some_and(|pointer| place.contains(pointer));
     let marked = match (is_selected, hovered) {
         (true, _) => Some(app.ui.colors.selected),
@@ -718,7 +719,7 @@ pub fn draw_entry(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry, f
         width: area.width.min(WIDEST),
         ..area
     };
-    let rows = app.pack.rows_of_page(entry);
+    let rows = PageRow::all_of(&app.pack, entry);
     let placed = lay_out(app, entry, &rows, area.width, fills);
     let mut scroll = 0;
     if let Some(selected) = selected {

@@ -188,13 +188,13 @@ fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a ReleaseFil
 
         Some(&release.dated.release)
     } else {
-        app.pack.release_to_use(view)
+        view.release_to_use(&app.pack)
     }
 }
 
 pub(crate) fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
     if let Some(release) = listed_release(app, view) {
-        let verb = match (app.pack.is_browsing(), app.pack.entry_shown(view)) {
+        let verb = match (app.pack.is_browsing(), view.entry_shown(&app.pack)) {
             (true, _) => "download",
             (false, Some(_)) => "use",
             (false, None) => "add",
@@ -237,7 +237,7 @@ fn page_hints(app: &App, hints: &mut Hints) {
 }
 
 pub(crate) fn scroll_hint(app: &App, hints: &mut Hints) {
-    if app.ui.page_can_scroll {
+    if app.ui.drawn.page_can_scroll {
         hints.word("↓", "scroll", KeyCode::Down);
     }
 }
@@ -288,7 +288,7 @@ pub fn status(app: &App) -> Option<Text<'static>> {
 
         return Some(Text::from(format!(" {sign} {}", app.tree.filter.value())));
     }
-    if let Some(busy) = app.ui.busy {
+    if let Some(busy) = app.jobs.busy {
         let busy = icons.before(Icon::Busy, busy);
 
         return Some(Text::styled(format!(" {busy}"), app.ui.colors.dim));
@@ -336,14 +336,15 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<Vec<KeyHint>
             let place = Rect::new(x, y, width, 1).intersection(area);
             let hovered = app
                 .ui
-                .pointer
+                .mouse
+                .at
                 .is_some_and(|pointer| place.contains(pointer));
             let under = if hovered {
                 app.ui.colors.hover
             } else {
                 Style::new()
             };
-            app.ui.hits.add(place, ClickTarget::Key(hint.press));
+            app.ui.drawn.hits.add(place, ClickTarget::Key(hint.press));
             frame.render_widget(Line::from(hint.spans(app)).style(under), place);
             x += width;
         }

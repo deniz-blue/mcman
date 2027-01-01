@@ -32,13 +32,15 @@ impl HasKeyTable for DetailsPage {
 
 impl DetailsPage {
     pub(crate) fn lines(entry: &Entry, pack: &KnownPack, ui: &Ui) -> Vec<Line<'static>> {
-        let mut lines = vec![Line::styled(pack.title(entry), bold())];
+        let mut lines = vec![Line::styled(pack.looked_up.title(entry), bold())];
         lines.extend(
-            pack.problem_of(entry)
+            pack.looked_up
+                .problem_of(entry)
                 .iter()
                 .map(|problem| problem_line(ui, problem)),
         );
         let page = pack
+            .looked_up
             .description(entry)
             .and_then(|description| description.page.clone());
 
@@ -68,7 +70,7 @@ impl DetailsPage {
                 });
             }
         }
-        let needed = pack.needed_by(entry);
+        let needed = pack.looked_up.needed_by(&pack.entries, entry);
         if !needed.is_empty() {
             lines.push(field_line(ui, "needed by", &needed.join(", ")));
         }
@@ -92,7 +94,7 @@ impl PageBehaviour for DetailsPage {
         let entry = Entry::find(&pack.entries, &self.id)?;
         let text = ScrolledText(Self::lines(entry, pack, ui));
         frame.render_stateful_widget(text, area, &mut self.scroll);
-        ui.page_can_scroll = self.scroll.can_scroll;
+        ui.drawn.page_can_scroll = self.scroll.can_scroll;
 
         None
     }

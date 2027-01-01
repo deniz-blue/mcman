@@ -2,6 +2,7 @@ use mcman_editing::{
     find::{NextStep, SearchResult},
     source_kind::SourceKind,
 };
+use mcman_model::addons::AddonSource;
 use ratatui::{
     layout::{Constraint, Layout, Rect},
     style::Style,
@@ -95,7 +96,7 @@ fn draw_input(frame: &mut Frame, area: Rect, app: &mut App, add: &AddPage, has_k
     if is_focused {
         frame.buffer_mut().set_style(area, app.ui.colors.selected);
     }
-    app.ui.hits.add(area, ClickTarget::Input);
+    app.ui.drawn.hits.add(area, ClickTarget::Input);
 
     frame.render_widget(
         Span::styled(
@@ -130,7 +131,13 @@ fn thumbnail(found: &SearchResult) -> Thumbnail {
     }
 }
 
-fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> ListItem {
+fn item(
+    app: &App,
+    index: usize,
+    found: &SearchResult,
+    added: &[AddonSource],
+    has_thumbnail: bool,
+) -> ListItem {
     let icons = app.ui.icons();
     let mut spans = vec![Span::raw(found.title.clone())];
     let extras = [
@@ -152,8 +159,8 @@ fn item(app: &App, index: usize, found: &SearchResult, has_thumbnail: bool) -> L
             app.ui.colors.accent,
         )),
         NextStep::Add(addon) if !app.pack.is_browsing() && found.can_be_added => {
-            let was_just_added = app.pack.added.contains(addon);
-            let (icon, style) = match (was_just_added, app.pack.is_in_the_pack(addon)) {
+            let is_in_the_pack = app.pack.looked_up.is_in_the_pack(&app.pack.entries, addon);
+            let (icon, style) = match (added.contains(addon), is_in_the_pack) {
                 (true, _) => (Icon::Done, app.ui.colors.good),
                 (false, true) => (Icon::Done, app.ui.colors.dim),
                 (false, false) => (Icon::Add, app.ui.colors.accent),
@@ -188,6 +195,7 @@ fn message(app: &App, results: &Results, has_typed: bool) -> Option<Line<'static
 fn found_items(
     app: &App,
     results: &Results,
+    added: &[AddonSource],
     has_typed: bool,
 ) -> Result<Vec<ListItem>, Line<'static>> {
     if let Some(message) = message(app, results, has_typed) {
@@ -201,7 +209,7 @@ fn found_items(
         .found
         .iter()
         .enumerate()
-        .map(|(index, found)| item(app, index, found, has_thumbnails))
+        .map(|(index, found)| item(app, index, found, added, has_thumbnails))
         .collect())
 }
 
@@ -266,7 +274,7 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     } else {
         list::At::ScrolledTo(add.results.selected)
     };
-    let items = found_items(app, &add.results, has_typed);
+    let items = found_items(app, &add.results, &add.added, has_typed);
     draw_found(frame, found, app, items, list_at);
     app.pages.insert(at, Page::Add(add));
 }
@@ -284,7 +292,8 @@ pub fn choose(frame: &mut Frame, body: Rect, app: &mut App) {
             body,
         );
     }
-    let items = found_items(app, &choose.results, true);
+    let added = app.add_page().map_or(&[][..], |add| &add.added);
+    let items = found_items(app, &choose.results, added, true);
     let at = list::At::Selected(choose.results.selected);
     draw_found(frame, body, app, items, at);
     app.pages.push(Page::Choose(choose));

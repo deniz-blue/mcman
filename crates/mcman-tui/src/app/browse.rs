@@ -11,7 +11,7 @@ use mcman_editing::{
 use mcman_ops::convert::pack_file::PackFile;
 
 use crate::{
-    app::{pack::KnownPack, AddFocus, App, ChoosePage, Page, Results},
+    app::{AddFocus, App, ChoosePage, Page, Results},
     icons::Icon,
     worker::WorkerRequest,
 };
@@ -95,18 +95,16 @@ impl App {
         let Some(browsing) = &self.pack.browsing else {
             return;
         };
-        if self.ui.busy.is_some() {
+        if self.jobs.busy.is_some() {
             return;
         }
         let folder = browsing.folder.clone();
-        self.ui.busy = Some(DOWNLOADING);
-        self.ui
-            .worker_requests
-            .push(WorkerRequest::Download { release, folder });
+        self.jobs.busy = Some(DOWNLOADING);
+        self.jobs.ask(WorkerRequest::Download { release, folder });
     }
 
     pub(crate) fn downloaded(&mut self, saved: Result<PathBuf, String>) {
-        self.ui.busy = None;
+        self.jobs.busy = None;
         match saved {
             Ok(path) => {
                 self.ui
@@ -117,11 +115,5 @@ impl App {
             }
             Err(error) => self.ui.complain(error),
         }
-    }
-}
-
-impl KnownPack {
-    pub(crate) fn is_browsing(&self) -> bool {
-        self.browsing.is_some()
     }
 }

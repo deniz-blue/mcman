@@ -70,7 +70,7 @@ impl PageBehaviour for FindingsPage {
     ) -> Option<DrawFromTheApp> {
         let text = ScrolledText(self.lines(ui));
         frame.render_stateful_widget(text, area, &mut self.scroll);
-        ui.page_can_scroll = self.scroll.can_scroll;
+        ui.drawn.page_can_scroll = self.scroll.can_scroll;
 
         None
     }

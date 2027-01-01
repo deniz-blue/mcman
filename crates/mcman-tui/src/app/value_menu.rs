@@ -3,10 +3,7 @@ use mcman_types::Side;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use crate::{
-    app::{
-        new_node::format_logo, pack::KnownPack, ui::Ui, App, Page, PickOption, SideOf, SideSetting,
-        OVERWRITE_PROPERTY,
-    },
+    app::{new_node::format_logo, App, Page, PickOption, SideOf, SideSetting, OVERWRITE_PROPERTY},
     icons::Icon,
 };
 
@@ -85,7 +82,8 @@ impl App {
                 logos: Vec::new(),
             })
             .collect();
-        let selected = self.pack.side_position(written);
+        let choices = self.pack.document.side_choices();
+        let selected = ValueMenu::side_position(choices, written);
 
         self.ui.value_menu = Some(ValueMenu {
             of: ValueOf::Side(of),
@@ -148,12 +146,12 @@ impl App {
     }
 }
 
-impl Ui {
-    pub(crate) fn choose_for_field(&mut self, entry: &Entry, field: EntryField) {
+impl ValueMenu {
+    pub(crate) fn for_field(entry: &Entry, field: EntryField) -> Option<Self> {
         let choices: Vec<AllowedValue> = match &field.kind {
             FieldKind::Choice(choices) => choices.clone(),
             FieldKind::YesOrNo => vec![AllowedValue::new("yes", ""), AllowedValue::new("no", "")],
-            _ => return,
+            _ => return None,
         };
         let default = field.default.as_deref();
         let written = field.value.as_deref().or(default);
@@ -174,18 +172,15 @@ impl Ui {
             .collect();
         let id = entry.id.clone();
 
-        self.value_menu = Some(ValueMenu {
+        Some(Self {
             of: ValueOf::Field { id, field },
             options,
             current,
             selected: current.unwrap_or_default(),
-        });
+        })
     }
-}
 
-impl KnownPack {
-    fn side_position(&self, wanted: Option<SideSetting>) -> usize {
-        let choices = self.document.side_choices();
+    fn side_position(choices: &[Option<Side>], wanted: Option<SideSetting>) -> usize {
         let position = |wanted| choices.iter().position(|side| *side == wanted);
 
         wanted

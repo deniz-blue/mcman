@@ -47,8 +47,12 @@ impl Caption {
                 ARROW,
                 1,
             );
-            app.ui.hits.add(previous, ClickTarget::TurnPicture(-1));
             app.ui
+                .drawn
+                .hits
+                .add(previous, ClickTarget::TurnPicture(-1));
+            app.ui
+                .drawn
                 .hits
                 .add(next.intersection(area), ClickTarget::TurnPicture(1));
         }

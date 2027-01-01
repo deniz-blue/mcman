@@ -19,8 +19,8 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
-        holds_separate_files, App, ChoiceRow, Chooser, Game, PlayFocus, PlaySession, PlayView,
-        Question,
+        addon_named, holds_separate_files, App, ChoiceRow, Chooser, Game, PlayFocus, PlaySession,
+        PlayView, Question,
     },
     hits::ClickTarget,
     icons::{Icon, IconSet},
@@ -351,7 +351,7 @@ fn kind_of_the_mod(app: &App, change: &Change) -> Option<AddonKind> {
             Some(added.source.kind())
         }
         PullAction::SetVersion { entry, .. } | PullAction::Remove { entry, .. } => {
-            app.pack.kind_of_the_addon_named(&entry.name)
+            addon_named(&app.pack.entries, &entry.name)?.addon_kind()
         }
         PullAction::CopyToProject { .. } | PullAction::ByHand { .. } => None,
     }
@@ -760,7 +760,7 @@ fn draw_buttons(
             is_selected: one.is_selected,
             ..one.label.clone().into()
         };
-        app.ui.draw_button(frame, at, face, target);
+        face.draw(&mut app.ui, frame, at, target);
     }
 }
 
@@ -786,7 +786,7 @@ fn draw_cells(frame: &mut Frame, app: &mut App, cells: Vec<Cell>, visible: Visib
             }
         }
         if let Some(target) = cell.target {
-            app.ui.hits.add(Rect { height: 1, ..at }, target);
+            app.ui.drawn.hits.add(Rect { height: 1, ..at }, target);
         }
     }
 }
@@ -805,7 +805,8 @@ fn draw_part(frame: &mut Frame, area: Rect, app: &mut App, part: Part, visible: 
             let hovered = target.is_some()
                 && app
                     .ui
-                    .pointer
+                    .mouse
+                    .at
                     .is_some_and(|pointer| place.contains(pointer));
             match (is_selected, hovered) {
                 (true, _) => frame.buffer_mut().set_style(place, app.ui.colors.selected),
@@ -813,7 +814,7 @@ fn draw_part(frame: &mut Frame, area: Rect, app: &mut App, part: Part, visible: 
                 _ => {}
             }
             if let Some(target) = target {
-                app.ui.hits.add(place, target);
+                app.ui.drawn.hits.add(place, target);
             }
             draw_cells(frame, app, cells, visible);
         }

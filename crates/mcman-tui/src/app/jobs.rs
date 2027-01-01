@@ -1,0 +1,57 @@
+use mcman_edit::InsertionPoint;
+use mcman_editing::save::LockProblem;
+use mcman_model::addons::AddonSource;
+
+use crate::{
+    app::{AfterSaving, ProjectView},
+    pictures::Pictures,
+    worker::WorkerRequest,
+};
+
+pub(crate) struct QuickAdd {
+    pub generation: u64,
+    pub place: InsertionPoint,
+    pub addon: AddonSource,
+}
+
+#[derive(Default)]
+pub(crate) struct Jobs {
+    pub queued: Vec<WorkerRequest>,
+    generations: u64,
+    pub busy: Option<&'static str>,
+    pub quick_add: Option<QuickAdd>,
+    pub after_saving: Option<AfterSaving>,
+    pub lock_problem: Option<LockProblem>,
+}
+
+impl Jobs {
+    pub(crate) fn ask(&mut self, request: WorkerRequest) {
+        self.queued.push(request);
+    }
+
+    pub(crate) fn next_generation(&mut self) -> u64 {
+        self.generations += 1;
+
+        self.generations
+    }
+
+    pub(crate) fn ask_for_the_page(&mut self, view: &mut ProjectView) {
+        if !view.is_asked_for {
+            view.is_asked_for = true;
+            view.waits_to_be_opened = false;
+            self.ask(WorkerRequest::ProjectPage(view.request.clone()));
+        }
+    }
+
+    pub(crate) fn ask_for_pictures(&mut self, pictures: &mut Pictures) {
+        let Some(painter) = pictures.painter().cloned() else {
+            return;
+        };
+        let asked = pictures.take_asked();
+        self.queued
+            .extend(asked.into_iter().map(|key| WorkerRequest::Picture {
+                key,
+                painter: painter.clone(),
+            }));
+    }
+}

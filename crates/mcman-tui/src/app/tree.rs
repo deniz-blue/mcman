@@ -1,8 +1,7 @@
 use std::{collections::HashSet, path::PathBuf};
 
-use mcman_edit::{Edit, Entry, EntryId, InsertionPoint};
-use mcman_model::addons::AddonMeta;
-
+use mcman_edit::{Edit, Entry, EntryId, InsertionPoint, Item};
+use mcman_model::{addons::AddonMeta, manifest::Line};
 use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
 use tui_input::Input;
 
@@ -56,10 +55,36 @@ impl Default for TreePage {
 }
 
 impl TreePage {
+    pub(crate) fn anchor<'a>(&self, pack: &'a KnownPack) -> Option<&'a Entry> {
+        let rows = self.rows(pack);
+        let mut index = self.cursor;
+
+        loop {
+            let row = rows.get(index)?;
+            if pack.is_the_pack(&row.entry.id) {
+                return None;
+            }
+            if !row.entry.is_on_disk() {
+                return Some(row.entry);
+            }
+            let parent = row.parent?;
+            index = rows.iter().position(|row| row.entry.id == *parent)?;
+        }
+    }
+
+    pub(crate) fn anchor_for_placing<'a>(&self, pack: &'a KnownPack) -> Option<&'a Entry> {
+        let anchor = self.anchor(pack)?;
+
+        Entry::lineage(&pack.entries, &anchor.id)?
+            .into_iter()
+            .find(|entry| matches!(entry.item, Item::Line(Line::Include(_))))
+            .or(Some(anchor))
+    }
+
     pub(crate) fn rows<'a>(&self, pack: &'a KnownPack) -> Vec<EntryRow<'a>> {
         let wanted = self.filter.value().to_lowercase();
         let matches = |entry: &Entry| {
-            pack.title(entry).to_lowercase().contains(&wanted)
+            pack.looked_up.title(entry).to_lowercase().contains(&wanted)
                 || entry.name.to_lowercase().contains(&wanted)
         };
 
@@ -278,9 +303,8 @@ impl App {
     }
 
     pub(crate) fn preview(&mut self, id: EntryId, path: PathBuf) {
-        self.ui
-            .worker_requests
-            .push(WorkerRequest::Disk(DiskRead::Preview(path.clone())));
+        self.jobs
+            .ask(WorkerRequest::Disk(DiskRead::Preview(path.clone())));
         self.open_page(Page::Preview(Box::new(PreviewPage {
             id,
             path,
@@ -320,60 +344,6 @@ impl TreePage {
 
     pub(crate) fn can_unfold_any(&self, folders: &[EntryId]) -> bool {
         self.filter.value().is_empty() && folders.iter().any(|id| self.folded.contains(id))
-    }
-}
-
-impl KnownPack {
-    pub(crate) fn folders(&self) -> Vec<EntryId> {
-        Entry::walk(&self.entries)
-            .filter(|entry| self.can_fold(entry))
-            .map(|entry| entry.id.clone())
-            .collect()
-    }
-
-    pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
-        self.is_the_pack(&entry.id)
-            || entry.is_an_addon()
-            || !entry.is_on_disk() && self.document.manifest().is_some()
-    }
-
-    pub(crate) fn needed_by(&self, entry: &Entry) -> Vec<String> {
-        self.entries_needing(entry)
-            .into_iter()
-            .map(|(_, name)| name)
-            .collect()
-    }
-
-    pub(crate) fn entries_needing(&self, entry: &Entry) -> Vec<(EntryId, String)> {
-        let mut needing = Vec::new();
-
-        if let Some(info) = self.info(entry) {
-            self.collect_needing(&self.entries, &info.project_id, &mut needing);
-        }
-
-        needing
-    }
-
-    fn collect_needing(
-        &self,
-        entries: &[Entry],
-        project: &str,
-        needing: &mut Vec<(EntryId, String)>,
-    ) {
-        for entry in Entry::walk(entries) {
-            let needs = self
-                .info(entry)
-                .is_some_and(|info| info.requires.iter().any(|id| id == project));
-            if needs && !needing.iter().any(|(_, name)| *name == self.title(entry)) {
-                needing.push((entry.id.clone(), self.title(entry)));
-            }
-        }
-    }
-}
-
-impl Ui {
-    pub(crate) fn edit_file(&mut self, path: PathBuf) {
-        self.to_open.in_editor = Some(path).filter(|path| path.is_file());
     }
 }
 

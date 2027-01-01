@@ -9,6 +9,7 @@ pub mod kdl;
 mod line_endings;
 pub mod modpack;
 pub mod packwiz;
+mod placing;
 mod replay;
 
 pub use document::{FileRewrite, PackDocument, PackHeader};

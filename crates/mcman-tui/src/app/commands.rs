@@ -16,7 +16,7 @@ use crate::{
         pack::KnownPack,
         pages::{DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, PanelShows, Popup},
         ui::Ui,
-        App, HelpPage, Page, SettingsPage,
+        App, DestinationPage, HelpPage, Page, SettingsPage,
     },
     icons::Icon,
     view::{commands, footer::Hints, tree_layout},
@@ -162,8 +162,8 @@ impl UserCommand {
     fn is_allowed(&self, app: &App) -> bool {
         match self.allowed_while {
             AllowedWhile::Anything => true,
-            AllowedWhile::CarryingARow => app.ui.busy.is_none(),
-            AllowedWhile::Idle => app.ui.busy.is_none() && app.tree.held.is_none(),
+            AllowedWhile::CarryingARow => app.jobs.busy.is_none(),
+            AllowedWhile::Idle => app.jobs.busy.is_none() && app.tree.held.is_none(),
         }
     }
 
@@ -228,7 +228,7 @@ pub(crate) const MOVE: UserCommand = UserCommand::new(
         Screen::Tree => app
             .current()
             .is_some_and(|entry| app.pack.document.actions(entry).relocate),
-        Screen::EntryPage(entry) => app.pack.can_be_moved_elsewhere(entry),
+        Screen::EntryPage(entry) => DestinationPage::can_move(&app.pack, entry),
     },
     |app, screen| match screen {
         Screen::Tree => app.pick_up(),
@@ -561,10 +561,8 @@ impl App {
     }
 
     pub(crate) fn reload_from_disk(&mut self) {
-        self.ui.busy = Some("reloading");
-        self.ui
-            .worker_requests
-            .push(WorkerRequest::Reload(self.pack.file.clone()));
+        self.jobs.busy = Some("reloading");
+        self.jobs.ask(WorkerRequest::Reload(self.pack.file.clone()));
     }
 }
 

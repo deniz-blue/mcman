@@ -4,7 +4,6 @@ use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
 use crate::app::{
     commands::{opens_the_palette, UserCommand, COMMANDS},
-    ui::Ui,
     AddFocus, AfterSaving, App, Page, SAVING,
 };
 
@@ -110,7 +109,7 @@ impl App {
     }
 
     pub(crate) fn ask_to_quit(&mut self) {
-        if self.ui.busy == Some(SAVING) {
+        if self.jobs.busy == Some(SAVING) {
             return;
         }
         if self.is_unsaved() && !self.ui.asking_to_quit {
@@ -142,13 +141,13 @@ impl App {
         }
         let puts_down =
             matches!(key.code, KeyCode::Enter | KeyCode::Char('m')) && !is_chorded_letter(key);
-        if puts_down && self.tree.held.is_some() && self.ui.busy.is_none() {
+        if puts_down && self.tree.held.is_some() && self.jobs.busy.is_none() {
             return self.put_down();
         }
         if let Some(command) = UserCommand::on_key(COMMANDS, key) {
             return command.run_if_allowed(self);
         }
-        if self.ui.busy.is_some() || is_chorded_letter(key) {
+        if self.jobs.busy.is_some() || is_chorded_letter(key) {
             return;
         }
 
@@ -221,7 +220,7 @@ impl App {
     fn on_quit_key(&mut self, code: KeyCode) {
         match code {
             KeyCode::Char('d' | 'n') => self.ui.quit(),
-            KeyCode::Char('s' | 'w') if self.ui.busy.is_none() => {
+            KeyCode::Char('s' | 'w') if self.jobs.busy.is_none() => {
                 self.ui.asking_to_quit = false;
                 self.back_to(0);
                 self.save(Some(AfterSaving::Quit));
@@ -229,11 +228,5 @@ impl App {
             KeyCode::Esc | KeyCode::Backspace => self.ui.asking_to_quit = false,
             _ => {}
         }
-    }
-}
-
-impl Ui {
-    pub(crate) fn is_asking_a_question(&self) -> bool {
-        self.asking_before_editing.is_some() || self.asking_to_quit
     }
 }

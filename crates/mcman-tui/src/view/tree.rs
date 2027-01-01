@@ -56,6 +56,7 @@ fn icon_of_the_mod(app: &App, entry: &Entry) -> Option<PictureKey> {
     let is_shown = app.ui.icon_painter().is_some() && app.ui.pictures.are_shown();
     let url = app
         .pack
+        .looked_up
         .description(entry)
         .filter(|_| is_shown)?
         .icon
@@ -107,7 +108,7 @@ pub(crate) fn contents_of(folder: &str) -> String {
 }
 
 pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
-    let title = app.pack.title(entry);
+    let title = app.pack.looked_up.title(entry);
 
     match &entry.item {
         Item::Pack => (Icon::Pack, title),
@@ -403,7 +404,7 @@ pub(super) fn listed(app: &App, entries: &[&Entry], width: u16) -> Vec<ListedRow
             let art = art_beside(app, entry, &mut after, (0, source_at));
             let taken = before.width() + after.width();
             let mut version = version(app, entry);
-            if app.pack.newer(entry).is_some() {
+            if app.pack.looked_up.newer(entry).is_some() {
                 let newer = app.ui.icons().icon(Icon::Newer);
                 version.push_span(Span::styled(format!(" {newer}"), app.ui.colors.accent));
             }
@@ -499,7 +500,7 @@ pub(super) fn version_style(app: &App, entry: &Entry) -> Style {
 }
 
 pub(super) fn known_version(app: &App, entry: &Entry) -> Option<Span<'static>> {
-    let info = app.pack.info(entry);
+    let info = app.pack.looked_up.info(entry);
     let looked_up = info.and_then(|info| info.version_number.clone());
     let written = entry.version.clone();
     let number = match app.ui.settings.versions {
@@ -539,7 +540,7 @@ fn version(app: &App, entry: &Entry) -> Line<'static> {
     let written = || Line::raw(entry.version.clone().unwrap_or_default());
 
     match &entry.item {
-        _ if app.pack.problem_of(entry).is_some() => {
+        _ if app.pack.looked_up.problem_of(entry).is_some() => {
             Line::styled(app.ui.icons().icon(Icon::Error), app.ui.colors.bad)
         }
         Item::Pack | Item::Line(ManifestLine::Meta(_)) => written(),
@@ -647,7 +648,7 @@ pub(super) fn cells(app: &App, row: &rows::EntryRow, filtering: bool, has_format
         fold: name.fold,
         is_copied: row.copied_at_depth.is_some(),
         version: version(app, entry),
-        newer: match app.pack.newer(entry) {
+        newer: match app.pack.looked_up.newer(entry) {
             Some(_) => app.ui.icons().icon(Icon::Newer),
             None => "",
         },

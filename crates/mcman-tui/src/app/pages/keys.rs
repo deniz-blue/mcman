@@ -35,7 +35,7 @@ impl<Shown> PageKey<Shown> {
 
     pub(crate) const SCROLL: Self = Self {
         shortcuts: DOWN,
-        words: |_, _, ui| ui.page_can_scroll.then_some("scroll"),
+        words: |_, _, ui| ui.drawn.page_can_scroll.then_some("scroll"),
         run: None,
     };
 }

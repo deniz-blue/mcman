@@ -37,7 +37,7 @@ pub struct SaveAsPage {
 
 impl App {
     pub(crate) fn save_as(&mut self) {
-        if self.ui.busy.is_some() {
+        if self.jobs.busy.is_some() {
             return;
         }
         let path = std::path::absolute(self.pack.file_path())
@@ -70,7 +70,7 @@ impl App {
     }
 
     fn confirm_save_as(&mut self) {
-        if self.ui.busy.is_some() {
+        if self.jobs.busy.is_some() {
             return;
         }
         let folder = self
@@ -111,14 +111,12 @@ impl App {
     }
 
     fn write_as(&mut self, output: PathBuf) {
-        self.ui.busy = Some(SAVING_AS);
-        self.ui
-            .worker_requests
-            .push(WorkerRequest::Save(SaveCommand::WriteAs {
-                file: self.pack.file.clone(),
-                document: self.pack.document.duplicate(),
-                output,
-            }));
+        self.jobs.busy = Some(SAVING_AS);
+        self.jobs.ask(WorkerRequest::Save(SaveCommand::WriteAs {
+            file: self.pack.file.clone(),
+            document: self.pack.document.duplicate(),
+            output,
+        }));
     }
 }
 

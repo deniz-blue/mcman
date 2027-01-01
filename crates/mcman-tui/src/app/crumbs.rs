@@ -29,6 +29,29 @@ pub(crate) fn crumb(icon: impl Into<Option<Icon>>, label: impl Into<String>, go:
     }
 }
 
+impl Crumb {
+    fn of_folder(pack: &KnownPack, entry: &Entry, go: Go) -> Self {
+        let icon = match entry.item {
+            Item::Line(Line::Group(_)) => Icon::Group,
+            Item::Line(Line::Package(_)) => Icon::Box,
+            _ if entry.is_copied_folder() => Icon::Box,
+            Item::AsWritten(PackageBuild::NODE_NAME) => Icon::Build,
+            _ => Icon::FolderOpen,
+        };
+        let name = match entry.name.as_str() {
+            written if entry.is_copied_folder() => contents_of(written),
+            "." => "./".to_owned(),
+            _ => pack
+                .looked_up
+                .title(entry)
+                .trim_start_matches("./")
+                .to_owned(),
+        };
+
+        crumb(icon, name, go)
+    }
+}
+
 impl App {
     pub(crate) fn crumbs(&self) -> Vec<Crumb> {
         let root = if self.pack.is_browsing() {
@@ -61,7 +84,11 @@ impl App {
             return;
         };
         for folder in above {
-            crumbs.push(self.pack.folder_crumb(folder, Go::Entry(folder.id.clone())));
+            crumbs.push(Crumb::of_folder(
+                &self.pack,
+                folder,
+                Go::Entry(folder.id.clone()),
+            ));
         }
         let is_a_node_with_its_own_icon = matches!(
             entry.item,
@@ -74,7 +101,7 @@ impl App {
         };
         crumbs.push(Crumb {
             icons,
-            label: self.pack.title(entry),
+            label: self.pack.looked_up.title(entry),
             go: here,
         });
     }
@@ -98,7 +125,7 @@ impl App {
             crumbs.push(crumb);
         }
         for folder in folders {
-            crumbs.push(self.pack.folder_crumb(folder, Go::Destination));
+            crumbs.push(Crumb::of_folder(&self.pack, folder, Go::Destination));
         }
     }
 
@@ -113,24 +140,5 @@ impl App {
             }
             Go::Destination => self.choose_destination(),
         }
-    }
-}
-
-impl KnownPack {
-    fn folder_crumb(&self, entry: &Entry, go: Go) -> Crumb {
-        let icon = match entry.item {
-            Item::Line(Line::Group(_)) => Icon::Group,
-            Item::Line(Line::Package(_)) => Icon::Box,
-            _ if entry.is_copied_folder() => Icon::Box,
-            Item::AsWritten(PackageBuild::NODE_NAME) => Icon::Build,
-            _ => Icon::FolderOpen,
-        };
-        let name = match entry.name.as_str() {
-            written if entry.is_copied_folder() => contents_of(written),
-            "." => "./".to_owned(),
-            _ => self.title(entry).trim_start_matches("./").to_owned(),
-        };
-
-        crumb(icon, name, go)
     }
 }

@@ -82,13 +82,13 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         let Some(row) = row else {
             continue;
         };
-        let hovered = app.ui.pointer.is_some_and(|pointer| row.contains(pointer));
+        let hovered = app.ui.mouse.at.is_some_and(|pointer| row.contains(pointer));
         match (index == selected, hovered) {
             (true, _) if is_focused => frame.buffer_mut().set_style(row, app.ui.colors.selected),
             (_, true) => frame.buffer_mut().set_style(row, app.ui.colors.hover),
             _ => {}
         }
-        app.ui.hits.add(row, ClickTarget::Link(url));
+        app.ui.drawn.hits.add(row, ClickTarget::Link(url));
         let name_place = Rect {
             x: row.x + 1,
             width: names,

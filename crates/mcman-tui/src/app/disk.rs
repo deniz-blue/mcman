@@ -9,7 +9,7 @@ use mcman_editing::disk::DiskItem;
 use mcman_model::addons::AddonKind;
 
 use crate::{
-    app::{pack::KnownPack, App},
+    app::App,
     worker::{DiskRead, WorkerRequest},
 };
 
@@ -21,6 +21,10 @@ pub struct Disk {
 }
 
 impl Disk {
+    pub(crate) fn counted(&mut self, folder: PathBuf, count: Result<usize, String>) {
+        self.counts.insert(folder, Some(count));
+    }
+
     pub fn count_of(&self, folder: &Path) -> Option<&Result<usize, String>> {
         self.counts.get(folder)?.as_ref()
     }
@@ -123,7 +127,7 @@ impl App {
                     self.graft_copied_folder(entry, &folder, seen);
                 }
                 Item::Addon(_) if entry.addon_kind() == Some(AddonKind::File) => {
-                    entry.on_disk = Some(self.pack.describe_file(&entry.name));
+                    entry.on_disk = Some(file_at(self.pack.root().join(&entry.name)));
                 }
                 Item::Pack
                 | Item::Line(_)
@@ -144,9 +148,8 @@ impl App {
     ) {
         if !self.pack.disk.counts.contains_key(folder) {
             self.pack.disk.counts.insert(folder.to_owned(), None);
-            self.ui
-                .worker_requests
-                .push(WorkerRequest::Disk(DiskRead::Count(folder.to_owned())));
+            self.jobs
+                .ask(WorkerRequest::Disk(DiskRead::Count(folder.to_owned())));
         }
         if !self.tree.folded.contains(&entry.id) {
             entry.children = self.on_disk(folder, &entry.folder, entry.group_header.as_ref(), seen);
@@ -162,9 +165,8 @@ impl App {
     ) -> Vec<Entry> {
         let Some(listing) = self.pack.disk.listings.get(folder) else {
             self.pack.disk.listings.insert(folder.to_owned(), None);
-            self.ui
-                .worker_requests
-                .push(WorkerRequest::Disk(DiskRead::List(folder.to_owned())));
+            self.jobs
+                .ask(WorkerRequest::Disk(DiskRead::List(folder.to_owned())));
             return Vec::new();
         };
         let Some(Ok(items)) = listing.clone() else {
@@ -209,20 +211,13 @@ impl App {
     }
 }
 
-impl KnownPack {
-    pub(crate) fn counted(&mut self, folder: PathBuf, count: Result<usize, String>) {
-        self.disk.counts.insert(folder, Some(count));
-    }
+fn file_at(path: PathBuf) -> OnDisk {
+    let size = std::fs::metadata(&path)
+        .map(|found| found.len())
+        .map_err(|error| error.to_string());
 
-    fn describe_file(&self, name: &str) -> OnDisk {
-        let path = self.root().join(name);
-        let size = std::fs::metadata(&path)
-            .map(|found| found.len())
-            .map_err(|error| error.to_string());
-
-        OnDisk::File {
-            path,
-            size: Some(size),
-        }
+    OnDisk::File {
+        path,
+        size: Some(size),
     }
 }

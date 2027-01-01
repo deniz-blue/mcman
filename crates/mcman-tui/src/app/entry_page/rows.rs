@@ -3,7 +3,10 @@ use mcman_editing::project_page::has_project_page;
 use mcman_model::addons::AddonKind;
 use mcman_model::manifest::Line;
 
-use crate::app::{disk_path as path_of, is_a_client_target, pack::KnownPack, project_of};
+use crate::app::{
+    disk_path as path_of, entry_page::reached::summary_of_what_it_gets, is_a_client_target,
+    pack::KnownPack, pages::DestinationPage, project_of,
+};
 
 const CHECKSUMS: [&str; 3] = ["sha1", "sha256", "sha512"];
 const ADDON_FIELDS_SELDOM_SET: [&str; 4] = ["loader", "files", "classifier", "extension"];
@@ -107,44 +110,46 @@ fn where_it_comes_from(entry: &Entry) -> Option<PageRow> {
     Some(PageRow::Source { kind, has_page })
 }
 
-impl KnownPack {
-    pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
+impl PageRow {
+    pub(crate) fn all_of(pack: &KnownPack, entry: &Entry) -> Vec<Self> {
         let mut parts = match entry.item {
-            Item::Pack => self.pack_parts(entry),
-            Item::Line(Line::Target(_)) => self.target_parts(entry),
-            Item::Addon(_) | Item::File => self.addon_parts(entry),
+            Item::Pack => PageParts::of_the_pack(pack, entry),
+            Item::Line(Line::Target(_)) => PageParts::of_target(pack, entry),
+            Item::Addon(_) | Item::File => PageParts::of_addon(pack, entry),
             Item::Line(_) | Item::Select(_) | Item::Folder | Item::OnDisk | Item::AsWritten(_) => {
-                self.node_parts(entry)
+                PageParts::of_node(pack, entry)
             }
         };
-        if self.can_be_moved_elsewhere(entry) {
-            parts.buttons.push(PageRow::Move);
+        if DestinationPage::can_move(pack, entry) {
+            parts.buttons.push(Self::Move);
         }
-        if self.document.actions(entry).remove {
-            parts.buttons.push(PageRow::Remove);
+        if pack.document.actions(entry).remove {
+            parts.buttons.push(Self::Remove);
         }
 
         parts.into_rows()
     }
 
-    pub(crate) fn selectable_rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
-        let mut rows = self.rows_of_page(entry);
+    pub(crate) fn selectable_of(pack: &KnownPack, entry: &Entry) -> Vec<Self> {
+        let mut rows = Self::all_of(pack, entry);
         rows.retain(|row| row.is_selectable(entry));
 
         rows
     }
+}
 
-    fn node_parts(&self, entry: &Entry) -> PageParts {
+impl PageParts {
+    fn of_node(pack: &KnownPack, entry: &Entry) -> Self {
         let is_unwritten_checksum =
             |field: &EntryField| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());
-        let fields = self
+        let fields = pack
             .document
             .fields(&entry.id)
             .into_iter()
             .filter(|field| !is_unwritten_checksum(field))
             .map(PageRow::Field);
 
-        PageParts {
+        Self {
             problems: entry
                 .problem
                 .clone()
@@ -152,20 +157,20 @@ impl KnownPack {
                 .into_iter()
                 .collect(),
             fields: fields.collect(),
-            ..PageParts::default()
+            ..Self::default()
         }
     }
 
-    fn target_parts(&self, target: &Entry) -> PageParts {
-        let mut parts = self.node_parts(target);
-        if self.document.manifest().is_some() {
+    fn of_target(pack: &KnownPack, target: &Entry) -> Self {
+        let mut parts = Self::of_node(pack, target);
+        if pack.document.manifest().is_some() {
             parts
                 .buttons
                 .extend(is_a_client_target(target).then_some(PageRow::Play));
             parts.buttons.push(PageRow::Build);
         }
-        let reached = self.reached_by_target(&target.id);
-        let heading = self.summary_of_what_it_gets(&reached);
+        let reached = pack.reached_by_target(&target.id);
+        let heading = summary_of_what_it_gets(&pack.entries, &reached);
         parts.sections.push(PageRow::Heading(heading));
         parts
             .sections
@@ -174,73 +179,73 @@ impl KnownPack {
         parts
     }
 
-    fn pack_parts(&self, pack: &Entry) -> PageParts {
-        let made_for = self
-            .details_of(pack)
+    fn of_the_pack(pack: &KnownPack, top: &Entry) -> Self {
+        let made_for = pack
+            .details_of(top)
             .into_iter()
             .map(|(label, value)| PageRow::Info(label, value));
         let info = [
-            PageRow::Info("format", self.file.format_name().to_owned()),
-            PageRow::Info("path", self.file_path().display().to_string()),
+            PageRow::Info("format", pack.file.format_name().to_owned()),
+            PageRow::Info("path", pack.file_path().display().to_string()),
         ];
-        let updatable = self.updatable().len();
-        let mut parts = PageParts {
-            problems: self
+        let updatable = pack.updatable().len();
+        let mut parts = Self {
+            problems: pack
                 .problems
                 .iter()
                 .cloned()
                 .map(PageRow::Problem)
                 .collect(),
-            fields: self
+            fields: pack
                 .document
-                .fields(&pack.id)
+                .fields(&top.id)
                 .into_iter()
                 .map(PageRow::Field)
                 .collect(),
             buttons: (updatable > 0)
                 .then_some(PageRow::UpdateAll(updatable))
                 .into_iter()
-                .chain((!self.file.is_an_instance()).then_some(PageRow::SaveAs))
+                .chain((!pack.file.is_an_instance()).then_some(PageRow::SaveAs))
                 .collect(),
-            ..PageParts::default()
+            ..Self::default()
         };
         parts.section("file", made_for.chain(info));
 
         parts
     }
 
-    fn addon_parts(&self, entry: &Entry) -> PageParts {
+    fn of_addon(pack: &KnownPack, entry: &Entry) -> Self {
         if let Some(problem) = &entry.problem {
-            let mut parts = PageParts {
+            let mut parts = Self {
                 problems: vec![PageRow::Problem(problem.clone())],
-                ..PageParts::default()
+                ..Self::default()
             };
             parts.section("from", where_it_comes_from(entry));
             return parts;
         }
-        let mut parts = PageParts::default();
+        let mut parts = Self::default();
 
-        let nothing_matches = self.problem_of(entry).map(PageRow::Problem);
+        let nothing_matches = pack.looked_up.problem_of(entry).map(PageRow::Problem);
         parts.problems.extend(nothing_matches);
-        let actions = self.document.actions(entry);
+        let actions = pack.document.actions(entry);
         parts
             .fields
             .extend(actions.version_field.map(PageRow::Version));
         parts
             .fields
             .extend(actions.set_side.then_some(PageRow::Side));
-        let listed = self
+        let listed = pack
             .document
             .fields(&entry.id)
             .into_iter()
             .filter(is_listed);
         parts.fields.extend(listed.map(PageRow::Field));
-        let says_overwrite = Entry::effective_overwrite(&self.entries, &entry.id).is_some();
+        let says_overwrite = Entry::effective_overwrite(&pack.entries, &entry.id).is_some();
         if is_of_your_own_files(entry) || says_overwrite {
             parts.fields.push(PageRow::Overwrite);
         }
 
-        let newer = self.newer(entry).filter(|_| actions.update);
+        let newer = pack.looked_up.newer(entry).filter(|_| actions.update);
         parts
             .buttons
             .extend(newer.map(|release| PageRow::Update(release.version_number)));
@@ -250,7 +255,10 @@ impl KnownPack {
             .extend(is_local_file.then_some(PageRow::OpenInEditor));
 
         parts.section("from", where_it_comes_from(entry));
-        let needing = self.entries_needing(entry).into_iter();
+        let needing = pack
+            .looked_up
+            .entries_needing(&pack.entries, entry)
+            .into_iter();
         parts.section("needed by", needing.map(|(id, _)| PageRow::Listed(id)));
 
         parts

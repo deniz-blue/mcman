@@ -180,7 +180,7 @@ impl ConfirmPage {
                     let folder = self.add_choices.kind.install_folder(self.addon.kind());
                     let source = self.add_choices.source.addon_kind();
                     let place = self.add_choices.place(pack, folder, source);
-                    let lineage = pack.destination_lineage(&place, folder);
+                    let lineage = place.holders(&pack.entries, folder);
                     let path = Line::from(path_text(ui, &lineage, folder));
 
                     ListItem::choice(index, labelled(ui, "into", ""))

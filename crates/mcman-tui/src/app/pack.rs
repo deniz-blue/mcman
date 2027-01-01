@@ -1,31 +1,11 @@
-use std::{
-    cell::RefCell,
-    collections::{HashMap, HashSet},
-    path::Path,
-    rc::Rc,
-    sync::Arc,
-};
+use std::{cell::RefCell, collections::HashMap, path::Path, rc::Rc, sync::Arc};
 
-use mcman_edit::{Entry, EntryId, PackDocument, PackHeader};
-use mcman_editing::{
-    describe::{AddonInfo, DescriptionKey, Descriptions},
-    lock::LockedVersions,
-    lookup::{EntryKey, ProjectInfo, Projects},
-    open::OpenPack,
-    save::LockProblem,
-};
-use mcman_model::{
-    addons::{modrinth::ModrinthAddon, AddonKind, AddonSource},
-    platform::{Platform, PlatformKind},
-};
+use mcman_edit::{Entry, EntryField, EntryId, FieldKind, PackDocument, PackHeader};
+use mcman_editing::{lock::LockedVersions, open::OpenPack};
+use mcman_model::platform::{Platform, PlatformKind};
 use mcman_ops::convert::pack_file::PackFile;
 
-use crate::app::{Browsing, Disk};
-
-pub(crate) enum Lookup {
-    WithTheRows,
-    OfTheOpened,
-}
+use crate::app::{changes::problem_line, looked_up::LookedUp, Browsing, Disk};
 
 pub(crate) struct KnownPack {
     pub file: PackFile,
@@ -36,17 +16,10 @@ pub(crate) struct KnownPack {
     pub header: PackHeader,
     pub problems: Vec<String>,
     pub top: Entry,
-    pub projects: Projects,
-    pub identified: HashMap<String, ModrinthAddon>,
-    pub asked_to_identify: HashSet<String>,
-    pub descriptions: Descriptions,
-    pub lookups: HashMap<DescriptionKey, Lookup>,
-    pub may_look_up_unasked: Box<dyn Fn(AddonKind) -> bool>,
+    pub looked_up: LookedUp,
     pub disk: Disk,
     pub reached_by_targets: RefCell<HashMap<EntryId, Rc<[EntryId]>>>,
     pub browsing: Option<Browsing>,
-    pub added: Vec<AddonSource>,
-    pub lock_problem: Option<LockProblem>,
 }
 
 impl KnownPack {
@@ -60,17 +33,10 @@ impl KnownPack {
             history: Vec::new(),
             entries: Vec::new(),
             problems: Vec::new(),
-            projects: Projects::new(),
-            identified: HashMap::new(),
-            asked_to_identify: HashSet::new(),
-            descriptions: Descriptions::new(),
-            lookups: HashMap::new(),
-            may_look_up_unasked: Box::new(|_| true),
+            looked_up: LookedUp::default(),
             disk: Disk::default(),
             reached_by_targets: RefCell::default(),
             browsing: None,
-            added: Vec::new(),
-            lock_problem: None,
         }
     }
 
@@ -86,6 +52,18 @@ impl KnownPack {
         }
     }
 
+    pub(crate) fn reread_problems(&mut self) {
+        self.problems = self.document.manifest().map_or_else(Vec::new, |manifest| {
+            let problems = manifest.problems();
+
+            problems
+                .iter()
+                .map(|problem| problem_line(manifest, problem))
+                .collect()
+        });
+        self.top.problem = self.problems.first().cloned();
+    }
+
     pub(crate) fn file_path(&self) -> &Path {
         self.file.path()
     }
@@ -97,38 +75,19 @@ impl KnownPack {
         }
     }
 
-    pub(crate) fn info(&self, entry: &Entry) -> Option<&ProjectInfo> {
-        self.projects.get(&EntryKey::of(entry)?)
+    pub(crate) fn is_browsing(&self) -> bool {
+        self.browsing.is_some()
     }
 
-    pub(crate) fn problem_of(&self, entry: &Entry) -> Option<String> {
-        let nothing_matches = || self.info(entry)?.why_no_version_matches.clone();
-
-        entry.problem.clone().or_else(nothing_matches)
+    pub(crate) fn differs_from(&self, before: &dyn PackDocument) -> bool {
+        self.document.entries() != before.entries() || self.document.changes() != before.changes()
     }
 
-    pub(crate) fn description(&self, entry: &Entry) -> Option<&AddonInfo> {
-        let key = DescriptionKey::of(entry.addon()?);
-
-        self.descriptions.get(&key)?.as_deref()
-    }
-
-    pub(crate) fn is_being_described(&self, entry: &Entry) -> bool {
-        let Some(addon) = entry.addon() else {
-            return false;
-        };
-
-        match self.lookups.get(&DescriptionKey::of(addon)) {
-            Some(Lookup::OfTheOpened) => true,
-            Some(Lookup::WithTheRows) => (self.may_look_up_unasked)(addon.kind()),
-            None => false,
-        }
-    }
-
-    pub(crate) fn title(&self, entry: &Entry) -> String {
-        match self.description(entry) {
-            Some(description) => description.title.clone(),
-            None => entry.name.clone(),
+    pub(crate) fn entry_by_id(&self, id: &EntryId) -> Option<Entry> {
+        if self.is_the_pack(id) {
+            Some(self.top.clone())
+        } else {
+            Entry::find(&self.entries, id).cloned()
         }
     }
 
@@ -147,5 +106,62 @@ impl KnownPack {
 
     pub(crate) fn can_fold(&self, entry: &Entry) -> bool {
         entry.holds_entries() && !self.is_the_pack(&entry.id)
+    }
+
+    pub(crate) fn folders(&self) -> Vec<EntryId> {
+        Entry::walk(&self.entries)
+            .filter(|entry| self.can_fold(entry))
+            .map(|entry| entry.id.clone())
+            .collect()
+    }
+
+    pub(crate) fn has_its_own_page(&self, entry: &Entry) -> bool {
+        self.is_the_pack(&entry.id)
+            || entry.is_an_addon()
+            || !entry.is_on_disk() && self.document.manifest().is_some()
+    }
+
+    pub(crate) fn name_field(&self, entry: &Entry) -> Option<EntryField> {
+        if entry.is_an_addon() {
+            return None;
+        }
+        let mut fields = self.document.fields(&entry.id);
+        let argument = fields
+            .iter()
+            .position(|field| field.is_argument && field.kind == FieldKind::Text);
+        let position = argument.or_else(|| fields.iter().position(|field| field.name == "name"))?;
+
+        Some(fields.swap_remove(position))
+    }
+
+    pub(crate) fn details_of(&self, entry: &Entry) -> Vec<(&'static str, String)> {
+        let mut details = self.document.details(&entry.id);
+        details.extend(self.locked.details(entry));
+
+        details
+    }
+
+    pub(crate) fn updatable(&self) -> Vec<EntryId> {
+        Entry::walk(&self.entries)
+            .filter(|entry| {
+                self.document.actions(entry).update && self.looked_up.newer(entry).is_some()
+            })
+            .map(|entry| entry.id.clone())
+            .collect()
+    }
+
+    pub(crate) fn reached_by_target(&self, target: &EntryId) -> Rc<[EntryId]> {
+        self.reached_by_targets
+            .borrow_mut()
+            .entry(target.clone())
+            .or_insert_with(|| {
+                let manifest = self.document.manifest();
+
+                manifest
+                    .map(|manifest| manifest.entries_in_target(target))
+                    .unwrap_or_default()
+                    .into()
+            })
+            .clone()
     }
 }

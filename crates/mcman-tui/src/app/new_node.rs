@@ -330,7 +330,7 @@ impl App {
     ) {
         let node = kind.node;
         let declared = match node {
-            "platform" => self.pack.platforms_above_and_below(container),
+            "platform" => AddMenu::platforms_above_and_below(&self.pack, container),
             _ => HashSet::new(),
         };
         let offered: Vec<&AllowedValue> = match node {
@@ -398,7 +398,8 @@ impl App {
     }
 
     fn add_node(&mut self, choice: MenuChoice, container: &Entry, place: InsertionPoint) {
-        let Some(NewNode { written, to_type }) = self.pack.node_to_add(&choice, container) else {
+        let Some(NewNode { written, to_type }) = AddMenu::node_for(&self.pack, &choice, container)
+        else {
             return;
         };
         let node = choice.node;
@@ -429,16 +430,16 @@ impl App {
     }
 }
 
-impl KnownPack {
-    fn platforms_above_and_below(&self, container: &Entry) -> HashSet<&str> {
-        let above = Entry::lineage(&self.entries, &container.id).unwrap_or_default();
-        let mut found: Vec<&Entry> = std::iter::once(&self.entries)
+impl AddMenu {
+    fn platforms_above_and_below<'a>(pack: &'a KnownPack, container: &Entry) -> HashSet<&'a str> {
+        let above = Entry::lineage(&pack.entries, &container.id).unwrap_or_default();
+        let mut found: Vec<&Entry> = std::iter::once(&pack.entries)
             .chain(above.iter().map(|holder| &holder.children))
             .flatten()
             .collect();
         let inside = above
             .last()
-            .map_or(&self.entries, |holder| &holder.children);
+            .map_or(&pack.entries, |holder| &holder.children);
         found.extend(Entry::walk(inside));
 
         found
@@ -448,17 +449,17 @@ impl KnownPack {
             .collect()
     }
 
-    fn folders_to_suggest(&self, container: &Entry) -> Vec<Folder> {
+    fn folders_to_suggest(pack: &KnownPack, container: &Entry) -> Vec<Folder> {
         if !matches!(container.item, Item::Pack | Item::Line(Line::Group(_))) {
             return Vec::new();
         }
-        let header = self.header_of(Some(container));
+        let header = pack.header_of(Some(container));
         let known: &[(&str, &str)] = match ProjectKind::in_folder("", &header.loaders) {
             ProjectKind::Plugin => &PLUGIN_SERVER_FOLDERS,
             _ => &MOD_PACK_FOLDERS,
         };
         let mut used = Vec::new();
-        folders_in_use(&self.entries, &mut used);
+        folders_in_use(&pack.entries, &mut used);
         used.retain(|folder| known.iter().all(|(path, _)| path != folder));
 
         let known = known.iter().map(|(path, words)| Folder {
@@ -470,13 +471,13 @@ impl KnownPack {
         known.chain(used).collect()
     }
 
-    fn node_to_add(&self, choice: &MenuChoice, container: &Entry) -> Option<NewNode> {
+    fn node_for(pack: &KnownPack, choice: &MenuChoice, container: &Entry) -> Option<NewNode> {
         let node = choice.node;
         let first = blank_fields(node).first()?.name.clone();
         let (written, to_type) = match (node, choice.variant) {
             ("dir", _) => {
                 let to_type = NameToType {
-                    folders: self.folders_to_suggest(container),
+                    folders: Self::folders_to_suggest(pack, container),
                     ..NameToType::suggesting(first.clone(), "", None)
                 };
 
@@ -484,7 +485,7 @@ impl KnownPack {
             }
             ("group", _) => {
                 let taken = |name: &str| {
-                    Entry::walk(&self.entries).any(|entry| entry.is_a_group() && entry.name == name)
+                    Entry::walk(&pack.entries).any(|entry| entry.is_a_group() && entry.name == name)
                 };
                 let name = unused_name("group", taken);
                 let to_type = NameToType::suggesting(first.clone(), "", Some(name.clone()));
@@ -493,7 +494,7 @@ impl KnownPack {
             }
             ("target", Some(variant)) => {
                 let taken =
-                    |name: &str| self.header.targets.iter().any(|target| target.name == name);
+                    |name: &str| pack.header.targets.iter().any(|target| target.name == name);
                 let name = unused_name(variant, taken);
                 let to_type = NameToType::suggesting(first.clone(), &name, Some(name.clone()));
                 let written = vec![

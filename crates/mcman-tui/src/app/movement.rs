@@ -102,7 +102,7 @@ impl App {
                 return self.carry_out(request);
             }
         }
-        let per_page = self.shown_page().rows_of_a_jump(self.ui.page_rows);
+        let per_page = self.shown_page().rows_of_a_jump(self.ui.drawn.page_rows);
         if let Some(movable) = self.movable_part() {
             movable.move_by(movement, per_page);
         }

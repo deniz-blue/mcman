@@ -10,7 +10,7 @@ use crate::app::{
     },
     disk_path,
     entry_page::{version_is_picked_from_a_list, PageRow, Typing},
-    App, EntryPage,
+    App, EntryPage, ValueMenu,
 };
 
 pub(crate) const OVERWRITE_PROPERTY: &str = "meta:overwrite";
@@ -81,12 +81,12 @@ impl App {
         let Some(entry) = self.pack.entry_by_id(&page.id) else {
             return;
         };
-        let rows = self.pack.selectable_rows_of_page(&entry);
+        let rows = PageRow::selectable_of(&self.pack, &entry);
         self.select(row_a_line_away(&rows, page.selected, by));
     }
 
     fn step_between_buttons(&mut self, entry: &Entry, selected: usize, by: isize) -> bool {
-        let rows = self.pack.selectable_rows_of_page(entry);
+        let rows = PageRow::selectable_of(&self.pack, entry);
         let is_a_button = |at: usize| rows.get(at).is_some_and(PageRow::is_a_button);
         if !is_a_button(selected) {
             return false;
@@ -102,9 +102,7 @@ impl App {
     }
 
     pub(crate) fn act_on_page_row(&mut self, entry: &Entry, index: usize) {
-        let Some(row) = self
-            .pack
-            .selectable_rows_of_page(entry)
+        let Some(row) = PageRow::selectable_of(&self.pack, entry)
             .into_iter()
             .nth(index)
         else {
@@ -143,7 +141,9 @@ impl App {
             _ => {}
         }
         match &field.kind {
-            FieldKind::YesOrNo | FieldKind::Choice(_) => self.ui.choose_for_field(entry, field),
+            FieldKind::YesOrNo | FieldKind::Choice(_) => {
+                self.ui.value_menu = ValueMenu::for_field(entry, field);
+            }
             FieldKind::PlatformVersion(platform) => self.pick_version(entry, &field, *platform),
             FieldKind::Text | FieldKind::Number => {
                 self.start_typing(field.name, field.kind, field.value);

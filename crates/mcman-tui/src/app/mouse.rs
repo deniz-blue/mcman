@@ -6,7 +6,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{ui::Ui, AddFocus, App, Movement, Page, ProjectFocus, Tab},
+    app::{AddFocus, App, Movement, Page, ProjectFocus, Tab},
     hits::ClickTarget,
 };
 
@@ -16,7 +16,7 @@ pub(crate) const WHEEL_ROWS: isize = 3;
 impl App {
     pub fn on_mouse(&mut self, event: MouseEvent, now: Instant) {
         let position = Position::new(event.column, event.row);
-        self.ui.pointer = Some(position);
+        self.ui.mouse.at = Some(position);
 
         match event.kind {
             MouseEventKind::Down(MouseButton::Left) => self.click(position, now),
@@ -27,7 +27,12 @@ impl App {
     }
 
     fn click(&mut self, position: Position, now: Instant) {
-        let target = self.ui.hits.at(position).map(|(_, target)| target.clone());
+        let target = self
+            .ui
+            .drawn
+            .hits
+            .at(position)
+            .map(|(_, target)| target.clone());
         if self.ui.is_asking_a_question() && !matches!(target, Some(ClickTarget::Key(_))) {
             return;
         }
@@ -43,7 +48,7 @@ impl App {
         let Some(target) = target else {
             return;
         };
-        let is_second = self.ui.is_second_click(&target, now);
+        let is_second = self.ui.mouse.is_second_click(&target, now);
 
         match target {
             ClickTarget::Row(row) => {
@@ -100,7 +105,7 @@ impl App {
     }
 
     fn cross_to_the_side_clicked(&mut self, position: Position) {
-        let Some((results, page)) = self.ui.sides_of_the_search else {
+        let Some((results, page)) = self.ui.drawn.sides_of_the_search else {
             return;
         };
         if matches!(self.page(), Some(Page::Add(_))) && page.contains(position) {
@@ -111,7 +116,8 @@ impl App {
     }
 
     fn wheel_beside_the_results(&mut self, direction: isize) -> bool {
-        let Some(((results, page), pointer)) = self.ui.sides_of_the_search.zip(self.ui.pointer)
+        let Some(((results, page), pointer)) =
+            self.ui.drawn.sides_of_the_search.zip(self.ui.mouse.at)
         else {
             return false;
         };
@@ -189,7 +195,7 @@ impl App {
         self.ui.notice = None;
         self.tree.cursor = row;
 
-        if self.ui.busy.is_some() {
+        if self.jobs.busy.is_some() {
             return;
         }
         if self.tree.held.is_some() {
@@ -207,9 +213,9 @@ impl App {
         if self.wheel_beside_the_results(direction) {
             return;
         }
-        if self.ui.is_pointing_beside_the_panel() {
+        if self.ui.mouse.is_left_of(self.ui.drawn.panel_from) {
             self.leave_the_panel();
-        } else if self.ui.panel_from.is_some() && self.is_on_tree() {
+        } else if self.ui.drawn.panel_from.is_some() && self.is_on_tree() {
             return;
         }
         let rows = direction * self.shown_page().rows_per_notch();
@@ -225,7 +231,7 @@ impl App {
     }
 
     fn wheel_project(&mut self, rows: isize) {
-        let per_page = self.ui.page_rows;
+        let per_page = self.ui.drawn.page_rows;
         let Some(view) = self.project_mut() else {
             return;
         };
@@ -238,7 +244,13 @@ impl App {
     }
 }
 
-impl Ui {
+#[derive(Default)]
+pub(crate) struct Mouse {
+    pub at: Option<Position>,
+    last_click: Option<(Instant, ClickTarget)>,
+}
+
+impl Mouse {
     fn is_second_click(&mut self, target: &ClickTarget, now: Instant) -> bool {
         let is_second = self.last_click.take().is_some_and(|(at, clicked)| {
             clicked == *target && now.duration_since(at) < DOUBLE_CLICK
@@ -250,8 +262,8 @@ impl Ui {
         is_second
     }
 
-    fn is_pointing_beside_the_panel(&self) -> bool {
-        let pointer = self.pointer.zip(self.panel_from);
+    fn is_left_of(&self, edge: Option<u16>) -> bool {
+        let pointer = self.at.zip(edge);
 
         pointer.is_some_and(|(pointer, edge)| pointer.x < edge)
     }

@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use mcman_edit::{Entry, EntryId};
 
-use crate::app::{tree::TreePage, ui::Ui, App, Page};
+use crate::app::{tree::TreePage, App, Page};
 
 pub(crate) const NARROWEST_WITH_A_PANEL: u16 = 110;
 pub(crate) const SETTLES_AFTER: Duration = Duration::from_millis(150);
@@ -18,7 +18,7 @@ impl App {
     pub(crate) fn has_panel(&self) -> bool {
         let mut pages = self.pages.iter().enumerate();
 
-        self.ui.frame_columns >= NARROWEST_WITH_A_PANEL
+        self.ui.drawn.columns >= NARROWEST_WITH_A_PANEL
             && !self.pack.is_browsing()
             && pages.all(|(depth, page)| page.behaviour().leaves_room_for_the_panel(depth))
     }
@@ -72,12 +72,6 @@ impl App {
             let id = page.id.clone();
             self.reveal(&id);
         }
-    }
-}
-
-impl Ui {
-    pub(crate) fn panel_columns(&self) -> u16 {
-        self.frame_columns / 3
     }
 }
 

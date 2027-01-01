@@ -5,7 +5,7 @@ use mcman_editing::open::OpenPack;
 use mcman_model::{addons::AddonKind, manifest::Line};
 
 use crate::{
-    app::{pack::KnownPack, tree::TreePage, ui::Ui},
+    app::{jobs::Jobs, pack::KnownPack, tree::TreePage, ui::Ui},
     colors::Colors,
     pictures::Painter,
     rows::folded_at_first,
@@ -21,8 +21,11 @@ mod changes;
 pub(crate) mod commands;
 pub(crate) mod crumbs;
 mod disk;
+mod drawn;
 mod entry_page;
+mod jobs;
 mod keys;
+mod looked_up;
 mod mouse;
 mod movement;
 mod naming;
@@ -62,8 +65,8 @@ pub(crate) use panel::CursorRest;
 pub use pick::{PickOption, PickPage, VersionsWanted};
 pub(crate) use play::LauncherSearch;
 pub(crate) use play::{
-    holds_separate_files, is_a_client_target, AfterSaving, ChoiceRow, Chooser, Game, PlayFocus,
-    PlaySession, PlayView, Question,
+    addon_named, holds_separate_files, is_a_client_target, AfterSaving, ChoiceRow, Chooser, Game,
+    PlayFocus, PlaySession, PlayView, Question,
 };
 pub use play::{PlayOptions, PlayPage};
 pub(crate) use project::{bases_of, project_of, PageAction, ROWS_KEPT_FOR_A_LATE_PICTURE};
@@ -76,6 +79,9 @@ pub(crate) const SAVING: &str = "saving";
 pub struct App {
     pub(crate) pack: KnownPack,
     pub(crate) ui: Ui,
+    pub(crate) jobs: Jobs,
+    pub(crate) launcher_search: LauncherSearch,
+    pub(crate) settings_file: Option<PathBuf>,
     pub(crate) tree: TreePage,
     pub(crate) pages: Vec<Page>,
 }
@@ -99,6 +105,9 @@ impl App {
         Self {
             ui: Ui::new(pack.document.warning_before_editing()),
             pack: KnownPack::unread(pack),
+            jobs: Jobs::default(),
+            launcher_search: LauncherSearch::default(),
+            settings_file: None,
             tree: TreePage::default(),
             pages: Vec::new(),
         }
@@ -106,7 +115,7 @@ impl App {
 
     pub fn with_settings(mut self, settings: Settings, file: Option<PathBuf>) -> Self {
         self.ui.settings = settings;
-        self.ui.settings_file = file;
+        self.settings_file = file;
         self.reread();
         self.ui.apply_picture_setting();
 
@@ -114,7 +123,7 @@ impl App {
     }
 
     pub fn with_unasked_lookups(mut self, may: impl Fn(AddonKind) -> bool + 'static) -> Self {
-        self.pack.may_look_up_unasked = Box::new(may);
+        self.pack.looked_up.may_look_up_unasked = Box::new(may);
 
         self
     }
@@ -126,7 +135,7 @@ impl App {
     }
 
     pub fn with_painter(mut self, painter: Option<Painter>) -> Self {
-        self.ui.painter = painter;
+        self.ui.pictures.use_terminal_painter(painter);
         self.ui.apply_picture_setting();
 
         self
@@ -154,8 +163,9 @@ impl App {
         self.follow_the_selected_result(now);
         self.watch_the_game(now);
         self.show_body_when_ready(now);
-        self.ui.ask_for_pictures();
-        std::mem::take(&mut self.ui.worker_requests)
+        self.jobs.ask_for_pictures(&mut self.ui.pictures);
+
+        std::mem::take(&mut self.jobs.queued)
     }
 
     pub fn take_editor_request(&mut self) -> Option<PathBuf> {
@@ -216,7 +226,9 @@ impl App {
         if self.ui.settings.sort == SortOrder::File {
             return;
         }
-        sort_by_name(entries, &|entry| self.pack.title(entry).to_lowercase());
+        sort_by_name(entries, &|entry| {
+            self.pack.looked_up.title(entry).to_lowercase()
+        });
     }
 }
 

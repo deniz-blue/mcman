@@ -185,6 +185,24 @@ impl PageBehaviour for SettingsPage {
     }
 }
 
+impl App {
+    pub(crate) fn apply_setting(&mut self, setting: Setting, choice: usize) {
+        setting.choose(&mut self.ui.settings, choice);
+        self.save_settings();
+        self.keeping_the_selected_entry(Self::reread);
+        self.ui.apply_picture_setting();
+    }
+
+    fn save_settings(&mut self) {
+        let Some(file) = &self.settings_file else {
+            return;
+        };
+        if let Err(error) = self.ui.settings.save(file) {
+            self.ui.complain(format!("settings not saved: {error}"));
+        }
+    }
+}
+
 pub(crate) fn icons_in(icons: IconSet) -> String {
     let parts = [
         icons.before(Icon::FolderOpen, "mods/"),

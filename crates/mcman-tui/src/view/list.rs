@@ -473,13 +473,13 @@ impl Ui {
             look: ListLook {
                 colors: self.colors,
                 icons: self.icons(),
-                pointer: self.pointer,
+                pointer: self.mouse.at,
                 pictures: &self.pictures,
             },
         };
         let mut state = ItemListState::at(at);
         frame.render_stateful_widget(list, area, &mut state);
-        self.hits.append(state.clicks);
+        self.drawn.hits.append(state.clicks);
         for key in &state.wanted_pictures {
             self.pictures.want(key);
         }

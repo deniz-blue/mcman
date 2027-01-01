@@ -50,7 +50,7 @@ pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
     let last = last_scroll(&text, area);
     *scroll = (*scroll).min(u16::try_from(last).unwrap_or(u16::MAX));
     let from = *scroll;
-    app.ui.page_can_scroll = last > 0;
+    app.ui.drawn.page_can_scroll = last > 0;
 
     frame.render_widget(text.scroll((from, 0)), area);
 }

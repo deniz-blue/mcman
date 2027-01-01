@@ -4,17 +4,14 @@ use std::{
 };
 
 use mcman_edit::{kdl::KdlPack, Edit, Entry, EntryId, PackDocument, ReleaseFile};
-use mcman_editing::{describe::DescriptionKey, lookup::EntryKey};
+use mcman_editing::describe::DescriptionKey;
 use mcman_kdl::DecodeError;
 use mcman_model::addons::modrinth::ModrinthAddon;
 
 use crate::{
     app::{
-        commands::Screen,
-        contents_summary,
-        pack::{KnownPack, Lookup},
-        pages::DiffPage,
-        AfterSaving, App, Page, SAVING,
+        commands::Screen, contents_summary, looked_up::Lookup, pages::DiffPage, AfterSaving, App,
+        Page, SAVING,
     },
     icons::Icon,
     worker::{DiskRead, SaveCommand, WorkerRequest},
@@ -36,9 +33,8 @@ impl App {
             }
         }
         if is_previewed {
-            self.ui
-                .worker_requests
-                .push(WorkerRequest::Disk(DiskRead::Preview(file.to_owned())));
+            self.jobs
+                .ask(WorkerRequest::Disk(DiskRead::Preview(file.to_owned())));
         }
         if let Some(problem) = problem {
             self.ui.complain(problem);
@@ -46,29 +42,31 @@ impl App {
     }
 
     pub(crate) fn look_up(&mut self) {
-        self.ui.worker_requests.push(WorkerRequest::LookUp {
+        self.jobs.ask(WorkerRequest::LookUp {
             header: self.pack.header.clone(),
             entries: self.pack.entries.clone(),
         });
     }
 
     pub(crate) fn identify_files(&mut self) {
-        self.pack.document.identify_files(&self.pack.identified);
+        self.pack
+            .document
+            .identify_files(&self.pack.looked_up.identified);
         let mut hashes = self.pack.document.hashes_to_identify();
-        hashes.retain(|hash| self.pack.asked_to_identify.insert(hash.clone()));
+        hashes.retain(|hash| self.pack.looked_up.asked_to_identify.insert(hash.clone()));
 
         if !hashes.is_empty() {
-            self.ui
-                .worker_requests
-                .push(WorkerRequest::IdentifyFiles(hashes));
+            self.jobs.ask(WorkerRequest::IdentifyFiles(hashes));
         }
     }
 
     pub(crate) fn files_identified(&mut self, found: HashMap<String, ModrinthAddon>) {
-        self.pack.identified.extend(found);
-        self.pack.document.identify_files(&self.pack.identified);
+        self.pack.looked_up.identified.extend(found);
+        self.pack
+            .document
+            .identify_files(&self.pack.looked_up.identified);
         for (document, _) in &mut self.pack.history {
-            document.identify_files(&self.pack.identified);
+            document.identify_files(&self.pack.looked_up.identified);
         }
         self.reread();
     }
@@ -117,7 +115,7 @@ impl App {
         self.tree.cursor = self.tree.cursor.min(rows.saturating_sub(1));
         self.keep_the_panel_entry_in_the_tree();
 
-        let unknown = self.pack.any_unknown(&self.pack.entries);
+        let unknown = self.pack.looked_up.is_missing_any(&self.pack.entries);
         if unknown {
             self.look_up();
         }
@@ -127,7 +125,12 @@ impl App {
     pub(crate) fn describe_new_rows(&mut self) {
         let mut new = Vec::new();
         for addon in Entry::walk(&self.pack.entries).filter_map(Entry::addon) {
-            if let Slot::Vacant(slot) = self.pack.descriptions.entry(DescriptionKey::of(addon)) {
+            if let Slot::Vacant(slot) = self
+                .pack
+                .looked_up
+                .descriptions
+                .entry(DescriptionKey::of(addon))
+            {
                 slot.insert(None);
                 new.push(addon.clone());
             }
@@ -135,12 +138,10 @@ impl App {
         let asked = new
             .iter()
             .map(|addon| (DescriptionKey::of(addon), Lookup::WithTheRows));
-        self.pack.lookups.extend(asked);
+        self.pack.looked_up.lookups.extend(asked);
 
         if !new.is_empty() {
-            self.ui
-                .worker_requests
-                .push(WorkerRequest::DescribeRows(new));
+            self.jobs.ask(WorkerRequest::DescribeRows(new));
         }
     }
 
@@ -206,7 +207,7 @@ impl App {
             .filter_map(|id| {
                 let entry = Entry::find(&self.pack.entries, &id)?;
                 let update = self.pack.document.actions(entry).update;
-                let release = self.pack.newer(entry).filter(|_| update)?;
+                let release = self.pack.looked_up.newer(entry).filter(|_| update)?;
 
                 Some((id, release))
             })
@@ -269,7 +270,10 @@ impl App {
             [only] => Entry::find(&self.pack.entries, only).and_then(|entry| {
                 let inside = contents_summary(entry)?;
 
-                Some(format!("deleted {} with {inside}", self.pack.title(entry)))
+                Some(format!(
+                    "deleted {} with {inside}",
+                    self.pack.looked_up.title(entry)
+                ))
             }),
             _ => None,
         };
@@ -281,21 +285,19 @@ impl App {
     }
 
     pub(crate) fn save(&mut self, then: Option<AfterSaving>) {
-        if self.ui.busy.is_some() {
+        if self.jobs.busy.is_some() {
             return;
         }
         if !self.is_unsaved() {
             self.ui.say(Icon::Done, "nothing to save");
             return;
         }
-        self.ui.after_saving = then;
-        self.ui.busy = Some("preparing");
-        self.ui
-            .worker_requests
-            .push(WorkerRequest::Save(SaveCommand::Plan {
-                file: self.pack.file.clone(),
-                document: self.pack.document.duplicate(),
-            }));
+        self.jobs.after_saving = then;
+        self.jobs.busy = Some("preparing");
+        self.jobs.ask(WorkerRequest::Save(SaveCommand::Plan {
+            file: self.pack.file.clone(),
+            document: self.pack.document.duplicate(),
+        }));
     }
 
     pub(crate) fn confirm_save(&mut self) {
@@ -304,58 +306,13 @@ impl App {
         }
         if let Some(Page::Diff(shown)) = self.pages.pop() {
             let DiffPage { plan, .. } = *shown;
-            self.ui.busy = Some(SAVING);
-            self.pack.lock_problem = plan.lock_problem.clone();
-            self.ui
-                .worker_requests
-                .push(WorkerRequest::Save(SaveCommand::Write {
-                    file: self.pack.file.clone(),
-                    plan,
-                }));
+            self.jobs.busy = Some(SAVING);
+            self.jobs.lock_problem = plan.lock_problem.clone();
+            self.jobs.ask(WorkerRequest::Save(SaveCommand::Write {
+                file: self.pack.file.clone(),
+                plan,
+            }));
         }
-    }
-}
-
-impl KnownPack {
-    fn differs_from(&self, before: &dyn PackDocument) -> bool {
-        self.document.entries() != before.entries() || self.document.changes() != before.changes()
-    }
-
-    pub(crate) fn details_of(&self, entry: &Entry) -> Vec<(&'static str, String)> {
-        let mut details = self.document.details(&entry.id);
-        details.extend(self.locked.details(entry));
-
-        details
-    }
-
-    pub(crate) fn reread_problems(&mut self) {
-        self.problems = self.document.manifest().map_or_else(Vec::new, |manifest| {
-            let problems = manifest.problems();
-
-            problems
-                .iter()
-                .map(|problem| problem_line(manifest, problem))
-                .collect()
-        });
-        self.top.problem = self.problems.first().cloned();
-    }
-
-    fn any_unknown(&self, entries: &[Entry]) -> bool {
-        Entry::walk(entries)
-            .any(|entry| EntryKey::of(entry).is_some_and(|key| !self.projects.contains_key(&key)))
-    }
-
-    pub(crate) fn newer(&self, entry: &Entry) -> Option<ReleaseFile> {
-        let release = self.info(entry)?.newer.clone()?;
-
-        (entry.version.as_deref() != Some(release.version_number.as_str())).then_some(release)
-    }
-
-    pub(crate) fn updatable(&self) -> Vec<EntryId> {
-        Entry::walk(&self.entries)
-            .filter(|entry| self.document.actions(entry).update && self.newer(entry).is_some())
-            .map(|entry| entry.id.clone())
-            .collect()
     }
 }
 
@@ -419,6 +376,16 @@ pub(crate) fn name_paths(
         name_paths(&entry.children, &path, is_wanted, found);
         found.push((entry.id.clone(), path));
     }
+}
+
+pub(crate) fn name_path(entries: &[Entry], id: &EntryId) -> Option<Vec<String>> {
+    let mut paths = Vec::new();
+    name_paths(entries, &[], |_| true, &mut paths);
+
+    paths
+        .into_iter()
+        .find(|(found, _)| found == id)
+        .map(|(_, path)| path)
 }
 
 pub(crate) fn entry_at_name_path<'a>(entries: &'a [Entry], path: &[String]) -> Option<&'a Entry> {
