@@ -9,9 +9,8 @@ use resvg::{
 };
 
 use crate::{
-    art::{Drawing, Ink},
     colors::visible_on,
-    icons::IconSet,
+    icons::{IconColor, IconPicture},
 };
 
 const VISIBLE_PICTURE: f64 = 3.0;
@@ -45,30 +44,27 @@ fn painted(svg: &str, ink: &str) -> String {
     }
 }
 
-fn inked(svg: &str, ink: Ink, text: Rgb, background: Rgb) -> String {
-    let wanted = match ink {
-        Ink::OwnColours => return svg.to_owned(),
-        Ink::OfTheText => text,
-        Ink::Of(wanted) => wanted,
+fn inked(svg: &str, color: IconColor, text: Rgb, background: Rgb) -> String {
+    let wanted = match color {
+        IconColor::Original => return svg.to_owned(),
+        IconColor::Text => text,
+        IconColor::Fixed(wanted) => wanted,
     };
     painted(svg, &hex(visible_on(wanted, background, VISIBLE_PICTURE)))
 }
 
 pub(super) fn rasterize(
-    drawing: Drawing,
-    set: IconSet,
+    icon: IconPicture,
     size: (u32, u32),
     text: Rgb,
     background: Rgb,
 ) -> Option<DynamicImage> {
-    let (file, ink) = drawing.art(set);
-
-    if let Ok(picture) = image::load_from_memory(file) {
+    if let Ok(picture) = image::load_from_memory(icon.file) {
         Some(fitted(&picture, size))
     } else {
-        let svg = std::str::from_utf8(file).ok()?;
+        let svg = std::str::from_utf8(icon.file).ok()?;
 
-        rendered(&inked(svg, ink, text, background), size)
+        rendered(&inked(svg, icon.color, text, background), size)
     }
 }
 

@@ -11,30 +11,31 @@ use ratatui_image::sliced::{SignedPosition, SlicedImage, SlicedProtocol};
 
 use crate::{
     app::App,
-    art::{raster::rasterize, Drawing},
+    art::raster::rasterize,
     icons::{Icon, IconSet},
     pictures::Painter,
 };
 
 #[derive(Default)]
 pub(crate) struct IconArt {
-    drawn: HashMap<(Drawing, IconSet), Option<SlicedProtocol>>,
+    drawn: HashMap<(Icon, IconSet), Option<SlicedProtocol>>,
 }
 
 impl IconArt {
     pub(crate) fn of(
         &mut self,
         painter: &Painter,
-        drawing: Drawing,
+        icon: Icon,
         set: IconSet,
     ) -> Option<&SlicedProtocol> {
         self.drawn
-            .entry((drawing, set))
+            .entry((icon, set))
             .or_insert_with(|| {
                 let (width, height) = painter.cell();
                 let pixels = (u32::from(width) * 2, u32::from(height));
                 let text = painter.text_color();
-                let image = rasterize(drawing, set, pixels, text, painter.background())?;
+                let drawn = icon.picture(set)?;
+                let image = rasterize(drawn, pixels, text, painter.background())?;
 
                 painter.paint_icon(image).ok()
             })
@@ -70,28 +71,28 @@ pub(crate) fn overlay(frame: &mut Frame, app: &mut App) {
     let Some(painter) = app.ui.pictures.row_icon_painter() else {
         return;
     };
-    let drawings: HashMap<&str, (Drawing, IconSet)> = IconSet::ALL
+    let mut pictured: HashMap<&str, (Icon, IconSet)> = HashMap::new();
+    for set in IconSet::ALL
         .into_iter()
         .filter(|set| set.is_drawn_as_images())
-        .flat_map(|set| {
-            Icon::ALL
-                .iter()
-                .filter_map(move |icon| Some((set.icon(*icon), (Drawing::of_icon(*icon)?, set))))
-        })
-        .collect();
+    {
+        for icon in Icon::ALL.iter().filter(|icon| icon.picture(set).is_some()) {
+            pictured.entry(set.icon(*icon)).or_insert((*icon, set));
+        }
+    }
     let area = frame.area();
     let buffer = frame.buffer_mut();
-    let found: Vec<(u16, u16, Drawing, IconSet)> = area
+    let found: Vec<(u16, u16, Icon, IconSet)> = area
         .positions()
         .filter_map(|at| {
-            let (drawing, set) = *drawings.get(buffer.cell(at)?.symbol())?;
+            let (icon, set) = *pictured.get(buffer.cell(at)?.symbol())?;
 
-            Some((at.x, at.y, drawing, set))
+            Some((at.x, at.y, icon, set))
         })
         .collect();
 
-    for (x, y, drawing, set) in found {
-        if let Some(picture) = app.ui.art.of(&painter, drawing, set) {
+    for (x, y, icon, set) in found {
+        if let Some(picture) = app.ui.art.of(&painter, icon, set) {
             stamp(frame, x, y, picture);
         }
     }

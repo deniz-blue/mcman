@@ -142,12 +142,12 @@ fn keep_in_view(app: &mut App, height: u16, heights: &[u16]) {
 pub(super) fn draw_art(frame: &mut Frame, x: u16, y: u16, app: &mut App, art: &RowArt) {
     match art {
         RowArt::OfTheMod(key) => draw_beside_a_name(frame, x, y, &mut app.ui, key),
-        RowArt::OfTheFile(drawing) => {
+        RowArt::OfTheFile(icon) => {
             let Some(painter) = app.ui.icon_painter() else {
                 return;
             };
             let set = app.ui.icons();
-            if let Some(picture) = app.ui.art.of(&painter, *drawing, set) {
+            if let Some(picture) = app.ui.art.of(&painter, *icon, set) {
                 art::stamp(frame, x, y, picture);
             }
         }

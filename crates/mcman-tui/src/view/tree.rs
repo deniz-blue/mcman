@@ -14,7 +14,6 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{disk_path, readable_size, ui::Ui, App},
-    art::Drawing,
     icons::Icon,
     pictures::PictureKey,
     rows,
@@ -41,7 +40,7 @@ const ROOM_AFTER_A_NAME: &str = "   ";
 
 pub(super) enum RowArt {
     OfTheMod(PictureKey),
-    OfTheFile(Drawing),
+    OfTheFile(Icon),
 }
 
 fn drawn_for_the_file(app: &App, entry: &Entry) -> Option<RowArt> {
@@ -49,7 +48,7 @@ fn drawn_for_the_file(app: &App, entry: &Entry) -> Option<RowArt> {
     let is_file = is_on_disk_file || entry.addon_kind() == Some(AddonKind::File);
     let is_drawn = app.ui.icon_painter().is_some() && is_file;
 
-    is_drawn.then(|| RowArt::OfTheFile(Drawing::of_file(&entry.name)))
+    is_drawn.then(|| RowArt::OfTheFile(Icon::of_file(&entry.name)))
 }
 
 fn icon_of_the_mod(app: &App, entry: &Entry) -> Option<PictureKey> {
@@ -63,20 +62,6 @@ fn icon_of_the_mod(app: &App, entry: &Entry) -> Option<PictureKey> {
         .as_deref()?;
 
     Some(PictureKey::beside_a_name(url.to_owned()))
-}
-
-pub(super) fn file_icon(name: &str) -> Icon {
-    let extension = name.rsplit_once('.').map(|(_, extension)| extension);
-
-    match extension.unwrap_or_default().to_ascii_lowercase().as_str() {
-        "jar" => Icon::Jar,
-        "toml" | "json" | "json5" | "cfg" | "conf" | "ini" | "properties" | "yaml" | "yml"
-        | "snbt" | "txt" | "mcmeta" => Icon::Config,
-        "png" | "jpg" | "jpeg" | "gif" | "webp" => Icon::Image,
-        "js" | "zs" | "lua" | "sh" | "py" | "groovy" | "mcfunction" => Icon::Script,
-        "zip" | "mrpack" | "gz" | "tar" | "7z" => Icon::Archive,
-        _ => Icon::PlainFile,
-    }
 }
 
 fn folder_icon(is_open: bool) -> Icon {
@@ -136,7 +121,7 @@ pub(crate) fn icon_and_name(app: &App, entry: &Entry) -> (Icon, String) {
         Item::OnDisk if entry.is_a_folder_on_disk() => {
             (folder_icon(app.tree.is_open(entry)), as_folder(&title))
         }
-        Item::File | Item::OnDisk => (file_icon(&entry.name), title),
+        Item::File | Item::OnDisk => (Icon::of_file(&entry.name), title),
         Item::Addon(_) if entry.addon().is_none() => (Icon::Box, title),
         Item::Addon(_) if entry.is_copied_folder() => (Icon::Box, contents_of(&entry.name)),
         Item::Addon(_) if entry.addon_kind() == Some(AddonKind::File) => {
@@ -179,7 +164,7 @@ pub(crate) fn addon_icon(kind: AddonKind, name: &str, is_open: bool) -> Icon {
         AddonKind::Forge => Icon::ForgePlatform,
         AddonKind::Download => Icon::Url,
         AddonKind::Git => Icon::Git,
-        AddonKind::File => file_icon(name),
+        AddonKind::File => Icon::of_file(name),
         AddonKind::Folder => folder_icon(is_open),
     }
 }

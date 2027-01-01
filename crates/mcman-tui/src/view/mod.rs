@@ -63,8 +63,8 @@ pub(crate) fn bold() -> Style {
 }
 
 pub(crate) fn tinted(ui: &Ui, icon: Icon) -> Style {
-    art::tint_of(icon)
-        .map(|ink| ui.colors.tint(ink))
+    icon.text_tint()
+        .map(|color| ui.colors.tint(color))
         .unwrap_or_default()
 }
 
