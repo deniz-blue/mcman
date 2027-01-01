@@ -8,6 +8,8 @@ use mcman_editing::project_page::ProjectPage;
 use url::Url;
 
 pub const HEADING: char = '\u{E000}';
+// html2text takes the byte length of a quote prefix for its width, so it has to be ASCII.
+pub const QUOTE: char = '\u{1}';
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Mark {
@@ -125,7 +127,7 @@ impl TextDecorator for Marking {
     }
 
     fn quote_prefix(&self) -> String {
-        "│ ".to_owned()
+        format!("{QUOTE} ")
     }
 
     fn unordered_item_prefix(&self) -> String {

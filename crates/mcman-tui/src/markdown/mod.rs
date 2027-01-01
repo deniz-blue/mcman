@@ -11,7 +11,7 @@ use ratatui::{
 
 use crate::{
     colors::Colors,
-    markdown::decorator::{from_base, Mark, Marking, HEADING},
+    markdown::decorator::{from_base, Mark, Marking, HEADING, QUOTE},
 };
 
 pub use crate::markdown::decorator::Bases;
@@ -83,7 +83,7 @@ fn style_of(part: &Marked, colors: &Colors) -> Style {
 fn text_line(parts: &[Marked], colors: &Colors) -> Line<'static> {
     let is_heading = parts.iter().any(|part| part.s.starts_with(HEADING));
     let spans = parts.iter().map(|part| {
-        let text = part.s.replace(HEADING, "");
+        let text = part.s.replace(HEADING, "").replace(QUOTE, "│");
 
         Span::styled(text, style_of(part, colors))
     });
