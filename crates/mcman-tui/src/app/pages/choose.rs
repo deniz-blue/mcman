@@ -51,6 +51,12 @@ impl HasKeyTable for ChoosePage {
 }
 
 impl PageBehaviour for ChoosePage {
+    fn receive(&mut self) -> PageRequest {
+        self.results.receive();
+
+        PageRequest::Nothing
+    }
+
     fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
         Some(Movable::List {
             length: self.results.found.len(),

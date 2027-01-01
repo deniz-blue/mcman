@@ -144,6 +144,10 @@ pub(crate) trait PageBehaviour: PageKeys {
         AfterReload::Stays
     }
 
+    fn receive(&mut self) -> PageRequest {
+        PageRequest::Nothing
+    }
+
     fn close(self: Box<Self>) -> Option<PageRequest> {
         None
     }

@@ -147,9 +147,9 @@ impl App {
             text: add.input.value().to_owned(),
             root,
         };
-        add.results.awaited = Some(self.jobs.ask_while_awaited(move |ctx| async move {
+        add.results.awaited = self.jobs.ask_while_awaited(move |ctx| async move {
             find::search(&ctx, &request).await.map_err(message)
-        }));
+        });
     }
 
     pub(crate) fn open_listing(&mut self, title: String, listing: GitHubListing) {
@@ -159,7 +159,7 @@ impl App {
         self.open_page(Page::Choose(Box::new(ChoosePage {
             title,
             results: Results {
-                awaited: Some(awaited),
+                awaited,
                 searching: true,
                 ..Results::default()
             },

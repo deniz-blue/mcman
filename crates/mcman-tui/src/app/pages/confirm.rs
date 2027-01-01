@@ -19,6 +19,7 @@ use super::{
 use crate::{
     app::{
         crumbs::{crumb, Crumb, Go},
+        jobs::Awaited,
         movement::Movable,
         pack::KnownPack,
         ui::Ui,
@@ -41,7 +42,7 @@ pub struct ConfirmPage {
     pub addon: AddonSource,
     pub(crate) add_choices: AddChoices,
     pub plan: Option<Result<PlannedAddons, String>>,
-    pub generation: u64,
+    pub(crate) awaited: Awaited<Result<PlannedAddons, String>>,
     pub side: Option<SideSetting>,
     pub selected: usize,
     pub adds_when_planned: bool,
@@ -114,7 +115,17 @@ impl ConfirmPage {
         }
     }
 
-    pub(crate) fn take_plan(&mut self, planned: Result<PlannedAddons, String>) -> PageRequest {
+    pub(crate) fn await_plan(
+        &mut self,
+        asked: Result<Awaited<Result<PlannedAddons, String>>, String>,
+    ) {
+        (self.awaited, self.plan) = match asked {
+            Ok(awaited) => (awaited, None),
+            Err(refused) => (Awaited::default(), Some(Err(refused))),
+        };
+    }
+
+    fn take_plan(&mut self, planned: Result<PlannedAddons, String>) -> PageRequest {
         if let Ok(planned) = &planned {
             self.add_choices.take_the_kind_of(planned);
         }
@@ -218,6 +229,13 @@ impl ConfirmPage {
 }
 
 impl PageBehaviour for ConfirmPage {
+    fn receive(&mut self) -> PageRequest {
+        match self.awaited.take_if_arrived() {
+            Some(planned) => self.take_plan(planned),
+            None => PageRequest::Nothing,
+        }
+    }
+
     fn movable(&mut self, pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
         let length = self.rows(pack).len();
 

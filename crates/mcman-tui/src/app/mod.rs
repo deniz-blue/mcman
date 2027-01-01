@@ -155,7 +155,7 @@ impl App {
     }
 
     pub fn take_commands(&mut self, now: Instant) -> Vec<WorkerRequest> {
-        self.receive_results();
+        self.receive_answers();
         self.watch_the_cursor(now);
         self.search_when_due(now);
         self.follow_the_selected_result(now);

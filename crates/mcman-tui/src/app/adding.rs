@@ -2,7 +2,10 @@ use mcman_editing::addable::kinds_offered;
 use std::collections::HashMap;
 
 use mcman_edit::{Edit, EditError, Entry, EntryId, InsertionPoint, NewAddon};
-use mcman_editing::{additions::PlannedAddons, find::SearchResult};
+use mcman_editing::{
+    additions::{plan_addition, PlannedAddons},
+    find::SearchResult,
+};
 use mcman_model::{
     addons::{AddonKind, AddonSource},
     project_kind::ProjectKind,
@@ -11,11 +14,11 @@ use mcman_model::{
 use crate::{
     app::{
         changes::{name_path, name_paths},
-        jobs::QuickAdd,
+        jobs::{Awaited, QuickAdd},
         pages::{AddChoices, FolderFor},
         AddPage, App, ConfirmPage, DestinationPage, Page, SideSetting,
     },
-    worker::WorkerRequest,
+    worker::message,
 };
 
 impl App {
@@ -27,16 +30,18 @@ impl App {
         };
         let add_choices = self.add_choices();
         let asked = self.ask_for_a_plan(&found.project.title, addon.clone(), &add_choices);
-        self.open_page(Page::Confirm(Box::new(ConfirmPage {
+        let mut confirm = ConfirmPage {
             found,
             addon,
             add_choices,
-            plan: asked.refused.map(Err),
-            generation: asked.generation,
+            plan: None,
+            awaited: Awaited::default(),
             side: None,
             selected,
             adds_when_planned: false,
-        })));
+        };
+        confirm.await_plan(asked);
+        self.open_page(Page::Confirm(Box::new(confirm)));
     }
 
     pub(crate) fn add_choices(&self) -> AddChoices {
@@ -65,8 +70,7 @@ impl App {
         let asked = self.ask_for_a_plan(&title, addon, &add_choices);
 
         if let Some(Page::Confirm(confirm)) = self.pages.last_mut() {
-            confirm.generation = asked.generation;
-            confirm.plan = asked.refused.map(Err);
+            confirm.await_plan(asked);
         }
     }
 
@@ -75,23 +79,7 @@ impl App {
         title: &str,
         addon: AddonSource,
         add_choices: &AddChoices,
-    ) -> AskedPlan {
-        let generation = self.jobs.next_generation();
-        let refused = self.send_plan(generation, title, addon, add_choices).err();
-
-        AskedPlan {
-            generation,
-            refused,
-        }
-    }
-
-    fn send_plan(
-        &mut self,
-        generation: u64,
-        title: &str,
-        addon: AddonSource,
-        add_choices: &AddChoices,
-    ) -> Result<(), String> {
+    ) -> Result<Awaited<Result<PlannedAddons, String>>, String> {
         if self.add_page().is_none() {
             return Err("nothing is being added".to_owned());
         }
@@ -103,28 +91,24 @@ impl App {
         let kind = add_choices.kind;
         let folder = kind.install_folder(source);
         let place = add_choices.place(&self.pack, folder, source);
-        self.jobs.ask(WorkerRequest::Plan {
-            generation,
-            document: self.pack.document.duplicate(),
-            addon: Box::new(addon),
-            place,
-            kind,
-        });
+        let document = self.pack.document.duplicate();
 
-        Ok(())
+        Ok(self.jobs.ask_while_awaited(move |ctx| async move {
+            let planned = plan_addition(&ctx, document.as_ref(), &addon, &place, kind);
+            planned.await.map_err(message)
+        }))
     }
 
     pub(crate) fn add_straight_away(&mut self, title: &str, addon: AddonSource) {
         if self.jobs.busy.is_some() {
             return;
         }
-        let generation = self.jobs.next_generation();
         let add_choices = self.add_choices();
 
-        match self.send_plan(generation, title, addon.clone(), &add_choices) {
-            Ok(()) => {
+        match self.ask_for_a_plan(title, addon.clone(), &add_choices) {
+            Ok(awaited) => {
                 self.jobs.quick_add = Some(QuickAdd {
-                    generation,
+                    awaited,
                     add_choices,
                     addon,
                 });
@@ -134,43 +118,29 @@ impl App {
         }
     }
 
-    pub(crate) fn planned(&mut self, generation: u64, planned: Result<PlannedAddons, String>) {
-        if let Some(quick) = self
+    pub(super) fn receive_quick_add(&mut self) {
+        let arrived = self
             .jobs
             .quick_add
-            .take_if(|quick| quick.generation == generation)
-        {
-            self.jobs.busy = None;
-            match planned {
-                Ok(planned) => {
-                    let mut choices = quick.add_choices;
-                    choices.take_the_kind_of(&planned);
-                    let source = quick.addon.kind();
-                    let folder = choices.kind.install_folder(source);
-                    let place = choices.place(&self.pack, folder, source);
-                    self.add(planned, place, None, quick.addon);
-                }
-                Err(error) => self.ui.complain(error),
-            }
-            return;
-        }
-        let shown = self.pages.len().saturating_sub(1);
-        let waiting = self
-            .pages
-            .iter_mut()
-            .enumerate()
-            .find_map(|(depth, page)| match page {
-                Page::Confirm(confirm) if confirm.generation == generation => {
-                    Some((depth, confirm))
-                }
-                _ => None,
-            });
-        let Some((depth, confirm)) = waiting else {
+            .as_mut()
+            .and_then(|quick| quick.awaited.take_if_arrived());
+        let Some(planned) = arrived else {
             return;
         };
-        let request = confirm.take_plan(planned);
-        if depth == shown {
-            self.carry_out(request);
+        let Some(quick) = self.jobs.quick_add.take() else {
+            return;
+        };
+        self.jobs.busy = None;
+        match planned {
+            Ok(planned) => {
+                let mut choices = quick.add_choices;
+                choices.take_the_kind_of(&planned);
+                let source = quick.addon.kind();
+                let folder = choices.kind.install_folder(source);
+                let place = choices.place(&self.pack, folder, source);
+                self.add(planned, place, None, quick.addon);
+            }
+            Err(error) => self.ui.complain(error),
         }
     }
 
@@ -337,9 +307,4 @@ impl App {
         }
         self.ui.report(&added, &unavailable, problems);
     }
-}
-
-struct AskedPlan {
-    generation: u64,
-    refused: Option<String>,
 }

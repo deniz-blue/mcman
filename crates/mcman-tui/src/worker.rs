@@ -8,9 +8,8 @@ use std::{
 };
 
 use mcman_check::{report::check_targets, summary::CheckSummary};
-use mcman_edit::{Entry, InsertionPoint, OnDisk, PackDocument, PackHeader, ReleaseFile};
+use mcman_edit::{Entry, OnDisk, PackDocument, PackHeader, ReleaseFile};
 use mcman_editing::{
-    additions::{plan_addition, PlannedAddons},
     describe::{self, listed_addons, Descriptions},
     download::download_release,
     lock::{locked_versions, LockedVersions},
@@ -23,10 +22,7 @@ use mcman_editing::{
     save_as,
 };
 use mcman_io::fs::{count_files_under, GIT_DIRECTORY};
-use mcman_model::{
-    addons::{modrinth::ModrinthAddon, AddonSource},
-    project_kind::ProjectKind,
-};
+use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use mcman_ops::{
     convert::pack_file::{pack_at, PackFile},
     project::targets,
@@ -63,13 +59,6 @@ pub enum WorkerRequest {
     IdentifyFiles(Vec<String>),
     DescribeRows(Vec<AddonSource>),
     DescribeOpened(Box<AddonSource>),
-    Plan {
-        generation: u64,
-        document: Box<dyn PackDocument>,
-        addon: Box<AddonSource>,
-        place: InsertionPoint,
-        kind: ProjectKind,
-    },
     ProjectPage(PageRequest),
     PlatformVersions(VersionsWanted),
     Picture {
@@ -193,7 +182,6 @@ pub enum Reply {
     LookedUp(Result<VersionsByEntry, String>),
     FilesIdentified(Result<HashMap<String, ModrinthAddon>, String>),
     Described(Descriptions),
-    Planned(u64, Result<PlannedAddons, String>),
     ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
     PlatformVersions(VersionsWanted, Result<Vec<PlatformVersion>, String>),
     Picture(PictureKey, Result<Box<SlicedProtocol>, String>),
@@ -309,16 +297,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
         WorkerRequest::DescribeRows(addons) => Reply::Described(listed_addons(ctx, &addons).await),
         WorkerRequest::DescribeOpened(addon) => {
             Reply::Described(describe::all(ctx, std::slice::from_ref(&*addon)).await)
-        }
-        WorkerRequest::Plan {
-            generation,
-            document,
-            addon,
-            place,
-            kind,
-        } => {
-            let planned = plan_addition(ctx, document.as_ref(), &addon, &place, kind);
-            Reply::Planned(generation, planned.await.map_err(message))
         }
         WorkerRequest::ProjectPage(request) => {
             let page = project_page::load(ctx, &request).await.map(Box::new);

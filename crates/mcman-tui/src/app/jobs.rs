@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use mcman_editing::save::LockProblem;
+use mcman_editing::{additions::PlannedAddons, save::LockProblem};
 use mcman_model::addons::AddonSource;
 use mcman_resolve::context::AppContext;
 use tokio::sync::oneshot;
@@ -11,8 +11,25 @@ use crate::{
     worker::WorkerRequest,
 };
 
+pub(crate) struct Awaited<T>(Option<oneshot::Receiver<T>>);
+
+impl<T> Default for Awaited<T> {
+    fn default() -> Self {
+        Self(None)
+    }
+}
+
+impl<T> Awaited<T> {
+    pub(crate) fn take_if_arrived(&mut self) -> Option<T> {
+        let arrived = self.0.as_mut()?.try_recv().ok()?;
+        self.0 = None;
+
+        Some(arrived)
+    }
+}
+
 pub(crate) struct QuickAdd {
-    pub generation: u64,
+    pub awaited: Awaited<Result<PlannedAddons, String>>,
     pub add_choices: AddChoices,
     pub addon: AddonSource,
 }
@@ -35,7 +52,7 @@ impl Jobs {
     pub(crate) fn ask_while_awaited<T, W>(
         &mut self,
         work: impl FnOnce(AppContext) -> W + Send + 'static,
-    ) -> oneshot::Receiver<T>
+    ) -> Awaited<T>
     where
         T: Send + 'static,
         W: Future<Output = T> + 'static,
@@ -50,7 +67,7 @@ impl Jobs {
             })
         })));
 
-        awaited
+        Awaited(Some(awaited))
     }
 
     pub(crate) fn next_generation(&mut self) -> u64 {

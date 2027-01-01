@@ -187,6 +187,18 @@ impl AddPage {
 }
 
 impl PageBehaviour for AddPage {
+    fn receive(&mut self) -> PageRequest {
+        let opens_at_once =
+            self.results.receive() && self.opens_the_only_result && self.results.found.len() == 1;
+        if !opens_at_once {
+            return PageRequest::Nothing;
+        }
+
+        PageRequest::OpenResult {
+            is_without_asking: false,
+        }
+    }
+
     fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
         Some(Movable::List {
             length: self.results.found.len(),

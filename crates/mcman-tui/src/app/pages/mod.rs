@@ -1,9 +1,10 @@
 use mcman_edit::EntryId;
 use mcman_editing::find::SearchResult;
 use mcman_types::Side;
-use tokio::sync::oneshot;
 
-use crate::app::{pack::KnownPack, ui::Ui, App, CommandPalette, EntryPage, PlayPage, ProjectView};
+use crate::app::{
+    jobs::Awaited, pack::KnownPack, ui::Ui, App, CommandPalette, EntryPage, PlayPage, ProjectView,
+};
 
 mod add;
 mod add_menu;
@@ -106,14 +107,6 @@ impl Page {
         in_its_box!(self, page => &mut **page)
     }
 
-    pub(crate) fn results_mut(&mut self) -> Option<&mut Results> {
-        match self {
-            Self::Add(add) => Some(&mut add.results),
-            Self::Choose(choose) => Some(&mut choose.results),
-            _ => None,
-        }
-    }
-
     fn into_behaviour(self) -> Box<dyn PageBehaviour> {
         in_its_box!(self, page => page)
     }
@@ -129,7 +122,7 @@ pub(crate) struct ShownPage<'a> {
 pub struct Results {
     pub found: Vec<SearchResult>,
     pub selected: usize,
-    pub(crate) awaited: Option<oneshot::Receiver<Result<Vec<SearchResult>, String>>>,
+    pub(crate) awaited: Awaited<Result<Vec<SearchResult>, String>>,
     pub searching: bool,
     pub problem: Option<String>,
 }
@@ -140,10 +133,9 @@ impl Results {
     }
 
     pub(crate) fn receive(&mut self) -> bool {
-        let Some(Ok(found)) = self.awaited.as_mut().map(oneshot::Receiver::try_recv) else {
+        let Some(found) = self.awaited.take_if_arrived() else {
             return false;
         };
-        self.awaited = None;
         self.searching = false;
         self.selected = 0;
         match found {
@@ -243,6 +235,10 @@ impl App {
     }
 
     pub(crate) fn results_mut(&mut self) -> Option<&mut Results> {
-        self.pages.last_mut()?.results_mut()
+        match self.pages.last_mut()? {
+            Page::Add(add) => Some(&mut add.results),
+            Page::Choose(choose) => Some(&mut choose.results),
+            _ => None,
+        }
     }
 }

@@ -7,7 +7,10 @@ use mcman_editing::{
 use mcman_resolve::broken::BrokenEntrySummary;
 
 use crate::{
-    app::{pages::DiffPage, AfterSaving, App, Page, Results},
+    app::{
+        pages::{DiffPage, PageRequest},
+        AfterSaving, App, Page,
+    },
     file_preview::{FilePreview, PreviewedFile},
     icons::Icon,
     worker::Reply,
@@ -43,7 +46,6 @@ impl App {
                 self.pack.looked_up.descriptions.extend(descriptions);
                 self.redraw_disk();
             }
-            Reply::Planned(generation, planned) => self.planned(generation, planned),
             Reply::ProjectPage(request, page) => self.project_arrived(&request, &page),
             Reply::Picture(key, painted) => self.ui.pictures.arrived(key, painted),
             Reply::PlatformVersions(wanted, found) => self.versions_listed(&wanted, &found),
@@ -75,23 +77,16 @@ impl App {
         }
     }
 
-    pub(super) fn receive_results(&mut self) {
-        let Some((top, below)) = self.pages.split_last_mut() else {
-            return;
-        };
-        for results in below.iter_mut().filter_map(Page::results_mut) {
-            results.receive();
+    pub(super) fn receive_answers(&mut self) {
+        let mut asked_by_the_top_page = PageRequest::Nothing;
+        if let Some((top, below)) = self.pages.split_last_mut() {
+            for page in below {
+                page.behaviour_mut().receive();
+            }
+            asked_by_the_top_page = top.behaviour_mut().receive();
         }
-        let has_arrived_on_top = top.results_mut().is_some_and(Results::receive);
-        let opens_at_once = has_arrived_on_top
-            && matches!(
-                top,
-                Page::Add(add)
-                    if add.opens_the_only_result && add.results.found.len() == 1
-            );
-        if opens_at_once {
-            self.open_result(false);
-        }
+        self.receive_quick_add();
+        self.carry_out(asked_by_the_top_page);
     }
 
     fn on_previewed(&mut self, file: &PreviewedFile, content: Result<FilePreview, String>) {
