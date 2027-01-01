@@ -17,7 +17,7 @@ use crate::{
     icons::{Icon, IconSet},
     pictures::PictureKey,
     view::{
-        list::{self, ListItem},
+        list::{label_row::LabelRow, result_row::ResultRow, ItemList, ListPosition, ValueWords},
         project::count_of,
         rule,
         tab_strip::TabStrip,
@@ -131,14 +131,7 @@ fn thumbnail(found: &SearchResult) -> Thumbnail {
     }
 }
 
-fn item(
-    app: &App,
-    index: usize,
-    found: &SearchResult,
-    added: &[AddonSource],
-    has_thumbnail: bool,
-) -> ListItem {
-    let icons = app.ui.icons();
+fn title_of(app: &App, found: &SearchResult) -> Line<'static> {
     let mut spans = vec![Span::raw(found.title.clone())];
     let extras = [
         Some(found.note.clone()).filter(|note| !note.is_empty()),
@@ -147,17 +140,18 @@ fn item(
     for extra in extras.into_iter().flatten() {
         spans.push(Span::styled(format!("  {extra}"), app.ui.colors.dim));
     }
-    let item = ListItem::choice(index, Line::from(spans));
-    let item = if has_thumbnail {
-        item.with_thumbnail(thumbnail(found))
-    } else {
-        item
+
+    Line::from(spans)
+}
+
+fn value_of(app: &App, index: usize, found: &SearchResult, added: &[AddonSource]) -> ValueWords {
+    let icons = app.ui.icons();
+    let words_only = |icon, style| ValueWords {
+        words: Span::styled(icons.icon(icon), style).into(),
+        on_click: None,
     };
-    let item = match &found.next_step {
-        NextStep::Download(_) => item.with_value(Span::styled(
-            icons.icon(Icon::Downloads),
-            app.ui.colors.accent,
-        )),
+    match &found.next_step {
+        NextStep::Download(_) => words_only(Icon::Downloads, app.ui.colors.accent),
         NextStep::Add(addon) if !app.pack.is_browsing() && found.can_be_added => {
             let is_in_the_pack = app.pack.looked_up.is_in_the_pack(&app.pack.entries, addon);
             let (icon, style) = match (added.contains(addon), is_in_the_pack) {
@@ -165,19 +159,39 @@ fn item(
                 (false, true) => (Icon::Done, app.ui.colors.dim),
                 (false, false) => (Icon::Add, app.ui.colors.accent),
             };
-            let button = Span::styled(format!(" {}", icons.icon(icon)), style);
 
-            item.with_button(button, ClickTarget::QuickAdd(index))
+            ValueWords {
+                words: Span::styled(format!(" {}", icons.icon(icon)), style).into(),
+                on_click: Some(ClickTarget::QuickAdd(index)),
+            }
         }
-        _ => item.with_value(Span::styled(icons.icon(Icon::Next), app.ui.colors.dim)),
-    };
+        _ => words_only(Icon::Next, app.ui.colors.dim),
+    }
+}
 
-    if found.description.is_empty() {
-        item
-    } else {
-        let description = found.description.replace(['\r', '\n'], " ");
+fn description_of(app: &App, found: &SearchResult) -> Option<Line<'static>> {
+    let description = found.description.replace(['\r', '\n'], " ");
 
-        item.with_below(Span::styled(description, app.ui.colors.dim), 1)
+    (!description.is_empty()).then(|| Line::styled(description, app.ui.colors.dim))
+}
+
+fn result_row(app: &App, index: usize, found: &SearchResult, added: &[AddonSource]) -> ResultRow {
+    ResultRow {
+        index,
+        title: title_of(app, found),
+        thumbnail: thumbnail(found),
+        value: value_of(app, index, found, added),
+        description: description_of(app, found),
+    }
+}
+
+fn label_row(app: &App, index: usize, found: &SearchResult, added: &[AddonSource]) -> LabelRow {
+    let row =
+        LabelRow::new(index, title_of(app, found)).with_value(value_of(app, index, found, added));
+
+    match description_of(app, found) {
+        Some(description) => row.with_below(description, 1),
+        None => row,
     }
 }
 
@@ -192,36 +206,40 @@ fn message(app: &App, results: &Results, has_typed: bool) -> Option<Line<'static
     is_nothing.then(|| Line::styled("nothing found", app.ui.colors.dim))
 }
 
-fn found_items(
+fn found_list(
     app: &App,
     results: &Results,
     added: &[AddonSource],
     has_typed: bool,
-) -> Result<Vec<ListItem>, Line<'static>> {
+) -> Result<ItemList, Line<'static>> {
     if let Some(message) = message(app, results, has_typed) {
         return Err(message);
     }
     let has_thumbnails = app.ui.icon_painter().is_some()
         && app.ui.pictures.are_shown()
         && results.found.iter().any(|found| found.icon.is_some());
+    let found = results.found.iter().enumerate();
 
-    Ok(results
-        .found
-        .iter()
-        .enumerate()
-        .map(|(index, found)| item(app, index, found, added, has_thumbnails))
-        .collect())
+    Ok(if has_thumbnails {
+        found
+            .map(|(index, found)| result_row(app, index, found, added))
+            .collect()
+    } else {
+        found
+            .map(|(index, found)| label_row(app, index, found, added))
+            .collect()
+    })
 }
 
 fn draw_found(
     frame: &mut Frame,
     area: Rect,
     app: &mut App,
-    found: Result<Vec<ListItem>, Line<'static>>,
-    at: list::At,
+    found: Result<ItemList, Line<'static>>,
+    position: ListPosition,
 ) {
     match found {
-        Ok(items) => app.ui.draw_list(frame, area, items, at),
+        Ok(list) => frame.render_stateful_widget(list.at(position), area, &mut app.ui),
         Err(message) => {
             let message = Paragraph::new(message).wrap(Wrap { trim: false });
             let inset = Rect {
@@ -270,12 +288,12 @@ pub fn add(frame: &mut Frame, body: Rect, app: &mut App) {
     rule(frame, under, &app.ui);
     frame.render_widget(Line::styled(" popular", app.ui.colors.dim), heading);
     let list_at = if add.focused() == AddFocus::Results {
-        list::At::Selected(add.results.selected)
+        ListPosition::Selected(add.results.selected)
     } else {
-        list::At::ScrolledTo(add.results.selected)
+        ListPosition::ScrolledTo(add.results.selected)
     };
-    let items = found_items(app, &add.results, &add.added, has_typed);
-    draw_found(frame, found, app, items, list_at);
+    let list = found_list(app, &add.results, &add.added, has_typed);
+    draw_found(frame, found, app, list, list_at);
     app.pages.insert(at, Page::Add(add));
 }
 
@@ -293,8 +311,8 @@ pub fn choose(frame: &mut Frame, body: Rect, app: &mut App) {
         );
     }
     let added = app.add_page().map_or(&[][..], |add| &add.added);
-    let items = found_items(app, &choose.results, added, true);
-    let at = list::At::Selected(choose.results.selected);
-    draw_found(frame, body, app, items, at);
+    let list = found_list(app, &choose.results, added, true);
+    let at = ListPosition::Selected(choose.results.selected);
+    draw_found(frame, body, app, list, at);
     app.pages.push(Page::Choose(choose));
 }

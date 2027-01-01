@@ -18,7 +18,7 @@ use crate::{
     icons::{Icon, IconSet},
     settings::Setting,
     view::{
-        list::{At, ListItem},
+        list::{label_row::LabelRow, ItemList, ListPosition},
         results::source_icon,
     },
 };
@@ -43,7 +43,7 @@ impl HasKeyTable for SettingChoicePage {
 }
 
 impl SettingChoicePage {
-    fn items(&self, ui: &Ui) -> Vec<ListItem> {
+    fn list(&self, ui: &Ui) -> ItemList {
         let setting = self.setting;
         let icons = ui.icons();
         let chosen = setting.chosen(&ui.settings, ui.icons());
@@ -64,17 +64,17 @@ impl SettingChoicePage {
                     | Setting::Mouse
                     | Setting::Images => name.to_owned(),
                 };
-                let mut item = ListItem::choice(index, name);
+                let mut row = LabelRow::new(index, name);
                 if index == chosen {
                     let mark = Span::styled(icons.icon(Icon::Chosen), ui.colors.accent);
-                    item = item.with_value(mark);
+                    row = row.with_words(mark);
                 }
                 if setting == Setting::Icons {
                     let sample = icons_in(IconSet::ALL[index]);
-                    item = item.with_below(Span::styled(sample, ui.colors.dim), 2);
+                    row = row.with_below(Span::styled(sample, ui.colors.dim), 2);
                 }
 
-                item
+                row
             })
             .collect()
     }
@@ -95,9 +95,8 @@ impl PageBehaviour for SettingChoicePage {
         _pack: &KnownPack,
         ui: &mut Ui,
     ) -> Option<DrawFromTheApp> {
-        let items = self.items(ui);
-        let at = At::Selected(self.selected);
-        ui.draw_list(frame, SettingsPage::narrowed(area), items, at);
+        let list = self.list(ui).at(ListPosition::Selected(self.selected));
+        frame.render_stateful_widget(list, SettingsPage::narrowed(area), ui);
 
         None
     }

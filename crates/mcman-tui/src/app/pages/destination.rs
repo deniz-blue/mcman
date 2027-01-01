@@ -1,10 +1,5 @@
 use mcman_edit::{Entry, EntryId};
-use ratatui::{
-    crossterm::event::KeyCode,
-    layout::Rect,
-    text::{Line, Span},
-    Frame,
-};
+use ratatui::{crossterm::event::KeyCode, layout::Rect, text::Span, Frame};
 
 use super::{
     behaviour::{AfterReload, DrawFromTheApp, HasKeyTable, PageBehaviour},
@@ -23,7 +18,7 @@ use crate::{
     icons::{Icon, IconSet},
     view::{
         after_icon,
-        list::{At, ListItem},
+        list::{label_row::LabelRow, ItemList, ListPosition},
     },
 };
 
@@ -107,7 +102,7 @@ impl DestinationPage {
         }
     }
 
-    fn items(&self, pack: &KnownPack, ui: &Ui) -> Vec<ListItem> {
+    fn list(&self, pack: &KnownPack, ui: &Ui) -> ItemList {
         let icons = ui.icons();
         let marked = self.marked(pack);
 
@@ -120,12 +115,12 @@ impl DestinationPage {
                 } else {
                     path_text(ui, &lineage, "")
                 };
-                let item = ListItem::choice(index, Line::from(label));
+                let row = LabelRow::new(index, label);
 
                 if lineage.last().map(|entry| entry.id.clone()) == marked {
-                    item.with_value(Span::styled(icons.icon(Icon::Chosen), ui.colors.accent))
+                    row.with_words(Span::styled(icons.icon(Icon::Chosen), ui.colors.accent))
                 } else {
-                    item
+                    row
                 }
             })
             .collect()
@@ -149,8 +144,10 @@ impl PageBehaviour for DestinationPage {
         pack: &KnownPack,
         ui: &mut Ui,
     ) -> Option<DrawFromTheApp> {
-        let items = self.items(pack, ui);
-        ui.draw_list(frame, area, items, At::Selected(self.selected));
+        let list = self
+            .list(pack, ui)
+            .at(ListPosition::Selected(self.selected));
+        frame.render_stateful_widget(list, area, ui);
 
         None
     }

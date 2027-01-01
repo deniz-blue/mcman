@@ -20,7 +20,7 @@ use crate::{
     settings::Setting,
     view::{
         bold,
-        list::{blank, At, ListItem},
+        list::{label_row::LabelRow, text_row::TextRow, ItemList, ListPosition},
         results::source_icon,
     },
 };
@@ -122,27 +122,27 @@ impl SettingsPage {
         }
     }
 
-    fn items(ui: &Ui) -> Vec<ListItem> {
-        let mut items = Vec::new();
+    fn list(ui: &Ui) -> ItemList {
+        let mut list = ItemList::default();
         let mut index = 0;
 
         for (heading, settings) in GROUPS {
-            if !items.is_empty() {
-                items.push(blank());
+            if index > 0 {
+                list.push(TextRow::blank());
             }
-            items.push(ListItem::text(Span::styled(heading, bold())));
+            list.push(TextRow::new(Span::styled(heading, bold())));
             for &setting in settings {
                 let value = setting.choices()[setting.chosen(&ui.settings, ui.icons())];
                 let mark = setting.opens_a_page().then_some(Icon::Next);
-                let item = ListItem::choice(index, format!("  {}", setting.label()))
+                let row = LabelRow::new(index, format!("  {}", setting.label()))
                     .with_field(value, mark)
                     .with_below(Span::styled(example(ui, setting), ui.colors.dim), 2);
-                items.push(item);
+                list.push(row);
                 index += 1;
             }
         }
 
-        items
+        list
     }
 }
 
@@ -161,13 +161,8 @@ impl PageBehaviour for SettingsPage {
         _pack: &KnownPack,
         ui: &mut Ui,
     ) -> Option<DrawFromTheApp> {
-        let items = Self::items(ui);
-        ui.draw_list(
-            frame,
-            Self::narrowed(area),
-            items,
-            At::Selected(self.selected),
-        );
+        let list = Self::list(ui).at(ListPosition::Selected(self.selected));
+        frame.render_stateful_widget(list, Self::narrowed(area), ui);
 
         None
     }

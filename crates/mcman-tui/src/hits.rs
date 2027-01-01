@@ -38,10 +38,6 @@ impl Hits {
         self.0.push((area, target));
     }
 
-    pub fn append(&mut self, mut later: Self) {
-        self.0.append(&mut later.0);
-    }
-
     pub fn area_of(&self, wanted: &ClickTarget) -> Option<Rect> {
         self.0
             .iter()

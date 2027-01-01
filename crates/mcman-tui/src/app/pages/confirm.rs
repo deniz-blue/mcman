@@ -28,7 +28,9 @@ use crate::{
     icons::Icon,
     view::{
         bold,
-        list::{blank, At, ListItem},
+        list::{
+            button_row::ButtonRow, label_row::LabelRow, text_row::TextRow, ItemList, ListPosition,
+        },
         results::downloads,
         tree::source_value,
     },
@@ -134,48 +136,48 @@ impl ConfirmPage {
         )
     }
 
-    fn items(&self, pack: &KnownPack, ui: &Ui) -> Vec<ListItem> {
+    fn list(&self, pack: &KnownPack, ui: &Ui) -> ItemList {
         let icons = ui.icons();
         let found = &self.found;
         let title = icons.before(Icon::Box, &found.title);
-        let mut items = vec![ListItem::text(Span::styled(title, bold()))];
+        let mut list = ItemList::default();
+        list.push(TextRow::new(Span::styled(title, bold())));
         if !found.description.is_empty() {
             let description = found.description.replace(['\r', '\n'], " ");
-            items.push(ListItem::text(description));
+            list.push(TextRow::new(description));
         }
         if let Some(downloads) = downloads(ui, found) {
-            items.push(ListItem::text(Span::styled(downloads, ui.colors.dim)));
+            list.push(TextRow::new(Span::styled(downloads, ui.colors.dim)));
         }
-        items.push(blank());
+        list.push(TextRow::blank());
         let kind = self.addon.kind();
         let mut source = labelled(ui, "source", "");
         source
             .spans
             .extend(source_value(ui, kind, &entry_name(&self.addon), false).spans);
-        items.push(ListItem::text(source));
+        list.push(TextRow::new(source));
         match &self.plan {
-            None => items.push(field(ui, "version", icons.icon(Icon::Busy))),
-            Some(Ok(planned)) => items.extend(planned_items(ui, planned)),
+            None => list.push(field(ui, "version", icons.icon(Icon::Busy))),
+            Some(Ok(planned)) => push_planned(&mut list, ui, planned),
             Some(Err(error)) => {
                 let error = icons.before(Icon::Error, error);
-                items.push(ListItem::text(Span::styled(error, ui.colors.bad)));
+                list.push(TextRow::new(Span::styled(error, ui.colors.bad)));
             }
         }
-        items.push(blank());
-        items.extend(self.row_items(pack, ui));
+        list.push(TextRow::blank());
+        self.push_choices(&mut list, pack, ui);
 
-        items
+        list
     }
 
-    fn row_items(&self, pack: &KnownPack, ui: &Ui) -> Vec<ListItem> {
+    fn push_choices(&self, list: &mut ItemList, pack: &KnownPack, ui: &Ui) {
         let icons = ui.icons();
-        let mut items = Vec::new();
 
         for (index, row) in self.rows(pack).into_iter().enumerate() {
             if row == ConfirmRow::Add {
-                items.push(blank());
+                list.push(TextRow::blank());
             }
-            items.push(match row {
+            match row {
                 ConfirmRow::Into => {
                     let folder = self.add_choices.kind.install_folder(self.addon.kind());
                     let source = self.add_choices.source.addon_kind();
@@ -183,8 +185,8 @@ impl ConfirmPage {
                     let lineage = place.holders(&pack.entries, folder);
                     let path = Line::from(path_text(ui, &lineage, folder));
 
-                    ListItem::choice(index, labelled(ui, "into", ""))
-                        .with_field_after_the_title(path, Some(Icon::Next))
+                    let row = LabelRow::new(index, labelled(ui, "into", ""));
+                    list.push(row.with_field_after_the_label(path, Some(Icon::Next)));
                 }
                 ConfirmRow::Side => {
                     let side = self
@@ -192,8 +194,8 @@ impl ConfirmPage {
                         .map_or("inherit", |side| side.name())
                         .to_owned();
 
-                    ListItem::choice(index, labelled(ui, "side", ""))
-                        .with_field_after_the_title(side, Some(Icon::Opened))
+                    let row = LabelRow::new(index, labelled(ui, "side", ""));
+                    list.push(row.with_field_after_the_label(side, Some(Icon::Opened)));
                 }
                 ConfirmRow::Add => {
                     let add = if self.adds_when_planned {
@@ -202,12 +204,13 @@ impl ConfirmPage {
                         "Add".to_owned()
                     };
 
-                    ListItem::button(index, add)
+                    list.push(ButtonRow {
+                        index,
+                        words: add.into(),
+                    });
                 }
-            });
+            }
         }
-
-        items
     }
 }
 
@@ -228,8 +231,10 @@ impl PageBehaviour for ConfirmPage {
         pack: &KnownPack,
         ui: &mut Ui,
     ) -> Option<DrawFromTheApp> {
-        let items = self.items(pack, ui);
-        ui.draw_list(frame, area, items, At::Selected(self.selected));
+        let list = self
+            .list(pack, ui)
+            .at(ListPosition::Selected(self.selected));
+        frame.render_stateful_widget(list, area, ui);
 
         None
     }
@@ -264,23 +269,23 @@ fn labelled(ui: &Ui, label: &str, value: impl Into<Span<'static>>) -> Line<'stat
     ])
 }
 
-fn field(ui: &Ui, label: &str, value: impl Into<Span<'static>>) -> ListItem {
-    ListItem::text(labelled(ui, label, value))
+fn field(ui: &Ui, label: &str, value: impl Into<Span<'static>>) -> TextRow {
+    TextRow::new(labelled(ui, label, value))
 }
 
-fn planned_items(ui: &Ui, planned: &PlannedAddons) -> Vec<ListItem> {
+fn push_planned(list: &mut ItemList, ui: &Ui, planned: &PlannedAddons) {
     let icons = ui.icons();
     let mut addons = planned.iter().flatten();
     let version = addons
         .next()
         .and_then(|addon| addon.version.clone())
         .map_or_else(|| Span::styled("latest", ui.colors.dim), Span::raw);
-    let mut items = vec![field(ui, "version", version)];
+    list.push(field(ui, "version", version));
     let mut label = "with";
 
     for addon in addons {
         let name = icons.before(Icon::Box, &addon.title);
-        items.push(field(ui, label, name));
+        list.push(field(ui, label, name));
         label = "";
     }
     let unavailable: Vec<&str> = planned
@@ -290,8 +295,6 @@ fn planned_items(ui: &Ui, planned: &PlannedAddons) -> Vec<ListItem> {
     if !unavailable.is_empty() {
         let missing = format!("no version of {}", unavailable.join(", "));
         let missing = icons.before(Icon::Error, &missing);
-        items.push(ListItem::text(Span::styled(missing, ui.colors.bad)));
+        list.push(TextRow::new(Span::styled(missing, ui.colors.bad)));
     }
-
-    items
 }

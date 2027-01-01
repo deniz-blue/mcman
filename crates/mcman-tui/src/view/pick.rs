@@ -8,7 +8,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     app::App,
     icons::Icon,
-    view::list::{self, ListItem},
+    view::list::{label_row::LabelRow, text_row::TextRow, ItemList, ListPosition},
 };
 
 const BETWEEN_COLUMNS: usize = 3;
@@ -31,7 +31,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     };
     let labels = shown.iter().map(|option| option.label.width()).max();
     let column = labels.unwrap_or(0) + BETWEEN_COLUMNS;
-    let mut items: Vec<ListItem> = shown
+    let mut list: ItemList = shown
         .into_iter()
         .enumerate()
         .map(|(index, option)| {
@@ -39,10 +39,12 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
             let note = Span::styled(option.note, app.ui.colors.dim);
             let line = Line::from(vec![Span::raw(option.label), Span::raw(gap), note]);
 
-            ListItem::choice(index, line)
+            LabelRow::new(index, line)
         })
         .collect();
-    items.extend(status.map(ListItem::text));
+    if let Some(status) = status {
+        list.push(TextRow::new(status));
+    }
 
     let area = match typed {
         None => area,
@@ -64,6 +66,6 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         }
     };
 
-    app.ui
-        .draw_list(frame, area, items, list::At::Selected(selected));
+    let list = list.at(ListPosition::Selected(selected));
+    frame.render_stateful_widget(list, area, &mut app.ui);
 }
