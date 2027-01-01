@@ -38,6 +38,7 @@ mod panel;
 mod pick;
 mod play;
 mod project;
+mod reloading;
 mod replies;
 pub(crate) mod saving;
 pub(crate) mod tree;

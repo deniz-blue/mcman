@@ -1,8 +1,5 @@
-use mcman_editing::open::OpenPack;
-
 use crate::{
     app::{pages::PageRequest, App},
-    icons::Icon,
     worker::Reply,
 };
 
@@ -43,7 +40,6 @@ impl App {
             Reply::Sized(file, size) => self.sized(file, size),
             Reply::Downloaded(saved) => self.downloaded(saved),
             Reply::Play(generation, reply) => self.play_answered(generation, reply),
-            Reply::Reloaded(reloaded) => self.reloaded(reloaded),
         }
     }
 
@@ -57,33 +53,5 @@ impl App {
         }
         self.receive_quick_add();
         self.carry_out(asked_by_the_top_page);
-    }
-
-    fn reloaded(&mut self, reloaded: Result<OpenPack, String>) {
-        self.jobs.busy = None;
-        match reloaded {
-            Ok(pack) => {
-                self.adopt(pack);
-                self.ui.say(Icon::Done, "reloaded");
-            }
-            Err(error) => self.ui.complain(error),
-        }
-    }
-
-    pub(super) fn adopt(&mut self, pack: OpenPack) {
-        self.back_to(0);
-        self.replace_the_pack(pack);
-    }
-
-    pub(crate) fn replace_the_pack(&mut self, pack: OpenPack) {
-        self.pack.document = pack.document;
-        self.pack.locked = pack.locked;
-        self.pack.history.clear();
-        self.tree.marks.clear();
-        self.tree.held = None;
-        self.ui.value_menu = None;
-        self.pack.disk.forget_what_was_read();
-        self.identify_files();
-        self.reread();
     }
 }

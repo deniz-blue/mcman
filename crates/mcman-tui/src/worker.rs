@@ -7,12 +7,11 @@ use mcman_editing::{
     describe::{self, listed_addons, Descriptions},
     download::download_release,
     lookup::{look_up, VersionsByEntry},
-    open::{open_pack, OpenPack},
     picture::picture_bytes,
 };
 use mcman_io::fs::{count_files_under, GIT_DIRECTORY};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
-use mcman_ops::{convert::pack_file::PackFile, project::targets};
+use mcman_ops::project::targets;
 use mcman_output::TaskReporter;
 use mcman_resolve::{
     context::AppContext, modrinth_versions::identify_files, project::Project, reuse::LockfileReuse,
@@ -55,7 +54,6 @@ pub enum WorkerRequest {
         folder: PathBuf,
     },
     Play(Box<PlayCommand>),
-    Reload(PackFile),
 }
 
 pub enum DiskRead {
@@ -109,7 +107,6 @@ pub enum Reply {
     Sized(PathBuf, Result<u64, String>),
     Downloaded(Result<PathBuf, String>),
     Play(u64, PlayReply),
-    Reloaded(Result<OpenPack, String>),
     Crashed(String),
 }
 
@@ -217,7 +214,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
             Reply::Downloaded(saved.map_err(message))
         }
         WorkerRequest::Play(command) => command.answer(ctx).await,
-        WorkerRequest::Reload(file) => Reply::Reloaded(open_pack(file).map_err(message)),
     }
 }
 

@@ -6,7 +6,6 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::{
     app::{App, DestinationPage, HelpPage, Page, SettingsPage},
     icons::Icon,
-    worker::WorkerRequest,
 };
 
 #[derive(Clone, Copy)]
@@ -482,10 +481,5 @@ impl App {
 
     pub(crate) fn edit_the_manifest(&mut self) {
         self.ui.to_open.in_editor = Some(self.pack.file_path().to_owned());
-    }
-
-    pub(crate) fn reload_from_disk(&mut self) {
-        self.jobs.busy = Some("reloading");
-        self.jobs.ask(WorkerRequest::Reload(self.pack.file.clone()));
     }
 }
