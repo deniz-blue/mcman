@@ -8,8 +8,7 @@ use miette::{miette, Result};
 
 use crate::{
     addable::kind_label,
-    providers::{hangar, Project},
-    releases::Release,
+    providers::{hangar, PublishedProject, PublishedRelease},
 };
 use mcman_model::addons::AddonKind;
 use mcman_model::addons::AddonSource;
@@ -26,9 +25,9 @@ pub struct PageRequest {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ProjectPage {
-    pub project: Project,
+    pub project: PublishedProject,
     pub body: String,
-    pub releases: Vec<Release>,
+    pub releases: Vec<PublishedRelease>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use mcman_edit::{PackHeader, ReleaseFile};
 use miette::Result;
 
-use crate::providers::{hangar, Project};
+use crate::providers::{hangar, PublishedProject};
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
@@ -29,7 +29,7 @@ pub struct FindRequest {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SearchResult {
-    pub project: Project,
+    pub project: PublishedProject,
     pub note: String,
     pub next_step: NextStep,
     pub can_be_added: bool,
@@ -37,15 +37,15 @@ pub struct SearchResult {
 
 impl SearchResult {
     pub fn new(title: impl Into<String>, next_step: NextStep) -> Self {
-        let project = Project {
+        let project = PublishedProject {
             title: title.into(),
-            ..Project::default()
+            ..PublishedProject::default()
         };
 
         Self::of(project, next_step)
     }
 
-    pub fn of(project: Project, next_step: NextStep) -> Self {
+    pub fn of(project: PublishedProject, next_step: NextStep) -> Self {
         Self {
             project,
             note: String::new(),

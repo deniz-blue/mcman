@@ -8,12 +8,11 @@ use url::Url;
 use crate::{
     describe::DescribeAddon,
     project_page::github::repository,
-    providers::Project,
-    releases::{ListedChannel, Release},
+    providers::{ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::context::AppContext;
 
-impl From<GitHubRelease> for Release {
+impl From<GitHubRelease> for PublishedRelease {
     fn from(release: GitHubRelease) -> Self {
         let channel = if release.prerelease {
             ListedChannel::PreRelease
@@ -42,16 +41,16 @@ impl From<GitHubRelease> for Release {
 
 #[async_trait]
 impl DescribeAddon for GitHubAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<Project> {
-        let project = Project::from(repository(ctx, &self.repository).await?);
+    async fn info(&self, ctx: &AppContext) -> Result<PublishedProject> {
+        let project = PublishedProject::from(repository(ctx, &self.repository).await?);
 
-        Ok(Project {
+        Ok(PublishedProject {
             title: project.slug.clone(),
             ..project
         })
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Release>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<PublishedRelease>> {
         let Some(tag) = exact_version(self.tag.as_deref()) else {
             return Ok(None);
         };
@@ -61,6 +60,6 @@ impl DescribeAddon for GitHubAddon {
             .await
             .into_diagnostic()?;
 
-        Ok(found.map(Release::from))
+        Ok(found.map(PublishedRelease::from))
     }
 }

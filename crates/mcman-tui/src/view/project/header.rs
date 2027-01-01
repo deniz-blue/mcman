@@ -1,4 +1,4 @@
-use mcman_editing::providers::Project;
+use mcman_editing::providers::PublishedProject;
 use ratatui::{
     layout::Rect,
     text::Line,
@@ -17,7 +17,7 @@ const ICON_ROWS: u16 = 3;
 const GAP: u16 = 2;
 const MOST_AUTHORS: usize = 3;
 
-fn authors(project: &Project) -> Option<String> {
+fn authors(project: &PublishedProject) -> Option<String> {
     let shown = project.authors.iter().take(MOST_AUTHORS).cloned();
     let names = shown.collect::<Vec<_>>().join(", ");
 
@@ -27,7 +27,7 @@ fn authors(project: &Project) -> Option<String> {
     }
 }
 
-fn stats(app: &App, project: &Project) -> Line<'static> {
+fn stats(app: &App, project: &PublishedProject) -> Line<'static> {
     let icons = app.ui.icons();
     let downloads = project
         .downloads

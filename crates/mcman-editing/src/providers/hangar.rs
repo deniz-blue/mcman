@@ -12,8 +12,7 @@ use crate::{
     describe::DescribeAddon,
     find::{FindRequest, NextStep, SearchResult, RESULTS},
     project_page::{Licence, Need, PageLink, PageRequest, ProjectDependency, ProjectPage},
-    providers::Project,
-    releases::{ListedChannel, Release},
+    providers::{ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::context::AppContext;
 
@@ -99,7 +98,7 @@ pub(crate) async fn page(
     })
 }
 
-impl From<HangarProject> for Project {
+impl From<HangarProject> for PublishedProject {
     fn from(project: HangarProject) -> Self {
         let page = project.page_url();
         let settings = project.settings.as_ref();
@@ -128,7 +127,7 @@ impl From<HangarProject> for Project {
                 })
             });
 
-        Project {
+        PublishedProject {
             links,
             licence,
             page: Url::parse(&page).ok(),
@@ -149,12 +148,12 @@ impl From<HangarProject> for Project {
                 .collect(),
             relative_links_from: Some(format!("{page}/")),
             relative_pictures_from: Some(format!("{page}/")),
-            ..Project::default()
+            ..PublishedProject::default()
         }
     }
 }
 
-impl From<HangarVersion> for Release {
+impl From<HangarVersion> for PublishedRelease {
     fn from(version: HangarVersion) -> Self {
         let channel = version.channel.map(|channel| match channel.name.as_str() {
             "Release" => ListedChannel::Release,
@@ -178,16 +177,16 @@ impl From<HangarVersion> for Release {
     }
 }
 
-fn release_on(platform: HangarPlatform, mut version: HangarVersion) -> Option<Release> {
+fn release_on(platform: HangarPlatform, mut version: HangarVersion) -> Option<PublishedRelease> {
     let download = version.downloads.remove(&platform)?;
     let wanted = version.plugin_dependencies.remove(&platform);
     let minecraft = version
         .platform_dependencies
         .remove(&platform)
         .filter(|_| platform == HangarPlatform::Paper);
-    let release = Release::from(version);
+    let release = PublishedRelease::from(version);
 
-    Some(Release {
+    Some(PublishedRelease {
         file: ReleaseFile {
             file_name: download.file_info.map(|file| file.name).unwrap_or_default(),
             url: download
@@ -222,11 +221,11 @@ fn release_on(platform: HangarPlatform, mut version: HangarVersion) -> Option<Re
 
 #[async_trait]
 impl DescribeAddon for HangarAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<Project> {
+    async fn info(&self, ctx: &AppContext) -> Result<PublishedProject> {
         Ok(named(&ctx.hangar(), &self.project).await?.into())
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Release>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<PublishedRelease>> {
         let Some(version) = exact_version(self.version.as_deref()) else {
             return Ok(None);
         };
@@ -236,6 +235,6 @@ impl DescribeAddon for HangarAddon {
             .await
             .into_diagnostic()?;
 
-        Ok(found.map(Release::from))
+        Ok(found.map(PublishedRelease::from))
     }
 }

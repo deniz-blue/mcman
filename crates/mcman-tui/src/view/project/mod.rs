@@ -7,7 +7,7 @@ mod picture;
 mod tabs;
 mod versions;
 
-use mcman_editing::releases::Release;
+use mcman_editing::providers::PublishedRelease;
 use ratatui::{
     layout::Rect,
     text::Line,
@@ -40,7 +40,7 @@ fn readable_part_of(area: Rect) -> Rect {
     }
 }
 
-fn runs_on(release: &Release) -> String {
+fn runs_on(release: &PublishedRelease) -> String {
     let minecraft = if release.minecraft.is_empty() {
         String::new()
     } else {

@@ -4,7 +4,7 @@ use mcman_edit::{Entry, EntryId, ReleaseFile};
 use mcman_editing::{
     describe::Descriptions,
     lookup::{EntryKey, EntryVersions, VersionsByEntry},
-    providers::Project,
+    providers::PublishedProject,
 };
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonKind, AddonSource};
 
@@ -38,7 +38,7 @@ impl Default for LookedUp {
 }
 
 impl LookedUp {
-    pub(crate) fn description(&self, entry: &Entry) -> Option<&Project> {
+    pub(crate) fn description(&self, entry: &Entry) -> Option<&PublishedProject> {
         let project = entry.addon()?.project_only();
 
         self.descriptions.get(&project)?.as_deref()

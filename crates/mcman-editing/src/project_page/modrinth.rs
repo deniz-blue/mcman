@@ -10,8 +10,8 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     describe::Support,
     project_page::{Licence, Need, PageLink, PageRequest, Picture, ProjectDependency, ProjectPage},
-    providers::Project,
-    releases::{compatible_versions, listed_release, Release},
+    providers::{PublishedProject, PublishedRelease},
+    releases::{compatible_versions, listed_release},
 };
 use mcman_resolve::{context::AppContext, modrinth_projects::fetch_projects};
 
@@ -42,7 +42,7 @@ pub(super) async fn project_page(
     Ok(ProjectPage {
         releases: releases(&versions, &titles),
         body: std::mem::take(&mut project.body),
-        project: Project {
+        project: PublishedProject {
             authors: members
                 .into_iter()
                 .map(|member| member.user.username)
@@ -79,7 +79,10 @@ async fn dependency_titles(
         .collect())
 }
 
-fn releases(versions: &[ModrinthVersion], titles: &HashMap<String, String>) -> Vec<Release> {
+fn releases(
+    versions: &[ModrinthVersion],
+    titles: &HashMap<String, String>,
+) -> Vec<PublishedRelease> {
     versions
         .iter()
         .filter_map(|version| {
@@ -95,7 +98,7 @@ fn releases(versions: &[ModrinthVersion], titles: &HashMap<String, String>) -> V
                 })
             });
 
-            Some(Release {
+            Some(PublishedRelease {
                 changelog: version.changelog.clone().unwrap_or_default(),
                 dependencies: dependencies.collect(),
                 minecraft: version.game_versions.clone(),
@@ -167,12 +170,12 @@ fn licence(project: &ModrinthProjectDetails) -> Option<Licence> {
     })
 }
 
-impl From<ModrinthProjectDetails> for Project {
+impl From<ModrinthProjectDetails> for PublishedProject {
     fn from(project: ModrinthProjectDetails) -> Self {
         let mut gallery = project.gallery.clone();
         gallery.sort_by_key(|image| (!image.featured, image.ordering));
 
-        Project {
+        PublishedProject {
             page: ModrinthAddon::new(&project.slug, None).page(),
             links: links(&project),
             licence: licence(&project),
@@ -199,7 +202,7 @@ impl From<ModrinthProjectDetails> for Project {
             follows: Some(project.followers),
             client: support(project.client_side),
             server: support(project.server_side),
-            ..Project::default()
+            ..PublishedProject::default()
         }
     }
 }

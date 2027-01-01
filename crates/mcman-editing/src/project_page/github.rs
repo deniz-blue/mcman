@@ -7,8 +7,7 @@ use url::Url;
 use crate::{
     find::github::installable,
     project_page::{Licence, PageLink, ProjectPage},
-    providers::Project,
-    releases::{ListedChannel, Release},
+    providers::{ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::context::AppContext;
 
@@ -32,7 +31,7 @@ pub(super) async fn project_page(ctx: &AppContext, named: &RepositoryName) -> Re
     Ok(ProjectPage {
         releases: releases.iter().filter_map(listed).collect(),
         body: readme.into_diagnostic()?.unwrap_or_default(),
-        project: Project {
+        project: PublishedProject {
             downloads,
             ..repository.into()
         },
@@ -50,7 +49,7 @@ pub(crate) async fn repository(
         .ok_or_else(|| miette!("GitHub has no repository `{named}`"))
 }
 
-impl From<GitHubRepository> for Project {
+impl From<GitHubRepository> for PublishedProject {
     fn from(repository: GitHubRepository) -> Self {
         let page = repository.page_url();
         let issues = repository.has_issues.then(|| format!("{page}/issues"));
@@ -88,7 +87,7 @@ impl From<GitHubRepository> for Project {
             repository.full_name
         );
 
-        Project {
+        PublishedProject {
             page: Url::parse(&page).ok(),
             links,
             licence,
@@ -102,12 +101,12 @@ impl From<GitHubRepository> for Project {
             categories: repository.topics,
             relative_links_from: Some(format!("{page}/blob/HEAD/")),
             relative_pictures_from: Some(raw),
-            ..Project::default()
+            ..PublishedProject::default()
         }
     }
 }
 
-fn listed(release: &GitHubRelease) -> Option<Release> {
+fn listed(release: &GitHubRelease) -> Option<PublishedRelease> {
     if release.draft {
         return None;
     }
@@ -124,7 +123,7 @@ fn listed(release: &GitHubRelease) -> Option<Release> {
     });
     let first = files.next()?;
 
-    Some(Release {
+    Some(PublishedRelease {
         file: first,
         date: release
             .published_at
@@ -138,6 +137,6 @@ fn listed(release: &GitHubRelease) -> Option<Release> {
         },
         changelog: release.body.clone().unwrap_or_default(),
         other_files: files.collect(),
-        ..Release::default()
+        ..PublishedRelease::default()
     })
 }

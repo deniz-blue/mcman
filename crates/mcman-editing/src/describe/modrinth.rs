@@ -7,12 +7,12 @@ use miette::{miette, IntoDiagnostic, Result};
 use crate::{
     describe::DescribeAddon,
     project_page::modrinth::support,
-    providers::Project,
-    releases::{compatible_versions, Release},
+    providers::{PublishedProject, PublishedRelease},
+    releases::compatible_versions,
 };
 use mcman_resolve::context::AppContext;
 
-impl From<ModrinthProject> for Project {
+impl From<ModrinthProject> for PublishedProject {
     fn from(project: ModrinthProject) -> Self {
         Self {
             page: ModrinthAddon::new(&project.slug, None).page(),
@@ -27,7 +27,7 @@ impl From<ModrinthProject> for Project {
     }
 }
 
-impl From<ModrinthVersion> for Release {
+impl From<ModrinthVersion> for PublishedRelease {
     fn from(version: ModrinthVersion) -> Self {
         Self {
             page: ModrinthAddon::new(&version.project_id.0, Some(version.id.0.clone()))
@@ -66,7 +66,7 @@ async fn version_pinned(
 
 #[async_trait]
 impl DescribeAddon for ModrinthAddon {
-    async fn info(&self, ctx: &AppContext) -> Result<Project> {
+    async fn info(&self, ctx: &AppContext) -> Result<PublishedProject> {
         let id = ModrinthProjectId(self.id.clone());
         let found = ctx
             .modrinth_projects
@@ -78,13 +78,13 @@ impl DescribeAddon for ModrinthAddon {
         Ok(project.into())
     }
 
-    async fn version_info(&self, ctx: &AppContext) -> Result<Option<Release>> {
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<PublishedRelease>> {
         let Some(pin) = exact_version(self.version.as_deref()) else {
             return Ok(None);
         };
         let found = version_pinned(ctx, self, pin).await?;
 
-        Ok(found.map(Release::from))
+        Ok(found.map(PublishedRelease::from))
     }
 }
 

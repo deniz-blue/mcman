@@ -4,7 +4,7 @@ use miette::{IntoDiagnostic, Result};
 
 use crate::{
     find::{FindRequest, NextStep, SearchResult, RESULTS},
-    providers::Project,
+    providers::PublishedProject,
 };
 use mcman_resolve::{addon::spigot::find_resource, context::AppContext};
 
@@ -25,7 +25,7 @@ fn found_resource(
     let can_be_added = refusal.is_none();
     let note = refusal.map_or_else(|| version.unwrap_or_default(), str::to_owned);
 
-    let project = Project {
+    let project = PublishedProject {
         icon: Some(client.icon_url(resource.id)),
         ..resource.into()
     };

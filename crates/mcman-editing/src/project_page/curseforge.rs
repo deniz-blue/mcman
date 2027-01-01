@@ -11,8 +11,7 @@ use url::Url;
 use crate::{
     find::curseforge::{client, loader_type},
     project_page::{Need, PageLink, PageRequest, Picture, ProjectDependency, ProjectPage},
-    providers::Project,
-    releases::{ListedChannel, Release},
+    providers::{ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_resolve::{addon::curseforge::class_of, context::AppContext};
 
@@ -76,9 +75,9 @@ fn links(found: &CurseForgeMod) -> Vec<PageLink> {
         .collect()
 }
 
-impl From<CurseForgeMod> for Project {
+impl From<CurseForgeMod> for PublishedProject {
     fn from(found: CurseForgeMod) -> Self {
-        Project {
+        PublishedProject {
             page: Url::parse(&found.page_url()).ok(),
             links: links(&found),
             icon: found.icon_url().map(str::to_owned),
@@ -108,7 +107,7 @@ impl From<CurseForgeMod> for Project {
                 })
                 .collect(),
             relative_links_from: Some("https://www.curseforge.com/".to_owned()),
-            ..Project::default()
+            ..PublishedProject::default()
         }
     }
 }
@@ -153,7 +152,7 @@ fn releases(
     files: &[CurseForgeFile],
     changelogs: Vec<String>,
     titles: &HashMap<u64, String>,
-) -> Vec<Release> {
+) -> Vec<PublishedRelease> {
     let mut changelogs = changelogs.into_iter();
 
     files
@@ -169,7 +168,7 @@ fn releases(
                     title,
                 })
             });
-            Release {
+            PublishedRelease {
                 file: ReleaseFile {
                     version_id: file.id.to_string(),
                     version_number: file.name().to_owned(),
@@ -183,7 +182,7 @@ fn releases(
                 dependencies: dependencies.collect(),
                 minecraft: minecraft_versions_of(file),
                 loaders: loaders_of(file),
-                ..Release::default()
+                ..PublishedRelease::default()
             }
         })
         .collect()

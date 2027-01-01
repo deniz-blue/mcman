@@ -1,8 +1,7 @@
 use mcman_edit::ReleaseFile;
 use mcman_editing::{
     describe::{describer, Support},
-    providers::Project,
-    releases::{ListedChannel, Release},
+    providers::{ListedChannel, PublishedProject, PublishedRelease},
 };
 use mcman_kdl::{EntryDescription, KdlNamedNode, ValueKind};
 use mcman_kdl_lsp::{CompletionSite, Document};
@@ -89,7 +88,7 @@ async fn newer_releases(
     version_line(&releases, written, latest.as_ref(), update)
 }
 
-fn card(info: &Project, version: Option<String>) -> String {
+fn card(info: &PublishedProject, version: Option<String>) -> String {
     let icon = info
         .icon
         .as_ref()
@@ -116,7 +115,7 @@ fn card(info: &Project, version: Option<String>) -> String {
         .join("\n\n")
 }
 
-fn held_version(held: &Release) -> String {
+fn held_version(held: &PublishedRelease) -> String {
     let number = &held.file.version_number;
     let name = match &held.page {
         Some(page) => format!("[`{number}`]({page})"),
@@ -136,14 +135,15 @@ fn held_version(held: &Release) -> String {
 }
 
 fn version_line(
-    releases: &[Release],
+    releases: &[PublishedRelease],
     pinned: Option<&str>,
-    latest: Option<&Release>,
+    latest: Option<&PublishedRelease>,
     update: Option<&ReleaseFile>,
 ) -> String {
     let is_pinned =
-        |found: &&Release| pinned.is_some_and(|pinned| found.file.is_written_as(pinned));
-    let named = |found: &Release| format!("`{}` ({})", found.file.version_number, found.date);
+        |found: &&PublishedRelease| pinned.is_some_and(|pinned| found.file.is_written_as(pinned));
+    let named =
+        |found: &PublishedRelease| format!("`{}` ({})", found.file.version_number, found.date);
 
     match (releases.iter().find(is_pinned), update) {
         (Some(held), Some(update)) => {

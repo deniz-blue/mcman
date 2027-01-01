@@ -4,7 +4,7 @@ use miette::{miette, IntoDiagnostic, Result};
 
 use crate::{
     find::{FindRequest, NextStep, SearchResult, RESULTS},
-    providers::Project,
+    providers::PublishedProject,
 };
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
@@ -49,12 +49,12 @@ pub async fn find(
     Ok(hits
         .into_iter()
         .map(|hit| {
-            let project = Project {
+            let project = PublishedProject {
                 title: hit.title,
                 summary: hit.description,
                 icon: hit.icon_url,
                 downloads: Some(hit.downloads),
-                ..Project::default()
+                ..PublishedProject::default()
             };
 
             SearchResult::of(project, add_project(hit.slug, None))

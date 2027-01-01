@@ -1,6 +1,6 @@
 use std::rc::Rc;
 
-use mcman_editing::{describe::Support, providers::Project};
+use mcman_editing::{describe::Support, providers::PublishedProject};
 use ratatui::{
     layout::{Rect, Size},
     style::Modifier,
@@ -144,7 +144,7 @@ fn draw_placed(frame: &mut Frame, area: Rect, app: &mut App, placed: &PlacedPict
     }
 }
 
-fn facts(project: &Project) -> Vec<Line<'static>> {
+fn facts(project: &PublishedProject) -> Vec<Line<'static>> {
     let side = |name: &str, support: Option<Support>| {
         let support = support?;
 

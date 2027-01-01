@@ -10,7 +10,7 @@ use mcman_edit::{Entry, EntryId};
 use mcman_editing::{
     find::SearchResult,
     project_page::{PageRequest, ProjectPage, KINDS_WITH_A_PROJECT_PAGE},
-    releases::{ListedChannel, Release},
+    providers::{ListedChannel, PublishedRelease},
 };
 use mcman_model::addons::{AddonKind, AddonSource};
 
@@ -145,12 +145,13 @@ impl ProjectView {
         }
     }
 
-    pub(crate) fn release_to_download(&self) -> Option<&Release> {
+    pub(crate) fn release_to_download(&self) -> Option<&PublishedRelease> {
         let releases = &self.loaded()?.releases;
         let wanted = self.wanted_version.as_deref();
-        let is_wanted =
-            |release: &&Release| wanted.is_some_and(|wanted| release.file.is_written_as(wanted));
-        let is_release = |release: &&Release| release.channel == ListedChannel::Release;
+        let is_wanted = |release: &&PublishedRelease| {
+            wanted.is_some_and(|wanted| release.file.is_written_as(wanted))
+        };
+        let is_release = |release: &&PublishedRelease| release.channel == ListedChannel::Release;
 
         releases
             .iter()

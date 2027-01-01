@@ -1,14 +1,15 @@
 pub(crate) mod hangar;
 
+use mcman_edit::ReleaseFile;
 use url::Url;
 
 use crate::{
     describe::Support,
-    project_page::{Licence, PageLink, Picture},
+    project_page::{Licence, PageLink, Picture, ProjectDependency},
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Project {
+pub struct PublishedProject {
     pub id: String,
     pub slug: String,
     pub title: String,
@@ -26,4 +27,30 @@ pub struct Project {
     pub relative_links_from: Option<String>,
     pub relative_pictures_from: Option<String>,
     pub gallery: Vec<Picture>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PublishedRelease {
+    pub file: ReleaseFile,
+    pub other_files: Vec<ReleaseFile>,
+    pub date: String,
+    pub channel: ListedChannel,
+    pub page: Option<Url>,
+    pub changelog: String,
+    pub dependencies: Vec<ProjectDependency>,
+    pub minecraft: Vec<String>,
+    pub loaders: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, strum::Display)]
+#[strum(serialize_all = "kebab-case")]
+pub enum ListedChannel {
+    #[default]
+    Release,
+    Beta,
+    Alpha,
+    Snapshot,
+    PreRelease,
+    #[strum(transparent)]
+    Named(String),
 }

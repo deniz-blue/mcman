@@ -6,8 +6,7 @@ use miette::{IntoDiagnostic, Result};
 
 use crate::{
     project_page::{PageLink, ProjectPage},
-    providers::Project,
-    releases::Release,
+    providers::{PublishedProject, PublishedRelease},
 };
 use mcman_resolve::{
     addon::spigot::{file_name, find_resource},
@@ -51,7 +50,7 @@ pub(super) async fn project_page(ctx: &AppContext, project: &str) -> Result<Proj
     Ok(ProjectPage {
         releases,
         body: body_of(&resource),
-        project: Project {
+        project: PublishedProject {
             authors,
             icon: Some(client.icon_url(resource.id)),
             ..resource.into()
@@ -68,7 +67,7 @@ fn body_of(resource: &SpigetResource) -> String {
         .unwrap_or_default()
 }
 
-impl From<SpigetResource> for Project {
+impl From<SpigetResource> for PublishedProject {
     fn from(resource: SpigetResource) -> Self {
         let page = Some(format!("{SITE}resources/{}/", resource.id));
         let fixed = [
@@ -87,7 +86,7 @@ impl From<SpigetResource> for Project {
             })
             .collect();
 
-        Project {
+        PublishedProject {
             links,
             id: resource.id.to_string(),
             slug: resource.id.to_string(),
@@ -97,12 +96,16 @@ impl From<SpigetResource> for Project {
             follows: Some(resource.likes),
             relative_links_from: Some(SITE.to_owned()),
             relative_pictures_from: Some(SITE.to_owned()),
-            ..Project::default()
+            ..PublishedProject::default()
         }
     }
 }
 
-fn release(client: &SpigetClient, resource: &SpigetResource, version: SpigetVersion) -> Release {
+fn release(
+    client: &SpigetClient,
+    resource: &SpigetResource,
+    version: SpigetVersion,
+) -> PublishedRelease {
     let is_newest = version.id == resource.version.id;
     let can_be_downloaded = !resource.external && !resource.premium;
     let url = if can_be_downloaded {
@@ -111,7 +114,7 @@ fn release(client: &SpigetClient, resource: &SpigetResource, version: SpigetVers
         String::new()
     };
 
-    Release {
+    PublishedRelease {
         file: ReleaseFile {
             version_id: version.id.to_string(),
             file_name: file_name(resource, &version),
@@ -120,6 +123,6 @@ fn release(client: &SpigetClient, resource: &SpigetResource, version: SpigetVers
             ..ReleaseFile::default()
         },
         date: date_of(version.release_date).unwrap_or_default(),
-        ..Release::default()
+        ..PublishedRelease::default()
     }
 }

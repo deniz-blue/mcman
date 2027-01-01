@@ -1,4 +1,4 @@
-use mcman_editing::releases::{ListedChannel, Release};
+use mcman_editing::providers::{ListedChannel, PublishedRelease};
 use ratatui::{
     layout::{Margin, Rect},
     style::Style,
@@ -59,7 +59,7 @@ fn draw_rows(frame: &mut Frame, area: Rect, app: &mut App, rows: Vec<ReleaseRow>
     }
 }
 
-fn release_tail(app: &App, release: &Release) -> String {
+fn release_tail(app: &App, release: &PublishedRelease) -> String {
     let channel = match &release.channel {
         ListedChannel::Release => String::new(),
         channel => format!(" {channel}"),
@@ -75,7 +75,7 @@ fn release_tail(app: &App, release: &Release) -> String {
 
 fn release_row(
     app: &App,
-    release: &Release,
+    release: &PublishedRelease,
     held: Option<&HeldVersion>,
     number_width: usize,
     width: u16,

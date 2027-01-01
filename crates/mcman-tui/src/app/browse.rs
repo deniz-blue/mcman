@@ -5,7 +5,7 @@ use mcman_editing::{
     find::{NextStep, SearchResult},
     lock::LockedVersions,
     open::OpenPack,
-    releases::Release,
+    providers::PublishedRelease,
 };
 use mcman_ops::convert::pack_file::PackFile;
 
@@ -67,7 +67,7 @@ impl App {
         named.is_some_and(|addon| self.open_page_of(&addon))
     }
 
-    pub(crate) fn download(&mut self, release: &Release) {
+    pub(crate) fn download(&mut self, release: &PublishedRelease) {
         let first = release.file.clone();
         if release.other_files.is_empty() {
             return self.save_file(first);

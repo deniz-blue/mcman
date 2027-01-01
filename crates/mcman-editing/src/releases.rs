@@ -5,23 +5,10 @@ use mcman_api::{
 use mcman_edit::ReleaseFile;
 use mcman_model::addons::version_request::VersionRequest;
 use miette::{IntoDiagnostic, Result};
-use url::Url;
 
-use crate::project_page::ProjectDependency;
 use mcman_resolve::{addon::modrinth::select_version, context::AppContext};
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, strum::Display)]
-#[strum(serialize_all = "kebab-case")]
-pub enum ListedChannel {
-    #[default]
-    Release,
-    Beta,
-    Alpha,
-    Snapshot,
-    PreRelease,
-    #[strum(transparent)]
-    Named(String),
-}
+use crate::providers::{ListedChannel, PublishedRelease};
 
 impl TryFrom<ModrinthVersionType> for ListedChannel {
     type Error = ModrinthVersionType;
@@ -47,19 +34,6 @@ impl TryFrom<CurseForgeReleaseType> for ListedChannel {
             CurseForgeReleaseType::Unknown(_) => Err(kind),
         }
     }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Release {
-    pub file: ReleaseFile,
-    pub other_files: Vec<ReleaseFile>,
-    pub date: String,
-    pub channel: ListedChannel,
-    pub page: Option<Url>,
-    pub changelog: String,
-    pub dependencies: Vec<ProjectDependency>,
-    pub minecraft: Vec<String>,
-    pub loaders: Vec<String>,
 }
 
 pub(super) fn release_of(version: &ModrinthVersion) -> Option<ReleaseFile> {
@@ -106,7 +80,7 @@ pub async fn releases_of(
     written_loader: Option<&str>,
     otherwise: Vec<String>,
     minecraft: Option<&str>,
-) -> Result<Vec<Release>> {
+) -> Result<Vec<PublishedRelease>> {
     let versions = compatible_versions(ctx, project, written_loader, otherwise, minecraft).await?;
 
     Ok(versions.iter().filter_map(listed_release).collect())
@@ -119,20 +93,20 @@ pub async fn release_taken(
     otherwise: Vec<String>,
     minecraft: Option<&str>,
     request: VersionRequest<'_>,
-) -> Result<Option<Release>> {
+) -> Result<Option<PublishedRelease>> {
     let versions = compatible_versions(ctx, project, written_loader, otherwise, minecraft).await?;
 
     Ok(select_version(&versions, request).and_then(listed_release))
 }
 
-pub(super) fn listed_release(version: &ModrinthVersion) -> Option<Release> {
-    Some(Release {
+pub(super) fn listed_release(version: &ModrinthVersion) -> Option<PublishedRelease> {
+    Some(PublishedRelease {
         file: release_of(version)?,
         date: version.date_published.chars().take(10).collect(),
         channel: version
             .version_type
             .try_into()
             .unwrap_or(ListedChannel::Alpha),
-        ..Release::default()
+        ..PublishedRelease::default()
     })
 }

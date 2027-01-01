@@ -1,5 +1,8 @@
 use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId};
-use mcman_editing::releases::{release_taken, releases_of, Release};
+use mcman_editing::{
+    providers::PublishedRelease,
+    releases::{release_taken, releases_of},
+};
 use mcman_kdl_lsp::{NodeAt, Written};
 use mcman_model::{
     addons::{version_request::VersionRequest, AddonKind},
@@ -39,7 +42,7 @@ pub async fn releases(
     surroundings: &Surroundings,
     node: &NodeAt,
     project: &str,
-) -> Result<Vec<Release>> {
+) -> Result<Vec<PublishedRelease>> {
     let chosen = modrinth_loader(node);
 
     releases_of(
@@ -57,7 +60,7 @@ pub async fn release_fitting(
     surroundings: &Surroundings,
     node: &NodeAt,
     project: &str,
-) -> Result<Option<Release>> {
+) -> Result<Option<PublishedRelease>> {
     let chosen = modrinth_loader(node);
     let channel = node
         .find_written(|entry| entry.name == "channel")

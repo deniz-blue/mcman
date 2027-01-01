@@ -3,7 +3,7 @@ use mcman_editing::{
     find::{self, open, FindRequest, GitHubListing, NextStep, SearchResult},
     platform_versions,
     project_page::{self, PageRequest, KINDS_WITH_A_PROJECT_PAGE},
-    releases::Release,
+    providers::PublishedRelease,
 };
 use mcman_kdl_lsp::{CompletionSite, Document, Suggestion, SuggestionKind};
 use mcman_model::{
@@ -161,7 +161,7 @@ async fn spigot_versions(context: &AppContext, place: &CompletionSite) -> Vec<Su
     page.releases.into_iter().map(release_by_id).collect()
 }
 
-fn release_by_id(found: Release) -> Suggestion {
+fn release_by_id(found: PublishedRelease) -> Suggestion {
     Suggestion {
         label: found.file.version_number.clone(),
         value: found.file.version_id,
