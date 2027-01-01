@@ -7,7 +7,7 @@ use mcman_io::{
     location::LocationError,
     relative_path::RelativePathError,
 };
-use mcman_model::addons::channel::Channel;
+use mcman_model::addons::{channel::Channel, github::InvalidRepositoryName};
 use mcman_modpack::{
     curseforge::CurseForgePackError, mrpack::MrpackError, packweave::PackweaveError,
     packwiz::PackwizError,
@@ -86,6 +86,10 @@ pub enum ProviderError {
     #[error(transparent)]
     #[diagnostic(transparent)]
     CurseForgePack(#[from] Box<CurseForgePackError>),
+
+    #[error(transparent)]
+    #[diagnostic(transparent)]
+    Repository(#[from] InvalidRepositoryName),
 
     #[error("the author of `{name}` does not allow downloading it outside CurseForge")]
     #[diagnostic(

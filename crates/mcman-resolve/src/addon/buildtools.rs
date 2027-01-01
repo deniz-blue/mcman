@@ -1,13 +1,13 @@
 use async_trait::async_trait;
 use mcman_api::buildtools::{
-    BuildToolsClient, BuildToolsVersion, BUILD_TOOLS_JAR, BUILD_TOOLS_JOB,
+    BuildToolsClient, BuildToolsVersion, BUILD_TOOLS_JAR, BUILD_TOOLS_REPOSITORY,
 };
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::{
         buildtools::{BuildToolsAddon, ServerSoftware},
         download::DownloadAddon,
-        jenkins::JenkinsAddon,
+        github::GitHubAddon,
         AddonSource,
     },
     lockfile::Entry,
@@ -25,7 +25,7 @@ use mcman_model::{
 };
 
 use crate::{
-    addon::{exact, jenkins, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{exact, github, written_platform, ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
     Resolved,
 };
@@ -46,7 +46,7 @@ impl ResolveAddon for BuildToolsAddon {
             None => build_for_version(&client, &version).await?,
         };
 
-        let (_, jar) = jenkins::resolve_download(context, &build_tools_job(&client)).await?;
+        let (_, jar) = github::resolve_download(context, &build_tools_release()?).await?;
         let package = build_tools_package(jar, self.software, &build, &version)?;
         let resolved = AddonSource::BuildTools(Self {
             software: self.software,
@@ -109,13 +109,12 @@ async fn build_for_version(
     Ok(found.build)
 }
 
-fn build_tools_job(client: &BuildToolsClient) -> JenkinsAddon {
-    JenkinsAddon {
-        url: client.build_tools_jenkins_url(),
-        job: BUILD_TOOLS_JOB.to_owned(),
-        build: None,
-        artifact: Some(BUILD_TOOLS_JAR.to_owned()),
-    }
+fn build_tools_release() -> Result<GitHubAddon, ProviderError> {
+    Ok(GitHubAddon {
+        repository: BUILD_TOOLS_REPOSITORY.parse()?,
+        tag: None,
+        asset: Some(BUILD_TOOLS_JAR.to_owned()),
+    })
 }
 
 fn build_tools_package(
