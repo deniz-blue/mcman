@@ -9,7 +9,7 @@ use mcman_io::{
     relative_path::RelativePath,
 };
 use mcman_model::{
-    addons::AddonSource,
+    addons::{git::GitAddon, AddonSource},
     lockfile::{Entry, File},
     target::{DeclaredAs, TargetEntry},
 };
@@ -20,11 +20,10 @@ use thiserror::Error;
 use crate::{
     addon::AddonBuild,
     context::AppContext,
-    git::refuse_outward_links,
     package_cache::{
         build::{
             execute::ExecuteError,
-            git::{fetch_git, Checkout},
+            git::{copy_out, fetch_git, Checkout},
             log::BuildLog,
             run_build,
         },
@@ -118,17 +117,8 @@ impl Workspace<'_> {
             let Some(commit) = &addon.rev else {
                 bail!("`{}` has no commit locked", addon.url);
             };
-            let checkout = Checkout {
-                url: &addon.url,
-                commit,
-            };
 
-            create_directory(&into).await?;
-            fetch_git(checkout, &into, &mut self.log, self.fetch.parent)
-                .await
-                .map_err(|source| BuildError::of(&self.fetch.entry.label, source))?;
-
-            return refuse_outward_links(&addon.url, &into);
+            return self.take_from_repository(addon, commit, &into).await;
         }
 
         for file in &input.output {
@@ -136,6 +126,32 @@ impl Workspace<'_> {
         }
 
         Ok(())
+    }
+
+    async fn take_from_repository(
+        &mut self,
+        addon: &GitAddon,
+        commit: &str,
+        into: &Path,
+    ) -> Result<()> {
+        let ctx = self.fetch.ctx;
+        let clones = &ctx.git_clones;
+        let clone = clones.of(&ctx.store, &addon.url, commit).await?;
+        let checked_out = clone.checked_out().await?;
+        create_directory(into).await?;
+        if !addon.path.is_root() {
+            return copy_out(&checked_out.join(&addon.path), into).await;
+        }
+        let from = checked_out.to_string_lossy();
+        let checkout = Checkout {
+            url: &addon.url,
+            from: &from,
+            commit,
+        };
+
+        fetch_git(checkout, into, &mut self.log, self.fetch.parent)
+            .await
+            .map_err(|source| BuildError::of(&self.fetch.entry.label, source).into())
     }
 
     async fn write(&self, addon: Option<&AddonSource>, file: &File, into: &Path) -> Result<()> {

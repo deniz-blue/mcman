@@ -1,22 +1,20 @@
-use std::{io, path::Path};
+mod clones;
+
+use std::{io, process::Stdio};
 
 use async_trait::async_trait;
-use mcman_io::{
-    fs::{first_link_leaving, GIT_DIRECTORY},
-    process::noninteractive_command,
-    relative_path::RelativePath,
-};
-use mcman_model::{
-    addons::{git::GitAddon, AddonSource},
-    lockfile::File,
-};
+use mcman_io::process::noninteractive_command;
+use mcman_model::addons::{git::GitAddon, AddonSource};
 use miette::Diagnostic;
 use thiserror::Error;
+use tokio::{io::AsyncWriteExt, process::Command};
 
 use crate::{
     addon::{ResolveAddon, ResolveContext, ResolvedAddon},
     error::ProviderError,
 };
+
+pub use clones::{GitClone, GitClones};
 
 #[derive(Debug, Error, Diagnostic)]
 pub enum GitError {
@@ -35,6 +33,17 @@ pub enum GitError {
         target: String,
     },
 
+    #[error("nothing at `{path}` in `{url}` at commit {commit}")]
+    #[diagnostic(
+        code(mcman::git_nothing_at_path),
+        help("`path=` is the folder or file of the repository to take, to put the repository in a folder write `dir \"{path}\" {{ … }}`")
+    )]
+    NothingAt {
+        url: String,
+        commit: String,
+        path: String,
+    },
+
     #[error("`git {command} {url}` failed")]
     #[diagnostic(code(mcman::git_failed))]
     Failed {
@@ -45,25 +54,13 @@ pub enum GitError {
     },
 }
 
-pub fn refuse_outward_links(url: &str, repository: &Path) -> miette::Result<()> {
-    let Some(found) = first_link_leaving(repository, &[GIT_DIRECTORY])? else {
-        return Ok(());
-    };
-
-    Err(GitError::LinkOutside {
-        url: url.to_owned(),
-        link: found.link.display().to_string(),
-        target: found.target.display().to_string(),
-    }
-    .into())
-}
-
 #[async_trait]
 impl ResolveAddon for GitAddon {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
         let commit = commit_of(self).await?;
-        let scratch_repository = context.app.store.tmp()?;
-        let files = files_in_commit(self, &commit, scratch_repository.path()).await?;
+        let clones = &context.app.git_clones;
+        let clone = clones.of(&context.app.store, &self.url, &commit).await?;
+        let files = clone.files_at(&self.path).await?;
         let resolved = AddonSource::Git(GitAddon {
             rev: Some(commit),
             ..self.clone()
@@ -116,58 +113,36 @@ async fn ls_remote(url: &str, patterns: &[&str]) -> Result<String, GitError> {
     run_git("ls-remote", url, &arguments).await
 }
 
-async fn files_in_commit(
-    addon: &GitAddon,
-    commit: &str,
-    scratch_repository: &Path,
-) -> Result<Vec<File>, ProviderError> {
-    let at = scratch_repository.to_string_lossy();
-    let url = addon.url.as_str();
-
-    run_git("init", url, &["init", "--quiet", &at]).await?;
-    // A server without uploadpack.allowFilter ignores --filter and sends the blobs too.
-    run_git(
-        "fetch",
-        url,
-        &[
-            "-C",
-            &at,
-            "fetch",
-            "--quiet",
-            "--depth",
-            "1",
-            "--filter=blob:none",
-            "--",
-            url,
-            commit,
-        ],
-    )
-    .await?;
-    let listing = run_git(
-        "ls-tree",
-        url,
-        &["-C", &at, "ls-tree", "-r", "-z", "FETCH_HEAD"],
-    )
-    .await?;
-
-    listing
-        .split('\0')
-        .filter_map(|line| line.split_once('\t'))
-        .filter(|(header, _)| header.split(' ').nth(1) == Some("blob"))
-        .map(|(_, path)| Ok(File::at(RelativePath::parse(path)?)))
-        .collect()
-}
-
 pub async fn run_git(
     command: &'static str,
     url: &str,
     arguments: &[&str],
 ) -> Result<String, GitError> {
-    let output = noninteractive_command("git")
-        .args(arguments)
-        .output()
-        .await
-        .map_err(|source| GitError::Start { source })?;
+    let mut process = noninteractive_command("git");
+    process.args(arguments);
+
+    output_of(command, url, process, None).await
+}
+
+async fn output_of(
+    command: &'static str,
+    url: &str,
+    mut process: Command,
+    input: Option<&str>,
+) -> Result<String, GitError> {
+    let start = |source| GitError::Start { source };
+    if input.is_some() {
+        process.stdin(Stdio::piped());
+    }
+    let mut running = process
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(start)?;
+    if let (Some(mut stdin), Some(input)) = (running.stdin.take(), input) {
+        stdin.write_all(input.as_bytes()).await.map_err(start)?;
+    }
+    let output = running.wait_with_output().await.map_err(start)?;
 
     if !output.status.success() {
         return Err(GitError::Failed {

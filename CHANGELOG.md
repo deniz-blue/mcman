@@ -2,11 +2,12 @@
 
 ## Unreleased
 
+- `path=` on `use git` is now the folder or file of the repository to take. To put a repository in a folder, use `dir`
 - A git repository with a link that leads out of it now fails the build, as the link's target could end up in the pack
 - A `package` can put what it is made from in folders with `dir`
 - `meta:display-name=` is now `meta:name=`, `meta:on-by-default=` is `meta:optional:default=` and `meta:optional-description=` is `meta:optional:description=`
 - `url=` on `use file` is now `meta:download-url=`. Any `use` or `package` that puts one file in a pack can have it
-- `path=` on `use file` and `use download` is now `filename=` and takes a name only, folders go in `dir`. `use git` no longer takes `path=`, put it in a `dir`
+- `path=` on `use file` and `use download` is now `filename=` and takes a name only, folders go in `dir`
 - `version=beta` and `version=alpha` on `use modrinth` and `use curseforge` are now `channel=beta` and `channel=alpha`. `version=` is always one version, or `latest`
 - The server jar built with BuildTools is now `use buildtools`, and `use buildtools craftbukkit` builds CraftBukkit
 - `use spigot <resource id>` adds a plugin from spigotmc.org, through Spiget. `mcman api spigot` looks one up

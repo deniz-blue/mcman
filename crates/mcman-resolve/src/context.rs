@@ -22,7 +22,7 @@ use mcman_store::Store;
 use reqwest_middleware::ClientWithMiddleware;
 
 use crate::{
-    curseforge_projects::CurseForgeProjects, modrinth_projects::ModrinthProjects,
+    curseforge_projects::CurseForgeProjects, git::GitClones, modrinth_projects::ModrinthProjects,
     modrinth_versions::ModrinthVersions,
 };
 
@@ -88,6 +88,7 @@ pub struct AppContext {
     pub modrinth_projects: Arc<ModrinthProjects>,
     pub modrinth_versions: Arc<ModrinthVersions>,
     pub curseforge_projects: Arc<CurseForgeProjects>,
+    pub git_clones: Arc<GitClones>,
     pub credentials: Credentials,
     pub api_urls: ApiUrls,
 }
@@ -105,6 +106,7 @@ impl AppContext {
             modrinth_projects: Arc::default(),
             modrinth_versions: Arc::default(),
             curseforge_projects: Arc::default(),
+            git_clones: Arc::default(),
             credentials: Credentials::default(),
             api_urls: ApiUrls::default(),
         }

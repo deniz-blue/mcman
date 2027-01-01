@@ -24,7 +24,7 @@ use crate::{
 type CopyRequest = (Location, Option<Checksums>);
 type DownloadRequest = (String, Option<Checksums>, Option<u64>);
 pub type ChecksummedObject = (Checksums, StoredObject);
-type FetchedOnce<K> = Mutex<HashMap<K, Arc<OnceCell<ChecksummedObject>>>>;
+pub(crate) type FetchedOnce<K, V = ChecksummedObject> = Mutex<HashMap<K, Arc<OnceCell<V>>>>;
 
 #[derive(Debug, Default)]
 pub struct FetchedThisRun {
@@ -81,7 +81,10 @@ impl FetchedThisRun {
     }
 }
 
-fn cell_of<K: Eq + Hash>(fetched: &FetchedOnce<K>, request: K) -> Arc<OnceCell<ChecksummedObject>> {
+pub(crate) fn cell_of<K: Eq + Hash, V>(
+    fetched: &FetchedOnce<K, V>,
+    request: K,
+) -> Arc<OnceCell<V>> {
     fetched
         .lock()
         .unwrap_or_else(PoisonError::into_inner)

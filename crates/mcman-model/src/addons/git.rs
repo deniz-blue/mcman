@@ -14,12 +14,20 @@ const URL: EntryDescription =
 pub(super) const REV: EntryDescription =
     EntryDescription::new("rev", ValueKind::Text, "Branch, tag or commit")
         .with_default("Default branch");
+const PATH: EntryDescription = EntryDescription::new(
+    "path",
+    ValueKind::Text,
+    "Folder or file of the repository to take",
+)
+.with_default("The whole repository");
 
 #[serde_with::skip_serializing_none]
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct GitAddon {
     pub url: String,
     pub rev: Option<String>,
+    #[serde(default, skip_serializing_if = "RelativePath::is_root")]
+    pub path: RelativePath,
 }
 
 impl KdlVariant for GitAddon {
@@ -29,12 +37,10 @@ impl KdlVariant for GitAddon {
 
 impl KdlRead for GitAddon {
     fn read(reader: &mut Reader) -> Self {
-        let url = reader.required_argument(&URL);
-        move_path_into_folder(reader);
-
         Self {
-            url,
+            url: reader.required_argument(&URL),
             rev: reader.property(&REV),
+            path: reader.parsed_property(&PATH).unwrap_or_default(),
         }
     }
 }
@@ -43,21 +49,8 @@ impl KdlWrite for GitAddon {
     fn write(&self, node: &mut KdlNode) {
         node.push(self.url.as_str());
         push_property(node, &REV, self.rev.as_deref());
-    }
-}
-
-fn move_path_into_folder(reader: &mut Reader) {
-    let Some(written) = reader
-        .old_property("path")
-        .and_then(|value| value.as_string())
-    else {
-        return;
-    };
-    reader
-        .rewrite_line("`use git` takes no `path=`, its folder is the `dir` it is in")
-        .remove("path");
-    if RelativePath::parse(written).map_or(true, |folder| !folder.is_root()) {
-        reader.move_line_into_folder(written);
+        let path = (!self.path.is_root()).then(|| self.path.to_string());
+        push_property(node, &PATH, path);
     }
 }
 

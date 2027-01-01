@@ -8,6 +8,14 @@ Clone git repository
 dir datapacks {
     // every file
     use git "https://github.com/example/datapacks"
+
+    // what is in one folder of it
+    use git "https://github.com/example/server-files" path="datapacks"
+}
+
+dir config {
+    // one file, as config/paper.yml
+    use git "https://github.com/example/server-files" path="settings/paper.yml"
 }
 
 package my-plugin {
@@ -26,6 +34,7 @@ package my-plugin {
 | --- | --- | --- |
 | `<repository url>` | Git repository URL | required |
 | `rev=` | Branch, tag or commit | Default branch |
+| `path=` | Folder or file of the repository to take | The whole repository |
 | `meta:side=` | Restrict to client or server | any |
 | `meta:optional=` | Players choose whether to install it, in a packwiz pack |  |
 | `meta:optional:default=` | An optional one starts turned on |  |
