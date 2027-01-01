@@ -18,7 +18,10 @@ use tui_input::Input;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{addon_named, App, ChoiceRow, Chooser, Game, PlayFocus, PlaySession, PlayView, Question},
+    app::{
+        addon_named, App, ChoiceRow, Chooser, Game, PlayAction, PlayFocus, PlaySession, PlayView,
+        Question,
+    },
     hits::ClickTarget,
     icons::{Icon, IconSet},
     view::{
@@ -288,14 +291,29 @@ fn instance_row(app: &App, session: &PlaySession, width: u16) -> Part {
     }
 }
 
-fn buttons(session: &PlaySession, focuses: &[(PlayFocus, String)]) -> Part {
+fn label_of(app: &App, session: &PlaySession, action: PlayAction) -> String {
+    match action {
+        PlayAction::Launch => app.ui.glyphed("▶", "Launch"),
+        PlayAction::Kill => app.ui.glyphed("■", "Kill"),
+        PlayAction::Restart => "Restart".to_owned(),
+        PlayAction::OpenFolder => "Open folder".to_owned(),
+        PlayAction::Keep => "Keep them".to_owned(),
+        PlayAction::Replace => "Replace them".to_owned(),
+        PlayAction::Pull => format!("Pull {}", session.picked_count()),
+        PlayAction::PlayAnyway => "Play anyway".to_owned(),
+    }
+}
+
+fn buttons(app: &App, session: &PlaySession, actions: &[PlayAction]) -> Part {
     let selected = session.selected();
-    let buttons = focuses.iter().map(|(focus, label)| PlayButton {
-        face: ButtonFace {
-            is_selected: selected.as_ref() == Some(focus),
-            ..label.clone().into()
-        },
-        focus: focus.clone(),
+    let buttons = actions.iter().map(|&action| {
+        let focus = PlayFocus::Action(action);
+        let face = ButtonFace {
+            is_selected: selected.as_ref() == Some(&focus),
+            ..label_of(app, session, action).into()
+        };
+
+        PlayButton { face, focus }
     });
 
     Part::Buttons(buttons.collect())
@@ -316,16 +334,12 @@ fn of_its_own(own: &OwnFiles) -> String {
 }
 
 fn own_files_parts(app: &App, session: &PlaySession, own: &OwnFiles, width: u16) -> Vec<Part> {
-    let answers = [
-        (PlayFocus::Keep, "Keep them".to_owned()),
-        (PlayFocus::Replace, "Replace them".to_owned()),
-    ];
     let backup = Line::styled("replaced files go to mcman-backups/", app.ui.colors.dim);
 
     vec![
         Part::line(width, Line::raw(of_its_own(own))),
         Part::Gap,
-        buttons(session, &answers),
+        buttons(app, session, &PlayAction::ABOUT_OWN_FILES),
         Part::Gap,
         Part::line(width, backup),
     ]
@@ -437,7 +451,7 @@ fn change_row(app: &App, session: &PlaySession, change: &Change, width: u16, col
     let detail = Line::styled(detail_of(change), app.ui.colors.dim);
     cells.push(Cell::words(column, detail_width, detail));
     if unfolds {
-        let sign = if session.unfolded.contains(&change.path) {
+        let sign = if session.shows_the_files_of(change) {
             Icon::Opened
         } else {
             Icon::Closed
@@ -524,7 +538,7 @@ fn change_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
 
     for change in changes {
         parts.push(change_row(app, session, change, width, column));
-        if change.can_be_taken_file_by_file() && session.unfolded.contains(&change.path) {
+        if session.shows_the_files_of(change) {
             parts.extend(
                 change
                     .files
@@ -560,36 +574,14 @@ fn backup_row(app: &App, session: &PlaySession, width: u16) -> Option<Part> {
     })
 }
 
-fn launch_buttons(app: &App, session: &PlaySession) -> Part {
-    let focuses: Vec<(PlayFocus, String)> = session
-        .focus_rows()
-        .get(1)
-        .into_iter()
-        .flatten()
-        .map(|focus| {
-            let label = match focus {
-                PlayFocus::Launch => app.ui.glyphed("▶", "Launch"),
-                PlayFocus::Kill => app.ui.glyphed("■", "Kill"),
-                PlayFocus::Restart => "Restart".to_owned(),
-                _ => "Open folder".to_owned(),
-            };
-
-            (focus.clone(), label)
-        })
-        .collect();
-
-    buttons(session, &focuses)
-}
-
 fn session_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
     let mut parts = vec![instance_row(app, session, width), Part::Gap];
-    if let Some(Question::OwnFiles(own)) = &session.question {
-        if !session.is_building {
-            parts.extend(own_files_parts(app, session, own, width));
-            return parts;
-        }
+    if let Some(own) = session.own_files_to_ask_about() {
+        parts.extend(own_files_parts(app, session, own, width));
+
+        return parts;
     }
-    parts.push(launch_buttons(app, session));
+    parts.push(buttons(app, session, &session.game_actions()));
     let mut problems: Vec<&String> = [&session.problem, &session.problem_listing_changes]
         .into_iter()
         .flatten()
@@ -605,21 +597,15 @@ fn session_parts(app: &App, session: &PlaySession, width: u16) -> Vec<Part> {
     }
     parts.extend(change_parts(app, session, width));
 
-    let mut under = Vec::new();
-    let count = session.picked_count();
-    if count > 0 && !session.is_pulling {
-        under.push((PlayFocus::Pull, format!("Pull {count}")));
-    }
-    if matches!(session.question, Some(Question::PlayUndoesChanges)) && !session.is_building {
-        under.push((PlayFocus::PlayAnyway, "Play anyway".to_owned()));
-    }
+    let mut under = session.actions_under_the_changes();
+    under.retain(|&action| action != PlayAction::Pull || !session.is_pulling);
     if session.is_pulling {
         parts.push(Part::Gap);
         parts.push(Part::waiting());
     }
     if !under.is_empty() {
         parts.push(Part::Gap);
-        parts.push(buttons(session, &under));
+        parts.push(buttons(app, session, &under));
     }
 
     parts

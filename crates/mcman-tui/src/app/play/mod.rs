@@ -40,7 +40,7 @@ mod keys;
 mod session;
 
 pub(crate) use chooser::{ChoiceRow, Chooser};
-pub(crate) use session::{Game, PlayFocus, PlaySession, Question};
+pub(crate) use session::{Game, PlayAction, PlayFocus, PlaySession, Question};
 
 const BETWEEN_LOOKS: Duration = Duration::from_secs(1);
 const BETWEEN_LOOKS_WHILE_STARTING: Duration = Duration::from_millis(300);
@@ -460,15 +460,22 @@ impl App {
         };
         match focus {
             PlayFocus::Instance => self.switch_instance(),
-            PlayFocus::Launch => self.launch(),
-            PlayFocus::Kill => self.kill_the_game(),
-            PlayFocus::Restart => self.restart_the_game(),
-            PlayFocus::OpenFolder => self.open_the_game_folder(),
-            PlayFocus::Keep => self.answer_about_own_files(OwnFilesAnswer::Keep),
-            PlayFocus::Replace => self.answer_about_own_files(OwnFilesAnswer::Replace),
-            PlayFocus::Change(_) | PlayFocus::File(_) | PlayFocus::Pull => self.pull_the_picked(),
-            PlayFocus::PlayAnyway => self.play_over_the_changes(),
+            PlayFocus::Change(_) | PlayFocus::File(_) => self.pull_the_picked(),
             PlayFocus::Backup => self.open_the_backup(),
+            PlayFocus::Action(action) => self.take_play_action(action),
+        }
+    }
+
+    fn take_play_action(&mut self, action: PlayAction) {
+        match action {
+            PlayAction::Launch => self.launch(),
+            PlayAction::Kill => self.kill_the_game(),
+            PlayAction::Restart => self.restart_the_game(),
+            PlayAction::OpenFolder => self.open_the_game_folder(),
+            PlayAction::Keep => self.answer_about_own_files(OwnFilesAnswer::Keep),
+            PlayAction::Replace => self.answer_about_own_files(OwnFilesAnswer::Replace),
+            PlayAction::Pull => self.pull_the_picked(),
+            PlayAction::PlayAnyway => self.play_over_the_changes(),
         }
     }
 

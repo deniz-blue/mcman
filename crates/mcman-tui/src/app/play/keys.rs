@@ -51,7 +51,9 @@ impl App {
         session.cursor = Some(focus.clone());
         match focus {
             PlayFocus::Change(_) | PlayFocus::File(_) => session.toggle(focus),
-            _ => self.activate_play_focus(),
+            PlayFocus::Instance | PlayFocus::Action(_) | PlayFocus::Backup => {
+                self.activate_play_focus();
+            }
         }
     }
 

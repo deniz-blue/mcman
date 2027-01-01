@@ -55,19 +55,28 @@ impl Poll {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) enum PlayFocus {
-    Instance,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum PlayAction {
     Launch,
     Kill,
     Restart,
     OpenFolder,
     Keep,
     Replace,
-    Change(String),
-    File(RelativePath),
     Pull,
     PlayAnyway,
+}
+
+impl PlayAction {
+    pub const ABOUT_OWN_FILES: [Self; 2] = [Self::Keep, Self::Replace];
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum PlayFocus {
+    Instance,
+    Action(PlayAction),
+    Change(String),
+    File(RelativePath),
     Backup,
 }
 
@@ -222,15 +231,38 @@ impl PlaySession {
         }
     }
 
-    fn buttons(&self) -> Vec<PlayFocus> {
+    pub fn game_actions(&self) -> Vec<PlayAction> {
         let launch = match (&self.game, &self.question) {
             _ if self.is_building => Vec::new(),
-            (Game::Running(_), _) => vec![PlayFocus::Kill, PlayFocus::Restart],
-            (Game::Stopped, None) => vec![PlayFocus::Launch],
+            (Game::Running(_), _) => vec![PlayAction::Kill, PlayAction::Restart],
+            (Game::Stopped, None) => vec![PlayAction::Launch],
             _ => Vec::new(),
         };
 
-        launch.into_iter().chain([PlayFocus::OpenFolder]).collect()
+        launch.into_iter().chain([PlayAction::OpenFolder]).collect()
+    }
+
+    pub fn own_files_to_ask_about(&self) -> Option<&OwnFiles> {
+        match &self.question {
+            Some(Question::OwnFiles(own)) if !self.is_building => Some(own),
+            Some(Question::OwnFiles(_) | Question::PlayUndoesChanges) | None => None,
+        }
+    }
+
+    pub fn actions_under_the_changes(&self) -> Vec<PlayAction> {
+        let mut actions = Vec::new();
+        if self.picked_count() > 0 {
+            actions.push(PlayAction::Pull);
+        }
+        if matches!(self.question, Some(Question::PlayUndoesChanges)) && !self.is_building {
+            actions.push(PlayAction::PlayAnyway);
+        }
+
+        actions
+    }
+
+    pub fn shows_the_files_of(&self, change: &Change) -> bool {
+        change.can_be_taken_file_by_file() && self.unfolded.contains(&change.path)
     }
 
     fn change_rows(&self) -> Vec<Vec<PlayFocus>> {
@@ -238,7 +270,7 @@ impl PlaySession {
 
         for change in self.listed_changes() {
             rows.push(vec![PlayFocus::Change(change.path.clone())]);
-            if change.can_be_taken_file_by_file() && self.unfolded.contains(&change.path) {
+            if self.shows_the_files_of(change) {
                 let files = change.files.iter().cloned();
                 rows.extend(files.map(|file| vec![PlayFocus::File(file)]));
             }
@@ -248,23 +280,19 @@ impl PlaySession {
     }
 
     pub fn focus_rows(&self) -> Vec<Vec<PlayFocus>> {
+        let buttons = |actions: &[PlayAction]| -> Vec<PlayFocus> {
+            actions.iter().copied().map(PlayFocus::Action).collect()
+        };
         let mut rows = vec![vec![PlayFocus::Instance]];
-        if matches!(self.question, Some(Question::OwnFiles(_))) && !self.is_building {
-            rows.push(vec![PlayFocus::Keep, PlayFocus::Replace]);
+        if self.own_files_to_ask_about().is_some() {
+            rows.push(buttons(&PlayAction::ABOUT_OWN_FILES));
 
             return rows;
         }
-        rows.push(self.buttons());
+        rows.push(buttons(&self.game_actions()));
         rows.extend(self.backup.is_some().then(|| vec![PlayFocus::Backup]));
         rows.extend(self.change_rows());
-
-        let mut under_the_changes = Vec::new();
-        if self.picked_count() > 0 {
-            under_the_changes.push(PlayFocus::Pull);
-        }
-        if matches!(self.question, Some(Question::PlayUndoesChanges)) && !self.is_building {
-            under_the_changes.push(PlayFocus::PlayAnyway);
-        }
+        let under_the_changes = buttons(&self.actions_under_the_changes());
         if !under_the_changes.is_empty() {
             rows.push(under_the_changes);
         }
@@ -293,10 +321,11 @@ impl PlaySession {
 
         match (&self.question, &self.game) {
             (Some(Question::PlayUndoesChanges), _) => first_change(),
-            (_, Game::Running(_)) => first_change().or(Some(PlayFocus::OpenFolder)),
-            _ => focuses
-                .contains(&PlayFocus::Launch)
-                .then_some(PlayFocus::Launch),
+            (_, Game::Running(_)) => {
+                first_change().or(Some(PlayFocus::Action(PlayAction::OpenFolder)))
+            }
+            _ => Some(PlayFocus::Action(PlayAction::Launch))
+                .filter(|launch| focuses.contains(launch)),
         }
     }
 
