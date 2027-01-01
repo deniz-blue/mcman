@@ -20,8 +20,6 @@ use crate::{
 #[async_trait]
 impl ResolveAddon for HangarAddon {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
-        let way_out = "Hangar only has plugins, so move it to `plugins/`.";
-        context.refuse_mods_folder(&self.project, way_out)?;
         let lookup = HangarLookup {
             context,
             addon: self,

@@ -10,8 +10,8 @@ const OVERWRITE: &str = "meta:overwrite";
 const YOUR_OWN_FILES: [&str; 2] = ["file", "folder"];
 const FOLDERS: &str = "## Mods and plugins
 
-In `mods/` you get builds for mod loaders, and in `plugins/` builds for plugin servers. \
-Anywhere else, a project that has both is refused until you move it there or set `loader=`.
+The build is picked for your pack's loaders, whatever the folder. A project with builds \
+both for a mod loader and for a plugin server is refused until you set `loader=`.
 ";
 
 pub fn pages(node: &NodeDescription) -> Vec<ReferencePage> {

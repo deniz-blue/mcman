@@ -81,6 +81,59 @@ pub(crate) fn download_url_of(file: &CurseForgeFile, name: &str) -> Result<Strin
     })
 }
 
+impl ResolveContext<'_> {
+    async fn curseforge_project(
+        &self,
+        client: &CurseForgeClient,
+        written: &str,
+    ) -> Result<CurseForgeMod, ProviderError> {
+        let not_found = || ProviderError::NotFound {
+            kind: "CurseForge project",
+            name: written.to_owned(),
+        };
+        if let Ok(id) = written.parse() {
+            return client.mod_by_id(id).await?.ok_or_else(not_found);
+        }
+        let mut found = client.mods_with_slug(written).await?;
+        let declared = Platform::loaders(self.platforms);
+        let loads = |kind: ProjectKind| match kind {
+            ProjectKind::Mod | ProjectKind::Plugin => declared
+                .iter()
+                .any(|loader| ProjectKind::of_loader(loader) == Some(kind)),
+            ProjectKind::ResourcePack | ProjectKind::Shader | ProjectKind::DataPack => true,
+        };
+        let kind_of = |project: &CurseForgeMod| {
+            let class = project.class_id?;
+
+            ProjectKind::ALL
+                .into_iter()
+                .find(|kind| class_of(*kind) == class)
+        };
+        if found.iter().any(|it| kind_of(it).is_some_and(loads)) {
+            found.retain(|it| kind_of(it).is_some_and(loads));
+        } else if found.iter().any(|it| kind_of(it).is_some()) {
+            found.retain(|it| kind_of(it).is_some());
+        }
+        if found.len() > 1 {
+            let named: Vec<String> = found
+                .iter()
+                .map(|it| {
+                    let kind = kind_of(it).map_or("project", ProjectKind::name);
+
+                    format!("{kind} {}", it.id)
+                })
+                .collect();
+
+            return Err(ProviderError::AmbiguousSlug {
+                name: written.to_owned(),
+                projects: named.join(", "),
+            });
+        }
+
+        found.pop().ok_or_else(not_found)
+    }
+}
+
 struct CurseForgeLookup<'a> {
     context: &'a ResolveContext<'a>,
     addon: &'a CurseForgeAddon,
@@ -97,9 +150,7 @@ impl<'a> CurseForgeLookup<'a> {
         let client = client.ok_or_else(|| ProviderError::NoCurseForgeKey {
             name: addon.project.clone(),
         })?;
-        let declared = Platform::loaders(context.platforms);
-        let kind = ProjectKind::in_folder(&context.folder.to_string(), &declared);
-        let project = find_project(&client, &addon.project, class_of(kind)).await?;
+        let project = context.curseforge_project(&client, &addon.project).await?;
 
         Ok(Self {
             context,
@@ -133,7 +184,7 @@ impl<'a> CurseForgeLookup<'a> {
 
     async fn latest_file(&self, channel: Channel) -> Result<CurseForgeFile, ProviderError> {
         let minecraft = self.context.minecraft_version()?;
-        let loaders = self.loaders()?;
+        let loaders = self.loaders();
         let least_stable = release_type_of(channel);
         let runs = |file: &CurseForgeFile| {
             loaders.is_empty()
@@ -153,40 +204,15 @@ impl<'a> CurseForgeLookup<'a> {
             .filter(|file| u8::from(file.release_type) <= u8::from(least_stable))
             .filter(runs)
             .max_by_key(|file| file.id)
-            .ok_or_else(|| self.none_fits(&loaders))
+            .ok_or_else(|| ProviderError::NoMatchingVersion {
+                requested: self.addon.version_request().label().to_owned(),
+            })
     }
 
-    fn loaders(&self) -> Result<Vec<String>, ProviderError> {
-        let here = self.context.folder_on_platforms();
-
+    fn loaders(&self) -> Vec<String> {
         match self.project.class_id {
-            Some(CurseForgeClass::Mods) => here.loaders_in_folder(),
-            Some(CurseForgeClass::BukkitPlugins)
-                if here.mod_or_plugin_folder() == Some(ProjectKind::Mod) =>
-            {
-                Err(self.no_build(ProjectKind::Mod))
-            }
-            _ => Ok(Vec::new()),
-        }
-    }
-
-    fn no_build(&self, kind: ProjectKind) -> ProviderError {
-        let way_out = "Move it to the folder its builds are for.";
-
-        let here = self.context.folder_on_platforms();
-
-        here.no_build(kind, &self.project.slug, way_out)
-    }
-
-    fn none_fits(&self, loaders: &[String]) -> ProviderError {
-        let here = self.context.folder_on_platforms();
-
-        if let Some(kind) = here.narrowed_by_folder(loaders) {
-            return self.no_build(kind);
-        }
-
-        ProviderError::NoMatchingVersion {
-            requested: self.addon.version_request().label().to_owned(),
+            Some(CurseForgeClass::Mods) => Platform::loaders(self.context.platforms),
+            _ => Vec::new(),
         }
     }
 

@@ -40,7 +40,7 @@ use file "./options.txt" meta:overwrite=#false  // players keep theirs
 
 ## Mods and plugins
 
-In `mods/` you get builds for mod loaders, and in `plugins/` builds for plugin servers. Anywhere else, a project that has both is refused until you move it there or set `loader=`.
+The build is picked for your pack's loaders, whatever the folder. A project with builds both for a mod loader and for a plugin server is refused until you set `loader=`.
 
 ## Options
 

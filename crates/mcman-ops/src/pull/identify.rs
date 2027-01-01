@@ -4,14 +4,10 @@ use mcman_api::modrinth::{
     ModrinthFile, ModrinthHashAlgorithm, ModrinthProject, ModrinthProjectId, ModrinthVersion,
 };
 use mcman_edit::ReleaseFile;
-use mcman_io::{
-    checksum::{ChecksumAlgorithm, ChecksumHasher},
-    relative_path::RelativePath,
-};
+use mcman_io::checksum::{ChecksumAlgorithm, ChecksumHasher};
 use mcman_model::{
     addons::{modrinth::ModrinthAddon, AddonSource},
     platform::Platform,
-    project_kind::ProjectKind,
 };
 use mcman_store::ObjectKey;
 use mcman_types::Side;
@@ -127,16 +123,9 @@ impl OnModrinth {
         })
     }
 
-    pub fn addon_for(
-        &self,
-        directory: &RelativePath,
-        platforms: &[Platform],
-    ) -> Option<AddonSource> {
+    pub fn addon_for(&self, platforms: &[Platform]) -> Option<AddonSource> {
         let file = self.file()?;
-        let wanted = ProjectKind::loaders_fitting_folder(
-            &directory.to_string(),
-            &Platform::loaders(platforms),
-        );
+        let wanted = Platform::loaders(platforms);
         let is_offered = wanted.is_empty()
             || self
                 .version

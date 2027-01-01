@@ -120,12 +120,7 @@ async fn used_pack(
     }
     let wanted = modpack_of(context.app, source).await?;
 
-    let root = RelativePath::root();
-    let context = ResolveContext {
-        folder: &root,
-        ..*context
-    };
-    let mut resolved = wanted.resolve(&context).await?;
+    let mut resolved = wanted.resolve(context).await?;
     if let AddonSource::CurseForge(addon) = &mut resolved.resolved {
         addon.project = source.name();
     }

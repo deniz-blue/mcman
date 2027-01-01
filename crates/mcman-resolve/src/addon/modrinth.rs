@@ -29,7 +29,7 @@ use mcman_model::{
 };
 
 use crate::{
-    addon::{folder_on_platforms::FolderOnPlatforms, ResolveAddon, ResolveContext, ResolvedAddon},
+    addon::{ResolveAddon, ResolveContext, ResolvedAddon},
     context::AppContext,
     error::ProviderError,
     modrinth_updates::UpdateFilters,
@@ -39,8 +39,7 @@ use crate::{
 #[async_trait]
 impl ResolveAddon for ModrinthAddon {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
-        let place = context.folder_on_platforms();
-        let lookup = ModrinthLookup::new(context.app, self, &place)?;
+        let lookup = ModrinthLookup::new(context.app, self, context.platforms)?;
         let version = lookup.chosen_version().await?;
 
         lookup.resolved(&version).await
@@ -50,7 +49,7 @@ impl ResolveAddon for ModrinthAddon {
 pub struct ModrinthLookup<'a> {
     app: &'a AppContext,
     addon: &'a ModrinthAddon,
-    place: &'a FolderOnPlatforms,
+    platforms: &'a [Platform],
     client: ModrinthClient,
     loaders: Vec<String>,
 }
@@ -59,20 +58,20 @@ impl<'a> ModrinthLookup<'a> {
     pub fn new(
         app: &'a AppContext,
         addon: &'a ModrinthAddon,
-        place: &'a FolderOnPlatforms,
+        platforms: &'a [Platform],
     ) -> Result<Self, ProviderError> {
-        if place.platforms.is_empty() {
+        if platforms.is_empty() {
             return Err(ProviderError::PlatformRequired);
         }
         let loaders = match &addon.loader {
             Some(loader) => vec![loader.clone()],
-            None => place.loaders_in_folder()?,
+            None => Platform::loaders(platforms),
         };
 
         Ok(Self {
             app,
             addon,
-            place,
+            platforms,
             client: app.modrinth(),
             loaders,
         })
@@ -99,7 +98,7 @@ impl<'a> ModrinthLookup<'a> {
         } else {
             held.version_type
         };
-        let minecraft = Platform::minecraft_version(&self.place.platforms);
+        let minecraft = Platform::minecraft_version(self.platforms);
 
         UpdateFilters {
             loaders: self.loaders.clone(),
@@ -145,7 +144,7 @@ impl<'a> ModrinthLookup<'a> {
     }
 
     fn query(&self) -> ModrinthVersionQuery {
-        let minecraft = Platform::minecraft_version(&self.place.platforms);
+        let minecraft = Platform::minecraft_version(self.platforms);
         let game_versions = match self.addon.version_request() {
             VersionRequest::Exact(_) => Vec::new(),
             VersionRequest::Latest(_) => minecraft.map(str::to_owned).into_iter().collect(),
@@ -164,9 +163,8 @@ impl<'a> ModrinthLookup<'a> {
             .iter()
             .position(|version| answers(version, request))
             .ok_or_else(|| self.none_fits())?;
-        let takes_either =
-            self.addon.loader.is_none() && self.place.mod_or_plugin_folder().is_none();
-        if takes_either && leaves_out_a_kind(&versions[position], versions, request, &self.loaders)
+        if self.addon.loader.is_none()
+            && leaves_out_a_kind(&versions[position], versions, request, &self.loaders)
         {
             return Err(ProviderError::ModOrPlugin {
                 name: self.addon.id.clone(),
@@ -177,18 +175,8 @@ impl<'a> ModrinthLookup<'a> {
     }
 
     fn none_fits(&self) -> ProviderError {
-        let narrowed = self.place.narrowed_by_folder(&self.loaders);
-        let requested = self.addon.version_request().label();
-
-        let error = match narrowed.filter(|_| self.addon.loader.is_none()) {
-            Some(kind) => {
-                let way_out = "Set `loader=` to take another build.";
-
-                self.place.no_build(kind, &self.addon.id, way_out)
-            }
-            None => ProviderError::NoMatchingVersion {
-                requested: requested.to_owned(),
-            },
+        let error = ProviderError::NoMatchingVersion {
+            requested: self.addon.version_request().label().to_owned(),
         };
 
         match self.addon.version.as_deref() {

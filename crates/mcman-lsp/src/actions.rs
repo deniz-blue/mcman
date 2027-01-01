@@ -76,7 +76,7 @@ async fn pin(context: &AppContext, entries: &PackEntries, entry: &Entry) -> Opti
     let header = entries.header();
     let loaders = match &modrinth.loader {
         Some(loader) => vec![loader.clone()],
-        None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
+        None => header.loaders.clone(),
     };
     let locked = entry.modrinth_version_id();
     let request = locked.map_or_else(|| entry.version_request(), VersionRequest::Exact);

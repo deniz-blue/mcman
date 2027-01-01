@@ -5,13 +5,13 @@ use mcman_api::{
     ApiError,
 };
 use mcman_edit::{Entry, PackHeader, ReleaseFile};
-use mcman_io::relative_path::RelativePath;
 use mcman_model::{
     addons::modrinth::{looks_like_version_id, ModrinthAddon},
+    platform::Platform,
     satisfies::exact_version,
 };
 use mcman_resolve::{
-    addon::{folder_on_platforms::FolderOnPlatforms, modrinth::ModrinthLookup},
+    addon::modrinth::ModrinthLookup,
     concurrency::join_at_most,
     context::{AppContext, CONCURRENCY},
     error::ProviderError,
@@ -24,7 +24,7 @@ use crate::{additions::required_by, releases::release_of};
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct EntryKey {
     addon: ModrinthAddon,
-    place: FolderOnPlatforms,
+    platforms: Vec<Platform>,
     follows_latest: bool,
 }
 
@@ -35,10 +35,7 @@ impl EntryKey {
 
         Some(EntryKey {
             addon,
-            place: FolderOnPlatforms {
-                platforms: header.platforms.clone(),
-                folder: RelativePath::parse(&entry.folder).unwrap_or_default(),
-            },
+            platforms: header.platforms.clone(),
             follows_latest: entry.follows_latest(),
         })
     }
@@ -84,7 +81,7 @@ struct Choice<'a> {
 
 impl<'a> Choice<'a> {
     async fn of(ctx: &'a AppContext, key: &'a EntryKey) -> Result<Self, ProviderError> {
-        let lookup = ModrinthLookup::new(ctx, &key.addon, &key.place)?;
+        let lookup = ModrinthLookup::new(ctx, &key.addon, &key.platforms)?;
         let version = lookup.chosen_version().await?;
 
         Ok(Self { lookup, version })

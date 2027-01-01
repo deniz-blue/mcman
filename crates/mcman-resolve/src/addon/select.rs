@@ -1,5 +1,5 @@
 use glob::Pattern;
-use mcman_model::project_kind::ProjectKind;
+use mcman_model::{platform::Platform, project_kind::ProjectKind};
 
 use crate::{addon::ResolveContext, error::ProviderError};
 
@@ -11,20 +11,22 @@ impl ResolveContext<'_> {
         requested: Option<&str>,
         property: &'static str,
     ) -> Result<&'a T, ProviderError> {
-        let here = self.folder_on_platforms();
-        let Some(kind) = here.mod_or_plugin_folder() else {
-            return select_by_name(files, name_of, requested, property);
-        };
+        let loaders = Platform::loaders(self.platforms);
+        let served: Vec<ProjectKind> = loaders
+            .iter()
+            .filter_map(|loader| ProjectKind::of_loader(loader))
+            .collect();
         let fitting: Vec<&T> = files
             .iter()
-            .filter(|file| !is_named_for_another_kind(name_of(file), kind))
+            .filter(|file| !is_jar_for_another_kind(name_of(file), &served))
             .collect();
 
         if fitting.is_empty() && requested.is_none() {
             if let Some(file) = files.first() {
-                let way_out = format!("Name one with `{property}=` to take it anyway.");
-
-                return Err(here.no_build(kind, name_of(file), way_out));
+                return Err(ProviderError::NoBuildForPlatforms {
+                    file: name_of(file).to_owned(),
+                    property,
+                });
             }
         }
 
@@ -36,13 +38,16 @@ impl ResolveContext<'_> {
     }
 }
 
-fn is_named_for_another_kind(file: &str, kind: ProjectKind) -> bool {
-    let named: Vec<ProjectKind> = file
+fn is_jar_for_another_kind(file: &str, served: &[ProjectKind]) -> bool {
+    let Some(name) = file.strip_suffix(".jar") else {
+        return false;
+    };
+    let named: Vec<ProjectKind> = name
         .split(|character: char| !character.is_ascii_alphanumeric())
         .filter_map(|word| ProjectKind::of_loader(&word.to_ascii_lowercase()))
         .collect();
 
-    !named.is_empty() && !named.contains(&kind)
+    !served.is_empty() && !named.is_empty() && !named.iter().any(|kind| served.contains(kind))
 }
 
 pub fn select_by_name<'a, T>(

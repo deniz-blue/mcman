@@ -119,12 +119,10 @@ async fn resolved_once(
     manifest: &Path,
 ) -> Result<NewAddon> {
     let into = kind.install_folder(addon.kind());
-    let folder = RelativePath::parse(into).into_diagnostic()?;
     let context = ResolveContext {
         app: ctx,
         manifest: &Location::Path(manifest.to_owned()),
         platforms: &header.platforms,
-        folder: &folder,
         this_run: &FetchedThisRun::default(),
         parent: &TaskHandle::silent(),
     };

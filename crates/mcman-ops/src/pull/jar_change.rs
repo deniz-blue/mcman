@@ -245,7 +245,7 @@ impl ChangedJar {
             .jar
             .on_modrinth
             .as_ref()
-            .and_then(|found| found.addon_for(&directory, next_build.platforms));
+            .and_then(|found| found.addon_for(next_build.platforms));
         if let Some(source) = source {
             return Ok(NewUse {
                 file: Some(self.file),

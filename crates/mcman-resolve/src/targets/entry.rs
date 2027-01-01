@@ -30,7 +30,6 @@ pub(super) trait ResolvableEntry: PartialEq {
     fn span(&self) -> SourceSpan;
     fn reads_local_files(&self) -> bool;
     fn platforms(&self) -> &[Platform];
-    fn folder(&self) -> &RelativePath;
     async fn resolve(
         &self,
         context: &ResolveContext<'_>,
@@ -49,7 +48,6 @@ impl ResolveRun<'_> {
                 app: self.app,
                 manifest: self.manifest,
                 platforms: key.platforms(),
-                folder: key.folder(),
                 this_run: self.this_run,
                 parent: task,
             };
@@ -103,10 +101,6 @@ impl ResolvableEntry for AddonKey<'_> {
 
     fn platforms(&self) -> &[Platform] {
         &self.platforms
-    }
-
-    fn folder(&self) -> &RelativePath {
-        self.folder
     }
 
     async fn resolve(
@@ -173,10 +167,6 @@ impl ResolvableEntry for IncludeKey<'_> {
         &self.platforms
     }
 
-    fn folder(&self) -> &RelativePath {
-        self.folder
-    }
-
     async fn resolve(
         &self,
         context: &ResolveContext<'_>,
@@ -239,10 +229,6 @@ impl ResolvableEntry for PackageKey<'_> {
 
     fn platforms(&self) -> &[Platform] {
         &self.platforms
-    }
-
-    fn folder(&self) -> &RelativePath {
-        self.folder
     }
 
     async fn resolve(

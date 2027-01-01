@@ -53,7 +53,7 @@ impl Surroundings {
     pub fn loaders(&self, chosen: Option<&str>) -> Vec<String> {
         match chosen {
             Some(loader) => vec![loader.to_owned()],
-            None => ProjectKind::loaders_for_folder(&self.folder, &self.platform_loaders()),
+            None => self.platform_loaders(),
         }
     }
 }

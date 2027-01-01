@@ -53,12 +53,10 @@ impl ManifestFromPack {
         let details = read_pack_details(ctx, manifest, include.kind(), pack).await?;
         let platforms = platforms_of_loader_versions(&details.loader_versions)?;
         let this_run = FetchedThisRun::default();
-        let root = RelativePath::root();
         let context = ResolveContext {
             app: ctx,
             manifest,
             platforms: &[],
-            folder: &root,
             this_run: &this_run,
             parent,
         };

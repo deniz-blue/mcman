@@ -26,8 +26,6 @@ use crate::{
 #[async_trait]
 impl ResolveAddon for SpigotAddon {
     async fn resolve(&self, context: &ResolveContext<'_>) -> Result<ResolvedAddon, ProviderError> {
-        let way_out = "SpigotMC only has plugins, so move it to `plugins/`.";
-        context.refuse_mods_folder(&self.resource, way_out)?;
         let lookup = SpigotLookup::new(context, self).await?;
 
         let version = lookup.version().await?;

@@ -211,31 +211,25 @@ pub enum ProviderError {
         property: &'static str,
     },
 
-    #[error("`{folder}/` is for {kind}s, and no {needed} is declared here")]
+    #[error("`{file}` is not built for the loaders declared here")]
     #[diagnostic(
-        code(mcman::no_platform_for_folder),
-        help("Declare one, or move the entry.")
+        code(mcman::no_build_for_platforms),
+        help("Name one with `{property}=` to take it anyway.")
     )]
-    NoPlatformForFolder {
-        folder: String,
-        kind: &'static str,
-        needed: &'static str,
+    NoBuildForPlatforms {
+        file: String,
+        property: &'static str,
     },
 
-    #[error("`{folder}/` is for {kind}s, and `{name}` has no {kind} build to use")]
-    #[diagnostic(code(mcman::no_build_for_folder), help("{way_out}"))]
-    NoBuildForFolder {
-        folder: Box<str>,
-        kind: &'static str,
-        name: Box<str>,
-        way_out: String,
-    },
+    #[error("`{name}` is more than one CurseForge project: {projects}")]
+    #[diagnostic(
+        code(mcman::ambiguous_slug),
+        help("Write the numeric id of the one you want.")
+    )]
+    AmbiguousSlug { name: String, projects: String },
 
     #[error("`{name}` has builds for mod loaders and for plugin servers")]
-    #[diagnostic(
-        code(mcman::mod_or_plugin),
-        help("Put it in `mods/` or `plugins/`, or set `loader=`.")
-    )]
+    #[diagnostic(code(mcman::mod_or_plugin), help("Set `loader=`."))]
     ModOrPlugin { name: String },
 
     #[error("this is built from source, so it cannot be used inside a `package`")]

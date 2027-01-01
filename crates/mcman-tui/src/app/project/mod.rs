@@ -204,7 +204,7 @@ impl ProjectView {
         let header = pack.header_of(Some(entry));
         let loaders = match loader {
             Some(loader) => vec![loader],
-            None => ProjectKind::loaders_for_folder(&entry.folder, &header.loaders),
+            None => header.loaders.clone(),
         };
         let kind = ProjectKind::in_folder(&entry.folder, &header.loaders);
         let request = page_request(addon, kind, loaders, &header);

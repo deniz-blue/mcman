@@ -10,7 +10,7 @@ pub enum ProjectKind {
 }
 
 impl ProjectKind {
-    const ALL: [Self; 5] = [
+    pub const ALL: [Self; 5] = [
         Self::Mod,
         Self::Plugin,
         Self::ResourcePack,
@@ -22,10 +22,6 @@ impl ProjectKind {
         folder
             .rsplit('/')
             .find_map(|segment| Self::ALL.into_iter().find(|kind| kind.folder() == segment))
-    }
-
-    pub fn mod_or_plugin_folder(folder: &str) -> Option<Self> {
-        Self::named_by_folder(folder).filter(|kind| matches!(kind, Self::Mod | Self::Plugin))
     }
 
     // Sponge loads plugins from `mods/` before API 8 and from `plugins/` since, so it is neither.
@@ -48,22 +44,6 @@ impl ProjectKind {
         } else {
             Self::Mod
         })
-    }
-
-    pub fn loaders_for_folder(folder: &str, declared: &[String]) -> Vec<String> {
-        match Self::named_by_folder(folder) {
-            Some(kind) => kind.loaders(declared),
-            None => declared.to_vec(),
-        }
-    }
-
-    pub fn loaders_fitting_folder(folder: &str, declared: &[String]) -> Vec<String> {
-        let kind = Self::mod_or_plugin_folder(folder);
-        let fits = |loader: &&String| {
-            kind.is_none_or(|kind| Self::of_loader(loader).is_none_or(|of| of == kind))
-        };
-
-        declared.iter().filter(fits).cloned().collect()
     }
 
     pub fn own_loaders(self, declared: &[String]) -> Vec<String> {
