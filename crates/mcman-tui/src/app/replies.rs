@@ -1,16 +1,7 @@
-use std::path::Path;
-
-use mcman_editing::{
-    open::OpenPack,
-    save::{LockProblem, SavePlan},
-};
-use mcman_resolve::broken::BrokenEntrySummary;
+use mcman_editing::open::OpenPack;
 
 use crate::{
-    app::{
-        pages::{DiffPage, PageRequest},
-        AfterSaving, App, Page,
-    },
+    app::{pages::PageRequest, App},
     icons::Icon,
     worker::Reply,
 };
@@ -51,22 +42,7 @@ impl App {
             Reply::Counted(folder, count) => self.pack.disk.counted(folder, count),
             Reply::Sized(file, size) => self.sized(file, size),
             Reply::Downloaded(saved) => self.downloaded(saved),
-            Reply::SavePlanned(planned) => self.on_save_planned(planned),
-            Reply::Saved(saved) => {
-                self.jobs.busy = None;
-                match saved {
-                    Ok(pack) => {
-                        self.reopened(pack);
-                        self.carry_on_after_saving();
-                    }
-                    Err(error) => {
-                        self.jobs.after_saving = None;
-                        self.ui.complain(error);
-                    }
-                }
-            }
             Reply::Play(generation, reply) => self.play_answered(generation, reply),
-            Reply::SavedAs(output, saved) => self.saved_as(&output, saved),
             Reply::Reloaded(reloaded) => self.reloaded(reloaded),
         }
     }
@@ -83,35 +59,6 @@ impl App {
         self.carry_out(asked_by_the_top_page);
     }
 
-    fn on_save_planned(&mut self, planned: Result<SavePlan, String>) {
-        self.jobs.busy = None;
-        match planned {
-            Ok(plan) if plan.changes.is_empty() => {
-                let then = self.jobs.after_saving.take();
-                match plan.lock_problem {
-                    Some(problem) => {
-                        let lines = lines_about(&problem, self.ui.most_entries_in_a_notice());
-                        self.ui.complain(lines.join("\n"));
-                    }
-                    None if matches!(then, Some(AfterSaving::Quit)) => self.ui.quit(),
-                    None => self.ui.say(Icon::Done, "nothing to save"),
-                }
-            }
-            Ok(plan) if self.is_on_tree() && !self.ui.asking_to_quit => {
-                self.tree.typing_filter = false;
-                self.open_page(Page::Diff(Box::new(DiffPage { plan, scroll: 0 })));
-                if !self.ui.settings.preview_before_saving {
-                    self.confirm_save();
-                }
-            }
-            Ok(_) => self.jobs.after_saving = None,
-            Err(error) => {
-                self.jobs.after_saving = None;
-                self.ui.complain(error);
-            }
-        }
-    }
-
     fn reloaded(&mut self, reloaded: Result<OpenPack, String>) {
         self.jobs.busy = None;
         match reloaded {
@@ -123,7 +70,7 @@ impl App {
         }
     }
 
-    fn adopt(&mut self, pack: OpenPack) {
+    pub(super) fn adopt(&mut self, pack: OpenPack) {
         self.back_to(0);
         self.replace_the_pack(pack);
     }
@@ -138,63 +85,5 @@ impl App {
         self.pack.disk.forget_what_was_read();
         self.identify_files();
         self.reread();
-    }
-
-    fn saved_as(&mut self, output: &Path, saved: Result<OpenPack, String>) {
-        self.jobs.busy = None;
-        match saved {
-            Ok(pack) => {
-                self.pack.file = pack.file.clone();
-                self.adopt(pack);
-                self.ui
-                    .say(Icon::Done, &format!("saved as {}", output.display()));
-            }
-            Err(error) => self.ui.complain(error),
-        }
-    }
-
-    fn reopened(&mut self, pack: OpenPack) {
-        self.adopt(pack);
-        match self.jobs.lock_problem.take() {
-            Some(problem) => {
-                let lines = lines_about(&problem, self.ui.most_entries_in_a_notice());
-                self.ui.complain(format!("saved, but {}", lines.join("\n")));
-            }
-            None => self.ui.say(Icon::Done, "saved"),
-        }
-    }
-}
-
-pub(crate) fn lines_about(problem: &LockProblem, most_entries: usize) -> Vec<String> {
-    let entries = match problem {
-        LockProblem::LockfileNotUpdated(reason) => {
-            return vec![format!("mcman.lock not updated: {reason}")]
-        }
-        LockProblem::EntriesNotLocked(entries) => entries,
-    };
-
-    let mut lines = vec!["not in mcman.lock:".to_owned()];
-    let listed = entries.iter().take(most_entries);
-    lines.extend(listed.map(|entry| format!("  {}", described(entry))));
-    if entries.len() > most_entries {
-        lines.push(format!("  and {} more", entries.len() - most_entries));
-    }
-
-    let mut helps: Vec<&str> = Vec::new();
-    for help in entries.iter().filter_map(|entry| entry.help.as_deref()) {
-        if !helps.contains(&help) {
-            helps.push(help);
-        }
-    }
-    lines.extend(helps.into_iter().map(|help| format!("  {help}")));
-
-    lines
-}
-
-fn described(entry: &BrokenEntrySummary) -> String {
-    if entry.reason.starts_with(&format!("`{}`", entry.name)) {
-        entry.reason.clone()
-    } else {
-        format!("{}: {}", entry.name, entry.reason)
     }
 }

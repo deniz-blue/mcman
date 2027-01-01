@@ -9,12 +9,12 @@ use mcman_model::addons::{modrinth::ModrinthAddon, AddonMeta};
 
 use crate::{
     app::{
-        commands::Screen, contents_summary, looked_up::Lookup, pages::DiffPage, AfterSaving, App,
-        Page, PageRow, SideOf, SideSetting, SAVING,
+        commands::Screen, contents_summary, looked_up::Lookup, App, Page, PageRow, SideOf,
+        SideSetting,
     },
     file_preview::PreviewedFile,
     icons::Icon,
-    worker::{SaveCommand, WorkerRequest},
+    worker::WorkerRequest,
 };
 
 impl App {
@@ -295,37 +295,6 @@ impl App {
         self.edit_all(ids.into_iter().map(|id| Edit::Remove { id }));
         if let (Some(text), None) = (took_more, &self.ui.notice) {
             self.ui.say(Icon::Done, &text);
-        }
-    }
-
-    pub(crate) fn save(&mut self, then: Option<AfterSaving>) {
-        if self.jobs.busy.is_some() {
-            return;
-        }
-        if !self.is_unsaved() {
-            self.ui.say(Icon::Done, "nothing to save");
-            return;
-        }
-        self.jobs.after_saving = then;
-        self.jobs.busy = Some("preparing");
-        self.jobs.ask(WorkerRequest::Save(SaveCommand::Plan {
-            file: self.pack.file.clone(),
-            document: self.pack.document.duplicate(),
-        }));
-    }
-
-    pub(crate) fn confirm_save(&mut self) {
-        if !matches!(self.page(), Some(Page::Diff(_))) {
-            return;
-        }
-        if let Some(Page::Diff(shown)) = self.pages.pop() {
-            let DiffPage { plan, .. } = *shown;
-            self.jobs.busy = Some(SAVING);
-            self.jobs.lock_problem = plan.lock_problem.clone();
-            self.jobs.ask(WorkerRequest::Save(SaveCommand::Write {
-                file: self.pack.file.clone(),
-                plan,
-            }));
         }
     }
 }

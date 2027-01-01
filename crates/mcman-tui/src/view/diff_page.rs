@@ -7,7 +7,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{pages::DiffPage, replies::lines_about, App, Page},
+    app::{pages::DiffPage, saving::lines_about, App, Page},
     diff::{self, LineKind},
     view::{bold, text::last_scroll},
 };

@@ -1,35 +1,24 @@
 use std::borrow::Borrow;
-use std::{
-    collections::HashMap,
-    future::Future,
-    path::{Path, PathBuf},
-    pin::Pin,
-    sync::mpsc::Sender,
-};
+use std::{collections::HashMap, future::Future, path::PathBuf, pin::Pin, sync::mpsc::Sender};
 
 use mcman_check::{report::check_targets, summary::CheckSummary};
-use mcman_edit::{Entry, OnDisk, PackDocument, PackHeader, ReleaseFile};
+use mcman_edit::{Entry, OnDisk, PackHeader, ReleaseFile};
 use mcman_editing::{
     describe::{self, listed_addons, Descriptions},
     download::download_release,
     lookup::{look_up, VersionsByEntry},
     open::{open_pack, OpenPack},
     picture::picture_bytes,
-    save::{plan_save, write_pack, SavePlan},
-    save_as,
 };
 use mcman_io::fs::{count_files_under, GIT_DIRECTORY};
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
-use mcman_ops::{
-    convert::pack_file::{pack_at, PackFile},
-    project::targets,
-};
+use mcman_ops::{convert::pack_file::PackFile, project::targets};
 use mcman_output::TaskReporter;
 use mcman_resolve::{
     context::AppContext, modrinth_versions::identify_files, project::Project, reuse::LockfileReuse,
     selection::TargetSelection,
 };
-use miette::{miette, Report};
+use miette::Report;
 use ratatui_image::sliced::SlicedProtocol;
 use tokio::{
     runtime,
@@ -61,7 +50,6 @@ pub enum WorkerRequest {
         painter: Painter,
     },
     Disk(DiskRead),
-    Save(SaveCommand),
     Download {
         release: ReleaseFile,
         folder: PathBuf,
@@ -74,22 +62,6 @@ pub enum DiskRead {
     List(PathBuf),
     Count(PathBuf),
     Size(PathBuf),
-}
-
-pub enum SaveCommand {
-    Plan {
-        file: PackFile,
-        document: Box<dyn PackDocument>,
-    },
-    Write {
-        file: PackFile,
-        plan: SavePlan,
-    },
-    WriteAs {
-        file: PackFile,
-        document: Box<dyn PackDocument>,
-        output: PathBuf,
-    },
 }
 
 impl PlayCommand {
@@ -125,26 +97,6 @@ impl DiskRead {
     }
 }
 
-impl SaveCommand {
-    async fn answer(self, ctx: &AppContext) -> Reply {
-        match self {
-            Self::Plan { file, document } => {
-                let planned = plan_save(ctx, &file, document.as_ref()).await;
-                Reply::SavePlanned(planned.map_err(message))
-            }
-            Self::Write { file, plan } => Reply::Saved(save(file, plan).await.map_err(message)),
-            Self::WriteAs {
-                file,
-                document,
-                output,
-            } => {
-                let saved = save_and_open_as(ctx, &file, document.as_ref(), &output).await;
-                Reply::SavedAs(output, saved.map_err(message))
-            }
-        }
-    }
-}
-
 pub enum Reply {
     Delivered,
     Apply(Change),
@@ -155,9 +107,6 @@ pub enum Reply {
     Listed(PathBuf, Result<Vec<OnDisk>, String>),
     Counted(PathBuf, Result<usize, String>),
     Sized(PathBuf, Result<u64, String>),
-    SavePlanned(Result<SavePlan, String>),
-    Saved(Result<OpenPack, String>),
-    SavedAs(PathBuf, Result<OpenPack, String>),
     Downloaded(Result<PathBuf, String>),
     Play(u64, PlayReply),
     Reloaded(Result<OpenPack, String>),
@@ -263,7 +212,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
             Reply::Picture(key, painted)
         }
         WorkerRequest::Disk(read) => read.answer().await,
-        WorkerRequest::Save(save) => save.answer(ctx).await,
         WorkerRequest::Download { release, folder } => {
             let saved = download_release(ctx, &release, &folder).await;
             Reply::Downloaded(saved.map_err(message))
@@ -271,19 +219,6 @@ pub async fn answer(ctx: &AppContext, command: WorkerRequest) -> Reply {
         WorkerRequest::Play(command) => command.answer(ctx).await,
         WorkerRequest::Reload(file) => Reply::Reloaded(open_pack(file).map_err(message)),
     }
-}
-
-async fn save_and_open_as(
-    ctx: &AppContext,
-    file: &PackFile,
-    document: &dyn PackDocument,
-    output: &Path,
-) -> miette::Result<OpenPack> {
-    save_as::write(ctx, file, document, output, &TaskReporter::silent()).await?;
-    let saved = pack_at(output)
-        .ok_or_else(|| miette!("`{}` was written but does not open", output.display()))?;
-
-    open_pack(saved)
 }
 
 pub(crate) async fn build_target(
@@ -328,9 +263,4 @@ async fn paint(
     let picture = spawn_blocking(move || painter.paint(&bytes, &key));
 
     picture.await.map_err(|error| error.to_string())?
-}
-
-async fn save(file: PackFile, plan: SavePlan) -> miette::Result<OpenPack> {
-    write_pack(&file, &plan.changes).await?;
-    open_pack(file)
 }

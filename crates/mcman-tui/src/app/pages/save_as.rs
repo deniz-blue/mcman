@@ -31,10 +31,7 @@ use crate::{
         text::{ScrolledText, TextScroll},
         text_field,
     },
-    worker::{SaveCommand, WorkerRequest},
 };
-
-const SAVING_AS: &str = "saving";
 
 pub struct SaveAsPage {
     pub input: Input,
@@ -99,7 +96,7 @@ impl SaveAsPage {
         self.left_behind.clear();
     }
 
-    fn output_to_write(&mut self, pack: &KnownPack) -> Option<PathBuf> {
+    pub(crate) fn output_to_write(&mut self, pack: &KnownPack) -> Option<PathBuf> {
         let typed = self.input.value().trim();
         if typed.is_empty() {
             return None;
@@ -154,24 +151,6 @@ impl App {
         }
         let page = SaveAsPage::of(&self.pack);
         self.open_page(Page::SaveAs(Box::new(page)));
-    }
-
-    pub(crate) fn save_under_the_typed_name(&mut self) {
-        if self.jobs.busy.is_some() {
-            return;
-        }
-        let Some(Page::SaveAs(page)) = self.pages.last_mut() else {
-            return;
-        };
-        let Some(output) = page.output_to_write(&self.pack) else {
-            return;
-        };
-        self.jobs.busy = Some(SAVING_AS);
-        self.jobs.ask(WorkerRequest::Save(SaveCommand::WriteAs {
-            file: self.pack.file.clone(),
-            document: self.pack.document.duplicate(),
-            output,
-        }));
     }
 }
 
