@@ -87,7 +87,6 @@ impl SearchView<'_> {
         };
         let list = ResultList {
             results: &page.results,
-            added: &page.added,
             has_typed,
             position,
         };

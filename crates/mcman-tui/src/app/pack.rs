@@ -2,7 +2,10 @@ use std::{cell::RefCell, collections::HashMap, path::Path, rc::Rc, sync::Arc};
 
 use mcman_edit::{Entry, EntryField, EntryId, FieldKind, PackDocument, PackHeader};
 use mcman_editing::{lock::LockedVersions, open::OpenPack};
-use mcman_model::platform::{Platform, PlatformKind};
+use mcman_model::{
+    addons::AddonSource,
+    platform::{Platform, PlatformKind},
+};
 use mcman_ops::convert::pack_file::PackFile;
 
 use crate::app::{changes::problem_line, looked_up::LookedUp, Browsing, Disk};
@@ -17,6 +20,7 @@ pub(crate) struct KnownPack {
     pub problems: Vec<String>,
     pub top: Entry,
     pub looked_up: LookedUp,
+    pub added_while_searching: Vec<AddonSource>,
     pub disk: Disk,
     pub reached_by_targets: RefCell<HashMap<EntryId, Rc<[EntryId]>>>,
     pub browsing: Option<Browsing>,
@@ -34,6 +38,7 @@ impl KnownPack {
             entries: Vec::new(),
             problems: Vec::new(),
             looked_up: LookedUp::default(),
+            added_while_searching: Vec::new(),
             disk: Disk::default(),
             reached_by_targets: RefCell::default(),
             browsing: None,

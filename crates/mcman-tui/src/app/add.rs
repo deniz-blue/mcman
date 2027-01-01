@@ -80,11 +80,11 @@ impl App {
             results: Results::default(),
             due: None,
             opens_the_only_result: false,
-            added: Vec::new(),
             focus,
             beside: PagesBeside::default(),
         };
         add.search_after(Duration::ZERO);
+        self.pack.added_while_searching.clear();
         self.open_page(Page::Add(Box::new(add)));
     }
 

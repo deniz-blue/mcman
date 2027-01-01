@@ -5,10 +5,7 @@ use mcman_editing::{
     project_page::{PageRequest as ProjectPageRequest, ProjectPage},
     source_kind::SourceKind,
 };
-use mcman_model::{
-    addons::{AddonKind, AddonSource},
-    project_kind::ProjectKind,
-};
+use mcman_model::{addons::AddonKind, project_kind::ProjectKind};
 use ratatui::{layout::Rect, Frame};
 use tui_input::Input;
 
@@ -50,7 +47,6 @@ pub struct AddPage {
     pub results: Results,
     pub due: Option<Instant>,
     pub opens_the_only_result: bool,
-    pub added: Vec<AddonSource>,
     pub focus: AddFocus,
     pub(crate) beside: PagesBeside,
 }

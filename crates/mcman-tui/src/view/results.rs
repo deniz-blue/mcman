@@ -2,7 +2,6 @@ use mcman_editing::{
     find::{NextStep, SearchResult},
     source_kind::SourceKind,
 };
-use mcman_model::addons::AddonSource;
 use ratatui::{
     layout::Rect,
     text::{Line, Span},
@@ -11,7 +10,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{pack::KnownPack, ui::Ui, AddPage, App, Page, Results},
+    app::{pack::KnownPack, ui::Ui, Results},
     hits::ClickTarget,
     icons::Icon,
     pictures::PictureKey,
@@ -72,7 +71,6 @@ fn description_of(found: &SearchResult, ui: &Ui) -> Option<Line<'static>> {
 
 pub(crate) struct ResultList<'a> {
     pub results: &'a Results,
-    pub added: &'a [AddonSource],
     pub has_typed: bool,
     pub position: ListPosition,
 }
@@ -162,7 +160,8 @@ impl ResultList<'_> {
             NextStep::Download(_) => words_only(Icon::Downloads, ui.colors.accent),
             NextStep::Add(addon) if can_be_added_at_once(found, pack) => {
                 let is_in_the_pack = pack.looked_up.is_in_the_pack(&pack.entries, addon);
-                let (icon, style) = match (self.added.contains(addon), is_in_the_pack) {
+                let is_just_added = pack.added_while_searching.contains(addon);
+                let (icon, style) = match (is_just_added, is_in_the_pack) {
                     (true, _) => (Icon::Done, ui.colors.good),
                     (false, true) => (Icon::Done, ui.colors.dim),
                     (false, false) => (Icon::Add, ui.colors.accent),
@@ -178,21 +177,4 @@ impl ResultList<'_> {
             }
         }
     }
-}
-
-pub fn choose(frame: &mut Frame, body: Rect, app: &mut App) {
-    let Some(Page::Choose(choose)) = app.pages.last() else {
-        return;
-    };
-    if choose.results.searching {
-        let icon = format!(" {}", app.ui.icons().icon(Icon::Busy));
-        frame.render_widget(Span::styled(icon, app.ui.colors.dim), body);
-    }
-    let list = ResultList {
-        results: &choose.results,
-        added: AddPage::among(&app.pages).map_or(&[][..], |add| &add.added),
-        has_typed: true,
-        position: ListPosition::Selected(choose.results.selected),
-    };
-    list.draw(frame, body, &app.pack, &mut app.ui);
 }

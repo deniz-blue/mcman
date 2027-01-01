@@ -59,10 +59,10 @@ pub(crate) use new_node::{AddMenu, MenuChoice};
 pub(crate) use pages::SideOf;
 pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, DestinationPage, DetailsPage, FindingsPage,
-    HelpPage, Page, PreviewPage, Results, SettingChoicePage, SettingsPage, SideSetting,
+    HelpPage, Page, PickPage, PreviewPage, Results, SettingChoicePage, SettingsPage, SideSetting,
 };
 pub(crate) use panel::CursorRest;
-pub use pick::{PickOption, PickPage, VersionsWanted};
+pub use pick::{PickOption, VersionsWanted};
 pub(crate) use play::LauncherSearch;
 pub(crate) use play::{
     addon_named, holds_separate_files, is_a_client_target, AfterSaving, ChoiceRow, Chooser, Game,

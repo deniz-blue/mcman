@@ -1,3 +1,4 @@
+use kdl::KdlValue;
 use mcman_edit::EntryId;
 use mcman_editing::additions::PlannedAddons;
 use mcman_model::addons::AddonSource;
@@ -32,6 +33,11 @@ pub(crate) enum PageRequest {
         is_without_asking: bool,
     },
     SearchAsTyped,
+    Picked {
+        entry: EntryId,
+        field: String,
+        value: Option<String>,
+    },
     ChooseSideOfTheAddition(Option<SideSetting>),
     InApp(Box<dyn FnOnce(&mut App)>),
 }
@@ -43,6 +49,13 @@ impl PageRequest {
 }
 
 impl App {
+    fn set_picked(&mut self, entry: &EntryId, field: String, value: Option<String>) {
+        self.back();
+        if let Some(entry) = self.pack.entry_by_id(entry) {
+            self.set_field(&entry, field, value.map(KdlValue::from));
+        }
+    }
+
     pub(crate) fn press_on_the_page(&mut self, key: KeyEvent) {
         let shown = self.shown_page_mut();
         let asked = shown.page.press(key, shown.pack, shown.ui);
@@ -75,6 +88,11 @@ impl App {
                 }
             }
             PageRequest::SearchAsTyped => self.typed_into_add(false),
+            PageRequest::Picked {
+                entry,
+                field,
+                value,
+            } => self.set_picked(&entry, field, value),
             PageRequest::ChooseSideOfTheAddition(written) => {
                 self.choose_side(SideOf::Addition, written);
             }

@@ -28,7 +28,6 @@ pub(crate) mod entry_page;
 pub(crate) mod footer;
 pub(crate) mod list;
 mod panel;
-pub(crate) mod pick;
 pub(crate) mod play;
 pub(crate) mod popup;
 pub(crate) mod project;

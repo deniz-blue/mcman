@@ -1,4 +1,4 @@
-use ratatui::{layout::Rect, Frame};
+use ratatui::{layout::Rect, text::Span, Frame};
 
 use super::{
     behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
@@ -14,7 +14,11 @@ use crate::{
         ui::Ui,
         App,
     },
-    view::results::{self, can_be_added_at_once, opening_verb},
+    icons::Icon,
+    view::{
+        list::ListPosition,
+        results::{can_be_added_at_once, opening_verb, ResultList},
+    },
 };
 
 pub struct ChoosePage {
@@ -56,12 +60,23 @@ impl PageBehaviour for ChoosePage {
 
     fn draw(
         &mut self,
-        _frame: &mut Frame,
-        _area: Rect,
-        _pack: &KnownPack,
-        _ui: &mut Ui,
+        frame: &mut Frame,
+        area: Rect,
+        pack: &KnownPack,
+        ui: &mut Ui,
     ) -> Option<DrawFromTheApp> {
-        Some(results::choose)
+        if self.results.searching {
+            let icon = format!(" {}", ui.icons().icon(Icon::Busy));
+            frame.render_widget(Span::styled(icon, ui.colors.dim), area);
+        }
+        let list = ResultList {
+            results: &self.results,
+            has_typed: true,
+            position: ListPosition::Selected(self.results.selected),
+        };
+        list.draw(frame, area, pack, ui);
+
+        None
     }
 
     fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {

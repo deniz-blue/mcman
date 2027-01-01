@@ -319,9 +319,7 @@ impl App {
         }
         if !added.is_empty() {
             self.remember(before);
-            if let Some(page) = self.add_page_mut() {
-                page.added.push(source);
-            }
+            self.pack.added_while_searching.push(source);
         }
         self.reread();
         if let Some(id) = first {

@@ -3,8 +3,8 @@ use mcman_editing::find::SearchResult;
 use mcman_types::Side;
 
 use crate::app::{
-    pack::KnownPack, ui::Ui, AddMenu, App, EntryPage, Naming, Palette, PickPage, PlayPage,
-    ProjectView, SaveAsPage,
+    pack::KnownPack, ui::Ui, AddMenu, App, EntryPage, Naming, Palette, PlayPage, ProjectView,
+    SaveAsPage,
 };
 
 mod add;
@@ -17,6 +17,7 @@ mod diff;
 mod findings;
 mod help;
 mod keys;
+mod pick;
 mod preview;
 mod requests;
 mod setting_choice;
@@ -36,6 +37,7 @@ pub use details::DetailsPage;
 pub use diff::DiffPage;
 pub use findings::FindingsPage;
 pub use help::HelpPage;
+pub use pick::PickPage;
 pub use preview::PreviewPage;
 pub(crate) use requests::PageRequest;
 pub use setting_choice::SettingChoicePage;
