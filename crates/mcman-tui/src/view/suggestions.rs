@@ -43,40 +43,40 @@ fn row(app: &App, folder: &Folder, typed: &str) -> MenuRow {
     }
 }
 
-fn columns(app: &App, folders: &[Folder]) -> MenuColumns {
-    let unmatched: Vec<MenuRow> = folders.iter().map(|folder| row(app, folder, "")).collect();
-
-    MenuColumns::fitting(&unmatched)
-}
-
-pub fn place(app: &App, area: Rect, anchor: Anchor) -> Rect {
-    let Some(naming) = app.naming() else {
-        return Rect::default();
-    };
-    let width = columns(app, &naming.folders).width();
-    let shown = naming.suggestions().len().min(MOST_SHOWN);
-    let at_most = naming.folders.len().min(MOST_SHOWN);
-
-    popup::place(area, anchor, width, shown, at_most)
-}
-
-pub fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
-    let Some(naming) = app.naming() else {
-        return;
-    };
-    let columns = columns(app, &naming.folders);
+fn menu(app: &App) -> Option<Menu> {
+    let naming = app.naming()?;
+    let unmatched: Vec<MenuRow> = naming
+        .folders
+        .iter()
+        .map(|folder| row(app, folder, ""))
+        .collect();
     let typed = naming.input.value().trim();
-    let selected = naming.highlighted();
     let rows = naming
         .suggestions()
         .into_iter()
         .map(|folder| row(app, folder, typed))
         .collect();
 
-    Menu {
-        columns,
+    Some(Menu {
+        columns: MenuColumns::fitting(&unmatched),
         rows,
-        selected,
+        selected: naming.highlighted(),
+    })
+}
+
+pub fn place(app: &App, area: Rect, anchor: Anchor) -> Rect {
+    let (Some(naming), Some(menu)) = (app.naming(), menu(app)) else {
+        return Rect::default();
+    };
+    let width = menu.columns.width();
+    let shown = menu.rows.len().min(MOST_SHOWN);
+    let at_most = naming.folders.len().min(MOST_SHOWN);
+
+    popup::place(area, anchor, width, shown, at_most)
+}
+
+pub fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
+    if let Some(menu) = menu(app) {
+        menu.draw(frame, place, app);
     }
-    .draw(frame, place, app);
 }

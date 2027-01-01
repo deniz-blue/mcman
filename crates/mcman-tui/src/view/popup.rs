@@ -113,7 +113,7 @@ impl MenuColumns {
         self.width_without_notes().saturating_add(notes)
     }
 
-    pub fn width_within(&self, at_most: u16) -> u16 {
+    fn width_within(&self, at_most: u16) -> u16 {
         if self.width() <= at_most {
             self.width()
         } else {
@@ -148,6 +148,21 @@ pub struct Menu {
 }
 
 impl Menu {
+    pub fn fitting(rows: Vec<MenuRow>, selected: Option<usize>) -> Self {
+        Self {
+            columns: MenuColumns::fitting(&rows),
+            rows,
+            selected,
+        }
+    }
+
+    pub fn place(&self, area: Rect, anchor: Anchor) -> Rect {
+        let width = self.columns.width_within(area.width);
+        let count = self.rows.len();
+
+        place(area, anchor, width, count, count)
+    }
+
     pub fn draw(self, frame: &mut Frame, place: Rect, app: &mut App) {
         let has_room_for_notes = self.columns.note > 0 && place.width >= self.columns.width();
         let lines = self

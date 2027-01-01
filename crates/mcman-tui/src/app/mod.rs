@@ -55,7 +55,7 @@ pub(crate) use entry_page::{
 pub(crate) use movement::Movement;
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
-pub(crate) use new_node::{AddMenu, MenuChoice};
+pub(crate) use new_node::AddMenu;
 pub(crate) use pages::SideOf;
 pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, DestinationPage, DetailsPage, FindingsPage,

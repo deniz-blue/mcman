@@ -6,16 +6,17 @@ use ratatui::{
 };
 
 use crate::{
-    app::{App, MenuChoice},
+    app::App,
     icons::Icon,
     view::{
         controls::underlining,
-        popup::{self, Anchor, Menu, MenuColumns, MenuRow},
+        popup::{Anchor, Menu, MenuRow},
         tinted,
     },
 };
 
-fn rows(app: &App, choices: &[MenuChoice]) -> Vec<MenuRow> {
+fn menu(app: &App) -> Option<Menu> {
+    let add_menu = app.add_menu()?;
     let icons = app.ui.icons();
     let drawn = |icon: Option<Icon>| {
         icon.filter(|_| icons.has_pictures())
@@ -23,38 +24,25 @@ fn rows(app: &App, choices: &[MenuChoice]) -> Vec<MenuRow> {
                 Span::styled(icons.icon(icon), tinted(&app.ui, icon))
             })
     };
-
-    choices
+    let rows = add_menu
+        .choices
         .iter()
         .map(|choice| MenuRow {
             icons: vec![drawn(Some(choice.icon)), drawn(choice.logo)],
             label: Line::from(underlining(choice.label, choice.letter, Style::new())),
             note: Span::styled(choice.words, app.ui.colors.dim),
         })
-        .collect()
+        .collect();
+
+    Some(Menu::fitting(rows, Some(add_menu.selected)))
 }
 
 pub fn place(app: &App, area: Rect, anchor: Anchor) -> Rect {
-    let Some(menu) = app.add_menu() else {
-        return Rect::default();
-    };
-    let width = MenuColumns::fitting(&rows(app, &menu.choices)).width_within(area.width);
-    let count = menu.choices.len();
-
-    popup::place(area, anchor, width, count, count)
+    menu(app).map_or_else(Rect::default, |menu| menu.place(area, anchor))
 }
 
 pub fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
-    let Some(menu) = app.add_menu() else {
-        return;
-    };
-    let rows = rows(app, &menu.choices);
-    let selected = menu.selected;
-
-    Menu {
-        columns: MenuColumns::fitting(&rows),
-        rows,
-        selected: Some(selected),
+    if let Some(menu) = menu(app) {
+        menu.draw(frame, place, app);
     }
-    .draw(frame, place, app);
 }

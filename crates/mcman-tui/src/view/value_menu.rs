@@ -9,7 +9,7 @@ use crate::{
     icons::Icon,
     view::{
         after_icons,
-        popup::{self, Anchor, Menu, MenuColumns, MenuRow},
+        popup::{Anchor, Menu, MenuRow},
         tinted,
         tree_layout::indent_under_the_name,
     },
@@ -60,14 +60,8 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
         return;
     };
     let rows = rows(app, &menu.options, menu.current);
-    let columns = MenuColumns::fitting(&rows);
-    let width = columns.width_within(area.width);
-    let count = menu.options.len();
-    let place = popup::place(area, anchor(app, area), width, count, count);
-    Menu {
-        columns,
-        rows,
-        selected: Some(menu.selected),
-    }
-    .draw(frame, place, app);
+    let menu = Menu::fitting(rows, Some(menu.selected));
+    let place = menu.place(area, anchor(app, area));
+
+    menu.draw(frame, place, app);
 }
