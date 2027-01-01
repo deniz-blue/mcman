@@ -29,7 +29,7 @@ mod naming;
 mod new_node;
 mod nudge;
 pub(crate) mod pack;
-mod pages;
+pub(crate) mod pages;
 mod panel;
 mod pick;
 mod play;
@@ -53,11 +53,11 @@ pub(crate) use movement::Movement;
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
 pub(crate) use new_node::{AddMenu, MenuChoice};
+pub(crate) use pages::SideOf;
 pub use pages::{
     AddFocus, AddPage, ChoosePage, ConfirmPage, DestinationPage, DetailsPage, FindingsPage,
     HelpPage, Page, PreviewPage, Results, SettingChoicePage, SettingsPage, SideSetting,
 };
-pub(crate) use pages::{Placement, SideOf};
 pub(crate) use panel::CursorRest;
 pub use pick::{PickOption, PickPage, VersionsWanted};
 pub(crate) use play::LauncherSearch;
@@ -176,30 +176,11 @@ impl App {
 
     fn place(&self) -> Option<EntryId> {
         for page in self.pages.iter().rev() {
-            match page {
-                Page::Add(_) => return self.destination_shown(),
-                Page::Entry(page) => return Some(page.id.clone()),
-                Page::Details(details) => return Some(details.id.clone()),
-                Page::Preview(preview) => return Some(preview.id.clone()),
-                Page::Project(view) if view.opened_from.is_some() => {
-                    return view.opened_from.clone();
-                }
-                Page::Tree
-                | Page::AddMenu(_)
-                | Page::Naming(_)
-                | Page::Play(_)
-                | Page::Pick(_)
-                | Page::Project(_)
-                | Page::Choose(_)
-                | Page::Confirm(_)
-                | Page::Destination(_)
-                | Page::Diff { .. }
-                | Page::Help(_)
-                | Page::Settings(_)
-                | Page::SettingChoice(_)
-                | Page::Commands(_)
-                | Page::Findings(_)
-                | Page::SaveAs(_) => {}
+            if matches!(page, Page::Add(_)) {
+                return self.destination_shown();
+            }
+            if let Some(id) = page.behaviour().entry_it_is_about() {
+                return Some(id.clone());
             }
         }
 

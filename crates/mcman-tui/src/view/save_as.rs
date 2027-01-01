@@ -16,7 +16,7 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let colors = app.ui.colors;
     let prompt_mark = format!("{} ", app.ui.icons().icon(Icon::Prompt));
     let error_mark = app.ui.icons().before(Icon::Error, "");
-    let Page::SaveAs(page) = app.page() else {
+    let Some(Page::SaveAs(page)) = app.page() else {
         return;
     };
     let [title, field, rest] = Layout::vertical([

@@ -5,7 +5,7 @@ use mcman_model::{manifest::Line, package::build::PackageBuild};
 use crate::{
     app::{pack::KnownPack, App, EntryPage, Page},
     icons::Icon,
-    view::{addon_icon, contents_of, icons_of},
+    view::{contents_of, icons_of},
 };
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,7 +21,7 @@ pub(crate) struct Crumb {
     pub go: Go,
 }
 
-fn crumb(icon: impl Into<Option<Icon>>, label: impl Into<String>, go: Go) -> Crumb {
+pub(crate) fn crumb(icon: impl Into<Option<Icon>>, label: impl Into<String>, go: Go) -> Crumb {
     Crumb {
         icons: icon.into().into_iter().collect(),
         label: label.into(),
@@ -42,80 +42,20 @@ impl App {
         }
 
         for (index, page) in self.pages.iter().enumerate() {
-            self.add_crumbs_of(page, index + 1, &mut crumbs);
+            page.behaviour().add_crumbs(self, index + 1, &mut crumbs);
         }
 
         crumbs
     }
 
-    fn add_crumbs_of(&self, page: &Page, depth: usize, crumbs: &mut Vec<Crumb>) {
-        let here = Go::Depth(depth);
-
-        match page {
-            Page::Tree | Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_) => {}
-            Page::SaveAs(_) => crumbs.push(crumb(Icon::Save, "save as", here)),
-            Page::Details(details) => self.add_crumbs_down_to(&details.id, here, crumbs),
-            Page::Preview(preview) => match self.entry_page_under(depth) {
-                Some(_) => crumbs.push(crumb(None, "file", here)),
-                None => self.add_crumbs_down_to(&preview.id, here, crumbs),
-            },
-            Page::Entry(page) if self.pack.is_the_pack(&page.id) => {
-                crumbs.push(crumb(None, "info", here));
-            }
-            Page::Entry(page) => {
-                self.add_crumbs_down_to(&page.id, here, crumbs);
-            }
-            Page::Play(page) => {
-                if self.entry_page_under(depth).is_none() {
-                    self.add_crumbs_down_to(&page.entry, Go::Entry(page.entry.clone()), crumbs);
-                }
-                crumbs.push(crumb(None, "play", here));
-            }
-            Page::Pick(pick) => crumbs.push(crumb(None, pick.label(), here)),
-            Page::Project(view) => {
-                let name = match view.opened_from {
-                    Some(_) => view.request.source.name().to_owned(),
-                    None => view
-                        .loaded()
-                        .map_or(&view.title, |page| &page.title)
-                        .clone(),
-                };
-                crumbs.push(crumb(None, name, here));
-            }
-            Page::Add(_) if self.pack.is_browsing() => {}
-            Page::Add(add) => {
-                let source = add.source();
-                let icon = addon_icon(source.addon_kind(), "", false);
-                self.add_destination_crumbs(crumbs);
-                crumbs.push(crumb(icon, source.name(), here));
-            }
-            Page::Choose(choose) => crumbs.push(crumb(None, choose.title.clone(), here)),
-            Page::Confirm(confirm) => {
-                let title = &confirm.found.title;
-                let label = if crumbs.last().is_some_and(|last| &last.label == title) {
-                    "add".to_owned()
-                } else {
-                    title.clone()
-                };
-                crumbs.push(crumb(None, label, here));
-            }
-            Page::Destination(_) => crumbs.push(crumb(None, "into", here)),
-            Page::Diff { .. } => crumbs.push(crumb(Icon::Save, "changes", here)),
-            Page::Help(_) => crumbs.push(crumb(None, "keys", here)),
-            Page::Findings(_) => crumbs.push(crumb(Icon::Run, "check", here)),
-            Page::Settings(_) => crumbs.push(crumb(Icon::Settings, "settings", here)),
-            Page::SettingChoice(page) => crumbs.push(crumb(None, page.setting.label(), here)),
-        }
-    }
-
-    fn entry_page_under(&self, depth: usize) -> Option<&EntryPage> {
+    pub(crate) fn entry_page_under(&self, depth: usize) -> Option<&EntryPage> {
         match self.pages.get(depth.checked_sub(2)?)? {
             Page::Entry(page) => Some(page),
             _ => None,
         }
     }
 
-    fn add_crumbs_down_to(&self, id: &EntryId, here: Go, crumbs: &mut Vec<Crumb>) {
+    pub(crate) fn add_crumbs_down_to(&self, id: &EntryId, here: Go, crumbs: &mut Vec<Crumb>) {
         let mut above = Entry::lineage(&self.pack.entries, id).unwrap_or_default();
         let Some(entry) = above.pop() else {
             return;
@@ -139,7 +79,7 @@ impl App {
         });
     }
 
-    fn add_destination_crumbs(&self, crumbs: &mut Vec<Crumb>) {
+    pub(crate) fn add_destination_crumbs(&self, crumbs: &mut Vec<Crumb>) {
         let folders = self
             .destination_shown()
             .and_then(|id| Entry::lineage(&self.pack.entries, &id))

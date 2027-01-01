@@ -2,12 +2,24 @@ use kdl::KdlValue;
 use mcman_edit::{Entry, EntryField, EntryId};
 use mcman_editing::platform_versions::PlatformVersion;
 use mcman_model::platform::PlatformKind;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent},
+    layout::Rect,
+    Frame,
+};
 use tui_input::Input;
 
 use crate::{
-    app::{App, Page},
+    app::{
+        crumbs::{crumb, Crumb, Go},
+        movement::Movable,
+        pack::KnownPack,
+        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest},
+        ui::Ui,
+        App, Page,
+    },
     icons::Icon,
+    view::{footer::Hints, pick},
     worker::WorkerRequest,
 };
 
@@ -137,7 +149,7 @@ impl App {
     }
 
     pub(crate) fn pick_page(&self) -> Option<&PickPage> {
-        match self.page() {
+        match self.page()? {
             Page::Pick(pick) => Some(pick),
             _ => None,
         }
@@ -185,5 +197,67 @@ impl App {
             KeyCode::Enter | KeyCode::Char(' ') => self.take_picked(),
             code => self.move_by_key(code),
         }
+    }
+}
+
+impl PageKeys for PickPage {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(move |app| app.on_pick_key(key)))
+    }
+
+    fn footer_hints(&self, _app: &App, hints: &mut Hints) {
+        hints.word("enter", "choose", KeyCode::Enter);
+        hints.back();
+    }
+}
+
+impl PageBehaviour for PickPage {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        let length = self.shown().len();
+
+        Some(Movable::List {
+            selected: &mut self.selected,
+            length,
+        })
+    }
+
+    fn draw(
+        &mut self,
+        _frame: &mut Frame,
+        _area: Rect,
+        _pack: &KnownPack,
+        _ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        Some(pick::draw)
+    }
+
+    fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        crumbs.push(crumb(None, self.label(), Go::Depth(depth)));
+    }
+
+    fn text_input(&mut self) -> Option<&mut Input> {
+        self.typed.as_mut()
+    }
+
+    fn text_edited(&mut self) -> Option<PageRequest> {
+        self.selected = 0;
+
+        None
+    }
+
+    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(App::take_picked))
+    }
+
+    fn rows_per_notch(&self) -> isize {
+        1
+    }
+
+    fn leaves_room_for_the_panel(&self, depth: usize) -> bool {
+        depth > 0
+    }
+
+    fn after_a_reload(&mut self) -> AfterReload<'_> {
+        AfterReload::Follows(&mut self.id)
     }
 }

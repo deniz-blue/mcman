@@ -14,11 +14,25 @@ use mcman_editing::{
 };
 use mcman_model::addons::AddonSource;
 use mcman_model::project_kind::ProjectKind;
+use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
 use url::Url;
 
 use crate::{
-    app::{pack::KnownPack, ui::Ui, App, Page},
+    app::{
+        crumbs::{crumb, Crumb, Go},
+        movement::Movable,
+        pack::KnownPack,
+        pages::{
+            AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest as Asked, PanelShows,
+        },
+        ui::Ui,
+        App, Page,
+    },
     markdown::{Bases, MarkdownBlock},
+    view::{
+        footer::{project_hints, Hints},
+        project,
+    },
     worker::WorkerRequest,
 };
 
@@ -194,7 +208,7 @@ impl ProjectView {
 impl App {
     pub(crate) fn project(&self) -> Option<&ProjectView> {
         let is_beside = self.has_room_beside_the_results();
-        match self.page() {
+        match self.page()? {
             Page::Project(view) => Some(view),
             Page::Add(add) if is_beside => add.beside.shown.as_deref(),
             _ => None,
@@ -276,28 +290,7 @@ impl App {
         page: &Result<Box<ProjectPage>, String>,
     ) {
         for waiting in &mut self.pages {
-            match waiting {
-                Page::Project(view) => view.take_in(request, page),
-                Page::Add(add) => add.beside.take_in(request, page),
-                Page::Tree
-                | Page::Details(_)
-                | Page::Entry(_)
-                | Page::AddMenu(_)
-                | Page::Naming(_)
-                | Page::Play(_)
-                | Page::Pick(_)
-                | Page::Preview(_)
-                | Page::Choose(_)
-                | Page::Confirm(_)
-                | Page::Destination(_)
-                | Page::Diff { .. }
-                | Page::Help(_)
-                | Page::Settings(_)
-                | Page::SettingChoice(_)
-                | Page::Commands(_)
-                | Page::Findings(_)
-                | Page::SaveAs(_) => {}
-            }
+            waiting.behaviour_mut().take_in_project_page(request, page);
         }
     }
 }
@@ -393,5 +386,79 @@ fn page_request(
         kind,
         loaders,
         minecraft: header.minecraft().map(str::to_owned),
+    }
+}
+
+impl PageKeys for ProjectView {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, ui: &mut Ui) -> Option<Asked> {
+        ui.notice = None;
+
+        Some(Asked::in_app(move |app| {
+            app.on_project_key(key.code);
+        }))
+    }
+
+    fn footer_hints(&self, app: &App, hints: &mut Hints) {
+        project_hints(app, self, hints);
+        hints.back();
+    }
+}
+
+impl PageBehaviour for ProjectView {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        self.movable_part()
+    }
+
+    fn draw(
+        &mut self,
+        _frame: &mut Frame,
+        _area: Rect,
+        _pack: &KnownPack,
+        _ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        Some(project::draw)
+    }
+
+    fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        let name = match self.opened_from {
+            Some(_) => self.request.source.name().to_owned(),
+            None => self
+                .loaded()
+                .map_or(&self.title, |page| &page.title)
+                .clone(),
+        };
+        crumbs.push(crumb(None, name, Go::Depth(depth)));
+    }
+
+    fn leaves_room_for_the_panel(&self, depth: usize) -> bool {
+        depth > 0 && self.picks_a_version
+    }
+
+    fn panel_shows(&self) -> PanelShows {
+        PanelShows::Versions
+    }
+
+    fn entry_it_is_about(&self) -> Option<&EntryId> {
+        self.opened_from.as_ref()
+    }
+
+    fn take_in_project_page(
+        &mut self,
+        request: &PageRequest,
+        page: &Result<Box<ProjectPage>, String>,
+    ) {
+        self.take_in(request, page);
+    }
+
+    fn after_a_reload(&mut self) -> AfterReload<'_> {
+        self.opened_from
+            .as_mut()
+            .map_or(AfterReload::Stays, AfterReload::Follows)
+    }
+
+    fn close(self: Box<Self>) -> Option<Asked> {
+        Some(Asked::in_app(move |app| {
+            app.keep_the_closed_page(*self);
+        }))
     }
 }

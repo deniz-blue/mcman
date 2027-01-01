@@ -1,8 +1,27 @@
 use mcman_edit::{introduced_problems, kdl::KdlPack, Edit, EntryId, PackDocument};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent},
+    layout::Rect,
+    Frame,
+};
 use tui_input::Input;
 
-use crate::app::{changes::problem_line, new_node::build_path, App, Movement, Page};
+use crate::{
+    app::{
+        changes::problem_line,
+        crumbs::Crumb,
+        movement::Movable,
+        new_node::build_path,
+        pack::KnownPack,
+        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, Popup},
+        ui::Ui,
+        App, Movement, Page,
+    },
+    view::{
+        footer::{naming_hints, Hints},
+        suggestions, tree_layout,
+    },
+};
 
 pub struct Folder {
     pub path: String,
@@ -80,7 +99,7 @@ impl Naming {
 
 impl App {
     pub(crate) fn naming(&self) -> Option<&Naming> {
-        match self.page() {
+        match self.page()? {
             Page::Naming(naming) => Some(naming),
             _ => None,
         }
@@ -232,5 +251,66 @@ impl App {
         });
 
         before.map_or(self.pack.document.as_ref(), |(before, _)| before.as_ref())
+    }
+}
+
+impl PageKeys for Naming {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(move |app| app.on_naming_key(key)))
+    }
+
+    fn footer_hints(&self, _app: &App, hints: &mut Hints) {
+        naming_hints(self, hints);
+    }
+}
+
+impl PageBehaviour for Naming {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        None
+    }
+
+    fn draw(
+        &mut self,
+        _frame: &mut Frame,
+        _area: Rect,
+        _pack: &KnownPack,
+        _ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        Some(tree_layout::draw)
+    }
+
+    fn add_crumbs(&self, _app: &App, _depth: usize, _crumbs: &mut Vec<Crumb>) {}
+
+    fn text_input(&mut self) -> Option<&mut Input> {
+        Some(&mut self.input)
+    }
+
+    fn text_edited(&mut self) -> Option<PageRequest> {
+        self.moved_to = None;
+
+        None
+    }
+
+    fn leaves_room_for_the_panel(&self, depth: usize) -> bool {
+        depth == 0
+    }
+
+    fn popup(&self) -> Option<Popup> {
+        let popup = Popup {
+            place: suggestions::place,
+            draw: suggestions::draw,
+        };
+
+        (!self.suggestions().is_empty()).then_some(popup)
+    }
+
+    fn after_a_reload(&mut self) -> AfterReload<'_> {
+        AfterReload::Closes
+    }
+
+    fn close(self: Box<Self>) -> Option<PageRequest> {
+        Some(PageRequest::in_app(move |app| {
+            app.take_back_if_unnamed(*self);
+        }))
     }
 }

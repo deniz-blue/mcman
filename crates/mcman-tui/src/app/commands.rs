@@ -1,12 +1,25 @@
 use std::path::PathBuf;
 
 use mcman_edit::Entry;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent, KeyModifiers},
+    layout::Rect,
+    Frame,
+};
 use tui_input::Input;
 
 use crate::{
-    app::{is_a_client_target, App, HelpPage, Page, SettingsPage},
+    app::{
+        crumbs::Crumb,
+        is_a_client_target,
+        movement::Movable,
+        pack::KnownPack,
+        pages::{DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, PanelShows, Popup},
+        ui::Ui,
+        App, HelpPage, Page, SettingsPage,
+    },
     icons::Icon,
+    view::{commands, footer::Hints, tree_layout},
     worker::WorkerRequest,
 };
 
@@ -215,7 +228,7 @@ pub(crate) const MOVE: UserCommand = UserCommand::new(
         Screen::Tree => app
             .current()
             .is_some_and(|entry| app.pack.document.actions(entry).relocate),
-        Screen::EntryPage(entry) => app.can_be_moved_elsewhere(entry),
+        Screen::EntryPage(entry) => app.pack.can_be_moved_elsewhere(entry),
     },
     |app, screen| match screen {
         Screen::Tree => app.pick_up(),
@@ -302,7 +315,7 @@ pub(crate) const KEYS: UserCommand = UserCommand::new(
     Icon::Unknown,
     &[Shortcut::letter("?", '?')],
     |_, _| true,
-    |app, _| app.open_page(Page::Help(HelpPage::default())),
+    |app, _| app.open_page(Page::Help(Box::new(HelpPage::default()))),
 )
 .allowed_while(AllowedWhile::Anything);
 
@@ -438,7 +451,7 @@ pub(crate) static COMMANDS: &[UserCommand] = &[
         Icon::Settings,
         &[Shortcut::letter(",", ',')],
         |_, _| true,
-        |app, _| app.open_page(Page::Settings(SettingsPage::default())),
+        |app, _| app.open_page(Page::Settings(Box::new(SettingsPage::default()))),
     )
     .allowed_while(AllowedWhile::Anything),
     KEYS,
@@ -488,15 +501,15 @@ impl App {
             .filter(|command| command.is_allowed(self) && (command.applies)(self, Screen::Tree))
             .collect();
 
-        self.open_page(Page::Commands(Palette {
+        self.open_page(Page::Commands(Box::new(Palette {
             input: Input::default(),
             offered,
             selected: 0,
-        }));
+        })));
     }
 
     pub(crate) fn palette(&self) -> Option<&Palette> {
-        match self.page() {
+        match self.page()? {
             Page::Commands(palette) => Some(palette),
             _ => None,
         }
@@ -552,5 +565,71 @@ impl App {
         self.ui
             .worker_requests
             .push(WorkerRequest::Reload(self.pack.file.clone()));
+    }
+}
+
+impl PageKeys for Palette {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(move |app| app.on_palette_key(key)))
+    }
+
+    fn footer_hints(&self, _app: &App, hints: &mut Hints) {
+        hints.enter_and_esc("run", "close");
+    }
+}
+
+impl PageBehaviour for Palette {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        let length = self.shown().len();
+
+        Some(Movable::List {
+            selected: &mut self.selected,
+            length,
+        })
+    }
+
+    fn draw(
+        &mut self,
+        _frame: &mut Frame,
+        _area: Rect,
+        _pack: &KnownPack,
+        _ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        Some(tree_layout::draw)
+    }
+
+    fn add_crumbs(&self, _app: &App, _depth: usize, _crumbs: &mut Vec<Crumb>) {}
+
+    fn text_input(&mut self) -> Option<&mut Input> {
+        Some(&mut self.input)
+    }
+
+    fn text_edited(&mut self) -> Option<PageRequest> {
+        self.selected = 0;
+
+        None
+    }
+
+    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(App::run_chosen_command))
+    }
+
+    fn rows_per_notch(&self) -> isize {
+        1
+    }
+
+    fn leaves_room_for_the_panel(&self, depth: usize) -> bool {
+        depth == 0
+    }
+
+    fn panel_shows(&self) -> PanelShows {
+        PanelShows::EntryUnderCursor
+    }
+
+    fn popup(&self) -> Option<Popup> {
+        Some(Popup {
+            place: |app, area, _| commands::place(app, area),
+            draw: commands::draw,
+        })
     }
 }

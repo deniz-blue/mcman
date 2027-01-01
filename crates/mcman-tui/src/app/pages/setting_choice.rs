@@ -1,16 +1,26 @@
 use mcman_editing::source_kind::SourceKind;
-use ratatui::text::Span;
+use ratatui::{crossterm::event::KeyCode, layout::Rect, text::Span, Frame};
 
 use super::{
+    behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
     keys::{KeyTable, PageKey, ENTER_OR_SPACE},
     requests::PageRequest,
-    settings::icons_in,
+    settings::{icons_in, SettingsPage},
 };
 use crate::{
-    app::{movement::Movable, ui::Ui},
+    app::{
+        crumbs::{crumb, Crumb, Go},
+        movement::Movable,
+        pack::KnownPack,
+        ui::Ui,
+        App,
+    },
     icons::{Icon, IconSet},
     settings::Setting,
-    view::{list::ListItem, results::source_icon},
+    view::{
+        list::{At, ListItem},
+        results::source_icon,
+    },
 };
 
 pub struct SettingChoicePage {
@@ -18,8 +28,8 @@ pub struct SettingChoicePage {
     pub selected: usize,
 }
 
-impl SettingChoicePage {
-    pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[
+impl HasKeyTable for SettingChoicePage {
+    const KEYS: KeyTable<Self> = KeyTable(&[
         PageKey {
             shortcuts: ENTER_OR_SPACE,
             words: |_, _, _| Some("choose"),
@@ -30,15 +40,10 @@ impl SettingChoicePage {
         },
         PageKey::BACK,
     ]);
+}
 
-    pub(crate) fn movable(&mut self, ui: &Ui) -> Movable<'_> {
-        Movable::List {
-            length: ui.offered_choices(self.setting).len(),
-            selected: &mut self.selected,
-        }
-    }
-
-    pub(crate) fn items(&self, ui: &Ui) -> Vec<ListItem> {
+impl SettingChoicePage {
+    fn items(&self, ui: &Ui) -> Vec<ListItem> {
         let setting = self.setting;
         let icons = ui.icons();
         let chosen = setting.chosen(&ui.settings, ui.icons());
@@ -72,5 +77,40 @@ impl SettingChoicePage {
                 item
             })
             .collect()
+    }
+}
+
+impl PageBehaviour for SettingChoicePage {
+    fn movable(&mut self, _pack: &KnownPack, ui: &Ui) -> Option<Movable<'_>> {
+        Some(Movable::List {
+            length: ui.offered_choices(self.setting).len(),
+            selected: &mut self.selected,
+        })
+    }
+
+    fn draw(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        _pack: &KnownPack,
+        ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        let items = self.items(ui);
+        let at = At::Selected(self.selected);
+        ui.draw_list(frame, SettingsPage::narrowed(area), items, at);
+
+        None
+    }
+
+    fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        crumbs.push(crumb(None, self.setting.label(), Go::Depth(depth)));
+    }
+
+    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+        Self::KEYS.press(self, KeyCode::Enter, pack, ui)
+    }
+
+    fn rows_per_notch(&self) -> isize {
+        1
     }
 }

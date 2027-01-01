@@ -1,17 +1,10 @@
 use mcman_edit::EntryId;
 use mcman_editing::additions::PlannedAddons;
 use mcman_model::addons::AddonSource;
-use ratatui::crossterm::event::KeyCode;
+use ratatui::crossterm::event::KeyEvent;
 
-use super::{
-    confirm::ConfirmPage, destination::DestinationPage, details::DetailsPage,
-    findings::FindingsPage, help::HelpPage, preview::PreviewPage,
-    setting_choice::SettingChoicePage, settings::SettingsPage, Page, SideOf, SideSetting,
-};
-use crate::{
-    app::{pack::KnownPack, ui::Ui, App},
-    settings::Setting,
-};
+use super::{AddChoices, Page, SideOf, SideSetting};
+use crate::{app::App, settings::Setting};
 
 pub(crate) enum PageRequest {
     Nothing,
@@ -29,47 +22,26 @@ pub(crate) enum PageRequest {
         planned: PlannedAddons,
         side: Option<SideSetting>,
         addon: AddonSource,
+        add_choices: AddChoices,
     },
     ChooseDestination,
     ChooseSideOfTheAddition(Option<SideSetting>),
+    InApp(Box<dyn FnOnce(&mut App)>),
 }
 
-impl Page {
-    fn press(&mut self, code: KeyCode, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
-        match self {
-            Self::Confirm(page) => ConfirmPage::KEYS.press(page, code, pack, ui),
-            Self::Destination(page) => DestinationPage::KEYS.press(page, code, pack, ui),
-            Self::Settings(page) => SettingsPage::KEYS.press(page, code, pack, ui),
-            Self::SettingChoice(page) => SettingChoicePage::KEYS.press(page, code, pack, ui),
-            Self::Help(page) => HelpPage::KEYS.press(page, code, pack, ui),
-            Self::Findings(page) => FindingsPage::KEYS.press(page, code, pack, ui),
-            Self::Details(page) => DetailsPage::KEYS.press(page, code, pack, ui),
-            Self::Preview(page) => PreviewPage::KEYS.press(page, code, pack, ui),
-            Self::Tree
-            | Self::Entry(_)
-            | Self::AddMenu(_)
-            | Self::Naming(_)
-            | Self::Play(_)
-            | Self::Pick(_)
-            | Self::Project(_)
-            | Self::Add(_)
-            | Self::Choose(_)
-            | Self::Diff { .. }
-            | Self::Commands(_)
-            | Self::SaveAs(_) => None,
-        }
+impl PageRequest {
+    pub(crate) fn in_app(run: impl FnOnce(&mut App) + 'static) -> Self {
+        Self::InApp(Box::new(run))
     }
 }
 
 impl App {
-    pub(crate) fn press_on_the_page(&mut self, code: KeyCode) {
-        let asked = self
-            .pages
-            .last_mut()
-            .and_then(|page| page.press(code, &self.pack, &mut self.ui));
+    pub(crate) fn press_on_the_page(&mut self, key: KeyEvent) {
+        let shown = self.shown_page_mut();
+        let asked = shown.page.press(key, shown.pack, shown.ui);
         match asked {
             Some(request) => self.carry_out(request),
-            None => self.move_by_key(code),
+            None => self.move_by_key(key.code),
         }
     }
 
@@ -86,11 +58,13 @@ impl App {
                 planned,
                 side,
                 addon,
-            } => self.add_confirmed(planned, side, addon),
+                add_choices,
+            } => self.add_confirmed(planned, side, addon, &add_choices),
             PageRequest::ChooseDestination => self.choose_destination(),
             PageRequest::ChooseSideOfTheAddition(written) => {
                 self.choose_side(SideOf::Addition, written);
             }
+            PageRequest::InApp(run) => run(self),
         }
     }
 

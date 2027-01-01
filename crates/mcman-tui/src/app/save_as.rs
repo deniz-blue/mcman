@@ -1,12 +1,28 @@
 use std::path::{Path, PathBuf};
 
 use mcman_editing::{find::local::typed_path, save_as::left_behind_by_saving_as};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent},
+    layout::Rect,
+    Frame,
+};
 use tui_input::Input;
 
 use crate::{
-    app::{App, Page},
-    view::text::TextScroll,
+    app::{
+        crumbs::{crumb, Crumb, Go},
+        movement::Movable,
+        pack::KnownPack,
+        pages::{DrawFromTheApp, PageBehaviour, PageKeys, PageRequest},
+        ui::Ui,
+        App, Page,
+    },
+    icons::Icon,
+    view::{
+        footer::{save_as_hints, Hints},
+        save_as,
+        text::TextScroll,
+    },
     worker::{SaveCommand, WorkerRequest},
 };
 
@@ -103,5 +119,46 @@ impl App {
                 document: self.pack.document.duplicate(),
                 output,
             }));
+    }
+}
+
+impl PageKeys for SaveAsPage {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(move |app| app.on_save_as_key(key)))
+    }
+
+    fn footer_hints(&self, app: &App, hints: &mut Hints) {
+        save_as_hints(app, self, hints);
+    }
+}
+
+impl PageBehaviour for SaveAsPage {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        Some(Movable::Text(&mut self.scroll.row))
+    }
+
+    fn draw(
+        &mut self,
+        _frame: &mut Frame,
+        _area: Rect,
+        _pack: &KnownPack,
+        _ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        Some(save_as::draw)
+    }
+
+    fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        crumbs.push(crumb(Icon::Save, "save as", Go::Depth(depth)));
+    }
+
+    fn text_input(&mut self) -> Option<&mut Input> {
+        Some(&mut self.input)
+    }
+
+    fn text_edited(&mut self) -> Option<PageRequest> {
+        self.problem = None;
+        self.left_behind.clear();
+
+        None
     }
 }

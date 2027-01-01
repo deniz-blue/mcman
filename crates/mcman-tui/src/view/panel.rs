@@ -7,7 +7,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{contents_summary, project_of, App, DetailsPage, Page},
+    app::{contents_summary, pages::PanelShows, project_of, App, DetailsPage, Page},
     art,
     pictures::{Held, PictureKey},
     view::{
@@ -173,7 +173,7 @@ fn header(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry) -> u16 {
 }
 
 pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
-    if matches!(app.page(), Page::Play(_)) {
+    if matches!(app.page(), Some(Page::Play(_))) {
         return play::draw(frame, area, app, true);
     }
     let Some(entry) = app.entry_in_panel().filter(|_| app.naming().is_none()) else {
@@ -183,33 +183,18 @@ pub fn draw(frame: &mut Frame, area: Rect, app: &mut App) {
     let used = header(frame, inner, app, &entry);
     let rest = below(area, used.saturating_add(1));
 
-    match app.page() {
-        Page::Tree | Page::AddMenu(_) | Page::Commands(_) | Page::Entry(_)
+    match app.shown_page().panel_shows() {
+        PanelShows::EntryUnderCursor | PanelShows::OpenedEntry
             if app.pack.has_its_own_page(&entry) =>
         {
             entry_page::draw_entry(frame, rest, app, &entry, true);
         }
-        Page::Tree | Page::AddMenu(_) | Page::Commands(_) => {
+        PanelShows::EntryUnderCursor => {
             let lines = DetailsPage::lines(&entry, &app.pack, &app.ui);
             let text = ScrolledText(lines.into_iter().skip(1).collect());
             frame.render_stateful_widget(text, rest, &mut TextScroll::default());
         }
-        Page::Project(_) => project::draw_versions_alone(frame, rest, app),
-        Page::Details(_)
-        | Page::Entry(_)
-        | Page::Naming(_)
-        | Page::Play(_)
-        | Page::Pick(_)
-        | Page::Preview(_)
-        | Page::Add(_)
-        | Page::Choose(_)
-        | Page::Confirm(_)
-        | Page::Destination(_)
-        | Page::Diff { .. }
-        | Page::Help(_)
-        | Page::Settings(_)
-        | Page::SettingChoice(_)
-        | Page::Findings(_)
-        | Page::SaveAs(_) => draw_full_page(frame, rest, app),
+        PanelShows::Versions => project::draw_versions_alone(frame, rest, app),
+        PanelShows::OpenedEntry | PanelShows::ThePage => draw_full_page(frame, rest, app),
     }
 }

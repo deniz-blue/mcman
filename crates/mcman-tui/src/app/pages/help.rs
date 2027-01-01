@@ -4,9 +4,19 @@ use ratatui::{
     Frame,
 };
 
-use super::keys::{KeyTable, PageKey};
+use super::{
+    behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
+    keys::{KeyTable, PageKey},
+};
 use crate::{
-    app::{commands::COMMANDS, ui::Ui},
+    app::{
+        commands::COMMANDS,
+        crumbs::{crumb, Crumb, Go},
+        movement::Movable,
+        pack::KnownPack,
+        ui::Ui,
+        App,
+    },
     icons::Icon,
     view::{
         text::{ScrolledText, TextScroll},
@@ -56,13 +66,31 @@ pub struct HelpPage {
     pub scroll: TextScroll,
 }
 
-impl HelpPage {
-    pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[PageKey::SCROLL, PageKey::BACK]);
+impl HasKeyTable for HelpPage {
+    const KEYS: KeyTable<Self> = KeyTable(&[PageKey::SCROLL, PageKey::BACK]);
+}
 
-    pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, ui: &mut Ui) {
+impl PageBehaviour for HelpPage {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        Some(Movable::Text(&mut self.scroll.row))
+    }
+
+    fn draw(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        _pack: &KnownPack,
+        ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
         let text = ScrolledText(lines(ui, area.width >= 72));
         frame.render_stateful_widget(text, area, &mut self.scroll);
         ui.page_can_scroll = self.scroll.can_scroll;
+
+        None
+    }
+
+    fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        crumbs.push(crumb(None, "keys", Go::Depth(depth)));
     }
 }
 

@@ -9,12 +9,25 @@ use mcman_editing::source_kind::SourceKind;
 use mcman_model::manifest::Line;
 use mcman_model::project_kind::ProjectKind;
 use mcman_model::{manifest::TargetType, platform::PlatformKind};
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::{
+    crossterm::event::{KeyCode, KeyEvent},
+    layout::Rect,
+    Frame,
+};
 
 use crate::{
-    app::{pack::KnownPack, App, Folder, NameToType, Page},
+    app::{
+        crumbs::Crumb,
+        movement::Movable,
+        pack::KnownPack,
+        pages::{
+            AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, PanelShows, Popup,
+        },
+        ui::Ui,
+        App, Folder, NameToType, Page,
+    },
     icons::Icon,
-    view::addon_icon,
+    view::{add_menu, addon_icon, footer::Hints, tree_layout},
 };
 
 const ADDON: &str = "use";
@@ -237,12 +250,12 @@ impl App {
             return self.choose_a_source();
         }
         let container = container.id.clone();
-        self.open_page(Page::AddMenu(AddMenu {
+        self.open_page(Page::AddMenu(Box::new(AddMenu {
             container,
             place,
             choices,
             selected: 0,
-        }));
+        })));
     }
 
     pub(crate) fn choose_a_source(&mut self) {
@@ -254,7 +267,7 @@ impl App {
     }
 
     pub(crate) fn add_menu(&self) -> Option<&AddMenu> {
-        match self.page() {
+        match self.page()? {
             Page::AddMenu(menu) => Some(menu),
             _ => None,
         }
@@ -353,12 +366,12 @@ impl App {
             .position(|choice| choice.variant == Some(usual))
             .unwrap_or_default();
 
-        self.open_page(Page::AddMenu(AddMenu {
+        self.open_page(Page::AddMenu(Box::new(AddMenu {
             container: container.id.clone(),
             place,
             choices,
             selected,
-        }));
+        })));
     }
 
     // A target may declare each platform once, however many groups it is under.
@@ -500,5 +513,63 @@ impl KnownPack {
         };
 
         Some(NewNode { written, to_type })
+    }
+}
+
+impl PageKeys for AddMenu {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(move |app| app.on_add_menu_key(key)))
+    }
+
+    fn footer_hints(&self, _app: &App, hints: &mut Hints) {
+        hints.enter_and_esc("choose", "close");
+    }
+}
+
+impl PageBehaviour for AddMenu {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        Some(Movable::List {
+            length: self.choices.len(),
+            selected: &mut self.selected,
+        })
+    }
+
+    fn draw(
+        &mut self,
+        _frame: &mut Frame,
+        _area: Rect,
+        _pack: &KnownPack,
+        _ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        Some(tree_layout::draw)
+    }
+
+    fn add_crumbs(&self, _app: &App, _depth: usize, _crumbs: &mut Vec<Crumb>) {}
+
+    fn choose_selected_row(&mut self, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(App::add_chosen))
+    }
+
+    fn rows_per_notch(&self) -> isize {
+        1
+    }
+
+    fn leaves_room_for_the_panel(&self, depth: usize) -> bool {
+        depth == 0
+    }
+
+    fn panel_shows(&self) -> PanelShows {
+        PanelShows::EntryUnderCursor
+    }
+
+    fn popup(&self) -> Option<Popup> {
+        Some(Popup {
+            place: add_menu::place,
+            draw: add_menu::draw,
+        })
+    }
+
+    fn after_a_reload(&mut self) -> AfterReload<'_> {
+        AfterReload::Closes
     }
 }

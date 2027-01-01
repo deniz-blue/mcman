@@ -718,7 +718,7 @@ pub fn draw_entry(frame: &mut Frame, area: Rect, app: &mut App, entry: &Entry, f
         width: area.width.min(WIDEST),
         ..area
     };
-    let rows = app.rows_of_page(entry);
+    let rows = app.pack.rows_of_page(entry);
     let placed = lay_out(app, entry, &rows, area.width, fills);
     let mut scroll = 0;
     if let Some(selected) = selected {

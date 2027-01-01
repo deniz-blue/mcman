@@ -2,9 +2,19 @@ use mcman_edit::{Entry, EntryId, OnDisk};
 use mcman_types::Side;
 use ratatui::{layout::Rect, text::Line, Frame};
 
-use super::keys::{KeyTable, PageKey};
+use super::{
+    behaviour::{AfterReload, DrawFromTheApp, HasKeyTable, PageBehaviour},
+    keys::{KeyTable, PageKey},
+};
 use crate::{
-    app::{disk::readable_size, pack::KnownPack, ui::Ui},
+    app::{
+        crumbs::{Crumb, Go},
+        disk::readable_size,
+        movement::Movable,
+        pack::KnownPack,
+        ui::Ui,
+        App,
+    },
     view::{
         bold,
         text::{field_line, problem_line, ScrolledText, TextScroll},
@@ -16,18 +26,11 @@ pub struct DetailsPage {
     pub scroll: TextScroll,
 }
 
+impl HasKeyTable for DetailsPage {
+    const KEYS: KeyTable<Self> = KeyTable(&[PageKey::SCROLL, PageKey::BACK]);
+}
+
 impl DetailsPage {
-    pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[PageKey::SCROLL, PageKey::BACK]);
-
-    pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, pack: &KnownPack, ui: &mut Ui) {
-        let Some(entry) = Entry::find(&pack.entries, &self.id) else {
-            return;
-        };
-        let text = ScrolledText(Self::lines(entry, pack, ui));
-        frame.render_stateful_widget(text, area, &mut self.scroll);
-        ui.page_can_scroll = self.scroll.can_scroll;
-    }
-
     pub(crate) fn lines(entry: &Entry, pack: &KnownPack, ui: &Ui) -> Vec<Line<'static>> {
         let mut lines = vec![Line::styled(pack.title(entry), bold())];
         lines.extend(
@@ -71,5 +74,38 @@ impl DetailsPage {
         }
 
         lines
+    }
+}
+
+impl PageBehaviour for DetailsPage {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        Some(Movable::Text(&mut self.scroll.row))
+    }
+
+    fn draw(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        pack: &KnownPack,
+        ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        let entry = Entry::find(&pack.entries, &self.id)?;
+        let text = ScrolledText(Self::lines(entry, pack, ui));
+        frame.render_stateful_widget(text, area, &mut self.scroll);
+        ui.page_can_scroll = self.scroll.can_scroll;
+
+        None
+    }
+
+    fn add_crumbs(&self, app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        app.add_crumbs_down_to(&self.id, Go::Depth(depth), crumbs);
+    }
+
+    fn entry_it_is_about(&self) -> Option<&EntryId> {
+        Some(&self.id)
+    }
+
+    fn after_a_reload(&mut self) -> AfterReload<'_> {
+        AfterReload::Follows(&mut self.id)
     }
 }

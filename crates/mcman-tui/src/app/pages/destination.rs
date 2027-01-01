@@ -1,23 +1,44 @@
 use mcman_edit::{Entry, EntryId};
-use ratatui::text::{Line, Span};
+use ratatui::{
+    crossterm::event::KeyCode,
+    layout::Rect,
+    text::{Line, Span},
+    Frame,
+};
 
 use super::{
+    behaviour::{AfterReload, DrawFromTheApp, HasKeyTable, PageBehaviour},
     keys::{KeyTable, PageKey, ENTER_OR_SPACE},
     requests::PageRequest,
+    AddChoices,
 };
 use crate::{
-    app::{movement::Movable, pack::KnownPack, ui::Ui},
+    app::{
+        crumbs::{crumb, Crumb, Go},
+        movement::Movable,
+        pack::KnownPack,
+        ui::Ui,
+        App,
+    },
     icons::{Icon, IconSet},
-    view::{after_icon, list::ListItem},
+    view::{
+        after_icon,
+        list::{At, ListItem},
+    },
 };
 
 pub struct DestinationPage {
     pub selected: usize,
-    pub moving: Option<EntryId>,
+    pub(crate) picking: FolderFor,
 }
 
-impl DestinationPage {
-    pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[
+pub(crate) enum FolderFor {
+    Moved(EntryId),
+    Addition(AddChoices),
+}
+
+impl HasKeyTable for DestinationPage {
+    const KEYS: KeyTable<Self> = KeyTable(&[
         PageKey {
             shortcuts: ENTER_OR_SPACE,
             words: |_, _, _| Some("choose"),
@@ -25,35 +46,38 @@ impl DestinationPage {
         },
         PageKey::BACK,
     ]);
+}
 
-    pub(crate) fn movable(&mut self, pack: &KnownPack) -> Movable<'_> {
-        let length = pack.destinations(self.moving.as_ref()).len();
+impl DestinationPage {
+    fn moving(&self) -> Option<&EntryId> {
+        match &self.picking {
+            FolderFor::Moved(id) => Some(id),
+            FolderFor::Addition(_) => None,
+        }
+    }
 
-        Movable::List {
-            selected: &mut self.selected,
-            length,
+    fn marked(&self, pack: &KnownPack) -> Option<EntryId> {
+        match &self.picking {
+            FolderFor::Moved(id) => pack.folder_holding(id),
+            FolderFor::Addition(add_choices) => add_choices.folder_shown(pack),
         }
     }
 
     fn pick(&self, pack: &KnownPack) -> PageRequest {
-        match pack.destinations(self.moving.as_ref()).get(self.selected) {
+        match pack.destinations(self.moving()).get(self.selected) {
             None => PageRequest::Nothing,
             Some(lineage) => PageRequest::DestinationPicked {
-                moving: self.moving.clone(),
+                moving: self.moving().cloned(),
                 folder: lineage.last().map(|entry| entry.id.clone()),
             },
         }
     }
 
-    pub(crate) fn items(
-        &self,
-        pack: &KnownPack,
-        ui: &Ui,
-        marked: Option<EntryId>,
-    ) -> Vec<ListItem> {
+    fn items(&self, pack: &KnownPack, ui: &Ui) -> Vec<ListItem> {
         let icons = ui.icons();
+        let marked = self.marked(pack);
 
-        pack.destinations(self.moving.as_ref())
+        pack.destinations(self.moving())
             .into_iter()
             .enumerate()
             .map(|(index, lineage)| {
@@ -71,6 +95,50 @@ impl DestinationPage {
                 }
             })
             .collect()
+    }
+}
+
+impl PageBehaviour for DestinationPage {
+    fn movable(&mut self, pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        let length = pack.destinations(self.moving()).len();
+
+        Some(Movable::List {
+            selected: &mut self.selected,
+            length,
+        })
+    }
+
+    fn draw(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        pack: &KnownPack,
+        ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        let items = self.items(pack, ui);
+        ui.draw_list(frame, area, items, At::Selected(self.selected));
+
+        None
+    }
+
+    fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        crumbs.push(crumb(None, "into", Go::Depth(depth)));
+    }
+
+    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+        Self::KEYS.press(self, KeyCode::Enter, pack, ui)
+    }
+
+    fn rows_per_notch(&self) -> isize {
+        1
+    }
+
+    fn leaves_room_for_the_panel(&self, depth: usize) -> bool {
+        depth > 0 && self.moving().is_some()
+    }
+
+    fn after_a_reload(&mut self) -> AfterReload<'_> {
+        AfterReload::Closes
     }
 }
 

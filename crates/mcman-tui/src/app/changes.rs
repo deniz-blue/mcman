@@ -13,6 +13,7 @@ use crate::{
         commands::Screen,
         contents_summary,
         pack::{KnownPack, Lookup},
+        pages::DiffPage,
         AfterSaving, App, Page, SAVING,
     },
     icons::Icon,
@@ -298,10 +299,11 @@ impl App {
     }
 
     pub(crate) fn confirm_save(&mut self) {
-        if !matches!(self.page(), Page::Diff { .. }) {
+        if !matches!(self.page(), Some(Page::Diff(_))) {
             return;
         }
-        if let Some(Page::Diff { plan, .. }) = self.pages.pop() {
+        if let Some(Page::Diff(shown)) = self.pages.pop() {
+            let DiffPage { plan, .. } = *shown;
             self.ui.busy = Some(SAVING);
             self.pack.lock_problem = plan.lock_problem.clone();
             self.ui
@@ -416,6 +418,21 @@ pub(crate) fn name_paths(
         *nth += 1;
         name_paths(&entry.children, &path, is_wanted, found);
         found.push((entry.id.clone(), path));
+    }
+}
+
+pub(crate) fn entry_at_name_path<'a>(entries: &'a [Entry], path: &[String]) -> Option<&'a Entry> {
+    let (step, rest) = path.split_first()?;
+    let (name, nth) = step.rsplit_once('#')?;
+    let entry = entries
+        .iter()
+        .filter(|entry| entry.name == name)
+        .nth(nth.parse().ok()?)?;
+
+    if rest.is_empty() {
+        Some(entry)
+    } else {
+        entry_at_name_path(&entry.children, rest)
     }
 }
 

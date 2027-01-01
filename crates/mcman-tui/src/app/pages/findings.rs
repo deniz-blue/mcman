@@ -5,9 +5,19 @@ use ratatui::{
     Frame,
 };
 
-use super::keys::{KeyTable, PageKey};
+use super::{
+    behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
+    keys::{KeyTable, PageKey},
+};
 use crate::{
-    app::ui::Ui,
+    app::{
+        crumbs::{crumb, Crumb, Go},
+        movement::Movable,
+        pack::KnownPack,
+        ui::Ui,
+        App,
+    },
+    icons::Icon,
     view::{
         bold,
         text::{ScrolledText, TextScroll},
@@ -19,15 +29,11 @@ pub struct FindingsPage {
     pub scroll: TextScroll,
 }
 
+impl HasKeyTable for FindingsPage {
+    const KEYS: KeyTable<Self> = KeyTable(&[PageKey::SCROLL, PageKey::BACK]);
+}
+
 impl FindingsPage {
-    pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[PageKey::SCROLL, PageKey::BACK]);
-
-    pub(crate) fn draw(&mut self, frame: &mut Frame, area: Rect, ui: &mut Ui) {
-        let text = ScrolledText(self.lines(ui));
-        frame.render_stateful_widget(text, area, &mut self.scroll);
-        ui.page_can_scroll = self.scroll.can_scroll;
-    }
-
     fn lines(&self, ui: &Ui) -> Vec<Line<'static>> {
         let mut lines = Vec::new();
         for group in &self.summary.groups {
@@ -47,5 +53,29 @@ impl FindingsPage {
         lines.push(Line::styled(self.summary.counts(), ui.colors.dim));
 
         lines
+    }
+}
+
+impl PageBehaviour for FindingsPage {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        Some(Movable::Text(&mut self.scroll.row))
+    }
+
+    fn draw(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        _pack: &KnownPack,
+        ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        let text = ScrolledText(self.lines(ui));
+        frame.render_stateful_widget(text, area, &mut self.scroll);
+        ui.page_can_scroll = self.scroll.can_scroll;
+
+        None
+    }
+
+    fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        crumbs.push(crumb(Icon::Run, "check", Go::Depth(depth)));
     }
 }

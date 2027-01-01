@@ -16,7 +16,7 @@ const WIDTH: u16 = 46;
 const EDGE: usize = 1;
 const ICON_COLUMN: usize = 3;
 
-pub(super) fn place(app: &App, area: Rect) -> Rect {
+pub(crate) fn place(app: &App, area: Rect) -> Rect {
     let shown = app.palette().map_or(0, |palette| palette.shown().len());
     let rows = u16::try_from(shown).unwrap_or(u16::MAX - popup::BORDERS - 1);
     let width = WIDTH.min(area.width);
@@ -52,9 +52,9 @@ fn row(app: &App, command: &UserCommand, width: usize) -> Line<'static> {
     Line::from(spans)
 }
 
-pub(super) fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
+pub(crate) fn draw(frame: &mut Frame, place: Rect, app: &mut App) {
     let inside = popup::bordered(frame, place, app);
-    let Page::Commands(palette) = app.page() else {
+    let Some(Page::Commands(palette)) = app.page() else {
         return;
     };
     let prompt = format!(" {} ", app.ui.icons().icon(Icon::Prompt));

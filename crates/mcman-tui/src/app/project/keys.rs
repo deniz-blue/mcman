@@ -8,7 +8,7 @@ impl App {
     }
 
     pub(crate) fn project_focus(&self, view: &ProjectView) -> ProjectFocus {
-        if matches!(self.page(), Page::Add(_)) {
+        if matches!(self.page(), Some(Page::Add(_))) {
             return ProjectFocus::Elsewhere;
         }
         if self.is_picking_a_version_in_the_panel(view) {
@@ -36,7 +36,7 @@ impl App {
             | KeyCode::Char('h') => self.back(),
             KeyCode::Enter => self.act_on_project_row(),
             KeyCode::Char('o') => self.open_first_link(),
-            KeyCode::Char('?') => self.open_page(Page::Help(HelpPage::default())),
+            KeyCode::Char('?') => self.open_page(Page::Help(Box::new(HelpPage::default()))),
             code => self.move_by_key(code),
         }
     }
@@ -57,7 +57,9 @@ impl App {
             KeyCode::Char('a') if !is_browsing => self.add_project(None),
             KeyCode::Char('q') if is_browsing => self.ui.quit(),
             KeyCode::Char('o') => self.open_first_link(),
-            KeyCode::Char('?') if !is_browsing => self.open_page(Page::Help(HelpPage::default())),
+            KeyCode::Char('?') if !is_browsing => {
+                self.open_page(Page::Help(Box::new(HelpPage::default())))
+            }
             code => match self.project().map(|view| self.project_focus(view)) {
                 Some(ProjectFocus::Button) => self.on_page_button_key(code),
                 Some(ProjectFocus::Tabs) => self.on_tab_row_key(code),

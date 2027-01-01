@@ -1,24 +1,34 @@
-use mcman_edit::{entry_name, InsertionPoint};
-use mcman_editing::{additions::PlannedAddons, find::SearchResult, source_kind::SourceKind};
-use mcman_model::{
-    addons::{AddonKind, AddonSource},
-    project_kind::ProjectKind,
-};
+use mcman_edit::entry_name;
+use mcman_editing::{additions::PlannedAddons, find::SearchResult};
+use mcman_model::addons::AddonSource;
 use mcman_types::Side;
-use ratatui::text::{Line, Span};
+use ratatui::{
+    crossterm::event::KeyCode,
+    layout::Rect,
+    text::{Line, Span},
+    Frame,
+};
 
 use super::{
+    behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
     destination::path_text,
     keys::{KeyTable, PageKey, ENTER_OR_SPACE},
     requests::PageRequest,
-    AddPage, SideSetting,
+    AddChoices, SideSetting,
 };
 use crate::{
-    app::{movement::Movable, pack::KnownPack, tree::TreePage, ui::Ui},
+    app::{
+        crumbs::{crumb, Crumb, Go},
+        movement::Movable,
+        pack::KnownPack,
+        ui::Ui,
+        App,
+    },
+    hits::ClickTarget,
     icons::Icon,
     view::{
         bold,
-        list::{blank, ListItem},
+        list::{blank, At, ListItem},
         results::downloads,
         tree::source_value,
     },
@@ -27,38 +37,12 @@ use crate::{
 pub struct ConfirmPage {
     pub found: SearchResult,
     pub addon: AddonSource,
+    pub(crate) add_choices: AddChoices,
     pub plan: Option<Result<PlannedAddons, String>>,
     pub generation: u64,
     pub side: Option<SideSetting>,
     pub selected: usize,
     pub adds_when_planned: bool,
-}
-
-pub(crate) struct Placement {
-    pub folder: &'static str,
-    pub place: InsertionPoint,
-}
-
-impl Placement {
-    pub(crate) fn of(
-        addon: AddonKind,
-        add: Option<&AddPage>,
-        pack: &KnownPack,
-        tree: &TreePage,
-    ) -> Self {
-        let kind = add.map_or(ProjectKind::Mod, |add| add.kind);
-        let folder = kind.install_folder(addon);
-        let place = match add {
-            Some(add) => add.place(pack, tree, folder, add.source().addon_kind()),
-            None => pack.place_for(
-                tree.anchor_for_placing(pack),
-                folder,
-                SourceKind::Modrinth.addon_kind(),
-            ),
-        };
-
-        Self { folder, place }
-    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -68,8 +52,8 @@ enum ConfirmRow {
     Add,
 }
 
-impl ConfirmPage {
-    pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[
+impl HasKeyTable for ConfirmPage {
+    const KEYS: KeyTable<Self> = KeyTable(&[
         PageKey {
             shortcuts: ENTER_OR_SPACE,
             words: |page, pack, _| {
@@ -82,7 +66,9 @@ impl ConfirmPage {
         },
         PageKey::BACK,
     ]);
+}
 
+impl ConfirmPage {
     fn rows(&self, pack: &KnownPack) -> Vec<ConfirmRow> {
         let mut rows = vec![ConfirmRow::Into];
         if !pack.document.side_choices().is_empty() {
@@ -97,15 +83,6 @@ impl ConfirmPage {
 
     fn selected_row(&self, pack: &KnownPack) -> Option<ConfirmRow> {
         self.rows(pack).get(self.selected).copied()
-    }
-
-    pub(crate) fn movable(&mut self, pack: &KnownPack) -> Movable<'_> {
-        let length = self.rows(pack).len();
-
-        Movable::List {
-            selected: &mut self.selected,
-            length,
-        }
     }
 
     fn activate(&mut self, pack: &KnownPack) -> PageRequest {
@@ -130,6 +107,7 @@ impl ConfirmPage {
                 planned: planned.clone(),
                 side: self.side,
                 addon: self.addon.clone(),
+                add_choices: self.add_choices.clone(),
             },
         }
     }
@@ -156,7 +134,7 @@ impl ConfirmPage {
         )
     }
 
-    pub(crate) fn items(&self, pack: &KnownPack, ui: &Ui, placement: &Placement) -> Vec<ListItem> {
+    fn items(&self, pack: &KnownPack, ui: &Ui) -> Vec<ListItem> {
         let icons = ui.icons();
         let found = &self.found;
         let title = icons.before(Icon::Box, &found.title);
@@ -184,12 +162,12 @@ impl ConfirmPage {
             }
         }
         items.push(blank());
-        items.extend(self.row_items(pack, ui, placement));
+        items.extend(self.row_items(pack, ui));
 
         items
     }
 
-    fn row_items(&self, pack: &KnownPack, ui: &Ui, placement: &Placement) -> Vec<ListItem> {
+    fn row_items(&self, pack: &KnownPack, ui: &Ui) -> Vec<ListItem> {
         let icons = ui.icons();
         let mut items = Vec::new();
 
@@ -199,8 +177,10 @@ impl ConfirmPage {
             }
             items.push(match row {
                 ConfirmRow::Into => {
-                    let folder = placement.folder;
-                    let lineage = pack.destination_lineage(&placement.place, folder);
+                    let folder = self.add_choices.kind.install_folder(self.addon.kind());
+                    let source = self.add_choices.source.addon_kind();
+                    let place = self.add_choices.place(pack, folder, source);
+                    let lineage = pack.destination_lineage(&place, folder);
                     let path = Line::from(path_text(ui, &lineage, folder));
 
                     ListItem::choice(index, labelled(ui, "into", ""))
@@ -228,6 +208,52 @@ impl ConfirmPage {
         }
 
         items
+    }
+}
+
+impl PageBehaviour for ConfirmPage {
+    fn movable(&mut self, pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        let length = self.rows(pack).len();
+
+        Some(Movable::List {
+            selected: &mut self.selected,
+            length,
+        })
+    }
+
+    fn draw(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        pack: &KnownPack,
+        ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        let items = self.items(pack, ui);
+        ui.draw_list(frame, area, items, At::Selected(self.selected));
+
+        None
+    }
+
+    fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        let title = &self.found.title;
+        let label = if crumbs.last().is_some_and(|last| &last.label == title) {
+            "add".to_owned()
+        } else {
+            title.clone()
+        };
+        crumbs.push(crumb(None, label, Go::Depth(depth)));
+    }
+
+    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+        Self::KEYS.press(self, KeyCode::Enter, pack, ui)
+    }
+
+    fn rows_per_notch(&self) -> isize {
+        1
+    }
+
+    fn value_menu_anchor(&self) -> Option<ClickTarget> {
+        Some(ClickTarget::Item(self.selected))
     }
 }
 

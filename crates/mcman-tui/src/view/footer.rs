@@ -11,12 +11,8 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     app::{
-        commands::{
-            Screen, Shortcut, UserCommand, ENTRY_PAGE_FOOTER_COMMANDS, QUIT, TREE_FOOTER_COMMANDS,
-        },
-        AddFocus, App, ConfirmPage, DestinationPage, DetailsPage, FindingsPage, Game, HelpPage,
-        Naming, Page, PlayFocus, PlayView, PreviewPage, ProjectFocus, ProjectView, SaveAsPage,
-        SettingChoicePage, SettingsPage, Tab,
+        commands::{Screen, Shortcut, UserCommand, QUIT, TREE_FOOTER_COMMANDS},
+        App, Game, Naming, PlayFocus, PlayView, ProjectFocus, ProjectView, SaveAsPage, Tab,
     },
     hits::ClickTarget,
     icons::{Icon, IconSet},
@@ -71,10 +67,10 @@ impl KeyHint {
 }
 
 #[derive(Default)]
-struct Hints(Vec<KeyHint>);
+pub(crate) struct Hints(Vec<KeyHint>);
 
 impl Hints {
-    fn key(&mut self, key: &'static str, label: &str, press: KeyEvent) {
+    pub(crate) fn key(&mut self, key: &'static str, label: &str, press: KeyEvent) {
         self.0.push(KeyHint {
             key,
             label: label.to_owned(),
@@ -82,34 +78,38 @@ impl Hints {
         });
     }
 
-    fn word(&mut self, key: &'static str, label: &str, code: KeyCode) {
+    pub(crate) fn word(&mut self, key: &'static str, label: &str, code: KeyCode) {
         self.key(key, label, KeyEvent::from(code));
     }
 
-    fn enter_and_esc(&mut self, on_enter: &str, on_esc: &str) {
+    pub(crate) fn back(&mut self) {
+        self.word("esc", "back", KeyCode::Esc);
+    }
+
+    pub(crate) fn enter_and_esc(&mut self, on_enter: &str, on_esc: &str) {
         self.word("enter", on_enter, KeyCode::Enter);
         self.word("esc", on_esc, KeyCode::Esc);
     }
 
-    fn control(&mut self, key: &'static str, label: &str, letter: char) {
+    pub(crate) fn control(&mut self, key: &'static str, label: &str, letter: char) {
         let press = KeyEvent::new(KeyCode::Char(letter), KeyModifiers::CONTROL);
         self.key(key, label, press);
     }
 
-    fn listed(&mut self, keys: impl Iterator<Item = (&'static Shortcut, &'static str)>) {
+    pub(crate) fn listed(&mut self, keys: impl Iterator<Item = (&'static Shortcut, &'static str)>) {
         for (shortcut, words) in keys {
             self.key(shortcut.shown, words, shortcut.press());
         }
     }
 
-    fn command(&mut self, command: &UserCommand, label: &str) {
+    pub(crate) fn command(&mut self, command: &UserCommand, label: &str) {
         if let Some(shortcut) = command.shortcuts.iter().find(|one| one.is_a_character()) {
             self.key(shortcut.shown, label, shortcut.press());
         }
     }
 }
 
-fn command_hints(app: &App, screen: Screen, listed: &[&UserCommand], hints: &mut Hints) {
+pub(crate) fn command_hints(app: &App, screen: Screen, listed: &[&UserCommand], hints: &mut Hints) {
     for command in listed
         .iter()
         .filter(|command| command.is_in_the_footer(app, screen))
@@ -118,7 +118,7 @@ fn command_hints(app: &App, screen: Screen, listed: &[&UserCommand], hints: &mut
     }
 }
 
-fn tree_hints(app: &App, hints: &mut Hints) {
+pub(crate) fn tree_hints(app: &App, hints: &mut Hints) {
     if let Some(entry) = app.current() {
         let folds = app.pack.can_fold(entry);
         let is_the_pack = app.pack.is_the_pack(&entry.id);
@@ -139,7 +139,7 @@ fn tree_hints(app: &App, hints: &mut Hints) {
     command_hints(app, Screen::Tree, &TREE_FOOTER_COMMANDS, hints);
 }
 
-fn play_hints(app: &App, hints: &mut Hints) {
+pub(crate) fn play_hints(app: &App, hints: &mut Hints) {
     match app.play_page().map(|page| &page.view) {
         Some(PlayView::Choosing(_)) => {
             hints.word("enter", "choose", KeyCode::Enter);
@@ -162,7 +162,7 @@ fn play_hints(app: &App, hints: &mut Hints) {
     }
 }
 
-fn result_hints(app: &App, found: Option<&SearchResult>, hints: &mut Hints) {
+pub(crate) fn result_hints(app: &App, found: Option<&SearchResult>, hints: &mut Hints) {
     let Some(found) = found else {
         return;
     };
@@ -192,7 +192,7 @@ fn listed_release<'a>(app: &App, view: &'a ProjectView) -> Option<&'a ReleaseFil
     }
 }
 
-fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
+pub(crate) fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
     if let Some(release) = listed_release(app, view) {
         let verb = match (app.pack.is_browsing(), app.pack.entry_shown(view)) {
             (true, _) => "download",
@@ -209,7 +209,7 @@ fn project_hints(app: &App, view: &ProjectView, hints: &mut Hints) {
     }
 }
 
-fn naming_hints(naming: &Naming, hints: &mut Hints) {
+pub(crate) fn naming_hints(naming: &Naming, hints: &mut Hints) {
     hints.word("enter", "create", KeyCode::Enter);
     if !naming.suggestions().is_empty() {
         hints.word("tab", "complete", KeyCode::Tab);
@@ -217,7 +217,7 @@ fn naming_hints(naming: &Naming, hints: &mut Hints) {
     hints.word("esc", "cancel", KeyCode::Esc);
 }
 
-fn save_as_hints(app: &App, page: &SaveAsPage, hints: &mut Hints) {
+pub(crate) fn save_as_hints(app: &App, page: &SaveAsPage, hints: &mut Hints) {
     let words = if page.left_behind.is_empty() {
         "save"
     } else {
@@ -233,80 +233,10 @@ fn page_hints(app: &App, hints: &mut Hints) {
         hints.enter_and_esc("choose", "close");
         return;
     }
-    match app.page() {
-        Page::Tree if app.tree.held.is_some() => {
-            hints.enter_and_esc("put down", "cancel");
-            return;
-        }
-        Page::Tree => return tree_hints(app, hints),
-        Page::Add(add) => {
-            if add.focused() != AddFocus::Types {
-                result_hints(app, add.results.current(), hints);
-            }
-            if app.pack.is_browsing() {
-                return hints.word("esc", "quit", KeyCode::Esc);
-            }
-            hints.control("ctrl+t", "into", 't');
-        }
-        Page::Choose(choose) => result_hints(app, choose.results.current(), hints),
-        Page::Confirm(page) => {
-            return hints.listed(ConfirmPage::KEYS.hints(page, &app.pack, &app.ui));
-        }
-        Page::Destination(page) => {
-            return hints.listed(DestinationPage::KEYS.hints(page, &app.pack, &app.ui));
-        }
-        Page::Settings(page) => {
-            return hints.listed(SettingsPage::KEYS.hints(page, &app.pack, &app.ui));
-        }
-        Page::SettingChoice(page) => {
-            return hints.listed(SettingChoicePage::KEYS.hints(page, &app.pack, &app.ui));
-        }
-        Page::Details(page) => {
-            return hints.listed(DetailsPage::KEYS.hints(page, &app.pack, &app.ui));
-        }
-        Page::Help(page) => {
-            return hints.listed(HelpPage::KEYS.hints(page, &app.pack, &app.ui));
-        }
-        Page::Findings(page) => {
-            return hints.listed(FindingsPage::KEYS.hints(page, &app.pack, &app.ui));
-        }
-        Page::Preview(page) => {
-            return hints.listed(PreviewPage::KEYS.hints(page, &app.pack, &app.ui));
-        }
-        Page::Pick(_) => hints.word("enter", "choose", KeyCode::Enter),
-        Page::Commands(_) => {
-            hints.enter_and_esc("run", "close");
-            return;
-        }
-        Page::Project(view) => project_hints(app, view, hints),
-        Page::Entry(page) if page.typing.is_some() => {
-            hints.enter_and_esc("set", "cancel");
-            return;
-        }
-        Page::Entry(page) => {
-            if let Some(entry) = app.pack.entry_by_id(&page.id) {
-                let screen = Screen::EntryPage(&entry);
-                command_hints(app, screen, &ENTRY_PAGE_FOOTER_COMMANDS, hints);
-            }
-        }
-        Page::Play(_) => play_hints(app, hints),
-        Page::AddMenu(_) => {
-            hints.enter_and_esc("choose", "close");
-            return;
-        }
-        Page::Naming(naming) => return naming_hints(naming, hints),
-        Page::SaveAs(page) => return save_as_hints(app, page, hints),
-        Page::Diff { .. } => {
-            hints.control("ctrl+s", "save", 's');
-            hints.word("esc", "cancel", KeyCode::Esc);
-            scroll_hint(app, hints);
-            return;
-        }
-    }
-    hints.word("esc", "back", KeyCode::Esc);
+    app.shown_page().footer_hints(app, hints);
 }
 
-fn scroll_hint(app: &App, hints: &mut Hints) {
+pub(crate) fn scroll_hint(app: &App, hints: &mut Hints) {
     if app.ui.page_can_scroll {
         hints.word("↓", "scroll", KeyCode::Down);
     }

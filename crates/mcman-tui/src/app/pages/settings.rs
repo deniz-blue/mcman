@@ -1,19 +1,26 @@
 use mcman_editing::source_kind::SourceKind;
-use ratatui::{layout::Rect, text::Span};
+use ratatui::{crossterm::event::KeyCode, layout::Rect, text::Span, Frame};
 
 use super::{
+    behaviour::{DrawFromTheApp, HasKeyTable, PageBehaviour},
     keys::{KeyTable, PageKey, ENTER_OR_SPACE, LEFT, RIGHT},
     requests::PageRequest,
     setting_choice::SettingChoicePage,
     Page,
 };
 use crate::{
-    app::{movement::Movable, ui::Ui},
+    app::{
+        crumbs::{crumb, Crumb, Go},
+        movement::Movable,
+        pack::KnownPack,
+        ui::Ui,
+        App,
+    },
     icons::{Icon, IconSet},
     settings::Setting,
     view::{
         bold,
-        list::{blank, ListItem},
+        list::{blank, At, ListItem},
         results::source_icon,
     },
 };
@@ -41,8 +48,8 @@ pub struct SettingsPage {
     pub selected: usize,
 }
 
-impl SettingsPage {
-    pub(crate) const KEYS: KeyTable<Self> = KeyTable(&[
+impl HasKeyTable for SettingsPage {
+    const KEYS: KeyTable<Self> = KeyTable(&[
         PageKey {
             shortcuts: ENTER_OR_SPACE,
             words: |_, _, _| Some("change"),
@@ -60,18 +67,13 @@ impl SettingsPage {
         },
         PageKey::BACK,
     ]);
+}
 
+impl SettingsPage {
     fn rows() -> impl Iterator<Item = Setting> {
         GROUPS
             .into_iter()
             .flat_map(|(_, settings)| settings.iter().copied())
-    }
-
-    pub(crate) fn movable(&mut self) -> Movable<'_> {
-        Movable::List {
-            selected: &mut self.selected,
-            length: Self::rows().count(),
-        }
     }
 
     fn selected_setting(&self) -> Option<Setting> {
@@ -87,7 +89,9 @@ impl SettingsPage {
         }
         let selected = setting.chosen(&ui.settings, ui.icons());
 
-        PageRequest::Open(Page::SettingChoice(SettingChoicePage { setting, selected }))
+        let page = SettingChoicePage { setting, selected };
+
+        PageRequest::Open(Page::SettingChoice(Box::new(page)))
     }
 
     fn step(&self, by: isize, ui: &Ui) -> PageRequest {
@@ -118,7 +122,7 @@ impl SettingsPage {
         }
     }
 
-    pub(crate) fn items(ui: &Ui) -> Vec<ListItem> {
+    fn items(ui: &Ui) -> Vec<ListItem> {
         let mut items = Vec::new();
         let mut index = 0;
 
@@ -139,6 +143,45 @@ impl SettingsPage {
         }
 
         items
+    }
+}
+
+impl PageBehaviour for SettingsPage {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        Some(Movable::List {
+            selected: &mut self.selected,
+            length: Self::rows().count(),
+        })
+    }
+
+    fn draw(
+        &mut self,
+        frame: &mut Frame,
+        area: Rect,
+        _pack: &KnownPack,
+        ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        let items = Self::items(ui);
+        ui.draw_list(
+            frame,
+            Self::narrowed(area),
+            items,
+            At::Selected(self.selected),
+        );
+
+        None
+    }
+
+    fn add_crumbs(&self, _app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        crumbs.push(crumb(Icon::Settings, "settings", Go::Depth(depth)));
+    }
+
+    fn choose_selected_row(&mut self, pack: &KnownPack, ui: &mut Ui) -> Option<PageRequest> {
+        Self::KEYS.press(self, KeyCode::Enter, pack, ui)
+    }
+
+    fn rows_per_notch(&self) -> isize {
+        1
     }
 }
 

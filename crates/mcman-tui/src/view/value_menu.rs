@@ -5,8 +5,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{App, Page, PickOption},
-    hits::ClickTarget,
+    app::{App, PickOption},
     icons::Icon,
     view::{
         after_icons,
@@ -41,28 +40,7 @@ fn rows(app: &App, options: &[PickOption], current: Option<usize>) -> Vec<MenuRo
 }
 
 fn anchor(app: &App, area: Rect) -> Anchor {
-    let target = match app.page() {
-        Page::Tree => Some(ClickTarget::Row(app.tree.cursor)),
-        Page::Entry(page) => Some(ClickTarget::Item(page.selected)),
-        Page::Confirm(confirm) => Some(ClickTarget::Item(confirm.selected)),
-        Page::Details(_)
-        | Page::AddMenu(_)
-        | Page::Naming(_)
-        | Page::Play(_)
-        | Page::Pick(_)
-        | Page::Project(_)
-        | Page::Preview(_)
-        | Page::Add(_)
-        | Page::Choose(_)
-        | Page::Destination(_)
-        | Page::Diff { .. }
-        | Page::Help(_)
-        | Page::Settings(_)
-        | Page::SettingChoice(_)
-        | Page::Commands(_)
-        | Page::Findings(_)
-        | Page::SaveAs(_) => None,
-    };
+    let target = app.shown_page().value_menu_anchor();
     let row = target.and_then(|target| app.ui.hits.area_of(&target));
     let Some(row) = row else {
         let row = Rect { height: 0, ..area };

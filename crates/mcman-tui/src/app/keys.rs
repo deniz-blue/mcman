@@ -5,7 +5,7 @@ use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 use crate::app::{
     commands::{opens_the_palette, UserCommand, COMMANDS},
     ui::Ui,
-    AddFocus, AfterSaving, App, Page, PlayView, SAVING,
+    AddFocus, AfterSaving, App, Page, SAVING,
 };
 
 fn is_chorded_letter(key: KeyEvent) -> bool {
@@ -41,46 +41,15 @@ impl App {
         if control && key.code == KeyCode::Char('s') && !is_typing {
             return self.save_from_anywhere();
         }
-        let reads_its_own_chords = match self.ui.value_menu {
-            Some(_) => false,
-            None => self.page().takes_text() || matches!(self.page(), Page::Tree),
-        };
+        let reads_its_own_chords = self.ui.value_menu.is_none()
+            && (self.is_on_tree() || self.shown_page_mut().page.text_input().is_some());
         if is_chorded_letter(key) && !reads_its_own_chords {
             return;
         }
         if self.ui.value_menu.is_some() {
             return self.on_value_menu_key(key);
         }
-
-        match self.page() {
-            Page::Tree => self.on_tree_key(key),
-            Page::Commands(_) => self.on_palette_key(key),
-            Page::Add(_) => self.on_add_key(key),
-            Page::Choose(_) => self.on_choose_key(key),
-            Page::Confirm(_)
-            | Page::Destination(_)
-            | Page::Settings(_)
-            | Page::SettingChoice(_)
-            | Page::Details(_)
-            | Page::Preview(_)
-            | Page::Help(_)
-            | Page::Findings(_) => self.press_on_the_page(key.code),
-            Page::Diff { .. } => self.on_diff_key(key.code),
-            Page::Project(_) => {
-                self.ui.notice = None;
-                self.on_project_key(key.code);
-            }
-            Page::Entry(page) => {
-                let page = page.clone();
-                self.ui.notice = None;
-                self.on_entry_page_key(&page, key);
-            }
-            Page::Pick(_) => self.on_pick_key(key),
-            Page::AddMenu(_) => self.on_add_menu_key(key),
-            Page::Naming(_) => self.on_naming_key(key),
-            Page::SaveAs(_) => self.on_save_as_key(key),
-            Page::Play(_) => self.on_play_key(key),
-        }
+        self.press_on_the_page(key);
     }
 
     fn on_question_key(&mut self, key: KeyEvent) {
@@ -131,61 +100,12 @@ impl App {
             }
             return;
         }
-        match self.page_mut() {
-            Some(Page::Add(add)) => {
-                if edit(&mut add.input) {
-                    self.typed_into_add(false);
-                }
-            }
-            Some(Page::Commands(palette)) => {
-                if edit(&mut palette.input) {
-                    palette.selected = 0;
-                }
-            }
-            Some(Page::Entry(page)) => {
-                if let Some(typing) = &mut page.typing {
-                    edit(&mut typing.input);
-                }
-            }
-            Some(Page::Naming(naming)) => {
-                if edit(&mut naming.input) {
-                    naming.moved_to = None;
-                }
-            }
-            Some(Page::Pick(pick)) => {
-                if pick.typed.as_mut().is_some_and(edit) {
-                    pick.selected = 0;
-                }
-            }
-            Some(Page::Play(page)) => {
-                if let PlayView::Choosing(chooser) = &mut page.view {
-                    if edit(&mut chooser.filter) {
-                        chooser.select_the_first_match();
-                    }
-                }
-            }
-            Some(Page::SaveAs(page)) => {
-                if edit(&mut page.input) {
-                    page.problem = None;
-                    page.left_behind.clear();
-                }
-            }
-            None
-            | Some(
-                Page::Tree
-                | Page::Details(_)
-                | Page::AddMenu(_)
-                | Page::Project(_)
-                | Page::Preview(_)
-                | Page::Choose(_)
-                | Page::Confirm(_)
-                | Page::Destination(_)
-                | Page::Diff { .. }
-                | Page::Help(_)
-                | Page::Settings(_)
-                | Page::SettingChoice(_)
-                | Page::Findings(_),
-            ) => {}
+        let page = self.shown_page_mut().page;
+        if !page.text_input().is_some_and(edit) {
+            return;
+        }
+        if let Some(request) = page.text_edited() {
+            self.carry_out(request);
         }
     }
 
@@ -202,7 +122,7 @@ impl App {
     }
 
     pub(crate) fn save_from_anywhere(&mut self) {
-        if matches!(self.page(), Page::Diff { .. }) {
+        if matches!(self.page(), Some(Page::Diff(_))) {
             return self.confirm_save();
         }
         if self.pack.is_browsing() {
@@ -215,7 +135,7 @@ impl App {
         self.save(None);
     }
 
-    fn on_tree_key(&mut self, key: KeyEvent) {
+    pub(crate) fn on_tree_key(&mut self, key: KeyEvent) {
         self.ui.notice = None;
         if opens_the_palette(key) {
             return self.open_palette();
@@ -272,7 +192,7 @@ impl App {
         }
     }
 
-    fn on_choose_key(&mut self, key: KeyEvent) {
+    pub(crate) fn on_choose_key(&mut self, key: KeyEvent) {
         let is_alt = key.modifiers.contains(KeyModifiers::ALT);
         match key.code {
             KeyCode::Enter => self.open_result(is_alt),
@@ -282,30 +202,13 @@ impl App {
     }
 
     pub(crate) fn choose_selected(&mut self) {
-        match self.page() {
-            Page::Confirm(_)
-            | Page::Destination(_)
-            | Page::Settings(_)
-            | Page::SettingChoice(_) => self.press_on_the_page(KeyCode::Enter),
-            Page::Add(_) | Page::Choose(_) => self.open_result(false),
-            Page::Pick(_) => self.take_picked(),
-            Page::AddMenu(_) => self.add_chosen(),
-            Page::Commands(_) => self.run_chosen_command(),
-            Page::Tree
-            | Page::Details(_)
-            | Page::Entry(_)
-            | Page::Naming(_)
-            | Page::Play(_)
-            | Page::Project(_)
-            | Page::Preview(_)
-            | Page::Diff { .. }
-            | Page::Help(_)
-            | Page::Findings(_)
-            | Page::SaveAs(_) => {}
+        let shown = self.shown_page_mut();
+        if let Some(request) = shown.page.choose_selected_row(shown.pack, shown.ui) {
+            self.carry_out(request);
         }
     }
 
-    fn on_diff_key(&mut self, code: KeyCode) {
+    pub(crate) fn on_diff_key(&mut self, code: KeyCode) {
         match code {
             KeyCode::Char('y') => self.confirm_save(),
             KeyCode::Char('n') => self.back(),

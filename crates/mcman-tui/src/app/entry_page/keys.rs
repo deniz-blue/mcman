@@ -81,12 +81,12 @@ impl App {
         let Some(entry) = self.pack.entry_by_id(&page.id) else {
             return;
         };
-        let rows = self.selectable_rows_of_page(&entry);
+        let rows = self.pack.selectable_rows_of_page(&entry);
         self.select(row_a_line_away(&rows, page.selected, by));
     }
 
     fn step_between_buttons(&mut self, entry: &Entry, selected: usize, by: isize) -> bool {
-        let rows = self.selectable_rows_of_page(entry);
+        let rows = self.pack.selectable_rows_of_page(entry);
         let is_a_button = |at: usize| rows.get(at).is_some_and(PageRow::is_a_button);
         if !is_a_button(selected) {
             return false;
@@ -102,7 +102,12 @@ impl App {
     }
 
     pub(crate) fn act_on_page_row(&mut self, entry: &Entry, index: usize) {
-        let Some(row) = self.selectable_rows_of_page(entry).into_iter().nth(index) else {
+        let Some(row) = self
+            .pack
+            .selectable_rows_of_page(entry)
+            .into_iter()
+            .nth(index)
+        else {
             return;
         };
         let screen = Screen::EntryPage(entry);

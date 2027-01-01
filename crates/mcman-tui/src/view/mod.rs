@@ -8,35 +8,35 @@ use ratatui::{
 use tui_input::Input;
 
 use crate::{
-    app::{ui::Ui, AddPage, App, Page, Placement, SettingsPage},
+    app::{ui::Ui, App},
     art,
     icons::{Icon, IconSet},
     pictures::{Held, PictureKey},
 };
 
-mod add_menu;
+pub(crate) mod add_menu;
 mod column;
-mod commands;
+pub(crate) mod commands;
 mod controls;
 mod crumbs;
-mod diff_page;
-mod entry_page;
-mod footer;
+pub(crate) mod diff_page;
+pub(crate) mod entry_page;
+pub(crate) mod footer;
 pub(crate) mod list;
 mod panel;
-mod pick;
-mod play;
-mod popup;
-mod project;
+pub(crate) mod pick;
+pub(crate) mod play;
+pub(crate) mod popup;
+pub(crate) mod project;
 pub(crate) mod results;
-mod save_as;
+pub(crate) mod save_as;
 mod spinner;
-mod suggestions;
+pub(crate) mod suggestions;
 mod tab_strip;
 pub(crate) mod text;
 mod thumbnail;
 pub(crate) mod tree;
-mod tree_layout;
+pub(crate) mod tree_layout;
 mod value_menu;
 
 pub(crate) use project::columns_of_the_body;
@@ -240,51 +240,9 @@ fn upright_rule(frame: &mut Frame, area: Rect, app: &App) {
 }
 
 fn draw_full_page(frame: &mut Frame, body: Rect, app: &mut App) {
-    match app.pages.split_last_mut() {
-        None | Some((Page::Tree | Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_), _)) => {
-            tree_layout::draw(frame, body, app);
-        }
-        Some((Page::Findings(page), _)) => page.draw(frame, body, &mut app.ui),
-        Some((Page::Details(page), _)) => page.draw(frame, body, &app.pack, &mut app.ui),
-        Some((Page::Entry(_), _)) => entry_page::draw(frame, body, app),
-        Some((Page::Pick(_), _)) => pick::draw(frame, body, app),
-        Some((Page::Play(_), _)) => play::draw(frame, body, app, false),
-        Some((Page::Project(_), _)) => project::draw(frame, body, app),
-        Some((Page::Preview(page), _)) => page.draw(frame, body, &app.pack, &mut app.ui),
-        Some((Page::Add(_), _)) => results::add(frame, body, app),
-        Some((Page::Choose(_), _)) => results::choose(frame, body, app),
-        Some((Page::Confirm(page), under)) => {
-            let add = AddPage::among(under);
-            let placement = Placement::of(page.addon.kind(), add, &app.pack, &app.tree);
-            let items = page.items(&app.pack, &app.ui, &placement);
-            let at = list::At::Selected(page.selected);
-            app.ui.draw_list(frame, body, items, at);
-        }
-        Some((Page::Destination(page), under)) => {
-            let marked = match &page.moving {
-                Some(id) => app.pack.folder_holding(id),
-                None => {
-                    AddPage::among(under).and_then(|add| add.folder_shown(&app.pack, &app.tree))
-                }
-            };
-            let items = page.items(&app.pack, &app.ui, marked);
-            let at = list::At::Selected(page.selected);
-            app.ui.draw_list(frame, body, items, at);
-        }
-        Some((Page::Diff { .. }, _)) => diff_page::diff(frame, body, app),
-        Some((Page::Help(page), _)) => page.draw(frame, body, &mut app.ui),
-        Some((Page::Settings(page), _)) => {
-            let items = SettingsPage::items(&app.ui);
-            let at = list::At::Selected(page.selected);
-            app.ui
-                .draw_list(frame, SettingsPage::narrowed(body), items, at);
-        }
-        Some((Page::SettingChoice(page), _)) => {
-            let items = page.items(&app.ui);
-            let at = list::At::Selected(page.selected);
-            app.ui
-                .draw_list(frame, SettingsPage::narrowed(body), items, at);
-        }
-        Some((Page::SaveAs(_), _)) => save_as::draw(frame, body, app),
+    let shown = app.shown_page_mut();
+    let left_to_the_app = shown.page.draw(frame, body, shown.pack, shown.ui);
+    if let Some(draw) = left_to_the_app {
+        draw(frame, body, app);
     }
 }

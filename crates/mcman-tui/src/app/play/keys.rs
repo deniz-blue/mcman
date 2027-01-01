@@ -128,7 +128,7 @@ impl App {
     fn on_playing_key(&mut self, key: KeyEvent) {
         match key.code {
             KeyCode::Esc | KeyCode::Backspace => return self.back(),
-            KeyCode::Char('?') => return self.open_page(Page::Help(HelpPage::default())),
+            KeyCode::Char('?') => return self.open_page(Page::Help(Box::new(HelpPage::default()))),
             KeyCode::Char('K') => return self.kill_the_game(),
             KeyCode::Enter => return self.activate_play_focus(),
             KeyCode::Up | KeyCode::Down | KeyCode::Char('k' | 'j') => {

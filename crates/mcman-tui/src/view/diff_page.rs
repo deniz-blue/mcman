@@ -7,7 +7,7 @@ use ratatui::{
 };
 
 use crate::{
-    app::{replies::lines_about, App, Page},
+    app::{pages::DiffPage, replies::lines_about, App, Page},
     diff::{self, LineKind},
     view::{bold, text::last_scroll},
 };
@@ -15,9 +15,10 @@ use crate::{
 pub fn diff(frame: &mut Frame, area: Rect, app: &mut App) {
     let root = app.pack.root().to_owned();
     let colors = app.ui.colors;
-    let Some(Page::Diff { plan, scroll }) = app.page_mut() else {
+    let Some(Page::Diff(shown)) = app.page_mut() else {
         return;
     };
+    let DiffPage { plan, scroll } = shown.as_mut();
     let mut lines: Vec<(LineKind, String)> = plan
         .lock_problem
         .iter()

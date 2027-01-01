@@ -9,15 +9,15 @@ use ratatui::{
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    app::{App, Page},
+    app::{pages::DrawFromTheApp, App},
     art,
     colors::Colors,
     hits::ClickTarget,
     icons::Icon,
     view::{
-        add_menu, column, commands, draw_beside_a_name,
+        column, draw_beside_a_name,
         popup::Anchor,
-        suggestions, text_field,
+        text_field,
         tree::{cells, format_icon, Cells, RowArt},
     },
 };
@@ -165,34 +165,10 @@ pub(super) fn indent_under_the_name(app: &App) -> u16 {
     u16::try_from(indent).unwrap_or(u16::MAX)
 }
 
-type DrawPopup = fn(&mut Frame, Rect, &mut App);
+fn popup_under_the_cursor(app: &App, area: Rect, anchor: Anchor) -> Option<(Rect, DrawFromTheApp)> {
+    let popup = app.shown_page().popup()?;
 
-fn popup_under_the_cursor(app: &App, area: Rect, anchor: Anchor) -> Option<(Rect, DrawPopup)> {
-    match app.page() {
-        Page::AddMenu(_) => Some((add_menu::place(app, area, anchor), add_menu::draw)),
-        Page::Commands(_) => Some((commands::place(app, area), commands::draw)),
-        Page::Naming(naming) if !naming.suggestions().is_empty() => {
-            Some((suggestions::place(app, area, anchor), suggestions::draw))
-        }
-        Page::Tree
-        | Page::Details(_)
-        | Page::Entry(_)
-        | Page::Naming(_)
-        | Page::Play(_)
-        | Page::Pick(_)
-        | Page::Project(_)
-        | Page::Preview(_)
-        | Page::Add(_)
-        | Page::Choose(_)
-        | Page::Confirm(_)
-        | Page::Destination(_)
-        | Page::Diff { .. }
-        | Page::Help(_)
-        | Page::Settings(_)
-        | Page::SettingChoice(_)
-        | Page::Findings(_)
-        | Page::SaveAs(_) => None,
-    }
+    Some(((popup.place)(app, area, anchor), popup.draw))
 }
 
 fn draw_the_name_being_typed(frame: &mut Frame, row: Rect, typed_at: u16, app: &App) {

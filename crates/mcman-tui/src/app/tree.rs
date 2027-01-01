@@ -3,15 +3,27 @@ use std::{collections::HashSet, path::PathBuf};
 use mcman_edit::{Edit, Entry, EntryId, InsertionPoint};
 use mcman_model::addons::AddonMeta;
 
+use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
 use tui_input::Input;
 
 use crate::{
     app::{
-        commands::Screen, disk::path_of, pack::KnownPack, ui::Ui, App, CursorRest, DetailsPage,
-        Page, PageRow, PreviewPage, SideOf, SideSetting,
+        commands::Screen,
+        crumbs::Crumb,
+        disk::path_of,
+        movement::{Movable, Movement},
+        pack::KnownPack,
+        pages::{DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, PanelShows},
+        ui::Ui,
+        App, CursorRest, DetailsPage, Page, PageRow, PreviewPage, SideOf, SideSetting,
     },
+    hits::ClickTarget,
     rows::{below, EntryRow},
-    view::text::TextScroll,
+    view::{
+        footer::{tree_hints, Hints},
+        text::TextScroll,
+        tree_layout,
+    },
     worker::{DiskRead, WorkerRequest},
 };
 
@@ -258,10 +270,10 @@ impl App {
         }
         match path_of(entry).filter(|_| !entry.holds_entries()) {
             Some(path) => self.preview(id, path),
-            None => self.open_page(Page::Details(DetailsPage {
+            None => self.open_page(Page::Details(Box::new(DetailsPage {
                 id,
                 scroll: TextScroll::default(),
-            })),
+            }))),
         }
     }
 
@@ -269,12 +281,12 @@ impl App {
         self.ui
             .worker_requests
             .push(WorkerRequest::Disk(DiskRead::Preview(path.clone())));
-        self.open_page(Page::Preview(PreviewPage {
+        self.open_page(Page::Preview(Box::new(PreviewPage {
             id,
             path,
             content: None,
             scroll: TextScroll::default(),
-        }));
+        })));
     }
 
     pub(crate) fn pick_side(&mut self, screen: Screen) {
@@ -374,4 +386,60 @@ fn unfold_down_to(entries: &[Entry], id: &EntryId, folded: &mut HashSet<EntryId>
 
         inside || entry.id == *id
     })
+}
+
+impl PageKeys for TreePage {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(move |app| app.on_tree_key(key)))
+    }
+
+    fn footer_hints(&self, app: &App, hints: &mut Hints) {
+        if self.held.is_some() {
+            hints.enter_and_esc("put down", "cancel");
+        } else {
+            tree_hints(app, hints);
+        }
+    }
+}
+
+impl PageBehaviour for TreePage {
+    fn movable(&mut self, pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        let length = self.rows(pack).len();
+
+        Some(Movable::List {
+            selected: &mut self.cursor,
+            length,
+        })
+    }
+
+    fn draw(
+        &mut self,
+        _frame: &mut Frame,
+        _area: Rect,
+        _pack: &KnownPack,
+        _ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        Some(tree_layout::draw)
+    }
+
+    fn add_crumbs(&self, _app: &App, _depth: usize, _crumbs: &mut Vec<Crumb>) {}
+
+    fn move_its_own_way(&mut self, movement: Movement) -> Option<PageRequest> {
+        let Movement::Wheel(rows) = movement else {
+            self.follows_cursor = true;
+            return None;
+        };
+        self.scroll = self.scroll.max(1).saturating_add_signed(rows);
+        self.follows_cursor = false;
+
+        Some(PageRequest::Nothing)
+    }
+
+    fn panel_shows(&self) -> PanelShows {
+        PanelShows::EntryUnderCursor
+    }
+
+    fn value_menu_anchor(&self) -> Option<ClickTarget> {
+        Some(ClickTarget::Row(self.cursor))
+    }
 }

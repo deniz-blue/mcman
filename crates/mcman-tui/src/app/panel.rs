@@ -14,35 +14,13 @@ pub(crate) struct CursorRest {
     has_settled: bool,
 }
 
-fn fits_in_the_panel(depth: usize, page: &Page) -> bool {
-    match page {
-        Page::AddMenu(_) | Page::Naming(_) | Page::Commands(_) => depth == 0,
-        Page::Pick(_) => depth > 0,
-        Page::Destination(page) => depth > 0 && page.moving.is_some(),
-        Page::Entry(_) | Page::Play(_) => true,
-        Page::Project(view) => depth > 0 && view.picks_a_version,
-        Page::Tree
-        | Page::Details(_)
-        | Page::Preview(_)
-        | Page::Add(_)
-        | Page::Choose(_)
-        | Page::Confirm(_)
-        | Page::Diff { .. }
-        | Page::Help(_)
-        | Page::Settings(_)
-        | Page::SettingChoice(_)
-        | Page::Findings(_)
-        | Page::SaveAs(_) => false,
-    }
-}
-
 impl App {
     pub(crate) fn has_panel(&self) -> bool {
         let mut pages = self.pages.iter().enumerate();
 
         self.ui.frame_columns >= NARROWEST_WITH_A_PANEL
             && !self.pack.is_browsing()
-            && pages.all(|(depth, page)| fits_in_the_panel(depth, page))
+            && pages.all(|(depth, page)| page.behaviour().leaves_room_for_the_panel(depth))
     }
 
     pub(crate) fn shows_the_tree(&self) -> bool {
@@ -54,28 +32,11 @@ impl App {
     }
 
     fn id_in_panel(&self) -> Option<&EntryId> {
-        let opened = self.pages.iter().rev().find_map(|page| match page {
-            Page::Entry(page) => Some(&page.id),
-            Page::Play(page) => Some(&page.entry),
-            Page::Tree
-            | Page::Details(_)
-            | Page::AddMenu(_)
-            | Page::Naming(_)
-            | Page::Pick(_)
-            | Page::Project(_)
-            | Page::Preview(_)
-            | Page::Add(_)
-            | Page::Choose(_)
-            | Page::Confirm(_)
-            | Page::Destination(_)
-            | Page::Diff { .. }
-            | Page::Help(_)
-            | Page::Settings(_)
-            | Page::SettingChoice(_)
-            | Page::Commands(_)
-            | Page::Findings(_)
-            | Page::SaveAs(_) => None,
-        });
+        let opened = self
+            .pages
+            .iter()
+            .rev()
+            .find_map(|page| page.behaviour().entry_for_the_panel());
 
         opened.or_else(|| self.current().map(|entry| &entry.id))
     }

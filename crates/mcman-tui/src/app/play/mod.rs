@@ -12,14 +12,27 @@ use mcman_model::{addons::AddonKind, manifest::TargetType};
 use mcman_ops::play::{
     own_files::OwnFilesAnswer, ListedInstance, PlayAnswers, PlayOutcome, PlayTarget,
 };
+use ratatui::{crossterm::event::KeyEvent, layout::Rect, Frame};
+use tui_input::Input;
 
 use crate::{
     app::{
-        changes::same_entry, commands::Screen, pack::KnownPack, ui::Ui, App, FindingsPage, Page,
+        changes::same_entry,
+        commands::Screen,
+        crumbs::{crumb, Crumb, Go},
+        movement::{Movable, Movement},
+        pack::KnownPack,
+        pages::{AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest},
+        ui::Ui,
+        App, FindingsPage, Page,
     },
     icons::Icon,
     play_jobs::{PlayCommand, PlayJob, PlayReply, Sighting},
-    view::text::TextScroll,
+    view::{
+        footer::{play_hints, Hints},
+        play,
+        text::TextScroll,
+    },
     worker::{ManifestCommand, WorkerRequest},
 };
 
@@ -241,10 +254,10 @@ impl App {
             self.ui.say(Icon::Done, &summary.counts());
         } else {
             self.back_to(0);
-            self.open_page(Page::Findings(FindingsPage {
+            self.open_page(Page::Findings(Box::new(FindingsPage {
                 summary,
                 scroll: TextScroll::default(),
-            }));
+            })));
         }
         if let Some(problem) = problem {
             self.ui.complain(problem);
@@ -697,43 +710,24 @@ impl App {
     }
 
     fn point_at_the_same_entries(&mut self, page: &mut Page, entries_before: &[Entry]) -> bool {
-        let id = match page {
-            Page::Play(play) => {
-                let Some(target) = target_named(&self.pack.entries, &play.target).cloned() else {
+        match page.behaviour_mut().after_a_reload() {
+            AfterReload::Stays => true,
+            AfterReload::Closes => false,
+            AfterReload::FollowsTarget { name, entry } => {
+                let Some(target) = target_named(&self.pack.entries, name) else {
                     return false;
                 };
-                play.entry = target.id.clone();
-                self.reveal(&target.id);
-                return true;
-            }
-            Page::AddMenu(_) | Page::Naming(_) | Page::Destination(_) | Page::Diff { .. } => {
-                return false;
-            }
-            Page::Details(details) => Some(&mut details.id),
-            Page::Preview(preview) => Some(&mut preview.id),
-            Page::Entry(entry) => Some(&mut entry.id),
-            Page::Pick(pick) => Some(&mut pick.id),
-            Page::Project(view) => view.opened_from.as_mut(),
-            Page::Tree
-            | Page::Add(_)
-            | Page::Choose(_)
-            | Page::Confirm(_)
-            | Page::Help(_)
-            | Page::Settings(_)
-            | Page::SettingChoice(_)
-            | Page::Commands(_)
-            | Page::Findings(_)
-            | Page::SaveAs(_) => None,
-        };
-        let Some(id) = id else {
-            return true;
-        };
-        match same_entry(entries_before, &self.pack.entries, id) {
-            Some(found) => {
-                *id = found;
+                *entry = target.id.clone();
+                self.reveal(entry);
                 true
             }
-            None => false,
+            AfterReload::Follows(id) => match same_entry(entries_before, &self.pack.entries, id) {
+                Some(found) => {
+                    *id = found;
+                    true
+                }
+                None => false,
+            },
         }
     }
 
@@ -778,6 +772,99 @@ impl Ui {
     pub(crate) fn open_folder(&mut self, folder: Option<PathBuf>) {
         if let Some(folder) = folder {
             self.to_open.url = Some(folder.display().to_string());
+        }
+    }
+}
+
+impl PageKeys for PlayPage {
+    fn press(&mut self, key: KeyEvent, _pack: &KnownPack, _ui: &mut Ui) -> Option<PageRequest> {
+        Some(PageRequest::in_app(move |app| app.on_play_key(key)))
+    }
+
+    fn footer_hints(&self, app: &App, hints: &mut Hints) {
+        play_hints(app, hints);
+        hints.back();
+    }
+}
+
+impl PageBehaviour for PlayPage {
+    fn movable(&mut self, _pack: &KnownPack, _ui: &Ui) -> Option<Movable<'_>> {
+        match &mut self.view {
+            PlayView::Choosing(chooser) => {
+                let length = chooser.selectable().len();
+
+                Some(Movable::List {
+                    selected: &mut chooser.selected,
+                    length,
+                })
+            }
+            PlayView::Playing(_) => None,
+            PlayView::Listing | PlayView::Unavailable(_) => {
+                Some(Movable::Text(&mut self.scrolled_past_selection))
+            }
+        }
+    }
+
+    fn draw(
+        &mut self,
+        _frame: &mut Frame,
+        _area: Rect,
+        _pack: &KnownPack,
+        _ui: &mut Ui,
+    ) -> Option<DrawFromTheApp> {
+        Some(|frame, area, app| play::draw(frame, area, app, false))
+    }
+
+    fn add_crumbs(&self, app: &App, depth: usize, crumbs: &mut Vec<Crumb>) {
+        if app.entry_page_under(depth).is_none() {
+            app.add_crumbs_down_to(&self.entry, Go::Entry(self.entry.clone()), crumbs);
+        }
+        crumbs.push(crumb(None, "play", Go::Depth(depth)));
+    }
+
+    fn text_input(&mut self) -> Option<&mut Input> {
+        match &mut self.view {
+            PlayView::Choosing(chooser) => Some(&mut chooser.filter),
+            PlayView::Listing | PlayView::Playing(_) | PlayView::Unavailable(_) => None,
+        }
+    }
+
+    fn text_edited(&mut self) -> Option<PageRequest> {
+        if let PlayView::Choosing(chooser) = &mut self.view {
+            chooser.select_the_first_match();
+        }
+
+        None
+    }
+
+    fn move_its_own_way(&mut self, movement: Movement) -> Option<PageRequest> {
+        let (Movement::Step(by) | Movement::Wheel(by), PlayView::Playing(_)) =
+            (movement, &self.view)
+        else {
+            return None;
+        };
+
+        Some(PageRequest::in_app(move |app| {
+            app.move_or_scroll_the_session(by);
+        }))
+    }
+
+    fn rows_per_notch(&self) -> isize {
+        1
+    }
+
+    fn leaves_room_for_the_panel(&self, _depth: usize) -> bool {
+        true
+    }
+
+    fn entry_for_the_panel(&self) -> Option<&EntryId> {
+        Some(&self.entry)
+    }
+
+    fn after_a_reload(&mut self) -> AfterReload<'_> {
+        AfterReload::FollowsTarget {
+            name: &self.target,
+            entry: &mut self.entry,
         }
     }
 }

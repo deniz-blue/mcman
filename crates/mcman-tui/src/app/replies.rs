@@ -9,7 +9,7 @@ use mcman_editing::{
 use mcman_resolve::broken::BrokenEntrySummary;
 
 use crate::{
-    app::{ui::Ui, AfterSaving, App, Page},
+    app::{pages::DiffPage, ui::Ui, AfterSaving, App, Page},
     icons::Icon,
     worker::Reply,
 };
@@ -102,7 +102,7 @@ impl App {
         }
         let opens_at_once = matches!(
             self.page(),
-            Page::Add(add) if add.opens_the_only_result
+            Some(Page::Add(add)) if add.opens_the_only_result
                 && add.results.generation == generation
                 && add.results.found.len() == 1
         );
@@ -137,7 +137,7 @@ impl App {
             }
             Ok(plan) if self.is_on_tree() && !self.ui.asking_to_quit => {
                 self.tree.typing_filter = false;
-                self.open_page(Page::Diff { plan, scroll: 0 });
+                self.open_page(Page::Diff(Box::new(DiffPage { plan, scroll: 0 })));
                 if !self.ui.settings.preview_before_saving {
                     self.confirm_save();
                 }

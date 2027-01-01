@@ -3,7 +3,7 @@ use mcman_editing::project_page::has_project_page;
 use mcman_model::addons::AddonKind;
 use mcman_model::manifest::Line;
 
-use crate::app::{disk_path as path_of, is_a_client_target, pack::KnownPack, project_of, App};
+use crate::app::{disk_path as path_of, is_a_client_target, pack::KnownPack, project_of};
 
 const CHECKSUMS: [&str; 3] = ["sha1", "sha256", "sha512"];
 const ADDON_FIELDS_SELDOM_SET: [&str; 4] = ["loader", "files", "classifier", "extension"];
@@ -107,20 +107,20 @@ fn where_it_comes_from(entry: &Entry) -> Option<PageRow> {
     Some(PageRow::Source { kind, has_page })
 }
 
-impl App {
+impl KnownPack {
     pub(crate) fn rows_of_page(&self, entry: &Entry) -> Vec<PageRow> {
         let mut parts = match entry.item {
-            Item::Pack => self.pack.pack_parts(entry),
-            Item::Line(Line::Target(_)) => self.pack.target_parts(entry),
-            Item::Addon(_) | Item::File => self.pack.addon_parts(entry),
+            Item::Pack => self.pack_parts(entry),
+            Item::Line(Line::Target(_)) => self.target_parts(entry),
+            Item::Addon(_) | Item::File => self.addon_parts(entry),
             Item::Line(_) | Item::Select(_) | Item::Folder | Item::OnDisk | Item::AsWritten(_) => {
-                self.pack.node_parts(entry)
+                self.node_parts(entry)
             }
         };
         if self.can_be_moved_elsewhere(entry) {
             parts.buttons.push(PageRow::Move);
         }
-        if self.pack.document.actions(entry).remove {
+        if self.document.actions(entry).remove {
             parts.buttons.push(PageRow::Remove);
         }
 
@@ -133,9 +133,7 @@ impl App {
 
         rows
     }
-}
 
-impl KnownPack {
     fn node_parts(&self, entry: &Entry) -> PageParts {
         let is_unwritten_checksum =
             |field: &EntryField| field.value.is_none() && CHECKSUMS.contains(&field.name.as_str());

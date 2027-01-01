@@ -103,29 +103,10 @@ impl App {
         let Some((results, page)) = self.ui.sides_of_the_search else {
             return;
         };
-        match self.page() {
-            Page::Add(_) if page.contains(position) => self.open_the_page_beside(),
-            Page::Project(_) if results.contains(position) => self.back(),
-            Page::Tree
-            | Page::Details(_)
-            | Page::Entry(_)
-            | Page::AddMenu(_)
-            | Page::Naming(_)
-            | Page::Play(_)
-            | Page::Pick(_)
-            | Page::Project(_)
-            | Page::Preview(_)
-            | Page::Add(_)
-            | Page::Choose(_)
-            | Page::Confirm(_)
-            | Page::Destination(_)
-            | Page::Diff { .. }
-            | Page::Help(_)
-            | Page::Settings(_)
-            | Page::SettingChoice(_)
-            | Page::Commands(_)
-            | Page::Findings(_)
-            | Page::SaveAs(_) => {}
+        if matches!(self.page(), Some(Page::Add(_))) && page.contains(position) {
+            self.open_the_page_beside();
+        } else if matches!(self.page(), Some(Page::Project(_))) && results.contains(position) {
+            self.back();
         }
     }
 
@@ -138,7 +119,7 @@ impl App {
             self.wheel_project(direction * WHEEL_ROWS);
             return true;
         }
-        if results.contains(pointer) && matches!(self.page(), Page::Project(_)) {
+        if results.contains(pointer) && matches!(self.page(), Some(Page::Project(_))) {
             self.back();
         }
 
@@ -174,7 +155,7 @@ impl App {
         if let Some(entry) = self.entry_on_page() {
             self.select(index);
             self.act_on_page_row(&entry, index);
-        } else if matches!(self.page(), Page::Project(_)) {
+        } else if matches!(self.page(), Some(Page::Project(_))) {
             self.focus_project(ProjectFocus::Body);
             self.select(index);
             if is_second {
@@ -231,8 +212,8 @@ impl App {
         } else if self.ui.panel_from.is_some() && self.is_on_tree() {
             return;
         }
-        let rows = direction * self.page().rows_per_notch();
-        if matches!(self.page(), Page::Project(_)) {
+        let rows = direction * self.shown_page().rows_per_notch();
+        if matches!(self.page(), Some(Page::Project(_))) {
             return self.wheel_project(rows);
         }
         if let Some(Page::Add(add)) = self.page_mut() {
