@@ -1,4 +1,3 @@
-mod curseforge;
 mod github;
 mod spigot;
 mod written;
@@ -17,7 +16,7 @@ use mcman_model::{
 use miette::Result;
 use strum::Display;
 
-use crate::providers::{modrinth, PublishedProject, PublishedRelease};
+use crate::providers::{curseforge, modrinth, PublishedProject, PublishedRelease};
 use mcman_resolve::context::{AppContext, CONCURRENCY};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Display)]

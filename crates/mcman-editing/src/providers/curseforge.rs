@@ -1,24 +1,91 @@
 use std::collections::HashMap;
 
+use async_trait::async_trait;
 use futures::future::join_all;
 use mcman_api::curseforge::{
     CurseForgeClass, CurseForgeClient, CurseForgeFile, CurseForgeMod, CurseForgeRelation,
+    CurseForgeReleaseType, CurseForgeSearch,
 };
 use mcman_edit::ReleaseFile;
+use mcman_model::{
+    addons::{curseforge::CurseForgeAddon, AddonSource},
+    project_kind::ProjectKind,
+    version::exact_version,
+};
+use mcman_resolve::{addon::curseforge::class_of, context::AppContext};
+use mcman_types::ModLoader;
 use miette::{miette, IntoDiagnostic, Result};
 use url::Url;
 
 use crate::{
-    find::curseforge::{client, loader_type},
+    describe::DescribeAddon,
+    find::{FindRequest, NextStep, SearchResult, RESULTS},
     project_page::{Need, PageLink, PageRequest, Picture, ProjectDependency, ProjectPage},
     providers::{day_of, ListedChannel, PublishedProject, PublishedRelease},
 };
-use mcman_resolve::{addon::curseforge::class_of, context::AppContext};
 
 const CHANGELOGS_FETCHED: usize = 10;
 const LOADERS: [&str; 4] = ["forge", "neoforge", "fabric", "quilt"];
 
-pub(super) async fn project_page(
+fn loader_type(loaders: &[String]) -> Option<ModLoader> {
+    loaders.iter().find_map(|loader| loader.parse().ok())
+}
+
+fn client(ctx: &AppContext) -> Result<CurseForgeClient> {
+    ctx.curseforge().ok_or_else(|| {
+        miette!(
+            "CurseForge needs an API key: set curseforge_api_key in mcman's config.toml, or CURSEFORGE_API_KEY"
+        )
+    })
+}
+
+pub(crate) async fn search(
+    ctx: &AppContext,
+    request: &FindRequest,
+    written: Option<AddonSource>,
+) -> Result<Vec<SearchResult>> {
+    let client = client(ctx)?;
+    let (slug, file) = match &written {
+        Some(AddonSource::CurseForge(CurseForgeAddon {
+            project: slug,
+            version: file,
+            ..
+        })) => (Some(slug.as_str()), file.clone()),
+        _ => (None, None),
+    };
+    let kind = request
+        .kind
+        .unwrap_or_else(|| ProjectKind::in_folder("", &request.header.loaders));
+    let search = CurseForgeSearch {
+        text: match slug {
+            Some(_) => "",
+            None => request.text.trim(),
+        },
+        slug,
+        class_id: class_of(kind),
+        game_version: request.header.minecraft().filter(|_| slug.is_none()),
+        mod_loader_type: match kind {
+            ProjectKind::Mod if slug.is_none() => loader_type(&request.header.loaders),
+            _ => None,
+        },
+    };
+    let hits = client.search(&search, RESULTS).await.into_diagnostic()?;
+
+    Ok(hits
+        .into_iter()
+        .map(|hit| {
+            let addon = AddonSource::CurseForge(CurseForgeAddon {
+                project: hit.slug.clone(),
+                version: file.clone(),
+                channel: None,
+            });
+
+            SearchResult::of(hit.into(), NextStep::Add(addon))
+        })
+        .collect())
+}
+
+pub(crate) async fn page(
     ctx: &AppContext,
     request: &PageRequest,
     project: &str,
@@ -215,4 +282,77 @@ fn need(relation: CurseForgeRelation) -> Option<Need> {
         CurseForgeRelation::Incompatible => Some(Need::Incompatible),
         CurseForgeRelation::Tool | CurseForgeRelation::Unknown(_) => None,
     }
+}
+
+impl TryFrom<CurseForgeReleaseType> for ListedChannel {
+    type Error = CurseForgeReleaseType;
+
+    fn try_from(kind: CurseForgeReleaseType) -> std::result::Result<Self, Self::Error> {
+        match kind {
+            CurseForgeReleaseType::Release => Ok(Self::Release),
+            CurseForgeReleaseType::Beta => Ok(Self::Beta),
+            CurseForgeReleaseType::Alpha => Ok(Self::Alpha),
+            CurseForgeReleaseType::Unknown(_) => Err(kind),
+        }
+    }
+}
+
+impl From<CurseForgeFile> for PublishedRelease {
+    fn from(file: CurseForgeFile) -> Self {
+        Self {
+            file: ReleaseFile {
+                version_id: file.id.to_string(),
+                version_number: file.name().to_owned(),
+                ..ReleaseFile::default()
+            },
+            channel: file.release_type.try_into().ok(),
+            date: day_of(&file.file_date),
+            ..Self::default()
+        }
+    }
+}
+
+fn file_pinned(addon: &CurseForgeAddon) -> Option<u64> {
+    exact_version(addon.version.as_deref())?.parse().ok()
+}
+
+#[async_trait]
+impl DescribeAddon for CurseForgeAddon {
+    async fn info(&self, ctx: &AppContext) -> Result<PublishedProject> {
+        let client = client(ctx)?;
+        let found = ctx
+            .curseforge_projects
+            .project(&client, &self.project)
+            .await
+            .into_diagnostic()?;
+        let found = found.ok_or_else(|| miette!("CurseForge has no project `{}`", self.project))?;
+        let project = PublishedProject::from(found);
+
+        Ok(PublishedProject {
+            downloads: project.downloads.filter(|count| *count > 0),
+            ..project
+        })
+    }
+
+    async fn version_info(&self, ctx: &AppContext) -> Result<Option<PublishedRelease>> {
+        let Some(file) = file_pinned(self) else {
+            return Ok(None);
+        };
+        let mut found = client(ctx)?.files_by_id(&[file]).await.into_diagnostic()?;
+
+        Ok(found.remove(&file).map(PublishedRelease::from))
+    }
+}
+
+pub(crate) async fn cache_projects(ctx: &AppContext, addons: &[&CurseForgeAddon]) -> Result<()> {
+    let client = client(ctx)?;
+    let pinned_files: HashMap<String, Option<u64>> = addons
+        .iter()
+        .map(|addon| (addon.project.clone(), file_pinned(addon)))
+        .collect();
+
+    ctx.curseforge_projects
+        .cache_projects(&client, pinned_files)
+        .await
+        .into_diagnostic()
 }

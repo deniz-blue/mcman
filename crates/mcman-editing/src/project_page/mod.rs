@@ -1,4 +1,3 @@
-pub(super) mod curseforge;
 pub(super) mod github;
 pub(super) mod spigot;
 
@@ -7,7 +6,7 @@ use miette::{miette, Result};
 
 use crate::{
     addable::kind_label,
-    providers::{hangar, modrinth, PublishedProject, PublishedRelease},
+    providers::{curseforge, hangar, modrinth, PublishedProject, PublishedRelease},
 };
 use mcman_model::addons::AddonKind;
 use mcman_model::addons::AddonSource;
@@ -67,9 +66,7 @@ pub enum Need {
 pub async fn load(ctx: &AppContext, request: &PageRequest) -> Result<ProjectPage> {
     match &request.source {
         AddonSource::Modrinth(addon) => modrinth::page(ctx, request, &addon.id).await,
-        AddonSource::CurseForge(addon) => {
-            curseforge::project_page(ctx, request, &addon.project).await
-        }
+        AddonSource::CurseForge(addon) => curseforge::page(ctx, request, &addon.project).await,
         AddonSource::Hangar(addon) => hangar::page(ctx, request, &addon.project).await,
         AddonSource::Spigot(addon) => spigot::project_page(ctx, &addon.resource).await,
         AddonSource::GitHub(addon) => github::project_page(ctx, &addon.repository).await,
