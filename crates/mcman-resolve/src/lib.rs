@@ -30,6 +30,7 @@ mod jobs;
 pub mod local_sources;
 mod mismatches;
 pub mod modrinth_projects;
+pub mod modrinth_updates;
 pub mod modrinth_versions;
 mod package;
 pub mod package_cache;

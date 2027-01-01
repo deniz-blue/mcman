@@ -6,9 +6,7 @@ use mcman_api::modrinth::{
     ModrinthVersion, ModrinthVersionId, ModrinthVersionType,
 };
 use mcman_edit::{Entry, EntryId, PackHeader, ReleaseFile};
-use mcman_model::addons::{
-    channel::Channel, modrinth::ModrinthAddon, version_request::VersionRequest,
-};
+use mcman_model::addons::{channel::Channel, version_request::VersionRequest};
 use miette::{IntoDiagnostic, Result};
 
 use crate::{
@@ -101,43 +99,6 @@ fn wanted_in<'a>(entries: &'a [Entry], pack: &PackHeader) -> Vec<ProjectLookup<'
             })
         })
         .collect()
-}
-
-pub async fn identify_files(
-    ctx: &AppContext,
-    sha512: &[String],
-) -> Result<HashMap<String, ModrinthAddon>> {
-    let mut files = HashMap::new();
-    let mut unknown = Vec::new();
-    for hash in sha512 {
-        let records = ctx.store.packages();
-        match records
-            .read_record_of_file::<(String, String)>(hash)
-            .await
-            .into_diagnostic()?
-        {
-            Some((project, version)) => {
-                files.insert(hash.clone(), ModrinthAddon::new(project, Some(version)));
-            }
-            None => unknown.push(hash.clone()),
-        }
-    }
-    if unknown.is_empty() {
-        return Ok(files);
-    }
-
-    let found = ctx
-        .modrinth()
-        .versions_of_files(&unknown, ModrinthHashAlgorithm::Sha512)
-        .await
-        .into_diagnostic()?;
-    files.extend(found.into_iter().map(|(hash, version)| {
-        let file = ModrinthAddon::new(version.project_id.to_string(), Some(version.id.0));
-
-        (hash, file)
-    }));
-
-    Ok(files)
 }
 
 pub async fn look_up(ctx: &AppContext, header: &PackHeader, entries: &[Entry]) -> Result<Projects> {

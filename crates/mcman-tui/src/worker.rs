@@ -14,7 +14,7 @@ use mcman_editing::{
     download::download_release,
     find::{self, open, FindRequest, GitHubListing, SearchResult},
     lock::{locked_versions, LockedVersions},
-    lookup::{identify_files, look_up, Projects},
+    lookup::{look_up, Projects},
     open::{open_pack, OpenPack},
     picture::picture_bytes,
     platform_versions::{self, PlatformVersion},
@@ -32,7 +32,8 @@ use mcman_ops::{
 };
 use mcman_output::TaskReporter;
 use mcman_resolve::{
-    context::AppContext, project::Project, reuse::LockfileReuse, selection::TargetSelection,
+    context::AppContext, modrinth_versions::identify_files, project::Project, reuse::LockfileReuse,
+    selection::TargetSelection,
 };
 use miette::miette;
 use ratatui_image::sliced::SlicedProtocol;

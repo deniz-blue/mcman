@@ -32,6 +32,7 @@ use crate::{
     addon::{folder_on_platforms::FolderOnPlatforms, ResolveAddon, ResolveContext, ResolvedAddon},
     context::AppContext,
     error::ProviderError,
+    modrinth_updates::UpdateFilters,
     Resolved,
 };
 
@@ -82,6 +83,29 @@ impl<'a> ModrinthLookup<'a> {
         let position = self.position_of_pick(&versions)?;
 
         Ok(versions.swap_remove(position))
+    }
+
+    pub(crate) fn client(&self) -> &ModrinthClient {
+        &self.client
+    }
+
+    pub(crate) fn update_filters(
+        &self,
+        held: &ModrinthVersion,
+        follows_latest: bool,
+    ) -> UpdateFilters {
+        let least_stable = if follows_latest {
+            version_type_of(self.addon.channel.unwrap_or_default())
+        } else {
+            held.version_type
+        };
+        let minecraft = Platform::minecraft_version(&self.place.platforms);
+
+        UpdateFilters {
+            loaders: self.loaders.clone(),
+            minecraft: minecraft.map(str::to_owned),
+            least_stable,
+        }
     }
 
     async fn versions(&self) -> Result<Vec<ModrinthVersion>, ProviderError> {

@@ -1,14 +1,20 @@
+use std::collections::HashMap;
+
 use mcman_api::{
-    modrinth::{ModrinthClient, ModrinthVersion, ModrinthVersionId},
+    modrinth::{ModrinthClient, ModrinthHashAlgorithm, ModrinthVersion, ModrinthVersionId},
     ApiError,
 };
 use mcman_model::{
-    addons::modrinth::looks_like_version_id, flat::FlatManifest, satisfies::exact_version,
+    addons::modrinth::{looks_like_version_id, ModrinthAddon},
+    flat::FlatManifest,
+    satisfies::exact_version,
 };
+use miette::{IntoDiagnostic, Result};
 use tokio::sync::Mutex;
 
 use crate::{
     batch::Batch,
+    context::AppContext,
     modrinth_projects::{declared_addons, IDS_PER_REQUEST},
 };
 
@@ -47,6 +53,43 @@ pub async fn fetch_versions(
     }
 
     Ok(versions)
+}
+
+pub async fn identify_files(
+    ctx: &AppContext,
+    sha512: &[String],
+) -> Result<HashMap<String, ModrinthAddon>> {
+    let mut files = HashMap::new();
+    let mut unknown = Vec::new();
+    for hash in sha512 {
+        let records = ctx.store.packages();
+        match records
+            .read_record_of_file::<(String, String)>(hash)
+            .await
+            .into_diagnostic()?
+        {
+            Some((project, version)) => {
+                files.insert(hash.clone(), ModrinthAddon::new(project, Some(version)));
+            }
+            None => unknown.push(hash.clone()),
+        }
+    }
+    if unknown.is_empty() {
+        return Ok(files);
+    }
+
+    let found = ctx
+        .modrinth()
+        .versions_of_files(&unknown, ModrinthHashAlgorithm::Sha512)
+        .await
+        .into_diagnostic()?;
+    files.extend(found.into_iter().map(|(hash, version)| {
+        let file = ModrinthAddon::new(version.project_id.to_string(), Some(version.id.0));
+
+        (hash, file)
+    }));
+
+    Ok(files)
 }
 
 pub(super) fn ids_in_manifest(manifest: &FlatManifest) -> Vec<String> {
