@@ -91,7 +91,7 @@ impl App {
         title: &str,
         addon: AddonSource,
         add_choices: &AddChoices,
-    ) -> Result<InsertionPoint, String> {
+    ) -> Result<(), String> {
         if self.add_page().is_none() {
             return Err("nothing is being added".to_owned());
         }
@@ -107,11 +107,11 @@ impl App {
             generation,
             document: self.pack.document.duplicate(),
             addon: Box::new(addon),
-            place: place.clone(),
+            place,
             kind,
         });
 
-        Ok(place)
+        Ok(())
     }
 
     pub(crate) fn add_straight_away(&mut self, title: &str, addon: AddonSource) {
@@ -122,10 +122,10 @@ impl App {
         let add_choices = self.add_choices();
 
         match self.send_plan(generation, title, addon.clone(), &add_choices) {
-            Ok(place) => {
+            Ok(()) => {
                 self.jobs.quick_add = Some(QuickAdd {
                     generation,
-                    place,
+                    add_choices,
                     addon,
                 });
                 self.jobs.busy = Some("adding");
@@ -142,7 +142,14 @@ impl App {
         {
             self.jobs.busy = None;
             match planned {
-                Ok(planned) => self.add(planned, quick.place, None, quick.addon),
+                Ok(planned) => {
+                    let mut choices = quick.add_choices;
+                    choices.take_the_kind_of(&planned);
+                    let source = quick.addon.kind();
+                    let folder = choices.kind.install_folder(source);
+                    let place = choices.place(&self.pack, folder, source);
+                    self.add(planned, place, None, quick.addon);
+                }
                 Err(error) => self.ui.complain(error),
             }
             return;

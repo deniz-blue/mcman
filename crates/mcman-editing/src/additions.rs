@@ -225,10 +225,10 @@ async fn plan_modrinth(
     while let Some(id) = waiting.get(asked).cloned() {
         asked += 1;
         let project = project_of(ctx, &client, &id).await?;
-        let kind = match (asked, kind) {
+        let kind = kind_without_a_mod_loader(&project).unwrap_or(match (asked, kind) {
             (1, _) | (_, ProjectKind::Plugin) => kind,
             _ => ProjectKind::Mod,
-        };
+        });
         let versions = compatible_versions(
             ctx,
             project.id.as_str(),

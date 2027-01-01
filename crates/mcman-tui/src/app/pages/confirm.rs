@@ -115,6 +115,9 @@ impl ConfirmPage {
     }
 
     pub(crate) fn take_plan(&mut self, planned: Result<PlannedAddons, String>) -> PageRequest {
+        if let Ok(planned) = &planned {
+            self.add_choices.take_the_kind_of(planned);
+        }
         self.plan = Some(planned);
         let was_waiting = self.adds_when_planned;
         self.adds_when_planned = false;

@@ -2,7 +2,10 @@ use mcman_editing::addable::kind_label;
 use std::time::{Duration, Instant};
 
 use mcman_edit::{Entry, EntryId, InsertionPoint};
-use mcman_editing::project_page::{PageRequest as ProjectPageRequest, ProjectPage};
+use mcman_editing::{
+    additions::PlannedAddons,
+    project_page::{PageRequest as ProjectPageRequest, ProjectPage},
+};
 use mcman_model::{addons::AddonKind, project_kind::ProjectKind};
 use ratatui::{layout::Rect, Frame};
 use tui_input::Input;
@@ -79,6 +82,15 @@ fn holder_at(entries: &[Entry], place: &InsertionPoint, folder: &str) -> Option<
 }
 
 impl AddChoices {
+    pub(crate) fn take_the_kind_of(&mut self, planned: &PlannedAddons) {
+        let primary = planned.iter().flatten().next();
+        let folder = primary.map(|addon| addon.folder);
+
+        if let Some(kind) = folder.and_then(ProjectKind::named_by_folder) {
+            self.kind = kind;
+        }
+    }
+
     pub(crate) fn place(
         &self,
         pack: &KnownPack,

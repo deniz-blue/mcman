@@ -1,16 +1,15 @@
-use mcman_edit::InsertionPoint;
 use mcman_editing::save::LockProblem;
 use mcman_model::addons::AddonSource;
 
 use crate::{
-    app::{AfterSaving, ProjectView},
+    app::{pages::AddChoices, AfterSaving, ProjectView},
     pictures::Pictures,
     worker::WorkerRequest,
 };
 
 pub(crate) struct QuickAdd {
     pub generation: u64,
-    pub place: InsertionPoint,
+    pub add_choices: AddChoices,
     pub addon: AddonSource,
 }
 
