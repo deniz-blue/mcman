@@ -1,7 +1,6 @@
 use std::path::Path;
 
 use mcman_editing::{
-    disk::FilePreview,
     find::SearchResult,
     open::OpenPack,
     save::{LockProblem, SavePlan},
@@ -10,6 +9,7 @@ use mcman_resolve::broken::BrokenEntrySummary;
 
 use crate::{
     app::{pages::DiffPage, AfterSaving, App, Page},
+    file_preview::{FilePreview, PreviewedFile},
     icons::Icon,
     worker::Reply,
 };
@@ -50,7 +50,8 @@ impl App {
             Reply::PlatformVersions(wanted, found) => self.versions_listed(&wanted, &found),
             Reply::Listed(folder, items) => self.listed(folder, items),
             Reply::Counted(folder, count) => self.pack.disk.counted(folder, count),
-            Reply::Previewed(path, content) => self.on_previewed(&path, content),
+            Reply::Sized(file, size) => self.sized(file, size),
+            Reply::Previewed(file, content) => self.on_previewed(&file, content),
             Reply::Downloaded(saved) => self.downloaded(saved),
             Reply::SavePlanned(planned) => self.on_save_planned(planned),
             Reply::Saved(saved) => {
@@ -111,9 +112,9 @@ impl App {
         }
     }
 
-    fn on_previewed(&mut self, path: &std::path::Path, content: Result<FilePreview, String>) {
+    fn on_previewed(&mut self, file: &PreviewedFile, content: Result<FilePreview, String>) {
         let waiting = self.pages.iter_mut().find_map(|page| match page {
-            Page::Preview(preview) if preview.path == path => Some(preview),
+            Page::Preview(preview) if preview.file == *file => Some(preview),
             _ => None,
         });
         if let Some(preview) = waiting {

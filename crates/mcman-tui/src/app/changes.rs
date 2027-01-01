@@ -12,6 +12,7 @@ use crate::{
         commands::Screen, contents_summary, looked_up::Lookup, pages::DiffPage, AfterSaving, App,
         Page, SAVING,
     },
+    file_preview::PreviewedFile,
     icons::Icon,
     worker::{DiskRead, SaveCommand, WorkerRequest},
 };
@@ -21,11 +22,13 @@ impl App {
         if file == self.pack.file_path() && !self.is_unsaved() {
             self.reload_from_disk();
         }
+        self.pack.disk.forget_size_of(file);
         self.redraw_disk();
+        let edited = PreviewedFile::OnDisk(file.to_owned());
         let mut is_previewed = false;
         for page in &mut self.pages {
             if let Page::Preview(preview) = page {
-                if preview.path == file {
+                if preview.file == edited {
                     preview.content = None;
                     is_previewed = true;
                 }
@@ -33,7 +36,7 @@ impl App {
         }
         if is_previewed {
             self.jobs
-                .ask(WorkerRequest::Disk(DiskRead::Preview(file.to_owned())));
+                .ask(WorkerRequest::Disk(DiskRead::Preview(edited)));
         }
         if let Some(problem) = problem {
             self.ui.complain(problem);

@@ -2870,6 +2870,7 @@ name = "mcman-jar"
 version = "0.6.0"
 dependencies = [
  "cafebabe",
+ "mcman-model",
  "mcman-types",
  "memchr",
  "miette 7.6.0",
@@ -3143,6 +3144,7 @@ dependencies = [
  "mcman-edit",
  "mcman-editing",
  "mcman-io",
+ "mcman-jar",
  "mcman-kdl",
  "mcman-mmc",
  "mcman-model",

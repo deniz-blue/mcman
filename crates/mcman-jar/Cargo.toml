@@ -9,6 +9,7 @@ license.workspace = true
 
 [dependencies]
 cafebabe = "0.9"
+mcman-model.workspace = true
 mcman-types.workspace = true
 memchr = "2"
 miette.workspace = true

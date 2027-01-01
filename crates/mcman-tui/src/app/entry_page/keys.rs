@@ -152,8 +152,8 @@ impl App {
     }
 
     fn open_preview(&mut self, entry: &Entry) {
-        if let Some(path) = disk_path(entry) {
-            self.preview(entry.id.clone(), path);
+        if let Some(file) = self.previewed_file(entry) {
+            self.preview(entry.id.clone(), file);
         }
     }
 

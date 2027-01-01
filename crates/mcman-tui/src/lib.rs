@@ -2,6 +2,8 @@ mod app;
 mod art;
 mod colors;
 mod diff;
+mod file_preview;
+mod folder_listing;
 mod hits;
 mod icons;
 mod markdown;
@@ -19,6 +21,7 @@ pub use app::{
     SideSetting,
 };
 pub use colors::Colors;
+pub use file_preview::{FilePreview, PreviewedFile};
 pub use icons::{Icon, IconSet};
 pub use pictures::{Painter, PictureKey};
 pub use play_jobs::{PlayCommand, PlayJob, PlayReply};

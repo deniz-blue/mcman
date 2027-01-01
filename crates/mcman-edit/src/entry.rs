@@ -157,6 +157,12 @@ impl OnDisk {
             Self::Folder(path) | Self::File { path, .. } => path,
         }
     }
+
+    pub fn name(&self) -> String {
+        let name = self.path().file_name().unwrap_or_default();
+
+        name.to_string_lossy().into_owned()
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

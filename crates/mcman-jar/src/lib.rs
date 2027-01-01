@@ -119,6 +119,16 @@ pub struct DeclaredMod {
     pub api_version: Option<String>,
 }
 
+impl DeclaredMod {
+    fn drop_unfilled_placeholders(&mut self) {
+        let is_unfilled = |version: &mut String| version.starts_with("${");
+        self.version.take_if(is_unfilled);
+        for provided in &mut self.provides {
+            provided.version.take_if(is_unfilled);
+        }
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Declared {
     pub mods: Vec<DeclaredMod>,

@@ -1,7 +1,6 @@
 pub mod addable;
 pub mod additions;
 pub mod describe;
-pub mod disk;
 pub mod download;
 pub mod find;
 pub mod formatting;

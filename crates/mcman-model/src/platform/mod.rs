@@ -203,6 +203,10 @@ impl PlatformKind {
         self.facts().type_name
     }
 
+    pub const fn title(self) -> &'static str {
+        self.facts().title
+    }
+
     fn description(self) -> NodeDescription {
         let facts = self.facts();
         let properties = [&facts.version, &facts.build].into_iter().flatten();
@@ -294,7 +298,7 @@ impl Platform {
     }
 
     pub fn title(&self) -> &'static str {
-        self.kind.facts().title
+        self.kind.title()
     }
 
     pub fn requires(&self) -> &'static [&'static str] {

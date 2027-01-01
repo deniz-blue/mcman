@@ -241,27 +241,38 @@ pub fn files_under(folder: &Path, skipped_names: &[&str]) -> Result<Vec<PathBuf>
     })
 }
 
+pub fn count_files_under(folder: &Path, skipped_names: &[&str]) -> Result<usize, FsError> {
+    let mut files = walked_files(WalkDir::new(folder).follow_links(true), |entry| {
+        !skipped_names.iter().any(|name| entry.file_name() == *name)
+    });
+
+    files.try_fold(0, |count, file| file.map(|_| count + 1))
+}
+
 pub fn files_found_by(
     walk: WalkDir,
     enters: impl Fn(&DirEntry) -> bool,
 ) -> Result<Vec<PathBuf>, FsError> {
-    let mut files = Vec::new();
-    for entry in walk
-        .into_iter()
-        .filter_entry(|entry| entry.depth() == 0 || enters(entry))
-    {
-        let entry = entry.map_err(|error| {
-            let path = error.path().map(Path::to_owned).unwrap_or_default();
-
-            FsError::wrap("could not read", path)(error.into())
-        })?;
-        if entry.path().is_file() {
-            files.push(entry.into_path());
-        }
-    }
+    let mut files: Vec<PathBuf> = walked_files(walk, enters).collect::<Result<_, _>>()?;
 
     files.sort();
     Ok(files)
+}
+
+fn walked_files(
+    walk: WalkDir,
+    enters: impl Fn(&DirEntry) -> bool,
+) -> impl Iterator<Item = Result<PathBuf, FsError>> {
+    walk.into_iter()
+        .filter_entry(move |entry| entry.depth() == 0 || enters(entry))
+        .filter_map(|entry| match entry {
+            Ok(entry) => entry.path().is_file().then(|| Ok(entry.into_path())),
+            Err(error) => {
+                let path = error.path().map(Path::to_owned).unwrap_or_default();
+
+                Some(Err(FsError::wrap("could not read", path)(error.into())))
+            }
+        })
 }
 
 pub fn slashed_name(folder: &Path, file: &Path) -> String {

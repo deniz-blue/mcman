@@ -1,7 +1,5 @@
-use std::path::PathBuf;
-
 use mcman_edit::EntryId;
-use mcman_editing::disk::FilePreview;
+use mcman_jar::DeclaredMod;
 use ratatui::{layout::Rect, text::Line, Frame};
 
 use super::{
@@ -20,6 +18,7 @@ use crate::{
         ui::Ui,
         App,
     },
+    file_preview::{FilePreview, PreviewedFile},
     hits::ClickTarget,
     icons::Icon,
     view::{
@@ -32,7 +31,7 @@ const QUESTION_MARK: &[Shortcut] = &[Shortcut::letter("?", '?')];
 
 pub struct PreviewPage {
     pub id: EntryId,
-    pub path: PathBuf,
+    pub file: PreviewedFile,
     pub content: Option<Result<FilePreview, String>>,
     pub scroll: TextScroll,
 }
@@ -54,7 +53,9 @@ impl PreviewPage {
         shortcuts: ENTER,
         words: |_, _, _| None,
         run: Some(|page, _, ui| {
-            ui.edit_file(page.path.clone());
+            if let PreviewedFile::OnDisk(path) = &page.file {
+                ui.edit_file(path.clone());
+            }
             PageRequest::Nothing
         }),
     };
@@ -85,8 +86,26 @@ impl PreviewPage {
         }
     }
 
+    fn jar_lines(declared: &DeclaredMod, ui: &Ui) -> Vec<Line<'static>> {
+        let loader = declared.loader.platform().title();
+
+        [
+            ("name", declared.name.as_deref()),
+            ("version", declared.version.as_deref()),
+            ("for", Some(loader)),
+        ]
+        .into_iter()
+        .filter_map(|(label, value)| {
+            let value = value.filter(|value| !value.is_empty())?;
+
+            Some(field_line(ui, label, value))
+        })
+        .collect()
+    }
+
     fn lines(&self, pack: &KnownPack, ui: &Ui) -> Vec<Line<'static>> {
-        let shown = self.path.strip_prefix(pack.root()).unwrap_or(&self.path);
+        let path = self.file.path();
+        let shown = path.strip_prefix(pack.root()).unwrap_or(&path);
         let mut lines = vec![
             Line::styled(shown.display().to_string(), bold()),
             Line::default(),
@@ -98,13 +117,7 @@ impl PreviewPage {
                 ui.icons().before(Icon::Error, error),
                 ui.colors.bad,
             )),
-            Some(Ok(FilePreview::Jar(fields))) => {
-                lines.extend(
-                    fields
-                        .iter()
-                        .map(|(label, value)| field_line(ui, label, value)),
-                );
-            }
+            Some(Ok(FilePreview::Jar(declared))) => lines.extend(Self::jar_lines(declared, ui)),
             Some(Ok(FilePreview::Binary { size })) => {
                 lines.push(Line::styled(
                     format!("not text, {size} bytes"),
@@ -139,7 +152,11 @@ impl PageBehaviour for PreviewPage {
         ui: &mut Ui,
     ) -> Option<DrawFromTheApp> {
         let lines = self.lines(pack, ui);
-        let area = if matches!(self.content, Some(Ok(FilePreview::Text { .. }))) {
+        let can_be_edited = matches!(
+            (&self.content, &self.file),
+            (Some(Ok(FilePreview::Text { .. })), PreviewedFile::OnDisk(_))
+        );
+        let area = if can_be_edited {
             Self::draw_open_in_editor(frame, area, ui)
         } else {
             area

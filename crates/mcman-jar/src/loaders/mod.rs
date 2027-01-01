@@ -5,6 +5,7 @@ mod quilt;
 
 use std::fmt;
 
+use mcman_model::platform::PlatformKind;
 use mcman_types::Side;
 
 use crate::{
@@ -80,7 +81,7 @@ impl MetadataFile {
             Ok(only(plugin.declared(loader)))
         };
 
-        Ok(match self {
+        let mut declared = match self {
             Self::NeoForgeModsToml => {
                 let file = syntax::toml::<forge::ModsToml>(text)?;
                 listed(file.mods(Loader::NeoForge, jar_version))
@@ -103,7 +104,12 @@ impl MetadataFile {
             Self::SpongePluginsJson => {
                 listed(syntax::json::<plugins::SpongePlugins>(text)?.declared())
             }
-        })
+        };
+        for found in &mut declared.mods {
+            found.drop_unfilled_placeholders();
+        }
+
+        Ok(declared)
     }
 }
 
@@ -145,18 +151,22 @@ pub enum Loader {
 }
 
 impl Loader {
-    pub const fn name(self) -> &'static str {
+    pub const fn platform(self) -> PlatformKind {
         match self {
-            Self::NeoForge => "neoforge",
-            Self::Forge => "forge",
-            Self::Fabric => "fabric",
-            Self::Quilt => "quilt",
-            Self::Paper => "paper",
-            Self::Bukkit => "bukkit",
-            Self::BungeeCord => "bungeecord",
-            Self::Velocity => "velocity",
-            Self::Sponge => "sponge",
+            Self::NeoForge => PlatformKind::NeoForge,
+            Self::Forge => PlatformKind::Forge,
+            Self::Fabric => PlatformKind::Fabric,
+            Self::Quilt => PlatformKind::Quilt,
+            Self::Paper => PlatformKind::Paper,
+            Self::Bukkit => PlatformKind::Bukkit,
+            Self::BungeeCord => PlatformKind::BungeeCord,
+            Self::Velocity => PlatformKind::Velocity,
+            Self::Sponge => PlatformKind::Sponge,
         }
+    }
+
+    pub const fn name(self) -> &'static str {
+        self.platform().type_name()
     }
 }
 

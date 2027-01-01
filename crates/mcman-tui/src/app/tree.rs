@@ -1,4 +1,4 @@
-use std::{collections::HashSet, path::PathBuf};
+use std::collections::HashSet;
 
 use mcman_edit::{Edit, Entry, EntryId, InsertionPoint, Item};
 use mcman_model::{addons::AddonMeta, manifest::Line};
@@ -9,13 +9,13 @@ use crate::{
     app::{
         commands::Screen,
         crumbs::Crumb,
-        disk::path_of,
         movement::{Movable, Movement},
         pack::KnownPack,
         pages::{DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, PanelShows},
         ui::Ui,
         App, CursorRest, DetailsPage, Page, PageRow, PreviewPage, SideOf, SideSetting,
     },
+    file_preview::PreviewedFile,
     hits::ClickTarget,
     rows::{below, EntryRow},
     view::{
@@ -293,8 +293,11 @@ impl App {
         if self.pack.has_its_own_page(entry) {
             return self.open_entry(id);
         }
-        match path_of(entry).filter(|_| !entry.holds_entries()) {
-            Some(path) => self.preview(id, path),
+        match self
+            .previewed_file(entry)
+            .filter(|_| !entry.holds_entries())
+        {
+            Some(file) => self.preview(id, file),
             None => self.open_page(Page::Details(Box::new(DetailsPage {
                 id,
                 scroll: TextScroll::default(),
@@ -302,12 +305,12 @@ impl App {
         }
     }
 
-    pub(crate) fn preview(&mut self, id: EntryId, path: PathBuf) {
+    pub(crate) fn preview(&mut self, id: EntryId, file: PreviewedFile) {
         self.jobs
-            .ask(WorkerRequest::Disk(DiskRead::Preview(path.clone())));
+            .ask(WorkerRequest::Disk(DiskRead::Preview(file.clone())));
         self.open_page(Page::Preview(Box::new(PreviewPage {
             id,
-            path,
+            file,
             content: None,
             scroll: TextScroll::default(),
         })));

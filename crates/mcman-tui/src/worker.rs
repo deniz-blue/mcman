@@ -6,11 +6,10 @@ use std::{
 };
 
 use mcman_check::{report::check_targets, summary::CheckSummary};
-use mcman_edit::{Entry, InsertionPoint, PackDocument, PackHeader, ReleaseFile};
+use mcman_edit::{Entry, InsertionPoint, OnDisk, PackDocument, PackHeader, ReleaseFile};
 use mcman_editing::{
     additions::{plan_addition, PlannedAddons},
     describe::{self, listed_addons, Descriptions},
-    disk::{count_files, list_folder, preview_file, DiskItem, FilePreview},
     download::download_release,
     find::{self, open, FindRequest, GitHubListing, SearchResult},
     lock::{locked_versions, LockedVersions},
@@ -22,6 +21,7 @@ use mcman_editing::{
     save::{plan_save, write_pack, SavePlan},
     save_as,
 };
+use mcman_io::fs::{count_files_under, GIT_DIRECTORY};
 use mcman_model::{
     addons::{modrinth::ModrinthAddon, AddonSource},
     project_kind::ProjectKind,
@@ -35,7 +35,7 @@ use mcman_resolve::{
     context::AppContext, modrinth_versions::identify_files, project::Project, reuse::LockfileReuse,
     selection::TargetSelection,
 };
-use miette::miette;
+use miette::{miette, Report};
 use ratatui_image::sliced::SlicedProtocol;
 use tokio::{
     runtime,
@@ -45,6 +45,8 @@ use tokio::{
 
 use crate::{
     app::VersionsWanted,
+    file_preview::{FilePreview, PreviewedFile},
+    folder_listing::{file_size, list_folder},
     pictures::{Painter, PictureKey},
     play_jobs::{self, PlayCommand, PlayReply},
 };
@@ -92,7 +94,8 @@ pub enum WorkerRequest {
 pub enum DiskRead {
     List(PathBuf),
     Count(PathBuf),
-    Preview(PathBuf),
+    Size(PathBuf),
+    Preview(PreviewedFile),
 }
 
 pub enum SaveCommand {
@@ -134,12 +137,19 @@ impl DiskRead {
                 Reply::Listed(folder, listed)
             }
             Self::Count(folder) => {
-                let counted = count_files(&folder).map_err(message);
-                Reply::Counted(folder, counted)
+                let counted = count_files_under(&folder, &[GIT_DIRECTORY]);
+                Reply::Counted(
+                    folder,
+                    counted.map_err(|error| message(Report::from(error))),
+                )
             }
-            Self::Preview(path) => {
-                let preview = preview_file(&path).map_err(message);
-                Reply::Previewed(path, preview)
+            Self::Size(file) => {
+                let size = file_size(&file);
+                Reply::Sized(file, size)
+            }
+            Self::Preview(file) => {
+                let preview = file.preview().map_err(message);
+                Reply::Previewed(file, preview)
             }
         });
 
@@ -191,9 +201,10 @@ pub enum Reply {
     ProjectPage(PageRequest, Result<Box<ProjectPage>, String>),
     PlatformVersions(VersionsWanted, Result<Vec<PlatformVersion>, String>),
     Picture(PictureKey, Result<Box<SlicedProtocol>, String>),
-    Listed(PathBuf, Result<Vec<DiskItem>, String>),
+    Listed(PathBuf, Result<Vec<OnDisk>, String>),
     Counted(PathBuf, Result<usize, String>),
-    Previewed(PathBuf, Result<FilePreview, String>),
+    Sized(PathBuf, Result<u64, String>),
+    Previewed(PreviewedFile, Result<FilePreview, String>),
     SavePlanned(Result<SavePlan, String>),
     Saved(Result<OpenPack, String>),
     SavedAs(PathBuf, Result<OpenPack, String>),
