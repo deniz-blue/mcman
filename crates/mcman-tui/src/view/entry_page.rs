@@ -152,11 +152,6 @@ fn field_of(app: &App, entry: &Entry, row: &PageRow) -> Option<FieldShown> {
 
             shown("side", value, true)
         }
-        PageRow::Overwrite => {
-            let value = overwrite_value(app, entry, entry.meta.overwrite.is_some());
-
-            shown("overwrite", value, true)
-        }
         PageRow::Field(field) => {
             let has_a_list = !matches!(field.kind, FieldKind::Text | FieldKind::Number)
                 || [AddonMeta::SIDE_PROPERTY, OVERWRITE_PROPERTY].contains(&field.name.as_str());

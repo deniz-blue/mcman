@@ -3,10 +3,7 @@ use mcman_types::Side;
 use ratatui::crossterm::event::KeyEvent;
 
 use crate::{
-    app::{
-        new_node::format_logo, App, MenuKey, Page, PickOption, SideOf, SideSetting,
-        OVERWRITE_PROPERTY,
-    },
+    app::{new_node::format_logo, App, MenuKey, Page, PickOption, SideOf, SideSetting},
     icons::Icon,
 };
 
@@ -42,22 +39,6 @@ fn option(name: &str, note: &str, default: Option<&str>) -> PickOption {
 }
 
 impl App {
-    pub(crate) fn choose_overwrite(&mut self, entry: &Entry) {
-        let inherited = Entry::holder_of(&self.pack.entries, &entry.id)
-            .and_then(|holder| Entry::effective_overwrite(&self.pack.entries, &holder));
-        let written = entry.meta.overwrite.map(yes_or_no);
-        let field = EntryField {
-            name: OVERWRITE_PROPERTY.to_owned(),
-            value: written.map(str::to_owned),
-            default: Some(yes_or_no(inherited.unwrap_or(true)).to_owned()),
-            kind: FieldKind::YesOrNo,
-            required: false,
-            is_argument: false,
-        };
-
-        self.ui.value_menu = ValueMenu::for_field(entry, field);
-    }
-
     pub(crate) fn choose_side(&mut self, of: SideOf, written: Option<SideSetting>) {
         let choices = self.pack.document.side_choices();
         if choices.is_empty() {

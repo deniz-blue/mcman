@@ -8,7 +8,9 @@ use mcman_model::{
 };
 use mcman_ops::convert::pack_file::PackFile;
 
-use crate::app::{changes::problem_line, looked_up::LookedUp, Browsing, Disk};
+use crate::app::{
+    changes::problem_line, looked_up::LookedUp, yes_or_no, Browsing, Disk, OVERWRITE_PROPERTY,
+};
 
 pub(crate) struct KnownPack {
     pub file: PackFile,
@@ -137,6 +139,20 @@ impl KnownPack {
         let position = argument.or_else(|| fields.iter().position(|field| field.name == "name"))?;
 
         Some(fields.swap_remove(position))
+    }
+
+    pub(crate) fn overwrite_field(&self, entry: &Entry) -> EntryField {
+        let inherited = Entry::holder_of(&self.entries, &entry.id)
+            .and_then(|holder| Entry::effective_overwrite(&self.entries, &holder));
+
+        EntryField {
+            name: OVERWRITE_PROPERTY.to_owned(),
+            value: entry.meta.overwrite.map(|yes| yes_or_no(yes).to_owned()),
+            default: Some(yes_or_no(inherited.unwrap_or(true)).to_owned()),
+            kind: FieldKind::YesOrNo,
+            required: false,
+            is_argument: false,
+        }
     }
 
     pub(crate) fn details_of(&self, entry: &Entry) -> Vec<(&'static str, String)> {

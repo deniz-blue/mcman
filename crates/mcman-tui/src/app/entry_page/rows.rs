@@ -16,7 +16,6 @@ pub(crate) enum PageRow {
     Version(&'static str),
     Side,
     Field(EntryField),
-    Overwrite,
     Update(String),
     UpdateAll(usize),
     SaveAs,
@@ -241,7 +240,8 @@ impl PageParts {
         parts.fields.extend(listed.map(PageRow::Field));
         let says_overwrite = Entry::effective_overwrite(&pack.entries, &entry.id).is_some();
         if is_of_your_own_files(entry) || says_overwrite {
-            parts.fields.push(PageRow::Overwrite);
+            let overwrite = pack.overwrite_field(entry);
+            parts.fields.push(PageRow::Field(overwrite));
         }
 
         let newer = pack.update_for(entry).filter(|_| actions.update);

@@ -123,7 +123,6 @@ impl App {
             PageRow::Side => SIDE.run(self, screen),
             PageRow::Move => MOVE.run(self, screen),
             PageRow::Field(field) => self.act_on_field(entry, field),
-            PageRow::Overwrite => self.choose_overwrite(entry),
             PageRow::Listed(id) => self.open_entry(id),
             PageRow::Source { .. } => {
                 self.open_project_of_entry(entry);
@@ -142,11 +141,11 @@ impl App {
     }
 
     fn act_on_field(&mut self, entry: &Entry, field: EntryField) {
-        match field.name.as_str() {
+        let field = match field.name.as_str() {
             AddonMeta::SIDE_PROPERTY => return self.pick_side(Screen::EntryPage(entry)),
-            OVERWRITE_PROPERTY => return self.choose_overwrite(entry),
-            _ => {}
-        }
+            OVERWRITE_PROPERTY => self.pack.overwrite_field(entry),
+            _ => field,
+        };
         match &field.kind {
             FieldKind::YesOrNo | FieldKind::Choice(_) => {
                 self.ui.value_menu = ValueMenu::for_field(entry, field);
