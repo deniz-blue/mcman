@@ -2,10 +2,7 @@ use mcman_api::maven::MavenClient;
 use mcman_model::addons::{maven::MavenAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    find::{FindRequest, NextStep, SearchResult},
-    link::Link,
-};
+use crate::find::{FindRequest, NextStep, SearchResult};
 use mcman_resolve::context::AppContext;
 
 const LISTED: usize = 50;
@@ -22,14 +19,15 @@ fn coordinate(text: &str) -> Option<(String, String, Option<String>)> {
 pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
-    link: Option<Link>,
+    written: Option<AddonSource>,
 ) -> Result<Vec<SearchResult>> {
-    let wanted = match link {
-        Some(Link::Maven {
+    let wanted = match written {
+        Some(AddonSource::Maven(MavenAddon {
             group,
             artifact,
             repository,
-        }) => Some((group, artifact, repository)),
+            ..
+        })) => Some((group, artifact, repository)),
         _ => coordinate(&request.text),
     };
     let Some((group, artifact, repository)) = wanted else {

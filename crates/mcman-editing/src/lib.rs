@@ -1,12 +1,10 @@
 pub mod additions;
-pub mod address;
 pub mod describe;
 pub mod disk;
 pub mod download;
 pub mod find;
 pub mod formatting;
 mod instance;
-pub mod link;
 pub mod lock;
 pub mod lookup;
 mod modpack_files;

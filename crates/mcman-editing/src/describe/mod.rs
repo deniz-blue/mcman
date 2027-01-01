@@ -54,14 +54,6 @@ pub trait DescribeAddon: Send + Sync {
     async fn info(&self, ctx: &AppContext) -> Result<AddonInfo>;
 
     async fn version_info(&self, ctx: &AppContext) -> Result<Option<AddonVersionInfo>>;
-
-    fn offline_page(&self) -> Option<Url> {
-        None
-    }
-
-    fn offline_version_page(&self) -> Option<Url> {
-        None
-    }
 }
 
 pub fn describer(addon: &AddonSource) -> &dyn DescribeAddon {
@@ -80,7 +72,7 @@ impl DescriptionKey {
         Self {
             kind: addon.kind(),
             name: addon.name(),
-            page: describer(addon).offline_page(),
+            page: addon.page(),
         }
     }
 }

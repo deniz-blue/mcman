@@ -540,22 +540,7 @@ fn page_of(
         (Some(HostedFile::Hangar { owner, project, .. }), _) => {
             Some(format!("https://hangar.papermc.io/{owner}/{project}"))
         }
-        (None, Some(AddonSource::Jenkins(addon))) => Some(format!(
-            "{}/job/{}",
-            addon.url.trim_end_matches('/'),
-            addon.job.replace('/', "/job/")
-        )),
-        (None, Some(AddonSource::Spigot(addon))) => Some(format!(
-            "https://www.spigotmc.org/resources/{}/",
-            addon.resource
-        )),
-        (None, Some(AddonSource::PaperMc(addon))) => {
-            Some(format!("https://papermc.io/software/{}", addon.project))
-        }
-        (None, Some(AddonSource::Git(addon))) => {
-            addon.url.starts_with("http").then(|| addon.url.clone())
-        }
-        _ => None,
+        (None, declared) => declared?.page().map(String::from),
     }
 }
 

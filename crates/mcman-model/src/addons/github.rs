@@ -3,6 +3,7 @@ use std::{fmt, str::FromStr};
 use mcman_kdl::{EntryDescription, ValueKind};
 use miette::Diagnostic;
 use thiserror::Error;
+use url::Url;
 
 use crate::addons::AddonKind;
 use crate::satisfies::{exact_version, is_none_or_eq, is_none_or_match, Satisfies};
@@ -84,6 +85,38 @@ pub struct GitHubAddon {
     pub repository: RepositoryName,
     pub tag: Option<String>,
     pub asset: Option<String>,
+}
+
+impl GitHubAddon {
+    pub(super) fn on_page(path: &[&str]) -> Option<Self> {
+        let [owner, repository, rest @ ..] = path else {
+            return None;
+        };
+        let (tag, asset) = match rest {
+            ["releases", "tag", tag] => (Some(*tag), None),
+            ["releases", "download", tag, asset] => (Some(*tag), Some(*asset)),
+            [] | ["releases", ..] => (None, None),
+            _ => return None,
+        };
+
+        Some(Self {
+            repository: format!("{owner}/{}", repository.trim_end_matches(".git"))
+                .parse()
+                .ok()?,
+            tag: tag.map(str::to_owned),
+            asset: asset.map(str::to_owned),
+        })
+    }
+
+    pub fn page(&self) -> Option<Url> {
+        Url::parse(&format!("https://github.com/{}", self.repository)).ok()
+    }
+
+    pub fn version_page(&self) -> Option<Url> {
+        let tag = exact_version(self.tag.as_deref())?;
+
+        Url::parse(&format!("{}/releases/tag/{tag}", self.page()?)).ok()
+    }
 }
 
 impl mcman_kdl::KdlVariant for GitHubAddon {

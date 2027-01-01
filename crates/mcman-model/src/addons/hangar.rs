@@ -21,3 +21,19 @@ addon_source! {
         version: Option<String> = property(VERSION) => exact,
     }
 }
+
+impl HangarAddon {
+    pub(super) fn on_page(path: &[&str]) -> Option<Self> {
+        let [_, project, rest @ ..] = path else {
+            return None;
+        };
+
+        Some(Self {
+            project: (*project).to_owned(),
+            version: match rest {
+                ["versions", version, ..] => Some((*version).to_owned()),
+                _ => None,
+            },
+        })
+    }
+}

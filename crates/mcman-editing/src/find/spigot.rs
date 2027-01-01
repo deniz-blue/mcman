@@ -2,10 +2,7 @@ use mcman_api::spiget::{SpigetClient, SpigetResource};
 use mcman_model::addons::{spigot::SpigotAddon, AddonSource};
 use miette::{IntoDiagnostic, Result};
 
-use crate::{
-    find::{FindRequest, NextStep, SearchResult, RESULTS},
-    link::Link,
-};
+use crate::find::{FindRequest, NextStep, SearchResult, RESULTS};
 use mcman_resolve::{addon::spigot::find_resource, context::AppContext};
 
 fn found_resource(
@@ -38,11 +35,11 @@ fn found_resource(
 pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
-    link: Option<Link>,
+    written: Option<AddonSource>,
 ) -> Result<Vec<SearchResult>> {
     let client = ctx.spiget();
 
-    if let Some(Link::Spigot { resource, version }) = link {
+    if let Some(AddonSource::Spigot(SpigotAddon { resource, version })) = written {
         let named = find_resource(&client, &resource).await.into_diagnostic()?;
 
         return Ok(vec![found_resource(&client, named, version)]);

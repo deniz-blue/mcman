@@ -1,4 +1,5 @@
 use mcman_kdl::{AllowedValue, EntryDescription, ValueKind};
+use url::Url;
 
 use crate::addons::{channel::Channel, AddonKind};
 use crate::value::ModelValue;
@@ -37,5 +38,11 @@ addon_source! {
         version: Option<String> = property(VERSION) => exact,
         build: Option<String> = property(BUILD) => exact,
         channel: Option<Channel> = parsed_property(CHANNEL) => any,
+    }
+}
+
+impl PaperMcAddon {
+    pub fn page(&self) -> Option<Url> {
+        Url::parse(&format!("https://papermc.io/software/{}", self.project)).ok()
     }
 }

@@ -2,28 +2,18 @@ use async_trait::async_trait;
 use mcman_api::modrinth::{ModrinthProject, ModrinthProjectId, ModrinthVersion, ModrinthVersionId};
 use mcman_model::{addons::modrinth::ModrinthAddon, satisfies::exact_version};
 use miette::{miette, IntoDiagnostic, Result};
-use url::Url;
 
 use crate::{
     describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-    link::Link,
     project_page::modrinth::support,
     releases::compatible_versions,
 };
 use mcman_resolve::context::AppContext;
 
-fn page_of(project: &str, version: Option<&str>) -> Option<Url> {
-    Link::Modrinth {
-        project: project.to_owned(),
-        version: version.map(str::to_owned),
-    }
-    .page()
-}
-
 impl From<ModrinthProject> for AddonInfo {
     fn from(project: ModrinthProject) -> Self {
         Self {
-            page: page_of(&project.slug, None),
+            page: ModrinthAddon::new(&project.slug, None).page(),
             title: project.title,
             summary: Some(project.description).filter(|summary| !summary.is_empty()),
             icon: project.icon_url.filter(|url| !url.is_empty()),
@@ -37,7 +27,7 @@ impl From<ModrinthProject> for AddonInfo {
 impl From<ModrinthVersion> for AddonVersionInfo {
     fn from(version: ModrinthVersion) -> Self {
         Self {
-            page: page_of(&version.project_id.0, Some(&version.id.0)),
+            page: ModrinthAddon::new(&version.project_id.0, Some(version.id.0)).version_page(),
             name: version.version_number,
             channel: version.version_type.try_into().ok(),
             published: Some(version.date_published),
@@ -86,14 +76,6 @@ impl DescribeAddon for ModrinthAddon {
         let found = version_pinned(ctx, self, pin).await?;
 
         Ok(found.map(AddonVersionInfo::from))
-    }
-
-    fn offline_page(&self) -> Option<Url> {
-        page_of(&self.id, None)
-    }
-
-    fn offline_version_page(&self) -> Option<Url> {
-        page_of(&self.id, Some(exact_version(self.version.as_deref())?))
     }
 }
 

@@ -2,10 +2,7 @@ use mcman_api::modrinth::{ModrinthProjectId, ModrinthProjectType, ModrinthSearch
 use mcman_model::addons::{modrinth::ModrinthAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    find::{FindRequest, NextStep, SearchResult, RESULTS},
-    link::Link,
-};
+use crate::find::{FindRequest, NextStep, SearchResult, RESULTS};
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
@@ -16,11 +13,16 @@ fn add_project(slug: String, version: Option<String>) -> NextStep {
 pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
-    link: Option<Link>,
+    written: Option<AddonSource>,
 ) -> Result<Vec<SearchResult>> {
     let client = ctx.modrinth();
 
-    if let Some(Link::Modrinth { project, version }) = link {
+    if let Some(AddonSource::Modrinth(ModrinthAddon {
+        id: project,
+        version,
+        ..
+    })) = written
+    {
         let id = ModrinthProjectId(project.clone());
         let found = ctx
             .modrinth_projects

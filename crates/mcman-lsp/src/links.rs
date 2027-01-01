@@ -1,4 +1,3 @@
-use mcman_editing::describe::describer;
 use mcman_kdl::KdlNode;
 use mcman_kdl_lsp::{nodes, Document, NodeAt, TextLink as Clickable};
 use mcman_model::{
@@ -28,9 +27,9 @@ fn pages(node: &NodeAt, text: &str) -> Vec<Clickable> {
         .filter_map(|written| {
             let is_exact = exact_version(Some(&written.text)).is_some();
             let page = match lookups::value_of(written)? {
-                ModelValue::AddonProject(_) => describer(&addon).offline_page(),
+                ModelValue::AddonProject(_) => addon.page(),
                 ModelValue::AddonVersion(_) | ModelValue::AddonBuild(_) if is_exact => {
-                    describer(&addon).offline_version_page()
+                    addon.version_page()
                 }
                 _ => None,
             };

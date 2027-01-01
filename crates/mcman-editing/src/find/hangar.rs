@@ -2,10 +2,7 @@ use mcman_api::hangar::{HangarPlatform, HangarProject};
 use mcman_model::addons::{hangar::HangarAddon, AddonSource};
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    find::{FindRequest, NextStep, SearchResult, RESULTS},
-    link::Link,
-};
+use crate::find::{FindRequest, NextStep, SearchResult, RESULTS};
 use mcman_resolve::context::AppContext;
 
 pub(crate) fn platform_of(loaders: &[String]) -> HangarPlatform {
@@ -36,11 +33,11 @@ fn found_project(project: HangarProject, version: Option<String>) -> SearchResul
 pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
-    link: Option<Link>,
+    written: Option<AddonSource>,
 ) -> Result<Vec<SearchResult>> {
     let client = ctx.hangar();
 
-    if let Some(Link::Hangar { project, version }) = link {
+    if let Some(AddonSource::Hangar(HangarAddon { project, version })) = written {
         let named = client
             .project(&project)
             .await

@@ -9,6 +9,7 @@ use mcman_kdl::{
     Reader, ValueKind,
 };
 use mcman_types::Side;
+use url::Url;
 
 use crate::addons::{channel::Channel, version_request::VersionRequest};
 use crate::satisfies::exact_version;
@@ -38,6 +39,7 @@ pub mod neoforge;
 pub mod papermc;
 pub mod spigot;
 pub mod version_request;
+mod web_address;
 
 fn source_path(written: String) -> PathBuf {
     if written.is_empty() {
@@ -46,6 +48,8 @@ fn source_path(written: String) -> PathBuf {
         path_clean::clean(written)
     }
 }
+
+pub use web_address::NotAnAddonAddress;
 
 pub use meta::{AddonMeta, OptionalInstall, PackageMeta};
 
@@ -186,6 +190,29 @@ impl AddonSource {
             Self::NeoForge(addon) => addon.install.name().to_owned(),
             Self::Forge(addon) => addon.install.name().to_owned(),
             Self::BuildTools(_) => self.type_name().to_owned(),
+        }
+    }
+
+    pub fn page(&self) -> Option<Url> {
+        match self {
+            Self::Modrinth(addon) => addon.page(),
+            Self::GitHub(addon) => addon.page(),
+            Self::Spigot(addon) => addon.page(),
+            Self::Maven(addon) => addon.page(),
+            Self::Jenkins(addon) => addon.page(),
+            Self::PaperMc(addon) => addon.page(),
+            Self::Git(addon) => addon.page(),
+            _ => None,
+        }
+    }
+
+    pub fn version_page(&self) -> Option<Url> {
+        match self {
+            Self::Modrinth(addon) => addon.version_page(),
+            Self::GitHub(addon) => addon.version_page(),
+            Self::Maven(addon) => addon.version_page(),
+            Self::Jenkins(addon) => addon.version_page(),
+            _ => None,
         }
     }
 

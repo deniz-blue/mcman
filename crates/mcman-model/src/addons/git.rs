@@ -1,5 +1,6 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{EntryDescription, ValueKind};
+use url::Url;
 
 const URL: EntryDescription =
     EntryDescription::new("repository url", ValueKind::Url, "Git repository URL");
@@ -15,5 +16,13 @@ addon_source! {
         url: String = required_argument(URL) => same,
         path: RelativePath = default_property(PATH) => same,
         rev: Option<String> = property(REV) => same,
+    }
+}
+
+impl GitAddon {
+    pub fn page(&self) -> Option<Url> {
+        Url::parse(&self.url)
+            .ok()
+            .filter(|url| matches!(url.scheme(), "http" | "https"))
     }
 }

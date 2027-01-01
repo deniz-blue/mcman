@@ -3,10 +3,9 @@ use std::time::{Duration, Instant};
 use mcman_edit::Entry;
 use mcman_editing::{
     find::{FindRequest, GitHubListing, NextStep},
-    link::Link,
     source_kind::SourceKind,
 };
-use mcman_model::project_kind::ProjectKind;
+use mcman_model::{addons::github::RepositoryName, project_kind::ProjectKind};
 use tui_input::Input;
 
 use crate::{
@@ -110,8 +109,12 @@ impl App {
         add.results = Results::default();
         add.opens_the_only_result = false;
 
-        if let Some(link) = Link::read(add.input.value()) {
-            let wanted = link.source(&root);
+        let typed = add.input.value();
+        let is_a_repository =
+            add.source() == SourceKind::GitHub && typed.trim().parse::<RepositoryName>().is_ok();
+        let named = SourceKind::named_in(typed, &root).filter(|_| !is_a_repository);
+
+        if let Some(wanted) = named {
             if let Some(position) = add.sources.iter().position(|source| *source == wanted) {
                 add.source = position;
                 add.opens_the_only_result = was_pasted;

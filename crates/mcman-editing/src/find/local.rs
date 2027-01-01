@@ -9,29 +9,19 @@ use miette::Result;
 
 use crate::{
     find::{FindRequest, NextStep, SearchResult},
-    link::Link,
     source_kind::SourceKind,
 };
 
 const PACK_FILES: [&str; 2] = ["mcman.kdl", "mcman.lock"];
 
 pub fn url(request: &FindRequest) -> Vec<SearchResult> {
-    let link = match Link::read(&request.text) {
-        Some(Link::Url(url)) => url,
-        _ if request.text.trim().starts_with("http") => request.text.trim().to_owned(),
-        _ => return Vec::new(),
-    };
-    let Some(path) = DownloadAddon::file_name_of(&link) else {
+    let Some(addon) = DownloadAddon::at(request.text.trim()) else {
         return Vec::new();
     };
-    let addon = AddonSource::Download(DownloadAddon {
-        url: link.clone(),
-        path,
-        checksums: None,
-        size: None,
-    });
+    let address = addon.url.clone();
+    let addon = AddonSource::Download(addon);
 
-    vec![SearchResult::new(entry_name(&addon), NextStep::Add(addon)).with_description(link)]
+    vec![SearchResult::new(entry_name(&addon), NextStep::Add(addon)).with_description(address)]
 }
 
 fn split(text: &str) -> (&str, &str) {

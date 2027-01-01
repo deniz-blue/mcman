@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use mcman_edit::{PackHeader, ReleaseFile};
 use miette::Result;
 
-use crate::{link::Link, source_kind::SourceKind};
+use crate::source_kind::SourceKind;
 use mcman_model::project_kind::ProjectKind;
 use mcman_resolve::context::AppContext;
 
@@ -90,16 +90,15 @@ pub enum GitHubListing {
 }
 
 pub async fn search(ctx: &AppContext, request: &FindRequest) -> Result<Vec<SearchResult>> {
-    let link =
-        Link::read(&request.text).filter(|link| link.source(&request.root) == request.source);
+    let written = request.text.parse().ok();
 
     match request.source {
-        SourceKind::Modrinth => modrinth::find(ctx, request, link).await,
-        SourceKind::CurseForge => curseforge::find(ctx, request, link).await,
-        SourceKind::Hangar => hangar::find(ctx, request, link).await,
-        SourceKind::Spigot => spigot::find(ctx, request, link).await,
-        SourceKind::GitHub => github::find(ctx, request, link).await,
-        SourceKind::Maven => maven::find(ctx, request, link).await,
+        SourceKind::Modrinth => modrinth::find(ctx, request, written).await,
+        SourceKind::CurseForge => curseforge::find(ctx, request, written).await,
+        SourceKind::Hangar => hangar::find(ctx, request, written).await,
+        SourceKind::Spigot => spigot::find(ctx, request, written).await,
+        SourceKind::GitHub => github::find(ctx, request, written).await,
+        SourceKind::Maven => maven::find(ctx, request, written).await,
         SourceKind::Url => Ok(local::url(request)),
         SourceKind::File | SourceKind::Folder => local::browse(request),
         SourceKind::PaperMc | SourceKind::Fabric | SourceKind::NeoForge | SourceKind::Forge => {

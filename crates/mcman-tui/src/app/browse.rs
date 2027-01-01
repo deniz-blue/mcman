@@ -2,7 +2,6 @@ use std::path::PathBuf;
 
 use mcman_edit::{kdl::KdlPack, ReleaseFile};
 use mcman_editing::{
-    address::ProjectAddress,
     find::{NextStep, SearchResult},
     lock::LockedVersions,
     open::OpenPack,
@@ -63,12 +62,9 @@ impl App {
 
     pub(crate) fn open_typed_address(&mut self) -> bool {
         let typed = self.add_page().filter(|_| self.pack.is_browsing());
-        let Some(address) = typed.and_then(|add| ProjectAddress::read(add.input.value())) else {
-            return false;
-        };
-        self.open_address(address);
+        let named = typed.and_then(|add| add.input.value().parse().ok());
 
-        true
+        named.is_some_and(|addon| self.open_page_of(&addon))
     }
 
     pub(crate) fn download(&mut self, release: &PageRelease) {

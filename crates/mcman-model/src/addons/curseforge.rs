@@ -28,6 +28,23 @@ addon_source! {
 }
 
 impl CurseForgeAddon {
+    pub(super) fn on_page(path: &[&str]) -> Option<Self> {
+        let ["minecraft", _, slug, rest @ ..] = path else {
+            return None;
+        };
+
+        Some(Self {
+            project: (*slug).to_owned(),
+            version: match rest {
+                ["files" | "download", file] if file.parse::<u64>().is_ok() => {
+                    Some((*file).to_owned())
+                }
+                _ => None,
+            },
+            channel: None,
+        })
+    }
+
     pub fn version_request(&self) -> VersionRequest<'_> {
         VersionRequest::of(self.version.as_deref(), self.channel)
     }

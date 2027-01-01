@@ -3,6 +3,7 @@ use mcman_io::{checksum::Checksums, relative_path::RelativePath};
 use mcman_kdl::{
     push_property, EntryDescription, KdlMaybeRead, KdlRead, KdlVariant, KdlWrite, Reader, ValueKind,
 };
+use url::Url;
 
 use crate::{
     package::source::download::{file_name_in_url, read_download_path, write_download_path},
@@ -22,6 +23,18 @@ pub struct DownloadAddon {
 }
 
 impl DownloadAddon {
+    pub fn at(address: &str) -> Option<Self> {
+        let url = Url::parse(address).ok()?;
+        let is_a_file = matches!(url.scheme(), "http" | "https") && url.path() != "/";
+
+        Some(Self {
+            path: Self::file_name_of(address).filter(|_| is_a_file)?,
+            url: address.to_owned(),
+            checksums: None,
+            size: None,
+        })
+    }
+
     pub fn file_name_of(url: &str) -> Option<RelativePath> {
         file_name_in_url(url)
     }

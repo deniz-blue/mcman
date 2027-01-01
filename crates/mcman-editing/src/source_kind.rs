@@ -1,6 +1,7 @@
 use mcman_edit::PackHeader;
-use mcman_model::addons::AddonKind;
+use mcman_model::addons::{AddonKind, AddonSource};
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 use crate::project_page::has_project_page;
 
@@ -56,6 +57,28 @@ impl SourceKind {
         Self::ALL
             .into_iter()
             .filter(|source| has_project_page(*source))
+    }
+
+    pub fn named_in(text: &str, root: &Path) -> Option<SourceKind> {
+        let text = text.trim();
+        let is_path = ["./", "../", "/", "~/"]
+            .iter()
+            .any(|start| text.starts_with(start));
+        if is_path {
+            return Some(if root.join(text).is_dir() {
+                Self::Folder
+            } else {
+                Self::File
+            });
+        }
+
+        Self::of(text.parse::<AddonSource>().ok()?.kind())
+    }
+
+    pub fn of(kind: AddonKind) -> Option<SourceKind> {
+        Self::ALL
+            .into_iter()
+            .find(|source| source.addon_kind() == kind)
     }
 
     pub fn addon_kind(self) -> AddonKind {

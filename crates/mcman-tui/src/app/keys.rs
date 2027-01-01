@@ -1,4 +1,4 @@
-use mcman_editing::link::Link;
+use mcman_model::addons::AddonSource;
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
 use tui_input::{backend::crossterm::EventHandler, Input, InputRequest};
 
@@ -74,13 +74,13 @@ impl App {
             });
         };
         add.focus = AddFocus::Input;
-        let is_a_web_link = Link::read(text).is_some_and(|link| !matches!(link, Link::Path(_)));
-        if is_a_web_link {
+        let names_an_addon = text.parse::<AddonSource>().is_ok();
+        if names_an_addon {
             add.input = Input::default();
         }
         typed(&mut add.input, text);
-        if !(is_a_web_link && self.open_typed_address()) {
-            self.typed_into_add(is_a_web_link);
+        if !(names_an_addon && self.open_typed_address()) {
+            self.typed_into_add(names_an_addon);
         }
     }
 

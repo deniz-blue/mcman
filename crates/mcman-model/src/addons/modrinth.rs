@@ -1,10 +1,12 @@
 use mcman_kdl::{EntryDescription, ValueKind};
+use url::Url;
 
 use crate::addons::{
     channel::{Channel, CHANNEL},
     version_request::VersionRequest,
     AddonKind,
 };
+use crate::satisfies::exact_version;
 use crate::value::ModelValue;
 
 pub fn looks_like_version_id(pin: &str) -> bool {
@@ -56,6 +58,32 @@ impl ModrinthAddon {
             loader: None,
             files: Vec::new(),
         }
+    }
+
+    pub(super) fn on_page(path: &[&str]) -> Option<Self> {
+        let ["mod" | "plugin" | "resourcepack" | "shader" | "datapack" | "modpack" | "project", project, rest @ ..] =
+            path
+        else {
+            return None;
+        };
+
+        Some(Self::new(
+            *project,
+            match rest {
+                ["version", version] => Some((*version).to_owned()),
+                _ => None,
+            },
+        ))
+    }
+
+    pub fn page(&self) -> Option<Url> {
+        Url::parse(&format!("https://modrinth.com/project/{}", self.id)).ok()
+    }
+
+    pub fn version_page(&self) -> Option<Url> {
+        let version = exact_version(self.version.as_deref())?;
+
+        Url::parse(&format!("{}/version/{version}", self.page()?)).ok()
     }
 
     pub fn version_request(&self) -> VersionRequest<'_> {

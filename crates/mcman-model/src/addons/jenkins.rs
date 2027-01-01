@@ -1,6 +1,8 @@
 use mcman_kdl::{EntryDescription, ValueKind};
+use url::Url;
 
 use crate::addons::AddonKind;
+use crate::satisfies::exact_version;
 use crate::value::ModelValue;
 
 const URL: EntryDescription = EntryDescription::new("url", ValueKind::Url, "Jenkins server URL");
@@ -28,5 +30,23 @@ addon_source! {
         job: String = required_property(JOB) => same,
         build: Option<String> = property(BUILD) => exact,
         artifact: Option<String> = property(ARTIFACT) => glob,
+    }
+}
+
+impl JenkinsAddon {
+    pub fn page(&self) -> Option<Url> {
+        if self.job.is_empty() {
+            return None;
+        }
+        let server = self.url.trim_end_matches('/');
+        let job = self.job.replace('/', "/job/");
+
+        Url::parse(&format!("{server}/job/{job}/")).ok()
+    }
+
+    pub fn version_page(&self) -> Option<Url> {
+        let build = exact_version(self.build.as_deref())?;
+
+        Url::parse(&format!("{}{build}/", self.page()?)).ok()
     }
 }

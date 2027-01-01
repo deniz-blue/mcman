@@ -5,7 +5,11 @@ use mcman_api::spiget::{SpigetClient, SpigetResource, SpigetVersion};
 use mcman_io::relative_path::RelativePath;
 use mcman_model::addons::github::RepositoryName;
 use mcman_model::{
-    addons::{download::DownloadAddon, spigot::SpigotAddon, AddonSource},
+    addons::{
+        download::DownloadAddon,
+        spigot::{resource_id, SpigotAddon},
+        AddonSource,
+    },
     package::{source::download::Download, ResolvedPackage},
 };
 use miette::Report;
@@ -120,10 +124,6 @@ impl<'a> SpigotLookup<'a> {
             None => false,
         })
     }
-}
-
-pub fn resource_id(written: &str) -> Option<u64> {
-    written.rsplit('.').next()?.parse().ok()
 }
 
 pub async fn find_resource(

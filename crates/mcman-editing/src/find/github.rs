@@ -6,10 +6,7 @@ use mcman_model::addons::{
 };
 use miette::{miette, IntoDiagnostic, Result};
 
-use crate::{
-    find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS},
-    link::Link,
-};
+use crate::find::{FindRequest, GitHubListing, NextStep, SearchResult, RESULTS};
 use mcman_resolve::context::AppContext;
 
 const CHECKSUM_FILES: [&str; 5] = [".asc", ".md5", ".sha1", ".sha256", ".sha512"];
@@ -24,15 +21,15 @@ fn releases_of_repository(repository: RepositoryName) -> SearchResult {
 pub async fn find(
     ctx: &AppContext,
     request: &FindRequest,
-    link: Option<Link>,
+    written: Option<AddonSource>,
 ) -> Result<Vec<SearchResult>> {
     let text = request.text.trim();
 
-    if let Some(Link::GitHub {
+    if let Some(AddonSource::GitHub(GitHubAddon {
         repository,
         tag,
         asset,
-    }) = link
+    })) = written
     {
         return match tag {
             Some(tag) => tagged(ctx, &repository, &tag, asset).await,

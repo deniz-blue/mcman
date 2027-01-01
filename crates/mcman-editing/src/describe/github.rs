@@ -1,37 +1,20 @@
 use async_trait::async_trait;
 use mcman_api::github::{GitHubRelease, GitHubRepository};
-use mcman_model::{
-    addons::github::{GitHubAddon, RepositoryName},
-    satisfies::exact_version,
-};
+use mcman_model::{addons::github::GitHubAddon, satisfies::exact_version};
 use miette::{IntoDiagnostic, Result};
 use url::Url;
 
 use crate::{
     describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-    link::Link,
     project_page::github::repository,
     releases::ListedChannel,
 };
 use mcman_resolve::context::AppContext;
 
-fn page_of(repository: &RepositoryName, tag: Option<&str>) -> Option<Url> {
-    Link::GitHub {
-        repository: repository.clone(),
-        tag: tag.map(str::to_owned),
-        asset: None,
-    }
-    .page()
-}
-
 impl From<GitHubRepository> for AddonInfo {
     fn from(repository: GitHubRepository) -> Self {
         Self {
-            page: repository
-                .full_name
-                .parse()
-                .ok()
-                .and_then(|name| page_of(&name, None)),
+            page: Url::parse(&repository.page_url()).ok(),
             title: repository.full_name,
             summary: repository.description.filter(|text| !text.is_empty()),
             icon: repository.owner.and_then(|owner| owner.avatar_url),
@@ -75,15 +58,5 @@ impl DescribeAddon for GitHubAddon {
             .into_diagnostic()?;
 
         Ok(found.map(AddonVersionInfo::from))
-    }
-
-    fn offline_page(&self) -> Option<Url> {
-        page_of(&self.repository, None)
-    }
-
-    fn offline_version_page(&self) -> Option<Url> {
-        let tag = exact_version(self.tag.as_deref())?;
-
-        page_of(&self.repository, Some(tag))
     }
 }

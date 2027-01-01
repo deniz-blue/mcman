@@ -6,9 +6,8 @@ use std::{rc::Rc, time::Instant};
 
 use mcman_edit::{Entry, EntryId, PackHeader};
 use mcman_editing::{
-    address::ProjectAddress,
     find::{GitHubListing, NextStep, SearchResult},
-    project_page::{PageRelease, PageRequest, ProjectPage},
+    project_page::{has_project_page, PageRelease, PageRequest, ProjectPage},
     releases::ListedChannel,
     source_kind::SourceKind,
 };
@@ -323,15 +322,20 @@ impl App {
         true
     }
 
-    pub(crate) fn open_address(&mut self, address: ProjectAddress) {
+    pub(crate) fn open_page_of(&mut self, addon: &AddonSource) -> bool {
+        let Some(source) = SourceKind::of(addon.kind()).filter(|source| has_project_page(*source))
+        else {
+            return false;
+        };
         let header = self.header_here();
         let loaders = header.loaders.clone();
-        let (source, project) = (address.source, address.project.clone());
         let kind = self.kind_being_added();
-        let request = page_request(source, project, kind, loaders, &header);
-        let mut view = ProjectView::new(request, address.project);
-        view.wanted_version = address.version;
+        let request = page_request(source, addon.name(), kind, loaders, &header);
+        let mut view = ProjectView::new(request, addon.name());
+        view.wanted_version = addon.version().map(str::to_owned);
         self.open_project(view);
+
+        true
     }
 
     fn kind_being_added(&self) -> ProjectKind {

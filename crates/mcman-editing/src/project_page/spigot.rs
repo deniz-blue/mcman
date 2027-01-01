@@ -3,7 +3,6 @@ use jiff::Timestamp;
 use mcman_api::spiget::{SpigetClient, SpigetResource, SpigetVersion};
 use mcman_edit::ReleaseFile;
 use miette::{IntoDiagnostic, Result};
-use url::Url;
 
 use crate::{
     project_page::{PageLink, PageRelease, PageRequest, ProjectPage},
@@ -16,10 +15,6 @@ use mcman_resolve::{
 
 const SITE: &str = "https://www.spigotmc.org/";
 const RELEASES_SHOWN: u32 = 25;
-
-pub(crate) fn page_url(resource: u64) -> Option<Url> {
-    Url::parse(&format!("{SITE}resources/{resource}/")).ok()
-}
 
 pub(crate) fn date_of(seconds: i64) -> Option<String> {
     let moment = Timestamp::from_second(seconds)
@@ -61,7 +56,7 @@ pub(super) async fn project_page(ctx: &AppContext, request: &PageRequest) -> Res
 
 impl From<SpigetResource> for ProjectPage {
     fn from(resource: SpigetResource) -> Self {
-        let page = page_url(resource.id).map(String::from);
+        let page = Some(format!("{SITE}resources/{}/", resource.id));
         let fixed = [
             ("page", page),
             ("source", resource.source_code_link),

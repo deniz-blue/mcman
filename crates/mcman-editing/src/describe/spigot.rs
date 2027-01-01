@@ -1,16 +1,15 @@
 use async_trait::async_trait;
-use mcman_model::{addons::spigot::SpigotAddon, satisfies::exact_version};
+use mcman_model::{
+    addons::spigot::{resource_id, SpigotAddon},
+    satisfies::exact_version,
+};
 use miette::{IntoDiagnostic, Result};
-use url::Url;
 
 use crate::{
     describe::{AddonInfo, AddonVersionInfo, DescribeAddon},
-    project_page::spigot::{date_of, page_url},
+    project_page::spigot::date_of,
 };
-use mcman_resolve::{
-    addon::spigot::{find_resource, resource_id},
-    context::AppContext,
-};
+use mcman_resolve::{addon::spigot::find_resource, context::AppContext};
 
 #[async_trait]
 impl DescribeAddon for SpigotAddon {
@@ -22,7 +21,7 @@ impl DescribeAddon for SpigotAddon {
 
         Ok(AddonInfo {
             icon: Some(client.icon_url(resource.id)),
-            page: page_url(resource.id),
+            page: self.page(),
             downloads: Some(resource.downloads),
             title: resource.name,
             summary: Some(resource.tag).filter(|summary| !summary.is_empty()),
@@ -47,9 +46,5 @@ impl DescribeAddon for SpigotAddon {
             name: version.name,
             ..AddonVersionInfo::default()
         }))
-    }
-
-    fn offline_page(&self) -> Option<Url> {
-        page_url(resource_id(&self.resource)?)
     }
 }
