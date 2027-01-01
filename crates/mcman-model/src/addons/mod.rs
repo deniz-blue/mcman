@@ -53,7 +53,7 @@ fn source_path(written: String) -> PathBuf {
 
 pub use web_address::NotAnAddonAddress;
 
-pub use meta::{AddonMeta, OptionalInstall, PackageMeta};
+pub use meta::{AddonMeta, OptionalInstall};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Addon {

@@ -117,14 +117,14 @@ async fn sort_packages<'a>(
             let entry = PackageEntry {
                 id: package.id(),
                 kind: EntryNodeKind::Include,
-                label: loose_files_folder(package.meta.side).to_owned(),
+                label: loose_files_folder(package.meta.side()).to_owned(),
                 directory: &root,
                 package,
                 addon: None,
             };
             let files = cache_package(ctx, manifest, &entry, parent, None).await?;
             loose_files.extend(files.into_iter().map(|file| LooseFile {
-                side: package.meta.side,
+                side: package.meta.side(),
                 file,
             }));
         }

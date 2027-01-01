@@ -5,7 +5,7 @@ use mcman_kdl::{
 };
 
 use crate::{
-    addons::{download::DownloadAddon, AddonSource, PackageMeta},
+    addons::{download::DownloadAddon, AddonMeta, AddonSource},
     package::{
         archive::Archive,
         artifact::PackageArtifact,
@@ -40,7 +40,7 @@ const PACKAGE_NODES: &[&str] = &[
 pub struct ResolvedPackage {
     pub inputs: Vec<PinnedInput>,
     pub recipe: BuildRecipe,
-    pub meta: PackageMeta,
+    pub meta: AddonMeta,
     pub source: Option<AddonSource>,
 }
 
@@ -57,7 +57,7 @@ impl ResolvedPackage {
 
     pub fn id(&self) -> ResolvedPackageHash {
         let mut unmarked = Self {
-            meta: PackageMeta::default(),
+            meta: AddonMeta::default(),
             source: None,
             ..self.clone()
         };
@@ -102,7 +102,7 @@ impl ResolvedPackage {
     pub(crate) fn read_children(
         children: &[&KdlNode],
         errors: &mut Errors,
-        meta: PackageMeta,
+        meta: AddonMeta,
     ) -> Self {
         let mut package = Self {
             meta,
@@ -174,7 +174,7 @@ impl From<DownloadAddon> for ResolvedPackage {
 
 impl KdlRead for ResolvedPackage {
     fn read(reader: &mut Reader) -> Self {
-        let meta = PackageMeta::read(reader);
+        let meta = AddonMeta::read(reader);
         let children: Vec<&KdlNode> = reader.children().iter().collect();
 
         Self::read_children(&children, reader.errors(), meta)

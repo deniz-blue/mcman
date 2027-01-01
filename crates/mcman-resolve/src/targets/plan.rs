@@ -1,6 +1,6 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{AddonSource, PackageMeta},
+    addons::{AddonMeta, AddonSource},
     flat::FlatTarget,
     lockfile::{DeclaredPackage, Locked},
     manifest::{Include, IncludedFrom},
@@ -23,7 +23,7 @@ use crate::{
 pub struct TargetEntry<D> {
     pub held: Option<Locked<D>>,
     pub lock: LockedOrPending<Locked<D>>,
-    pub meta: Option<PackageMeta>,
+    pub meta: Option<AddonMeta>,
     pub directory: RelativePath,
 }
 
@@ -100,7 +100,7 @@ impl<'a> ResolvePlan<'a> {
             TargetEntry {
                 held,
                 lock: self.addons.add_unless_locked(index, key, reused),
-                meta: Some(PackageMeta::from(&addon.meta)),
+                meta: Some(addon.meta.clone()),
                 directory: folder.clone(),
             }
         });
@@ -170,7 +170,7 @@ impl<'a> ResolvePlan<'a> {
             TargetEntry {
                 held,
                 lock: self.packages.add_unless_locked(index, key, reused),
-                meta: Some(PackageMeta::from(&declaration.meta)),
+                meta: Some(declaration.meta.clone()),
                 directory: folder.clone(),
             }
         });

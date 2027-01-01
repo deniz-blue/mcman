@@ -3,7 +3,7 @@ use mcman_io::relative_path::RelativePath;
 use mcman_kdl::{push_child, push_children, KdlMaybeRead, KdlNamedNode, KdlRead, KdlWrite, Reader};
 
 use crate::{
-    addons::{AddonSource, PackageMeta},
+    addons::{AddonMeta, AddonSource},
     lockfile::DIRECTORY,
     manifest::{Exclude, Include},
     package::ResolvedPackage,
@@ -23,7 +23,7 @@ pub type LockedAddon = Locked<AddonSource>;
 pub type LockedInclude = Locked<Include>;
 
 impl<D> Locked<D> {
-    pub fn with_meta(mut self, meta: &PackageMeta) -> Self {
+    pub fn with_meta(mut self, meta: &AddonMeta) -> Self {
         for package in &mut self.packages {
             package.meta = meta.clone();
         }
@@ -80,7 +80,7 @@ impl<D: KdlMaybeRead> KdlMaybeRead for Locked<D> {
         } else if children.is_empty() {
             Vec::new()
         } else {
-            let meta = PackageMeta::read(reader);
+            let meta = AddonMeta::read(reader);
 
             vec![ResolvedPackage::read_children(
                 &children,

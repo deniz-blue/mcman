@@ -5,6 +5,7 @@ use mcman_kdl::{
     push_property, write_entries, EntryDescription, KdlRead, KdlWrite, Reader, ValueKind,
 };
 use mcman_types::Side;
+use serde::{Deserialize, Serialize};
 
 use crate::value::SIDES;
 
@@ -46,13 +47,17 @@ const OPTIONAL_DESCRIPTION: EntryDescription = EntryDescription::new(
     "What players read beside the choice of an optional one",
 );
 
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub struct OptionalInstall {
     pub on_by_default: bool,
     pub description: Option<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
+#[serde_with::skip_serializing_none]
+#[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
 pub struct AddonMeta {
     pub side: Option<Side>,
     pub overwrite: Option<bool>,
@@ -74,48 +79,12 @@ impl AddonMeta {
         }
     }
 
+    pub fn side(&self) -> Side {
+        self.side.unwrap_or_default()
+    }
+
     pub fn installs_on(&self, target_side: Side) -> bool {
-        self.side.unwrap_or_default().overlaps(target_side)
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Default)]
-pub struct PackageMeta {
-    pub side: Side,
-    pub overwrite: Option<bool>,
-    pub display_name: Option<String>,
-    pub metafile: Option<String>,
-    pub optional: Option<OptionalInstall>,
-}
-
-impl From<&AddonMeta> for PackageMeta {
-    fn from(declared: &AddonMeta) -> Self {
-        Self {
-            side: declared.side.unwrap_or_default(),
-            overwrite: declared.overwrite,
-            display_name: declared.display_name.clone(),
-            metafile: declared.metafile.clone(),
-            optional: declared.optional.clone(),
-        }
-    }
-}
-
-impl KdlRead for PackageMeta {
-    fn read(reader: &mut Reader) -> Self {
-        Self::from(&AddonMeta::read(reader))
-    }
-}
-
-impl KdlWrite for PackageMeta {
-    fn write(&self, node: &mut KdlNode) {
-        AddonMeta {
-            side: self.side.narrowed(),
-            overwrite: self.overwrite,
-            display_name: self.display_name.clone(),
-            metafile: self.metafile.clone(),
-            optional: self.optional.clone(),
-        }
-        .write(node);
+        self.side().overlaps(target_side)
     }
 }
 

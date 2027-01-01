@@ -155,7 +155,7 @@ impl AddonState {
                 .or_else(|| page_of(&downloads, declared)),
             source,
             folder: downloads.folder_under(directory),
-            side: package.meta.side,
+            side: package.meta.side(),
             identity,
             aliases: aliases_of(&downloads, &title, found, declared),
             file_names: downloads.file_names,
@@ -225,7 +225,7 @@ impl AddonState {
         Self {
             identity: AddonIdentity::Bundled {
                 pack: pack.to_owned(),
-                side: package.meta.side,
+                side: package.meta.side(),
             },
             aliases: Vec::new(),
             title,
@@ -233,7 +233,7 @@ impl AddonState {
             page: None,
             source: "pack",
             folder: directory.clone(),
-            side: package.meta.side,
+            side: package.meta.side(),
             file_names: Vec::new(),
             contents: package
                 .inputs

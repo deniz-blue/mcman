@@ -6,8 +6,8 @@ use mcman_io::{
 };
 use mcman_model::{
     addons::{
-        curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonSource,
-        PackageMeta,
+        curseforge::CurseForgeAddon, download::DownloadAddon, modrinth::ModrinthAddon, AddonMeta,
+        AddonSource,
     },
     package::{
         folder::{PinnedFile, PinnedFolder},
@@ -176,9 +176,9 @@ fn copied_files(
             files,
         };
         by_side.push(ResolvedPackage {
-            meta: PackageMeta {
-                side,
-                ..PackageMeta::default()
+            meta: AddonMeta {
+                side: side.narrowed(),
+                ..AddonMeta::default()
             },
             ..ResolvedPackage::of_inputs(vec![PinnedInput::Folder(folder)])
         });

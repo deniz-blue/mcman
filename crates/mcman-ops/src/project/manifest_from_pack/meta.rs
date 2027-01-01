@@ -1,10 +1,10 @@
 use mcman_io::relative_path::RelativePath;
-use mcman_model::addons::{AddonMeta, AddonSource, PackageMeta};
+use mcman_model::addons::{AddonMeta, AddonSource};
 
 pub(super) fn declared_meta(
     source: &AddonSource,
     file: &RelativePath,
-    pack: &PackageMeta,
+    pack: &AddonMeta,
     project_title: Option<&str>,
 ) -> AddonMeta {
     let display_name_without_a_pack = project_title.or(file.file_stem());
@@ -14,7 +14,7 @@ pub(super) fn declared_meta(
     };
 
     AddonMeta {
-        side: pack.side.narrowed(),
+        side: pack.side,
         display_name: pack
             .display_name
             .clone()

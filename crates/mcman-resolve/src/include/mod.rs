@@ -6,7 +6,7 @@ use mcman_api::{
 };
 use mcman_io::{checksum::Checksums, location::Location, relative_path::RelativePath};
 use mcman_model::{
-    addons::{curseforge::CurseForgeAddon, download::DownloadAddon, AddonSource, PackageMeta},
+    addons::{curseforge::CurseForgeAddon, download::DownloadAddon, AddonMeta, AddonSource},
     manifest::{EntryNodeKind, Include, IncludedFrom, IncludedPack, PackFormat},
     package::{
         archive::Archive, artifact::PackageArtifact, recipe::BuildRecipe, source::PinnedInput,
@@ -240,9 +240,9 @@ fn extracted(
             build: None,
             artifacts,
         },
-        meta: PackageMeta {
-            side,
-            ..PackageMeta::default()
+        meta: AddonMeta {
+            side: side.narrowed(),
+            ..AddonMeta::default()
         },
         source: None,
     })
@@ -257,9 +257,9 @@ struct IncludedDownload {
 impl From<IncludedDownload> for ResolvedPackage {
     fn from(included: IncludedDownload) -> Self {
         Self {
-            meta: PackageMeta {
-                side: included.side,
-                ..PackageMeta::default()
+            meta: AddonMeta {
+                side: included.side.narrowed(),
+                ..AddonMeta::default()
             },
             source: included.source,
             ..Self::from(included.download)

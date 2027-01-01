@@ -105,7 +105,7 @@ impl TargetFile {
         let placed = |path: &RelativePath, contents, addon: Option<&AddonSource>| Self {
             addon: addon.cloned(),
             path: entry.directory.join(path),
-            side: entry.package.meta.side,
+            side: entry.package.meta.side(),
             overwrite: entry.package.meta.overwrite,
             display_name: entry.package.meta.display_name.clone(),
             metafile: entry.package.meta.metafile.clone(),

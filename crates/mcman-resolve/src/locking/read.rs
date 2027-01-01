@@ -1,6 +1,6 @@
 use mcman_io::relative_path::RelativePath;
 use mcman_model::{
-    addons::{Addon, PackageMeta},
+    addons::Addon,
     flat::FlatTarget,
     lockfile::{Entry, Locked, LockedAddon, LockedInclude, LockedPackage, LockedTarget, Lockfile},
     manifest::{Include, Package},
@@ -48,7 +48,7 @@ impl<'a> LockedLines<'a> {
             directory: directory.clone(),
         };
 
-        Some(locked.with_meta(&PackageMeta::from(&addon.meta)))
+        Some(locked.with_meta(&addon.meta))
     }
 
     pub fn include(&self, include: &Include, platforms: &[Platform]) -> Option<LockedInclude> {
@@ -73,7 +73,7 @@ impl<'a> LockedLines<'a> {
             ..held
         };
 
-        Some(placed.with_meta(&PackageMeta::from(&package.meta)))
+        Some(placed.with_meta(&package.meta))
     }
 
     pub fn target(&self, flat: &FlatTarget) -> LockedTarget {

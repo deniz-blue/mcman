@@ -60,7 +60,7 @@ impl LockedTarget {
         addons
             .chain(includes)
             .chain(declared)
-            .filter(move |entry| entry.package.meta.side.overlaps(side))
+            .filter(move |entry| entry.package.meta.installs_on(side))
     }
 }
 
