@@ -26,7 +26,7 @@ use crate::{
             AfterReload, DrawFromTheApp, PageBehaviour, PageKeys, PageRequest, PanelShows, Popup,
         },
         ui::Ui,
-        App, Folder, NameToType, Page,
+        App, Folder, MenuKey, NameToType, Page,
     },
     icons::Icon,
     view::{add_menu, addon_icon, footer::Hints, tree_layout},
@@ -266,23 +266,23 @@ impl App {
     }
 
     pub(crate) fn on_add_menu_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Esc | KeyCode::Backspace | KeyCode::Left | KeyCode::Char('h') => self.back(),
-            KeyCode::Enter | KeyCode::Right | KeyCode::Char('l' | ' ') => self.add_chosen(),
-            code => {
+        match MenuKey::of(key.code) {
+            Some(MenuKey::Leave) => self.back(),
+            Some(MenuKey::Choose) => self.add_chosen(),
+            None => {
                 let Some(menu) = self.add_menu() else {
                     return;
                 };
                 let lettered = menu
                     .choices
                     .iter()
-                    .position(|choice| choice.letter.map(KeyCode::Char) == Some(code));
+                    .position(|choice| choice.letter.map(KeyCode::Char) == Some(key.code));
                 match lettered {
                     Some(index) => {
                         self.select(index);
                         self.add_chosen();
                     }
-                    None => self.move_by_key(code),
+                    None => self.move_by_key(key.code),
                 }
             }
         }

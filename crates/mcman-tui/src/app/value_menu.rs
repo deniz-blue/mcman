@@ -1,9 +1,12 @@
 use mcman_edit::{AllowedValue, Edit, Entry, EntryField, EntryId, FieldKind};
 use mcman_types::Side;
-use ratatui::crossterm::event::{KeyCode, KeyEvent};
+use ratatui::crossterm::event::KeyEvent;
 
 use crate::{
-    app::{new_node::format_logo, App, Page, PickOption, SideOf, SideSetting, OVERWRITE_PROPERTY},
+    app::{
+        new_node::format_logo, App, MenuKey, Page, PickOption, SideOf, SideSetting,
+        OVERWRITE_PROPERTY,
+    },
     icons::Icon,
 };
 
@@ -136,12 +139,10 @@ impl App {
     }
 
     pub(crate) fn on_value_menu_key(&mut self, key: KeyEvent) {
-        match key.code {
-            KeyCode::Esc | KeyCode::Backspace | KeyCode::Left | KeyCode::Char('h') => {
-                self.ui.value_menu = None;
-            }
-            KeyCode::Enter | KeyCode::Right | KeyCode::Char('l' | ' ') => self.take_value(),
-            code => self.move_by_key(code),
+        match MenuKey::of(key.code) {
+            Some(MenuKey::Leave) => self.ui.value_menu = None,
+            Some(MenuKey::Choose) => self.take_value(),
+            None => self.move_by_key(key.code),
         }
     }
 }

@@ -52,7 +52,7 @@ pub use entry_page::EntryPage;
 pub(crate) use entry_page::{
     contents_summary, entries_by_id, version_is_picked_from_a_list, PageRow, OVERWRITE_PROPERTY,
 };
-pub(crate) use movement::Movement;
+pub(crate) use movement::{MenuKey, Movement};
 pub(crate) use naming::NameToType;
 pub use naming::{Folder, Naming};
 pub(crate) use new_node::AddMenu;

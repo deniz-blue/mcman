@@ -2,6 +2,23 @@ use ratatui::crossterm::event::KeyCode;
 
 use crate::app::{pages::PageBehaviour, App, ProjectView, Tab};
 
+pub(crate) enum MenuKey {
+    Leave,
+    Choose,
+}
+
+impl MenuKey {
+    pub(crate) fn of(code: KeyCode) -> Option<Self> {
+        match code {
+            KeyCode::Esc | KeyCode::Backspace | KeyCode::Left | KeyCode::Char('h') => {
+                Some(Self::Leave)
+            }
+            KeyCode::Enter | KeyCode::Right | KeyCode::Char('l' | ' ') => Some(Self::Choose),
+            _ => None,
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) enum Movement {
     Step(isize),
