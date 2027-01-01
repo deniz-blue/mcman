@@ -1,4 +1,5 @@
 use std::{
+    ffi::OsStr,
     io,
     path::{Path, PathBuf},
 };
@@ -273,6 +274,51 @@ fn walked_files(
                 Some(Err(FsError::wrap("could not read", path)(error.into())))
             }
         })
+}
+
+#[derive(Debug)]
+pub struct OutwardLink {
+    pub link: PathBuf,
+    pub target: PathBuf,
+}
+
+pub fn first_link_leaving(
+    folder: &Path,
+    skipped_names: &[&str],
+) -> Result<Option<OutwardLink>, FsError> {
+    let root = std::fs::canonicalize(folder).map_err(FsError::wrap("could not read", folder))?;
+    let skips = |name: &OsStr| skipped_names.iter().any(|skipped| name == *skipped);
+    let walk = WalkDir::new(&root).sort_by_file_name().into_iter();
+
+    for entry in walk.filter_entry(|entry| entry.depth() == 0 || !skips(entry.file_name())) {
+        let entry = entry.map_err(|error| {
+            let path = error.path().map(Path::to_owned).unwrap_or_default();
+
+            FsError::wrap("could not read", path)(error.into())
+        })?;
+        if !entry.path_is_symlink() {
+            continue;
+        }
+        let target = std::fs::read_link(entry.path())
+            .map_err(FsError::wrap("could not read", entry.path()))?;
+        let pointed_at = entry.path().parent().unwrap_or(&root).join(&target);
+        let reached =
+            std::fs::canonicalize(&pointed_at).unwrap_or_else(|_| path_clean::clean(&pointed_at));
+        let stays = reached
+            .strip_prefix(&root)
+            .is_ok_and(|inside| !inside.iter().next().is_some_and(skips));
+
+        if !stays {
+            let link = entry.path().strip_prefix(&root).unwrap_or(entry.path());
+
+            return Ok(Some(OutwardLink {
+                link: link.to_owned(),
+                target,
+            }));
+        }
+    }
+
+    Ok(None)
 }
 
 pub fn slashed_name(folder: &Path, file: &Path) -> String {

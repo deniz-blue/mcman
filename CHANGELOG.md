@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- A git repository with a link that leads out of it now fails the build, as the link's target could end up in the pack
 - `meta:display-name=` is now `meta:name=`, `meta:on-by-default=` is `meta:optional:default=` and `meta:optional-description=` is `meta:optional:description=`
 - `url=` on `use file` is now `meta:download-url=`. Any `use` or `package` that puts one file in a pack can have it
 - `path=` on `use file` and `use download` is now `filename=` and takes a name only, folders go in `dir`. `use git` no longer takes `path=`, put it in a `dir`

@@ -17,6 +17,7 @@ use thiserror::Error;
 use crate::{
     addon::AddonBuild,
     context::AppContext,
+    git::refuse_outward_links,
     package_cache::{
         build::{
             execute::ExecuteError,
@@ -118,9 +119,11 @@ impl Workspace<'_> {
                 commit,
             };
 
-            return fetch_git(checkout, self.folder, &mut self.log, self.fetch.parent)
+            fetch_git(checkout, self.folder, &mut self.log, self.fetch.parent)
                 .await
-                .map_err(|source| BuildError::of(&self.fetch.entry.label, source).into());
+                .map_err(|source| BuildError::of(&self.fetch.entry.label, source))?;
+
+            return refuse_outward_links(&addon.url, self.folder);
         }
 
         for file in &input.output {

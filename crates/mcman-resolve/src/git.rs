@@ -1,7 +1,11 @@
 use std::{io, path::Path};
 
 use async_trait::async_trait;
-use mcman_io::{process::noninteractive_command, relative_path::RelativePath};
+use mcman_io::{
+    fs::{first_link_leaving, GIT_DIRECTORY},
+    process::noninteractive_command,
+    relative_path::RelativePath,
+};
 use mcman_model::{
     addons::{git::GitAddon, AddonSource},
     lockfile::File,
@@ -23,6 +27,14 @@ pub enum GitError {
         source: io::Error,
     },
 
+    #[error("`{link}` in `{url}` links to `{target}`, which is not part of the repository")]
+    #[diagnostic(code(mcman::git_link_outside))]
+    LinkOutside {
+        url: String,
+        link: String,
+        target: String,
+    },
+
     #[error("`git {command} {url}` failed")]
     #[diagnostic(code(mcman::git_failed))]
     Failed {
@@ -31,6 +43,19 @@ pub enum GitError {
         #[help]
         stderr: String,
     },
+}
+
+pub fn refuse_outward_links(url: &str, repository: &Path) -> miette::Result<()> {
+    let Some(found) = first_link_leaving(repository, &[GIT_DIRECTORY])? else {
+        return Ok(());
+    };
+
+    Err(GitError::LinkOutside {
+        url: url.to_owned(),
+        link: found.link.display().to_string(),
+        target: found.target.display().to_string(),
+    }
+    .into())
 }
 
 #[async_trait]
